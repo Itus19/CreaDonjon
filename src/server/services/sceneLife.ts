@@ -6,6 +6,7 @@ import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { placeTypeOf, settlementOf, type PlaceFacts } from "@/src/core/worldgen/placePresence";
+import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import type { OccupantPlaceType, WikiWorker } from "@/src/core/worldgen/occupants";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { placeChain } from "@/src/server/services/sceneGeneration";
@@ -24,12 +25,16 @@ const zWorksAtMetadata = z.object({ seed: z.number().int().min(0).max(0xffffffff
  * lectures en parallèle) ; ensuite la présence se recalcule à chaque heure
  * sans aucune requête (`docs/QUOTAS.md`).
  *
+ * `gameSeed` (V3.2-90) : la graine du monde de la partie, mêlée à celle de
+ * la ville, pour que deux parties sur le même monde n'y croisent pas les
+ * mêmes gens.
+ *
  * `null` quand rien ne dit ce qu'est le lieu (ni l'entrée « Type » de son
  * infobox, ni son nom) : la présence reste celle posée à la main.
  */
 export async function lireLaVieDuLieu(
   supabase: TypedClient,
-  params: { worldId: string; locationId: string; edges: PartOfEdge[] }
+  params: { worldId: string; locationId: string; edges: PartOfEdge[]; gameSeed: number }
 ): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[] } | null> {
   const chain = placeChain(params.locationId, params.edges);
   const [entities, blocks, workerIds] = await Promise.all([
@@ -52,8 +57,9 @@ export async function lireLaVieDuLieu(
 
   const name = entities[0]?.name ?? "";
   const placeType = placeTypeOf(name, facts[0]?.entries ?? []);
-  const settlement = settlementOf(facts);
-  if (!placeType || !settlement) return null;
+  const found = settlementOf(facts);
+  if (!placeType || !found) return null;
+  const settlement = settlementForGame(found, params.gameSeed);
   // V3.2-45 : une personne calculée ancrée garde sa graine dans la relation, pour reprendre sa place.
   const workers = workerIds.map((w) => {
     const seed = zWorksAtMetadata.safeParse(w.metadata);

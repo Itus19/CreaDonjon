@@ -36,6 +36,9 @@ import { createEntity } from "@/src/server/services/entities";
 import { generateUniqueSlug } from "@/src/server/services/worlds";
 import { getWorldById, type WorldSummary } from "@/src/server/repos/worlds";
 import { copyAssetToWorld } from "@/src/server/services/storage";
+import { listPartyEntityIdsForWorld, listPcEntityIdsForWorld } from "@/src/server/repos/campaigns";
+import { gameWorldCopy } from "@/src/core/worlds/gameWorldCopy";
+import { drawGameSeed } from "@/src/core/worldgen/gameSeed";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -202,6 +205,8 @@ interface OptionsDeCopie {
   rulesetId?: string;
   /** Appele des que le monde neuf existe, avant ses blocs : copie les images et rend « ancien id -> nouvel id ». */
   copierImages?: (nouveauMondeId: string) => Promise<Map<string, string>>;
+  /** V3.2-89/90 : la partie solo qui naît avec ce monde, sa graine et la trace de son monde source. */
+  partie?: { worldSeed: number; sourceWorldId: string };
 }
 
 interface MondeImporte extends ImportWorldResult {
@@ -230,6 +235,7 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
     name: data.world.name,
     rulesetId,
     mode: params.mode,
+    ...(params.partie ? { worldSeed: params.partie.worldSeed, sourceWorldId: params.partie.sourceWorldId } : {}),
   });
   if (campaign === "world_already_has_campaign") {
     throw new Error("Le monde importé possède déjà une campagne : incohérence interne.");
@@ -369,7 +375,63 @@ export interface DuplicateWorldParams {
  */
 export async function duplicateWorld(supabase: TypedClient, params: DuplicateWorldParams): Promise<ImportWorldResult> {
   const lu = await lireMonde(supabase, params.worldId);
-  let data: WorldExport = { ...lu.data, world: { ...lu.data.world, name: `${lu.data.world.name} (copie)` } };
+  return copierMonde(supabase, params, lu, { ...lu.data, world: { ...lu.data.world, name: `${lu.data.world.name} (copie)` } });
+}
+
+export interface StartSoloGameWorldParams {
+  /** Le monde source : un monde de la personne, ou celui d'une carte importée (V3.2-92). */
+  sourceWorldId: string;
+  ownerId: string;
+  /** Le nom de la partie, qui est aussi celui de son monde. */
+  name: string;
+  /** V3.2-90 : saisie à l'écran de nouvelle partie, sinon tirée au hasard. */
+  worldSeed?: number;
+}
+
+/**
+ * V3.2-89 (ADR 0126) — une partie solo naît dans SA copie du monde source,
+ * jamais dans le monde source lui-même : ce qu'elle découvre, tue ou invente
+ * ne touche aucune autre partie. La copie emporte le wiki entier sauf les
+ * fiches de PJ et la fiche du groupe de la partie source (`gameWorldCopy`) ;
+ * la campagne neuve crée son propre groupe. Les règles suivent
+ * (ADR 0058). Sa campagne retient la graine et le monde source.
+ *
+ * Les droits : `lireMonde` lit sous la RLS de l'appelant, qui doit donc
+ * pouvoir lire tout le wiki du monde source (son propriétaire) ; le mode
+ * solo reste réservé au superadmin, vérifié par l'appelant comme pour
+ * `createWorldAction`.
+ */
+export async function startSoloGameWorld(supabase: TypedClient, params: StartSoloGameWorldParams): Promise<ImportWorldResult> {
+  const [lu, pcIds, partyIds] = await Promise.all([
+    lireMonde(supabase, params.sourceWorldId),
+    listPcEntityIdsForWorld(supabase, params.sourceWorldId),
+    listPartyEntityIdsForWorld(supabase, params.sourceWorldId),
+  ]);
+  return copierMonde(
+    supabase,
+    { worldId: params.sourceWorldId, ownerId: params.ownerId, mode: "solo", rulesFollow: true },
+    lu,
+    gameWorldCopy(lu.data, { name: params.name, leaveOut: [...pcIds, ...partyIds] }),
+    { worldSeed: params.worldSeed ?? drawGameSeed(), sourceWorldId: params.sourceWorldId }
+  );
+}
+
+/**
+ * Le corps commun de `duplicateWorld` et de `startSoloGameWorld` : `data`
+ * est l'export déjà ajusté (nom, fiches laissées) ; les blocs à copier sont
+ * ceux qu'il garde.
+ */
+async function copierMonde(
+  supabase: TypedClient,
+  params: DuplicateWorldParams,
+  lu: MondeLu,
+  ajuste: WorldExport,
+  partie?: { worldSeed: number; sourceWorldId: string }
+): Promise<ImportWorldResult> {
+  let data = ajuste;
+  // Les blocs gardés, par leur id d'origine (`ref`), dans l'ordre de `data.blocks`.
+  // Un export lu d'un monde donne toujours un `ref` à chaque bloc ; l'index reste aligné sur `copie.blockIds`.
+  const sourceBlockIds = data.blocks.map((b) => b.ref ?? "");
   let rulesetId: string | undefined;
   if (!params.rulesFollow) {
     data = { ...data, ruleset: { kind: "official", baseSystem: data.ruleset.baseSystem } };
@@ -381,13 +443,13 @@ export async function duplicateWorld(supabase: TypedClient, params: DuplicateWor
   // identifiants pris dans les donnees des blocs et des revisions (cartes,
   // portrait du bloc personnage, adresses). Une image que rien ne designe
   // n'est pas copiee.
-  const sourceEntityIds = lu.data.entities.map((e) => e.ref);
+  const sourceEntityIds = data.entities.map((e) => e.ref);
   const [assets, portraits, imagesDeBlocs] = await Promise.all([
     listAssetsForWorld(supabase, params.worldId),
     listEntityAssetsForEntities(supabase, sourceEntityIds),
-    listBlockImagesForBlocks(supabase, lu.sourceBlockIds),
+    listBlockImagesForBlocks(supabase, sourceBlockIds),
   ]);
-  const texte = JSON.stringify([lu.data.blocks.map((b) => b.data), lu.data.mechanicalRevisions.map((r) => r.mechanicalData)]);
+  const texte = JSON.stringify([data.blocks.map((b) => b.data), data.mechanicalRevisions.map((r) => r.mechanicalData)]);
   const lies = new Set([...portraits.map((p) => p.asset_id), ...imagesDeBlocs.map((b) => b.asset_id)]);
   const aCopier = assets.filter((a) => lies.has(a.id) || texte.includes(a.id));
 
@@ -396,6 +458,7 @@ export async function duplicateWorld(supabase: TypedClient, params: DuplicateWor
     mode: params.mode,
     data,
     rulesetId,
+    ...(partie ? { partie } : {}),
     copierImages: async (nouveauMondeId) => {
       const correspondance = new Map<string, string>();
       for (const asset of aCopier) {
@@ -406,7 +469,7 @@ export async function duplicateWorld(supabase: TypedClient, params: DuplicateWor
   });
 
   // Les liens d'image, rattaches aux fiches et aux blocs neufs.
-  const blocNeuf = new Map(lu.sourceBlockIds.map((ancien, k) => [ancien, copie.blockIds[k]]));
+  const blocNeuf = new Map(sourceBlockIds.map((ancien, k) => [ancien, copie.blockIds[k]]));
   await insertEntityAssets(
     supabase,
     portraits.flatMap((p) => {

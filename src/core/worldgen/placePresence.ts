@@ -100,6 +100,7 @@ export function settlementOf(chain: readonly PlaceFacts[]): SettlementBlockData 
   const zone = readZone ?? (readPopulation !== null ? zoneOfPopulation(readPopulation) : "bourg");
   const population = readPopulation ?? POPULATION_OF_ZONE[zone];
   const cityId = populationEntry?.id ?? zoneEntry?.id ?? chain[chain.length - 1].id;
+  // La graine du monde de la partie (V3.2-90) s'y mêle chez l'appelant (`settlementForGame`).
   return { __v: 1, seed: deriveSeed(0, cityId), population, zone, wealth, biome: "temperate_deciduous_forest", peoples: [], trades: [] };
 }
 
