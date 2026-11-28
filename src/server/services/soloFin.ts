@@ -6,6 +6,7 @@ import { undoneEventIds, type JournalEvent } from "@/src/core/rules/turnUndo";
 import { vieEnChiffres, type VieEnChiffres } from "@/src/core/rules/vieEnChiffres";
 import { d20Average, d20Histogram, playerTitles, type PlayerTitle } from "@/src/core/stats/playerStats";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { getEntityById, listEntitiesByIds } from "@/src/server/repos/entities";
 import { getOpenSessionForCampaign, insertSessionEvent, listSessionEvents, nextEventSeq, type SessionEventRow } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -34,6 +35,8 @@ export type FinDePartie =
       lieux: string[];
       personnes: number;
       epilogue: string | null;
+      /** V3.2-91 : faux quand la mort est définitive dans cette partie (`solo_permadeath`) ; l'écran éteint « Revenir ». */
+      revenirPermis: boolean;
       chiffres: {
         histogramme: { counts: number[]; total: number; tooFew: boolean };
         moyenne: number | null;
@@ -53,12 +56,12 @@ export type FinDePartie =
 type Refus = { refus: "introuvable" | "interdit" };
 
 /** Le personnage de la personne qui appelle, résolu ici, jamais d'un identifiant envoyé par le client. */
-async function personnageDuJoueur(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; worldId: string } | Refus> {
+async function personnageDuJoueur(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; worldId: string; mortDefinitive: boolean } | Refus> {
   const campagne = await getCampaignById(supabase, params.campaignId);
   if (!campagne || campagne.mode !== "solo") return { refus: "introuvable" };
   const entityId = await getClaimedCharacterEntityId(supabase, params);
   if (!entityId) return { refus: "interdit" };
-  return { entityId, worldId: campagne.world_id };
+  return { entityId, worldId: campagne.world_id, mortDefinitive: parseTableSettings(campagne.table_settings).solo_permadeath };
 }
 
 const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} });
@@ -131,6 +134,7 @@ async function lireFinEtMoments(
     lieux: chronique.lieux.flatMap((id) => (nomDe.has(id) ? [nomDe.get(id) as string] : [])),
     personnes: chronique.personnes.length,
     epilogue: epilogueDuJournal(journal),
+    revenirPermis: !qui.mortDefinitive,
     chiffres: {
       histogramme,
       moyenne: d20Average(rolls),

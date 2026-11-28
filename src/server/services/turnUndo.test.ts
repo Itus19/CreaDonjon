@@ -14,7 +14,12 @@ const journal = [
 ];
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u" }) }));
+const partie = { reglages: {} as Record<string, unknown>, echecsDeMort: 0 };
+vi.mock("@/src/server/repos/campaigns", () => ({
+  getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u", table_settings: partie.reglages }),
+  getClaimedCharacterEntityId: async () => "pj",
+}));
+vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ death_saves: { success: 0, fail: partie.echecsDeMort } }) }));
 vi.mock("@/src/server/repos/sessions", () => ({
   getOpenSessionForCampaign: async () => ({ id: "sess" }),
   listSessionEvents: async () => journal,
@@ -55,6 +60,8 @@ const supabase = {} as SupabaseClient<Database>;
 beforeEach(() => {
   suppressions.length = 0;
   remis.length = 0;
+  partie.reglages = {};
+  partie.echecsDeMort = 0;
 });
 
 describe("undoLastSoloTurn — V3.2-83", () => {
@@ -66,5 +73,24 @@ describe("undoLastSoloTurn — V3.2-83", () => {
       { table: "npc_knowledge", eventIds: ["a1", "a2", "a3"] },
     ]);
     expect(remis).toEqual([[journal[2]!.payload]]);
+  });
+});
+
+describe("undoLastSoloTurn — V3.2-91, la mort définitive", () => {
+  it("mort définitive et personnage mort : le tour fatal ne se défait pas", async () => {
+    partie.reglages = { solo_permadeath: true };
+    partie.echecsDeMort = 3;
+    expect(await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" })).toEqual({ ok: false, reason: "permadeath" });
+    expect(suppressions).toEqual([]);
+  });
+
+  it("mort définitive, personnage vivant : un tour ordinaire s'annule", async () => {
+    partie.reglages = { solo_permadeath: true };
+    expect(await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" })).toMatchObject({ ok: true });
+  });
+
+  it("revenir permis (par défaut) : même mort, le tour s'annule", async () => {
+    partie.echecsDeMort = 3;
+    expect(await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" })).toMatchObject({ ok: true });
   });
 });

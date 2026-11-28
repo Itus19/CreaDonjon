@@ -1441,6 +1441,8 @@
       "etMaintenant": "Et maintenant ?",
       "revenir": "Revenir avant le coup fatal",
       "revenirDetail": "Ton dernier tour s'efface, et ta mort avec lui.",
+      "revenirInterdit": "Mort définitive",
+      "revenirInterditDetail": "La mort est définitive dans cette partie : elle se règle dans les réglages de la partie.",
       "revenirQuestion": "Annuler le dernier tour, et ta mort avec lui ?",
       "revenirConfirmer": "Oui, revenir",
       "garder": "Garder la fin",

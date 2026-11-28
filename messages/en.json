@@ -1440,6 +1440,8 @@
       "etMaintenant": "What now?",
       "revenir": "Go back before the fatal blow",
       "revenirDetail": "Your last turn is erased, and your death with it.",
+      "revenirInterdit": "Permadeath",
+      "revenirInterditDetail": "Death is final in this game: it is set in the game settings.",
       "revenirQuestion": "Undo the last turn, and your death with it?",
       "revenirConfirmer": "Yes, go back",
       "garder": "Keep the ending",

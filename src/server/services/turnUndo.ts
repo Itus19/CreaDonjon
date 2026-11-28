@@ -4,7 +4,9 @@ import type { Database, Json } from "@/src/types/database";
 import { lastUndoableTurn, type JournalEvent } from "@/src/core/rules/turnUndo";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { zSceneState } from "@/src/core/rules/scene";
-import { getCampaignById } from "@/src/server/repos/campaigns";
+import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOpenSessionForCampaign, insertSessionEvent, listSessionEvents, nextEventSeq } from "@/src/server/repos/sessions";
 import { listAiProposalsBySessionEventIds, updateAiProposalStatus } from "@/src/server/repos/aiProposals";
 import { softDeleteEntity } from "@/src/server/repos/entities";
@@ -29,7 +31,7 @@ export type UndoTurnResult =
       undoneEventIds: string[];
       reverted: { entities: number; proposals: number; discoveries: number; facets: number; knowledge: number; marks: number; effects: number; state: boolean; scene: boolean; inventory: boolean };
     }
-  | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "nothing_to_undo" };
+  | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "nothing_to_undo" | "permadeath" };
 
 /**
  * V3-F2 (PDD §29 « Annulation ») — annuler le dernier tour d'une partie solo.
@@ -59,6 +61,11 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   if (!campaign) return { ok: false, reason: "not_found" };
   if (campaign.mode !== "solo") return { ok: false, reason: "not_solo" };
   if (campaign.gm_user_id !== params.callerId) return { ok: false, reason: "forbidden" };
+  // V3.2-91 : la mort définitive ne se défait pas. Deux lectures, seulement quand le réglage est allumé.
+  if (parseTableSettings(campaign.table_settings).solo_permadeath) {
+    const pj = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.callerId });
+    if (pj && (await getEntityRuntimeState(supabase, pj, params.campaignId)).death_saves.fail >= 3) return { ok: false, reason: "permadeath" };
+  }
   const session = await getOpenSessionForCampaign(supabase, params.campaignId);
   if (!session) return { ok: false, reason: "nothing_to_undo" };
 

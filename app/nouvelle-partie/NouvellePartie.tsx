@@ -1,0 +1,220 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import Dropdown from "@/components/shared/Dropdown";
+import ReglagesPartie, { Section, type ValeursReglagesPartie } from "@/components/solo/reglages/ReglagesPartie";
+import { DEFAULT_TABLE_SETTINGS, type CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
+import { mergeRecit } from "@/src/core/campaigns/recit";
+import { drawGameSeed, isGameSeed } from "@/src/core/worldgen/gameSeed";
+import { lancerPartieSoloAction } from "./actions";
+
+type Source = "vierge" | "monde" | "carte";
+
+const CHAMP = "rounded-md border border-edge bg-transparent px-2.5 py-1.5 text-sm text-ink outline-none";
+
+/** Une carte d'Azgaar se reconnaît à sa version et à ses villes (même test que `ImportWorldForm`). */
+function estUneCarteAzgaar(json: unknown): boolean {
+  if (typeof json !== "object" || json === null || !("info" in json) || !("pack" in json)) return false;
+  const pack = json.pack;
+  return typeof pack === "object" && pack !== null && "burgs" in pack;
+}
+
+/**
+ * V3.2-91 — L'écran « Nouvelle partie ». Un seul écran, en sections
+ * repliables ouvertes d'office, avec des valeurs par défaut qui lancent en un
+ * clic : un monde vierge sur la première base officielle, une graine tirée,
+ * tous les contenus matures coupés. Les réglages viennent du composant
+ * partagé avec le volet « Réglages » de l'écran solo (V3.2-105) ; l'écran
+ * n'en garde ici que les changements, envoyés à la création.
+ */
+export default function NouvellePartie({
+  rulesets,
+  mondes,
+  graineInitiale,
+}: {
+  rulesets: { id: string; name: string; is_official_base: boolean }[];
+  mondes: { id: string; name: string }[];
+  /** Tirée par la page, côté serveur : un tirage au premier rendu donnerait deux graines (serveur et navigateur). */
+  graineInitiale: number;
+}) {
+  const t = useTranslations("partie");
+  const router = useRouter();
+  const [nom, setNom] = useState(t("monde.nomParDefaut"));
+  const [source, setSource] = useState<Source>("vierge");
+  const [rulesetId, setRulesetId] = useState(rulesets[0]?.id ?? "");
+  const [mondeId, setMondeId] = useState(mondes[0]?.id ?? "");
+  const [carte, setCarte] = useState<{ data: unknown; resume: string } | null>(null);
+  const [lectureCarte, setLectureCarte] = useState(false);
+  const [graine, setGraine] = useState(String(graineInitiale));
+  const [patch, setPatch] = useState<CampaignTableSettingsPatch>({});
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const valeurs: ValeursReglagesPartie = {
+    recit: mergeRecit(DEFAULT_TABLE_SETTINGS.recit, patch.recit),
+    solo_show_outcome: patch.solo_show_outcome ?? DEFAULT_TABLE_SETTINGS.solo_show_outcome,
+    solo_permadeath: patch.solo_permadeath ?? DEFAULT_TABLE_SETTINGS.solo_permadeath,
+    solo_hunger_thirst: patch.solo_hunger_thirst ?? DEFAULT_TABLE_SETTINGS.solo_hunger_thirst,
+  };
+  const graineNombre = Number(graine);
+  const graineValable = isGameSeed(graineNombre);
+  const pret =
+    nom.trim() !== "" && graineValable && (source === "vierge" ? rulesetId !== "" : source === "monde" ? mondeId !== "" : carte !== null);
+
+  function changer(p: CampaignTableSettingsPatch) {
+    setPatch((avant) => ({ ...avant, ...p, ...(p.recit || avant.recit ? { recit: { ...avant.recit, ...p.recit } } : {}) }));
+  }
+
+  async function lireCarte(fichier: File | undefined) {
+    setCarte(null);
+    setErreur(null);
+    if (!fichier) return;
+    setLectureCarte(true);
+    try {
+      const json: unknown = JSON.parse(await fichier.text());
+      if (!estUneCarteAzgaar(json)) {
+        setErreur(t("monde.carteErreur"));
+        return;
+      }
+      // Chargé à la demande : le convertisseur n'alourdit pas l'écran, et le fichier ne transite pas par une fonction Vercel.
+      const { azgaarFileToWorldExport } = await import("@/src/core/worldgen/azgaar/toWorldExport");
+      const { data, summary } = azgaarFileToWorldExport(json);
+      setCarte({ data, resume: `« ${summary.name} », ${summary.notables} villes notables, ${summary.sites} lieux en tout` });
+      if (nom === t("monde.nomParDefaut")) setNom(summary.name);
+    } catch (e) {
+      console.error("Carte Azgaar illisible", e);
+      setErreur(t("monde.carteErreur"));
+    } finally {
+      setLectureCarte(false);
+    }
+  }
+
+  async function lancer() {
+    if (!pret || occupe) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      if (source === "carte" && carte) {
+        // La carte passe par la route d'import (trop lourde pour une action serveur), puis les réglages par leur route.
+        const res = await fetch("/api/worlds/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "solo", data: { ...(carte.data as object), world: { ...((carte.data as { world?: object }).world ?? {}), name: nom.trim() } }, worldSeed: graineNombre }),
+        });
+        const corps = (await res.json().catch(() => null)) as { error?: string; world?: { slug: string }; campaign?: { id: string } } | null;
+        if (!res.ok || !corps?.world || !corps.campaign) {
+          setErreur(corps?.error ?? t("nouvelle.erreur"));
+          return;
+        }
+        if (Object.keys(patch).length > 0) {
+          const r = await fetch(`/api/campaigns/${corps.campaign.id}/table-settings`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+          if (!r.ok) console.error("Réglages de la nouvelle partie non écrits", r.status);
+        }
+        router.push(`/m/${corps.world.slug}/joueur/nouveau-personnage`);
+        return;
+      }
+      const commun = { name: nom.trim(), worldSeed: graineNombre, reglages: patch };
+      const resultat = await lancerPartieSoloAction(source === "vierge" ? { ...commun, source, rulesetId } : { ...commun, source: "monde", sourceWorldId: mondeId });
+      if (resultat?.error) setErreur(resultat.error);
+    } catch (e) {
+      console.error("Lancement de la partie en échec", e);
+      setErreur(t("nouvelle.erreur"));
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  const choixSource = (cle: Source, titre: string, aide: string, desactive = false) => (
+    <label className={`flex items-start gap-2 rounded-md border px-3 py-2 text-sm ${source === cle ? "border-accent bg-accent/10" : "border-edge"} ${desactive ? "opacity-50" : "cursor-pointer"}`}>
+      <input type="radio" name="source" checked={source === cle} disabled={desactive} onChange={() => setSource(cle)} className="mt-1" />
+      <span className="flex flex-col">
+        <span className="text-ink">{titre}</span>
+        <span className="text-xs text-ink-muted">{aide}</span>
+      </span>
+    </label>
+  );
+
+  const sectionMonde = (
+    <Section titre={t("monde.titre")}>
+      <label className="flex flex-col gap-1">
+        <span className="text-xs text-ink-muted">{t("monde.nom")}</span>
+        <input value={nom} maxLength={100} onChange={(e) => setNom(e.target.value)} className={CHAMP} />
+      </label>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("monde.depart")}>
+        <span className="text-xs text-ink-muted">{t("monde.depart")}</span>
+        {choixSource("vierge", t("monde.vierge"), t("monde.viergeAide"))}
+        {choixSource("monde", t("monde.mien"), mondes.length > 0 ? t("monde.mienAide") : t("monde.aucunMonde"), mondes.length === 0)}
+        {source === "monde" && (
+          <Dropdown value={mondeId} onChange={setMondeId} options={mondes.map((m) => ({ value: m.id, label: m.name }))} aria-label={t("monde.choisirMonde")} size="md" />
+        )}
+        {choixSource("carte", t("monde.carte"), t("monde.carteAide"))}
+        {source === "carte" && (
+          <div className="flex flex-col gap-1">
+            <input type="file" accept="application/json,.json" onChange={(e) => void lireCarte(e.target.files?.[0])} className="text-sm text-ink" />
+            {lectureCarte && <span className="text-xs text-ink-muted">{t("monde.carteLecture")}</span>}
+            {carte && <span className="text-xs text-ink-muted">{t("monde.carteLue", { resume: carte.resume })}</span>}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <span className="text-xs text-ink-muted">{t("monde.graine")}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={graine}
+            inputMode="numeric"
+            onChange={(e) => setGraine(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            aria-invalid={!graineValable}
+            className={`${CHAMP} w-36 tabular-nums ${graineValable ? "" : "border-danger"}`}
+          />
+          <button type="button" onClick={() => setGraine(String(drawGameSeed()))} className="rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised">
+            {t("monde.retirer")}
+          </button>
+        </div>
+        <span className="text-xs text-ink-muted">{t("monde.graineAide")}</span>
+      </div>
+      {source === "vierge" && (
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-ink-muted">{t("monde.regles")}</span>
+          <Dropdown
+            value={rulesetId}
+            onChange={setRulesetId}
+            options={rulesets.map((r) => ({ value: r.id, label: r.name, groupe: r.is_official_base ? "Bases officielles" : "Mes rulesets" }))}
+            aria-label={t("monde.regles")}
+            size="md"
+          />
+        </label>
+      )}
+      {source === "monde" && <span className="text-xs text-ink-muted">{t("monde.reglesSource")}</span>}
+    </Section>
+  );
+
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+      <Link href="/" className="w-fit text-xs text-ink-muted transition-colors hover:text-ink">
+        {t("nouvelle.retour")}
+      </Link>
+      <div className="flex flex-col gap-1">
+        <h1 className="font-display text-2xl font-bold text-ink">{t("nouvelle.titre")}</h1>
+        <p className="text-sm text-ink-soft">{t("nouvelle.intro")}</p>
+      </div>
+      <ReglagesPartie valeurs={valeurs} onChange={changer} occupe={occupe} avant={sectionMonde} />
+      {erreur && (
+        <p role="alert" className="text-sm text-danger">
+          {erreur}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={!pret}
+        aria-disabled={occupe}
+        onClick={() => void lancer()}
+        className="w-fit rounded-full bg-accent px-6 py-3 text-base font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
+      >
+        {occupe ? t("nouvelle.lancement") : t("nouvelle.lancer")}
+      </button>
+    </div>
+  );
+}
