@@ -36,7 +36,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - [ ] La spec et l'ADR sont relus et acceptés par l'auteur.
 - [ ] Aucune contradiction avec `docs/SCHEMA.md`, ADR 0104, 0115, 0117.
 
-### ☐ V3.2-108 — Noyau : le gabarit, le motif et la distribution des rôles · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-108 — Noyau : le gabarit, le motif et la distribution des rôles · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - `src/core/intrigues/` : le schéma Zod d'un gabarit (rôles, conditions, étapes), le motif fermé ajouté au bloc `personality` (version du bloc incrémentée, valeur par défaut pour les blocs existants).
 - `castIntrigue(gabarit, candidats, graine)` : une fonction pure qui cherche, pour chaque rôle, les PNJ qui remplissent ses conditions (relation hostile, motif, métier, régime de la ville, lien dans la chronique), et tire une distribution à graine fixe. Un gabarit dont un rôle ne trouve personne n'est pas retenu.
@@ -44,8 +44,10 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - Tests d'abord.
 
 **Critères d'acceptation**
-- [ ] Tests : même monde et même graine, même distribution ; un rôle impossible écarte le gabarit ; un PNJ ne tient pas deux rôles incompatibles dans la même intrigue.
-- [ ] `npm run test:core` passe.
+- [x] Tests : même monde et même graine, même distribution ; un rôle impossible écarte le gabarit ; un PNJ ne tient pas deux rôles incompatibles dans la même intrigue.
+- [x] `npm run test:core` passe.
+
+**Fait (28 novembre).** `src/core/psyche/motives.ts` (treize motifs), champ `motive` du bloc `personality` (facultatif, `null` par défaut, sans changement de version), `src/core/intrigues/template.ts` (schéma du gabarit, conditions et effets fermés, un rôle ne cite qu'un rôle distribué avant lui), `src/core/intrigues/casting.ts` (`castIntrigue` avec retour arrière borné, `chooseIntrigue` pondéré). 16 tests dans `casting.test.ts`.
 
 ### ☐ V3.2-109 — Noyau : l'avancement chaque semaine, les effets et les indices · `M` · sans modèle IA · Modèle conseillé : Opus
 
@@ -60,15 +62,17 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Dépend de.** V3.2-108, V3.2-33.
 
-### ☐ V3.2-110 — La banque des gabarits de départ · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-110 — La banque des gabarits de départ · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Une vingtaine de gabarits, écrits en données, qui couvrent les motifs : complot contre le pouvoir, dette impayée, héritage contesté, rivalité de guildes, vengeance d'un vieux grief, chantage, culte clandestin, disparition, contrebande, amour interdit, trahison d'un associé…
 - Chaque gabarit a trois à cinq étapes, des indices pour chaque étape, et au moins une issue où le personnage peut intervenir.
-- Ce sont des données de jeu, pas du contenu de règles : elles vivent dans le code, comme les archétypes de routine (`src/core/worldgen/archetypes.ts`), ou dans `data/` suivi par Git (à trancher dans V3.2-107).
+- Ce sont des données de jeu, pas du contenu de règles : elles vivent dans le code, comme les archétypes de routine (`src/core/worldgen/archetypes.ts`) : tranché par l'ADR 0127.
 
 **Critères d'acceptation**
-- [ ] Chaque gabarit passe le schéma de V3.2-108.
-- [ ] Sur le monde de test (`mondeEssai`), au moins dix gabarits trouvent une distribution.
+- [x] Chaque gabarit passe le schéma de V3.2-108.
+- [x] Sur le monde de test (`mondeEssai`), au moins dix gabarits trouvent une distribution.
+
+**Fait (28 novembre).** Vingt gabarits dans `src/core/intrigues/gabarits.ts`, qui couvrent les treize motifs ; un vivier de test, Hornver avec vingt-trois habitants (`vivierEssai.ts`), où dix-neuf gabarits trouvent preneur. Tests dans `gabarits.test.ts`.
 
 **Dépend de.** V3.2-108.
 
