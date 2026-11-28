@@ -1,5 +1,5 @@
 import { ORACLE_FACT_PREFIX, ORACLE_INSTRUCTION } from "../rules/oracle";
-import { fenceUntrustedData } from "./promptSafety";
+import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly as fenceUntrustedData } from "./promptSafety";
 
 /**
  * V3-B3 — Le contexte envoyé au modèle pour narrer un tour solo.
@@ -303,5 +303,7 @@ export function buildTurnContext(input: TurnContextInput): string {
       : null,
   ];
 
-  return parts.filter((p): p is string => p !== null).join("\n\n");
+  const texte = parts.filter((p): p is string => p !== null);
+  // V3.2-102 : la consigne de la règle 10 une seule fois, en tête, plutôt que dans chaque balise.
+  return [UNTRUSTED_DATA_PREAMBLE, ...texte].join("\n\n");
 }

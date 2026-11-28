@@ -18,6 +18,15 @@ export interface CompletionRequest {
   messages: AiCompletionMessage[];
   tools?: AiToolDefinition[];
   maxOutputTokens?: number;
+  /** V3.2-102 — la température d'échantillonnage ; absente, celle du fournisseur. */
+  temperature?: number;
+  /**
+   * V3.2-102 — la réponse DOIT être l'entrée de l'unique outil fourni. Un
+   * fournisseur local la contraint alors par schéma JSON (`response_format`),
+   * ce qui empêche un petit modèle de casser le format ; elle revient quand
+   * même dans `toolCalls`, l'appelant ne voit aucune différence.
+   */
+  structuredOutput?: boolean;
 }
 
 export interface AiToolCall {
@@ -68,6 +77,8 @@ export class AiProviderError extends Error {
     public readonly raison: Exclude<RaisonSansNarration, "aucun_fournisseur">,
     message: string,
     public readonly detail?: string,
+    /** V3.2-102 — le statut HTTP d'un refus, quand il y en a un : un 400 sur `response_format` fait reprendre l'appel en outil. */
+    public readonly status?: number,
   ) {
     super(message);
     this.name = "AiProviderError";
