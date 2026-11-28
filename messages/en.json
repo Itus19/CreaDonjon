@@ -3741,6 +3741,26 @@
     "ecran": "Loading screen"
   },
   "partie": {
+    "ouverture": {
+      "titre": "Where the story begins",
+      "intro": "The engine sets the place, time and hook of the first scene, then the AI narrates it. Leave it on random to be surprised, or choose.",
+      "lieu": "Starting place",
+      "lieuNeuf": "A new place the world doesn't have yet",
+      "accroche": "Hook",
+      "accrocheGraine": "The seed's: {titre}",
+      "hasard": "Random",
+      "moment": "Time of day",
+      "moments": {
+        "accroche": "The hook's",
+        "matin": "Morning",
+        "midi": "Noon",
+        "soir": "Evening",
+        "nuit": "Night"
+      },
+      "commencer": "Start the game",
+      "enCours": "The game is starting…",
+      "attente": "The AI is writing the opening scene; this may take a moment."
+    },
     "monde": {
       "titre": "The world",
       "nom": "Game name",

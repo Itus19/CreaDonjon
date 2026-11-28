@@ -101,6 +101,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   // V3.2-59 : la date du jour du monde, puis la saison que la météo connaît déjà (aucune lecture de plus).
   // V3.2-105 : les réglages de la partie, déjà lus dans la vague ci-dessus, pour le volet « Réglages ».
   const reglagesPartie = parseTableSettings(reglages);
+  // V3.2-93 : une partie solo pas encore ouverte reprend à la scène d'ouverture, jamais sur un écran sans lieu.
+  if (campaign.mode === "solo" && !scene) redirect(`/m/${worldSlug}/joueur/ouverture`);
   const dateLabel = scene ? dateWithSeason(sceneDateLabel(scene.time.day, calendar), scene.weather?.season ?? null) : null;
 
   return (

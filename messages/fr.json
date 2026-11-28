@@ -3742,6 +3742,26 @@
     "ecran": "Chargement de l'écran"
   },
   "partie": {
+    "ouverture": {
+      "titre": "Où commence l'histoire",
+      "intro": "Le moteur fixe le lieu, l'heure et l'accroche de la première scène, puis l'IA la raconte. Laisse « au hasard » pour te laisser surprendre, ou choisis.",
+      "lieu": "Lieu de départ",
+      "lieuNeuf": "Un lieu neuf, que le monde n'a pas encore",
+      "accroche": "Accroche",
+      "accrocheGraine": "Celle de la graine : {titre}",
+      "hasard": "Au hasard",
+      "moment": "Moment de la journée",
+      "moments": {
+        "accroche": "Celui de l'accroche",
+        "matin": "Le matin",
+        "midi": "Midi",
+        "soir": "Le soir",
+        "nuit": "La nuit"
+      },
+      "commencer": "Commencer la partie",
+      "enCours": "La partie commence…",
+      "attente": "L'IA écrit la scène d'ouverture, cela peut prendre un moment."
+    },
     "monde": {
       "titre": "Le monde",
       "nom": "Nom de la partie",
