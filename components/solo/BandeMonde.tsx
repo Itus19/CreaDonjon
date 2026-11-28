@@ -25,6 +25,8 @@ export const ICONES_MONDE: Record<OngletMonde, ReactNode> = {
   // V3.2-27 : une plume sur une ligne (ce qui s'est écrit dans le monde).
   changements: <path d="M4 20h16M7 16l9.5-9.5a2.1 2.1 0 0 1 3 3L10 19H7v-3Z" />,
   notes: <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 5h8M8 12h8M8 16h5" />,
+  // V3.2-105 : trois curseurs (les réglages de la partie).
+  reglages: <path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0M14 4v4M8 10v4M16 16v4" />,
 };
 
 const ORDRE: OngletMonde[] = ["wiki", "quetes", "presents", "regles", "changements"];

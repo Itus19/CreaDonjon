@@ -81,6 +81,13 @@ function ContenuRailJeu({
           actif={voletOuvert && ongletMonde === "notes"}
           onClick={() => basculerVolet("notes")}
         />
+        {/* V3.2-105 : les réglages de la partie, dans le volet ; avant, il fallait passer par l'écran MJ. */}
+        <RailRow
+          icone={<IconeTrait>{ICONES_MONDE.reglages}</IconeTrait>}
+          libelle={t("railJeu.reglages")}
+          actif={voletOuvert && ongletMonde === "reglages"}
+          onClick={() => basculerVolet("reglages")}
+        />
       </div>
 
       {visibles.length > 0 && (

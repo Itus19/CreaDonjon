@@ -99,6 +99,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
     getCampaignTableSettingsRaw(supabase, campaign.id),
   ]);
   // V3.2-59 : la date du jour du monde, puis la saison que la météo connaît déjà (aucune lecture de plus).
+  // V3.2-105 : les réglages de la partie, déjà lus dans la vague ci-dessus, pour le volet « Réglages ».
+  const reglagesPartie = parseTableSettings(reglages);
   const dateLabel = scene ? dateWithSeason(sceneDateLabel(scene.time.day, calendar), scene.weather?.season ?? null) : null;
 
   return (
@@ -115,6 +117,10 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             quests={quests}
             present={scene?.present ?? []}
             sketches={scene?.sketches ?? []}
+            reglages={{
+              valeurs: { recit: reglagesPartie.recit, solo_show_outcome: reglagesPartie.solo_show_outcome, solo_permadeath: reglagesPartie.solo_permadeath, solo_hunger_thirst: reglagesPartie.solo_hunger_thirst },
+              lecture: { graine: reglagesPartie.world_seed, copie: reglagesPartie.source_world_id !== null },
+            }}
           />
         }
         mondeTelephone={
@@ -143,7 +149,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             scene={scene}
             locations={choices.locations}
             candidates={choices.candidates}
-            montrerIssue={parseTableSettings(reglages).solo_show_outcome}
+            montrerIssue={reglagesPartie.solo_show_outcome}
           />
         }
         fiche={<FicheJouableSolo worldSlug={worldSlug} entityId={entityId} campaignId={campaign.id} entityName={data.actor.name} />}
