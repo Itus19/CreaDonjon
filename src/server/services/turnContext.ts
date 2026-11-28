@@ -28,6 +28,7 @@ import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/re
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
 import { filterSegments, genericPlayerViewer, isAdminViewer } from "@/src/core/visibility";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
+import { concealedMarks } from "@/src/core/rules/concealedMarks";
 import { premierParagraphe } from "@/src/core/entities/premierePhrase";
 import { paragraphesDe, secretsEntre } from "@/src/core/ai/secretsMj";
 import { zRoomsBlockData, type Room } from "@/src/core/schemas/blocks/rooms";
@@ -271,20 +272,31 @@ function sketchesAsNpcs(sketches: { id: string; name: string; trait: string; zon
 }
 
 /**
- * Le personnage joué, que la narration tutoie : son nom et ses pronoms.
- * Deux lectures de plus par tour narré (l'entité, son bloc `character`),
- * lancées en parallèle du reste du contexte.
+ * Le personnage joué, que la narration tutoie : son nom, ses pronoms, et
+ * (V3.2-104) son apparence et ses signes dissimulés, écrits par la personne
+ * qui joue dans le bloc Texte de sa fiche. Deux lectures par tour narré
+ * (l'entité ; ses blocs `character` et `text` ensemble), en parallèle du reste.
  */
-async function resolvePlayer(supabase: TypedClient, playerEntityId: string): Promise<TurnContextPlayer | null> {
-  const [entities, characterBlocks] = await Promise.all([
+async function resolvePlayer(supabase: TypedClient, playerEntityId: string, lecteurs: { joueur: Viewer; mj: Viewer }): Promise<TurnContextPlayer | null> {
+  const [entities, blocks] = await Promise.all([
     listEntitiesByIds(supabase, [playerEntityId]),
-    listBlocksByTypeForEntities(supabase, [playerEntityId], "character"),
+    listBlocksByTypesForEntities(supabase, [playerEntityId], ["character", "text"]),
   ]);
   const entity = entities[0];
   if (!entity) return null;
-  const lu = zPronouns.safeParse((characterBlocks[0]?.data as { pronouns?: unknown } | null)?.pronouns);
+  const lu = zPronouns.safeParse((blocks.find((b) => b.block_type === "character")?.data as { pronouns?: unknown } | null)?.pronouns);
   const pronouns = lu.success ? pronounGuidance(lu.data) : null;
-  return { name: entity.name, ...(pronouns ? { pronouns } : {}) };
+  const textBlocks = blocks.filter((b) => b.block_type === "text");
+  // Coupée comme celle d'un PNJ, lue comme le personnage se voit : un signe dissimulé n'y entre pas.
+  const description = firstParagraphByEntity(textBlocks, lecteurs.joueur).get(playerEntityId);
+  // L'IA sait ce que sait le MJ (ADR 0117) : les signes dissimulés partent à part, avec la consigne de discrétion.
+  const marks = filtrerBlocsVisibles(textBlocks, lecteurs.mj)
+    .sort((a, b) => a.display_order - b.display_order)
+    .flatMap((b) => {
+      const parsed = zTextBlockData.safeParse(b.data);
+      return parsed.success ? concealedMarks(parsed.data.segments).map((m) => m.text).filter((t) => t !== "") : [];
+    });
+  return { name: entity.name, ...(pronouns ? { pronouns } : {}), ...(description ? { description } : {}), ...(marks.length > 0 ? { concealedMarks: marks } : {}) };
 }
 
 async function resolveQuests(supabase: TypedClient, worldId: string, viewer: Viewer): Promise<TurnContextQuest[]> {
@@ -498,7 +510,7 @@ export async function buildSoloTurnContext(
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
     resolveQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
-    resolvePlayer(supabase, params.playerEntityId),
+    resolvePlayer(supabase, params.playerEntityId, lecteursDuTour(params.viewer, params.campaignId)),
     resolveMoney(supabase, { playerEntityId: params.playerEntityId, scene }),
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))

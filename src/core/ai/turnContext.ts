@@ -68,6 +68,16 @@ export interface TurnContextPlayer {
   name: string;
   /** Comment l'accorder (« tu es surpris·e »), absent quand rien n'est choisi. */
   pronouns?: string;
+  /**
+   * V3.2-104 — son apparence, écrite par la personne qui joue : le premier
+   * paragraphe lisible de sa description, coupé comme celui d'un PNJ.
+   */
+  description?: string;
+  /**
+   * V3.2-104 — ses signes dissimulés (V3.2-81) : l'IA sait ce que sait le MJ
+   * (ADR 0117), mais aucun PNJ ne les voit tant qu'il ne les a pas découverts.
+   */
+  concealedMarks?: string[];
 }
 
 export interface TurnContextInput {
@@ -207,6 +217,10 @@ export const WEATHER_INSTRUCTION =
 export const SECRETS_INSTRUCTION =
   "Consigne : secrets-du-mj est ce que seul le MJ sait ; le personnage joué l'ignore. Sers-t'en pour que les PNJ et le monde agissent de façon cohérente (motifs, gestes, mensonges, hésitations, ce qui se trouve où). N'en écris jamais le contenu, ni dans la narration, ni dans une réplique, ni dans une world_note, sauf ce que les faits établis de ce tour font découvrir au personnage. Un PNJ peut mentir ou se taire pour le cacher.";
 
+/** V3.2-104 — ce que le personnage joué cache sur lui : l'IA le sait, les PNJ non, sauf ce que secrets-du-mj dit qu'ils en savent. */
+export const PC_CONCEALED_INSTRUCTION =
+  "Consigne : signes-dissimules-du-personnage sont cachés sur le personnage joué (sous un vêtement, un bandage, du maquillage). Aucun PNJ ne les remarque, ne les commente ni n'y réagit, sauf si secrets-du-mj dit qu'il les connaît ou si les faits établis de ce tour les font découvrir. Ne les décris pas comme visibles.";
+
 /** Les PNJ restent ce que leur page dit qu'ils sont : c'est ce qui empêche un client d'offrir de servir. */
 export const NPC_ROLE_INSTRUCTION =
   "Consigne : chaque PNJ agit selon ce que pnjs-presents dit de lui. Seul le personnel du lieu sert, encaisse ou loue une chambre. Un PNJ dont rien n'est dit n'est pas du personnel : n'invente pas son métier.";
@@ -239,7 +253,14 @@ export function buildTurnContext(input: TurnContextInput): string {
     input.weather ? `Météo (calculée par le moteur, ne la change pas) :\n${input.weather}\n\n${WEATHER_INSTRUCTION}` : null,
     input.locationDescription ? fenceUntrustedData("description-du-lieu", input.locationDescription) : null,
     input.player
-      ? fenceUntrustedData("personnage-joue", `${input.player.name}${input.player.pronouns ? ` (pronoms : ${input.player.pronouns})` : ""}`)
+      ? fenceUntrustedData(
+          "personnage-joue",
+          `${input.player.name}${input.player.pronouns ? ` (pronoms : ${input.player.pronouns})` : ""}${input.player.description ? `\nApparence : ${input.player.description}` : ""}`
+        )
+      : null,
+    // V3.2-104 : ses signes dissimulés, à part, et la consigne (une vraie instruction) hors balise.
+    (input.player?.concealedMarks?.length ?? 0) > 0
+      ? `${fenceUntrustedData("signes-dissimules-du-personnage", (input.player?.concealedMarks ?? []).map((m) => `- ${m}`).join("\n"))}\n\n${PC_CONCEALED_INSTRUCTION}`
       : null,
     input.currentRoom
       ? fenceUntrustedData("piece-actuelle", `${input.currentRoom.name}${input.currentRoom.description ? ` — ${input.currentRoom.description}` : ""}`)
