@@ -176,6 +176,8 @@ export interface ImportWorldParams {
   ownerId: string;
   mode: "campaign" | "solo";
   data: WorldExport;
+  /** V3.2-90 : la graine d'une partie solo importée ; absente, elle est tirée au hasard. Ignorée hors solo. */
+  worldSeed?: number;
 }
 
 export interface ImportWorldResult {
@@ -243,7 +245,7 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
     ...(params.partie
       ? { worldSeed: params.partie.worldSeed, sourceWorldId: params.partie.sourceWorldId }
       : params.mode === "solo"
-        ? { worldSeed: drawGameSeed() }
+        ? { worldSeed: params.worldSeed ?? drawGameSeed() }
         : {}),
   });
   if (campaign === "world_already_has_campaign") {
