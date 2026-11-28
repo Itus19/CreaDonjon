@@ -36,6 +36,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 8. **L'écran de jeu** (`09-ecran-de-jeu.md`, ADR 0120) : lot 1 (V3.2-55 à 58) et la date (V3.2-59), les petits correctifs (69 à 71), puis le volet d'une personne (60 à 65) et le combat (66 à 68, 73, 74 ; ADR 0121).
 9. **Le début d'une partie solo** (`11-debut-de-partie.md`) : V3.2-88 (le personnage créé est le personnage joué) et 104 (sa description), puis 89 (un monde par partie, ADR 0126), 90 à 92 (graine, écran de nouvelle partie, carte importée), 93 (parcours et scène d'ouverture), 105 (les réglages en cours de partie), 106 (la faim et la soif).
 10. **Les quêtes et les sorts** (`12-quetes-et-sorts.md`) : V3.2-96 et 97 (les sorts), puis 94 et 95 (les quêtes), puis 98 (les chiffres de fin).
+11. **Les intrigues et la destinée** (`13-intrigues.md`) : V3.2-107 (spec et ADR), puis 108 et 110 (noyau, banque de gabarits), 109 (l'avancement, après V3.2-33), 111 et 112 (habillage, contact avec les quêtes), 113 (les réglages), 114 (le fil rouge), 115 plus tard.
 
 ---
 
@@ -55,6 +56,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
 | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106) |
 | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98) |
+| [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115) |
 
 | Ticket | État | Modèle IA | Titre | Fichier |
 |---|---|---|---|---|
@@ -163,6 +165,15 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-104 | ☐ | sans | Le personnage se décrit à la création, et l'IA le lit | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-105 | ☐ | sans | Les réglages de la partie, depuis l'écran solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-106 | ☐ | sans | La faim et la soif | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
+| V3.2-107 | ☐ | sans | La spec des intrigues et son ADR | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-108 | ☐ | sans | Noyau : le gabarit, le motif et la distribution des rôles | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-109 | ☐ | sans | Noyau : l'avancement chaque semaine, les effets et les indices | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-110 | ☐ | sans | La banque des gabarits de départ | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-111 | ☐ | **avec** | L'habillage d'une intrigue par l'IA | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-112 | ☐ | **avec** | Le contact : une quête née d'une intrigue | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-113 | ☐ | sans | Les réglages « densité d'intrigues » et « destinée » | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-114 | ☐ | **avec** | Le fil rouge des destinées héroïque et élu·e | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-115 | ☐ | sans | Trouver des intrigues dans la chronique (tamisage) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 
 ---
 
