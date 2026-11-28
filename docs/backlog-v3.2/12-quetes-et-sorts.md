@@ -1,0 +1,67 @@
+# Backlog V3.2 — 12. Les quêtes et les sorts en solo
+
+Retour de l'auteur (28 novembre), après l'écran de fin : les quêtes et les sorts n'existent pas encore en solo, et les chiffres de fin de partie les attendent.
+
+## Ce qui existe (vérifié le 28 novembre)
+
+- **Quêtes** : le bloc `quest` (`src/core/schemas/blocks/quest.ts`) a ses états (`not_started`, `in_progress`, `succeeded`, `failed`, `abandoned`), et la colonne Quêtes du solo liste les quêtes actives du wiki (`buildQuestColumn`). Mais rien, dans un tour, ne crée une quête, ne l'accepte ni ne la fait avancer : seul le MJ le fait à la main.
+- **Sorts** : la fiche jouable lance un sort par ses boutons (`characterActions.ts` : jet d'attaque de sort, emplacements, `canCastSpell`, concentration). Le tour solo, lui, ne connaît pas les sorts : « je lance Projectile magique » n'est reconnu ni par `intent.ts` ni par le catalogue du tour.
+
+## Ordre recommandé
+
+V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur, sans IA. Puis V3.2-94 et 95 (les quêtes). V3.2-98 (les chiffres de fin) en dernier, il lit ce que les autres écrivent.
+
+---
+
+### ☐ V3.2-94 — Une quête proposée, acceptée, suivie · `M` · **avec modèle IA** · Modèle conseillé : Opus
+
+- Un PNJ qui confie une tâche dans le récit : l'IA la **propose** comme quête (sortie structurée, `ai_proposals`, règle 9) ; le moteur la valide contre le wiki (le donneur existe, il est présent) et crée la page de quête dans le monde de la partie, état `not_started`.
+- La personne qui joue l'accepte ou la refuse (« j'accepte », ou un bouton sur la carte de la quête dans le fil) ; acceptée, elle passe `in_progress` et entre dans la colonne Quêtes.
+- Une quête déjà écrite dans le wiki par l'auteur se propose de la même façon quand son donneur la confie.
+
+**Critères d'acceptation**
+- [ ] Une quête proposée dont le donneur n'est pas présent est refusée par le moteur.
+- [ ] Accepter, refuser et « Annuler ce tour » sont testés.
+
+### ☐ V3.2-95 — La quête avance avec l'histoire · `M` · **avec modèle IA** · Modèle conseillé : Opus
+
+- Les étapes d'une quête (objectifs du bloc `quest`) se cochent quand le récit les accomplit : l'IA propose « étape accomplie », le moteur vérifie ce qu'il peut vérifier (l'objet est dans l'inventaire, le PNJ est mort, le lieu est atteint) et refuse le reste.
+- Réussite, échec (le donneur est mort, le délai est passé) et abandon passent par le moteur, avec la récompense prévue au bloc (or, objet, XP) remise par le moteur, jamais chiffrée par l'IA (règle 8).
+- Le journal garde chaque changement d'état : la chronique de fin (V3.2-78) les lit.
+
+**Critères d'acceptation**
+- [ ] Tests : une étape « rapporter l'anneau » ne se coche pas sans l'anneau dans l'inventaire.
+- [ ] La récompense arrive une seule fois, même si le tour est rejoué.
+
+### ☐ V3.2-96 — Lancer un sort en solo · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- « Je lance Lumière sur mon bâton », « je soigne Mira avec Soins » : `intent.ts` reconnaît les sorts que le personnage peut lancer (`castableSpells`), par leur nom français, comme les armes aujourd'hui.
+- Le moteur dépense l'emplacement (ou rien pour un sort mineur), demande le niveau d'emplacement s'il y a un choix, fait les jets (attaque de sort, sauvegarde de la cible avec le DD de la fiche, soins) avec le code de la fiche jouable (`characterActions.ts`), et tient la concentration.
+- La narration reçoit le sort, sa cible et l'issue, comme pour une attaque. Un sort que la fiche ne permet pas (plus d'emplacement, pas connu) se refuse avec sa raison, sans tour perdu.
+- Les sorts dont l'effet n'est pas encore jouable par le moteur (V3.1-132, l'avertissement des règles non jouables) se lancent quand même : emplacement dépensé, effet laissé au récit, et l'écran le dit.
+
+**Critères d'acceptation**
+- [ ] Tests du noyau : nom de sort reconnu dans une phrase, sort inconnu ignoré, sort sans emplacement refusé.
+- [ ] Un repos long (V3.2-26) rend les emplacements.
+
+**Sous-tâches Haiku** : libellés.
+
+### ☐ V3.2-97 — Les sorts en combat · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- En combat (ADR 0121), un sort prend l'action, l'action bonus ou la réaction que dit sa fiche ; les PNJ font leur jet de sauvegarde avec leur fiche allégée ; les dégâts et les états s'appliquent comme ceux d'une arme ; une zone touche les présents qu'elle désigne.
+- La concentration tombe sur un jet de Constitution raté quand le personnage est touché.
+- Les sorts lancés par les PNJ sont hors périmètre (ils viennent avec V3.2-73, le tour d'un PNJ).
+
+**Critères d'acceptation**
+- [ ] Tests : Mains brûlantes sur deux gobelins, un réussit sa sauvegarde et prend la moitié des dégâts.
+- [ ] Perdre la concentration met fin à l'effet.
+
+### ☐ V3.2-98 — Les chiffres de fin de partie : sorts, quêtes, repas, nuits · `S` · sans modèle IA · Modèle conseillé : Sonnet
+
+- L'écran de fin (V3.2-78) et l'accueil comptent aussi : sorts lancés (et le préféré), quêtes réussies et échouées, repas pris, nuits passées (repos longs, V3.2-26).
+- Tout se lit dans le journal par `chroniqueDuJournal` (`src/core/rules/chronique.ts`), sans ce qu'une annulation a défait. Un repas compte quand le journal l'a écrit : le geste « je mange » et les repas de la faim et de la soif (V3.2-106), qui s'écrivent même quand la survie est coupée.
+
+**Critères d'acceptation**
+- [ ] Tests de `chroniqueDuJournal` pour chaque nouveau chiffre, annulation comprise.
+
+**Dépend de.** V3.2-94 à 97, et V3.2-106 pour les repas.
