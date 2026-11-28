@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
+import { ORACLE_INSTRUCTION } from "../rules/oracle";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAYER_STATE_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -291,5 +292,39 @@ describe("buildTurnContext — la date du monde (V3.2-59)", () => {
 
   it("garde « jour N » sans date du jour, sans en inventer", () => {
     expect(buildTurnContext(input())).toContain("L'Ancre Rouillée — jour 3, 22h15");
+  });
+});
+
+describe("V3.2-100 — l'état du personnage joué et le tempérament des présents", () => {
+  it("l'état voyage dans la balise du personnage, la consigne hors balise", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", state: "PV 3/12, au bord de l'effondrement ; états : Empoisonné" } }));
+    const section = out.slice(out.indexOf('<donnee source="personnage-joue">'));
+    const dedans = section.slice(0, section.indexOf("</donnee>"));
+    expect(dedans).toContain("État : PV 3/12, au bord de l'effondrement ; états : Empoisonné");
+    expect(dedans).not.toContain(PLAYER_STATE_INSTRUCTION);
+    expect(out).toContain(PLAYER_STATE_INSTRUCTION);
+  });
+
+  it("sans état connu, ni ligne ni consigne", () => {
+    const out = buildTurnContext(input());
+    expect(out).not.toContain("État :");
+    expect(out).not.toContain(PLAYER_STATE_INSTRUCTION);
+  });
+
+  it("le tempérament suit la ligne du PNJ, dans la balise des présents", () => {
+    const out = buildTurnContext(input({ npcs: [{ id: "npc-1", name: "Bram", attitudeLabel: "cordial", zone: "near", temperament: "tempérament : Dureté forte ; parle : sec" }] }));
+    const section = out.slice(out.indexOf('<donnee source="pnjs-presents">'));
+    expect(section.slice(0, section.indexOf("</donnee>"))).toContain("Bram (id: npc-1) — à portée, cordial (tempérament : Dureté forte ; parle : sec)");
+  });
+});
+
+describe("V3.2-101 — l'oracle tranche, le récit suit", () => {
+  it("un fait d'oracle amène sa consigne, hors des faits", () => {
+    const out = buildTurnContext(input({ facts: ["Perrin : y a-t-il une porte de derrière ?", "Oracle du moteur (jugé incertain, d20 : 12) : OUI, MAIS — oui, avec une complication ou un prix."] }));
+    expect(out).toContain(ORACLE_INSTRUCTION);
+  });
+
+  it("sans oracle, pas de consigne", () => {
+    expect(buildTurnContext(input())).not.toContain(ORACLE_INSTRUCTION);
   });
 });

@@ -1,5 +1,6 @@
 import { CHECK_TIERS, zCheckClassification, type CheckTier } from "../rules/checkDifficulty";
 import { fenceUntrustedData } from "./promptSafety";
+import { ORACLE_LIKELIHOODS, type OracleLikelihood } from "../rules/oracle";
 
 /**
  * V3.2-23 (ADR 0113) — demander au modèle si une phrase appelle un jet, et
@@ -45,11 +46,13 @@ export function checkClassifyToolSchema(actions: readonly ClassifiableAction[]):
     properties: {
       kind: {
         type: "string",
-        enum: ["none", "trivial", "check"],
-        description: "none : rien à tester. trivial : faisable sans risque pour ce personnage. check : l'issue est incertaine et compte.",
+        enum: ["none", "trivial", "check", "oracle"],
+        description:
+          "none : rien à tester. trivial : faisable sans risque pour ce personnage. check : l'issue est incertaine et dépend du talent du personnage. oracle : l'issue ne dépend d'aucun talent, seulement de ce que le monde contient et que rien n'a encore établi.",
       },
       action_id: { type: "string", enum: actions.map((a) => a.key), description: "Seulement pour check : le test à faire." },
       tier: { type: "string", enum: [...CHECK_TIERS], description: "Seulement pour check : la difficulté de la tâche." },
+      likelihood: { type: "string", enum: [...ORACLE_LIKELIHOODS], description: "Seulement pour oracle : la réponse « oui » est-elle improbable, incertaine ou probable ici ?" },
     },
     required: ["kind"],
     additionalProperties: false,
@@ -63,7 +66,9 @@ const SYSTEM_PROMPT = [
   "- none : parler, regarder, se déplacer sans obstacle, se reposer, rêver, penser à quelque chose. Décrire ce qu'on fait sans enjeu.",
   "- trivial : la tâche pourrait se tester, mais ce personnage la réussit sans effort (ouvrir une porte non verrouillée, payer, monter un escalier).",
   "- check : l'issue est incertaine et compte (convaincre quelqu'un qui résiste, escalader un mur glissant, chercher un indice caché, mentir).",
+  "- oracle : l'action ne dépend d'aucun talent du personnage, mais son issue dépend de ce que le monde contient et que personne n'a encore établi (y a-t-il une porte de derrière ? le marché est-il ouvert à cette heure ? quelqu'un a-t-il vu passer un cavalier ?). Jamais pour chercher ou fouiller (c'est un check), ni pour ce qu'un PNJ possède, vend ou coûte, ni pour convaincre quelqu'un.",
   "Pour check, choisis le test le plus juste dans la liste, puis un palier : tres_facile, facile, moyen (le plus courant), difficile, tres_difficile, quasi_impossible.",
+  "Pour oracle, donne likelihood : improbable, incertain (le plus courant) ou probable, selon ce qui serait vraisemblable dans ce lieu.",
   "Un mot ne suffit pas : « je me raconte une histoire » n'est pas un test d'Histoire.",
 ].join("\n");
 
@@ -91,13 +96,15 @@ export function buildCheckClassifyMessages(params: {
 export type CheckDetection =
   | { kind: "none" }
   | { kind: "trivial" }
-  | { kind: "check"; action: ClassifiableAction; tier: CheckTier };
+  | { kind: "check"; action: ClassifiableAction; tier: CheckTier }
+  | { kind: "oracle"; likelihood: OracleLikelihood };
 
 /** `null` : réponse illisible, ou test hors de la liste fournie. Le tour retombe alors sur le lexique. */
 export function readCheckClassification(raw: unknown, actions: readonly ClassifiableAction[]): CheckDetection | null {
   const parsed = zCheckClassification.safeParse(raw);
   if (!parsed.success) return null;
   const c = parsed.data;
+  if (c.kind === "oracle") return { kind: "oracle", likelihood: c.likelihood };
   if (c.kind !== "check") return { kind: c.kind };
   const action = actions.find((a) => a.key === c.action_id);
   return action ? { kind: "check", action, tier: c.tier } : null;

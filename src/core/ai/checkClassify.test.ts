@@ -57,6 +57,13 @@ describe("lire la réponse", () => {
     expect(readCheckClassification({ kind: "check", action_id: "persuasion", tier: "moyen", dc: 13 }, actions)).toBeNull();
     expect(readCheckClassification(null, actions)).toBeNull();
   });
+
+  it("V3.2-101 — rend l'oracle avec sa probabilité, jamais un dé ni une réponse du modèle", () => {
+    expect(readCheckClassification({ kind: "oracle", likelihood: "probable" }, actions)).toEqual({ kind: "oracle", likelihood: "probable" });
+    expect(readCheckClassification({ kind: "oracle", likelihood: "certain" }, actions)).toBeNull();
+    expect(readCheckClassification({ kind: "oracle", likelihood: "incertain", answer: "oui" }, actions)).toBeNull();
+    expect(readCheckClassification({ kind: "oracle" }, actions)).toBeNull();
+  });
 });
 
 describe("le corpus d'évaluation (V3.2-23)", () => {

@@ -1,4 +1,5 @@
-import { fenceUntrustedData } from "./promptSafety";
+import { ORACLE_FACT_PREFIX, ORACLE_INSTRUCTION } from "../rules/oracle";
+import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly as fenceUntrustedData } from "./promptSafety";
 
 /**
  * V3-B3 — Le contexte envoyé au modèle pour narrer un tour solo.
@@ -55,6 +56,8 @@ export interface TurnContextNpc {
    * qui propose de servir). Absent d'une page vide ou d'une esquisse.
    */
   description?: string;
+  /** V3.2-100 — « tempérament : Dureté forte ; parle : sec » (`npcTemperamentText`), lu sur son bloc `personality` quand le personnage peut le voir. */
+  temperament?: string;
 }
 
 export interface TurnContextQuest {
@@ -68,6 +71,8 @@ export interface TurnContextPlayer {
   name: string;
   /** Comment l'accorder (« tu es surpris·e »), absent quand rien n'est choisi. */
   pronouns?: string;
+  /** V3.2-100 — « PV 5/12, blessures sérieuses ; états : Empoisonné » (`playerStateText`) : un fait du moteur, que le récit respecte. */
+  state?: string;
 }
 
 export interface TurnContextInput {
@@ -211,12 +216,17 @@ export const SECRETS_INSTRUCTION =
 export const NPC_ROLE_INSTRUCTION =
   "Consigne : chaque PNJ agit selon ce que pnjs-presents dit de lui. Seul le personnel du lieu sert, encaisse ou loue une chambre. Un PNJ dont rien n'est dit n'est pas du personnel : n'invente pas son métier.";
 
+/** V3.2-100 — sans elle, le récit disait le personnage « frais et dispos » à 2 PV. */
+export const PLAYER_STATE_INSTRUCTION =
+  "Consigne : la narration respecte l'état du personnage joué. Blessé, il souffre et peine ; un état (empoisonné, à terre, épuisé…) se voit dans ses gestes. Ne change jamais ses PV ni ses états : seul le moteur le fait, dans les faits établis.";
+
 export function npcLine(npc: TurnContextNpc): string {
   const attitude = npc.attitudeLabel ?? "attitude inconnue";
   const note = npc.note ? `, ${npc.note}` : "";
   const pronoms = npc.pronouns ? `, pronoms : ${npc.pronouns}` : "";
   const qui = npc.description ? ` — ${npc.description}` : "";
-  return `- ${npc.name} (id: ${npc.id}) — ${ZONE_LABELS[npc.zone]}, ${attitude}${note}${pronoms}${qui}`;
+  const temperament = npc.temperament ? ` (${npc.temperament})` : "";
+  return `- ${npc.name} (id: ${npc.id}) — ${ZONE_LABELS[npc.zone]}, ${attitude}${note}${pronoms}${qui}${temperament}`;
 }
 
 export function questLine(quest: TurnContextQuest): string {
@@ -239,8 +249,10 @@ export function buildTurnContext(input: TurnContextInput): string {
     input.weather ? `Météo (calculée par le moteur, ne la change pas) :\n${input.weather}\n\n${WEATHER_INSTRUCTION}` : null,
     input.locationDescription ? fenceUntrustedData("description-du-lieu", input.locationDescription) : null,
     input.player
-      ? fenceUntrustedData("personnage-joue", `${input.player.name}${input.player.pronouns ? ` (pronoms : ${input.player.pronouns})` : ""}`)
+      ? fenceUntrustedData("personnage-joue", `${input.player.name}${input.player.pronouns ? ` (pronoms : ${input.player.pronouns})` : ""}${input.player.state ? `\nÉtat : ${input.player.state}` : ""}`)
       : null,
+    // V3.2-100 : l'état vient du moteur (un état peut être écrit à la main : il reste dans la balise) ; la consigne, hors balise.
+    input.player?.state ? PLAYER_STATE_INSTRUCTION : null,
     input.currentRoom
       ? fenceUntrustedData("piece-actuelle", `${input.currentRoom.name}${input.currentRoom.description ? ` — ${input.currentRoom.description}` : ""}`)
       : null,
@@ -277,6 +289,8 @@ export function buildTurnContext(input: TurnContextInput): string {
       ? `Les actions précédentes du joueur dans cette scène, de la plus ancienne à la plus récente :\n${input.recentPlayerActions.map((a) => `- ${a}`).join("\n")}`
       : null,
     `Faits établis de ce tour :\n${input.facts.length > 0 ? input.facts.map((f) => `- ${f}`).join("\n") : "(aucun)"}`,
+    // V3.2-101 (ADR 0125) : un oracle a tranché ; la consigne une seule fois, hors des faits.
+    input.facts.some((f) => f.startsWith(ORACLE_FACT_PREFIX)) ? ORACLE_INSTRUCTION : null,
     input.changes.length > 0 ? `Changements :\n${input.changes.map((c) => `- ${c}`).join("\n")}` : null,
     `Action du joueur : ${input.playerAction}`,
     // L'id, jamais le nom : un nom est du contenu du monde, il reste dans sa
@@ -289,5 +303,7 @@ export function buildTurnContext(input: TurnContextInput): string {
       : null,
   ];
 
-  return parts.filter((p): p is string => p !== null).join("\n\n");
+  const texte = parts.filter((p): p is string => p !== null);
+  // V3.2-102 : la consigne de la règle 10 une seule fois, en tête, plutôt que dans chaque balise.
+  return [UNTRUSTED_DATA_PREAMBLE, ...texte].join("\n\n");
 }

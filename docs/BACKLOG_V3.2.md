@@ -52,6 +52,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) | La vie du monde : routines, régime, événements, psyché (V3.2-29 à 40, ADR 0115) |
 | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) | La fiche allégée des PNJ, les indices, les jets des PNJ (V3.2-46 à 52, 54, ADR 0118) |
 | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne, date, combat, fin de partie, petits correctifs (V3.2-55 à 78, 99, 103, ADR 0120) |
+| [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
 | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106) |
 | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98) |
 
@@ -155,6 +156,9 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-97 | ☐ | sans | Les sorts en combat | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-98 | ☐ | sans | Les chiffres de fin de partie : sorts, quêtes, repas, nuits | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-99 | ☐ | sans | Le titre « Bretteur » sans record de dégâts | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-100 | ☐ | **avec** | Le récit connaît l'état du personnage et le tempérament des présents | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
+| V3.2-101 | ☐ | **avec** | Un oracle oui/non pour les actions libres incertaines | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
+| V3.2-102 | ☐ | **avec** | Une sortie JSON garantie pour le modèle local | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
 | V3.2-103 | ☐ | sans | Les signes distinctifs, en liste sur la fiche | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-104 | ☐ | sans | Le personnage se décrit à la création, et l'IA le lit | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-105 | ☐ | sans | Les réglages de la partie, depuis l'écran solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
