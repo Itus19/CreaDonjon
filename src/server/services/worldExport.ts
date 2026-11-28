@@ -239,7 +239,12 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
     name: data.world.name,
     rulesetId,
     mode: params.mode,
-    ...(params.partie ? { worldSeed: params.partie.worldSeed, sourceWorldId: params.partie.sourceWorldId } : {}),
+    // V3.2-90 : une partie solo a toujours sa graine ; un import solo (une carte, V3.2-92) la tire au hasard.
+    ...(params.partie
+      ? { worldSeed: params.partie.worldSeed, sourceWorldId: params.partie.sourceWorldId }
+      : params.mode === "solo"
+        ? { worldSeed: drawGameSeed() }
+        : {}),
   });
   if (campaign === "world_already_has_campaign") {
     throw new Error("Le monde importé possède déjà une campagne : incohérence interne.");
