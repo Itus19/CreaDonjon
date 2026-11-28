@@ -174,5 +174,6 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
  */
 export function visibleInFil(events: readonly SessionEventRow[]): SessionEventRow[] {
   const defaits = undoneEventIds(events.map((e) => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} })));
-  return events.filter((e) => !defaits.has(e.id) && !(e.kind === "system" && (e.payload as { undo_turn?: unknown } | null)?.undo_turn !== undefined));
+  // ADR 0124 : l'épilogue vit sur l'écran de fin, pas dans le fil.
+  return events.filter((e) => !defaits.has(e.id) && !(e.kind === "system" && ((e.payload as { undo_turn?: unknown } | null)?.undo_turn !== undefined || (e.payload as { epilogue?: unknown } | null)?.epilogue !== undefined)));
 }

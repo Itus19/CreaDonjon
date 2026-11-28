@@ -129,6 +129,21 @@ export async function listCombatParticipants(supabase: TypedClient, combatId: st
   return data;
 }
 
+/** ADR 0124 — Les lignes d'UNE entité dans plusieurs combats, avec le statut du combat : une requête pour le bilan de fin. */
+export async function listEntityCombatLines(
+  supabase: TypedClient,
+  params: { entityId: string; combatIds: string[] }
+): Promise<{ combatId: string; hpCurrent: number | null; status: string }[]> {
+  if (params.combatIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("combat_participants")
+    .select("combat_id, hp_current, combats(status)")
+    .eq("entity_id", params.entityId)
+    .in("combat_id", params.combatIds);
+  if (error) throw new Error(error.message);
+  return data.map((r) => ({ combatId: r.combat_id, hpCurrent: r.hp_current, status: (r.combats as unknown as { status: string } | null)?.status ?? "unknown" }));
+}
+
 export async function getCombatParticipantById(supabase: TypedClient, id: string): Promise<CombatParticipantRow | null> {
   const { data, error } = await supabase.from("combat_participants").select(PARTICIPANT_COLUMNS).eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);

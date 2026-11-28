@@ -1,7 +1,7 @@
 # 0124 — La fin de partie, et la suite dans le même monde
 
 **Date :** 2026-11-28
-**Statut :** proposée. L'auteur veut toutes les options (« elles me paraissent toutes bien »). Reste à valider l'écran (croquis : https://claude.ai/artifact/YCNzkQgkGVcrVBUurDQXNP). Ticket V3.2-78. Suite de l'ADR 0123, point 3.
+**Statut :** acceptée le 28 novembre 2026 : l'auteur veut toutes les options (« elles me paraissent toutes bien ») et a validé l'écran (croquis : https://claude.ai/artifact/YCNzkQgkGVcrVBUurDQXNP). Ticket V3.2-78. Suite de l'ADR 0123, point 3.
 
 ## Contexte
 

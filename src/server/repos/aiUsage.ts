@@ -22,6 +22,8 @@ export type AiUsagePurpose =
   | "solo_gm_question"
   // V3.2-23 (ADR 0113) : faut-il un jet ? Un appel court avant chaque tour libre.
   | "solo_classify"
+  // ADR 0124 : l'épilogue d'une partie solo, une fois par mort.
+  | "solo_epilogue"
   | "generate_npc"
   | "structure_rule"
   | "embed"

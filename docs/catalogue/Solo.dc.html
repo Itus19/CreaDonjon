@@ -158,6 +158,15 @@ code{font-family:'Geist Mono',ui-monospace,monospace;font-size:0.92em}
 <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-muted"><span>Mouvement : <span class="text-ink">volet : grid-template-columns 0 ↔ 380 px, 320 ms, cubic-bezier(.4,0,.2,1) ; rail : largeur 204 ↔ 64 px, 380 ms (inchangé) ; aucun sous motion-reduce</span></span></div>
 <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-muted"><span>États : <span class="text-ink">volet ouvert sur une entrée · volet ouvert sur une fiche lue (chargement, erreur) · volet fermé (le fil prend la largeur) · rail sans présents (pas de filet)</span></span></div>
 </section>
+<section id="ecran-de-fin" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">Écran de fin de partie</h2>
+<span class="text-xs text-ink-muted">EcranDeFin.tsx · StatsJoueur.tsx (Histogramme, Titres) · ADR 0124 · V3.2-78</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">Quand le personnage est mort, un dialogue plein écran (portail dans <code>body</code>, z-[92], au-dessus du rail) recouvre la partie. À gauche : « Fin de la partie » en danger, « {nom} n'est plus. » en titre (focus à l'ouverture), la cause, puis l'épilogue dans un panneau. À droite : la chronique (trois cases, la frise des moments, 420 px au plus puis défilement) et « Et maintenant ? » : revenir avant le coup fatal (confirmation en ligne), continuer dans ce monde (désactivé, « Bientôt »), quitter. En bas, « Sa vie en chiffres » : l'histogramme et les titres de l'accueil, les pièces, les combats, les découvertes.</p>
+<div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-muted"><span>Mouvement : <span class="text-ink">aucun</span></span></div>
+<div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-muted"><span>États : <span class="text-ink">chargement · erreur · épilogue en cours d'écriture · épilogue absent (raison + Réessayer) · épilogue · confirmation du retour · chronique vide</span></span></div>
+</section>
 <section id="reglage-recit" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
 <div class="flex flex-wrap items-baseline justify-between gap-3">
 <h2 class="font-display text-2xl font-bold text-ink">Réglage « Récit »</h2>

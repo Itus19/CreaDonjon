@@ -10,6 +10,7 @@ import ScenePanel from "@/components/solo/ScenePanel";
 import IntentBar from "@/components/solo/IntentBar";
 import Fil from "@/components/solo/Fil";
 import PastilleJet from "@/components/solo/PastilleJet";
+import EcranDeFin from "@/components/solo/EcranDeFin";
 import { raconterTour } from "@/lib/ui/soloApi";
 import OngletChangements from "@/components/solo/OngletChangements";
 import type { EncashedTurnOutcome, FilItem, IntentBarData, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
@@ -269,6 +270,13 @@ export default function SoloScreen({
   const mort = jauges ? jauges.mort : data.mort;
   const donneesBarre = useMemo(() => (aTerre === data.aTerre && mort === data.mort ? data : { ...data, aTerre, mort }), [data, aTerre, mort]);
 
+  /** ADR 0124 : la mort annulée, la fiche et le fil se relisent, comme après « Annuler ce tour » dans le fil. */
+  const apresRetourDeLaMort = useCallback(() => {
+    rechargerFiche();
+    void reloadCenter();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rechargerFiche]);
+
   /** Après un geste de cette colonne : le fil, les conséquences, ET la fiche (PV, demande) sans attendre son prochain tick. */
   function apresGeste() {
     rechargerFiche();
@@ -397,6 +405,8 @@ export default function SoloScreen({
       <div aria-live="polite" className="sr-only">
         {announce}
       </div>
+      {/* ADR 0124 : mort, la partie laisse place à l'écran de fin ; revenir avant le coup fatal la rend. */}
+      {mort && <EcranDeFin campaignId={campaignId} onRevenu={apresRetourDeLaMort} />}
       {/* Le fil défile dans son propre conteneur au-dessus : la barre ne le
           recouvre jamais, elle n'a donc pas besoin d'un fond (il dessinait une
           bande sombre au-dessus du cadre de saisie). */}
