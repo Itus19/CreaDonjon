@@ -92,3 +92,60 @@ describe("OpenAiCompatibleProvider — gardes d'un fournisseur distant", () => {
     await expect(new OpenAiCompatibleProvider({ baseUrl: "https://x.exemple/v1", model: "m" }).complete(demande)).rejects.toMatchObject({ raison: "refusee" });
   });
 });
+
+/**
+ * V3.2-102 — en local, la réponse d'un appel à outil unique est contrainte
+ * par le schéma JSON de l'outil ; elle revient quand même en appel d'outil.
+ */
+describe("OpenAiCompatibleProvider — sortie contrainte par schéma", () => {
+  const outil = { name: "narrate_turn", description: "d", inputSchema: { type: "object", properties: { narration: { type: "string" } }, required: ["narration"] } };
+  const demande = { messages: [{ role: "user" as const, content: "a" }], tools: [outil], structuredOutput: true, temperature: 0.7, maxOutputTokens: 900 };
+  const corps = (f: ReturnType<typeof vi.fn>, i = 0) => JSON.parse((f.mock.calls[i]![1] as RequestInit).body as string) as Record<string, unknown>;
+  const reponse = (content: string, status = 200) => new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 3, completion_tokens: 2 } }), { status });
+
+  it("local : response_format json_schema, sans outils, et le JSON revient en appel d'outil", async () => {
+    const f = vi.fn(async () => reponse('{"narration":"Il pleut."}'));
+    vi.stubGlobal("fetch", f);
+    const r = await new OpenAiCompatibleProvider({ baseUrl: "http://localhost:1234/v1", model: "m" }).complete(demande);
+    const b = corps(f);
+    expect(b.response_format).toEqual({ type: "json_schema", json_schema: { name: "narrate_turn", strict: true, schema: outil.inputSchema } });
+    expect(b.tools).toBeUndefined();
+    expect(b.temperature).toBe(0.7);
+    expect(b.max_tokens).toBe(900);
+    expect(r.toolCalls).toEqual([{ name: "narrate_turn", input: { narration: "Il pleut." } }]);
+    expect(r.inputTokens).toBe(3);
+  });
+
+  it("un raisonnement laissé dans le contenu et une clôture Markdown sont retirés", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reponse('<think>je réfléchis</think>\n```json\n{"narration":"Oui."}\n```')));
+    const r = await new OpenAiCompatibleProvider({ baseUrl: "http://localhost:1234/v1", model: "m" }).complete(demande);
+    expect(r.toolCalls[0]?.input).toEqual({ narration: "Oui." });
+  });
+
+  it("un contenu illisible : aucun appel d'outil, comme une sortie invalide", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reponse("Il pleut.")));
+    const r = await new OpenAiCompatibleProvider({ baseUrl: "http://localhost:1234/v1", model: "m" }).complete(demande);
+    expect(r.toolCalls).toEqual([]);
+  });
+
+  it("un serveur qui refuse response_format (400) : l'appel reprend en outil", async () => {
+    const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(new Response("response_format non supporté", { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: "", tool_calls: [{ function: { name: "narrate_turn", arguments: '{"narration":"Non."}' } }] } }] }), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await new OpenAiCompatibleProvider({ baseUrl: "http://localhost:1234/v1", model: "m" }).complete(demande);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(corps(f, 1).tools).toBeDefined();
+    expect(corps(f, 1).response_format).toBeUndefined();
+    expect(r.toolCalls[0]?.input).toEqual({ narration: "Non." });
+  });
+
+  it("distant : l'appel d'outil reste, sans response_format", async () => {
+    const f = vi.fn(async () => reponse(""));
+    vi.stubGlobal("fetch", f);
+    await new OpenAiCompatibleProvider({ baseUrl: "https://api.exemple.com/v1", model: "m" }).complete(demande);
+    expect(corps(f).response_format).toBeUndefined();
+    expect(corps(f).tools).toBeDefined();
+  });
+});
