@@ -56,6 +56,8 @@ const BUDGET_COST: Record<IntentChoice["kind"], BudgetKind> = {
   skill_check: "action",
   ability_check: "action",
   saving_throw: "free",
+  // V3.2-96 : un sort prend l'action, hors combat comme en combat ; son temps d'incantation propre vient avec V3.2-97.
+  cast_spell: "action",
   // V3.2-10 : payer ou vendre ne coûte pas d'action — un échange se fait hors combat, en conversation.
   trade: "free",
   free: "free",
@@ -255,7 +257,8 @@ async function applyResolvedTurn(
   if (damage && cleCible) {
     effects.push({ action: "deal_damage", who: cleCible, amount: damage.total });
   }
-  effects.push(...record.effects);
+  // V3.2-96 : les effets du tour qui visent la cible (soins, états d'un sort) suivent la même clé que les dégâts.
+  effects.push(...record.effects.map((e) => ("who" in e && targetId !== null && e.who === targetId && cleCible ? { ...e, who: cleCible } : e)));
 
   if (attack && typeof ac === "number" && targetId) {
     // Les trois faces de l'echange partent, pas seulement la premiere :

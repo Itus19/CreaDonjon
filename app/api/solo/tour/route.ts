@@ -75,6 +75,14 @@ const bodySchema = z.object({
       advantage: advantageField,
       dc: dcField,
     }),
+    // V3.2-96 : un sort ne porte que sa clé et le niveau d'emplacement ; le serveur relit la fiche et refuse ce qu'elle ne permet pas.
+    z.object({
+      kind: z.literal("cast_spell"),
+      actionId: z.string().min(1).max(120),
+      targetId: targetField,
+      advantage: advantageField,
+      slotLevel: z.number().int().min(0).max(9),
+    }),
     // V3.2-10 : un échange ne porte que l'identifiant de l'offre ou de l'objet — jamais un prix, relu par le serveur.
     z.object({
       kind: z.literal("trade"),
@@ -110,11 +118,9 @@ function choiceFromDetection(choice: IntentChoice, detection: CheckDetection): I
 }
 
 /**
- * Les raisons viennent des deux resolveurs reutilises (`characterActions`,
- * `checkRolls`) ; aucune n'est reecrite ici. `not_a_spellcaster` ne peut pas
- * survenir sur ce chemin — aucun sort n'y passe encore — mais elle fait
- * partie de leur type, et lui donner un message honnete coute moins cher
- * que de la faire passer pour autre chose.
+ * Les raisons viennent des resolveurs reutilises (`characterActions`,
+ * `checkRolls`, `soloSpells`) ; aucune n'est reecrite ici. Un refus de sort
+ * arrive avant tout dé : le tour n'est pas perdu, la phrase reste au champ.
  */
 const REASON_STATUS = {
   not_found: 404,
@@ -130,6 +136,12 @@ const REASON_STATUS = {
   no_tab_here: 409,
   tab_full: 409,
   tab_services_only: 400,
+  // V3.2-96 : les refus d'un sort (soloSpells.ts).
+  spell_not_known: 400,
+  slot_too_low: 400,
+  no_slot_available: 409,
+  spell_needs_target: 400,
+  no_save_data: 400,
 } as const;
 const REASON_MESSAGE = {
   not_found: "Fiche de personnage introuvable ou sans ruleset résolvable.",
@@ -144,6 +156,11 @@ const REASON_MESSAGE = {
   no_tab_here: "Rien n'est dû sur l'ardoise de ce lieu.",
   tab_full: "L'ardoise est pleine : règle-la avant d'y ajouter quelque chose.",
   tab_services_only: "Seul ce qui se consomme sur place va sur l'ardoise.",
+  spell_not_known: "Ta fiche ne permet pas de lancer ce sort.",
+  slot_too_low: "Ce sort demande un emplacement d'un niveau plus élevé.",
+  no_slot_available: "Plus aucun emplacement de ce niveau : un repos long les rend.",
+  spell_needs_target: "Sur qui ? Choisis la cible du sort parmi les présents.",
+  no_save_data: "Ce sort ne dit pas quelle sauvegarde il demande : il ne se joue pas encore.",
 } as const;
 
 export async function POST(request: NextRequest) {
@@ -222,7 +239,8 @@ export async function POST(request: NextRequest) {
   // L'action libre garde son chemin d'avant ce ticket — rien a differer
   // quand aucun jet n'est en jeu.
   // V3.2-10 : un échange non plus — il se règle tout de suite, sans dé.
-  if (choice.kind !== "free" && choice.kind !== "trade" && campaignId) {
+  // V3.2-96 : un sort non plus — le serveur lance tout, comme les boutons de la fiche.
+  if (choice.kind !== "free" && choice.kind !== "trade" && choice.kind !== "cast_spell" && campaignId) {
     const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice });
     if ("error" in outcome) {
       return NextResponse.json({ error: REASON_MESSAGE[outcome.error] }, { status: REASON_STATUS[outcome.error] });
