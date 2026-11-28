@@ -38,6 +38,14 @@ type TypedClient = SupabaseClient<Database>;
 const TOOL_NAME = "narrate_turn";
 
 /**
+ * V3.2-102 — assez de variété pour un récit, pas assez pour qu'un petit
+ * modèle perde le fil. Le plafond de jetons est un garde-fou, pas une
+ * longueur visée : un modèle de raisonnement compte aussi ses pensées dedans.
+ */
+const NARRATION_TEMPERATURE = 0.7;
+const NARRATION_MAX_TOKENS = 2048;
+
+/**
  * V3-B4 — Au-dessus de ce seuil (Jaccard sur les mots, 0-1), une narration
  * est jugée trop proche d'une des dernières et vaut un second essai.
  * Choisi à l'œil plutôt que mesuré sur un corpus (« mesure simple » ne
@@ -67,6 +75,8 @@ export interface SoloNarrationParams {
   hints: string[];
   /** V3.2-52 — faux pour « raconter autrement » : un tour déjà joué ne relance jamais le dé d'un PNJ. */
   npcCheckAllowed?: boolean;
+  /** V3.2-100 — les PV max du personnage quand le tour vient de les calculer ; sans eux, le contexte dit les PV seuls. */
+  playerHpMax?: number | null;
 }
 
 export interface SoloNarrationOutcome {
@@ -133,6 +143,10 @@ async function attemptNarration(
         { role: "user", content: context },
       ],
       tools: [{ name: TOOL_NAME, description: "Raconte ce tour de jeu solo", inputSchema: soloNarrationToolSchema(npcIds, knownEntityIds, moveTargetIds) }],
+      // V3.2-102 : en local, la réponse est contrainte par le schéma de l'outil ; un plafond contre une sortie qui s'emballe.
+      structuredOutput: true,
+      temperature: NARRATION_TEMPERATURE,
+      maxOutputTokens: NARRATION_MAX_TOKENS,
     }
   );
 
@@ -238,6 +252,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
       facts: params.facts,
       changes: params.changes,
       hints: params.hints,
+      playerHpMax: params.playerHpMax ?? null,
     }),
     getCampaignTableSettingsRaw(supabase, params.campaignId),
   ]);
@@ -275,6 +290,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         facts: params.facts,
         changes: params.changes,
         hints: params.hints,
+        playerHpMax: params.playerHpMax ?? null,
       });
       const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId);
       if (second.ok) {

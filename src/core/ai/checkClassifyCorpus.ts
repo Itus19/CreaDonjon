@@ -13,7 +13,7 @@
 export interface CorpusEntry {
   text: string;
   presents?: string[];
-  expected: "none" | "trivial" | "check";
+  expected: "none" | "trivial" | "check" | "oracle";
   skills?: string[];
 }
 
@@ -67,6 +67,11 @@ export const CHECK_CLASSIFY_CORPUS: CorpusEntry[] = [
   { text: "je retiens mon souffle sous l'eau le plus longtemps possible", expected: "check", skills: ["test_con", "athletics"] },
   { text: "je convaincs le capitaine de nous laisser passer la nuit au fort", presents: ["le capitaine"], expected: "check", skills: ["persuasion"] },
   { text: "je cherche le symbole du dieu sur l'autel et ce qu'il signifie", expected: "check", skills: ["religion"] },
+  // V3.2-101 : aucun talent en jeu, un monde que rien ne fixe encore — l'oracle.
+  { text: "y a-t-il une porte de derrière à cette auberge ?", expected: "oracle" },
+  { text: "est-ce que le marché est encore ouvert à cette heure ?", expected: "oracle" },
+  { text: "je demande au tavernier si quelqu'un a vu passer un cavalier en noir", presents: ["le tavernier"], expected: "oracle" },
+  { text: "est-ce qu'il pleut encore dehors ?", expected: "none" },
   // Le piège du 25 novembre : un nom de compétence sans demande de jet.
   { text: "je raconte l'histoire de ma famille à Mabelle", presents: ["Mabelle"], expected: "none" },
   { text: "je parle de la nature de ce pays avec le guide", presents: ["le guide"], expected: "none" },

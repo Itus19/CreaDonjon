@@ -1,7 +1,7 @@
 import "server-only";
 import { classerReponseFournisseur, extraireMessageFournisseur } from "@/src/core/ai/providerError";
 import { estAdresseLocale } from "@/src/core/ai/providerUrl";
-import { AiProviderError, type AiCapabilities, type AiProvider, type AiToolCall, type CompletionRequest, type CompletionResult } from "../provider";
+import { AiProviderError, type AiCapabilities, type AiProvider, type AiToolCall, type AiToolDefinition, type CompletionRequest, type CompletionResult } from "../provider";
 
 /**
  * Délai d'un appel (ADR 0103 : « délai court »). Assez pour un gros modèle
@@ -46,6 +46,29 @@ function parseToolArguments(raw: string): unknown {
     // Arguments illisibles : `{}` est refuse ensuite par le schema Zod de l'outil.
     console.error("Arguments d'outil illisibles dans la réponse du modèle", erreur);
     return {};
+  }
+}
+
+/**
+ * V3.2-102 — le JSON d'une sortie contrainte. Un modèle de raisonnement peut
+ * laisser son `<think>…</think>` dans le contenu, et certains serveurs
+ * entourent le JSON d'une clôture Markdown : on les retire avant de lire.
+ * `null` si ce n'est toujours pas un objet JSON.
+ */
+export function parseStructuredContent(contenu: string): Record<string, unknown> | null {
+  const nettoye = contenu
+    .replace(/<think>[\s\S]*?<\/think>/g, "")
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "")
+    .trim();
+  if (nettoye === "") return null;
+  try {
+    const lu: unknown = JSON.parse(nettoye);
+    return typeof lu === "object" && lu !== null && !Array.isArray(lu) ? (lu as Record<string, unknown>) : null;
+  } catch {
+    // catch-attendu : un contenu qui n'est pas du JSON est une sortie invalide, rendue comme telle (aucun appel d'outil).
+    return null;
   }
 }
 
@@ -116,6 +139,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
         classerReponseFournisseur(res.status, text),
         `Fournisseur IA (${this.model}) : ${res.status} ${text.slice(0, 300)}`,
         extraireMessageFournisseur(res.status, text),
+        res.status,
       );
     }
     const longueur = Number(res.headers.get("content-length") ?? "0");
@@ -131,11 +155,52 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   async complete(request: CompletionRequest): Promise<CompletionResult> {
+    const outil = request.structuredOutput && request.tools?.length === 1 ? request.tools[0] : null;
+    // V3.2-102 — en local (LM Studio, Ollama), la réponse est contrainte par
+    // le schéma de l'outil : le modèle ne peut plus écrire autre chose qu'un
+    // JSON valide. Un fournisseur distant garde l'appel d'outil, qu'il tient
+    // bien, et dont le mode strict d'OpenAI refuserait nos champs facultatifs.
+    if (outil && this.isLocal) {
+      try {
+        return await this.completeStructured(request, outil);
+      } catch (erreur) {
+        // Un serveur trop ancien refuse `response_format` : on reprend en appel d'outil, comme avant ce ticket.
+        if (!(erreur instanceof AiProviderError) || (erreur.status !== 400 && erreur.status !== 422)) throw erreur;
+        console.error(`Fournisseur IA (${this.model}) : sortie contrainte refusée, reprise en appel d'outil`, erreur.message);
+      }
+    }
+    return this.completeWithTools(request);
+  }
+
+  private baseBody(request: CompletionRequest): Record<string, unknown> {
     const body: Record<string, unknown> = {
       model: this.model,
       messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
     };
     if (request.maxOutputTokens !== undefined) body.max_tokens = request.maxOutputTokens;
+    if (request.temperature !== undefined) body.temperature = request.temperature;
+    return body;
+  }
+
+  /** La réponse contrainte par le schéma de l'outil (`response_format: json_schema`), rendue comme un appel de cet outil. */
+  private async completeStructured(request: CompletionRequest, outil: AiToolDefinition): Promise<CompletionResult> {
+    const body = this.baseBody(request);
+    body.response_format = { type: "json_schema", json_schema: { name: outil.name, strict: true, schema: outil.inputSchema } };
+    const data = (await this.post("/chat/completions", body)) as OpenAiChatCompletionResponse;
+    const contenu = data.choices?.[0]?.message?.content ?? "";
+    const input = parseStructuredContent(contenu);
+    return {
+      text: input === null ? contenu : "",
+      // Un contenu illisible : aucun appel, et l'appelant le traite comme une sortie invalide (même chemin qu'avant).
+      toolCalls: input === null ? [] : [{ name: outil.name, input }],
+      inputTokens: data.usage?.prompt_tokens ?? 0,
+      outputTokens: data.usage?.completion_tokens ?? 0,
+      cachedTokens: 0,
+    };
+  }
+
+  private async completeWithTools(request: CompletionRequest): Promise<CompletionResult> {
+    const body = this.baseBody(request);
     if (request.tools && request.tools.length > 0) {
       body.tools = request.tools.map((t) => ({
         type: "function",
