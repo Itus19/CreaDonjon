@@ -16,6 +16,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { SceneState } from "@/src/core/rules/scene";
 import { archetypeCalcule } from "@/src/core/rules/sceneLife";
 import { deriveSeed } from "@/src/core/worldgen/seed";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 
@@ -140,11 +141,13 @@ export async function ensureNpcSheetsForPresents(
     if (parsed.success) gearById.set(b.entity_id, parsed.data);
   }
 
+  // V3.2-90 : la graine du monde de la partie, lue seulement s'il manque une fiche.
+  const gameSeed = missing.length > 0 ? await readGameSeed(supabase, params.campaignId) : 0;
   const given: string[] = [];
   for (const m of missing) {
     const seed = scene.life?.workers.find((w) => w.entityId === m.id)?.seed;
     const archetype = seed !== undefined ? (archetypeCalcule(scene, seed) ?? undefined) : undefined;
-    const who = { entityId: m.id, ...(archetype !== undefined ? { archetype } : {}), seed: seed ?? deriveSeed(0, m.id), callerId: params.callerId };
+    const who = { entityId: m.id, ...(archetype !== undefined ? { archetype } : {}), seed: seed ?? deriveSeed(gameSeed, m.id), callerId: params.callerId };
     let ok = true;
     if (m.sheet) {
       const outcome = await giveNpcSheet(supabase, { worldId: params.worldId, ...who });

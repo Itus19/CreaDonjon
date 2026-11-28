@@ -591,7 +591,7 @@ export async function buildSoloTurnContext(
     scene ? resolveMoveTargets(supabase, params.worldId, scene.locationId, params.viewer) : Promise.resolve([]),
     resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }),
     // ME-5 : de quoi calculer la météo de la scène (calendrier, climat, pièces).
-    scene ? loadWeatherContext(supabase, { worldId: params.worldId, locationId: scene.locationId }) : Promise.resolve(null),
+    scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId }) : Promise.resolve(null),
   ]);
   const recentNarrations = history.narrations;
   const locationDescription = locationPage.description;

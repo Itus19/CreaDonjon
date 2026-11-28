@@ -21,6 +21,8 @@ let promoted: { ok: true; entity: { id: string; slug: string } } | { ok: false; 
 const promoteCalls: { name: string; entityKind: string; blocks: { label: string; text: string }[] }[] = [];
 const proposalsInserted: { kind: string; targetEntityId: string | null; status: string; autoApplied: boolean; sessionEventId: string | null }[] = [];
 
+// V3.2-90 : une partie sans graine du monde, les tirages d'avant.
+vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 0 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => scene,
   putSceneState: async (_s: unknown, params: { state: SceneState }) => {
