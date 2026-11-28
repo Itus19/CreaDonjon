@@ -21,6 +21,7 @@ import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
 import type { SceneState } from "@/src/core/rules/scene";
+import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
 import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18n/fr";
 import { listBlocksForEntity } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -608,9 +609,13 @@ export async function buildSoloTurnContext(
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs }) : [];
 
+  // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
+  const survie = scene?.survival?.[params.playerEntityId];
+  const joueur = player && survie && scene ? { ...player, state: [player.state, phraseSurvie(jaugesDeSurvie(survie, scene.time.hour))].filter(Boolean).join(" ; ") } : player;
+
   const input: TurnContextInput = {
     locationName: locationEntity?.name ?? "Hors scène",
-    player,
+    player: joueur,
     addressedNpcId,
     time: scene?.time ?? { day: 1, hour: 8, minute: 0 },
     lighting: scene?.lighting ?? "bright",

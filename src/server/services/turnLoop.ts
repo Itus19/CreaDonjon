@@ -6,6 +6,9 @@ import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState }
 import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
 import { decideLongRest, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
 import { takeLongRest } from "@/src/server/services/characterActions";
+import { finirLesJournees, reposRetireEpuisement, type SurvieEtat } from "@/src/core/rules/survival";
+import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
+import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
 import { eventsForAttack } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
@@ -73,6 +76,14 @@ const BUDGET_COST: Record<IntentChoice["kind"], BudgetKind> = {
  */
 function minutesForTurn(scene: SceneState): number {
   return scene.activeCombatId ? 0 : 1;
+}
+
+/** V3.2-106 — la rubrique d'un plat ou d'une boisson payés à la carte ce tour (`turnIntent`, payload `trade`), ou `null`. */
+function rubriqueAchetee(trade: unknown): PriceListGroup | null {
+  if (typeof trade !== "object" || trade === null) return null;
+  const t = trade as { direction?: unknown; status?: unknown; group?: unknown };
+  if (t.direction !== "buy" || t.status === "short") return null;
+  return PRICE_LIST_GROUPS.find((g) => g === t.group) ?? null;
 }
 
 export async function playTurn(
@@ -297,6 +308,9 @@ async function applyResolvedTurn(
 
   let elapsedChange: string | null = null;
   let sommeil: ReturnType<typeof decideLongRest> = null;
+  // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
+  let repas: ReturnType<typeof repasEcrit> = null;
+  let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
   // 6. La scene avance — l'heure, les zones que les effets ont changees,
   //    et les evenements recents. Ecrite en dernier : si tout ce qui
   //    precede a tenu, elle est le resume de ce tour.
@@ -321,7 +335,39 @@ async function applyResolvedTurn(
         dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null,
       });
       const minutes = sommeil ? sommeil.minutes : (minutesEcrites ?? minutesForTurn(scene));
+      // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
+      const achat = rubriqueAchetee(record.detail.trade);
+      const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
+      if (await survieActive(supabase, params.campaignId)) {
+        const avant = await repasDuTour(supabase, {
+          etat: scene.survival?.[params.entityId],
+          jour: scene.time.day,
+          texte: params.text,
+          achat,
+          dort: sommeil?.repos === "applique",
+          entityId: params.entityId,
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+          jetCon,
+        });
+        repas = avant.repas;
+        survie = avant;
+      } else {
+        repas = repasEcrit(params.text, achat);
+        // Coupée, la survie ne garde rien : rallumée plus tard, elle repart du jour même, sans rattraper les jours éteints.
+        if (scene.survival?.[params.entityId]) {
+          const autres = { ...scene.survival };
+          delete autres[params.entityId];
+          scene = { ...scene, survival: autres };
+        }
+      }
       scene = advanceSceneTime(scene, minutes);
+      if (survie) {
+        // Puis chaque minuit que le tour a passé : les règles du SRD, la sauvegarde lancée ici.
+        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon);
+        survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
+        scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
+      }
       if ((explicite || sommeil) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
       if (sommeil?.repos === "applique") scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
     }
@@ -337,17 +383,31 @@ async function applyResolvedTurn(
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
   }
 
+  // V3.2-106 : l'Épuisement des journées passées, avant le repos qui en retire un.
+  if (repas || survie) await ecrireSurvie(supabase, { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, repas, bilan: survie });
+
   // Le repos lui-même : exactement celui du bouton de la fiche, sans avancer
   // l'horloge une seconde fois (elle vient d'avancer ci-dessus).
   let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos) : null;
   if (sommeil?.repos === "applique") {
-    const repos = await takeLongRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, actorUserId: params.callerId, locale: params.locale, advanceClock: false });
+    const retireEpuisement = survie ? reposRetireEpuisement(survie.etat) : true;
+    const repos = await takeLongRest(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      actorUserId: params.callerId,
+      locale: params.locale,
+      advanceClock: false,
+      retireEpuisement,
+    });
     if ("error" in repos) {
       console.error("Repos long du récit non appliqué", repos.error);
       reposChange = "Le repos long n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos long ».";
     }
   }
-  const extra = [elapsedChange, reposChange].filter((c): c is string => c !== null);
+  if (sommeil?.repos === "applique" && survie && !reposRetireEpuisement(survie.etat)) {
+    reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
+  }
+  const extra = [elapsedChange, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },

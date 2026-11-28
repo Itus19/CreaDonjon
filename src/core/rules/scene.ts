@@ -5,6 +5,7 @@ import { computeSortKey, dateFromSortKey } from "../calendar/sortKey";
 import type { CalendarConfig, GameDate } from "../calendar/types";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
+import { zSurvieEtat, type SurvieEtat } from "./survival";
 
 /**
  * V3-A4 — L'etat de scene (specs/moteur-de-jeu.md §6).
@@ -145,6 +146,13 @@ export interface SceneState {
    * changer `__v`.
    */
   combatMinds?: SceneCombatMinds;
+  /**
+   * V3.2-106 — la faim et la soif de chaque personnage, par entité
+   * (`survival.ts`) : ce qu'il a mangé et bu depuis minuit, et l'état de la
+   * règle. Dans la scène pour qu'« Annuler ce tour » le restaure avec
+   * l'heure. Absente : la survie est coupée, ou n'a pas encore commencé.
+   */
+  survival?: Record<string, SurvieEtat>;
 }
 
 export interface SceneCombatMinds {
@@ -244,6 +252,7 @@ export const zSceneState = z.object({
       ),
     })
     .optional(),
+  survival: z.record(z.string(), zSurvieEtat).optional(),
 });
 
 export function emptyScene(locationId: string, time: GameTime = { day: 1, hour: 8, minute: 0 }): SceneState {

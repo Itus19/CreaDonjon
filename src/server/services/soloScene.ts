@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { jaugesDeSurvie } from "@/src/core/rules/survival";
 import type { Database } from "@/src/types/database";
 import { dropRoomsOutsideLocation, dropSketchesOutsideLocation, emptyScene, enterScene, leaveScene, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
@@ -97,6 +98,8 @@ export async function loadSceneView(
   const meteo = weatherForScene(weatherCtx, scene.time, pieceCourante(scene));
 
   const location = byId.get(scene.locationId);
+  // V3.2-106 : la scène ne garde la faim et la soif que quand la survie est allumée.
+  const survie = params.perceivedBy ? scene.survival?.[params.perceivedBy] : undefined;
   const nearestCityEntity = nearestCityId ? byId.get(nearestCityId) : undefined;
   const nearestCity =
     nearestCityEntity && nearestCityEntity.entity_kind === "location"
@@ -113,6 +116,7 @@ export async function loadSceneView(
     lighting: scene.lighting,
     weather: { ...meteo.weather, exposure: meteo.exposure },
     inCombat: scene.activeCombatId !== null,
+    survival: survie ? jaugesDeSurvie(survie, scene.time.hour) : null,
     present: ici.map((p) => ({
       entityId: p.entityId,
       name: byId.get(p.entityId)?.name ?? p.entityId,

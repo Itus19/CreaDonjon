@@ -152,7 +152,16 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             montrerIssue={reglagesPartie.solo_show_outcome}
           />
         }
-        fiche={<FicheJouableSolo worldSlug={worldSlug} entityId={entityId} campaignId={campaign.id} entityName={data.actor.name} />}
+        fiche={
+          <FicheJouableSolo
+            worldSlug={worldSlug}
+            entityId={entityId}
+            campaignId={campaign.id}
+            entityName={data.actor.name}
+            // V3.2-106 : coupée, la survie ne s'affiche pas ; allumée sans rien compté encore, la journée commence nourrie.
+            survie={reglagesPartie.solo_hunger_thirst ? (scene?.survival ?? { faim: "apaisee", soif: "etanchee" }) : null}
+          />
+        }
       />
     </div>
   );

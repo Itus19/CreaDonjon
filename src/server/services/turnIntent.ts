@@ -561,6 +561,8 @@ async function executeTrade(
   let trade: Trade | null = null;
   let label: string;
   let priceCp: number | null = null;
+  /** V3.2-106 : la rubrique de l'offre achetée, que la faim et la soif lisent dans le journal du tour. */
+  let group: string | null = null;
   /** La scène à écrire si l'échange tient : l'ardoise allongée (crédit) ou soldée (règlement). */
   let sceneAfter: SceneState | null = null;
   if (choice.direction === "settle") {
@@ -575,6 +577,7 @@ async function executeTrade(
     if (!offer) return { error: "offer_not_found" };
     label = quoted(offer.label);
     priceCp = offer.priceCp;
+    group = offer.group ?? null;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
       if (offer.ruleKey) return { error: "tab_services_only" };
@@ -649,6 +652,7 @@ async function executeTrade(
       price_cp: priceCp,
       target_label: creditor,
       status,
+      ...(group ? { group } : {}),
       ...(missing.length > 0 ? { missing } : {}),
     },
   };

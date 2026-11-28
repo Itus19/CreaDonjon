@@ -2,7 +2,7 @@ import { firstMatch, type IntentTarget } from "./intent";
 import { COIN_VALUE_CP } from "./currency";
 import type { Trade, TradeReceiveLine } from "./trade";
 import { priceCp } from "./priceList";
-import type { PriceListOffer } from "../schemas/blocks/priceList";
+import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
 
 /**
  * V3.2-10 (ADR 0110) — lire un achat, une vente ou un don dans « Que fais-tu ? ».
@@ -38,6 +38,8 @@ export interface TradeOfferEntry {
   priceCp: number;
   /** Une offre qui renvoie à une fiche de règle entre dans le sac ; sinon c'est un service, consommé sur place. */
   ruleKey: string | null;
+  /** V3.2-106 : la rubrique de la carte — un plat nourrit, une boisson abreuve (`survival.ts`). Absente : offre saisie sans carte. */
+  group?: PriceListGroup;
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -147,6 +149,7 @@ export function tradeOffersFromPriceList(offers: readonly PriceListOffer[], lodg
     terms: offer.group === "lodging" ? [offer.label, ...lodgingTerms] : [offer.label],
     priceCp: priceCp(offer.price),
     ruleKey: offer.rule_key ?? null,
+    group: offer.group,
   }));
 }
 

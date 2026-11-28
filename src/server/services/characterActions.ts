@@ -934,7 +934,8 @@ export async function takeShortRest(
 export async function takeLongRest(
   supabase: TypedClient,
   /** `advanceClock: false` : le tour solo a déjà fait passer la nuit (`turnLoop.ts`, sommeil dans le récit). */
-  params: { entityId: string; campaignId: string | null; actorUserId: string; locale: Locale; advanceClock?: boolean }
+  /** `retireEpuisement: false` : la soif n'est pas compensée (V3.2-106, `survival.ts`), le repos garde l'Épuisement. */
+  params: { entityId: string; campaignId: string | null; actorUserId: string; locale: Locale; advanceClock?: boolean; retireEpuisement?: boolean }
 ): Promise<{ ok: true } | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
@@ -976,7 +977,7 @@ export async function takeLongRest(
   const basePatch: RuntimeStatePatch = {
     ...healedByRest(state, ctx.sheet.hitPoints.max, ctx.sheet.hitPoints.max),
     hit_dice: nextHitDice,
-    exhaustion: Math.max(0, state.exhaustion - 1),
+    exhaustion: params.retireEpuisement === false ? state.exhaustion : Math.max(0, state.exhaustion - 1),
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),

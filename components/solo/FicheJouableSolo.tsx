@@ -32,6 +32,7 @@ import { jaugesBande } from "@/lib/ui/solo";
 import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
+import { MOTS_FAIM, MOTS_SOIF, type JaugeFaim, type JaugeSoif } from "@/src/core/rules/survival";
 
 /**
  * V3-D5 — La colonne droite de l'écran solo : la fiche jouable, au format
@@ -94,6 +95,7 @@ export default function FicheJouableSolo({
   campaignId,
   entityName,
   sonder = true,
+  survie = null,
 }: {
   worldSlug: string;
   entityId: string;
@@ -106,6 +108,8 @@ export default function FicheJouableSolo({
    * fois, sans sonder (QUOTAS Q2). Le solo garde son sondage.
    */
   sonder?: boolean;
+  /** V3.2-106 — la faim et la soif en mots ; `null` : la survie est coupée, rien ne s'affiche. */
+  survie?: { faim: JaugeFaim; soif: JaugeSoif } | null;
 }) {
   const [blocks, setBlocks] = useState<BlockItem[] | "loading" | "error">("loading");
   const [remote, setRemote] = useState<SheetApiResponse | null>(null);
@@ -464,6 +468,8 @@ export default function FicheJouableSolo({
         inspiration={inspiration}
       />
 
+      {survie && <JaugesSurvie faim={survie.faim} soif={survie.soif} />}
+
       {sansDescription && (
         <Link href={`/m/${worldSlug}/joueur/fiche`} className="w-fit rounded-full border border-edge px-2.5 py-1 text-xs text-ink-muted transition-colors hover:bg-panel-raised hover:text-ink">
           Décris ton personnage : l&apos;IA ne connaît pas encore son apparence.
@@ -585,6 +591,25 @@ export default function FicheJouableSolo({
           )}
         </TabPanel>
       </div>
+    </div>
+  );
+}
+
+/**
+ * V3.2-106 — Les deux jauges de la survie, en mots plutôt qu'en chiffres :
+ * les adjectifs s'accordent à la faim et à la soif, jamais à la personne.
+ * « Pressante » prend le ton d'alerte, comme l'épuisement qu'elle annonce.
+ */
+function JaugesSurvie({ faim, soif }: { faim: JaugeFaim; soif: JaugeSoif }) {
+  const pastille = (libelle: string, mot: string, alerte: boolean) => (
+    <span className={`rounded-full border px-2 py-0.5 ${alerte ? "border-danger text-danger" : "border-edge text-ink-muted"}`}>
+      {libelle} <span className={alerte ? "" : "text-ink"}>{mot}</span>
+    </span>
+  );
+  return (
+    <div className="flex flex-wrap gap-1.5 text-xs" aria-label="Faim et soif">
+      {pastille("Faim", MOTS_FAIM[faim], faim === "pressante")}
+      {pastille("Soif", MOTS_SOIF[soif], soif === "pressante")}
     </div>
   );
 }
