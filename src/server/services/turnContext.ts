@@ -41,6 +41,10 @@ import { getCurrentAttitude } from "@/src/server/services/psyche";
 import { listActiveQuestsForWorld } from "@/src/server/services/quests";
 import { NPC_CHECK_SOURCE } from "@/src/server/services/npcChecks";
 import { knowledgeSecrets } from "@/src/server/services/npcKnowledge";
+import { getRuntimeState } from "@/src/server/repos/runtimeState";
+import { zRuntimeState } from "@/src/core/schemas/runtimeState";
+import { npcTemperamentText, playerStateText } from "@/src/core/ai/sceneCharacters";
+import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 
 /** V3-B4 — « les *n* dernières narrations » : même n que `RECENT_EVENTS_KEPT` (`src/core/rules/scene.ts`), pas de raison d'en choisir un autre. */
 export const RECENT_NARRATIONS_KEPT = 5;
@@ -146,6 +150,35 @@ function secretsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForE
   return out;
 }
 
+/**
+ * V3.2-100 — le tempérament de chaque présent (`npcTemperamentText`). Un bloc
+ * `personality` que le personnage peut lire va dans la ligne du PNJ ; un bloc
+ * que seul le MJ lit va dans ses secrets (ADR 0117) : l'IA le joue sans le dire.
+ */
+function temperamentsByEntity(
+  blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>,
+  lecteurs: { joueur: Viewer; mj: Viewer }
+): { connu: Map<string, string>; secret: Map<string, string> } {
+  const lire = (viewer: Viewer) => {
+    const out = new Map<string, string>();
+    for (const bloc of filtrerBlocsVisibles(blocks, viewer)) {
+      if (out.has(bloc.entity_id)) continue;
+      const parsed = zPersonalityBlockData.safeParse(bloc.data);
+      if (!parsed.success) {
+        console.error("Bloc de personnalité illisible, omis du contexte", bloc.entity_id, parsed.error.issues);
+        continue;
+      }
+      const texte = npcTemperamentText(parsed.data);
+      if (texte) out.set(bloc.entity_id, texte);
+    }
+    return out;
+  };
+  const connu = lire(lecteurs.joueur);
+  if (lecteurs.joueur === lecteurs.mj) return { connu, secret: new Map() };
+  const secret = new Map([...lire(lecteurs.mj)].filter(([id]) => !connu.has(id)));
+  return { connu, secret };
+}
+
 /** V3.2-45 — le vrai nom d'un PNJ que le personnage ne connaît que par son libellé, en secret du MJ (ADR 0117). */
 function vraiNomSecret(trueName: string): string {
   return `Son vrai nom est ${trueName}. Le personnage ne le connaît pas : ne l'écris pas, sauf si ce PNJ se présente ou qu'on le lui apprend.`;
@@ -170,15 +203,18 @@ async function resolvePresentNpcs(
       others.map((p) => p.entityId),
       "character"
     ),
+    // V3.2-100 : et leur bloc `personality`, dans la même lecture.
     listBlocksByTypesForEntities(
       supabase,
       others.map((p) => p.entityId),
-      ["text"]
+      ["text", "personality"]
     ),
     lecteurs.joueur !== lecteurs.mj ? listTrueNamesForEntities(supabase, others.map((p) => p.entityId)) : Promise.resolve([]),
   ]);
-  const descriptionById = firstParagraphByEntity(textBlocks, lecteurs.joueur);
-  const secretById = secretsByEntity(textBlocks, lecteurs);
+  const textes = textBlocks.filter((b) => b.block_type === "text");
+  const descriptionById = firstParagraphByEntity(textes, lecteurs.joueur);
+  const secretById = secretsByEntity(textes, lecteurs);
+  const temperaments = temperamentsByEntity(textBlocks.filter((b) => b.block_type === "personality"), lecteurs);
   const nameById = new Map(entities.map((e) => [e.id, e.name]));
   const pronounsById = new Map<string, string>();
   for (const b of characterBlocks) {
@@ -198,11 +234,15 @@ async function resolvePresentNpcs(
       zone: p.zone,
       ...(pronounsById.has(p.entityId) ? { pronouns: pronounsById.get(p.entityId) } : {}),
       ...(descriptionById.has(p.entityId) ? { description: descriptionById.get(p.entityId) } : {}),
+      ...(temperaments.connu.has(p.entityId) ? { temperament: temperaments.connu.get(p.entityId) } : {}),
     });
   }
   const trueNameById = new Map(trueNames.map((t) => [t.entityId, t.trueName]));
   const secrets = npcs.flatMap((n) => {
-    const text = [secretById.get(n.id), trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined].filter((t): t is string => t !== undefined).join(" ");
+    const temperamentSecret = temperaments.secret.get(n.id);
+    const text = [secretById.get(n.id), temperamentSecret ? `Son ${temperamentSecret}.` : undefined, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
+      .filter((t): t is string => t !== undefined)
+      .join(" ");
     return text ? [{ name: n.name, text }] : [];
   });
   return { npcs, secrets, trueNames };
@@ -271,20 +311,37 @@ function sketchesAsNpcs(sketches: { id: string; name: string; trait: string; zon
 }
 
 /**
- * Le personnage joué, que la narration tutoie : son nom et ses pronoms.
- * Deux lectures de plus par tour narré (l'entité, son bloc `character`),
- * lancées en parallèle du reste du contexte.
+ * Le personnage joué, que la narration tutoie : son nom, ses pronoms et,
+ * V3.2-100, son état (PV, états, épuisement). Trois lectures de plus par tour
+ * narré (l'entité, son bloc `character`, son état de jeu), lancées en
+ * parallèle du reste du contexte. Les PV max sont une valeur dérivée (règle
+ * 16) : l'appelant qui a déjà calculé la fiche les passe ; sans eux, l'état
+ * dit les PV seuls.
  */
-async function resolvePlayer(supabase: TypedClient, playerEntityId: string): Promise<TurnContextPlayer | null> {
-  const [entities, characterBlocks] = await Promise.all([
-    listEntitiesByIds(supabase, [playerEntityId]),
-    listBlocksByTypeForEntities(supabase, [playerEntityId], "character"),
+async function resolvePlayer(supabase: TypedClient, params: { playerEntityId: string; campaignId: string; hpMax: number | null }): Promise<TurnContextPlayer | null> {
+  const [entities, characterBlocks, runtimeRow] = await Promise.all([
+    listEntitiesByIds(supabase, [params.playerEntityId]),
+    listBlocksByTypeForEntities(supabase, [params.playerEntityId], "character"),
+    getRuntimeState(supabase, params.playerEntityId, params.campaignId),
   ]);
   const entity = entities[0];
   if (!entity) return null;
   const lu = zPronouns.safeParse((characterBlocks[0]?.data as { pronouns?: unknown } | null)?.pronouns);
   const pronouns = lu.success ? pronounGuidance(lu.data) : null;
-  return { name: entity.name, ...(pronouns ? { pronouns } : {}) };
+  // Sans ligne, l'état par défaut dirait « 0 PV » d'une fiche jamais ouverte (`getOrInitializeRuntimeState`) : on se tait.
+  const runtime = runtimeRow ? zRuntimeState.safeParse(runtimeRow.state) : null;
+  if (runtime && !runtime.success) console.error("État de jeu illisible, omis du contexte", params.playerEntityId, runtime.error.issues);
+  const state = runtime?.success
+    ? playerStateText({
+        hpCurrent: runtime.data.hp.current,
+        hpMax: params.hpMax,
+        hpTemp: runtime.data.hp.temp,
+        conditions: runtime.data.conditions,
+        exhaustion: runtime.data.exhaustion,
+        deathSaves: runtime.data.death_saves,
+      })
+    : null;
+  return { name: entity.name, ...(pronouns ? { pronouns } : {}), ...(state ? { state } : {}) };
 }
 
 async function resolveQuests(supabase: TypedClient, worldId: string, viewer: Viewer): Promise<TurnContextQuest[]> {
@@ -486,6 +543,8 @@ export async function buildSoloTurnContext(
     facts: string[];
     changes: string[];
     hints: string[];
+    /** V3.2-100 — les PV max du personnage, quand l'appelant a déjà calculé sa fiche. */
+    playerHpMax?: number | null;
   }
 ): Promise<SoloTurnContext> {
   const scene = await getSceneState(supabase, params.campaignId);
@@ -498,7 +557,7 @@ export async function buildSoloTurnContext(
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
     resolveQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
-    resolvePlayer(supabase, params.playerEntityId),
+    resolvePlayer(supabase, { playerEntityId: params.playerEntityId, campaignId: params.campaignId, hpMax: params.playerHpMax ?? null }),
     resolveMoney(supabase, { playerEntityId: params.playerEntityId, scene }),
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))

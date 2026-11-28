@@ -369,6 +369,7 @@ export async function POST(request: NextRequest) {
         facts: result.record.facts,
         changes: result.changes,
         hints: result.hints,
+        playerHpMax: result.actorHpMax ?? null,
       });
       if (outcome.ok) {
         result.narration = { text: outcome.narration!, npcReaction: outcome.npcReaction ?? null };

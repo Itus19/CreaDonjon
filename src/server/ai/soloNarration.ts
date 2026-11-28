@@ -67,6 +67,8 @@ export interface SoloNarrationParams {
   hints: string[];
   /** V3.2-52 — faux pour « raconter autrement » : un tour déjà joué ne relance jamais le dé d'un PNJ. */
   npcCheckAllowed?: boolean;
+  /** V3.2-100 — les PV max du personnage quand le tour vient de les calculer ; sans eux, le contexte dit les PV seuls. */
+  playerHpMax?: number | null;
 }
 
 export interface SoloNarrationOutcome {
@@ -238,6 +240,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
       facts: params.facts,
       changes: params.changes,
       hints: params.hints,
+      playerHpMax: params.playerHpMax ?? null,
     }),
     getCampaignTableSettingsRaw(supabase, params.campaignId),
   ]);
@@ -275,6 +278,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         facts: params.facts,
         changes: params.changes,
         hints: params.hints,
+        playerHpMax: params.playerHpMax ?? null,
       });
       const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId);
       if (second.ok) {
