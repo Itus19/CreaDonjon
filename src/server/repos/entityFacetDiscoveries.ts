@@ -47,6 +47,22 @@ export async function insertFacetDiscoveries(
   if (error) throw new Error(error.message);
 }
 
+/**
+ * ADR 0124 — Combien de facettes la personne qui joue a découvertes dans
+ * cette partie (les siennes et celles de toute la table) : un chiffre de
+ * l'écran de fin. Une requête de comptage, sans lignes renvoyées.
+ */
+export async function countFacetDiscoveries(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<number> {
+  if (!UUID.test(params.userId)) throw new Error("Identifiant de personne invalide");
+  const { count, error } = await supabase
+    .from("entity_facet_discoveries")
+    .select("entity_id", { count: "exact", head: true })
+    .eq("campaign_id", params.campaignId)
+    .or(`user_id.is.null,user_id.eq.${params.userId}`);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 /** V3.2-83 — « Annuler ce tour » : les indices que ces événements ont révélés s'en vont. Rend le nombre de lignes retirées. */
 export async function deleteFacetDiscoveriesBySourceEvents(supabase: TypedClient, params: { campaignId: string; eventIds: readonly string[] }): Promise<number> {
   if (params.eventIds.length === 0) return 0;

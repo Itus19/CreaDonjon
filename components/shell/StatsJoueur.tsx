@@ -94,7 +94,7 @@ function Corps({ campaignId, etat, locale }: { campaignId: string | null; etat: 
   );
 }
 
-function Histogramme({ compteurs, total, moyenne, locale }: { compteurs: number[]; total: number; moyenne: number | null; locale: string }) {
+export function Histogramme({ compteurs, total, moyenne, locale }: { compteurs: number[]; total: number; moyenne: number | null; locale: string }) {
   const t = useTranslations("statsJoueur");
   const maximum = maximumCompteurs(compteurs);
   const nombreDe1 = compteurs[0] ?? 0;
@@ -151,7 +151,7 @@ function Histogramme({ compteurs, total, moyenne, locale }: { compteurs: number[
   );
 }
 
-function Titres({ titres }: { titres: Extract<PlayerStatsView, { status: "ok" }>["titles"] }) {
+export function Titres({ titres }: { titres: Extract<PlayerStatsView, { status: "ok" }>["titles"] }) {
   const t = useTranslations("statsJoueur");
   return (
     <ul aria-label={t("titresAria")} className="grid grid-cols-2 gap-2">

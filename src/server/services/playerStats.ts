@@ -42,7 +42,7 @@ export async function listPlayerRolls(
 export async function getPlayerEconomy(
   supabase: TypedClient,
   params: { entityId: string; sinceSessionId?: string }
-): Promise<EconomyStats> {
+): Promise<EconomyStats & { currentCp: number | null }> {
   const [snapshots, since] = await Promise.all([listAllRevisionSnapshots(supabase, params.entityId), sessionStart(supabase, params.sinceSessionId)]);
   const deltas: CurrencySnapshotDelta[] = [];
   let previousCp: number | null = null;
@@ -53,7 +53,8 @@ export async function getPlayerEconomy(
     }
     if (currentCp !== null) previousCp = currentCp;
   }
-  return computeEconomyStats(deltas);
+  // `currentCp` : la bourse de la dernière révision (l'écran de fin la montre, ADR 0124).
+  return { ...computeEconomyStats(deltas), currentCp: previousCp };
 }
 
 /** Les jets attribués commencent à la migration de V3.1-89 (`20261014090000`) : avant, un jet ne disait pas son personnage. */

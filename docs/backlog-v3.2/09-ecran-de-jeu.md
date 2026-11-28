@@ -218,12 +218,12 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Reste.** S'évader, être jugé ou libéré : la captivité n'a pas encore de suite. Un voleur qui prend les bijoux ou l'armure. Ce que le personnage sait de qui l'a volé (pour le retrouver).
 
-### ☐ V3.2-78 — Fin de partie, et continuer dans le même monde · `M` · **avec modèle IA** (l'épilogue) · Modèle conseillé : Opus — **à concevoir (ADR à écrire)**
+### ☐ V3.2-78 — Fin de partie, et continuer dans le même monde · `M` · **avec modèle IA** (l'épilogue) · Modèle conseillé : Opus — **étape 1 codée le 28 novembre (ADR 0124)**
 
 - Retour de l'auteur (28 novembre) : « un écran de game over, de fin de jeu », « garder le monde dans lequel ils ont évolué, puis jouer un autre personnage, un descendant, par exemple s'ils avaient un enfant ».
 - Aujourd'hui, à la mort (ADR 0123), la barre du tour se ferme sur une phrase et c'est tout.
 
-**Ce que l'écran de fin propose (à trancher par l'auteur)**
+**Ce que l'écran de fin propose** (l'auteur les veut toutes, 28 novembre ; ordre en trois étapes, ADR 0124 : 1-3 d'abord, puis 4-6 après la copie du monde par partie, puis 7 après la simulation d'histoire)
 1. **L'épilogue** : l'IA raconte la fin d'après le journal (la mort, ce que le personnage laisse), le moteur fournit les faits (règle 8).
 2. **La chronique** : une page relisible de la vie du personnage (lieux vus, personnes rencontrées, quêtes, la cause de la mort), tirée du journal, sans IA.
 3. **Annuler la mort** : « Annuler ce tour » existe déjà ; l'écran le propose franchement (« revenir avant le coup fatal »), pour qui ne veut pas d'une mort définitive.
@@ -232,6 +232,8 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 6. **Reprendre un compagnon** : un PNJ allié (but « défendre ») devient le personnage joué, avec une fiche complète tirée de sa fiche allégée.
 7. **Le temps qui passe** : avant de reprendre, sauter des mois ou des années ; le monde vit sans le personnage (la simulation d'histoire, V4, ADR 0109), et le nouveau personnage arrive dans un monde changé.
 8. **Recommencer à neuf** : un monde neuf, quand chaque partie aura le sien (projet à part).
+
+**Étape 1, fait.** `chroniqueDuJournal` (`src/core/rules/chronique.ts`, testée) lit la vie du personnage dans le journal : jours, lieux, personnes, combats, moments marquants, sans ce qu'une annulation a défait. `lireFinDePartie` et `obtenirEpilogue` (`src/server/services/soloFin.ts`) ; routes `GET /api/campaigns/[id]/solo/fin` et `POST …/fin/epilogue` (l'épilogue est écrit une fois par l'IA, `soloEpilogue.ts`, puis gardé au journal). `EcranDeFin.tsx` recouvre la partie quand le personnage est mort, avec les chiffres de l'accueil (histogramme, titres) limités à ce personnage, les pièces, les combats gagnés et les découvertes. « Revenir avant le coup fatal » annule le dernier tour. Vérifié sur une copie locale, avec un faux fournisseur d'IA.
 
 **Dépend de.** La copie du monde par partie (projet à part) pour 4 à 7 sans toucher au monde d'une autre partie ; la généalogie (`src/core/genealogy`) pour l'héritier ; la création de personnage solo pour 4 à 6.
 
