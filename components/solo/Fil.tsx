@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/shell/EmptyState";
-import type { FilItem } from "@/lib/solo/types";
+import type { FilItem, SceneView } from "@/lib/solo/types";
 import { factSansIssue } from "@/src/core/rules/rollFactDisplay";
 import AnnulerTour from "@/components/solo/AnnulerTour";
 import CarteQuete, { type ContexteReponseQuete } from "@/components/solo/CarteQuete";
@@ -262,8 +262,8 @@ export default function Fil({
   onVoirChangements?: () => void;
   /** V3.2-94 : de quoi répondre à une offre de quête par ses boutons ; `null` : la carte se lit seulement. */
   reponseQuete?: ContexteReponseQuete | null;
-  /** V3.2-94 : après une réponse à l'offre, l'écran relit le fil. */
-  onQueteRepondue?: () => void;
+  /** V3.2-94 : après une réponse à l'offre, l'écran relit le fil ; la scène rendue (quête acceptée) fait relire la colonne Quêtes. */
+  onQueteRepondue?: (scene: SceneView | null) => void;
 }) {
   if (items === null) {
     return <p className="text-sm text-ink-muted">Chargement…</p>;

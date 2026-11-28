@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { FilItem } from "@/lib/solo/types";
+import type { FilItem, SceneView } from "@/lib/solo/types";
 
 type Offre = Extract<FilItem, { kind: "quest_offer" }>;
 
@@ -22,9 +21,8 @@ export interface ContexteReponseQuete {
  * « Annuler ce tour » la défait. Écrire « j'accepte » fait la même chose.
  * Une fois répondue, la carte garde sa réponse en pastille.
  */
-export default function CarteQuete({ item, reponse, onRepondu }: { item: Offre; reponse: ContexteReponseQuete | null; onRepondu: () => void }) {
+export default function CarteQuete({ item, reponse, onRepondu }: { item: Offre; reponse: ContexteReponseQuete | null; onRepondu: (scene: SceneView | null) => void }) {
   const t = useTranslations("solo.offreQuete");
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -52,9 +50,9 @@ export default function CarteQuete({ item, reponse, onRepondu }: { item: Offre; 
         setErreur(corps && typeof corps === "object" && typeof (corps as { error?: unknown }).error === "string" ? (corps as { error: string }).error : t("erreur"));
         return;
       }
-      onRepondu();
-      // La colonne Quêtes est rendue par la page : elle se relit pour montrer la quête acceptée (docs/CABLAGE.md C5).
-      router.refresh();
+      // Acceptée, la réponse porte la scène : l'écran relit la colonne Quêtes par le même chemin qu'un changement de scène (docs/CABLAGE.md C5).
+      const corps = (await res.json().catch(() => null)) as { scene?: SceneView } | null;
+      onRepondu(corps?.scene ?? null);
     } catch (e) {
       console.error("Réponse à l'offre de quête en échec", e);
       setErreur(t("erreur"));

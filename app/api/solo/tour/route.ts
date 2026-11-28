@@ -313,7 +313,14 @@ export async function POST(request: NextRequest) {
           decision: reponseQuete.decision,
           blockId: reponseQuete.blockId,
         });
-        if (reponse.ok) result.record.facts.push(reponse.fait);
+        if (reponse.ok) {
+          result.record.facts.push(reponse.fait);
+          // Acceptée, la quête entre dans la colonne Quêtes, rendue par la page : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
+          if (reponseQuete.decision === "accept") {
+            const view = await loadSceneView(supabase, { campaignId: parsed.data.campaignId, worldId: world.id });
+            if (view) result.scene = view;
+          }
+        }
         else console.warn(`Réponse à l'offre de quête non appliquée (${reponse.raison})`);
       } catch (erreur) {
         console.error("Réponse à l'offre de quête impossible", erreur);

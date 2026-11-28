@@ -377,7 +377,10 @@ export default function SoloScreen({
             onAnnule={() => void apresGeste()}
             onVoirChangements={voirChangements}
             reponseQuete={campaignId ? { worldSlug, campaignId, entityId } : null}
-            onQueteRepondue={() => void apresGeste()}
+            onQueteRepondue={(scene) => {
+              void apresGeste();
+              if (scene) apresChangementDeScene(scene);
+            }}
           />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque). */}
