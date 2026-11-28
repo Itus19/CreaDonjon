@@ -277,3 +277,28 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 - [x] Tests du noyau : un personnage cite espèce, historique, classes et sous-classes ; un inventaire ses objets de règle et ses objets-fiches ; une donnée illisible ne cite rien.
 - [ ] À l'écran : la page wiki du PJ de Testeur B montre « Nain », « Clerc 1 », « Acolyte », son équipement et ses sorts.
 
+
+### ☐ V3.2-99 — Le titre « Bretteur » sans record de dégâts · `S` · sans modèle IA · Modèle conseillé : Sonnet
+
+**Vu à l'écran de fin, 28 novembre** (et sur l'accueil) : le titre de l'action préférée affiche « Attaque, ×3 ; record : {record} dégâts » quand aucun jet de dégâts n'a été enregistré.
+
+**Cause.** `renderTemplate` (`src/core/stats/playerStats.ts`) laisse telle quelle une variable sans valeur, et `playerStats` n'envoie `record` que s'il existe (`biggestHit`). Le gabarit par défaut de la famille `favorite_action` (`src/core/stats/titleTiers.ts`) contient toujours « ; record : {record} dégâts ».
+
+**À faire.** Une partie de gabarit entre crochets, « [; record : {record} dégâts] », disparaît entière quand l'une de ses variables manque. Les gabarits par défaut s'en servent ; l'éditeur des titres l'explique en une ligne. Pas d'interpréteur : une passe de plus dans `renderTemplate`, même règle qu'aujourd'hui (règle 7).
+
+**Critères d'acceptation**
+- [ ] Tests : avec record, le texte est inchangé ; sans record, « Attaque — Rapière, ×3 ».
+- [ ] Ni l'accueil ni l'écran de fin n'affichent plus d'accolades.
+
+### ☐ V3.2-103 — Les signes distinctifs, en liste sur la fiche · `S` · sans modèle IA · Modèle conseillé : Opus
+
+- Retour de l'auteur (28 novembre) : une liste des signes distinctifs sur la fiche (un tatouage, une cicatrice, une marque de naissance), avec pour chacun s'il est visible ou caché, et comment (« sous un bandage »).
+- Aujourd'hui (V3.2-81), un signe dissimulé est un paragraphe de description marqué « Dissimulé · DD » : on ne le voit qu'en lisant toute la description.
+- La liste se tire de ces paragraphes, sans donnée nouvelle : chaque paragraphe dissimulé (ou révélé) devient une ligne, avec son état, son DD pour qui a le droit de le voir, et ce qui le cache. Le geste « je cache mon tatouage sous un bandage » et « je l'enlève » mettent la ligne à jour.
+- Côté joueur, la liste du personnage joué montre tout ; celle d'un PNJ ne montre que ce qui a été découvert (même filtrage que V3.2-81, côté serveur, règle 5).
+
+**Critères d'acceptation**
+- [ ] Un tatouage caché sous un bandage apparaît dans la liste du personnage avec « caché, sous un bandage » ; un PNJ qui ne l'a pas découvert ne le voit pas.
+- [ ] Planche du catalogue mise à jour.
+
+**Sous-tâches Haiku** : libellés, planche du catalogue.
