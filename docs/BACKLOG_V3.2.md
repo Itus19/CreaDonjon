@@ -34,7 +34,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 6. **La vie du monde** (`07-vie-du-monde.md`, ADR 0115) : après la fusion de la PR #17, V3.2-29 à 40.
 7. **La fiche allégée des PNJ** (`08-fiche-pnj.md`, ADR 0118) : V3.2-46 à 52.
 8. **L'écran de jeu** (`09-ecran-de-jeu.md`, ADR 0120) : lot 1 (V3.2-55 à 58) et la date (V3.2-59), les petits correctifs (69 à 71), puis le volet d'une personne (60 à 65) et le combat (66 à 68, 73, 74 ; ADR 0121).
-9. **Le début d'une partie solo** (`11-debut-de-partie.md`) : V3.2-88 (le personnage créé est le personnage joué), puis 89 (un monde par partie, ADR 0126), 90 à 92 (graine, écran de nouvelle partie, carte importée), 93 (parcours et scène d'ouverture).
+9. **Le début d'une partie solo** (`11-debut-de-partie.md`) : V3.2-88 (le personnage créé est le personnage joué) et 104 (sa description), puis 89 (un monde par partie, ADR 0126), 90 à 92 (graine, écran de nouvelle partie, carte importée), 93 (parcours et scène d'ouverture).
 10. **Les quêtes et les sorts** (`12-quetes-et-sorts.md`) : V3.2-96 et 97 (les sorts), puis 94 et 95 (les quêtes), puis 98 (les chiffres de fin).
 
 ---
@@ -52,7 +52,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) | La vie du monde : routines, régime, événements, psyché (V3.2-29 à 40, ADR 0115) |
 | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) | La fiche allégée des PNJ, les indices, les jets des PNJ (V3.2-46 à 52, 54, ADR 0118) |
 | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne, date, combat, fin de partie, petits correctifs (V3.2-55 à 78, 99, 103, ADR 0120) |
-| [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93) |
+| [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104) |
 | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98) |
 
 | Ticket | État | Modèle IA | Titre | Fichier |
@@ -156,6 +156,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-98 | ☐ | sans | Les chiffres de fin de partie : sorts, quêtes, repas, nuits | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-99 | ☐ | sans | Le titre « Bretteur » sans record de dégâts | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-103 | ☐ | sans | Les signes distinctifs, en liste sur la fiche | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-104 | ☐ | sans | Le personnage se décrit à la création, et l'IA le lit | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 
 ---
 
