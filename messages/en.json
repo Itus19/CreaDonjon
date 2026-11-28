@@ -1827,6 +1827,7 @@
       "ajouterPalier": "+ Add a tier",
       "ajouterAction": "+ Add an action",
       "variables": "Variables:",
+      "crochets": "A part in square brackets disappears when one of its variables is missing: \"[ ; record: {record} damage]\".",
       "avertissement": "Ranges to review: {liste}. You can still save; a value outside every range shows no title.",
       "problemeTrou": "nothing from {de} to {a}",
       "problemeTrouFin": "nothing from {de} onward",
@@ -2507,6 +2508,15 @@
       "rappel": "On the reading page the block is not shown: only a",
       "rappelAuto": "appears next to the page name, and the music starts on visit.",
       "rappelManuel": "appears next to the page name, the music only starts when it is tapped."
+    },
+    "signes": {
+      "titre": "Distinctive marks",
+      "visible": "in plain sight",
+      "cache": "hidden",
+      "cacheSous": "hidden, {sous}",
+      "repere": "spotted",
+      "repereSous": "spotted, {sous}",
+      "dd": "DC {dd}"
     },
     "quete": {
       "etats": {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { concealedMarks, markFacet, paragrapheNomme, readSegmentsWithMarks, segmentPlainText } from "./concealedMarks";
+import { concealedMarks, distinctiveMarks, markFacet, paragrapheNomme, readSegmentsWithMarks, segmentPlainText } from "./concealedMarks";
 
 const seg = (id: string, text: string, extra: Record<string, unknown> = {}) => ({ id, content: [{ t: "text" as const, v: text }], level: "public", ...extra });
 const tatouage = seg("s2", "Un serpent tatoué sur l'avant-bras gauche.", { concealed: { dc: 15 }, level: "gm" });
@@ -37,5 +37,40 @@ describe("V3.2-81 — les signes distinctifs dissimulés", () => {
     expect(paragrapheNomme("je mets un bandage sur mon tatouage de serpent", signes)).toBe("s2");
     expect(paragrapheNomme("je cache ma cicatrice sous ma capuche", signes)).toBe("s4");
     expect(paragrapheNomme("je cache ma dague", signes)).toBeNull();
+  });
+});
+
+describe("V3.2-103 — la liste des signes distinctifs", () => {
+  const bandage = seg("m1", "Un serpent tatoué sur l'avant-bras.", { concealed: { dc: 14, under: "sous un bandage" }, level: "gm" });
+  const cicatrice = seg("m2", "Une cicatrice barre la joue.", { distinctive: true });
+  const marqueMj = seg("m3", "Une marque de naissance en croissant.", { distinctive: true, level: "gm" });
+  const fiche = [seg("p1", "Grand, les cheveux gris."), bandage, cicatrice, marqueMj];
+
+  it("la personne qui joue voit tout : caché, avec sa difficulté et ce qui le cache ; en vue", () => {
+    expect(distinctiveMarks(fiche, lisible, { owner: true, known: new Set() })).toEqual([
+      { id: "m1", text: "Un serpent tatoué sur l'avant-bras.", state: "hidden", dc: 14, under: "sous un bandage" },
+      { id: "m2", text: "Une cicatrice barre la joue.", state: "visible" },
+    ]);
+  });
+
+  it("qui ne l'a pas découvert ne voit pas le signe caché ; un signe en vue suit la visibilité du paragraphe", () => {
+    expect(distinctiveMarks(fiche, lisible, { owner: false, known: new Set() })).toEqual([{ id: "m2", text: "Une cicatrice barre la joue.", state: "visible" }]);
+  });
+
+  it("découvert : « repéré », avec ce qui le cache, jamais la difficulté", () => {
+    expect(distinctiveMarks(fiche, lisible, { owner: false, known: new Set([markFacet("m1")]) })[0]).toEqual({
+      id: "m1",
+      text: "Un serpent tatoué sur l'avant-bras.",
+      state: "found",
+      under: "sous un bandage",
+    });
+  });
+
+  it("un lecteur sans indices ne voit que les signes en vue", () => {
+    expect(distinctiveMarks(fiche, () => true, null).map((m) => m.id)).toEqual(["m2", "m3"]);
+  });
+
+  it("un paragraphe ordinaire n'est pas un signe distinctif", () => {
+    expect(distinctiveMarks([seg("p1", "Grand.")], lisible, { owner: true, known: new Set() })).toEqual([]);
   });
 });

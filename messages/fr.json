@@ -1828,6 +1828,7 @@
       "ajouterPalier": "+ Ajouter un palier",
       "ajouterAction": "+ Ajouter une action",
       "variables": "Variables :",
+      "crochets": "Entre crochets, une partie disparaît quand l'une de ses variables manque : « [ ; record : {record} dégâts] ».",
       "avertissement": "Plages à revoir : {liste}. Enregistrer reste possible ; une valeur hors plage n'affiche pas de titre.",
       "problemeTrou": "rien de {de} à {a}",
       "problemeTrouFin": "rien à partir de {de}",
@@ -2508,6 +2509,15 @@
       "rappel": "Sur la page de lecture, le bloc ne s'affiche pas : seul un",
       "rappelAuto": "paraît à côté du nom de la fiche, et la musique démarre à la visite.",
       "rappelManuel": "paraît à côté du nom de la fiche, la musique ne démarre qu'à son toucher."
+    },
+    "signes": {
+      "titre": "Signes distinctifs",
+      "visible": "en vue",
+      "cache": "caché",
+      "cacheSous": "caché, {sous}",
+      "repere": "repéré",
+      "repereSous": "repéré, {sous}",
+      "dd": "DD {dd}"
     },
     "quete": {
       "etats": {

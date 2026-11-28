@@ -167,6 +167,33 @@ describe("le gabarit du texte", () => {
   });
 });
 
+describe("les parties facultatives entre crochets (V3.2-99)", () => {
+  const gabarit = "{action}, ×{fois}[ ; record : {record} dégâts]";
+
+  it("avec record, le texte est inchangé, sans les crochets", () => {
+    expect(renderTemplate(gabarit, { action: "Attaque — Rapière", fois: 3, record: 12 })).toBe("Attaque — Rapière, ×3 ; record : 12 dégâts");
+  });
+
+  it("sans record, la partie entre crochets disparaît entière", () => {
+    expect(renderTemplate(gabarit, { action: "Attaque — Rapière", fois: 3 })).toBe("Attaque — Rapière, ×3");
+  });
+
+  it("une partie sans variable reste, une variable inconnue la fait disparaître", () => {
+    expect(renderTemplate("a[ b]", {})).toBe("a b");
+    expect(renderTemplate("a[ {inconnue}]", {})).toBe("a");
+  });
+
+  it("une valeur entre crochets n'est jamais relue comme gabarit", () => {
+    expect(renderTemplate("[{action}]", { action: "[{fois}]", fois: 2 })).toBe("[{fois}]");
+  });
+
+  it("les gabarits par défaut de l'action préférée n'affichent plus d'accolades sans record", () => {
+    for (const t of DEFAULT_TITLE_TIERS.filter((x) => x.family === "favorite_action")) {
+      expect(renderTemplate(t.template, { action: "Attaque", fois: 3 })).toBe("Attaque, ×3");
+    }
+  });
+});
+
 describe("le contrôle des plages, pour l'éditeur (V3.1-92)", () => {
   it("les paliers par défaut n'ont ni trou ni chevauchement", () => {
     expect(checkTiers(DEFAULT_TITLE_TIERS)).toEqual([]);

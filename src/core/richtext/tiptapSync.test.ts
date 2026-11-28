@@ -379,3 +379,29 @@ describe("image dans le texte (V3.1-189)", () => {
     expect(zSegmentContentNode.safeParse({ t: "image", blockId: "" }).success).toBe(false);
   });
 });
+
+describe("signe distinctif (V3.2-103)", () => {
+  const tatouage: Segment = {
+    id: "s1",
+    blockType: "paragraph",
+    visibility: { level: "gm", scopeId: null },
+    content: [{ t: "text", v: "Un serpent tatoué." }],
+    align: "left",
+    concealed: { dc: 14, under: "sous un bandage" },
+    distinctive: true,
+  };
+
+  it("l'aller-retour par l'éditeur garde ce qui cache le signe et sa marque", () => {
+    const [relu] = docToSegments(segmentsToDoc([tatouage]));
+    expect(relu.concealed).toEqual({ dc: 14, under: "sous un bandage" });
+    expect(relu.distinctive).toBe(true);
+  });
+
+  it("remis « En vue » dans l'éditeur, le paragraphe perd ce qui le cache mais reste un signe", () => {
+    const doc = segmentsToDoc([tatouage]);
+    doc.content[0].attrs = { ...doc.content[0].attrs, concealDc: null };
+    const [relu] = docToSegments(doc);
+    expect(relu.concealed).toBeUndefined();
+    expect(relu.distinctive).toBe(true);
+  });
+});

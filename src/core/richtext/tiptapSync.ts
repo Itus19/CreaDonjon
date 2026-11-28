@@ -40,6 +40,10 @@ export interface BlockNodeJSON {
     align?: string;
     /** V3.2-81 : la difficulté d'un paragraphe dissimulé, absente sinon. */
     concealDc?: number | null;
+    /** V3.2-103 : ce qui cache ce paragraphe dissimulé (« sous un bandage »). */
+    concealUnder?: string | null;
+    /** V3.2-103 : un signe distinctif, même en vue. */
+    distinctive?: boolean;
   };
   content?: InlineNodeJSON[];
 }
@@ -127,12 +131,16 @@ export function docToSegments(doc: DocJSON): Segment[] {
 
     const rawDc = node.attrs?.concealDc;
     const concealDc = typeof rawDc === "number" && Number.isInteger(rawDc) && rawDc >= 5 && rawDc <= 30 && blockType !== "divider" ? rawDc : null;
+    const rawUnder = node.attrs?.concealUnder;
+    const concealUnder = typeof rawUnder === "string" && rawUnder.trim().length > 0 ? rawUnder.trim().slice(0, 60) : null;
+    const distinctive = node.attrs?.distinctive === true && blockType !== "divider";
 
     return {
       id,
       blockType,
       visibility: { level, scopeId },
-      ...(concealDc !== null ? { concealed: { dc: concealDc } } : {}),
+      ...(concealDc !== null ? { concealed: { dc: concealDc, ...(concealUnder !== null ? { under: concealUnder } : {}) } } : {}),
+      ...(distinctive ? { distinctive: true as const } : {}),
       // Un paragraphe vide garde un noeud texte vide (l'editeur en cree
       // legitimement en cours de frappe) ; un `divider` n'en veut aucun — le
       // schema refuse l'un comme l'autre dans le sens inverse.
@@ -152,6 +160,8 @@ export function segmentsToDoc(segments: Segment[]): DocJSON {
         visibilityScopeId: segment.visibility.scopeId,
         align: segment.align,
         ...(segment.concealed ? { concealDc: segment.concealed.dc } : {}),
+        ...(segment.concealed?.under ? { concealUnder: segment.concealed.under } : {}),
+        ...(segment.distinctive ? { distinctive: true } : {}),
       };
       // Le trait est un noeud vide : jamais de cle `content`, meme a [] —
       // ProseMirror refuse un contenu sur un noeud atomique.

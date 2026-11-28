@@ -15,7 +15,7 @@ import { normalizeForMatching } from "../linker/normalize";
 
 export const markFacet = (segmentId: string): string => `mark:${segmentId}`;
 
-type Concealable = { id: string; concealed?: { dc: number }; content: readonly ({ t: string; v?: string; label?: string })[] };
+type Concealable = { id: string; concealed?: { dc: number; under?: string }; distinctive?: boolean; content: readonly ({ t: string; v?: string; label?: string })[] };
 
 export interface MarkReader {
   /** La personne qui joue ce personnage : elle lit ses signes, difficulté comprise. */
@@ -51,6 +51,39 @@ export function segmentPlainText(segment: Pick<Concealable, "content">): string 
 /** Les signes dissimulés d'une page, avec leur difficulté et leur texte. */
 export function concealedMarks(segments: readonly Concealable[]): { id: string; dc: number; text: string }[] {
   return segments.flatMap((s) => (s.concealed ? [{ id: s.id, dc: s.concealed.dc, text: segmentPlainText(s) }] : []));
+}
+
+/**
+ * V3.2-103 — Une ligne de la liste des signes distinctifs : `hidden` pour la
+ * personne qui joue ce personnage (avec la difficulté et ce qui le cache),
+ * `found` pour qui l'a découvert (ce qui le cache, jamais la difficulté),
+ * `visible` pour un signe en vue.
+ */
+export interface DistinctiveMarkLine {
+  id: string;
+  text: string;
+  state: "hidden" | "found" | "visible";
+  dc?: number;
+  under?: string;
+}
+
+/**
+ * La liste des signes distinctifs que ce lecteur voit, tirée des paragraphes :
+ * un paragraphe dissimulé (`concealed`), ou un paragraphe en vue qui l'a été
+ * (`distinctive`, posé par le geste de cacher ou de montrer). Même filtrage
+ * que `readSegmentsWithMarks`, à appeler côté serveur (règle 5).
+ */
+export function distinctiveMarks<T extends Concealable>(segments: readonly T[], canRead: (segment: T) => boolean, reader: MarkReader | null): DistinctiveMarkLine[] {
+  return segments.flatMap((s): DistinctiveMarkLine[] => {
+    const text = segmentPlainText(s);
+    if (s.concealed) {
+      const under = s.concealed.under ? { under: s.concealed.under } : {};
+      if (reader?.owner) return [{ id: s.id, text, state: "hidden", dc: s.concealed.dc, ...under }];
+      if (reader?.known.has(markFacet(s.id))) return [{ id: s.id, text, state: "found", ...under }];
+      return [];
+    }
+    return s.distinctive && canRead(s) ? [{ id: s.id, text, state: "visible" }] : [];
+  });
 }
 
 const VIDES = new Set(["avec", "dans", "sous", "pour", "mais", "votre", "notre", "leurs", "cette", "celui", "celle", "entre", "contre", "comme", "porte", "gauche", "droite"]);
