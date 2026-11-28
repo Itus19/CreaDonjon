@@ -3736,5 +3736,76 @@
   },
   "squelette": {
     "ecran": "Loading screen"
+  },
+  "partie": {
+    "monde": {
+      "titre": "The world",
+      "nom": "Game name",
+      "nomParDefaut": "My game",
+      "depart": "Starting world",
+      "vierge": "A blank world",
+      "viergeAide": "Nothing written: the world is born as you play.",
+      "mien": "One of my worlds",
+      "mienAide": "Copied for this game: what it changes never touches the original.",
+      "choisirMonde": "Pick a world…",
+      "aucunMonde": "No world to copy yet.",
+      "carte": "Import a map",
+      "carteAide": "A full Azgaar export (JSON). The map becomes this game's world only.",
+      "carteLue": "Map read: {resume}",
+      "carteLecture": "Reading the map…",
+      "carteErreur": "This file isn't a readable full Azgaar export.",
+      "graine": "World seed",
+      "graineAide": "Same seed and same starting world: same people, same starting weather. It can't change once the game starts.",
+      "retirer": "Reroll",
+      "regles": "Ruleset",
+      "reglesSource": "The copied world's rules.",
+      "source": "Starting world",
+      "sourceVierge": "A blank world",
+      "sourceCopie": "Copy of one of your worlds",
+      "copier": "Copy",
+      "copie": "Copied"
+    },
+    "matures": {
+      "titre": "Mature content",
+      "aide": "All off by default. Off, the AI gets no instruction about it; on, it may narrate it.",
+      "intimes": "Intimate scenes",
+      "intimesAide": "Always between adult characters only.",
+      "styleIntime": "The wanted style, sent only when intimate scenes are on",
+      "violence": "Graphic violence",
+      "violenceAide": "Wounds, blood and deaths described plainly.",
+      "durs": "Dark themes",
+      "dursAide": "Torture, abuse, cruelty shown rather than avoided, never gratuitous."
+    },
+    "recit": {
+      "titre": "Narration",
+      "personne": "Who the narration addresses",
+      "tu": "You (informal)",
+      "vous": "You (formal)",
+      "il": "He, she, they",
+      "registre": "The register: the overall tone, in a few sentences",
+      "issue": "Show DCs and roll outcomes",
+      "issueAide": "Off, the narration tells whether you succeeded."
+    },
+    "jeu": {
+      "titre": "The game",
+      "mort": "Permadeath",
+      "mortRevenir": "Off: when the character dies, you can go back before the fatal blow.",
+      "mortDefinitive": "On: the character's death ends the game, no going back.",
+      "faim": "Hunger and thirst",
+      "faimAide": "SRD rules: eat and drink every day, or exhaustion rises."
+    },
+    "nouvelle": {
+      "titre": "New game",
+      "intro": "Everything has a default: you can start right away, and everything can change mid-game, except the seed and the starting world.",
+      "lancer": "Start the game",
+      "lancement": "Starting…",
+      "retour": "◁ Home",
+      "erreur": "The game couldn't be created."
+    },
+    "volet": {
+      "titre": "Game settings",
+      "enregistre": "Saved",
+      "erreur": "This setting couldn't be saved."
+    }
   }
 }

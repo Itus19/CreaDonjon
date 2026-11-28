@@ -3737,5 +3737,76 @@
   },
   "squelette": {
     "ecran": "Chargement de l'écran"
+  },
+  "partie": {
+    "monde": {
+      "titre": "Le monde",
+      "nom": "Nom de la partie",
+      "nomParDefaut": "Ma partie",
+      "depart": "Monde de départ",
+      "vierge": "Un monde vierge",
+      "viergeAide": "Rien d'écrit : le monde naît en jouant.",
+      "mien": "Un de mes mondes",
+      "mienAide": "Copié pour cette partie : ce qu'elle change ne touche jamais l'original.",
+      "choisirMonde": "Choisis un monde…",
+      "aucunMonde": "Aucun monde à copier pour l'instant.",
+      "carte": "Importer une carte",
+      "carteAide": "Un export Azgaar complet (JSON). La carte devient le monde de cette partie seulement.",
+      "carteLue": "Carte lue : {resume}",
+      "carteLecture": "Lecture de la carte…",
+      "carteErreur": "Ce fichier n'est pas un export Azgaar complet lisible.",
+      "graine": "Graine du monde",
+      "graineAide": "Même graine et même monde de départ : mêmes gens, même météo au départ. Elle ne se change plus une fois la partie lancée.",
+      "retirer": "Retirer",
+      "regles": "Système de règles",
+      "reglesSource": "Les règles du monde copié.",
+      "source": "Monde de départ",
+      "sourceVierge": "Un monde vierge",
+      "sourceCopie": "Copie d'un de tes mondes",
+      "copier": "Copier",
+      "copie": "Copiée"
+    },
+    "matures": {
+      "titre": "Les contenus matures",
+      "aide": "Tous coupés par défaut. Coupé, l'IA n'en reçoit aucune consigne ; allumé, elle peut les raconter.",
+      "intimes": "Scènes intimes",
+      "intimesAide": "Toujours entre personnages adultes seulement.",
+      "styleIntime": "Le style voulu, envoyé seulement quand les scènes intimes sont allumées",
+      "violence": "Violence crue",
+      "violenceAide": "Blessures, sang et morts décrits sans détour.",
+      "durs": "Thèmes durs",
+      "dursAide": "Torture, maltraitance, cruauté mises en scène plutôt qu'évitées, jamais complaisantes."
+    },
+    "recit": {
+      "titre": "Le récit",
+      "personne": "À qui parle le récit",
+      "tu": "Tu",
+      "vous": "Vous",
+      "il": "Il, elle, iel",
+      "registre": "Le registre : le ton général, en quelques phrases",
+      "issue": "Montrer le DD et l'issue des jets",
+      "issueAide": "Coupé, c'est le récit qui dit si l'on a réussi."
+    },
+    "jeu": {
+      "titre": "La partie",
+      "mort": "Mort définitive",
+      "mortRevenir": "Coupée : à la mort du personnage, on peut revenir avant le coup fatal.",
+      "mortDefinitive": "Allumée : la mort du personnage termine la partie, sans retour.",
+      "faim": "Faim et soif",
+      "faimAide": "Règles du SRD : manger et boire chaque jour, sinon l'épuisement monte."
+    },
+    "nouvelle": {
+      "titre": "Nouvelle partie",
+      "intro": "Tout a une valeur par défaut : tu peux lancer tout de suite, et tout se change ensuite en cours de partie, sauf la graine et le monde de départ.",
+      "lancer": "Lancer la partie",
+      "lancement": "Lancement…",
+      "retour": "◁ Accueil",
+      "erreur": "La partie n'a pas pu être créée."
+    },
+    "volet": {
+      "titre": "Réglages de la partie",
+      "enregistre": "Enregistré",
+      "erreur": "Ce réglage n'a pas pu être enregistré."
+    }
   }
 }
