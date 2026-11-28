@@ -1,3 +1,4 @@
+import { ORACLE_FACT_PREFIX, ORACLE_INSTRUCTION } from "../rules/oracle";
 import { fenceUntrustedData } from "./promptSafety";
 
 /**
@@ -288,6 +289,8 @@ export function buildTurnContext(input: TurnContextInput): string {
       ? `Les actions précédentes du joueur dans cette scène, de la plus ancienne à la plus récente :\n${input.recentPlayerActions.map((a) => `- ${a}`).join("\n")}`
       : null,
     `Faits établis de ce tour :\n${input.facts.length > 0 ? input.facts.map((f) => `- ${f}`).join("\n") : "(aucun)"}`,
+    // V3.2-101 (ADR 0125) : un oracle a tranché ; la consigne une seule fois, hors des faits.
+    input.facts.some((f) => f.startsWith(ORACLE_FACT_PREFIX)) ? ORACLE_INSTRUCTION : null,
     input.changes.length > 0 ? `Changements :\n${input.changes.map((c) => `- ${c}`).join("\n")}` : null,
     `Action du joueur : ${input.playerAction}`,
     // L'id, jamais le nom : un nom est du contenu du monde, il reste dans sa

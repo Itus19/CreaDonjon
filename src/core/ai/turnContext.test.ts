@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ORACLE_INSTRUCTION } from "../rules/oracle";
 import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAYER_STATE_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
@@ -314,5 +315,16 @@ describe("V3.2-100 — l'état du personnage joué et le tempérament des prése
     const out = buildTurnContext(input({ npcs: [{ id: "npc-1", name: "Bram", attitudeLabel: "cordial", zone: "near", temperament: "tempérament : Dureté forte ; parle : sec" }] }));
     const section = out.slice(out.indexOf('<donnee source="pnjs-presents">'));
     expect(section.slice(0, section.indexOf("</donnee>"))).toContain("Bram (id: npc-1) — à portée, cordial (tempérament : Dureté forte ; parle : sec)");
+  });
+});
+
+describe("V3.2-101 — l'oracle tranche, le récit suit", () => {
+  it("un fait d'oracle amène sa consigne, hors des faits", () => {
+    const out = buildTurnContext(input({ facts: ["Perrin : y a-t-il une porte de derrière ?", "Oracle du moteur (jugé incertain, d20 : 12) : OUI, MAIS — oui, avec une complication ou un prix."] }));
+    expect(out).toContain(ORACLE_INSTRUCTION);
+  });
+
+  it("sans oracle, pas de consigne", () => {
+    expect(buildTurnContext(input())).not.toContain(ORACLE_INSTRUCTION);
   });
 });
