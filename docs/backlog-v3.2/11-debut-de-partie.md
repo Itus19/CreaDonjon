@@ -77,7 +77,8 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - **Les contenus matures** : scènes intimes (existe, `recit.scenes_intimes`, coupé par défaut) et leur style ; violence crue (nouveau, coupé par défaut) ; thèmes durs, torture ou maltraitance par exemple (nouveau, coupé par défaut). Chaque interrupteur nouveau rejoint la consigne de narration comme `scenes_intimes` aujourd'hui.
 - **Le récit** : tu ou vous, le registre (existent, V3.2-5) ; DD et issue des jets affichés ou non (existe, `solo_show_outcome`).
 - **Autres réglages proposés, à confirmer par l'auteur** : la mort (définitive, ou « revenir avant le coup fatal » permis, que l'écran de fin propose aujourd'hui) ; la date et la saison de départ ; le lieu de départ (au choix dans le monde, ou tiré). Ne pas les coder sans son accord.
-- Tous ces réglages restent modifiables ensuite dans les réglages de la partie, sauf la graine et le monde de départ.
+- **La survie** : faim et soif (V3.2-106), coupées par défaut.
+- Tous ces réglages restent modifiables ensuite, en cours de partie, depuis l'écran solo (V3.2-105), sauf la graine et le monde de départ. Les deux écrans partagent le même composant de réglages.
 
 **Critères d'acceptation**
 - [ ] Lancer une partie avec les valeurs par défaut en un clic.
@@ -108,3 +109,32 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - [ ] Vérifié avec un faux fournisseur d'IA, puis en jouant.
 
 **Hors périmètre.** Une partie à plusieurs personnages joués.
+
+### ☐ V3.2-105 — Les réglages de la partie, depuis l'écran solo · `S` · sans modèle IA · Modèle conseillé : Sonnet
+
+- Retour de l'auteur (28 novembre) : chaque réglage choisi au début d'une partie doit pouvoir s'allumer ou s'éteindre à tout moment de la partie.
+- **Aujourd'hui (vérifié)** : les réglages du récit (tu ou vous, registre, scènes intimes et leur style) ne vivent que dans l'écran MJ, « Gestion de campagne », panneau Récit (`RecitPanel`). L'écran solo n'a que la pastille « DD et réussites » (`solo_show_outcome`, `SoloScreen.tsx`). En solo, il faut donc quitter la partie pour passer par l'écran MJ.
+- Une entrée « Réglages » dans le rail de jeu (V3.2-55) ouvre, dans le volet, le même composant que l'écran « Nouvelle partie » (V3.2-91) : contenus matures, récit, DD et issue, survie (V3.2-106), et ce que l'auteur aura retenu des autres réglages. La graine et le monde de départ s'y lisent sans se changer.
+- Un changement vaut dès le tour suivant (la consigne de narration se relit à chaque tour). Même route qu'aujourd'hui (`table_settings`, Zod), aucune migration.
+- La pastille « DD et réussites » reste dans le fil, en raccourci.
+
+**Critères d'acceptation**
+- [ ] Couper les scènes intimes en cours de partie : la consigne du tour suivant ne les mentionne plus (test de la consigne).
+- [ ] Planche du catalogue mise à jour.
+
+**Sous-tâches Haiku** : libellés, planche du catalogue.
+
+### ☐ V3.2-106 — La faim et la soif · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- Retour de l'auteur (28 novembre) : une jauge de faim et une de soif qui se vident avec le temps et l'effort, avec un réglage pour les activer, au début de la partie (V3.2-91) comme en cours de route (V3.2-105). Coupées par défaut.
+- **Ce que disent les règles (SRD 5.2.1, vérifié)** : *Déshydratation* : 4 litres d'eau par jour pour une créature de taille M ; moins de la moitié, 1 niveau d'Épuisement à la fin de la journée, qui ne se dissipe pas tant que la créature n'a pas bu son quota d'un jour. *Malnutrition* : 0,5 kg de nourriture par jour ; moins de la moitié, jet de sauvegarde de Constitution DD 10 ou 1 niveau d'Épuisement ; rien pendant 5 jours, 1 niveau d'Épuisement automatique, puis 1 de plus chaque jour. *Chaleur extrême* (38 °C ou plus) sans eau : sauvegarde de Constitution chaque heure, DD 5 puis +1 par heure. *Épuisement* : −2 par niveau à tout test d20, −1,50 m de vitesse par niveau, mort au niveau 6, un repos long en retire 1. Le SRD 2024 n'a pas de règle d'épuisement pour qui ne dort pas : le manque de sommeil reste hors périmètre.
+- **Le moteur** : manger et boire s'écrivent au journal, avec l'heure du monde (« je mange », « je bois », un repas acheté au commerce, V3.2-8 ; une ration et l'outre se consomment d'office au repos long si le personnage en porte). Les jauges ne sont **jamais stockées** (règle 16) : elles se calculent depuis les derniers repas et l'horloge du monde (V3.2-18). À chaque fin de journée, le moteur applique les règles ci-dessus et lance lui-même les sauvegardes (règle 8). L'épuisement existe déjà dans l'état de la fiche (`runtimeState.exhaustion`) et le repos long le réduit (`sleepRest.ts`).
+- **L'effort** : la chaleur de la météo (ADR 0116) applique la règle de chaleur extrême. Une marche longue ou un combat n'ajoutent rien de plus, puisque le SRD ne le prévoit pas ; à rediscuter si les jauges paraissent trop lentes en jouant.
+- **L'écran** : deux petites jauges sur la fiche jouable, en mots plutôt qu'en chiffres (« rassasié », « a faim », « affamé » ; « désaltéré », « a soif », « assoiffé »), et la narration reçoit l'état pour le raconter.
+
+**Critères d'acceptation**
+- [ ] Tests du noyau : une journée à moins de 2 litres donne 1 niveau d'Épuisement ; cinq jours sans manger en donnent un sans jet ; boire son quota permet au repos long suivant de retirer l'épuisement de la soif.
+- [ ] Réglage coupé : rien n'est compté ni affiché, et la narration n'en parle pas.
+- [ ] Planche du catalogue pour les jauges.
+
+**Sous-tâches Haiku** : libellés, planche du catalogue.

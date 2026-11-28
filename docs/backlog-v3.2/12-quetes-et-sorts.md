@@ -59,9 +59,9 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 ### ☐ V3.2-98 — Les chiffres de fin de partie : sorts, quêtes, repas, nuits · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 - L'écran de fin (V3.2-78) et l'accueil comptent aussi : sorts lancés (et le préféré), quêtes réussies et échouées, repas pris, nuits passées (repos longs, V3.2-26).
-- Tout se lit dans le journal par `chroniqueDuJournal` (`src/core/rules/chronique.ts`), sans ce qu'une annulation a défait. Un repas compte quand le récit ou un achat le marque (achat de nourriture au commerce, V3.2-8) ; s'il n'existe aucune trace de repas dans le journal, ce chiffre attend.
+- Tout se lit dans le journal par `chroniqueDuJournal` (`src/core/rules/chronique.ts`), sans ce qu'une annulation a défait. Un repas compte quand le journal l'a écrit : le geste « je mange » et les repas de la faim et de la soif (V3.2-106), qui s'écrivent même quand la survie est coupée.
 
 **Critères d'acceptation**
 - [ ] Tests de `chroniqueDuJournal` pour chaque nouveau chiffre, annulation comprise.
 
-**Dépend de.** V3.2-94 à 97.
+**Dépend de.** V3.2-94 à 97, et V3.2-106 pour les repas.
