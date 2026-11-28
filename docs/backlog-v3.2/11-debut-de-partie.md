@@ -1,0 +1,95 @@
+# Backlog V3.2 — 11. Le début d'une partie solo
+
+Retour de l'auteur (28 novembre) : « créer vraiment un début de partie, quand on appuie sur le jeu solo pour la première fois », avec un écran de paramétrage (contenus matures, graine du monde, import de carte), et un monde propre à chaque partie.
+
+## Ce qui se passe aujourd'hui (vérifié dans le code le 28 novembre)
+
+1. Accueil, « Nouveau monde », « Jouer en solo » : c'est le formulaire de création d'un monde de table (`CreateWorldForm` avec `modeInitial="solo"`), un nom et un système de règles. Rien d'autre.
+2. `createWorldAction` (`app/actions.ts`) crée le monde et sa campagne unique (`createWorldWithCampaign`), puis **redirige vers l'assistant de création de personnage de l'écran MJ** (`/m/[monde]/mj/creation-personnage`). L'auteur avait raison.
+3. Cet assistant crée la fiche **sans la réclamer** (`CharacterCreatorWizard`, `campaignId={null}`). Ouvrir le solo affiche alors « Aucun personnage à jouer : réclame une fiche depuis l'onglet Personnage ». Il faut un détour pour jouer.
+4. Le **questionnaire de psyché à la Ultima IV n'existe pas** : V3.2-36 est écrit (`07-vie-du-monde.md`), rien n'est codé (aucune trace dans `src/`).
+5. Les réglages de récit existent, mais seulement dans les réglages de la campagne, une fois la partie lancée : la personne du récit, le registre, les scènes intimes (`recit` dans `table_settings`, V3.2-5), l'affichage du DD et de l'issue (`solo_show_outcome`, V3.2-20).
+6. Il n'y a pas de graine de monde : les tirages partent de `deriveSeed(0, …)` (`npcSheet.ts`, `sceneSketches.ts`, `sceneWeather.ts`) ou de la graine d'une ville. Deux parties tirent donc les mêmes gens.
+7. Une carte Azgaar se lit en monde abstrait (G-7a, `src/core/worldgen/azgaar/`, fusionné). L'import en monde neuf depuis l'accueil (G-7b, PR #42) n'est pas fusionné.
+8. Plusieurs parties peuvent partager un monde. Dupliquer un monde existe (`duplicateWorld`, V3-F3, ADR 0058), mais rien ne le fait à la création d'une partie.
+
+## Ordre recommandé
+
+V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit), puis V3.2-89 (un monde par partie, ADR), puis V3.2-90 (la graine), V3.2-91 (l'écran de nouvelle partie), V3.2-92 (la carte), puis V3.2-93 (le parcours complet et la scène d'ouverture). Le questionnaire V3.2-36 se branche dans le parcours dès qu'il existe ; il ne bloque rien.
+
+---
+
+### ☐ V3.2-88 — En solo, le personnage créé est le personnage joué · `S` · sans modèle IA · Modèle conseillé : Sonnet
+
+- Aujourd'hui, la création d'un monde solo envoie vers l'assistant de l'écran MJ, qui crée une fiche non réclamée (voir ci-dessus, point 3).
+- En solo, l'assistant s'ouvre dans l'espace joueur (`/joueur/nouveau-personnage`, qui réclame déjà par `claim_campaign_character`, V3.1-100) plutôt que dans l'écran MJ, et sa dernière étape mène au solo.
+
+**Critères d'acceptation**
+- [ ] Créer un monde solo, créer le personnage, et arriver sur l'écran solo avec ce personnage, sans passer par l'onglet Personnage.
+- [ ] Le monde de table garde son parcours actuel.
+
+**Sous-tâches Haiku** : libellés.
+
+### ☐ V3.2-89 — Un monde à soi pour chaque partie solo · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- Décision de l'auteur (26 novembre) : chaque partie a son monde et son wiki. Ce qu'une partie découvre, tue ou invente ne touche jamais une autre partie.
+- Une nouvelle partie part d'un **monde source** : un monde vierge, un monde de l'auteur (Anteau, par exemple), ou une carte importée (V3.2-92). Le monde source est **copié** (`duplicateWorld`, ADR 0058), jamais joué en place.
+- La copie garde la trace de sa source, comme la copie d'un ruleset (ADR 0106), sans propagation : un changement du monde source ne descend pas dans une partie en cours.
+- Débloque les suites de l'écran de fin marquées « Bientôt » (V3.2-78, points 4 à 6) : un nouveau personnage dans le même monde, un héritier ou une héritière, reprendre un compagnon. Ce ticket ne les code pas : il rend leur périmètre sûr.
+
+**À trancher avant de coder (ADR 0126)** : ce que la copie emporte (wiki entier, ou wiki sans les fiches de PJ et sans le journal), son coût sur le plan gratuit (`docs/QUOTAS.md` : une copie d'un gros monde à chaque partie remplit les 500 Mo de la base), et si une partie finie peut se supprimer pour faire de la place.
+
+**Critères d'acceptation**
+- [ ] ADR 0126 écrit et accepté par l'auteur.
+- [ ] Deux parties lancées depuis le même monde source : un PNJ tué dans l'une vit toujours dans l'autre.
+- [ ] La taille d'une copie d'Anteau est mesurée et notée dans `docs/QUOTAS.md`.
+
+### ☐ V3.2-90 — La graine du monde · `S` · sans modèle IA · Modèle conseillé : Opus
+
+- Une graine par partie, tirée au hasard à la création ou saisie par la personne qui joue. Elle remplace le `0` de `deriveSeed(0, …)` partout où une personne, une esquisse ou la météo se tire (point 6 ci-dessus).
+- Même graine et même monde source : mêmes gens, mêmes caractères, même météo au départ. Une autre graine : un autre monde vivant sur la même carte.
+- La graine se lit (et se copie) dans les réglages de la partie ; elle ne se change plus une fois la partie commencée, sinon les PNJ déjà rencontrés changeraient de fiche.
+- **Où la ranger** : `table_settings` de la campagne (aucune migration, lu par `parseTableSettings`) ou une colonne de `worlds`. Recommandation : `table_settings`, puisqu'avec V3.2-89 une partie et un monde vont ensemble. Si l'auteur préfère une colonne, c'est une migration, à valider.
+
+**Critères d'acceptation**
+- [ ] Tests du noyau : deux graines différentes donnent deux occupants différents pour la même auberge ; la même graine donne le même occupant.
+- [ ] Une partie existante sans graine garde exactement ses PNJ (graine absente lue comme `0`).
+
+### ☐ V3.2-91 — L'écran « Nouvelle partie » · `M` · sans modèle IA · Modèle conseillé : Sonnet (après le plan d'Opus)
+
+- Remplace le formulaire « nom et règles » du chemin « Jouer en solo ». Un seul écran, en sections repliables, avec des valeurs par défaut qui permettent de lancer en un clic.
+- **Le monde** : nom de la partie ; monde de départ (vierge, un de mes mondes, importer une carte, V3.2-92) ; graine (V3.2-90), tirée d'office, avec un bouton pour la retirer et un champ pour la saisir ; système de règles.
+- **Les contenus matures** : scènes intimes (existe, `recit.scenes_intimes`, coupé par défaut) et leur style ; violence crue (nouveau, coupé par défaut) ; thèmes durs, torture ou maltraitance par exemple (nouveau, coupé par défaut). Chaque interrupteur nouveau rejoint la consigne de narration comme `scenes_intimes` aujourd'hui.
+- **Le récit** : tu ou vous, le registre (existent, V3.2-5) ; DD et issue des jets affichés ou non (existe, `solo_show_outcome`).
+- **Autres réglages proposés, à confirmer par l'auteur** : la mort (définitive, ou « revenir avant le coup fatal » permis, que l'écran de fin propose aujourd'hui) ; la date et la saison de départ ; le lieu de départ (au choix dans le monde, ou tiré). Ne pas les coder sans son accord.
+- Tous ces réglages restent modifiables ensuite dans les réglages de la partie, sauf la graine et le monde de départ.
+
+**Critères d'acceptation**
+- [ ] Lancer une partie avec les valeurs par défaut en un clic.
+- [ ] Les contenus matures sont coupés par défaut et la consigne de narration ne les mentionne pas tant qu'ils le sont (test de la consigne).
+- [ ] Planche du catalogue pour l'écran.
+
+**Sous-tâches Haiku** : libellés, planche du catalogue.
+
+### ☐ V3.2-92 — Partir d'une carte importée · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- Depuis l'écran « Nouvelle partie », importer un export Azgaar complet (JSON) : la carte devient le monde source de cette partie, et de cette partie seulement (décision de l'auteur : chaque partie aura sa carte, rien ne suppose une carte fixe).
+- Reprend la lecture de G-7a (fusionnée) et l'import de G-7b (PR #42, à fusionner ou à reprendre) : seules les villes notables ont une page à l'import ; le reste de la carte attend dans le bloc réservé au MJ et se révèle en jouant.
+- La conversion se fait dans le navigateur, comme G-7b : le fichier de 7 Mo ne transite pas par une fonction Vercel.
+
+**Critères d'acceptation**
+- [ ] Avec la carte Anteau (fichiers du projet, `azgaar/`), une partie démarre dans l'une de ses villes.
+- [ ] Une deuxième partie importée depuis une autre carte ne voit rien de la première.
+
+### ☐ V3.2-93 — Le parcours de première partie et la scène d'ouverture · `M` · **avec modèle IA** (la narration d'ouverture) · Modèle conseillé : Opus
+
+- Le parcours, du bouton « Jouer en solo » au premier tour : nouvelle partie (V3.2-91), création du personnage (V3.2-88), questionnaire de psyché proposé et passable (V3.2-36, dès qu'il existe), puis la **scène d'ouverture**.
+- La scène d'ouverture : le lieu de départ (choisi ou tiré dans le monde), la date et l'heure, une accroche tirée d'une table à graine (arrivée en ville, réveil à l'auberge, embauche…), et une première narration de l'IA d'après ces faits. Le moteur fournit le lieu, l'heure et les présents ; l'IA ne les invente pas (règle 8).
+- Une partie interrompue en cours de parcours reprend là où elle s'était arrêtée (personnage pas encore créé : on revient à la création).
+
+**Critères d'acceptation**
+- [ ] Premier lancement complet sans passer par l'écran MJ ni l'onglet Personnage.
+- [ ] Le premier tour du journal porte le lieu, l'heure et l'accroche ; la narration d'ouverture les cite.
+- [ ] Vérifié avec un faux fournisseur d'IA, puis en jouant.
+
+**Hors périmètre.** Une partie à plusieurs personnages joués.
