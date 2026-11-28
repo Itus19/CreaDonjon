@@ -3,11 +3,13 @@ import { soloSystemPrompt } from "./narrationPrompt";
 import { DEFAULT_RECIT, REGISTRE_PAR_DEFAUT } from "../campaigns/recit";
 
 describe("soloSystemPrompt — la consigne du MJ, réglée par la partie", () => {
-  it("par défaut : le « tu », le registre de l'auteur, scènes intimes hors champ", () => {
+  it("par défaut : le « tu », le registre de l'auteur, aucun contenu mature mentionné (V3.2-91)", () => {
     const prompt = soloSystemPrompt(DEFAULT_RECIT, "narrate_turn");
     expect(prompt).toContain("deuxième personne du singulier");
     expect(prompt).toContain(REGISTRE_PAR_DEFAUT);
-    expect(prompt).toContain("hors champ");
+    expect(prompt).not.toContain("SCÈNES INTIMES");
+    expect(prompt).not.toContain("VIOLENCE CRUE");
+    expect(prompt).not.toContain("THÈMES DURS");
     expect(prompt).not.toContain("Le style voulu par la table");
     expect(prompt).toContain("narrate_turn");
   });
@@ -30,10 +32,22 @@ describe("soloSystemPrompt — la consigne du MJ, réglée par la partie", () =>
     expect(prompt).toContain("que des personnages adultes");
   });
 
-  it("scènes intimes coupées : le style saisi n'est jamais envoyé", () => {
+  it("scènes intimes coupées (V3.2-105) : ni le style saisi, ni la section ne sont envoyés", () => {
     const prompt = soloSystemPrompt({ ...DEFAULT_RECIT, scenes_intimes: false, style_intime: "Précis et cru." }, "t");
     expect(prompt).not.toContain("Précis et cru.");
-    expect(prompt).toContain("que des personnages adultes");
+    expect(prompt).not.toContain("SCÈNES INTIMES");
+  });
+
+  it("V3.2-91 : violence crue allumée, sa section entre ; coupée, rien", () => {
+    expect(soloSystemPrompt({ ...DEFAULT_RECIT, violence_crue: true }, "t")).toContain("LA VIOLENCE CRUE");
+    expect(soloSystemPrompt({ ...DEFAULT_RECIT, violence_crue: false }, "t")).not.toContain("VIOLENCE CRUE");
+  });
+
+  it("V3.2-91 : thèmes durs allumés, leur section entre avec la limite qu'aucun réglage ne lève", () => {
+    const prompt = soloSystemPrompt({ ...DEFAULT_RECIT, themes_durs: true }, "t");
+    expect(prompt).toContain("LES THÈMES DURS");
+    expect(prompt).toContain("jamais complaisante");
+    expect(soloSystemPrompt(DEFAULT_RECIT, "t")).not.toContain("THÈMES DURS");
   });
 
   it("le temps ne saute que sur décision du joueur, et l'IA ne prend jamais la main du personnage", () => {

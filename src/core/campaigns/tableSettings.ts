@@ -45,6 +45,14 @@ export interface CampaignTableSettings {
   solo_show_outcome: boolean;
   /** V3.2-5 : comment la narration solo s'adresse à la table, son registre, les scènes intimes (`recit.ts`). */
   recit: RecitSettings;
+  /**
+   * V3.2-91 — la mort est définitive : l'écran de fin ne propose plus de
+   * revenir avant le coup fatal. Coupée par défaut (décision de l'auteur,
+   * 28 novembre : revenir reste permis).
+   */
+  solo_permadeath: boolean;
+  /** V3.2-106 — la faim et la soif comptent (règles SRD). Coupées par défaut. */
+  solo_hunger_thirst: boolean;
 }
 
 /** Decides par l'auteur le 4 octobre : etats et inspiration au MJ, le reste a la joueuse. */
@@ -56,6 +64,8 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   reserve: [],
   recit: DEFAULT_RECIT,
   solo_show_outcome: false,
+  solo_permadeath: false,
+  solo_hunger_thirst: false,
 };
 
 /** Une campagne compte quelques PJ : la borne protège seulement la colonne d'une écriture démesurée. */
@@ -76,6 +86,10 @@ export const zCampaignTableSettings = z
     solo_show_outcome: z.boolean().optional(),
     /** V3.2-5 : le réglage « Récit », champ par champ. */
     recit: zRecitPatch.optional(),
+    /** V3.2-91 / 105 : la mort définitive, réglable en cours de partie. */
+    solo_permadeath: z.boolean().optional(),
+    /** V3.2-106 : la faim et la soif, réglables en cours de partie. */
+    solo_hunger_thirst: z.boolean().optional(),
   })
   .strict();
 export type CampaignTableSettingsPatch = z.infer<typeof zCampaignTableSettings>;
@@ -100,6 +114,8 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     reserve: lireReserve(source.reserve),
     solo_show_outcome: typeof source.solo_show_outcome === "boolean" ? source.solo_show_outcome : DEFAULT_TABLE_SETTINGS.solo_show_outcome,
     recit: parseRecit(source.recit),
+    solo_permadeath: source.solo_permadeath === true,
+    solo_hunger_thirst: source.solo_hunger_thirst === true,
   };
 }
 
@@ -126,6 +142,8 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     reserve: patch.reserve ? [...new Set(patch.reserve)] : current.reserve,
     solo_show_outcome: patch.solo_show_outcome ?? current.solo_show_outcome,
     recit: mergeRecit(current.recit, patch.recit),
+    solo_permadeath: patch.solo_permadeath ?? current.solo_permadeath,
+    solo_hunger_thirst: patch.solo_hunger_thirst ?? current.solo_hunger_thirst,
   };
 }
 
