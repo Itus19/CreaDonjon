@@ -312,3 +312,26 @@ export async function listEquippableBlocksForEntities(supabase: TypedClient, ent
     return { entityId: row.entity_id, name, data: row.data };
   });
 }
+
+export interface WorldBlockRow extends BlockRow {
+  entity_name: string;
+  entity_slug: string;
+}
+
+/**
+ * V3.2-94 — tous les blocs d'un type dans un monde, en UNE requête (jointure
+ * sur `entities`, fiches à la corbeille exclues). `listActiveQuestsForWorld`
+ * lisait les blocs fiche par fiche : une requête par entité du monde, à
+ * chaque tour du solo (docs/QUOTAS.md Q1).
+ */
+export async function listBlocksOfTypeForWorld(supabase: TypedClient, worldId: string, blockType: string): Promise<WorldBlockRow[]> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select(`${BLOCK_COLUMNS}, entities!inner(name, slug, world_id, deleted_at)`)
+    .eq("block_type", blockType)
+    .eq("entities.world_id", worldId)
+    .is("entities.deleted_at", null)
+    .order("display_order");
+  if (error) throw new Error(error.message);
+  return (data as unknown as (BlockRow & { entities: { name: string; slug: string } })[]).map(({ entities, ...row }) => ({ ...row, entity_name: entities.name, entity_slug: entities.slug }));
+}

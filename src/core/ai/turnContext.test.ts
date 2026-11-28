@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, QUEST_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -291,5 +291,24 @@ describe("buildTurnContext — la date du monde (V3.2-59)", () => {
 
   it("garde « jour N » sans date du jour, sans en inventer", () => {
     expect(buildTurnContext(input())).toContain("L'Ancre Rouillée — jour 3, 22h15");
+  });
+});
+
+describe("V3.2-94 — les quêtes à confier", () => {
+  it("encadre les quêtes du wiki qu'un présent peut confier, avec leur id, et donne la consigne des quêtes", () => {
+    const out = buildTurnContext(
+      input({
+        npcs: [{ id: "mira", name: "Mira", attitudeLabel: null, zone: "near" }],
+        offerableQuests: [{ id: "q1", title: "L'anneau perdu", giverName: "Mira", objectives: ["Retrouver l'anneau"] }],
+      })
+    );
+    expect(out).toContain('<donnee source="quetes-a-confier">');
+    expect(out).toContain("- L'anneau perdu (id: q1), confiée par Mira : Retrouver l'anneau");
+    expect(out).toContain(QUEST_INSTRUCTION);
+  });
+  it("sans présent, ni consigne ni quête à confier", () => {
+    const out = buildTurnContext(input({ npcs: [], offerableQuests: [] }));
+    expect(out).not.toContain("quetes-a-confier");
+    expect(out).not.toContain(QUEST_INSTRUCTION);
   });
 });

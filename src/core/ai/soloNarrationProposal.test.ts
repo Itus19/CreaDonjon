@@ -158,3 +158,22 @@ describe("V3.2-19 — enter_room et leave_room", () => {
     expect(schema.safeParse({ narration: "x", npc_check: { npc_id: "bram", action: "reperer", tier: "facile", target: "pc" } }).data?.npc_check?.target).toBe("pc");
   });
 });
+
+describe("V3.2-94 — new_quest et quest_offer", () => {
+  const quete = { giver_id: "mira", title: "L'anneau perdu", objectives: ["Retrouver l'anneau"], stakes: "modeste" };
+  it("accepte une quête confiée par un présent, ou une quête à confier de la liste", () => {
+    expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: quete }).success).toBe(true);
+    expect(soloNarrationSchema(["mira"], [], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q1" } }).success).toBe(true);
+  });
+  it("rejette un donneur absent, un enjeu hors liste, une quête hors liste", () => {
+    expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: { ...quete, giver_id: "inconnu" } }).success).toBe(false);
+    expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: { ...quete, stakes: "enorme" } }).success).toBe(false);
+    expect(soloNarrationSchema(["mira"], [], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q2" } }).success).toBe(false);
+  });
+  it("l'outil n'offre new_quest qu'avec des présents, quest_offer qu'avec des quêtes à confier", () => {
+    expect("new_quest" in soloNarrationToolSchema([]).properties).toBe(false);
+    expect("new_quest" in soloNarrationToolSchema(["mira"]).properties).toBe(true);
+    expect("quest_offer" in soloNarrationToolSchema(["mira"]).properties).toBe(false);
+    expect("quest_offer" in soloNarrationToolSchema(["mira"], [], [], { offerableQuestIds: ["q1"] }).properties).toBe(true);
+  });
+});

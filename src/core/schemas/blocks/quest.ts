@@ -27,12 +27,28 @@ const zQuestNote = z.object({
 });
 export type QuestNote = z.infer<typeof zQuestNote>;
 
+/**
+ * V3.2-94 (ADR 0125) — ce qu'une récompense remet, chiffré par le moteur
+ * (règle 8) : des pièces, de l'XP ou un objet. Facultatif : une récompense
+ * sans `grant` reste du texte, que le moteur ne remet pas. Aucun `__v` de
+ * plus : le champ est facultatif, les blocs déjà écrits restent valides.
+ */
+export const zQuestGrant = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("coins"), coin: z.string().min(1).max(20), amount: z.number().int().positive().max(1_000_000) }),
+  z.object({ kind: z.literal("xp"), amount: z.number().int().positive().max(1_000_000) }),
+  z.object({ kind: z.literal("item"), name: z.string().trim().min(1).max(80) }),
+]);
+export type QuestGrant = z.infer<typeof zQuestGrant>;
+
+const zQuestReward = zQuestNote.extend({ grant: zQuestGrant.optional() });
+export type QuestReward = z.infer<typeof zQuestReward>;
+
 export const zQuestBlockData = z.object({
   __v: z.literal(1),
   state: z.enum(QUEST_STATES),
   giver: zBlockReference.nullable().default(null),
   objectives: z.array(zQuestObjective),
-  rewards: z.array(zQuestNote),
+  rewards: z.array(zQuestReward),
   prerequisites: z.array(zQuestNote),
 });
 export type QuestBlockData = z.infer<typeof zQuestBlockData>;

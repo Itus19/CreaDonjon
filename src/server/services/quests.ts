@@ -2,8 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { zQuestBlockData, type QuestBlockData } from "@/src/core/schemas/blocks/quest";
-import { getBlockById, listBlocksForEntity } from "@/src/server/repos/blocks";
-import { getEntityById, listEntitiesForWorld } from "@/src/server/repos/entities";
+import { getBlockById, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
+import { getEntityById } from "@/src/server/repos/entities";
 import { resolveCampaignId } from "@/src/server/services/campaigns";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
@@ -90,46 +90,45 @@ export interface ActiveQuestSummary {
 }
 
 /**
- * Quetes en etat "en cours", filtrees par visibilite (regle 9 de CLAUDE.md :
- * le contexte fourni a un modele est borne par l'audience de sa sortie) —
- * expose ici pour que le contexte deterministe de la V3 (mode solo) puisse
- * s'y brancher sans nouvelle requete a ecrire alors. Rien ne l'appelle
- * encore hors des tests : la V3 n'existe pas.
+ * Les quetes du monde que ce viewer peut voir, tous etats confondus,
+ * filtrees par visibilite (regle 11 de CLAUDE.md : le contexte fourni a un
+ * modele est borne par l'audience de sa sortie). V3.2-94 : une seule requete
+ * (`listBlocksOfTypeForWorld`) au lieu d'une par entite du monde. Un bloc
+ * illisible est ecarte avec un message, jamais au prix du tour entier.
  */
-export async function listActiveQuestsForWorld(
-  supabase: TypedClient,
-  worldId: string,
-  viewer: Viewer
-): Promise<ActiveQuestSummary[]> {
-  const entities = await listEntitiesForWorld(supabase, worldId);
+export async function listQuestsForWorld(supabase: TypedClient, worldId: string, viewer: Viewer): Promise<ActiveQuestSummary[]> {
+  const rows = await listBlocksOfTypeForWorld(supabase, worldId, "quest");
+  const visible = filterBlocks(
+    rows.map((r) => ({
+      ...r,
+      visibility: {
+        level: r.visibility_level as VisibilityLevel,
+        scopeId: r.visibility_scope_id,
+        createdBy: r.created_by,
+      },
+    })),
+    viewer
+  );
   const results: ActiveQuestSummary[] = [];
-  for (const entity of entities) {
-    const rows = await listBlocksForEntity(supabase, entity.id);
-    const questRows = rows.filter((r) => r.block_type === "quest");
-    if (questRows.length === 0) continue;
-    const visible = filterBlocks(
-      questRows.map((r) => ({
-        ...r,
-        visibility: {
-          level: r.visibility_level as VisibilityLevel,
-          scopeId: r.visibility_scope_id,
-          createdBy: r.created_by,
-        },
-      })),
-      viewer
-    );
-    for (const row of visible) {
-      const data = zQuestBlockData.parse(row.data);
-      if (data.state !== "in_progress") continue;
-      results.push({
-        entityId: entity.id,
-        entityName: entity.name,
-        entitySlug: entity.slug,
-        blockId: row.id,
-        label: (row.display as { label: string }).label,
-        data,
-      });
+  for (const row of visible) {
+    const parsed = zQuestBlockData.safeParse(row.data);
+    if (!parsed.success) {
+      console.error("Bloc de quête illisible, écarté", row.id, parsed.error.issues);
+      continue;
     }
+    results.push({
+      entityId: row.entity_id,
+      entityName: row.entity_name,
+      entitySlug: row.entity_slug,
+      blockId: row.id,
+      label: (row.display as { label?: string } | null)?.label ?? row.entity_name,
+      data: parsed.data,
+    });
   }
   return results;
+}
+
+/** Les quetes en etat « en cours » (colonne Quetes, contexte du tour solo). */
+export async function listActiveQuestsForWorld(supabase: TypedClient, worldId: string, viewer: Viewer): Promise<ActiveQuestSummary[]> {
+  return (await listQuestsForWorld(supabase, worldId, viewer)).filter((q) => q.data.state === "in_progress");
 }
