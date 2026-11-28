@@ -50,6 +50,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) | La vie du monde : routines, régime, événements, psyché (V3.2-29 à 40, ADR 0115) |
 | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) | La fiche allégée des PNJ, les indices, les jets des PNJ (V3.2-46 à 52, 54, ADR 0118) |
 | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne, date, combat, petits correctifs (V3.2-55 à 72, ADR 0120) |
+| [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
 
 | Ticket | État | Modèle IA | Titre | Fichier |
 |---|---|---|---|---|
@@ -139,6 +140,9 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-76 | ☑ | sans | Le sort de qui tombe, et la fin de la partie solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-77 | ☑ | sans | Le butin passe chez le voleur, le capturé est enfermé | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-78 | ☐ | **avec** | Fin de partie, et continuer dans le même monde | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-100 | ☐ | **avec** | Le récit connaît l'état du personnage et le tempérament des présents | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
+| V3.2-101 | ☐ | **avec** | Un oracle oui/non pour les actions libres incertaines | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
+| V3.2-102 | ☐ | **avec** | Une sortie JSON garantie pour le modèle local | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
 
 ---
 
