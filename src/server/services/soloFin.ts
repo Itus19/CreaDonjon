@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { chroniqueDuJournal, type MomentDeVie } from "@/src/core/rules/chronique";
 import { undoneEventIds, type JournalEvent } from "@/src/core/rules/turnUndo";
+import { vieEnChiffres, type VieEnChiffres } from "@/src/core/rules/vieEnChiffres";
 import { d20Average, d20Histogram, playerTitles, type PlayerTitle } from "@/src/core/stats/playerStats";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { getEntityById, listEntitiesByIds } from "@/src/server/repos/entities";
@@ -29,9 +30,9 @@ export type FinDePartie =
       cause: string | null;
       jours: number | null;
       jourDeLaMort: number | null;
-      lieux: number;
+      /** Les noms des lieux, dans l'ordre où le personnage les a vus (le trajet de la colonne « Voyage »). */
+      lieux: string[];
       personnes: number;
-      moments: MomentAffiche[];
       epilogue: string | null;
       chiffres: {
         histogramme: { counts: number[]; total: number; tooFew: boolean };
@@ -42,7 +43,10 @@ export type FinDePartie =
         combatsLivres: number;
         combatsGagnes: number;
         decouvertes: number;
+        /** La bourse à sa mort, `null` sans inventaire. */
+        fortuneCp: number | null;
         titres: PlayerTitle[];
+        vie: VieEnChiffres;
       };
     };
 
@@ -77,6 +81,15 @@ function epilogueDuJournal(journal: JournalEvent[]): string | null {
  * de combat, un comptage de découvertes et les noms des lieux.
  */
 export async function lireFinDePartie(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<FinDePartie | Refus> {
+  const lu = await lireFinEtMoments(supabase, params);
+  return "refus" in lu || lu.status === "vivant" ? lu : lu.fin;
+}
+
+/** La fin, et les moments marquants que seul l'épilogue lit (l'écran ne montre que des chiffres, choix de l'auteur). */
+async function lireFinEtMoments(
+  supabase: TypedClient,
+  params: { campaignId: string; userId: string }
+): Promise<Refus | { status: "vivant" } | { status: "mort"; fin: Extract<FinDePartie, { status: "mort" }>; moments: MomentAffiche[]; personnes: string[] }> {
   const qui = await personnageDuJoueur(supabase, params);
   if ("refus" in qui) return qui;
   const etat = await getEntityRuntimeState(supabase, qui.entityId, params.campaignId);
@@ -90,34 +103,33 @@ export async function lireFinDePartie(supabase: TypedClient, params: { campaignI
   const journal = session ? (await listSessionEvents(supabase, session.id)).map(versJournal) : [];
   const chronique = chroniqueDuJournal(journal, { pjId: qui.entityId, maintenant: scene });
 
-  const [rolls, economie, tiers, lignes, decouvertes, lieux] = await Promise.all([
+  const [rolls, economie, tiers, lignes, decouvertes, nommes] = await Promise.all([
     listPlayerRolls(supabase, { campaignId: params.campaignId, entityId: qui.entityId }),
     getPlayerEconomy(supabase, { entityId: qui.entityId }),
     listPlayerTitleTiers(supabase),
     listEntityCombatLines(supabase, { entityId: qui.entityId, combatIds: chronique.combats }),
     countFacetDiscoveries(supabase, { campaignId: params.campaignId, userId: params.userId }),
-    listEntitiesByIds(supabase, chronique.lieux),
+    listEntitiesByIds(supabase, [...chronique.lieux, ...chronique.personnes]),
   ]);
 
-  const nomDuLieu = new Map(lieux.map((l) => [l.id, l.name]));
+  const nomDe = new Map(nommes.map((e) => [e.id, e.name]));
   const moments = chronique.moments.flatMap((m: MomentDeVie): MomentAffiche[] => {
     if (m.sorte === "fait") return [{ jour: m.jour, texte: m.texte }];
     if (m.sorte === "combat") return [{ jour: m.jour, texte: "Un combat éclate." }];
-    const nom = nomDuLieu.get(m.lieuId);
+    const nom = nomDe.get(m.lieuId);
     return nom ? [{ jour: m.jour, texte: `Arrive : ${nom}.` }] : [];
   });
   const histogramme = d20Histogram(rolls);
   const soi = { average20: histogramme.counts[19] ?? 0, average1: histogramme.counts[0] ?? 0 };
 
-  return {
+  const fin: Extract<FinDePartie, { status: "mort" }> = {
     status: "mort",
     nom: entite?.name ?? "",
     cause: [...chronique.moments].reverse().find((m) => m.sorte === "fait")?.texte ?? null,
     jours: chronique.jourDebut !== null && chronique.jourFin !== null ? chronique.jourFin - chronique.jourDebut + 1 : null,
     jourDeLaMort: chronique.jourFin,
-    lieux: chronique.lieux.length,
+    lieux: chronique.lieux.flatMap((id) => (nomDe.has(id) ? [nomDe.get(id) as string] : [])),
     personnes: chronique.personnes.length,
-    moments,
     epilogue: epilogueDuJournal(journal),
     chiffres: {
       histogramme,
@@ -129,9 +141,14 @@ export async function lireFinDePartie(supabase: TypedClient, params: { campaignI
       // Gagné : le combat est clos et le personnage tenait encore debout.
       combatsGagnes: lignes.filter((l) => l.status === "ended" && (l.hpCurrent ?? 0) > 0).length,
       decouvertes,
+      fortuneCp: economie.currentCp,
+      vie: vieEnChiffres(journal),
       titres: playerTitles({ rolls, table: soi, economy: { spentGp: economie.spentCp / 100, earnedGp: economie.earnedCp / 100 }, tiers }),
     },
   };
+  // Les personnes croisées, par leur nom : seul l'épilogue les lit (elles étaient dans ses scènes, donc vues, règle 11).
+  const personnes = chronique.personnes.flatMap((id) => (nomDe.has(id) ? [nomDe.get(id) as string] : []));
+  return { status: "mort", fin, moments, personnes };
 }
 
 /**
@@ -145,9 +162,11 @@ export async function obtenirEpilogue(
   supabase: TypedClient,
   params: { campaignId: string; userId: string }
 ): Promise<{ epilogue: string } | Refus | { refus: "vivant" | "sans_ia" | "vide" }> {
-  const fin = await lireFinDePartie(supabase, params);
-  if ("refus" in fin) return fin;
-  if (fin.status === "vivant") return { refus: "vivant" };
+  const lu = await lireFinEtMoments(supabase, params);
+  if ("refus" in lu) return lu;
+  if (lu.status === "vivant") return { refus: "vivant" };
+  const { fin, moments, personnes } = lu;
+  const v = fin.chiffres.vie;
   if (fin.epilogue) return { epilogue: fin.epilogue };
   const provider = await resolveProviderForUser(supabase, params.userId);
   if (!provider) return { refus: "sans_ia" };
@@ -156,8 +175,12 @@ export async function obtenirEpilogue(
     `Le personnage : ${fin.nom}.`,
     ...(fin.cause ? [`Sa fin : ${fin.cause}`] : []),
     ...(fin.jours !== null ? [`Il a vécu ${fin.jours} jour${fin.jours > 1 ? "s" : ""} d'aventure.`] : []),
-    `Lieux vus : ${fin.lieux}. Personnes croisées : ${fin.personnes}. Combats livrés : ${fin.chiffres.combatsLivres}, dont ${fin.chiffres.combatsGagnes} gagnés.`,
-    ...fin.moments.slice(-8).map((m) => (m.jour !== null ? `Jour ${m.jour} : ${m.texte}` : m.texte)),
+    ...(fin.lieux.length > 0 ? [`Les lieux qu'il a vus, dans l'ordre : ${fin.lieux.join(", ")}.`] : []),
+    ...(personnes.length > 0 ? [`Les personnes qu'il a croisées : ${personnes.join(", ")}.`] : []),
+    `Combats livrés : ${fin.chiffres.combatsLivres}, dont ${fin.chiffres.combatsGagnes} gagnés.`,
+    ...(v.armeFavorite ? [`Son arme : ${v.armeFavorite.nom} (${v.attaques} attaques, ${v.touches} au but).`] : []),
+    ...(v.competenceFavorite ? [`Ce qu'il faisait le plus souvent : ${v.competenceFavorite.nom}.`] : []),
+    ...moments.slice(-16).map((m) => (m.jour !== null ? `Jour ${m.jour} : ${m.texte}` : m.texte)),
   ];
   const texte = await ecrireEpilogue(supabase, provider, { userId: params.userId, campaignId: params.campaignId, faits });
   if (!texte) return { refus: "vide" };
