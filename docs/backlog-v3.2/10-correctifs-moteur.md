@@ -49,4 +49,4 @@ Une bonne part de ce que l'audit demandait a été livrée entre-temps : le nom 
 - [x] En local : `response_format` sans outils, JSON rendu en appel d'outil, `<think>` et clôture retirés, contenu illisible = aucun appel ; refus 400 = reprise en outil ; distant = outil (`openAiCompatible.test.ts`).
 - [x] La consigne de données une seule fois, les balises intactes (`promptSafety.test.ts`, `turnContext.test.ts`).
 - [ ] Avec LM Studio : dix tours sans « narration inutilisable ».
-- [ ] Le classement du tour (plafond 200 jetons) tient avec le modèle local ; un modèle de raisonnement pourrait demander plus.
+- [x] Le plafond du classement du tour passe de 200 à 1 024 jetons, pour qu'un modèle qui réfléchit ne soit pas coupé (demandé par l'auteur le 29 novembre).

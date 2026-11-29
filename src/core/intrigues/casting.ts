@@ -1,0 +1,220 @@
+import { SeededRng } from "../dice/rng";
+import type { PersonalityPoleKey } from "../psyche/keys";
+import type { Motive } from "../psyche/motives";
+import type { RelationType } from "../relations/inverses";
+import { deriveSeed } from "../worldgen/seed";
+import type { IntrigueRole, IntrigueTemplate, RegimeAggregate, RoleCondition } from "./template";
+
+/**
+ * V3.2-108 — La distribution des rôles d'une intrigue (specs/intrigues.md §5,
+ * ADR 0127), à la manière de Wildermyth : pour chaque rôle, on cherche les
+ * personnes qui remplissent ses conditions, et on en tire une.
+ *
+ * Le vivier (`CastPool`) est ce que le serveur sait d'une ville au moment du
+ * casting ; il le construit, ce module ne lit jamais la base (règle 19).
+ *
+ * Pur et déterministe : même gabarit, même vivier, même graine, même
+ * distribution. Rien n'est stocké pour une intrigue qui n'est pas née.
+ */
+
+export interface CastPerson {
+  id: string;
+  /** La ville où la personne vit. */
+  siteId: string;
+  motive: Motive | null;
+  /** Son archétype de vie (V3.2-29), s'il est connu. */
+  archetype: string | null;
+  poles: Partial<Record<PersonalityPoleKey, number>>;
+  isPlayer: boolean;
+}
+
+/** Une relation du wiki, dans son sens stocké (SCHEMA.md §8). */
+export interface CastRelation {
+  from: string;
+  type: RelationType;
+  to: string;
+}
+
+export interface CastPool {
+  /** La ville où l'intrigue germe : l'instigateur y vit. */
+  siteId: string;
+  /** Les agrégats du régime (V3.2-33). Un agrégat absent vaut 0. */
+  regime: Partial<Record<RegimeAggregate, number>>;
+  /** Les habitants de la ville, et les gens d'ailleurs qui leur sont liés. */
+  people: readonly CastPerson[];
+  relations: readonly CastRelation[];
+}
+
+export interface CastOptions {
+  /** La destinée ouvre au personnage joué les rôles marqués `playerEligible` (§7). */
+  playerMayTakeRoles: boolean;
+  /** Les instigateurs d'intrigues déjà actives : écartés des rôles d'instigateur. */
+  busyInstigators?: ReadonlySet<string>;
+  /** Le plafond de la recherche, pour qu'un vivier immense ne fige pas le tour. */
+  maxSteps?: number;
+}
+
+export interface IntrigueCasting {
+  templateKey: string;
+  siteId: string;
+  /** Rôle → personne ; `null` pour un rôle facultatif resté vide. */
+  roles: Record<string, string | null>;
+  /** La graine propre à cette intrigue : l'avancement (V3.2-109) en dérive ses tirages. */
+  seed: number;
+}
+
+const DEFAULT_MAX_STEPS = 5_000;
+
+/** Un index des relations, pour ne pas reparcourir la liste à chaque test. */
+function relationIndex(relations: readonly CastRelation[]): Set<string> {
+  return new Set(relations.map((r) => `${r.from}\u001f${r.type}\u001f${r.to}`));
+}
+
+function related(index: Set<string>, from: string, types: readonly RelationType[], to: string): boolean {
+  return types.some((t) => index.has(`${from}\u001f${t}\u001f${to}`));
+}
+
+function inBounds(value: number, min: number | undefined, max: number | undefined): boolean {
+  return (min === undefined || value >= min) && (max === undefined || value <= max);
+}
+
+function meets(
+  person: CastPerson,
+  condition: RoleCondition,
+  cast: ReadonlyMap<string, CastPerson | null>,
+  index: Set<string>,
+): boolean {
+  switch (condition.kind) {
+    case "motive":
+      return person.motive !== null && condition.in.includes(person.motive);
+    case "archetype":
+      return person.archetype !== null && condition.in.includes(person.archetype);
+    case "pole":
+      return inBounds(person.poles[condition.key] ?? 0, condition.min, condition.max);
+    case "relation": {
+      const other = cast.get(condition.to);
+      // Un rôle facultatif resté vide ne peut pas servir de référence : la condition échoue.
+      if (!other) return false;
+      const out = related(index, person.id, condition.types, other.id);
+      const inn = related(index, other.id, condition.types, person.id);
+      return condition.direction === "out" ? out : condition.direction === "in" ? inn : out || inn;
+    }
+    case "no_relation": {
+      const other = cast.get(condition.to);
+      if (!other) return true;
+      return !related(index, person.id, condition.types, other.id) && !related(index, other.id, condition.types, person.id);
+    }
+    case "same_site": {
+      const other = cast.get(condition.as);
+      return other ? other.siteId === person.siteId : false;
+    }
+    case "other_site": {
+      const other = cast.get(condition.as);
+      return other ? other.siteId !== person.siteId : false;
+    }
+  }
+}
+
+/** Mélange de Fisher-Yates avec le générateur à graine fixe. */
+function shuffle<T>(items: readonly T[], rng: SeededRng): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = rng.nextInt(i + 1);
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * Distribue les rôles d'un gabarit, ou rend `null` si un rôle obligatoire
+ * ne trouve personne (ou si les conditions de ville ne tiennent pas).
+ *
+ * Les rôles sont pris dans l'ordre du gabarit. Pour chacun, les candidats
+ * sont mélangés à graine fixe ; une recherche avec retour arrière garde la
+ * première distribution complète. Revenir en arrière compte : le premier
+ * instigateur tiré n'a peut-être pas de complice, un autre en a un.
+ */
+export function castIntrigue(
+  template: IntrigueTemplate,
+  pool: CastPool,
+  seed: number,
+  options: CastOptions,
+): IntrigueCasting | null {
+  const siteOk = template.siteConditions.every((c) => inBounds(pool.regime[c.aggregate] ?? 0, c.min, c.max));
+  if (!siteOk) return null;
+
+  const intrigueSeed = deriveSeed(seed, "intrigue", template.key, pool.siteId);
+  const rng = new SeededRng(intrigueSeed);
+  const index = relationIndex(pool.relations);
+  const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS;
+  let steps = 0;
+
+  // Chaque rôle reçoit son ordre de candidats une fois, avant la recherche :
+  // le retour arrière ne retire donc rien du générateur, et la distribution
+  // ne dépend que de la graine et du vivier.
+  const orders = template.roles.map((role) => shuffle(pool.people.filter((p) => eligible(p, role, pool, options)), rng));
+
+  const cast = new Map<string, CastPerson | null>();
+  const used = new Set<string>();
+
+  const search = (i: number): boolean => {
+    if (i === template.roles.length) return true;
+    const role = template.roles[i]!;
+    for (const person of orders[i]!) {
+      if (++steps > maxSteps) return false;
+      if (used.has(person.id)) continue;
+      if (!role.conditions.every((c) => meets(person, c, cast, index))) continue;
+      cast.set(role.key, person);
+      used.add(person.id);
+      if (search(i + 1)) return true;
+      cast.delete(role.key);
+      used.delete(person.id);
+    }
+    if (role.optional && steps <= maxSteps) {
+      cast.set(role.key, null);
+      if (search(i + 1)) return true;
+      cast.delete(role.key);
+    }
+    return false;
+  };
+
+  if (!search(0)) return null;
+  const roles: Record<string, string | null> = {};
+  for (const role of template.roles) roles[role.key] = cast.get(role.key)?.id ?? null;
+  return { templateKey: template.key, siteId: pool.siteId, roles, seed: intrigueSeed };
+}
+
+/** Les filtres qui ne dépendent d'aucun autre rôle : on les applique une fois, avant la recherche. */
+function eligible(person: CastPerson, role: IntrigueRole, pool: CastPool, options: CastOptions): boolean {
+  if (person.isPlayer && !(options.playerMayTakeRoles && role.playerEligible)) return false;
+  if (role.kind === "instigator") {
+    if (person.isPlayer) return false;
+    if (person.siteId !== pool.siteId) return false;
+    if (options.busyInstigators?.has(person.id)) return false;
+  }
+  return true;
+}
+
+/**
+ * Distribue chaque gabarit et en tire un parmi ceux qui ont trouvé preneur,
+ * selon leur poids. `null` si aucun ne trouve preneur : la ville est trop
+ * calme, ou trop peu connue, pour une intrigue.
+ */
+export function chooseIntrigue(
+  templates: readonly IntrigueTemplate[],
+  pool: CastPool,
+  seed: number,
+  options: CastOptions,
+): IntrigueCasting | null {
+  const castable = templates
+    .map((t) => ({ weight: t.weight, casting: castIntrigue(t, pool, seed, options) }))
+    .filter((c): c is { weight: number; casting: IntrigueCasting } => c.casting !== null);
+  if (castable.length === 0) return null;
+  const total = castable.reduce((sum, c) => sum + c.weight, 0);
+  let roll = new SeededRng(deriveSeed(seed, "choix", pool.siteId)).nextInt(total);
+  for (const c of castable) {
+    roll -= c.weight;
+    if (roll < 0) return c.casting;
+  }
+  return castable.at(-1)!.casting;
+}

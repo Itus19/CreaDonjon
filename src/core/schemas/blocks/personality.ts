@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PERSONALITY_POLE_KEYS } from "@/src/core/psyche/keys";
+import { MOTIVES } from "@/src/core/psyche/motives";
 
 /**
  * Bloc `personality` (V2-H1, specs/psyche-pnj.md §2) : le temperament d'une
@@ -38,6 +39,8 @@ export const zPersonalityBlockData = z.object({
   poles: z.array(zPersonalityPole),
   priority: z.array(z.enum(PERSONALITY_POLE_KEYS)).default([]),
   aspirations: z.array(zAspiration).default([]),
+  /** V3.2-108 : le motif fermé que lit le casting des intrigues (specs/intrigues.md §3). Facultatif, donc sans changement de version. */
+  motive: z.enum(MOTIVES).nullable().default(null),
   lines: z.array(z.string().min(1)).default([]),
   limits: z.array(z.string().min(1)).default([]),
   baseline: z

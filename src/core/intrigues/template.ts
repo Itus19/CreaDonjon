@@ -1,0 +1,189 @@
+import { z } from "zod";
+import { MOTIVES } from "../psyche/motives";
+import { PERSONALITY_POLE_KEYS } from "../psyche/keys";
+import { RELATION_TYPES } from "../relations/inverses";
+
+/**
+ * V3.2-108 — Le gabarit d'une intrigue (specs/intrigues.md §4, ADR 0127).
+ *
+ * Un gabarit est une DONNÉE : des rôles avec leurs conditions, des étapes
+ * avec leurs indices et leurs effets, des issues. Le casting (`casting.ts`)
+ * le lit ; l'avancement (V3.2-109) appliquera ses effets.
+ *
+ * Les conditions et les effets sont des listes FERMÉES, lues par du code :
+ * jamais un interpréteur (règle 7). Un rôle ne peut citer qu'un rôle
+ * distribué avant lui, ce que le schéma vérifie : le casting peut donc
+ * distribuer les rôles dans l'ordre, sans jamais buter sur un rôle inconnu.
+ *
+ * Module PUR : aucune dépendance hors de Zod et du noyau.
+ */
+
+const zKey = z
+  .string()
+  .min(1)
+  .max(60)
+  .regex(/^[a-z][a-z0-9_]*$/, "une clé en snake_case");
+
+/** Les sept agrégats du régime d'une ville (specs/vie-du-monde.md §6, V3.2-33). */
+export const REGIME_AGGREGATES = [
+  "stability",
+  "grip",
+  "legitimacy",
+  "cohesion",
+  "prosperity",
+  "crime",
+  "corruption",
+] as const;
+export type RegimeAggregate = (typeof REGIME_AGGREGATES)[number];
+
+/** Les genres de rôle. Seul le genre compte pour la destinée (qui le personnage peut être). */
+export const ROLE_KINDS = ["instigator", "target", "accomplice", "victim", "witness", "ally"] as const;
+export type RoleKind = (typeof ROLE_KINDS)[number];
+
+/** Un intervalle de −100 à +100 ; une borne absente ne limite pas. */
+const zBounds = {
+  min: z.number().int().min(-100).max(100).optional(),
+  max: z.number().int().min(-100).max(100).optional(),
+};
+
+/**
+ * Le sens d'une relation, vu depuis la personne qu'on teste :
+ * `out` : elle → le rôle cité (« elle hait la cible ») ;
+ * `in` : le rôle cité → elle (« la cible la hait ») ;
+ * `any` : l'un ou l'autre.
+ */
+export const RELATION_DIRECTIONS = ["out", "in", "any"] as const;
+
+export const zRoleCondition = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("motive"), in: z.array(z.enum(MOTIVES)).min(1) }),
+  z.object({ kind: z.literal("archetype"), in: z.array(z.string().min(1).max(60)).min(1) }),
+  z.object({ kind: z.literal("pole"), key: z.enum(PERSONALITY_POLE_KEYS), ...zBounds }),
+  z.object({
+    kind: z.literal("relation"),
+    types: z.array(z.enum(RELATION_TYPES)).min(1),
+    to: zKey,
+    direction: z.enum(RELATION_DIRECTIONS),
+  }),
+  z.object({
+    kind: z.literal("no_relation"),
+    types: z.array(z.enum(RELATION_TYPES)).min(1),
+    to: zKey,
+  }),
+  z.object({ kind: z.literal("same_site"), as: zKey }),
+  z.object({ kind: z.literal("other_site"), as: zKey }),
+]);
+export type RoleCondition = z.infer<typeof zRoleCondition>;
+
+/** Une condition sur la ville où l'intrigue germe. */
+export const zSiteCondition = z.object({
+  kind: z.literal("regime"),
+  aggregate: z.enum(REGIME_AGGREGATES),
+  ...zBounds,
+});
+export type SiteCondition = z.infer<typeof zSiteCondition>;
+
+export const zRole = z.object({
+  key: zKey,
+  kind: z.enum(ROLE_KINDS),
+  label: z.string().min(1).max(80),
+  conditions: z.array(zRoleCondition).max(8).default([]),
+  /** Un rôle facultatif reste vide quand personne ne le remplit ; l'intrigue naît quand même. */
+  optional: z.boolean().default(false),
+  /** Le personnage joué peut tenir ce rôle, si la destinée le permet (specs/intrigues.md §7). */
+  playerEligible: z.boolean().default(false),
+});
+export type IntrigueRole = z.infer<typeof zRole>;
+
+/** Les états qu'un effet peut donner à une personne (V3.2-109 les applique). */
+export const PERSON_STATES = ["dead", "missing", "imprisoned", "ruined", "fled"] as const;
+
+/**
+ * Les effets, appliqués par V3.2-109 par les chemins existants : attitude
+ * (`applyDelta`), agrégat du régime, état d'une personne, relation ajoutée.
+ * Un delta est borné à ±30 : un effet amorti, jamais un basculement.
+ */
+const zDelta = z.number().int().min(-30).max(30);
+export const zIntrigueEffect = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("attitude"), from: zKey, toward: zKey, trust: zDelta.optional(), affinity: zDelta.optional(), respect: zDelta.optional(), fear: zDelta.optional() }),
+  z.object({ kind: z.literal("regime"), aggregate: z.enum(REGIME_AGGREGATES), delta: zDelta }),
+  z.object({ kind: z.literal("state"), role: zKey, state: z.enum(PERSON_STATES) }),
+  z.object({ kind: z.literal("relation"), from: zKey, type: z.enum(RELATION_TYPES), to: zKey }),
+]);
+export type IntrigueEffect = z.infer<typeof zIntrigueEffect>;
+
+/**
+ * Un indice : une trace posée sur une personne (un rôle) ou dans un lieu de
+ * la ville. `difficulty` suit les paliers des indices déjà construits
+ * (V3.2-81 à 87) ; le moteur en tire le DD.
+ */
+export const zClue = z.object({
+  key: zKey,
+  label: z.string().min(1).max(160),
+  on: z.union([z.object({ role: zKey }), z.object({ place: z.enum(["home", "work", "tavern", "temple", "market", "street"]) })]),
+  difficulty: z.enum(["easy", "medium", "hard"]),
+});
+export type IntrigueClue = z.infer<typeof zClue>;
+
+export const zStage = z
+  .object({
+    key: zKey,
+    label: z.string().min(1).max(120),
+    weeks: z.object({ min: z.number().int().min(1).max(52), max: z.number().int().min(1).max(52) }),
+    clues: z.array(zClue).max(4).default([]),
+    effects: z.array(zIntrigueEffect).max(6).default([]),
+  })
+  .refine((s) => s.weeks.min <= s.weeks.max, { message: "une durée dont le minimum dépasse le maximum" });
+export type IntrigueStage = z.infer<typeof zStage>;
+
+export const zIntrigueTemplate = z
+  .object({
+    key: zKey,
+    label: z.string().min(1).max(120),
+    /** Une phrase, pour le MJ et pour l'habillage par l'IA (V3.2-111). */
+    summary: z.string().min(1).max(300),
+    /** Poids relatif au tirage parmi les gabarits distribuables. */
+    weight: z.number().int().min(1).max(100).default(10),
+    siteConditions: z.array(zSiteCondition).max(4).default([]),
+    roles: z.array(zRole).min(2).max(6),
+    stages: z.array(zStage).min(3).max(5),
+    outcomes: z.object({
+      success: z.array(zIntrigueEffect).max(6),
+      failure: z.array(zIntrigueEffect).max(6),
+    }),
+  })
+  .superRefine((t, ctx) => {
+    const roleKeys = t.roles.map((r) => r.key);
+    if (new Set(roleKeys).size !== roleKeys.length) {
+      ctx.addIssue({ code: "custom", message: "deux rôles portent la même clé" });
+    }
+    if (t.roles[0]?.kind !== "instigator" || t.roles[0].optional) {
+      ctx.addIssue({ code: "custom", message: "le premier rôle est l'instigateur, et il est obligatoire" });
+    }
+    // Un rôle ne cite qu'un rôle distribué AVANT lui.
+    t.roles.forEach((role, index) => {
+      const before = new Set(roleKeys.slice(0, index));
+      for (const c of role.conditions) {
+        const cited = c.kind === "relation" || c.kind === "no_relation" ? c.to : c.kind === "same_site" || c.kind === "other_site" ? c.as : null;
+        if (cited !== null && !before.has(cited)) {
+          ctx.addIssue({ code: "custom", message: `le rôle « ${role.key} » cite « ${cited} », qui n'est pas distribué avant lui` });
+        }
+      }
+    });
+    // Les effets et les indices ne citent que des rôles du gabarit.
+    const known = new Set(roleKeys);
+    const effects = [...t.stages.flatMap((s) => s.effects), ...t.outcomes.success, ...t.outcomes.failure];
+    for (const e of effects) {
+      const cited = e.kind === "attitude" ? [e.from, e.toward] : e.kind === "state" ? [e.role] : e.kind === "relation" ? [e.from, e.to] : [];
+      for (const k of cited) {
+        if (!known.has(k)) ctx.addIssue({ code: "custom", message: `un effet cite le rôle inconnu « ${k} »` });
+      }
+    }
+    for (const clue of t.stages.flatMap((s) => s.clues)) {
+      if ("role" in clue.on && !known.has(clue.on.role)) {
+        ctx.addIssue({ code: "custom", message: `l'indice « ${clue.key} » cite le rôle inconnu « ${clue.on.role} »` });
+      }
+    }
+  });
+export type IntrigueTemplate = z.infer<typeof zIntrigueTemplate>;
+/** La forme qu'on écrit à la main : les valeurs par défaut n'ont pas à y figurer. */
+export type IntrigueTemplateInput = z.input<typeof zIntrigueTemplate>;
