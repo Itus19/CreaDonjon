@@ -6,7 +6,7 @@ Demandé le 26 novembre, après la séance où jauger Mabelle déclenchait une a
 
 **Ordre :** V3.2-46 ; puis V3.2-47 et 48 (aucune migration) ; puis V3.2-49 (la migration), 50 et 51 ; puis V3.2-54 (le récit nourrit la fiche) ; enfin V3.2-52.
 
-### ☐ V3.2-46 — Jauger quelqu'un n'est pas l'attaquer · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 26 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-46 — Jauger quelqu'un n'est pas l'attaquer · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 26 novembre ; reste à vérifier en jouant**
 
 - Un verbe placé après une hypothèse (« si je », « si j' », « au cas où », « et si »…), dans la même proposition, est ignoré par le lexique : « si je venais à l'attaquer » ne propose plus d'attaque (`hypotheticalMarkers`, `src/core/rules/intent.ts` ; liste dans `src/i18n/fr.ts`).
 - « déterminer », « évaluer », « observer », « toiser », « détailler » proposent un jet de Perception.
@@ -16,7 +16,7 @@ Demandé le 26 novembre, après la séance où jauger Mabelle déclenchait une a
 - [x] « et si j'attaque Mabelle ? » : aucun jet ; « j'attaque Mabelle » : une attaque.
 - [ ] En jouant : la pastille propose Perception, et le nom de l'arme s'affiche en français. Le libellé « longsword » vient d'une fiche d'arme que la résolution des noms ne trouve pas (`resolveBlockReferences`) : à reproduire sur la partie de l'auteur.
 
-### ☐ V3.2-47 — La fiche de base d'un PNJ, tirée du SRD · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 26 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-47 — La fiche de base d'un PNJ, tirée du SRD · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 26 novembre ; reste à vérifier en jouant**
 
 - Table pure archétype de vie → fiche du SRD 2024 (`src/core`) : personnel de lieu, journalier, enfant, vieillard → Roturier ; garde → Garde ; prêtre → Acolyte de prêtre ; pilier de bar, videur → Gros-bras ; voyageur, messager → Éclaireur… Une fiche inconnue tombe sur Roturier, en le disant.
 - Ajustements à graine fixe (`deriveSeed`) : ±2 sur une ou deux caractéristiques selon le métier, PV tirés depuis les dés de vie de la fiche.
@@ -30,7 +30,7 @@ Demandé le 26 novembre, après la séance où jauger Mabelle déclenchait une a
 - [x] Rattrapage (retour de l'auteur, 27 novembre) : à chaque tour solo, un présent sans fiche allégée ni fiche de personnage en reçoit une (`ensureNpcSheetsForPresents`, quatre au plus par tour, MJ du monde seulement) — `npcSheet.test.ts`.
 - [ ] En jouant : une personne nouvellement ancrée reçoit une fiche Roturier ajustée, visible du seul MJ ; Mabelle reçoit la sienne au premier tour joué au Fanal.
 
-### ☐ V3.2-48 — Équipement probable et bourse · `M` · sans modèle IA · Modèle conseillé : Sonnet — **codé le 27 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-48 — Équipement probable et bourse · `M` · sans modèle IA · Modèle conseillé : Sonnet — **codé le 27 novembre ; reste à vérifier en jouant**
 
 - Bloc `inventory` tiré à graine fixe : objets probables par archétype (un couteau, un tablier, des outils), bourse selon milieu social et `settlement.wealth`, en pièces du SRD.
 - Écrit en même temps que la fiche de V3.2-47, en visibilité `gm`.
@@ -43,7 +43,7 @@ Demandé le 26 novembre, après la séance où jauger Mabelle déclenchait une a
 - [x] Un garde porte sa lance et sa chemise de mailles, visibles (`npcGear.test.ts`).
 - [ ] Dans la fiche, la part visible apparaît dès que le PNJ est vu ; la bourse reste cachée (dépend de V3.2-49).
 
-### ☐ V3.2-49 — La table des indices découverts et la vue joueur · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; migration à appliquer, affichage dans V3.2-51**
+### ☑ V3.2-49 — La table des indices découverts et la vue joueur · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; migration à appliquer, affichage dans V3.2-51**
 
 - Migration `entity_facet_discoveries` (ADR 0118 §4), RLS refus par défaut, écriture par le moteur signé ou le MJ. `docs/SCHEMA.md` mis à jour.
 - Fonction pure : bloc `statblock` ou `inventory` + facettes découvertes → vue joueur ne contenant que celles-ci. Branchée dans la lecture des blocs pour un lecteur joueur.
@@ -73,7 +73,7 @@ Demandé le 26 novembre, après la séance où jauger Mabelle déclenchait une a
 **Critères d'acceptation**
 - [x] Un paragraphe `gm` d'une fiche ne s'affiche plus dans le wiki de la partie solo, tant qu'il n'est pas découvert (`soloPlayer.test.ts` : le lecteur rabattu ne voit plus le niveau `gm`).
 
-### ☐ V3.2-52 — Le moteur fait les jets des PNJ · `M` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-52 — Le moteur fait les jets des PNJ · `M` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
 
 - La narration peut proposer une action de PNJ dans une liste fermée (soulever, courir, résister, esquiver…), validée par Zod ; le moteur lance le dé avec la fiche du PNJ et un DD de règle, l'IA raconte l'issue.
 - Les attaques et les dégâts des PNJ sont venus avec le combat solo (ADR 0121, `resoudreAttaquePnj`) ; ce ticket ajoute les tests de compétence et les sauvegardes, dans le même `src/core/rules/npcRolls.ts` : `NPC_CHECK_ACTIONS` (23 actions), `modificateurJetPnj` (bonus de la fiche s'il y est, sinon la caractéristique), `resoudreJetPnj` (d20, ni le 20 ni le 1 ne décident seuls, règles 2024).
@@ -85,7 +85,7 @@ Demandé le 26 novembre, après la séance où jauger Mabelle déclenchait une a
 - [x] Un PNJ qui tente de soulever un tonneau : jet d'Athlétisme du moteur avec sa Force (`npcChecks.test.ts`, `src/server/services/npcChecks.test.ts`).
 - [ ] En jouant : l'issue est racontée au tour suivant sans être jugée par l'IA.
 
-### ☐ V3.2-54 — Le récit nourrit la fiche du PNJ · `M` · **avec modèle IA** · Modèle conseillé : Opus — **portrait et rangement des notes codés le 27 novembre**
+### ☑ V3.2-54 — Le récit nourrit la fiche du PNJ · `M` · **avec modèle IA** · Modèle conseillé : Opus — **portrait et rangement des notes codés le 27 novembre**
 
 Retour de l'auteur, 27 novembre : « en créant la fiche wiki, le moteur doit aussi prendre en considération les récits de l'IA ».
 
@@ -101,7 +101,7 @@ Second retour, 27 novembre : un premier bloc d'apparence seule, riche, utilisabl
 - [ ] Après deux tours au Fanal, la fiche de Mabelle décrit ce que le récit a montré d'elle, sans rien contredire de sa fiche (à vérifier en jouant).
 - [x] Un détail que le récit présente comme caché n'apparaît pas dans la vue joueur (`soloWorldNotes.test.ts`, `npcAppearance.test.ts` : bloc `gm`).
 
-### ☐ V3.2-80 — Ce que les PNJ savent du personnage · `L` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste les détails du corps (tatouage)**
+### ☑ V3.2-80 — Ce que les PNJ savent du personnage · `L` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste les détails du corps (tatouage)**
 
 Demande de l'auteur, 27 novembre : « les PNJ ne connaissent pas non plus mon équipement ou mes stats et peuvent de leur côté faire des jets pour découvrir les différentes choses de mon personnage… gérer, de manière invisible, ce que savent les PNJ de moi… un PNJ peut partager des infos sur moi à d'autres ou faire courir des rumeurs fausses. »
 
@@ -126,7 +126,7 @@ Demande de l'auteur, 27 novembre : « les PNJ ne connaissent pas non plus mon é
 - [x] Une rumeur fausse circule et se distingue, côté MJ, d'un fait vrai (même fichier).
 - [ ] En jouant, après application de la migration.
 
-### ☐ V3.2-81 — Les signes distinctifs dissimulés · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-81 — Les signes distinctifs dissimulés · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
 
 Proposition de l'auteur, 28 novembre : dans la description d'un personnage, PNJ comme personnage joué, des passages cachés qu'on peut cacher et révéler (un tatouage sous un bandage).
 
@@ -146,7 +146,7 @@ Deux sortes de « caché » à ne pas confondre : la visibilité d'un paragraphe
 - [ ] En jouant, et dans l'éditeur.
 
 
-### ☐ V3.2-82 — Les jets opposés · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-82 — Les jets opposés · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
 
 Suite de V3.2-80. Quand le personnage ment à un PNJ, se cache de lui ou lui fait les poches, la difficulté n'est pas un palier fixe : c'est le jet du PNJ (règles 2024 : la cible lance, son total devient le DD).
 
@@ -162,7 +162,7 @@ Suite de V3.2-80. Quand le personnage ment à un PNJ, se cache de lui ou lui fai
 - [x] Mentir à quelqu'un qui n'a pas de fiche : le palier habituel (même test).
 - [ ] En jouant.
 
-### ☐ V3.2-83 — « Annuler ce tour » efface aussi ce que le tour a appris · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-83 — « Annuler ce tour » efface aussi ce que le tour a appris · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
 
 Aujourd'hui l'annulation retire les découvertes d'entités, mais pas les indices (`entity_facet_discoveries`) ni ce que les PNJ ont appris du personnage (`npc_knowledge`). Les deux tables portent `source_event_id` et une RLS de suppression pour le MJ : l'annulation supprime les lignes nées des événements du tour. Un paragraphe caché pendant le tour revient tel qu'il était.
 
@@ -174,7 +174,7 @@ Aujourd'hui l'annulation retire les découvertes d'entités, mais pas les indice
 - [x] Un tatouage caché pendant le tour revient en vue (`pcConcealment.test.ts`).
 - [ ] En jouant.
 
-### ☐ V3.2-84 — Plus de verbes pour cacher · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-84 — Plus de verbes pour cacher · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
 
 « je mets un bandage sur mon tatouage », « je glisse la dague dans ma botte », « je rabats ma capuche sur ma cicatrice » ne déclenchent aujourd'hui aucun jet : seuls « cache », « dissimule », « escamote » le font. Élargir le lexique du geste (`gesteDeDissimulation` et le filtre de `applyPcConcealment`) : couvrir, recouvrir, bander, glisser dans, rabattre, enfouir, planquer, camoufler, emmailloter ; et pour révéler, ôter, défaire, relever. L'intention du tour doit aussi proposer un jet de Discrétion ou d'Escamotage pour ces verbes.
 
@@ -185,7 +185,7 @@ Aujourd'hui l'annulation retire les découvertes d'entités, mais pas les indice
 - [x] « je glisse une dague au marchand » ne cache rien (même test).
 - [ ] En jouant.
 
-### ☐ V3.2-85 — Test d'intégration de la RLS des indices et du savoir des PNJ · `S` · sans modèle IA · Modèle conseillé : Opus — **écrit le 28 novembre ; reste à le lancer avec les clés**
+### ☑ V3.2-85 — Test d'intégration de la RLS des indices et du savoir des PNJ · `S` · sans modèle IA · Modèle conseillé : Opus — **écrit le 28 novembre ; reste à le lancer avec les clés**
 
 Vérifier contre une vraie base, avec les comptes de test (`docs/TESTS.md`), que : un membre d'une partie à table lit les indices de toute la table et les siens, jamais ceux d'une autre personne ; il ne lit, n'écrit ni ne supprime aucune ligne de `npc_knowledge` ; le MJ du monde fait tout. Le test s'écrit maintenant ; il s'exécute là où les clés Supabase existent (il se saute sans elles, comme les autres tests d'intégration).
 
@@ -193,7 +193,7 @@ Vérifier contre une vraie base, avec les comptes de test (`docs/TESTS.md`), que
 - [x] Le test existe et se saute proprement sans clés (`src/server/repos/indicesEtSavoirRls.integration.test.ts`, 6 cas).
 - [ ] Il passe sur la base de l'auteur : `npx vitest run src/server/repos/indicesEtSavoirRls.integration.test.ts`.
 
-### ☐ V3.2-86 — Les indices en combat · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-86 — Les indices en combat · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
 
 En combat, la cible d'un jet est un participant (`participant:<id>`), pas une entité : `checkClues` l'ignore, et jauger un ennemi pendant un combat ne révèle rien. Résoudre le participant vers son entité (fiche du PNJ) et appliquer la même règle que hors combat.
 
@@ -204,7 +204,7 @@ En combat, la cible d'un jet est un participant (`participant:<id>`), pas une en
 - [x] Un participant sans entité (créature anonyme) ne révèle rien, sans erreur.
 - [ ] En jouant.
 
-### ☐ V3.2-87 — Les indices dans le jeu à table · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre (accord de l'auteur) ; migration à appliquer**
+### ☑ V3.2-87 — Les indices dans le jeu à table · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre (accord de l'auteur) ; migration à appliquer**
 
 En solo, la personne qui joue est propriétaire du monde : le serveur lit la fiche du PNJ et ne lui envoie que les facettes découvertes. À une table, une joueuse ne peut pas lire le bloc `statblock` d'un PNJ (visibilité MJ, RLS) : le serveur, qui agit en son nom, ne peut donc pas construire sa vue des indices. Il faut une fonction SQL `security definer` qui rend, pour un membre de la partie, seulement les facettes découvertes (par la table ou par elle) d'une fiche, et rien d'autre. Elle se teste comme une route (liste de contrôle de `docs/SECURITE.md`).
 

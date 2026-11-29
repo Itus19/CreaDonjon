@@ -1,13 +1,13 @@
 # Backlog V3.2 — Le solo à l'usage
 
-**Version :** 1.0 — 18 novembre 2026
+**Version :** 1.1 — 29 novembre 2026 (tableau remis à jour d'après le code ; version 1.0 du 18 novembre)
 **Ouvert après la première séance solo réellement jouée.**
 
 Même esprit que la V3.1, et même discipline : **pas de lots planifiés à l'avance**. Ce backlog recueille ce que le mode solo montre **quand on y joue vraiment**, séance après séance. Un ticket s'y ajoute quand quelque chose a gêné à l'écran, pas quand il a été imaginé. Taille attendue : `S` ou `M` ; un ticket plus gros se découpe.
 
 La différence avec la V3.1 : celle-ci recueillait les rugosités de l'outil (le wiki, les règles, les écrans du MJ) ; celle-là recueille ce qui gêne **en jouant**. C'est la matière que les lots E et F du backlog V3 attendent (`docs/BACKLOG_V3.md`, étape 1 : jouer) — mais ces tickets-ci se corrigent sans attendre, ils ne demandent pas trois séances.
 
-**Lire les titres.** ☑ : terminé. ☐ : il reste du travail. Sous chaque titre, le **modèle conseillé** et s'il faut un **modèle d'IA joignable** pour coder ou vérifier (même convention que V3 et V3.1).
+**Lire les titres.** ☑ : terminé, c'est-à-dire code fusionné et critères vérifiables par les tests cochés ; ce qui ne se vérifie qu'en jouant, à l'écran ou avec le modèle local est listé plus bas, « À vérifier par l'auteur ». ☐ : il reste du code à écrire. Sous chaque titre, le **modèle conseillé** et s'il faut un **modèle d'IA joignable** pour coder ou vérifier (même convention que V3 et V3.1).
 
 ---
 
@@ -40,6 +40,28 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 ---
 
+## À vérifier par l'auteur
+
+*Remise à jour du 29 novembre, d'après le code et les PR fusionnées (jusqu'à #101).* Ces tickets sont codés et testés ; il reste un geste que seul l'auteur peut faire.
+
+**Migrations et test contre la vraie base** (à faire en premier : sans elles, les écrans concernés s'affichent sans indices ni savoir des PNJ) :
+- V3.2-49 : `20261127150000_indices_decouverts.sql`.
+- V3.2-80 : `20261128100000_savoir_des_pnj.sql`.
+- V3.2-87 : `20261128120000_indices_a_table.sql`.
+- V3.2-85 : `npx vitest run src/server/repos/indicesEtSavoirRls.integration.test.ts`, une fois les trois migrations appliquées.
+
+**Avec le modèle local (LM Studio)** : V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue).
+
+**En jouant ou à l'écran** :
+- L'écran de jeu : V3.2-7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 72 (page wiki d'un PJ).
+- La narration : V3.2-17, 18, 19, 24, 100.
+- Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
+- Le combat : V3.2-66.
+- Le début de partie : V3.2-91 (avec la carte Anteau), 93.
+- Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
+
+---
+
 ## Où trouver un ticket
 
 | Fichier | Contenu |
@@ -66,24 +88,24 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-4 | ☑ | sans | La zone de texte se vide à l'envoi | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
 | V3.2-5 | ☑ | **avec** | Le récit s'adresse au joueur : tu, ou vous, son registre et les scènes intimes | [`02-recit-et-liens.md`](backlog-v3.2/02-recit-et-liens.md) |
 | V3.2-6 | ☐ | **avec** | Les fiches citées par le récit deviennent des liens | [`02-recit-et-liens.md`](backlog-v3.2/02-recit-et-liens.md) |
-| V3.2-7 | ☐ | sans | L'onglet Wiki : chercher et lire sur place | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
+| V3.2-7 | ☑ | sans | L'onglet Wiki : chercher et lire sur place | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-8 | ☑ | sans | Le moteur règle un échange | [`04-commerce.md`](backlog-v3.2/04-commerce.md) |
 | V3.2-9 | ☑ | sans | Le prix vient des règles et du wiki | [`04-commerce.md`](backlog-v3.2/04-commerce.md) |
 | V3.2-10 | ☑ | sans | Acheter, vendre, échanger depuis « Que fais-tu ? » | [`04-commerce.md`](backlog-v3.2/04-commerce.md) |
 | V3.2-11 | ☑ | **avec** | Le PNJ sait ce que tu as et ce que tu dois | [`04-commerce.md`](backlog-v3.2/04-commerce.md) |
-| V3.2-12 | ☐ | sans | Les volets : le fil s'étale, un onglet au bord de chaque volet | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
+| V3.2-12 | ☑ | sans | Les volets : le fil s'étale, un onglet au bord de chaque volet | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-13 | ☑ | sans | L'attitude perçue des présents arrive à l'écran (ADR 0111) | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
-| V3.2-14 | ☐ | sans | Les présents dans la bande du Monde fermé | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
+| V3.2-14 | ☑ | sans | Les présents dans la bande du Monde fermé | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-15 | ☐ | **avec** | Écrire la façade d'un PNJ, et la faire jouer au narrateur | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
-| V3.2-16 | ☐ | sans | La fiche repliée montre des jauges circulaires | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
+| V3.2-16 | ☑ | sans | La fiche repliée montre des jauges circulaires | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-21 | ☑ | sans | Un nom de compétence ou d'arme au milieu d'une phrase ne lance plus de jet | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
-| V3.2-17 | ☐ | **avec** | Une consigne de MJ, et le contexte pour la suivre | [`05-narration.md`](backlog-v3.2/05-narration.md) |
-| V3.2-18 | ☐ | sans | L'horloge suit l'histoire | [`05-narration.md`](backlog-v3.2/05-narration.md) |
-| V3.2-19 | ☐ | **avec** | L'IA t'emmène ailleurs : lieux et pièces | [`05-narration.md`](backlog-v3.2/05-narration.md) |
+| V3.2-17 | ☑ | **avec** | Une consigne de MJ, et le contexte pour la suivre | [`05-narration.md`](backlog-v3.2/05-narration.md) |
+| V3.2-18 | ☑ | sans | L'horloge suit l'histoire | [`05-narration.md`](backlog-v3.2/05-narration.md) |
+| V3.2-19 | ☑ | **avec** | L'IA t'emmène ailleurs : lieux et pièces | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-20 | ☑ | sans | Le jet demandé se lance depuis le récit, DD et issue masqués au choix | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
 | V3.2-22 | ☑ | sans | Du palier au DD, et la réussite automatique | [`06-jet-ou-pas.md`](backlog-v3.2/06-jet-ou-pas.md) |
-| V3.2-23 | ☐ | **avec** | Le classifieur, son prompt et son corpus | [`06-jet-ou-pas.md`](backlog-v3.2/06-jet-ou-pas.md) |
-| V3.2-24 | ☐ | sans | Le classement joue le tour, la pastille propose | [`06-jet-ou-pas.md`](backlog-v3.2/06-jet-ou-pas.md) |
+| V3.2-23 | ☑ | **avec** | Le classifieur, son prompt et son corpus | [`06-jet-ou-pas.md`](backlog-v3.2/06-jet-ou-pas.md) |
+| V3.2-24 | ☑ | sans | Le classement joue le tour, la pastille propose | [`06-jet-ou-pas.md`](backlog-v3.2/06-jet-ou-pas.md) |
 | V3.2-25 | ☑ | sans | Deux bandes de même largeur | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-26 | ☑ | sans | Dormir dans le récit fait un repos long | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-27 | ☑ | sans | La ligne du tour, les notes du monde d'office, le temps du combat | [`05-narration.md`](backlog-v3.2/05-narration.md) |
@@ -106,26 +128,26 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-43 | ☑ | sans | En solo, l'IA sait ce que sait le MJ (ADR 0117) | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-44 | ☑ | sans | Une esquisse servie ou nommée par son prénom devient une fiche | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-53 | ☑ | sans | Ceux qui partagent la pièce entrent au Wiki | [`05-narration.md`](backlog-v3.2/05-narration.md) |
-| V3.2-46 | ☐ | sans | Jauger quelqu'un n'est pas l'attaquer | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-47 | ☐ | sans | La fiche de base d'un PNJ, tirée du SRD | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-48 | ☐ | sans | Équipement probable et bourse | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-49 | ☐ | sans | La table des indices découverts et la vue joueur (ADR 0118) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-46 | ☑ | sans | Jauger quelqu'un n'est pas l'attaquer | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-47 | ☑ | sans | La fiche de base d'un PNJ, tirée du SRD | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-48 | ☑ | sans | Équipement probable et bourse | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-49 | ☑ | sans | La table des indices découverts et la vue joueur (ADR 0118) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
 | V3.2-50 | ☑ | sans | Un jet réussi révèle des indices | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-51 | ☐ | sans | En solo, le wiki se lit en vue joueur | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-52 | ☐ | **avec** | Le moteur fait les jets des PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-54 | ☐ | **avec** | Le récit nourrit la fiche du PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-80 | ☐ | **avec** | Ce que les PNJ savent du personnage | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-81 | ☐ | sans | Les signes distinctifs dissimulés (paragraphes de description) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-82 | ☐ | sans | Les jets opposés (mensonge contre Perspicacité, Discrétion contre Perception) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-83 | ☐ | sans | « Annuler ce tour » efface aussi ce que le tour a appris | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-84 | ☐ | sans | Plus de verbes pour cacher | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-85 | ☐ | sans | Test d'intégration de la RLS des indices et du savoir des PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-86 | ☐ | sans | Les indices en combat | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-87 | ☐ | sans | Les indices dans le jeu à table | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-55 | ☐ | sans | En jeu, le rail devient le rail de jeu | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-56 | ☐ | sans | Le volet de consultation | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-57 | ☐ | sans | Les fiches et les règles se lisent en entier dans le volet | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-58 | ☐ | sans | Les notes dans le volet | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-51 | ☑ | sans | En solo, le wiki se lit en vue joueur | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-52 | ☑ | **avec** | Le moteur fait les jets des PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-54 | ☑ | **avec** | Le récit nourrit la fiche du PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-80 | ☑ | **avec** | Ce que les PNJ savent du personnage | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-81 | ☑ | sans | Les signes distinctifs dissimulés (paragraphes de description) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-82 | ☑ | sans | Les jets opposés (mensonge contre Perspicacité, Discrétion contre Perception) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-83 | ☑ | sans | « Annuler ce tour » efface aussi ce que le tour a appris | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-84 | ☑ | sans | Plus de verbes pour cacher | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-85 | ☑ | sans | Test d'intégration de la RLS des indices et du savoir des PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-86 | ☑ | sans | Les indices en combat | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-87 | ☑ | sans | Les indices dans le jeu à table | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-55 | ☑ | sans | En jeu, le rail devient le rail de jeu | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-56 | ☑ | sans | Le volet de consultation | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-57 | ☑ | sans | Les fiches et les règles se lisent en entier dans le volet | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-58 | ☑ | sans | Les notes dans le volet | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-59 | ☑ | sans | La date et la saison, dans le bandeau et pour l'IA | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-60 | ☐ | sans | Le volet d'une personne : portrait, état, humeur | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-61 | ☐ | sans | « Envers toi » : barres continues avec zone floue | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
@@ -133,14 +155,14 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-63 | ☐ | sans | La psyché découverte | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-64 | ☐ | **avec** | Ce que l'IA observe, le moteur l'enregistre | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-65 | ☐ | sans | L'orientation dans la personnalité | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-66 | ☐ | sans | ADR : le moteur ouvre un combat en solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-66 | ☑ | sans | ADR : le moteur ouvre un combat en solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-67 | ☐ | sans | Le combat dans le rail | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-68 | ☐ | sans | L'initiative dans le fil | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-69 | ☑ | sans | « Demande honorée » ne sort plus dans la ligne du tour | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-70 | ☑ | sans | Une attaque demande sa cible ; l'attaque à mains nues existe | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-71 | ☑ | sans | L'outil de dés ne s'ouvre plus après le résultat | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-72 | ☐ | sans | La page wiki d'un PJ montre sa fiche, pas des titres vides | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-73 | ☐ | **avec** | Le tour d'un PNJ en combat | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-72 | ☑ | sans | La page wiki d'un PJ montre sa fiche, pas des titres vides | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-73 | ☑ | **avec** | Le tour d'un PNJ en combat | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-74 | ☑ | sans | Moral et fin du combat | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-75 | ☑ | sans | Le personnage à terre : jets contre la mort, un allié qui stabilise | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-76 | ☑ | sans | Le sort de qui tombe, et la fin de la partie solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
@@ -149,28 +171,28 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-88 | ☑ | sans | En solo, le personnage créé est le personnage joué | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-89 | ☑ | sans | Un monde à soi pour chaque partie solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-90 | ☑ | sans | La graine du monde | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
-| V3.2-91 | ☐ | sans | L'écran « Nouvelle partie » | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
+| V3.2-91 | ☑ | sans | L'écran « Nouvelle partie » | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-92 | ☑ | sans | Partir d'une carte importée | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
-| V3.2-93 | ☐ | **avec** | Le parcours de première partie et la scène d'ouverture | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
+| V3.2-93 | ☑ | **avec** | Le parcours de première partie et la scène d'ouverture | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-94 | ☑ | **avec** | Une quête proposée, acceptée, suivie | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-95 | ☑ | **avec** | La quête avance avec l'histoire | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-96 | ☑ | sans | Lancer un sort en solo | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-97 | ☑ | sans | Les sorts en combat | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-98 | ☑ | sans | Les chiffres de fin de partie : sorts, quêtes, repas, nuits | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-99 | ☑ | sans | Le titre « Bretteur » sans record de dégâts | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-100 | ☐ | **avec** | Le récit connaît l'état du personnage et le tempérament des présents | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
-| V3.2-101 | ☐ | **avec** | Un oracle oui/non pour les actions libres incertaines | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
-| V3.2-102 | ☐ | **avec** | Une sortie JSON garantie pour le modèle local | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
+| V3.2-100 | ☑ | **avec** | Le récit connaît l'état du personnage et le tempérament des présents | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
+| V3.2-101 | ☑ | **avec** | Un oracle oui/non pour les actions libres incertaines | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
+| V3.2-102 | ☑ | **avec** | Une sortie JSON garantie pour le modèle local | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
 | V3.2-103 | ☑ | sans | Les signes distinctifs, en liste sur la fiche | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-104 | ☑ | sans | Le personnage se décrit à la création, et l'IA le lit | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
-| V3.2-105 | ☐ | sans | Les réglages de la partie, depuis l'écran solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
-| V3.2-106 | ☐ | sans | La faim et la soif | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
+| V3.2-105 | ☑ | sans | Les réglages de la partie, depuis l'écran solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
+| V3.2-106 | ☑ | sans | La faim et la soif | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-107 | ☑ | sans | La spec des intrigues et son ADR | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-108 | ☑ | sans | Noyau : le gabarit, le motif et la distribution des rôles | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-109 | ☑ | sans | Noyau : l'avancement chaque semaine, les effets et les indices | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-110 | ☑ | sans | La banque des gabarits de départ | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
-| V3.2-111 | ☐ | **avec** | L'habillage d'une intrigue par l'IA | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
-| V3.2-112 | ☐ | **avec** | Le contact : une quête née d'une intrigue | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-111 | ☑ | **avec** | L'habillage d'une intrigue par l'IA | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-112 | ☑ | **avec** | Le contact : une quête née d'une intrigue | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-113 | ☑ | sans | Les réglages « densité d'intrigues » et « destinée » | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-114 | ☐ | **avec** | Le fil rouge des destinées héroïque et élu·e | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-115 | ☐ | sans | Trouver des intrigues dans la chronique (tamisage) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |

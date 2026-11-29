@@ -10,7 +10,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 ## Lot 1 — Le rail de jeu et le volet de consultation
 
-### ☐ V3.2-55 — En jeu, le rail devient le rail de jeu · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; reste à vérifier à l'écran**
+### ☑ V3.2-55 — En jeu, le rail devient le rail de jeu · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; reste à vérifier à l'écran**
 
 - Sur `/joueur/solo` (ordinateur), `PlayerShell` remplace ses destinations par : Quitter (vers Personnage), puis un emplacement que la page remplit par un portail (Quêtes, Changements, Wiki, Règles, Notes, puis les présents), puis Réglages (apparence), l'atelier pour qui administre, et la dalle du dé. Chat et Prochaine session disparaissent en jeu.
 - Les présents : six visages au plus, rangés par distance (au contact, proche, loin), esquisses en pointillés, puis « +x » qui ouvre la liste groupée dans le volet. Rail déplié : nom et attitude perçue à côté de chaque visage.
@@ -24,7 +24,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Fait.** `PlayerShell` laisse, sur `/joueur/solo`, une ligne Quitter et un emplacement ; `RailJeu.tsx` le remplit par un portail (`FournisseurRail` repose l'état replié, qu'un portail ne traverse pas). `rondsDuRail` (`lib/ui/railJeu.ts`, testé) range et coupe les visages. Les entrées et les visages ouvrent le volet par `basculerVolet` de `SoloShell`. Huit présents : six visages et « +2 » (test).
 
-### ☐ V3.2-56 — Le volet de consultation · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; reste à vérifier à l'écran**
+### ☑ V3.2-56 — Le volet de consultation · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; reste à vérifier à l'écran**
 
 - La colonne gauche de `SoloShell` devient un volet de 380 px, fermé à 0 px, animé en 320 ms (deux bornes `minmax()` de même forme, piège noté dans le code). Fermé, le fil prend toute la largeur.
 - Le volet montre l'entrée choisie dans le rail, sans onglets : un titre, un bouton de fermeture. Un second clic sur l'entrée active le ferme. Il reste ouvert pendant les tours.
@@ -36,7 +36,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Fait.** `SoloShell` : quand la page passe `railJeu` et que l'emplacement existe, colonne gauche `minmax(380px,380px)` ↔ `minmax(0px,0px)` en 320 ms, contenu à largeur fixe (`inert` une fois fermé), barre de titre et ×. `ColonneMonde` perd ses onglets (`voletDeJeu` dans le contexte). Le MJ à distance, sans emplacement, ne change pas.
 
-### ☐ V3.2-57 — Les fiches et les règles se lisent en entier dans le volet · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; reste à vérifier à l'écran**
+### ☑ V3.2-57 — Les fiches et les règles se lisent en entier dans le volet · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; reste à vérifier à l'écran**
 
 - Une fiche du wiki choisie dans le volet s'affiche en entier dans le volet, avec le même corps de fiche que `/joueur/wiki/[slug]` (lecture seule, vue joueur), au lieu de l'extrait et du lien qui faisait quitter la partie.
 - Une règle (onglet Règles, ou renvoi cliqué dans le fil) s'affiche dans le volet par la route `/window` des règles, comme `PanneauRenvoi`.
@@ -48,7 +48,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Fait.** `SoloShell` capture les clics sur les liens de l'écran de jeu (`cibleDepuisAdresse`, testé : fiche ou règle de CE monde, sans requête ni sous-chemin ; Ctrl, Maj et la molette gardent leur sens) et ouvre `VoletLecture`. Fiche : nouvelle route `app/api/worlds/[worldSlug]/joueur/entities/[entitySlug]` (paramètres validés par Zod, session exigée, `getPlayerEntityDetail` pour CE compte, découverte « detailed » comme la page), rendue par `PublicEntityBody`. Règle : la route `/window` existante, rendue par `RuleEntryView`. Les liens de la fiche lue s'ouvrent à leur tour dans le volet. **Test à l'écran du 27 novembre** (Testeuse A, en local) : rail, volet, fiche et règle lues en entier, second clic qui ferme : bons. Corrigé ensuite : les liens de règle sans « joueur » (`/m/<monde>/regles/<clé>`, actions de la fiche, équipement d'une classe) faisaient quitter la partie ; la liste des règles disait « Aucune règle trouvée » pendant le chargement ; une recherche laissait les catégories repliées. Pas encore vus : la date dans le bandeau et les visages (le Banc d'essai n'a pas de scène). **Manque** : le test d'intégration RLS de la nouvelle route (elle ne fait que réutiliser la lecture de la page du wiki, déjà couverte).
 
-### ☐ V3.2-58 — Les notes dans le volet · `S` · sans modèle IA · Modèle conseillé : Sonnet — **codé le 27 novembre ; reste à vérifier à l'écran**
+### ☑ V3.2-58 — Les notes dans le volet · `S` · sans modèle IA · Modèle conseillé : Sonnet — **codé le 27 novembre ; reste à vérifier à l'écran**
 
 - L'entrée Notes ouvre dans le volet une prise de notes simple de la partie, au lieu de la page Notes.
 
@@ -133,7 +133,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 ## Lot 4 — Le combat
 
-### ☐ V3.2-66 — ADR : le moteur ouvre un combat en solo · `M` · sans modèle IA · Modèle conseillé : Opus — **ADR 0121 accepté le 27 novembre ; ouverture codée, reste à vérifier à l'écran**
+### ☑ V3.2-66 — ADR : le moteur ouvre un combat en solo · `M` · sans modèle IA · Modèle conseillé : Opus — **ADR 0121 accepté le 27 novembre ; ouverture codée, reste à vérifier à l'écran**
 
 - Qui entre, de quel côté, contre qui : décidé par le moteur d'après les relations, le rôle et le courage ; l'IA raconte. Initiative par `rollInitiativeCheck` (cible de modificateur `initiative`, fil « Rendre jouables les 7 règles partielles »).
 
@@ -147,7 +147,9 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Fait.** `ouvrirCombatSolo` (`src/server/services/soloCombatOpening.ts`) : appelé par `proposeIntentRequest` quand l'attaque vise un présent de la scène, hors combat, par un administrateur du monde (la personne qui joue en solo). Trois lectures groupées (attitudes envers l'agresseur et la cible, tempéraments), les camps, la surprise (`surprisDuCombat`, désavantage à l'initiative), les participants (`addEntityParticipant`), toutes les initiatives lancées par le serveur, le combat en cours et `activeCombatId`. La CA de la cible devient le DD de l'attaque ; le fait « Le combat commence : … Pris par surprise : … » passe en tête des faits du jet, pour le récit. `initiativeForParticipant` lit désormais la Dextérité du `statblock` d'un PNJ sans fiche de personnage (avant : 0, à la table du MJ aussi). « Annuler ce tour » retire le combat ouvert par l'attaque (`combat_opened_id`, `turnUndo.ts`).
 
-**Reste.** L'initiative du personnage est lancée par le serveur en attendant sa pastille (V3.2-68) ; une demande d'attaque abandonnée avant le jet laisse le combat ouvert ; un agresseur caché n'est pas encore lu (surprise « tous ») ; les PNJ jouent leur tour avec la tactique fixe (V3.2-73, le choix par l'IA reste à venir), et rien ne clôt le combat seul (V3.2-74 ; l'outil du MJ peut le terminer).
+**Reste.** L'initiative du personnage est lancée par le serveur en attendant sa pastille (V3.2-68) ; une demande d'attaque abandonnée avant le jet laisse le combat ouvert ; un agresseur caché n'est pas encore lu (surprise « tous ») ; les PNJ jouent leur tour avec la tactique fixe (V3.2-73). Le combat se clôt seul depuis V3.2-74.
+
+**Remise à jour du 29 novembre.** L'ADR est accepté et l'ouverture est codée : ticket terminé. L'initiative du personnage part avec V3.2-68 ; la demande d'attaque abandonnée et l'agresseur caché suivent le chantier du combat à l'écran (V3.2-67, 68).
 
 ### ☐ V3.2-67 — Le combat dans le rail · `M` · sans modèle IA · Modèle conseillé : Opus — **après V3.2-66**
 
@@ -157,7 +159,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 - Pastille de jet d'initiative dans le fil (rangs des PNJ cachés tant qu'on n'a pas lancé), puis la carte « Ordre d'initiative ». Rounds de 6 s, économie d'action en pastilles.
 
-### ☐ V3.2-73 — Le tour d'un PNJ en combat · `M` · **avec** modèle IA · Modèle conseillé : Opus — **tactique fixe codée le 27 novembre**
+### ☑ V3.2-73 — Le tour d'un PNJ en combat · `M` · **avec** modèle IA · Modèle conseillé : Opus — **tactique fixe codée le 27 novembre**
 
 - ADR 0121, point 5. Le moteur construit la liste fermée des options du PNJ (attaquer telle cible avec telle action, se désengager, fuir, se rendre, esquiver, aider) ; l'IA en choisit une sous contrainte de schéma, avec une phrase de raison ; le moteur lance et applique ; l'IA raconte le round. Tactique fixe en secours (frapper qui l'a le plus blessé, sinon le plus proche).
 
@@ -167,7 +169,9 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Fait (sans modèle d'IA).** Les PNJ jouent comme la personne qui joue : jet d'attaque au d20 avec le bonus de leur fiche allégée, contre la CA de la cible, puis jet de dégâts s'ils touchent (critique sur 20 : dés doublés ; 1 naturel : raté). `src/core/rules/npcRolls.ts` (testé) lit les actions de la fiche (« Melee Attack Roll: +3 … (1d4 + 1) Bludgeoning damage ») et choisit la tactique fixe : viser le personnage d'abord, frapper au contact, s'approcher et frapper depuis « près », tirer de loin, sinon s'approcher, sinon esquiver. `src/server/services/soloNpcTurns.ts` (`jouerTourDesPnj`) les fait jouer après chaque tour du personnage en combat, dans l'ordre d'initiative, applique les PV par le même cœur que la table, avance le round et écrit les faits au journal (ligne du tour, récit). Vérifié à l'écran sur une copie locale : Mabelle s'approche, frappe Bram, rate ou touche, ses PV et ceux de Bram baissent, le round avance.
 
-**Reste.** Le choix par l'IA dans la liste fermée (cases ci-dessus) ; se désengager, fuir, se rendre, aider ; un compagnon sans fiche allégée ne joue pas encore ; la zone affichée dans le rail ne suit le déplacement du PNJ qu'au rechargement.
+**Remise à jour du 29 novembre : terminé avec la tactique du moteur.** L'auteur a choisi le 28 novembre que le comportement des PNJ en combat reste décidé par le moteur (but et moral, ADR 0122, V3.2-74) ; le choix par l'IA dans une liste fermée (option C) est remis à plus tard, sans ticket tant que l'auteur ne le demande pas. Les deux cases ci-dessus portaient sur ce choix.
+
+**Reste, hors de ce ticket.** Le choix par l'IA, plus tard ; se désengager, fuir, se rendre, aider ; un compagnon sans fiche allégée ne joue pas encore ; la zone affichée dans le rail ne suit le déplacement du PNJ qu'au rechargement.
 
 ### ☑ V3.2-74 — Moral et fin du combat · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 28 novembre (ADR 0122)**
 
@@ -265,7 +269,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Fait.** Sur `/joueur/solo`, un jet en direct n'ouvre plus l'outil (la pastille et la carte du fil le montrent déjà). Le bouton dé de la barre l'ouvre toujours. Les jets restent tirés par le serveur avec `crypto.randomInt` (`src/server/services/rng.ts`) : rien n'est rejoué d'une partie à l'autre.
 
-### ☐ V3.2-72 — La page wiki d'un PJ montre sa fiche, pas des titres vides · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; reste à vérifier à l'écran**
+### ☑ V3.2-72 — La page wiki d'un PJ montre sa fiche, pas des titres vides · `S` · sans modèle IA · Modèle conseillé : Opus — **codé le 27 novembre ; reste à vérifier à l'écran**
 
 **Vu au test de l'écran de jeu, 27 novembre** : la page wiki du PJ de Testeur B (`/joueur/wiki/3`) n'affichait que les titres Personnage, Inventaire, Incantation. `PublicBlockView` n'avait aucun rendu pour les blocs `character`, `inventory` et `spellcasting` ; le défaut existait avant l'écran de jeu, et touche aussi le volet de consultation (même corps de fiche).
 

@@ -30,7 +30,7 @@ Tous relevés par l'auteur le 18 novembre, pendant la première séance jouée.
 
 **Critères d'acceptation**
 - [x] Six tours d'affilée se relisent sans hésiter sur qui parle.
-- [ ] Heure et date en jeu sur chaque tour.
+- [x] Heure et date en jeu sur chaque tour (la ligne du tour, V3.2-27 : « +8 h · 06:08, jour 2 ») ; le nom du PNJ en tête de sa bulle (`npcName`, `Fil.tsx`).
 - [ ] Tient à 390 px ; planche du catalogue à jour.
 
 *Fait le 18 novembre (les voix).* `Fil.tsx` : le joueur en bulle à droite bordée de `players`, la narration en pleine largeur au liseré `gm` et en `text-base` (c'est ce qui se lit vraiment, charte §4), la réplique d'un PNJ en bulle à gauche sur `panel-raised`. Le MJ hors-jeu garde son liseré d'accent. Vérifié au navigateur sur six tours : les trois voix se distinguent d'un coup d'œil.

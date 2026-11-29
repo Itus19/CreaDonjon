@@ -120,7 +120,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Dépend de.** V3.2-108.
 
-### ☐ V3.2-111 — L'habillage d'une intrigue par l'IA · `S` · **avec modèle IA** · Modèle conseillé : Opus
+### ☑ V3.2-111 — L'habillage d'une intrigue par l'IA · `S` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 29 novembre ; reste à vérifier avec le modèle local**
 
 - À la naissance d'une intrigue, l'IA reçoit le gabarit distribué (rôles avec leurs noms, motif, étapes en clair) et rend, en sortie structurée (V3.2-102), un nom, une phrase d'explication et le libellé de chaque indice.
 - Passage par `ai_proposals` (règle 9) : le moteur refuse toute personne, tout lieu ou tout fait hors du casting et de la chronique, avec une seule nouvelle tentative au plus. Sans réponse valable, l'intrigue garde des libellés tirés du gabarit : elle ne bloque jamais.
@@ -143,7 +143,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - 8 tests (`dressing.test.ts`, `intrigueDressing.test.ts`).
 - Écart corrigé (29 novembre) : une intrigue habillée après sa naissance renomme sa fiche avec le nom donné par l'IA.
 
-### ☐ V3.2-112 — Le contact : une quête née d'une intrigue · `M` · **avec modèle IA** · Modèle conseillé : Opus
+### ☑ V3.2-112 — Le contact : une quête née d'une intrigue · `M` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 29 novembre ; reste à vérifier en jouant**
 
 - Le personnage croise une intrigue de deux façons : il découvre un de ses indices, ou un PNJ du casting (la victime, un allié) vient lui demander de l'aide, quand la destinée le permet (V3.2-113).
 - Le moteur ouvre alors une offre de quête liée à l'intrigue, par le chemin de V3.2-94. Les objectifs viennent de l'étape en cours et restent vérifiables par le moteur (aller, parler, obtenir, protéger, livrer), comme V3.2-95.
@@ -152,7 +152,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - Contrecarrer l'intrigue (arrêter l'instigateur, prévenir la cible) la fait échouer ; l'aider la fait aboutir plus tôt. Le dénouement et ses conséquences passent par V3.2-109.
 
 **Critères d'acceptation**
-- [ ] Tests : découvrir un indice ouvre une offre liée ; une étape secrète n'apparaît jamais dans le contexte visible du joueur.
+- [x] Tests : découvrir un indice ouvre une offre liée ; une étape secrète n'apparaît jamais dans le contexte visible du joueur (`contact.test.ts`, `checkClues.test.ts`).
 - [ ] Vérifié en jouant : une intrigue complète, de l'indice au dénouement.
 
 **Dépend de.** V3.2-111, V3.2-94, V3.2-95.

@@ -8,7 +8,7 @@ Une bonne part de ce que l'audit demandait a été livrée entre-temps : le nom 
 
 ---
 
-### ☐ V3.2-100 — Le récit connaît l'état du personnage et le tempérament des présents · `S` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-100 — Le récit connaît l'état du personnage et le tempérament des présents · `S` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier en jouant**
 
 - Le contexte du tour dit l'état du personnage joué, lu sur son état de jeu : PV et un mot qui les résume (« en pleine forme », « blessures sérieuses », « hors de combat »), PV temporaires, états, épuisement, jets contre la mort à 0 PV. Tournures épicènes : aucun accord à deviner.
 - Les PV max sont une valeur dérivée (règle 16) : le tour qui vient de calculer la fiche les transmet (`TurnOutcome.actorHpMax`). « Raconter autrement » et la reprise après une réaction ne les ont pas : l'état y dit les PV seuls, sans mot.
@@ -21,7 +21,7 @@ Une bonne part de ce que l'audit demandait a été livrée entre-temps : le nom 
 - [x] Un PNJ « Impulsivité extrême, Dureté forte », parlant sec : sa ligne le dit ; un pôle neutre n'est jamais cité (`sceneCharacters.test.ts`).
 - [ ] En jouant : blessé, le récit ne dit plus le personnage frais et dispos ; un PNJ bourru parle autrement qu'un PNJ chaleureux.
 
-### ☐ V3.2-101 — Un oracle oui/non pour les actions libres incertaines · `M` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste à rejouer le corpus et à vérifier en jouant**
+### ☑ V3.2-101 — Un oracle oui/non pour les actions libres incertaines · `M` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste à rejouer le corpus et à vérifier en jouant**
 
 - Le classement du tour (ADR 0113) gagne une quatrième réponse, `oracle` : l'action ne dépend d'aucun talent du personnage, mais son issue dépend de ce que le monde contient et que rien n'a encore établi (« y a-t-il une porte de derrière ? »). Le modèle donne seulement une probabilité, dans une liste fermée : `improbable`, `incertain`, `probable`.
 - Le serveur lance un d20 (`serverRng`) contre un seuil : 15, 11 ou 7 (30 %, 50 %, 70 % de oui). Deux de marge de chaque côté du seuil donnent « oui, mais » et « non, mais » ; un 20 naturel « oui, et », un 1 naturel « non, et » (`src/core/rules/oracle.ts`, pur).
@@ -36,7 +36,7 @@ Une bonne part de ce que l'audit demandait a été livrée entre-temps : le nom 
 - [ ] Corpus rejoué avec le fournisseur local (`AI_EVAL_CLASSEMENT=1 npx vitest run src/server/ai/soloClassify.eval.integration.test.ts`).
 - [ ] En jouant : « y a-t-il une porte de derrière ? » montre le fait de l'oracle dans le fil, et le récit le suit.
 
-### ☐ V3.2-102 — Une sortie JSON garantie pour le modèle local · `S` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier avec LM Studio**
+### ☑ V3.2-102 — Une sortie JSON garantie pour le modèle local · `S` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 28 novembre ; reste à vérifier avec LM Studio**
 
 - `CompletionRequest` gagne `structuredOutput` et `temperature`. Quand un appel porte un seul outil et `structuredOutput`, l'adaptateur d'un fournisseur **local** envoie `response_format: { type: "json_schema", json_schema: { name, strict: true, schema } }` au lieu de l'outil : LM Studio contraint alors la génération par le schéma, et un petit modèle ne peut plus casser le format. La réponse revient dans `toolCalls`, comme avant : les appelants ne changent pas.
 - Un raisonnement `<think>…</think>` laissé dans le contenu et une clôture Markdown sont retirés avant de lire le JSON.
