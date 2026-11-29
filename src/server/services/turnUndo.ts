@@ -23,7 +23,7 @@ import { removeAppliedNote } from "@/src/server/services/aiProposals";
 import { deleteCombatById } from "@/src/server/services/combats";
 import { updateCombatParticipant } from "@/src/server/repos/combats";
 import { restaurerQuetes } from "@/src/server/services/soloQuests";
-import { restaurerIntrigues } from "@/src/server/services/intrigues";
+import { defaireEffetsDIntrigue, restaurerIntrigues } from "@/src/server/services/intrigues";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -191,7 +191,10 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   // 3 quater. V3.2-94 : les quêtes que le tour a changées reviennent comme avant.
   const quests = tour.questsBefore ? await restaurerQuetes(supabase, { avant: tour.questsBefore, callerId: params.callerId }) : 0;
   // V3.2-112 : les intrigues que le tour a changées (quête née, intrigue aidée ou déjouée) reviennent avec lui.
-  const intrigues = tour.intriguesBefore ? await restaurerIntrigues(supabase, { avant: tour.intriguesBefore, callerId: params.callerId }) : 0;
+  const intriguesRemises = tour.intriguesBefore ? await restaurerIntrigues(supabase, { avant: tour.intriguesBefore, callerId: params.callerId }) : 0;
+  // Et ce qu'une intrigue déjouée a écrit ailleurs : régime, frise, liens, attitudes.
+  const effetsDefaits = tour.intrigueEffects ? await defaireEffetsDIntrigue(supabase, { worldId: campaign.world_id, effets: tour.intrigueEffects, callerId: params.callerId }) : 0;
+  const intrigues = intriguesRemises + effetsDefaits;
 
   // 3 bis. ADR 0121 : le combat que l'attaque du tour a ouvert s'en va avec elle. La scène relevée au début du
   // tour le citait déjà (il s'ouvre avant le jet) : elle repart sans combat en cours.

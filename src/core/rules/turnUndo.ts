@@ -36,9 +36,24 @@ export interface UndoableTurn {
   questsBefore?: { block_id: string; data: unknown }[];
   /** V3.2-112 : les blocs `intrigue` que le tour a changés (quête née d'un indice ou d'une demande d'aide, intrigue aidée ou déjouée), tels qu'avant le tour. Absent : aucun. */
   intriguesBefore?: { block_id: string; data: unknown }[];
+  /** V3.2-112 : ce qu'une intrigue déjouée pendant le tour a écrit ailleurs (régime, frise, liens, attitudes), à défaire. Absent : rien. */
+  intrigueEffects?: IntrigueSideEffect[];
   /** V3.2-119 : les lignes de combat que le tour a changées (dégâts, états), telles qu'avant le tour. Absent : aucune. */
   participantsBefore?: { combatId: string; participantId: string; before: Record<string, unknown> }[];
 }
+
+/**
+ * V3.2-112 — Un effet de bord d'une intrigue pendant un tour, relevé
+ * (`intrigue_effect`) pour que « Annuler ce tour » le défasse : un bloc
+ * changé (le régime de la ville) ou créé, une entrée ajoutée à la frise, un
+ * lien ajouté, une attitude changée.
+ */
+export type IntrigueSideEffect =
+  | { kind: "block_before"; block_id: string; data: unknown }
+  | { kind: "block_created"; entity_id: string; block_type: string }
+  | { kind: "timeline_entry_added"; entry_id: string }
+  | { kind: "relation_added"; source: string; type: string; target: string }
+  | { kind: "attitude_before"; campaign_id: string; source: string; target: string; axes: unknown };
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -79,6 +94,7 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
   const autres = autresSacsAvant(tour);
   const quetes = relevesAvant(tour, "quest_before");
   const intrigues = relevesAvant(tour, "intrigue_before");
+  const effets = effetsDIntrigue(tour);
   const lignes = lignesAvant(tour);
   return {
     startId: premier.id,
@@ -88,6 +104,7 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
     ...(autres.length > 0 ? { othersInventoryBefore: autres } : {}),
     ...(quetes.length > 0 ? { questsBefore: quetes } : {}),
     ...(intrigues.length > 0 ? { intriguesBefore: intrigues } : {}),
+    ...(effets.length > 0 ? { intrigueEffects: effets } : {}),
     ...(lignes.length > 0 ? { participantsBefore: lignes } : {}),
   };
 }
@@ -135,4 +152,38 @@ function autresSacsAvant(tour: readonly JournalEvent[]): { entity_id: string; in
     }
   }
   return [...vus].map(([entity_id, inventory]) => ({ entity_id, inventory }));
+}
+
+const chaine = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+
+/** Lit un relevé `intrigue_effect` ; `null` s'il est mal formé. */
+function lireEffet(r: unknown): IntrigueSideEffect | null {
+  if (!estObjet(r)) return null;
+  if (r.kind === "block_before" && chaine(r.block_id)) return { kind: "block_before", block_id: r.block_id, data: r.data ?? null };
+  if (r.kind === "block_created" && chaine(r.entity_id) && chaine(r.block_type)) return { kind: "block_created", entity_id: r.entity_id, block_type: r.block_type };
+  if (r.kind === "timeline_entry_added" && chaine(r.entry_id)) return { kind: "timeline_entry_added", entry_id: r.entry_id };
+  if (r.kind === "relation_added" && chaine(r.source) && chaine(r.type) && chaine(r.target)) return { kind: "relation_added", source: r.source, type: r.type, target: r.target };
+  if (r.kind === "attitude_before" && chaine(r.campaign_id) && chaine(r.source) && chaine(r.target)) return { kind: "attitude_before", campaign_id: r.campaign_id, source: r.source, target: r.target, axes: r.axes ?? null };
+  return null;
+}
+
+/**
+ * V3.2-112 — les effets de bord des intrigues relevés pendant le tour, dans
+ * l'ordre. Un bloc ou une attitude relevés deux fois : le premier relevé
+ * (l'état d'avant le tour).
+ */
+function effetsDIntrigue(tour: readonly JournalEvent[]): IntrigueSideEffect[] {
+  const out: IntrigueSideEffect[] = [];
+  const vus = new Set<string>();
+  for (const e of tour) {
+    const effet = lireEffet(e.payload.intrigue_effect);
+    if (!effet) continue;
+    const cle = effet.kind === "block_before" ? `b:${effet.block_id}` : effet.kind === "attitude_before" ? `a:${effet.campaign_id}:${effet.source}:${effet.target}` : null;
+    if (cle) {
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+    }
+    out.push(effet);
+  }
+  return out;
 }
