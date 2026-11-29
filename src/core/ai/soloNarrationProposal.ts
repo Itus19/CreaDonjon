@@ -10,6 +10,8 @@ export interface SoloNarrationQuestIds {
   offerableQuestIds?: string[];
   /** V3.2-95 — les étapes encore ouvertes des quêtes en cours, par leur repère court (« E1 ») : ce qui borne `quest_step`. */
   questStepIds?: string[];
+  /** V3.2-112 — les intrigues que le personnage a touchées, par leur repère court (« I1 »), trois au plus : ce qui borne `intrigue_help`. */
+  intrigueIds?: string[];
 }
 
 /**
@@ -46,6 +48,7 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
   const npcIdSet = new Set(npcIds);
   const offerableSet = new Set(quests.offerableQuestIds ?? []);
   const stepSet = new Set(quests.questStepIds ?? []);
+  const intrigueSet = new Set(quests.intrigueIds ?? []);
   const knownEntityIdSet = new Set(knownEntityIds);
   const moveTargetIdSet = new Set(moveTargetIds);
   return z
@@ -103,6 +106,8 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       quest_offer: z.object({ quest_id: z.string().min(1) }).optional(),
       /** V3.2-95 — le récit vient d'accomplir une étape d'une quête en cours ; le moteur vérifie (`verifierEtape`) avant de la cocher. */
       quest_step: z.object({ step_id: z.string().min(1) }).optional(),
+      /** V3.2-112 — le récit montre le personnage servir sciemment une intrigue qu'il a touchée ; le moteur la fait avancer plus tôt. */
+      intrigue_help: z.object({ intrigue_id: z.string().min(1) }).optional(),
     })
     .strict()
     .superRefine((value, ctx) => {
@@ -133,6 +138,9 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       if (value.quest_step && !stepSet.has(value.quest_step.step_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quest_step", "step_id"], message: "etape hors des etapes ouvertes — jamais inventee" });
       }
+      if (value.intrigue_help && !intrigueSet.has(value.intrigue_help.intrigue_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["intrigue_help", "intrigue_id"], message: "intrigue hors des intrigues touchees — jamais inventee" });
+      }
       if (value.quest_offer && !offerableSet.has(value.quest_offer.quest_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quest_offer", "quest_id"], message: "quete hors des quetes a confier — jamais inventee" });
       }
@@ -161,6 +169,7 @@ export type SoloNarrationProposal = z.infer<ReturnType<typeof soloNarrationSchem
 export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
   const offerableQuestIds = quests.offerableQuestIds ?? [];
   const questStepIds = quests.questStepIds ?? [];
+  const intrigueIds = quests.intrigueIds ?? [];
   return {
     type: "object",
     properties: {
@@ -349,6 +358,17 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
               description: "Optionnel : ta narration montre le personnage accomplir une etape d'une quete en cours (quetes-en-cours). Le moteur verifie avant de la cocher.",
               properties: { step_id: { type: "string", enum: questStepIds, description: "Le repere EXACT de l'etape (ex: E1)" } },
               required: ["step_id"],
+            },
+          }
+        : {}),
+      ...(intrigueIds.length > 0
+        ? {
+            intrigue_help: {
+              type: "object",
+              description:
+                "Optionnel et rare : ta narration montre le personnage servir SCIEMMENT une intrigue de la partie reservee au MJ (reperes [I1], [I2], [I3]) : il aide l'instigateur, livre la cible, cache une preuve. Le moteur fait avancer l'intrigue plus tot. Jamais pour une simple rencontre.",
+              properties: { intrigue_id: { type: "string", enum: intrigueIds, description: "Le repere EXACT de l'intrigue (ex: I1)" } },
+              required: ["intrigue_id"],
             },
           }
         : {}),

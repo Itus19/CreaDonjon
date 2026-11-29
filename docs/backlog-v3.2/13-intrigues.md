@@ -165,7 +165,9 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Étape 3 faite (29 novembre) : la demande d'aide.** `helpSeeker` (`contact.ts`) : un PNJ présent qui tient le rôle de cible, de victime ou d'allié dans une intrigue active sans quête demande de l'aide ; jamais en anonyme, à partir de la deuxième étape en remarquable, dès la première en héroïque et élu·e. `demanderDeLAide` pose l'offre confiée par ce PNJ (`questFromHelp`, enjeu sérieux, ne nomme que lui) après la narration du tour, si le récit n'a proposé aucune quête, et la note sur le bloc. Les intrigues viennent du contexte du tour : aucune lecture de plus quand personne ne demande. 4 tests.
 
-**Reste** : aider l'intrigue la fait aboutir plus tôt. Il faut un signe du récit (« le personnage a aidé l'instigateur »), donc un champ de plus dans la sortie de la narration, borné aux intrigues touchées (trois au plus, specs/intrigues.md §8).
+**Étape 4 faite (29 novembre) : aider fait aboutir plus tôt.** La narration reçoit les intrigues touchées avec un repère (« I1 », trois au plus, `touchedIntrigues`) et peut rendre `intrigue_help` (enum fermé sur ces repères) quand le récit montre le personnage servir sciemment l'intrigue. Le moteur termine alors l'étape en cours cette semaine (`hastenIntrigue`, `aiderIntrigue`) : l'intrigue avance au prochain passage. 5 tests.
+
+**Écarts** : le bloc `intrigue` n'est pas dans ce qu'annuler un tour restaure : l'offre de quête est défaite, mais l'intrigue garde son `questBlockId` (elle ne repropose rien) et une intrigue aidée le reste. « Raconter autrement » ne refait ni l'une ni l'autre. Le critère « vérifié en jouant » reste à faire par l'auteur.
 
 ### ☑ V3.2-113 — Les réglages « densité d'intrigues » et « destinée » · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
