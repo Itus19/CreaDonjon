@@ -20,6 +20,12 @@ import type { Segment } from "@/src/core/schemas/entities/segments";
 import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY } from "@/src/core/intrigues/settings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
+import { thwartIntrigue } from "@/src/core/intrigues/progress";
+import { questFromClue } from "@/src/core/intrigues/contact";
+import { offrirQuete } from "@/src/server/services/soloQuests";
+import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
+import { getBlockById } from "@/src/server/repos/blocks";
+import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
@@ -251,6 +257,8 @@ async function appliquer(
       }
       // V3.2-111 : le libellé donné par l'IA, s'il y en a un.
       for (const clue of event.clues) clues.push({ seed: change.state.seed, clue: { ...clue, label: change.state.dressing?.clues[clue.key] ?? clue.label } });
+      // V3.2-112 : l'intrigue a abouti ou s'est éteinte sans que le personnage l'arrête : sa quête liée échoue.
+      if ((event.kind === "succeeded" || event.kind === "fizzled") && change.state.questBlockId) await echouerQueteLiee(supabase, { callerId: p.callerId, questBlockId: change.state.questBlockId });
       if (event.kind !== "stage_started") await ecrireDenouement(supabase, { worldId: p.worldId, callerId: p.callerId, city: p.city, template, dressing: change.state.dressing ?? null, kind: event.kind, date: dateOf(event.week) });
     }
   }
@@ -567,4 +575,130 @@ async function habillerUneIntrigue(
   return candidate === born || p.changes.includes(candidate)
     ? p.changes.map((c) => (c === candidate ? withDressing : c))
     : [...p.changes, withDressing];
+}
+
+/** V3.2-112 — La quête liée à une intrigue qui a abouti sans le personnage échoue, si elle n'était pas finie. */
+async function echouerQueteLiee(supabase: TypedClient, p: { callerId: string; questBlockId: string }): Promise<void> {
+  const bloc = await getBlockById(supabase, p.questBlockId);
+  const data = bloc?.block_type === "quest" ? zQuestBlockData.safeParse(bloc.data) : null;
+  if (!bloc || !data?.success) return;
+  if (data.data.state !== "not_started" && data.data.state !== "in_progress") return;
+  const saved = await updateBlockContent(supabase, {
+    id: bloc.id,
+    expectedVersion: bloc.version,
+    display: bloc.display,
+    data: { ...data.data, state: "failed" },
+    visibilityLevel: bloc.visibility_level,
+    visibilityScopeId: bloc.visibility_scope_id,
+    changedBy: p.callerId,
+  });
+  if (!saved.ok) console.error("Quête liée à une intrigue non passée en échec", bloc.id, saved.reason);
+}
+
+/**
+ * V3.2-112 — La quête née d'une intrigue est réussie : le personnage l'a
+ * déjouée. L'intrigue est contrecarrée à la semaine du jour, ses effets
+ * d'échec s'appliquent par les mêmes chemins que le rattrapage (régime,
+ * attitudes, relations), et le dénouement entre dans la frise.
+ *
+ * Coût : seulement à la réussite d'une quête. Les intrigues du monde, la
+ * scène, la ville, ses lieux et ses relations, puis les écritures.
+ */
+export async function contrecarrerIntrigueDeQuete(
+  supabase: TypedClient,
+  p: { campaignId: string; worldId: string; callerId: string; questBlockId: string }
+): Promise<boolean> {
+  const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
+  const found = blocks
+    .map((b) => ({ block: b, parsed: zIntrigueBlockData.safeParse(b.data) }))
+    .find((x) => x.parsed.success && x.parsed.data.questBlockId === p.questBlockId && x.parsed.data.status === "active");
+  if (!found || !found.parsed.success) return false;
+  const state = found.parsed.data;
+  const template = INTRIGUE_TEMPLATES.find((t) => t.key === state.templateKey);
+  const scene = await getSceneState(supabase, p.campaignId);
+  if (!template || !scene) return false;
+  const week = weekOfDay(scene.time.day);
+  const step = thwartIntrigue(state, template, week);
+
+  const [cityBlocks, cities, edges, relations, gameSeed, calendar] = await Promise.all([
+    listBlocksByTypesForEntities(supabase, [state.siteId], ["settlement", "regime"]),
+    listEntitiesByIds(supabase, [state.siteId]),
+    listPartOfRelationsForWorld(supabase, p.worldId),
+    listAllRelationsForWorld(supabase, p.worldId),
+    readGameSeed(supabase, p.campaignId),
+    getCalendar(supabase, p.worldId),
+  ]);
+  const settlementRow = cityBlocks.find((b) => b.block_type === "settlement");
+  const settlementParsed = settlementRow ? zSettlementBlockData.safeParse(settlementRow.data) : null;
+  if (!settlementParsed?.success) return false;
+  const regimeRow = cityBlocks.find((b) => b.block_type === "regime") ?? null;
+  const regimeParsed = regimeRow ? zRegimeBlockData.safeParse(regimeRow.data) : null;
+  const city: CityFound = { cityId: state.siteId, cityName: cities[0]?.name ?? "la ville", settlementRaw: settlementRow!.data, regime: regimeRow };
+
+  await appliquer(supabase, {
+    worldId: p.worldId,
+    callerId: p.callerId,
+    city,
+    places: placesOfCity(state.siteId, edges),
+    out: { changed: [{ index: 0, state: step.state, events: step.events }], lastWeek: week, weeksSimulated: 0 },
+    stored: [{ block: found.block, state }],
+    regime: regimeParsed?.success ? regimeParsed.data : null,
+    settlement: settlementForGame(settlementParsed.data, gameSeed),
+    calendar,
+    relations: relations.map((r) => ({ source: r.source_entity_id, type: String(r.relation_type), target: r.target_entity_id })),
+  });
+  return true;
+}
+
+/**
+ * V3.2-112 — Le personnage vient de découvrir l'indice d'une intrigue : le
+ * moteur ouvre une offre de quête liée, une annonce sans donneur
+ * (`questFromClue`), par le chemin de V3.2-94. Une intrigue n'ouvre qu'une
+ * quête ; la quête est notée sur son bloc (`questBlockId`). Rend les faits
+ * établis pour la narration.
+ *
+ * Coût : seulement quand un indice d'intrigue est découvert. Les intrigues du
+ * monde, le nom de la ville, puis l'offre (V3.2-94) et l'écriture du bloc.
+ */
+export async function ouvrirQuetesDIntrigue(
+  supabase: TypedClient,
+  p: { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string; clues: readonly { seed: number; text: string }[] }
+): Promise<string[]> {
+  if (p.clues.length === 0) return [];
+  const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
+  const facts: string[] = [];
+  for (const clue of p.clues) {
+    const row = blocks.find((b) => {
+      const parsed = zIntrigueBlockData.safeParse(b.data);
+      return parsed.success && parsed.data.seed === clue.seed;
+    });
+    const parsed = row ? zIntrigueBlockData.safeParse(row.data) : null;
+    if (!row || !parsed?.success || parsed.data.status !== "active" || parsed.data.questBlockId) continue;
+    const [city] = await listEntitiesByIds(supabase, [parsed.data.siteId]);
+    const offre = await offrirQuete(supabase, {
+      worldId: p.worldId,
+      campaignId: p.campaignId,
+      sessionId: p.sessionId,
+      sessionEventId: p.sessionEventId,
+      callerId: p.callerId,
+      playerEntityId: p.playerEntityId,
+      offre: { kind: "annonce", quete: questFromClue(clue.text, city?.name ?? "la ville") },
+    });
+    if (!offre.ok) {
+      console.warn(`Offre de quête d'intrigue refusée par le moteur (${offre.raison})`);
+      continue;
+    }
+    const saved = await updateBlockContent(supabase, {
+      id: row.id,
+      expectedVersion: row.version,
+      display: row.display,
+      data: { ...parsed.data, questBlockId: offre.blockId },
+      visibilityLevel: "gm",
+      visibilityScopeId: null,
+      changedBy: p.callerId,
+    });
+    if (!saved.ok) console.error("Quête née d'une intrigue non notée sur son bloc", row.id, saved.reason);
+    facts.push(`Cet indice ouvre une piste : la quête « ${offre.title} » est proposée au personnage. Ne dis rien de plus que l'indice lui-même.`);
+  }
+  return facts;
 }

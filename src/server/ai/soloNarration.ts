@@ -35,6 +35,7 @@ import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
 import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
 import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
+import { contrecarrerIntrigueDeQuete } from "@/src/server/services/intrigues";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -514,8 +515,17 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         blockId: etape.blockId,
         objectiveId: etape.objectiveId,
       });
-      if (cochee.ok) queteChangee = true;
-      else console.warn(`Étape de quête refusée par le moteur (${cochee.raison})`);
+      if (cochee.ok) {
+        queteChangee = true;
+        // V3.2-112 — une quête née d'une intrigue, réussie : l'intrigue est déjouée.
+        if (cochee.reussie) {
+          try {
+            await contrecarrerIntrigueDeQuete(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.userId, questBlockId: etape.blockId });
+          } catch (erreur) {
+            console.error("Intrigue liée à la quête impossible à déjouer", erreur);
+          }
+        }
+      } else console.warn(`Étape de quête refusée par le moteur (${cochee.raison})`);
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Étape de quête impossible à cocher", erreur);
