@@ -34,6 +34,8 @@ export interface UndoableTurn {
   othersInventoryBefore?: { entity_id: string; inventory: unknown }[];
   /** V3.2-94 : les blocs `quest` que le tour a changés (offre acceptée, étape cochée), tels qu'avant le tour. Absent : aucun. */
   questsBefore?: { block_id: string; data: unknown }[];
+  /** V3.2-119 : les lignes de combat que le tour a changées (dégâts, états), telles qu'avant le tour. Absent : aucune. */
+  participantsBefore?: { combatId: string; participantId: string; before: Record<string, unknown> }[];
 }
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -74,6 +76,7 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
   const premier = tour[0]!;
   const autres = autresSacsAvant(tour);
   const quetes = quetesAvant(tour);
+  const lignes = lignesAvant(tour);
   return {
     startId: premier.id,
     startSeq: premier.seq,
@@ -81,7 +84,25 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
     before: avantDe(premier),
     ...(autres.length > 0 ? { othersInventoryBefore: autres } : {}),
     ...(quetes.length > 0 ? { questsBefore: quetes } : {}),
+    ...(lignes.length > 0 ? { participantsBefore: lignes } : {}),
   };
+}
+
+/**
+ * V3.2-119 — les événements `combat` du tour qui ont changé une ligne
+ * (`patchCombatParticipant` garde `before`) ; pour une ligne changée deux fois
+ * (touchée, puis immobilisée), le premier relevé. Une annulation de la table
+ * (`is_undo`) n'est pas un changement du tour.
+ */
+function lignesAvant(tour: readonly JournalEvent[]): { combatId: string; participantId: string; before: Record<string, unknown> }[] {
+  const vus = new Map<string, { combatId: string; participantId: string; before: Record<string, unknown> }>();
+  for (const e of tour) {
+    const p = e.payload;
+    if (e.kind !== "combat" || p.target !== "participant" || p.is_undo === true) continue;
+    if (typeof p.targetId !== "string" || typeof p.combatId !== "string" || !estObjet(p.before) || vus.has(p.targetId)) continue;
+    vus.set(p.targetId, { combatId: p.combatId, participantId: p.targetId, before: p.before });
+  }
+  return [...vus.values()];
 }
 
 /** V3.2-94 — les relevés `quest_before` du tour ; pour un bloc relevé deux fois (acceptée puis une étape cochée), le premier. */

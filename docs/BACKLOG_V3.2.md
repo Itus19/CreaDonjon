@@ -177,7 +177,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-116 | ☑ | **avec** | La récompense d'une quête se négocie | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-117 | ☑ | sans | Les sorts de soin du SRD se jouent | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-118 | ☑ | sans | La durée d'un sort se décompte en combat | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
-| V3.2-119 | ☐ | sans | « Annuler ce tour » retire l'état posé sur un adversaire | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
+| V3.2-119 | ☑ | sans | « Annuler ce tour » retire l'état posé sur un adversaire | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 
 ---
 

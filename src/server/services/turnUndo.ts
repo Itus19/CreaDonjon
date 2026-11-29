@@ -14,13 +14,14 @@ import { deleteDiscoveriesBySourceEvents } from "@/src/server/repos/entityDiscov
 import { deleteFacetDiscoveriesBySourceEvents } from "@/src/server/repos/entityFacetDiscoveries";
 import { deleteNpcKnowledgeBySourceEvents } from "@/src/server/repos/npcKnowledge";
 import { restorePcConcealments } from "@/src/server/services/pcConcealment";
-import { deleteFeatureEffectsCreatedSince } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffectsCreatedSince, deleteParticipantFeatureEffectsCreatedSince } from "@/src/server/repos/activeEffects";
 import { deleteRuntimeState, putRuntimeState } from "@/src/server/repos/runtimeState";
 import { putSceneState } from "@/src/server/repos/sceneStates";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { restoreInventory } from "@/src/server/services/inventoryActions";
 import { removeAppliedNote } from "@/src/server/services/aiProposals";
 import { deleteCombatById } from "@/src/server/services/combats";
+import { updateCombatParticipant } from "@/src/server/repos/combats";
 import { restaurerQuetes } from "@/src/server/services/soloQuests";
 
 type TypedClient = SupabaseClient<Database>;
@@ -30,7 +31,7 @@ export type UndoTurnResult =
       ok: true;
       /** Les événements du tour défait (le fil les cache désormais). */
       undoneEventIds: string[];
-      reverted: { entities: number; proposals: number; discoveries: number; facets: number; knowledge: number; marks: number; effects: number; state: boolean; scene: boolean; inventory: boolean; quests: number };
+      reverted: { entities: number; proposals: number; discoveries: number; facets: number; knowledge: number; marks: number; effects: number; state: boolean; scene: boolean; inventory: boolean; quests: number; participants: number };
     }
   | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "nothing_to_undo" | "permadeath" };
 
@@ -50,6 +51,9 @@ export type UndoTurnResult =
  *   du tour (`undo_before`), et les effets posés depuis sont retirés ;
  * - l'inventaire revient à celui du début du tour (V3.2-8 : un échange l'a
  *   peut-être modifié), s'il a été relevé ;
+ * - les lignes de combat que le tour a changées (V3.2-119 : dégâts, états
+ *   d'un sort) reviennent à leur relevé `before`, et les effets posés sur
+ *   elles depuis le début du tour sont retirés ;
  * - les quêtes que le tour a changées (V3.2-94 : une offre acceptée) reviennent
  *   à leur bloc d'avant ; la page d'une quête inventée part à la corbeille
  *   comme toute fiche née d'office.
@@ -114,6 +118,29 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
     callerId: params.callerId,
   });
 
+  // 2 bis. V3.2-119 : les lignes de combat que le tour a changées (dégâts, états d'un sort) reviennent comme avant,
+  //   et les effets posés sur elles depuis le début du tour s'en vont. Avant l'état du personnage : sa fiche,
+  //   restaurée ensuite, a le dernier mot sur sa propre ligne. Un combat ouvert par le tour part plus bas, entier.
+  const combatsDuTour = new Set(
+    lignes
+      .filter((l) => tour.eventIds.includes(l.id))
+      .map((l) => (l.payload as Record<string, unknown> | null)?.combat_opened_id)
+      .filter((id): id is string => typeof id === "string")
+  );
+  let participants = 0;
+  for (const ligne of tour.participantsBefore ?? []) {
+    if (combatsDuTour.has(ligne.combatId)) continue;
+    const b = ligne.before;
+    await updateCombatParticipant(supabase, ligne.participantId, {
+      ...(typeof b.hp_current === "number" || b.hp_current === null ? { hpCurrent: b.hp_current as number | null } : {}),
+      ...(typeof b.temp_hp === "number" ? { tempHp: b.temp_hp } : {}),
+      ...(Array.isArray(b.conditions) ? { conditions: b.conditions as Json } : {}),
+      ...("concentration" in b ? { concentration: (b.concentration ?? null) as Json } : {}),
+      ...("resources_used" in b ? { resourcesUsed: b.resources_used as Json } : {}),
+    });
+    participants += 1;
+  }
+
   // 3. L'état d'avant le tour (absent d'un tour journalisé avant V3-F2 : rien n'est restauré).
   let effects = 0;
   let state = false;
@@ -121,6 +148,7 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   let inventory = false;
   if (tour.before) {
     effects = await deleteFeatureEffectsCreatedSince(supabase, { entityId: tour.before.entity_id, campaignId: params.campaignId, since: debut });
+    effects += await deleteParticipantFeatureEffectsCreatedSince(supabase, { campaignId: params.campaignId, since: debut });
     if (tour.before.runtime === null) {
       // Pas encore d'état en base au début du tour : la ligne écrite depuis s'en va, l'état par défaut revient.
       await deleteRuntimeState(supabase, { entityId: tour.before.entity_id, campaignId: params.campaignId });
@@ -162,10 +190,7 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
 
   // 3 bis. ADR 0121 : le combat que l'attaque du tour a ouvert s'en va avec elle. La scène relevée au début du
   // tour le citait déjà (il s'ouvre avant le jet) : elle repart sans combat en cours.
-  const combatsOuverts = lignes
-    .filter((l) => tour.eventIds.includes(l.id))
-    .map((l) => (l.payload as Record<string, unknown> | null)?.combat_opened_id)
-    .filter((id): id is string => typeof id === "string");
+  const combatsOuverts = [...combatsDuTour];
   for (const combatId of combatsOuverts) await deleteCombatById(supabase, combatId);
   if (combatsOuverts.length > 0 && scene) {
     const sceneAvant = zSceneState.safeParse(tour.before?.scene);
@@ -175,7 +200,7 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   }
 
   // 4. Le journal : une annulation s'ajoute, rien ne s'efface.
-  const reverted = { entities, proposals, discoveries, facets, knowledge, marks, effects, state, scene, inventory, quests };
+  const reverted = { entities, proposals, discoveries, facets, knowledge, marks, effects, state, scene, inventory, quests, participants };
   await insertSessionEvent(supabase, {
     sessionId: session.id,
     seq: await nextEventSeq(supabase, session.id),

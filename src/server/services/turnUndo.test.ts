@@ -13,7 +13,10 @@ const journal = [
   { id: "a3", seq: 4, kind: "narration", actor: "ai", payload: {}, created_at: "2026-11-28T09:00:02Z" },
   // V3.2-94 : la réponse à une offre de quête, avec le bloc d'avant.
   { id: "a4", seq: 5, kind: "world_update", actor: "player", payload: { quest_change: { block_id: "q1", decision: "accepted" }, quest_before: { block_id: "q1", data: { state: "not_started" } } }, created_at: "2026-11-28T09:00:03Z" },
+  // V3.2-119 : un sort qui blesse et paralyse un gobelin, au journal du combat.
+  { id: "a5", seq: 6, kind: "combat", actor: "gm", payload: { combatId: "k1", target: "participant", targetId: "g1", before: { id: "g1", hp_current: 7, temp_hp: 0, conditions: [], concentration: null, resources_used: {} }, after: { id: "g1", hp_current: 2, conditions: ["paralyzed"] } }, created_at: "2026-11-28T09:00:04Z" },
 ];
+const lignesRemises: { id: string; patch: unknown }[] = [];
 const quetesRemises: unknown[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -44,12 +47,18 @@ vi.mock("@/src/server/repos/npcKnowledge", () => ({
     return 1;
   },
 }));
-vi.mock("@/src/server/repos/activeEffects", () => ({ deleteFeatureEffectsCreatedSince: async () => 0 }));
+vi.mock("@/src/server/repos/activeEffects", () => ({ deleteFeatureEffectsCreatedSince: async () => 0, deleteParticipantFeatureEffectsCreatedSince: async () => 0 }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ deleteRuntimeState: async () => undefined, putRuntimeState: async () => undefined }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ putSceneState: async () => undefined }));
 vi.mock("@/src/server/services/inventoryActions", () => ({ restoreInventory: async () => false }));
 vi.mock("@/src/server/services/aiProposals", () => ({ removeAppliedNote: async () => ({ ok: true }) }));
 vi.mock("@/src/server/services/combats", () => ({ deleteCombatById: async () => undefined }));
+vi.mock("@/src/server/repos/combats", () => ({
+  updateCombatParticipant: async (_s: unknown, id: string, patch: unknown) => {
+    lignesRemises.push({ id, patch });
+    return {};
+  },
+}));
 vi.mock("@/src/server/services/pcConcealment", () => ({
   restorePcConcealments: async (_s: unknown, p: { payloads: unknown[] }) => {
     remis.push(p.payloads);
@@ -73,6 +82,7 @@ beforeEach(() => {
   partie.reglages = {};
   partie.echecsDeMort = 0;
   quetesRemises.length = 0;
+  lignesRemises.length = 0;
 });
 
 describe("undoLastSoloTurn — V3.2-83", () => {
@@ -80,8 +90,8 @@ describe("undoLastSoloTurn — V3.2-83", () => {
     const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
     expect(r).toMatchObject({ ok: true, reverted: { facets: 2, knowledge: 1, marks: 1 } });
     expect(suppressions).toEqual([
-      { table: "entity_facet_discoveries", eventIds: ["a1", "a2", "a3", "a4"] },
-      { table: "npc_knowledge", eventIds: ["a1", "a2", "a3", "a4"] },
+      { table: "entity_facet_discoveries", eventIds: ["a1", "a2", "a3", "a4", "a5"] },
+      { table: "npc_knowledge", eventIds: ["a1", "a2", "a3", "a4", "a5"] },
     ]);
     expect(remis).toEqual([[journal[2]!.payload]]);
   });
@@ -90,6 +100,14 @@ describe("undoLastSoloTurn — V3.2-83", () => {
     const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
     expect(r).toMatchObject({ ok: true, reverted: { quests: 1 } });
     expect(quetesRemises).toEqual([{ block_id: "q1", data: { state: "not_started" } }]);
+  });
+});
+
+describe("undoLastSoloTurn — V3.2-119", () => {
+  it("la ligne du gobelin blessé et paralysé pendant le tour revient comme avant", async () => {
+    const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
+    expect(r).toMatchObject({ ok: true, reverted: { participants: 1 } });
+    expect(lignesRemises).toEqual([{ id: "g1", patch: { hpCurrent: 7, tempHp: 0, conditions: [], concentration: null, resourcesUsed: {} } }]);
   });
 });
 

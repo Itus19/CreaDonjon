@@ -113,3 +113,16 @@ export async function deleteFeatureEffectsCreatedSince(supabase: TypedClient, pa
   if (error) throw new Error(error.message);
   return (data ?? []).length;
 }
+
+/** V3.2-119 — les effets posés sur des lignes de combat de la campagne depuis le début d'un tour se retirent avec lui. Rend le nombre retiré. */
+export async function deleteParticipantFeatureEffectsCreatedSince(supabase: TypedClient, params: { campaignId: string; since: string }): Promise<number> {
+  const { data, error } = await supabase
+    .from("entity_active_effects")
+    .delete()
+    .eq("campaign_id", params.campaignId)
+    .not("combat_participant_id", "is", null)
+    .gte("created_at", params.since)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}

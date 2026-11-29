@@ -11,6 +11,8 @@ const { getEntityRuntimeState } = await import("./runtimeState");
 const { buildFilForSession } = await import("./turnFil");
 const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { putRuntimeState } = await import("../repos/runtimeState");
+const { patchCombatParticipant } = await import("./combats");
+const { insertFeatureEffect } = await import("../repos/activeEffects");
 
 /**
  * V3-F2 — annuler un tour du solo, contre la vraie base. Un tour (action libre,
@@ -94,5 +96,31 @@ describe.skipIf(!hasCreds)("annuler un tour du solo (V3-F2, integration, base re
 
     // Plus rien à annuler.
     expect(await undoLastSoloTurn(client(owner), { campaignId, callerId: owner.id })).toEqual({ ok: false, reason: "nothing_to_undo" });
+  }, 120000);
+
+  it("V3.2-119 : l'état et l'effet posés sur un adversaire pendant le tour s'en vont avec lui", async () => {
+    const sessionId = await getOrOpenSessionForCampaign(client(owner), campaignId);
+    const { data: combat } = await admin.from("combats").insert({ campaign_id: campaignId, status: "running", session_id: sessionId }).select("id").single();
+    const { data: gob } = await admin.from("combat_participants").insert({ combat_id: combat!.id, label: "Gobelin", source_kind: "custom", hp_current: 7, hp_max: 7, ac: 13, conditions: [] }).select("id").single();
+
+    const tour = await executeIntent(client(owner), {
+      entityId, campaignId, callerId: owner.id, world: { id: worldId, slug: worldSlug }, locale: "fr",
+      text: "Je lance Immobilisation de personne sur le gobelin.", corrected: false, choice: { kind: "free" },
+    });
+    if ("error" in tour) throw new Error("tour attendu");
+    // Ce que le sort écrit ensuite : l'état sur la ligne (journalisé avec son « avant ») et l'effet tenu par la concentration.
+    await patchCombatParticipant(client(owner), { participantId: gob!.id, patch: { hpCurrent: 5, conditions: ["paralyzed"] }, actorUserId: owner.id, note: "Immobilisation de personne" });
+    await insertFeatureEffect(client(owner), {
+      campaignId, bearer: { participantId: gob!.id }, label: "Immobilisation de personne", sourceKey: "hold-person",
+      modifiers: [] as unknown as Json, duration: { remainingRounds: 10, untilTurnEnd: null, untilRest: false } as unknown as Json,
+      payload: { effectId: "hold-person", activationId: "cast:hold-person", source: entityId, conditions: ["paralyzed"], endsOn: [], concentration: true, tokenGrants: null, tokenUsesLeft: 0, startedRound: 1 } as unknown as Json,
+    });
+
+    const r = await undoLastSoloTurn(client(owner), { campaignId, callerId: owner.id });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.reverted.participants).toBe(1);
+    const { data: ligne } = await admin.from("combat_participants").select("hp_current, conditions").eq("id", gob!.id).single();
+    expect(ligne).toEqual({ hp_current: 7, conditions: [] });
+    expect((await admin.from("entity_active_effects").select("id").eq("combat_participant_id", gob!.id)).data).toEqual([]);
   }, 120000);
 });
