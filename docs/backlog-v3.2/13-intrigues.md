@@ -1,0 +1,141 @@
+# Backlog V3.2 — 13. Les intrigues et la destinée
+
+Question de l'auteur (28 novembre) : faut-il un générateur d'intrigues, à côté de l'histoire du monde à la Dwarf Fortress, pour faire naître des quêtes qui aient de la profondeur sans tomber dans l'excès ? Et faut-il des réglages en début de partie pour doser les intrigues et dire à quel point le personnage a une destinée ?
+
+Proposition acceptée par l'auteur le 28 novembre (fil « Concevoir le générateur d'intrigues ») : des **intrigues à étapes, décrites en données**, dont le moteur choisit les rôles parmi les vrais PNJ et qu'il fait avancer seul ; l'IA les nomme et les raconte. Le document de travail, avec l'inventaire, les jeux étudiés et les trois architectures comparées : https://claude.ai/artifact/KMTZHBYc5eu5L53zZ1MgjR
+
+## Ce qui existe (vérifié le 28 novembre)
+
+- **La place est réservée, vide** : `specs/vie-du-monde.md` §6.1 retient « des intrigues à plusieurs étapes, avec un avancement par semaine, qui éclatent en événement visible » (Crusader Kings), sans les concevoir.
+- **Les quêtes** (V3.2-94, 95, en cours) naissent seulement quand l'IA en propose une dans le récit : rien ne les relie à la chronique ni aux envies des PNJ.
+- **Les motifs** : les aspirations du bloc `personality` (`src/core/schemas/blocks/personality.ts`) sont du texte libre. Le moteur ne peut pas distribuer un rôle d'après un texte libre.
+- **Les briques réutilisables** : la chronique couche 1 (`src/core/worldgen/history/`), les relations et la généalogie, la psyché et `applyDelta` (effets amortis), les découvertes et les indices (V3.2-81 à 87, ADR 0118), le savoir des PNJ (ADR 0122), le modèle « liste fermée choisie par le moteur, l'IA raconte » du moral en combat (ADR 0122), le régime d'une ville (V3.2-33) et les événements (V3.2-34, 35), spécifiés mais pas construits.
+
+## Les décisions de la proposition
+
+- **Une intrigue est un gabarit écrit en données** : des rôles (instigateur, cible, complice, victime), un motif tiré d'une liste fermée, des conditions de distribution des rôles, et trois à cinq étapes. Chaque étape a une durée, des effets bornés et des indices découvrables.
+- **Le moteur distribue les rôles** parmi les PNJ qui remplissent les conditions (comme Wildermyth), à graine fixe, puis **fait avancer** l'intrigue d'une étape par semaine (comme les manigances de Crusader Kings), même loin du personnage. Une intrigue que personne n'arrête aboutit.
+- **Une quête est le point de contact** entre une intrigue et le personnage : il trouve un indice, ou un PNJ du casting vient chercher de l'aide.
+- **L'IA nomme et raconte, rien de plus** : un habillage en JSON à la naissance de l'intrigue, puis la narration. Elle ne décide ni qu'une intrigue existe, ni qu'elle avance (règles 8 et 9, ADR 0104).
+- **Deux réglages de partie**, au lancement (V3.2-91) et en cours de route (V3.2-105) : la **densité d'intrigues** (paisible, ordinaire, tumultueuse) et la **destinée** (anonyme, remarquable, héroïque, élu·e). La destinée ne touche jamais aux dés. Un changement vaut pour l'avenir et ne supprime aucune intrigue en cours.
+
+## Ordre recommandé
+
+V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA, testables en millisecondes), qui peuvent commencer tout de suite. V3.2-109 attend le régime d'une ville (V3.2-33). Puis 111 (habillage) et 112 (le contact avec les quêtes, après V3.2-94). V3.2-113 (les réglages) suit l'écran de nouvelle partie. V3.2-114 (le fil rouge) après 108. V3.2-115 attend les couches 2 et 3 de l'histoire.
+
+---
+
+### ☐ V3.2-107 — La spec des intrigues et son ADR · `S` · sans modèle IA · Modèle conseillé : Opus
+
+- Écrire `specs/intrigues.md` d'après la proposition du 28 novembre : vocabulaire (gabarit, rôle, motif, étape, indice, contact, dénouement), format d'un gabarit, cycle de vie, ce que voient le joueur et l'IA, ce qui est stocké.
+- **La décision de stockage** (ADR) : la recommandation est une entité du wiki réservée au MJ (`visibility_level`), avec un bloc `intrigue` (gabarit, rôles distribués, étape), et les dates d'avancement dans la table d'états prévue par V3.2-32. Comparer avec une table propre. Mettre `docs/SCHEMA.md` à jour si une migration en découle.
+- **La liste fermée des motifs**, inspirée des neuf motifs de Doran et Parberry (savoir, confort, réputation, sérénité, protection, conquête, richesse, capacité, équipement), adaptée à un monde médiéval-fantastique (vengeance, foi, amour, devoir), et sa place dans le bloc `personality` à côté des aspirations en texte libre.
+- Renvoyer depuis `specs/vie-du-monde.md` §6.1 vers la nouvelle spec.
+
+**Critères d'acceptation**
+- [ ] La spec et l'ADR sont relus et acceptés par l'auteur.
+- [ ] Aucune contradiction avec `docs/SCHEMA.md`, ADR 0104, 0115, 0117.
+
+### ☑ V3.2-108 — Noyau : le gabarit, le motif et la distribution des rôles · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- `src/core/intrigues/` : le schéma Zod d'un gabarit (rôles, conditions, étapes), le motif fermé ajouté au bloc `personality` (version du bloc incrémentée, valeur par défaut pour les blocs existants).
+- `castIntrigue(gabarit, candidats, graine)` : une fonction pure qui cherche, pour chaque rôle, les PNJ qui remplissent ses conditions (relation hostile, motif, métier, régime de la ville, lien dans la chronique), et tire une distribution à graine fixe. Un gabarit dont un rôle ne trouve personne n'est pas retenu.
+- Les conditions sont un petit langage fermé, lu par du code, jamais un interpréteur (règle 7).
+- Tests d'abord.
+
+**Critères d'acceptation**
+- [x] Tests : même monde et même graine, même distribution ; un rôle impossible écarte le gabarit ; un PNJ ne tient pas deux rôles incompatibles dans la même intrigue.
+- [x] `npm run test:core` passe.
+
+**Fait (28 novembre).** `src/core/psyche/motives.ts` (treize motifs), champ `motive` du bloc `personality` (facultatif, `null` par défaut, sans changement de version), `src/core/intrigues/template.ts` (schéma du gabarit, conditions et effets fermés, un rôle ne cite qu'un rôle distribué avant lui), `src/core/intrigues/casting.ts` (`castIntrigue` avec retour arrière borné, `chooseIntrigue` pondéré). 16 tests dans `casting.test.ts`.
+
+### ☐ V3.2-109 — Noyau : l'avancement chaque semaine, les effets et les indices · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- `advanceIntrigue(intrigue, monde, semaine)` : l'étape suivante s'applique si ses conditions tiennent encore (l'instigateur vit, la cible est là). Sinon, l'intrigue échoue ou se met en attente, selon le gabarit.
+- Les effets passent par les mécanismes existants et restent bornés : agrégats du régime (V3.2-33), relations et psyché avec `applyDelta`, entrées d'agenda (V3.2-32). Une mort ou un changement durable d'un PNJ du wiki passe par l'onglet « Changements » (ADR 0114).
+- Chaque étape pose ses indices dans des lieux et sur des personnes, avec les indices déjà construits (V3.2-81 à 87) : un indice caché ne part jamais au client (règles 5 et 6).
+- La germination : au rattrapage hebdomadaire d'une ville (V3.2-35), s'il y a moins d'intrigues actives que la cible (densité × régime), le moteur en fait naître une avec V3.2-108. Si V3.2-35 n'existe pas encore, un rattrapage minimal propre aux intrigues, borné comme celui de la spec.
+
+**Critères d'acceptation**
+- [ ] Tests : une intrigue ignorée aboutit à la date prévue ; une intrigue dont l'instigateur meurt s'arrête ; le rattrapage d'un an d'absence reste borné.
+- [ ] Le dénouement s'écrit dans la frise du monde (`world_timeline`), réservé au MJ tant qu'il n'est pas découvert.
+
+**Dépend de.** V3.2-108, V3.2-33.
+
+### ☑ V3.2-110 — La banque des gabarits de départ · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- Une vingtaine de gabarits, écrits en données, qui couvrent les motifs : complot contre le pouvoir, dette impayée, héritage contesté, rivalité de guildes, vengeance d'un vieux grief, chantage, culte clandestin, disparition, contrebande, amour interdit, trahison d'un associé…
+- Chaque gabarit a trois à cinq étapes, des indices pour chaque étape, et au moins une issue où le personnage peut intervenir.
+- Ce sont des données de jeu, pas du contenu de règles : elles vivent dans le code, comme les archétypes de routine (`src/core/worldgen/archetypes.ts`) : tranché par l'ADR 0127.
+
+**Critères d'acceptation**
+- [x] Chaque gabarit passe le schéma de V3.2-108.
+- [x] Sur le monde de test (`mondeEssai`), au moins dix gabarits trouvent une distribution.
+
+**Fait (28 novembre).** Vingt gabarits dans `src/core/intrigues/gabarits.ts`, qui couvrent les treize motifs ; un vivier de test, Hornver avec vingt-trois habitants (`vivierEssai.ts`), où dix-neuf gabarits trouvent preneur. Tests dans `gabarits.test.ts`.
+
+**Dépend de.** V3.2-108.
+
+### ☐ V3.2-111 — L'habillage d'une intrigue par l'IA · `S` · **avec modèle IA** · Modèle conseillé : Opus
+
+- À la naissance d'une intrigue, l'IA reçoit le gabarit distribué (rôles avec leurs noms, motif, étapes en clair) et rend, en sortie structurée (V3.2-102), un nom, une phrase d'explication et le libellé de chaque indice.
+- Passage par `ai_proposals` (règle 9) : le moteur refuse toute personne, tout lieu ou tout fait hors du casting et de la chronique, avec une seule nouvelle tentative au plus. Sans réponse valable, l'intrigue garde des libellés tirés du gabarit : elle ne bloque jamais.
+- Le contenu du wiki inséré dans le prompt est encadré comme de la donnée (règle 10) ; `ai_usage_log` est écrit à chaque appel (règle 13).
+
+**Critères d'acceptation**
+- [ ] Tests avec un faux fournisseur : un nom de PNJ inventé est refusé ; un échec de l'IA laisse l'intrigue jouable.
+- [ ] Vérifié avec le modèle local (LM Studio).
+
+**Dépend de.** V3.2-109, V3.2-102.
+
+### ☐ V3.2-112 — Le contact : une quête née d'une intrigue · `M` · **avec modèle IA** · Modèle conseillé : Opus
+
+- Le personnage croise une intrigue de deux façons : il découvre un de ses indices, ou un PNJ du casting (la victime, un allié) vient lui demander de l'aide, quand la destinée le permet (V3.2-113).
+- Le moteur ouvre alors une offre de quête liée à l'intrigue, par le chemin de V3.2-94. Les objectifs viennent de l'étape en cours et restent vérifiables par le moteur (aller, parler, obtenir, protéger, livrer), comme V3.2-95.
+- La narration reçoit les intrigues que le personnage a déjà touchées. Elle reçoit aussi, à part et encadrée, l'étape secrète des PNJ présents, avec la consigne de ne pas la dire (ADR 0117, règle 11). Une quête proposée par l'IA peut citer une intrigue par son identifiant, choisi parmi trois au plus.
+- **À trancher avec l'auteur** : garder les quêtes libres de l'IA pour les petites courses (enjeu « modeste »), et exiger qu'une quête « sérieuse » ou « grande » s'attache à une intrigue ou au fil rouge.
+- Contrecarrer l'intrigue (arrêter l'instigateur, prévenir la cible) la fait échouer ; l'aider la fait aboutir plus tôt. Le dénouement et ses conséquences passent par V3.2-109.
+
+**Critères d'acceptation**
+- [ ] Tests : découvrir un indice ouvre une offre liée ; une étape secrète n'apparaît jamais dans le contexte visible du joueur.
+- [ ] Vérifié en jouant : une intrigue complète, de l'indice au dénouement.
+
+**Dépend de.** V3.2-111, V3.2-94, V3.2-95.
+
+### ☐ V3.2-113 — Les réglages « densité d'intrigues » et « destinée » · `S` · sans modèle IA · Modèle conseillé : Sonnet
+
+- Deux réglages de partie, dans l'écran « Nouvelle partie » (V3.2-91) et dans les réglages en cours de partie (V3.2-105), même route que les autres (`table_settings`, Zod).
+- **Densité d'intrigues** : paisible (0 à 1 intrigue active par ville moyenne, long temps mort après un dénouement), ordinaire, par défaut (1 à 2), tumultueuse (2 à 4, temps mort court). Le régime de chaque ville module ce chiffre. Valeurs de départ, à ajuster en jouant.
+- **Destinée** : anonyme (les intrigues ignorent le personnage), remarquable, par défaut (il peut tenir un rôle secondaire : témoin, créancier, rival), héroïque (un fil rouge, V3.2-114), élu·e (fil rouge, et une prophétie ou une marque connue de certains PNJ).
+- Un changement vaut dès la semaine suivante et ne supprime aucune intrigue en cours (le wiki l'emporte).
+
+**Critères d'acceptation**
+- [ ] Tests du noyau : en « paisible », la cible d'intrigues actives est plus basse qu'en « tumultueuse » pour la même ville ; en « anonyme », aucun rôle n'est donné au personnage.
+- [ ] Planche du catalogue mise à jour.
+
+**Sous-tâches Haiku** : libellés, planche du catalogue.
+
+**Dépend de.** V3.2-91, V3.2-105, V3.2-108.
+
+### ☐ V3.2-114 — Le fil rouge des destinées héroïque et élu·e · `M` · **avec modèle IA** (l'habillage) · Modèle conseillé : Opus
+
+- Au lancement d'une partie en destinée héroïque ou élu·e, le moteur tire un **fil rouge** depuis la chronique : un ennemi ancien, une lignée, un artefact, une guerre mal finie. C'est une intrigue longue, à chapitres, sur le modèle des méchants de Wildermyth.
+- Ses chapitres s'ouvrent avec les niveaux du personnage ; entre deux chapitres, le monde vit ses intrigues ordinaires.
+- En élu·e, une prophétie ou une marque est connue de certains PNJ (savoir des PNJ, ADR 0122), ce qui attire alliés et ennemis.
+- En attendant les couches 2 et 3 de l'histoire, le fil rouge se tire des guerres et des fins de règne de la couche 1.
+
+**Critères d'acceptation**
+- [ ] Tests : même graine, même fil rouge ; en destinée remarquable ou anonyme, aucun fil rouge.
+- [ ] Passer en « anonyme » en cours de partie met le fil rouge en sommeil sans l'effacer.
+
+**Dépend de.** V3.2-108, V3.2-111.
+
+### ☐ V3.2-115 — Trouver des intrigues dans la chronique (tamisage) · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- Plus tard. Quand la chronique saura produire des figures et des trahisons (couches 2 et 3, `specs/generation-du-monde.md` §9.2), un tamis cherche des motifs d'histoire dans ses faits (« A a trahi B ; un descendant de B vit ; A est au pouvoir ») et les donne comme conditions de distribution aux gabarits (méthode de Felt et Winnow, Kreminski : l'idée, pas le code).
+- Le tamis est une fonction pure de la chronique figée : il ne crée aucun fait.
+
+**Critères d'acceptation**
+- [ ] Tests sur une chronique de test : une trahison suivie d'une descendance vivante donne une rancune utilisable par un gabarit de vengeance.
+
+**Dépend de.** Couches 2 et 3 de l'histoire, V3.2-108.

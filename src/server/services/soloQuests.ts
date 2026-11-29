@@ -32,7 +32,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const zClassLevels = z.object({ classes: z.array(z.object({ level: z.number().int().min(0) })) });
 
 /**
- * V3.2-94 (ADR 0125) — Les quêtes du solo, côté serveur : la narration en
+ * V3.2-94 (ADR 0128) — Les quêtes du solo, côté serveur : la narration en
  * propose une, la personne qui joue l'accepte ou la refuse. Les décisions
  * vivent dans `src/core/rules/soloQuests.ts` ; ici on lit et on écrit.
  *

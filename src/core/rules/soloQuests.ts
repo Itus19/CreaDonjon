@@ -4,7 +4,7 @@ import { XP_LEVEL_THRESHOLDS } from "./experience";
 import { undoneEventIds, type JournalEvent } from "./turnUndo";
 
 /**
- * V3.2-94 (ADR 0125) — Les quêtes du solo : proposées par la narration,
+ * V3.2-94 (ADR 0128) — Les quêtes du solo : proposées par la narration,
  * acceptées ou refusées par la personne qui joue. Fonctions pures : le
  * service (`src/server/services/soloQuests.ts`) lit et écrit, ce module
  * tranche. L'IA propose (un donneur présent, un titre, des étapes, un enjeu
@@ -62,7 +62,7 @@ export function validerOffreExistante(data: QuestBlockData, presentIds: readonly
 }
 
 /**
- * ADR 0125 — l'XP d'une quête inventée, chiffrée par le moteur selon l'enjeu
+ * ADR 0128 — l'XP d'une quête inventée, chiffrée par le moteur selon l'enjeu
  * que l'IA a choisi dans la liste fermée et le niveau du personnage : une
  * part du chemin vers le niveau suivant (un dixième, un quart, la moitié).
  * Toujours un peu d'XP, même pour une petite quête (choix de l'auteur, 28

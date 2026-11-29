@@ -1,4 +1,4 @@
-# ADR 0125 — Les quêtes du solo : proposées par le récit, tranchées par le moteur
+# ADR 0128 — Les quêtes du solo : proposées par le récit, tranchées par le moteur
 
 **Statut** : acceptée (28 novembre 2026, V3.2-94).
 

@@ -28,7 +28,7 @@ const zQuestNote = z.object({
 export type QuestNote = z.infer<typeof zQuestNote>;
 
 /**
- * V3.2-94 (ADR 0125) — ce qu'une récompense remet, chiffré par le moteur
+ * V3.2-94 (ADR 0128) — ce qu'une récompense remet, chiffré par le moteur
  * (règle 8) : des pièces, de l'XP ou un objet. Facultatif : une récompense
  * sans `grant` reste du texte, que le moteur ne remet pas. Aucun `__v` de
  * plus : le champ est facultatif, les blocs déjà écrits restent valides.

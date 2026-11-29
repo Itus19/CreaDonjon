@@ -3270,6 +3270,21 @@
   },
   "creation": {
     "etapesAria": "Étapes de la création",
+    "descr": {
+      "intro": "Écris l'apparence de ton personnage. Elle devient la description de sa fiche.",
+      "introObligatoire": "Écris l'apparence de ton personnage : une phrase suffit. L'IA la lit pour te raconter, et la fiche la garde.",
+      "premier": "Ce qu'on remarque",
+      "suivant": "Paragraphe {n}",
+      "pistes": "Allure, visage, vêtements, signes distinctifs, ce qu'on remarque en premier…",
+      "pistesSuivant": "Un détail de plus, ou un signe caché (un tatouage sous un bandage)…",
+      "dissimule": "Dissimulé",
+      "dd": "DD",
+      "dissimuleNote": "Les PNJ ne le voient pas tant qu'ils ne l'ont pas découvert.",
+      "retirer": "Retirer",
+      "ajouter": "+ Un paragraphe",
+      "requise": "Décris ton personnage : une phrase suffit.",
+      "allerA": "Écrire la description"
+    },
     "equip": {
       "bourse": "Bourse",
       "charge": "Charge",
@@ -3347,6 +3362,7 @@
     },
     "etapes": {
       "ident": "Identité",
+      "descr": "Description",
       "espece": "Espèce",
       "classe": "Classe",
       "carac": "Caractéristiques",
@@ -3358,6 +3374,7 @@
     },
     "desc": {
       "ident": "Les langues sont la sous-étape juste en dessous.",
+      "descr": "À quoi ressemble ce personnage : c'est là que l'IA lit son apparence pour le raconter.",
       "espece": "Les choix que l'espèce fait naître apparaissent sous l'étape.",
       "classe": "Le niveau de départ et le multiclassage se règlent ici. La sous-classe vient à son niveau.",
       "carac": "Trois méthodes officielles ; le résultat s'affiche avec les bonus d'historique.",

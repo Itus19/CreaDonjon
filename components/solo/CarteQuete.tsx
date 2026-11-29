@@ -14,7 +14,7 @@ export interface ContexteReponseQuete {
 }
 
 /**
- * V3.2-94 (ADR 0125) — la carte d'une quête qu'un PNJ confie, dans le fil :
+ * V3.2-94 (ADR 0128) — la carte d'une quête qu'un PNJ confie, dans le fil :
  * son titre, son donneur, ses étapes et ce que le moteur a chiffré (l'XP).
  * « Accepter » et « Refuser » jouent un tour, comme si la personne avait
  * écrit la phrase : la réponse entre au journal, la narration la raconte, et

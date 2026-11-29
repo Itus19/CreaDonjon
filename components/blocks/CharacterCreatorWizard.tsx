@@ -12,6 +12,8 @@ import AbilityScoreStep, { EMPTY_ABILITY_POOL_ASSIGNMENT, type AbilityPoolAssign
 import LevelClassesStep, { type ClassEquipmentChoiceState, type ControlePrerequis } from "./characterCreatorSteps/LevelClassesStep";
 import CreationHpRollStep, { type CreationHpGrant, type IntentionsPointsDeVie } from "./characterCreatorSteps/CreationHpRollStep";
 import IdentityStep from "./characterCreatorSteps/IdentityStep";
+import DescriptionStep from "./characterCreatorSteps/DescriptionStep";
+import { descriptionRemplie, type ParagrapheDescription } from "@/src/core/entities/descriptionPersonnage";
 import SpeciesStep from "./characterCreatorSteps/SpeciesStep";
 import BackgroundStep, { type BackgroundEquipmentChoice } from "./characterCreatorSteps/BackgroundStep";
 import SpellSelectionStep, { spellClassesAndLevel } from "./characterCreatorSteps/SpellSelectionStep";
@@ -158,6 +160,7 @@ export default function CharacterCreatorWizard({
   montee,
   onCreate,
   onCancel,
+  descriptionObligatoire = false,
 }: {
   worldSlug: string;
   /** Requis seulement hors `entityMode` (creation d'une nouvelle entite). */
@@ -176,6 +179,8 @@ export default function CharacterCreatorWizard({
   onCreate?: (worldSlug: string, input: CreateCharacterFromWizardInput) => Promise<{ error: string } | void>;
   /** Hors `entityMode` : un bouton « Annuler » (V3.1-83, retour au carrousel, rien n'est créé). Absent côté MJ, rien ne change. */
   onCancel?: () => void;
+  /** V3.2-104 : en solo, l'étape « Description » est exigée (une phrase suffit) ; ailleurs, elle se passe. */
+  descriptionObligatoire?: boolean;
 }) {
   const t = useTranslations("creation");
   // Une position du parcours : une étape (`espece`) ou un choix (`c:versatile.feat`). L'étape est gardée à part :
@@ -183,6 +188,10 @@ export default function CharacterCreatorWizard({
   const [position, setPosition] = useState<string>(montee ? "classe" : "ident");
   const [etapeCourante, setEtapeCourante] = useState<CleEtape>(montee ? "classe" : "ident");
   const [name, setName] = useState(entityMode?.initialName ?? "");
+  // V3.2-104 : l'étape Description n'existe qu'à la création d'une entité nouvelle (une fiche existante a déjà son bloc Texte).
+  const avecDescription = !montee && !entityMode;
+  const [description, setDescription] = useState<ParagrapheDescription[]>([]);
+  const descriptionManquante = avecDescription && descriptionObligatoire && !descriptionRemplie(description);
   // Ouvrir la montée propose déjà UN niveau (+1 sur la première classe, le cas le plus fréquent) plutôt qu'un écran « X → X ».
   const [character, setCharacter] = useState<CharacterBlockData>(() => {
     if (montee) {
@@ -324,6 +333,8 @@ export default function CharacterCreatorWizard({
     competencesMaitrisees: proficientSkills,
     dons: featCatalog,
     sousClasses,
+    avecDescription,
+    descriptionAFaire: descriptionManquante,
     sorts: allEntries
       .filter((e) => e.entryType === "spell")
       .map((e) => {
@@ -451,6 +462,9 @@ export default function CharacterCreatorWizard({
     ...new Set(sheet.features.filter((f) => !f.source.startsWith("class:") && f.source !== "choice" && f.key !== f.source).map((f) => f.label)),
   ];
   const languesAffichees = allLanguages.map((l) => LANGUAGE_LABELS_FR[l.key as LanguageKey] ?? (t.has(`langues.${l.key}`) ? t(`langues.${l.key}`) : l.name));
+
+  // V3.2-104 : la description exigée compte dans « à faire », mais n'est pas un choix de règles à rappeler sur la fiche.
+  const choixRestants = chemin.aFaire - (descriptionManquante ? 1 : 0);
 
   // « Prénom Nom » prime sur le champ libre quand l'étape Identité est remplie (V3.1-48).
   const finalName = composeCharacterName(character.given_name, character.family_name) || name.trim();
@@ -599,6 +613,7 @@ export default function CharacterCreatorWizard({
         character,
         inventory: inventaireAEnvoyer,
         spellcasting: spellcasting.known.length > 0 ? spellcasting : undefined,
+        ...(avecDescription ? { description: description.filter((p) => p.text.trim() !== "") } : {}),
       });
       if (result?.error) setError(result.error);
     } finally {
@@ -729,6 +744,8 @@ export default function CharacterCreatorWizard({
               <IdentityStep character={character} patchCharacter={patchCharacter} />
             </>
           )}
+
+          {ici === "descr" && <DescriptionStep paragraphes={description} onChange={setDescription} obligatoire={descriptionObligatoire} />}
 
           {ici === "espece" && <SpeciesStep worldSlug={worldSlug} character={character} patchCharacter={patchCharacter} sousEtapes={sousDe("espece")} onAller={aller} />}
 
@@ -870,9 +887,22 @@ export default function CharacterCreatorWizard({
                 apercu
               />
 
-              {chemin.aFaire > 0 && (
+              {descriptionManquante && (
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-accent/50 bg-accent/10 px-3 py-2">
+                  <p className="text-sm text-ink">{t("descr.requise")}</p>
+                  <button
+                    type="button"
+                    onClick={() => aller("descr")}
+                    className="rounded-full border border-accent px-3 py-1 text-xs text-accent transition-colors hover:bg-accent/10"
+                  >
+                    {t("descr.allerA")}
+                  </button>
+                </div>
+              )}
+
+              {choixRestants > 0 && (
                 <div className="flex flex-col gap-2 rounded-md border border-accent/50 bg-accent/10 px-3 py-2">
-                  <p className="text-sm text-ink">{t("choixOuverts", { n: chemin.aFaire })}</p>
+                  <p className="text-sm text-ink">{t("choixOuverts", { n: choixRestants })}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {chemin.etapes
                       .flatMap((e) => e.sous)
@@ -906,11 +936,11 @@ export default function CharacterCreatorWizard({
 
               <button
                 type="button"
-                disabled={!finalName}
+                disabled={!finalName || descriptionManquante}
                 aria-disabled={busy}
                 onClick={submit}
                 className="w-fit rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
-                title={!finalName ? t("nomRequis") : undefined}
+                title={!finalName ? t("nomRequis") : descriptionManquante ? t("descr.requise") : undefined}
               >
                 {entityMode ? t("enregistrer") : t("creer")}
               </button>

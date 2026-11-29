@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, QUEST_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
+import { ORACLE_INSTRUCTION } from "../rules/oracle";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -130,6 +131,29 @@ describe("V3.1-193 — les pronoms d'un PNJ présent", () => {
     const out = buildTurnContext(input({ player: { name: "Perrin", pronouns: "il, accords au masculin" } }));
     const section = out.slice(out.indexOf('<donnee source="personnage-joue">'));
     expect(section.slice(0, section.indexOf("</donnee>"))).toContain("Perrin (pronoms : il, accords au masculin)");
+  });
+
+  it("V3.2-104 : la description du personnage joué suit son nom, dans sa balise", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", description: "Grand, roux, une cape de pluie rapiécée." } }));
+    const section = out.slice(out.indexOf('<donnee source="personnage-joue">'));
+    expect(section.slice(0, section.indexOf("</donnee>"))).toContain("Perrin\nApparence : Grand, roux, une cape de pluie rapiécée.");
+  });
+
+  it("V3.2-104 : un signe dissimulé du personnage joué voyage à part, avec la consigne de discrétion hors balise", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", concealedMarks: ["Un serpent tatoué sous le bandage du poignet."] } }));
+    const debut = out.indexOf('<donnee source="signes-dissimules-du-personnage">');
+    expect(debut).toBeGreaterThan(-1);
+    const fin = out.indexOf("</donnee>", debut);
+    expect(out.slice(debut, fin)).toContain("- Un serpent tatoué sous le bandage du poignet.");
+    const apres = out.slice(fin);
+    expect(apres).toContain(PC_CONCEALED_INSTRUCTION);
+    expect(PC_CONCEALED_INSTRUCTION).toContain("Aucun PNJ ne les remarque");
+  });
+
+  it("V3.2-104 : sans signe dissimulé, ni balise ni consigne", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", description: "Petite et vive." } }));
+    expect(out).not.toContain("signes-dissimules-du-personnage");
+    expect(out).not.toContain(PC_CONCEALED_INSTRUCTION);
   });
 
   it("sans personnage joué connu, aucune balise pour rien", () => {
@@ -310,5 +334,39 @@ describe("V3.2-94 — les quêtes à confier", () => {
     const out = buildTurnContext(input({ npcs: [], offerableQuests: [] }));
     expect(out).not.toContain("quetes-a-confier");
     expect(out).not.toContain(QUEST_INSTRUCTION);
+  });
+});
+
+describe("V3.2-100 — l'état du personnage joué et le tempérament des présents", () => {
+  it("l'état voyage dans la balise du personnage, la consigne hors balise", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", state: "PV 3/12, au bord de l'effondrement ; états : Empoisonné" } }));
+    const section = out.slice(out.indexOf('<donnee source="personnage-joue">'));
+    const dedans = section.slice(0, section.indexOf("</donnee>"));
+    expect(dedans).toContain("État : PV 3/12, au bord de l'effondrement ; états : Empoisonné");
+    expect(dedans).not.toContain(PLAYER_STATE_INSTRUCTION);
+    expect(out).toContain(PLAYER_STATE_INSTRUCTION);
+  });
+
+  it("sans état connu, ni ligne ni consigne", () => {
+    const out = buildTurnContext(input());
+    expect(out).not.toContain("État :");
+    expect(out).not.toContain(PLAYER_STATE_INSTRUCTION);
+  });
+
+  it("le tempérament suit la ligne du PNJ, dans la balise des présents", () => {
+    const out = buildTurnContext(input({ npcs: [{ id: "npc-1", name: "Bram", attitudeLabel: "cordial", zone: "near", temperament: "tempérament : Dureté forte ; parle : sec" }] }));
+    const section = out.slice(out.indexOf('<donnee source="pnjs-presents">'));
+    expect(section.slice(0, section.indexOf("</donnee>"))).toContain("Bram (id: npc-1) — à portée, cordial (tempérament : Dureté forte ; parle : sec)");
+  });
+});
+
+describe("V3.2-101 — l'oracle tranche, le récit suit", () => {
+  it("un fait d'oracle amène sa consigne, hors des faits", () => {
+    const out = buildTurnContext(input({ facts: ["Perrin : y a-t-il une porte de derrière ?", "Oracle du moteur (jugé incertain, d20 : 12) : OUI, MAIS — oui, avec une complication ou un prix."] }));
+    expect(out).toContain(ORACLE_INSTRUCTION);
+  });
+
+  it("sans oracle, pas de consigne", () => {
+    expect(buildTurnContext(input())).not.toContain(ORACLE_INSTRUCTION);
   });
 });

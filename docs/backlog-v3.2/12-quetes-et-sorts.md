@@ -23,7 +23,7 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 - [x] Une quête proposée dont le donneur n'est pas présent est refusée par le moteur.
 - [x] Accepter, refuser et « Annuler ce tour » sont testés.
 
-**Fait (ADR 0125).** Récompense, choix de l'auteur du 28 novembre : l'XP est toujours donnée, chiffrée par le moteur selon l'enjeu que l'IA choisit (`modeste`, `serieux`, `grand`) ; la récompense matérielle n'est jamais automatique (V3.2-116).
+**Fait (ADR 0128).** Récompense, choix de l'auteur du 28 novembre : l'XP est toujours donnée, chiffrée par le moteur selon l'enjeu que l'IA choisit (`modeste`, `serieux`, `grand`) ; la récompense matérielle n'est jamais automatique (V3.2-116).
 
 ### ☐ V3.2-95 — La quête avance avec l'histoire · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
