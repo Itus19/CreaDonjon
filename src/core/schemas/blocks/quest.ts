@@ -12,11 +12,25 @@ import { zBlockReference } from "./reference";
 export const QUEST_STATES = ["not_started", "in_progress", "succeeded", "failed", "abandoned"] as const;
 export type QuestState = (typeof QUEST_STATES)[number];
 
+/**
+ * V3.2-95 (ADR 0128) — ce que le moteur vérifie avant de cocher une étape
+ * que le récit dit accomplie : un objet dans le sac du personnage, un PNJ
+ * mort, un lieu atteint. Facultatif : une étape sans vérification se coche
+ * sur la parole du récit (convaincre, enquêter…).
+ */
+export const zQuestCheck = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("have_item"), name: z.string().trim().min(1).max(80) }),
+  z.object({ kind: z.literal("npc_dead"), entity_id: z.string().min(1) }),
+  z.object({ kind: z.literal("reach_location"), entity_id: z.string().min(1) }),
+]);
+export type QuestCheck = z.infer<typeof zQuestCheck>;
+
 const zQuestObjective = z.object({
   id: z.string().min(1),
   text: z.string().min(1),
   done: z.boolean(),
   ref: zBlockReference.optional(),
+  check: zQuestCheck.optional(),
 });
 export type QuestObjective = z.infer<typeof zQuestObjective>;
 
@@ -50,5 +64,7 @@ export const zQuestBlockData = z.object({
   objectives: z.array(zQuestObjective),
   rewards: z.array(zQuestReward),
   prerequisites: z.array(zQuestNote),
+  /** V3.2-95 — l'heure de jeu passée laquelle la quête échoue (`{ day, hour, minute }`). Absent : pas de délai. */
+  deadline: z.object({ day: z.number().int().min(1), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
 });
 export type QuestBlockData = z.infer<typeof zQuestBlockData>;
