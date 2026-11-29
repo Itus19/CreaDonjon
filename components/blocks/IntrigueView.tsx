@@ -16,8 +16,9 @@ export default function IntrigueView({ data }: { data: IntrigueBlockData }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="text-xs text-ink-soft">{t("avertissement")}</p>
-      <p className="font-semibold text-ink">{template.label}</p>
-      <p className="text-ink-soft">{template.summary}</p>
+      {/* V3.2-111 : le nom et la phrase donnés par l'IA, sinon ceux du gabarit. */}
+      <p className="font-semibold text-ink">{data.dressing?.name ?? template.label}</p>
+      <p className="text-ink-soft">{data.dressing?.summary ?? template.summary}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("statut")}</dt>
         <dd className="text-ink">{t(`statuts.${data.status}`)}</dd>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zIntrigueDressing } from "./dressing";
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
 import type { IntrigueCasting } from "./casting";
@@ -44,6 +45,8 @@ export const zIntrigueState = z.object({
   stageEndsWeek: z.number().int(),
   startedWeek: z.number().int(),
   endedWeek: z.number().int().nullable(),
+  /** V3.2-111 — le nom, la phrase et les libellés d'indices donnés par l'IA, validés ; absent, ceux du gabarit. Sans changer `__v`. */
+  dressing: zIntrigueDressing.optional(),
 });
 export type IntrigueState = z.infer<typeof zIntrigueState>;
 
