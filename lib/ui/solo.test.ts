@@ -127,8 +127,8 @@ describe("quetes", () => {
 
 describe("filtrerWiki", () => {
   const groupes: WikiColumnGroup[] = [
-    { kind: "location", label: "Lieux", entries: [{ id: "1", name: "Château d'Écume", slug: "chateau", excerpt: null }] },
-    { kind: "pnj", label: "PNJ", entries: [{ id: "2", name: "Perrin", slug: "perrin", excerpt: null }] },
+    { kind: "location", label: "Lieux", entries: [{ id: "1", name: "Château d'Écume", slug: "chateau", aliases: [], excerpt: null }] },
+    { kind: "pnj", label: "PNJ", entries: [{ id: "2", name: "Perrin", slug: "perrin", aliases: [], excerpt: null }] },
   ];
 
   it("rend tout sans recherche", () => {

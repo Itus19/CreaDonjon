@@ -48,7 +48,7 @@
 
 ---
 
-### ☐ V3.2-120 — Le récit lie les fiches connues · `M` · sans modèle IA
+### ☑ V3.2-120 — Le récit lie les fiches connues · `M` · sans modèle IA — **fait le 29 novembre**
 
 *Modèle conseillé : Opus (noyau et câblage courts, mieux faits d'un trait avec le contexte de l'ADR 0129).*
 
@@ -60,7 +60,9 @@
 - Planche du catalogue (section « Fil ») et ligne « Coût » de `docs/QUOTAS.md` si elle change.
 
 **Critères d'acceptation**
-- [ ] Un nom découvert cité par le récit devient un lien vers sa fiche ; un nom non découvert reste du texte.
-- [ ] « du Fanal » se lie à « Le Fanal » ; « une halte » ne se lie pas à « La Halte ».
-- [ ] Deux fiches de même nom : aucun lien. Deux mentions dans un paragraphe : un seul lien.
-- [ ] Aucune lecture de plus par tour ni par sondage du fil.
+- [x] Un nom découvert cité par le récit devient un lien vers sa fiche ; un nom non découvert reste du texte.
+- [x] « du Fanal » se lie à « Le Fanal » ; « une halte » ne se lie pas à « La Halte ».
+- [x] Deux fiches de même nom : aucun lien. Deux mentions dans un paragraphe : un seul lien.
+- [x] Aucune lecture de plus par tour ni par sondage du fil.
+
+*Fait le 29 novembre.* `lierRecit` (`src/core/linker/recit.ts`, 13 tests) ; `buildWikiColumn` porte les alias (lus avec les extraits, même vague) ; la page solo passe l'index à `SoloScreen`, qui le tient stable entre deux sondages ; le `Fil` lie la narration et le nom sous la bulle d'un PNJ connu. Une précision par rapport à l'ADR : un article écrit en minuscule fait encore partie du nom (« à la Halte » lie « la Halte », le détecteur ignore la casse) ; ce qui reste du texte, c'est un passage tout en minuscules (« une halte »). À vérifier en jouant : la justesse des liens sur de vrais récits.
