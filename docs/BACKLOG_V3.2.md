@@ -146,7 +146,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-76 | ☑ | sans | Le sort de qui tombe, et la fin de la partie solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-77 | ☑ | sans | Le butin passe chez le voleur, le capturé est enfermé | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-78 | ☐ | **avec** | Fin de partie, et continuer dans le même monde | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-88 | ☐ | sans | En solo, le personnage créé est le personnage joué | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
+| V3.2-88 | ☑ | sans | En solo, le personnage créé est le personnage joué | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-89 | ☐ | sans | Un monde à soi pour chaque partie solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-90 | ☐ | sans | La graine du monde | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-91 | ☐ | sans | L'écran « Nouvelle partie » | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
@@ -162,7 +162,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-101 | ☐ | **avec** | Un oracle oui/non pour les actions libres incertaines | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
 | V3.2-102 | ☐ | **avec** | Une sortie JSON garantie pour le modèle local | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |
 | V3.2-103 | ☐ | sans | Les signes distinctifs, en liste sur la fiche | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-104 | ☐ | sans | Le personnage se décrit à la création, et l'IA le lit | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
+| V3.2-104 | ☑ | sans | Le personnage se décrit à la création, et l'IA le lit | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-105 | ☐ | sans | Les réglages de la partie, depuis l'écran solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-106 | ☐ | sans | La faim et la soif | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-107 | ☐ | sans | La spec des intrigues et son ADR | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |

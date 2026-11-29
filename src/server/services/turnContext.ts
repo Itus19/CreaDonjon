@@ -28,6 +28,7 @@ import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/re
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
 import { filterSegments, genericPlayerViewer, isAdminViewer } from "@/src/core/visibility";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
+import { concealedMarks } from "@/src/core/rules/concealedMarks";
 import { premierParagraphe } from "@/src/core/entities/premierePhrase";
 import { paragraphesDe, secretsEntre } from "@/src/core/ai/secretsMj";
 import { zRoomsBlockData, type Room } from "@/src/core/schemas/blocks/rooms";
@@ -311,23 +312,37 @@ function sketchesAsNpcs(sketches: { id: string; name: string; trait: string; zon
 }
 
 /**
- * Le personnage joué, que la narration tutoie : son nom, ses pronoms et,
- * V3.2-100, son état (PV, états, épuisement). Trois lectures de plus par tour
- * narré (l'entité, son bloc `character`, son état de jeu), lancées en
- * parallèle du reste du contexte. Les PV max sont une valeur dérivée (règle
- * 16) : l'appelant qui a déjà calculé la fiche les passe ; sans eux, l'état
- * dit les PV seuls.
+ * Le personnage joué, que la narration tutoie : son nom, ses pronoms,
+ * V3.2-100 son état (PV, états, épuisement), et V3.2-104 son apparence et ses
+ * signes dissimulés, écrits par la personne qui joue dans le bloc Texte de sa
+ * fiche. Trois lectures de plus par tour narré (l'entité, ses blocs
+ * `character` et `text` ensemble, son état de jeu), en parallèle du reste. Les
+ * PV max sont une valeur dérivée (règle 16) : l'appelant qui a déjà calculé la
+ * fiche les passe ; sans eux, l'état dit les PV seuls.
  */
-async function resolvePlayer(supabase: TypedClient, params: { playerEntityId: string; campaignId: string; hpMax: number | null }): Promise<TurnContextPlayer | null> {
-  const [entities, characterBlocks, runtimeRow] = await Promise.all([
+async function resolvePlayer(
+  supabase: TypedClient,
+  params: { playerEntityId: string; campaignId: string; hpMax: number | null; lecteurs: { joueur: Viewer; mj: Viewer } }
+): Promise<TurnContextPlayer | null> {
+  const [entities, blocks, runtimeRow] = await Promise.all([
     listEntitiesByIds(supabase, [params.playerEntityId]),
-    listBlocksByTypeForEntities(supabase, [params.playerEntityId], "character"),
+    listBlocksByTypesForEntities(supabase, [params.playerEntityId], ["character", "text"]),
     getRuntimeState(supabase, params.playerEntityId, params.campaignId),
   ]);
   const entity = entities[0];
   if (!entity) return null;
-  const lu = zPronouns.safeParse((characterBlocks[0]?.data as { pronouns?: unknown } | null)?.pronouns);
+  const lu = zPronouns.safeParse((blocks.find((b) => b.block_type === "character")?.data as { pronouns?: unknown } | null)?.pronouns);
   const pronouns = lu.success ? pronounGuidance(lu.data) : null;
+  const textBlocks = blocks.filter((b) => b.block_type === "text");
+  // Coupée comme celle d'un PNJ, lue comme le personnage se voit : un signe dissimulé n'y entre pas.
+  const description = firstParagraphByEntity(textBlocks, params.lecteurs.joueur).get(params.playerEntityId);
+  // L'IA sait ce que sait le MJ (ADR 0117) : les signes dissimulés partent à part, avec la consigne de discrétion.
+  const marks = filtrerBlocsVisibles(textBlocks, params.lecteurs.mj)
+    .sort((a, b) => a.display_order - b.display_order)
+    .flatMap((b) => {
+      const parsed = zTextBlockData.safeParse(b.data);
+      return parsed.success ? concealedMarks(parsed.data.segments).map((m) => m.text).filter((t) => t !== "") : [];
+    });
   // Sans ligne, l'état par défaut dirait « 0 PV » d'une fiche jamais ouverte (`getOrInitializeRuntimeState`) : on se tait.
   const runtime = runtimeRow ? zRuntimeState.safeParse(runtimeRow.state) : null;
   if (runtime && !runtime.success) console.error("État de jeu illisible, omis du contexte", params.playerEntityId, runtime.error.issues);
@@ -341,7 +356,13 @@ async function resolvePlayer(supabase: TypedClient, params: { playerEntityId: st
         deathSaves: runtime.data.death_saves,
       })
     : null;
-  return { name: entity.name, ...(pronouns ? { pronouns } : {}), ...(state ? { state } : {}) };
+  return {
+    name: entity.name,
+    ...(pronouns ? { pronouns } : {}),
+    ...(state ? { state } : {}),
+    ...(description ? { description } : {}),
+    ...(marks.length > 0 ? { concealedMarks: marks } : {}),
+  };
 }
 
 async function resolveQuests(supabase: TypedClient, worldId: string, viewer: Viewer): Promise<TurnContextQuest[]> {
@@ -557,7 +578,12 @@ export async function buildSoloTurnContext(
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
     resolveQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
-    resolvePlayer(supabase, { playerEntityId: params.playerEntityId, campaignId: params.campaignId, hpMax: params.playerHpMax ?? null }),
+    resolvePlayer(supabase, {
+      playerEntityId: params.playerEntityId,
+      campaignId: params.campaignId,
+      hpMax: params.playerHpMax ?? null,
+      lecteurs: lecteursDuTour(params.viewer, params.campaignId),
+    }),
     resolveMoney(supabase, { playerEntityId: params.playerEntityId, scene }),
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))

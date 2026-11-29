@@ -9,12 +9,28 @@ import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
  * une route API, donc validee ici plutot que par `createBlockSchema` /
  * `createBlankEntitySchema` qui couvrent chacun un seul appel plus simple.
  */
+/**
+ * V3.2-104 — la description écrite à l'étape « Description » : des
+ * paragraphes de texte brut, chacun éventuellement dissimulé avec sa
+ * difficulté (V3.2-81). Le serveur en fait le bloc Texte de la fiche.
+ */
+export const zWizardDescription = z
+  .array(
+    z.object({
+      text: z.string().trim().min(1, "Un paragraphe vide ne s'enregistre pas.").max(2000, "2000 caractères maximum par paragraphe."),
+      concealedDc: z.number().int().min(5).max(30).nullable(),
+    })
+  )
+  .max(12, "12 paragraphes au plus.");
+export type WizardDescription = z.infer<typeof zWizardDescription>;
+
 export const createCharacterFromWizardSchema = z.object({
   worldId: z.guid(),
   name: z.string().trim().min(1, "Le nom est requis.").max(200, "200 caractères maximum."),
   character: zCharacterBlockData,
   inventory: zInventoryBlockData.optional(),
   spellcasting: zSpellcastingBlockData.optional(),
+  description: zWizardDescription.optional(),
 });
 
 /**

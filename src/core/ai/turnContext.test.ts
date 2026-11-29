@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE_INSTRUCTION } from "../rules/oracle";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAYER_STATE_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PLAYER_STATE_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -131,6 +131,29 @@ describe("V3.1-193 — les pronoms d'un PNJ présent", () => {
     const out = buildTurnContext(input({ player: { name: "Perrin", pronouns: "il, accords au masculin" } }));
     const section = out.slice(out.indexOf('<donnee source="personnage-joue">'));
     expect(section.slice(0, section.indexOf("</donnee>"))).toContain("Perrin (pronoms : il, accords au masculin)");
+  });
+
+  it("V3.2-104 : la description du personnage joué suit son nom, dans sa balise", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", description: "Grand, roux, une cape de pluie rapiécée." } }));
+    const section = out.slice(out.indexOf('<donnee source="personnage-joue">'));
+    expect(section.slice(0, section.indexOf("</donnee>"))).toContain("Perrin\nApparence : Grand, roux, une cape de pluie rapiécée.");
+  });
+
+  it("V3.2-104 : un signe dissimulé du personnage joué voyage à part, avec la consigne de discrétion hors balise", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", concealedMarks: ["Un serpent tatoué sous le bandage du poignet."] } }));
+    const debut = out.indexOf('<donnee source="signes-dissimules-du-personnage">');
+    expect(debut).toBeGreaterThan(-1);
+    const fin = out.indexOf("</donnee>", debut);
+    expect(out.slice(debut, fin)).toContain("- Un serpent tatoué sous le bandage du poignet.");
+    const apres = out.slice(fin);
+    expect(apres).toContain(PC_CONCEALED_INSTRUCTION);
+    expect(PC_CONCEALED_INSTRUCTION).toContain("Aucun PNJ ne les remarque");
+  });
+
+  it("V3.2-104 : sans signe dissimulé, ni balise ni consigne", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", description: "Petite et vive." } }));
+    expect(out).not.toContain("signes-dissimules-du-personnage");
+    expect(out).not.toContain(PC_CONCEALED_INSTRUCTION);
   });
 
   it("sans personnage joué connu, aucune balise pour rien", () => {

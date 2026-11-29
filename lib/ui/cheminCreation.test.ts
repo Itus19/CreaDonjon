@@ -104,6 +104,19 @@ describe("les étapes (V3.1-49)", () => {
     expect(c.etapes.map((e) => e.cle)).toEqual(["ident", "espece", "classe", "carac", "pv", "histo", "equip", "sorts", "apercu"]);
   });
 
+  it("V3.2-104 : Description juste après Identité, seulement quand on la demande", () => {
+    const c = chemin([], {}, { avecDescription: true });
+    expect(c.etapes.map((e) => e.cle)).toEqual(["ident", "descr", "espece", "classe", "carac", "histo", "equip", "apercu"]);
+    expect(c.etapes.find((e) => e.cle === "descr")?.aFaire).toBe(0);
+  });
+
+  it("V3.2-104 : une description exigée et vide compte une chose à faire", () => {
+    const sans = chemin([], {}, { avecDescription: true });
+    const avec = chemin([], {}, { avecDescription: true, descriptionAFaire: true });
+    expect(avec.etapes.find((e) => e.cle === "descr")?.aFaire).toBe(1);
+    expect(avec.aFaire).toBe(sans.aFaire + 1);
+  });
+
   it("les langues du personnage vivent sous Identité", () => {
     expect(sousDe(chemin([], {}), "ident")).toEqual(["character.languages"]);
   });
