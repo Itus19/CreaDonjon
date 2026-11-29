@@ -17,6 +17,7 @@ import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { esquissesIci, oublierLesPieces, pieceCourante, presentsIci, ramenerIci } from "@/src/core/rules/scenePresence";
 import { poserLaVie } from "@/src/core/rules/sceneLife";
 import { lireLaVieDuLieu } from "@/src/server/services/sceneLife";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { SceneView } from "@/lib/solo/types";
 
 type TypedClient = SupabaseClient<Database>;
@@ -92,7 +93,7 @@ export async function loadSceneView(
   const perceptionById = new Map(attitudes.map((a) => [a.source_entity_id, perceptionPercue(axesDepuisJson(a.axes), axesDepuisJson(a.shown_axes))]));
 
   // ME-5 : la météo se calcule à l'heure de la scène, jamais relue d'un tirage stocké.
-  const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, locationId: scene.locationId, partOfEdges: edges });
+  const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, partOfEdges: edges });
   const meteo = weatherForScene(weatherCtx, scene.time, pieceCourante(scene));
 
   const location = byId.get(scene.locationId);
@@ -194,7 +195,8 @@ export async function setScene(
   // V3.2-31 : un autre lieu (ou une scène d'avant ce ticket), on relit ce qui le fait vivre ; ensuite l'heure suffit.
   const edges = await listPartOfRelationsForWorld(supabase, params.worldId);
   if (locationChanged || !scene.life) {
-    scene = poserLaVie(scene, await lireLaVieDuLieu(supabase, { worldId: params.worldId, locationId: params.locationId, edges }));
+    const gameSeed = await readGameSeed(supabase, params.campaignId);
+    scene = poserLaVie(scene, await lireLaVieDuLieu(supabase, { worldId: params.worldId, locationId: params.locationId, edges, gameSeed }));
   }
 
   await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });

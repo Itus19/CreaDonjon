@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zPlayStyle, type PlayStyle } from "../remote/feed";
+import { GAME_SEED_NONE, isGameSeed } from "../worldgen/gameSeed";
 import { DEFAULT_RECIT, mergeRecit, parseRecit, zRecitPatch, type RecitSettings } from "./recit";
 
 /**
@@ -45,6 +46,21 @@ export interface CampaignTableSettings {
   solo_show_outcome: boolean;
   /** V3.2-5 : comment la narration solo s'adresse à la table, son registre, les scènes intimes (`recit.ts`). */
   recit: RecitSettings;
+  /**
+   * V3.2-90 — la graine du monde de cette partie (`src/core/worldgen/gameSeed.ts`).
+   * `0` : aucune (une partie d'avant ce ticket, ou une campagne de table), et
+   * les tirages restent ceux d'avant. Absente du schéma d'écriture : elle se
+   * pose à la création de la partie et ne change plus, sinon les PNJ déjà
+   * rencontrés changeraient de fiche.
+   */
+  world_seed: number;
+  /**
+   * V3.2-89 (ADR 0126) — le monde dont celui de cette partie solo est la
+   * copie ; `null` pour un monde qui n'est la copie d'aucun. Une trace, sans
+   * propagation : un changement du monde source ne descend jamais dans la
+   * partie. Absente du schéma d'écriture, comme la graine.
+   */
+  source_world_id: string | null;
 }
 
 /** Decides par l'auteur le 4 octobre : etats et inspiration au MJ, le reste a la joueuse. */
@@ -56,6 +72,8 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   reserve: [],
   recit: DEFAULT_RECIT,
   solo_show_outcome: false,
+  world_seed: GAME_SEED_NONE,
+  source_world_id: null,
 };
 
 /** Une campagne compte quelques PJ : la borne protège seulement la colonne d'une écriture démesurée. */
@@ -100,6 +118,8 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     reserve: lireReserve(source.reserve),
     solo_show_outcome: typeof source.solo_show_outcome === "boolean" ? source.solo_show_outcome : DEFAULT_TABLE_SETTINGS.solo_show_outcome,
     recit: parseRecit(source.recit),
+    world_seed: isGameSeed(source.world_seed) ? source.world_seed : GAME_SEED_NONE,
+    source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
   };
 }
 
@@ -126,6 +146,8 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     reserve: patch.reserve ? [...new Set(patch.reserve)] : current.reserve,
     solo_show_outcome: patch.solo_show_outcome ?? current.solo_show_outcome,
     recit: mergeRecit(current.recit, patch.recit),
+    world_seed: current.world_seed,
+    source_world_id: current.source_world_id,
   };
 }
 
