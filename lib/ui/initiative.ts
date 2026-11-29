@@ -1,6 +1,7 @@
 import { OWN_INITIATIVE_MAX, OWN_INITIATIVE_MIN, sortByInitiative } from "@/src/core/rules/combat";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks";
+import { spellGenre } from "@/src/core/rules/spellCast";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import type { SortieJet } from "@/lib/ui/outilDes";
@@ -232,10 +233,11 @@ export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre:
   const niveauLu = casting !== null && typeof casting === "object" ? (casting as { level?: unknown }).level : undefined;
   const niveau = typeof niveauLu === "number" && Number.isInteger(niveauLu) && niveauLu >= 0 ? niveauLu : 0;
   const effets = zEffectsBlockData.safeParse(blocs?.find((b) => b.blockType === "effects")?.data);
-  const effet = effets.success ? effets.data.effects[0] : undefined;
-  if (effet?.attack) return { genre: "spell_attack", niveau };
-  if (effet?.save) return { genre: "spell_save", niveau };
-  if (effet?.formula && !effet.damage_type) return { genre: "heal", niveau };
+  // V3.2-96 : le même critère que le solo (`spellGenre`) ; les dégâts sans jet et les effets au récit n'ont pas de bouton ciblé ici.
+  const genre = spellGenre(effets.success ? effets.data : undefined);
+  if (genre === "attack") return { genre: "spell_attack", niveau };
+  if (genre === "save") return { genre: "spell_save", niveau };
+  if (genre === "heal") return { genre: "heal", niveau };
   return { genre: null, niveau };
 }
 
