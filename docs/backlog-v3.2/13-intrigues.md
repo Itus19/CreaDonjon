@@ -146,7 +146,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - Le personnage croise une intrigue de deux façons : il découvre un de ses indices, ou un PNJ du casting (la victime, un allié) vient lui demander de l'aide, quand la destinée le permet (V3.2-113).
 - Le moteur ouvre alors une offre de quête liée à l'intrigue, par le chemin de V3.2-94. Les objectifs viennent de l'étape en cours et restent vérifiables par le moteur (aller, parler, obtenir, protéger, livrer), comme V3.2-95.
 - La narration reçoit les intrigues que le personnage a déjà touchées. Elle reçoit aussi, à part et encadrée, l'étape secrète des PNJ présents, avec la consigne de ne pas la dire (ADR 0117, règle 11). Une quête proposée par l'IA peut citer une intrigue par son identifiant, choisi parmi trois au plus.
-- **À trancher avec l'auteur** : garder les quêtes libres de l'IA pour les petites courses (enjeu « modeste »), et exiger qu'une quête « sérieuse » ou « grande » s'attache à une intrigue ou au fil rouge.
+- **Tranché par l'auteur (29 novembre)** : les quêtes libres de l'IA restent de petites courses (enjeu « modeste ») ; une quête « sérieuse » ou « grande » naît d'une intrigue ou du fil rouge. Fait : `ENJEU_DUNE_QUETE_LIBRE` ramène l'enjeu proposé par l'IA à « modeste ».
 - Contrecarrer l'intrigue (arrêter l'instigateur, prévenir la cible) la fait échouer ; l'aider la fait aboutir plus tôt. Le dénouement et ses conséquences passent par V3.2-109.
 
 **Critères d'acceptation**
@@ -161,7 +161,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - Quête réussie (`cocherEtapeDeQuete`, V3.2-95) : `contrecarrerIntrigueDeQuete` déjoue l'intrigue, avec son dénouement par V3.2-109. Intrigue aboutie ou éteinte : sa quête échoue (`echouerQueteLiee`).
 - 3 tests (`contact.test.ts`), plus `checkClues.test.ts`.
 
-**Reste** : la narration qui reçoit les intrigues touchées et l'étape secrète des PNJ présents (ADR 0117) ; le PNJ du casting qui demande de l'aide (attend la destinée, V3.2-113) ; aider l'intrigue la fait aboutir plus tôt ; la règle des enjeux (question posée à l'auteur).
+**Reste** : la narration qui reçoit les intrigues touchées et l'étape secrète des PNJ présents (ADR 0117) ; le PNJ du casting qui demande de l'aide (attend la destinée, V3.2-113) ; aider l'intrigue la fait aboutir plus tôt.
 
 ### ☐ V3.2-113 — Les réglages « densité d'intrigues » et « destinée » · `S` · sans modèle IA · Modèle conseillé : Sonnet
 

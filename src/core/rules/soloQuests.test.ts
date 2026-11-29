@@ -3,6 +3,7 @@ import type { QuestBlockData } from "../schemas/blocks/quest";
 import type { JournalEvent } from "./turnUndo";
 import {
   abandonDansLaPhrase,
+  ENJEU_DUNE_QUETE_LIBRE,
   abandonnerQuete,
   bilanDesQuetes,
   cocherEtape,
@@ -296,5 +297,11 @@ describe("bilanDesQuetes", () => {
   it("compte les quêtes réussies et échouées, sans ce qu'une annulation a défait", () => {
     const journal = [chg("a", 1, "succeeded"), chg("b", 2, "failed"), chg("c", 3, "succeeded"), chg("d", 4, "abandoned"), ev("u", 5, "system", { undo_turn: { event_ids: ["c"] } })];
     expect(bilanDesQuetes(journal)).toEqual({ reussies: 1, echouees: 1, abandonnees: 1 });
+  });
+});
+
+describe("ENJEU_DUNE_QUETE_LIBRE (V3.2-112)", () => {
+  it("une quête libre de l'IA reste modeste", () => {
+    expect(ENJEU_DUNE_QUETE_LIBRE).toBe("modeste");
   });
 });
