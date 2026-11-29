@@ -25,7 +25,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 ---
 
-### ☐ V3.2-107 — La spec des intrigues et son ADR · `S` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-107 — La spec des intrigues et son ADR · `S` · sans modèle IA · Modèle conseillé : Opus
 
 - Écrire `specs/intrigues.md` d'après la proposition du 28 novembre : vocabulaire (gabarit, rôle, motif, étape, indice, contact, dénouement), format d'un gabarit, cycle de vie, ce que voient le joueur et l'IA, ce qui est stocké.
 - **La décision de stockage** (ADR) : la recommandation est une entité du wiki réservée au MJ (`visibility_level`), avec un bloc `intrigue` (gabarit, rôles distribués, étape), et les dates d'avancement dans la table d'états prévue par V3.2-32. Comparer avec une table propre. Mettre `docs/SCHEMA.md` à jour si une migration en découle.
@@ -33,8 +33,10 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - Renvoyer depuis `specs/vie-du-monde.md` §6.1 vers la nouvelle spec.
 
 **Critères d'acceptation**
-- [ ] La spec et l'ADR sont relus et acceptés par l'auteur.
-- [ ] Aucune contradiction avec `docs/SCHEMA.md`, ADR 0104, 0115, 0117.
+- [x] La spec et l'ADR sont relus et acceptés par l'auteur.
+- [x] Aucune contradiction avec `docs/SCHEMA.md`, ADR 0104, 0115, 0117.
+
+**Fait.** `specs/intrigues.md`, ADR 0127, renvoi depuis `specs/vie-du-monde.md` §6.1 (PR #75, fusionnée le 29 novembre). Aucune migration : les types de bloc ne sont pas contraints en base.
 
 ### ☑ V3.2-108 — Noyau : le gabarit, le motif et la distribution des rôles · `M` · sans modèle IA · Modèle conseillé : Opus
 
@@ -61,6 +63,10 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - [ ] Le dénouement s'écrit dans la frise du monde (`world_timeline`), réservé au MJ tant qu'il n'est pas découvert.
 
 **Dépend de.** V3.2-108, V3.2-33.
+
+**Étape 1 faite (29 novembre) : le noyau.** `src/core/intrigues/progress.ts` : l'état d'une intrigue (`zIntrigueState`, futur contenu du bloc `intrigue`), `startIntrigue`, `advanceIntrigue` (pas bornés par le nombre d'étapes, même résultat d'un coup ou semaine par semaine), `thwartIntrigue`. Quatre états : en cours, aboutie, contrecarrée, éteinte (l'instigateur ou la cible a disparu par une autre cause, sans effet). Les effets et les indices sortent rapportés aux vraies personnes ; ceux d'un rôle facultatif vide tombent. 10 tests dans `progress.test.ts`.
+
+**Reste (étape 2, serveur)** : enregistrer le bloc `intrigue` (page réservée au MJ), appliquer les effets par les chemins existants (`applyDelta`, onglet « Changements », indices), écrire le dénouement dans la frise, brancher la germination sur le rattrapage hebdomadaire. Les effets sur le régime attendent V3.2-33.
 
 ### ☑ V3.2-110 — La banque des gabarits de départ · `M` · sans modèle IA · Modèle conseillé : Opus
 
@@ -116,6 +122,8 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 **Sous-tâches Haiku** : libellés, planche du catalogue.
 
 **Dépend de.** V3.2-91, V3.2-105, V3.2-108.
+
+**Noyau fait (29 novembre).** `src/core/intrigues/settings.ts` : `intrigueTarget` (base du réglage × taille × trouble du régime), `canGerminate` (cible et répit après un dénouement), `destinyCastOptions`, `destinyHasThread`. Les deux critères du noyau sont couverts par `settings.test.ts`. **Reste** : les deux réglages dans `table_settings` et à l'écran, quand V3.2-91 et 105 existent.
 
 ### ☐ V3.2-114 — Le fil rouge des destinées héroïque et élu·e · `M` · **avec modèle IA** (l'habillage) · Modèle conseillé : Opus
 

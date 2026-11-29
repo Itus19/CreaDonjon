@@ -1572,6 +1572,20 @@
       "nonApplique": "Not applied: {raison}",
       "voirChangements": "See in the Changes tab"
     },
+    "offreQuete": {
+      "titre": "Quest offered",
+      "donneePar": "Given by {nom}",
+      "etapes": "Steps",
+      "recompense": "Reward: {texte}",
+      "accepter": "Accept",
+      "refuser": "Decline",
+      "acceptee": "Accepted",
+      "refusee": "Declined",
+      "phraseAccepter": "I accept the quest “{titre}”.",
+      "phraseRefuser": "I decline the quest “{titre}”.",
+      "erreur": "The answer could not be sent.",
+      "aria": "Quest offered: {titre}"
+    },
     "annulerTour": {
       "bouton": "Undo this turn",
       "question": "Undo this turn? What it changed is reverted; the log keeps it.",

@@ -9,7 +9,7 @@ import { pronounGuidance, zPronouns } from "@/src/core/rules/pronouns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
-import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest } from "@/src/core/ai/turnContext";
+import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest, type TurnContextOfferableQuest } from "@/src/core/ai/turnContext";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import { buildGmQuestionContext } from "@/src/core/ai/gmQuestionContext";
 import { relationshipAxisLabel } from "@/src/core/psyche/bands";
@@ -40,7 +40,7 @@ import { sceneDateLabel } from "@/src/server/services/soloScene";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
 import { undoneEventIds } from "@/src/core/rules/turnUndo";
 import { getCurrentAttitude } from "@/src/server/services/psyche";
-import { listActiveQuestsForWorld } from "@/src/server/services/quests";
+import { listActiveQuestsForWorld, listQuestsForWorld, type ActiveQuestSummary } from "@/src/server/services/quests";
 import { NPC_CHECK_SOURCE } from "@/src/server/services/npcChecks";
 import { knowledgeSecrets } from "@/src/server/services/npcKnowledge";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -367,11 +367,36 @@ async function resolvePlayer(
 }
 
 async function resolveQuests(supabase: TypedClient, worldId: string, viewer: Viewer): Promise<TurnContextQuest[]> {
-  const quests = await listActiveQuestsForWorld(supabase, worldId, viewer);
+  return toContextQuests(await listActiveQuestsForWorld(supabase, worldId, viewer));
+}
+
+function toContextQuests(quests: ActiveQuestSummary[]): TurnContextQuest[] {
   return quests.map((q) => ({
     title: q.label,
     openObjectives: q.data.objectives.filter((o) => !o.done).map((o) => o.text),
   }));
+}
+
+/**
+ * V3.2-94 — les quêtes du monde en une lecture : celles en cours pour le
+ * contexte, et celles du wiki pas encore commencées, que l'un des présents
+ * peut confier (`quest_offer`). Le nom du donneur est celui que la table
+ * connaît (`npcs`, déjà résolu par `known_as`).
+ */
+async function resolveAllQuests(supabase: TypedClient, worldId: string, viewer: Viewer): Promise<ActiveQuestSummary[]> {
+  return listQuestsForWorld(supabase, worldId, viewer);
+}
+
+function offerableQuests(quests: ActiveQuestSummary[], npcs: TurnContextNpc[]): TurnContextOfferableQuest[] {
+  const nomDe = new Map(npcs.map((n) => [n.id, n.name]));
+  return quests
+    .filter((q) => q.data.state === "not_started" && q.data.giver?.kind === "entity" && nomDe.has(q.data.giver.id))
+    .map((q) => ({
+      id: q.blockId,
+      title: q.label,
+      giverName: q.data.giver?.kind === "entity" ? (nomDe.get(q.data.giver.id) ?? "") : "",
+      objectives: q.data.objectives.map((o) => o.text),
+    }));
 }
 
 /** Les derniers `rule_application` relus pour y trouver les jets de PNJ à raconter : un tour en écrit un ou deux. */
@@ -500,6 +525,8 @@ export interface SoloTurnContext {
   inSketchRoom: boolean;
   /** V3.2-80 — le nom du personnage joué, pour les faits sur ce que les PNJ savent de lui. */
   playerName: string | null;
+  /** V3.2-94 — les quêtes du wiki qu'un présent peut confier : ce qui borne l'enum `quest_id` de `quest_offer`. */
+  offerableQuestIds: string[];
   /** Vrai si le joueur pose une question : `narrateSoloTurn` n'exige la réplique du PNJ désigné (et ne réessaie) que dans ce cas. */
   addressedIsQuestion: boolean;
   /** Les présents tels que le modèle les a vus (nom déjà résolu par `known_as`, bande d'attitude) : la réplique retenue garde le nom et l'attitude de son PNJ pour le fil. */
@@ -572,12 +599,12 @@ export async function buildSoloTurnContext(
   const scene = await getSceneState(supabase, params.campaignId);
 
   // V3.2-28 : l'IA ne voit avec le personnage que ceux de sa pièce ; les autres, à part.
-  const [locationEntity, presents, quests, history, player, money, locationPage, moveTargets, elsewhere, weatherCtx] = await Promise.all([
+  const [locationEntity, presents, allQuests, history, player, money, locationPage, moveTargets, elsewhere, weatherCtx] = await Promise.all([
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene) })
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
-    resolveQuests(supabase, params.worldId, params.viewer),
+    resolveAllQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
     resolvePlayer(supabase, {
       playerEntityId: params.playerEntityId,
@@ -607,6 +634,8 @@ export async function buildSoloTurnContext(
   const npcs = [...realNpcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
+  const quests = toContextQuests(allQuests.filter((q) => q.data.state === "in_progress"));
+  const aConfier = offerableQuests(allQuests, realNpcs);
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs }) : [];
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
@@ -621,6 +650,7 @@ export async function buildSoloTurnContext(
     lighting: scene?.lighting ?? "bright",
     npcs,
     quests,
+    offerableQuests: aConfier,
     facts: [...history.npcOutcomes, ...params.facts, ...lifeFacts],
     changes: params.changes,
     hints: params.hints,
@@ -641,7 +671,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id) };
 }
 
 /**

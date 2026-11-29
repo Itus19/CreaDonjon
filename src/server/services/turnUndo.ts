@@ -21,6 +21,7 @@ import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { restoreInventory } from "@/src/server/services/inventoryActions";
 import { removeAppliedNote } from "@/src/server/services/aiProposals";
 import { deleteCombatById } from "@/src/server/services/combats";
+import { restaurerQuetes } from "@/src/server/services/soloQuests";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -29,7 +30,7 @@ export type UndoTurnResult =
       ok: true;
       /** Les événements du tour défait (le fil les cache désormais). */
       undoneEventIds: string[];
-      reverted: { entities: number; proposals: number; discoveries: number; facets: number; knowledge: number; marks: number; effects: number; state: boolean; scene: boolean; inventory: boolean };
+      reverted: { entities: number; proposals: number; discoveries: number; facets: number; knowledge: number; marks: number; effects: number; state: boolean; scene: boolean; inventory: boolean; quests: number };
     }
   | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "nothing_to_undo" | "permadeath" };
 
@@ -48,7 +49,10 @@ export type UndoTurnResult =
  * - l'état de jeu du personnage et la scène reviennent à ceux relevés au début
  *   du tour (`undo_before`), et les effets posés depuis sont retirés ;
  * - l'inventaire revient à celui du début du tour (V3.2-8 : un échange l'a
- *   peut-être modifié), s'il a été relevé.
+ *   peut-être modifié), s'il a été relevé ;
+ * - les quêtes que le tour a changées (V3.2-94 : une offre acceptée) reviennent
+ *   à leur bloc d'avant ; la page d'une quête inventée part à la corbeille
+ *   comme toute fiche née d'office.
  * Un second appel remonte d'un tour.
  *
  * Droit : le MJ de la campagne solo (la joueuse elle-même), vérifié ici.
@@ -153,6 +157,9 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
     if (await restoreInventory(supabase, { entityId: autre.entity_id, before: avant === null ? null : avant.data, actorUserId: params.callerId })) inventory = true;
   }
 
+  // 3 quater. V3.2-94 : les quêtes que le tour a changées reviennent comme avant.
+  const quests = tour.questsBefore ? await restaurerQuetes(supabase, { avant: tour.questsBefore, callerId: params.callerId }) : 0;
+
   // 3 bis. ADR 0121 : le combat que l'attaque du tour a ouvert s'en va avec elle. La scène relevée au début du
   // tour le citait déjà (il s'ouvre avant le jet) : elle repart sans combat en cours.
   const combatsOuverts = lignes
@@ -168,7 +175,7 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   }
 
   // 4. Le journal : une annulation s'ajoute, rien ne s'efface.
-  const reverted = { entities, proposals, discoveries, facets, knowledge, marks, effects, state, scene, inventory };
+  const reverted = { entities, proposals, discoveries, facets, knowledge, marks, effects, state, scene, inventory, quests };
   await insertSessionEvent(supabase, {
     sessionId: session.id,
     seq: await nextEventSeq(supabase, session.id),

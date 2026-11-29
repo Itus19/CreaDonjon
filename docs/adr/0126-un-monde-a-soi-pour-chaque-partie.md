@@ -1,7 +1,7 @@
 # 0126 — Un monde à soi pour chaque partie solo
 
 **Date :** 2026-11-28
-**Statut :** proposée, à accepter par l'auteur. Tickets V3.2-89 et V3.2-90. Suite de l'ADR 0058 (un monde se copie) et de l'ADR 0124 (la suite dans le même monde).
+**Statut :** acceptée le 29 novembre 2026 : l'auteur a demandé de fusionner la PR #73 qui la porte (« fusionne ce qui doit l'être »). Tickets V3.2-89 et V3.2-90. Suite de l'ADR 0058 (un monde se copie) et de l'ADR 0124 (la suite dans le même monde).
 
 ## Contexte
 

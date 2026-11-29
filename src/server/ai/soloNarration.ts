@@ -32,6 +32,9 @@ import { jouerJetDePnj } from "@/src/server/services/npcChecks";
 import { shareNpcKnowledge, spreadRumour } from "@/src/server/services/npcKnowledge";
 import type { CheckTier } from "@/src/core/rules/checkDifficulty";
 import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
+import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
+import type { QuestStakes } from "@/src/core/rules/soloQuests";
+import { offrirQuete } from "@/src/server/services/soloQuests";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -116,6 +119,9 @@ interface NarrationAttempt {
   /** V3.2-28 — ceux qui changent de pièce avec le personnage. */
   roomWith?: string[];
   leaveRoom?: boolean;
+  /** V3.2-94 — une quête inventée confiée par un présent, ou une quête du wiki ; `offrirQuete` tranche. */
+  newQuest?: { giverId: string; title: string; objectives: string[]; stakes: QuestStakes };
+  questOffer?: { questBlockId: string };
   invalidReason?: string;
   inputTokens: number;
   outputTokens: number;
@@ -131,7 +137,8 @@ async function attemptNarration(
   knownEntityIds: string[],
   moveTargetIds: string[],
   userId: string,
-  campaignId: string
+  campaignId: string,
+  quests: SoloNarrationQuestIds = {}
 ): Promise<NarrationAttempt> {
   const result = await runAiCompletion(
     supabase,
@@ -142,7 +149,7 @@ async function attemptNarration(
         { role: "system", content: systemPrompt },
         { role: "user", content: context },
       ],
-      tools: [{ name: TOOL_NAME, description: "Raconte ce tour de jeu solo", inputSchema: soloNarrationToolSchema(npcIds, knownEntityIds, moveTargetIds) }],
+      tools: [{ name: TOOL_NAME, description: "Raconte ce tour de jeu solo", inputSchema: soloNarrationToolSchema(npcIds, knownEntityIds, moveTargetIds, quests) }],
       // V3.2-102 : en local, la réponse est contrainte par le schéma de l'outil ; un plafond contre une sortie qui s'emballe.
       structuredOutput: true,
       temperature: NARRATION_TEMPERATURE,
@@ -155,7 +162,7 @@ async function attemptNarration(
     return { ok: false, invalidReason: "aucun appel d'outil", inputTokens: result.inputTokens, outputTokens: result.outputTokens };
   }
 
-  const parsed = soloNarrationSchema(npcIds, knownEntityIds, moveTargetIds).safeParse(call.input);
+  const parsed = soloNarrationSchema(npcIds, knownEntityIds, moveTargetIds, quests).safeParse(call.input);
   if (!parsed.success) {
     const reason = parsed.error.issues.map((i) => `${i.path.join(".") || "(racine)"} : ${i.message}`).join(" ; ");
     return { ok: false, invalidReason: reason, inputTokens: result.inputTokens, outputTokens: result.outputTokens };
@@ -180,6 +187,10 @@ async function attemptNarration(
     enterRoom: parsed.data.enter_room,
     roomWith: parsed.data.room_with ?? [],
     leaveRoom: parsed.data.leave_room ?? false,
+    newQuest: parsed.data.new_quest
+      ? { giverId: parsed.data.new_quest.giver_id, title: parsed.data.new_quest.title, objectives: parsed.data.new_quest.objectives, stakes: parsed.data.new_quest.stakes }
+      : undefined,
+    questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
   };
@@ -259,7 +270,8 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(parseTableSettings(rawSettings).recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, moveTargetIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId);
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds };
+  const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
   if (!first.ok) return first;
 
   let chosen = first;
@@ -292,7 +304,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         hints: params.hints,
         playerHpMax: params.playerHpMax ?? null,
       });
-      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId);
+      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds });
       if (second.ok) {
         chosen = second;
         chosenNpcs = retry.npcs;
@@ -305,10 +317,10 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     // garde celui où ce PNJ répond ; sinon le premier, déjà valide. Sans
     // question, le silence du PNJ est un choix légitime du narrateur : pas
     // de second essai (V3.2-17).
-    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId);
+    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
     if (second.ok && second.npcReaction?.npcId === addressedNpcId) chosen = second;
   } else if (recentNarrations.length > 0 && maxSimilarityToRecent(first.narration!, recentNarrations) > SIMILARITY_THRESHOLD) {
-    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId);
+    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
     if (second.ok) {
       const firstScore = maxSimilarityToRecent(first.narration!, recentNarrations);
       const secondScore = maxSimilarityToRecent(second.narration!, recentNarrations);
@@ -451,6 +463,26 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Savoir des PNJ impossible à transmettre", erreur);
+    }
+  }
+
+  // V3.2-94 — une tâche confiée dans le récit : le moteur valide et pose la carte de l'offre.
+  // Un tour déjà joué (« raconter autrement ») ne repropose rien. Best-effort.
+  if (params.npcCheckAllowed !== false && (chosen.newQuest || chosen.questOffer)) {
+    try {
+      const offert = await offrirQuete(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionId: params.sessionId,
+        sessionEventId: event.id,
+        callerId: params.userId,
+        playerEntityId: params.playerEntityId,
+        offre: chosen.questOffer ? { kind: "existante", blockId: chosen.questOffer.questBlockId } : { kind: "nouvelle", quete: chosen.newQuest! },
+      });
+      if (!offert.ok) console.warn(`Quête proposée refusée par le moteur (${offert.raison})`);
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Offre de quête impossible", erreur);
     }
   }
 

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/shell/EmptyState";
-import type { FilItem } from "@/lib/solo/types";
+import type { FilItem, SceneView } from "@/lib/solo/types";
 import { factSansIssue } from "@/src/core/rules/rollFactDisplay";
 import AnnulerTour from "@/components/solo/AnnulerTour";
+import CarteQuete, { type ContexteReponseQuete } from "@/components/solo/CarteQuete";
 
 /**
  * V3-D4 — Le fil : `session_events` rendu, un gabarit par genre.
@@ -248,6 +249,8 @@ export default function Fil({
   annulation = null,
   onAnnule = () => {},
   onVoirChangements = () => {},
+  reponseQuete = null,
+  onQueteRepondue = () => {},
 }: {
   items: FilItem[] | null;
   /** V3.2-20 : réglage de partie, DD et issue des jets visibles. */
@@ -257,6 +260,10 @@ export default function Fil({
   onAnnule?: () => void;
   /** V3.2-27 : ouvre l'onglet « Changements » (colonne Monde, ou feuille du bas sur téléphone). */
   onVoirChangements?: () => void;
+  /** V3.2-94 : de quoi répondre à une offre de quête par ses boutons ; `null` : la carte se lit seulement. */
+  reponseQuete?: ContexteReponseQuete | null;
+  /** V3.2-94 : après une réponse à l'offre, l'écran relit le fil ; la scène rendue (quête acceptée) fait relire la colonne Quêtes. */
+  onQueteRepondue?: (scene: SceneView | null) => void;
 }) {
   if (items === null) {
     return <p className="text-sm text-ink-muted">Chargement…</p>;
@@ -287,6 +294,8 @@ export default function Fil({
             return <NoteRow key={filRowKey(item)} item={item} />;
           case "turn_summary":
             return <TurnSummaryRow key={filRowKey(item)} item={item} annulation={annulation} onAnnule={onAnnule} onVoirChangements={onVoirChangements} />;
+          case "quest_offer":
+            return <CarteQuete key={filRowKey(item)} item={item} reponse={reponseQuete} onRepondu={onQueteRepondue} />;
           case "other":
             return null;
         }

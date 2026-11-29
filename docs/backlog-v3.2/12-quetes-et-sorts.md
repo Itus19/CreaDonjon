@@ -13,15 +13,17 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 
 ---
 
-### ☐ V3.2-94 — Une quête proposée, acceptée, suivie · `M` · **avec modèle IA** · Modèle conseillé : Opus
+### ☑ V3.2-94 — Une quête proposée, acceptée, suivie · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
 - Un PNJ qui confie une tâche dans le récit : l'IA la **propose** comme quête (sortie structurée, `ai_proposals`, règle 9) ; le moteur la valide contre le wiki (le donneur existe, il est présent) et crée la page de quête dans le monde de la partie, état `not_started`.
 - La personne qui joue l'accepte ou la refuse (« j'accepte », ou un bouton sur la carte de la quête dans le fil) ; acceptée, elle passe `in_progress` et entre dans la colonne Quêtes.
 - Une quête déjà écrite dans le wiki par l'auteur se propose de la même façon quand son donneur la confie.
 
 **Critères d'acceptation**
-- [ ] Une quête proposée dont le donneur n'est pas présent est refusée par le moteur.
-- [ ] Accepter, refuser et « Annuler ce tour » sont testés.
+- [x] Une quête proposée dont le donneur n'est pas présent est refusée par le moteur.
+- [x] Accepter, refuser et « Annuler ce tour » sont testés.
+
+**Fait (ADR 0128).** Récompense, choix de l'auteur du 28 novembre : l'XP est toujours donnée, chiffrée par le moteur selon l'enjeu que l'IA choisit (`modeste`, `serieux`, `grand`) ; la récompense matérielle n'est jamais automatique (V3.2-116).
 
 ### ☐ V3.2-95 — La quête avance avec l'histoire · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
@@ -33,7 +35,7 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 - [ ] Tests : une étape « rapporter l'anneau » ne se coche pas sans l'anneau dans l'inventaire.
 - [ ] La récompense arrive une seule fois, même si le tour est rejoué.
 
-### ☐ V3.2-96 — Lancer un sort en solo · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-96 — Lancer un sort en solo · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - « Je lance Lumière sur mon bâton », « je soigne Mira avec Soins » : `intent.ts` reconnaît les sorts que le personnage peut lancer (`castableSpells`), par leur nom français, comme les armes aujourd'hui.
 - Le moteur dépense l'emplacement (ou rien pour un sort mineur), demande le niveau d'emplacement s'il y a un choix, fait les jets (attaque de sort, sauvegarde de la cible avec le DD de la fiche, soins) avec le code de la fiche jouable (`characterActions.ts`), et tient la concentration.
@@ -41,10 +43,12 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 - Les sorts dont l'effet n'est pas encore jouable par le moteur (V3.1-132, l'avertissement des règles non jouables) se lancent quand même : emplacement dépensé, effet laissé au récit, et l'écran le dit.
 
 **Critères d'acceptation**
-- [ ] Tests du noyau : nom de sort reconnu dans une phrase, sort inconnu ignoré, sort sans emplacement refusé.
-- [ ] Un repos long (V3.2-26) rend les emplacements.
+- [x] Tests du noyau : nom de sort reconnu dans une phrase, sort inconnu ignoré, sort sans emplacement refusé.
+- [x] Un repos long (V3.2-26) rend les emplacements.
 
 **Sous-tâches Haiku** : libellés.
+
+*Fait le 28 novembre.* Noyau : `spellCast.ts` (`spellGenre`, `slotLevelsAvailable`, `checkSpellCast`), lecture d'un sort dans `intent.ts` (`readSpell` : verbe d'incantation, forme explicite « avec Soins » / « le sort Soins », ou nom pour toute phrase ; le sort passe avant le verbe ordinaire, un nom au milieu d'une phrase ne lance rien), lexique `SPELL_CAST_VERBS_FR`. Serveur : `soloSpells.ts` (`loadSpellBook`, `castSoloSpell` : tous les refus avant le moindre dé, puis `rollSpellAttack` / `castSpell` de la fiche jouable, sauvegarde du PNJ avec sa fiche allégée, soins sur soi sans cible, combat ouvert par un sort de dégâts sur un présent, effet laissé au récit dit dans le fil) ; l'état de jeu relevé avant l'emplacement, pour « Annuler ce tour ». Écran : pastilles « Sort » et niveau d'emplacement. Les sorts entrent aussi dans l'avertissement « règle non jouable ». *Choix* : le serveur lance les dés d'un sort (comme les boutons de la fiche) ; les dés physiques pour un sort restent un suivi possible.
 
 ### ☐ V3.2-97 — Les sorts en combat · `M` · sans modèle IA · Modèle conseillé : Opus
 
@@ -65,3 +69,20 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 - [ ] Tests de `chroniqueDuJournal` pour chaque nouveau chiffre, annulation comprise.
 
 **Dépend de.** V3.2-94 à 97, et V3.2-106 pour les repas.
+
+### ☐ V3.2-116 — La récompense d'une quête se négocie · `M` · **avec modèle IA** · Modèle conseillé : Opus
+
+Retour de l'auteur (28 novembre) : seule l'XP d'une quête est automatique. L'or et les objets se négocient avec le donneur, s'affichent sur une annonce, ou viennent de sa reconnaissance.
+
+- À l'offre, le moteur tire **une fois** ce que le donneur peut payer, selon l'enjeu et sa richesse (la ville en agrégat, sa fiche allégée). C'est un secret du MJ : la carte de l'offre ne le montre pas, la narration le reçoit dans `secrets-du-mj`.
+- **Une annonce** (guilde, mairie, panneau du village) montre la somme : la quête naît avec sa récompense en `grant`, visible.
+- **Négocier** : « je veux 50 po », « c'est trop peu » lancent un jet de Persuasion ou d'Intimidation (le moteur choisit et lance, ADR 0113). La réussite dévoile une part du budget, plus grande pour une réussite large ; la somme convenue s'inscrit sur la quête (`grant`) et sur la carte. Un échec garde l'offre de départ, ou rien si le donneur se vexe (son attitude).
+- **Sans accord**, à la réussite, un donneur très reconnaissant (bande d'amitié haute) donne un cadeau tiré du même budget ; les autres remercient.
+- L'IA ne chiffre jamais une somme (règle 8) : elle raconte l'offre et la négociation, le moteur fixe les nombres.
+
+**Critères d'acceptation**
+- [ ] Tests du noyau : budget tiré à graine fixe, part dévoilée selon la marge du jet, cadeau selon l'attitude.
+- [ ] Une négociation annulée (« Annuler ce tour ») rend l'offre d'avant.
+
+**Dépend de.** V3.2-94 et 95.
+

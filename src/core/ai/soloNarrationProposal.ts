@@ -3,6 +3,12 @@ import { ELAPSED_CHOICES } from "../rules/elapsed";
 import { WORLD_NOTE_ASPECTS } from "./npcPortrait";
 import { CHECK_TIERS } from "../rules/checkDifficulty";
 import { NPC_CHECK_ACTION_KEYS } from "../rules/npcRolls";
+import { QUEST_STAKES } from "../rules/soloQuests";
+
+/** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
+export interface SoloNarrationQuestIds {
+  offerableQuestIds?: string[];
+}
 
 /**
  * V3-B2 (câblage de la narration) — Généralise `spikeSoloProposal.ts` (S2,
@@ -34,8 +40,9 @@ import { NPC_CHECK_ACTION_KEYS } from "../rules/npcRolls";
  * toute `npc_reaction` quand `npcIds` est vide, plutot que de laisser Zod
  * ignorer silencieusement une cle inconnue.
  */
-export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = []) {
+export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
   const npcIdSet = new Set(npcIds);
+  const offerableSet = new Set(quests.offerableQuestIds ?? []);
   const knownEntityIdSet = new Set(knownEntityIds);
   const moveTargetIdSet = new Set(moveTargetIds);
   return z
@@ -72,6 +79,17 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       leave_room: z.boolean().optional(),
       /** V3.2-28 — les PNJ présents qui accompagnent le personnage quand il entre dans une pièce ou en ressort ; les autres restent où ils sont. */
       room_with: z.array(z.string().min(1)).max(10).optional(),
+      /** V3.2-94 — un PNJ présent confie une tâche : le moteur valide (`offrirQuete`), crée la quête et chiffre l'XP selon l'enjeu. */
+      new_quest: z
+        .object({
+          giver_id: z.string().min(1),
+          title: z.string().trim().min(1).max(80),
+          objectives: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+          stakes: z.enum(QUEST_STAKES),
+        })
+        .optional(),
+      /** V3.2-94 — une quête écrite dans le wiki que son donneur, présent, confie. */
+      quest_offer: z.object({ quest_id: z.string().min(1) }).optional(),
     })
     .strict()
     .superRefine((value, ctx) => {
@@ -96,6 +114,12 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       if (value.npc_check && !npcIdSet.has(value.npc_check.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_check", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
+      if (value.new_quest && !npcIdSet.has(value.new_quest.giver_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["new_quest", "giver_id"], message: "donneur absent de la scene — jamais invente" });
+      }
+      if (value.quest_offer && !offerableSet.has(value.quest_offer.quest_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quest_offer", "quest_id"], message: "quete hors des quetes a confier — jamais inventee" });
+      }
       for (const id of value.room_with ?? []) {
         if (!npcIdSet.has(id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["room_with"], message: "PNJ absent de la piece — jamais invente" });
       }
@@ -118,7 +142,8 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
 }
 export type SoloNarrationProposal = z.infer<ReturnType<typeof soloNarrationSchema>>;
 
-export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = []) {
+export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
+  const offerableQuestIds = quests.offerableQuestIds ?? [];
   return {
     type: "object",
     properties: {
@@ -248,6 +273,32 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
               type: "array",
               items: { type: "string", enum: npcIds },
               description: "Optionnel, avec enter_room ou leave_room : les PNJ presents qui accompagnent le personnage. Les autres restent ou ils sont.",
+            },
+          }
+        : {}),
+      ...(npcIds.length > 0
+        ? {
+            new_quest: {
+              type: "object",
+              description:
+                "Optionnel : un PNJ present confie au personnage une vraie tache (retrouver, livrer, escorter, enqueter). Le moteur cree la quete et fixe l'XP ; le joueur l'acceptera ou non. Jamais de somme ni de recompense chiffree.",
+              properties: {
+                giver_id: { type: "string", enum: npcIds, description: "Identifiant EXACT du PNJ qui confie la tache, jamais invente" },
+                title: { type: "string", description: "Titre court de la quete, en francais (ex: \"L'anneau de Mira\")" },
+                objectives: { type: "array", items: { type: "string" }, description: "Une a cinq etapes concretes, dans l'ordre (ex: \"Retrouver l'anneau\", \"Le rapporter a Mira\")" },
+                stakes: { type: "string", enum: [...QUEST_STAKES], description: "L'enjeu : modeste (une course), serieux (un danger reel), grand (des vies ou un lieu en jeu)" },
+              },
+              required: ["giver_id", "title", "objectives", "stakes"],
+            },
+          }
+        : {}),
+      ...(offerableQuestIds.length > 0
+        ? {
+            quest_offer: {
+              type: "object",
+              description: "Optionnel : le donneur present confie une quete de quetes-a-confier. A la place de new_quest.",
+              properties: { quest_id: { type: "string", enum: offerableQuestIds, description: "Identifiant EXACT d'une quete de quetes-a-confier" } },
+              required: ["quest_id"],
             },
           }
         : {}),

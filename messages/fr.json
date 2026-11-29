@@ -1573,6 +1573,20 @@
       "nonApplique": "Non appliqué : {raison}",
       "voirChangements": "Voir dans l'onglet Changements"
     },
+    "offreQuete": {
+      "titre": "Quête proposée",
+      "donneePar": "Confiée par {nom}",
+      "etapes": "Étapes",
+      "recompense": "Récompense : {texte}",
+      "accepter": "Accepter",
+      "refuser": "Refuser",
+      "acceptee": "Acceptée",
+      "refusee": "Refusée",
+      "phraseAccepter": "J'accepte la quête « {titre} ».",
+      "phraseRefuser": "Je refuse la quête « {titre} ».",
+      "erreur": "La réponse n'a pas pu être envoyée.",
+      "aria": "Quête proposée : {titre}"
+    },
     "annulerTour": {
       "bouton": "Annuler ce tour",
       "question": "Annuler ce tour ? Ce qu'il a changé est défait ; le journal le garde.",

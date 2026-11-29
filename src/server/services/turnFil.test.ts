@@ -182,3 +182,27 @@ describe("V3.2-27 — withTurnSummaries", () => {
     expect(items[3]).toMatchObject({ id: "tour-a", seq: 4, time: "+8 h · 06:00, jour 2", changes: ["Repos long"], last: true });
   });
 });
+
+describe("V3.2-94 — la carte d'une offre de quête", () => {
+  const offre = { quest_offer: { block_id: "q1", entity_id: "e1", title: "L'anneau perdu", giver_name: "Mira", objectives: ["Retrouver l'anneau"], reward_text: "30 XP" } };
+  it("reste dans le fil même dans un tour, et suit la réponse ; la note de la réponse va dans la ligne du tour", () => {
+    const evts = [
+      row({ id: "a", seq: 1, payload: { intent: { text: "je parle à Mira" } } }),
+      row({ id: "o", seq: 2, kind: "world_update", actor: "system", payload: offre }),
+    ];
+    const items = withTurnSummaries(evts, null);
+    expect(items.map((i) => i.kind)).toEqual(["player_action", "quest_offer", "turn_summary"]);
+    expect(items[1]).toMatchObject({ kind: "quest_offer", blockId: "q1", title: "L'anneau perdu", giverName: "Mira", objectives: ["Retrouver l'anneau"], rewardText: "30 XP", etat: "en_attente" });
+
+    const apres = withTurnSummaries(
+      [
+        ...evts,
+        row({ id: "b", seq: 3, payload: { intent: { text: "J'accepte." } } }),
+        row({ id: "c", seq: 4, kind: "world_update", payload: { note: "Quête acceptée : L'anneau perdu", quest_change: { block_id: "q1", decision: "accepted" } } }),
+      ],
+      null
+    );
+    expect(apres.find((i) => i.kind === "quest_offer")).toMatchObject({ etat: "acceptee" });
+    expect(apres.at(-1)).toMatchObject({ kind: "turn_summary", changes: ["Quête acceptée : L'anneau perdu"] });
+  });
+});

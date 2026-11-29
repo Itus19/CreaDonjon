@@ -131,6 +131,38 @@ export const INTENT_VERBS_FR: IntentVerb[] = [
 ];
 
 /**
+ * V3.2-96 — les verbes d'incantation. Seuls, ils ne lancent rien : il faut
+ * aussi le nom d'un sort que le personnage peut lancer (`readSpell`,
+ * intent.ts). Normalisés comme `INTENT_VERBS_FR` (sans accents).
+ */
+export const SPELL_CAST_VERBS_FR: string[] = [
+  "lance",
+  "lancer",
+  "lances",
+  "jette",
+  "jeter",
+  "jettes",
+  "incante",
+  "incanter",
+  "invoque",
+  "invoquer",
+  "canalise",
+  "canaliser",
+];
+
+/**
+ * V3.2-96 — les formes qui désignent un sort en toutes lettres, où qu'elles
+ * soient dans la phrase : « avec Soins », « le sort Soins », « grâce à
+ * Lumière ». L'élision suit la première lettre, l'apostrophe courbe d'un
+ * téléphone vaut l'apostrophe droite (même règle que les jets explicites).
+ */
+export function spellExplicitTermsFr(name: string): string[] {
+  const elision = /^[aeiouyhâàéèêëîïôöûüœ]/i.test(name);
+  const de = elision ? [`sort d'${name}`, `sort d’${name}`] : [`sort de ${name}`];
+  return [`avec ${name}`, `grâce à ${name}`, `sort ${name}`, ...de];
+}
+
+/**
  * V3.2-46 — ce qui ouvre une hypothèse : un verbe qui suit, dans la même
  * proposition, n'est pas un geste (« si je venais à l'attaquer »). « si j »
  * couvre « si j'attaque » : l'apostrophe sépare les mots.
