@@ -22,6 +22,9 @@ describe("questFromClue", () => {
 
   it("un titre trop long est coupé", () => {
     expect(questFromClue("a".repeat(200), "Hornver").title.length).toBeLessThanOrEqual(80);
+    // V3.2-114 : un chapitre du fil rouge donne son propre enjeu.
+    expect(questFromClue("Une lettre.", "Hornver", "grand").stakes).toBe("grand");
+    expect(questFromHelp("victime", "Odile", "grand").stakes).toBe("grand");
   });
 });
 

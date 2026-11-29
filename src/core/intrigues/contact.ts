@@ -1,4 +1,4 @@
-import type { AnnonceProposee, NouvelleQueteProposee } from "../rules/soloQuests";
+import type { AnnonceProposee, NouvelleQueteProposee, QuestStakes } from "../rules/soloQuests";
 import type { Destiny } from "./settings";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import type { IntrigueState } from "./progress";
@@ -26,14 +26,14 @@ export function intrigueSeedOfSegment(segmentId: string): number | null {
 const MAX_TITLE = 80;
 
 /** L'offre de quête née d'un indice découvert : enjeu sérieux, trois étapes que la narration coche. */
-export function questFromClue(clueLabel: string, cityName: string): AnnonceProposee {
+export function questFromClue(clueLabel: string, cityName: string, stakes: QuestStakes = "serieux"): AnnonceProposee {
   const prefix = `Une piste à ${cityName} : `;
   const label = clueLabel.trim().replace(/[.!]+$/, "");
   const room = MAX_TITLE - prefix.length;
   const title = prefix + (label.length > room ? `${label.slice(0, room - 1).trimEnd()}…` : label);
   return {
     title,
-    stakes: "serieux",
+    stakes,
     objectives: [
       { text: "Remonter la piste jusqu'à qui se cache derrière" },
       { text: "Comprendre ce qui se trame" },
@@ -118,12 +118,12 @@ export function helpSeeker(
 }
 
 /** L'offre de quête d'un PNJ qui demande de l'aide : il la confie lui-même, enjeu sérieux. Elle ne nomme que lui. */
-export function questFromHelp(npcId: string, npcName: string): NouvelleQueteProposee {
+export function questFromHelp(npcId: string, npcName: string, stakes: QuestStakes = "serieux"): NouvelleQueteProposee {
   const title = `${npcName} demande de l'aide`;
   return {
     giverId: npcId,
     title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1).trimEnd()}…` : title,
-    stakes: "serieux",
+    stakes,
     objectives: [{ text: `Écouter ce que ${npcName} a à dire` }, { text: "Comprendre ce qui se trame" }, { text: "Déjouer l'affaire avant qu'elle n'aboutisse" }],
   };
 }

@@ -129,6 +129,14 @@ Deux réglages de partie, au lancement (V3.2-91) et en cours de route (V3.2-105)
 | `heroic` (héroïque) | un fil rouge tiré de la chronique, ses chapitres s'ouvrent avec les niveaux |
 | `chosen` (élu·e) | fil rouge, et une prophétie ou une marque que certains PNJ connaissent |
 
+**Le fil rouge (V3.2-114).** Il se tire une fois, d'un fait de la chronique (une guerre, une fin de règne), et se garde dans la scène de la partie (secret du MJ). Ses cinq chapitres s'ouvrent aux niveaux 1, 4, 8, 12 et 16, un à la fois : le suivant attend que le précédent soit fini.
+- Un chapitre est une **intrigue du catalogue** où le personnage tient un rôle (le destin l'y place : les conditions de ce rôle ne s'appliquent pas à lui), sur le cycle ordinaire : indices, contact, dénouement.
+- Son instigateur est **l'ennemi du fil** : celui du premier chapitre, qui revient mener les suivants quand il vit dans la ville ; sinon quelqu'un d'ici mène le chapitre.
+- **Les enjeux montent** : les gabarits sont rangés par gravité (morts, disparitions, prisons, secousses du régime) en trois bandes, parcourues de la plus légère à la plus lourde. La quête qui en naît est « sérieuse » au début, « grande » ensuite.
+- L'IA habille le chapitre en le reliant au fait de la chronique (encadré comme donnée, règle 10).
+- En élu·e, l'instigateur et les alliés de chaque chapitre connaissent la prophétie (savoir des PNJ, ADR 0122).
+- Un chapitre s'ouvre au passage d'une semaine pendant un tour, dans la ville où se trouve le personnage.
+
 ## 8. Ce que voient le joueur et l'IA
 
 - **Le joueur** ne voit une intrigue que par ce qu'il en découvre : indices, témoignages, la quête qui en naît. La page de l'intrigue est réservée au MJ.

@@ -9,7 +9,7 @@ import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue,
 import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
-import type { IntrigueDressing } from "@/src/core/intrigues/dressing";
+import { threadForDressing, type IntrigueDressing } from "@/src/core/intrigues/dressing";
 import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
@@ -21,10 +21,12 @@ import type { Segment } from "@/src/core/schemas/entities/segments";
 import { DEFAULT_TABLE_SETTINGS } from "@/src/core/campaigns/tableSettings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
-import { hastenIntrigue, thwartIntrigue } from "@/src/core/intrigues/progress";
+import { hastenIntrigue, startIntrigue, thwartIntrigue } from "@/src/core/intrigues/progress";
 import { helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
 import { destinyHasThread, type Destiny } from "@/src/core/intrigues/settings";
-import { drawRedThread, redThreadSourcesFromTimeline, toStoredRedThread, type StoredRedThread } from "@/src/core/intrigues/redThread";
+import { castChapter, chapterStakes, drawRedThread, RED_THREAD_CHAPTER_LEVELS, nextChapter, prophecyFacts, redThreadSourcesFromTimeline, redThreadStatus, toStoredRedThread, PROPHECY_FACET, type StoredRedThread } from "@/src/core/intrigues/redThread";
+import { insertNpcKnowledge, listNpcKnowledge } from "@/src/server/repos/npcKnowledge";
+import type { QuestStakes } from "@/src/core/rules/soloQuests";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { offrirQuete } from "@/src/server/services/soloQuests";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
@@ -196,14 +198,86 @@ export async function faireVivreLesIntrigues(
     toWeek,
   });
 
+  // V3.2-114 : en destinée héroïque ou élu·e, le fil rouge se tire au premier passage (le lancement, ou la semaine qui suit le changement de réglage).
+  let redThread = scene.redThread ?? (destinyHasThread(settings.solo_destiny) ? await tirerLeFilRouge(supabase, { worldId: params.worldId, destiny: settings.solo_destiny, gameSeed, day: scene.time.day, calendar }) : null);
+  // V3.2-114 : le chapitre dû au niveau du personnage s'ouvre ici, comme une intrigue née cette semaine.
+  const chapitre =
+    redThread && params.playerEntityId && redThreadStatus(settings.solo_destiny) === "active"
+      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: params.playerEntityId, pool: withNotables(wikiPool, notables, materialized), intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek })
+      : null;
+  if (chapitre) out.changed.push(chapitre);
+
   const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
-  resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored });
+  resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored, thread: redThread });
   await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations, clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId) });
   await arrive(wikiRelations);
-  // V3.2-114 : en destinée héroïque ou élu·e, le fil rouge se tire au premier passage (le lancement, ou la semaine qui suit le changement de réglage).
-  const redThread = scene.redThread ?? (destinyHasThread(settings.solo_destiny) ? await tirerLeFilRouge(supabase, { worldId: params.worldId, destiny: settings.solo_destiny, gameSeed, day: scene.time.day, calendar }) : null);
+
+  const opened = chapitre ? resolved.changed.find((c) => c.index === null && c.state.redThreadChapter === chapitre.state.redThreadChapter) : undefined;
+  if (redThread && opened && params.playerEntityId) {
+    const template = INTRIGUE_TEMPLATES.find((t) => t.key === opened.state.templateKey)!;
+    const instigator = opened.state.roles[template.roles[0]!.key] ?? null;
+    redThread = { ...redThread, chaptersOpened: (opened.state.redThreadChapter ?? 0) + 1, ...(redThread.enemyId || !instigator ? {} : { enemyId: instigator }) };
+    if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: params.playerEntityId, thread: redThread, state: opened.state, template });
+  }
   return { ...scene, intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
+}
+
+/**
+ * V3.2-114 — Le chapitre du fil rouge dû au niveau du personnage, distribué
+ * dans cette ville (`castChapter`), ou `null` : un chapitre est déjà en
+ * cours, le niveau n'y est pas, ou aucun gabarit ne trouve preneur ici (il
+ * attendra une autre semaine, ou une autre ville).
+ *
+ * Coût : le bloc `character` du personnage, seulement quand le fil a encore
+ * des chapitres à ouvrir.
+ */
+async function chapitreDu(
+  supabase: TypedClient,
+  p: { thread: StoredRedThread; playerEntityId: string; pool: Parameters<typeof castChapter>[0]["pool"]; intrigues: readonly IntrigueState[]; week: number }
+): Promise<CityCatchUp["changed"][number] | null> {
+  if ((p.thread.chaptersOpened ?? 0) >= p.thread.chapters.length) return null;
+  if (p.intrigues.some((i) => i.status === "active" && i.redThreadChapter !== undefined)) return null;
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [p.playerEntityId], "character");
+  const parsed = bloc ? zCharacterBlockData.safeParse(bloc.data) : null;
+  const level = Math.max(1, parsed?.success ? parsed.data.classes.reduce((sum, c) => sum + c.level, 0) : 1);
+  const chapter = nextChapter(p.thread, level);
+  if (chapter === null) return null;
+  const casting = castChapter({ thread: p.thread, chapter, templates: INTRIGUE_TEMPLATES, pool: p.pool, playerId: p.playerEntityId });
+  const template = casting ? INTRIGUE_TEMPLATES.find((t) => t.key === casting.templateKey) : undefined;
+  if (!casting || !template) return null;
+  const step = startIntrigue(casting, template, p.week);
+  return { index: null, state: { ...step.state, redThreadChapter: chapter }, events: step.events };
+}
+
+/**
+ * V3.2-114 — En destinée élu·e, l'instigateur et les alliés d'un chapitre
+ * connaissent la prophétie (savoir des PNJ, ADR 0122) : la narration le sait,
+ * et les fait agir en conséquence (ADR 0117). Un PNJ qui la connaît déjà ne
+ * l'apprend pas deux fois.
+ *
+ * Coût : une lecture du savoir de ces PNJ, puis une écriture.
+ */
+async function faireConnaitreLaProphetie(
+  supabase: TypedClient,
+  p: { campaignId: string; playerEntityId: string; thread: StoredRedThread; state: IntrigueState; template: IntrigueTemplate }
+): Promise<void> {
+  const knowers = [
+    ...new Set(
+      p.template.roles
+        .filter((r, i) => i === 0 || r.kind === "ally")
+        .map((r) => p.state.roles[r.key] ?? null)
+        .filter((id): id is string => id !== null && id !== p.playerEntityId && !isNotableId(id))
+    ),
+  ];
+  if (knowers.length === 0) return;
+  const known = await listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.playerEntityId, knowerIds: knowers });
+  const facts = prophecyFacts(knowers.filter((k) => !known.some((f) => f.knowerId === k && f.facet === PROPHECY_FACET)), p.thread.sourceTitle ?? null);
+  try {
+    await insertNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.playerEntityId, facts, sourceEventId: null });
+  } catch (erreur) {
+    console.error("Prophétie non apprise par les PNJ du chapitre", erreur);
+  }
 }
 
 /**
@@ -227,7 +301,8 @@ async function tirerLeFilRouge(
   });
   const found = redThreadSourcesFromTimeline(entries);
   const thread = drawRedThread({ destiny: p.destiny, seed: p.gameSeed, sources: found.map((f) => f.source), presentYear: present.year });
-  return thread ? toStoredRedThread(thread, found[thread.sourceIndex]!.id) : null;
+  const source = thread ? found[thread.sourceIndex]! : null;
+  return thread && source ? toStoredRedThread(thread, source.id, source.title) : null;
 }
 
 async function appliquer(
@@ -277,9 +352,9 @@ async function appliquer(
       }
       // V3.2-111 (écart) : habillée après sa naissance, la fiche prend le nom donné par l'IA.
       const before = p.stored[change.index]!.state;
-      if (change.state.dressing && !before.dressing) await renommerLaFiche(supabase, { callerId: p.callerId, entityId: block.entity_id, name: `${change.state.dressing.name} (${p.city.cityName})` });
+      if (change.state.dressing && !before.dressing) await renommerLaFiche(supabase, { callerId: p.callerId, entityId: block.entity_id, name: nomDeLaFiche(change.state, template, p.city.cityName) });
     } else {
-      const entity = await createEntity(supabase, { worldId: p.worldId, createdBy: p.callerId, name: `${change.state.dressing?.name ?? template.label} (${p.city.cityName})`, entityKind: "event", aliases: [] });
+      const entity = await createEntity(supabase, { worldId: p.worldId, createdBy: p.callerId, name: nomDeLaFiche(change.state, template, p.city.cityName), entityKind: "event", aliases: [] });
       const created = await createBlockWithData(supabase, {
         entityId: entity.id,
         blockType: "intrigue",
@@ -742,10 +817,12 @@ async function habillerUneIntrigue(
     city: CityFound;
     changes: CityCatchUp["changed"];
     stored: { block: BlockRow; state: CityCatchUp["changed"][number]["state"] }[];
+    thread: StoredRedThread | null;
   }
 ): Promise<CityCatchUp["changed"]> {
   const undressed = (s: CityCatchUp["changed"][number]["state"]) => s.status === "active" && !s.dressing && s.siteId === p.city.cityId;
-  const born = p.changes.find((c) => c.index === null && undressed(c.state));
+  // V3.2-114 : un chapitre du fil rouge qui vient de s'ouvrir passe en premier.
+  const born = p.changes.find((c) => c.index === null && undressed(c.state) && c.state.redThreadChapter !== undefined) ?? p.changes.find((c) => c.index === null && undressed(c.state));
   const changedIndexes = new Set(p.changes.map((c) => c.index));
   const waitingIndex = born ? -1 : p.stored.findIndex((s, i) => undressed(s.state) && !changedIndexes.has(i));
   const candidate = born ?? (waitingIndex >= 0 ? { index: waitingIndex, state: p.stored[waitingIndex]!.state, events: [] } : p.changes.find((c) => c.index !== null && undressed(c.state)));
@@ -763,7 +840,7 @@ async function habillerUneIntrigue(
     return name ? [{ roleKey, name }] : [];
   });
 
-  const { dressing, attempts } = await habillerIntrigue(supabase, provider, { userId: p.callerId, campaignId: p.campaignId, input: { template, cityName: p.city.cityName, cast } });
+  const { dressing, attempts } = await habillerIntrigue(supabase, provider, { userId: p.callerId, campaignId: p.campaignId, input: { template, cityName: p.city.cityName, cast, thread: threadForDressing(candidate.state, p.thread) } });
   const targetEntityId = candidate.index !== null ? (p.stored[candidate.index]?.block.entity_id ?? null) : null;
   try {
     await insertAiProposal(supabase, {
@@ -897,7 +974,7 @@ export async function ouvrirQuetesDIntrigue(
       sessionEventId: p.sessionEventId,
       callerId: p.callerId,
       playerEntityId: p.playerEntityId,
-      offre: { kind: "annonce", quete: questFromClue(clue.text, city?.name ?? "la ville") },
+      offre: { kind: "annonce", quete: questFromClue(clue.text, city?.name ?? "la ville", enjeuDe(parsed.data)) },
     });
     if (!offre.ok) {
       console.warn(`Offre de quête d'intrigue refusée par le moteur (${offre.raison})`);
@@ -961,7 +1038,7 @@ export async function demanderDeLAide(
     sessionEventId: p.sessionEventId,
     callerId: p.callerId,
     playerEntityId: p.playerEntityId,
-    offre: { kind: "nouvelle", quete: questFromHelp(seeker.npcId, seeker.npcName) },
+    offre: { kind: "nouvelle", quete: questFromHelp(seeker.npcId, seeker.npcName, enjeuDe(parsed.data)) },
   });
   if (!offre.ok) {
     console.warn(`Demande d'aide refusée par le moteur (${offre.raison})`);
@@ -1141,6 +1218,17 @@ export async function defaireEffetsDIntrigue(supabase: TypedClient, p: { worldId
 }
 
 /** V3.2-111 (écart) — La fiche d'une intrigue habillée après sa naissance prend le nom donné par l'IA (droits vérifiés par `updateEntity`). */
+/** Le nom de la fiche d'une intrigue : son nom habillé (ou celui du gabarit) et sa ville ; un chapitre du fil rouge le dit. */
+function nomDeLaFiche(state: IntrigueState, template: IntrigueTemplate, cityName: string): string {
+  const name = `${state.dressing?.name ?? template.label} (${cityName})`;
+  return state.redThreadChapter !== undefined ? `Fil rouge, chapitre ${state.redThreadChapter + 1} : ${name}` : name;
+}
+
+/** V3.2-114 — L'enjeu d'une quête née d'une intrigue : sérieux, ou celui de son chapitre du fil rouge. */
+function enjeuDe(state: IntrigueState): QuestStakes {
+  return state.redThreadChapter !== undefined ? chapterStakes(state.redThreadChapter, RED_THREAD_CHAPTER_LEVELS.length) : "serieux";
+}
+
 async function renommerLaFiche(supabase: TypedClient, p: { callerId: string; entityId: string; name: string }): Promise<void> {
   const entity = await getEntityById(supabase, p.entityId);
   if (!entity || entity.name === p.name) return;

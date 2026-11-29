@@ -194,7 +194,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-111 | ☑ | **avec** | L'habillage d'une intrigue par l'IA | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-112 | ☑ | **avec** | Le contact : une quête née d'une intrigue | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-113 | ☑ | sans | Les réglages « densité d'intrigues » et « destinée » | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
-| V3.2-114 | ☐ | **avec** | Le fil rouge des destinées héroïque et élu·e | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-114 | ☑ | **avec** | Le fil rouge des destinées héroïque et élu·e | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-115 | ☐ | sans | Trouver des intrigues dans la chronique (tamisage) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-116 | ☑ | **avec** | La récompense d'une quête se négocie | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-117 | ☑ | sans | Les sorts de soin du SRD se jouent | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |

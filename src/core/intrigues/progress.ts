@@ -51,6 +51,8 @@ export const zIntrigueState = z.object({
   questBlockId: z.string().min(1).optional(),
   /** V3.2-116 — les indices posés à l'arrivée dans un lieu : la clé de l'indice → la page qui le porte, pour ne le poser qu'une fois. */
   placedClues: z.record(z.string(), z.string().min(1)).optional(),
+  /** V3.2-114 — un chapitre du fil rouge (son indice, à partir de 0) : l'intrigue est menée par l'ennemi du fil. */
+  redThreadChapter: z.number().int().min(0).max(20).optional(),
 });
 export type IntrigueState = z.infer<typeof zIntrigueState>;
 
