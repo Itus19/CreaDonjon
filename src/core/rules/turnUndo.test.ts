@@ -71,3 +71,20 @@ describe("lastUndoableTurn", () => {
     expect(lastUndoableTurn([ev("c", 1, "combat", "gm"), ev("r", 2, "roll", "gm")])).toBeNull();
   });
 });
+
+describe("participantsBefore (V3.2-119) — les lignes de combat d'avant le tour", () => {
+  it("chaque ligne touchée par le tour, telle qu'au premier changement ; ni un combat, ni une annulation de la table", () => {
+    const journal = [
+      ev("t1", 1, "roll", "player", { undo_before: { entity_id: "pj", runtime: null, scene: null } }),
+      ev("c1", 2, "combat", "gm", { combatId: "k1", target: "participant", targetId: "g1", before: { id: "g1", hp_current: 7, conditions: [] }, after: { id: "g1", hp_current: 3, conditions: [] } }),
+      ev("c2", 3, "combat", "gm", { combatId: "k1", target: "participant", targetId: "g1", before: { id: "g1", hp_current: 3, conditions: [] }, after: { id: "g1", hp_current: 3, conditions: ["paralyzed"] } }),
+      ev("c3", 4, "combat", "gm", { combatId: "k1", target: "combat", targetId: "k1", before: { round: 1 }, after: { round: 2 } }),
+      ev("c4", 5, "combat", "gm", { combatId: "k1", target: "participant", targetId: "g2", before: { id: "g2", hp_current: 5 }, after: { id: "g2", hp_current: 9 }, is_undo: true }),
+    ];
+    expect(lastUndoableTurn(journal)?.participantsBefore).toEqual([{ combatId: "k1", participantId: "g1", before: { id: "g1", hp_current: 7, conditions: [] } }]);
+  });
+
+  it("un tour qui ne touche aucune ligne n'en relève aucune", () => {
+    expect(lastUndoableTurn([ev("t1", 1, "player_action", "player", {})])?.participantsBefore).toBeUndefined();
+  });
+});

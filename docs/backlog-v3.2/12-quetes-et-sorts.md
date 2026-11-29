@@ -123,11 +123,13 @@ Trouvé en faisant V3.2-97 : un état imposé par un sort de concentration (Immo
 
 *Fait le 29 novembre.* `spellDurationRounds` (1 minute = 10 rounds) pose la durée sur l'effet tenu par la concentration ; le round solo, que personne ne bascule à la main, fait maintenant ce que fait la bascule de la table (`finDuRoundSolo`) : les sauvegardes refaites des PNJ à la fin de leur tour, puis le décompte au début du tour du personnage. La sauvegarde refaite se déclare dans `data/srd/spell-targets.json` (`repeat_save: "turn_end"`, Immobilisation de personne et de monstre), posée sur l'effet à l'import ; elle prend effet à la prochaine réimportation du SRD. En plus : un PNJ paralysé, étourdi, inconscient, pétrifié ou neutralisé ne joue plus son tour (`empecheDAgir`) — il attaquait encore.
 
-### ☐ V3.2-119 — « Annuler ce tour » retire l'état posé sur un adversaire · `S` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-119 — « Annuler ce tour » retire l'état posé sur un adversaire · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Trouvé en faisant V3.2-97 : l'annulation retire les effets durables posés sur le personnage depuis le début du tour (`deleteFeatureEffectsCreatedSince`, filtré par `entity_id`), mais pas ceux posés sur une ligne de combat (`combat_participant_id`). Annuler un sort de concentration qui a immobilisé un gobelin laisse l'effet en base.
 
 - Étendre le retrait aux effets posés pendant le tour sur les lignes du combat de la partie, avec la même borne de temps. Seul le personnage solo administre son monde : l'écriture reste directe.
 
 **Critères d'acceptation**
-- [ ] Test d'intégration : lancer Immobilisation de personne en combat, annuler le tour, plus aucun effet ni état sur la ligne du gobelin.
+- [x] Test d'intégration : lancer Immobilisation de personne en combat, annuler le tour, plus aucun effet ni état sur la ligne du gobelin.
+
+*Fait le 29 novembre.* Plus large que prévu : l'annulation ne rendait aucune ligne de combat, pas même ses PV. `lastUndoableTurn` relève désormais les lignes que le tour a changées (le `before` des événements `combat`, le premier de chacune) ; l'annulation les rend (PV, PV temporaires, états, concentration, ressources) avant l'état du personnage, et retire les effets posés sur des lignes depuis le début du tour. Un combat ouvert par le tour part entier, comme avant. Pas rendu : le numéro de round, et un effet qu'une fin de round a fait expirer pendant le tour.
