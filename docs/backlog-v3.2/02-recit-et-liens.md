@@ -26,7 +26,7 @@
 
 ---
 
-### ☐ V3.2-6 — Les fiches citées par le récit deviennent des liens · `L` · **avec modèle IA** — **à concevoir (Opus, ADR)**
+### ☑ V3.2-6 — Les fiches citées par le récit deviennent des liens · `L` · **avec modèle IA** — **conçu le 29 novembre (ADR 0129)**
 
 **Demandé le 18 novembre** : « dans le texte de l'IA, les liens se font automatiquement vers les fiches wiki, à l'image du wiki ». Avec cette réserve, que l'auteur pose lui-même : « si c'est automatique il faudrait vraiment renforcer la méthode de lien pour la rendre la plus efficace possible ».
 
@@ -41,5 +41,26 @@
 **Avis** : commencer par le 3, qui est gratuit et sans faux positif, et ne passer au 2 qu'avec un index de noms construit depuis les **entités visibles du joueur**, pas depuis le monde entier.
 
 **Critères d'acceptation (de la conception)**
-- [ ] ADR écrit : méthode retenue, audience, ambiguïté, texte stocké ou lié à l'affichage.
-- [ ] Tickets prêts découpés et ajoutés à l'index.
+- [x] ADR écrit : méthode retenue, audience, ambiguïté, texte stocké ou lié à l'affichage (`docs/adr/0129-le-recit-lie-les-fiches-connues.md`).
+- [x] Tickets prêts découpés et ajoutés à l'index : V3.2-120, ci-dessous.
+
+*Conçu le 29 novembre.* L'option 2, bornée comme l'avis le demandait, plus la part sûre du 3 : correspondance de noms **sur l'onglet Wiki seulement** (les fiches découvertes dans la partie), refaite **à l'affichage** chez le client et jamais stockée ; le nom d'un PNJ qui parle se lie par son identifiant. Garde-fous : nom propre seulement (une majuscule dans le passage), article retiré pour « du Fanal », un passage ambigu reste du texte, une seule mention liée par paragraphe. Aucun changement de prompt : le modèle ne sait rien des liens, d'où « sans modèle IA » pour la mise en œuvre.
+
+---
+
+### ☐ V3.2-120 — Le récit lie les fiches connues · `M` · sans modèle IA
+
+*Modèle conseillé : Opus (noyau et câblage courts, mieux faits d'un trait avec le contexte de l'ADR 0129).*
+
+**Ce qu'il faut faire.**
+- `src/core/linker/recit.ts`, pur, tests d'abord : `lierRecit(texte, index)` rend des morceaux (texte nu, ou texte et `slug`). S'appuie sur `detectEntityReferences` ; ajoute la forme sans article d'un nom, écarte un passage sans majuscule, écarte un passage ambigu, ne lie que la première mention d'une fiche par paragraphe.
+- `buildWikiColumn` porte les alias de chaque fiche (une requête groupée de plus, à l'ouverture de l'écran).
+- La page solo passe l'index (id, nom, alias, slug) à `SoloScreen`, qui le donne au `Fil`. Le fil calcule les liens une fois par texte (`useMemo`) ; un lien est un `Link` sans préchargement, `text-link-entity`.
+- Le nom sous la bulle d'un PNJ se lie si son `npcId` est dans l'index.
+- Planche du catalogue (section « Fil ») et ligne « Coût » de `docs/QUOTAS.md` si elle change.
+
+**Critères d'acceptation**
+- [ ] Un nom découvert cité par le récit devient un lien vers sa fiche ; un nom non découvert reste du texte.
+- [ ] « du Fanal » se lie à « Le Fanal » ; « une halte » ne se lie pas à « La Halte ».
+- [ ] Deux fiches de même nom : aucun lien. Deux mentions dans un paragraphe : un seul lien.
+- [ ] Aucune lecture de plus par tour ni par sondage du fil.
