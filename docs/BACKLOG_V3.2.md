@@ -54,7 +54,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 **En jouant ou à l'écran** :
 - L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 72 (page wiki d'un PJ).
-- La narration : V3.2-17, 18, 19, 24, 100.
+- La narration : V3.2-17, 18, 19, 24, 100, 120 (les liens vers les fiches, sur de vrais récits).
 - Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
 - Le combat : V3.2-66.
 - Le début de partie : V3.2-91 (avec la carte Anteau), 93.
@@ -200,7 +200,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-117 | ☑ | sans | Les sorts de soin du SRD se jouent | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-118 | ☑ | sans | La durée d'un sort se décompte en combat | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-119 | ☑ | sans | « Annuler ce tour » retire l'état posé sur un adversaire | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
-| V3.2-120 | ☐ | sans | Le récit lie les fiches connues (ADR 0129) | [`02-recit-et-liens.md`](backlog-v3.2/02-recit-et-liens.md) |
+| V3.2-120 | ☑ | sans | Le récit lie les fiches connues (ADR 0129) | [`02-recit-et-liens.md`](backlog-v3.2/02-recit-et-liens.md) |
 
 ---
 

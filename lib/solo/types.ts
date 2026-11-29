@@ -162,6 +162,8 @@ export interface WikiColumnEntry {
   id: string;
   name: string;
   slug: string;
+  /** V3.2-120 (ADR 0129) : les autres noms de la fiche, pour lier le récit qui la cite ainsi. */
+  aliases: string[];
   /** `null` : aucun bloc `text` visible sur cette fiche — la colonne l'affiche comme "Rien d'écrit pour l'instant.", jamais comme une erreur. */
   excerpt: string | null;
 }

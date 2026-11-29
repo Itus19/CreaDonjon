@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/shell/EmptyState";
 import type { FilItem, SceneView } from "@/lib/solo/types";
 import { factSansIssue } from "@/src/core/rules/rollFactDisplay";
 import AnnulerTour from "@/components/solo/AnnulerTour";
 import CarteQuete, { type ContexteReponseQuete } from "@/components/solo/CarteQuete";
+import { lierRecit, type FicheConnue } from "@/src/core/linker/recit";
 
 /**
  * V3-D4 — Le fil : `session_events` rendu, un gabarit par genre.
@@ -54,6 +56,51 @@ function originLabel(origin: string | null): string | null {
   return null;
 }
 
+/**
+ * V3.2-120 (ADR 0129) — de quoi lier le récit : les fiches de l'onglet Wiki
+ * (découvertes dans la partie), jamais une de plus. Passé par un contexte
+ * plutôt que de ligne en ligne : seules la narration et la réplique s'en servent.
+ */
+interface LiensDuRecit {
+  worldSlug: string;
+  fiches: readonly FicheConnue[];
+}
+const LiensContexte = createContext<LiensDuRecit | null>(null);
+
+/** Le texte d'un paragraphe, ses noms connus liés. Calculé une fois par texte et par index, pas à chaque sondage du fil. */
+function TexteLie({ texte }: { texte: string }) {
+  const liens = useContext(LiensContexte);
+  const morceaux = useMemo(() => (liens && liens.fiches.length > 0 ? lierRecit(texte, liens.fiches) : null), [texte, liens]);
+  if (!liens || !morceaux) return <>{texte}</>;
+  return (
+    <>
+      {morceaux.map((m, i) =>
+        m.slug ? (
+          // Sans préchargement (docs/QUOTAS.md Q1) ; sur ordinateur, la coquille ouvre la fiche dans le volet (V3.2-57).
+          <Link key={i} href={`/m/${liens.worldSlug}/joueur/wiki/${m.slug}`} prefetch={false} className="text-link-entity hover:underline">
+            {m.texte}
+          </Link>
+        ) : (
+          m.texte
+        )
+      )}
+    </>
+  );
+}
+
+/** V3.2-120 : le nom de qui parle se lie par son identifiant, posé par le moteur, si sa fiche est dans l'onglet Wiki ; jamais deviné par le nom. */
+function NomPnj({ npcId, nom }: { npcId: string; nom: string }) {
+  const liens = useContext(LiensContexte);
+  const fiche = liens?.fiches.find((f) => f.id === npcId);
+  const texte = <span className="font-semibold uppercase tracking-wide text-accent">{nom}</span>;
+  if (!liens || !fiche) return texte;
+  return (
+    <Link href={`/m/${liens.worldSlug}/joueur/wiki/${fiche.slug}`} prefetch={false} className="hover:underline">
+      {texte}
+    </Link>
+  );
+}
+
 type Replique = NonNullable<Extract<FilItem, { kind: "narration" }>["npcReaction"]>;
 
 function RepliquePnj({ reaction }: { reaction: Replique }) {
@@ -64,7 +111,7 @@ function RepliquePnj({ reaction }: { reaction: Replique }) {
     <figure className="m-0 flex max-w-[85%] flex-col self-start">
       {texte}
       <figcaption className="-mt-px flex flex-wrap items-baseline gap-x-1.5 self-start rounded-b-md border border-t-0 border-edge bg-panel-raised px-2.5 pb-0.5 text-xs">
-        <span className="font-semibold uppercase tracking-wide text-accent">{reaction.npcName}</span>
+        <NomPnj npcId={reaction.npcId} nom={reaction.npcName} />
         {reaction.attitude && (
           <>
             <span aria-hidden="true" className="text-ink-muted">
@@ -83,7 +130,9 @@ function NarrationRow({ item }: { item: Extract<FilItem, { kind: "narration" }> 
     <div className="flex flex-col gap-2">
       {/* `text-base` : la narration est ce qui se lit vraiment (docs/CHARTE-UI.md §4).
           V3.2-12 : le fil s'étale quand les volets se replient, mais le paragraphe garde un plafond de 110 caractères : au-delà, l'œil perd le début de la ligne suivante. Le plafond est sur le paragraphe, pas sur la colonne, pour que bulles et défilement prennent toute la largeur. */}
-      <p className="max-w-[110ch] border-l-2 border-gm pl-3 text-base leading-relaxed text-ink">{item.text}</p>
+      <p className="max-w-[110ch] border-l-2 border-gm pl-3 text-base leading-relaxed text-ink">
+        <TexteLie texte={item.text} />
+      </p>
       {item.npcReaction && <RepliquePnj reaction={item.npcReaction} />}
     </div>
   );
@@ -246,6 +295,7 @@ function filRowKey(item: FilItem): string {
 export default function Fil({
   items,
   montrerIssue,
+  liens = null,
   annulation = null,
   onAnnule = () => {},
   onVoirChangements = () => {},
@@ -255,6 +305,8 @@ export default function Fil({
   items: FilItem[] | null;
   /** V3.2-20 : réglage de partie, DD et issue des jets visibles. */
   montrerIssue: boolean;
+  /** V3.2-120 (ADR 0129) : le monde et les fiches de l'onglet Wiki, pour lier le récit ; `null` : texte nu. */
+  liens?: LiensDuRecit | null;
   /** V3.2-27 : la campagne solo, pour « Annuler ce tour » au bout du dernier tour ; `null` : pas de geste. */
   annulation?: { campaignId: string } | null;
   onAnnule?: () => void;
@@ -280,29 +332,31 @@ export default function Fil({
     // V3.2-1 : `wrap-anywhere` (hérité par tout le fil) coupe un mot sans espace, une adresse
     // collée par exemple, au lieu de pousser l'écran de côté à 390 px. `break-words` ne suffit
     // pas : il ne réduit pas la largeur minimale d'une bulle, qui déborderait quand même.
-    <div className="flex flex-col items-stretch gap-2 wrap-anywhere">
-      {items.map((item) => {
-        switch (item.kind) {
-          case "narration":
-            return <NarrationRow key={filRowKey(item)} item={item} />;
-          case "player_action":
-            return <PlayerActionRow key={filRowKey(item)} item={item} />;
-          case "roll":
-            return <RollRow key={filRowKey(item)} item={item} montrerIssue={montrerIssue} />;
-          case "rule_application":
-            return <RuleApplicationRow key={filRowKey(item)} item={item} />;
-          case "world_update":
-            return <WorldUpdateRow key={filRowKey(item)} item={item} />;
-          case "note":
-            return <NoteRow key={filRowKey(item)} item={item} />;
-          case "turn_summary":
-            return <TurnSummaryRow key={filRowKey(item)} item={item} annulation={annulation} onAnnule={onAnnule} onVoirChangements={onVoirChangements} />;
-          case "quest_offer":
-            return <CarteQuete key={filRowKey(item)} item={item} reponse={reponseQuete} onRepondu={onQueteRepondue} />;
-          case "other":
-            return null;
-        }
-      })}
-    </div>
+    <LiensContexte.Provider value={liens}>
+      <div className="flex flex-col items-stretch gap-2 wrap-anywhere">
+        {items.map((item) => {
+          switch (item.kind) {
+            case "narration":
+              return <NarrationRow key={filRowKey(item)} item={item} />;
+            case "player_action":
+              return <PlayerActionRow key={filRowKey(item)} item={item} />;
+            case "roll":
+              return <RollRow key={filRowKey(item)} item={item} montrerIssue={montrerIssue} />;
+            case "rule_application":
+              return <RuleApplicationRow key={filRowKey(item)} item={item} />;
+            case "world_update":
+              return <WorldUpdateRow key={filRowKey(item)} item={item} />;
+            case "note":
+              return <NoteRow key={filRowKey(item)} item={item} />;
+            case "turn_summary":
+              return <TurnSummaryRow key={filRowKey(item)} item={item} annulation={annulation} onAnnule={onAnnule} onVoirChangements={onVoirChangements} />;
+            case "quest_offer":
+              return <CarteQuete key={filRowKey(item)} item={item} reponse={reponseQuete} onRepondu={onQueteRepondue} />;
+            case "other":
+              return null;
+          }
+        })}
+      </div>
+    </LiensContexte.Provider>
   );
 }
