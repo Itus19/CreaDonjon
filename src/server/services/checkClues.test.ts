@@ -114,7 +114,9 @@ describe("revealCluesFromCheck — V3.2-50", () => {
     const fouille = { intent: { kind: "skill_check", action_id: "investigation", target_id: null }, check: { total: 12, dc: 10, verdict: "success" as const } };
     const out = await revealCluesFromCheck(supabase, { ...base, detail: fouille });
     expect(ecrites[0]).toMatchObject({ entityId: "taverne", facets: ["mark:intrigue-1-lettre"] });
-    expect(out.facts[0]).toContain("Une lettre cachetée");
+    expect(out.facts[0]).toContain("indice : Une lettre cachetée");
+    // V3.2-112 : l'indice d'intrigue revient pour ouvrir une offre de quête.
+    expect(out.intrigueClues).toEqual([{ seed: 1, text: "Une lettre cachetée sous une latte." }]);
   });
 
   it("Investigation : la bourse en pièces courantes", async () => {

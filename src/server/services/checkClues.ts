@@ -10,6 +10,7 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
+import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -72,7 +73,7 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 export async function revealCluesFromCheck(
   supabase: TypedClient,
   params: { campaignId: string; world: { id: string; slug: string }; locale: Locale; actorEntityId: string; callerId: string; eventId: string; detail: unknown }
-): Promise<{ facts: string[]; revealed: number }> {
+): Promise<{ facts: string[]; revealed: number; intrigueClues?: { seed: number; text: string }[] }> {
   const none = { facts: [], revealed: 0 };
   const parsed = zCheckTurn.safeParse(params.detail);
   if (!parsed.success) return none;
@@ -158,7 +159,14 @@ export async function revealCluesFromCheck(
       parts.push(`bourse : ${formatCpFr(c.pp * 1000 + c.gp * 100 + c.ep * 50 + c.sp * 10 + c.cp)}`);
     }
   }
-  for (const mark of marks) if (fresh.has(markFacet(mark.id))) parts.push(`signe distinctif : ${mark.text}`);
+  // V3.2-112 : un indice d'intrigue se dit « indice », et revient à l'appelant pour ouvrir une offre de quête.
+  const intrigueClues: { seed: number; text: string }[] = [];
+  for (const mark of marks) {
+    if (!fresh.has(markFacet(mark.id))) continue;
+    const seed = intrigueSeedOfSegment(mark.id);
+    if (seed !== null) intrigueClues.push({ seed, text: mark.text });
+    parts.push(seed !== null ? `indice : ${mark.text}` : `signe distinctif : ${mark.text}`);
+  }
   if (parts.length === 0) return { facts: [], revealed: revealed.length };
-  return { facts: [`Indices découverts sur ${await nameOf()} : ${parts.join(", ")}.`], revealed: revealed.length };
+  return { facts: [`Indices découverts sur ${await nameOf()} : ${parts.join(", ")}.`], revealed: revealed.length, ...(intrigueClues.length > 0 ? { intrigueClues } : {}) };
 }

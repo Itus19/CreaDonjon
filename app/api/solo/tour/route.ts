@@ -23,6 +23,7 @@ import { anchorSketchesNamedInText } from "@/src/server/services/sceneSketches";
 import { ensureNpcSheetsForPresents } from "@/src/server/services/npcSheet";
 import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
 import { revealCluesFromCheck } from "@/src/server/services/checkClues";
+import { ouvrirQuetesDIntrigue } from "@/src/server/services/intrigues";
 import { observePcAtSight } from "@/src/server/services/npcKnowledge";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
@@ -415,6 +416,23 @@ export async function POST(request: NextRequest) {
       });
       indices = clues.revealed;
       result.record.facts.push(...clues.facts);
+      // V3.2-112 — l'indice d'une intrigue ouvre une quête liée (une annonce, sans nom ni coupable).
+      if (clues.intrigueClues && clues.intrigueClues.length > 0) {
+        const pistes = await ouvrirQuetesDIntrigue(supabase, {
+          worldId: world.id,
+          campaignId: parsed.data.campaignId,
+          sessionId,
+          sessionEventId: result.record.eventId,
+          callerId: user.id,
+          playerEntityId: parsed.data.entityId,
+          clues: clues.intrigueClues,
+        });
+        result.record.facts.push(...pistes);
+        if (pistes.length > 0 && !result.scene) {
+          const view = await loadSceneView(supabase, { campaignId: parsed.data.campaignId, worldId: world.id });
+          if (view) result.scene = view;
+        }
+      }
     } catch (erreur) {
       console.error("Indices du jet impossibles à révéler", erreur);
     }

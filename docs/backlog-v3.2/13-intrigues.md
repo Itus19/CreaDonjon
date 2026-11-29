@@ -99,7 +99,6 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Écarts** :
 - Un indice posé sur la ville ne se trouve qu'en fouillant la ville elle-même, pas l'un de ses quartiers.
-- La phrase de découverte parle encore de « signe distinctif » pour un indice de lieu.
 - Une mort ou un changement durable n'est pas encore écrit sur la fiche du PNJ (onglet « Changements », ADR 0114).
 - Les réglages restent par défaut (ordinaire, remarquable) jusqu'à l'écran de V3.2-113.
 - L'archétype d'un PNJ du wiki n'est pas encore connu (V3.2-37).
@@ -155,6 +154,14 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - [ ] Vérifié en jouant : une intrigue complète, de l'indice au dénouement.
 
 **Dépend de.** V3.2-111, V3.2-94, V3.2-95.
+
+**Étape 1 faite (29 novembre) : l'indice ouvre la quête, la quête réussie déjoue l'intrigue.**
+- `src/core/intrigues/contact.ts` : `intrigueSeedOfSegment` retrouve l'intrigue d'un paragraphe d'indice ; `questFromClue` fait une annonce sans donneur, enjeu « sérieux », dont le titre ne cite que l'indice découvert et la ville (aucun nom, aucune étape secrète : la quête est visible du joueur).
+- `checkClues.ts` rend les indices d'intrigue découverts ; la phrase dit « indice : … » au lieu de « signe distinctif ». La route du tour appelle `ouvrirQuetesDIntrigue` (une quête au plus par intrigue, notée `questBlockId` sur le bloc `intrigue`).
+- Quête réussie (`cocherEtapeDeQuete`, V3.2-95) : `contrecarrerIntrigueDeQuete` déjoue l'intrigue, avec son dénouement par V3.2-109. Intrigue aboutie ou éteinte : sa quête échoue (`echouerQueteLiee`).
+- 3 tests (`contact.test.ts`), plus `checkClues.test.ts`.
+
+**Reste** : la narration qui reçoit les intrigues touchées et l'étape secrète des PNJ présents (ADR 0117) ; le PNJ du casting qui demande de l'aide (attend la destinée, V3.2-113) ; aider l'intrigue la fait aboutir plus tôt ; la règle des enjeux (question posée à l'auteur).
 
 ### ☐ V3.2-113 — Les réglages « densité d'intrigues » et « destinée » · `S` · sans modèle IA · Modèle conseillé : Sonnet
 

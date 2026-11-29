@@ -47,6 +47,8 @@ export const zIntrigueState = z.object({
   endedWeek: z.number().int().nullable(),
   /** V3.2-111 — le nom, la phrase et les libellés d'indices donnés par l'IA, validés ; absent, ceux du gabarit. Sans changer `__v`. */
   dressing: zIntrigueDressing.optional(),
+  /** V3.2-112 — la quête née d'un indice découvert : sa réussite contrecarre l'intrigue. */
+  questBlockId: z.string().min(1).optional(),
 });
 export type IntrigueState = z.infer<typeof zIntrigueState>;
 
