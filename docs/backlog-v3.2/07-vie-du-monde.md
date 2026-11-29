@@ -125,7 +125,7 @@ Spécification : `specs/vie-du-monde.md` §6 à §8.
 
 **Écarts** : le lien à la faction au pouvoir reste la relation `leads` déjà en place, rien n'est stocké dans le bloc ; les normes viennent avec V3.2-40 ; la vue montre l'équilibre et la valeur du dernier choc, la valeur « du jour » s'affichera quand l'écran connaîtra la semaine du monde (V3.2-34/35) ; rien ne crée encore le bloc automatiquement sur une ville (le MJ l'ajoute, `initialRegime` servira à la génération).
 
-### ☐ V3.2-34 — Les événements à l'heure autour du personnage · `L`, à découper · sans modèle IA
+### ☑ V3.2-34 — Les événements à l'heure autour du personnage · `L`, à découper · sans modèle IA — **première tranche faite le 29 novembre**
 
 **Modèle conseillé : Opus.**
 
@@ -135,9 +135,13 @@ Spécification : `specs/vie-du-monde.md` §6 à §8.
 - Tirage à chaque tour qui fait passer du temps ; un événement ne se montre que si le personnage s'en aperçoit (décision 13).
 
 **Critères d'acceptation**
-- [ ] Sur un an simulé, un hameau paisible a peu d'incidents, un port agité plusieurs par jour.
-- [ ] Une ville répressive a moins d'événements visibles et plus de cachés qu'une ville laxiste de même taille.
-- [ ] Une arrestation suppose un crime connu ; la peine finit.
+- [x] Sur un an simulé, un hameau paisible a peu d'incidents, un port agité plusieurs par jour (`events.test.ts`).
+- [x] Une ville répressive a moins d'événements visibles et plus de cachés qu'une ville laxiste de même taille.
+- [x] Une arrestation suppose un crime connu ; la peine finit.
+
+**Réalisé** : `src/core/worldgen/events.ts`, trente et un types (vingt-deux à l'heure, dix à la semaine, plus l'arrestation qui ne se tire jamais seule). Taux = base × (population en milliers)^1,15 × exp(Σ sensibilité × agrégat / 100), borné ; tirage de Poisson à graine fixe (ville, type, jour, heure). L'emprise cache et étouffe, le laisser-faire montre ; les événements de la répression restent visibles et montent avec l'emprise. Un crime visible ou étouffé mène à une arrestation selon l'emprise et la corruption, avec une peine finie selon la gravité. Dans la scène (`vivreLesHeures`, appelée par `advanceSceneTime`), les heures passées se tirent et seul ce qui arrive dans le lieu du personnage, non caché, devient une nouvelle dite comme fait établi ; au-delà de deux heures d'un coup, seule la dernière se voit. Le coupable d'un crime vu est une personne calculée présente ; arrêtée, elle part en prison (agenda de la scène) jusqu'à la fin de sa peine. Le régime de la ville (bloc MJ) est lu avec l'infobox, sans requête de plus ; sans bloc, l'équilibre de départ de la ville (`initialRegime`). Aucune requête de plus par tour.
+
+**Écarts (tranches suivantes)** : les effets des événements de la semaine sur le régime et les PNJ du wiki (« Changements ») arrivent avec le rattrapage (V3.2-35) ; un événement caché ne laisse pas encore d'indice (V3.2-81 à 87) ; le vol qui vise le personnage est V3.2-39 ; la prison d'une personne calculée vit dans la scène, pas en base. Le catalogue est à relire par l'auteur. La scène (avec l'agenda et le régime de la semaine) est lisible des membres du monde (`scene_states`) : dans une partie solo, qui a son propre monde (ADR 0126), c'est la seule personne qui joue, MJ de ce monde.
 
 ### ☐ V3.2-35 — Le rattrapage et les nouvelles qui voyagent · `M` · sans modèle IA
 

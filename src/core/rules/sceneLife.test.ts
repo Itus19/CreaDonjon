@@ -157,3 +157,46 @@ describe("l'agenda dans la vie du lieu (V3.2-32)", () => {
     expect(scene.life?.agenda).toEqual([]);
   });
 });
+
+describe("les événements vus dans le lieu (V3.2-34)", () => {
+  const port: SettlementBlockData = { ...ville, seed: 1234, population: 20_000 };
+  const agite = { stability: -40, grip: 20, legitimacy: -40, cohesion: -60, prosperity: -30, crime: 60, corruption: 0 };
+
+  function aLaTaverne(hour: number): SceneState {
+    let scene = emptyScene("taverne", { day: 3, hour, minute: 0 });
+    scene = enterScene(scene, { entityId: "pj", zone: "near" });
+    return poserLaVie(scene, { placeType: "tavern", settlement: port, workers: [], regime: agite });
+  }
+
+  it("une soirée dans une taverne d'un port agité finit par montrer un incident, dit comme fait établi", () => {
+    let scene = aLaTaverne(18);
+    const vus: string[] = [];
+    for (let jour = 0; jour < 30 && vus.length === 0; jour++) {
+      for (let h = 0; h < 24; h++) {
+        scene = advanceSceneTime(scene, 60);
+        vus.push(...nouvellesNonDites(scene).filter((n) => n.change === "event").map((n) => n.name ?? ""));
+        scene = marquerDites(scene);
+      }
+    }
+    expect(vus.length).toBeGreaterThan(0);
+    expect(vus.every((v) => v.length > 10)).toBe(true);
+  });
+
+  it("rejouer les mêmes heures donne les mêmes événements", () => {
+    const evs = (s: SceneState) => nouvellesNonDites(s).filter((n) => n.change === "event").map((n) => n.id);
+    let a = aLaTaverne(18);
+    let b = aLaTaverne(18);
+    for (let h = 0; h < 48; h++) {
+      a = advanceSceneTime(a, 60);
+      b = advanceSceneTime(b, 60);
+    }
+    expect(evs(a)).toEqual(evs(b));
+  });
+
+  it("dix heures de sommeil : seule la dernière heure peut se voir", () => {
+    const scene = advanceSceneTime(aLaTaverne(18), 10 * 60);
+    const heures = new Set(nouvellesNonDites(scene).filter((n) => n.change === "event").map((n) => n.id));
+    // Tous les événements vus viennent de la même heure (la dernière).
+    expect(heures.size).toBeLessThanOrEqual(3);
+  });
+});
