@@ -5,7 +5,13 @@ import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
-import type { IntrigueEvent, ResolvedEffect } from "@/src/core/intrigues/progress";
+import type { IntrigueEvent, ResolvedClue, ResolvedEffect } from "@/src/core/intrigues/progress";
+import { clueSegment, clueTarget } from "@/src/core/intrigues/clues";
+import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { zTextBlockData } from "@/src/core/schemas/blocks/text";
+import { placeTypeOf } from "@/src/core/worldgen/placePresence";
+import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
+import type { Segment } from "@/src/core/schemas/entities/segments";
 import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY } from "@/src/core/intrigues/settings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
@@ -164,7 +170,7 @@ export async function faireVivreLesIntrigues(
 
   const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
-  await appliquer(supabase, { ...params, city, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations });
+  await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations });
   return { ...scene, intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek } };
 }
 
@@ -174,6 +180,7 @@ async function appliquer(
     worldId: string;
     callerId: string;
     city: CityFound;
+    places: ReadonlySet<string>;
     out: CityCatchUp;
     stored: { block: BlockRow; state: CityCatchUp["changed"][number]["state"] }[];
     regime: RegimeBlockData | null;
@@ -186,6 +193,7 @@ async function appliquer(
   let regime = p.regime;
   let regimeTouched = false;
   const dateOf = (week: number) => sceneCalendarDate(week * 7 + 1, p.calendar);
+  const clues: { seed: number; clue: ResolvedClue }[] = [];
 
   for (const change of p.out.changed) {
     const template = INTRIGUE_TEMPLATES.find((t) => t.key === change.state.templateKey);
@@ -235,11 +243,13 @@ async function appliquer(
           await appliquerEffet(supabase, { ...p, effect, event, template, known, date: dateOf(event.week) });
         }
       }
+      for (const clue of event.clues) clues.push({ seed: change.state.seed, clue });
       if (event.kind !== "stage_started") await ecrireDenouement(supabase, { worldId: p.worldId, callerId: p.callerId, city: p.city, template, kind: event.kind, date: dateOf(event.week) });
     }
   }
 
   if (regimeTouched && regime) await ecrireRegime(supabase, { ...p, regime });
+  if (clues.length > 0) await poserLesIndices(supabase, { callerId: p.callerId, city: p.city, places: p.places, clues });
 }
 
 async function appliquerEffet(
@@ -411,4 +421,78 @@ async function donnerUnePageAuxNotables(
     if (!res.ok && res.reason !== "duplicate") console.error("Lien entre notables non créé", r.type, res.reason);
   }
   return pages;
+}
+
+/**
+ * V3.2-109, étape 3 — Les indices des étapes ouvertes, posés comme des
+ * signes dissimulés (V3.2-81) : un paragraphe `gm` avec sa difficulté, sur
+ * la page de la personne, d'un lieu du bon type dans la ville, ou de la
+ * ville elle-même (`clueTarget`). Un jet de Perception ou d'Investigation
+ * réussi sur cette page le fait découvrir (`revealCluesFromCheck`).
+ *
+ * Coût : deux lectures pour connaître les lieux de la ville, une pour les
+ * blocs texte des pages visées, puis une écriture par page.
+ */
+async function poserLesIndices(
+  supabase: TypedClient,
+  p: { callerId: string; city: CityFound; places: ReadonlySet<string>; clues: { seed: number; clue: ResolvedClue }[] }
+): Promise<void> {
+  const placeIds = [...p.places].filter((id) => id !== p.city.cityId);
+  const needPlaces = p.clues.some((c) => c.clue.place !== undefined) && placeIds.length > 0;
+  const [entities, infoboxes] = needPlaces
+    ? await Promise.all([listEntitiesByIds(supabase, placeIds), listBlocksByTypeForEntities(supabase, placeIds, "infobox")])
+    : [[], []];
+  const typed: { id: string; type: OccupantPlaceType }[] = [];
+  for (const e of entities) {
+    const entries = infoboxes.filter((b) => b.entity_id === e.id).flatMap((b) => {
+      const parsed = zInfoboxBlockData.safeParse(b.data);
+      return parsed.success ? parsed.data.entries : [];
+    });
+    const type = placeTypeOf(e.name, entries);
+    if (type) typed.push({ id: e.id, type });
+  }
+  // Ordre stable : le même lieu reçoit les indices d'un rattrapage à l'autre.
+  typed.sort((a, b) => a.id.localeCompare(b.id));
+
+  const byTarget = new Map<string, Segment[]>();
+  for (const { seed, clue } of p.clues) {
+    const target = clueTarget(clue, typed, p.city.cityId);
+    byTarget.set(target, [...(byTarget.get(target) ?? []), clueSegment(seed, clue)]);
+  }
+
+  const texts = await listBlocksByTypeForEntities(supabase, [...byTarget.keys()], "text");
+  for (const [target, segments] of byTarget) {
+    const block = texts.filter((b) => b.entity_id === target).sort((a, b) => a.display_order - b.display_order)[0];
+    if (!block) {
+      const created = await createBlockWithData(supabase, {
+        entityId: target,
+        blockType: "text",
+        label: "Description",
+        visibilityLevel: "gm",
+        visibilityScopeId: null,
+        createdBy: p.callerId,
+        data: { __v: 1, segments, dropCap: false },
+      });
+      if (!created.ok) console.error("Indices d'intrigue non posés", target);
+      continue;
+    }
+    const parsed = zTextBlockData.safeParse(block.data);
+    if (!parsed.success) {
+      console.error("Bloc texte illisible, indices d'intrigue non posés", block.id);
+      continue;
+    }
+    const present = new Set(parsed.data.segments.map((s) => s.id));
+    const fresh = segments.filter((s) => !present.has(s.id));
+    if (fresh.length === 0) continue;
+    const saved = await updateBlockContent(supabase, {
+      id: block.id,
+      expectedVersion: block.version,
+      display: block.display,
+      data: { ...parsed.data, segments: [...parsed.data.segments, ...fresh] },
+      visibilityLevel: block.visibility_level,
+      visibilityScopeId: block.visibility_scope_id,
+      changedBy: p.callerId,
+    });
+    if (!saved.ok) console.error("Indices d'intrigue non posés", block.id, saved.reason);
+  }
 }

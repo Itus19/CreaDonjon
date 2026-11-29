@@ -10,6 +10,7 @@ import type { Database } from "@/src/types/database";
 
 let admin = true;
 let presents: { entityId: string }[] = [];
+let lieu: string | null = null;
 let connues = new Set<string>();
 const ecrites: { entityId: string; facets: string[]; userId: string | null | undefined; sourceEventId: string | null | undefined }[] = [];
 
@@ -38,14 +39,15 @@ const inventaire = {
 };
 
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ present: presents }) }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ present: presents, locationId: lieu }) }));
 vi.mock("@/src/core/rules/scenePresence", () => ({ presentsIci: (scene: { present: unknown[] }) => scene.present }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypesForEntities: async () => [
+  listBlocksByTypesForEntities: async (_s: unknown, ids: string[]) => [
     { entity_id: "mabelle", block_type: "statblock", data: statblock },
     { entity_id: "mabelle", block_type: "inventory", data: inventaire },
     { entity_id: "mabelle", block_type: "text", data: { __v: 1, segments: [{ id: "s2", blockType: "paragraph", visibility: { level: "gm", scopeId: null }, content: [{ t: "text", v: "Un serpent tatoué sur l'avant-bras." }], align: "left", concealed: { dc: 15 } }] } },
-  ],
+    { entity_id: "taverne", block_type: "text", data: { __v: 1, segments: [{ id: "intrigue-1-lettre", blockType: "paragraph", visibility: { level: "gm", scopeId: null }, content: [{ t: "text", v: "Une lettre cachetée sous une latte." }], align: "left", concealed: { dc: 10 } }] } },
+  ].filter((b) => ids.includes(b.entity_id)),
 }));
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map([["mabelle", connues]]) }));
 const participants: Record<string, { id: string; combat_id: string; entity_id: string | null }> = {
@@ -57,7 +59,7 @@ vi.mock("@/src/server/repos/combats", () => ({
   getCombatParticipantById: async (_s: unknown, id: string) => participants[id] ?? null,
   getCombatById: async (_s: unknown, id: string) => ({ id, campaign_id: id === "combat-1" ? "c" : "autre" }),
 }));
-vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: "mabelle", name: "Mabelle" }] }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === "mabelle" ? "Mabelle" : "la taverne" })) }));
 vi.mock("@/src/server/services/facetDiscoveries", () => ({
   revealFacets: async (_s: unknown, p: { entityId: string; facets: string[]; userId?: string | null; sourceEventId?: string | null }) => {
     ecrites.push({ entityId: p.entityId, facets: p.facets, userId: p.userId, sourceEventId: p.sourceEventId });
@@ -77,6 +79,7 @@ const perception = (total: number, target: string | null = "entity:mabelle", ver
 beforeEach(() => {
   admin = true;
   presents = [];
+  lieu = null;
   connues = new Set();
   ecrites.length = 0;
 });
@@ -103,6 +106,15 @@ describe("revealCluesFromCheck — V3.2-50", () => {
     ecrites.length = 0;
     presents = [{ entityId: "mabelle" }, { entityId: "ourse" }];
     expect((await revealCluesFromCheck(supabase, { ...base, detail: perception(13, null) })).revealed).toBe(0);
+  });
+
+  it("V3.2-109 — sans cible et sans personne dans la pièce, le jet fouille le lieu lui-même", async () => {
+    presents = [{ entityId: "pj" }];
+    lieu = "taverne";
+    const fouille = { intent: { kind: "skill_check", action_id: "investigation", target_id: null }, check: { total: 12, dc: 10, verdict: "success" as const } };
+    const out = await revealCluesFromCheck(supabase, { ...base, detail: fouille });
+    expect(ecrites[0]).toMatchObject({ entityId: "taverne", facets: ["mark:intrigue-1-lettre"] });
+    expect(out.facts[0]).toContain("Une lettre cachetée");
   });
 
   it("Investigation : la bourse en pièces courantes", async () => {

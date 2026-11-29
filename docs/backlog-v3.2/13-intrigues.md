@@ -51,7 +51,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Fait (28 novembre).** `src/core/psyche/motives.ts` (treize motifs), champ `motive` du bloc `personality` (facultatif, `null` par défaut, sans changement de version), `src/core/intrigues/template.ts` (schéma du gabarit, conditions et effets fermés, un rôle ne cite qu'un rôle distribué avant lui), `src/core/intrigues/casting.ts` (`castIntrigue` avec retour arrière borné, `chooseIntrigue` pondéré). 16 tests dans `casting.test.ts`.
 
-### ☐ V3.2-109 — Noyau : l'avancement chaque semaine, les effets et les indices · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-109 — Noyau : l'avancement chaque semaine, les effets et les indices · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - `advanceIntrigue(intrigue, monde, semaine)` : l'étape suivante s'applique si ses conditions tiennent encore (l'instigateur vit, la cible est là). Sinon, l'intrigue échoue ou se met en attente, selon le gabarit.
 - Les effets passent par les mécanismes existants et restent bornés : agrégats du régime (V3.2-33), relations et psyché avec `applyDelta`, entrées d'agenda (V3.2-32). Une mort ou un changement durable d'un PNJ du wiki passe par l'onglet « Changements » (ADR 0114).
@@ -90,8 +90,16 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Critères** : les trois tests sont écrits et passent (aboutissement à la date prévue, arrêt à la mort de l'instigateur, rattrapage borné). Le dénouement s'écrit dans la frise, réservé au MJ.
 
-**Reste (étape 3)** :
-- Poser les indices de chaque étape avec les indices déjà construits (V3.2-81 à 87). Aujourd'hui, ils se recalculent de l'état mais ne sont posés nulle part.
+**Étape 3 faite (29 novembre) : les indices.** `src/core/intrigues/clues.ts`.
+- Chaque indice d'une étape ouverte devient un signe dissimulé (V3.2-81) : un paragraphe `gm` avec sa difficulté (facile 10, moyen 15, difficile 20).
+- Il va sur la page de la personne, sur un lieu du bon type dans la ville (taverne ou auberge, temple, marché, atelier), sinon sur la ville pour la rue et une maison.
+- Son identifiant vient de l'intrigue et de l'indice : le reposer ne le double pas.
+- Un jet de Perception ou d'Investigation réussi sur cette page le fait découvrir. Sans cible, quand personne d'autre n'est dans la pièce, le jet fouille le lieu lui-même (`revealCluesFromCheck`).
+- 6 tests de plus (`clues.test.ts`, `checkClues.test.ts`).
+
+**Écarts** :
+- Un indice posé sur la ville ne se trouve qu'en fouillant la ville elle-même, pas l'un de ses quartiers.
+- La phrase de découverte parle encore de « signe distinctif » pour un indice de lieu.
 - Une mort ou un changement durable n'est pas encore écrit sur la fiche du PNJ (onglet « Changements », ADR 0114).
 - Les réglages restent par défaut (ordinaire, remarquable) jusqu'à l'écran de V3.2-113.
 - L'archétype d'un PNJ du wiki n'est pas encore connu (V3.2-37).

@@ -167,7 +167,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-106 | ☐ | sans | La faim et la soif | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-107 | ☑ | sans | La spec des intrigues et son ADR | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-108 | ☑ | sans | Noyau : le gabarit, le motif et la distribution des rôles | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
-| V3.2-109 | ☐ | sans | Noyau : l'avancement chaque semaine, les effets et les indices | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-109 | ☑ | sans | Noyau : l'avancement chaque semaine, les effets et les indices | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-110 | ☑ | sans | La banque des gabarits de départ | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-111 | ☐ | **avec** | L'habillage d'une intrigue par l'IA | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-112 | ☐ | **avec** | Le contact : une quête née d'une intrigue | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
