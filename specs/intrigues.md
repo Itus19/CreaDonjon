@@ -104,7 +104,7 @@ Une liste fermée, appliquée par le moteur (V3.2-109) par les chemins existants
 
 1. **Germination** : au rattrapage hebdomadaire d'une ville (V3.2-35), s'il y a moins d'intrigues actives que la cible (§7), le moteur en fait naître une.
 2. **Habillage** : l'IA reçoit le gabarit distribué et rend un nom, une phrase et le libellé des indices, en sortie structurée, validée contre le casting (V3.2-111). Sans réponse valable, les libellés du gabarit servent.
-3. **Avancement** : chaque semaine, l'étape suivante s'applique si ses conditions tiennent encore ; sinon l'intrigue échoue ou attend. Ses indices se posent.
+3. **Avancement** : chaque semaine, l'étape suivante s'applique si ses conditions tiennent encore ; sinon l'intrigue échoue ou attend. Ses indices se posent : sur une personne, ou dans le logis ou le travail d'une personne connue. Un indice dont le lieu n'a pas de page attend dans l'intrigue et se pose quand le personnage arrive dans un lieu qui lui convient ; il ne se dévoile jamais hors de portée des sens (V3.2-121, décision de l'auteur du 29 novembre).
 4. **Contact** : le personnage découvre un indice, ou un PNJ du casting vient lui demander de l'aide ; le moteur ouvre une offre de quête liée (V3.2-112).
 5. **Dénouement** : contrecarrée, elle échoue ; aidée, elle aboutit plus tôt ; ignorée, elle aboutit à son terme. L'issue entre dans la frise du monde, réservée au MJ tant qu'elle n'est pas découverte.
 
@@ -128,6 +128,14 @@ Deux réglages de partie, au lancement (V3.2-91) et en cours de route (V3.2-105)
 | `notable` (remarquable, défaut) | rôles secondaires ouverts au personnage (témoin, allié, cible d'une petite intrigue) |
 | `heroic` (héroïque) | un fil rouge tiré de la chronique, ses chapitres s'ouvrent avec les niveaux |
 | `chosen` (élu·e) | fil rouge, et une prophétie ou une marque que certains PNJ connaissent |
+
+**Le fil rouge (V3.2-114).** Il se tire une fois, d'un fait de la chronique (une guerre, une fin de règne), et se garde dans la scène de la partie (secret du MJ). Ses cinq chapitres s'ouvrent aux niveaux 1, 4, 8, 12 et 16, un à la fois : le suivant attend que le précédent soit fini.
+- Un chapitre est une **intrigue du catalogue** où le personnage tient un rôle (le destin l'y place : les conditions de ce rôle ne s'appliquent pas à lui), sur le cycle ordinaire : indices, contact, dénouement.
+- Son instigateur est **l'ennemi du fil** : celui du premier chapitre, qui revient mener les suivants quand il vit dans la ville ; sinon quelqu'un d'ici mène le chapitre.
+- **Les enjeux montent** : les gabarits sont rangés par gravité (morts, disparitions, prisons, secousses du régime) en trois bandes, parcourues de la plus légère à la plus lourde. La quête qui en naît est « sérieuse » au début, « grande » ensuite.
+- L'IA habille le chapitre en le reliant au fait de la chronique (encadré comme donnée, règle 10).
+- En élu·e, l'instigateur et les alliés de chaque chapitre connaissent la prophétie (savoir des PNJ, ADR 0122).
+- Un chapitre s'ouvre au passage d'une semaine pendant un tour, dans la ville où se trouve le personnage.
 
 ## 8. Ce que voient le joueur et l'IA
 

@@ -206,7 +206,7 @@ export async function setScene(
   // V3.2-109 — en arrivant dans une ville, ses intrigues rattrapent les semaines passées loin d'elle.
   if (locationChanged) {
     try {
-      scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, playerEntityId: null, scene });
+      scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, playerEntityId: null, scene, arrival: true });
     } catch (e) {
       console.error("Rattrapage des intrigues à l'arrivée interrompu", e);
     }

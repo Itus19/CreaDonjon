@@ -52,6 +52,12 @@ export interface CastOptions {
   busyInstigators?: ReadonlySet<string>;
   /** Le plafond de la recherche, pour qu'un vivier immense ne fige pas le tour. */
   maxSteps?: number;
+  /**
+   * V3.2-114 — Le personnage que le destin place dans l'intrigue (un chapitre
+   * du fil rouge) : il passe en tête des rôles `playerEligible`, et leurs
+   * conditions ne s'appliquent pas à lui (le fil rouge est le lien).
+   */
+  fated?: string;
 }
 
 export interface IntrigueCasting {
@@ -152,7 +158,11 @@ export function castIntrigue(
   // Chaque rôle reçoit son ordre de candidats une fois, avant la recherche :
   // le retour arrière ne retire donc rien du générateur, et la distribution
   // ne dépend que de la graine et du vivier.
-  const orders = template.roles.map((role) => shuffle(pool.people.filter((p) => eligible(p, role, pool, options)), rng));
+  const orders = template.roles.map((role) => {
+    const order = shuffle(pool.people.filter((p) => eligible(p, role, pool, options)), rng);
+    const fated = role.playerEligible && options.fated ? order.find((p) => p.id === options.fated) : undefined;
+    return fated ? [fated, ...order.filter((p) => p !== fated)] : order;
+  });
 
   const cast = new Map<string, CastPerson | null>();
   const used = new Set<string>();
@@ -163,7 +173,8 @@ export function castIntrigue(
     for (const person of orders[i]!) {
       if (++steps > maxSteps) return false;
       if (used.has(person.id)) continue;
-      if (!role.conditions.every((c) => meets(person, c, cast, index))) continue;
+      const isFated = role.playerEligible && person.id === options.fated;
+      if (!isFated && !role.conditions.every((c) => meets(person, c, cast, index))) continue;
       cast.set(role.key, person);
       used.add(person.id);
       if (search(i + 1)) return true;

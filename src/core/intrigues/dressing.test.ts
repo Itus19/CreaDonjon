@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDressingMessages, dressingToolSchema, properNouns, validateDressing, type DressingInput } from "./dressing";
+import { buildDressingMessages, dressingToolSchema, properNouns, threadForDressing, validateDressing, type DressingInput } from "./dressing";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 
 const template = INTRIGUE_TEMPLATES.find((t) => t.key === "vengeance_ancienne")!;
@@ -45,5 +45,26 @@ describe("les messages et l'outil", () => {
     expect(user).toContain("refusée");
     const schema = dressingToolSchema(template) as { properties: { clues: { required: string[] } } };
     expect(schema.properties.clues.required).toEqual(cles);
+  });
+});
+
+describe("V3.2-114 — l'habillage d'un chapitre du fil rouge", () => {
+  const thread = { seed: 1, origin: "unfinished_war" as const, sourceId: "history:war:980:a+b", sourceTitle: "La guerre des Gués", prophecy: true, chapters: [{ level: 1 }, { level: 4 }, { level: 8 }] };
+
+  it("le prompt dit le chapitre, l'origine, le fait de la chronique et la prophétie, encadrés comme donnée", () => {
+    const withThread = { ...input, thread: threadForDressing({ redThreadChapter: 1 }, thread)! };
+    const { user } = buildDressingMessages(withThread);
+    expect(user).toContain("Chapitre 2 sur 3");
+    expect(user).toContain("La guerre des Gués");
+    expect(user).toContain("prophétie");
+    expect(user).toContain("relie son nom et sa phrase à ce passé");
+  });
+
+  it("le nom du fait de la chronique est un nom permis ; une intrigue ordinaire n'a pas de fil", () => {
+    const withThread = { ...input, thread: threadForDressing({ redThreadChapter: 0 }, thread)! };
+    const out = validateDressing({ name: "Les braises des Gués", summary: "Mabelle Corvin ranime les rancunes de la guerre des Gués contre Garin.", clues: indices("Une trace.") }, withThread);
+    expect(out.ok).toBe(true);
+    expect(threadForDressing({}, thread)).toBeUndefined();
+    expect(threadForDressing({ redThreadChapter: 0 }, null)).toBeUndefined();
   });
 });
