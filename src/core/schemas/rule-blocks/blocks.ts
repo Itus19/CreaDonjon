@@ -115,6 +115,9 @@ export const zEffectData = z.object({
       immune_conditions_block: z.array(z.string().min(1)).optional(),
     })
     .optional(),
+  // V3.2-118 — la cible refait la sauvegarde du sort à la fin de chacun de ses
+  // tours, et s'en libère à la réussite (Immobilisation de personne).
+  repeat_save: z.literal("turn_end").optional(),
 });
 export const zEffectsBlockData = z.object({
   effects: z.array(zEffectData),

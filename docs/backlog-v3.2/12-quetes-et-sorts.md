@@ -110,7 +110,7 @@ Trouvé en faisant V3.2-96 (29 novembre) : `scripts/ingest-srd.ts` lit `damage_a
 
 **Sous-tâches Haiku** : vérifications.
 
-### ☐ V3.2-118 — La durée d'un sort se décompte en combat · `S` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-118 — La durée d'un sort se décompte en combat · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Trouvé en faisant V3.2-97 : un état imposé par un sort de concentration (Immobilisation de personne) ne tombe aujourd'hui qu'avec la concentration. La durée de la fiche (« Concentration, up to 1 minute ») n'est pas décomptée.
 
@@ -118,8 +118,10 @@ Trouvé en faisant V3.2-97 : un état imposé par un sort de concentration (Immo
 - Le jet de sauvegarde répété en fin de tour, quand la fiche le prévoit (Immobilisation de personne : Sagesse à la fin de chaque tour de la cible), passe par `repeatSave`, qui existe déjà (V3.1-195).
 
 **Critères d'acceptation**
-- [ ] Tests du noyau : la durée lue en rounds ; un effet d'une minute part après 10 rounds.
-- [ ] Un PNJ immobilisé qui réussit sa sauvegarde de fin de tour est libéré.
+- [x] Tests du noyau : la durée lue en rounds ; un effet d'une minute part après 10 rounds.
+- [x] Un PNJ immobilisé qui réussit sa sauvegarde de fin de tour est libéré.
+
+*Fait le 29 novembre.* `spellDurationRounds` (1 minute = 10 rounds) pose la durée sur l'effet tenu par la concentration ; le round solo, que personne ne bascule à la main, fait maintenant ce que fait la bascule de la table (`finDuRoundSolo`) : les sauvegardes refaites des PNJ à la fin de leur tour, puis le décompte au début du tour du personnage. La sauvegarde refaite se déclare dans `data/srd/spell-targets.json` (`repeat_save: "turn_end"`, Immobilisation de personne et de monstre), posée sur l'effet à l'import ; elle prend effet à la prochaine réimportation du SRD. En plus : un PNJ paralysé, étourdi, inconscient, pétrifié ou neutralisé ne joue plus son tour (`empecheDAgir`) — il attaquait encore.
 
 ### ☐ V3.2-119 — « Annuler ce tour » retire l'état posé sur un adversaire · `S` · sans modèle IA · Modèle conseillé : Opus
 

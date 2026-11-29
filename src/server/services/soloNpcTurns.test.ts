@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
 
 /**
  * V3.2-97 — Le jet de concentration du personnage touché par un PNJ. L'état
@@ -27,9 +28,25 @@ vi.mock("@/src/server/services/concentration", () => ({
 vi.mock("@/src/server/services/characterActions", () => ({
   resolveCharacterActionContext: async () => ({ sheet: { savingThrows: { con: { mod: 2, rollState: "normal" } } } }),
 }));
+let effetsDuCombat: { combat_participant_id: string; payload: Record<string, unknown>; duration: Record<string, unknown> }[] = [];
+let jetsRepetes: { label: string; passed: boolean }[] = [];
+const appelsFin: string[] = [];
+vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => effetsDuCombat }));
+vi.mock("@/src/server/services/repeatSaves", () => ({
+  rollRepeatSavesAtTurnEnd: async (_s: unknown, p: { ending: { id: string } }) => {
+    appelsFin.push(`js:${p.ending.id}`);
+    return jetsRepetes.map((j) => ({ ...j, roll: 12, total: 14, dc: 13 }));
+  },
+}));
+vi.mock("@/src/server/services/effectExpiry", () => ({
+  expireFeatureEffects: async (_s: unknown, p: { events: { kind: string; actor: string }[] }) => {
+    appelsFin.push(`${p.events[0]!.kind}:${p.events[0]!.actor}`);
+    return [{ bearer: "participant:g1", label: "Immobilisation de personne", reason: "duration" }];
+  },
+}));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
 
-const { jetsDeConcentration } = await import("./soloNpcTurns");
+const { finDuRoundSolo, jetsDeConcentration } = await import("./soloNpcTurns");
 const supabase = {} as SupabaseClient<Database>;
 
 function encaisser(coups: number[], aTerre = false) {
@@ -40,6 +57,9 @@ beforeEach(() => {
   concentration = { spell_key: "hold-person", label: "Immobilisation de personne" };
   naturels = [];
   ruptures.length = 0;
+  effetsDuCombat = [];
+  jetsRepetes = [];
+  appelsFin.length = 0;
 });
 
 describe("jetsDeConcentration", () => {
@@ -67,5 +87,33 @@ describe("jetsDeConcentration", () => {
   it("sans concentration, aucun jet", async () => {
     concentration = null;
     expect(await encaisser([30])).toEqual([]);
+  });
+});
+
+describe("finDuRoundSolo (V3.2-118)", () => {
+  const gobelin = { id: "g1", label: "Gobelin" } as unknown as CombatParticipantRow;
+  const loup = { id: "l1", label: "Loup" } as unknown as CombatParticipantRow;
+  const finir = () => finDuRoundSolo(supabase, { campaignId: "camp", callerId: "u", combatId: "k1", pjEntityId: "pj", pnjs: [gobelin, loup] });
+  const immobilise = { combat_participant_id: "g1", payload: { source: "pj", repeatSave: { ability: "wis", dc: 13 } }, duration: { remainingRounds: 10 } };
+
+  it("seul le PNJ qui porte un effet à sauvegarde refaite la refait ; la réussite le libère, sans dé ni total", async () => {
+    effetsDuCombat = [immobilise];
+    jetsRepetes = [{ label: "Immobilisation de personne", passed: true }];
+    const faits = await finir();
+    expect(appelsFin[0]).toBe("js:g1");
+    expect(faits[0]).toBe("Gobelin se libère de Immobilisation de personne (sauvegarde réussie).");
+    expect(faits.join(" ")).not.toMatch(/14|12/);
+  });
+
+  it("puis le tour du personnage commence : la durée de ses effets se décompte, et un effet écoulé le dit", async () => {
+    effetsDuCombat = [immobilise];
+    const faits = await finir();
+    expect(appelsFin).toContain("turn_start:pj");
+    expect(faits).toContain("Immobilisation de personne prend fin : sa durée est écoulée.");
+  });
+
+  it("aucun effet dans le combat : rien d'autre que la lecture", async () => {
+    expect(await finir()).toEqual([]);
+    expect(appelsFin).toEqual([]);
   });
 });

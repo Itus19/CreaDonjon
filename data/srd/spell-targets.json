@@ -1,11 +1,11 @@
 {
-  "_regle": "V3.1-110 (ADR 0044) — restriction de cible des sorts SRD, posee sur le premier effet du sort a l'import (ingest-srd.ts, mergeSpellTargets). Relevee dans le texte du sort de chaque edition ; un sort absent n'a pas de restriction. Les types de creature et les etats sont en minuscules.",
+  "_regle": "V3.1-110 (ADR 0044) — restriction de cible des sorts SRD, posee sur le premier effet du sort a l'import (ingest-srd.ts, mergeSpellTargets). Relevee dans le texte du sort de chaque edition ; un sort absent n'a pas de restriction. Les types de creature et les etats sont en minuscules. V3.2-118 : `repeat_save: \"turn_end\"` (pose sur l'effet, pas sur la cible) quand la cible refait sa sauvegarde a la fin de chacun de ses tours.",
   "dnd_srd_51": {
     "charm-person": { "creature_types": ["humanoid"], "immune_conditions_block": ["charmed"] },
-    "hold-person": { "creature_types": ["humanoid"], "immune_conditions_block": ["paralyzed"] },
+    "hold-person": { "creature_types": ["humanoid"], "immune_conditions_block": ["paralyzed"], "repeat_save": "turn_end" },
     "dominate-person": { "creature_types": ["humanoid"], "immune_conditions_block": ["charmed"] },
     "animal-friendship": { "creature_types": ["beast"], "immune_conditions_block": ["charmed"] },
-    "hold-monster": { "exclude_creature_types": ["undead"], "immune_conditions_block": ["paralyzed"] },
+    "hold-monster": { "exclude_creature_types": ["undead"], "immune_conditions_block": ["paralyzed"], "repeat_save": "turn_end" },
     "dominate-monster": { "immune_conditions_block": ["charmed"] },
     "blight": { "exclude_creature_types": ["undead", "construct"] },
     "cure-wounds": { "exclude_creature_types": ["undead", "construct"] },
@@ -19,11 +19,11 @@
   },
   "dnd_srd_52": {
     "charm-person": { "creature_types": ["humanoid"], "immune_conditions_block": ["charmed"] },
-    "hold-person": { "creature_types": ["humanoid"], "immune_conditions_block": ["paralyzed"] },
+    "hold-person": { "creature_types": ["humanoid"], "immune_conditions_block": ["paralyzed"], "repeat_save": "turn_end" },
     "dominate-person": { "creature_types": ["humanoid"], "immune_conditions_block": ["charmed"] },
     "animal-friendship": { "creature_types": ["beast"], "immune_conditions_block": ["charmed"] },
     "charm-monster": { "immune_conditions_block": ["charmed"] },
     "dominate-monster": { "immune_conditions_block": ["charmed"] },
-    "hold-monster": { "immune_conditions_block": ["paralyzed"] }
+    "hold-monster": { "immune_conditions_block": ["paralyzed"], "repeat_save": "turn_end" }
   }
 }

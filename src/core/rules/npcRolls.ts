@@ -280,3 +280,20 @@ export function ddOppose(
   if (!jet) return null;
   return rng.nextInt(20) + 1 + modificateurJetPnj(fiche, jet);
 }
+
+/**
+ * V3.2-118 — les états qui retirent son tour à une créature (règles 2024 :
+ * Neutralisé ne permet ni action ni réaction, et Paralysé, Étourdi, Inconscient
+ * et Pétrifié l'incluent). Rend le nom de l'état pour le récit, ou `null`.
+ */
+const ETATS_SANS_TOUR: readonly (readonly [string, string])[] = [
+  ["paralyzed", "paralysie"],
+  ["stunned", "étourdissement"],
+  ["unconscious", "inconscience"],
+  ["petrified", "pétrification"],
+  ["incapacitated", "neutralisation"],
+];
+
+export function empecheDAgir(conditions: readonly string[]): string | null {
+  return ETATS_SANS_TOUR.find(([cle]) => conditions.includes(cle))?.[1] ?? null;
+}
