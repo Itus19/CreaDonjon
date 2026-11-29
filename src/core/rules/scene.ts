@@ -339,7 +339,8 @@ export function advanceTime(time: GameTime, minutes: number): GameTime {
 export function advanceSceneTime(scene: SceneState, minutes: number): SceneState {
   const time = advanceTime(scene.time, minutes);
   // V3.2-31 : les gens du lieu vont et viennent avec l'heure, au même endroit pour la même raison.
-  return rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) });
+  // V3.2-34 : et la ville vit les heures passées ; le personnage voit ce qui arrive dans son lieu.
+  return rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) }, scene.time);
 }
 
 /**

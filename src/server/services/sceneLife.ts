@@ -15,6 +15,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listWorksAtForPlace } from "@/src/server/repos/relations";
 import { listActiveAgenda } from "@/src/server/repos/lifeAgenda";
 import type { LigneAgenda } from "@/src/core/worldgen/agenda";
+import { regimeAt, zRegimeBlockData, type RegimeValues } from "@/src/core/worldgen/regime";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -31,6 +32,9 @@ const zWorksAtMetadata = z.object({ seed: z.number().int().min(0).max(0xffffffff
  * la ville, pour que deux parties sur le même monde n'y croisent pas les
  * mêmes gens.
  *
+ * V3.2-34 : le bloc `regime` de la ville (secret du MJ) est lu avec l'infobox,
+ * dans la même requête ; il règle la fréquence et la visibilité des événements.
+ *
  * V3.2-32 : l'agenda encore valable de la partie (rendez-vous, états) est lu
  * avec, en parallèle : une quatrième lecture, au changement de lieu seulement.
  *
@@ -40,11 +44,11 @@ const zWorksAtMetadata = z.object({ seed: z.number().int().min(0).max(0xffffffff
 export async function lireLaVieDuLieu(
   supabase: TypedClient,
   params: { worldId: string; campaignId: string; locationId: string; edges: PartOfEdge[]; gameSeed: number; now: number }
-): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[] } | null> {
+): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[]; regime: RegimeValues | null } | null> {
   const chain = placeChain(params.locationId, params.edges);
   const [entities, blocks, workerIds, agendaRows] = await Promise.all([
     listEntitiesByIds(supabase, [params.locationId]),
-    listBlocksByTypesForEntities(supabase, chain, ["infobox", "settlement"]),
+    listBlocksByTypesForEntities(supabase, chain, ["infobox", "settlement", "regime"]),
     listWorksAtForPlace(supabase, params.worldId, params.locationId),
     // L'agenda n'est jamais essentiel à la scène : une lecture qui échoue (migration pas encore appliquée) est journalisée et la routine seule s'applique.
     listActiveAgenda(supabase, { campaignId: params.campaignId, now: params.now }).catch((erreur: unknown) => {
@@ -76,5 +80,11 @@ export async function lireLaVieDuLieu(
     return seed.success && seed.data.seed !== undefined ? { entityId: w.entityId, seed: seed.data.seed } : { entityId: w.entityId };
   });
   const agenda = agendaRows.map(({ who, kind, placeId, startsAt, endsAt, reason }) => ({ who, kind, placeId, startsAt, endsAt, reason }));
-  return { placeType, settlement, workers, agenda };
+  // V3.2-34 : le régime de la ville la plus proche qui en a un (bloc MJ, lu sous la RLS de qui mène la partie), à la semaine du jour.
+  // Même semaine que `weekOfDay` (intrigues.ts) : le jour 1 ouvre la semaine 0.
+  const week = Math.floor(Math.max(0, Math.floor(params.now / 24) - 1) / 7);
+  const regimeBlock = chain.map((id) => sorted.find((b) => b.entity_id === id && b.block_type === "regime")).find((b) => b !== undefined);
+  const parsedRegime = regimeBlock ? zRegimeBlockData.safeParse(regimeBlock.data) : null;
+  const regime = parsedRegime?.success ? regimeAt(parsedRegime.data, week) : null;
+  return { placeType, settlement, workers, agenda, regime };
 }
