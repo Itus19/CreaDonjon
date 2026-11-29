@@ -26,6 +26,7 @@ import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { intrigueSecrets } from "@/src/core/intrigues/contact";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
+import type { IntrigueState } from "@/src/core/intrigues/progress";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/repos/sessions";
 import { lireBudget } from "@/src/core/rules/questReward";
@@ -587,6 +588,8 @@ export interface SoloTurnContext {
   offerableQuestIds: string[];
   /** V3.2-95 — les étapes ouvertes des quêtes en cours, par jeton : ce qui borne l'enum `step_id` de `quest_step`. */
   questSteps: QuestStepToken[];
+  /** V3.2-112 — les intrigues du monde (secret du MJ), lues pour ce tour : la demande d'aide s'en sert sans relire. Jamais envoyées au client. */
+  intrigueStates: IntrigueState[];
   /** Vrai si le joueur pose une question : `narrateSoloTurn` n'exige la réplique du PNJ désigné (et ne réessaie) que dans ce cas. */
   addressedIsQuestion: boolean;
   /** Les présents tels que le modèle les a vus (nom déjà résolu par `known_as`, bande d'attitude) : la réplique retenue garde le nom et l'attitude de son PNJ pour le fil. */
@@ -692,7 +695,8 @@ export async function buildSoloTurnContext(
   const savoirs = player ? await knowledgeSecrets(supabase, { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: player.name, npcs: presents.npcs.map((n) => ({ id: n.id, name: n.name })) }) : [];
   const budgets = await budgetsDesDonneurs(supabase, { sessionId: params.sessionId, quests: allQuests, npcs: realNpcs });
   // V3.2-112 : le rôle des présents dans les intrigues actives, et les intrigues que le personnage a touchées. Une lecture par tour, en scène seulement.
-  const intrigues = scene ? await secretsDesIntrigues(supabase, params.worldId, presents.npcs) : [];
+  const intrigueStates = scene ? await lireLesIntrigues(supabase, params.worldId) : [];
+  const intrigues = intrigueSecrets(intrigueStates, presents.npcs);
   const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...savoirs, ...budgets, ...intrigues];
   const npcs = [...realNpcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
@@ -734,7 +738,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates };
 }
 
 /**
@@ -783,17 +787,17 @@ export async function buildSoloGmQuestionContext(
 }
 
 /**
- * V3.2-112 — Ce que la narration sait des intrigues, à part (ADR 0117) : les
- * blocs `intrigue` du monde, réservés au MJ, lus avec le client de la
- * personne qui mène la partie. Un bloc illisible est ignoré.
+ * V3.2-112 — Les intrigues du monde, pour ce que la narration en sait à part
+ * (ADR 0117) et pour la demande d'aide d'un PNJ du casting : les blocs
+ * `intrigue`, réservés au MJ, lus avec le client de la personne qui mène la
+ * partie. Un bloc illisible est ignoré.
  *
  * Coût : une requête par tour (les blocs `intrigue` du monde).
  */
-async function secretsDesIntrigues(supabase: TypedClient, worldId: string, npcs: readonly { id: string; name: string }[]): Promise<{ name: string; text: string }[]> {
+async function lireLesIntrigues(supabase: TypedClient, worldId: string): Promise<IntrigueState[]> {
   const rows = await listBlocksOfTypeForWorld(supabase, worldId, "intrigue");
-  const states = rows.flatMap((r) => {
+  return rows.flatMap((r) => {
     const parsed = zIntrigueBlockData.safeParse(r.data);
     return parsed.success ? [parsed.data] : [];
   });
-  return intrigueSecrets(states, npcs);
 }

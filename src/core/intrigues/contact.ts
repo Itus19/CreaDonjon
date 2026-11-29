@@ -1,4 +1,5 @@
-import type { AnnonceProposee } from "../rules/soloQuests";
+import type { AnnonceProposee, NouvelleQueteProposee } from "../rules/soloQuests";
+import type { Destiny } from "./settings";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import type { IntrigueState } from "./progress";
 
@@ -48,7 +49,8 @@ const MAX_TOUCHED = 3;
  * Ce que la narration du tour reçoit des intrigues, dans la partie réservée
  * au MJ (ADR 0117, règle 11) : pour chaque PNJ présent qui tient un rôle dans
  * une intrigue active, son rôle et l'étape en cours ; pour chaque intrigue
- * que le personnage a touchée (une quête en est née), ce qui se trame. L'IA
+ * que le personnage a touchée (un indice trouvé ou une demande d'aide en a
+ * fait naître une quête), ce qui se trame. L'IA
  * le joue sans le dire. Jamais dans le contexte visible du joueur.
  */
 export function intrigueSecrets(intrigues: readonly IntrigueState[], presents: readonly { id: string; name: string }[]): { name: string; text: string }[] {
@@ -67,8 +69,51 @@ export function intrigueSecrets(intrigues: readonly IntrigueState[], presents: r
     }
     if (state.questBlockId && touched < MAX_TOUCHED) {
       touched += 1;
-      out.push({ name, text: `Le personnage a trouvé une piste de cette intrigue. Ce qui se trame : ${summary} Étape en cours : ${stage.label}.` });
+      out.push({ name, text: `Le personnage est mêlé à cette intrigue (une quête en est née). Ce qui se trame : ${summary} Étape en cours : ${stage.label}.` });
     }
   }
   return out;
+}
+
+/** Les rôles qui ont une raison de demander de l'aide : la personne visée, la victime, l'allié. */
+const HELP_KINDS = new Set(["target", "victim", "ally"]);
+
+/**
+ * V3.2-112 — Un PNJ du casting vient demander de l'aide au personnage, quand
+ * la destinée le permet : jamais en anonyme ; en remarquable, seulement une
+ * fois l'affaire engagée (deuxième étape ou plus) ; en héroïque et élu·e, dès
+ * la première étape. Une intrigue qui a déjà sa quête ne redemande rien.
+ * Le premier trouvé gagne : une demande par tour au plus.
+ */
+export function helpSeeker(
+  intrigues: readonly IntrigueState[],
+  presents: readonly { id: string; name: string }[],
+  destiny: Destiny,
+  playerId: string,
+): { seed: number; npcId: string; npcName: string } | null {
+  if (destiny === "anonymous") return null;
+  const minStage = destiny === "notable" ? 1 : 0;
+  for (const state of intrigues) {
+    if (state.status !== "active" || state.questBlockId || state.stage < minStage) continue;
+    const template = INTRIGUE_TEMPLATES.find((t) => t.key === state.templateKey);
+    if (!template) continue;
+    for (const role of template.roles) {
+      if (!HELP_KINDS.has(role.kind)) continue;
+      const holder = state.roles[role.key];
+      const npc = holder && holder !== playerId ? presents.find((p) => p.id === holder) : undefined;
+      if (npc) return { seed: state.seed, npcId: npc.id, npcName: npc.name };
+    }
+  }
+  return null;
+}
+
+/** L'offre de quête d'un PNJ qui demande de l'aide : il la confie lui-même, enjeu sérieux. Elle ne nomme que lui. */
+export function questFromHelp(npcId: string, npcName: string): NouvelleQueteProposee {
+  const title = `${npcName} demande de l'aide`;
+  return {
+    giverId: npcId,
+    title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1).trimEnd()}…` : title,
+    stakes: "serieux",
+    objectives: [{ text: `Écouter ce que ${npcName} a à dire` }, { text: "Comprendre ce qui se trame" }, { text: "Déjouer l'affaire avant qu'elle n'aboutisse" }],
+  };
 }
