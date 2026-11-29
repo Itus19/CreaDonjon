@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createCharacterFromWizardSchema, overwriteCharacterFromWizardSchema } from "@/lib/characterCreator/schemas";
 import { createCharacterFromWizard } from "@/src/server/services/characterCreator";
 import { getWorldBySlug } from "@/src/server/services/worlds";
-import { listCampaigns, resolveCampaignId } from "@/src/server/services/campaigns";
+import { listCampaigns } from "@/src/server/services/campaigns";
 import { descriptionRemplie } from "@/src/core/entities/descriptionPersonnage";
 import { reclamerEtCreerFiche } from "@/src/server/services/choixPersonnage";
 import type { CreateCharacterFromWizardInput } from "@/app/m/[worldSlug]/mj/creation-personnage/actions";
@@ -95,7 +95,8 @@ export async function reclamerEtCreerFicheAction(
   if (!world) {
     return { error: "Monde introuvable." };
   }
-  const campaignId = await resolveCampaignId(supabase, world.id);
+  const campaign = (await listCampaigns(supabase, world.id))[0] ?? null;
+  const campaignId = campaign?.id ?? null;
   if (!campaignId) {
     return { error: "Aucune campagne pour ce monde." };
   }
@@ -121,5 +122,6 @@ export async function reclamerEtCreerFicheAction(
   }
 
   revalidatePath(`/m/${worldSlug}`, "layout");
-  redirect(`/m/${worldSlug}/joueur?reclame=1`);
+  // ADR 0130 (2b) : en solo, un compagnon qui reprend retourne à la partie (l'ouverture l'y renvoie, la scène étant posée).
+  redirect(campaign?.mode === "solo" ? `/m/${worldSlug}/joueur/ouverture` : `/m/${worldSlug}/joueur?reclame=1`);
 }

@@ -30,6 +30,20 @@ export function sceneDeReleve(scene: SceneState): SceneState {
   };
 }
 
+/**
+ * La scène quand un compagnon reprend (2b) : on reste là, à la même heure,
+ * avec les mêmes gens, sans passer par l'ouverture. Le compagnon quitte les
+ * présents (il devient le personnage joué) ; le combat, l'ardoise et les
+ * derniers événements partent avec le défunt, comme pour toute relève.
+ */
+export function sceneDuCompagnon(scene: SceneState, compagnonId: string): SceneState {
+  const { tabs: _ardoise, combatMinds: _esprits, releve: _marque, ...reste } = scene;
+  void _ardoise;
+  void _esprits;
+  void _marque;
+  return { ...reste, present: scene.present.filter((p) => p.entityId !== compagnonId), activeCombatId: null, recentEvents: [], budgets: {} };
+}
+
 /** Les minutes qui séparent `de` du lendemain à `heure` pile : on n'arrive jamais avant la mort, ni le soir même. */
 export function minutesJusquAuLendemain(de: GameTime, heure: number): number {
   return 24 * 60 - (de.hour * 60 + de.minute) + heure * 60;
@@ -45,4 +59,29 @@ export function phraseDuDefunt(faits: { jour: number | null; lieu: string | null
   if (faits.jour !== null) phrase += ` le jour ${faits.jour}`;
   if (faits.lieu) phrase += `, à ${faits.lieu}`;
   return `${phrase}.`;
+}
+
+/** L'amitié envers le défunt à partir de laquelle un présent peut reprendre (axe `friendship_hostility`, de -100 à 100). */
+export const SEUIL_D_AMITIE = 40;
+
+/**
+ * Qui peut reprendre la route après la mort (« Reprendre un compagnon ») :
+ * un présent de la scène, vivant, qui était l'ami du défunt (amitié d'au
+ * moins `SEUIL_D_AMITIE`) ou qui le défendait au combat (but `defendre`).
+ * L'ordre est celui des présents.
+ */
+export function compagnonsPossibles(p: {
+  pjId: string;
+  presents: readonly string[];
+  morts: ReadonlySet<string>;
+  attitudes: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
+  esprits?: Readonly<Record<string, { but: string; protege: string | null }>>;
+}): string[] {
+  return p.presents.filter((id) => {
+    if (id === p.pjId || p.morts.has(id)) return false;
+    const amitie = p.attitudes.get(id)?.friendship_hostility;
+    if (typeof amitie === "number" && amitie >= SEUIL_D_AMITIE) return true;
+    const esprit = p.esprits?.[id];
+    return esprit?.but === "defendre" && esprit.protege === p.pjId;
+  });
 }

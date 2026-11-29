@@ -23,15 +23,21 @@ vi.mock("@/src/server/services/combats", () => ({
     if (etat.scene) etat.scene = { ...etat.scene, activeCombatId: null };
   },
 }));
+vi.mock("@/src/server/services/soloCompagnons", () => ({ listerCompagnons: async () => [{ id: "ami", nom: "Mira" }] }));
+vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "sess-2" }));
 vi.mock("@/src/server/repos/sessions", () => ({
   getOpenSessionForCampaign: async () => ({ id: "sess" }),
+  nextEventSeq: async () => 1,
+  insertSessionEvent: async (_s: unknown, p: { sessionId: string; payload: { changes_text: string[] } }) => {
+    faits.push(`fait:${p.sessionId}:${p.payload.changes_text[0]}`);
+  },
   listSessionEvents: async () => [],
   endSession: async (_s: unknown, id: string) => {
     faits.push(`fin-session:${id}`);
   },
 }));
 vi.mock("@/src/server/repos/worlds", () => ({ getWorldById: async () => ({ slug: "anteau" }) }));
-vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async () => ({ name: "La Halte" }) }));
+vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async (_s: unknown, id: string) => ({ name: ({ l1: "La Halte", pj: "Aldric", ami: "Mira" } as Record<string, string>)[id] ?? "?" }) }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksForEntity: async () => etat.blocs }));
 vi.mock("@/src/server/services/blocks", () => ({ createBlock: async () => ({ ok: false, reason: "forbidden" }) }));
 vi.mock("@/src/server/services/aiProposals", () => ({
@@ -51,6 +57,9 @@ vi.mock("@/src/server/repos/campaigns", () => ({
   releaseClaimedCharacter: async (_s: unknown, p: { entityId: string }) => {
     faits.push(`lache:${p.entityId}`);
   },
+  upsertCampaignCharacter: async (_s: unknown, p: { entityId: string; userId: string | null }) => {
+    faits.push(`ouvert:${p.entityId}:${p.userId}`);
+  },
 }));
 
 const { passerLaMain } = await import("./soloReleve");
@@ -65,12 +74,32 @@ beforeEach(() => {
 describe("passerLaMain (ADR 0130)", () => {
   it("un personnage vivant ne passe pas la main", async () => {
     etat.echecs = 2;
-    expect(await passerLaMain(supabase, { campaignId: "c", userId: "u" })).toEqual({ refus: "vivant" });
+    expect(await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "nouveau" } })).toEqual({ refus: "vivant" });
     expect(faits).toEqual([]);
   });
 
   it("clôt le combat, écrit la mort sur la page, vide la scène, ferme la session, oublie, puis lâche le défunt", async () => {
-    expect(await passerLaMain(supabase, { campaignId: "c", userId: "u" })).toEqual({ ok: true, suite: "/m/anteau/joueur/nouveau-personnage" });
+    expect(await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "nouveau" } })).toEqual({ ok: true, suite: "/m/anteau/joueur/nouveau-personnage" });
     expect(faits).toEqual(["combat:cb", "page:b1:A trouvé la mort le jour 4, à La Halte.", "scene:releve:0", "fin-session:sess", "oubli", "lache:pj"]);
+  });
+
+  it("2b : un compagnon reprend dans la scène, sans oubli ni ouverture, et sa fiche s'écrit à la création", async () => {
+    etat.scene = { ...etat.scene!, present: [{ entityId: "ami", zone: "near" }, { entityId: "pnj", zone: "near" }] };
+    const r = await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "compagnon", entityId: "ami" } });
+    expect(r).toEqual({ ok: true, suite: "/m/anteau/joueur/nouveau-personnage?pj=ami" });
+    expect(faits).toEqual([
+      "combat:cb",
+      "page:b1:A trouvé la mort le jour 4, à La Halte.",
+      "scene:?:1",
+      "fin-session:sess",
+      "fait:sess-2:Mira reprend la route, là où Aldric a trouvé la mort.",
+      "ouvert:ami:null",
+      "lache:pj",
+    ]);
+  });
+
+  it("2b : quelqu'un qui n'est pas un compagnon possible est refusé, sans rien écrire", async () => {
+    expect(await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "compagnon", entityId: "pnj" } })).toEqual({ refus: "pas_compagnon" });
+    expect(faits).toEqual([]);
   });
 });
