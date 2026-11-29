@@ -32,8 +32,8 @@ type TypedClient = SupabaseClient<Database>;
  * journalisée) — jamais du texte que le modèle aurait proposé.
  */
 
-const PNJ_TOOL_KEY = "pnj";
-const NAME_SECTION_KEY = "pnj-nom";
+export const PNJ_TOOL_KEY = "pnj";
+export const NAME_SECTION_KEY = "pnj-nom";
 const TRAIT_SECTION_KEY = "pnj-apparence";
 
 export type DrawSketchOutcome =

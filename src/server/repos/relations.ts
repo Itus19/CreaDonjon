@@ -175,3 +175,25 @@ export async function listWorksAtForPlace(supabase: TypedClient, worldId: string
   if (error) throw new Error(error.message);
   return data.map((r) => ({ entityId: r.source_entity_id, metadata: r.metadata }));
 }
+
+/**
+ * V3.2-109 — Les notables d'une ville devenus pages : leur lien `located_in`
+ * vers la ville porte l'identifiant du notable (`metadata.notable`). Rend
+ * notable → entité.
+ */
+export async function listNotablePagesForCity(supabase: TypedClient, worldId: string, cityId: string): Promise<Map<string, string>> {
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id, metadata")
+    .eq("world_id", worldId)
+    .eq("relation_type", "located_in")
+    .eq("target_entity_id", cityId)
+    .not("metadata->notable", "is", null);
+  if (error) throw new Error(error.message);
+  const out = new Map<string, string>();
+  for (const r of data) {
+    const notable = (r.metadata as { notable?: unknown } | null)?.notable;
+    if (typeof notable === "string") out.set(notable, r.source_entity_id);
+  }
+  return out;
+}

@@ -4,6 +4,7 @@ import type { Database } from "@/src/types/database";
 import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
+import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import type { IntrigueEvent, ResolvedEffect } from "@/src/core/intrigues/progress";
 import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY } from "@/src/core/intrigues/settings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
@@ -16,7 +17,11 @@ import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type Regi
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
-import { listAllRelationsForWorld, listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { insertRelation, listAllRelationsForWorld, listNotablePagesForCity, listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
+import { promoteToEntity } from "@/src/server/services/promotion";
+import { generateForScene } from "@/src/server/services/sceneGeneration";
+import { NAME_SECTION_KEY, PNJ_TOOL_KEY } from "@/src/server/services/sceneSketches";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 import { createEntity } from "@/src/server/services/entities";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -108,11 +113,12 @@ export async function faireVivreLesIntrigues(
 
   const settlementParsed = zSettlementBlockData.safeParse(city.settlementRaw);
   if (!settlementParsed.success) return scene;
-  const [relations, intrigueBlocks, gameSeed, calendar] = await Promise.all([
+  const [relations, intrigueBlocks, gameSeed, calendar, materialized] = await Promise.all([
     listAllRelationsForWorld(supabase, params.worldId),
     listBlocksOfTypeForWorld(supabase, params.worldId, "intrigue"),
     readGameSeed(supabase, params.campaignId),
     getCalendar(supabase, params.worldId),
+    listNotablePagesForCity(supabase, params.worldId, city.cityId),
   ]);
   const settlement = settlementForGame(settlementParsed.data, gameSeed);
 
@@ -134,15 +140,18 @@ export async function faireVivreLesIntrigues(
     return parsed.success ? [{ block: b, state: parsed.data }] : [];
   });
 
+  // Décision de l'auteur (29 novembre) : les habitants calculés de la ville tiennent aussi des rôles.
+  const notables = notablesOfCity(settlement, city.cityId);
+  const wikiPool = poolFromWiki({
+    siteId: city.cityId,
+    placeIds: places,
+    relations: wikiRelations,
+    personalities,
+    playerId: params.playerEntityId,
+    regime: regime ? regimeAt(regime, toWeek) : null,
+  });
   const out = catchUpCity({
-    pool: poolFromWiki({
-      siteId: city.cityId,
-      placeIds: places,
-      relations: wikiRelations,
-      personalities,
-      playerId: params.playerEntityId,
-      regime: regime ? regimeAt(regime, toWeek) : null,
-    }),
+    pool: withNotables(wikiPool, notables, materialized),
     population: settlement.population,
     intrigues: stored.map((s) => s.state),
     // V3.2-113 : les réglages de densité et de destinée viendront de l'écran de début de partie.
@@ -153,7 +162,9 @@ export async function faireVivreLesIntrigues(
     toWeek,
   });
 
-  await appliquer(supabase, { ...params, city, out, stored, regime, settlement, calendar, relations: wikiRelations });
+  const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations });
+  const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
+  await appliquer(supabase, { ...params, city, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations });
   return { ...scene, intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek } };
 }
 
@@ -320,4 +331,84 @@ async function ecrireRegime(supabase: TypedClient, p: { callerId: string; city: 
     data: p.regime,
   });
   if (!created.ok) console.error("Régime de la ville non créé", p.city.cityId);
+}
+
+/**
+ * Les notables qu'une intrigue vient de choisir reçoivent leur page,
+ * réservée au MJ (décision de l'auteur, 29 novembre) : personnalité (motif et
+ * pôles), lien `located_in` vers la ville portant l'identifiant du notable,
+ * vrai nom tiré au générateur PNJ et gardé secret (le libellé sert de nom
+ * pour la table, comme une personne calculée ancrée, V3.2-45). Puis leurs
+ * liens calculés vers les autres notables devenus pages, réservés au MJ.
+ *
+ * Rend notable → entité, pages anciennes comprises.
+ */
+async function donnerUnePageAuxNotables(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    worldId: string;
+    callerId: string;
+    city: CityFound;
+    out: CityCatchUp;
+    notables: { people: readonly Notable[]; relations: readonly { from: string; type: string; to: string }[] };
+    materialized: ReadonlyMap<string, string>;
+    relations: { source: string; type: string; target: string }[];
+  }
+): Promise<Map<string, string>> {
+  const pages = new Map(p.materialized);
+  const wanted = new Set(p.out.changed.flatMap((c) => Object.values(c.state.roles).filter((id): id is string => id !== null && isNotableId(id) && !pages.has(id))));
+  if (wanted.size === 0) return pages;
+
+  const fresh: string[] = [];
+  for (const notable of p.notables.people.filter((n) => wanted.has(n.id))) {
+    const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive });
+    const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
+    const created = await promoteToEntity(supabase, {
+      worldId: p.worldId,
+      createdBy: p.callerId,
+      name: notable.label.charAt(0).toUpperCase() + notable.label.slice(1),
+      entityKind: "character",
+      visibilityLevel: "gm",
+      visibilityScopeId: null,
+      blocks: [],
+      personality: { label: "Personnalité", poleDeltas: notable.poles as Record<string, number>, rest: personalityRest },
+    });
+    if (!created.ok) {
+      console.error("Page de notable non créée", notable.id, created.reason);
+      continue;
+    }
+    const entityId = created.entity.id;
+    pages.set(notable.id, entityId);
+    fresh.push(notable.id);
+    const lien = await insertRelation(supabase, {
+      worldId: p.worldId,
+      sourceEntityId: entityId,
+      targetEntityId: p.city.cityId,
+      relationType: "located_in",
+      visibilityLevel: "gm",
+      visibilityScopeId: null,
+      createdBy: p.callerId,
+      metadata: { notable: notable.id },
+    });
+    if (!lien.ok) console.error("Lien du notable à sa ville non créé", notable.id, lien.reason);
+    const drawn = await generateForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, toolKey: PNJ_TOOL_KEY, callerId: p.callerId });
+    const trueName = "error" in drawn ? null : drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim();
+    if (trueName) await upsertTrueName(supabase, { entityId, worldId: p.worldId, secret: { trueName, trueAliases: [] } });
+    else console.warn("Notable sans vrai nom : il garde son libellé", notable.id);
+  }
+
+  // Les liens calculés entre notables devenus pages, une fois chacun.
+  const known = new Set(p.relations.map((r) => `${r.source}|${r.type}|${r.target}`));
+  const freshSet = new Set(fresh);
+  for (const r of p.notables.relations) {
+    if (!freshSet.has(r.from) && !freshSet.has(r.to)) continue;
+    const from = pages.get(r.from);
+    const to = pages.get(r.to);
+    if (!from || !to || known.has(`${from}|${r.type}|${to}`)) continue;
+    known.add(`${from}|${r.type}|${to}`);
+    const res = await insertRelation(supabase, { worldId: p.worldId, sourceEntityId: from, targetEntityId: to, relationType: r.type, visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.callerId });
+    if (!res.ok && res.reason !== "duplicate") console.error("Lien entre notables non créé", r.type, res.reason);
+  }
+  return pages;
 }

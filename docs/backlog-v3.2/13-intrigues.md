@@ -80,13 +80,18 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
   - les relations, réservées au MJ ;
   - le dénouement dans la frise du monde, réservé au MJ, quand le calendrier a une date de départ.
 - Semaine de jeu : `weekOfDay` (jour 1 = semaine 0). La semaine rattrapée par ville vit dans la scène (`intrigueWeeks`).
-- 15 tests (`catchUp.test.ts`, `pool.test.ts`).
+- **Les habitants calculés tiennent aussi des rôles** (décision de l'auteur, 29 novembre). Les détails :
+  - `src/core/intrigues/notables.ts` tire les notables d'une ville à graine fixe : 8 à 24 selon la taille, toujours un noble, un marchand, un prêtre, un garde et un malfrat. Chacun a un motif, des pôles et un libellé, et ils sont reliés par un réseau de liens (famille, amitié, rivalité, haine, amour, service, mentorat, association).
+  - Le vivier joint les PNJ du wiki et les notables sans page (`withNotables`).
+  - Un notable choisi par une intrigue reçoit à sa naissance une page réservée au MJ, avec sa personnalité.
+  - Son lien `located_in` vers la ville porte l'identifiant du notable. Son vrai nom est tiré au générateur PNJ et reste secret, le libellé servant de nom pour la table, comme en V3.2-45.
+  - Ses liens vers les autres notables devenus pages sont écrits, réservés au MJ.
+- 22 tests (`catchUp.test.ts`, `pool.test.ts`, `notables.test.ts`).
 
 **Critères** : les trois tests sont écrits et passent (aboutissement à la date prévue, arrêt à la mort de l'instigateur, rattrapage borné). Le dénouement s'écrit dans la frise, réservé au MJ.
 
 **Reste (étape 3)** :
 - Poser les indices de chaque étape avec les indices déjà construits (V3.2-81 à 87). Aujourd'hui, ils se recalculent de l'état mais ne sont posés nulle part.
-- Le vivier : qui peut tenir un rôle (seulement les PNJ avec une page, ou aussi les habitants calculés). C'est une question posée à l'auteur le 29 novembre. Sans les calculés, une ville du solo a peu de PNJ avec relations et archétype, donc peu d'intrigues germent.
 - Une mort ou un changement durable n'est pas encore écrit sur la fiche du PNJ (onglet « Changements », ADR 0114).
 - Les réglages restent par défaut (ordinaire, remarquable) jusqu'à l'écran de V3.2-113.
 - L'archétype d'un PNJ du wiki n'est pas encore connu (V3.2-37).
