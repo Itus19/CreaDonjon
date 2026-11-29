@@ -18,12 +18,29 @@ import {
   repondreALOffre,
   validerNouvelleQuete,
   validerOffreExistante,
+  validerAnnonce,
+  type AnnonceProposee,
   type NouvelleQueteProposee,
+  type QuestStakes,
   type ContexteDEtape,
   type RefusDEtape,
   type RefusDeQuete,
 } from "@/src/core/rules/soloQuests";
 import { presentsIci, esquissesIci } from "@/src/core/rules/scenePresence";
+import {
+  budgetDuDonneur,
+  cadeauDeReconnaissance,
+  ddDeNegociation,
+  dejaNegociee,
+  issueDeNegociation,
+  lireBudget,
+  recompenseConvenue,
+  sommeConvenue,
+  texteDesRecompenses,
+} from "@/src/core/rules/questReward";
+import { deriveSeed } from "@/src/core/worldgen/seed";
+import { normalizeForMatching } from "@/src/core/linker/normalize";
+import { bandTierFor, type BandTier } from "@/src/core/psyche/bands";
 import type { JournalEvent } from "@/src/core/rules/turnUndo";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { getBlockById, listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
@@ -38,6 +55,8 @@ import { promoteSketch } from "@/src/server/services/sceneSketches";
 import { applyTrade, readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
+import { DEFAULT_NPC_WEALTH } from "@/src/server/services/npcSheet";
+import { getCurrentAttitude } from "@/src/server/services/psyche";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -56,7 +75,10 @@ const zClassLevels = z.object({ classes: z.array(z.object({ level: z.number().in
  * le bloc d'avant (`quest_before`), que l'annulation remet.
  */
 
-export type OffreDeQuete = { kind: "nouvelle"; quete: NouvelleQueteProposee } | { kind: "existante"; blockId: string };
+export type OffreDeQuete = { kind: "nouvelle"; quete: NouvelleQueteProposee } | { kind: "annonce"; quete: AnnonceProposee } | { kind: "existante"; blockId: string };
+
+/** V3.2-116 — la graine d'une quête dans une partie : son titre (unique dans le monde, `deja_connue`). Même quête, même budget. */
+const graineDeQuete = (campaignId: string, title: string) => deriveSeed(0, campaignId, normalizeForMatching(title.trim()));
 
 export type OffrirQueteResultat = { ok: true; blockId: string; title: string } | { ok: false; raison: RefusDeQuete | "interdit" | "sans_scene" | "introuvable" | "donneur_non_ancre" };
 
@@ -117,25 +139,33 @@ export async function offrirQuete(
     // Déjà sur une carte qui attend sa réponse : le modèle la repropose, on ne pose pas une seconde carte.
     if (offresEnAttente(journal(await listSessionEvents(supabase, params.sessionId))).some((o) => o.blockId === bloc.id)) return { ok: false, raison: "deja_proposee" };
     const title = (bloc.display as { label?: string } | null)?.label ?? "";
-    await poserLaCarte(supabase, { ...params, blockId: bloc.id, entityId: bloc.entity_id, title, data: data.data });
+    // Une quête du wiki ne dit pas son enjeu : sérieux par défaut. Sa somme écrite au bloc reste la promesse de départ.
+    const budget = budgetDuDonneur({ seed: graineDeQuete(params.campaignId, title), stakes: "serieux", wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
+    await poserLaCarte(supabase, { ...params, blockId: bloc.id, entityId: bloc.entity_id, title, data: data.data, budget, stakes: "serieux" });
     return { ok: true, blockId: bloc.id, title };
   }
 
   const proposee = params.offre.quete;
   const quetesDuMonde = await listBlocksOfTypeForWorld(supabase, params.worldId, "quest");
   const titresConnus = quetesDuMonde.map((q) => (q.display as { label?: string } | null)?.label ?? q.entity_name);
-  const valide = validerNouvelleQuete(proposee, { presentIds, titresConnus });
+  const valide = params.offre.kind === "nouvelle" ? validerNouvelleQuete(params.offre.quete, { presentIds, titresConnus }) : validerAnnonce(proposee, { titresConnus });
   if (!valide.ok) return valide;
 
-  let giverId = proposee.giverId;
-  if (!UUID.test(giverId)) {
-    const ancree = await promoteSketch(supabase, { campaignId: params.campaignId, worldId: params.worldId, sessionId: params.sessionId, sketchId: giverId, callerId: params.callerId });
-    if (!ancree.ok) return { ok: false, raison: "donneur_non_ancre" };
-    giverId = ancree.entity.id;
+  let giverId: string | null = null;
+  if (params.offre.kind === "nouvelle") {
+    giverId = params.offre.quete.giverId;
+    if (!UUID.test(giverId)) {
+      const ancree = await promoteSketch(supabase, { campaignId: params.campaignId, worldId: params.worldId, sessionId: params.sessionId, sketchId: giverId, callerId: params.callerId });
+      if (!ancree.ok) return { ok: false, raison: "donneur_non_ancre" };
+      giverId = ancree.entity.id;
+    }
   }
 
-  const rewards = recompensesSelonEnjeu(proposee.stakes, await niveauDuPersonnage(supabase, params.playerEntityId));
-  const data = construireQueteProposee(valide, { giverId, rewards, newId: () => crypto.randomUUID() });
+  // V3.2-116 : le budget du donneur, tiré une fois. Une annonce affiche sa somme ; un donneur la garde secrète, à négocier.
+  const budget = budgetDuDonneur({ seed: graineDeQuete(params.campaignId, valide.title), stakes: proposee.stakes, wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
+  const xp = recompensesSelonEnjeu(proposee.stakes, await niveauDuPersonnage(supabase, params.playerEntityId));
+  const brute = construireQueteProposee(valide, { giverId, rewards: xp, newId: () => crypto.randomUUID() });
+  const data = params.offre.kind === "annonce" ? recompenseConvenue(brute, budget) : brute;
   const entity = await createEntity(supabase, { worldId: params.worldId, createdBy: params.callerId, name: valide.title, entityKind: "quest", aliases: [] });
   const cree = await createBlock(supabase, { entityId: entity.id, blockType: "quest", label: valide.title, visibilityLevel: "public", visibilityScopeId: null, createdBy: params.callerId });
   if (!cree.ok) return { ok: false, raison: "interdit" };
@@ -157,19 +187,19 @@ export async function offrirQuete(
     sessionEventId: params.sessionEventId,
     kind: "create_entity",
     targetEntityId: entity.id,
-    payload: { new_quest: { title: valide.title, objectives: valide.objectives, stakes: proposee.stakes, giver_id: giverId } } as unknown as Json,
+    payload: { [params.offre.kind === "annonce" ? "notice_quest" : "new_quest"]: { title: valide.title, objectives: valide.objectives, stakes: proposee.stakes, giver_id: giverId } } as unknown as Json,
     status: "applied",
     autoApplied: true,
     appliedAt: new Date().toISOString(),
   });
-  await poserLaCarte(supabase, { ...params, blockId: cree.block.id, entityId: entity.id, title: valide.title, data });
+  await poserLaCarte(supabase, { ...params, blockId: cree.block.id, entityId: entity.id, title: valide.title, data, budget, stakes: proposee.stakes });
   return { ok: true, blockId: cree.block.id, title: valide.title };
 }
 
 /** La carte de l'offre dans le fil : ce que la personne qui joue lit avant de répondre. La quête entre au Wiki, elle en a entendu parler. */
 async function poserLaCarte(
   supabase: TypedClient,
-  params: { campaignId: string; sessionId: string; sessionEventId: string; callerId: string; blockId: string; entityId: string; title: string; data: QuestBlockData }
+  params: { campaignId: string; sessionId: string; sessionEventId: string; callerId: string; blockId: string; entityId: string; title: string; data: QuestBlockData; budget: number; stakes: QuestStakes }
 ): Promise<void> {
   const giverId = params.data.giver?.kind === "entity" ? params.data.giver.id : null;
   const [giver] = giverId ? await listEntitiesByIds(supabase, [giverId]) : [];
@@ -186,6 +216,9 @@ async function poserLaCarte(
         giver_name: giver?.name ?? null,
         objectives: params.data.objectives.map((o) => o.text),
         reward_text: recompenses.length > 0 ? recompenses.join(" · ") : null,
+        // V3.2-116 — secret du MJ : ce que le donneur peut payer. Le fil ne le lit jamais (`mapQuestOffer`).
+        budget_po: params.budget,
+        stakes: params.stakes,
       },
     },
   });
@@ -392,7 +425,7 @@ export type EtapeResultat = { ok: true; fait: string; reussie: boolean } | { ok:
  */
 export async function cocherEtapeDeQuete(
   supabase: TypedClient,
-  params: { campaignId: string; sessionId: string; callerId: string; playerEntityId: string; blockId: string; objectiveId: string }
+  params: { worldId: string; campaignId: string; sessionId: string; callerId: string; playerEntityId: string; blockId: string; objectiveId: string }
 ): Promise<EtapeResultat> {
   if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
   const quete = await lireQuete(supabase, params.blockId);
@@ -421,6 +454,8 @@ export async function cocherEtapeDeQuete(
   if (!cochee.reussie) return { ok: true, fait: `Étape accomplie de la quête « ${title} » : ${etape.text}.`, reussie: false };
 
   const remis = await remettreLesRecompenses(supabase, { ...params, data: cochee.data, title });
+  const cadeau = await offrirUnCadeau(supabase, { ...params, data: cochee.data, title });
+  if (cadeau) remis.push(cadeau);
   return { ok: true, fait: `La quête « ${title} » est réussie.${remis.length > 0 ? ` Récompense : ${remis.join(", ")}.` : ""}`, reussie: true };
 }
 
@@ -484,4 +519,155 @@ export async function constaterLesEchecs(supabase: TypedClient, params: { worldI
     else console.error("Échec de quête non écrit (conflit)", quete.bloc.id);
   }
   return faits;
+}
+
+// ——— V3.2-116 : la récompense se négocie ———
+
+const AXE_AMITIE = "friendship_hostility" as const;
+
+/** L'attitude du donneur envers le personnage, en bande (`null` : aucune suivie). */
+async function attitudeEnvers(supabase: TypedClient, worldId: string, giverId: string, pcId: string): Promise<BandTier | null> {
+  const { axes } = await getCurrentAttitude(supabase, worldId, giverId, pcId);
+  const valeur = axes[AXE_AMITIE];
+  return valeur === undefined ? null : bandTierFor(valeur);
+}
+
+/**
+ * Sans somme convenue, à la réussite : un donneur très reconnaissant donne
+ * une part de son budget ; les autres remercient. Rend le texte du cadeau,
+ * ou `null`. Coût : le journal et l'attitude, seulement à la réussite d'une
+ * quête confiée sans accord sur l'or.
+ */
+async function offrirUnCadeau(
+  supabase: TypedClient,
+  params: { worldId: string; campaignId: string; sessionId: string; callerId: string; playerEntityId: string; blockId: string; data: QuestBlockData; title: string }
+): Promise<string | null> {
+  const giverId = params.data.giver?.kind === "entity" ? params.data.giver.id : null;
+  if (!giverId || sommeConvenue(params.data) !== null) return null;
+  const tire = lireBudget(journal(await listSessionEvents(supabase, params.sessionId)), params.blockId);
+  if (!tire) return null;
+  const montant = cadeauDeReconnaissance({ budget: tire.budget, attitude: await attitudeEnvers(supabase, params.worldId, giverId, params.playerEntityId), seed: graineDeQuete(params.campaignId, params.title) });
+  if (montant === null) return null;
+  const system = await readCurrencySystemForEntity(supabase, { entityId: params.playerEntityId, campaignId: params.campaignId });
+  const recu = await applyTrade(supabase, { entityId: params.playerEntityId, trade: { give: [], receive: [{ kind: "coins", coin: "gp", amount: montant }] }, actorUserId: params.callerId, system });
+  if ("error" in recu || "missing" in recu) {
+    console.error("Cadeau de reconnaissance non remis", params.title, "error" in recu ? recu.error : "échange court");
+    return null;
+  }
+  return `${montant} po offertes en remerciement`;
+}
+
+interface CibleDeNegociation {
+  bloc: BlocDeQuete;
+  data: QuestBlockData;
+  giverId: string;
+  budget: number;
+  stakes: QuestStakes;
+}
+
+/**
+ * La quête dont on parle d'argent : la dernière offre en attente, sinon une
+ * quête en cours, dont le donneur est là, que l'on n'a pas déjà négociée,
+ * et dont le budget a été tiré à l'offre. Une annonce n'a pas de donneur :
+ * sa somme est affichée, elle ne se négocie pas.
+ */
+async function trouverNegociation(supabase: TypedClient, params: { worldId: string; campaignId: string; sessionId: string }): Promise<CibleDeNegociation | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene) return null;
+  const presents = new Set(presentsIci(scene).map((p) => p.entityId));
+  const events = journal(await listSessionEvents(supabase, params.sessionId));
+  const retenir = (bloc: CibleDeNegociation["bloc"], data: QuestBlockData): CibleDeNegociation | null => {
+    const giverId = data.giver?.kind === "entity" ? data.giver.id : null;
+    if (!giverId || !presents.has(giverId) || dejaNegociee(events, bloc.id)) return null;
+    const tire = lireBudget(events, bloc.id);
+    return tire ? { bloc, data, giverId, ...tire } : null;
+  };
+  for (const offre of [...offresEnAttente(events)].reverse()) {
+    const quete = await lireQuete(supabase, offre.blockId);
+    const cible = quete && quete.data.state === "not_started" ? retenir(quete.bloc, quete.data) : null;
+    if (cible) return cible;
+  }
+  for (const quete of await quetesEnCours(supabase, params.worldId)) {
+    const cible = retenir(quete.bloc, quete.data);
+    if (cible) return cible;
+  }
+  return null;
+}
+
+/**
+ * « Je veux 50 po » : y a-t-il une quête à négocier ? Rend le DD que le
+ * moteur fixe ; la route pose alors le jet (Persuasion ou Intimidation,
+ * lu dans la phrase). `null` : la phrase suit son chemin ordinaire.
+ *
+ * Coût : seulement quand la phrase parle d'argent. La scène, le journal,
+ * le bloc de l'offre en attente, ou les quêtes du monde (une requête).
+ */
+export async function ddPourNegocier(supabase: TypedClient, params: { worldId: string; campaignId: string; sessionId: string }): Promise<number | null> {
+  const cible = await trouverNegociation(supabase, params);
+  return cible ? ddDeNegociation(cible.stakes) : null;
+}
+
+export type NegociationResultat = { ok: true; fait: string } | { ok: false; raison: "interdit" | "rien_a_negocier" | "conflit" };
+
+/**
+ * Le jet de négociation est lancé : sa marge (total moins DD) dévoile une
+ * part du budget, et la somme convenue s'inscrit sur la quête et sur la
+ * carte. Un échec garde l'offre ; un échec lourd vexe un donneur qui n'est
+ * pas amical, qui retire la somme. Une négociation par quête ; « Annuler ce
+ * tour » la défait (`quest_before`) et la rend possible.
+ *
+ * Coût : la campagne, la scène, le journal, le bloc, l'attitude du donneur,
+ * son nom ; une écriture du bloc si la somme change ; un événement.
+ */
+export async function negocierRecompense(
+  supabase: TypedClient,
+  params: { worldId: string; campaignId: string; sessionId: string; callerId: string; playerEntityId: string; marge: number }
+): Promise<NegociationResultat> {
+  if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
+  const cible = await trouverNegociation(supabase, params);
+  if (!cible) return { ok: false, raison: "rien_a_negocier" };
+
+  const avant = sommeConvenue(cible.data);
+  const issue = issueDeNegociation({ budget: cible.budget, actuelle: avant, marge: params.marge, attitude: await attitudeEnvers(supabase, params.worldId, cible.giverId, params.playerEntityId) });
+  const apres = issue.kind === "accord" ? recompenseConvenue(cible.data, issue.montant) : issue.kind === "vexe" ? recompenseConvenue(cible.data, null) : cible.data;
+  const change = issue.kind !== "maintenue" && sommeConvenue(apres) !== avant;
+
+  if (change) {
+    const ecrit = await updateBlockContent(supabase, {
+      id: cible.bloc.id,
+      expectedVersion: cible.bloc.version,
+      display: cible.bloc.display,
+      data: apres,
+      visibilityLevel: cible.bloc.visibility_level,
+      visibilityScopeId: cible.bloc.visibility_scope_id,
+      changedBy: params.callerId,
+    });
+    if (!ecrit.ok) return { ok: false, raison: "conflit" };
+  }
+
+  const title = titreDe(cible.bloc);
+  const [giver] = await listEntitiesByIds(supabase, [cible.giverId]);
+  const nom = giver?.name ?? "Le donneur";
+  const montant = issue.kind === "accord" ? issue.montant : null;
+  const note =
+    issue.kind === "accord" ? `Récompense convenue : ${issue.montant} po (${title})` : issue.kind === "vexe" ? `Récompense retirée : ${title}` : `Négociation sans effet : ${title}`;
+  await ecrireEvenement(supabase, {
+    sessionId: params.sessionId,
+    callerId: params.callerId,
+    actor: "system",
+    payload: {
+      note,
+      quest_negotiation: { block_id: cible.bloc.id, outcome: issue.kind, amount: montant, reward_text: texteDesRecompenses(apres) },
+      ...(change ? { quest_before: { block_id: cible.bloc.id, data: cible.data } } : {}),
+    },
+  });
+  const fait =
+    issue.kind === "accord"
+      ? `${nom} accepte de payer ${issue.montant} po pour la quête « ${title} ».`
+      : issue.kind === "vexe"
+        ? `${nom} se vexe de la demande et ne promet plus rien pour la quête « ${title} ».`
+        : avant !== null
+          ? `${nom} ne cède rien : la récompense de la quête « ${title} » reste de ${avant} po.`
+          : `${nom} ne promet aucune somme pour la quête « ${title} ».`;
+  return { ok: true, fait };
 }

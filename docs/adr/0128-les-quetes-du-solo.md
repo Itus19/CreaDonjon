@@ -1,6 +1,6 @@
 # ADR 0128 — Les quêtes du solo : proposées par le récit, tranchées par le moteur
 
-**Statut** : acceptée (28 novembre 2026, V3.2-94 ; complétée le 29 novembre, V3.2-95).
+**Statut** : acceptée (28 novembre 2026, V3.2-94 ; complétée le 29 novembre, V3.2-95 et V3.2-116).
 
 ## Contexte
 
@@ -26,3 +26,11 @@ Le bloc `quest` existait (états, donneur, étapes, récompenses en texte), mais
 - **Bilan.** `bilanDesQuetes` compte dans le journal les quêtes réussies, échouées et abandonnées, sans ce qu'une annulation a défait (écran de fin, V3.2-98).
 - **Coût.** À chaque tour, une requête (les quêtes du monde) ; s'il y en a en cours, la scène et l'état de jeu de chaque donneur. Le reste seulement quand une étape se coche ou qu'un abandon est dit.
 - **Limite.** `reach_location` vise le lieu exact de la scène : être dans le quartier ne vaut pas être dans la ville qui le contient, faute de hiérarchie de lieux lue par le moteur.
+
+## V3.2-116 — la récompense se négocie
+
+- **Le budget.** À l'offre, le moteur tire une fois ce que le donneur peut payer (`budgetDuDonneur`) : l'enjeu (5 à 20, 25 à 100, 150 à 500 po), fois la richesse de la ville (moitié, normale, double). La graine est la partie et le titre de la quête. La somme est gardée sur la carte du journal (`budget_po`), que le fil ne lit jamais, et la narration la reçoit dans `secrets-du-mj` avec la consigne de ne pas la dire. Rien de nouveau en base.
+- **L'annonce.** La narration peut dire `notice_quest` (titre, étapes, enjeu, aucun donneur) : la quête naît avec le budget en récompense affichée, sur le bloc et sur la carte. Elle ne se négocie pas.
+- **Négocier.** « Je veux 50 po », « c'est trop peu » (lexique fermé) devant le donneur d'une offre en attente ou d'une quête en cours : la route pose un jet de Persuasion, ou d'Intimidation s'il y a une menace, au DD de l'enjeu (12, 15, 18). La marge dévoile la moitié, les trois quarts ou tout le budget ; jamais moins que la somme déjà promise. Un échec garde l'offre ; un échec de 5 ou plus vexe un donneur qui n'est pas amical, qui retire la somme. Une négociation par quête, que « Annuler ce tour » défait (`quest_before`).
+- **La reconnaissance.** À la réussite sans somme promise, un donneur à l'amitié forte ou extrême donne d'un quart à la moitié de son budget ; les autres remercient.
+- **Coût.** Une lecture du journal récent par tour, seulement quand un donneur est là (le secret du narrateur) ; le reste seulement quand la phrase parle d'argent ou qu'une quête réussit.

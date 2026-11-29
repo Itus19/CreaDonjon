@@ -55,6 +55,20 @@ export function validerNouvelleQuete(
   ctx: { presentIds: readonly string[]; titresConnus: readonly string[] }
 ): { ok: true; title: string; objectives: EtapeProposee[] } | { ok: false; raison: RefusDeQuete } {
   if (!ctx.presentIds.includes(p.giverId)) return { ok: false, raison: "donneur_absent" };
+  return validerAnnonce(p, ctx);
+}
+
+/** V3.2-116 — une quête lue sur une annonce (guilde, mairie, panneau) : pas de donneur présent, le reste comme une quête confiée. */
+export interface AnnonceProposee {
+  title: string;
+  objectives: EtapeProposee[];
+  stakes: QuestStakes;
+}
+
+export function validerAnnonce(
+  p: AnnonceProposee,
+  ctx: { titresConnus: readonly string[] }
+): { ok: true; title: string; objectives: EtapeProposee[] } | { ok: false; raison: RefusDeQuete } {
   const title = p.title.trim();
   if (title === "") return { ok: false, raison: "sans_titre" };
   const objectives = p.objectives
@@ -99,12 +113,12 @@ export function recompensesSelonEnjeu(stakes: QuestStakes, niveau: number): Ques
 /** Le bloc `quest` d'une quête inventée, prêt à écrire : pas commencée, ses étapes non cochées. */
 export function construireQueteProposee(
   valide: { title: string; objectives: EtapeProposee[] },
-  params: { giverId: string; rewards: QuestReward[]; newId: () => string }
+  params: { giverId: string | null; rewards: QuestReward[]; newId: () => string }
 ): QuestBlockData {
   return {
     __v: 1,
     state: "not_started",
-    giver: { kind: "entity", id: params.giverId },
+    giver: params.giverId ? { kind: "entity", id: params.giverId } : null,
     objectives: valide.objectives.map((o) => ({ id: params.newId(), text: o.text, done: false, ...(o.item ? { check: { kind: "have_item" as const, name: o.item } } : {}) })),
     rewards: params.rewards,
     prerequisites: [],
@@ -144,7 +158,7 @@ export interface OffreDuJournal {
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Les événements encore vivants (ni défaits, ni annulation), dans l'ordre du journal. */
-function vivants(events: readonly JournalEvent[]): JournalEvent[] {
+export function vivants(events: readonly JournalEvent[]): JournalEvent[] {
   const defaits = undoneEventIds(events);
   return [...events].sort((a, b) => a.seq - b.seq).filter((e) => !defaits.has(e.id) && !(e.kind === "system" && estObjet(e.payload.undo_turn)));
 }

@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { playEncashedTurn } from "@/src/server/services/turnLoop";
 import { narrerTourSoloSansFaillir } from "@/src/server/ai/soloNarration";
+import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
+import { negocierRecompense } from "@/src/server/services/soloQuests";
+import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import type { Locale } from "@/src/i18n/request";
 import type { EncashedTurnOutcome, FenetreReactionResponse } from "@/lib/solo/types";
 
@@ -108,6 +111,26 @@ export async function POST(request: NextRequest) {
   // `intent.text`, exactement comme `executeIntent` le fait pour un tour
   // immediat — c'est ce que la narration attend en `playerAction`.
   const intentText = (result.record.detail.intent as { text?: string } | undefined)?.text ?? "";
+
+  // V3.2-116 — le jet d'une négociation de quête (posé par `POST /api/solo/tour`) : sa marge fixe la somme, avant la narration qui la raconte.
+  const jet = result.record.detail as { intent?: { kind?: unknown; action_id?: unknown }; check?: { total?: unknown; dc?: unknown } };
+  if (
+    result.record.eventId &&
+    negociationDansLaPhrase(intentText) &&
+    jet.intent?.kind === "skill_check" &&
+    (jet.intent.action_id === "persuasion" || jet.intent.action_id === "intimidation") &&
+    typeof jet.check?.total === "number" &&
+    typeof jet.check.dc === "number"
+  ) {
+    try {
+      const sessionId = await getOrOpenSessionForCampaign(supabase, parsed.data.campaignId);
+      const negociee = await negocierRecompense(supabase, { worldId: world.id, campaignId: parsed.data.campaignId, sessionId, callerId: user.id, playerEntityId: parsed.data.entityId, marge: jet.check.total - jet.check.dc });
+      if (negociee.ok) result.record.facts.push(negociee.fait);
+      else if (negociee.raison !== "rien_a_negocier") console.warn(`Négociation de quête non appliquée (${negociee.raison})`);
+    } catch (erreur) {
+      console.error("Négociation de quête impossible", erreur);
+    }
+  }
 
   // La narration : TOUJOURS apres, TOUJOURS best-effort — meme raison et
   // meme forme qu'en `POST /api/solo/tour` (specs/cible-locale-et-ia.md

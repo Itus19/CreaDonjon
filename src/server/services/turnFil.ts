@@ -7,6 +7,7 @@ import { listSessionEvents, type SessionEventRow } from "@/src/server/repos/sess
 import { undoneEventIds, type JournalEvent } from "@/src/core/rules/turnUndo";
 import { summarizeTurns, timeChipText } from "@/src/core/rules/turnSummary";
 import { etatDesOffres, type EtatOffre } from "@/src/core/rules/soloQuests";
+import { recompensesNegociees } from "@/src/core/rules/questReward";
 import type { GameTime } from "@/src/core/rules/scene";
 
 type TypedClient = SupabaseClient<Database>;
@@ -98,7 +99,7 @@ function mapWorldUpdate(base: { id: string; seq: number; createdAt: string }, pa
 }
 
 /** V3.2-94 — la carte d'une offre de quête ; `null` si le payload n'en porte pas (un `world_update` ordinaire). */
-function mapQuestOffer(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>, etat: EtatOffre | undefined): FilItem | null {
+function mapQuestOffer(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>, etat: EtatOffre | undefined, negociees: ReadonlyMap<string, string | null>): FilItem | null {
   const o = payload.quest_offer as { block_id?: unknown; title?: unknown; giver_name?: unknown; objectives?: unknown; reward_text?: unknown } | undefined;
   if (!o || typeof o.block_id !== "string" || !etat) return null;
   return {
@@ -108,7 +109,8 @@ function mapQuestOffer(base: { id: string; seq: number; createdAt: string }, pay
     title: typeof o.title === "string" ? o.title : "",
     giverName: typeof o.giver_name === "string" && o.giver_name !== "" ? o.giver_name : null,
     objectives: Array.isArray(o.objectives) ? o.objectives.filter((x): x is string => typeof x === "string") : [],
-    rewardText: typeof o.reward_text === "string" && o.reward_text !== "" ? o.reward_text : null,
+    // V3.2-116 : après une négociation, la somme convenue ; jamais le budget du donneur (`budget_po`), secret du MJ.
+    rewardText: negociees.has(o.block_id) ? (negociees.get(o.block_id) ?? null) : typeof o.reward_text === "string" && o.reward_text !== "" ? o.reward_text : null,
     etat,
   };
 }
@@ -161,13 +163,14 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
   const resumes = summarizeTurns(journal, maintenant);
   // V3.2-94 : l'état de chaque carte d'offre, lu une fois pour tout le fil.
   const offres = etatDesOffres(journal);
+  const negociees = recompensesNegociees(journal);
   const parFin = new Map(resumes.map((r) => [r.afterEventId, r]));
   // Le début du premier tour : avant lui, rien n'est replié.
   const premierTour = events.find((e) => e.id === resumes[0]?.startEventId)?.seq ?? Infinity;
   const items: FilItem[] = [];
   for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
     const base = { id: e.id, seq: e.seq, createdAt: e.created_at };
-    const offre = e.kind === "world_update" ? mapQuestOffer(base, (e.payload as Record<string, unknown> | null) ?? {}, offres.get(e.id)) : null;
+    const offre = e.kind === "world_update" ? mapQuestOffer(base, (e.payload as Record<string, unknown> | null) ?? {}, offres.get(e.id), negociees) : null;
     const replie = e.seq >= premierTour && (e.kind === "rule_application" || e.kind === "world_update");
     // Une carte d'offre reste dans le fil, même dans un tour : on y répond.
     if (offre) items.push(offre);
