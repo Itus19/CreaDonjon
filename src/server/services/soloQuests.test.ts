@@ -24,6 +24,7 @@ let etats: Record<string, { xp: number; death_saves: { success: number; fail: nu
 const patchs: { entityId: string; patch: unknown }[] = [];
 const echanges: unknown[] = [];
 let quetesDuMonde: Record<string, unknown>[] = [];
+let amitie: number | undefined = undefined;
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u" }) }));
@@ -76,8 +77,10 @@ vi.mock("@/src/server/services/runtimeState", () => ({
   },
 }));
 vi.mock("@/src/server/services/currencySystem", () => ({ readCurrencySystemForEntity: async () => ({}) }));
+vi.mock("@/src/server/services/npcSheet", () => ({ DEFAULT_NPC_WEALTH: "correcte" }));
+vi.mock("@/src/server/services/psyche", () => ({ getCurrentAttitude: async () => ({ axes: amitie === undefined ? {} : { friendship_hostility: amitie }, campaignId: "c" }) }));
 
-const { abandonnerQueteParLaPhrase, cocherEtapeDeQuete, constaterLesEchecs, offrirQuete, repondreAOffreDeQuete, restaurerQuetes } = await import("./soloQuests");
+const { abandonnerQueteParLaPhrase, cocherEtapeDeQuete, constaterLesEchecs, ddPourNegocier, negocierRecompense, offrirQuete, repondreAOffreDeQuete, restaurerQuetes } = await import("./soloQuests");
 const supabase = {} as SupabaseClient<Database>;
 const base = { worldId: "w", campaignId: "c", sessionId: "s", sessionEventId: "narr", callerId: "u", playerEntityId: "pj" };
 const sceneAvec = (ids: string[]) => ({ locationId: "l", present: ids.map((entityId) => ({ entityId, zone: "near" })), sketches: [], room: null });
@@ -96,6 +99,7 @@ beforeEach(() => {
   etats = {};
   patchs.length = 0;
   echanges.length = 0;
+  amitie = undefined;
   quetesDuMonde = [{ id: "autre", display: { label: "La cave aux rats" }, entity_name: "La cave aux rats", data: { ...questData } }];
 });
 
@@ -166,7 +170,7 @@ describe("cocherEtapeDeQuete", () => {
     objectives: [{ id: "o1", text: "Rapporter l'anneau à Mira", done: false, check: { kind: "have_item", name: "anneau" } }],
     rewards: [{ id: "r1", text: "60 XP", grant: { kind: "xp", amount: 60 } }, { id: "r2", text: "10 po", grant: { kind: "coins", coin: "gp", amount: 10 } }],
   };
-  const cocher = () => cocherEtapeDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", blockId: BLOC, objectiveId: "o1" });
+  const cocher = () => cocherEtapeDeQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", blockId: BLOC, objectiveId: "o1" });
 
   it("« rapporter l'anneau » ne se coche pas sans l'anneau dans le sac, et rien n'est écrit", async () => {
     bloc = { ...bloc!, data: rapporter };
@@ -221,5 +225,85 @@ describe("constaterLesEchecs", () => {
   it("aucune quête en cours : ni la scène ni les donneurs ne sont lus", async () => {
     expect(await constaterLesEchecs(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u" })).toEqual([]);
     expect(evenements).toEqual([]);
+  });
+});
+
+describe("V3.2-116 — la récompense se négocie", () => {
+  const offre = (budget: number) => ({ id: "o", seq: 1, kind: "world_update", actor: "system", payload: { quest_offer: { block_id: BLOC, entity_id: "quete-1", title: "L'anneau perdu", reward_text: "60 XP", budget_po: budget, stakes: "serieux" } } });
+  const negocier = (marge: number) => negocierRecompense(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", marge });
+  const xp = { id: "recompense-xp", text: "60 XP", grant: { kind: "xp", amount: 60 } };
+
+  beforeEach(() => {
+    bloc = { ...bloc!, data: { ...questData, rewards: [xp] } };
+    journal = [offre(80)];
+  });
+
+  it("à l'offre, le moteur tire le budget une fois, sur la carte du journal mais jamais dans son texte", async () => {
+    await offrirQuete(supabase, { ...base, offre: { kind: "nouvelle", quete: nouvelle } });
+    const carte = (evenements[0] as { quest_offer: { budget_po: number; reward_text: string } }).quest_offer;
+    expect(carte.budget_po).toBeGreaterThanOrEqual(5);
+    expect(carte.reward_text).toBe("60 XP");
+  });
+
+  it("une annonce montre sa somme : la quête naît avec sa récompense en pièces", async () => {
+    scene = sceneAvec([]);
+    expect(await offrirQuete(supabase, { ...base, offre: { kind: "annonce", quete: { title: "Loups au moulin", objectives: [{ text: "Chasser les loups" }], stakes: "serieux" } } })).toMatchObject({ ok: true });
+    const data = ecritures[0]!.data as { giver: unknown; rewards: { grant?: { kind: string; amount: number } }[] };
+    expect(data.giver).toBeNull();
+    const or = data.rewards.find((r) => r.grant?.kind === "coins")!.grant!.amount;
+    expect((evenements[0] as { quest_offer: { reward_text: string; budget_po: number } }).quest_offer).toMatchObject({ reward_text: `150 XP · ${or} po`, budget_po: or });
+  });
+
+  it("« je veux 50 po » devant le donneur : le moteur fixe le DD selon l'enjeu", async () => {
+    expect(await ddPourNegocier(supabase, { worldId: "w", campaignId: "c", sessionId: "s" })).toBe(15);
+    scene = sceneAvec(["quelqu-un-d-autre"]);
+    expect(await ddPourNegocier(supabase, { worldId: "w", campaignId: "c", sessionId: "s" })).toBeNull();
+  });
+
+  it("une réussite de 5 dévoile les trois quarts du budget, inscrits sur la quête et la carte, avec le bloc d'avant", async () => {
+    expect(await negocier(5)).toEqual({ ok: true, fait: "Mira accepte de payer 60 po pour la quête « L'anneau perdu »." });
+    expect(ecritures[0]!.data).toMatchObject({ rewards: [xp, { text: "60 po", grant: { kind: "coins", coin: "gp", amount: 60 } }] });
+    expect(evenements[0]).toMatchObject({ quest_negotiation: { block_id: BLOC, outcome: "accord", amount: 60, reward_text: "60 XP · 60 po" }, quest_before: { block_id: BLOC, data: { rewards: [xp] } } });
+  });
+
+  it("une seule négociation par quête ; annulée, elle redevient possible et l'offre d'avant revient", async () => {
+    await negocier(5);
+    journal = [offre(80), { id: "n", seq: 2, kind: "world_update", actor: "system", payload: evenements[0] }];
+    expect(await negocier(10)).toEqual({ ok: false, raison: "rien_a_negocier" });
+    // « Annuler ce tour » : le bloc d'avant est réécrit tel quel, et la négociation défaite ne compte plus.
+    const avant = (evenements[0] as { quest_before: { block_id: string; data: unknown } }).quest_before;
+    ecritures.length = 0;
+    expect(await restaurerQuetes(supabase, { avant: [avant], callerId: "u" })).toBe(1);
+    expect(ecritures).toEqual([{ id: BLOC, data: { ...questData, rewards: [xp] } }]);
+    journal.push({ id: "u", seq: 3, kind: "system", actor: "player", payload: { undo_turn: { event_ids: ["n"] } } });
+    expect(await negocier(0)).toMatchObject({ ok: true });
+  });
+
+  it("un échec garde l'offre ; un échec lourd vexe un donneur qui n'est pas amical", async () => {
+    expect(await negocier(-2)).toEqual({ ok: true, fait: "Mira ne promet aucune somme pour la quête « L'anneau perdu »." });
+    expect(ecritures).toEqual([]);
+    expect(evenements[0]).not.toHaveProperty("quest_before");
+    evenements.length = 0;
+    bloc = { ...bloc!, data: { ...questData, rewards: [xp, { id: "negociee", text: "40 po", grant: { kind: "coins", coin: "gp", amount: 40 } }] } };
+    journal = [offre(80)];
+    expect(await negocier(-6)).toMatchObject({ ok: true, fait: "Mira se vexe de la demande et ne promet plus rien pour la quête « L'anneau perdu »." });
+    expect(ecritures[0]!.data).toMatchObject({ rewards: [xp] });
+  });
+
+  it("sans accord, à la réussite, un donneur très reconnaissant fait un cadeau tiré du même budget", async () => {
+    bloc = { ...bloc!, data: { ...questData, state: "in_progress", rewards: [] } };
+    amitie = 50;
+    const r = await cocherEtapeDeQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", blockId: BLOC, objectiveId: "o1" });
+    expect(r).toMatchObject({ ok: true, reussie: true });
+    const recu = (echanges[0] as { receive: { kind: string; amount: number }[] }).receive[0]!;
+    expect(recu.kind).toBe("coins");
+    expect(recu.amount).toBeGreaterThanOrEqual(20);
+    expect(recu.amount).toBeLessThanOrEqual(40);
+  });
+
+  it("un donneur sans attitude marquée remercie seulement", async () => {
+    bloc = { ...bloc!, data: { ...questData, state: "in_progress", rewards: [] } };
+    await cocherEtapeDeQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", blockId: BLOC, objectiveId: "o1" });
+    expect(echanges).toEqual([]);
   });
 });

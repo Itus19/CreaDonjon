@@ -20,6 +20,7 @@ import {
   reponseDansLaPhrase,
   validerNouvelleQuete,
   validerOffreExistante,
+  validerAnnonce,
 } from "./soloQuests";
 
 const quete = (patch: Partial<QuestBlockData> = {}): QuestBlockData => ({
@@ -56,6 +57,14 @@ describe("validerNouvelleQuete", () => {
   it("garde cinq étapes au plus", () => {
     const v = validerNouvelleQuete({ ...proposition, objectives: ["a", "b", "c", "d", "e", "f"].map((text) => ({ text })) }, { presentIds: ["mira"], titresConnus: [] });
     expect(v.ok && v.objectives.map((o) => o.text)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+});
+
+describe("validerAnnonce", () => {
+  it("une annonce n'a pas de donneur présent ; elle garde les autres refus", () => {
+    expect(validerAnnonce({ title: "Loups au moulin", objectives: [{ text: "Chasser les loups" }], stakes: "serieux" }, { titresConnus: [] })).toEqual({ ok: true, title: "Loups au moulin", objectives: [{ text: "Chasser les loups" }] });
+    expect(validerAnnonce({ title: "loups au moulin", objectives: [{ text: "x" }], stakes: "serieux" }, { titresConnus: ["Loups au moulin"] })).toEqual({ ok: false, raison: "deja_connue" });
+    expect(validerAnnonce({ title: "x", objectives: [], stakes: "serieux" }, { titresConnus: [] })).toEqual({ ok: false, raison: "sans_etape" });
   });
 });
 

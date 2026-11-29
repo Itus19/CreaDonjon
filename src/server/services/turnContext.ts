@@ -26,6 +26,7 @@ import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18
 import { listBlocksForEntity } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/repos/sessions";
+import { lireBudget } from "@/src/core/rules/questReward";
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
 import { filterSegments, genericPlayerViewer, isAdminViewer } from "@/src/core/visibility";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
@@ -416,6 +417,32 @@ async function resolveAllQuests(supabase: TypedClient, worldId: string, viewer: 
   return listQuestsForWorld(supabase, worldId, viewer);
 }
 
+/** Assez d'événements récents pour retrouver la carte d'une offre de la soirée ; une offre plus ancienne n'est simplement pas rappelée au narrateur. */
+const QUEST_OFFER_EVENTS_READ = 300;
+
+/**
+ * V3.2-116 — ce qu'un donneur présent peut payer pour sa quête (pas finie),
+ * tiré à l'offre : un secret du MJ que la narration reçoit pour jouer la
+ * négociation juste, avec la consigne de ne jamais le dire (le moteur fixe la
+ * somme). Une lecture du journal récent, seulement si un donneur est là.
+ */
+async function budgetsDesDonneurs(
+  supabase: TypedClient,
+  params: { sessionId: string; quests: ActiveQuestSummary[]; npcs: TurnContextNpc[] }
+): Promise<{ name: string; text: string }[]> {
+  const nomDe = new Map(params.npcs.map((n) => [n.id, n.name]));
+  const visees = params.quests.filter((q) => (q.data.state === "not_started" || q.data.state === "in_progress") && q.data.giver?.kind === "entity" && nomDe.has(q.data.giver.id));
+  if (visees.length === 0) return [];
+  const rows = await listRecentEventsByKinds(supabase, params.sessionId, ["world_update", "system"], QUEST_OFFER_EVENTS_READ);
+  const journal = rows.map((e) => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} }));
+  return visees.flatMap((q) => {
+    const tire = lireBudget(journal, q.blockId);
+    const nom = q.data.giver?.kind === "entity" ? nomDe.get(q.data.giver.id) : undefined;
+    if (!tire || !nom) return [];
+    return [{ name: nom, text: `Pour la quête « ${q.label} », peut payer jusqu'à ${tire.budget} po. Ne dis jamais ce montant ni aucune somme : le moteur fixe ce qui est convenu.` }];
+  });
+}
+
 function offerableQuests(quests: ActiveQuestSummary[], npcs: TurnContextNpc[]): TurnContextOfferableQuest[] {
   const nomDe = new Map(npcs.map((n) => [n.id, n.name]));
   return quests
@@ -661,7 +688,8 @@ export async function buildSoloTurnContext(
   const realNpcs = presents.npcs;
   // ADR 0117 : ce que seul le MJ sait du lieu et des présents, à part. V3.2-80 : et ce que chaque présent sait du personnage.
   const savoirs = player ? await knowledgeSecrets(supabase, { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: player.name, npcs: presents.npcs.map((n) => ({ id: n.id, name: n.name })) }) : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...savoirs];
+  const budgets = await budgetsDesDonneurs(supabase, { sessionId: params.sessionId, quests: allQuests, npcs: realNpcs });
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...savoirs, ...budgets];
   const npcs = [...realNpcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);

@@ -26,8 +26,9 @@ import { revealCluesFromCheck } from "@/src/server/services/checkClues";
 import { observePcAtSight } from "@/src/server/services/npcKnowledge";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
-import { abandonnerQueteParLaPhrase, aUneOffreEnAttente, constaterLesEchecs, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
+import { abandonnerQueteParLaPhrase, aUneOffreEnAttente, constaterLesEchecs, ddPourNegocier, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
 import { abandonDansLaPhrase, reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
+import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
 import type { PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 
 const advantageField = z.enum(["normal", "advantage", "disadvantage"]);
@@ -216,10 +217,17 @@ export async function POST(request: NextRequest) {
   const reponseQuete =
     parsed.data.questAnswer ??
     (lueDansLaPhrase && campaignId && (await aUneOffreEnAttente(supabase, await getOrOpenSessionForCampaign(supabase, campaignId))) ? { blockId: null, decision: lueDansLaPhrase } : null);
+  // V3.2-116 : « je veux 50 po » quand une quête se négocie ici — le moteur choisit Persuasion ou Intimidation et fixe le DD (ADR 0113).
+  // La quête n'est cherchée que si la phrase parle d'argent.
+  const competenceNegociation = !reponseQuete && !aTerre && campaignId && received.kind === "free" && !parsed.data.corrected ? negociationDansLaPhrase(parsed.data.text) : null;
+  const ddNegociation =
+    competenceNegociation && campaignId ? await ddPourNegocier(supabase, { worldId: world.id, campaignId, sessionId: await getOrOpenSessionForCampaign(supabase, campaignId) }) : null;
   if (aTerre) {
     choice = { kind: "free" };
   } else if (reponseQuete && campaignId) {
     choice = { kind: "free" };
+  } else if (competenceNegociation && ddNegociation !== null) {
+    choice = { kind: "skill_check", actionId: competenceNegociation, targetId: null, advantage: "normal", dc: ddNegociation };
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
     // V3.2-24 : « Sans jet » — la demande posée part, tracée au journal comme toute demande abandonnée.
     const sessionId = await getOrOpenSessionForCampaign(supabase, campaignId);
@@ -353,6 +361,17 @@ export async function POST(request: NextRequest) {
 
     // V3.2-95 — « j'abandonne la quête », puis les échecs que le moteur constate (donneur mort, délai passé).
     // Dans ce tour, pour qu'« Annuler ce tour » les défasse ; la narration les reçoit comme faits établis.
+    // V3.2-116 — le pire jet atteignait le DD : la négociation réussit de justesse, sans dé (marge nulle).
+    if (ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique") {
+      try {
+        const negociee = await negocierRecompense(supabase, { worldId: world.id, campaignId: parsed.data.campaignId, sessionId, callerId: user.id, playerEntityId: parsed.data.entityId, marge: 0 });
+        if (negociee.ok) result.record.facts.push(negociee.fait);
+        else console.warn(`Négociation de quête non appliquée (${negociee.raison})`);
+      } catch (erreur) {
+        console.error("Négociation de quête impossible", erreur);
+      }
+    }
+
     let queteChangee = false;
     if (!reponseQuete && !aTerre && abandonDansLaPhrase(parsed.data.text)) {
       try {

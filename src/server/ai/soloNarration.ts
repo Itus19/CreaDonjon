@@ -33,7 +33,7 @@ import { shareNpcKnowledge, spreadRumour } from "@/src/server/services/npcKnowle
 import type { CheckTier } from "@/src/core/rules/checkDifficulty";
 import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
 import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
-import type { EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
+import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
 
 type TypedClient = SupabaseClient<Database>;
@@ -124,6 +124,8 @@ interface NarrationAttempt {
   /** V3.2-95 — l'étape que le récit dit accomplie, par son jeton (`E1`) ; `cocherEtapeDeQuete` vérifie. */
   questStep?: { token: string };
   questOffer?: { questBlockId: string };
+  /** V3.2-116 — une quête lue sur une annonce ; le moteur fixe la somme affichée. */
+  noticeQuest?: AnnonceProposee;
   invalidReason?: string;
   inputTokens: number;
   outputTokens: number;
@@ -194,6 +196,7 @@ async function attemptNarration(
       : undefined,
     questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
     questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
+    noticeQuest: parsed.data.notice_quest,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
   };
@@ -474,7 +477,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
 
   // V3.2-94 — une tâche confiée dans le récit : le moteur valide et pose la carte de l'offre.
   // Un tour déjà joué (« raconter autrement ») ne repropose rien. Best-effort.
-  if (params.npcCheckAllowed !== false && (chosen.newQuest || chosen.questOffer)) {
+  if (params.npcCheckAllowed !== false && (chosen.newQuest || chosen.questOffer || chosen.noticeQuest)) {
     try {
       const offert = await offrirQuete(supabase, {
         worldId: params.worldId,
@@ -483,7 +486,11 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         sessionEventId: event.id,
         callerId: params.userId,
         playerEntityId: params.playerEntityId,
-        offre: chosen.questOffer ? { kind: "existante", blockId: chosen.questOffer.questBlockId } : { kind: "nouvelle", quete: chosen.newQuest! },
+        offre: chosen.questOffer
+          ? { kind: "existante", blockId: chosen.questOffer.questBlockId }
+          : chosen.newQuest
+            ? { kind: "nouvelle", quete: chosen.newQuest }
+            : { kind: "annonce", quete: chosen.noticeQuest! },
       });
       if (!offert.ok) console.warn(`Quête proposée refusée par le moteur (${offert.raison})`);
     } catch (erreur) {
@@ -499,6 +506,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   if (params.npcCheckAllowed !== false && etape) {
     try {
       const cochee = await cocherEtapeDeQuete(supabase, {
+        worldId: params.worldId,
         campaignId: params.campaignId,
         sessionId: params.sessionId,
         callerId: params.userId,

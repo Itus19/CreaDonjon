@@ -91,6 +91,14 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
           stakes: z.enum(QUEST_STAKES),
         })
         .optional(),
+      /** V3.2-116 — une quête lue sur une annonce (guilde, mairie, panneau) : pas de donneur, le moteur fixe l'XP et la somme affichée. */
+      notice_quest: z
+        .object({
+          title: z.string().trim().min(1).max(80),
+          objectives: z.array(z.object({ text: z.string().trim().min(1).max(200), item: z.string().trim().min(1).max(80).optional() })).min(1).max(5),
+          stakes: z.enum(QUEST_STAKES),
+        })
+        .optional(),
       /** V3.2-94 — une quête écrite dans le wiki que son donneur, présent, confie. */
       quest_offer: z.object({ quest_id: z.string().min(1) }).optional(),
       /** V3.2-95 — le récit vient d'accomplir une étape d'une quête en cours ; le moteur vérifie (`verifierEtape`) avant de la cocher. */
@@ -312,6 +320,28 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
             },
           }
         : {}),
+      notice_quest: {
+        type: "object",
+        description:
+          "Optionnel, rare : le personnage lit une annonce affichee (guilde, mairie, panneau du village) qui offre un travail. Le moteur cree la quete, fixe l'XP et la somme promise. Jamais de somme dans ta narration : dis seulement qu'une recompense est promise.",
+        properties: {
+          title: { type: "string", description: "Titre court de l'annonce, en francais (ex: \"Loups au moulin\")" },
+          objectives: {
+            type: "array",
+            description: "Une a cinq etapes concretes, dans l'ordre",
+            items: {
+              type: "object",
+              properties: {
+                text: { type: "string", description: "L'etape" },
+                item: { type: "string", description: "Optionnel : l'objet a rapporter, en un ou deux mots" },
+              },
+              required: ["text"],
+            },
+          },
+          stakes: { type: "string", enum: [...QUEST_STAKES], description: "L'enjeu : modeste, serieux ou grand" },
+        },
+        required: ["title", "objectives", "stakes"],
+      },
       ...(questStepIds.length > 0
         ? {
             quest_step: {
