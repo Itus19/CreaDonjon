@@ -102,8 +102,11 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
       for (const ev of step.events) for (const e of ev.effects) if (e.kind === "state") states[e.person] = e.state;
     }
 
-    // 2. Une intrigue peut germer.
+    // 2. Une intrigue peut germer. Pas sur une semaine déjà passée au crible :
+    // une intrigue de la ville née à cette semaine ou après prouve que la
+    // germination y a déjà eu lieu (un tour annulé rend l'horloge, pas les intrigues).
     const ofCity = all.filter((i) => i.state.siteId === siteId);
+    if (ofCity.some((i) => i.state.startedWeek >= week)) continue;
     const active = ofCity.filter((i) => i.state.status === "active").length;
     const lastEnd = ofCity.reduce<number | null>((m, i) => (i.state.endedWeek === null ? m : Math.max(m ?? -Infinity, i.state.endedWeek)), null);
     if (!canGerminate(input.density, active, target, lastEnd === null ? null : week - lastEnd)) continue;

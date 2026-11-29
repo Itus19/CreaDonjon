@@ -110,6 +110,8 @@ import type { PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import PriceListBlockEditor from "./PriceListBlockEditor";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { RegimeBlockData } from "@/src/core/worldgen/regime";
+import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
+import IntrigueView from "./IntrigueView";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
@@ -168,6 +170,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   settlement: "Ville",
   regime: "Régime",
   generated_world: "Monde généré",
+  intrigue: "Intrigue",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */
@@ -343,6 +346,9 @@ export function BlockDataEditor({
         </p>
       );
     }
+    case "intrigue":
+      // V3.2-109 : le moteur fait avancer l'intrigue ; elle se lit, elle ne s'édite pas.
+      return <IntrigueView data={block.data as IntrigueBlockData} />;
     case "regime":
       return <RegimeBlockEditor data={block.data as RegimeBlockData} onChange={(d) => onChange(d)} />;
     case "rooms":
@@ -567,6 +573,8 @@ export function BarreAjoutBloc({
               type !== "generator" &&
               // G-7b : seul l'import d'une carte pose la carte d'un monde généré.
               type !== "generated_world" &&
+              // V3.2-109 : seul le moteur fait naître une intrigue.
+              type !== "intrigue" &&
               (!restrictAddableTypes || restrictAddableTypes.includes(type)) &&
               !(
                 (type === "personality" || type === "worldview") &&

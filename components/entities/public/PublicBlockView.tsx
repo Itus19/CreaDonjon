@@ -37,6 +37,8 @@ import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { RegimeBlockData } from "@/src/core/worldgen/regime";
 import SettlementView from "@/components/blocks/SettlementView";
 import RegimeView from "@/components/blocks/RegimeView";
+import IntrigueView from "@/components/blocks/IntrigueView";
+import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsView from "@/components/blocks/RoomsView";
 
@@ -663,6 +665,8 @@ export default function PublicBlockView({
       {block.blockType === "settlement" && <SettlementView data={block.data as unknown as SettlementBlockData} />}
       {/* V3.2-33 : réservé au MJ, la RLS ne l'envoie jamais à un joueur ni à un lien public. */}
       {block.blockType === "regime" && <RegimeView data={block.data as unknown as RegimeBlockData} />}
+      {/* V3.2-109 : réservée au MJ comme le régime. */}
+      {block.blockType === "intrigue" && <IntrigueView data={block.data as unknown as IntrigueBlockData} />}
       {block.blockType === "rooms" && <RoomsView data={block.data as unknown as RoomsBlockData} />}
       {/* V3.2-72 : les blocs de fiche d'un personnage, avec les noms résolus côté serveur. */}
       {block.blockType === "character" && <PublicCharacterBlock data={block.data} ruleRefs={block.ruleRefs} textRefs={block.textRefs} hrefBase={hrefBase} ruleHrefBase={ruleHrefBase} />}

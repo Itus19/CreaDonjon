@@ -40,6 +40,13 @@ describe("catchUpCity : la germination", () => {
     expect(actives.length).toBeLessThanOrEqual(1);
   });
 
+  it("rejoué après un tour annulé, ne fait pas naître une seconde fois les mêmes intrigues", () => {
+    const premier = catchUpCity(base({ toWeek: 130, density: "turbulent" }));
+    const nees = premier.changed.map((c) => c.state);
+    const rejoue = catchUpCity(base({ toWeek: 130, density: "turbulent", intrigues: nees }));
+    expect(rejoue.changed.filter((c) => c.index === null)).toEqual([]);
+  });
+
   it("ne refait rien pour une semaine déjà rattrapée", () => {
     const out = catchUpCity(base({ lastWeek: 101, toWeek: 101 }));
     expect(out.changed).toEqual([]);

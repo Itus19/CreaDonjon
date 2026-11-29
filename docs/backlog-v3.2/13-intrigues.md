@@ -66,7 +66,31 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Étape 1 faite (29 novembre) : le noyau.** `src/core/intrigues/progress.ts` : l'état d'une intrigue (`zIntrigueState`, futur contenu du bloc `intrigue`), `startIntrigue`, `advanceIntrigue` (pas bornés par le nombre d'étapes, même résultat d'un coup ou semaine par semaine), `thwartIntrigue`. Quatre états : en cours, aboutie, contrecarrée, éteinte (l'instigateur ou la cible a disparu par une autre cause, sans effet). Les effets et les indices sortent rapportés aux vraies personnes ; ceux d'un rôle facultatif vide tombent. 10 tests dans `progress.test.ts`.
 
-**Reste (étape 2, serveur)** : enregistrer le bloc `intrigue` (page réservée au MJ), appliquer les effets par les chemins existants (`applyDelta`, onglet « Changements », indices), écrire le dénouement dans la frise, brancher la germination sur le rattrapage hebdomadaire. Les effets sur le régime attendent V3.2-33.
+**Étape 2 faite (29 novembre) : le serveur.**
+- `src/core/intrigues/catchUp.ts` : le rattrapage d'une ville, semaine par semaine. Les intrigues avancent, puis une nouvelle germe sous la cible (densité × taille × régime).
+  - Il est borné à 26 semaines ; une première visite donne 8 semaines d'avance.
+  - Il est rejouable sans doublon après un tour annulé.
+  - L'état des personnes (mort, disparition…) se relit des intrigues (`personStatesOf`, règle 16).
+- `src/core/intrigues/pool.ts` : le vivier lu dans le wiki. Ce sont les PNJ `works_at` ou `located_in` d'un lieu de la ville, leur motif et leurs pôles, leurs relations, et le personnage joué.
+- Bloc `intrigue` au registre, toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`), hors palette, écarté des liens publics ; lecture seule (`IntrigueView`).
+- `src/server/services/intrigues.ts` (`faireVivreLesIntrigues`), appelé quand un tour solo franchit une semaine (`turnLoop.ts`) et à l'arrivée dans un lieu (`setScene`). Il écrit :
+  - la fiche de l'intrigue (entité `event`, masquée) ;
+  - le régime de la ville par `applyRegimeEffect`, le bloc naissant de `initialRegime` s'il manque ;
+  - les attitudes par le journal de psyché ;
+  - les relations, réservées au MJ ;
+  - le dénouement dans la frise du monde, réservé au MJ, quand le calendrier a une date de départ.
+- Semaine de jeu : `weekOfDay` (jour 1 = semaine 0). La semaine rattrapée par ville vit dans la scène (`intrigueWeeks`).
+- 15 tests (`catchUp.test.ts`, `pool.test.ts`).
+
+**Critères** : les trois tests sont écrits et passent (aboutissement à la date prévue, arrêt à la mort de l'instigateur, rattrapage borné). Le dénouement s'écrit dans la frise, réservé au MJ.
+
+**Reste (étape 3)** :
+- Poser les indices de chaque étape avec les indices déjà construits (V3.2-81 à 87). Aujourd'hui, ils se recalculent de l'état mais ne sont posés nulle part.
+- Le vivier : qui peut tenir un rôle (seulement les PNJ avec une page, ou aussi les habitants calculés). C'est une question posée à l'auteur le 29 novembre. Sans les calculés, une ville du solo a peu de PNJ avec relations et archétype, donc peu d'intrigues germent.
+- Une mort ou un changement durable n'est pas encore écrit sur la fiche du PNJ (onglet « Changements », ADR 0114).
+- Les réglages restent par défaut (ordinaire, remarquable) jusqu'à l'écran de V3.2-113.
+- L'archétype d'un PNJ du wiki n'est pas encore connu (V3.2-37).
+- Un tour annulé ne retire pas les écritures déjà faites, comme les notes du monde.
 
 ### ☑ V3.2-110 — La banque des gabarits de départ · `M` · sans modèle IA · Modèle conseillé : Opus
 
