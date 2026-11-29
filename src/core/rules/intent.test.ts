@@ -320,3 +320,26 @@ describe("les sorts (V3.2-96)", () => {
     expect(interpretIntent("si je lance Lumière, la salle s'éclaire ?", SPELL_CATALOG).kind).toBe("free");
   });
 });
+
+describe("V3.2-97 — un sort désigne tous les présents nommés", () => {
+  const AVEC_GOBELINS: IntentCatalog = {
+    ...SPELL_CATALOG,
+    targets: [
+      { id: "gob-1", label: "Gobelin 1", terms: ["gobelin 1", "gobelin", "gobelins"] },
+      { id: "gob-2", label: "Gobelin 2", terms: ["gobelin 2", "gobelin", "gobelins"] },
+      { id: "grelin", label: "Grelin", terms: ["grelin"] },
+    ],
+  };
+
+  it("« les gobelins » : les deux, dans l'ordre", () => {
+    const p = interpretIntent("je lance Trait de feu sur les gobelins", AVEC_GOBELINS);
+    expect(p.kind === "mechanical" && p.targets?.map((t) => t.id)).toEqual(["gob-1", "gob-2"]);
+    // La cible principale reste la première, comme pour une attaque.
+    expect(p.kind === "mechanical" && p.target?.id).toBe("gob-1");
+  });
+
+  it("deux présents nommés l'un après l'autre", () => {
+    const p = interpretIntent("je lance Trait de feu sur Grelin et le gobelin 2", AVEC_GOBELINS);
+    expect(p.kind === "mechanical" && p.targets?.map((t) => t.id)).toEqual(["grelin", "gob-2"]);
+  });
+});

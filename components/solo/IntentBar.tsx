@@ -9,7 +9,7 @@ import { GM_QUESTION_MARKERS_FR, TRADE_LODGING_TERMS_FR, formatCpFr } from "@/sr
 import { interpretTrade, tradeOffersFromPriceList, type TradeDirection, type TradeOfferEntry, type TradeReading } from "@/src/core/rules/tradeIntent";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { AdvantageState } from "@/src/core/rules/action";
-import { defaultSlotLevel, spellNeedsTarget } from "@/src/core/rules/spellCast";
+import { defaultSlotLevel, spellNeedsTarget, type SpellCost } from "@/src/core/rules/spellCast";
 import type { EncashedTurnResponse, IntentBarData, PendingRequest, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
 import DieIcon from "@/components/shared/DieIcon";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
@@ -92,6 +92,13 @@ const KIND_GROUPS: Record<MechanicalIntentKind, string> = {
   skill_check: "Tests de compétence",
   ability_check: "Tests de caractéristique",
   saving_throw: "Sauvegardes",
+};
+
+/** V3.2-97 : le temps d'incantation, dit seulement quand ce n'est pas l'action ordinaire. */
+const SPELL_COST_LABELS: Record<Exclude<SpellCost, "action">, string> = {
+  bonus: "action bonus",
+  reaction: "réaction",
+  long: "hors combat",
 };
 
 const ADVANTAGE_LABELS: Record<AdvantageState, string> = {
@@ -287,6 +294,11 @@ export default function IntentBar({
   const slotLevel = chosenSpell ? (overrideSlot !== null && chosenSpell.slots.some((s) => s.level === overrideSlot) ? overrideSlot : defaultSlotLevel(chosenSpell.slots, chosenSpell.level)) : 0;
   // Plus aucun emplacement : le serveur refuserait ; la barre le dit avant.
   const sortSansEmplacement = chosenSpell !== null && chosenSpell.level > 0 && chosenSpell.slots.length === 0;
+  // V3.2-97 : une zone touche aussi les autres présents que la phrase nomme (« les gobelins ») ; corriger la cible à la main n'en garde qu'une.
+  const autresDansLaZone =
+    chosenSpell?.area && overrideTargetId === null && proposal.kind === "mechanical"
+      ? (proposal.targets ?? []).map((t) => t.id).filter((id) => id !== chosenTargetId)
+      : [];
 
   /**
    * V3.1-36 — le bouton dé de la barre ouvre l'outil de dés (ADR 0035) sur la
@@ -365,7 +377,7 @@ export default function IntentBar({
         ? chosenAction.kind === "weapon_attack"
           ? { kind: "weapon_attack" as const, actionId: chosenAction.id, targetId: chosenTargetId, advantage, ...(chosenAction.lightExtra ? { extra: "light" as const } : {}) }
           : chosenAction.kind === "cast_spell"
-          ? { kind: "cast_spell" as const, actionId: chosenAction.id, targetId: chosenTargetId, advantage, slotLevel }
+          ? { kind: "cast_spell" as const, actionId: chosenAction.id, targetId: chosenTargetId, advantage, slotLevel, ...(autresDansLaZone.length > 0 ? { targetIds: [chosenTargetId, ...autresDansLaZone].filter((id): id is string => id !== null) } : {}) }
           : {
               kind: chosenAction.kind,
               actionId: chosenAction.id,
@@ -745,6 +757,11 @@ export default function IntentBar({
       {chosenSpell && optionsEmplacement.length === 1 && (
         <span className="shrink-0 text-xs text-ink-soft max-md:hidden">{optionsEmplacement[0].labelCourt}</span>
       )}
+      {chosenSpell && chosenSpell.cost !== "action" && (
+        <span className="shrink-0 text-xs text-ink-soft max-md:hidden" title="Ce que ce sort prend dans un round, d'après son temps d'incantation.">
+          {SPELL_COST_LABELS[chosenSpell.cost]}
+        </span>
+      )}
       {sortSansEmplacement && (
         <span className="shrink-0 text-xs text-danger" title="Plus aucun emplacement pour ce sort : un repos long les rend.">
           plus d&apos;emplacement
@@ -759,6 +776,11 @@ export default function IntentBar({
           options={optionsCible}
           onChange={(v) => setOverrideTargetId(v)}
         />
+      )}
+      {autresDansLaZone.length > 0 && (
+        <span className="shrink-0 text-xs text-ink-soft" title="La zone du sort touche aussi les autres présents nommés ; chacun fait sa sauvegarde.">
+          +{autresDansLaZone.length} dans la zone
+        </span>
       )}
       {corrected && <span className="shrink-0 text-xs text-ink-muted max-md:hidden">corrigé</span>}
       {tradeReading?.kind === "no_price_list" && campaignId !== null && (

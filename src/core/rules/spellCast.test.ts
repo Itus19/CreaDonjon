@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSpellCast, slotLevelsAvailable, spellGenre, spellNeedsTarget, defaultSlotLevel } from "./spellCast";
+import { castingCost, checkSpellCast, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellAreaFromRaw, spellGenre, spellNeedsTarget, defaultSlotLevel } from "./spellCast";
 import { clearedSpellSlots } from "./restEffects";
 
 /** Une formule « 1d10 » telle que le parser fermé la rend : seule sa présence compte ici. */
@@ -101,5 +101,70 @@ describe("checkSpellCast — un sort refusé l'est avant tout dé, avec sa raiso
   it("un emplacement libre, au niveau du sort ou au-dessus", () => {
     expect(checkSpellCast({ castable: true, spellLevel: 1, slotLevel: 1, available: dispo })).toEqual({ ok: true });
     expect(checkSpellCast({ castable: true, spellLevel: 1, slotLevel: 3, available: dispo })).toEqual({ ok: true });
+  });
+});
+
+describe("castingCost — ce qu'un sort prend en combat (V3.2-97)", () => {
+  it("l'action, l'action bonus ou la réaction que dit sa fiche, en anglais (SRD) comme en français", () => {
+    expect(castingCost("1 action")).toBe("action");
+    expect(castingCost("1 bonus action")).toBe("bonus");
+    expect(castingCost("1 action bonus")).toBe("bonus");
+    expect(castingCost("1 reaction, which you take when you are hit by an attack")).toBe("reaction");
+    expect(castingCost("1 réaction")).toBe("reaction");
+  });
+
+  it("une minute ou plus : trop long pour un round", () => {
+    expect(castingCost("1 minute")).toBe("long");
+    expect(castingCost("10 minutes")).toBe("long");
+    expect(castingCost("1 hour")).toBe("long");
+    expect(castingCost("1 heure")).toBe("long");
+  });
+
+  it("un temps illisible compte comme une action, jamais deviné plus court", () => {
+    expect(castingCost("")).toBe("action");
+  });
+});
+
+describe("spellAreaFromRaw — la zone d'un sort, lue dans ses données brutes du SRD", () => {
+  const brut = (value: string) => ({ columns: ["field", "value"], rows: [{ field: "range", value: "Self" }, { field: "area_of_effect", value }] });
+
+  it("un cône, une sphère : le type et la taille", () => {
+    expect(spellAreaFromRaw(brut('{"type":"cone","size":15}'))).toEqual({ type: "cone", size: 15 });
+    expect(spellAreaFromRaw(brut('{"type":"sphere","size":20}'))).toEqual({ type: "sphere", size: 20 });
+  });
+
+  it("pas de zone, ou une donnée illisible : aucune zone", () => {
+    expect(spellAreaFromRaw(undefined)).toBeNull();
+    expect(spellAreaFromRaw({ columns: [], rows: [{ field: "range", value: "Touch" }] })).toBeNull();
+    expect(spellAreaFromRaw(brut("pas du json"))).toBeNull();
+  });
+});
+
+describe("concentrationSaveDc — le DD du jet de Constitution quand on est touché (règles 2024)", () => {
+  it("10, ou la moitié des dégâts si c'est plus, au plus 30", () => {
+    expect(concentrationSaveDc(7)).toBe(10);
+    expect(concentrationSaveDc(22)).toBe(11);
+    expect(concentrationSaveDc(23)).toBe(11);
+    expect(concentrationSaveDc(100)).toBe(30);
+  });
+});
+
+describe("concentrationCheck — le jet de Constitution du personnage touché", () => {
+  /** Un dé truqué : rend les naturels dans l'ordre. */
+  const des = (...naturels: number[]) => ({ nextInt: () => (naturels.shift() ?? 1) - 1 });
+
+  it("d20 + modificateur contre le DD : réussi au DD, raté en dessous", () => {
+    expect(concentrationCheck({ damage: 7, mod: 2, rollState: "normal" }, des(8))).toEqual({ dc: 10, natural: 8, total: 10, kept: true });
+    expect(concentrationCheck({ damage: 30, mod: 2, rollState: "normal" }, des(12))).toEqual({ dc: 15, natural: 12, total: 14, kept: false });
+  });
+
+  it("avec l'avantage (Mage de guerre), le meilleur des deux dés ; avec le désavantage, le pire", () => {
+    expect(concentrationCheck({ damage: 4, mod: 0, rollState: "advantage" }, des(3, 15)).natural).toBe(15);
+    expect(concentrationCheck({ damage: 4, mod: 0, rollState: "disadvantage" }, des(3, 15)).natural).toBe(3);
+  });
+
+  it("ni le 20 ni le 1 ne décident seuls : c'est une sauvegarde (règles 2024)", () => {
+    expect(concentrationCheck({ damage: 60, mod: 0, rollState: "normal" }, des(20)).kept).toBe(false);
+    expect(concentrationCheck({ damage: 2, mod: 9, rollState: "normal" }, des(1)).kept).toBe(true);
   });
 });

@@ -71,6 +71,7 @@ const SpellcastingBlockEditor = dynamic(
 );
 const ResourcesBlockEditor = dynamic(() => import("./ResourcesBlockEditor"));
 const SettlementBlockEditor = dynamic(() => import("./SettlementBlockEditor"));
+const RegimeBlockEditor = dynamic(() => import("./RegimeBlockEditor"));
 const RevelerLieuxAlentour = dynamic(() => import("./RevelerLieuxAlentour"));
 const MusicBlockEditor = dynamic(() => import("./MusicBlockEditor"));
 const EquippableBlockEditor = dynamic(() => import("./EquippableBlockEditor"));
@@ -108,6 +109,7 @@ import type { EquippableBlockData } from "@/src/core/schemas/blocks/equippable";
 import type { PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import PriceListBlockEditor from "./PriceListBlockEditor";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import type { RegimeBlockData } from "@/src/core/worldgen/regime";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
@@ -164,6 +166,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   price_list: "Carte et tarifs",
   rooms: "Pièces",
   settlement: "Ville",
+  regime: "Régime",
   generated_world: "Monde généré",
 };
 
@@ -340,6 +343,8 @@ export function BlockDataEditor({
         </p>
       );
     }
+    case "regime":
+      return <RegimeBlockEditor data={block.data as RegimeBlockData} onChange={(d) => onChange(d)} />;
     case "rooms":
       return <RoomsBlockEditor data={block.data as RoomsBlockData} onChange={(d) => onChange(d)} />;
     case "equippable":

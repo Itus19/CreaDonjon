@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MOTIVES } from "../psyche/motives";
 import { PERSONALITY_POLE_KEYS } from "../psyche/keys";
 import { RELATION_TYPES } from "../relations/inverses";
+import { REGIME_AGGREGATES, type RegimeAggregate } from "../worldgen/regime";
 
 /**
  * V3.2-108 — Le gabarit d'une intrigue (specs/intrigues.md §4, ADR 0127).
@@ -24,17 +25,8 @@ const zKey = z
   .max(60)
   .regex(/^[a-z][a-z0-9_]*$/, "une clé en snake_case");
 
-/** Les sept agrégats du régime d'une ville (specs/vie-du-monde.md §6, V3.2-33). */
-export const REGIME_AGGREGATES = [
-  "stability",
-  "grip",
-  "legitimacy",
-  "cohesion",
-  "prosperity",
-  "crime",
-  "corruption",
-] as const;
-export type RegimeAggregate = (typeof REGIME_AGGREGATES)[number];
+/** Les sept agrégats du régime d'une ville (V3.2-33, `worldgen/regime.ts`). */
+export { REGIME_AGGREGATES, type RegimeAggregate };
 
 /** Les genres de rôle. Seul le genre compte pour la destinée (qui le personnage peut être). */
 export const ROLE_KINDS = ["instigator", "target", "accomplice", "victim", "witness", "ally"] as const;

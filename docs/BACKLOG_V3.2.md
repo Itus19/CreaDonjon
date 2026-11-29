@@ -92,7 +92,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-30 | ☑ | sans | Les gens attachés à un lieu | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-31 | ☑ | sans | La présence calculée dans le solo | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-32 | ☐ | avec | L'agenda : exceptions datées | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
-| V3.2-33 | ☐ | sans | Le régime d'une ville | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
+| V3.2-33 | ☑ | sans | Le régime d'une ville | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-34 | ☐ | sans | Les événements à l'heure autour du personnage | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-35 | ☐ | sans | Le rattrapage et les nouvelles qui voyagent | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-36 | ☐ | sans | Le questionnaire de psyché à la Ultima IV | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
@@ -155,7 +155,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-94 | ☑ | **avec** | Une quête proposée, acceptée, suivie | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-95 | ☑ | **avec** | La quête avance avec l'histoire | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-96 | ☑ | sans | Lancer un sort en solo | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
-| V3.2-97 | ☐ | sans | Les sorts en combat | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
+| V3.2-97 | ☑ | sans | Les sorts en combat | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-98 | ☐ | sans | Les chiffres de fin de partie : sorts, quêtes, repas, nuits | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-99 | ☑ | sans | Le titre « Bretteur » sans record de dégâts | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-100 | ☐ | **avec** | Le récit connaît l'état du personnage et le tempérament des présents | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) |

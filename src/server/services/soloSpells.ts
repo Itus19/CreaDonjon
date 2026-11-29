@@ -4,17 +4,19 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
-import { checkSpellCast, slotLevelsAvailable, spellGenre, spellNeedsTarget, type SpellCastRefusal } from "@/src/core/rules/spellCast";
+import { castingCost, checkSpellCast, slotLevelsAvailable, spellAreaFromRaw, spellGenre, spellNeedsTarget, type SpellCastRefusal } from "@/src/core/rules/spellCast";
 import { attackVerdict, damageAfterSave } from "@/src/core/rules/targeting";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
-import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zCustomTableBlockData, zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { spellExplicitTermsFr } from "@/src/i18n/fr";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
+import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -73,6 +75,7 @@ export async function loadSpellBook(
     if (!casting.success) continue;
     const effects = zEffectsBlockData.safeParse(blocks?.blocksByType.get("effects"));
     const level = casting.data.level;
+    const raw = zCustomTableBlockData.safeParse(blocks?.blocksByType.get("custom_table"));
     out.push({
       key,
       label: names.get(key) ?? blocks?.name ?? key,
@@ -86,6 +89,8 @@ export async function loadSpellBook(
         pact: spellcasting?.pactSlots ?? null,
         pactUsed: params.state?.pact_slots_used ?? 0,
       }),
+      cost: castingCost(casting.data.casting_time),
+      area: spellAreaFromRaw(raw.success ? raw.data : undefined),
     });
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
@@ -98,7 +103,7 @@ export function spellIntentActions(spells: readonly SpellOption[]): IntentAction
 }
 
 /** Les refus propres à un sort : ils ne sortent que du chemin `cast_spell`, jamais d'un encaissement. */
-export type SpellRefusal = SpellCastRefusal | "spell_needs_target" | "no_save_data";
+export type SpellRefusal = SpellCastRefusal | "spell_needs_target" | "no_save_data" | "spell_too_long_for_combat";
 export type SpellErrorReason = SpellRefusal | "not_a_spellcaster" | "not_found";
 
 export interface CastSoloSpellResult {
@@ -132,6 +137,63 @@ async function saveBonusOf(
     return { bonus: lu.bonus, hint: lu.hint };
   }
   return { bonus: 0, hint: `${params.target.label} n'a pas de fiche : sa sauvegarde compte un bonus de 0.` };
+}
+
+/** « A », « A et B », « A, B et C ». */
+function listeFr(noms: readonly string[]): string {
+  return noms.length <= 1 ? (noms[0] ?? "") : `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]}`;
+}
+
+/**
+ * V3.2-97 — un sort de concentration qui impose un état (Immobilisation de
+ * personne) pose, chez chaque cible qui a raté, un effet durable qui tient cet
+ * état : rompre la concentration (`setConcentration`) expire l'effet, et
+ * l'expiration retire l'état (`expireFeatureEffects`). Seulement pour une
+ * ligne de combat, où l'état vit ; hors combat, l'état reste au récit.
+ * Le personnage solo administre son monde (`ouvrirCombatSolo` l'exige) :
+ * l'écriture est directe, comme pour le MJ.
+ */
+async function holdByConcentration(
+  supabase: TypedClient,
+  params: { campaignId: string; casterEntityId: string; spell: SpellOption; conditions: readonly string[]; bearers: readonly string[]; round: number | null }
+): Promise<void> {
+  const running = (await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running");
+  if (!running) return;
+  const lignes = await listCombatParticipants(supabase, running.id);
+  for (const bearer of params.bearers) {
+    const ligne = bearer.startsWith("participant:")
+      ? lignes.find((p) => `participant:${p.id}` === bearer)
+      : lignes.find((p) => bearer.startsWith("entity:") && p.entity_id === bearer.slice("entity:".length));
+    if (!ligne) continue;
+    const effet: ActiveDurableEffect = {
+      instanceId: `cast:${params.spell.key}:participant:${ligne.id}`,
+      effectId: params.spell.key,
+      activationId: `cast:${params.spell.key}`,
+      label: params.spell.label,
+      bearer: `participant:${ligne.id}`,
+      source: params.casterEntityId,
+      conditions: [...params.conditions],
+      modifiers: [],
+      concentration: true,
+      endsOn: [],
+      remainingRounds: null,
+      untilTurnEnd: null,
+      untilRest: false,
+      tokenGrants: null,
+      tokenUsesLeft: 0,
+      startedRound: params.round,
+    };
+    const row = effectToRow(effet, params.spell.key);
+    await insertFeatureEffect(supabase, {
+      campaignId: params.campaignId,
+      bearer: { participantId: ligne.id },
+      label: row.label,
+      sourceKey: row.source_key,
+      modifiers: row.modifiers as unknown as Json,
+      duration: row.duration as unknown as Json,
+      payload: row.payload as unknown as Json,
+    });
+  }
 }
 
 /** Les refus de la fiche jouable, dits dans les mots d'un sort. */
@@ -168,6 +230,8 @@ export async function castSoloSpell(
     locale: Locale;
     choice: { actionId: string; slotLevel: number; advantage: AdvantageState };
     target: IntentTargetDetail | null;
+    /** V3.2-97 : tous les présents visés, `target` en tête ; seule une zone en touche plus d'un. */
+    targets?: readonly IntentTargetDetail[];
   }
 ): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
   const { ctx, choice } = params;
@@ -187,23 +251,31 @@ export async function castSoloSpell(
   const saveAbility = mechanics?.save ? abilityKey(mechanics.save.ability) : null;
   if (spell.genre === "save" && (!saveAbility || saveDc === undefined)) return { error: "no_save_data" };
   if (spell.genre === "attack" && !ctx.sheet.spellcasting) return { error: "not_a_spellcaster" };
+  // V3.2-97 : une minute d'incantation ne tient pas dans un round de six secondes.
+  const running = params.campaignId ? ((await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running") ?? null) : null;
+  if (spell.cost === "long" && running) return { error: "spell_too_long_for_combat" };
 
   const runtimeBefore = params.campaignId ? ((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state ?? null) : null;
 
   const facts: string[] = [];
   const effects: ResolvedEffect[] = [];
   const target = params.target;
-  const sur = target ? ` sur ${target.label}` : "";
+  // V3.2-97 : une zone touche tous les présents nommés ; un sort à une cible ne garde que le premier.
+  const cibles = target ? (spell.area ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)] : [target]) : [];
+  const sur = cibles.length > 0 ? ` sur ${listeFr(cibles.map((c) => c.label))}` : "";
 
   // ADR 0121 : un sort de dégâts sur un présent de la scène ouvre le combat, comme une arme ; la CA vient alors de sa fiche.
-  const hostile = spell.genre === "attack" || spell.genre === "damage" || (spell.genre === "save" && mechanics?.hasFormula === true);
+  // V3.2-97 : un état imposé (Immobilisation de personne) est aussi une agression, même sans dégâts.
+  const hostile =
+    spell.genre === "attack" || spell.genre === "damage" || (spell.genre === "save" && (mechanics?.hasFormula === true || (mechanics?.target?.immune_conditions_block?.length ?? 0) > 0));
+  const visePresent = cibles.find((c) => c.source === "scene" && c.id.startsWith("entity:"));
   const ouverture =
-    hostile && params.campaignId && target?.source === "scene" && target.id.startsWith("entity:")
+    hostile && params.campaignId && !running && visePresent
       ? await ouvrirCombatSolo(supabase, {
           campaignId: params.campaignId,
           worldId: params.worldId,
           actorEntityId: ctx.entityId,
-          targetEntityId: target.id.slice("entity:".length),
+          targetEntityId: visePresent.id.slice("entity:".length),
           callerId: params.callerId,
           locale: params.locale,
         })
@@ -213,7 +285,7 @@ export async function castSoloSpell(
 
   const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale };
   const detail: Record<string, unknown> = {
-    spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre },
+    spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre, cost: spell.cost, ...(spell.area ? { area: spell.area } : {}) },
     ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}),
   };
 
@@ -241,19 +313,39 @@ export async function castSoloSpell(
   } else if (spell.genre === "save" && target && saveAbility && saveDc !== undefined) {
     cast = await castSpell(supabase, { ...castBase, critical: false });
     if ("error" in cast) return { error: spellError(cast.error) };
-    const { bonus, hint } = await saveBonusOf(supabase, { target, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale });
-    const jet = resoudreJetPnj(bonus, saveDc, serverRng);
-    // ADR 0118 §5 : ni le dé ni le total de la cible — ils trahiraient sa fiche. Le DD et l'issue suffisent au récit.
-    facts.push(`${who} lance ${spell.label}${sur} : sauvegarde de ${ABILITY_LABELS[saveAbility]} DD ${saveDc} — ${jet.reussi ? "réussie" : "ratée"}.`);
-    if (hint) facts.push(hint);
-    detail.save = { ability: saveAbility, dc: saveDc, passed: jet.reussi };
-    if (cast.damage) {
-      const amount = damageAfterSave(cast.damage.total, jet.reussi, mechanics?.save?.effectOnSuccess);
-      facts.push(amount > 0 ? `Dégâts sur ${target.label} : ${amount}.` : `${target.label} ne subit aucun dégât.`);
-      if (amount > 0) detail.damage = { expression: cast.damage.expression, total: amount, trace: cast.damage.trace };
+    const conditions = mechanics?.target?.immune_conditions_block ?? [];
+    const zone = cibles.length > 1;
+    // Les dégâts se lancent une fois ; chaque cible fait sa propre sauvegarde (règles 2024).
+    facts.push(`${who} lance ${spell.label}${sur} : sauvegarde de ${ABILITY_LABELS[saveAbility]} DD ${saveDc}.`);
+    const issues: { id: string; label: string; passed: boolean; damage: number }[] = [];
+    for (const cible of cibles) {
+      const { bonus, hint } = await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale });
+      const jet = resoudreJetPnj(bonus, saveDc, serverRng);
+      const amount = cast.damage ? damageAfterSave(cast.damage.total, jet.reussi, mechanics?.save?.effectOnSuccess) : 0;
+      // ADR 0118 §5 : ni le dé ni le total de la cible — ils trahiraient sa fiche. Le DD et l'issue suffisent au récit.
+      facts.push(
+        `${cible.label} : sauvegarde ${jet.reussi ? "réussie" : "ratée"}` +
+          (cast.damage ? (amount > 0 ? `, ${amount} dégâts.` : `, aucun dégât.`) : ".")
+      );
+      if (hint) facts.push(hint);
+      issues.push({ id: cible.id, label: cible.label, passed: jet.reussi, damage: amount });
+      // Une seule cible : ses dégâts passent par `detail.damage`, comme une arme ; une zone en pose un par cible.
+      if (zone && amount > 0) effects.push({ action: "deal_damage", who: cible.id, amount });
+      if (!jet.reussi) for (const key of conditions) effects.push({ action: "apply_condition", who: cible.id, key });
     }
-    if (!jet.reussi) {
-      for (const key of mechanics?.target?.immune_conditions_block ?? []) effects.push({ action: "apply_condition", who: target.id, key });
+    const [seule] = issues;
+    if (!zone && seule) {
+      detail.save = { ability: saveAbility, dc: saveDc, passed: seule.passed };
+      if (cast.damage && seule.damage > 0) detail.damage = { expression: cast.damage.expression, total: seule.damage, trace: cast.damage.trace };
+    } else {
+      detail.save = { ability: saveAbility, dc: saveDc };
+      detail.targets = issues;
+      if (cast.damage) detail.damage_rolled = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace };
+    }
+    // V3.2-97 : un état tenu par la concentration part avec elle (ADR 0060 §3) ; `castSpell` vient de poser la nouvelle.
+    const tenus = issues.filter((i) => !i.passed).map((i) => i.id);
+    if (spell.concentration && conditions.length > 0 && tenus.length > 0 && params.campaignId) {
+      await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions, bearers: tenus, round: running?.round ?? null });
     }
   } else if (spell.genre === "heal") {
     cast = await castSpell(supabase, { ...castBase, critical: false });

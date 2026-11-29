@@ -84,6 +84,8 @@ const bodySchema = z.object({
       targetId: targetField,
       advantage: advantageField,
       slotLevel: z.number().int().min(0).max(9),
+      // V3.2-97 : les autres présents d'une zone ; le serveur ne garde que ceux qu'il connaît, et seulement pour un sort à zone.
+      targetIds: z.array(z.string().min(1).max(64)).max(12).optional(),
     }),
     // V3.2-10 : un échange ne porte que l'identifiant de l'offre ou de l'objet — jamais un prix, relu par le serveur.
     z.object({
@@ -148,6 +150,7 @@ const REASON_STATUS = {
   no_slot_available: 409,
   spell_needs_target: 400,
   no_save_data: 400,
+  spell_too_long_for_combat: 400,
 } as const;
 const REASON_MESSAGE = {
   not_found: "Fiche de personnage introuvable ou sans ruleset résolvable.",
@@ -167,6 +170,7 @@ const REASON_MESSAGE = {
   no_slot_available: "Plus aucun emplacement de ce niveau : un repos long les rend.",
   spell_needs_target: "Sur qui ? Choisis la cible du sort parmi les présents.",
   no_save_data: "Ce sort ne dit pas quelle sauvegarde il demande : il ne se joue pas encore.",
+  spell_too_long_for_combat: "Ce sort demande une minute ou plus d'incantation : il ne se lance pas pendant un combat.",
 } as const;
 
 export async function POST(request: NextRequest) {

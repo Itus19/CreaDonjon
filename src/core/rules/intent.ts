@@ -118,6 +118,12 @@ export interface MechanicalIntent {
    * « ce n'est pas ce que je voulais faire ».
    */
   matched: { verb: string | null; action: string | null; target: string | null };
+  /**
+   * V3.2-97 — pour un sort seulement : TOUS les présents nommés dans la
+   * phrase, dans l'ordre du texte (« les gobelins » en désigne plusieurs).
+   * Une zone touche ceux-là ; un sort à une cible ne garde que `target`.
+   */
+  targets?: IntentTarget[];
 }
 
 export type IntentProposal = FreeIntent | MechanicalIntent;
@@ -152,6 +158,23 @@ export function firstMatch<T extends { id: string; terms: string[] }>(
     }
   }
   return null;
+}
+
+/** V3.2-97 — chaque présent nommé, une fois, dans l'ordre du texte ; un terme partagé (« les gobelins ») les désigne tous. */
+function allTargetsNamed(text: string, targets: readonly IntentTarget[]): IntentTarget[] {
+  const byId = new Map(targets.map((t) => [t.id, t]));
+  const seen = new Set<string>();
+  const out: IntentTarget[] = [];
+  for (const reference of detectEntityReferences(text, linkable(targets))) {
+    for (const candidate of reference.candidates) {
+      const t = byId.get(candidate.entityId);
+      if (t && !seen.has(t.id)) {
+        seen.add(t.id);
+        out.push(t);
+      }
+    }
+  }
+  return out;
 }
 
 /** Les verbes n'ont pas d'identifiant propre : leur rang dans le lexique en tient lieu. */
@@ -252,6 +275,7 @@ export function interpretIntent(rawText: string, catalog: IntentCatalog): Intent
       action: spell.action,
       target: target?.target ?? null,
       matched: { verb: spell.verb, action: spell.actionText, target: target?.matchedText ?? null },
+      targets: allTargetsNamed(text, catalog.targets),
     };
   }
   // Au-delà, un sort ne se lit plus : `readSpell` a déjà dit non (hypothèse, nom au milieu d'une phrase).
