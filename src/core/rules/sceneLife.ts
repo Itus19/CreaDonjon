@@ -4,6 +4,7 @@ import { zSettlementBlockData, type SettlementBlockData } from "../schemas/block
 import { archetypeParCle } from "../worldgen/archetypes";
 import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type WikiWorker } from "../worldgen/occupants";
 import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldgen/placePresence";
+import { enHeures, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
 
 /**
  * V3.2-31 — La vie du lieu dans la scène (`specs/vie-du-monde.md` §5, §9).
@@ -29,6 +30,8 @@ import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldg
  */
 
 export const NEWS_KEPT = 20;
+/** Les lignes d'agenda gardées dans la scène : les plus proches d'abord. */
+export const AGENDA_KEPT = 60;
 
 export interface SceneNews {
   /** Identifiant dans la scène : une entité, ou `calc-<graine>`. */
@@ -45,6 +48,12 @@ export interface SceneLife {
   placeType: OccupantPlaceType;
   settlement: SettlementBlockData;
   workers: WikiWorker[];
+  /**
+   * V3.2-32 : l'agenda de la partie qui touche ce lieu ou ses gens (rendez-vous,
+   * états), lu au changement de lieu et complété quand le moteur inscrit un
+   * rendez-vous : la présence se recalcule toujours sans requête.
+   */
+  agenda: LigneAgenda[];
   /** Les personnes que le moteur a fait entrer, avec la pièce qu'il leur a donnée. */
   computed: { id: string; room: string | null }[];
   news: SceneNews[];
@@ -55,6 +64,7 @@ export const zSceneLife = z.object({
   placeType: z.enum(OCCUPANT_PLACE_TYPES),
   settlement: zSettlementBlockData,
   workers: z.array(z.object({ entityId: z.string().min(1), archetype: z.string().min(1).optional(), seed: z.number().int().min(0).max(0xffffffff).optional() })).max(40),
+  agenda: z.array(zLigneAgenda).max(AGENDA_KEPT).default([]),
   computed: z.array(z.object({ id: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(80),
   news: z
     .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(160).nullable(), change: z.enum(["arrive", "leave"]), told: z.boolean() }))
@@ -85,13 +95,47 @@ interface Calcule {
 
 function calculer(scene: SceneState, life: SceneLife): Calcule[] {
   const moment = { day: scene.time.day, hour: scene.time.hour };
-  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers).map((o) => ({
+  const agenda = life.agenda ?? [];
+  const attaches: Calcule[] = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, agenda).map((o) => ({
     id: occupantId(o),
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
     name: occupantLabel(o),
     trait: archetypeParCle(o.archetype)?.label ?? o.archetype,
   }));
+  // V3.2-32 : un PNJ du wiki qui a rendez-vous ici, sans y être attaché, vient pour la durée du rendez-vous.
+  const maintenant = enHeures(moment);
+  const deja = new Set(attaches.map((c) => c.entityId ?? c.id));
+  const visiteurs: Calcule[] = [];
+  for (const l of agenda) {
+    if (l.kind !== "agenda" || l.placeId !== life.locationId || !("entityId" in l.who)) continue;
+    if (l.startsAt > maintenant || (l.endsAt !== null && maintenant >= l.endsAt) || deja.has(l.who.entityId)) continue;
+    // Un état (prison, fuite) l'emporte sur le rendez-vous, comme dans `position()`.
+    const empeche = agenda.some((e) => e.kind !== "agenda" && "entityId" in e.who && e.who.entityId === (l.who as { entityId: string }).entityId && e.startsAt <= maintenant && (e.endsAt === null || maintenant < e.endsAt));
+    if (empeche) continue;
+    deja.add(l.who.entityId);
+    visiteurs.push({ id: l.who.entityId, entityId: l.who.entityId, room: null, name: "", trait: "" });
+  }
+  return [...attaches, ...visiteurs];
+}
+
+/** Garde les lignes encore valables, les plus proches d'abord, dans la limite de la scène. */
+export function agendaUtile(lignes: readonly LigneAgenda[], maintenant: { day: number; hour: number }): LigneAgenda[] {
+  return lignes
+    .filter((l) => !estPassee(l, maintenant))
+    .sort((a, b) => a.startsAt - b.startsAt)
+    .slice(0, AGENDA_KEPT);
+}
+
+/**
+ * V3.2-32 — Le moteur vient d'inscrire une ligne d'agenda : la scène la garde
+ * et recalcule la présence (sans nouvelle : le changement se verra quand
+ * l'heure viendra).
+ */
+export function inscrireDansLaVie(scene: SceneState, ligne: LigneAgenda): SceneState {
+  const life = scene.life;
+  if (!life) return scene;
+  return { ...scene, life: { ...life, agenda: agendaUtile([...(life.agenda ?? []), ligne], scene.time) } };
 }
 
 /**
@@ -100,11 +144,14 @@ function calculer(scene: SceneState, life: SceneLife): Calcule[] {
  * là, pas les voir entrer. Sans type de lieu connu, retire la vie : la
  * présence reste celle posée à la main, comme avant ce ticket.
  */
-export function poserLaVie(scene: SceneState, entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[] } | null): SceneState {
+export function poserLaVie(
+  scene: SceneState,
+  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[] } | null
+): SceneState {
   const sansVie = { ...scene };
   delete sansVie.life;
   if (!entrees) return sansVie;
-  const life: SceneLife = { locationId: scene.locationId, ...entrees, computed: [], news: [] };
+  const life: SceneLife = { locationId: scene.locationId, ...entrees, agenda: agendaUtile(entrees.agenda ?? [], scene.time), computed: [], news: [] };
   return appliquer({ ...sansVie, life }, life, { nouvelles: false });
 }
 

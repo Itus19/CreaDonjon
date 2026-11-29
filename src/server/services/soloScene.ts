@@ -18,6 +18,7 @@ import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { esquissesIci, oublierLesPieces, pieceCourante, presentsIci, ramenerIci } from "@/src/core/rules/scenePresence";
 import { poserLaVie } from "@/src/core/rules/sceneLife";
 import { lireLaVieDuLieu } from "@/src/server/services/sceneLife";
+import { enHeures } from "@/src/core/worldgen/agenda";
 import { faireVivreLesIntrigues } from "@/src/server/services/intrigues";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { SceneView } from "@/lib/solo/types";
@@ -203,7 +204,7 @@ export async function setScene(
   const edges = await listPartOfRelationsForWorld(supabase, params.worldId);
   if (locationChanged || !scene.life) {
     const gameSeed = await readGameSeed(supabase, params.campaignId);
-    scene = poserLaVie(scene, await lireLaVieDuLieu(supabase, { worldId: params.worldId, locationId: params.locationId, edges, gameSeed }));
+    scene = poserLaVie(scene, await lireLaVieDuLieu(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: params.locationId, edges, gameSeed, now: enHeures(scene.time) }));
   }
   // V3.2-109 — en arrivant dans une ville, ses intrigues rattrapent les semaines passées loin d'elle.
   if (locationChanged) {

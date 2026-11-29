@@ -1,4 +1,6 @@
 import "server-only";
+import type { RendezVousPropose } from "@/src/core/worldgen/agenda";
+import { inscrireRendezVous } from "@/src/server/services/lifeAgenda";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
@@ -127,6 +129,8 @@ interface NarrationAttempt {
   questStep?: { token: string };
   /** V3.2-112 — l'intrigue touchée que le récit montre servie, par son repère (`I1`) ; le moteur la fait avancer plus tôt. */
   intrigueHelp?: { token: string };
+  /** V3.2-32 — un rendez-vous annoncé par un présent ; le moteur le juge avant de l'inscrire. */
+  schedule?: RendezVousPropose;
   questOffer?: { questBlockId: string };
   /** V3.2-116 — une quête lue sur une annonce ; le moteur fixe la somme affichée. */
   noticeQuest?: AnnonceProposee;
@@ -201,6 +205,7 @@ async function attemptNarration(
     questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
     questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
     intrigueHelp: parsed.data.intrigue_help ? { token: parsed.data.intrigue_help.intrigue_id } : undefined,
+    schedule: parsed.data.schedule,
     // V3.2-112 — une quête libre reste modeste : les enjeux sérieux et grands naissent des intrigues.
     noticeQuest: parsed.data.notice_quest ? { ...parsed.data.notice_quest, stakes: ENJEU_DUNE_QUETE_LIBRE } : undefined,
     inputTokens: result.inputTokens,
@@ -282,7 +287,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(parseTableSettings(rawSettings).recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, moveTargetIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token) };
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds };
   const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
   if (!first.ok) return first;
 
@@ -320,7 +325,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         hints: params.hints,
         playerHpMax: params.playerHpMax ?? null,
       });
-      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token) });
+      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token), schedulePlaceIds: retry.schedulePlaceIds });
       if (second.ok) {
         chosen = second;
         chosenNpcs = retry.npcs;
@@ -568,6 +573,27 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Étape de quête impossible à cocher", erreur);
+    }
+  }
+
+  // V3.2-32 — un rendez-vous annoncé par un présent : le moteur le juge, l'inscrit ou consigne le refus.
+  // AVANT l'horloge, pour que la présence recalculée à l'heure suivante en tienne compte.
+  // Un tour déjà joué (« raconter autrement ») ne réinscrit rien. Best-effort.
+  if (chosen.schedule && params.npcCheckAllowed !== false) {
+    try {
+      const inscrit = await inscrireRendezVous(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionEventId: event.id,
+        callerId: params.userId,
+        propose: chosen.schedule,
+        personnes: chosenNpcs.map((n) => n.id),
+        lieux: firstContext.schedulePlaceIds,
+      });
+      if (!inscrit.ok) console.warn(`Rendez-vous refusé par le moteur (${inscrit.raison})`);
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Rendez-vous impossible à inscrire", erreur);
     }
   }
 
