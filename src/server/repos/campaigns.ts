@@ -380,3 +380,9 @@ export async function isCampaignGm(supabase: TypedClient, params: { campaignId: 
   if (error) throw new Error(error.message);
   return data?.role === "gm";
 }
+
+/** ADR 0130 — la relève : le défunt n'est plus le personnage de la personne qui joue. Écriture réservée à qui mène la partie (RLS `campaign_characters_write`). */
+export async function releaseClaimedCharacter(supabase: TypedClient, params: { campaignId: string; userId: string; entityId: string }): Promise<void> {
+  const { error } = await supabase.from("campaign_characters").delete().eq("campaign_id", params.campaignId).eq("user_id", params.userId).eq("entity_id", params.entityId);
+  if (error) throw new Error(error.message);
+}

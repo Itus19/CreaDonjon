@@ -97,3 +97,10 @@ export async function deleteDiscoveriesBySourceEvents(supabase: TypedClient, par
   if (error) throw new Error(error.message);
   return (data ?? []).length;
 }
+
+/** ADR 0130 — la relève : un nouveau personnage ne sait rien de ce que le défunt avait découvert. Rend le nombre de lignes retirées. */
+export async function deleteDiscoveriesForUser(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<number> {
+  const { data, error } = await supabase.from("entity_discoveries").delete().eq("campaign_id", params.campaignId).eq("user_id", params.userId).select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}

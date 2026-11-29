@@ -266,3 +266,9 @@ export async function insertSessionEvent(
   if (detailsError) throw new Error(detailsError.message);
   return mergeGmDetails({ ...data, session_event_gm_details: { payload: params.gmDetails } });
 }
+
+/** ADR 0130 — ferme une session : la suivante s'ouvrira d'elle-même (`getOrOpenSessionForCampaign`), avec un fil neuf. */
+export async function endSession(supabase: TypedClient, sessionId: string): Promise<void> {
+  const { error } = await supabase.from("sessions").update({ ended_at: new Date().toISOString() }).eq("id", sessionId);
+  if (error) throw new Error(error.message);
+}

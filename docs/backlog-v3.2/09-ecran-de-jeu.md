@@ -222,7 +222,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Reste.** S'évader, être jugé ou libéré : la captivité n'a pas encore de suite. Un voleur qui prend les bijoux ou l'armure. Ce que le personnage sait de qui l'a volé (pour le retrouver).
 
-### ☐ V3.2-78 — Fin de partie, et continuer dans le même monde · `M` · **avec modèle IA** (l'épilogue) · Modèle conseillé : Opus — **étape 1 codée le 28 novembre (ADR 0124)**
+### ☐ V3.2-78 — Fin de partie, et continuer dans le même monde · `M` · **avec modèle IA** (l'épilogue) · Modèle conseillé : Opus — **étape 1 codée le 28 novembre (ADR 0124) ; étape 2 en cours (ADR 0130)**
 
 - Retour de l'auteur (28 novembre) : « un écran de game over, de fin de jeu », « garder le monde dans lequel ils ont évolué, puis jouer un autre personnage, un descendant, par exemple s'ils avaient un enfant ».
 - Aujourd'hui, à la mort (ADR 0123), la barre du tour se ferme sur une phrase et c'est tout.
@@ -238,6 +238,11 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 8. **Recommencer à neuf** : un monde neuf, quand chaque partie aura le sien (projet à part).
 
 **Étape 1, fait.** `chroniqueDuJournal` (`src/core/rules/chronique.ts`, testée) lit la vie du personnage dans le journal : jours, lieux, personnes, combats, moments marquants, sans ce qu'une annulation a défait. `lireFinDePartie` et `obtenirEpilogue` (`src/server/services/soloFin.ts`) ; routes `GET /api/campaigns/[id]/solo/fin` et `POST …/fin/epilogue` (l'épilogue est écrit une fois par l'IA, `soloEpilogue.ts`, puis gardé au journal). `EcranDeFin.tsx` recouvre la partie quand le personnage est mort, avec les chiffres de l'accueil (histogramme, titres) limités à ce personnage, les pièces, les combats gagnés et les découvertes. « Revenir avant le coup fatal » annule le dernier tour. Vérifié sur une copie locale, avec un faux fournisseur d'IA.
+
+**Étape 2, la relève (ADR 0130).** L'héritage, choisi par l'auteur le 29 novembre : l'héritier ou l'héritière reçoit tout ce qui reste au défunt (bourse, objets, dettes), et les sentiments des PNJ envers le défunt passent à moitié.
+- [x] *2a, fait le 29 novembre* — « Nouveau personnage, même monde ». `passerLaMain` (`soloReleve.ts`, testé) : combat clos, « A trouvé la mort le jour N, à tel lieu. » sur la page du défunt, scène gardée (lieu, heure) mais vidée et marquée `releve`, session fermée (fil neuf), découvertes oubliées, défunt lâché. Route `POST /api/campaigns/[id]/solo/releve`. L'ouverture repart de la scène marquée : arrivée le lendemain à l'heure de l'accroche. Bouton actif à l'écran de fin, confirmé en place.
+- [ ] *2b* — Reprendre un compagnon (PNJ allié présent, fiche allégée devenue complète, sans oubli ni ouverture).
+- [ ] *2c* — L'héritier ou l'héritière (parent de la généalogie ou créé ; biens, dettes, sentiments à moitié).
 
 **Dépend de.** La copie du monde par partie (projet à part) pour 4 à 7 sans toucher au monde d'une autre partie ; la généalogie (`src/core/genealogy`) pour l'héritier ; la création de personnage solo pour 4 à 6.
 

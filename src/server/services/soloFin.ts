@@ -56,7 +56,7 @@ export type FinDePartie =
 type Refus = { refus: "introuvable" | "interdit" };
 
 /** Le personnage de la personne qui appelle, résolu ici, jamais d'un identifiant envoyé par le client. */
-async function personnageDuJoueur(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; worldId: string; mortDefinitive: boolean } | Refus> {
+export async function personnageDuJoueur(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; worldId: string; mortDefinitive: boolean } | Refus> {
   const campagne = await getCampaignById(supabase, params.campaignId);
   if (!campagne || campagne.mode !== "solo") return { refus: "introuvable" };
   const entityId = await getClaimedCharacterEntityId(supabase, params);

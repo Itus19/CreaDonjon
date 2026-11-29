@@ -29,7 +29,8 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
   const [fin, setFin] = useState<Mort | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [epilogue, setEpilogue] = useState<{ etat: "attente" | "ok" | "absent"; texte: string }>({ etat: "attente", texte: "" });
-  const [confirmer, setConfirmer] = useState(false);
+  // La suite qu'on confirme en place : revenir avant le coup fatal, ou laisser la main (ADR 0130).
+  const [confirmer, setConfirmer] = useState<"revenir" | "nouveau" | null>(null);
   const [occupe, setOccupe] = useState(false);
   const titreRef = useRef<HTMLHeadingElement>(null);
   const dansLeNavigateur = useSyncExternalStore(
@@ -92,8 +93,30 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
       setErreur(t("erreurRevenir"));
     } finally {
       setOccupe(false);
-      setConfirmer(false);
+      setConfirmer(null);
     }
+  }
+
+  /** ADR 0130 — le défunt repose ; un nouveau personnage reprend dans le même monde, par la création puis l'ouverture. */
+  async function laisserLaMain() {
+    setOccupe(true);
+    setErreur(null);
+    try {
+      const res = await fetch(`/api/campaigns/${campaignId}/solo/releve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "nouveau" }) });
+      const corps = (await res.json().catch(() => null)) as { suite?: string; error?: string } | null;
+      if (!res.ok || !corps?.suite) {
+        setErreur(corps?.error ?? t("erreurNouveau"));
+        setOccupe(false);
+        return;
+      }
+      // On reste « occupé » : la page change, rien ne doit plus se cliquer ici.
+      router.push(corps.suite);
+    } catch (e) {
+      console.error("Relève en échec", e);
+      setErreur(t("erreurNouveau"));
+      setOccupe(false);
+    }
+    setConfirmer(null);
   }
 
   // Rendu dans `body` : l'écran couvre tout, rail compris (qui vit dans son propre empilement). Au-dessus du rail
@@ -198,11 +221,16 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
             </h2>
             {confirmer ? (
               <div className="flex min-h-[68px] flex-wrap items-center gap-3 rounded-lg border border-accent bg-panel px-4 py-3">
-                <span className="text-[15px]">{t("revenirQuestion")}</span>
-                <button type="button" disabled={occupe} onClick={() => void revenir()} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-ink shadow-md transition-colors hover:bg-accent-hover disabled:opacity-50">
-                  {t("revenirConfirmer")}
+                <span className="text-[15px]">{confirmer === "revenir" ? t("revenirQuestion") : t("nouveauQuestion")}</span>
+                <button
+                  type="button"
+                  disabled={occupe}
+                  onClick={() => void (confirmer === "revenir" ? revenir() : laisserLaMain())}
+                  className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-ink shadow-md transition-colors hover:bg-accent-hover disabled:opacity-50"
+                >
+                  {confirmer === "revenir" ? t("revenirConfirmer") : t("nouveauConfirmer")}
                 </button>
-                <button type="button" disabled={occupe} onClick={() => setConfirmer(false)} className="min-h-11 rounded-full border border-edge bg-panel-raised px-5 text-sm shadow-md hover:border-ink-muted disabled:opacity-50">
+                <button type="button" disabled={occupe} onClick={() => setConfirmer(null)} className="min-h-11 rounded-full border border-edge bg-panel-raised px-5 text-sm shadow-md hover:border-ink-muted disabled:opacity-50">
                   {t("garder")}
                 </button>
               </div>
@@ -210,11 +238,11 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
               <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
                 {/* V3.2-91 : la mort définitive éteint le retour ; le serveur le refuse de toute façon. */}
                 {fin.revenirPermis ? (
-                  <Suite icone="revenir" nom={t("revenir")} detail={t("revenirDetail")} principale onClick={() => setConfirmer(true)} />
+                  <Suite icone="revenir" nom={t("revenir")} detail={t("revenirDetail")} principale onClick={() => setConfirmer("revenir")} />
                 ) : (
                   <Suite icone="revenir" nom={t("revenir")} detail={t("revenirInterditDetail")} bientot={t("revenirInterdit")} />
                 )}
-                <Suite icone="nouveau" nom={t("nouveau")} detail={t("nouveauDetail")} bientot={t("bientot")} />
+                <Suite icone="nouveau" nom={t("nouveau")} detail={t("nouveauDetail")} onClick={() => setConfirmer("nouveau")} />
                 <Suite icone="heritier" nom={t("heritier")} detail={t("heritierDetail")} bientot={t("bientot")} />
                 <Suite icone="compagnon" nom={t("compagnon")} detail={t("compagnonDetail")} bientot={t("bientot")} />
                 <Suite icone="annees" nom={t("annees")} detail={t("anneesDetail")} bientot={t("plusTard")} />
