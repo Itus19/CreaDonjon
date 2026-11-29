@@ -6,6 +6,7 @@ import type { CalendarConfig, GameDate } from "../calendar/types";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
+import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 
 /**
  * V3-A4 — L'etat de scene (specs/moteur-de-jeu.md §6).
@@ -141,6 +142,13 @@ export interface SceneState {
    */
   intrigueWeeks?: Record<string, number>;
   /**
+   * V3.2-114 — le fil rouge des destinées héroïque et élu·e, tiré une fois de
+   * la chronique (`redThread.ts`) et gardé tel quel : une frise retouchée
+   * ensuite ne le change pas. Secret du MJ, jamais envoyé au client. Un tour
+   * annulé l'enlève s'il venait d'être tiré ; le prochain passage retire le même.
+   */
+  redThread?: StoredRedThread;
+  /**
    * V3.2-31 — la vie du lieu (`sceneLife.ts`) : de quoi recalculer qui s'y
    * trouve à chaque heure, ceux que le moteur a fait entrer, et les
    * nouvelles à raconter. Facultative et sans changer `__v`.
@@ -241,6 +249,7 @@ export const zSceneState = z.object({
     .optional(),
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
+  redThread: zStoredRedThread.optional(),
   life: zSceneLife.optional(),
   combatMinds: z
     .object({

@@ -34,6 +34,8 @@ export interface UndoableTurn {
   othersInventoryBefore?: { entity_id: string; inventory: unknown }[];
   /** V3.2-94 : les blocs `quest` que le tour a changés (offre acceptée, étape cochée), tels qu'avant le tour. Absent : aucun. */
   questsBefore?: { block_id: string; data: unknown }[];
+  /** V3.2-112 : les blocs `intrigue` que le tour a changés (quête née d'un indice ou d'une demande d'aide, intrigue aidée ou déjouée), tels qu'avant le tour. Absent : aucun. */
+  intriguesBefore?: { block_id: string; data: unknown }[];
   /** V3.2-119 : les lignes de combat que le tour a changées (dégâts, états), telles qu'avant le tour. Absent : aucune. */
   participantsBefore?: { combatId: string; participantId: string; before: Record<string, unknown> }[];
 }
@@ -75,7 +77,8 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
   const tour = vivants.slice(debut);
   const premier = tour[0]!;
   const autres = autresSacsAvant(tour);
-  const quetes = quetesAvant(tour);
+  const quetes = relevesAvant(tour, "quest_before");
+  const intrigues = relevesAvant(tour, "intrigue_before");
   const lignes = lignesAvant(tour);
   return {
     startId: premier.id,
@@ -84,6 +87,7 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
     before: avantDe(premier),
     ...(autres.length > 0 ? { othersInventoryBefore: autres } : {}),
     ...(quetes.length > 0 ? { questsBefore: quetes } : {}),
+    ...(intrigues.length > 0 ? { intriguesBefore: intrigues } : {}),
     ...(lignes.length > 0 ? { participantsBefore: lignes } : {}),
   };
 }
@@ -105,11 +109,14 @@ function lignesAvant(tour: readonly JournalEvent[]): { combatId: string; partici
   return [...vus.values()];
 }
 
-/** V3.2-94 — les relevés `quest_before` du tour ; pour un bloc relevé deux fois (acceptée puis une étape cochée), le premier. */
-function quetesAvant(tour: readonly JournalEvent[]): { block_id: string; data: unknown }[] {
+/**
+ * V3.2-94 et V3.2-112 — les relevés d'un bloc (`quest_before`, `intrigue_before`)
+ * du tour ; pour un bloc relevé deux fois (acceptée puis une étape cochée), le premier.
+ */
+function relevesAvant(tour: readonly JournalEvent[], cle: "quest_before" | "intrigue_before"): { block_id: string; data: unknown }[] {
   const vus = new Map<string, unknown>();
   for (const e of tour) {
-    const r = e.payload.quest_before;
+    const r = e.payload[cle];
     if (!estObjet(r) || typeof r.block_id !== "string" || vus.has(r.block_id)) continue;
     vus.set(r.block_id, r.data ?? null);
   }

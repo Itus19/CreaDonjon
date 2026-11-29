@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
 import { destinyHasThread, type Destiny } from "./settings";
@@ -81,4 +82,42 @@ export function openChapters(thread: RedThread, level: number): number {
 /** Le fil vit tant que la destinée en porte un ; sinon il dort, sans être effacé. */
 export function redThreadStatus(destiny: Destiny): "active" | "dormant" {
   return destinyHasThread(destiny) ? "active" : "dormant";
+}
+
+/**
+ * Les faits utilisables d'une frise du monde : les entrées que la chronique y
+ * a écrites (`history:war:…`, `history:ruler_death:…`,
+ * `chronicleToTimelineEntries`), avec leur identifiant. Une entrée ajoutée à
+ * la main n'en est pas une : le fil rouge ne vient que de la chronique.
+ */
+export function redThreadSourcesFromTimeline(
+  entries: readonly { id: string; date: { year: number; end: { year: number } | null } }[],
+): { id: string; source: RedThreadSource }[] {
+  const out: { id: string; source: RedThreadSource }[] = [];
+  for (const e of entries) {
+    const war = /^history:war:-?\d+:(.+)$/.exec(e.id);
+    if (war) {
+      out.push({ id: e.id, source: { kind: "war", year: e.date.year, endYear: e.date.end?.year ?? e.date.year, sides: [war[1]!.split("+")], name: null } });
+      continue;
+    }
+    const death = /^history:ruler_death:(.+):(\d+)$/.exec(e.id);
+    if (death) out.push({ id: e.id, source: { kind: "ruler_death", year: e.date.year, stateId: death[1]!, rulerOrdinal: Number(death[2]) } });
+  }
+  return out;
+}
+
+/** Le fil rouge tel qu'il est enregistré dans la scène de la partie (secret du MJ), avec la frise d'où il vient. */
+export const zStoredRedThread = z.object({
+  seed: z.number().int().min(0).max(0xffffffff),
+  origin: z.enum(RED_THREAD_ORIGINS),
+  /** L'entrée de la frise d'où vient le fil : un fait de la chronique, jamais une invention. */
+  sourceId: z.string().min(1),
+  prophecy: z.boolean(),
+  chapters: z.array(z.object({ level: z.number().int().min(1).max(20) })).min(1),
+});
+export type StoredRedThread = z.infer<typeof zStoredRedThread>;
+
+/** Le fil tiré, prêt à enregistrer : l'indice de son fait devient l'identifiant de l'entrée de frise, stable. */
+export function toStoredRedThread(thread: RedThread, sourceId: string): StoredRedThread {
+  return { seed: thread.seed, origin: thread.origin, sourceId, prophecy: thread.prophecy, chapters: thread.chapters };
 }
