@@ -34,6 +34,7 @@ import type { CheckTier } from "@/src/core/rules/checkDifficulty";
 import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
 import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
 import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
+import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
 import { contrecarrerIntrigueDeQuete } from "@/src/server/services/intrigues";
 
@@ -193,11 +194,12 @@ async function attemptNarration(
     roomWith: parsed.data.room_with ?? [],
     leaveRoom: parsed.data.leave_room ?? false,
     newQuest: parsed.data.new_quest
-      ? { giverId: parsed.data.new_quest.giver_id, title: parsed.data.new_quest.title, objectives: parsed.data.new_quest.objectives, stakes: parsed.data.new_quest.stakes }
+      ? { giverId: parsed.data.new_quest.giver_id, title: parsed.data.new_quest.title, objectives: parsed.data.new_quest.objectives, stakes: ENJEU_DUNE_QUETE_LIBRE }
       : undefined,
     questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
     questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
-    noticeQuest: parsed.data.notice_quest,
+    // V3.2-112 — une quête libre reste modeste : les enjeux sérieux et grands naissent des intrigues.
+    noticeQuest: parsed.data.notice_quest ? { ...parsed.data.notice_quest, stakes: ENJEU_DUNE_QUETE_LIBRE } : undefined,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
   };

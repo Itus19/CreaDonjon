@@ -23,6 +23,14 @@ import { undoneEventIds, type JournalEvent } from "./turnUndo";
 export const QUEST_STAKES = ["modeste", "serieux", "grand"] as const;
 export type QuestStakes = (typeof QUEST_STAKES)[number];
 
+/**
+ * V3.2-112 — Décision de l'auteur (29 novembre) : une quête inventée
+ * librement par l'IA reste une petite course. Un enjeu « sérieux » ou
+ * « grand » naît d'une intrigue du moteur (`questFromClue`), jamais d'une
+ * invention du récit : l'enjeu proposé par l'IA est remplacé par celui-ci.
+ */
+export const ENJEU_DUNE_QUETE_LIBRE: QuestStakes = "modeste";
+
 /** Une étape de plus qu'une quête du livre n'en compte d'ordinaire : au-delà, c'est une campagne, pas une quête. */
 const MAX_ETAPES = 5;
 
