@@ -33,8 +33,8 @@ import { shareNpcKnowledge, spreadRumour } from "@/src/server/services/npcKnowle
 import type { CheckTier } from "@/src/core/rules/checkDifficulty";
 import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
 import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
-import type { QuestStakes } from "@/src/core/rules/soloQuests";
-import { offrirQuete } from "@/src/server/services/soloQuests";
+import type { EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
+import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -120,7 +120,9 @@ interface NarrationAttempt {
   roomWith?: string[];
   leaveRoom?: boolean;
   /** V3.2-94 — une quête inventée confiée par un présent, ou une quête du wiki ; `offrirQuete` tranche. */
-  newQuest?: { giverId: string; title: string; objectives: string[]; stakes: QuestStakes };
+  newQuest?: { giverId: string; title: string; objectives: EtapeProposee[]; stakes: QuestStakes };
+  /** V3.2-95 — l'étape que le récit dit accomplie, par son jeton (`E1`) ; `cocherEtapeDeQuete` vérifie. */
+  questStep?: { token: string };
   questOffer?: { questBlockId: string };
   invalidReason?: string;
   inputTokens: number;
@@ -191,6 +193,7 @@ async function attemptNarration(
       ? { giverId: parsed.data.new_quest.giver_id, title: parsed.data.new_quest.title, objectives: parsed.data.new_quest.objectives, stakes: parsed.data.new_quest.stakes }
       : undefined,
     questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
+    questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
   };
@@ -270,7 +273,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(parseTableSettings(rawSettings).recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, moveTargetIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds };
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token) };
   const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
   if (!first.ok) return first;
 
@@ -278,6 +281,8 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   // Les présents vus par l'essai retenu : le second essai d'un nouveau
   // personnage voit une esquisse de plus, absente de `npcs`.
   let chosenNpcs = npcs;
+  // V3.2-95 : la table jeton → étape vue par l'essai retenu.
+  let chosenSteps = firstContext.questSteps;
   if (first.newCharacterRequest) {
     // V3-C2 — jamais le modele qui invente un nom : le generateur tire une
     // esquisse (dés réels, journalisée), et SEULEMENT ALORS un second essai
@@ -304,10 +309,11 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         hints: params.hints,
         playerHpMax: params.playerHpMax ?? null,
       });
-      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds });
+      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token) });
       if (second.ok) {
         chosen = second;
         chosenNpcs = retry.npcs;
+        chosenSteps = retry.questSteps;
       }
     }
   } else if (addressedNpcId && addressedIsQuestion && first.npcReaction?.npcId !== addressedNpcId) {
@@ -486,6 +492,28 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
+  // V3.2-95 — le récit dit une étape accomplie : le moteur vérifie, coche, et remet la récompense à la réussite.
+  // Un tour déjà joué (« raconter autrement ») ne recoche rien : la récompense n'est remise qu'une fois. Best-effort.
+  const etape = chosen.questStep ? chosenSteps.find((e) => e.token === chosen.questStep!.token) : undefined;
+  let queteChangee = false;
+  if (params.npcCheckAllowed !== false && etape) {
+    try {
+      const cochee = await cocherEtapeDeQuete(supabase, {
+        campaignId: params.campaignId,
+        sessionId: params.sessionId,
+        callerId: params.userId,
+        playerEntityId: params.playerEntityId,
+        blockId: etape.blockId,
+        objectiveId: etape.objectiveId,
+      });
+      if (cochee.ok) queteChangee = true;
+      else console.warn(`Étape de quête refusée par le moteur (${cochee.raison})`);
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Étape de quête impossible à cocher", erreur);
+    }
+  }
+
   // V3.2-18 — le temps que ce tour a pris, APRÈS la narration : best-effort,
   // même discipline que ci-dessus. Le moteur borne la proposition ; une
   // durée écrite par le joueur a déjà été appliquée par `playTurn`.
@@ -546,6 +574,15 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Pièce proposée par la narration impossible à poser", erreur);
+    }
+  }
+
+  // V3.2-95 — une étape cochée change la colonne Quêtes : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
+  if (queteChangee && !scene) {
+    try {
+      scene = await loadSceneView(supabase, { campaignId: params.campaignId, worldId: params.worldId });
+    } catch (erreur) {
+      console.error("Relecture de la scène après une étape de quête impossible", erreur);
     }
   }
 

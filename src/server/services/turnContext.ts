@@ -376,6 +376,35 @@ function toContextQuests(quests: ActiveQuestSummary[]): TurnContextQuest[] {
   }));
 }
 
+/** V3.2-95 — une étape ouverte d'une quête en cours, sous le jeton court que voit le modèle (`E1`, `E2`…). */
+export interface QuestStepToken {
+  token: string;
+  blockId: string;
+  objectiveId: string;
+}
+
+/**
+ * V3.2-95 — les quêtes en cours avec un jeton par étape ouverte. Le modèle
+ * ne voit que le jeton ; la table jeton → (bloc, étape) reste côté serveur,
+ * et l'enum `step_id` de `quest_step` ne contient que ces jetons.
+ */
+function questsWithSteps(quests: ActiveQuestSummary[]): { quests: TurnContextQuest[]; steps: QuestStepToken[] } {
+  const steps: QuestStepToken[] = [];
+  const enCours = quests.map((q) => {
+    const ouvertes = q.data.objectives.filter((o) => !o.done);
+    return {
+      title: q.label,
+      openObjectives: ouvertes.map((o) => o.text),
+      steps: ouvertes.map((o) => {
+        const token = `E${steps.length + 1}`;
+        steps.push({ token, blockId: q.blockId, objectiveId: o.id });
+        return { token, text: o.text };
+      }),
+    };
+  });
+  return { quests: enCours, steps };
+}
+
 /**
  * V3.2-94 — les quêtes du monde en une lecture : celles en cours pour le
  * contexte, et celles du wiki pas encore commencées, que l'un des présents
@@ -526,6 +555,8 @@ export interface SoloTurnContext {
   playerName: string | null;
   /** V3.2-94 — les quêtes du wiki qu'un présent peut confier : ce qui borne l'enum `quest_id` de `quest_offer`. */
   offerableQuestIds: string[];
+  /** V3.2-95 — les étapes ouvertes des quêtes en cours, par jeton : ce qui borne l'enum `step_id` de `quest_step`. */
+  questSteps: QuestStepToken[];
   /** Vrai si le joueur pose une question : `narrateSoloTurn` n'exige la réplique du PNJ désigné (et ne réessaie) que dans ce cas. */
   addressedIsQuestion: boolean;
   /** Les présents tels que le modèle les a vus (nom déjà résolu par `known_as`, bande d'attitude) : la réplique retenue garde le nom et l'attitude de son PNJ pour le fil. */
@@ -633,7 +664,7 @@ export async function buildSoloTurnContext(
   const npcs = [...realNpcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
-  const quests = toContextQuests(allQuests.filter((q) => q.data.state === "in_progress"));
+  const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));
   const aConfier = offerableQuests(allQuests, realNpcs);
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs }) : [];
 
@@ -666,7 +697,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id) };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps };
 }
 
 /**

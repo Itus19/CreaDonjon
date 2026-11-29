@@ -1,4 +1,7 @@
-import type { QuestBlockData, QuestReward } from "../schemas/blocks/quest";
+import type { QuestBlockData, QuestGrant, QuestObjective, QuestReward } from "../schemas/blocks/quest";
+import type { InventoryBlockData } from "../schemas/blocks/inventory";
+import type { GameTime } from "./scene";
+import type { TradeReceiveLine } from "./trade";
 import { normalizeForMatching } from "../linker/normalize";
 import { XP_LEVEL_THRESHOLDS } from "./experience";
 import { undoneEventIds, type JournalEvent } from "./turnUndo";
@@ -26,8 +29,14 @@ const MAX_ETAPES = 5;
 export interface NouvelleQueteProposee {
   giverId: string;
   title: string;
-  objectives: string[];
+  /** V3.2-95 : `item`, l'objet que le personnage doit avoir pour que l'étape soit faite ; le moteur le vérifie. */
+  objectives: EtapeProposee[];
   stakes: QuestStakes;
+}
+
+export interface EtapeProposee {
+  text: string;
+  item?: string;
 }
 
 export type RefusDeQuete = "donneur_absent" | "sans_titre" | "sans_etape" | "deja_connue" | "deja_commencee" | "deja_proposee";
@@ -44,11 +53,15 @@ const cle = (texte: string) => normalizeForMatching(texte.trim()).replace(/\s+/g
 export function validerNouvelleQuete(
   p: NouvelleQueteProposee,
   ctx: { presentIds: readonly string[]; titresConnus: readonly string[] }
-): { ok: true; title: string; objectives: string[] } | { ok: false; raison: RefusDeQuete } {
+): { ok: true; title: string; objectives: EtapeProposee[] } | { ok: false; raison: RefusDeQuete } {
   if (!ctx.presentIds.includes(p.giverId)) return { ok: false, raison: "donneur_absent" };
   const title = p.title.trim();
   if (title === "") return { ok: false, raison: "sans_titre" };
-  const objectives = p.objectives.map((o) => o.trim()).filter((o) => o !== "").slice(0, MAX_ETAPES);
+  const objectives = p.objectives
+    .map((o) => ({ text: o.text.trim(), item: o.item?.trim() }))
+    .filter((o) => o.text !== "")
+    .map((o) => (o.item ? { text: o.text, item: o.item } : { text: o.text }))
+    .slice(0, MAX_ETAPES);
   if (objectives.length === 0) return { ok: false, raison: "sans_etape" };
   if (ctx.titresConnus.some((t) => cle(t) === cle(title))) return { ok: false, raison: "deja_connue" };
   return { ok: true, title, objectives };
@@ -85,14 +98,14 @@ export function recompensesSelonEnjeu(stakes: QuestStakes, niveau: number): Ques
 
 /** Le bloc `quest` d'une quête inventée, prêt à écrire : pas commencée, ses étapes non cochées. */
 export function construireQueteProposee(
-  valide: { title: string; objectives: string[] },
+  valide: { title: string; objectives: EtapeProposee[] },
   params: { giverId: string; rewards: QuestReward[]; newId: () => string }
 ): QuestBlockData {
   return {
     __v: 1,
     state: "not_started",
     giver: { kind: "entity", id: params.giverId },
-    objectives: valide.objectives.map((text) => ({ id: params.newId(), text, done: false })),
+    objectives: valide.objectives.map((o) => ({ id: params.newId(), text: o.text, done: false, ...(o.item ? { check: { kind: "have_item" as const, name: o.item } } : {}) })),
     rewards: params.rewards,
     prerequisites: [],
   };
@@ -179,4 +192,123 @@ export function offresEnAttente(events: readonly JournalEvent[]): OffreDuJournal
   return vivants(events)
     .map(lireOffre)
     .filter((o): o is OffreDuJournal => o !== null && etats.get(o.eventId) === "en_attente");
+}
+
+// ——— V3.2-95 : la quête avance avec l'histoire ———
+
+export type RefusDEtape = "deja_faite" | "objet_absent" | "pnj_vivant" | "lieu_pas_atteint";
+
+/** Ce que le moteur sait au moment de vérifier : le sac du personnage, les morts, le lieu où il est et ceux qui le contiennent. */
+export interface ContexteDEtape {
+  objets: readonly string[];
+  morts: ReadonlySet<string>;
+  lieux: readonly string[];
+}
+
+/**
+ * Le récit dit une étape accomplie : le moteur vérifie ce qu'il peut (un objet
+ * dans le sac, un PNJ mort, un lieu atteint) et refuse ce qui est faux. Une
+ * étape sans vérification (convaincre, enquêter) se coche sur la parole du
+ * récit : le moteur n'a rien à y opposer.
+ */
+export function verifierEtape(etape: QuestObjective, ctx: ContexteDEtape): { ok: true } | { ok: false; raison: RefusDEtape } {
+  if (etape.done) return { ok: false, raison: "deja_faite" };
+  const c = etape.check;
+  if (!c) return { ok: true };
+  if (c.kind === "have_item") {
+    const voulu = cle(c.name);
+    return ctx.objets.some((o) => cle(o).includes(voulu)) ? { ok: true } : { ok: false, raison: "objet_absent" };
+  }
+  if (c.kind === "npc_dead") return ctx.morts.has(c.entity_id) ? { ok: true } : { ok: false, raison: "pnj_vivant" };
+  return ctx.lieux.includes(c.entity_id) ? { ok: true } : { ok: false, raison: "lieu_pas_atteint" };
+}
+
+/** Coche une étape ; la dernière fait réussir la quête (`reussie` : la récompense est due, une seule fois, puisque seule une quête en cours se coche). */
+export function cocherEtape(data: QuestBlockData, objectiveId: string): { ok: true; data: QuestBlockData; reussie: boolean } | { ok: false; raison: "pas_en_cours" | "etape_inconnue" } {
+  if (data.state !== "in_progress") return { ok: false, raison: "pas_en_cours" };
+  if (!data.objectives.some((o) => o.id === objectiveId)) return { ok: false, raison: "etape_inconnue" };
+  const objectives = data.objectives.map((o) => (o.id === objectiveId ? { ...o, done: true } : o));
+  const reussie = objectives.every((o) => o.done);
+  return { ok: true, data: { ...data, objectives, state: reussie ? "succeeded" : "in_progress" }, reussie };
+}
+
+/** Ce que le moteur remet à la réussite : les récompenses chiffrées (`grant`) ; une récompense en texte seul reste au récit. */
+export function recompensesARemettre(data: QuestBlockData): QuestGrant[] {
+  return data.rewards.flatMap((r) => (r.grant ? [r.grant] : []));
+}
+
+/** Comment le moteur remet ce qui est dû : l'XP s'ajoute à l'état de jeu, les pièces et les objets entrent dans le sac (un objet nommé, en libellé libre). */
+export function remiseDesRecompenses(grants: readonly QuestGrant[]): { xp: number; receive: TradeReceiveLine[] } {
+  let xp = 0;
+  const receive: TradeReceiveLine[] = [];
+  for (const g of grants) {
+    if (g.kind === "xp") xp += g.amount;
+    else if (g.kind === "coins") receive.push({ kind: "coins", coin: g.coin, amount: g.amount });
+    else receive.push({ kind: "item", item: { label: g.name }, qty: 1 });
+  }
+  return { xp, receive };
+}
+
+/** La quête qu'une phrase vise : celle dont le titre y figure, sinon la seule en cours. Plusieurs et aucune nommée : `null`, le moteur ne devine pas. */
+export function queteVisee(phrase: string, quetes: readonly { blockId: string; title: string }[]): string | null {
+  const texte = cle(phrase);
+  const nommee = quetes.find((q) => cle(q.title) !== "" && texte.includes(cle(q.title)));
+  if (nommee) return nommee.blockId;
+  return quetes.length === 1 ? quetes[0]!.blockId : null;
+}
+
+const minutes = (t: GameTime) => (t.day * 24 + t.hour) * 60 + t.minute;
+
+/** Une quête en cours échoue quand son donneur est mort, ou quand son délai est passé. `null` : elle continue. */
+export function echecDeLaQuete(data: QuestBlockData, ctx: { donneurMort: boolean; maintenant: GameTime }): "donneur_mort" | "delai_passe" | null {
+  if (data.state !== "in_progress") return null;
+  if (ctx.donneurMort) return "donneur_mort";
+  if (data.deadline && minutes(ctx.maintenant) > minutes(data.deadline)) return "delai_passe";
+  return null;
+}
+
+/** « J'abandonne la quête » : lexique fermé. Il faut le mot quête, ou un verbe de renoncement sans ambiguïté. */
+const ABANDON = /\b(j'abandonne (la|cette|ma) quete|je laisse tomber (la|cette|ma) quete|je renonce a (la|cette|ma) quete|j'abandonne la mission|je laisse tomber la mission)\b/;
+
+export function abandonDansLaPhrase(phrase: string): boolean {
+  return ABANDON.test(normalizeForMatching(phrase).replace(/[’`]/g, "'"));
+}
+
+export function abandonnerQuete(data: QuestBlockData): { ok: true; data: QuestBlockData } | { ok: false; raison: "pas_en_cours" } {
+  if (data.state !== "in_progress") return { ok: false, raison: "pas_en_cours" };
+  return { ok: true, data: { ...data, state: "abandoned" } };
+}
+
+/** Les noms de ce que le personnage porte : libellés libres, et noms des fiches visées (`noms` : fiche → nom, lu par l'appelant). Une pile vide ne compte pas. */
+export function objetsPresentsDansLeSac(sac: InventoryBlockData | null, noms: ReadonlyMap<string, string>): string[] {
+  if (!sac) return [];
+  return sac.items.flatMap((i) => {
+    if (i.qty <= 0) return [];
+    if ("label" in i) return [i.label];
+    if (i.ref.kind === "entity") return noms.has(i.ref.id) ? [noms.get(i.ref.id)!] : [];
+    return [i.ref.key];
+  });
+}
+
+export interface BilanDesQuetes {
+  reussies: number;
+  echouees: number;
+  abandonnees: number;
+}
+
+/**
+ * V3.2-95 — pour l'écran de fin (V3.2-98) : les quêtes réussies, échouées et
+ * abandonnées, lues dans le journal (`quest_change`), sans ce qu'une
+ * annulation a défait.
+ */
+export function bilanDesQuetes(events: readonly JournalEvent[]): BilanDesQuetes {
+  const bilan: BilanDesQuetes = { reussies: 0, echouees: 0, abandonnees: 0 };
+  for (const e of vivants(events)) {
+    const c = e.payload.quest_change;
+    if (e.kind !== "world_update" || !estObjet(c)) continue;
+    if (c.to === "succeeded") bilan.reussies += 1;
+    else if (c.to === "failed") bilan.echouees += 1;
+    else if (c.to === "abandoned") bilan.abandonnees += 1;
+  }
+  return bilan;
 }

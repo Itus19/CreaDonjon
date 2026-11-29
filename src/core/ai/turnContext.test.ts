@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE_INSTRUCTION } from "../rules/oracle";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -368,5 +368,16 @@ describe("V3.2-101 — l'oracle tranche, le récit suit", () => {
 
   it("sans oracle, pas de consigne", () => {
     expect(buildTurnContext(input())).not.toContain(ORACLE_INSTRUCTION);
+  });
+});
+
+describe("V3.2-95 — les étapes des quêtes en cours, par leur repère", () => {
+  it("chaque étape ouverte porte son repère, et la consigne des étapes suit", () => {
+    const out = buildTurnContext(input({ quests: [{ title: "L'anneau perdu", openObjectives: ["Retrouver l'anneau"], steps: [{ token: "E1", text: "Retrouver l'anneau" }] }] }));
+    expect(out).toContain("- L'anneau perdu : [E1] Retrouver l'anneau");
+    expect(out).toContain(QUEST_STEP_INSTRUCTION);
+  });
+  it("sans repère, ni consigne", () => {
+    expect(buildTurnContext(input())).not.toContain(QUEST_STEP_INSTRUCTION);
   });
 });

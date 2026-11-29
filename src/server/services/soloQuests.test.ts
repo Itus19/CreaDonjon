@@ -19,6 +19,11 @@ const evenements: Record<string, unknown>[] = [];
 const ecritures: { id: string; data: unknown }[] = [];
 const propositions: { kind: string; targetEntityId: string | null }[] = [];
 const decouvertes: { entityId: string; sourceEventId?: string | null }[] = [];
+let sac: unknown = null;
+let etats: Record<string, { xp: number; death_saves: { success: number; fail: number } }> = {};
+const patchs: { entityId: string; patch: unknown }[] = [];
+const echanges: unknown[] = [];
+let quetesDuMonde: Record<string, unknown>[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u" }) }));
@@ -34,7 +39,7 @@ vi.mock("@/src/server/repos/sessions", () => ({
 vi.mock("@/src/server/repos/blocks", () => ({
   getBlockById: async () => bloc,
   listBlocksByTypeForEntities: async () => [{ entity_id: "pj", data: { classes: [{ level: 2 }] } }],
-  listBlocksOfTypeForWorld: async () => [{ id: "autre", display: { label: "La cave aux rats" }, entity_name: "La cave aux rats" }],
+  listBlocksOfTypeForWorld: async () => quetesDuMonde,
 }));
 vi.mock("@/src/server/repos/aiProposals", () => ({
   insertAiProposal: async (_s: unknown, p: { kind: string; targetEntityId: string | null }) => {
@@ -57,12 +62,26 @@ vi.mock("@/src/server/services/discoveries", () => ({
   },
 }));
 vi.mock("@/src/server/services/sceneSketches", () => ({ promoteSketch: async () => ({ ok: true, entity: { id: "ancree" } }) }));
+vi.mock("@/src/server/services/inventoryActions", () => ({
+  readInventorySnapshot: async () => sac,
+  applyTrade: async (_s: unknown, p: { trade: unknown }) => {
+    echanges.push(p.trade);
+    return { block: {} };
+  },
+}));
+vi.mock("@/src/server/services/runtimeState", () => ({
+  getEntityRuntimeState: async (_s: unknown, id: string) => etats[id] ?? { xp: 0, death_saves: { success: 0, fail: 0 } },
+  applyRuntimeStateChange: async (_s: unknown, p: { entityId: string; patch: unknown }) => {
+    patchs.push({ entityId: p.entityId, patch: p.patch });
+  },
+}));
+vi.mock("@/src/server/services/currencySystem", () => ({ readCurrencySystemForEntity: async () => ({}) }));
 
-const { offrirQuete, repondreAOffreDeQuete, restaurerQuetes } = await import("./soloQuests");
+const { abandonnerQueteParLaPhrase, cocherEtapeDeQuete, constaterLesEchecs, offrirQuete, repondreAOffreDeQuete, restaurerQuetes } = await import("./soloQuests");
 const supabase = {} as SupabaseClient<Database>;
 const base = { worldId: "w", campaignId: "c", sessionId: "s", sessionEventId: "narr", callerId: "u", playerEntityId: "pj" };
 const sceneAvec = (ids: string[]) => ({ locationId: "l", present: ids.map((entityId) => ({ entityId, zone: "near" })), sketches: [], room: null });
-const nouvelle = { giverId: MIRA, title: "L'anneau perdu", objectives: ["Retrouver l'anneau"], stakes: "modeste" as const };
+const nouvelle = { giverId: MIRA, title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }], stakes: "modeste" as const };
 const questData = { __v: 1, state: "not_started", giver: { kind: "entity", id: MIRA }, objectives: [{ id: "o1", text: "Retrouver l'anneau", done: false }], rewards: [], prerequisites: [] };
 
 beforeEach(() => {
@@ -73,6 +92,11 @@ beforeEach(() => {
   ecritures.length = 0;
   propositions.length = 0;
   decouvertes.length = 0;
+  sac = null;
+  etats = {};
+  patchs.length = 0;
+  echanges.length = 0;
+  quetesDuMonde = [{ id: "autre", display: { label: "La cave aux rats" }, entity_name: "La cave aux rats", data: { ...questData } }];
 });
 
 describe("offrirQuete", () => {
@@ -132,5 +156,70 @@ describe("restaurerQuetes", () => {
   it("réécrit le bloc relevé, tel quel", async () => {
     expect(await restaurerQuetes(supabase, { avant: [{ block_id: BLOC, data: questData }], callerId: "u" })).toBe(1);
     expect(ecritures).toEqual([{ id: BLOC, data: questData }]);
+  });
+});
+
+describe("cocherEtapeDeQuete", () => {
+  const rapporter = {
+    ...questData,
+    state: "in_progress",
+    objectives: [{ id: "o1", text: "Rapporter l'anneau à Mira", done: false, check: { kind: "have_item", name: "anneau" } }],
+    rewards: [{ id: "r1", text: "60 XP", grant: { kind: "xp", amount: 60 } }, { id: "r2", text: "10 po", grant: { kind: "coins", coin: "gp", amount: 10 } }],
+  };
+  const cocher = () => cocherEtapeDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", blockId: BLOC, objectiveId: "o1" });
+
+  it("« rapporter l'anneau » ne se coche pas sans l'anneau dans le sac, et rien n'est écrit", async () => {
+    bloc = { ...bloc!, data: rapporter };
+    sac = { __v: 1, containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [{ id: "a", qty: 1, label: "Corde" }] };
+    expect(await cocher()).toEqual({ ok: false, raison: "objet_absent" });
+    expect([ecritures, evenements, patchs, echanges]).toEqual([[], [], [], []]);
+  });
+
+  it("avec l'anneau, la quête réussit et la récompense est remise, relevée pour l'annulation", async () => {
+    bloc = { ...bloc!, data: rapporter };
+    sac = { __v: 1, containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [{ id: "a", qty: 1, label: "Anneau de Mira" }] };
+    etats = { pj: { xp: 40, death_saves: { success: 0, fail: 0 } } };
+    expect(await cocher()).toEqual({ ok: true, fait: "La quête « L'anneau perdu » est réussie. Récompense : 60 XP, 10 po.", reussie: true });
+    expect(ecritures[0]!.data).toMatchObject({ state: "succeeded", objectives: [{ done: true }] });
+    expect(evenements[0]).toMatchObject({ quest_change: { from: "in_progress", to: "succeeded", objective_id: "o1" }, quest_before: { block_id: BLOC, data: rapporter } });
+    expect(patchs).toEqual([{ entityId: "pj", patch: { xp: 100 } }]);
+    expect(echanges).toEqual([{ give: [], receive: [{ kind: "coins", coin: "gp", amount: 10 }] }]);
+  });
+
+  it("une quête déjà réussie ne se recoche pas : la récompense n'est remise qu'une fois", async () => {
+    bloc = { ...bloc!, data: { ...rapporter, state: "succeeded", objectives: [{ ...rapporter.objectives[0], done: true }] } };
+    expect(await cocher()).toEqual({ ok: false, raison: "pas_en_cours" });
+    expect([ecritures, patchs, echanges]).toEqual([[], [], []]);
+  });
+
+  it("une étape sans vérification se coche sur la parole du récit, sans récompense avant la dernière", async () => {
+    bloc = { ...bloc!, data: { ...rapporter, objectives: [{ id: "o1", text: "Parler au forgeron", done: false }, { id: "o2", text: "Revenir", done: false }] } };
+    expect(await cocher()).toMatchObject({ ok: true, reussie: false });
+    expect(patchs).toEqual([]);
+  });
+});
+
+describe("abandonnerQueteParLaPhrase", () => {
+  it("abandonne la seule quête en cours", async () => {
+    quetesDuMonde = [{ ...bloc!, entity_name: "L'anneau perdu", data: { ...questData, state: "in_progress" } }];
+    expect(await abandonnerQueteParLaPhrase(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", phrase: "J'abandonne la quête" })).toEqual({ ok: true, fait: "Le personnage abandonne la quête « L'anneau perdu »." });
+    expect(evenements[0]).toMatchObject({ quest_change: { to: "abandoned" } });
+  });
+  it("sans quête en cours, rien", async () => {
+    expect(await abandonnerQueteParLaPhrase(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", phrase: "J'abandonne la quête" })).toEqual({ ok: false, raison: "aucune_visee" });
+    expect(ecritures).toEqual([]);
+  });
+});
+
+describe("constaterLesEchecs", () => {
+  it("une quête dont le donneur est mort échoue ; les autres continuent", async () => {
+    quetesDuMonde = [{ ...bloc!, entity_name: "L'anneau perdu", data: { ...questData, state: "in_progress" } }];
+    etats = { [MIRA]: { xp: 0, death_saves: { success: 0, fail: 3 } } };
+    expect(await constaterLesEchecs(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u" })).toEqual(["La quête « L'anneau perdu » échoue : la personne qui l'avait confiée est morte."]);
+    expect(evenements[0]).toMatchObject({ quest_change: { to: "failed", reason: "donneur_mort" } });
+  });
+  it("aucune quête en cours : ni la scène ni les donneurs ne sont lus", async () => {
+    expect(await constaterLesEchecs(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u" })).toEqual([]);
+    expect(evenements).toEqual([]);
   });
 });
