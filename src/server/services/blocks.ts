@@ -7,6 +7,7 @@ import {
   BLOCK_TYPES,
   type BlockType,
   dataSchemaForBlockType,
+  imposedVisibility,
   defaultBlockData,
   defaultBlockDisplay,
 } from "@/src/core/schemas/blocks/registry";
@@ -194,6 +195,8 @@ export async function createBlock(
 
   const display = defaultBlockDisplay(params.blockType, params.label);
   const data = defaultBlockData(params.blockType);
+  // V3.2-33 : un bloc réservé au MJ l'est quoi qu'en dise la requête.
+  const visibility = imposedVisibility(params.blockType, params);
   const displayOrder = (await maxDisplayOrder(supabase, params.entityId)) + 1000;
 
   let row: BlockRow;
@@ -204,8 +207,8 @@ export async function createBlock(
       display,
       data: data as Json,
       displayOrder,
-      visibilityLevel: params.visibilityLevel,
-      visibilityScopeId: params.visibilityScopeId,
+      visibilityLevel: visibility.visibilityLevel,
+      visibilityScopeId: visibility.visibilityScopeId,
       createdBy: params.createdBy,
     });
   } catch (error) {
@@ -322,14 +325,15 @@ export async function updateBlockContent(
   const schema = dataSchemaForBlockType(existing.block_type);
   if (!schema) throw new Error(`Type de bloc inconnu : "${existing.block_type}".`);
   const validatedData = schema.parse(params.data);
+  const visibility = imposedVisibility(existing.block_type, params);
 
   const row = await updateBlockWithVersionCheck(supabase, {
     id: params.id,
     expectedVersion: params.expectedVersion,
     display: params.display,
     data: validatedData as Json,
-    visibilityLevel: params.visibilityLevel,
-    visibilityScopeId: params.visibilityScopeId,
+    visibilityLevel: visibility.visibilityLevel,
+    visibilityScopeId: visibility.visibilityScopeId,
   });
   if (!row) return { ok: false, reason: "conflict" };
   await recordBlockRevision(supabase, existing.entity_id, params.changedBy, params.changeSource ?? "user");
@@ -417,13 +421,12 @@ export async function saveEntityBlocks(
   const rows = await saveEntityBlocksBatch(
     supabase,
     params.entityId,
-    valides.map(({ change, validatedData }) => ({
+    valides.map(({ existing, change, validatedData }) => ({
       id: change.id,
       version: change.version,
       display: change.display,
       data: validatedData as Json,
-      visibilityLevel: change.visibilityLevel,
-      visibilityScopeId: change.visibilityScopeId,
+      ...imposedVisibility(existing.block_type, change),
       displayOrder: change.displayOrder,
     }))
   );

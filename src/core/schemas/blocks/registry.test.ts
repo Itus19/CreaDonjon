@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_TYPES, defaultBlockData, validateBlockData } from "./registry";
+import { BLOCK_TYPES, defaultBlockData, imposedVisibility, validateBlockData } from "./registry";
 
 describe("registry des blocs de wiki", () => {
   it("valide les donnees par defaut de chaque type", () => {
@@ -113,5 +113,17 @@ describe("registry des blocs de wiki", () => {
     // V2.1-14 : `dropCap` absent des donnees anterieures, pose a `false`
     // par le schema — c'est precisement ce qui evite une migration.
     expect(validateBlockData("text", data)).toEqual({ ...data, dropCap: false });
+  });
+});
+
+describe("imposedVisibility : les blocs toujours réservés au MJ", () => {
+  it("force le bloc « Régime » en visibilité MJ, quoi que demande le client", () => {
+    expect(imposedVisibility("regime", { visibilityLevel: "public", visibilityScopeId: null })).toEqual({ visibilityLevel: "gm", visibilityScopeId: null });
+    expect(imposedVisibility("regime", { visibilityLevel: "restricted", visibilityScopeId: "x" })).toEqual({ visibilityLevel: "gm", visibilityScopeId: null });
+  });
+
+  it("laisse les autres blocs à la visibilité demandée", () => {
+    const demande = { visibilityLevel: "public", visibilityScopeId: null };
+    expect(imposedVisibility("settlement", demande)).toEqual(demande);
   });
 });

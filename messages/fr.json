@@ -2330,6 +2330,29 @@
     "enAttente": "En attente de la sauvegarde…"
   },
   "fiche": {
+    "regime": {
+      "avertissement": "Réservé au MJ : les joueurs n'en perçoivent que des signes (gardes, rumeurs, prix).",
+      "equilibre": "Équilibre",
+      "aideEquilibre": "De −100 à +100. La ville y revient en quelques mois quand rien ne la secoue.",
+      "dernierChoc": "Après le dernier choc (semaine {semaine})",
+      "groupes": "Groupes d'intérêt",
+      "aideGroupes": "Deux à quatre métiers de la ville ; leur satisfaction pèse sur la légitimité.",
+      "groupe": "Métier",
+      "satisfaction": "Satisfaction",
+      "ajouterGroupe": "Ajouter un groupe",
+      "retirer": "Retirer",
+      "aucun": "Aucun",
+      "groupeEntre": "{cle} ({satisfaction})",
+      "agregats": {
+        "stability": "Stabilité",
+        "grip": "Emprise",
+        "legitimacy": "Légitimité",
+        "cohesion": "Cohésion",
+        "prosperity": "Prospérité",
+        "crime": "Criminalité",
+        "corruption": "Corruption"
+      }
+    },
     "ville": {
       "population": "Population",
       "rang": "Rang",

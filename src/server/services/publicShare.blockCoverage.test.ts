@@ -97,6 +97,10 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // settlement (G-3) : agrégats d'une ville (population, rang, biome, peuples,
   // métiers) et graine ; aucun identifiant d'entité, la visibilité du bloc suffit.
   "settlement",
+  // regime (V3.2-33) : agrégats et groupes d'intérêt (clés de métiers), aucun
+  // identifiant d'entité. Toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`) : il
+  // n'atteint jamais un lien public, la visibilité du bloc suffit.
+  "regime",
   // rooms (V3.2-19) : noms et descriptions de pièces, prose publique du bloc. Aucun
   // identifiant interne, aucun secret : une pièce secrète vit dans un bloc MJ.
   "rooms",
