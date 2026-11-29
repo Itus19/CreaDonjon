@@ -29,6 +29,7 @@ import { listWorldPlayerCharacters } from "@/src/server/services/worldPlayerChar
 import { getDisplayNamesForUsers } from "@/src/server/repos/activityJournal";
 import { listNextSessionsForCampaigns } from "@/src/server/repos/scheduling";
 import { copyRulesetForWorld, getRulesetById } from "@/src/server/repos/rules";
+import { drawGameSeed } from "@/src/core/worldgen/gameSeed";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -235,7 +236,7 @@ async function rulesetPourNouveauMonde(supabase: TypedClient, rulesetId: string,
  */
 export async function createWorldWithCampaign(
   supabase: TypedClient,
-  params: { ownerId: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle }
+  params: { ownerId: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number }
 ): Promise<{ world: WorldSummary; campaign: CampaignSummary }> {
   const rulesetId = await rulesetPourNouveauMonde(supabase, params.rulesetId, params.name);
   const world = await createWorld(supabase, { ownerId: params.ownerId, name: params.name });
@@ -247,6 +248,8 @@ export async function createWorldWithCampaign(
     rulesetId,
     mode: params.mode,
     playStyle: params.playStyle,
+    // V3.2-90 : une partie solo a sa graine, saisie ou tirée ici au hasard.
+    ...(params.mode === "solo" ? { worldSeed: params.worldSeed ?? drawGameSeed() } : {}),
   });
   // Un monde tout juste cree ne peut jamais avoir de campagne existante —
   // si cette branche est atteinte, c'est un bug ailleurs (cle generee deux

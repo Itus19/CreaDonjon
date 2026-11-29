@@ -28,7 +28,7 @@ import { normalizeForMatching } from "../linker/normalize";
  * et des identifiants.
  */
 
-export const MECHANICAL_INTENT_KINDS = ["weapon_attack", "skill_check", "ability_check", "saving_throw"] as const;
+export const MECHANICAL_INTENT_KINDS = ["weapon_attack", "skill_check", "ability_check", "saving_throw", "cast_spell"] as const;
 export type MechanicalIntentKind = (typeof MECHANICAL_INTENT_KINDS)[number];
 
 export interface IntentAction {
@@ -80,6 +80,13 @@ export interface IntentCatalog {
    * comme les verbes, en français dans `src/i18n/fr.ts`. Absent : aucun.
    */
   hypotheticalMarkers?: string[];
+  /**
+   * V3.2-96 — les verbes d'incantation (« lance », « jette »). Ils ne disent
+   * rien seuls : un sort ne se lit que si son NOM est aussi dans la phrase,
+   * d'où une liste à part plutôt qu'une famille de `verbs` (qui, elle,
+   * retomberait sur la première action du catalogue). Absent : aucun.
+   */
+  spellVerbs?: string[];
 }
 
 /**
@@ -155,28 +162,70 @@ function indexedVerbs(verbs: readonly IntentVerb[]): (IntentVerb & { id: string 
 /** Ce qui clôt une proposition : au-delà, une hypothèse ne porte plus. */
 const CLAUSE_END = /[.!?;:…]/u;
 
-/**
- * V3.2-46 — le premier verbe du texte qui n'est pas sous une hypothèse. Un
- * verbe est « sous hypothèse » quand un marqueur le précède sans fin de
- * proposition entre les deux. Le verbe ignoré est retiré, la phrase est
- * relue : le verbe suivant, s'il y en a un, décide à sa place.
- */
-function firstVerbOutsideHypothesis(text: string, catalog: IntentCatalog) {
-  const verbs = indexedVerbs(catalog.verbs);
+/** Où commencent les marqueurs d'hypothèse du texte (« si je », « au cas où »). */
+function hypothesisStarts(text: string, catalog: IntentCatalog): number[] {
   const markers = (catalog.hypotheticalMarkers ?? []).map((term, index) => ({ id: String(index), terms: [term] }));
-  const markerStarts =
-    markers.length === 0 ? [] : detectEntityReferences(text, linkable(markers)).map((reference) => reference.start);
+  return markers.length === 0 ? [] : detectEntityReferences(text, linkable(markers)).map((reference) => reference.start);
+}
+
+/** Un mot est « sous hypothèse » quand un marqueur le précède sans fin de proposition entre les deux. */
+function isUnderHypothesis(text: string, markerStarts: readonly number[], start: number): boolean {
+  return markerStarts.some((m) => m < start && !CLAUSE_END.test(text.slice(m, start)));
+}
+
+/**
+ * V3.2-46 — le premier verbe du texte qui n'est pas sous une hypothèse. Le
+ * verbe ignoré est retiré, la phrase est relue : le verbe suivant, s'il y en
+ * a un, décide à sa place. V3.2-96 : la même lecture sert aux verbes
+ * d'incantation, d'où la liste de verbes en paramètre.
+ */
+function firstVerbOutsideHypothesis(text: string, catalog: IntentCatalog, verbList: readonly IntentVerb[] = catalog.verbs) {
+  const verbs = indexedVerbs(verbList);
+  const markerStarts = hypothesisStarts(text, catalog);
 
   let searchFrom = 0;
   while (searchFrom < text.length) {
     const hit = firstMatch(text.slice(searchFrom), verbs);
     if (!hit) return null;
     const start = searchFrom + hit.start;
-    const underHypothesis = markerStarts.some((m) => m < start && !CLAUSE_END.test(text.slice(m, start)));
-    if (!underHypothesis) return { ...hit, start };
+    if (!isUnderHypothesis(text, markerStarts, start)) return { ...hit, start };
     searchFrom = start + hit.matchedText.length;
   }
   return null;
+}
+
+/**
+ * V3.2-96 — un sort que le personnage peut lancer, nommé dans la phrase.
+ *
+ * Un nom de sort est souvent un mot courant (« Lumière », « Soins ») : le nom
+ * seul au milieu d'une phrase ne lance rien. Trois chemins, et seulement eux :
+ * une forme explicite (« avec Soins », « le sort Soins », `explicitTerms`) ;
+ * le nom avec un verbe d'incantation (« je lance Lumière ») ; le nom pour
+ * toute phrase (« Trait de feu ! »). Un sort lu ainsi l'emporte sur le verbe
+ * ordinaire : « je soigne Mira avec Soins » est le sort, pas la Médecine.
+ */
+function readSpell(text: string, catalog: IntentCatalog): { action: IntentAction; actionText: string; verb: string | null } | null {
+  const spells = catalog.actions.filter((a) => a.kind === "cast_spell");
+  if (spells.length === 0) return null;
+  const markerStarts = hypothesisStarts(text, catalog);
+  const nameHit = firstMatch(text, spells);
+  const nameOutsideHypothesis = nameHit !== null && !isUnderHypothesis(text, markerStarts, nameHit.start) ? nameHit : null;
+
+  const explicitHit = firstMatch(
+    text,
+    spells.map((a) => ({ ...a, terms: a.explicitTerms ?? [] }))
+  );
+  if (explicitHit && !isUnderHypothesis(text, markerStarts, explicitHit.start)) {
+    const actionText = nameOutsideHypothesis?.item.id === explicitHit.item.id ? nameOutsideHypothesis.matchedText : explicitHit.matchedText;
+    return { action: explicitHit.item, actionText, verb: null };
+  }
+
+  if (!nameOutsideHypothesis) return null;
+  const castVerb = (catalog.spellVerbs ?? []).length > 0 ? firstVerbOutsideHypothesis(text, catalog, [{ terms: catalog.spellVerbs ?? [], kind: "cast_spell" }]) : null;
+  if (castVerb) return { action: nameOutsideHypothesis.item, actionText: nameOutsideHypothesis.matchedText, verb: castVerb.matchedText };
+
+  const isWholeSentence = normalizeForMatching(nameOutsideHypothesis.matchedText) === normalizeForMatching(withoutEndPunctuation(text));
+  return isWholeSentence ? { action: nameOutsideHypothesis.item, actionText: nameOutsideHypothesis.matchedText, verb: null } : null;
 }
 
 /** « Persuasion ! » ou « Histoire ? » se lisent comme « Persuasion », « Histoire ». */
@@ -191,9 +240,24 @@ export function interpretIntent(rawText: string, catalog: IntentCatalog): Intent
 
   if (text.length === 0) return free("aucun_verbe_reconnu");
 
-  const verbHit = firstVerbOutsideHypothesis(text, catalog);
   const targetHit = firstMatch(text, catalog.targets);
   const target = targetHit ? { target: targetHit.item, matchedText: targetHit.matchedText } : null;
+
+  // V3.2-96 : un sort nommé passe avant le verbe ordinaire.
+  const spell = readSpell(text, catalog);
+  if (spell) {
+    return {
+      kind: "mechanical",
+      actionKind: "cast_spell",
+      action: spell.action,
+      target: target?.target ?? null,
+      matched: { verb: spell.verb, action: spell.actionText, target: target?.matchedText ?? null },
+    };
+  }
+  // Au-delà, un sort ne se lit plus : `readSpell` a déjà dit non (hypothèse, nom au milieu d'une phrase).
+  const actions = catalog.actions.filter((a) => a.kind !== "cast_spell");
+
+  const verbHit = firstVerbOutsideHypothesis(text, catalog);
 
   // Aucun verbe (V3.2-21) : une action ne se lit que si elle est demandée en
   // toutes lettres (« jet d'Histoire », où qu'il soit dans la phrase) ou si
@@ -203,9 +267,9 @@ export function interpretIntent(rawText: string, catalog: IntentCatalog): Intent
   if (!verbHit) {
     const explicitHit = firstMatch(
       text,
-      catalog.actions.map((a) => ({ ...a, terms: a.explicitTerms ?? [] }))
+      actions.map((a) => ({ ...a, terms: a.explicitTerms ?? [] }))
     );
-    const nameHit = explicitHit ? null : firstMatch(text, catalog.actions);
+    const nameHit = explicitHit ? null : firstMatch(text, actions);
     const isWholeSentence = nameHit !== null && normalizeForMatching(nameHit.matchedText) === normalizeForMatching(withoutEndPunctuation(text));
     const actionHit = explicitHit ?? (isWholeSentence ? nameHit : null);
     if (!actionHit) return free("aucun_verbe_reconnu");
@@ -232,17 +296,17 @@ export function interpretIntent(rawText: string, catalog: IntentCatalog): Intent
   // fiche, l'intention tombe en action libre en le DISANT — c'est la
   // reponse honnete, pas un jet approchant.
   if (verbHit.item.actionId !== undefined) {
-    const action = catalog.actions.find((a) => a.id === verbHit.item.actionId && a.kind === wantedKind);
+    const action = actions.find((a) => a.id === verbHit.item.actionId && a.kind === wantedKind);
     return action ? mechanical(action, null) : free("aucune_action_disponible", wantedKind);
   }
 
   // Le verbe ne dit que la famille : une action nommee de CETTE famille
   // l'emporte, sinon la premiere du catalogue — l'ordre du catalogue est la
   // decision, et l'ecran laisse en changer d'un clic.
-  const namedAction = firstMatch(text, catalog.actions, (a) => a.kind === wantedKind);
+  const namedAction = firstMatch(text, actions, (a) => a.kind === wantedKind);
   if (namedAction) return mechanical(namedAction.item, namedAction.matchedText);
 
-  const fallback = catalog.actions.find((a) => a.kind === wantedKind);
+  const fallback = actions.find((a) => a.kind === wantedKind);
   return fallback ? mechanical(fallback, null) : free("aucune_action_disponible", wantedKind);
 }
 

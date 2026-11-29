@@ -45,7 +45,7 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.
 
-### ☐ V3.2-89 — Un monde à soi pour chaque partie solo · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-89 — Un monde à soi pour chaque partie solo · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Décision de l'auteur (26 novembre) : chaque partie a son monde et son wiki. Ce qu'une partie découvre, tue ou invente ne touche jamais une autre partie.
 - Une nouvelle partie part d'un **monde source** : un monde vierge, un monde de l'auteur (Anteau, par exemple), ou une carte importée (V3.2-92). Le monde source est **copié** (`duplicateWorld`, ADR 0058), jamais joué en place.
@@ -55,11 +55,11 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 **À trancher avant de coder (ADR 0126)** : ce que la copie emporte (wiki entier, ou wiki sans les fiches de PJ et sans le journal), son coût sur le plan gratuit (`docs/QUOTAS.md` : une copie d'un gros monde à chaque partie remplit les 500 Mo de la base), et si une partie finie peut se supprimer pour faire de la place.
 
 **Critères d'acceptation**
-- [ ] ADR 0126 écrit et accepté par l'auteur.
-- [ ] Deux parties lancées depuis le même monde source : un PNJ tué dans l'une vit toujours dans l'autre.
-- [ ] La taille d'une copie d'Anteau est mesurée et notée dans `docs/QUOTAS.md`.
+- [x] ADR 0126 écrit et accepté par l'auteur.
+- [x] Deux parties lancées depuis le même monde source : un PNJ tué dans l'une vit toujours dans l'autre.
+- [x] La taille d'une copie d'Anteau est mesurée et notée dans `docs/QUOTAS.md`.
 
-### ☐ V3.2-90 — La graine du monde · `S` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-90 — La graine du monde · `S` · sans modèle IA · Modèle conseillé : Opus
 
 - Une graine par partie, tirée au hasard à la création ou saisie par la personne qui joue. Elle remplace le `0` de `deriveSeed(0, …)` partout où une personne, une esquisse ou la météo se tire (point 6 ci-dessus).
 - Même graine et même monde source : mêmes gens, mêmes caractères, même météo au départ. Une autre graine : un autre monde vivant sur la même carte.
@@ -67,8 +67,8 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - **Où la ranger** : `table_settings` de la campagne (aucune migration, lu par `parseTableSettings`) ou une colonne de `worlds`. Recommandation : `table_settings`, puisqu'avec V3.2-89 une partie et un monde vont ensemble. Si l'auteur préfère une colonne, c'est une migration, à valider.
 
 **Critères d'acceptation**
-- [ ] Tests du noyau : deux graines différentes donnent deux occupants différents pour la même auberge ; la même graine donne le même occupant.
-- [ ] Une partie existante sans graine garde exactement ses PNJ (graine absente lue comme `0`).
+- [x] Tests du noyau : deux graines différentes donnent deux occupants différents pour la même auberge ; la même graine donne le même occupant.
+- [x] Une partie existante sans graine garde exactement ses PNJ (graine absente lue comme `0`).
 
 ### ☐ V3.2-91 — L'écran « Nouvelle partie » · `M` · sans modèle IA · Modèle conseillé : Sonnet (après le plan d'Opus)
 
@@ -87,15 +87,15 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.
 
-### ☐ V3.2-92 — Partir d'une carte importée · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-92 — Partir d'une carte importée · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Depuis l'écran « Nouvelle partie », importer un export Azgaar complet (JSON) : la carte devient le monde source de cette partie, et de cette partie seulement (décision de l'auteur : chaque partie aura sa carte, rien ne suppose une carte fixe).
 - Reprend la lecture de G-7a (fusionnée) et l'import de G-7b (PR #42, à fusionner ou à reprendre) : seules les villes notables ont une page à l'import ; le reste de la carte attend dans le bloc réservé au MJ et se révèle en jouant.
 - La conversion se fait dans le navigateur, comme G-7b : le fichier de 7 Mo ne transite pas par une fonction Vercel.
 
 **Critères d'acceptation**
-- [ ] Avec la carte Anteau (fichiers du projet, `azgaar/`), une partie démarre dans l'une de ses villes.
-- [ ] Une deuxième partie importée depuis une autre carte ne voit rien de la première.
+- [x] Avec la carte Anteau (fichiers du projet, `azgaar/`), une partie démarre dans l'une de ses villes. *Vérifié le 29 novembre sur la vraie base : import solo d'Anteau, scène ouverte dans une de ses villes, puis monde supprimé.*
+- [x] Une deuxième partie importée depuis une autre carte ne voit rien de la première.
 
 ### ☐ V3.2-93 — Le parcours de première partie et la scène d'ouverture · `M` · **avec modèle IA** (la narration d'ouverture) · Modèle conseillé : Opus
 

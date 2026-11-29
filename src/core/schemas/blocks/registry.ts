@@ -26,6 +26,7 @@ import { zEquippableBlockData, DEFAULT_EQUIPPABLE_BLOCK_DATA } from "./equippabl
 import { zPriceListBlockData, DEFAULT_PRICE_LIST_BLOCK_DATA } from "./priceList";
 import { zSettlementBlockData } from "./settlement";
 import { DEFAULT_REGIME_BLOCK_DATA, zRegimeBlockData } from "./regime";
+import { zGeneratedWorldBlockData, DEFAULT_GENERATED_WORLD_BLOCK_DATA } from "./generatedWorld";
 import { zRoomsBlockData, DEFAULT_ROOMS_BLOCK_DATA } from "./rooms";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/keys";
 
@@ -121,6 +122,9 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * V3.2-33 : regime — « Régime », les agrégats sociopolitiques d'une ville
  * (stabilité, emprise, légitimité…) et ses groupes d'intérêt. Toujours
  * réservé au MJ (`GM_ONLY_BLOCK_TYPES`).
+ * G-7b (ADR 0109) : generated_world — « Monde généré », toute la carte d'un
+ * monde créé depuis Azgaar, posée sur la frise du monde, réservée au MJ ;
+ * ses villes naissent à la découverte. Jamais dans la palette.
  */
 export const BLOCK_TYPES = [
   "text",
@@ -150,6 +154,7 @@ export const BLOCK_TYPES = [
   "rooms",
   "settlement",
   "regime",
+  "generated_world",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -196,6 +201,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   rooms: "key_values",
   settlement: "key_values",
   regime: "key_values",
+  generated_world: "key_values",
 };
 type BlockDisplayLayout = z.infer<typeof zBlockDisplay>["layout"];
 
@@ -227,6 +233,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   rooms: zRoomsBlockData,
   settlement: zSettlementBlockData,
   regime: zRegimeBlockData,
+  generated_world: zGeneratedWorldBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
@@ -324,6 +331,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
     trades: [],
   },
   regime: DEFAULT_REGIME_BLOCK_DATA,
+  generated_world: DEFAULT_GENERATED_WORLD_BLOCK_DATA,
 };
 
 /**

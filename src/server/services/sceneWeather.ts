@@ -8,6 +8,8 @@ import { climateOf, DEFAULT_WORLD_CLIMATE } from "@/src/core/weather/climate";
 import { zRoomsBlockData, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { deriveSeed } from "@/src/core/worldgen/seed";
+import { seedForGame } from "@/src/core/worldgen/gameSeed";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { WeatherContext } from "@/src/core/weather/sceneWeather";
 
 type TypedClient = SupabaseClient<Database>;
@@ -21,7 +23,9 @@ type TypedClient = SupabaseClient<Database>;
  *
  * Toujours le monde de la partie : son calendrier, ses villes, sa graine
  * (§2.6). Sans bloc `settlement`, le climat par défaut et une graine tirée
- * de l'identifiant du monde et de la ville.
+ * de l'identifiant du monde et de la ville. La graine du monde de la partie
+ * (V3.2-90) s'y mêle : deux parties sur le même monde n'ont pas le même ciel.
+ * Une lecture de plus, en parallèle des deux autres.
  *
  * Pas de filtrage de visibilité ici, et c'est voulu : rien de ces blocs ne
  * part vers le client ou le modèle, seulement la météo calculée et
@@ -29,14 +33,15 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function loadWeatherContext(
   supabase: TypedClient,
-  params: { worldId: string; locationId: string; partOfEdges?: { source_entity_id: string; target_entity_id: string }[] }
+  params: { worldId: string; campaignId: string; locationId: string; partOfEdges?: { source_entity_id: string; target_entity_id: string }[] }
 ): Promise<WeatherContext> {
   const edges = params.partOfEdges ?? (await listPartOfRelationsForWorld(supabase, params.worldId));
   const cityId = edges.find((e) => e.source_entity_id === params.locationId)?.target_entity_id ?? null;
   const ids = cityId ? [params.locationId, cityId] : [params.locationId];
-  const [calendar, blocks] = await Promise.all([
+  const [calendar, blocks, gameSeed] = await Promise.all([
     getCalendar(supabase, params.worldId),
     listBlocksByTypesForEntities(supabase, ids, ["settlement", "rooms", "price_list"]),
+    readGameSeed(supabase, params.campaignId),
   ]);
 
   const settlementOf = (entityId: string) => {
@@ -61,7 +66,7 @@ export async function loadWeatherContext(
 
   return {
     climate: climateOf(settlement, DEFAULT_WORLD_CLIMATE),
-    seed: settlement ? deriveSeed(settlement.seed, "meteo") : deriveSeed(0, "meteo", params.worldId, cityId ?? params.locationId),
+    seed: settlement ? deriveSeed(seedForGame(gameSeed, settlement.seed), "meteo") : deriveSeed(gameSeed, "meteo", params.worldId, cityId ?? params.locationId),
     calendar,
     roomBlocks,
     buildingHint: blocks.some((b) => b.entity_id === params.locationId && b.block_type === "price_list"),

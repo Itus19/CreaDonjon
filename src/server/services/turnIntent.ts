@@ -21,7 +21,7 @@ import {
   type Skill,
   type Source,
 } from "@/src/core/rules/sheet";
-import { SKILL_LABELS_FR, INTENT_VERBS_FR, INTENT_HYPOTHETICAL_MARKERS_FR, TRADE_VERBS_FR, TRADE_LODGING_TERMS_FR, TRADE_TAB_TERMS_FR, formatCpFr } from "@/src/i18n/fr";
+import { SKILL_LABELS_FR, INTENT_VERBS_FR, INTENT_HYPOTHETICAL_MARKERS_FR, SPELL_CAST_VERBS_FR, TRADE_VERBS_FR, TRADE_LODGING_TERMS_FR, TRADE_TAB_TERMS_FR, formatCpFr } from "@/src/i18n/fr";
 import { addToTab, clearTabAt, tabAt, tabTotalCp } from "@/src/core/rules/tab";
 import { putSceneState } from "@/src/server/repos/sceneStates";
 import { type IntentAction, type IntentTarget } from "@/src/core/rules/intent";
@@ -73,6 +73,7 @@ import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
+import { castSoloSpell, loadSpellBook, spellIntentActions, type SpellErrorReason, type SpellRefusal } from "@/src/server/services/soloSpells";
 import type { TargetId, IntentTargetDetail, IntentBarData, TurnRecord } from "@/lib/solo/types";
 
 type TypedClient = SupabaseClient<Database>;
@@ -313,6 +314,9 @@ export async function buildIntentBarData(
   if (params.campaignId) {
     actions.push({ id: UNARMED_ACTION_ID, kind: "weapon_attack", label: "Frappe à mains nues", terms: UNARMED_TERMS_FR });
   }
+  // V3.2-96 : les sorts, après les attaques. Lus seulement pour qui en a (`loadSpellBook` ne lit rien sinon).
+  const spells = await loadSpellBook(supabase, { ctx, locale: params.locale, state: etat });
+  actions.push(...spellIntentActions(spells));
   for (const skill of SKILLS) {
     // V3.2-21 : le nom seul ne lance un jet que s'il est toute la phrase ;
     // « jet d'Histoire » le lance où qu'il soit (`explicitTerms`).
@@ -346,10 +350,12 @@ export async function buildIntentBarData(
 
   return {
     actor: { entityId: ctx.entityId, name: ctx.entityName },
-    catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR },
+    catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR },
     trade: buildTradeCatalog(ctx, nameOf, priceList, scene),
     targetDetails,
-    ruleKeys: ctx.sheet.features.map((f) => f.key).filter((k) => !k.startsWith("choice:")),
+    // V3.2-96 : les sorts aussi, pour que l'avertissement « règle non jouable » les nomme avant qu'ils entrent en jeu.
+    ruleKeys: [...ctx.sheet.features.map((f) => f.key).filter((k) => !k.startsWith("choice:")), ...spells.map((s) => s.key)],
+    spells,
     aTerre: etat !== null && isDying({ hp: etat.hp, deathSaves: etat.death_saves }),
     mort: etat !== null && etat.death_saves.fail >= 3,
   };
@@ -399,6 +405,8 @@ export type IntentChoice =
   | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "ability_check"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "saving_throw"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
+  /** V3.2-96 : un sort, au niveau d'emplacement choisi (0 pour un sort mineur). Le serveur lance tout, comme les boutons de la fiche. */
+  | { kind: "cast_spell"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; slotLevel: number }
   /** V3.2-10 : un achat (offre de la carte), une vente ou un don (objet du sac). Le prix n'en fait pas partie : le serveur le relit. */
   | {
       kind: "trade";
@@ -418,12 +426,12 @@ export type IntentChoice =
  * Un manque d'argent n'en est PAS un : c'est un fait que le PNJ joue.
  */
 /** Un choix qui se résout par un jet (posé, puis encaissé en campagne) : ni l'action libre, ni l'échange. */
-export type RollChoice = Exclude<IntentChoice, { kind: "free" } | { kind: "trade" }>;
+export type RollChoice = Exclude<IntentChoice, { kind: "free" } | { kind: "trade" } | { kind: "cast_spell" }>;
 
 export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict" | "trade_refused" | "no_tab_here" | "tab_full" | "tab_services_only";
 
 /** Les raisons des deux resolveurs reutilises, sans en inventer une : `characterActions` pour les armes, `checkRolls` pour les tests. */
-export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason;
+export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason;
 
 
 function advantageLabel(advantage: AdvantageState): string {
@@ -484,6 +492,8 @@ async function journalTurn(
     inventoryBefore?: InventoryBlockData | null;
     /** V3.2-11 : la scène déjà relevée AVANT qu'un échange y écrive l'ardoise ; absente, elle est lue ici. */
     sceneBefore?: SceneState | null;
+    /** V3.2-96 : l'état de jeu relevé AVANT qu'un sort dépense son emplacement ; absent, il est lu ici. */
+    runtimeBefore?: Json | null;
   }
 ): Promise<string | null> {
   if (!params.campaignId) return null;
@@ -493,7 +503,7 @@ async function journalTurn(
   // L'état tel qu'il est EN BASE : `null` quand le personnage n'a pas encore de ligne (sa fiche montre alors ses PV pleins).
   // V3.2-8 : l'inventaire aussi (un échange le modifie) — une troisième lecture, ciblée sur le bloc `inventory`.
   const [ligneEtat, scene, inventory] = await Promise.all([
-    getRuntimeState(supabase, params.entityId, params.campaignId),
+    params.runtimeBefore !== undefined ? Promise.resolve(params.runtimeBefore === null ? null : { state: params.runtimeBefore }) : getRuntimeState(supabase, params.entityId, params.campaignId),
     params.sceneBefore !== undefined ? Promise.resolve(params.sceneBefore) : getSceneState(supabase, params.campaignId),
     params.inventoryBefore !== undefined ? Promise.resolve(params.inventoryBefore) : readInventorySnapshot(supabase, params.entityId),
   ]);
@@ -735,6 +745,32 @@ export async function executeIntent(
 
   if (choice.kind === "trade") {
     return executeTrade(supabase, { ...params, choice, data, target, intent });
+  }
+
+  if (choice.kind === "cast_spell") {
+    const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+    if (!ctx) return { error: "not_found" };
+    const cast = await castSoloSpell(supabase, {
+      ctx,
+      spells: data.spells ?? [],
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      worldId: params.world.id,
+      locale: params.locale,
+      choice,
+      target,
+    });
+    if ("error" in cast) return cast;
+    const payload = { intent, facts: cast.facts, ...cast.detail };
+    const eventId = await journalTurn(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      entityId: params.entityId,
+      kind: "roll",
+      payload,
+      runtimeBefore: cast.runtimeBefore,
+    });
+    return { kind: "roll", facts: cast.facts, eventId, detail: payload, effects: cast.effects };
   }
 
   if (choice.kind === "weapon_attack") {
@@ -1139,7 +1175,7 @@ export async function proposeIntentRequest(
   return { kind: "pending", request };
 }
 
-export type ResolveIntentErrorReason = "no_pending_request" | "out_of_range" | IntentErrorReason;
+export type ResolveIntentErrorReason = "no_pending_request" | "out_of_range" | Exclude<IntentErrorReason, SpellRefusal>;
 /** V3.1-216 : `window` — une réaction peut intervenir, rien n'est joué encore ; la demande reste posée et l'écran attend la réponse. */
 export type ResolveIntentOutcome = { record: ResolvedTurnRecord; chained: PendingRequest | null } | { window: string } | { error: ResolveIntentErrorReason };
 

@@ -26,6 +26,8 @@ import { revealCluesFromCheck } from "@/src/server/services/checkClues";
 import { observePcAtSight } from "@/src/server/services/npcKnowledge";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
+import { aUneOffreEnAttente, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
+import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import type { PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 
 const advantageField = z.enum(["normal", "advantage", "disadvantage"]);
@@ -75,6 +77,14 @@ const bodySchema = z.object({
       advantage: advantageField,
       dc: dcField,
     }),
+    // V3.2-96 : un sort ne porte que sa clé et le niveau d'emplacement ; le serveur relit la fiche et refuse ce qu'elle ne permet pas.
+    z.object({
+      kind: z.literal("cast_spell"),
+      actionId: z.string().min(1).max(120),
+      targetId: targetField,
+      advantage: advantageField,
+      slotLevel: z.number().int().min(0).max(9),
+    }),
     // V3.2-10 : un échange ne porte que l'identifiant de l'offre ou de l'objet — jamais un prix, relu par le serveur.
     z.object({
       kind: z.literal("trade"),
@@ -87,6 +97,8 @@ const bodySchema = z.object({
     // V3.2-24 : « Sans jet » sur la pastille — la demande posée est abandonnée, la phrase se joue sans dé.
     z.object({ kind: z.literal("free"), sansJet: z.literal(true).optional() }),
   ]),
+  // V3.2-94 : le bouton de la carte d'une offre de quête — la phrase suit pour le journal et la narration.
+  questAnswer: z.object({ blockId: z.string().uuid(), decision: z.enum(["accept", "refuse"]) }).optional(),
 });
 
 const isSkill = (id: string): id is Skill => (SKILLS as readonly string[]).includes(id);
@@ -112,11 +124,9 @@ function choiceFromDetection(choice: IntentChoice, detection: CheckDetection): I
 }
 
 /**
- * Les raisons viennent des deux resolveurs reutilises (`characterActions`,
- * `checkRolls`) ; aucune n'est reecrite ici. `not_a_spellcaster` ne peut pas
- * survenir sur ce chemin — aucun sort n'y passe encore — mais elle fait
- * partie de leur type, et lui donner un message honnete coute moins cher
- * que de la faire passer pour autre chose.
+ * Les raisons viennent des resolveurs reutilises (`characterActions`,
+ * `checkRolls`, `soloSpells`) ; aucune n'est reecrite ici. Un refus de sort
+ * arrive avant tout dé : le tour n'est pas perdu, la phrase reste au champ.
  */
 const REASON_STATUS = {
   not_found: 404,
@@ -132,6 +142,12 @@ const REASON_STATUS = {
   no_tab_here: 409,
   tab_full: 409,
   tab_services_only: 400,
+  // V3.2-96 : les refus d'un sort (soloSpells.ts).
+  spell_not_known: 400,
+  slot_too_low: 400,
+  no_slot_available: 409,
+  spell_needs_target: 400,
+  no_save_data: 400,
 } as const;
 const REASON_MESSAGE = {
   not_found: "Fiche de personnage introuvable ou sans ruleset résolvable.",
@@ -146,6 +162,11 @@ const REASON_MESSAGE = {
   no_tab_here: "Rien n'est dû sur l'ardoise de ce lieu.",
   tab_full: "L'ardoise est pleine : règle-la avant d'y ajouter quelque chose.",
   tab_services_only: "Seul ce qui se consomme sur place va sur l'ardoise.",
+  spell_not_known: "Ta fiche ne permet pas de lancer ce sort.",
+  slot_too_low: "Ce sort demande un emplacement d'un niveau plus élevé.",
+  no_slot_available: "Plus aucun emplacement de ce niveau : un repos long les rend.",
+  spell_needs_target: "Sur qui ? Choisis la cible du sort parmi les présents.",
+  no_save_data: "Ce sort ne dit pas quelle sauvegarde il demande : il ne se joue pas encore.",
 } as const;
 
 export async function POST(request: NextRequest) {
@@ -185,7 +206,15 @@ export async function POST(request: NextRequest) {
   // Mort, en solo : la partie est terminée (choix de l'auteur). Plus aucun tour ne se joue.
   if (tourATerre?.kind === "mort") return NextResponse.json({ error: "Ton personnage est mort : la partie est terminée." }, { status: 409 });
   const aTerre = tourATerre?.phrase ?? null;
+  // V3.2-94 : une réponse à une offre de quête (le bouton, ou « j'accepte » quand une offre attend) se joue sans jet.
+  // Le journal n'est lu que si la phrase ressemble à une réponse.
+  const lueDansLaPhrase = !parsed.data.questAnswer && campaignId && received.kind === "free" ? reponseDansLaPhrase(parsed.data.text) : null;
+  const reponseQuete =
+    parsed.data.questAnswer ??
+    (lueDansLaPhrase && campaignId && (await aUneOffreEnAttente(supabase, await getOrOpenSessionForCampaign(supabase, campaignId))) ? { blockId: null, decision: lueDansLaPhrase } : null);
   if (aTerre) {
+    choice = { kind: "free" };
+  } else if (reponseQuete && campaignId) {
     choice = { kind: "free" };
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
     // V3.2-24 : « Sans jet » — la demande posée part, tracée au journal comme toute demande abandonnée.
@@ -224,7 +253,8 @@ export async function POST(request: NextRequest) {
   // L'action libre garde son chemin d'avant ce ticket — rien a differer
   // quand aucun jet n'est en jeu.
   // V3.2-10 : un échange non plus — il se règle tout de suite, sans dé.
-  if (choice.kind !== "free" && choice.kind !== "trade" && campaignId) {
+  // V3.2-96 : un sort non plus — le serveur lance tout, comme les boutons de la fiche.
+  if (choice.kind !== "free" && choice.kind !== "trade" && choice.kind !== "cast_spell" && campaignId) {
     const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice });
     if ("error" in outcome) {
       return NextResponse.json({ error: REASON_MESSAGE[outcome.error] }, { status: REASON_STATUS[outcome.error] });
@@ -291,6 +321,30 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       // Ignoré volontairement : le tour ci-dessus est déjà acquis ; retenté au tour suivant.
       console.error("Rattrapage des fiches allégées impossible", erreur);
+    }
+
+    // V3.2-94 — la réponse à l'offre, APRÈS le premier événement du tour : « Annuler ce tour » la défait.
+    if (reponseQuete && !aTerre) {
+      try {
+        const reponse = await repondreAOffreDeQuete(supabase, {
+          campaignId: parsed.data.campaignId,
+          sessionId,
+          callerId: user.id,
+          decision: reponseQuete.decision,
+          blockId: reponseQuete.blockId,
+        });
+        if (reponse.ok) {
+          result.record.facts.push(reponse.fait);
+          // Acceptée, la quête entre dans la colonne Quêtes, rendue par la page : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
+          if (reponseQuete.decision === "accept") {
+            const view = await loadSceneView(supabase, { campaignId: parsed.data.campaignId, worldId: world.id });
+            if (view) result.scene = view;
+          }
+        }
+        else console.warn(`Réponse à l'offre de quête non appliquée (${reponse.raison})`);
+      } catch (erreur) {
+        console.error("Réponse à l'offre de quête impossible", erreur);
+      }
     }
 
     // V3.2-50 — un jet réussi sur un PNJ fait découvrir des indices ; la narration les reçoit comme faits établis.

@@ -1570,6 +1570,20 @@
       "nonApplique": "Non appliqué : {raison}",
       "voirChangements": "Voir dans l'onglet Changements"
     },
+    "offreQuete": {
+      "titre": "Quête proposée",
+      "donneePar": "Confiée par {nom}",
+      "etapes": "Étapes",
+      "recompense": "Récompense : {texte}",
+      "accepter": "Accepter",
+      "refuser": "Refuser",
+      "acceptee": "Acceptée",
+      "refusee": "Refusée",
+      "phraseAccepter": "J'accepte la quête « {titre} ».",
+      "phraseRefuser": "Je refuse la quête « {titre} ».",
+      "erreur": "La réponse n'a pas pu être envoyée.",
+      "aria": "Quête proposée : {titre}"
+    },
     "annulerTour": {
       "bouton": "Annuler ce tour",
       "question": "Annuler ce tour ? Ce qu'il a changé est défait ; le journal le garde.",
@@ -1828,6 +1842,7 @@
       "ajouterPalier": "+ Ajouter un palier",
       "ajouterAction": "+ Ajouter une action",
       "variables": "Variables :",
+      "crochets": "Entre crochets, une partie disparaît quand l'une de ses variables manque : « [ ; record : {record} dégâts] ».",
       "avertissement": "Plages à revoir : {liste}. Enregistrer reste possible ; une valeur hors plage n'affiche pas de titre.",
       "problemeTrou": "rien de {de} à {a}",
       "problemeTrouFin": "rien à partir de {de}",
@@ -2349,6 +2364,12 @@
       "retirer": "Retirer",
       "graine": "Graine",
       "tirerGraine": "Tirer une graine",
+      "reveler": "Révéler les lieux alentour",
+      "revelerEnCours": "Révélation…",
+      "rayon": "Rayon par la route",
+      "rayonKm": "{km} km",
+      "revelerAucun": "Aucune ville nouvelle dans ce rayon.",
+      "revelerCrees": "Pages créées : ",
       "aucun": "Aucun",
       "poidsEntre": "{cle} ({poids})",
       "zones": { "bourg": "Bourg", "ville": "Ville", "capitale": "Capitale" },
@@ -2531,6 +2552,15 @@
       "rappel": "Sur la page de lecture, le bloc ne s'affiche pas : seul un",
       "rappelAuto": "paraît à côté du nom de la fiche, et la musique démarre à la visite.",
       "rappelManuel": "paraît à côté du nom de la fiche, la musique ne démarre qu'à son toucher."
+    },
+    "signes": {
+      "titre": "Signes distinctifs",
+      "visible": "en vue",
+      "cache": "caché",
+      "cacheSous": "caché, {sous}",
+      "repere": "repéré",
+      "repereSous": "repéré, {sous}",
+      "dd": "DD {dd}"
     },
     "quete": {
       "etats": {

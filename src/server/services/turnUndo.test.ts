@@ -11,7 +11,10 @@ const journal = [
   { id: "a1", seq: 2, kind: "player_action", actor: "player", payload: {}, created_at: "2026-11-28T09:00:00Z" },
   { id: "a2", seq: 3, kind: "rule_application", actor: "system", payload: { source: "pc_concealment", block_id: "b", segment_id: "s", before: null }, created_at: "2026-11-28T09:00:01Z" },
   { id: "a3", seq: 4, kind: "narration", actor: "ai", payload: {}, created_at: "2026-11-28T09:00:02Z" },
+  // V3.2-94 : la réponse à une offre de quête, avec le bloc d'avant.
+  { id: "a4", seq: 5, kind: "world_update", actor: "player", payload: { quest_change: { block_id: "q1", decision: "accepted" }, quest_before: { block_id: "q1", data: { state: "not_started" } } }, created_at: "2026-11-28T09:00:03Z" },
 ];
+const quetesRemises: unknown[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u" }) }));
@@ -49,12 +52,20 @@ vi.mock("@/src/server/services/pcConcealment", () => ({
   },
 }));
 
+vi.mock("@/src/server/services/soloQuests", () => ({
+  restaurerQuetes: async (_s: unknown, p: { avant: unknown[] }) => {
+    quetesRemises.push(...p.avant);
+    return p.avant.length;
+  },
+}));
+
 const { undoLastSoloTurn } = await import("./turnUndo");
 const supabase = {} as SupabaseClient<Database>;
 
 beforeEach(() => {
   suppressions.length = 0;
   remis.length = 0;
+  quetesRemises.length = 0;
 });
 
 describe("undoLastSoloTurn — V3.2-83", () => {
@@ -62,9 +73,15 @@ describe("undoLastSoloTurn — V3.2-83", () => {
     const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
     expect(r).toMatchObject({ ok: true, reverted: { facets: 2, knowledge: 1, marks: 1 } });
     expect(suppressions).toEqual([
-      { table: "entity_facet_discoveries", eventIds: ["a1", "a2", "a3"] },
-      { table: "npc_knowledge", eventIds: ["a1", "a2", "a3"] },
+      { table: "entity_facet_discoveries", eventIds: ["a1", "a2", "a3", "a4"] },
+      { table: "npc_knowledge", eventIds: ["a1", "a2", "a3", "a4"] },
     ]);
     expect(remis).toEqual([[journal[2]!.payload]]);
+  });
+
+  it("V3.2-94 : une quête acceptée pendant le tour revient pas commencée", async () => {
+    const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
+    expect(r).toMatchObject({ ok: true, reverted: { quests: 1 } });
+    expect(quetesRemises).toEqual([{ block_id: "q1", data: { state: "not_started" } }]);
   });
 });

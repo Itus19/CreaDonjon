@@ -88,6 +88,8 @@ function summarizeForAnnounce(item: FilItem): string {
       return item.note;
     case "note":
       return item.answer;
+    case "quest_offer":
+      return item.title;
     case "turn_summary":
     case "other":
       return "";
@@ -368,7 +370,18 @@ export default function SoloScreen({
           onChanged={apresChangementDeScene}
         />
         <div className="mt-4">
-          <Fil items={filItems} montrerIssue={montrerIssue} annulation={annulable} onAnnule={() => void apresGeste()} onVoirChangements={voirChangements} />
+          <Fil
+            items={filItems}
+            montrerIssue={montrerIssue}
+            annulation={annulable}
+            onAnnule={() => void apresGeste()}
+            onVoirChangements={voirChangements}
+            reponseQuete={campaignId ? { worldSlug, campaignId, entityId } : null}
+            onQueteRepondue={(scene) => {
+              void apresGeste();
+              if (scene) apresChangementDeScene(scene);
+            }}
+          />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque). */}
           {pending && (

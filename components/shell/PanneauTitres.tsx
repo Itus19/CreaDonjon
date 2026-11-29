@@ -321,6 +321,7 @@ export default function PanneauTitres({ titresInitiaux }: { titresInitiaux: Play
               ))}
             </span>
           </div>
+          {estAction && <p className="text-xs text-ink-muted">{t.raw("crochets") as string}</p>}
 
           {descriptions.length > 0 && (
             <p role="status" className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-ink-soft">

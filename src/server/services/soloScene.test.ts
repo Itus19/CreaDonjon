@@ -15,6 +15,8 @@ let generateResult: { sections: { key: string; label: string; text: string; slot
 const discoverCalls: { entityId: string; level: string }[] = [];
 let alreadyKnown = new Set<string>();
 
+// V3.2-90 : une partie sans graine du monde, les tirages d'avant.
+vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 0 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => scene,
   putSceneState: async (_s: unknown, params: { state: SceneState }) => {

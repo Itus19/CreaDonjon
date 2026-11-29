@@ -84,7 +84,7 @@ export async function getCampaignRulesetOrigin(supabase: TypedClient, campaignId
  */
 export async function createCampaign(
   supabase: TypedClient,
-  params: { worldId: string; createdBy: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle }
+  params: { worldId: string; createdBy: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; sourceWorldId?: string }
 ): Promise<CampaignSummary | "world_already_has_campaign"> {
   const partyEntity = await createEntity(supabase, {
     worldId: params.worldId,
@@ -102,7 +102,17 @@ export async function createCampaign(
     gmUserId: params.mode === "campaign" ? params.createdBy : null,
     partyEntityId: partyEntity.id,
     // ADR 0103 : la façon de jouer choisie à la création ; un solo se joue toujours « à table » (sans MJ humain, rien à distance).
+    // V3.2-90 : une partie solo naît avec la graine de son monde, qui ne changera plus.
     ...(params.playStyle && params.mode === "campaign" ? { tableSettings: { play_style: params.playStyle } } : {}),
+    // V3.2-89 (ADR 0126) : et, si son monde est une copie, la trace de sa source.
+    ...(params.mode === "solo" && (params.worldSeed !== undefined || params.sourceWorldId !== undefined)
+      ? {
+          tableSettings: {
+            ...(params.worldSeed !== undefined ? { world_seed: params.worldSeed } : {}),
+            ...(params.sourceWorldId !== undefined ? { source_world_id: params.sourceWorldId } : {}),
+          },
+        }
+      : {}),
   });
   if (campaign === "world_already_has_campaign") return campaign;
 

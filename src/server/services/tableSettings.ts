@@ -15,6 +15,15 @@ export async function readTableSettings(supabase: TypedClient, campaignId: strin
 }
 
 /**
+ * V3.2-90 — la graine du monde de cette partie, à mêler aux tirages
+ * (`src/core/worldgen/gameSeed.ts`). `0` (aucune) pour une campagne sans
+ * graine ou introuvable : les tirages restent ceux d'avant.
+ */
+export async function readGameSeed(supabase: TypedClient, campaignId: string): Promise<number> {
+  return parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)).world_seed;
+}
+
+/**
  * V3.1-108 — ecriture d'un reglage par le MJ. Refuse avant de dire si la
  * campagne existe ; la RLS (`campaigns_write` : is_world_admin) le
  * reverifierait de toute facon.
