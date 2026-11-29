@@ -7,6 +7,11 @@ import { placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import type { IntrigueEvent, ResolvedClue, ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget } from "@/src/core/intrigues/clues";
+import type { IntrigueDressing } from "@/src/core/intrigues/dressing";
+import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
+import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
+import { insertAiProposal } from "@/src/server/repos/aiProposals";
+import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { placeTypeOf } from "@/src/core/worldgen/placePresence";
@@ -170,6 +175,7 @@ export async function faireVivreLesIntrigues(
 
   const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
+  resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored });
   await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations });
   return { ...scene, intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek } };
 }
@@ -217,7 +223,7 @@ async function appliquer(
         continue;
       }
     } else {
-      const entity = await createEntity(supabase, { worldId: p.worldId, createdBy: p.callerId, name: `${template.label} (${p.city.cityName})`, entityKind: "event", aliases: [] });
+      const entity = await createEntity(supabase, { worldId: p.worldId, createdBy: p.callerId, name: `${change.state.dressing?.name ?? template.label} (${p.city.cityName})`, entityKind: "event", aliases: [] });
       const created = await createBlockWithData(supabase, {
         entityId: entity.id,
         blockType: "intrigue",
@@ -243,8 +249,9 @@ async function appliquer(
           await appliquerEffet(supabase, { ...p, effect, event, template, known, date: dateOf(event.week) });
         }
       }
-      for (const clue of event.clues) clues.push({ seed: change.state.seed, clue });
-      if (event.kind !== "stage_started") await ecrireDenouement(supabase, { worldId: p.worldId, callerId: p.callerId, city: p.city, template, kind: event.kind, date: dateOf(event.week) });
+      // V3.2-111 : le libellé donné par l'IA, s'il y en a un.
+      for (const clue of event.clues) clues.push({ seed: change.state.seed, clue: { ...clue, label: change.state.dressing?.clues[clue.key] ?? clue.label } });
+      if (event.kind !== "stage_started") await ecrireDenouement(supabase, { worldId: p.worldId, callerId: p.callerId, city: p.city, template, dressing: change.state.dressing ?? null, kind: event.kind, date: dateOf(event.week) });
     }
   }
 
@@ -296,7 +303,7 @@ async function appliquerEffet(
 
 async function ecrireDenouement(
   supabase: TypedClient,
-  p: { worldId: string; callerId: string; city: CityFound; template: IntrigueTemplate; kind: "succeeded" | "thwarted" | "fizzled"; date: ReturnType<typeof sceneCalendarDate> }
+  p: { worldId: string; callerId: string; city: CityFound; template: IntrigueTemplate; dressing: IntrigueDressing | null; kind: "succeeded" | "thwarted" | "fizzled"; date: ReturnType<typeof sceneCalendarDate> }
 ): Promise<void> {
   // Sans date de départ au calendrier, la frise ne sait pas placer l'entrée.
   if (!p.date) return;
@@ -307,8 +314,8 @@ async function ecrireDenouement(
     event: {
       date: p.date,
       kind: "custom",
-      title: `${p.template.label} (${p.city.cityName}) : ${STATUS_LABEL[p.kind]}`,
-      summary: p.template.summary,
+      title: `${p.dressing?.name ?? p.template.label} (${p.city.cityName}) : ${STATUS_LABEL[p.kind]}`,
+      summary: p.dressing?.summary ?? p.template.summary,
       visibility: { level: "gm", scopeId: null },
       scope: "detail",
     },
@@ -495,4 +502,69 @@ async function poserLesIndices(
     });
     if (!saved.ok) console.error("Indices d'intrigue non posés", block.id, saved.reason);
   }
+}
+
+/**
+ * V3.2-111 — Une intrigue par rattrapage reçoit son habillage par l'IA :
+ * d'abord une intrigue qui vient de naître, sinon une intrigue en cours de
+ * la ville restée avec les libellés du gabarit (un fournisseur absent la
+ * dernière fois). Une seule par passage, pour qu'un tour ne s'allonge que
+ * d'un appel (deux au plus, avec la nouvelle tentative).
+ *
+ * La sortie est consignée dans `ai_proposals` (règle 9) : appliquée si elle
+ * passe la validation, refusée sinon, avec les raisons. Sans fournisseur,
+ * rien ne change.
+ */
+async function habillerUneIntrigue(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    worldId: string;
+    callerId: string;
+    city: CityFound;
+    changes: CityCatchUp["changed"];
+    stored: { block: BlockRow; state: CityCatchUp["changed"][number]["state"] }[];
+  }
+): Promise<CityCatchUp["changed"]> {
+  const undressed = (s: CityCatchUp["changed"][number]["state"]) => s.status === "active" && !s.dressing && s.siteId === p.city.cityId;
+  const born = p.changes.find((c) => c.index === null && undressed(c.state));
+  const changedIndexes = new Set(p.changes.map((c) => c.index));
+  const waitingIndex = born ? -1 : p.stored.findIndex((s, i) => undressed(s.state) && !changedIndexes.has(i));
+  const candidate = born ?? (waitingIndex >= 0 ? { index: waitingIndex, state: p.stored[waitingIndex]!.state, events: [] } : p.changes.find((c) => c.index !== null && undressed(c.state)));
+  if (!candidate) return p.changes;
+  const template = INTRIGUE_TEMPLATES.find((t) => t.key === candidate.state.templateKey);
+  if (!template) return p.changes;
+  const provider = await resolveProviderForUser(supabase, p.callerId);
+  if (!provider) return p.changes;
+
+  const holders = [...new Set(Object.values(candidate.state.roles).filter((id): id is string => id !== null))];
+  const [entities, trueNames] = await Promise.all([listEntitiesByIds(supabase, holders), listTrueNamesForEntities(supabase, holders)]);
+  const nameOf = (id: string) => trueNames.find((t) => t.entityId === id)?.trueName ?? entities.find((e) => e.id === id)?.name ?? null;
+  const cast = Object.entries(candidate.state.roles).flatMap(([roleKey, id]) => {
+    const name = id ? nameOf(id) : null;
+    return name ? [{ roleKey, name }] : [];
+  });
+
+  const { dressing, attempts } = await habillerIntrigue(supabase, provider, { userId: p.callerId, campaignId: p.campaignId, input: { template, cityName: p.city.cityName, cast } });
+  const targetEntityId = candidate.index !== null ? (p.stored[candidate.index]?.block.entity_id ?? null) : null;
+  try {
+    await insertAiProposal(supabase, {
+      worldId: p.worldId,
+      campaignId: p.campaignId,
+      kind: "update_block",
+      targetEntityId,
+      payload: JSON.parse(JSON.stringify({ intrigue: { templateKey: template.key, siteId: candidate.state.siteId, seed: candidate.state.seed }, attempts, dressing })),
+      status: dressing ? "applied" : "rejected",
+      validationErrors: dressing ? null : attempts.flatMap((a) => a.errors),
+      appliedAt: dressing ? new Date().toISOString() : null,
+    });
+  } catch (erreur) {
+    console.error("Habillage d'intrigue non consigné", erreur);
+  }
+  if (!dressing) return p.changes;
+
+  const withDressing = { ...candidate, state: { ...candidate.state, dressing } };
+  return candidate === born || p.changes.includes(candidate)
+    ? p.changes.map((c) => (c === candidate ? withDressing : c))
+    : [...p.changes, withDressing];
 }

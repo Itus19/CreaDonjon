@@ -24,6 +24,8 @@ export type AiUsagePurpose =
   | "solo_classify"
   // ADR 0124 : l'épilogue d'une partie solo, une fois par mort.
   | "solo_epilogue"
+  // V3.2-111 : l'habillage d'une intrigue née (nom, phrase, libellés d'indices).
+  | "dress_intrigue"
   | "generate_npc"
   | "structure_rule"
   | "embed"
