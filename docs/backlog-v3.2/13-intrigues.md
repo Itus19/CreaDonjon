@@ -195,6 +195,10 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Dépend de.** V3.2-108, V3.2-111.
 
+**Noyau fait (29 novembre).** `src/core/intrigues/redThread.ts` : `drawRedThread` tire l'origine (ennemi ancien, lignée, artefact, guerre mal finie) d'un fait de la chronique (guerre ou fin de règne), jamais inventée ; sans fait utilisable, pas de fil rouge. Cinq chapitres, ouverts aux niveaux 1, 4, 8, 12 et 16 (`openChapters`, valeurs de départ). Élu·e porte une prophétie. `redThreadStatus` : en remarquable ou anonyme, le fil dort sans être effacé. Les deux critères sont couverts par `redThread.test.ts` (7 tests).
+
+**Reste** : le stocker (une entité réservée au MJ, comme une intrigue, ADR 0127) au lancement de partie, ce qui attend le réglage de destinée (V3.2-113, après V3.2-91) ; ce que fait chaque chapitre (une intrigue du catalogue dont l'antagoniste est l'ennemi du fil) ; son habillage par l'IA ; la prophétie dans le savoir des PNJ.
+
 ### ☐ V3.2-115 — Trouver des intrigues dans la chronique (tamisage) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Plus tard. Quand la chronique saura produire des figures et des trahisons (couches 2 et 3, `specs/generation-du-monde.md` §9.2), un tamis cherche des motifs d'histoire dans ses faits (« A a trahi B ; un descendant de B vit ; A est au pouvoir ») et les donne comme conditions de distribution aux gabarits (méthode de Felt et Winnow, Kreminski : l'idée, pas le code).
