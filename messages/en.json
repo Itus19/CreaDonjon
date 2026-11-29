@@ -1453,6 +1453,8 @@
       "garder": "Keep the ending",
       "nouveau": "New character, same world",
       "nouveauDetail": "The world remembers you; someone else takes over.",
+      "nouveauQuestion": "Let your character rest for good, and create someone else in this world?",
+      "nouveauConfirmer": "Yes, someone else",
       "heritier": "Play the heir",
       "heritierDetail": "Someone close inherits your goods and debts.",
       "compagnon": "Take over a companion",
@@ -1465,6 +1467,7 @@
       "quitterDetail": "Back to the home page. The game stays in your list.",
       "chargement": "Loading the ending…",
       "erreur": "The ending screen could not load.",
+      "erreurNouveau": "The handover failed. Try again.",
       "erreurRevenir": "The turn could not be undone."
     },
     "railJeu": {

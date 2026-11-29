@@ -101,6 +101,8 @@ export interface SceneWeatherView {
 }
 
 export interface SceneView {
+  /** ADR 0130 : présent quand la partie attend le personnage qui reprend après une mort (la page envoie à l'ouverture). */
+  releve?: true;
   locationId: string;
   locationName: string;
   /** `null` si le lieu a ete supprime entre-temps — pas de lien a poser sur une fiche introuvable (V3-D2). */
