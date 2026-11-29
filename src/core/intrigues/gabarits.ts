@@ -60,7 +60,7 @@ const RAW: IntrigueTemplateInput[] = [
     ],
     stages: [
       { key: "relance", label: "Les relances", weeks: { min: 1, max: 3 }, clues: [{ key: "reconnaissance_de_dette", label: "Une reconnaissance de dette froissée", on: { role: "debiteur" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "debiteur", toward: "instigateur", fear: 10 }] },
-      { key: "menaces", label: "Les menaces", weeks: { min: 1, max: 2 }, clues: [{ key: "porte_marquee", label: "Une marque peinte sur la porte du débiteur", on: { place: "home" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "debiteur", toward: "instigateur", fear: 15, affinity: -10 }] },
+      { key: "menaces", label: "Les menaces", weeks: { min: 1, max: 2 }, clues: [{ key: "porte_marquee", label: "Une marque peinte sur la porte du débiteur", on: { place: "home", of: "debiteur" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "debiteur", toward: "instigateur", fear: 15, affinity: -10 }] },
       { key: "saisie", label: "La saisie", weeks: { min: 1, max: 2 } },
     ],
     outcomes: {
@@ -117,7 +117,7 @@ const RAW: IntrigueTemplateInput[] = [
       { key: "allie", kind: "ally", label: "Un proche de la cible", optional: true, playerEligible: true, conditions: [{ kind: "relation", types: ["friend_of", "married_to", "parent_of", "sibling_of"], to: "cible", direction: "any" }] },
     ],
     stages: [
-      { key: "guet", label: "Le guet", weeks: { min: 1, max: 4 }, clues: [{ key: "silhouette", label: "Une silhouette qui revient chaque soir sous la même fenêtre", on: { place: "street" }, difficulty: "medium" }] },
+      { key: "guet", label: "Le guet", weeks: { min: 1, max: 4 }, clues: [{ key: "silhouette", label: "Une silhouette qui revient chaque soir sous la même fenêtre", on: { place: "street", of: "cible" }, difficulty: "medium" }] },
       { key: "preparatifs", label: "Les préparatifs", weeks: { min: 1, max: 2 }, clues: [{ key: "lame_achetee", label: "Une lame achetée sans marchander", on: { role: "instigateur" }, difficulty: "medium" }] },
       { key: "frappe", label: "La frappe", weeks: { min: 1, max: 1 } },
     ],
@@ -175,8 +175,8 @@ const RAW: IntrigueTemplateInput[] = [
       { key: "proche", kind: "ally", label: "Le proche qui s'inquiète", optional: true, playerEligible: true, conditions: [{ kind: "relation", types: ["married_to", "parent_of", "sibling_of", "friend_of", "loves"], to: "disparu", direction: "any" }] },
     ],
     stages: [
-      { key: "enlevement", label: "L'enlèvement", weeks: { min: 1, max: 1 }, clues: [{ key: "lutte", label: "Des traces de lutte dans une ruelle", on: { place: "street" }, difficulty: "medium" }], effects: [{ kind: "state", role: "disparu", state: "missing" }] },
-      { key: "silence", label: "Le silence", weeks: { min: 1, max: 3 }, clues: [{ key: "temoin_muet", label: "Un voisin qui détourne les yeux", on: { place: "home" }, difficulty: "easy" }] },
+      { key: "enlevement", label: "L'enlèvement", weeks: { min: 1, max: 1 }, clues: [{ key: "lutte", label: "Des traces de lutte dans une ruelle", on: { place: "street", of: "disparu" }, difficulty: "medium" }], effects: [{ kind: "state", role: "disparu", state: "missing" }] },
+      { key: "silence", label: "Le silence", weeks: { min: 1, max: 3 }, clues: [{ key: "temoin_muet", label: "Un voisin qui détourne les yeux", on: { place: "home", of: "disparu" }, difficulty: "easy" }] },
       { key: "sort", label: "Le sort du disparu", weeks: { min: 1, max: 3 } },
     ],
     outcomes: {
@@ -215,7 +215,7 @@ const RAW: IntrigueTemplateInput[] = [
     ],
     stages: [
       { key: "rendez_vous", label: "Les rendez-vous", weeks: { min: 2, max: 4 }, clues: [{ key: "billet_doux", label: "Un billet doux glissé dans une manche", on: { role: "aime" }, difficulty: "medium" }] },
-      { key: "soupcons", label: "Les soupçons", weeks: { min: 1, max: 3 }, clues: [{ key: "dispute", label: "Une dispute entendue à travers un mur", on: { place: "home" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "epoux", toward: "aime", trust: -20 }] },
+      { key: "soupcons", label: "Les soupçons", weeks: { min: 1, max: 3 }, clues: [{ key: "dispute", label: "Une dispute entendue à travers un mur", on: { place: "home", of: "epoux" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "epoux", toward: "aime", trust: -20 }] },
       { key: "fuite", label: "La fuite ou le drame", weeks: { min: 1, max: 2 } },
     ],
     outcomes: {
@@ -271,7 +271,7 @@ const RAW: IntrigueTemplateInput[] = [
       { key: "faux_temoin", kind: "accomplice", label: "Le faux témoin", conditions: [{ kind: "relation", types: ["serves", "friend_of"], to: "instigateur", direction: "out" }] },
     ],
     stages: [
-      { key: "mise_en_scene", label: "La mise en scène", weeks: { min: 1, max: 2 }, clues: [{ key: "objet_depose", label: "Un objet volé retrouvé chez l'accusé", on: { place: "home" }, difficulty: "medium" }] },
+      { key: "mise_en_scene", label: "La mise en scène", weeks: { min: 1, max: 2 }, clues: [{ key: "objet_depose", label: "Un objet volé retrouvé chez l'accusé", on: { place: "home", of: "accuse" }, difficulty: "medium" }] },
       { key: "denonciation", label: "La dénonciation", weeks: { min: 1, max: 1 }, clues: [{ key: "recit_appris", label: "Un témoin qui récite plus qu'il ne raconte", on: { role: "faux_temoin" }, difficulty: "medium" }] },
       { key: "jugement", label: "Le jugement", weeks: { min: 1, max: 3 } },
     ],
@@ -348,7 +348,7 @@ const RAW: IntrigueTemplateInput[] = [
     ],
     stages: [
       { key: "inquietude", label: "Les premières inquiétudes", weeks: { min: 1, max: 2 }, clues: [{ key: "demande_aide", label: "Une personne qui cherche quelqu'un d'armé et de discret", on: { role: "instigateur" }, difficulty: "easy" }] },
-      { key: "menaces", label: "Les menaces se précisent", weeks: { min: 1, max: 3 }, clues: [{ key: "avertissement", label: "Un avertissement cloué sur une porte", on: { place: "home" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "protege", toward: "menace", fear: 15 }] },
+      { key: "menaces", label: "Les menaces se précisent", weeks: { min: 1, max: 3 }, clues: [{ key: "avertissement", label: "Un avertissement cloué sur une porte", on: { place: "home", of: "protege" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "protege", toward: "menace", fear: 15 }] },
       { key: "attaque", label: "L'attaque", weeks: { min: 1, max: 2 } },
     ],
     outcomes: {

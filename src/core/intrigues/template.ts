@@ -111,7 +111,11 @@ export type IntrigueEffect = z.infer<typeof zIntrigueEffect>;
 export const zClue = z.object({
   key: zKey,
   label: z.string().min(1).max(160),
-  on: z.union([z.object({ role: zKey }), z.object({ place: z.enum(["home", "work", "tavern", "temple", "market", "street"]) })]),
+  on: z.union([
+    z.object({ role: zKey }),
+    // V3.2-116 — `of` : la personne près de qui l'indice se trouve (son logis, son travail, sa rue).
+    z.object({ place: z.enum(["home", "work", "tavern", "temple", "market", "street"]), of: zKey.optional() }),
+  ]),
   difficulty: z.enum(["easy", "medium", "hard"]),
 });
 export type IntrigueClue = z.infer<typeof zClue>;
@@ -171,8 +175,9 @@ export const zIntrigueTemplate = z
       }
     }
     for (const clue of t.stages.flatMap((s) => s.clues)) {
-      if ("role" in clue.on && !known.has(clue.on.role)) {
-        ctx.addIssue({ code: "custom", message: `l'indice « ${clue.key} » cite le rôle inconnu « ${clue.on.role} »` });
+      const cited = "role" in clue.on ? clue.on.role : clue.on.of;
+      if (cited !== undefined && !known.has(cited)) {
+        ctx.addIssue({ code: "custom", message: `l'indice « ${clue.key} » cite le rôle inconnu « ${cited} »` });
       }
     }
   });

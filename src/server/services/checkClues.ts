@@ -11,8 +11,6 @@ import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
 import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
-import { placeAndAncestors, placeToSearch } from "@/src/core/intrigues/clues";
-import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -94,9 +92,9 @@ export async function revealCluesFromCheck(
     const scene = await getSceneState(supabase, params.campaignId);
     const here = scene ? [...new Set(presentsIci(scene).map((p) => p.entityId))].filter((id) => id !== params.actorEntityId) : [];
     if (here.length === 1) entityId = here[0]!;
-    // V3.2-109 : personne d'autre dans la pièce, on fouille le lieu lui-même (les indices d'une intrigue y sont posés),
-    // ou, s'il ne cache plus rien, le plus proche de ceux qui le contiennent (un indice posé sur la ville, depuis un quartier).
-    else if (here.length === 0 && scene?.locationId) entityId = await lieuAFouiller(supabase, { worldId: params.world.id, campaignId: params.campaignId, userId: params.callerId, locationId: scene.locationId });
+    // V3.2-109 : personne d'autre dans la pièce, on fouille le lieu lui-même (les indices d'une intrigue y sont posés).
+    // V3.2-116 : le lieu seul, jamais ceux qui le contiennent : un indice ne se dévoile qu'à portée des sens.
+    else if (here.length === 0 && scene?.locationId) entityId = scene.locationId;
   }
   if (!entityId || entityId === params.actorEntityId) return none;
 
@@ -172,31 +170,4 @@ export async function revealCluesFromCheck(
   }
   if (parts.length === 0) return { facts: [], revealed: revealed.length };
   return { facts: [`Indices découverts sur ${await nameOf()} : ${parts.join(", ")}.`], revealed: revealed.length, ...(intrigueClues.length > 0 ? { intrigueClues } : {}) };
-}
-
-/**
- * V3.2-109 (écart) — Le lieu que fouille un jet sans cible quand personne
- * d'autre n'est là : le lieu, ou le plus proche de ceux qui le contiennent qui
- * cache encore un signe (`placeToSearch`).
- *
- * Coût : seulement pour une fouille de lieu. Les liens `part_of` du monde, les
- * blocs texte et les découvertes de trois lieux au plus.
- */
-async function lieuAFouiller(supabase: TypedClient, p: { worldId: string; campaignId: string; userId: string; locationId: string }): Promise<string> {
-  const ids = placeAndAncestors(p.locationId, await listPartOfRelationsForWorld(supabase, p.worldId));
-  if (ids.length === 1) return p.locationId;
-  const [texts, known] = await Promise.all([
-    listBlocksByTypesForEntities(supabase, ids, ["text"]),
-    listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: ids, userId: p.userId }),
-  ]);
-  const candidates = ids.map((id) => ({
-    id,
-    marks: texts
-      .filter((b) => b.entity_id === id)
-      .flatMap((b) => {
-        const lu = zTextBlockData.safeParse(b.data);
-        return lu.success ? concealedMarks(lu.data.segments).map((m) => markFacet(m.id)) : [];
-      }),
-  }));
-  return placeToSearch(candidates, known) ?? p.locationId;
 }

@@ -5,8 +5,8 @@ import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
-import type { IntrigueEvent, IntrigueState, ResolvedClue, ResolvedEffect } from "@/src/core/intrigues/progress";
-import { clueSegment, clueTarget, stateSegment } from "@/src/core/intrigues/clues";
+import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue, type ResolvedEffect } from "@/src/core/intrigues/progress";
+import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { IntrigueDressing } from "@/src/core/intrigues/dressing";
@@ -14,10 +14,9 @@ import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { infoboxValueText, zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { placeTypeOf } from "@/src/core/worldgen/placePresence";
-import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
 import type { Segment } from "@/src/core/schemas/entities/segments";
 import { DEFAULT_TABLE_SETTINGS } from "@/src/core/campaigns/tableSettings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
@@ -123,7 +122,7 @@ async function findCity(supabase: TypedClient, locationId: string, edges: PartOf
  */
 export async function faireVivreLesIntrigues(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; callerId: string; playerEntityId: string | null; scene: SceneState }
+  params: { campaignId: string; worldId: string; callerId: string; playerEntityId: string | null; scene: SceneState; arrival?: boolean }
 ): Promise<SceneState> {
   const { scene } = params;
   if (!scene.locationId) return scene;
@@ -133,8 +132,16 @@ export async function faireVivreLesIntrigues(
   const city = await findCity(supabase, scene.locationId, edges);
   if (!city) return scene;
   const lastWeek = scene.intrigueWeeks?.[city.cityId] ?? null;
-  if (lastWeek !== null && lastWeek >= toWeek) return scene;
+  const caughtUp = lastWeek !== null && lastWeek >= toWeek;
+  if (caughtUp && !params.arrival) return scene;
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return scene;
+  // V3.2-116 : la semaine est déjà rattrapée, mais on arrive dans un lieu : ses indices en attente s'y posent.
+  const arrive = (relations?: { source: string; type: string; target: string }[]) =>
+    params.arrival ? poserLesIndicesALArrivee(supabase, { worldId: params.worldId, callerId: params.callerId, city, edges, locationId: scene.locationId!, relations }) : Promise.resolve();
+  if (caughtUp) {
+    await arrive();
+    return scene;
+  }
 
   const settlementParsed = zSettlementBlockData.safeParse(city.settlementRaw);
   if (!settlementParsed.success) return scene;
@@ -192,7 +199,8 @@ export async function faireVivreLesIntrigues(
   const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
   resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored });
-  await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations });
+  await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations, clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId) });
+  await arrive(wikiRelations);
   // V3.2-114 : en destinée héroïque ou élu·e, le fil rouge se tire au premier passage (le lancement, ou la semaine qui suit le changement de réglage).
   const redThread = scene.redThread ?? (destinyHasThread(settings.solo_destiny) ? await tirerLeFilRouge(supabase, { worldId: params.worldId, destiny: settings.solo_destiny, gameSeed, day: scene.time.day, calendar }) : null);
   return { ...scene, intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
@@ -235,6 +243,7 @@ async function appliquer(
     settlement: Parameters<typeof initialRegime>[0];
     calendar: Awaited<ReturnType<typeof getCalendar>>;
     relations: { source: string; type: string; target: string }[];
+    clueWorld: ClueWorld;
     /** V3.2-112 : pendant un tour (intrigue déjouée), chaque effet de bord est relevé pour « Annuler ce tour ». */
     releve?: Releve;
   }
@@ -305,7 +314,7 @@ async function appliquer(
   }
 
   if (regimeTouched && regime) await ecrireRegime(supabase, { ...p, regime, releve: p.releve });
-  if (clues.length > 0) await poserLesIndices(supabase, { callerId: p.callerId, city: p.city, places: p.places, clues });
+  if (clues.length > 0) await poserLesIndices(supabase, { callerId: p.callerId, world: p.clueWorld, clues });
 }
 
 async function appliquerEffet(
@@ -572,45 +581,44 @@ async function donnerUnePageAuxNotables(
   return pages;
 }
 
+/** V3.2-116 — Le logis (`located_in`) et le travail (`works_at`) d'une personne, et les lieux qui contiennent un lieu, lus dans les liens du wiki. */
+function mondeDesIndices(relations: readonly { source: string; type: string; target: string }[], edges: readonly PartOfEdge[], cityId: string): ClueWorld {
+  const first = (person: string, type: string) =>
+    relations
+      .filter((r) => r.source === person && r.type === type)
+      .map((r) => r.target)
+      .sort()[0] ?? null;
+  return { homeOf: (p) => first(p, "located_in"), workOf: (p) => first(p, "works_at"), parentsOf: (id) => parentsWithin(id, edges, cityId) };
+}
+
 /**
  * V3.2-109, étape 3 — Les indices des étapes ouvertes, posés comme des
  * signes dissimulés (V3.2-81) : un paragraphe `gm` avec sa difficulté, sur
- * la page de la personne, d'un lieu du bon type dans la ville, ou de la
- * ville elle-même (`clueTarget`). Un jet de Perception ou d'Investigation
- * réussi sur cette page le fait découvrir (`revealCluesFromCheck`).
+ * la page de la personne, ou du logis ou du travail de la personne près de
+ * qui il se trouve (`clueTarget`). Les autres attendent dans l'intrigue
+ * qu'on arrive dans un lieu qui leur convient (V3.2-116,
+ * `poserLesIndicesALArrivee`) : jamais sur la ville.
  *
- * Coût : deux lectures pour connaître les lieux de la ville, une pour les
- * blocs texte des pages visées, puis une écriture par page.
+ * Coût : une lecture des blocs texte des pages visées, puis une écriture par page.
  */
 async function poserLesIndices(
   supabase: TypedClient,
-  p: { callerId: string; city: CityFound; places: ReadonlySet<string>; clues: { seed: number; clue: ResolvedClue }[] }
+  p: { callerId: string; world: ClueWorld; clues: { seed: number; clue: ResolvedClue }[] }
 ): Promise<void> {
-  const placeIds = [...p.places].filter((id) => id !== p.city.cityId);
-  const needPlaces = p.clues.some((c) => c.clue.place !== undefined) && placeIds.length > 0;
-  const [entities, infoboxes] = needPlaces
-    ? await Promise.all([listEntitiesByIds(supabase, placeIds), listBlocksByTypeForEntities(supabase, placeIds, "infobox")])
-    : [[], []];
-  const typed: { id: string; type: OccupantPlaceType }[] = [];
-  for (const e of entities) {
-    const entries = infoboxes.filter((b) => b.entity_id === e.id).flatMap((b) => {
-      const parsed = zInfoboxBlockData.safeParse(b.data);
-      return parsed.success ? parsed.data.entries : [];
-    });
-    const type = placeTypeOf(e.name, entries);
-    if (type) typed.push({ id: e.id, type });
-  }
-  // Ordre stable : le même lieu reçoit les indices d'un rattrapage à l'autre.
-  typed.sort((a, b) => a.id.localeCompare(b.id));
-
   const byTarget = new Map<string, Segment[]>();
   for (const { seed, clue } of p.clues) {
-    const target = clueTarget(clue, typed, p.city.cityId);
-    byTarget.set(target, [...(byTarget.get(target) ?? []), clueSegment(seed, clue)]);
+    const target = clueTarget(clue, p.world);
+    if (target) byTarget.set(target, [...(byTarget.get(target) ?? []), clueSegment(seed, clue)]);
   }
+  await ecrireIndices(supabase, { callerId: p.callerId, byTarget });
+}
 
-  const texts = await listBlocksByTypeForEntities(supabase, [...byTarget.keys()], "text");
-  for (const [target, segments] of byTarget) {
+/** Ajoute les paragraphes dissimulés aux pages, dans leur premier bloc texte (créé s'il manque) ; un paragraphe déjà là n'est pas doublé. Rend les pages écrites. */
+async function ecrireIndices(supabase: TypedClient, p: { callerId: string; byTarget: ReadonlyMap<string, Segment[]> }): Promise<Set<string>> {
+  const written = new Set<string>();
+  if (p.byTarget.size === 0) return written;
+  const texts = await listBlocksByTypeForEntities(supabase, [...p.byTarget.keys()], "text");
+  for (const [target, segments] of p.byTarget) {
     const block = texts.filter((b) => b.entity_id === target).sort((a, b) => a.display_order - b.display_order)[0];
     if (!block) {
       const created = await createBlockWithData(supabase, {
@@ -622,7 +630,8 @@ async function poserLesIndices(
         createdBy: p.callerId,
         data: { __v: 1, segments, dropCap: false },
       });
-      if (!created.ok) console.error("Indices d'intrigue non posés", target);
+      if (created.ok) written.add(target);
+      else console.error("Indices d'intrigue non posés", target);
       continue;
     }
     const parsed = zTextBlockData.safeParse(block.data);
@@ -632,7 +641,10 @@ async function poserLesIndices(
     }
     const present = new Set(parsed.data.segments.map((s) => s.id));
     const fresh = segments.filter((s) => !present.has(s.id));
-    if (fresh.length === 0) continue;
+    if (fresh.length === 0) {
+      written.add(target);
+      continue;
+    }
     const saved = await updateBlockContent(supabase, {
       id: block.id,
       expectedVersion: block.version,
@@ -642,7 +654,71 @@ async function poserLesIndices(
       visibilityScopeId: block.visibility_scope_id,
       changedBy: p.callerId,
     });
-    if (!saved.ok) console.error("Indices d'intrigue non posés", block.id, saved.reason);
+    if (saved.ok) written.add(target);
+    else console.error("Indices d'intrigue non posés", block.id, saved.reason);
+  }
+  return written;
+}
+
+/**
+ * V3.2-116 — En arrivant dans un lieu de la ville, les indices en attente
+ * qui lui conviennent s'y posent (une rue près du logis d'une personne, une
+ * taverne pour une rumeur de taverne…), comme paragraphes dissimulés : seule
+ * une fouille sur place les révèle, et ils restent ensuite dans la page du
+ * lieu. L'intrigue note où chacun a été posé, pour ne le poser qu'une fois.
+ * Idée de l'auteur (29 novembre) : un indice ne se dévoile qu'à portée des sens.
+ *
+ * Coût : à chaque arrivée dans une ville, les blocs `intrigue` du monde ; s'il
+ * reste des indices en attente, les liens du monde (sauf s'ils sont déjà
+ * lus), le nom et l'infobox du lieu, puis une écriture par indice posé.
+ */
+async function poserLesIndicesALArrivee(
+  supabase: TypedClient,
+  p: { worldId: string; callerId: string; city: CityFound; edges: PartOfEdge[]; locationId: string; relations?: { source: string; type: string; target: string }[] }
+): Promise<void> {
+  if (p.locationId === p.city.cityId) return;
+  const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
+  const here = blocks.flatMap((b) => {
+    const parsed = zIntrigueBlockData.safeParse(b.data);
+    if (!parsed.success || parsed.data.siteId !== p.city.cityId || parsed.data.status !== "active") return [];
+    const template = INTRIGUE_TEMPLATES.find((t) => t.key === parsed.data.templateKey);
+    return template ? [{ block: b, state: parsed.data, template }] : [];
+  });
+  const waiting = here.filter(({ state, template }) => openedClues(state, template).some((c) => !c.person && state.placedClues?.[c.key] === undefined));
+  if (waiting.length === 0) return;
+
+  const [relations, entities, infoboxes] = await Promise.all([
+    p.relations ?? listAllRelationsForWorld(supabase, p.worldId).then((rows) => rows.map((r) => ({ source: r.source_entity_id, type: String(r.relation_type), target: r.target_entity_id }))),
+    listEntitiesByIds(supabase, [p.locationId]),
+    listBlocksByTypeForEntities(supabase, [p.locationId], "infobox"),
+  ]);
+  const name = entities[0]?.name ?? "";
+  const entries = infoboxes.flatMap((b) => {
+    const parsed = zInfoboxBlockData.safeParse(b.data);
+    return parsed.success ? parsed.data.entries : [];
+  });
+  const typeEntry = entries.find((e) => e.label.trim().toLowerCase() === "type");
+  const kind: PlaceKind | null = placeTypeOf(name, entries) ?? (typeEntry ? outdoorKindOf(infoboxValueText(typeEntry.value)) : null) ?? outdoorKindOf(name);
+  const found = cluesOnArrival(waiting, { id: p.locationId, kind }, mondeDesIndices(relations, p.edges, p.city.cityId));
+  if (found.length === 0) return;
+
+  const written = await ecrireIndices(supabase, { callerId: p.callerId, byTarget: new Map([[p.locationId, found.map((f) => clueSegment(f.seed, f.clue))]]) });
+  if (!written.has(p.locationId)) return;
+  for (const [index, { block, state }] of waiting.entries()) {
+    const keys = found.filter((f) => f.index === index).map((f) => f.clue.key);
+    if (keys.length === 0) continue;
+    const placedClues = { ...(state.placedClues ?? {}), ...Object.fromEntries(keys.map((k) => [k, p.locationId])) };
+    const saved = await updateBlockContent(supabase, {
+      id: block.id,
+      expectedVersion: block.version,
+      display: block.display,
+      data: { ...state, placedClues },
+      visibilityLevel: "gm",
+      visibilityScopeId: null,
+      changedBy: p.callerId,
+    });
+    // Le paragraphe est posé ; sans la note, il serait reposé ailleurs plus tard. On le dit.
+    if (!saved.ok) console.error("Indice posé sans être noté dans son intrigue", block.id, saved.reason);
   }
 }
 
@@ -768,6 +844,7 @@ export async function contrecarrerIntrigueDeQuete(
   const regimeRow = cityBlocks.find((b) => b.block_type === "regime") ?? null;
   const regimeParsed = regimeRow ? zRegimeBlockData.safeParse(regimeRow.data) : null;
   const city: CityFound = { cityId: state.siteId, cityName: cities[0]?.name ?? "la ville", settlementRaw: settlementRow!.data, regime: regimeRow };
+  const wikiRelations = relations.map((r) => ({ source: r.source_entity_id, type: String(r.relation_type), target: r.target_entity_id }));
 
   await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: found.block.id, data: state });
   const releve: Releve = { campaignId: p.campaignId, ecrire: (effet) => releverEffet(supabase, { sessionId: p.sessionId, callerId: p.callerId, effet }) };
@@ -782,7 +859,8 @@ export async function contrecarrerIntrigueDeQuete(
     regime: regimeParsed?.success ? regimeParsed.data : null,
     settlement: settlementForGame(settlementParsed.data, gameSeed),
     calendar,
-    relations: relations.map((r) => ({ source: r.source_entity_id, type: String(r.relation_type), target: r.target_entity_id })),
+    relations: wikiRelations,
+    clueWorld: mondeDesIndices(wikiRelations, edges, state.siteId),
   });
   return true;
 }

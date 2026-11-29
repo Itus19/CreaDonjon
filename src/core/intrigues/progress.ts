@@ -49,6 +49,8 @@ export const zIntrigueState = z.object({
   dressing: zIntrigueDressing.optional(),
   /** V3.2-112 — la quête née d'un indice découvert : sa réussite contrecarre l'intrigue. */
   questBlockId: z.string().min(1).optional(),
+  /** V3.2-116 — les indices posés à l'arrivée dans un lieu : la clé de l'indice → la page qui le porte, pour ne le poser qu'une fois. */
+  placedClues: z.record(z.string(), z.string().min(1)).optional(),
 });
 export type IntrigueState = z.infer<typeof zIntrigueState>;
 
@@ -71,6 +73,8 @@ export interface ResolvedClue {
   difficulty: IntrigueClue["difficulty"];
   person?: string;
   place?: Extract<IntrigueClue["on"], { place: string }>["place"];
+  /** V3.2-116 — pour un indice de lieu : la personne près de qui il se trouve. */
+  near?: string;
 }
 
 export interface IntrigueEvent {
@@ -123,7 +127,8 @@ function resolveClue(c: IntrigueClue, roles: Record<string, string | null>): Res
     const person = roles[c.on.role] ?? null;
     return person ? { ...base, person } : null;
   }
-  return { ...base, place: c.on.place };
+  const near = c.on.of ? (roles[c.on.of] ?? null) : null;
+  return near ? { ...base, place: c.on.place, near } : { ...base, place: c.on.place };
 }
 
 const resolveAll = <T, R>(items: readonly T[], f: (item: T) => R | null): R[] =>
@@ -251,4 +256,14 @@ export function effectsSoFar(state: IntrigueState, template: IntrigueTemplate): 
   const stages = template.stages.slice(0, state.stage + 1).flatMap((s) => s.effects);
   const outcome = state.status === "succeeded" ? template.outcomes.success : state.status === "thwarted" ? template.outcomes.failure : [];
   return resolveAll([...stages, ...outcome], (e) => resolveEffect(e, state.roles));
+}
+
+/**
+ * V3.2-116 — Les indices des étapes déjà ouvertes d'une intrigue en cours,
+ * relus depuis son gabarit et ses rôles (règle 16 : rien n'est stocké en
+ * double). Une intrigue finie n'en a plus à poser.
+ */
+export function openedClues(state: IntrigueState, template: IntrigueTemplate): ResolvedClue[] {
+  if (state.status !== "active") return [];
+  return template.stages.slice(0, state.stage + 1).flatMap((s) => resolveAll(s.clues, (c) => resolveClue(c, state.roles)));
 }

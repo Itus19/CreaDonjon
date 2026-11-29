@@ -104,7 +104,7 @@ Une liste fermée, appliquée par le moteur (V3.2-109) par les chemins existants
 
 1. **Germination** : au rattrapage hebdomadaire d'une ville (V3.2-35), s'il y a moins d'intrigues actives que la cible (§7), le moteur en fait naître une.
 2. **Habillage** : l'IA reçoit le gabarit distribué et rend un nom, une phrase et le libellé des indices, en sortie structurée, validée contre le casting (V3.2-111). Sans réponse valable, les libellés du gabarit servent.
-3. **Avancement** : chaque semaine, l'étape suivante s'applique si ses conditions tiennent encore ; sinon l'intrigue échoue ou attend. Ses indices se posent.
+3. **Avancement** : chaque semaine, l'étape suivante s'applique si ses conditions tiennent encore ; sinon l'intrigue échoue ou attend. Ses indices se posent : sur une personne, ou dans le logis ou le travail d'une personne connue. Un indice dont le lieu n'a pas de page attend dans l'intrigue et se pose quand le personnage arrive dans un lieu qui lui convient ; il ne se dévoile jamais hors de portée des sens (V3.2-121, décision de l'auteur du 29 novembre).
 4. **Contact** : le personnage découvre un indice, ou un PNJ du casting vient lui demander de l'aide ; le moteur ouvre une offre de quête liée (V3.2-112).
 5. **Dénouement** : contrecarrée, elle échoue ; aidée, elle aboutit plus tôt ; ignorée, elle aboutit à son terme. L'issue entre dans la frise du monde, réservée au MJ tant qu'elle n'est pas découverte.
 

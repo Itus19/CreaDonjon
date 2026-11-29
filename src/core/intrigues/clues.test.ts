@@ -1,29 +1,111 @@
 import { describe, expect, it } from "vitest";
-import { clueSegment, clueTarget, placeAndAncestors, placeToSearch, stateSegment, CLUE_DC } from "./clues";
+import { clueFitsArrival, clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, CLUE_DC, type ClueWorld } from "./clues";
+import { INTRIGUE_TEMPLATES } from "./gabarits";
+import { startIntrigue, type ResolvedClue } from "./progress";
 import { intrigueSeedOfSegment } from "./contact";
 import { zSegment } from "../schemas/entities/segments";
 
-const PLACES = [
-  { id: "auberge", type: "inn" as const },
-  { id: "temple", type: "temple" as const },
-  { id: "atelier", type: "workshop" as const },
+// Garin vit rue des Tanneurs (quartier du quai) et travaille à l'atelier.
+const EDGES = [
+  { source_entity_id: "logis-garin", target_entity_id: "rue-tanneurs" },
+  { source_entity_id: "rue-tanneurs", target_entity_id: "quai" },
+  { source_entity_id: "rue-sel", target_entity_id: "quai" },
+  { source_entity_id: "quai", target_entity_id: "ville" },
+  { source_entity_id: "rue-haute", target_entity_id: "colline" },
+  { source_entity_id: "colline", target_entity_id: "ville" },
+  { source_entity_id: "ville", target_entity_id: "royaume" },
 ];
+const WORLD: ClueWorld = {
+  homeOf: (p) => (p === "garin" ? "logis-garin" : null),
+  workOf: (p) => (p === "garin" ? "atelier" : null),
+  parentsOf: (id) => parentsWithin(id, EDGES, "ville"),
+};
+const clue = (c: Partial<ResolvedClue>): ResolvedClue => ({ key: "k", label: "l", difficulty: "easy", ...c });
 
 describe("clueTarget", () => {
   it("un indice sur une personne va sur sa page", () => {
-    expect(clueTarget({ key: "k", label: "l", difficulty: "easy", person: "mabelle" }, PLACES, "ville")).toBe("mabelle");
+    expect(clueTarget(clue({ person: "mabelle" }), WORLD)).toBe("mabelle");
   });
 
-  it("un indice dans un lieu va sur un lieu de ce type dans la ville", () => {
-    expect(clueTarget({ key: "k", label: "l", difficulty: "easy", place: "tavern" }, PLACES, "ville")).toBe("auberge");
-    expect(clueTarget({ key: "k", label: "l", difficulty: "easy", place: "temple" }, PLACES, "ville")).toBe("temple");
-    expect(clueTarget({ key: "k", label: "l", difficulty: "easy", place: "work" }, PLACES, "ville")).toBe("atelier");
+  it("le logis ou le travail d'une personne connue vont sur sa page de lieu", () => {
+    expect(clueTarget(clue({ place: "home", near: "garin" }), WORLD)).toBe("logis-garin");
+    expect(clueTarget(clue({ place: "work", near: "garin" }), WORLD)).toBe("atelier");
   });
 
-  it("sans lieu de ce type, ou pour la rue et une maison, l'indice va sur la ville", () => {
-    expect(clueTarget({ key: "k", label: "l", difficulty: "easy", place: "market" }, PLACES, "ville")).toBe("ville");
-    expect(clueTarget({ key: "k", label: "l", difficulty: "easy", place: "street" }, PLACES, "ville")).toBe("ville");
-    expect(clueTarget({ key: "k", label: "l", difficulty: "easy", place: "home" }, PLACES, "ville")).toBe("ville");
+  it("jamais sur la ville : sans page certaine, l'indice attend", () => {
+    expect(clueTarget(clue({ place: "tavern" }), WORLD)).toBeNull();
+    expect(clueTarget(clue({ place: "street", near: "garin" }), WORLD)).toBeNull();
+    expect(clueTarget(clue({ place: "home", near: "inconnu" }), WORLD)).toBeNull();
+    expect(clueTarget(clue({ place: "home" }), WORLD)).toBeNull();
+  });
+});
+
+describe("parentsWithin", () => {
+  it("remonte jusqu'à la ville, sans elle, sans boucle", () => {
+    expect(parentsWithin("logis-garin", EDGES, "ville")).toEqual(["rue-tanneurs", "quai"]);
+    expect(parentsWithin("quai", EDGES, "ville")).toEqual([]);
+    expect(parentsWithin("a", [{ source_entity_id: "a", target_entity_id: "b" }, { source_entity_id: "b", target_entity_id: "a" }], "ville")).toEqual(["b"]);
+  });
+});
+
+describe("outdoorKindOf", () => {
+  it("lit une rue ou un logis dans un nom", () => {
+    expect(outdoorKindOf("Rue des Tanneurs")).toBe("street");
+    expect(outdoorKindOf("Le quai")).toBe("street");
+    expect(outdoorKindOf("Maison de Garin")).toBe("home");
+    expect(outdoorKindOf("La Chope fendue")).toBeNull();
+  });
+});
+
+describe("clueFitsArrival", () => {
+  it("un indice n'apparaît qu'à portée des sens : le logis de la personne, et aucun autre", () => {
+    const c = clue({ place: "home", near: "garin" });
+    expect(clueFitsArrival(c, { id: "logis-garin", kind: "home" }, WORLD)).toBe(true);
+    expect(clueFitsArrival(c, { id: "logis-autre", kind: "home" }, WORLD)).toBe(false);
+    expect(clueFitsArrival(clue({ place: "home" }), { id: "logis-autre", kind: "home" }, WORLD)).toBe(false);
+  });
+
+  it("une taverne ou un temple sans personne : un lieu de ce type", () => {
+    expect(clueFitsArrival(clue({ place: "tavern" }), { id: "chope", kind: "inn" }, WORLD)).toBe(true);
+    expect(clueFitsArrival(clue({ place: "tavern" }), { id: "temple", kind: "temple" }, WORLD)).toBe(false);
+    expect(clueFitsArrival(clue({ place: "tavern" }), { id: "x", kind: null }, WORLD)).toBe(false);
+  });
+
+  it("une rue près d'une personne : sa rue ou une rue de son quartier, pas une rue d'ailleurs", () => {
+    const c = clue({ place: "street", near: "garin" });
+    expect(clueFitsArrival(c, { id: "rue-tanneurs", kind: "street" }, WORLD)).toBe(true);
+    expect(clueFitsArrival(c, { id: "quai", kind: "street" }, WORLD)).toBe(true);
+    expect(clueFitsArrival(c, { id: "rue-sel", kind: "street" }, WORLD)).toBe(true);
+    expect(clueFitsArrival(c, { id: "rue-haute", kind: "street" }, WORLD)).toBe(false);
+    expect(clueFitsArrival(c, { id: "logis-garin", kind: "home" }, WORLD)).toBe(false);
+  });
+
+  it("une rue près d'une personne sans logis connu : n'importe quelle rue de la ville", () => {
+    expect(clueFitsArrival(clue({ place: "street", near: "inconnu" }), { id: "rue-haute", kind: "street" }, WORLD)).toBe(true);
+  });
+
+  it("un indice sur une personne ne se pose jamais dans un lieu", () => {
+    expect(clueFitsArrival(clue({ person: "garin" }), { id: "logis-garin", kind: "home" }, WORLD)).toBe(false);
+  });
+});
+
+describe("cluesOnArrival", () => {
+  const template = INTRIGUE_TEMPLATES.find((t) => t.key === "disparition")!;
+  const roles = Object.fromEntries(template.roles.map((r, i) => [r.key, r.key === "disparu" ? "garin" : `p${i}`]));
+  const { state } = startIntrigue({ templateKey: template.key, siteId: "ville", roles, seed: 7 }, template, 0);
+  const atLutte = { ...state, stage: template.stages.findIndex((s) => s.clues.some((c) => c.key === "lutte")) };
+
+  it("pose les indices ouverts qui conviennent, avec leur libellé habillé, une seule fois", () => {
+    const dressed = { ...atLutte, dressing: { name: "n", summary: "h", clues: { lutte: "Du sang sur les pavés" } } };
+    const out = cluesOnArrival([{ state: dressed, template }], { id: "rue-tanneurs", kind: "street" }, WORLD);
+    expect(out.map((o) => o.clue.key)).toEqual(["lutte"]);
+    expect(out[0]!.clue.label).toBe("Du sang sur les pavés");
+    expect(out[0]!.seed).toBe(7);
+    expect(cluesOnArrival([{ state: { ...atLutte, placedClues: { lutte: "rue-sel" } }, template }], { id: "rue-tanneurs", kind: "street" }, WORLD)).toEqual([]);
+  });
+
+  it("une intrigue finie ne pose plus rien", () => {
+    expect(cluesOnArrival([{ state: { ...atLutte, status: "succeeded" }, template }], { id: "rue-tanneurs", kind: "street" }, WORLD)).toEqual([]);
   });
 });
 
@@ -54,27 +136,5 @@ describe("stateSegment", () => {
   it("son identifiant ne dépend que de l'intrigue, de l'état et de la personne", () => {
     expect(stateSegment(42, "p", "fled", "a", null).id).toBe(stateSegment(42, "p", "fled", "b", "x").id);
     expect(stateSegment(42, "p", "fled", "a", null).id).not.toBe(stateSegment(42, "p", "dead", "a", null).id);
-  });
-});
-
-describe("placeToSearch", () => {
-  const edges = [
-    { source_entity_id: "piece", target_entity_id: "quartier" },
-    { source_entity_id: "quartier", target_entity_id: "ville" },
-    { source_entity_id: "ville", target_entity_id: "region" },
-    { source_entity_id: "region", target_entity_id: "royaume" },
-  ];
-
-  it("remonte du lieu à ceux qui le contiennent, trois niveaux au plus, sans boucle", () => {
-    expect(placeAndAncestors("piece", edges)).toEqual(["piece", "quartier", "ville", "region"]);
-    expect(placeAndAncestors("a", [{ source_entity_id: "a", target_entity_id: "b" }, { source_entity_id: "b", target_entity_id: "a" }])).toEqual(["a", "b"]);
-  });
-
-  it("le lieu s'il cache encore quelque chose, sinon le plus proche qui cache, sinon le lieu", () => {
-    const marks = [{ id: "quartier", marks: [] }, { id: "ville", marks: ["m1"] }];
-    expect(placeToSearch(marks, new Map())).toBe("ville");
-    expect(placeToSearch(marks, new Map([["ville", new Set(["m1"])]]))).toBe("quartier");
-    expect(placeToSearch([{ id: "quartier", marks: ["m0"] }, { id: "ville", marks: ["m1"] }], new Map())).toBe("quartier");
-    expect(placeToSearch([], new Map())).toBeNull();
   });
 });

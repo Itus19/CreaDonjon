@@ -98,7 +98,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - 6 tests de plus (`clues.test.ts`, `checkClues.test.ts`).
 
 **Écarts corrigés (29 novembre)** :
-- Une fouille sans cible depuis un lieu qui ne cache plus rien remonte à ceux qui le contiennent, trois niveaux au plus (`placeAndAncestors`, `placeToSearch`) : un indice posé sur la ville se trouve depuis un quartier ou une pièce.
+- ~~Une fouille sans cible depuis un lieu qui ne cache plus rien remonte à ceux qui le contiennent.~~ Retiré par V3.2-121 : un indice ne se dévoile qu'à portée des sens.
 - Un sort durable (mort, prison, fuite, ruine, disparition) s'écrit sur la fiche de la personne : un paragraphe réservé au MJ (`stateSegment`), et pour une mort datée la date de mort du bloc `character`, qui la fait entrer dans la frise.
 - Les réglages viennent de V3.2-113.
 
@@ -206,6 +206,28 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 **Enregistré (29 novembre).** En héroïque ou élu·e, le premier passage du moteur des intrigues (le lancement, ou la semaine qui suit le changement de réglage) tire le fil depuis les entrées que la chronique a écrites dans la frise (`redThreadSourcesFromTimeline`) et le garde dans la scène de la partie (`redThread`, secret du MJ, avec l'identifiant de l'entrée d'où il vient). Une frise retouchée ensuite ne le change pas. Choix : la scène plutôt qu'une page du wiki, tant que le fil n'a pas de contenu à montrer au MJ ; la page viendra avec les chapitres.
 
 **Reste** : ce que fait chaque chapitre (une intrigue du catalogue dont l'antagoniste est l'ennemi du fil) ; son habillage par l'IA ; la prophétie dans le savoir des PNJ.
+
+### ☑ V3.2-121 — Les indices à portée des sens · `M` · sans modèle IA · Modèle conseillé : Opus
+
+Retour de l'auteur (29 novembre) : un indice ne doit jamais se dévoiler hors de portée des sens. Une fouille dans une taverne ne révèle pas ce qui se passe dans la rue ou ailleurs en ville. Idée de l'auteur : un indice dont le lieu n'a pas encore de page attend en silence, et se range dans la page du lieu quand on y arrive.
+
+- La remontée de V3.2-109 (écart) est retirée : une fouille sans cible fouille le lieu où l'on est, et lui seul.
+- Un indice ne va plus jamais sur la page de la ville.
+- Un indice de lieu peut nommer la personne près de qui il se trouve (`of` dans le gabarit) : son logis (`located_in`), son travail (`works_at`), sa rue. Les sept indices « maison » et « rue » du catalogue la nomment.
+- À la pose : la page de la personne, ou celle de son logis ou de son travail s'ils sont connus. Sinon, l'indice attend dans l'intrigue, sans rien stocker de plus : les indices des étapes ouvertes se relisent du gabarit (`openedClues`, règle 16).
+- À l'arrivée dans un lieu de la ville (`setScene`), les indices en attente qui lui conviennent s'y posent en paragraphe dissimulé (`cluesOnArrival`) :
+  - le logis ou le travail de la personne, et aucun autre ;
+  - une taverne, un temple, un marché pour un indice de ce type ;
+  - pour une rue près d'une personne, sa rue ou une rue du même quartier ; sans quartier connu, n'importe quelle rue.
+- Le genre du lieu se lit dans son type d'infobox ou son nom (« Rue des Tanneurs », « Maison de Garin », `outdoorKindOf`). L'intrigue note où chaque indice a été posé (`placedClues`), pour ne le poser qu'une fois.
+
+**Critères d'acceptation**
+- [x] Tests : une fouille depuis un lieu ne révèle pas l'indice d'un autre lieu ; un indice de logis ne se pose que chez la bonne personne ; une rue d'un autre quartier ne reçoit pas l'indice ; un indice posé ne l'est qu'une fois.
+- [x] Aucune migration : `placedClues` est un champ facultatif du bloc `intrigue`.
+
+**Coût.** À chaque arrivée dans une ville, les blocs `intrigue` du monde (une lecture). S'il reste des indices en attente, les liens du monde, le nom et l'infobox du lieu, puis une écriture par page.
+
+**Limite.** Un indice dont aucun lieu correspondant n'apparaît jamais reste en attente, et l'intrigue suit son cours.
 
 ### ☐ V3.2-115 — Trouver des intrigues dans la chronique (tamisage) · `M` · sans modèle IA · Modèle conseillé : Opus
 
