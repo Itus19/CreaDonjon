@@ -37,7 +37,7 @@ import {
   type AttackRollResult,
   type DamageRollResult,
 } from "@/src/core/rules/action";
-import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
+import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -689,7 +689,9 @@ export async function castSpell(
       // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
       const damageType = effectsData?.effects[0]?.damage_type;
       const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}) });
-      damage = resolveDamageRoll({ formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical }, serverRng);
+      // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
+      const spellMod = ctx.sheet.spellcasting ? ctx.sheet.abilities[ctx.sheet.spellcasting.ability].mod : 0;
+      damage = resolveDamageRoll({ formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod } }, serverRng);
       await recordRoll(supabase, params.campaignId, {
         expression: damage.expression,
         ast: damage.ast,
