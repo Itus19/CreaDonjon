@@ -20,7 +20,7 @@ Le noyau pur, tests d'abord.
 
 ---
 
-### ☐ V3.2-23 — Le classifieur, son prompt et son corpus · `M` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 26 novembre ; reste à rejouer le corpus contre le modèle local**
+### ☑ V3.2-23 — Le classifieur, son prompt et son corpus · `M` · **avec modèle IA** · Modèle conseillé : Opus — **codé le 26 novembre ; reste à rejouer le corpus contre le modèle local**
 
 - `src/server/ai/soloClassify.ts` : un appel court, sortie structurée (outil forcé), validée par le schéma de V3.2-22. La liste des actions autorisées vient de la fiche ; une action hors liste est refusée.
 - Contexte : la phrase du joueur, le lieu, les présents, les noms des actions de la fiche, encadrés comme données (règle 10), bornés au joueur (règle 11).
@@ -37,7 +37,7 @@ Le noyau pur, tests d'abord.
 
 ---
 
-### ☐ V3.2-24 — Le classement joue le tour, la pastille propose · `M` · sans modèle IA pour le cœur · Modèle conseillé : Opus — **codé le 26 novembre ; reste à vérifier en jouant**
+### ☑ V3.2-24 — Le classement joue le tour, la pastille propose · `M` · sans modèle IA pour le cœur · Modèle conseillé : Opus — **codé le 26 novembre ; reste à vérifier en jouant**
 
 - Le tour libre passe d'abord par le classifieur : `none` joue le tour directement ; `trivial` ou réussite automatique joue un tour réussi sans dé, avec un fait « réussite automatique » ; `check` pose la demande de jet avec le DD du moteur.
 - La pastille (V3.2-20) gagne « Sans jet » et « Changer » (autre action de la fiche, même palier). Le DD reste caché sauf `solo_show_outcome`.

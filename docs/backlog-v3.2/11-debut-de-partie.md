@@ -70,7 +70,7 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - [x] Tests du noyau : deux graines différentes donnent deux occupants différents pour la même auberge ; la même graine donne le même occupant.
 - [x] Une partie existante sans graine garde exactement ses PNJ (graine absente lue comme `0`).
 
-### ☐ V3.2-91 — L'écran « Nouvelle partie » · `M` · sans modèle IA · Modèle conseillé : Sonnet (après le plan d'Opus) — **codé le 28 novembre**, reste la vérification avec la carte Anteau
+### ☑ V3.2-91 — L'écran « Nouvelle partie » · `M` · sans modèle IA · Modèle conseillé : Sonnet (après le plan d'Opus) — **codé le 28 novembre**, reste la vérification avec la carte Anteau
 
 - Remplace le formulaire « nom et règles » du chemin « Jouer en solo ». Un seul écran, en sections repliables, avec des valeurs par défaut qui permettent de lancer en un clic.
 - **Le monde** : nom de la partie ; monde de départ (vierge, un de mes mondes, importer une carte, V3.2-92) ; graine (V3.2-90), tirée d'office, avec un bouton pour la retirer et un champ pour la saisir ; système de règles.
@@ -97,7 +97,7 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - [x] Avec la carte Anteau (fichiers du projet, `azgaar/`), une partie démarre dans l'une de ses villes. *Vérifié le 29 novembre sur la vraie base : import solo d'Anteau, scène ouverte dans une de ses villes, puis monde supprimé.*
 - [x] Une deuxième partie importée depuis une autre carte ne voit rien de la première.
 
-### ☐ V3.2-93 — Le parcours de première partie et la scène d'ouverture · `M` · **avec modèle IA** (la narration d'ouverture) · Modèle conseillé : Opus — **codé le 28 novembre**, reste l'essai en jouant
+### ☑ V3.2-93 — Le parcours de première partie et la scène d'ouverture · `M` · **avec modèle IA** (la narration d'ouverture) · Modèle conseillé : Opus — **codé le 28 novembre**, reste l'essai en jouant
 
 - Le parcours, du bouton « Jouer en solo » au premier tour : nouvelle partie (V3.2-91), création du personnage (V3.2-88), questionnaire de psyché proposé et passable (V3.2-36, dès qu'il existe), puis la **scène d'ouverture**.
 - La scène d'ouverture : le lieu de départ (choisi ou tiré dans le monde), la date et l'heure, une accroche tirée d'une table à graine (arrivée en ville, réveil à l'auberge, embauche…), et une première narration de l'IA d'après ces faits. Le moteur fournit le lieu, l'heure et les présents ; l'IA ne les invente pas (règle 8).

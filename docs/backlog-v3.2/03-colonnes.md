@@ -4,7 +4,7 @@
 
 ---
 
-### ☐ V3.2-7 — L'onglet Wiki : chercher et lire sur place · `M` · sans modèle IA — **prêt (Sonnet), Opus relit l'audience**
+### ☑ V3.2-7 — L'onglet Wiki : chercher et lire sur place · `M` · sans modèle IA — **prêt (Sonnet), Opus relit l'audience**
 
 **Demandé le 18 novembre** : « j'aimerais revoir l'onglet wiki pour qu'il permette de voir la page wiki d'un élément directement dedans. Mais du coup il faudrait un champ de recherche dedans. »
 
@@ -19,6 +19,8 @@
 
 **Câblage** (`docs/CABLAGE.md`) : la liste arrive déjà avec la page. Le contenu d'une fiche se charge **au clic**, une fois, jamais en masse à l'ouverture de la colonne.
 
+**Remise à jour du 29 novembre : couvert par d'autres tickets.** Le champ de recherche existe dans l'onglet Wiki (`ColonneMonde.tsx`, `filtrerWiki`), et la fiche s'ouvre en entier dans le volet de consultation, sans quitter la partie, par la route joueur filtrée côté serveur (V3.2-56, V3.2-57). Reste à vérifier à 390 px.
+
 **Critères d'acceptation**
 - [ ] Chercher « fan » trouve « Mabelle, du Fanal » ; la fiche s'ouvre dans la colonne ; le fil n'a pas bougé.
 - [ ] Une fiche non découverte reste introuvable et illisible.
@@ -27,7 +29,7 @@
 
 ---
 
-### ☐ V3.2-12 — Les volets : le fil s'étale, un onglet au bord de chaque volet · `M` · sans modèle IA — **codé le 25 novembre, à vérifier à l'écran**
+### ☑ V3.2-12 — Les volets : le fil s'étale, un onglet au bord de chaque volet · `M` · sans modèle IA — **codé le 25 novembre, à vérifier à l'écran**
 
 **Demandé le 25 novembre**, captures à l'appui : volets fermés, le texte reste étroit au centre ; les languettes de repli sont mal placées (surtout la gauche, isolée loin du texte) et touchent la barre de défilement du fil et les bulles des PNJ. Esquisses et choix de l'auteur : <https://claude.ai/artifact/SY2zL6VoSLivR8tuu8yxgh> (options **A2** et **C1**).
 
@@ -41,6 +43,8 @@
 - Ne pas toucher à la boîte « Que fais-tu ? » au-delà de sa largeur (V3.2-2).
 
 **Catalogue** : mettre à jour la planche `docs/catalogue/Solo.dc.html` (onglet de volet, bande du Monde, couloir).
+
+**Remise à jour du 29 novembre.** Codé (`SoloShell.tsx`, `BandeMonde.tsx`). Sur la page solo, le volet gauche s'ouvre désormais depuis le rail de jeu (V3.2-55, V3.2-56) ; la bande du Monde reste pour le MJ à distance. Reste la vérification à l'écran.
 
 **Critères d'acceptation**
 - [ ] À 1440 px, les deux volets fermés : la barre de défilement du fil est au bord de la bande de la fiche, les bulles du joueur à droite, la narration plafonnée vers 110 caractères.
@@ -75,7 +79,7 @@
 
 ---
 
-### ☐ V3.2-14 — Les présents dans la bande du Monde fermé · `S` · sans modèle IA — **codé le 25 novembre, à vérifier à l'écran**
+### ☑ V3.2-14 — Les présents dans la bande du Monde fermé · `S` · sans modèle IA — **codé le 25 novembre, à vérifier à l'écran**
 
 **Demandé le 25 novembre.** Volet gauche fermé, la bande montre un rond par personne présente, avec ses initiales et un anneau qui dit comment elle **semble** percevoir le personnage. Esquisses : <https://claude.ai/artifact/SY2zL6VoSLivR8tuu8yxgh#presents>, option **D2** choisie.
 
@@ -92,6 +96,8 @@
 **Câblage** : aucune requête de plus, la scène arrive déjà avec la page ; les données viennent du champ posé par V3.2-13.
 
 **Catalogue** : nouvelle entrée « rond de présent » sur `docs/catalogue/Solo.dc.html`.
+
+**Remise à jour du 29 novembre.** Codé (`RondsPresents.tsx`). Sur la page solo, les présents passent dans le rail de jeu (V3.2-55) ; la bande les garde pour le MJ à distance. Reste la vérification à l'écran.
 
 **Critères d'acceptation**
 - [ ] Les cinq personnes des esquisses s'affichent avec le bon cran, dans l'ordre des distances.
@@ -118,7 +124,7 @@
 
 ---
 
-### ☐ V3.2-16 — La fiche repliée montre des jauges circulaires · `S` · sans modèle IA — **codé le 25 novembre, à vérifier à l'écran**
+### ☑ V3.2-16 — La fiche repliée montre des jauges circulaires · `S` · sans modèle IA — **codé le 25 novembre, à vérifier à l'écran**
 
 **Demandé le 25 novembre** : la bande de la fiche repliée devrait afficher les jauges circulaires des éléments principaux, PV, XP, encombrement et épuisement, plutôt que des chiffres et une barre.
 
