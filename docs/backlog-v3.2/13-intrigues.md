@@ -161,7 +161,9 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - Quête réussie (`cocherEtapeDeQuete`, V3.2-95) : `contrecarrerIntrigueDeQuete` déjoue l'intrigue, avec son dénouement par V3.2-109. Intrigue aboutie ou éteinte : sa quête échoue (`echouerQueteLiee`).
 - 3 tests (`contact.test.ts`), plus `checkClues.test.ts`.
 
-**Reste** : la narration qui reçoit les intrigues touchées et l'étape secrète des PNJ présents (ADR 0117) ; le PNJ du casting qui demande de l'aide (attend la destinée, V3.2-113) ; aider l'intrigue la fait aboutir plus tôt.
+**Étape 2 faite (29 novembre) : la narration sait.** `intrigueSecrets` (`contact.ts`) donne, dans les secrets du MJ du tour (ADR 0117), le rôle de chaque PNJ présent dans une intrigue active avec l'étape en cours, et au plus trois intrigues que le personnage a touchées (une quête en est née). Rien de cela n'entre dans le contexte visible du joueur. Coût : une requête par tour en scène. 4 tests.
+
+**Reste** : le PNJ du casting qui demande de l'aide (attend la destinée, V3.2-113) ; aider l'intrigue la fait aboutir plus tôt.
 
 ### ☐ V3.2-113 — Les réglages « densité d'intrigues » et « destinée » · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
