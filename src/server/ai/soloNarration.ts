@@ -36,7 +36,7 @@ import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal"
 import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
 import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
-import { contrecarrerIntrigueDeQuete } from "@/src/server/services/intrigues";
+import { contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -499,6 +499,26 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Offre de quête impossible", erreur);
+    }
+  }
+
+  // V3.2-112 — un PNJ du casting présent demande de l'aide, si la destinée le permet et qu'aucune quête n'a été proposée ce tour.
+  // Un tour déjà joué ne redemande rien. Best-effort : la narration ci-dessus est acquise ; le fait sert au tour suivant.
+  if (params.npcCheckAllowed !== false && !chosen.newQuest && !chosen.questOffer && !chosen.noticeQuest) {
+    try {
+      await demanderDeLAide(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionId: params.sessionId,
+        sessionEventId: event.id,
+        callerId: params.userId,
+        playerEntityId: params.playerEntityId,
+        destiny: parseTableSettings(rawSettings).solo_destiny,
+        intrigues: firstContext.intrigueStates,
+        presents: npcs,
+      });
+    } catch (erreur) {
+      console.error("Demande d'aide impossible", erreur);
     }
   }
 

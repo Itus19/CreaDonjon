@@ -163,7 +163,9 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Étape 2 faite (29 novembre) : la narration sait.** `intrigueSecrets` (`contact.ts`) donne, dans les secrets du MJ du tour (ADR 0117), le rôle de chaque PNJ présent dans une intrigue active avec l'étape en cours, et au plus trois intrigues que le personnage a touchées (une quête en est née). Rien de cela n'entre dans le contexte visible du joueur. Coût : une requête par tour en scène. 4 tests.
 
-**Reste** : le PNJ du casting qui demande de l'aide (attend la destinée, V3.2-113) ; aider l'intrigue la fait aboutir plus tôt.
+**Étape 3 faite (29 novembre) : la demande d'aide.** `helpSeeker` (`contact.ts`) : un PNJ présent qui tient le rôle de cible, de victime ou d'allié dans une intrigue active sans quête demande de l'aide ; jamais en anonyme, à partir de la deuxième étape en remarquable, dès la première en héroïque et élu·e. `demanderDeLAide` pose l'offre confiée par ce PNJ (`questFromHelp`, enjeu sérieux, ne nomme que lui) après la narration du tour, si le récit n'a proposé aucune quête, et la note sur le bloc. Les intrigues viennent du contexte du tour : aucune lecture de plus quand personne ne demande. 4 tests.
+
+**Reste** : aider l'intrigue la fait aboutir plus tôt. Il faut un signe du récit (« le personnage a aidé l'instigateur »), donc un champ de plus dans la sortie de la narration, borné aux intrigues touchées (trois au plus, specs/intrigues.md §8).
 
 ### ☑ V3.2-113 — Les réglages « densité d'intrigues » et « destinée » · `S` · sans modèle IA · Modèle conseillé : Sonnet
 

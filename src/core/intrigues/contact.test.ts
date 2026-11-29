@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clueSegment } from "./clues";
-import { intrigueSecrets, intrigueSeedOfSegment, questFromClue } from "./contact";
+import { helpSeeker, intrigueSecrets, intrigueSeedOfSegment, questFromClue, questFromHelp } from "./contact";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import type { IntrigueState } from "./progress";
 
@@ -64,5 +64,50 @@ describe("intrigueSecrets", () => {
   it("l'habillage remplace le nom du gabarit", () => {
     const dressing = { name: "La rancune de Mabelle", summary: "Mabelle guette Garin.", clues: {} };
     expect(intrigueSecrets([state({ questBlockId: "q1", dressing })], [])[0]!.name).toBe("La rancune de Mabelle");
+  });
+});
+
+describe("helpSeeker", () => {
+  const template = INTRIGUE_TEMPLATES.find((t) => t.roles.some((r) => r.kind === "target" || r.kind === "victim"))!;
+  const helpRole = template.roles.find((r) => r.kind === "target" || r.kind === "victim")!;
+  const instigator = template.roles.find((r) => r.kind === "instigator")!;
+  const state = (over: Partial<IntrigueState> = {}): IntrigueState => ({
+    __v: 1,
+    templateKey: template.key,
+    siteId: "ville",
+    roles: { [instigator.key]: "mechant", [helpRole.key]: "victime" },
+    seed: 9,
+    status: "active",
+    stage: 1,
+    stageEndsWeek: 3,
+    startedWeek: 1,
+    endedWeek: null,
+    ...over,
+  });
+  const presents = [{ id: "victime", name: "Odile" }, { id: "mechant", name: "Garin" }];
+
+  it("la victime présente demande de l'aide ; l'instigateur, jamais", () => {
+    expect(helpSeeker([state()], presents, "notable", "pj")).toEqual({ seed: 9, npcId: "victime", npcName: "Odile" });
+    expect(helpSeeker([state()], [{ id: "mechant", name: "Garin" }], "heroic", "pj")).toBeNull();
+  });
+
+  it("selon la destinée : jamais en anonyme, pas avant la deuxième étape en remarquable, dès la première en héroïque", () => {
+    expect(helpSeeker([state()], presents, "anonymous", "pj")).toBeNull();
+    expect(helpSeeker([state({ stage: 0 })], presents, "notable", "pj")).toBeNull();
+    expect(helpSeeker([state({ stage: 0 })], presents, "heroic", "pj")).not.toBeNull();
+    expect(helpSeeker([state({ stage: 0 })], presents, "chosen", "pj")).not.toBeNull();
+  });
+
+  it("une intrigue qui a déjà sa quête, ou finie, ne redemande rien ; le personnage ne se demande pas d'aide", () => {
+    expect(helpSeeker([state({ questBlockId: "q" })], presents, "heroic", "pj")).toBeNull();
+    expect(helpSeeker([state({ status: "succeeded" })], presents, "heroic", "pj")).toBeNull();
+    expect(helpSeeker([state()], presents, "heroic", "victime")).toBeNull();
+  });
+
+  it("l'offre est confiée par le PNJ, enjeu sérieux, et ne nomme que lui", () => {
+    const q = questFromHelp("victime", "Odile");
+    expect(q.giverId).toBe("victime");
+    expect(q.stakes).toBe("serieux");
+    expect(q.title).toBe("Odile demande de l'aide");
   });
 });

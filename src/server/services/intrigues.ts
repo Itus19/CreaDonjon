@@ -5,7 +5,7 @@ import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
-import type { IntrigueEvent, ResolvedClue, ResolvedEffect } from "@/src/core/intrigues/progress";
+import type { IntrigueEvent, IntrigueState, ResolvedClue, ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget } from "@/src/core/intrigues/clues";
 import type { IntrigueDressing } from "@/src/core/intrigues/dressing";
 import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
@@ -21,7 +21,8 @@ import { DEFAULT_TABLE_SETTINGS } from "@/src/core/campaigns/tableSettings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { thwartIntrigue } from "@/src/core/intrigues/progress";
-import { questFromClue } from "@/src/core/intrigues/contact";
+import { helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
+import type { Destiny } from "@/src/core/intrigues/settings";
 import { offrirQuete } from "@/src/server/services/soloQuests";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { getBlockById } from "@/src/server/repos/blocks";
@@ -703,4 +704,65 @@ export async function ouvrirQuetesDIntrigue(
     facts.push(`Cet indice ouvre une piste : la quête « ${offre.title} » est proposée au personnage. Ne dis rien de plus que l'indice lui-même.`);
   }
   return facts;
+}
+
+/**
+ * V3.2-112 — Un PNJ du casting présent (la cible, la victime, un allié) vient
+ * demander de l'aide au personnage, quand la destinée le permet
+ * (`helpSeeker`). Le moteur ouvre l'offre par le chemin de V3.2-94, confiée
+ * par ce PNJ, et la note sur le bloc de l'intrigue (`questBlockId`) : une
+ * intrigue ne demande qu'une fois. La carte de l'offre se pose comme celle
+ * d'une quête proposée par le récit ; au tour suivant, la narration sait
+ * l'intrigue touchée (`intrigueSecrets`). Rend vrai si l'offre est posée.
+ *
+ * Coût : aucune lecture quand personne ne demande (les intrigues viennent du
+ * contexte du tour) ; sinon le bloc de l'intrigue, l'offre et l'écriture du bloc.
+ */
+export async function demanderDeLAide(
+  supabase: TypedClient,
+  p: {
+    worldId: string;
+    campaignId: string;
+    sessionId: string;
+    sessionEventId: string;
+    callerId: string;
+    playerEntityId: string;
+    destiny: Destiny;
+    intrigues: readonly IntrigueState[];
+    presents: readonly { id: string; name: string }[];
+  }
+): Promise<boolean> {
+  const seeker = helpSeeker(p.intrigues, p.presents, p.destiny, p.playerEntityId);
+  if (!seeker) return false;
+  const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
+  const row = blocks.find((b) => {
+    const parsed = zIntrigueBlockData.safeParse(b.data);
+    return parsed.success && parsed.data.seed === seeker.seed;
+  });
+  const parsed = row ? zIntrigueBlockData.safeParse(row.data) : null;
+  if (!row || !parsed?.success || parsed.data.status !== "active" || parsed.data.questBlockId) return false;
+  const offre = await offrirQuete(supabase, {
+    worldId: p.worldId,
+    campaignId: p.campaignId,
+    sessionId: p.sessionId,
+    sessionEventId: p.sessionEventId,
+    callerId: p.callerId,
+    playerEntityId: p.playerEntityId,
+    offre: { kind: "nouvelle", quete: questFromHelp(seeker.npcId, seeker.npcName) },
+  });
+  if (!offre.ok) {
+    console.warn(`Demande d'aide refusée par le moteur (${offre.raison})`);
+    return false;
+  }
+  const saved = await updateBlockContent(supabase, {
+    id: row.id,
+    expectedVersion: row.version,
+    display: row.display,
+    data: { ...parsed.data, questBlockId: offre.blockId },
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    changedBy: p.callerId,
+  });
+  if (!saved.ok) console.error("Demande d'aide non notée sur le bloc de l'intrigue", row.id, saved.reason);
+  return true;
 }
