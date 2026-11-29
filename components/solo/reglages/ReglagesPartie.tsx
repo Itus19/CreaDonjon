@@ -4,10 +4,14 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Interrupteur from "@/components/rules/Interrupteur";
 import { RECIT_PERSONNES, REGISTRE_MAX, STYLE_INTIME_MAX, type RecitPersonne } from "@/src/core/campaigns/recit";
+import { DESTINIES, INTRIGUE_DENSITIES } from "@/src/core/intrigues/settings";
 import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
 
 /** Ce que l'écran règle : tout ce qui se change aussi en cours de partie (V3.2-105). */
-export type ValeursReglagesPartie = Pick<CampaignTableSettings, "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst">;
+export type ValeursReglagesPartie = Pick<
+  CampaignTableSettings,
+  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_intrigue_density" | "solo_destiny"
+>;
 
 /**
  * V3.2-91 / V3.2-105 — Les réglages d'une partie solo, un seul composant pour
@@ -136,6 +140,65 @@ export default function ReglagesPartie({
           aide={t("jeu.faimAide")}
         />
       </Section>
+
+      {/* V3.2-113 — densité d'intrigues et destinée : valent dès la semaine suivante, sans supprimer d'intrigue en cours. */}
+      <Section titre={t("intrigues.titre")} aide={t("intrigues.aide")}>
+        <Choix
+          libelle={t("intrigues.densite")}
+          options={INTRIGUE_DENSITIES.map((d) => ({ valeur: d, texte: t(`intrigues.densites.${d}`) }))}
+          actuelle={valeurs.solo_intrigue_density}
+          aide={t(`intrigues.densitesAide.${valeurs.solo_intrigue_density}`)}
+          occupe={occupe}
+          onChange={(d) => onChange({ solo_intrigue_density: d })}
+        />
+        <Choix
+          libelle={t("intrigues.destinee")}
+          options={DESTINIES.map((d) => ({ valeur: d, texte: t(`intrigues.destinees.${d}`) }))}
+          actuelle={valeurs.solo_destiny}
+          aide={t(`intrigues.destineesAide.${valeurs.solo_destiny}`)}
+          occupe={occupe}
+          onChange={(d) => onChange({ solo_destiny: d })}
+        />
+      </Section>
+    </div>
+  );
+}
+
+/** Un choix parmi quelques valeurs, en pastilles (même recette que la personne du récit). */
+function Choix<T extends string>({
+  libelle,
+  options,
+  actuelle,
+  aide,
+  occupe,
+  onChange,
+}: {
+  libelle: string;
+  options: { valeur: T; texte: string }[];
+  actuelle: T;
+  aide: string;
+  occupe: boolean;
+  onChange: (valeur: T) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs text-ink-muted">{libelle}</span>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={libelle}>
+        {options.map((o) => (
+          <button
+            key={o.valeur}
+            type="button"
+            role="radio"
+            aria-checked={actuelle === o.valeur}
+            disabled={occupe}
+            onClick={() => o.valeur !== actuelle && onChange(o.valeur)}
+            className={`rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${actuelle === o.valeur ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+          >
+            {o.texte}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-ink-muted">{aide}</p>
     </div>
   );
 }

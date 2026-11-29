@@ -17,7 +17,7 @@ import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { placeTypeOf } from "@/src/core/worldgen/placePresence";
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
 import type { Segment } from "@/src/core/schemas/entities/segments";
-import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY } from "@/src/core/intrigues/settings";
+import { DEFAULT_TABLE_SETTINGS } from "@/src/core/campaigns/tableSettings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { thwartIntrigue } from "@/src/core/intrigues/progress";
@@ -46,7 +46,7 @@ import { addAttitudeEvent } from "@/src/server/services/psyche";
 import { addRelation } from "@/src/server/services/relations";
 import { placeChain } from "@/src/server/services/sceneGeneration";
 import { addTimelineEvent } from "@/src/server/services/timeline";
-import { readGameSeed } from "@/src/server/services/tableSettings";
+import { readGameSeed, readTableSettings } from "@/src/server/services/tableSettings";
 import { getCalendar } from "@/src/server/services/worlds";
 
 type TypedClient = SupabaseClient<Database>;
@@ -130,13 +130,16 @@ export async function faireVivreLesIntrigues(
 
   const settlementParsed = zSettlementBlockData.safeParse(city.settlementRaw);
   if (!settlementParsed.success) return scene;
-  const [relations, intrigueBlocks, gameSeed, calendar, materialized] = await Promise.all([
+  const [relations, intrigueBlocks, tableSettings, calendar, materialized] = await Promise.all([
     listAllRelationsForWorld(supabase, params.worldId),
     listBlocksOfTypeForWorld(supabase, params.worldId, "intrigue"),
-    readGameSeed(supabase, params.campaignId),
+    readTableSettings(supabase, params.campaignId),
     getCalendar(supabase, params.worldId),
     listNotablePagesForCity(supabase, params.worldId, city.cityId),
   ]);
+  // V3.2-113 : la graine, la densité et la destinée de la partie, en une lecture ; une campagne introuvable garde les défauts.
+  const settings = tableSettings === "not_found" ? DEFAULT_TABLE_SETTINGS : tableSettings;
+  const gameSeed = settings.world_seed;
   const settlement = settlementForGame(settlementParsed.data, gameSeed);
 
   const places = placesOfCity(city.cityId, edges);
@@ -171,9 +174,8 @@ export async function faireVivreLesIntrigues(
     pool: withNotables(wikiPool, notables, materialized),
     population: settlement.population,
     intrigues: stored.map((s) => s.state),
-    // V3.2-113 : les réglages de densité et de destinée viendront de l'écran de début de partie.
-    density: DEFAULT_INTRIGUE_DENSITY,
-    destiny: DEFAULT_DESTINY,
+    density: settings.solo_intrigue_density,
+    destiny: settings.solo_destiny,
     gameSeed,
     lastWeek,
     toWeek,

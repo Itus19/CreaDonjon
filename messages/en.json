@@ -3880,6 +3880,25 @@
       "issue": "Show DCs and roll outcomes",
       "issueAide": "Off, the narration tells whether you succeeded."
     },
+    "intrigues": {
+      "titre": "Intrigues",
+      "aide": "What is brewing in the cities, with or without you. A change applies from the next week and erases no ongoing intrigue.",
+      "densite": "Intrigue density",
+      "densites": { "calm": "Peaceful", "ordinary": "Ordinary", "turbulent": "Turbulent" },
+      "densitesAide": {
+        "calm": "Few affairs at a time, and a long calm after each outcome.",
+        "ordinary": "One or two affairs per average city, depending on its regime.",
+        "turbulent": "Several affairs at once, with little respite between them."
+      },
+      "destinee": "Destiny",
+      "destinees": { "anonymous": "Anonymous", "notable": "Notable", "heroic": "Heroic", "chosen": "Chosen" },
+      "destineesAide": {
+        "anonymous": "Intrigues ignore your character: they only meet what they seek.",
+        "notable": "Your character may hold a small role: witness, ally, target of a minor affair.",
+        "heroic": "A thread drawn from the world's history follows your character, chapter after chapter.",
+        "chosen": "The thread, plus a prophecy or a mark that some NPCs know."
+      }
+    },
     "jeu": {
       "titre": "The game",
       "mort": "Permadeath",

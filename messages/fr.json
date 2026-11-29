@@ -3881,6 +3881,25 @@
       "issue": "Montrer le DD et l'issue des jets",
       "issueAide": "Coupé, c'est le récit qui dit si l'on a réussi."
     },
+    "intrigues": {
+      "titre": "Les intrigues",
+      "aide": "Ce qui se trame dans les villes, sans toi ou avec toi. Un changement vaut dès la semaine suivante et n'efface aucune intrigue en cours.",
+      "densite": "Densité d'intrigues",
+      "densites": { "calm": "Paisible", "ordinary": "Ordinaire", "turbulent": "Tumultueuse" },
+      "densitesAide": {
+        "calm": "Peu d'affaires à la fois, et un long calme après chaque dénouement.",
+        "ordinary": "Une ou deux affaires par ville moyenne, selon son régime.",
+        "turbulent": "Plusieurs affaires à la fois, et peu de répit entre elles."
+      },
+      "destinee": "Destinée",
+      "destinees": { "anonymous": "Anonyme", "notable": "Remarquable", "heroic": "Héroïque", "chosen": "Élu·e" },
+      "destineesAide": {
+        "anonymous": "Les intrigues ignorent ton personnage : il ne croise que ce qu'il cherche.",
+        "notable": "Ton personnage peut tenir un petit rôle : témoin, allié, cible d'une petite affaire.",
+        "heroic": "Un fil rouge tiré de l'histoire du monde suit ton personnage, chapitre après chapitre.",
+        "chosen": "Le fil rouge, et une prophétie ou une marque que certains PNJ connaissent."
+      }
+    },
     "jeu": {
       "titre": "La partie",
       "mort": "Mort définitive",

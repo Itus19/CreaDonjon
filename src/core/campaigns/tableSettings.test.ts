@@ -14,6 +14,8 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       recit: DEFAULT_RECIT,
       solo_permadeath: false,
       solo_hunger_thirst: false,
+      solo_intrigue_density: "ordinary",
+      solo_destiny: "notable",
       world_seed: 0,
       source_world_id: null,
     });
@@ -176,6 +178,22 @@ describe("la mort et la survie du solo (V3.2-91, 105, 106)", () => {
     expect(s.solo_permadeath).toBe(true);
     expect(s.solo_hunger_thirst).toBe(true);
     expect(mergeTableSettings(s, { inspiration_max: 2 }).solo_hunger_thirst).toBe(true);
+  });
+});
+
+describe("densité d'intrigues et destinée (V3.2-113)", () => {
+  it("par défaut ordinaire et remarquable ; une valeur inconnue retombe sur le défaut", () => {
+    const s = parseTableSettings({ solo_intrigue_density: "folle", solo_destiny: 3 });
+    expect(s.solo_intrigue_density).toBe("ordinary");
+    expect(s.solo_destiny).toBe("notable");
+    expect(parseTableSettings({ solo_intrigue_density: "calm", solo_destiny: "chosen" })).toMatchObject({ solo_intrigue_density: "calm", solo_destiny: "chosen" });
+  });
+  it("se règlent par le schéma d'écriture, en cours de partie comme au départ ; une valeur hors liste est refusée", () => {
+    expect(zCampaignTableSettings.safeParse({ solo_intrigue_density: "turbulent", solo_destiny: "heroic" }).success).toBe(true);
+    expect(zCampaignTableSettings.safeParse({ solo_destiny: "dieu" }).success).toBe(false);
+    const s = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { solo_intrigue_density: "turbulent", solo_destiny: "heroic" });
+    expect(s).toMatchObject({ solo_intrigue_density: "turbulent", solo_destiny: "heroic" });
+    expect(mergeTableSettings(s, { solo_permadeath: true }).solo_destiny).toBe("heroic");
   });
 });
 
