@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { jaugesDeSurvie } from "@/src/core/rules/survival";
 import type { Database } from "@/src/types/database";
 import { dropRoomsOutsideLocation, dropSketchesOutsideLocation, emptyScene, enterScene, leaveScene, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
@@ -17,6 +18,7 @@ import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { esquissesIci, oublierLesPieces, pieceCourante, presentsIci, ramenerIci } from "@/src/core/rules/scenePresence";
 import { poserLaVie } from "@/src/core/rules/sceneLife";
 import { lireLaVieDuLieu } from "@/src/server/services/sceneLife";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { SceneView } from "@/lib/solo/types";
 
 type TypedClient = SupabaseClient<Database>;
@@ -92,10 +94,12 @@ export async function loadSceneView(
   const perceptionById = new Map(attitudes.map((a) => [a.source_entity_id, perceptionPercue(axesDepuisJson(a.axes), axesDepuisJson(a.shown_axes))]));
 
   // ME-5 : la météo se calcule à l'heure de la scène, jamais relue d'un tirage stocké.
-  const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, locationId: scene.locationId, partOfEdges: edges });
+  const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, partOfEdges: edges });
   const meteo = weatherForScene(weatherCtx, scene.time, pieceCourante(scene));
 
   const location = byId.get(scene.locationId);
+  // V3.2-106 : la scène ne garde la faim et la soif que quand la survie est allumée.
+  const survie = params.perceivedBy ? scene.survival?.[params.perceivedBy] : undefined;
   const nearestCityEntity = nearestCityId ? byId.get(nearestCityId) : undefined;
   const nearestCity =
     nearestCityEntity && nearestCityEntity.entity_kind === "location"
@@ -112,6 +116,7 @@ export async function loadSceneView(
     lighting: scene.lighting,
     weather: { ...meteo.weather, exposure: meteo.exposure },
     inCombat: scene.activeCombatId !== null,
+    survival: survie ? jaugesDeSurvie(survie, scene.time.hour) : null,
     present: ici.map((p) => ({
       entityId: p.entityId,
       name: byId.get(p.entityId)?.name ?? p.entityId,
@@ -194,7 +199,8 @@ export async function setScene(
   // V3.2-31 : un autre lieu (ou une scène d'avant ce ticket), on relit ce qui le fait vivre ; ensuite l'heure suffit.
   const edges = await listPartOfRelationsForWorld(supabase, params.worldId);
   if (locationChanged || !scene.life) {
-    scene = poserLaVie(scene, await lireLaVieDuLieu(supabase, { worldId: params.worldId, locationId: params.locationId, edges }));
+    const gameSeed = await readGameSeed(supabase, params.campaignId);
+    scene = poserLaVie(scene, await lireLaVieDuLieu(supabase, { worldId: params.worldId, locationId: params.locationId, edges, gameSeed }));
   }
 
   await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });

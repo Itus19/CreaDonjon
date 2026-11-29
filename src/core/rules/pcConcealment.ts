@@ -61,8 +61,36 @@ export interface SigneDistinctif {
 export type GesteDeDissimulation =
   | { itemId: string; concealed: true; concealDc: number }
   | { itemId: string; concealed: false }
-  | { markId: string; concealed: true; concealDc: number }
+  | { markId: string; concealed: true; concealDc: number; under?: string }
   | { markId: string; concealed: false };
+
+/** Les choses qui couvrent un signe (« je mets un bandage sur mon tatouage »), à la forme de la phrase normalisée. */
+const COUVRANTS = "bandage|bandeau|pansement|foulard|echarpe|capuche|capuchon|voile|masque|gant|gants|manche|col|cape|chapeau|cheveux|meche|maquillage|fard";
+const DETERMINANTS = "un|une|des|mon|ma|mes|ton|ta|tes|son|sa|ses|le|la|les|l'|du|ce|cet|cette|ces";
+const SOUS = new RegExp(`\\b(sous|derriere)\\s+((?:${DETERMINANTS})(?:\\s+|(?<=')).*?)(?=\\s+(?:et|puis|pour|avant|quand)\\b|[.,;:!?]|$)`);
+const COUVRANT = new RegExp(`\\b((?:${DETERMINANTS})\\s*(?:${COUVRANTS}))\\b`);
+const LONGUEUR_MAX = 60;
+
+/**
+ * V3.2-103 — Ce qui cache le signe, d'après la phrase : « sous un bandage »,
+ * « derrière mes cheveux ». Sans « sous » ni « derrière », la chose qui couvre
+ * avec son déterminant (« je rabats ma capuche sur… » : « sous ma capuche »).
+ * Rien de nommé : `null`. Les mots rendus sont ceux de la phrase, accents
+ * compris : on repère sur la forme normalisée, qui garde les positions.
+ */
+export function ceQuiCache(text: string): string | null {
+  // `normalizeForMatching` garde un caractère pour un caractère du texte NFC : les positions se relisent dans l'original.
+  const source = text.trim().normalize("NFC");
+  const norme = normalizeForMatching(source);
+  const sous = SOUS.exec(norme);
+  if (sous) {
+    const rendu = source.slice(sous.index, sous.index + sous[0].length).trim();
+    return rendu.length <= LONGUEUR_MAX ? rendu : null;
+  }
+  const couvrant = COUVRANT.exec(norme);
+  if (!couvrant) return null;
+  return `sous ${source.slice(couvrant.index, couvrant.index + couvrant[0].length)}`;
+}
 
 export function gesteDeDissimulation(params: {
   intent: { kind: string; actionId: string | null };
@@ -80,7 +108,9 @@ export function gesteDeDissimulation(params: {
     const id = objetNomme(params.text, params.items.filter((i) => !i.concealed));
     if (id) return { itemId: id, concealed: true, concealDc };
     const markId = paragrapheNomme(params.text, signes.filter((m) => !m.concealed));
-    return markId ? { markId, concealed: true, concealDc } : null;
+    if (!markId) return null;
+    const under = ceQuiCache(params.text);
+    return under ? { markId, concealed: true, concealDc, under } : { markId, concealed: true, concealDc };
   }
   if (!MONTRER.test(normalizeForMatching(params.text))) return null;
   const id = objetNomme(params.text, params.items.filter((i) => i.concealed));

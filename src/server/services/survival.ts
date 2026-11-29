@@ -1,0 +1,164 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/src/types/database";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import type { PriceListGroup } from "@/src/core/schemas/blocks/priceList";
+import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import {
+  PORTIONS,
+  apportDeLAchat,
+  apportDuRepos,
+  apportsDuTexte,
+  consommer,
+  finirLesJournees,
+  sorteDeVivre,
+  survieDuJour,
+  type Apport,
+  type SurvieEtat,
+} from "@/src/core/rules/survival";
+import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
+import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
+import { applyTrade, readInventorySnapshot } from "@/src/server/services/inventoryActions";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { serverRng } from "@/src/server/services/rng";
+import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+
+type TypedClient = SupabaseClient<Database>;
+
+/** La source du journal : les repas et les fins de journée de la survie. */
+export const SURVIVAL_SOURCE = "survival";
+
+/**
+ * V3.2-106 — La faim et la soif, côté serveur : ce qui lit le réglage, le
+ * sac et la fiche, lance la sauvegarde (règle 8) et écrit. Les règles
+ * elles-mêmes vivent dans `src/core/rules/survival.ts`.
+ *
+ * Coût (docs/QUOTAS.md) : une lecture des réglages par tour solo hors
+ * combat ; quand la survie est allumée, une lecture du sac au repos long
+ * (et une écriture s'il porte une ration), une lecture et une écriture de
+ * l'état de la fiche les jours où l'Épuisement monte, un événement de
+ * journal les tours où l'on mange, boit ou passe minuit.
+ */
+export async function survieActive(supabase: TypedClient, campaignId: string): Promise<boolean> {
+  return parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)).solo_hunger_thirst;
+}
+
+/** La sauvegarde de Constitution de la malnutrition : le dé du serveur, le modificateur de la fiche. */
+export function jetDeConstitution(mod: number): () => number {
+  return () => serverRng.nextInt(20) + 1 + mod;
+}
+
+function vivresPortes(sac: InventoryBlockData | null): { ration: string | null; outre: boolean } {
+  let ration: string | null = null;
+  let outre = false;
+  for (const item of sac?.items ?? []) {
+    if (item.qty <= 0) continue;
+    const nom = "label" in item ? item.label : item.ref.kind === "rule" ? item.ref.key : "";
+    const sorte = sorteDeVivre(nom);
+    if (sorte === "ration" && ration === null) ration = item.id;
+    if (sorte === "outre") outre = true;
+  }
+  return { ration, outre };
+}
+
+/**
+ * Avant que l'horloge avance : les journées que d'autres chemins ont fait
+ * passer (le bouton « Repos long », la fin d'un combat), puis ce que le tour
+ * fait manger et boire — le texte du joueur, un plat acheté, et au repos
+ * long une ration et l'outre si le personnage en porte. Une ration mangée
+ * sort du sac (« Annuler ce tour » le remet, comme tout le sac).
+ */
+export async function repasDuTour(
+  supabase: TypedClient,
+  params: {
+    etat: SurvieEtat | undefined;
+    jour: number;
+    texte: string;
+    achat: PriceListGroup | null;
+    dort: boolean;
+    entityId: string;
+    campaignId: string;
+    callerId: string;
+    jetCon: () => number;
+  }
+): Promise<{ etat: SurvieEtat; epuisement: number; faits: string[]; repas: Apport }> {
+  const rattrapage = finirLesJournees(params.etat ?? survieDuJour(params.jour), params.jour, params.jetCon);
+  let etat = rattrapage.etat;
+  const faits = [...rattrapage.faits];
+  const repas: Apport = repasEcrit(params.texte, params.achat) ?? { eauL: 0, nourritureKg: 0 };
+  etat = consommer(etat, repas);
+  if (params.dort) {
+    const sac = await readInventorySnapshot(supabase, params.entityId);
+    const porte = vivresPortes(sac);
+    const apport = apportDuRepos(etat, { ration: porte.ration !== null, outre: porte.outre });
+    if (apport.nourritureKg > 0 && porte.ration) {
+      const systeme = await readCurrencySystemForEntity(supabase, { entityId: params.entityId, campaignId: params.campaignId });
+      const mange = await applyTrade(supabase, { entityId: params.entityId, trade: { give: [{ kind: "item", itemId: porte.ration, qty: 1 }], receive: [] }, actorUserId: params.callerId, system: systeme });
+      if ("error" in mange || "status" in mange) {
+        console.error("Ration du repos long non retirée du sac", params.entityId, mange);
+      } else {
+        etat = consommer(etat, { nourritureKg: PORTIONS.ration });
+        repas.nourritureKg += PORTIONS.ration;
+        faits.push("Avant de dormir, une ration est mangée.");
+      }
+    }
+    if (apport.eauL > 0) {
+      etat = consommer(etat, { eauL: apport.eauL });
+      repas.eauL += apport.eauL;
+      faits.push("Avant de dormir, l'outre est bue.");
+    }
+  }
+  return { etat, epuisement: rattrapage.epuisement, faits, repas };
+}
+
+/** Ce que le tour fait manger et boire d'après le texte du joueur et un plat acheté ; `null` s'il n'y a ni l'un ni l'autre. */
+export function repasEcrit(texte: string, achat: PriceListGroup | null): Apport | null {
+  const apports = [apportsDuTexte(texte), apportDeLAchat(achat)].filter((a): a is Apport => a !== null);
+  if (apports.length === 0) return null;
+  return { eauL: apports.reduce((t, a) => t + a.eauL, 0), nourritureKg: apports.reduce((t, a) => t + a.nourritureKg, 0) };
+}
+
+/**
+ * Après l'écriture de la scène : l'Épuisement que les journées ont coûté,
+ * et le journal de ce que la survie a compté. Le repas lui-même s'écrit même
+ * quand la survie est coupée (sans rien compter) : les chiffres de fin de
+ * partie (V3.2-98) comptent les repas du journal.
+ */
+export async function ecrireSurvie(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string; repas: Apport | null; bilan: { etat: SurvieEtat; epuisement: number; faits: string[] } | null }
+): Promise<void> {
+  const bilan = params.bilan;
+  if (bilan && bilan.epuisement > 0) {
+    const avant = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { exhaustion: Math.min(6, avant.exhaustion + bilan.epuisement) },
+      note: "Faim et soif",
+      actor: "system",
+      actorUserId: params.callerId,
+    });
+  }
+  const aRepas = params.repas !== null && (params.repas.eauL > 0 || params.repas.nourritureKg > 0);
+  if (!aRepas && (bilan?.faits.length ?? 0) === 0) return;
+  const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  await insertSessionEvent(supabase, {
+    sessionId,
+    seq: await nextEventSeq(supabase, sessionId),
+    kind: "rule_application",
+    actor: "system",
+    actorUserId: null,
+    payload: {
+      __v: 1,
+      source: SURVIVAL_SOURCE,
+      entity_id: params.entityId,
+      ...(aRepas ? { meal: params.repas } : {}),
+      ...(bilan ? { survival: bilan.etat } : {}),
+      changes_text: bilan?.faits ?? [],
+      hints_text: [],
+      ignored_text: [],
+    } as unknown as Json,
+  });
+}

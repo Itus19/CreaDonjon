@@ -1,0 +1,27 @@
+import type { WorldExport } from "../schemas/worldExport";
+
+/**
+ * V3.2-89 (ADR 0126) — ce qu'emporte le monde d'une nouvelle partie solo,
+ * copié depuis son monde source : tout le wiki, secrets du MJ compris, sauf
+ * les fiches de PJ et du groupe de la partie source (`leaveOut`), avec leurs blocs, leurs
+ * révisions et toute relation qui les touche. Le reste de la partie source
+ * (découvertes, scène, journal, membres) n'est déjà jamais lu par la copie
+ * (ADR 0058).
+ *
+ * Une mention d'un PJ laissé, écrite dans le texte d'un autre bloc, garde son
+ * identifiant d'origine : elle s'affiche comme un lien mort, ce qui vaut
+ * mieux que réécrire la prose de l'auteur.
+ *
+ * Pur : ne touche pas à son entrée.
+ */
+export function gameWorldCopy(source: WorldExport, params: { name: string; leaveOut: readonly string[] }): WorldExport {
+  const out = new Set(params.leaveOut);
+  return {
+    ...source,
+    world: { ...source.world, name: params.name },
+    entities: source.entities.filter((e) => !out.has(e.ref)),
+    blocks: source.blocks.filter((b) => !out.has(b.entityRef)),
+    relations: source.relations.filter((r) => !out.has(r.sourceRef) && !out.has(r.targetRef)),
+    mechanicalRevisions: source.mechanicalRevisions.filter((r) => !out.has(r.entityRef)),
+  };
+}

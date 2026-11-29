@@ -2,6 +2,7 @@ import { z } from "zod";
 import { zPlayStyle } from "@/src/core/remote/feed";
 import { zWorldExport } from "@/src/core/schemas/worldExport";
 import { zCalendarConfig } from "@/src/core/schemas/calendar";
+import { isGameSeed } from "@/src/core/worldgen/gameSeed";
 
 /**
  * Un monde = une campagne (decision produit, prepa V2-G1 export/import) :
@@ -22,6 +23,8 @@ export const createWorldSchema = z.object({
 export const importWorldSchema = z.object({
   mode: z.enum(["campaign", "solo"]),
   data: zWorldExport,
+  /** V3.2-90 : la graine saisie à l'écran de nouvelle partie (solo seulement) ; absente, elle est tirée au hasard. */
+  worldSeed: z.number().refine(isGameSeed, "La graine est un entier de 1 à 4 294 967 295.").optional(),
 });
 
 /** Reglage du calendrier du monde (V2-H2, onglet MJ) : remplace le calendrier entier. */

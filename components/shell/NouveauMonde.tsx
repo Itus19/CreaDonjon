@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import RejoindreTable from "./RejoindreTable";
 
-type Chemin = "choix" | "mener" | "solo" | "rejoindre";
+type Chemin = "choix" | "mener" | "rejoindre";
 
 /**
  * Bouton « Nouveau monde » et son petit panneau « Que veux-tu faire ? »
  * (V3.1-35) : trois chemins, chacun avec « ◁ Retour ». Les formulaires de
  * création arrivent tout faits de la page (ils ont besoin des rulesets,
- * lus côté serveur) ; « Jouer en solo » est `null` pour un compte qui ne peut
- * pas créer de solo, et le chemin n'est alors pas proposé.
+ * lus côté serveur) ; « Jouer en solo » mène à l'écran « Nouvelle partie »
+ * (V3.2-91), et n'est pas proposé à un compte qui ne peut pas créer de solo.
  */
 export default function NouveauMonde({
   menerPartie,
@@ -20,7 +21,7 @@ export default function NouveauMonde({
   enCase = false,
 }: {
   menerPartie: React.ReactNode;
-  jouerSolo: React.ReactNode | null;
+  jouerSolo: boolean;
   pleineLargeur?: boolean;
   /**
    * AG-17 : une case de la bande du haut de l'accueil, de la hauteur des deux
@@ -87,10 +88,10 @@ export default function NouveauMonde({
                 <button type="button" onClick={() => setChemin("mener")} className={classeChoix}>
                   {t("menerPartie")}
                 </button>
-                {jouerSolo !== null && (
-                  <button type="button" onClick={() => setChemin("solo")} className={classeChoix}>
+                {jouerSolo && (
+                  <Link href="/nouvelle-partie" className={classeChoix}>
                     {t("jouerSolo")}
-                  </button>
+                  </Link>
                 )}
                 <button type="button" onClick={() => setChemin("rejoindre")} className={classeChoix}>
                   {t("rejoindreTable")}
@@ -102,12 +103,6 @@ export default function NouveauMonde({
             <>
               {retour}
               <div className="flex flex-wrap items-center gap-2">{menerPartie}</div>
-            </>
-          )}
-          {chemin === "solo" && jouerSolo !== null && (
-            <>
-              {retour}
-              <div className="flex flex-wrap items-center gap-2">{jouerSolo}</div>
             </>
           )}
           {chemin === "rejoindre" && (

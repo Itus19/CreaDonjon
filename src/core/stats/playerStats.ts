@@ -182,12 +182,27 @@ function texteDe(v: string | number): string {
  * Le texte d'un titre : `{variable}` remplacée par sa valeur, en une seule
  * passe (une valeur n'est jamais relue comme gabarit). Une variable inconnue,
  * ou sans valeur, reste telle quelle. Texte brut : ni HTML, ni évaluation.
+ *
+ * Une partie entre crochets est facultative (V3.2-99) : « [ ; record :
+ * {record} dégâts] » s'affiche sans ses crochets quand toutes ses variables
+ * ont une valeur, et disparaît entière sinon. Pas d'imbrication : une seule
+ * passe sur le gabarit, même règle (règle 7).
  */
 export function renderTemplate(template: string, values: TemplateValues): string {
-  return template.replace(/\{([^{}]*)\}/g, (brut, nom: string) => {
-    if (!(TITLE_TEMPLATE_VARIABLES as readonly string[]).includes(nom)) return brut;
+  const valeurDe = (nom: string): string | null => {
+    if (!(TITLE_TEMPLATE_VARIABLES as readonly string[]).includes(nom)) return null;
     const v = values[nom as keyof TemplateValues];
-    return v === undefined ? brut : texteDe(v);
+    return v === undefined ? null : texteDe(v);
+  };
+  return template.replace(/\[([^[\]]*)\]|\{([^{}]*)\}/g, (brut, partie: string | undefined, nom: string | undefined) => {
+    if (nom !== undefined) return valeurDe(nom) ?? brut;
+    let complete = true;
+    const rendu = (partie ?? "").replace(/\{([^{}]*)\}/g, (_, n: string) => {
+      const v = valeurDe(n);
+      if (v === null) complete = false;
+      return v ?? "";
+    });
+    return complete ? rendu : "";
   });
 }
 

@@ -30,7 +30,7 @@ vi.mock("@/src/server/services/facetDiscoveries", () => ({
   nameInventoryItems: async (_s: unknown, p: { items: { id: string; label?: string; qty: number }[] }) => p.items.map((i) => ({ id: i.id, name: i.label ?? "objet", qty: i.qty })),
 }));
 
-const blocsEcrits: { data: { segments: { id: string; concealed?: unknown }[] } }[] = [];
+const blocsEcrits: { data: { segments: { id: string; concealed?: unknown; distinctive?: unknown }[] } }[] = [];
 const journal: { payload: Record<string, unknown> }[] = [];
 vi.mock("@/src/server/repos/sessions", () => ({
   nextEventSeq: async () => 9,
@@ -59,7 +59,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async () => [bloc()],
 }));
 vi.mock("@/src/server/services/blocks", () => ({
-  updateBlockContent: async (_s: unknown, p: { data: { segments: { id: string; concealed?: unknown }[] } }) => {
+  updateBlockContent: async (_s: unknown, p: { data: { segments: { id: string; concealed?: unknown; distinctive?: unknown }[] } }) => {
     blocsEcrits.push(p);
     return { ok: true };
   },
@@ -99,7 +99,10 @@ describe("applyPcConcealment — V3.2-80", () => {
 
   it("V3.2-81 — « je cache mon tatouage sous un bandage », Discrétion 13 : le paragraphe est dissimulé, DD 13", async () => {
     const fait = await applyPcConcealment(supabase, { ...base, text: "je cache mon tatouage sous un bandage", detail: discretion(13, "success") });
-    expect(blocsEcrits.at(-1)!.data.segments.find((x) => x.id === "s2")!.concealed).toEqual({ dc: 13 });
+    const ecrit = blocsEcrits.at(-1)!.data.segments.find((x) => x.id === "s2")!;
+    // V3.2-103 : ce qui le cache, et la marque de signe distinctif qui le garde dans la liste une fois révélé.
+    expect(ecrit.concealed).toEqual({ dc: 13, under: "sous un bandage" });
+    expect(ecrit.distinctive).toBe(true);
     expect(fait).toContain("Un corbeau tatoué dans le cou.");
   });
 

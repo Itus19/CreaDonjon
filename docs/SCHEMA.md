@@ -296,6 +296,8 @@ Types de nœuds : `text`, `em`, `strong`, `code`, `ref`. Un `ref` cible une enti
 
 **Signe distinctif dissimulé (V3.2-81, ADR 0122)** : un segment peut porter `concealed: { "dc": 15 }` (5 à 30). C'est qui le VOIT dans l'histoire, pas qui le lit (`visibility`) : la vue joueur ne le montre qu'une fois la facette `mark:<id du segment>` découverte (`entity_facet_discoveries`), quel que soit son niveau ; la personne qui joue ce personnage le lit toujours. Un partage public ou un aperçu ne le montrent jamais. La difficulté ne part jamais vers un autre lecteur.
 
+**Liste des signes distinctifs (V3.2-103)** : `concealed` peut aussi porter `under` (« sous un bandage », 60 caractères au plus), ce qui cache le signe d'après le geste du personnage ; un segment peut porter `distinctive: true`, posé par le geste de cacher ou de montrer, pour qu'un signe révélé reste dans la liste. Sans migration (données du bloc texte). La vue joueur ajoute aux données d'un bloc texte une liste calculée `distinctiveMarks` (`src/core/rules/concealedMarks.ts`), même filtrage que les paragraphes : jamais stockée.
+
 **Image posée dans la phrase (V3.1-189, ADR 0079)** : `{ "t": "image", "blockId": "<id d'un bloc image de la même fiche>" }`. Le nœud ne porte que la position ; légende, habillage (`anchorFlow`), alignement et taille vivent sur le bloc image, qui garde sa visibilité. Une image que le lecteur ne voit pas est retirée du texte côté serveur avant l'envoi (`applyInlineImageVisibility`), et un paragraphe qui ne contenait qu'elle disparaît. Une valeur d'infobox n'accepte pas ce nœud (`zMentionNode`).
 
 **Le contenu est une liste de nœuds**, pas une chaîne balisée ni un texte accompagné de décalages de caractères. Aucun décalage à maintenir, aucun parsing à l'affichage, extraction des mentions triviale — et c'est nativement ce que produit un éditeur de texte riche. Justification complète en §A1 de `Spec_Wiki_Liens_et_Personnages_v0_1.md`.
@@ -724,6 +726,8 @@ Lecture par tout membre du monde, écriture par le MJ (`campaigns_write` : `is_w
 
 `solo_show_outcome` (booléen, défaut `false`, V3.2-20) : le mode solo affiche-t-il le DD (ou la CA) et l'issue des jets ? Réglage d'affichage seulement : le moteur calcule l'issue et la transmet au narrateur dans tous les cas.
 
+`world_seed` (entier de 1 à 2^32 - 1, défaut `0` = aucune, V3.2-90, ADR 0126) : la graine du monde d'une partie solo, mêlée aux tirages des gens, des esquisses et de la météo (`src/core/worldgen/gameSeed.ts`). `source_world_id` (uuid ou `null`, V3.2-89, ADR 0126) : le monde dont celui de la partie est la copie, une trace sans propagation ni clé étrangère. Les deux se posent à la création de la partie (`createCampaign`) et sont **absents du schéma d'écriture** : ils ne changent plus ensuite.
+
 **`campaign_encounters`** (migration `20260818110001_campaign_encounters.sql`, V1-E3) — rencontres composées par le générateur MJ (outil autonome, jamais un bloc de wiki, voir §7) :
 
 ```sql
@@ -1112,7 +1116,7 @@ create table player_title_tiers (            -- réglages de la plateforme, pas 
 );
 ```
 
-Lecture pour tout compte connecté, écriture superadmin. La forme d'une ligne est validée par `zPlayerTitleTier` (`src/core/stats/titleTiers.ts`).
+Lecture pour tout compte connecté, écriture superadmin. La forme d'une ligne est validée par `zPlayerTitleTier` (`src/core/stats/titleTiers.ts`). Dans `template`, une partie entre crochets est facultative (V3.2-99) : « [ ; record : {record} dégâts] » disparaît entière quand l'une de ses variables manque (`renderTemplate`) ; la migration `20261128190000_titres_record_facultatif` passe les paliers d'action préférée restés au texte d'origine à cette forme.
 
 ---
 

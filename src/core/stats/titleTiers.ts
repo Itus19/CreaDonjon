@@ -52,7 +52,7 @@ function ranged(family: Exclude<TitleFamily, "favorite_action">, position: numbe
   return { family, position, range_from: from, range_to: to, action_kind: null, name, template, icon_key: icon, color_token: color };
 }
 function action(position: number, kind: PlayerTitleTier["action_kind"], name: string, icon: PlayerTitleTier["icon_key"], color: PlayerTitleTier["color_token"]): PlayerTitleTier {
-  return { family: "favorite_action", position, range_from: null, range_to: null, action_kind: kind, name, template: "{action}, ×{fois} ; record : {record} dégâts", icon_key: icon, color_token: color };
+  return { family: "favorite_action", position, range_from: null, range_to: null, action_kind: kind, name, template: "{action}, ×{fois}[ ; record : {record} dégâts]", icon_key: icon, color_token: color };
 }
 
 /**

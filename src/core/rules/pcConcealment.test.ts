@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gesteDeDissimulation, objetNomme } from "./pcConcealment";
+import { ceQuiCache, gesteDeDissimulation, objetNomme } from "./pcConcealment";
 
 const sac = [
   { id: "pj-1", name: "Dague", concealed: false },
@@ -42,7 +42,7 @@ describe("V3.2-80 — le personnage cache un objet", () => {
       { id: "s1", text: "Grand, les cheveux gris.", concealed: false },
       { id: "s2", text: "Un corbeau tatoué dans le cou.", concealed: false },
     ];
-    expect(gesteDeDissimulation({ intent: { kind: "skill_check", actionId: "stealth" }, check: { total: 13, verdict: "success" }, text: "je cache mon tatouage sous un bandage", items: sac, signes })).toEqual({ markId: "s2", concealed: true, concealDc: 13 });
+    expect(gesteDeDissimulation({ intent: { kind: "skill_check", actionId: "stealth" }, check: { total: 13, verdict: "success" }, text: "je cache mon tatouage sous un bandage", items: sac, signes })).toEqual({ markId: "s2", concealed: true, concealDc: 13, under: "sous un bandage" });
     const cache = signes.map((m) => (m.id === "s2" ? { ...m, concealed: true } : m));
     expect(gesteDeDissimulation({ intent: { kind: "free", actionId: null }, check: null, text: "j'enlève le bandage de mon tatouage", items: sac, signes: cache })).toEqual({ markId: "s2", concealed: false });
   });
@@ -56,7 +56,7 @@ describe("V3.2-80 — le personnage cache un objet", () => {
       gesteDeDissimulation({ intent: { kind: "skill_check", actionId }, check: { total: 15, verdict: "success" }, text, items: sac, signes: liste });
 
     it("« je mets un bandage sur mon tatouage » dissimule le tatouage", () => {
-      expect(geste("je mets un bandage sur mon tatouage")).toEqual({ markId: "s1", concealed: true, concealDc: 15 });
+      expect(geste("je mets un bandage sur mon tatouage")).toEqual({ markId: "s1", concealed: true, concealDc: 15, under: "sous un bandage" });
     });
 
     it("« je glisse la dague dans ma botte » cache la dague", () => {
@@ -64,7 +64,7 @@ describe("V3.2-80 — le personnage cache un objet", () => {
     });
 
     it("« je rabats ma capuche sur ma cicatrice » dissimule la cicatrice", () => {
-      expect(geste("je rabats ma capuche sur ma cicatrice")).toEqual({ markId: "s2", concealed: true, concealDc: 15 });
+      expect(geste("je rabats ma capuche sur ma cicatrice")).toEqual({ markId: "s2", concealed: true, concealDc: 15, under: "sous ma capuche" });
     });
 
     it("« je glisse une dague au marchand » ne cache rien : donner n'est pas cacher", () => {
@@ -82,5 +82,28 @@ describe("V3.2-80 — le personnage cache un objet", () => {
       expect(libre("je relève ma manche sur mon tatouage")).toEqual({ markId: "s1", concealed: false });
       expect(libre("je défais le bandage du tatouage")).toEqual({ markId: "s1", concealed: false });
     });
+  });
+});
+
+describe("V3.2-103 — ce qui cache un signe distinctif", () => {
+  it("« sous » ou « derrière » suivi de ce qui couvre, jusqu'à la ponctuation", () => {
+    expect(ceQuiCache("je cache mon tatouage sous un bandage")).toBe("sous un bandage");
+    expect(ceQuiCache("Je cache ma cicatrice derrière mes cheveux, puis j'entre")).toBe("derrière mes cheveux");
+    expect(ceQuiCache("je dissimule la marque sous la manche de ma chemise et je souris")).toBe("sous la manche de ma chemise");
+  });
+
+  it("sinon, la chose qui couvre, nommée avec son déterminant", () => {
+    expect(ceQuiCache("je mets un bandage sur mon tatouage")).toBe("sous un bandage");
+    expect(ceQuiCache("je rabats ma capuche sur ma cicatrice")).toBe("sous ma capuche");
+  });
+
+  it("rien de nommé : rien", () => {
+    expect(ceQuiCache("je cache mon tatouage")).toBeNull();
+    expect(ceQuiCache("je cache mon tatouage avec soin")).toBeNull();
+  });
+
+  it("révéler ne dit pas ce qui cache", () => {
+    const signes = [{ id: "s1", text: "Un corbeau tatoué dans le cou.", concealed: true }];
+    expect(gesteDeDissimulation({ intent: { kind: "free", actionId: null }, check: null, text: "j'enlève le bandage de mon tatouage", items: sac, signes })).toEqual({ markId: "s1", concealed: false });
   });
 });

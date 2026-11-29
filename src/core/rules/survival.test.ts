@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import {
+  EAU_QUOTA_L,
+  NOURRITURE_QUOTA_KG,
+  apportsDuTexte,
+  apportDuRepos,
+  apportDeLAchat,
+  consommer,
+  finirLesJournees,
+  jaugesDeSurvie,
+  phraseSurvie,
+  reposRetireEpuisement,
+  survieDuJour,
+  type SurvieEtat,
+} from "./survival";
+
+/** Un jet de Constitution qui réussit toujours (total 20) ou rate toujours (total 1). */
+const reussit = () => 20;
+const rate = () => 1;
+
+const vide = (jour: number, extra: Partial<SurvieEtat> = {}): SurvieEtat => ({ jour, eauL: 0, nourritureKg: 0, joursSansManger: 0, soifEnCours: false, ...extra });
+
+describe("finirLesJournees — la déshydratation", () => {
+  it("une journée à moins de 2 litres donne 1 niveau d'Épuisement", () => {
+    const r = finirLesJournees(vide(1, { eauL: 1.5, nourritureKg: NOURRITURE_QUOTA_KG }), 2, reussit);
+    expect(r.epuisement).toBe(1);
+    expect(r.etat.soifEnCours).toBe(true);
+    expect(r.faits.join(" ")).toMatch(/soif/i);
+  });
+
+  it("deux litres, la moitié du quota, suffisent à éviter l'Épuisement", () => {
+    const r = finirLesJournees(vide(1, { eauL: 2, nourritureKg: NOURRITURE_QUOTA_KG }), 2, rate);
+    expect(r.epuisement).toBe(0);
+    expect(r.etat.soifEnCours).toBe(false);
+  });
+
+  it("une journée non finie ne compte pas", () => {
+    const r = finirLesJournees(vide(3), 3, rate);
+    expect(r.epuisement).toBe(0);
+    expect(r.etat).toEqual(vide(3));
+  });
+
+  it("le lendemain repart à zéro et garde la soif en cours", () => {
+    const r = finirLesJournees(vide(1, { eauL: 0, nourritureKg: NOURRITURE_QUOTA_KG }), 2, reussit);
+    expect(r.etat).toEqual({ jour: 2, eauL: 0, nourritureKg: 0, joursSansManger: 0, soifEnCours: true });
+  });
+});
+
+describe("finirLesJournees — la malnutrition", () => {
+  it("moins de la moitié de la nourriture : sauvegarde de Constitution DD 10, l'échec coûte 1 niveau", () => {
+    const sauve: number[] = [];
+    const jet = () => {
+      sauve.push(1);
+      return 9;
+    };
+    const r = finirLesJournees(vide(1, { eauL: EAU_QUOTA_L, nourritureKg: 0.2 }), 2, jet);
+    expect(sauve).toHaveLength(1);
+    expect(r.epuisement).toBe(1);
+    expect(r.faits.join(" ")).toMatch(/DD 10/);
+  });
+
+  it("une sauvegarde à 10 réussit", () => {
+    const r = finirLesJournees(vide(1, { eauL: EAU_QUOTA_L, nourritureKg: 0 }), 2, () => 10);
+    expect(r.epuisement).toBe(0);
+    expect(r.etat.joursSansManger).toBe(1);
+  });
+
+  it("cinq jours sans manger en donnent un sans jet, puis un de plus chaque jour", () => {
+    let jets = 0;
+    const jet = () => {
+      jets++;
+      return 20;
+    };
+    // Chaque jour, le personnage boit son quota mais ne mange rien : seule la faim compte.
+    let etat = vide(1);
+    const parJour: number[] = [];
+    for (let jour = 1; jour <= 6; jour++) {
+      const r = finirLesJournees({ ...etat, eauL: EAU_QUOTA_L }, jour + 1, jet);
+      parJour.push(r.epuisement);
+      etat = r.etat;
+      if (jour === 5) expect(r.faits.join(" ")).toMatch(/sans jet/);
+    }
+    // Quatre sauvegardes réussies, puis 1 niveau d'office le cinquième jour et le sixième.
+    expect(parJour).toEqual([0, 0, 0, 0, 1, 1]);
+    expect(jets).toBe(4);
+  });
+
+  it("un repas remet le compte des jours à jeun à zéro", () => {
+    const r = finirLesJournees(vide(1, { eauL: EAU_QUOTA_L, nourritureKg: NOURRITURE_QUOTA_KG, joursSansManger: 4 }), 2, rate);
+    expect(r.etat.joursSansManger).toBe(0);
+    expect(r.epuisement).toBe(0);
+  });
+
+  it("un saut de plusieurs jours applique chaque journée", () => {
+    const r = finirLesJournees(vide(1), 4, rate);
+    // Trois journées sans eau ni nourriture : 3 pour la soif, 3 sauvegardes ratées.
+    expect(r.epuisement).toBe(6);
+    expect(r.etat.jour).toBe(4);
+  });
+});
+
+describe("consommer et le repos long", () => {
+  it("boire son quota permet au repos long suivant de retirer l'épuisement de la soif", () => {
+    const assoiffe = finirLesJournees(vide(1, { nourritureKg: NOURRITURE_QUOTA_KG }), 2, reussit).etat;
+    expect(reposRetireEpuisement(assoiffe)).toBe(false);
+    const apresDeuxLitres = consommer(assoiffe, { eauL: 2 });
+    expect(reposRetireEpuisement(apresDeuxLitres)).toBe(false);
+    const apresQuota = consommer(apresDeuxLitres, { eauL: 2 });
+    expect(apresQuota.soifEnCours).toBe(false);
+    expect(reposRetireEpuisement(apresQuota)).toBe(true);
+  });
+
+  it("sans soif en cours, le repos long retire l'épuisement comme d'habitude", () => {
+    expect(reposRetireEpuisement(survieDuJour(1))).toBe(true);
+  });
+
+  it("une partie commence le ventre plein et la gourde bue", () => {
+    expect(survieDuJour(3)).toEqual({ jour: 3, eauL: EAU_QUOTA_L, nourritureKg: NOURRITURE_QUOTA_KG, joursSansManger: 0, soifEnCours: false });
+  });
+
+  it("au repos long, une ration et l'outre ne servent que si le quota du jour manque", () => {
+    expect(apportDuRepos(vide(1), { ration: true, outre: true })).toEqual({ nourritureKg: NOURRITURE_QUOTA_KG, eauL: 2 });
+    expect(apportDuRepos(survieDuJour(1), { ration: true, outre: true })).toEqual({ nourritureKg: 0, eauL: 0 });
+    expect(apportDuRepos(vide(1), { ration: false, outre: false })).toEqual({ nourritureKg: 0, eauL: 0 });
+  });
+});
+
+describe("apportsDuTexte — ce que le joueur écrit", () => {
+  it("reconnaît manger et boire", () => {
+    expect(apportsDuTexte("Je mange un morceau de pain")).toEqual({ nourritureKg: 0.25, eauL: 0 });
+    expect(apportsDuTexte("je bois à la fontaine")).toEqual({ nourritureKg: 0, eauL: 1 });
+    expect(apportsDuTexte("Je prends un repas et je bois une chope")).toEqual({ nourritureKg: 0.25, eauL: 1 });
+    expect(apportsDuTexte("Je mange une ration de voyage")).toEqual({ nourritureKg: 0.5, eauL: 0 });
+  });
+
+  it("ne confond pas le bois et boire, ni un texte sans repas", () => {
+    expect(apportsDuTexte("Je ramasse du bois pour le feu")).toBeNull();
+    expect(apportsDuTexte("Je traverse le bois")).toBeNull();
+    expect(apportsDuTexte("J'attaque le gobelin")).toBeNull();
+  });
+});
+
+describe("apportDeLAchat — un repas acheté", () => {
+  it("compte un plat et une boisson de la carte, pas une chambre", () => {
+    expect(apportDeLAchat("mains")).toEqual({ nourritureKg: 0.25, eauL: 0 });
+    expect(apportDeLAchat("starters")).toEqual({ nourritureKg: 0.25, eauL: 0 });
+    expect(apportDeLAchat("drinks")).toEqual({ nourritureKg: 0, eauL: 1 });
+    expect(apportDeLAchat("lodging")).toBeNull();
+    expect(apportDeLAchat(null)).toBeNull();
+  });
+});
+
+describe("jaugesDeSurvie — des mots, pas des chiffres", () => {
+  it("rassasié et désaltéré après le quota", () => {
+    expect(jaugesDeSurvie(survieDuJour(1), 20)).toEqual({ faim: "apaisee", soif: "etanchee" });
+  });
+
+  it("le matin, une journée commencée sans rien n'inquiète pas encore", () => {
+    expect(jaugesDeSurvie(vide(2), 8)).toEqual({ faim: "apaisee", soif: "etanchee" });
+  });
+
+  it("l'après-midi sans rien : la faim et la soif se font sentir", () => {
+    expect(jaugesDeSurvie(vide(2), 15)).toEqual({ faim: "presente", soif: "presente" });
+  });
+
+  it("une veille à jeun ou une soif en cours : pressantes", () => {
+    expect(jaugesDeSurvie(vide(2, { joursSansManger: 1, soifEnCours: true }), 8)).toEqual({ faim: "pressante", soif: "pressante" });
+  });
+});
+
+describe("phraseSurvie", () => {
+  it("dit les deux jauges en mots accordés à la faim et à la soif, pas à la personne", () => {
+    expect(phraseSurvie({ faim: "presente", soif: "etanchee" })).toBe("faim présente, soif étanchée");
+  });
+});

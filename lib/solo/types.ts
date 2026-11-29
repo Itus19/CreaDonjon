@@ -1,3 +1,4 @@
+import type { JaugeFaim, JaugeSoif } from "@/src/core/rules/survival";
 import type { IntentCatalog } from "@/src/core/rules/intent";
 import type { TradeCatalog } from "@/src/core/rules/tradeIntent";
 import type { PerceptionPercue } from "@/src/core/psyche/perception";
@@ -118,6 +119,12 @@ export interface SceneView {
    */
   weather: SceneWeatherView | null;
   inCombat: boolean;
+  /**
+   * V3.2-106 — la faim et la soif du personnage, en mots, recalculées à
+   * l'heure de la scène (`jaugesDeSurvie`). `null` : la scène ne les compte
+   * pas pour lui (survie coupée, ou pas encore commencée).
+   */
+  survival?: { faim: JaugeFaim; soif: JaugeSoif } | null;
   present: {
     entityId: string;
     name: string;

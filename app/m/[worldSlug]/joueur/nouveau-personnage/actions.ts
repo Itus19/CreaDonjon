@@ -65,8 +65,8 @@ export async function createAndClaimCharacterAction(
   });
 
   revalidatePath(`/m/${worldSlug}`, "layout");
-  // V3.2-88 : en solo, le personnage créé est le personnage joué ; on arrive dans la partie, pas dans l'onglet Personnage.
-  redirect(solo ? `/m/${worldSlug}/joueur/solo` : `/m/${worldSlug}/joueur`);
+  // V3.2-88 : en solo, le personnage créé est le personnage joué ; V3.2-93 : il entre dans la partie par la scène d'ouverture.
+  redirect(solo ? `/m/${worldSlug}/joueur/ouverture` : `/m/${worldSlug}/joueur`);
 }
 
 /**

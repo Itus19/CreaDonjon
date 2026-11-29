@@ -298,6 +298,17 @@ export async function listPcEntityIdsForWorld(supabase: TypedClient, worldId: st
   return data.map((r) => r.entity_id);
 }
 
+/**
+ * V3.2-89 (ADR 0126) — la fiche « Groupe — … » de la campagne d'un monde :
+ * propre à la partie, elle ne suit pas dans la copie d'une nouvelle partie,
+ * qui crée la sienne.
+ */
+export async function listPartyEntityIdsForWorld(supabase: TypedClient, worldId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("campaigns").select("party_entity_id").eq("world_id", worldId).is("deleted_at", null);
+  if (error) throw new Error(error.message);
+  return data.flatMap((r) => (r.party_entity_id ? [r.party_entity_id] : []));
+}
+
 /** V2-M4 (Lot M) : vers quelle fiche rediriger un joueur qui vient de se connecter (premiere reclamation ou reouverture du meme lien) — l'inverse de `isOwnCampaignCharacter` (qui verifie UNE entite precise), ici on cherche LAQUELLE. `null` si aucune (MJ, ou joueur sans personnage revendique). */
 export async function getClaimedCharacterEntityId(
   supabase: TypedClient,

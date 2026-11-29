@@ -10,6 +10,7 @@ const ERREURS: Record<string, { status: number; error: string }> = {
   not_solo: { status: 409, error: "Seule une partie solo s'annule tour par tour." },
   forbidden: { status: 403, error: "Seule la joueuse de cette partie peut annuler un tour." },
   nothing_to_undo: { status: 409, error: "Aucun tour à annuler." },
+  permadeath: { status: 409, error: "La mort est définitive dans cette partie." },
 };
 
 /**

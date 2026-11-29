@@ -27,6 +27,8 @@ import PublicRelationshipBlock from "./PublicRelationshipBlock";
 import PublicTimelineBlock from "./PublicTimelineBlock";
 import PublicMapBlock from "./PublicMapBlock";
 import PublicEquippableBlock from "./PublicEquippableBlock";
+import PublicDistinctiveMarks from "./PublicDistinctiveMarks";
+import type { DistinctiveMarkLine } from "@/src/core/rules/concealedMarks";
 import { PublicCharacterBlock, PublicInventoryBlock, PublicSpellcastingBlock } from "./PublicFicheBlocks";
 import type { EquippableBlockData } from "@/src/core/schemas/blocks/equippable";
 import type { PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
@@ -593,6 +595,8 @@ export default function PublicBlockView({
           inlineImages={inlineImages}
         />
       )}
+      {/* V3.2-103 : la liste des signes distinctifs, posée par la vue joueur (playerEntityDetail). */}
+      {block.blockType === "text" && <PublicDistinctiveMarks marks={(block.data as unknown as { distinctiveMarks?: DistinctiveMarkLine[] }).distinctiveMarks ?? []} />}
       {block.blockType === "infobox" && (
         <PublicInfoboxBlock
           data={block.data as unknown as InfoboxBlockData}

@@ -12,6 +12,7 @@ import type { EntitySummary } from "@/src/server/repos/entities";
 import type { SceneState } from "@/src/core/rules/scene";
 import { ancrerPersonneCalculee, archetypeCalcule, graineCalculee, roleCalcule } from "@/src/core/rules/sceneLife";
 import { deriveSeed } from "@/src/core/worldgen/seed";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
 import { insertRelation } from "@/src/server/repos/relations";
 import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
@@ -126,13 +127,15 @@ export async function promoteSketch(
     withEntity = ancrerPersonneCalculee(withEntity, { sketchId: sketch.id, entityId: promoted.entity.id });
   }
   // V3.2-47 : la fiche allégée, d'après l'archétype de vie (personne calculée) ou, à défaut, un Roturier.
-  // Une esquisse du générateur n'a pas de graine de ville : la sienne se dérive de son identifiant.
+  // Une esquisse du générateur n'a pas de graine de ville : la sienne se dérive de son identifiant,
+  // mêlé à la graine du monde de la partie (V3.2-90), lue seulement dans ce cas.
+  const ownSeed = seed ?? deriveSeed(await readGameSeed(supabase, params.campaignId), sketch.id);
   const archetype = seed !== null ? (archetypeCalcule(scene, seed) ?? undefined) : undefined;
   const sheet = await giveNpcSheet(supabase, {
     worldId: params.worldId,
     entityId: promoted.entity.id,
     ...(archetype !== undefined ? { archetype } : {}),
-    seed: seed ?? deriveSeed(0, sketch.id),
+    seed: ownSeed,
     callerId: params.callerId,
   });
   if (!sheet.ok) console.warn(`Pas de fiche allégée pour une personne ancrée (${sheet.reason})`);
@@ -140,7 +143,7 @@ export async function promoteSketch(
   const gear = await giveNpcGear(supabase, {
     entityId: promoted.entity.id,
     ...(archetype !== undefined ? { archetype } : {}),
-    seed: seed ?? deriveSeed(0, sketch.id),
+    seed: ownSeed,
     wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH,
     callerId: params.callerId,
   });

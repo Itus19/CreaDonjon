@@ -29,7 +29,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await importWorld(supabase, { ownerId: user.id, mode: parsed.data.mode, data: parsed.data.data });
+    const result = await importWorld(supabase, {
+      ownerId: user.id,
+      mode: parsed.data.mode,
+      data: parsed.data.data,
+      ...(parsed.data.worldSeed !== undefined ? { worldSeed: parsed.data.worldSeed } : {}),
+    });
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Echec de l'import." }, { status: 400 });

@@ -14,6 +14,8 @@ let isAdmin = true;
 let existingSheets: { entity_id: string; block_type: string; data?: unknown }[] = [];
 const created: { entityId: string; blockType: string; visibilityLevel: string; data: { based_on?: unknown } }[] = [];
 
+// V3.2-90 : une partie sans graine du monde, les tirages d'avant.
+vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 0 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => isAdmin }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async () => existingSheets }));

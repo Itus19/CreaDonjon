@@ -12,6 +12,10 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       reserve: [],
       solo_show_outcome: false,
       recit: DEFAULT_RECIT,
+      solo_permadeath: false,
+      solo_hunger_thirst: false,
+      world_seed: 0,
+      source_world_id: null,
     });
     expect(DEFAULT_TABLE_SETTINGS.player_can_edit.hp).toBe(true);
   });
@@ -157,5 +161,50 @@ describe("le DD et l'issue des jets dans le solo (V3.2-20)", () => {
     expect(montre.solo_show_outcome).toBe(true);
     expect(montre.play_style).toBe("remote");
     expect(mergeTableSettings(montre, { inspiration_max: 2 }).solo_show_outcome).toBe(true);
+  });
+});
+
+describe("la mort et la survie du solo (V3.2-91, 105, 106)", () => {
+  it("par défaut : revenir avant le coup fatal est permis, faim et soif coupées ; une valeur illisible ne change rien", () => {
+    const s = parseTableSettings({ solo_permadeath: "oui", solo_hunger_thirst: 1 });
+    expect(s.solo_permadeath).toBe(false);
+    expect(s.solo_hunger_thirst).toBe(false);
+  });
+  it("se règlent par le schéma d'écriture, en cours de partie comme au départ", () => {
+    expect(zCampaignTableSettings.safeParse({ solo_permadeath: true, solo_hunger_thirst: true }).success).toBe(true);
+    const s = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { solo_permadeath: true, solo_hunger_thirst: true });
+    expect(s.solo_permadeath).toBe(true);
+    expect(s.solo_hunger_thirst).toBe(true);
+    expect(mergeTableSettings(s, { inspiration_max: 2 }).solo_hunger_thirst).toBe(true);
+  });
+});
+
+describe("la graine du monde (V3.2-90)", () => {
+  it("se lit ; absente ou illisible, elle vaut 0 (aucune graine, les tirages d'avant)", () => {
+    expect(parseTableSettings({ world_seed: 42 }).world_seed).toBe(42);
+    expect(parseTableSettings({}).world_seed).toBe(0);
+    expect(parseTableSettings({ world_seed: -3 }).world_seed).toBe(0);
+    expect(parseTableSettings({ world_seed: "42" }).world_seed).toBe(0);
+    expect(parseTableSettings({ world_seed: 2 ** 32 }).world_seed).toBe(0);
+  });
+
+  it("ne passe jamais par le schéma d'écriture, ni ne bouge au passage d'un autre réglage", () => {
+    expect(zCampaignTableSettings.safeParse({ world_seed: 7 }).success).toBe(false);
+    const courant = parseTableSettings({ world_seed: 42 });
+    expect(mergeTableSettings(courant, { solo_show_outcome: true }).world_seed).toBe(42);
+  });
+});
+
+describe("le monde source d'une partie (V3.2-89, ADR 0126)", () => {
+  const source = "3f2b6c1e-9a4d-4e8b-8c1a-2b3c4d5e6f70";
+  it("se lit ; absent ou illisible, il vaut null", () => {
+    expect(parseTableSettings({ source_world_id: source }).source_world_id).toBe(source);
+    expect(parseTableSettings({}).source_world_id).toBeNull();
+    expect(parseTableSettings({ source_world_id: "pas-un-uuid" }).source_world_id).toBeNull();
+  });
+
+  it("ne passe jamais par le schéma d'écriture, ni ne bouge au passage d'un autre réglage", () => {
+    expect(zCampaignTableSettings.safeParse({ source_world_id: source }).success).toBe(false);
+    expect(mergeTableSettings(parseTableSettings({ source_world_id: source }), { players_level: false }).source_world_id).toBe(source);
   });
 });
