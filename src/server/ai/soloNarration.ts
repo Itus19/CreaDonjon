@@ -533,7 +533,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const aidee = chosen.intrigueHelp ? chosenIntrigues.find((t) => t.token === chosen.intrigueHelp!.token) : undefined;
   if (params.npcCheckAllowed !== false && aidee) {
     try {
-      await aiderIntrigue(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.userId, seed: aidee.seed });
+      await aiderIntrigue(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.userId, seed: aidee.seed, sessionId: params.sessionId });
     } catch (erreur) {
       console.error("Intrigue impossible à faire avancer", erreur);
     }
@@ -559,7 +559,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         // V3.2-112 — une quête née d'une intrigue, réussie : l'intrigue est déjouée.
         if (cochee.reussie) {
           try {
-            await contrecarrerIntrigueDeQuete(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.userId, questBlockId: etape.blockId });
+            await contrecarrerIntrigueDeQuete(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.userId, questBlockId: etape.blockId, sessionId: params.sessionId });
           } catch (erreur) {
             console.error("Intrigue liée à la quête impossible à déjouer", erreur);
           }

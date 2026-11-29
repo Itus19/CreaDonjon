@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawRedThread, openChapters, redThreadStatus, RED_THREAD_CHAPTER_LEVELS, type RedThreadSource } from "./redThread";
+import { drawRedThread, openChapters, redThreadSourcesFromTimeline, redThreadStatus, toStoredRedThread, zStoredRedThread, RED_THREAD_CHAPTER_LEVELS, type RedThreadSource } from "./redThread";
 
 const SOURCES: RedThreadSource[] = [
   { kind: "war", year: 980, endYear: 985, sides: [["etat-a"], ["etat-b"]], name: null },
@@ -61,5 +61,24 @@ describe("redThreadStatus", () => {
     expect(redThreadStatus("notable")).toBe("dormant");
     expect(redThreadStatus("heroic")).toBe("active");
     expect(redThreadStatus("chosen")).toBe("active");
+  });
+});
+
+describe("redThreadSourcesFromTimeline", () => {
+  it("lit les guerres et les fins de règne écrites par la chronique, et rien d'autre", () => {
+    const out = redThreadSourcesFromTimeline([
+      { id: "history:war:980:etat-a+etat-b", date: { year: 980, end: { year: 985 } } },
+      { id: "history:ruler_death:etat-a:4", date: { year: 1150, end: null } },
+      { id: "history:founding:ville", date: { year: 900, end: null } },
+      { id: "custom-1", date: { year: 1199, end: null } },
+    ]);
+    expect(out.map((o) => o.id)).toEqual(["history:war:980:etat-a+etat-b", "history:ruler_death:etat-a:4"]);
+    expect(out[0]!.source).toEqual({ kind: "war", year: 980, endYear: 985, sides: [["etat-a", "etat-b"]], name: null });
+    expect(out[1]!.source).toEqual({ kind: "ruler_death", year: 1150, stateId: "etat-a", rulerOrdinal: 4 });
+  });
+
+  it("le fil tiré s'enregistre tel quel", () => {
+    const t = drawRedThread({ destiny: "chosen", seed: 3, sources: SOURCES, presentYear: 1200 })!;
+    expect(zStoredRedThread.safeParse(toStoredRedThread(t, "history:war:980:etat-a+etat-b")).success).toBe(true);
   });
 });

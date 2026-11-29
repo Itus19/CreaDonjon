@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Database, Json } from "@/src/types/database";
 import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
@@ -22,10 +22,13 @@ import type { IntrigueTemplate } from "@/src/core/intrigues/template";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { hastenIntrigue, thwartIntrigue } from "@/src/core/intrigues/progress";
 import { helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
-import type { Destiny } from "@/src/core/intrigues/settings";
+import { destinyHasThread, type Destiny } from "@/src/core/intrigues/settings";
+import { drawRedThread, redThreadSourcesFromTimeline, toStoredRedThread, type StoredRedThread } from "@/src/core/intrigues/redThread";
+import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { offrirQuete } from "@/src/server/services/soloQuests";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { getBlockById } from "@/src/server/repos/blocks";
+import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -186,7 +189,33 @@ export async function faireVivreLesIntrigues(
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
   resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored });
   await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations });
-  return { ...scene, intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek } };
+  // V3.2-114 : en destinée héroïque ou élu·e, le fil rouge se tire au premier passage (le lancement, ou la semaine qui suit le changement de réglage).
+  const redThread = scene.redThread ?? (destinyHasThread(settings.solo_destiny) ? await tirerLeFilRouge(supabase, { worldId: params.worldId, destiny: settings.solo_destiny, gameSeed, day: scene.time.day, calendar }) : null);
+  return { ...scene, intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
+}
+
+/**
+ * V3.2-114 — Tire le fil rouge depuis la chronique écrite dans la frise du
+ * monde (guerres et fins de règne, `redThreadSourcesFromTimeline`). Sans date
+ * au calendrier ou sans fait utilisable, pas de fil : rien ne s'invente.
+ *
+ * Coût : une fois par partie (le fil est ensuite gardé dans la scène). Les
+ * blocs `timeline` du monde.
+ */
+async function tirerLeFilRouge(
+  supabase: TypedClient,
+  p: { worldId: string; destiny: Destiny; gameSeed: number; day: number; calendar: Awaited<ReturnType<typeof getCalendar>> }
+): Promise<StoredRedThread | null> {
+  const present = sceneCalendarDate(p.day, p.calendar);
+  if (!present) return null;
+  const rows = await listBlocksOfTypeForWorld(supabase, p.worldId, "timeline");
+  const entries = rows.flatMap((r) => {
+    const parsed = zTimelineBlockData.safeParse(r.data);
+    return parsed.success ? parsed.data.entries : [];
+  });
+  const found = redThreadSourcesFromTimeline(entries);
+  const thread = drawRedThread({ destiny: p.destiny, seed: p.gameSeed, sources: found.map((f) => f.source), presentYear: present.year });
+  return thread ? toStoredRedThread(thread, found[thread.sourceIndex]!.id) : null;
 }
 
 async function appliquer(
@@ -609,7 +638,7 @@ async function echouerQueteLiee(supabase: TypedClient, p: { callerId: string; qu
  */
 export async function contrecarrerIntrigueDeQuete(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; callerId: string; questBlockId: string }
+  p: { campaignId: string; worldId: string; callerId: string; questBlockId: string; sessionId: string }
 ): Promise<boolean> {
   const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
   const found = blocks
@@ -638,6 +667,7 @@ export async function contrecarrerIntrigueDeQuete(
   const regimeParsed = regimeRow ? zRegimeBlockData.safeParse(regimeRow.data) : null;
   const city: CityFound = { cityId: state.siteId, cityName: cities[0]?.name ?? "la ville", settlementRaw: settlementRow!.data, regime: regimeRow };
 
+  await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: found.block.id, data: state });
   await appliquer(supabase, {
     worldId: p.worldId,
     callerId: p.callerId,
@@ -691,6 +721,7 @@ export async function ouvrirQuetesDIntrigue(
       console.warn(`Offre de quête d'intrigue refusée par le moteur (${offre.raison})`);
       continue;
     }
+    await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data: parsed.data });
     const saved = await updateBlockContent(supabase, {
       id: row.id,
       expectedVersion: row.version,
@@ -754,6 +785,7 @@ export async function demanderDeLAide(
     console.warn(`Demande d'aide refusée par le moteur (${offre.raison})`);
     return false;
   }
+  await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data: parsed.data });
   const saved = await updateBlockContent(supabase, {
     id: row.id,
     expectedVersion: row.version,
@@ -776,7 +808,7 @@ export async function demanderDeLAide(
  * Coût : seulement quand le récit le dit. Les intrigues du monde, la scène,
  * l'écriture du bloc.
  */
-export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string; campaignId: string; callerId: string; seed: number }): Promise<boolean> {
+export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string; campaignId: string; callerId: string; seed: number; sessionId: string }): Promise<boolean> {
   const [blocks, scene] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue"), getSceneState(supabase, p.campaignId)]);
   if (!scene) return false;
   const row = blocks.find((b) => {
@@ -787,6 +819,7 @@ export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string;
   if (!row || !parsed?.success) return false;
   const next = hastenIntrigue(parsed.data, weekOfDay(scene.time.day));
   if (next === parsed.data) return false;
+  await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data: parsed.data });
   const saved = await updateBlockContent(supabase, {
     id: row.id,
     expectedVersion: row.version,
@@ -798,4 +831,50 @@ export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string;
   });
   if (!saved.ok) console.error("Intrigue aidée non écrite", row.id, saved.reason);
   return saved.ok;
+}
+
+/**
+ * V3.2-112 — Le relevé d'une intrigue avant qu'un tour la change : un
+ * `world_update` sans note (le fil ne le montre pas, la ligne du tour non
+ * plus), dont « Annuler ce tour » remet le bloc (`restaurerIntrigues`). Le
+ * fil n'envoie jamais le payload au client : le relevé reste un secret du MJ.
+ */
+async function releverIntrigue(supabase: TypedClient, p: { sessionId: string; callerId: string; blockId: string; data: IntrigueState }): Promise<void> {
+  await insertSessionEvent(supabase, {
+    sessionId: p.sessionId,
+    seq: await nextEventSeq(supabase, p.sessionId),
+    kind: "world_update",
+    actor: "system",
+    actorUserId: p.callerId,
+    payload: { __v: 1, note: "", intrigue_before: { block_id: p.blockId, data: p.data } } as unknown as Json,
+  });
+}
+
+/**
+ * V3.2-112 — « Annuler ce tour » remet les intrigues que le tour a changées
+ * telles qu'elles étaient (relevés `intrigue_before`). L'état des personnes se
+ * relit des intrigues : il revient avec elles. Rend le nombre de blocs remis.
+ */
+export async function restaurerIntrigues(supabase: TypedClient, p: { avant: readonly { block_id: string; data: unknown }[]; callerId: string }): Promise<number> {
+  let n = 0;
+  for (const r of p.avant) {
+    const data = zIntrigueBlockData.safeParse(r.data);
+    const bloc = await getBlockById(supabase, r.block_id);
+    if (!data.success || !bloc) {
+      console.error("Intrigue relevée illisible ou disparue, non restaurée", r.block_id);
+      continue;
+    }
+    const ecrit = await updateBlockContent(supabase, {
+      id: bloc.id,
+      expectedVersion: bloc.version,
+      display: bloc.display,
+      data: data.data,
+      visibilityLevel: "gm",
+      visibilityScopeId: null,
+      changedBy: p.callerId,
+    });
+    if (ecrit.ok) n += 1;
+    else console.error("Intrigue non restaurée à l'annulation", r.block_id, ecrit.reason);
+  }
+  return n;
 }

@@ -167,7 +167,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Étape 4 faite (29 novembre) : aider fait aboutir plus tôt.** La narration reçoit les intrigues touchées avec un repère (« I1 », trois au plus, `touchedIntrigues`) et peut rendre `intrigue_help` (enum fermé sur ces repères) quand le récit montre le personnage servir sciemment l'intrigue. Le moteur termine alors l'étape en cours cette semaine (`hastenIntrigue`, `aiderIntrigue`) : l'intrigue avance au prochain passage. 5 tests.
 
-**Écarts** : le bloc `intrigue` n'est pas dans ce qu'annuler un tour restaure : l'offre de quête est défaite, mais l'intrigue garde son `questBlockId` (elle ne repropose rien) et une intrigue aidée le reste. « Raconter autrement » ne refait ni l'une ni l'autre. Le critère « vérifié en jouant » reste à faire par l'auteur.
+**Annuler ce tour (29 novembre).** Chaque changement d'une intrigue pendant un tour (quête née d'un indice ou d'une demande d'aide, intrigue aidée ou déjouée) écrit d'abord un relevé `intrigue_before` (un `world_update` sans note, que le fil ne montre pas) ; « Annuler ce tour » remet les blocs (`restaurerIntrigues`), et l'état des personnes, relu des intrigues, revient avec eux. **Écart** : une intrigue déjouée puis annulée garde ses effets sur le régime, les attitudes et la frise. Le critère « vérifié en jouant » reste à faire par l'auteur.
 
 ### ☑ V3.2-113 — Les réglages « densité d'intrigues » et « destinée » · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
@@ -201,7 +201,9 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Noyau fait (29 novembre).** `src/core/intrigues/redThread.ts` : `drawRedThread` tire l'origine (ennemi ancien, lignée, artefact, guerre mal finie) d'un fait de la chronique (guerre ou fin de règne), jamais inventée ; sans fait utilisable, pas de fil rouge. Cinq chapitres, ouverts aux niveaux 1, 4, 8, 12 et 16 (`openChapters`, valeurs de départ). Élu·e porte une prophétie. `redThreadStatus` : en remarquable ou anonyme, le fil dort sans être effacé. Les deux critères sont couverts par `redThread.test.ts` (7 tests).
 
-**Reste** : le stocker (une entité réservée au MJ, comme une intrigue, ADR 0127) au lancement de partie, ce qui attend le réglage de destinée (V3.2-113, après V3.2-91) ; ce que fait chaque chapitre (une intrigue du catalogue dont l'antagoniste est l'ennemi du fil) ; son habillage par l'IA ; la prophétie dans le savoir des PNJ.
+**Enregistré (29 novembre).** En héroïque ou élu·e, le premier passage du moteur des intrigues (le lancement, ou la semaine qui suit le changement de réglage) tire le fil depuis les entrées que la chronique a écrites dans la frise (`redThreadSourcesFromTimeline`) et le garde dans la scène de la partie (`redThread`, secret du MJ, avec l'identifiant de l'entrée d'où il vient). Une frise retouchée ensuite ne le change pas. Choix : la scène plutôt qu'une page du wiki, tant que le fil n'a pas de contenu à montrer au MJ ; la page viendra avec les chapitres.
+
+**Reste** : ce que fait chaque chapitre (une intrigue du catalogue dont l'antagoniste est l'ennemi du fil) ; son habillage par l'IA ; la prophétie dans le savoir des PNJ.
 
 ### ☐ V3.2-115 — Trouver des intrigues dans la chronique (tamisage) · `M` · sans modèle IA · Modèle conseillé : Opus
 

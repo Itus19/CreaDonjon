@@ -58,6 +58,18 @@ describe("lastUndoableTurn", () => {
     expect(lastUndoableTurn(journal)?.questsBefore).toBeUndefined();
   });
 
+  it("V3.2-112 : rend les intrigues changées pendant le tour (quête née, intrigue aidée), le plus ancien relevé par bloc", () => {
+    const avant = { __v: 1, stage: 0 };
+    const tour = lastUndoableTurn([
+      ev("a", 1, "player_action", "player", { undo_before: { entity_id: "pj", runtime: null, scene: null } }),
+      ev("w", 2, "world_update", "system", { note: "", intrigue_before: { block_id: "i1", data: avant } }),
+      ev("x", 3, "world_update", "system", { note: "", intrigue_before: { block_id: "i1", data: { __v: 1, stage: 1 } } }),
+      ev("y", 4, "world_update", "system", { intrigue_before: { pas: "valide" } }),
+    ]);
+    expect(tour?.intriguesBefore).toEqual([{ block_id: "i1", data: avant }]);
+    expect(lastUndoableTurn(journal)?.intriguesBefore).toBeUndefined();
+  });
+
   it("un tour sans état relevé (journal d'avant V3-F2) se défait sans restaurer d'état", () => {
     expect(lastUndoableTurn([ev("a", 1, "player_action", "player"), ev("n", 2, "narration", "ai")])).toMatchObject({ startId: "a", before: null });
   });
