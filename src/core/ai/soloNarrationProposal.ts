@@ -4,6 +4,7 @@ import { WORLD_NOTE_ASPECTS } from "./npcPortrait";
 import { CHECK_TIERS } from "../rules/checkDifficulty";
 import { NPC_CHECK_ACTION_KEYS } from "../rules/npcRolls";
 import { QUEST_STAKES } from "../rules/soloQuests";
+import { RENDEZ_VOUS_HEURES_MAX, RENDEZ_VOUS_JOURS_MAX, zRendezVousPropose } from "../worldgen/agenda";
 
 /** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
 export interface SoloNarrationQuestIds {
@@ -12,6 +13,8 @@ export interface SoloNarrationQuestIds {
   questStepIds?: string[];
   /** V3.2-112 — les intrigues que le personnage a touchées, par leur repère court (« I1 »), trois au plus : ce qui borne `intrigue_help`. */
   intrigueIds?: string[];
+  /** V3.2-32 — les lieux où un présent peut se donner rendez-vous (le lieu courant et les lieux accessibles) : ce qui borne `schedule`. */
+  schedulePlaceIds?: string[];
 }
 
 /**
@@ -108,6 +111,13 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       quest_step: z.object({ step_id: z.string().min(1) }).optional(),
       /** V3.2-112 — le récit montre le personnage servir sciemment une intrigue qu'il a touchée ; le moteur la fait avancer plus tôt. */
       intrigue_help: z.object({ intrigue_id: z.string().min(1) }).optional(),
+      /**
+       * V3.2-32 — un présent dit qu'il sera ailleurs à une heure dite. La forme
+       * seule est vérifiée ici, et une forme fausse est ignorée : la personne,
+       * le lieu et le créneau, c'est le moteur qui les juge (`validerRendezVous`),
+       * et un refus est consigné sans jeter la narration.
+       */
+      schedule: zRendezVousPropose.optional().catch(undefined),
     })
     .strict()
     .superRefine((value, ctx) => {
@@ -379,6 +389,24 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
               description: "Optionnel : le donneur present confie une quete de quetes-a-confier. A la place de new_quest.",
               properties: { quest_id: { type: "string", enum: offerableQuestIds, description: "Identifiant EXACT d'une quete de quetes-a-confier" } },
               required: ["quest_id"],
+            },
+          }
+        : {}),
+      ...(npcIds.length > 0 && (quests.schedulePlaceIds ?? []).length > 0
+        ? {
+            schedule: {
+              type: "object",
+              description:
+                "Optionnel : un PNJ present dit qu'il sera dans un autre lieu a une heure dite (\"j'irai au marche demain a l'aube\"). Le moteur l'inscrit a son agenda : il n'y sera plus ici a cette heure-la.",
+              properties: {
+                who: { type: "string", enum: npcIds, description: "Identifiant EXACT du PNJ" },
+                place_id: { type: "string", enum: quests.schedulePlaceIds, description: "Identifiant EXACT du lieu (le lieu actuel ou un lieu accessible)" },
+                day_offset: { type: "integer", minimum: 0, maximum: RENDEZ_VOUS_JOURS_MAX, description: "0 aujourd'hui, 1 demain, 2 apres-demain..." },
+                hour: { type: "integer", minimum: 0, maximum: 23, description: "L'heure du debut (6 pour l'aube, 12 midi, 19 le soir)" },
+                hours: { type: "integer", minimum: 1, maximum: RENDEZ_VOUS_HEURES_MAX, description: "La duree en heures" },
+                reason: { type: "string", description: "Pourquoi, en quelques mots" },
+              },
+              required: ["who", "place_id", "day_offset", "hour", "hours", "reason"],
             },
           }
         : {}),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { advanceSceneTime, emptyScene, enterScene, type SceneState } from "./scene";
-import { ancrerPersonneCalculee, graineCalculee, marquerDites, nouvellesNonDites, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { enHeures } from "../worldgen/agenda";
 import { esquissesIci, presentsIci } from "./scenePresence";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 
@@ -113,5 +114,46 @@ describe("ancrer une personne calculée (V3.2-45)", () => {
       expect(scene.present.filter((p) => p.entityId === "aubergiste-ancre").length).toBeLessThanOrEqual(1);
     }
     expect(nouvellesNonDites(scene).some((n) => n.id === "aubergiste-ancre")).toBe(true);
+  });
+});
+
+describe("l'agenda dans la vie du lieu (V3.2-32)", () => {
+  const mabelle = [{ entityId: "mabelle" }];
+  const ici = (scene: SceneState) => scene.present.some((p) => p.entityId === "mabelle");
+
+  it("« Mabelle ira au marché demain à l'aube » : le lendemain à 6 h, elle n'est pas au comptoir", () => {
+    // Sans agenda, l'aubergiste est au comptoir à 7 h.
+    const sansAgenda = advanceSceneTime(aLAuberge(20, mabelle), 11 * 60);
+    expect(sansAgenda.time.hour).toBe(7);
+    expect(ici(sansAgenda)).toBe(true);
+
+    let scene = aLAuberge(20, mabelle);
+    scene = inscrireDansLaVie(scene, { who: { entityId: "mabelle" }, kind: "agenda", placeId: "marche", startsAt: enHeures({ day: 11, hour: 6 }), endsAt: enHeures({ day: 11, hour: 9 }), reason: "marché" });
+    scene = advanceSceneTime(scene, 11 * 60);
+    expect(ici(scene)).toBe(false);
+    // Le rendez-vous fini, elle revient.
+    scene = advanceSceneTime(scene, 3 * 60);
+    expect(ici(scene)).toBe(true);
+  });
+
+  it("un PNJ qui a rendez-vous ici vient pour la durée du rendez-vous", () => {
+    let scene = aLAuberge(20);
+    scene = inscrireDansLaVie(scene, { who: { entityId: "perrin" }, kind: "agenda", placeId: AUBERGE, startsAt: enHeures({ day: 10, hour: 21 }), endsAt: enHeures({ day: 10, hour: 23 }), reason: "boire un verre" });
+    expect(scene.present.some((p) => p.entityId === "perrin")).toBe(false);
+    scene = advanceSceneTime(scene, 60);
+    expect(scene.present.some((p) => p.entityId === "perrin")).toBe(true);
+    expect(nouvellesNonDites(scene).some((n) => n.id === "perrin" && n.change === "arrive")).toBe(true);
+    scene = advanceSceneTime(scene, 2 * 60);
+    expect(scene.present.some((p) => p.entityId === "perrin")).toBe(false);
+  });
+
+  it("une ligne passée n'est pas gardée à l'arrivée", () => {
+    const scene = poserLaVie(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), {
+      placeType: "inn",
+      settlement: ville,
+      workers: [],
+      agenda: [{ who: { seed: 1 }, kind: "injured", placeId: null, startsAt: 0, endsAt: 10, reason: "chute" }],
+    });
+    expect(scene.life?.agenda).toEqual([]);
   });
 });

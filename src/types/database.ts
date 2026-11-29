@@ -2082,6 +2082,80 @@ export type Database = {
           },
         ]
       }
+      life_agenda: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          ends_at: number | null
+          id: string
+          kind: string
+          place_entity_id: string | null
+          proposal_id: string | null
+          reason: string
+          source: string
+          starts_at: number
+          who_entity_id: string | null
+          who_seed: number | null
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          ends_at?: number | null
+          id?: string
+          kind: string
+          place_entity_id?: string | null
+          proposal_id?: string | null
+          reason: string
+          source: string
+          starts_at: number
+          who_entity_id?: string | null
+          who_seed?: number | null
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          ends_at?: number | null
+          id?: string
+          kind?: string
+          place_entity_id?: string | null
+          proposal_id?: string | null
+          reason?: string
+          source?: string
+          starts_at?: number
+          who_entity_id?: string | null
+          who_seed?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "life_agenda_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "life_agenda_place_entity_id_fkey"
+            columns: ["place_entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "life_agenda_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "ai_proposals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "life_agenda_who_entity_id_fkey"
+            columns: ["who_entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       npc_knowledge: {
         Row: {
           campaign_id: string

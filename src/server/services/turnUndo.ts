@@ -13,6 +13,7 @@ import { softDeleteEntity } from "@/src/server/repos/entities";
 import { deleteDiscoveriesBySourceEvents } from "@/src/server/repos/entityDiscoveries";
 import { deleteFacetDiscoveriesBySourceEvents } from "@/src/server/repos/entityFacetDiscoveries";
 import { deleteNpcKnowledgeBySourceEvents } from "@/src/server/repos/npcKnowledge";
+import { deleteAgendaByProposal } from "@/src/server/repos/lifeAgenda";
 import { restorePcConcealments } from "@/src/server/services/pcConcealment";
 import { deleteFeatureEffectsCreatedSince, deleteParticipantFeatureEffectsCreatedSince } from "@/src/server/repos/activeEffects";
 import { deleteRuntimeState, putRuntimeState } from "@/src/server/repos/runtimeState";
@@ -98,6 +99,8 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
         else console.error("Note du monde du tour non retirée", p.id, retrait.reason);
         continue;
       }
+      // V3.2-32 : un rendez-vous inscrit par le tour quitte l'agenda (la scène revient d'elle-même, plus bas).
+      if (p.kind === "set_agenda") await deleteAgendaByProposal(supabase, { campaignId: params.campaignId, proposalId: p.id });
       if (p.kind === "create_entity" && p.targetEntityId) {
         if ((await softDeleteEntity(supabase, p.targetEntityId)).deleted) entities += 1;
       }

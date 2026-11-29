@@ -13,6 +13,8 @@ import { placeChain } from "@/src/server/services/sceneGeneration";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listWorksAtForPlace } from "@/src/server/repos/relations";
+import { listActiveAgenda } from "@/src/server/repos/lifeAgenda";
+import type { LigneAgenda } from "@/src/core/worldgen/agenda";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -29,18 +31,26 @@ const zWorksAtMetadata = z.object({ seed: z.number().int().min(0).max(0xffffffff
  * la ville, pour que deux parties sur le même monde n'y croisent pas les
  * mêmes gens.
  *
+ * V3.2-32 : l'agenda encore valable de la partie (rendez-vous, états) est lu
+ * avec, en parallèle : une quatrième lecture, au changement de lieu seulement.
+ *
  * `null` quand rien ne dit ce qu'est le lieu (ni l'entrée « Type » de son
  * infobox, ni son nom) : la présence reste celle posée à la main.
  */
 export async function lireLaVieDuLieu(
   supabase: TypedClient,
-  params: { worldId: string; locationId: string; edges: PartOfEdge[]; gameSeed: number }
-): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[] } | null> {
+  params: { worldId: string; campaignId: string; locationId: string; edges: PartOfEdge[]; gameSeed: number; now: number }
+): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[] } | null> {
   const chain = placeChain(params.locationId, params.edges);
-  const [entities, blocks, workerIds] = await Promise.all([
+  const [entities, blocks, workerIds, agendaRows] = await Promise.all([
     listEntitiesByIds(supabase, [params.locationId]),
     listBlocksByTypesForEntities(supabase, chain, ["infobox", "settlement"]),
     listWorksAtForPlace(supabase, params.worldId, params.locationId),
+    // L'agenda n'est jamais essentiel à la scène : une lecture qui échoue (migration pas encore appliquée) est journalisée et la routine seule s'applique.
+    listActiveAgenda(supabase, { campaignId: params.campaignId, now: params.now }).catch((erreur: unknown) => {
+      console.error("Agenda de la partie illisible, routine seule", erreur);
+      return [];
+    }),
   ]);
   const sorted = [...blocks].sort((a, b) => a.display_order - b.display_order);
   const facts: PlaceFacts[] = chain.map((id) => {
@@ -65,5 +75,6 @@ export async function lireLaVieDuLieu(
     const seed = zWorksAtMetadata.safeParse(w.metadata);
     return seed.success && seed.data.seed !== undefined ? { entityId: w.entityId, seed: seed.data.seed } : { entityId: w.entityId };
   });
-  return { placeType, settlement, workers };
+  const agenda = agendaRows.map(({ who, kind, placeId, startsAt, endsAt, reason }) => ({ who, kind, placeId, startsAt, endsAt, reason }));
+  return { placeType, settlement, workers, agenda };
 }

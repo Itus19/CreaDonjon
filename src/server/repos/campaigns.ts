@@ -368,3 +368,15 @@ export async function findUserIdByEmail(supabase: TypedClient, email: string): P
   if (error) throw new Error(error.message);
   return data;
 }
+
+/** V3.2-32 — Vrai si cette personne est MJ de cette partie (`campaign_members.role = 'gm'`). */
+export async function isCampaignGm(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("campaign_members")
+    .select("role")
+    .eq("campaign_id", params.campaignId)
+    .eq("user_id", params.userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.role === "gm";
+}

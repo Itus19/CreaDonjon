@@ -4,6 +4,7 @@ import { useState } from "react";
 import Dropdown from "@/components/shared/Dropdown";
 import Checkbox from "@/components/shared/Checkbox";
 import type { SceneView } from "@/lib/solo/types";
+import AgendaMj from "@/components/solo/AgendaMj";
 
 /**
  * V3-B2 — Où l'on est, et qui est là.
@@ -144,6 +145,9 @@ export default function ScenePanel({
               </div>
             )}
           </div>
+
+          {/* V3.2-32 : l'agenda de la partie, rendez-vous et états, à la main du MJ. */}
+          {scene !== null && <AgendaMj campaignId={campaignId} now={scene.time.day * 24 + scene.time.hour} people={candidates} locations={locations} />}
 
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className={BTN_SECONDARY} onClick={() => void save()} disabled={busy || locationId === ""}>
