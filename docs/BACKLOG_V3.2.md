@@ -58,6 +58,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
 - Le combat : V3.2-66.
 - Le début de partie : V3.2-91 (avec la carte Anteau), 93.
+- La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain).
 - Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
 
 ---

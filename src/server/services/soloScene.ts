@@ -114,6 +114,8 @@ export async function loadSceneView(
     nearestCity,
     roomName: scene.room && scene.room.locationId === scene.locationId ? scene.room.name : null,
     time: scene.time,
+    // ADR 0130 : la partie attend le personnage qui reprend après une mort.
+    ...(scene.releve ? { releve: true as const } : {}),
     lighting: scene.lighting,
     weather: { ...meteo.weather, exposure: meteo.exposure },
     inCombat: scene.activeCombatId !== null,

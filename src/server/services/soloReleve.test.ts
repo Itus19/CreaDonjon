@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { emptyScene, type SceneState } from "@/src/core/rules/scene";
+
+/** ADR 0130 — La base est simulée : on vérifie ce que la relève écrit, et dans quel ordre. */
+
+const etat = { echecs: 3, scene: null as SceneState | null, blocs: [{ id: "b1", block_type: "text", display: { label: "Description" } }] as unknown[] };
+const faits: string[] = [];
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async () => ({ entityId: "pj", worldId: "w", mortDefinitive: false }) }));
+vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ death_saves: { success: 0, fail: etat.echecs } }) }));
+vi.mock("@/src/server/repos/sceneStates", () => ({
+  getSceneState: async () => etat.scene,
+  putSceneState: async (_s: unknown, p: { state: SceneState }) => {
+    faits.push(`scene:${p.state.releve ? "releve" : "?"}:${p.state.present.length}`);
+  },
+}));
+vi.mock("@/src/server/services/combats", () => ({
+  endCombat: async (_s: unknown, p: { combatId: string }) => {
+    faits.push(`combat:${p.combatId}`);
+    if (etat.scene) etat.scene = { ...etat.scene, activeCombatId: null };
+  },
+}));
+vi.mock("@/src/server/repos/sessions", () => ({
+  getOpenSessionForCampaign: async () => ({ id: "sess" }),
+  listSessionEvents: async () => [],
+  endSession: async (_s: unknown, id: string) => {
+    faits.push(`fin-session:${id}`);
+  },
+}));
+vi.mock("@/src/server/repos/worlds", () => ({ getWorldById: async () => ({ slug: "anteau" }) }));
+vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async () => ({ name: "La Halte" }) }));
+vi.mock("@/src/server/repos/blocks", () => ({ listBlocksForEntity: async () => etat.blocs }));
+vi.mock("@/src/server/services/blocks", () => ({ createBlock: async () => ({ ok: false, reason: "forbidden" }) }));
+vi.mock("@/src/server/services/aiProposals", () => ({
+  appendNoteSegment: async (_s: unknown, p: { blockId: string; text: string }) => {
+    faits.push(`page:${p.blockId}:${p.text}`);
+    return { ok: true };
+  },
+}));
+vi.mock("@/src/server/repos/entityDiscoveries", () => ({
+  deleteDiscoveriesForUser: async () => {
+    faits.push("oubli");
+    return 3;
+  },
+}));
+vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ deleteFacetDiscoveriesForUser: async () => 0 }));
+vi.mock("@/src/server/repos/campaigns", () => ({
+  releaseClaimedCharacter: async (_s: unknown, p: { entityId: string }) => {
+    faits.push(`lache:${p.entityId}`);
+  },
+}));
+
+const { passerLaMain } = await import("./soloReleve");
+const supabase = {} as SupabaseClient<Database>;
+
+beforeEach(() => {
+  etat.echecs = 3;
+  etat.scene = { ...emptyScene("l1", { day: 4, hour: 22, minute: 0 }), present: [{ entityId: "pnj", zone: "near" }], activeCombatId: "cb" };
+  faits.length = 0;
+});
+
+describe("passerLaMain (ADR 0130)", () => {
+  it("un personnage vivant ne passe pas la main", async () => {
+    etat.echecs = 2;
+    expect(await passerLaMain(supabase, { campaignId: "c", userId: "u" })).toEqual({ refus: "vivant" });
+    expect(faits).toEqual([]);
+  });
+
+  it("clôt le combat, écrit la mort sur la page, vide la scène, ferme la session, oublie, puis lâche le défunt", async () => {
+    expect(await passerLaMain(supabase, { campaignId: "c", userId: "u" })).toEqual({ ok: true, suite: "/m/anteau/joueur/nouveau-personnage" });
+    expect(faits).toEqual(["combat:cb", "page:b1:A trouvé la mort le jour 4, à La Halte.", "scene:releve:0", "fin-session:sess", "oubli", "lache:pj"]);
+  });
+});
