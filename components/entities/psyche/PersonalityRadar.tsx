@@ -1,5 +1,4 @@
 import { PERSONALITY_POLE_KEYS, type PersonalityPoleKey } from "@/src/core/psyche/keys";
-import type { PersonalityArchetype } from "@/src/core/psyche/archetype";
 import { PERSONALITY_POLE_DESCRIPTIONS_FR, PERSONALITY_POLES_FR } from "@/src/i18n/fr";
 import PoleRadar from "./PoleRadar";
 
@@ -7,7 +6,9 @@ import PoleRadar from "./PoleRadar";
  * Radar hexagonal du bloc `personality` (V2-H1) — 0 au centre, ±100 au
  * bord : un PNJ neutre dessine un hexagone regulier a mi-rayon, jamais un
  * point. V3.1-70 : la bande nommee a chaque sommet, plus aucun nombre
- * (`PoleRadar`).
+ * (`PoleRadar`). V3.2-37 : le jeton sous le radar est l'archétype de vie
+ * (nom, couleur de sa famille) ; sans lui (vue publique), aucun jeton et la
+ * teinte neutre.
  */
 export default function PersonalityRadar({
   poles,
@@ -15,7 +16,7 @@ export default function PersonalityRadar({
   label,
 }: {
   poles: { key: PersonalityPoleKey; value: number }[];
-  archetype: PersonalityArchetype;
+  archetype?: { name: string; colorVar: string } | null;
   label: string;
 }) {
   return (
@@ -25,15 +26,17 @@ export default function PersonalityRadar({
         table={PERSONALITY_POLES_FR}
         descriptions={PERSONALITY_POLE_DESCRIPTIONS_FR}
         poles={poles}
-        color={`var(${archetype.colorVar})`}
+        color={`var(${archetype?.colorVar ?? "--pole-neutral"})`}
         label={label}
       />
-      <span
-        className="rounded-full border px-3 py-1 text-xs font-semibold"
-        style={{ borderColor: `var(${archetype.colorVar})`, color: `var(${archetype.colorVar})` }}
-      >
-        {archetype.name}
-      </span>
+      {archetype && (
+        <span
+          className="rounded-full border px-3 py-1 text-xs font-semibold"
+          style={{ borderColor: `var(${archetype.colorVar})`, color: `var(${archetype.colorVar})` }}
+        >
+          {archetype.name}
+        </span>
+      )}
     </div>
   );
 }

@@ -128,6 +128,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           ? [{ id: crypto.randomUUID(), text: slots.aspiration, horizon: "arc", intensity: 2, visibility: { level: "gm", scopeId: null } }]
           : [],
         motive: null,
+        routine: null,
         lines: slots["ligne-rouge"] ? [slots["ligne-rouge"]] : [],
         limits: slots.limite ? [slots.limite] : [],
         baseline: { trust: 0, affinity: 0, respect: 0, fear: 0 },

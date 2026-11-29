@@ -56,6 +56,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - L'écran de jeu : V3.2-7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 72 (page wiki d'un PJ).
 - La narration : V3.2-17, 18, 19, 24, 100.
 - Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
+- La vie du monde : V3.2-37 (l'archétype de vie sous le radar d'une fiche « aubergiste », puis changé à la main).
 - Le combat : V3.2-66.
 - Le début de partie : V3.2-91 (avec la carte Anteau), 93.
 - Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
@@ -118,7 +119,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-34 | ☐ | sans | Les événements à l'heure autour du personnage | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-35 | ☐ | sans | Le rattrapage et les nouvelles qui voyagent | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-36 | ☐ | sans | Le questionnaire de psyché à la Ultima IV | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
-| V3.2-37 | ☐ | sans | L'archétype de vie sur la fiche, déduit du métier | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
+| V3.2-37 | ☑ | sans | L'archétype de vie sur la fiche, déduit du métier | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-38 | ☐ | avec | Les absents : témoignages et personnalités publiques | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-39 | ☐ | sans | Un événement non remarqué se découvre plus tard | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-40 | ☐ | sans | Franchise, centres d'intérêt, normes et façades | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
