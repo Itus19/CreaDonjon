@@ -34,7 +34,7 @@ import { resolveMapSource } from "@/src/server/services/mapSource";
 import { listVisibleMapPins } from "@/src/server/services/mapPins";
 import { listVisibleMapRegions } from "@/src/server/services/mapRegions";
 import { listCampaigns, resolveCampaignId } from "@/src/server/services/campaigns";
-import { readSegmentsWithMarks, type MarkReader } from "@/src/core/rules/concealedMarks";
+import { distinctiveMarks, readSegmentsWithMarks, type MarkReader } from "@/src/core/rules/concealedMarks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { asSoloPlayer } from "@/src/core/visibility/soloPlayer";
@@ -81,11 +81,14 @@ function filterTextBlockSegmentsForViewer(blockType: string, data: Json, viewer:
   if (!parsed.success) return data;
   const aware = parsed.data.segments.map((segment) => ({ ...segment, visibility: { ...segment.visibility, createdBy: null } }));
   // V3.2-81 : un signe dissimulé se lit selon ce qu'on a découvert, pas selon sa visibilité.
-  const segments = readSegmentsWithMarks(aware, (segment) => filterSegments([segment], viewer).length > 0, marks).map(({ visibility, ...rest }) => ({
+  const lisible = (segment: (typeof aware)[number]) => filterSegments([segment], viewer).length > 0;
+  const segments = readSegmentsWithMarks(aware, lisible, marks).map(({ visibility, ...rest }) => ({
     ...rest,
     visibility: { level: visibility.level, scopeId: visibility.scopeId },
   }));
-  return { ...parsed.data, segments } as unknown as Json;
+  // V3.2-103 : la liste des signes distinctifs, même filtrage (règle 5).
+  const signes = distinctiveMarks(aware, lisible, marks);
+  return { ...parsed.data, segments, ...(signes.length > 0 ? { distinctiveMarks: signes } : {}) } as unknown as Json;
 }
 
 function filterTimelineEntriesForViewer(blockType: string, data: Json, viewer: Awaited<ReturnType<typeof buildViewerForWorld>>): Json {

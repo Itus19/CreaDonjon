@@ -25,11 +25,15 @@ const zTurn = z.object({
 /** La source du journal d'un paragraphe caché ou révélé (V3.2-83). */
 export const PC_CONCEALMENT_SOURCE = "pc_concealment";
 
-/** Ce paragraphe, dissimulé avec cette difficulté, ou en vue (`null`) ; les autres inchangés. */
-function avecDissimulation(segments: readonly Segment[], segmentId: string, concealed: { dc: number } | null): Segment[] {
+/**
+ * Ce paragraphe, dissimulé avec cette difficulté (et ce qui le cache), ou en
+ * vue (`null`) ; les autres inchangés. V3.2-103 : le paragraphe reste marqué
+ * signe distinctif, pour que la liste de la fiche le garde une fois révélé.
+ */
+function avecDissimulation(segments: readonly Segment[], segmentId: string, concealed: { dc: number; under?: string } | null): Segment[] {
   return segments.map((seg) => {
     if (seg.id !== segmentId) return seg;
-    const reste = { ...seg };
+    const reste: Segment = { ...seg, distinctive: true };
     delete reste.concealed;
     return concealed ? { ...reste, concealed } : reste;
   });
@@ -102,7 +106,7 @@ export async function applyPcConcealment(
     const bloc = blocsTexte.find(({ data }) => data.segments.some((seg) => seg.id === geste.markId));
     if (!bloc) return null;
     const avant = bloc.data.segments.find((seg) => seg.id === geste.markId)?.concealed ?? null;
-    const segments = avecDissimulation(bloc.data.segments, geste.markId, geste.concealed ? { dc: geste.concealDc } : null);
+    const segments = avecDissimulation(bloc.data.segments, geste.markId, geste.concealed ? { dc: geste.concealDc, ...(geste.under ? { under: geste.under } : {}) } : null);
     const saved = await updateBlockContent(supabase, {
       id: bloc.row.id,
       expectedVersion: bloc.row.version,
@@ -164,7 +168,7 @@ const zConcealmentEvent = z.object({
   source: z.literal(PC_CONCEALMENT_SOURCE),
   block_id: z.string().uuid(),
   segment_id: z.string().min(1),
-  before: z.object({ dc: z.number().int() }).nullable(),
+  before: z.object({ dc: z.number().int(), under: z.string().optional() }).nullable(),
 });
 
 /**

@@ -105,7 +105,19 @@ export const zSegment = z
      * l'histoire (un tatouage sous un bandage) : qui le VOIT, pas qui le lit
      * (`visibility`). `dc` : ce qu'il faut atteindre pour le trouver.
      */
-    concealed: z.object({ dc: z.number().int().min(5).max(30) }).optional(),
+    concealed: z
+      .object({
+        dc: z.number().int().min(5).max(30),
+        /** V3.2-103 — ce qui le cache, d'après le geste (« sous un bandage »). */
+        under: z.string().trim().min(1).max(60).optional(),
+      })
+      .optional(),
+    /**
+     * V3.2-103 — un signe distinctif, même en vue : posé par le geste de
+     * cacher ou de montrer, pour que la liste de la fiche le garde une fois
+     * révélé. Un paragraphe dissimulé en est un sans ce champ.
+     */
+    distinctive: z.literal(true).optional(),
   })
   // Le contenu vide est reserve au `divider`, et lui est impose : un trait ne
   // se redige pas, et un paragraphe vide reste une erreur de saisie a

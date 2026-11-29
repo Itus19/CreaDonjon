@@ -48,6 +48,19 @@ const segmentAttributes = {
     },
     renderHTML: (attrs: { concealDc?: number | null }) => (attrs.concealDc ? { "data-conceal-dc": String(attrs.concealDc) } : {}),
   },
+  // V3.2-103 : ce qui cache le signe (« sous un bandage ») et la marque de
+  // signe distinctif, posés par le geste du personnage ; l'éditeur les garde
+  // tels quels pour qu'une retouche du texte ne les efface pas.
+  concealUnder: {
+    default: null as string | null,
+    parseHTML: (element: HTMLElement) => element.getAttribute("data-conceal-under"),
+    renderHTML: (attrs: { concealUnder?: string | null }) => (attrs.concealUnder ? { "data-conceal-under": attrs.concealUnder } : {}),
+  },
+  distinctive: {
+    default: false,
+    parseHTML: (element: HTMLElement) => element.getAttribute("data-distinctive") === "true",
+    renderHTML: (attrs: { distinctive?: boolean }) => (attrs.distinctive ? { "data-distinctive": "true" } : {}),
+  },
 };
 
 export const SegmentParagraph = Paragraph.extend({
