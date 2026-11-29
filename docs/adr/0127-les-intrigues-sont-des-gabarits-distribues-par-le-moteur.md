@@ -1,7 +1,7 @@
 # 0127 — Les intrigues sont des gabarits distribués par le moteur
 
 **Date :** 2026-11-28
-**Statut :** proposée (V3.2-107). Direction acceptée par l'auteur le 28 novembre (fil « Concevoir le générateur d'intrigues ») ; le stockage (décision 5) attend sa relecture.
+**Statut :** acceptée le 29 novembre 2026 : l'auteur a fusionné la PR #75 qui la portait, stockage compris (fil « Concevoir le générateur d'intrigues »).
 
 ## Contexte
 
