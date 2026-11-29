@@ -3264,6 +3264,21 @@
     }
   },
   "creation": {
+    "descr": {
+      "intro": "Write your character's appearance. It becomes the description on their sheet.",
+      "introObligatoire": "Write your character's appearance: one sentence is enough. The AI reads it to narrate you, and the sheet keeps it.",
+      "premier": "What people notice",
+      "suivant": "Paragraph {n}",
+      "pistes": "Bearing, face, clothes, distinctive marks, what stands out first…",
+      "pistesSuivant": "One more detail, or a hidden mark (a tattoo under a bandage)…",
+      "dissimule": "Concealed",
+      "dd": "DC",
+      "dissimuleNote": "NPCs don't see it until they discover it.",
+      "retirer": "Remove",
+      "ajouter": "+ A paragraph",
+      "requise": "Describe your character: one sentence is enough.",
+      "allerA": "Write the description"
+    },
     "etapesAria": "Creation steps",
     "equip": {
       "bourse": "Purse",
@@ -3342,6 +3357,7 @@
     },
     "etapes": {
       "ident": "Identity",
+      "descr": "Description",
       "espece": "Species",
       "classe": "Class",
       "carac": "Ability scores",
@@ -3353,6 +3369,7 @@
     },
     "desc": {
       "ident": "Languages are the sub-step just below.",
+      "descr": "What this character looks like: the AI reads it to narrate them.",
       "espece": "The choices the species opens appear under this step.",
       "classe": "Starting level and multiclassing are set here. The subclass comes at its level.",
       "carac": "Three official methods; the result includes the background bonuses.",

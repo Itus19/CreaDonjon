@@ -6,6 +6,7 @@ import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 export type { RaisonSansNarration };
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
 import type { TraceStep } from "@/src/core/formula/evaluate";
+import type { SlotChoice, SpellGenre } from "@/src/core/rules/spellCast";
 
 export type { PendingRequest };
 
@@ -31,6 +32,21 @@ export interface IntentTargetDetail {
   source: "combat" | "scene";
 }
 
+/**
+ * V3.2-96 — un sort que ce personnage peut lancer, tel que la barre
+ * d'intention le propose : son nom français, son niveau, ce que le moteur en
+ * sait jouer, et les niveaux d'emplacement encore libres (vide pour un sort
+ * mineur, qui n'en demande aucun).
+ */
+export interface SpellOption {
+  key: string;
+  label: string;
+  level: number;
+  genre: SpellGenre;
+  concentration: boolean;
+  slots: SlotChoice[];
+}
+
 export interface IntentBarData {
   actor: { entityId: string; name: string };
   catalog: IntentCatalog;
@@ -39,6 +55,8 @@ export interface IntentBarData {
   targetDetails: IntentTargetDetail[];
   /** V3.1-132 : les clés des règles du personnage (aptitudes de classe, d'espèce, dons), pour l'avertissement « règle non jouable » du mode solo. */
   ruleKeys: string[];
+  /** V3.2-96 : les sorts que le personnage peut lancer ; absent ou vide pour qui n'en a pas. */
+  spells?: SpellOption[];
   /** À 0 PV, ni stabilisé ni mort : le tour est un jet contre la mort. */
   aTerre?: boolean;
   /** Mort (trois échecs) : en solo, la partie est terminée. */

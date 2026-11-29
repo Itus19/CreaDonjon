@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { interpretIntent, type IntentCatalog } from "@/src/core/rules/intent";
-import { INTENT_HYPOTHETICAL_MARKERS_FR, INTENT_VERBS_FR } from "./fr";
+import { INTENT_HYPOTHETICAL_MARKERS_FR, INTENT_VERBS_FR, SPELL_CAST_VERBS_FR, spellExplicitTermsFr } from "./fr";
 
 /**
  * V3.2-46 — les phrases réellement jouées, lues par le VRAI lexique français
@@ -60,5 +60,33 @@ describe("V3.2-84 — cacher sur soi", () => {
   it("glisser sur la glace, mettre son manteau : aucun jet", () => {
     expect(lu("je glisse sur la glace")).toBeNull();
     expect(lu("je mets mon manteau")).toBeNull();
+  });
+});
+
+describe("V3.2-96 — les sorts, avec le vrai lexique", () => {
+  const sort = (id: string, nom: string) => ({ id, kind: "cast_spell" as const, label: nom, terms: [nom], explicitTerms: spellExplicitTermsFr(nom) });
+  const AVEC_SORTS: IntentCatalog = {
+    ...CATALOG,
+    actions: [...CATALOG.actions, { id: "medicine", kind: "skill_check", label: "Médecine", terms: ["Médecine"] }, sort("light", "Lumière"), sort("cure-wounds", "Soins"), sort("ice-knife", "Couteau de glace")],
+    spellVerbs: SPELL_CAST_VERBS_FR,
+  };
+  const lu = (phrase: string) => {
+    const p = interpretIntent(phrase, AVEC_SORTS);
+    return p.kind === "mechanical" ? p.action.id : null;
+  };
+
+  it("les exemples du ticket", () => {
+    expect(lu("Je lance Lumière sur mon bâton")).toBe("light");
+    expect(lu("je soigne Mabelle avec Soins")).toBe("cure-wounds");
+  });
+
+  it("le sort nommé en toutes lettres, apostrophe courbe comprise", () => {
+    expect(lu("j’utilise le sort Soins sur Mabelle")).toBe("cure-wounds");
+    expect(lu("je jette un couteau de glace sur Mabelle")).toBe("ice-knife");
+  });
+
+  it("soigner sans sort reste de la Médecine ; une lumière au milieu d'une phrase ne lance rien", () => {
+    expect(lu("je soigne Mabelle")).toBe("medicine");
+    expect(lu("je regarde la lumière du soir")).toBe(null);
   });
 });

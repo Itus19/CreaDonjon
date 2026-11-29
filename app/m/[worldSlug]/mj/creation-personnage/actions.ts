@@ -12,6 +12,8 @@ export interface CreateCharacterFromWizardInput {
   character: unknown;
   inventory?: unknown;
   spellcasting?: unknown;
+  /** V3.2-104 : les paragraphes de l'étape « Description ». */
+  description?: unknown;
 }
 
 /**
@@ -45,6 +47,7 @@ export async function createCharacterFromWizardAction(
     character: parsed.data.character,
     inventory: parsed.data.inventory,
     spellcasting: parsed.data.spellcasting,
+    description: parsed.data.description,
   });
 
   revalidatePath(`/m/${worldSlug}`, "layout");

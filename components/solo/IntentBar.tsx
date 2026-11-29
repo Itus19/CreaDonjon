@@ -9,6 +9,7 @@ import { GM_QUESTION_MARKERS_FR, TRADE_LODGING_TERMS_FR, formatCpFr } from "@/sr
 import { interpretTrade, tradeOffersFromPriceList, type TradeDirection, type TradeOfferEntry, type TradeReading } from "@/src/core/rules/tradeIntent";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { AdvantageState } from "@/src/core/rules/action";
+import { defaultSlotLevel, spellNeedsTarget } from "@/src/core/rules/spellCast";
 import type { EncashedTurnResponse, IntentBarData, PendingRequest, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
 import DieIcon from "@/components/shared/DieIcon";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
@@ -78,6 +79,7 @@ import { useSoloContexte } from "@/components/solo/SoloContexte";
 
 const KIND_LABELS: Record<MechanicalIntentKind, string> = {
   weapon_attack: "Attaque",
+  cast_spell: "Sort",
   skill_check: "Test",
   ability_check: "Test",
   saving_throw: "Sauvegarde",
@@ -86,6 +88,7 @@ const KIND_LABELS: Record<MechanicalIntentKind, string> = {
 /** Les familles du menu « Arme ou action ». */
 const KIND_GROUPS: Record<MechanicalIntentKind, string> = {
   weapon_attack: "Attaques",
+  cast_spell: "Sorts",
   skill_check: "Tests de compétence",
   ability_check: "Tests de caractéristique",
   saving_throw: "Sauvegardes",
@@ -191,6 +194,8 @@ export default function IntentBar({
   const { definirHeure } = useSoloContexte();
   const [overrideActionId, setOverrideActionId] = useState<string | null>(null);
   const [overrideTargetId, setOverrideTargetId] = useState<string | null>(null);
+  /** V3.2-96 : le niveau d'emplacement choisi pour le sort ; `null` : le plus bas encore libre. */
+  const [overrideSlot, setOverrideSlot] = useState<number | null>(null);
   const [correcting, setCorrecting] = useState(false);
   const fermerCorrection = useCallback(() => setCorrecting(false), []);
   /** V3.2-10 : « ce n'est pas ça » sur un échange — la phrase repart dans la lecture ordinaire (jet ou action libre). */
@@ -233,6 +238,7 @@ export default function IntentBar({
     setText(next);
     setOverrideActionId(null);
     setOverrideTargetId(null);
+    setOverrideSlot(null);
     setCorrecting(false);
     setTradeDismissed(false);
   }
@@ -275,7 +281,12 @@ export default function IntentBar({
   const chosenTargetId = overrideTargetId === null ? proposedTargetId : overrideTargetId === "" ? null : overrideTargetId;
   const chosenTarget = data.targetDetails.find((t) => t.id === chosenTargetId) ?? null;
   const corrected = overrideActionId !== null || overrideTargetId !== null;
-  const needsDc = chosenAction !== null && chosenAction.kind !== "weapon_attack";
+  const needsDc = chosenAction !== null && chosenAction.kind !== "weapon_attack" && chosenAction.kind !== "cast_spell";
+  // V3.2-96 : le sort choisi, et le niveau d'emplacement où il partira (le plus bas encore libre, sauf choix).
+  const chosenSpell = chosenAction?.kind === "cast_spell" ? (data.spells?.find((s) => s.key === chosenAction.id) ?? null) : null;
+  const slotLevel = chosenSpell ? (overrideSlot !== null && chosenSpell.slots.some((s) => s.level === overrideSlot) ? overrideSlot : defaultSlotLevel(chosenSpell.slots, chosenSpell.level)) : 0;
+  // Plus aucun emplacement : le serveur refuserait ; la barre le dit avant.
+  const sortSansEmplacement = chosenSpell !== null && chosenSpell.level > 0 && chosenSpell.slots.length === 0;
 
   /**
    * V3.1-36 — le bouton dé de la barre ouvre l'outil de dés (ADR 0035) sur la
@@ -353,6 +364,8 @@ export default function IntentBar({
         : chosenAction
         ? chosenAction.kind === "weapon_attack"
           ? { kind: "weapon_attack" as const, actionId: chosenAction.id, targetId: chosenTargetId, advantage, ...(chosenAction.lightExtra ? { extra: "light" as const } : {}) }
+          : chosenAction.kind === "cast_spell"
+          ? { kind: "cast_spell" as const, actionId: chosenAction.id, targetId: chosenTargetId, advantage, slotLevel }
           : {
               kind: chosenAction.kind,
               actionId: chosenAction.id,
@@ -568,17 +581,25 @@ export default function IntentBar({
       : aucuneActionSurLaFiche
         ? "Le verbe est compris, mais cette fiche n'a rien pour le faire : aucun jet ne sera lancé. Clique pour corriger."
         : "Aucune mécanique reconnue : ce tour partira sans jet. Clique pour corriger.";
-  const montrerCible = chosenAction !== null && (chosenAction.kind === "weapon_attack" || chosenTarget !== null) && data.targetDetails.length > 0;
-  const cibleAChoisir = chosenAction?.kind === "weapon_attack" && chosenTarget === null;
+  // V3.2-96 : un sort qui vise quelqu'un se joue comme une attaque ; un soin peut aussi se lancer sur soi.
+  const sortCible = chosenSpell !== null && (spellNeedsTarget(chosenSpell.genre) || chosenSpell.genre === "heal");
+  const montrerCible = chosenAction !== null && (chosenAction.kind === "weapon_attack" || sortCible || chosenTarget !== null) && data.targetDetails.length > 0;
+  const cibleAChoisir = (chosenAction?.kind === "weapon_attack" || (chosenSpell !== null && spellNeedsTarget(chosenSpell.genre))) && chosenTarget === null;
+  const surSoi = chosenSpell?.genre === "heal";
   // V3.2-70 : une attaque sans cible ne part pas tant qu'on n'a pas dit sur qui, parmi les présents.
   const cibleManquante = cibleAChoisir && data.targetDetails.length > 0;
+  const optionsEmplacement = (chosenSpell?.slots ?? []).map((sl) => ({
+    value: String(sl.level),
+    label: `Niveau ${sl.level}${sl.pool === "pact" ? " (pacte)" : ""} — reste ${sl.remaining}`,
+    labelCourt: `niv. ${sl.level}`,
+  }));
   // Triées par famille : `Dropdown` pose un titre à chaque changement de `groupe`.
   const ordreFamilles = Object.keys(KIND_GROUPS);
   const optionsAction = [...data.catalog.actions]
     .sort((a, b) => ordreFamilles.indexOf(a.kind) - ordreFamilles.indexOf(b.kind))
     .map((a) => ({ value: optionKey(a), label: a.label, groupe: KIND_GROUPS[a.kind] }));
   const optionsCible = [
-    { value: "", label: "Aucune cible", labelCourt: cibleAChoisir ? "sur qui ?" : "aucune cible" },
+    { value: "", label: surSoi ? "Soi-même" : "Aucune cible", labelCourt: cibleAChoisir ? "sur qui ?" : surSoi ? "sur soi" : "aucune cible" },
     ...data.targetDetails.map((t) => ({
       value: t.id,
       label: t.ac === null ? t.label : `${t.label} — CA ${t.ac}`,
@@ -711,6 +732,24 @@ export default function IntentBar({
       ) : (
         detailType && <span className="min-w-0 truncate text-xs text-ink-soft max-md:hidden">{detailType}</span>
       )}
+      {chosenSpell && optionsEmplacement.length > 1 && (
+        <Dropdown
+          aria-label="Niveau d'emplacement"
+          forme="pastille"
+          className="min-w-0 max-w-[7rem]"
+          value={String(slotLevel)}
+          options={optionsEmplacement}
+          onChange={(v) => setOverrideSlot(Number(v))}
+        />
+      )}
+      {chosenSpell && optionsEmplacement.length === 1 && (
+        <span className="shrink-0 text-xs text-ink-soft max-md:hidden">{optionsEmplacement[0].labelCourt}</span>
+      )}
+      {sortSansEmplacement && (
+        <span className="shrink-0 text-xs text-danger" title="Plus aucun emplacement pour ce sort : un repos long les rend.">
+          plus d&apos;emplacement
+        </span>
+      )}
       {montrerCible && (
         <Dropdown
           aria-label="Cible de l'action"
@@ -829,8 +868,16 @@ export default function IntentBar({
               type="button"
               className={isQuestion ? BTN_SECONDARY : BTN_PRIMARY}
               onClick={() => void play()}
-              disabled={busy || data.mort === true || (!data.aTerre && (vide || tradeBlocked || cibleManquante))}
-              title={data.aTerre ? "À 0 PV, ton tour est un jet contre la mort : le serveur lance le d20." : cibleManquante ? "Sur qui ? Choisis la cible de l'attaque parmi les présents." : undefined}
+              disabled={busy || data.mort === true || (!data.aTerre && (vide || tradeBlocked || cibleManquante || sortSansEmplacement))}
+              title={
+                data.aTerre
+                  ? "À 0 PV, ton tour est un jet contre la mort : le serveur lance le d20."
+                  : cibleManquante
+                    ? "Sur qui ? Choisis la cible parmi les présents."
+                    : sortSansEmplacement
+                      ? "Plus aucun emplacement pour ce sort : un repos long les rend."
+                      : undefined
+              }
             >
               {busy && lastAttempt === "submit" ? "…" : data.aTerre ? JET_CONTRE_LA_MORT : trade ? TRADE_LABELS[trade.direction].button : "Jouer"}
             </button>

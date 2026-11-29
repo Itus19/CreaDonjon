@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getWorldBySlug, getCalendar } from "@/src/server/services/worlds";
@@ -51,6 +51,9 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   const campaigns = await listCampaigns(supabase, world.id);
   const campaign = campaigns[0] ?? null;
   const entityId = campaign ? await getClaimedCharacterEntityId(supabase, { campaignId: campaign.id, userId: user.id }) : null;
+
+  // V3.2-88 : une partie solo sans personnage reprend à la création, sans détour par l'onglet Personnage.
+  if (campaign?.mode === "solo" && !entityId) redirect(`/m/${worldSlug}/joueur/nouveau-personnage`);
 
   if (!campaign || !entityId) {
     return (

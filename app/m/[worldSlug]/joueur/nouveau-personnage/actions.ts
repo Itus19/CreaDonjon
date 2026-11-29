@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createCharacterFromWizardSchema, overwriteCharacterFromWizardSchema } from "@/lib/characterCreator/schemas";
 import { createCharacterFromWizard } from "@/src/server/services/characterCreator";
 import { getWorldBySlug } from "@/src/server/services/worlds";
-import { resolveCampaignId } from "@/src/server/services/campaigns";
+import { listCampaigns, resolveCampaignId } from "@/src/server/services/campaigns";
+import { descriptionRemplie } from "@/src/core/entities/descriptionPersonnage";
 import { reclamerEtCreerFiche } from "@/src/server/services/choixPersonnage";
 import type { CreateCharacterFromWizardInput } from "@/app/m/[worldSlug]/mj/creation-personnage/actions";
 import type { OverwriteCharacterFromWizardInput } from "@/app/m/[worldSlug]/(monde)/f/[entitySlug]/actions";
@@ -17,7 +18,7 @@ import type { OverwriteCharacterFromWizardInput } from "@/app/m/[worldSlug]/(mon
  * jamais une fiche flottante que le MJ devrait ensuite attribuer à la main
  * (contrairement à l'écran MJ, `mj/creation-personnage/actions.ts`, qui ne
  * fait que créer). Redirige vers l'onglet Personnage joueur, jamais la
- * fiche MJ.
+ * fiche MJ ; en solo (V3.2-88), directement vers la partie.
  */
 export async function createAndClaimCharacterAction(
   worldSlug: string,
@@ -40,9 +41,14 @@ export async function createAndClaimCharacterAction(
   if (!world) {
     return { error: "Monde introuvable." };
   }
-  const campaignId = await resolveCampaignId(supabase, world.id);
-  if (!campaignId) {
+  const campaign = (await listCampaigns(supabase, world.id))[0] ?? null;
+  if (!campaign) {
     return { error: "Aucune campagne pour ce monde." };
+  }
+  const solo = campaign.mode === "solo";
+  // V3.2-104 : en solo, l'IA raconte le personnage d'après sa description ; une phrase suffit, mais elle est exigée ici aussi.
+  if (solo && !descriptionRemplie(parsed.data.description ?? [])) {
+    return { error: "Décris ton personnage : une phrase suffit." };
   }
 
   await createCharacterFromWizard(supabase, {
@@ -54,11 +60,13 @@ export async function createAndClaimCharacterAction(
     spellcasting: parsed.data.spellcasting,
     // V3.1-100 : réclamée par `claim_campaign_character` (la joueuse n'écrit
     // plus directement dans `campaign_characters`), avant les blocs.
-    claimInCampaignId: campaignId,
+    claimInCampaignId: campaign.id,
+    description: parsed.data.description,
   });
 
   revalidatePath(`/m/${worldSlug}`, "layout");
-  redirect(`/m/${worldSlug}/joueur`);
+  // V3.2-88 : en solo, le personnage créé est le personnage joué ; on arrive dans la partie, pas dans l'onglet Personnage.
+  redirect(solo ? `/m/${worldSlug}/joueur/solo` : `/m/${worldSlug}/joueur`);
 }
 
 /**

@@ -1,0 +1,227 @@
+import { z } from "zod";
+import { SeededRng } from "../dice/rng";
+import { deriveSeed } from "../worldgen/seed";
+import type { IntrigueCasting } from "./casting";
+import { PERSON_STATES, type IntrigueClue, type IntrigueEffect, type IntrigueTemplate } from "./template";
+
+/**
+ * V3.2-109 — La vie d'une intrigue, semaine après semaine (specs/intrigues.md
+ * §6, ADR 0127), à la manière des manigances de Crusader Kings : elle avance
+ * seule, même loin du personnage, et aboutit si personne ne l'arrête.
+ *
+ * Ce module ne touche rien : il rend le nouvel état et la liste des
+ * événements, avec leurs effets et leurs indices déjà rapportés aux vraies
+ * personnes. Le serveur les applique par les chemins existants (attitudes,
+ * régime, états, relations, indices), et écrit le dénouement dans la frise.
+ *
+ * Le temps est compté en semaines absolues du calendrier du monde : c'est le
+ * serveur qui convertit une date de jeu en numéro de semaine.
+ *
+ * Pur et déterministe : rattraper un an d'un coup donne exactement ce que
+ * donneraient cinquante-deux appels d'une semaine. C'est ce qui permet le
+ * rattrapage paresseux à l'arrivée dans une ville (ADR 0115, décision 4).
+ */
+
+/**
+ * - `active` : en cours ;
+ * - `succeeded` : aboutie, ses effets d'issue s'appliquent ;
+ * - `thwarted` : contrecarrée (par le personnage ou un autre), ses effets d'échec s'appliquent ;
+ * - `fizzled` : éteinte d'elle-même, l'instigateur ou la cible a disparu par une autre cause ; aucun effet.
+ */
+export const INTRIGUE_STATUSES = ["active", "succeeded", "thwarted", "fizzled"] as const;
+export type IntrigueStatus = (typeof INTRIGUE_STATUSES)[number];
+
+export const zIntrigueState = z.object({
+  __v: z.literal(1),
+  templateKey: z.string().min(1),
+  siteId: z.string().min(1),
+  roles: z.record(z.string(), z.string().nullable()),
+  seed: z.number().int().min(0).max(0xffffffff),
+  status: z.enum(INTRIGUE_STATUSES),
+  /** L'étape en cours (indice dans le gabarit). */
+  stage: z.number().int().min(0),
+  /** La semaine où l'étape en cours se termine. */
+  stageEndsWeek: z.number().int(),
+  startedWeek: z.number().int(),
+  endedWeek: z.number().int().nullable(),
+});
+export type IntrigueState = z.infer<typeof zIntrigueState>;
+
+/** Ce que le moteur sait du monde au moment d'avancer : l'état des personnes (V3.2-32). */
+export interface IntrigueWorld {
+  personStates: Readonly<Record<string, (typeof PERSON_STATES)[number] | undefined>>;
+}
+
+/** Un effet dont les rôles sont remplacés par les personnes qui les tiennent. */
+export type ResolvedEffect =
+  | { kind: "attitude"; from: string; toward: string; trust?: number; affinity?: number; respect?: number; fear?: number }
+  | { kind: "regime"; aggregate: Extract<IntrigueEffect, { kind: "regime" }>["aggregate"]; delta: number }
+  | { kind: "state"; person: string; state: (typeof PERSON_STATES)[number] }
+  | { kind: "relation"; from: string; type: Extract<IntrigueEffect, { kind: "relation" }>["type"]; to: string };
+
+/** Un indice posé sur une personne ou dans un type de lieu de la ville. */
+export interface ResolvedClue {
+  key: string;
+  label: string;
+  difficulty: IntrigueClue["difficulty"];
+  person?: string;
+  place?: Extract<IntrigueClue["on"], { place: string }>["place"];
+}
+
+export interface IntrigueEvent {
+  week: number;
+  kind: "stage_started" | "succeeded" | "thwarted" | "fizzled";
+  stageKey: string | null;
+  effects: ResolvedEffect[];
+  clues: ResolvedClue[];
+  /** Pour `fizzled` : qui manquait. */
+  reason?: "instigator_lost" | "target_lost";
+}
+
+export interface IntrigueStep {
+  state: IntrigueState;
+  events: IntrigueEvent[];
+}
+
+/** Un effet ou un indice qui cite un rôle facultatif resté vide tombe : il n'y a personne à toucher. */
+function resolveEffect(e: IntrigueEffect, roles: Record<string, string | null>): ResolvedEffect | null {
+  const who = (key: string) => roles[key] ?? null;
+  switch (e.kind) {
+    case "regime":
+      return { kind: "regime", aggregate: e.aggregate, delta: e.delta };
+    case "state": {
+      const person = who(e.role);
+      return person ? { kind: "state", person, state: e.state } : null;
+    }
+    case "relation": {
+      const from = who(e.from);
+      const to = who(e.to);
+      return from && to ? { kind: "relation", from, type: e.type, to } : null;
+    }
+    case "attitude": {
+      const from = who(e.from);
+      const toward = who(e.toward);
+      if (!from || !toward) return null;
+      const out: ResolvedEffect = { kind: "attitude", from, toward };
+      if (e.trust !== undefined) out.trust = e.trust;
+      if (e.affinity !== undefined) out.affinity = e.affinity;
+      if (e.respect !== undefined) out.respect = e.respect;
+      if (e.fear !== undefined) out.fear = e.fear;
+      return out;
+    }
+  }
+}
+
+function resolveClue(c: IntrigueClue, roles: Record<string, string | null>): ResolvedClue | null {
+  const base = { key: c.key, label: c.label, difficulty: c.difficulty };
+  if ("role" in c.on) {
+    const person = roles[c.on.role] ?? null;
+    return person ? { ...base, person } : null;
+  }
+  return { ...base, place: c.on.place };
+}
+
+const resolveAll = <T, R>(items: readonly T[], f: (item: T) => R | null): R[] =>
+  items.map(f).filter((r): r is R => r !== null);
+
+/** La durée d'une étape, tirée de sa propre graine : elle ne dépend pas du moment où l'on rattrape. */
+function stageWeeks(template: IntrigueTemplate, seed: number, stage: number): number {
+  const { min, max } = template.stages[stage]!.weeks;
+  return min + new SeededRng(deriveSeed(seed, "etape", stage)).nextInt(max - min + 1);
+}
+
+function stageStarted(template: IntrigueTemplate, state: IntrigueState, week: number): IntrigueEvent {
+  const stage = template.stages[state.stage]!;
+  return {
+    week,
+    kind: "stage_started",
+    stageKey: stage.key,
+    effects: resolveAll(stage.effects, (e) => resolveEffect(e, state.roles)),
+    clues: resolveAll(stage.clues, (c) => resolveClue(c, state.roles)),
+  };
+}
+
+export function startIntrigue(casting: IntrigueCasting, template: IntrigueTemplate, week: number): IntrigueStep {
+  if (casting.templateKey !== template.key) throw new Error("La distribution ne vient pas de ce gabarit");
+  const state: IntrigueState = {
+    __v: 1,
+    templateKey: template.key,
+    siteId: casting.siteId,
+    roles: { ...casting.roles },
+    seed: casting.seed,
+    status: "active",
+    stage: 0,
+    stageEndsWeek: week + stageWeeks(template, casting.seed, 0),
+    startedWeek: week,
+    endedWeek: null,
+  };
+  return { state, events: [stageStarted(template, state, week)] };
+}
+
+/**
+ * Qui manque. Seuls l'instigateur et les cibles comptent : un complice
+ * arrêté se remplace, une victime touchée par l'intrigue elle-même (le
+ * « disparu » d'une disparition) ne l'arrête pas. Les étapes ne mettent
+ * jamais l'instigateur ni une cible hors jeu (vérifié par les tests de la
+ * banque) : s'ils le sont, c'est qu'une autre cause est passée par là.
+ */
+function missingKeyRole(template: IntrigueTemplate, state: IntrigueState, world: IntrigueWorld): IntrigueEvent["reason"] | null {
+  for (const role of template.roles) {
+    if (role.kind !== "instigator" && role.kind !== "target") continue;
+    const person = state.roles[role.key];
+    if (!person || !world.personStates[person]) continue;
+    return role.kind === "instigator" ? "instigator_lost" : "target_lost";
+  }
+  return null;
+}
+
+/**
+ * Fait avancer l'intrigue jusqu'à la semaine `toWeek` comprise. Chaque fin
+ * d'étape ouvre la suivante ; la fin de la dernière étape fait aboutir
+ * l'intrigue. Avant chaque pas, le moteur vérifie que l'instigateur et les
+ * cibles sont toujours là. Le nombre de pas est borné par le nombre
+ * d'étapes : un rattrapage de dix ans coûte autant qu'un rattrapage d'un an.
+ */
+export function advanceIntrigue(state: IntrigueState, template: IntrigueTemplate, world: IntrigueWorld, toWeek: number): IntrigueStep {
+  if (state.templateKey !== template.key) throw new Error("L'intrigue ne vient pas de ce gabarit");
+  const events: IntrigueEvent[] = [];
+  let current = state;
+  while (current.status === "active" && current.stageEndsWeek <= toWeek) {
+    const week = current.stageEndsWeek;
+    const reason = missingKeyRole(template, current, world);
+    if (reason) {
+      current = { ...current, status: "fizzled", endedWeek: week };
+      events.push({ week, kind: "fizzled", stageKey: null, effects: [], clues: [], reason });
+      break;
+    }
+    const next = current.stage + 1;
+    if (next >= template.stages.length) {
+      current = { ...current, status: "succeeded", endedWeek: week };
+      events.push({
+        week,
+        kind: "succeeded",
+        stageKey: null,
+        effects: resolveAll(template.outcomes.success, (e) => resolveEffect(e, current.roles)),
+        clues: [],
+      });
+      break;
+    }
+    current = { ...current, stage: next, stageEndsWeek: week + stageWeeks(template, current.seed, next) };
+    events.push(stageStarted(template, current, week));
+  }
+  return { state: current, events };
+}
+
+/**
+ * Contrecarre l'intrigue : le personnage (ou un autre) a arrêté
+ * l'instigateur, prévenu la cible, détruit la preuve. Le moteur décide que
+ * c'est le cas (V3.2-112) ; ce module applique l'échec, une seule fois.
+ */
+export function thwartIntrigue(state: IntrigueState, template: IntrigueTemplate, week: number): IntrigueStep {
+  if (state.status !== "active") return { state, events: [] };
+  const next: IntrigueState = { ...state, status: "thwarted", endedWeek: week };
+  return {
+    state: next,
+    events: [{ week, kind: "thwarted", stageKey: null, effects: resolveAll(template.outcomes.failure, (e) => resolveEffect(e, state.roles)), clues: [] }],
+  };
+}

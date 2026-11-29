@@ -254,3 +254,69 @@ describe("looksLikeQuestion — V3-D4, le moteur devine une question", () => {
     expect(looksLikeQuestion("   ", markers)).toBe(false);
   });
 });
+
+/**
+ * V3.2-96 — les sorts. Un sort se lit par son NOM, comme une arme ; mais un
+ * nom de sort est souvent un mot courant (« Lumière », « Soins »), d'où trois
+ * chemins seulement : un verbe d'incantation dans la phrase, une forme
+ * explicite (« avec Soins », « le sort Soins »), ou le nom pour toute phrase.
+ */
+const SPELL_CATALOG: IntentCatalog = {
+  ...CATALOG,
+  actions: [
+    ...CATALOG.actions,
+    { id: "medicine", kind: "skill_check", label: "Médecine", terms: ["médecine"] },
+    { id: "light", kind: "cast_spell", label: "Lumière", terms: ["lumière"], explicitTerms: ["avec lumière", "sort lumière", "sort de lumière"] },
+    { id: "cure-wounds", kind: "cast_spell", label: "Soins", terms: ["soins"], explicitTerms: ["avec soins", "sort soins", "sort de soins"] },
+    { id: "fire-bolt", kind: "cast_spell", label: "Trait de feu", terms: ["trait de feu"], explicitTerms: ["avec trait de feu", "sort trait de feu", "sort de trait de feu"] },
+  ],
+  verbs: [...CATALOG.verbs, { terms: ["soigne", "soigner"], kind: "skill_check", actionId: "medicine" }],
+  spellVerbs: ["lance", "lancer", "jette", "jeter", "incante"],
+  hypotheticalMarkers: ["si je", "si j"],
+};
+
+describe("les sorts (V3.2-96)", () => {
+  it("« je lance Lumière sur mon bâton » : le sort, sans cible", () => {
+    const proposal = interpretIntent("je lance Lumière sur mon bâton", SPELL_CATALOG);
+    expect(proposal.kind === "mechanical" && proposal.actionKind).toBe("cast_spell");
+    expect(proposal.kind === "mechanical" && proposal.action.id).toBe("light");
+    expect(proposal.kind === "mechanical" && proposal.matched).toEqual({ verb: "lance", action: "Lumière", target: null });
+  });
+
+  it("« je soigne Grelin avec Soins » : le sort l'emporte sur le test de Médecine, la cible est gardée", () => {
+    const proposal = interpretIntent("je soigne Grelin avec Soins", SPELL_CATALOG);
+    expect(proposal.kind === "mechanical" && proposal.action.id).toBe("cure-wounds");
+    expect(proposal.kind === "mechanical" && proposal.target?.id).toBe("grelin");
+  });
+
+  it("un verbe d'attaque et un sort nommé avec « avec » : le sort", () => {
+    const proposal = interpretIntent("j'attaque le gobelin avec Trait de feu", SPELL_CATALOG);
+    expect(proposal.kind === "mechanical" && proposal.action.id).toBe("fire-bolt");
+    expect(proposal.kind === "mechanical" && proposal.target?.id).toBe("gob-2");
+  });
+
+  it("le nom du sort pour toute phrase", () => {
+    const proposal = interpretIntent("Trait de feu !", SPELL_CATALOG);
+    expect(proposal.kind === "mechanical" && proposal.action.id).toBe("fire-bolt");
+  });
+
+  it("un nom de sort pris au milieu d'une phrase ne lance rien", () => {
+    expect(interpretIntent("je cherche un peu de lumière", SPELL_CATALOG).kind).toBe("free");
+    // Le verbe garde sa lecture ordinaire : soigner sans sort, c'est la Médecine.
+    const soigne = interpretIntent("je soigne Grelin", SPELL_CATALOG);
+    expect(soigne.kind === "mechanical" && soigne.action.id).toBe("medicine");
+  });
+
+  it("un sort que le personnage ne connaît pas est ignoré : rien à lancer", () => {
+    expect(interpretIntent("je lance Boule de feu sur le gobelin", SPELL_CATALOG).kind).toBe("free");
+  });
+
+  it("« je lance ma dague » n'est pas un sort", () => {
+    const proposal = interpretIntent("je lance ma dague", SPELL_CATALOG);
+    expect(proposal.kind === "mechanical" && proposal.actionKind === "cast_spell").toBe(false);
+  });
+
+  it("sous une hypothèse, le sort ne part pas", () => {
+    expect(interpretIntent("si je lance Lumière, la salle s'éclaire ?", SPELL_CATALOG).kind).toBe("free");
+  });
+});
