@@ -2358,6 +2358,24 @@
         "corruption": "Corruption"
       }
     },
+    "intrigue": {
+      "avertissement": "GM only. The engine advances the intrigue every game week; it cannot be edited.",
+      "gabaritInconnu": "Intrigue from an unknown template.",
+      "statut": "Status",
+      "statuts": {
+        "active": "Ongoing",
+        "succeeded": "Succeeded",
+        "thwarted": "Thwarted",
+        "fizzled": "Fizzled"
+      },
+      "etape": "Stage",
+      "etapeEnCours": "{etape} ({numero} of {total}, until week {fin})",
+      "roles": "Roles",
+      "roleVide": "{role} (nobody)",
+      "semaines": "Weeks",
+      "depuis": "since week {debut}",
+      "entre": "from week {debut} to week {fin}"
+    },
     "ville": {
       "population": "Population",
       "rang": "Rank",

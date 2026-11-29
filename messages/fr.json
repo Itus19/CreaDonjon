@@ -2359,6 +2359,24 @@
         "corruption": "Corruption"
       }
     },
+    "intrigue": {
+      "avertissement": "Réservé au MJ. Le moteur fait avancer l'intrigue chaque semaine de jeu ; elle ne s'édite pas.",
+      "gabaritInconnu": "Intrigue d'un gabarit inconnu.",
+      "statut": "Statut",
+      "statuts": {
+        "active": "En cours",
+        "succeeded": "Aboutie",
+        "thwarted": "Contrecarrée",
+        "fizzled": "Éteinte"
+      },
+      "etape": "Étape",
+      "etapeEnCours": "{etape} ({numero} sur {total}, jusqu'à la semaine {fin})",
+      "roles": "Rôles",
+      "roleVide": "{role} (personne)",
+      "semaines": "Semaines",
+      "depuis": "depuis la semaine {debut}",
+      "entre": "de la semaine {debut} à la semaine {fin}"
+    },
     "ville": {
       "population": "Population",
       "rang": "Rang",

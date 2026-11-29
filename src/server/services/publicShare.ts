@@ -528,7 +528,8 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   // G-7b : la carte d'un monde généré ne quitte jamais le serveur par un lien
   // de partage, quelle que soit sa visibilité (elle nomme toutes les villes,
   // découvertes ou non). Défense en profondeur : elle est déjà réservée au MJ.
-  const visible = filterBlocks(rows.filter((row) => row.block_type !== "generated_world").map(toVisibilityAware), { kind: "anonymous" })
+  // V3.2-109 : même traitement pour une intrigue, qui nomme ses protagonistes.
+  const visible = filterBlocks(rows.filter((row) => row.block_type !== "generated_world" && row.block_type !== "intrigue").map(toVisibilityAware), { kind: "anonymous" })
     .map((row) => ({
       id: row.id,
       blockType: row.block_type,

@@ -27,7 +27,7 @@ export const FAMILLES_PALETTE: readonly FamillePalette[] = [
  * `session_journal_meta` est posé par le Livre de sessions, `generated_world`
  * par l'import d'une carte (G-7b).
  */
-export const TYPES_HORS_PALETTE: readonly string[] = ["generator", "note_tree", "session_journal_meta", "generated_world"];
+export const TYPES_HORS_PALETTE: readonly string[] = ["generator", "note_tree", "session_journal_meta", "generated_world", "intrigue"];
 
 /**
  * AG-9 — sur une fiche du Livre de sessions, le bloc « Séance » ne se

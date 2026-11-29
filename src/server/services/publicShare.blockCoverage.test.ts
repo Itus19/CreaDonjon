@@ -63,6 +63,10 @@ const NEEDS_SERVER_RESOLUTION: readonly BlockType[] = [
   // generated_world (G-7b) : toute la carte d'un monde généré et les fiches
   // qu'elle a déjà créées. Écarté de la réponse publique avant tout filtrage.
   "generated_world",
+  // intrigue (V3.2-109) : l'état d'une intrigue, qui cite ses protagonistes par
+  // identifiant. Toujours réservée au MJ, et écartée de la réponse publique
+  // avant tout filtrage, comme la carte d'un monde généré.
+  "intrigue",
 ];
 
 /**

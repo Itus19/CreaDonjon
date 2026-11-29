@@ -31,6 +31,7 @@ import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
+import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -376,7 +377,17 @@ async function applyResolvedTurn(
           scene = { ...scene, survival: autres };
         }
       }
+      const semaineAvant = weekOfDay(scene.time.day);
       scene = advanceSceneTime(scene, minutes);
+      // V3.2-109 — une semaine de jeu vient de passer : les intrigues de la ville avancent.
+      if (weekOfDay(scene.time.day) !== semaineAvant) {
+        try {
+          scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, callerId: params.callerId, playerEntityId: params.entityId, scene });
+        } catch (e) {
+          // Le tour du joueur passe d'abord : les intrigues rattraperont au prochain passage de semaine.
+          console.error("Rattrapage des intrigues interrompu", e);
+        }
+      }
       if (survie) {
         // Puis chaque minuit que le tour a passé : les règles du SRD, la sauvegarde lancée ici.
         const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon);

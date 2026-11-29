@@ -134,6 +134,13 @@ export interface SceneState {
    */
   lastLongRestEnd?: Record<string, GameTime>;
   /**
+   * V3.2-109 — la dernière semaine de jeu rattrapée pour les intrigues de
+   * chaque ville (`src/core/intrigues/catchUp.ts`), par identifiant de ville.
+   * Facultative et sans changer `__v`. Un tour annulé la remet en arrière :
+   * le rattrapage rejoué ne refait pas naître les mêmes intrigues.
+   */
+  intrigueWeeks?: Record<string, number>;
+  /**
    * V3.2-31 — la vie du lieu (`sceneLife.ts`) : de quoi recalculer qui s'y
    * trouve à chaque heure, ceux que le moteur a fait entrer, et les
    * nouvelles à raconter. Facultative et sans changer `__v`.
@@ -233,6 +240,7 @@ export const zSceneState = z.object({
     .max(40)
     .optional(),
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
+  intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   life: zSceneLife.optional(),
   combatMinds: z
     .object({

@@ -225,3 +225,14 @@ export function thwartIntrigue(state: IntrigueState, template: IntrigueTemplate,
     events: [{ week, kind: "thwarted", stageKey: null, effects: resolveAll(template.outcomes.failure, (e) => resolveEffect(e, state.roles)), clues: [] }],
   };
 }
+
+/**
+ * Les effets déjà produits par une intrigue : ceux de chaque étape ouverte,
+ * puis ceux de son issue. Relus à la demande, jamais stockés (règle 16) :
+ * l'état d'une personne touchée par une intrigue se recalcule de là.
+ */
+export function effectsSoFar(state: IntrigueState, template: IntrigueTemplate): ResolvedEffect[] {
+  const stages = template.stages.slice(0, state.stage + 1).flatMap((s) => s.effects);
+  const outcome = state.status === "succeeded" ? template.outcomes.success : state.status === "thwarted" ? template.outcomes.failure : [];
+  return resolveAll([...stages, ...outcome], (e) => resolveEffect(e, state.roles));
+}
