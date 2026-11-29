@@ -158,5 +158,5 @@ Décidé par l'ADR 0127 : une intrigue née devient une **entité du wiki** rés
 |---|---|
 | Une intrigue peut-elle s'étendre sur deux villes ? | oui par ses rôles (`other_site`), mais elle germe et avance dans une seule ville |
 | Le MJ humain voit-il les intrigues ? | oui, comme tout secret de MJ, et peut en lancer une à la main depuis un gabarit |
-| Les quêtes libres de l'IA restent-elles ? | pour les petites courses (enjeu « modeste ») ; une quête « sérieuse » ou « grande » s'attache à une intrigue ou au fil rouge. À trancher avec l'auteur |
+| Les quêtes libres de l'IA restent-elles ? | oui, pour les petites courses : une quête libre est ramenée à « modeste » ; une quête « sérieuse » ou « grande » naît d'une intrigue ou du fil rouge. Tranché par l'auteur le 29 novembre 2026 |
 | Un gabarit par culture ? | un catalogue commun d'abord (règle des trois) |
