@@ -522,7 +522,7 @@ async function donnerUnePageAuxNotables(
   const fresh: string[] = [];
   for (const notable of p.notables.people.filter((n) => wanted.has(n.id))) {
     const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive });
-    const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
+    const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, interests: parsed.interests, intimacy: parsed.intimacy, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
     const created = await promoteToEntity(supabase, {
       worldId: p.worldId,
       createdBy: p.callerId,

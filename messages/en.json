@@ -2336,6 +2336,11 @@
   },
   "fiche": {
     "regime": {
+      "normes": "Norms",
+      "aideNormes": "What the city condemns (−100) or values (+100); grip enforces it.",
+      "norme": "Interest",
+      "valeurNorme": "Norm",
+      "ajouterNorme": "+ norm",
       "avertissement": "GM only: players only perceive signs (guards, rumours, prices).",
       "equilibre": "Equilibrium",
       "aideEquilibre": "From −100 to +100. The town drifts back here within a few months when nothing shakes it.",
@@ -2838,6 +2843,29 @@
         "confirmer": "A shift of more than 40 is a rare moment: confirm?",
         "annuler": "Cancel",
         "confirmerBouton": "Confirm"
+      },
+      "interets": {
+        "titre": "Interests",
+        "aucun": "No marked interest: indifferent to everything.",
+        "regler": "Set {interet}",
+        "toutVoir": "See all ({n} more)",
+        "replier": "Collapse",
+        "montre": "shows: {bande}",
+        "postures": { "conform": "tries to conform", "hide": "hides this taste", "assume": "owns it openly", "militate": "campaigns against the norm" }
+      },
+      "intimite": {
+        "titre": "Intimacy",
+        "ajouter": "+ intimacy (optional)",
+        "retirer": "Remove",
+        "situation": "Situation",
+        "situationInconnue": "Not specified",
+        "situations": { "single": "Single", "couple": "In a relationship", "married": "Married", "widowed": "Widowed" },
+        "pudeurLiberte": "Modesty ↔ Freedom",
+        "pudeur": "Modesty",
+        "liberte": "Freedom",
+        "engagementLegerete": "Commitment ↔ Lightness",
+        "engagement": "Commitment",
+        "legerete": "Lightness"
       }
     },
     "chronologie": {

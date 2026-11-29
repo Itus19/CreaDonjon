@@ -69,12 +69,21 @@ async function addPoleEvent<TData extends { poles: { key: string; value: number;
   }
 
   const data = params.parse(existing.data);
+  // V3.2-40 : un pôle ajouté après la création du bloc (le septième,
+  // `frankness_concealment`) n'est pas dans `poles` ; son premier souvenir
+  // l'y ajoute, parti de zéro.
+  const absents = deltaEntries
+    .filter(([key]) => !data.poles.some((pole) => pole.key === key))
+    .map(([key, delta]) => ({ key, value: applyDelta(0, delta) }));
   const nextData: TData = {
     ...data,
-    poles: data.poles.map((pole) => {
-      const delta = params.deltas[pole.key];
-      return delta === undefined ? pole : { ...pole, value: applyDelta(pole.value, delta) };
-    }),
+    poles: [
+      ...data.poles.map((pole) => {
+        const delta = params.deltas[pole.key];
+        return delta === undefined ? pole : { ...pole, value: applyDelta(pole.value, delta) };
+      }),
+      ...absents,
+    ],
   };
 
   const result = await updateBlockContent(supabase, {

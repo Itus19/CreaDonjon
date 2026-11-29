@@ -41,7 +41,7 @@ import { asSoloPlayer } from "@/src/core/visibility/soloPlayer";
 import { readNpcDisplayView, type NpcDisplayView } from "@/src/server/services/facetDiscoveries";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
-import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
+import { personalityForNonGm, zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
 import { zRelationsGraphBlockData } from "@/src/core/schemas/blocks/relationsGraph";
 import { getAttitudeEvents, getCurrentAttitude, getPersonalityEvents, getWorldviewEvents } from "@/src/server/services/psyche";
@@ -113,7 +113,7 @@ function filterPersonalityAspirationsForViewer(blockType: string, data: Json, vi
     ...rest,
     visibility: { level: visibility.level, scopeId: visibility.scopeId },
   }));
-  return { ...parsed.data, aspirations } as unknown as Json;
+  return { ...parsed.data, aspirations, ...personalityForNonGm(parsed.data) } as unknown as Json;
 }
 
 /**

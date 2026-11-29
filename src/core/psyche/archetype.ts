@@ -39,6 +39,10 @@ const POLE_DIRECTIONS: Record<PersonalityPoleKey, { positive: PoleDirection; neg
     positive: { label: "Autoritaire", colorVar: "--pole-authority" },
     negative: { label: "Indépendant", colorVar: "--pole-independence" },
   },
+  frankness_concealment: {
+    positive: { label: "Franc", colorVar: "--pole-frankness" },
+    negative: { label: "Dissimulateur", colorVar: "--pole-concealment" },
+  },
 };
 
 export interface PersonalityArchetype {

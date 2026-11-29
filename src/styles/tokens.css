@@ -119,6 +119,8 @@
   --pole-reserve:      oklch(0.76 0.11 260);
   --pole-authority:    oklch(0.76 0.11 300);
   --pole-independence: oklch(0.76 0.11 170);
+  --pole-frankness:    oklch(0.76 0.11 110);
+  --pole-concealment:  oklch(0.76 0.11 320);
   --pole-neutral:      oklch(0.76 0.02 var(--h));
 
   --accent:       oklch(0.76 0.13 78);
@@ -181,6 +183,8 @@
   --pole-reserve:      oklch(0.80 0.11 260);
   --pole-authority:    oklch(0.80 0.11 300);
   --pole-independence: oklch(0.80 0.11 170);
+  --pole-frankness:    oklch(0.80 0.11 110);
+  --pole-concealment:  oklch(0.80 0.11 320);
   --pole-neutral:      oklch(0.80 0.02 var(--h));
 }
 
@@ -230,6 +234,8 @@
   --pole-reserve:      oklch(0.22 0.11 260);
   --pole-authority:    oklch(0.22 0.11 300);
   --pole-independence: oklch(0.22 0.11 170);
+  --pole-frankness:    oklch(0.22 0.11 110);
+  --pole-concealment:  oklch(0.22 0.11 320);
   --pole-neutral:      oklch(0.22 0.02 var(--h));
 
   --accent:       oklch(0.42 0.13 78);
@@ -280,6 +286,8 @@
   --pole-reserve:      oklch(0.36 0.11 260);
   --pole-authority:    oklch(0.36 0.11 300);
   --pole-independence: oklch(0.36 0.11 170);
+  --pole-frankness:    oklch(0.36 0.11 110);
+  --pole-concealment:  oklch(0.36 0.11 320);
   --pole-neutral:      oklch(0.36 0.02 var(--h));
 
   --accent:       oklch(0.40 0.13 78);

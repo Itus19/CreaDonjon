@@ -6,6 +6,7 @@ import PersonalityRadar from "@/components/entities/psyche/PersonalityRadar";
 import PoleBars from "@/components/entities/psyche/PoleBars";
 import SouvenirsPsyche, { type SouvenirsPsycheHandle } from "@/components/entities/psyche/SouvenirsPsyche";
 import { AspirationsColonnes, FaconDeParler, LignesEtLimites } from "@/components/entities/psyche/PersonnaliteChamps";
+import { CentresInteret, IntimiteChamps } from "@/components/entities/psyche/CentresInteret";
 import { archetypeFor } from "@/src/core/psyche/archetype";
 import { PERSONALITY_POLE_KEYS, type PersonalityPoleKey } from "@/src/core/psyche/keys";
 import type { PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -164,6 +165,10 @@ export default function PersonalityBlockEditor({
         onVisibilite={changerVisibilite}
         nonAuteur={nonAuteur}
       />
+
+      <CentresInteret entries={data.interests} onChange={(interests) => onChange({ ...data, interests })} voirFacades={isGm} />
+
+      <IntimiteChamps value={data.intimacy} onChange={(intimacy) => onChange({ ...data, intimacy })} />
 
       <LignesEtLimites
         lines={data.lines}
