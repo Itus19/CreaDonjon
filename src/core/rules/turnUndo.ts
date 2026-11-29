@@ -32,6 +32,8 @@ export interface UndoableTurn {
   before: TurnBefore | null;
   /** ADR 0123 : les sacs d'autres fiches que le tour a remplis (un voleur), tels qu'avant le tour. Absent : aucun. */
   othersInventoryBefore?: { entity_id: string; inventory: unknown }[];
+  /** V3.2-94 : les blocs `quest` que le tour a changés (offre acceptée, étape cochée), tels qu'avant le tour. Absent : aucun. */
+  questsBefore?: { block_id: string; data: unknown }[];
 }
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -71,7 +73,26 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
   const tour = vivants.slice(debut);
   const premier = tour[0]!;
   const autres = autresSacsAvant(tour);
-  return { startId: premier.id, startSeq: premier.seq, eventIds: tour.map((e) => e.id), before: avantDe(premier), ...(autres.length > 0 ? { othersInventoryBefore: autres } : {}) };
+  const quetes = quetesAvant(tour);
+  return {
+    startId: premier.id,
+    startSeq: premier.seq,
+    eventIds: tour.map((e) => e.id),
+    before: avantDe(premier),
+    ...(autres.length > 0 ? { othersInventoryBefore: autres } : {}),
+    ...(quetes.length > 0 ? { questsBefore: quetes } : {}),
+  };
+}
+
+/** V3.2-94 — les relevés `quest_before` du tour ; pour un bloc relevé deux fois (acceptée puis une étape cochée), le premier. */
+function quetesAvant(tour: readonly JournalEvent[]): { block_id: string; data: unknown }[] {
+  const vus = new Map<string, unknown>();
+  for (const e of tour) {
+    const r = e.payload.quest_before;
+    if (!estObjet(r) || typeof r.block_id !== "string" || vus.has(r.block_id)) continue;
+    vus.set(r.block_id, r.data ?? null);
+  }
+  return [...vus].map(([block_id, data]) => ({ block_id, data }));
 }
 
 /** Les relevés `others_inventory_before` du tour ; pour une fiche relevée deux fois, le premier (l'état d'avant le tour). */

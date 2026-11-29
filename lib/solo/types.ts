@@ -292,4 +292,21 @@ export type FilItem =
    * tour qu'on peut annuler. Construite à la lecture, jamais écrite.
    */
   | { id: string; seq: number; createdAt: string; kind: "turn_summary"; time: string | null; changes: string[]; hints: string[]; ignored: string[]; worldNotes: number; last: boolean }
+  /**
+   * V3.2-94 — la carte d'une quête qu'un PNJ confie : ce qu'elle demande et
+   * rapporte, et si elle attend encore une réponse. L'état se lit dans le
+   * journal (`etatDesOffres`), jamais stocké sur la carte.
+   */
+  | {
+      id: string;
+      seq: number;
+      createdAt: string;
+      kind: "quest_offer";
+      blockId: string;
+      title: string;
+      giverName: string | null;
+      objectives: string[];
+      rewardText: string | null;
+      etat: "en_attente" | "acceptee" | "refusee";
+    }
   | { id: string; seq: number; createdAt: string; kind: "other"; label: string };

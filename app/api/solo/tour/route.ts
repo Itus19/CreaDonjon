@@ -26,6 +26,8 @@ import { revealCluesFromCheck } from "@/src/server/services/checkClues";
 import { observePcAtSight } from "@/src/server/services/npcKnowledge";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
+import { aUneOffreEnAttente, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
+import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import type { PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 
 const advantageField = z.enum(["normal", "advantage", "disadvantage"]);
@@ -95,6 +97,8 @@ const bodySchema = z.object({
     // V3.2-24 : « Sans jet » sur la pastille — la demande posée est abandonnée, la phrase se joue sans dé.
     z.object({ kind: z.literal("free"), sansJet: z.literal(true).optional() }),
   ]),
+  // V3.2-94 : le bouton de la carte d'une offre de quête — la phrase suit pour le journal et la narration.
+  questAnswer: z.object({ blockId: z.string().uuid(), decision: z.enum(["accept", "refuse"]) }).optional(),
 });
 
 const isSkill = (id: string): id is Skill => (SKILLS as readonly string[]).includes(id);
@@ -202,7 +206,15 @@ export async function POST(request: NextRequest) {
   // Mort, en solo : la partie est terminée (choix de l'auteur). Plus aucun tour ne se joue.
   if (tourATerre?.kind === "mort") return NextResponse.json({ error: "Ton personnage est mort : la partie est terminée." }, { status: 409 });
   const aTerre = tourATerre?.phrase ?? null;
+  // V3.2-94 : une réponse à une offre de quête (le bouton, ou « j'accepte » quand une offre attend) se joue sans jet.
+  // Le journal n'est lu que si la phrase ressemble à une réponse.
+  const lueDansLaPhrase = !parsed.data.questAnswer && campaignId && received.kind === "free" ? reponseDansLaPhrase(parsed.data.text) : null;
+  const reponseQuete =
+    parsed.data.questAnswer ??
+    (lueDansLaPhrase && campaignId && (await aUneOffreEnAttente(supabase, await getOrOpenSessionForCampaign(supabase, campaignId))) ? { blockId: null, decision: lueDansLaPhrase } : null);
   if (aTerre) {
+    choice = { kind: "free" };
+  } else if (reponseQuete && campaignId) {
     choice = { kind: "free" };
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
     // V3.2-24 : « Sans jet » — la demande posée part, tracée au journal comme toute demande abandonnée.
@@ -309,6 +321,30 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       // Ignoré volontairement : le tour ci-dessus est déjà acquis ; retenté au tour suivant.
       console.error("Rattrapage des fiches allégées impossible", erreur);
+    }
+
+    // V3.2-94 — la réponse à l'offre, APRÈS le premier événement du tour : « Annuler ce tour » la défait.
+    if (reponseQuete && !aTerre) {
+      try {
+        const reponse = await repondreAOffreDeQuete(supabase, {
+          campaignId: parsed.data.campaignId,
+          sessionId,
+          callerId: user.id,
+          decision: reponseQuete.decision,
+          blockId: reponseQuete.blockId,
+        });
+        if (reponse.ok) {
+          result.record.facts.push(reponse.fait);
+          // Acceptée, la quête entre dans la colonne Quêtes, rendue par la page : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
+          if (reponseQuete.decision === "accept") {
+            const view = await loadSceneView(supabase, { campaignId: parsed.data.campaignId, worldId: world.id });
+            if (view) result.scene = view;
+          }
+        }
+        else console.warn(`Réponse à l'offre de quête non appliquée (${reponse.raison})`);
+      } catch (erreur) {
+        console.error("Réponse à l'offre de quête impossible", erreur);
+      }
     }
 
     // V3.2-50 — un jet réussi sur un PNJ fait découvrir des indices ; la narration les reçoit comme faits établis.
