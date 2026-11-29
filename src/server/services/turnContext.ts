@@ -23,7 +23,9 @@ import { tabAt } from "@/src/core/rules/tab";
 import type { SceneState } from "@/src/core/rules/scene";
 import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
 import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18n/fr";
-import { listBlocksForEntity } from "@/src/server/repos/blocks";
+import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
+import { intrigueSecrets } from "@/src/core/intrigues/contact";
+import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/repos/sessions";
 import { lireBudget } from "@/src/core/rules/questReward";
@@ -689,7 +691,9 @@ export async function buildSoloTurnContext(
   // ADR 0117 : ce que seul le MJ sait du lieu et des présents, à part. V3.2-80 : et ce que chaque présent sait du personnage.
   const savoirs = player ? await knowledgeSecrets(supabase, { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: player.name, npcs: presents.npcs.map((n) => ({ id: n.id, name: n.name })) }) : [];
   const budgets = await budgetsDesDonneurs(supabase, { sessionId: params.sessionId, quests: allQuests, npcs: realNpcs });
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...savoirs, ...budgets];
+  // V3.2-112 : le rôle des présents dans les intrigues actives, et les intrigues que le personnage a touchées. Une lecture par tour, en scène seulement.
+  const intrigues = scene ? await secretsDesIntrigues(supabase, params.worldId, presents.npcs) : [];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...savoirs, ...budgets, ...intrigues];
   const npcs = [...realNpcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
@@ -776,4 +780,20 @@ export async function buildSoloGmQuestionContext(
       question: params.question,
     }),
   };
+}
+
+/**
+ * V3.2-112 — Ce que la narration sait des intrigues, à part (ADR 0117) : les
+ * blocs `intrigue` du monde, réservés au MJ, lus avec le client de la
+ * personne qui mène la partie. Un bloc illisible est ignoré.
+ *
+ * Coût : une requête par tour (les blocs `intrigue` du monde).
+ */
+async function secretsDesIntrigues(supabase: TypedClient, worldId: string, npcs: readonly { id: string; name: string }[]): Promise<{ name: string; text: string }[]> {
+  const rows = await listBlocksOfTypeForWorld(supabase, worldId, "intrigue");
+  const states = rows.flatMap((r) => {
+    const parsed = zIntrigueBlockData.safeParse(r.data);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return intrigueSecrets(states, npcs);
 }

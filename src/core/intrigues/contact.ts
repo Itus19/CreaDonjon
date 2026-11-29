@@ -1,4 +1,6 @@
 import type { AnnonceProposee } from "../rules/soloQuests";
+import { INTRIGUE_TEMPLATES } from "./gabarits";
+import type { IntrigueState } from "./progress";
 
 /**
  * V3.2-112 — Le contact entre le personnage et une intrigue : découvrir un
@@ -37,4 +39,36 @@ export function questFromClue(clueLabel: string, cityName: string): AnnoncePropo
       { text: "Déjouer l'affaire avant qu'elle n'aboutisse" },
     ],
   };
+}
+
+/** Au plus tant d'intrigues touchées dans le contexte d'un tour : le prompt reste court. */
+const MAX_TOUCHED = 3;
+
+/**
+ * Ce que la narration du tour reçoit des intrigues, dans la partie réservée
+ * au MJ (ADR 0117, règle 11) : pour chaque PNJ présent qui tient un rôle dans
+ * une intrigue active, son rôle et l'étape en cours ; pour chaque intrigue
+ * que le personnage a touchée (une quête en est née), ce qui se trame. L'IA
+ * le joue sans le dire. Jamais dans le contexte visible du joueur.
+ */
+export function intrigueSecrets(intrigues: readonly IntrigueState[], presents: readonly { id: string; name: string }[]): { name: string; text: string }[] {
+  const out: { name: string; text: string }[] = [];
+  let touched = 0;
+  for (const state of intrigues) {
+    if (state.status !== "active") continue;
+    const template = INTRIGUE_TEMPLATES.find((t) => t.key === state.templateKey);
+    const stage = template?.stages[state.stage];
+    if (!template || !stage) continue;
+    const name = state.dressing?.name ?? template.label;
+    const summary = state.dressing?.summary ?? template.summary;
+    for (const role of template.roles) {
+      const npc = presents.find((p) => p.id === state.roles[role.key]);
+      if (npc) out.push({ name: npc.name, text: `Tient le rôle « ${role.label} » dans l'intrigue « ${name} ». Étape en cours : ${stage.label}.` });
+    }
+    if (state.questBlockId && touched < MAX_TOUCHED) {
+      touched += 1;
+      out.push({ name, text: `Le personnage a trouvé une piste de cette intrigue. Ce qui se trame : ${summary} Étape en cours : ${stage.label}.` });
+    }
+  }
+  return out;
 }
