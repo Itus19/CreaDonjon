@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { npcAttackFromAction, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj } from "./npcRolls";
+import { npcAttackFromAction, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, empecheDAgir } from "./npcRolls";
 
 describe("npcAttackFromAction (attaque d'une action de fiche allégée, SRD 2024)", () => {
   it("lit le bonus d'attaque et les dés de dégâts d'une attaque au corps à corps", () => {
@@ -118,5 +118,18 @@ describe("resoudreAttaquePnj (règles 2024)", () => {
 
   it("sans CA connue, pas de verdict", () => {
     expect(resoudreAttaquePnj(masse, null, des(10))).toMatchObject({ touche: null, degats: 0 });
+  });
+});
+
+describe("empecheDAgir (V3.2-118) — un état qui retire son tour au PNJ", () => {
+  it("paralysie, étourdissement, inconscience, pétrification, neutralisation : il ne fait rien", () => {
+    expect(empecheDAgir(["prone", "paralyzed"])).toBe("paralysie");
+    expect(empecheDAgir(["stunned"])).toBe("étourdissement");
+    expect(empecheDAgir(["incapacitated"])).toBe("neutralisation");
+  });
+
+  it("à terre, empoigné ou effrayé, il agit encore", () => {
+    expect(empecheDAgir(["prone", "grappled", "frightened"])).toBeNull();
+    expect(empecheDAgir([])).toBeNull();
   });
 });

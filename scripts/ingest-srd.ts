@@ -1250,7 +1250,9 @@ function mergeSpellTargets(category: string, item: SrdRecord, baseSystem: string
     blocks.push(block);
   }
   const effects = (block.data as { effects: Record<string, unknown>[] }).effects;
-  effects[0] = { ...effects[0], target };
+  // V3.2-118 : `repeat_save` n'est pas une restriction de cible ; il va sur l'effet lui-même.
+  const { repeat_save: repeatSave, ...cible } = target;
+  effects[0] = { ...effects[0], target: cible, ...(repeatSave ? { repeat_save: repeatSave } : {}) };
   validateBlockData("effects", block.data);
   mergedSpellTargets.add(`${baseSystem}/${entryIndex}`);
 }

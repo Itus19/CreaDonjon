@@ -757,7 +757,7 @@ export async function castSpell(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
@@ -769,6 +769,8 @@ export async function readSpellMechanics(
     hasFormula: Boolean(first?.formula),
     // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`).
     target: first?.target ?? null,
+    // V3.2-118 : la cible refait sa sauvegarde à la fin de chacun de ses tours.
+    repeatSave: first?.repeat_save === "turn_end",
   };
 }
 

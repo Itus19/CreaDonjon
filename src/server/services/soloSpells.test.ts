@@ -18,7 +18,7 @@ let naturelPnj = 5;
 /** Les naturels des PNJ, dans l'ordre des jets ; vide : `naturelPnj`. */
 let naturels: number[] = [];
 let combatEnCours: { id: string; status: string; round: number } | null = null;
-const effetsPoses: { bearer: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }[] = [];
+const effetsPoses: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/runtimeState", () => ({ getRuntimeState: async () => ({ state: { spell_slots_used: {} } }) }));
@@ -33,7 +33,7 @@ vi.mock("@/src/server/repos/combats", () => ({
   ],
 }));
 vi.mock("@/src/server/repos/activeEffects", () => ({
-  insertFeatureEffect: async (_s: unknown, e: { bearer: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }) => {
+  insertFeatureEffect: async (_s: unknown, e: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }) => {
     effetsPoses.push(e);
     return {};
   },
@@ -58,7 +58,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
     appels.push(`castSpell:${p.slotLevel}:${p.rollDamage === false ? "sans-degats" : "degats"}`);
     return { slotLevelConsumed: p.slotLevel, remainingSlots: 1, damage: p.rollDamage === false || !degats ? undefined : { ...degats, expression: "1d10", trace: [] }, concentration };
   },
-  readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half" }, hasFormula: true, target: { immune_conditions_block: ["prone"] } }),
+  readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half" }, hasFormula: true, target: { immune_conditions_block: ["prone"] }, repeatSave: true }),
 }));
 
 const { castSoloSpell } = await import("./soloSpells");
@@ -74,13 +74,13 @@ const ctx = {
 
 const unEmplacement = [{ level: 1, remaining: 1, pool: "slots" as const }];
 const SORTS: SpellOption[] = [
-  { key: "fire-bolt", label: "Trait de feu", level: 0, genre: "attack", concentration: false, slots: [], cost: "action", area: null },
-  { key: "light", label: "Lumière", level: 0, genre: "narrative", concentration: false, slots: [], cost: "action", area: null },
-  { key: "burning-hands", label: "Mains brûlantes", level: 1, genre: "save", concentration: false, slots: unEmplacement, cost: "action", area: { type: "cone", size: 15 } },
-  { key: "cure-wounds", label: "Soins", level: 1, genre: "heal", concentration: false, slots: unEmplacement, cost: "action", area: null },
-  { key: "magic-missile", label: "Projectile magique", level: 1, genre: "damage", concentration: false, slots: [], cost: "action", area: null },
-  { key: "hold-person", label: "Immobilisation de personne", level: 1, genre: "save", concentration: true, slots: unEmplacement, cost: "action", area: null },
-  { key: "alarm", label: "Alarme", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "long", area: null },
+  { key: "fire-bolt", label: "Trait de feu", level: 0, genre: "attack", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
+  { key: "light", label: "Lumière", level: 0, genre: "narrative", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
+  { key: "burning-hands", label: "Mains brûlantes", level: 1, genre: "save", concentration: false, slots: unEmplacement, cost: "action", area: { type: "cone", size: 15 }, durationRounds: null },
+  { key: "cure-wounds", label: "Soins", level: 1, genre: "heal", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
+  { key: "magic-missile", label: "Projectile magique", level: 1, genre: "damage", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
+  { key: "hold-person", label: "Immobilisation de personne", level: 1, genre: "save", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 10 },
+  { key: "alarm", label: "Alarme", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "long", area: null, durationRounds: null },
 ];
 const gobelin: IntentTargetDetail = { id: "participant:g1", label: "Gobelin", ac: 13, hpCurrent: 7, source: "combat" };
 const gobelin2: IntentTargetDetail = { id: "participant:g2", label: "Gobelin 2", ac: 13, hpCurrent: 7, source: "combat" };
@@ -234,6 +234,8 @@ describe("en combat (V3.2-97)", () => {
     if ("error" in r) throw new Error(r.error);
     expect(effetsPoses).toHaveLength(1);
     expect(effetsPoses[0]).toMatchObject({ bearer: { participantId: "g1" }, payload: { concentration: true, source: "pj", conditions: ["prone"] } });
+    // V3.2-118 : la durée du sort (1 minute) et la sauvegarde refaite à chaque fin de tour, au DD du lanceur.
+    expect(effetsPoses[0]).toMatchObject({ duration: { remainingRounds: 10 }, payload: { repeatSave: { ability: "dex", dc: 13 } } });
   });
 
   it("une cible qui réussit sa sauvegarde ne porte rien", async () => {
