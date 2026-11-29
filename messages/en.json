@@ -2767,6 +2767,11 @@
       "rejeteeBudget": "Proposal rejected (per-turn proposal limit reached)."
     },
     "psyche": {
+      "archetype": {
+        "libelle": "Life archetype",
+        "deduit": "From occupation: {archetype}",
+        "resteOuIlEst": "stays where they are"
+      },
       "radarLabel": "Personality radar",
       "radarLabelConvictions": "Convictions radar",
       "prioriteLabel": "Priority pole: {pole}",

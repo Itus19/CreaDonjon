@@ -2768,6 +2768,11 @@
       "rejeteeBudget": "Proposition rejetée (limite de propositions par tour atteinte)."
     },
     "psyche": {
+      "archetype": {
+        "libelle": "Archétype de vie",
+        "deduit": "Déduit du métier : {archetype}",
+        "resteOuIlEst": "reste sur place"
+      },
       "radarLabel": "Radar de personnalité",
       "radarLabelConvictions": "Radar des convictions",
       "prioriteLabel": "Pôle prioritaire : {pole}",

@@ -1,6 +1,5 @@
 import PersonalityRadar from "@/components/entities/psyche/PersonalityRadar";
 import PublicSouvenirsTable, { type PublicSouvenirRow } from "./PublicSouvenirsTable";
-import { archetypeFor } from "@/src/core/psyche/archetype";
 import type { PersonalityPoleKey } from "@/src/core/psyche/keys";
 import type { PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import type { PersonalityEventRow } from "@/src/server/repos/psyche";
@@ -23,6 +22,10 @@ function formatDeltas(deltas: Partial<Record<PersonalityPoleKey, number>>, vers:
  * de souvenirs deja filtre par `is_public` cote serveur. Jamais les
  * curseurs ni les aspirations/lignes rouges/limites : outils d'edition et
  * de suivi MJ, pas un schema a montrer.
+ *
+ * V3.2-37 : plus de jeton d'archétype ici. L'archétype de vie dit où trouver
+ * la personne et peut trahir une façade (« Malfrat » sous un aubergiste) :
+ * un joueur l'apprend en l'observant, pas sur la fiche (règle absolue 5).
  */
 export default function PublicPersonalityBlock({
   data,
@@ -34,7 +37,6 @@ export default function PublicPersonalityBlock({
   calendar: CalendarConfigInput | null;
 }) {
   const t = useTranslations("fiche.psyche");
-  const archetype = archetypeFor(Object.fromEntries(data.poles.map((p) => [p.key, p.value])));
   const rows: PublicSouvenirRow[] = events.map((event) => ({
     id: event.id,
     summary: event.summary,
@@ -43,7 +45,7 @@ export default function PublicPersonalityBlock({
   }));
   return (
     <div>
-      <PersonalityRadar poles={data.poles} archetype={archetype} label={t("radarLabel")} />
+      <PersonalityRadar poles={data.poles} label={t("radarLabel")} />
       <PublicSouvenirsTable rows={rows} calendar={calendar} />
     </div>
   );

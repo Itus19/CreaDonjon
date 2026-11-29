@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PERSONALITY_POLE_KEYS } from "@/src/core/psyche/keys";
 import { MOTIVES } from "@/src/core/psyche/motives";
+import { archetypeParCle } from "@/src/core/worldgen/archetypes";
 
 /**
  * Bloc `personality` (V2-H1, specs/psyche-pnj.md §2) : le temperament d'une
@@ -41,6 +42,15 @@ export const zPersonalityBlockData = z.object({
   aspirations: z.array(zAspiration).default([]),
   /** V3.2-108 : le motif fermé que lit le casting des intrigues (specs/intrigues.md §3). Facultatif, donc sans changement de version. */
   motive: z.enum(MOTIVES).nullable().default(null),
+  /**
+   * V3.2-37 : l'archétype de vie choisi à la main (clé de `src/core/worldgen/archetypes.ts`).
+   * `null` : déduit du métier de l'infobox (`lifeArchetype.ts`). Facultatif, donc sans changement de version.
+   */
+  routine: z
+    .string()
+    .refine((k) => archetypeParCle(k) !== null, { message: "archétype de vie inconnu" })
+    .nullable()
+    .default(null),
   lines: z.array(z.string().min(1)).default([]),
   limits: z.array(z.string().min(1)).default([]),
   baseline: z
