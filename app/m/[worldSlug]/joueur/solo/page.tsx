@@ -120,7 +120,10 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             present={scene?.present ?? []}
             sketches={scene?.sketches ?? []}
             reglages={{
-              valeurs: { recit: reglagesPartie.recit, solo_show_outcome: reglagesPartie.solo_show_outcome, solo_permadeath: reglagesPartie.solo_permadeath, solo_hunger_thirst: reglagesPartie.solo_hunger_thirst },
+              valeurs: { recit: reglagesPartie.recit, solo_show_outcome: reglagesPartie.solo_show_outcome, solo_permadeath: reglagesPartie.solo_permadeath, solo_hunger_thirst: reglagesPartie.solo_hunger_thirst,
+                solo_intrigue_density: reglagesPartie.solo_intrigue_density,
+                solo_destiny: reglagesPartie.solo_destiny,
+              },
               lecture: { graine: reglagesPartie.world_seed, copie: reglagesPartie.source_world_id !== null },
             }}
           />

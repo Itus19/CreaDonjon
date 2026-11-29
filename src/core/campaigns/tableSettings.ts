@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zPlayStyle, type PlayStyle } from "../remote/feed";
 import { GAME_SEED_NONE, isGameSeed } from "../worldgen/gameSeed";
+import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY, DESTINIES, INTRIGUE_DENSITIES, type Destiny, type IntrigueDensity } from "../intrigues/settings";
 import { DEFAULT_RECIT, mergeRecit, parseRecit, zRecitPatch, type RecitSettings } from "./recit";
 
 /**
@@ -54,6 +55,10 @@ export interface CampaignTableSettings {
   solo_permadeath: boolean;
   /** V3.2-106 — la faim et la soif comptent (règles SRD). Coupées par défaut. */
   solo_hunger_thirst: boolean;
+  /** V3.2-113 — combien d'intrigues tournent dans chaque ville (specs/intrigues.md §7). Ordinaire par défaut. */
+  solo_intrigue_density: IntrigueDensity;
+  /** V3.2-113 — à quel point le monde tourne autour du personnage ; ne touche jamais aux dés. Remarquable par défaut. */
+  solo_destiny: Destiny;
   /**
    * V3.2-90 — la graine du monde de cette partie (`src/core/worldgen/gameSeed.ts`).
    * `0` : aucune (une partie d'avant ce ticket, ou une campagne de table), et
@@ -82,6 +87,8 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   solo_show_outcome: false,
   solo_permadeath: false,
   solo_hunger_thirst: false,
+  solo_intrigue_density: DEFAULT_INTRIGUE_DENSITY,
+  solo_destiny: DEFAULT_DESTINY,
   world_seed: GAME_SEED_NONE,
   source_world_id: null,
 };
@@ -108,6 +115,9 @@ export const zCampaignTableSettings = z
     solo_permadeath: z.boolean().optional(),
     /** V3.2-106 : la faim et la soif, réglables en cours de partie. */
     solo_hunger_thirst: z.boolean().optional(),
+    /** V3.2-113 : densité d'intrigues et destinée, réglables en cours de partie ; valent pour l'avenir. */
+    solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).optional(),
+    solo_destiny: z.enum(DESTINIES).optional(),
   })
   .strict();
 export type CampaignTableSettingsPatch = z.infer<typeof zCampaignTableSettings>;
@@ -134,6 +144,8 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     recit: parseRecit(source.recit),
     solo_permadeath: source.solo_permadeath === true,
     solo_hunger_thirst: source.solo_hunger_thirst === true,
+    solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).safeParse(source.solo_intrigue_density).data ?? DEFAULT_INTRIGUE_DENSITY,
+    solo_destiny: z.enum(DESTINIES).safeParse(source.solo_destiny).data ?? DEFAULT_DESTINY,
     world_seed: isGameSeed(source.world_seed) ? source.world_seed : GAME_SEED_NONE,
     source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
   };
@@ -164,6 +176,8 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     recit: mergeRecit(current.recit, patch.recit),
     solo_permadeath: patch.solo_permadeath ?? current.solo_permadeath,
     solo_hunger_thirst: patch.solo_hunger_thirst ?? current.solo_hunger_thirst,
+    solo_intrigue_density: patch.solo_intrigue_density ?? current.solo_intrigue_density,
+    solo_destiny: patch.solo_destiny ?? current.solo_destiny,
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,
   };
