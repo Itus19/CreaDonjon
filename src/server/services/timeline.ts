@@ -160,7 +160,14 @@ async function timelineBlockOf(supabase: TypedClient, entityId: string, userId: 
  */
 export async function addTimelineEvent(
   supabase: TypedClient,
-  params: { worldId: string; userId: string; target: { kind: "world" } | { kind: "entity"; entityId: string }; event: NewTimelineEvent }
+  params: {
+    worldId: string;
+    userId: string;
+    target: { kind: "world" } | { kind: "entity"; entityId: string };
+    event: NewTimelineEvent;
+    /** V3.2-112 : l'identifiant de l'entrée, choisi par l'appelant qui doit pouvoir la retirer (« Annuler ce tour »). */
+    entryId?: string;
+  }
 ): Promise<TimelineWriteResult> {
   let block: BlockRow | null;
   if (params.target.kind === "world") {
@@ -174,7 +181,7 @@ export async function addTimelineEvent(
   if (!block) return { ok: false, reason: "forbidden" };
   const parsed = zTimelineBlockData.safeParse(block.data);
   if (!parsed.success) return { ok: false, reason: "not_found" };
-  const entry: TimelineEntry = { ...params.event, id: crypto.randomUUID() };
+  const entry: TimelineEntry = { ...params.event, id: params.entryId ?? crypto.randomUUID() };
   return updateBlockContent(supabase, {
     id: block.id,
     expectedVersion: block.version,

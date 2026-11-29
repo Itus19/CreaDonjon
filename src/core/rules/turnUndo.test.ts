@@ -70,6 +70,28 @@ describe("lastUndoableTurn", () => {
     expect(lastUndoableTurn(journal)?.intriguesBefore).toBeUndefined();
   });
 
+  it("V3.2-112 : rend les effets d'une intrigue déjouée pendant le tour, le premier relevé d'un bloc ou d'une attitude", () => {
+    const tour = lastUndoableTurn([
+      ev("a", 1, "player_action", "player", { undo_before: { entity_id: "pj", runtime: null, scene: null } }),
+      ev("b", 2, "world_update", "system", { note: "", intrigue_effect: { kind: "block_before", block_id: "regime", data: { v: 1 } } }),
+      ev("c", 3, "world_update", "system", { note: "", intrigue_effect: { kind: "block_before", block_id: "regime", data: { v: 2 } } }),
+      ev("d", 4, "world_update", "system", { note: "", intrigue_effect: { kind: "attitude_before", campaign_id: "c", source: "x", target: "y", axes: { trust: 10 } } }),
+      ev("e", 5, "world_update", "system", { note: "", intrigue_effect: { kind: "attitude_before", campaign_id: "c", source: "x", target: "y", axes: { trust: 0 } } }),
+      ev("f", 6, "world_update", "system", { note: "", intrigue_effect: { kind: "relation_added", source: "x", type: "hates", target: "y" } }),
+      ev("g", 7, "world_update", "system", { note: "", intrigue_effect: { kind: "timeline_entry_added", entry_id: "t1" } }),
+      ev("h", 8, "world_update", "system", { note: "", intrigue_effect: { kind: "block_created", entity_id: "ville", block_type: "regime" } }),
+      ev("i", 9, "world_update", "system", { note: "", intrigue_effect: { kind: "inconnu" } }),
+    ]);
+    expect(tour?.intrigueEffects).toEqual([
+      { kind: "block_before", block_id: "regime", data: { v: 1 } },
+      { kind: "attitude_before", campaign_id: "c", source: "x", target: "y", axes: { trust: 10 } },
+      { kind: "relation_added", source: "x", type: "hates", target: "y" },
+      { kind: "timeline_entry_added", entry_id: "t1" },
+      { kind: "block_created", entity_id: "ville", block_type: "regime" },
+    ]);
+    expect(lastUndoableTurn(journal)?.intrigueEffects).toBeUndefined();
+  });
+
   it("un tour sans état relevé (journal d'avant V3-F2) se défait sans restaurer d'état", () => {
     expect(lastUndoableTurn([ev("a", 1, "player_action", "player"), ev("n", 2, "narration", "ai")])).toMatchObject({ startId: "a", before: null });
   });

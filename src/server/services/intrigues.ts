@@ -6,7 +6,9 @@ import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import type { IntrigueEvent, IntrigueState, ResolvedClue, ResolvedEffect } from "@/src/core/intrigues/progress";
-import { clueSegment, clueTarget } from "@/src/core/intrigues/clues";
+import { clueSegment, clueTarget, stateSegment } from "@/src/core/intrigues/clues";
+import { formatGameDate } from "@/src/core/calendar/formatDate";
+import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { IntrigueDressing } from "@/src/core/intrigues/dressing";
 import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
@@ -27,7 +29,9 @@ import { drawRedThread, redThreadSourcesFromTimeline, toStoredRedThread, type St
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { offrirQuete } from "@/src/server/services/soloQuests";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
-import { getBlockById } from "@/src/server/repos/blocks";
+import { deleteBlock, getBlockById } from "@/src/server/repos/blocks";
+import { getAttitude, upsertAttitude } from "@/src/server/repos/psyche";
+import type { IntrigueSideEffect } from "@/src/core/rules/turnUndo";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
@@ -37,17 +41,17 @@ import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
-import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { getEntityById, listEntitiesByIds } from "@/src/server/repos/entities";
 import { insertRelation, listAllRelationsForWorld, listNotablePagesForCity, listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
 import { promoteToEntity } from "@/src/server/services/promotion";
 import { generateForScene } from "@/src/server/services/sceneGeneration";
 import { NAME_SECTION_KEY, PNJ_TOOL_KEY } from "@/src/server/services/sceneSketches";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
-import { createEntity } from "@/src/server/services/entities";
+import { createEntity, updateEntity } from "@/src/server/services/entities";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
-import { addRelation } from "@/src/server/services/relations";
+import { addRelation, removeRelation } from "@/src/server/services/relations";
 import { placeChain } from "@/src/server/services/sceneGeneration";
 import { addTimelineEvent } from "@/src/server/services/timeline";
 import { readGameSeed, readTableSettings } from "@/src/server/services/tableSettings";
@@ -231,6 +235,8 @@ async function appliquer(
     settlement: Parameters<typeof initialRegime>[0];
     calendar: Awaited<ReturnType<typeof getCalendar>>;
     relations: { source: string; type: string; target: string }[];
+    /** V3.2-112 : pendant un tour (intrigue déjouée), chaque effet de bord est relevé pour « Annuler ce tour ». */
+    releve?: Releve;
   }
 ): Promise<void> {
   const known = new Set(p.relations.map((r) => `${r.source}\u001f${r.type}\u001f${r.target}`));
@@ -260,6 +266,9 @@ async function appliquer(
         console.error("Intrigue non mise à jour, ses effets attendront", block.id, saved.reason);
         continue;
       }
+      // V3.2-111 (écart) : habillée après sa naissance, la fiche prend le nom donné par l'IA.
+      const before = p.stored[change.index]!.state;
+      if (change.state.dressing && !before.dressing) await renommerLaFiche(supabase, { callerId: p.callerId, entityId: block.entity_id, name: `${change.state.dressing.name} (${p.city.cityName})` });
     } else {
       const entity = await createEntity(supabase, { worldId: p.worldId, createdBy: p.callerId, name: `${change.state.dressing?.name ?? template.label} (${p.city.cityName})`, entityKind: "event", aliases: [] });
       const created = await createBlockWithData(supabase, {
@@ -284,18 +293,18 @@ async function appliquer(
           regime = applyRegimeEffect(regime ?? initialRegime(p.settlement), event.week, effect.aggregate, effect.delta);
           regimeTouched = true;
         } else {
-          await appliquerEffet(supabase, { ...p, effect, event, template, known, date: dateOf(event.week) });
+          await appliquerEffet(supabase, { ...p, effect, event, template, known, date: dateOf(event.week), releve: p.releve, seed: change.state.seed, name: change.state.dressing?.name ?? template.label });
         }
       }
       // V3.2-111 : le libellé donné par l'IA, s'il y en a un.
       for (const clue of event.clues) clues.push({ seed: change.state.seed, clue: { ...clue, label: change.state.dressing?.clues[clue.key] ?? clue.label } });
       // V3.2-112 : l'intrigue a abouti ou s'est éteinte sans que le personnage l'arrête : sa quête liée échoue.
       if ((event.kind === "succeeded" || event.kind === "fizzled") && change.state.questBlockId) await echouerQueteLiee(supabase, { callerId: p.callerId, questBlockId: change.state.questBlockId });
-      if (event.kind !== "stage_started") await ecrireDenouement(supabase, { worldId: p.worldId, callerId: p.callerId, city: p.city, template, dressing: change.state.dressing ?? null, kind: event.kind, date: dateOf(event.week) });
+      if (event.kind !== "stage_started") await ecrireDenouement(supabase, { worldId: p.worldId, callerId: p.callerId, city: p.city, template, dressing: change.state.dressing ?? null, kind: event.kind, date: dateOf(event.week), releve: p.releve });
     }
   }
 
-  if (regimeTouched && regime) await ecrireRegime(supabase, { ...p, regime });
+  if (regimeTouched && regime) await ecrireRegime(supabase, { ...p, regime, releve: p.releve });
   if (clues.length > 0) await poserLesIndices(supabase, { callerId: p.callerId, city: p.city, places: p.places, clues });
 }
 
@@ -309,10 +318,18 @@ async function appliquerEffet(
     template: IntrigueTemplate;
     known: Set<string>;
     date: ReturnType<typeof sceneCalendarDate>;
+    releve?: Releve;
+    seed: number;
+    name: string;
+    calendar: Awaited<ReturnType<typeof getCalendar>>;
   }
 ): Promise<void> {
   const { effect } = p;
   if (effect.kind === "attitude") {
+    if (p.releve) {
+      const avant = await getAttitude(supabase, { campaignId: p.releve.campaignId, sourceEntityId: effect.from, targetEntityId: effect.toward });
+      await p.releve.ecrire({ kind: "attitude_before", campaign_id: p.releve.campaignId, source: effect.from, target: effect.toward, axes: avant?.axes ?? null });
+    }
     const deltas = Object.fromEntries((["trust", "affinity", "respect", "fear"] as const).filter((k) => effect[k] !== undefined).map((k) => [k, effect[k]!]));
     const stage = p.template.stages.find((s) => s.key === p.event.stageKey);
     const res = await addAttitudeEvent(supabase, {
@@ -328,7 +345,7 @@ async function appliquerEffet(
     const key = `${effect.from}\u001f${effect.type}\u001f${effect.to}`;
     if (p.known.has(key)) return;
     p.known.add(key);
-    await addRelation(supabase, {
+    const added = await addRelation(supabase, {
       worldId: p.worldId,
       sourceEntityId: effect.from,
       targetEntityId: effect.to,
@@ -337,20 +354,102 @@ async function appliquerEffet(
       visibilityScopeId: null,
       createdBy: p.callerId,
     });
+    if (added.ok && p.releve) await p.releve.ecrire({ kind: "relation_added", source: effect.from, type: effect.type, target: effect.to });
   }
-  // `state` : rien à écrire, l'état se relit des intrigues (`personStatesOf`).
+  else await ecrireEtatSurLaFiche(supabase, { callerId: p.callerId, effect, seed: p.seed, name: p.name, date: p.date, calendar: p.calendar, releve: p.releve });
+}
+
+/**
+ * V3.2-109 (écart) — Un sort durable (mort, prison, fuite, ruine,
+ * disparition) s'écrit sur la fiche de la personne : un paragraphe réservé au
+ * MJ (`stateSegment`), et pour une mort datée, la date de mort du bloc
+ * `character` (« défunt » = `death` renseigné, ADR 0063), qui la fait entrer
+ * dans la frise. L'état reste relu des intrigues (règle 16) : ce sont des
+ * traces. Une fiche sans bloc texte en reçoit un, réservé au MJ.
+ */
+async function ecrireEtatSurLaFiche(
+  supabase: TypedClient,
+  p: {
+    callerId: string;
+    effect: Extract<ResolvedEffect, { kind: "state" }>;
+    seed: number;
+    name: string;
+    date: ReturnType<typeof sceneCalendarDate>;
+    calendar: Awaited<ReturnType<typeof getCalendar>>;
+    releve?: Releve;
+  }
+): Promise<void> {
+  const { person, state } = p.effect;
+  const segment = stateSegment(p.seed, person, state, p.name, p.date ? formatGameDate(p.date, p.calendar) : null);
+  const blocks = await listBlocksByTypesForEntities(supabase, [person], ["text", "character"]);
+  const text = blocks.filter((b) => b.block_type === "text").sort((a, b) => a.display_order - b.display_order)[0];
+  if (!text) {
+    const created = await createBlockWithData(supabase, {
+      entityId: person,
+      blockType: "text",
+      label: "Description",
+      visibilityLevel: "gm",
+      visibilityScopeId: null,
+      createdBy: p.callerId,
+      data: { __v: 1, segments: [segment], dropCap: false },
+    });
+    if (!created.ok) console.error("Sort d'intrigue non écrit sur la fiche", person);
+    else if (p.releve) await p.releve.ecrire({ kind: "block_created", entity_id: person, block_type: "text" });
+  } else {
+    const parsed = zTextBlockData.safeParse(text.data);
+    if (parsed.success && !parsed.data.segments.some((s) => s.id === segment.id)) {
+      if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: text.id, data: text.data });
+      const saved = await updateBlockContent(supabase, {
+        id: text.id,
+        expectedVersion: text.version,
+        display: text.display,
+        data: { ...parsed.data, segments: [...parsed.data.segments, segment] },
+        visibilityLevel: text.visibility_level,
+        visibilityScopeId: text.visibility_scope_id,
+        changedBy: p.callerId,
+      });
+      if (!saved.ok) console.error("Sort d'intrigue non écrit sur la fiche", text.id, saved.reason);
+    }
+  }
+
+  if (state !== "dead" || !p.date) return;
+  const character = blocks.find((b) => b.block_type === "character");
+  const data = character ? zCharacterBlockData.safeParse(character.data) : null;
+  if (!character || !data?.success || data.data.death) return;
+  if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: character.id, data: character.data });
+  const saved = await updateBlockContent(supabase, {
+    id: character.id,
+    expectedVersion: character.version,
+    display: character.display,
+    data: { ...data.data, death: p.date },
+    visibilityLevel: character.visibility_level,
+    visibilityScopeId: character.visibility_scope_id,
+    changedBy: p.callerId,
+  });
+  if (!saved.ok) console.error("Date de mort non écrite", character.id, saved.reason);
 }
 
 async function ecrireDenouement(
   supabase: TypedClient,
-  p: { worldId: string; callerId: string; city: CityFound; template: IntrigueTemplate; dressing: IntrigueDressing | null; kind: "succeeded" | "thwarted" | "fizzled"; date: ReturnType<typeof sceneCalendarDate> }
+  p: {
+    worldId: string;
+    callerId: string;
+    city: CityFound;
+    template: IntrigueTemplate;
+    dressing: IntrigueDressing | null;
+    kind: "succeeded" | "thwarted" | "fizzled";
+    date: ReturnType<typeof sceneCalendarDate>;
+    releve?: Releve;
+  }
 ): Promise<void> {
   // Sans date de départ au calendrier, la frise ne sait pas placer l'entrée.
   if (!p.date) return;
+  const entryId = crypto.randomUUID();
   const res = await addTimelineEvent(supabase, {
     worldId: p.worldId,
     userId: p.callerId,
     target: { kind: "world" },
+    entryId,
     event: {
       date: p.date,
       kind: "custom",
@@ -361,11 +460,13 @@ async function ecrireDenouement(
     },
   });
   if (!res.ok) console.error("Dénouement d'intrigue absent de la frise", p.template.key, res.reason);
+  else if (p.releve) await p.releve.ecrire({ kind: "timeline_entry_added", entry_id: entryId });
 }
 
-async function ecrireRegime(supabase: TypedClient, p: { callerId: string; city: CityFound; regime: RegimeBlockData }): Promise<void> {
+async function ecrireRegime(supabase: TypedClient, p: { callerId: string; city: CityFound; regime: RegimeBlockData; releve?: Releve }): Promise<void> {
   const existing = p.city.regime;
   if (existing) {
+    if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: existing.id, data: existing.data });
     const saved = await updateBlockContent(supabase, {
       id: existing.id,
       expectedVersion: existing.version,
@@ -388,6 +489,7 @@ async function ecrireRegime(supabase: TypedClient, p: { callerId: string; city: 
     data: p.regime,
   });
   if (!created.ok) console.error("Régime de la ville non créé", p.city.cityId);
+  else if (p.releve) await p.releve.ecrire({ kind: "block_created", entity_id: p.city.cityId, block_type: "regime" });
 }
 
 /**
@@ -668,7 +770,9 @@ export async function contrecarrerIntrigueDeQuete(
   const city: CityFound = { cityId: state.siteId, cityName: cities[0]?.name ?? "la ville", settlementRaw: settlementRow!.data, regime: regimeRow };
 
   await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: found.block.id, data: state });
+  const releve: Releve = { campaignId: p.campaignId, ecrire: (effet) => releverEffet(supabase, { sessionId: p.sessionId, callerId: p.callerId, effet }) };
   await appliquer(supabase, {
+    releve,
     worldId: p.worldId,
     callerId: p.callerId,
     city,
@@ -877,4 +981,99 @@ export async function restaurerIntrigues(supabase: TypedClient, p: { avant: read
     else console.error("Intrigue non restaurée à l'annulation", r.block_id, ecrit.reason);
   }
   return n;
+}
+
+/** V3.2-112 — Ce qui relève les effets de bord d'une intrigue pendant un tour. */
+interface Releve {
+  campaignId: string;
+  ecrire: (effet: IntrigueSideEffect) => Promise<void>;
+}
+
+/** Un effet de bord relevé : un `world_update` sans note, invisible dans le fil, payload jamais envoyé au client. */
+async function releverEffet(supabase: TypedClient, p: { sessionId: string; callerId: string; effet: IntrigueSideEffect }): Promise<void> {
+  await insertSessionEvent(supabase, {
+    sessionId: p.sessionId,
+    seq: await nextEventSeq(supabase, p.sessionId),
+    kind: "world_update",
+    actor: "system",
+    actorUserId: p.callerId,
+    payload: { __v: 1, note: "", intrigue_effect: p.effet } as unknown as Json,
+  });
+}
+
+/**
+ * V3.2-112 — « Annuler ce tour » défait ce qu'une intrigue déjouée pendant le
+ * tour a écrit ailleurs : le régime revient (ou disparaît s'il venait de
+ * naître), l'entrée de frise et les liens ajoutés partent, les attitudes
+ * reviennent à leurs axes d'avant. L'historique des attitudes garde sa ligne :
+ * il est en ajout seul. Rend le nombre d'effets défaits.
+ */
+export async function defaireEffetsDIntrigue(supabase: TypedClient, p: { worldId: string; effets: readonly IntrigueSideEffect[]; callerId: string }): Promise<number> {
+  let n = 0;
+  const relations = p.effets.some((e) => e.kind === "relation_added") ? await listAllRelationsForWorld(supabase, p.worldId) : [];
+  const frises = p.effets.some((e) => e.kind === "timeline_entry_added") ? await listBlocksOfTypeForWorld(supabase, p.worldId, "timeline") : [];
+  for (const effet of p.effets) {
+    try {
+      if (effet.kind === "block_before") {
+        const bloc = await getBlockById(supabase, effet.block_id);
+        if (!bloc) continue;
+        const ecrit = await updateBlockContent(supabase, {
+          id: bloc.id,
+          expectedVersion: bloc.version,
+          display: bloc.display,
+          data: effet.data as Json,
+          visibilityLevel: bloc.visibility_level,
+          visibilityScopeId: bloc.visibility_scope_id,
+          changedBy: p.callerId,
+        });
+        if (ecrit.ok) n += 1;
+      } else if (effet.kind === "block_created") {
+        const blocs = await listBlocksByTypesForEntities(supabase, [effet.entity_id], [effet.block_type]);
+        for (const b of blocs) await deleteBlock(supabase, b.id);
+        n += blocs.length > 0 ? 1 : 0;
+      } else if (effet.kind === "relation_added") {
+        const r = relations.find((x) => x.source_entity_id === effet.source && String(x.relation_type) === effet.type && x.target_entity_id === effet.target);
+        if (r) {
+          await removeRelation(supabase, r.id);
+          n += 1;
+        }
+      } else if (effet.kind === "timeline_entry_added") {
+        const bloc = frises.find((b) => zTimelineBlockData.safeParse(b.data).data?.entries.some((e) => e.id === effet.entry_id));
+        const data = bloc ? zTimelineBlockData.safeParse(bloc.data).data : undefined;
+        if (!bloc || !data) continue;
+        const ecrit = await updateBlockContent(supabase, {
+          id: bloc.id,
+          expectedVersion: bloc.version,
+          display: bloc.display,
+          data: { ...data, entries: data.entries.filter((e) => e.id !== effet.entry_id) },
+          visibilityLevel: bloc.visibility_level,
+          visibilityScopeId: bloc.visibility_scope_id,
+          changedBy: p.callerId,
+        });
+        if (ecrit.ok) n += 1;
+      } else {
+        await upsertAttitude(supabase, { campaignId: effet.campaign_id, sourceEntityId: effet.source, targetEntityId: effet.target, axes: (effet.axes ?? {}) as Json });
+        n += 1;
+      }
+    } catch (erreur) {
+      console.error("Effet d'intrigue non défait à l'annulation", effet.kind, erreur);
+    }
+  }
+  return n;
+}
+
+/** V3.2-111 (écart) — La fiche d'une intrigue habillée après sa naissance prend le nom donné par l'IA (droits vérifiés par `updateEntity`). */
+async function renommerLaFiche(supabase: TypedClient, p: { callerId: string; entityId: string; name: string }): Promise<void> {
+  const entity = await getEntityById(supabase, p.entityId);
+  if (!entity || entity.name === p.name) return;
+  const res = await updateEntity(supabase, {
+    id: entity.id,
+    changedBy: p.callerId,
+    expectedVersion: entity.version,
+    name: p.name,
+    entityKind: entity.entity_kind,
+    aliases: entity.aliases,
+    isPublic: entity.is_public,
+  });
+  if (!res.ok) console.error("Fiche d'intrigue non renommée après son habillage", p.entityId, res.reason);
 }

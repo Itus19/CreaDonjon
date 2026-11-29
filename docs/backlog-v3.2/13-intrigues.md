@@ -97,10 +97,12 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - Un jet de Perception ou d'Investigation réussi sur cette page le fait découvrir. Sans cible, quand personne d'autre n'est dans la pièce, le jet fouille le lieu lui-même (`revealCluesFromCheck`).
 - 6 tests de plus (`clues.test.ts`, `checkClues.test.ts`).
 
-**Écarts** :
-- Un indice posé sur la ville ne se trouve qu'en fouillant la ville elle-même, pas l'un de ses quartiers.
-- Une mort ou un changement durable n'est pas encore écrit sur la fiche du PNJ (onglet « Changements », ADR 0114).
-- Les réglages restent par défaut (ordinaire, remarquable) jusqu'à l'écran de V3.2-113.
+**Écarts corrigés (29 novembre)** :
+- Une fouille sans cible depuis un lieu qui ne cache plus rien remonte à ceux qui le contiennent, trois niveaux au plus (`placeAndAncestors`, `placeToSearch`) : un indice posé sur la ville se trouve depuis un quartier ou une pièce.
+- Un sort durable (mort, prison, fuite, ruine, disparition) s'écrit sur la fiche de la personne : un paragraphe réservé au MJ (`stateSegment`), et pour une mort datée la date de mort du bloc `character`, qui la fait entrer dans la frise.
+- Les réglages viennent de V3.2-113.
+
+**Écarts restants** :
 - L'archétype d'un PNJ du wiki n'est pas encore connu (V3.2-37).
 - Un tour annulé ne retire pas les écritures déjà faites, comme les notes du monde.
 
@@ -139,7 +141,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - La sortie est consignée dans `ai_proposals` (règle 9), appliquée ou refusée avec ses raisons. L'habillage vit dans le bloc `intrigue` (`dressing`, facultatif).
 - Il sert au nom de la fiche née, au titre et au résumé du dénouement dans la frise, aux libellés des indices posés, et à la vue MJ.
 - 8 tests (`dressing.test.ts`, `intrigueDressing.test.ts`).
-- Écart : une intrigue habillée après coup garde le nom de fiche du gabarit.
+- Écart corrigé (29 novembre) : une intrigue habillée après sa naissance renomme sa fiche avec le nom donné par l'IA.
 
 ### ☐ V3.2-112 — Le contact : une quête née d'une intrigue · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
@@ -167,7 +169,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 
 **Étape 4 faite (29 novembre) : aider fait aboutir plus tôt.** La narration reçoit les intrigues touchées avec un repère (« I1 », trois au plus, `touchedIntrigues`) et peut rendre `intrigue_help` (enum fermé sur ces repères) quand le récit montre le personnage servir sciemment l'intrigue. Le moteur termine alors l'étape en cours cette semaine (`hastenIntrigue`, `aiderIntrigue`) : l'intrigue avance au prochain passage. 5 tests.
 
-**Annuler ce tour (29 novembre).** Chaque changement d'une intrigue pendant un tour (quête née d'un indice ou d'une demande d'aide, intrigue aidée ou déjouée) écrit d'abord un relevé `intrigue_before` (un `world_update` sans note, que le fil ne montre pas) ; « Annuler ce tour » remet les blocs (`restaurerIntrigues`), et l'état des personnes, relu des intrigues, revient avec eux. **Écart** : une intrigue déjouée puis annulée garde ses effets sur le régime, les attitudes et la frise. Le critère « vérifié en jouant » reste à faire par l'auteur.
+**Annuler ce tour (29 novembre).** Chaque changement d'une intrigue pendant un tour (quête née d'un indice ou d'une demande d'aide, intrigue aidée ou déjouée) écrit d'abord un relevé `intrigue_before` (un `world_update` sans note, que le fil ne montre pas) ; « Annuler ce tour » remet les blocs (`restaurerIntrigues`), et l'état des personnes, relu des intrigues, revient avec eux. Ce que l'intrigue déjouée a écrit ailleurs est relevé aussi (`intrigue_effect` : régime changé ou créé, entrée de frise, liens, attitudes) et défait (`defaireEffetsDIntrigue`) ; l'historique des attitudes garde sa ligne, il est en ajout seul. Le critère « vérifié en jouant » reste à faire par l'auteur.
 
 ### ☑ V3.2-113 — Les réglages « densité d'intrigues » et « destinée » · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
