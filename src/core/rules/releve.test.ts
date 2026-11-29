@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyScene, zSceneState, type SceneState } from "./scene";
-import { minutesJusquAuLendemain, phraseDuDefunt, sceneDeReleve } from "./releve";
+import { compagnonsPossibles, sceneDuCompagnon, minutesJusquAuLendemain, phraseDuDefunt, sceneDeReleve } from "./releve";
 
 function sceneDeMort(): SceneState {
   return {
@@ -51,5 +51,38 @@ describe("phraseDuDefunt", () => {
   it("se passe de ce qu'on ne sait pas", () => {
     expect(phraseDuDefunt({ jour: null, lieu: null })).toBe("A trouvé la mort.");
     expect(phraseDuDefunt({ jour: 2, lieu: null })).toBe("A trouvé la mort le jour 2.");
+  });
+});
+
+describe("compagnonsPossibles (ADR 0130, 2b)", () => {
+  const base = { pjId: "pj", presents: ["ami", "neutre", "ennemi", "mort", "pj", "garde"], morts: new Set(["mort"]) };
+
+  it("un présent vivant, ami du défunt ou qui le défendait au combat", () => {
+    const attitudes = new Map<string, Record<string, number>>([
+      ["ami", { friendship_hostility: 55 }],
+      ["neutre", { friendship_hostility: 10 }],
+      ["ennemi", { friendship_hostility: -70 }],
+      ["mort", { friendship_hostility: 90 }],
+    ]);
+    const esprits = { garde: { but: "defendre" as const, protege: "pj" } };
+    expect(compagnonsPossibles({ ...base, attitudes, esprits })).toEqual(["ami", "garde"]);
+  });
+
+  it("défendre quelqu'un d'autre ne fait pas un compagnon ; le seuil est 40", () => {
+    const attitudes = new Map([["neutre", { friendship_hostility: 40 }]]);
+    const esprits = { garde: { but: "defendre" as const, protege: "autre" } };
+    expect(compagnonsPossibles({ ...base, attitudes, esprits })).toEqual(["neutre"]);
+  });
+});
+
+describe("sceneDuCompagnon (2b)", () => {
+  it("garde le lieu, l'heure et les autres présents ; le compagnon n'est plus un présent ; pas d'ouverture", () => {
+    const s = sceneDuCompagnon({ ...sceneDeMort(), sketches: [], present: [{ entityId: "ami", zone: "near" }, { entityId: "pnj-1", zone: "near" }] }, "ami");
+    expect(s.present.map((p) => p.entityId)).toEqual(["pnj-1"]);
+    expect(s.time).toEqual({ day: 4, hour: 22, minute: 30 });
+    expect(s.activeCombatId).toBeNull();
+    expect(s.tabs).toBeUndefined();
+    expect(s.releve).toBeUndefined();
+    expect(zSceneState.safeParse(s).success).toBe(true);
   });
 });

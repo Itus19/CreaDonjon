@@ -181,6 +181,8 @@ export async function overwriteCharacterFromWizard(
     character: CharacterBlockData;
     inventory: InventoryBlockData | undefined;
     spellcasting: SpellcastingBlockData | undefined;
+    /** ADR 0130 (2b) : sans inventaire choisi, garde celui que la fiche a déjà (un compagnon qui reprend garde ses affaires). */
+    garderInventaireExistant?: boolean;
   }
 ): Promise<UpdateEntityResult> {
   const current = await getEntityById(supabase, params.entityId);
@@ -222,7 +224,8 @@ export async function overwriteCharacterFromWizard(
     createdBy: params.changedBy,
   });
 
-  await upsertWizardBlock(supabase, {
+  const garder = params.garderInventaireExistant === true && !params.inventory && existingBlocks.some((b) => b.block_type === "inventory");
+  if (!garder) await upsertWizardBlock(supabase, {
     entityId: params.entityId,
     existingBlocks,
     blockType: "inventory",

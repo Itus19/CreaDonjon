@@ -4,13 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { passerLaMain } from "@/src/server/services/soloReleve";
 
 const zParams = z.object({ campaignId: z.string().uuid() });
-/** ADR 0130 : `nouveau` seulement pour l'instant ; le compagnon et l'héritier s'ajouteront à cette liste fermée. */
-const zCorps = z.object({ mode: z.literal("nouveau") }).strict();
+/** ADR 0130 : liste fermée des relèves ; l'héritier s'y ajoutera. Le compagnon est revérifié côté serveur contre la scène. */
+const zCorps = z.discriminatedUnion("mode", [z.object({ mode: z.literal("nouveau") }).strict(), z.object({ mode: z.literal("compagnon"), entityId: z.string().uuid() }).strict()]);
 
 const ERREURS = {
   introuvable: { status: 404, error: "Partie introuvable." },
   interdit: { status: 403, error: "Cette partie n'est pas la tienne." },
   vivant: { status: 409, error: "Ton personnage est encore en vie." },
+  pas_compagnon: { status: 409, error: "Cette personne ne peut pas reprendre la route." },
 } as const;
 
 /**
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
-  const r = await passerLaMain(supabase, { campaignId: adresse.data.campaignId, userId: user.id });
+  const r = await passerLaMain(supabase, { campaignId: adresse.data.campaignId, userId: user.id, qui: corps.data });
   if ("refus" in r) {
     const e = ERREURS[r.refus];
     return NextResponse.json({ error: e.error }, { status: e.status });

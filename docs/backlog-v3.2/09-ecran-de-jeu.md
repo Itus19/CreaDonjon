@@ -241,7 +241,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Étape 2, la relève (ADR 0130).** L'héritage, choisi par l'auteur le 29 novembre : l'héritier ou l'héritière reçoit tout ce qui reste au défunt (bourse, objets, dettes), et les sentiments des PNJ envers le défunt passent à moitié.
 - [x] *2a, fait le 29 novembre* — « Nouveau personnage, même monde ». `passerLaMain` (`soloReleve.ts`, testé) : combat clos, « A trouvé la mort le jour N, à tel lieu. » sur la page du défunt, scène gardée (lieu, heure) mais vidée et marquée `releve`, session fermée (fil neuf), découvertes oubliées, défunt lâché. Route `POST /api/campaigns/[id]/solo/releve`. L'ouverture repart de la scène marquée : arrivée le lendemain à l'heure de l'accroche. Bouton actif à l'écran de fin, confirmé en place.
-- [ ] *2b* — Reprendre un compagnon (PNJ allié présent, fiche allégée devenue complète, sans oubli ni ouverture).
+- [x] *2b, fait le 29 novembre* — Reprendre un compagnon. `compagnonsPossibles` (présent, vivant, ami à 40 ou plus, ou qui défendait le défunt) ; l'écran de fin propose un bouton par compagnon ; la relève garde la scène et le savoir, ouvre un fil neuf sur « X reprend la route », fait du compagnon un PJ ouvert, puis l'assistant écrit sa fiche complète sur sa page (son inventaire gardé s'il n'en choisit pas) et ramène à la partie.
 - [ ] *2c* — L'héritier ou l'héritière (parent de la généalogie ou créé ; biens, dettes, sentiments à moitié).
 
 **Dépend de.** La copie du monde par partie (projet à part) pour 4 à 7 sans toucher au monde d'une autre partie ; la généalogie (`src/core/genealogy`) pour l'héritier ; la création de personnage solo pour 4 à 6.

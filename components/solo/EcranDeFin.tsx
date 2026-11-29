@@ -10,6 +10,10 @@ import type { FinDePartie } from "@/src/server/services/soloFin";
 
 type Mort = Extract<FinDePartie, { status: "mort" }>;
 
+/** La question de chaque confirmation en place. */
+const QUESTION = { revenir: "revenirQuestion", nouveau: "nouveauQuestion", compagnon: "compagnonQuestion" } as const;
+const BOUTON_CONFIRMER = "min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-ink shadow-md transition-colors hover:bg-accent-hover disabled:opacity-50";
+
 /**
  * ADR 0124, étape 1 — L'écran de fin d'une partie solo, quand le personnage
  * est mort (maquette A3 choisie par l'auteur). Il recouvre la partie et tient
@@ -30,7 +34,7 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
   const [erreur, setErreur] = useState<string | null>(null);
   const [epilogue, setEpilogue] = useState<{ etat: "attente" | "ok" | "absent"; texte: string }>({ etat: "attente", texte: "" });
   // La suite qu'on confirme en place : revenir avant le coup fatal, ou laisser la main (ADR 0130).
-  const [confirmer, setConfirmer] = useState<"revenir" | "nouveau" | null>(null);
+  const [confirmer, setConfirmer] = useState<"revenir" | "nouveau" | "compagnon" | null>(null);
   const [occupe, setOccupe] = useState(false);
   const titreRef = useRef<HTMLHeadingElement>(null);
   const dansLeNavigateur = useSyncExternalStore(
@@ -97,12 +101,15 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
     }
   }
 
-  /** ADR 0130 — le défunt repose ; un nouveau personnage reprend dans le même monde, par la création puis l'ouverture. */
-  async function laisserLaMain() {
+  /**
+   * ADR 0130 — le défunt repose ; quelqu'un d'autre reprend dans le même monde : un nouveau personnage
+   * (création puis ouverture), ou un compagnon présent (2b : création de sa fiche, puis retour dans la scène).
+   */
+  async function laisserLaMain(qui: { mode: "nouveau" } | { mode: "compagnon"; entityId: string }) {
     setOccupe(true);
     setErreur(null);
     try {
-      const res = await fetch(`/api/campaigns/${campaignId}/solo/releve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "nouveau" }) });
+      const res = await fetch(`/api/campaigns/${campaignId}/solo/releve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(qui) });
       const corps = (await res.json().catch(() => null)) as { suite?: string; error?: string } | null;
       if (!res.ok || !corps?.suite) {
         setErreur(corps?.error ?? t("erreurNouveau"));
@@ -221,15 +228,19 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
             </h2>
             {confirmer ? (
               <div className="flex min-h-[68px] flex-wrap items-center gap-3 rounded-lg border border-accent bg-panel px-4 py-3">
-                <span className="text-[15px]">{confirmer === "revenir" ? t("revenirQuestion") : t("nouveauQuestion")}</span>
-                <button
-                  type="button"
-                  disabled={occupe}
-                  onClick={() => void (confirmer === "revenir" ? revenir() : laisserLaMain())}
-                  className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-ink shadow-md transition-colors hover:bg-accent-hover disabled:opacity-50"
-                >
-                  {confirmer === "revenir" ? t("revenirConfirmer") : t("nouveauConfirmer")}
-                </button>
+                <span className="text-[15px]">{t(QUESTION[confirmer])}</span>
+                {confirmer === "compagnon" ? (
+                  // 2b : un bouton par compagnon possible ; le serveur revérifie le choix contre la scène.
+                  fin.compagnons.map((c) => (
+                    <button key={c.id} type="button" disabled={occupe} onClick={() => void laisserLaMain({ mode: "compagnon", entityId: c.id })} className={BOUTON_CONFIRMER}>
+                      {c.nom}
+                    </button>
+                  ))
+                ) : (
+                  <button type="button" disabled={occupe} onClick={() => void (confirmer === "revenir" ? revenir() : laisserLaMain({ mode: "nouveau" }))} className={BOUTON_CONFIRMER}>
+                    {confirmer === "revenir" ? t("revenirConfirmer") : t("nouveauConfirmer")}
+                  </button>
+                )}
                 <button type="button" disabled={occupe} onClick={() => setConfirmer(null)} className="min-h-11 rounded-full border border-edge bg-panel-raised px-5 text-sm shadow-md hover:border-ink-muted disabled:opacity-50">
                   {t("garder")}
                 </button>
@@ -244,7 +255,11 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
                 )}
                 <Suite icone="nouveau" nom={t("nouveau")} detail={t("nouveauDetail")} onClick={() => setConfirmer("nouveau")} />
                 <Suite icone="heritier" nom={t("heritier")} detail={t("heritierDetail")} bientot={t("bientot")} />
-                <Suite icone="compagnon" nom={t("compagnon")} detail={t("compagnonDetail")} bientot={t("bientot")} />
+                {fin.compagnons.length > 0 ? (
+                  <Suite icone="compagnon" nom={t("compagnon")} detail={t("compagnonDetail")} onClick={() => setConfirmer("compagnon")} />
+                ) : (
+                  <Suite icone="compagnon" nom={t("compagnon")} detail={t("compagnonPersonne")} bientot={t("compagnonAucun")} />
+                )}
                 <Suite icone="annees" nom={t("annees")} detail={t("anneesDetail")} bientot={t("plusTard")} />
                 <Suite icone="quitter" nom={t("quitter")} detail={t("quitterDetail")} onClick={() => router.push("/")} />
               </div>

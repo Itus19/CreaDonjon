@@ -157,6 +157,8 @@ export async function reclamerEtCreerFiche(
     character: params.character,
     inventory: params.inventory,
     spellcasting: params.spellcasting,
+    // Une fiche ouverte qui a déjà ses affaires (un compagnon qui reprend, ADR 0130) les garde si l'assistant n'en choisit pas.
+    garderInventaireExistant: true,
   });
   if (ecrit.ok) return { ok: true };
   // Une fiche système (entrée du Livre, page partagée) ne devient pas un PJ : refus, comme un droit manquant.
