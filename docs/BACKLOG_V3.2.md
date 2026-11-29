@@ -53,7 +53,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 **Avec le modèle local (LM Studio)** : V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue).
 
 **En jouant ou à l'écran** :
-- L'écran de jeu : V3.2-7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 72 (page wiki d'un PJ).
+- L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 72 (page wiki d'un PJ).
 - La narration : V3.2-17, 18, 19, 24, 100.
 - Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
 - Le combat : V3.2-66.
@@ -82,7 +82,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 | Ticket | État | Modèle IA | Titre | Fichier |
 |---|---|---|---|---|
-| V3.2-1 | ☐ | sans | Qui parle, et quand : les bulles du fil | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
+| V3.2-1 | ☑ | sans | Qui parle, et quand : les bulles du fil | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
 | V3.2-2 | ☑ | sans | Le contour de « Que fais-tu ? » | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
 | V3.2-3 | ☑ | sans | On ne sait pas si c'est parti, ni si l'IA répond | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
 | V3.2-4 | ☑ | sans | La zone de texte se vide à l'envoi | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |

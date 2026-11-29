@@ -6,7 +6,7 @@ Tous relevés par l'auteur le 18 novembre, pendant la première séance jouée.
 
 ---
 
-### ☐ V3.2-1 — Qui parle, et quand : les bulles du fil · `M` · sans modèle IA — **dessin posé le 18 novembre ; reste le pied et la planche**
+### ☑ V3.2-1 — Qui parle, et quand : les bulles du fil · `M` · sans modèle IA — **fait le 29 novembre**
 
 **Constaté.** « Dans l'écran central le texte manque de clarté sur qui parle et quand. » Aujourd'hui le fil empile des paragraphes : l'action du joueur alignée à droite en petit, la narration en pleine largeur, et rien ne distingue une précision du MJ d'une réplique de PNJ. À six tours d'affilée, on ne relit plus rien.
 
@@ -31,7 +31,7 @@ Tous relevés par l'auteur le 18 novembre, pendant la première séance jouée.
 **Critères d'acceptation**
 - [x] Six tours d'affilée se relisent sans hésiter sur qui parle.
 - [x] Heure et date en jeu sur chaque tour (la ligne du tour, V3.2-27 : « +8 h · 06:08, jour 2 ») ; le nom du PNJ en tête de sa bulle (`npcName`, `Fil.tsx`).
-- [ ] Tient à 390 px ; planche du catalogue à jour.
+- [x] Tient à 390 px ; planche du catalogue à jour.
 
 *Fait le 18 novembre (les voix).* `Fil.tsx` : le joueur en bulle à droite bordée de `players`, la narration en pleine largeur au liseré `gm` et en `text-base` (c'est ce qui se lit vraiment, charte §4), la réplique d'un PNJ en bulle à gauche sur `panel-raised`. Le MJ hors-jeu garde son liseré d'accent. Vérifié au navigateur sur six tours : les trois voix se distinguent d'un coup d'œil.
 
@@ -39,6 +39,8 @@ Tous relevés par l'auteur le 18 novembre, pendant la première séance jouée.
 - **l'heure et la date en jeu** : le fil n'a que `createdAt`, l'heure réelle. Le temps de jeu vit dans la scène, et le tour est journalisé AVANT que l'horloge avance (`journalTurn` puis `applyResolvedTurn`). Il faut le poser à l'écriture — jamais le rattraper après coup, le journal est en ajout seul.
 - **le nom du PNJ qui parle** : `npcReaction` ne porte qu'un `npcId`. Le nom se résout dans `turnFil.ts`, pour que la bulle le nomme et le lie à sa fiche.
 - La planche `docs/catalogue/Solo.dc.html` et le passage à 390 px.
+
+*Fait le 29 novembre (390 px et planche).* Le fil rendu à 390 px (358 px de contenu, `p-4` de la coquille) avec tous ses genres de ligne, en clair comme en sombre : rien ne déborde, sauf un mot sans espace (une adresse collée par la personne qui joue), qui poussait l'écran à 674 px. Le fil porte maintenant `wrap-anywhere`, hérité par chaque ligne ; `break-words` ne suffisait pas, il ne réduit pas la largeur minimale d'une bulle. L'onglet du nom de PNJ passe à la ligne (`flex-wrap`) quand le nom est long. Contraste mesuré dans les cinq modes : 5,35 au plus bas (le nom du PNJ en mode doux), au-dessus du seuil AA de 4,5. Planche `Solo.dc.html` : section « Fil » mise à jour, avec un exemplaire à 390 px. (Les points « posés à l'écriture » plus haut ont été faits par V3.2-27 : la ligne du tour porte l'heure, `turnFil.ts` résout `npcName`.)
 
 ---
 
