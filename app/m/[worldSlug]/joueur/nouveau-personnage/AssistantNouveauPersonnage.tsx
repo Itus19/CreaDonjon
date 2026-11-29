@@ -15,10 +15,13 @@ export default function AssistantNouveauPersonnage({
   worldSlug,
   worldId,
   pj,
+  solo,
 }: {
   worldSlug: string;
   worldId: string;
   pj: { entityId: string; name: string; version: number } | null;
+  /** V3.2-104 : en solo, la description du personnage est exigée. */
+  solo: boolean;
 }) {
   const t = useTranslations("choixPersonnage");
   const router = useRouter();
@@ -31,6 +34,7 @@ export default function AssistantNouveauPersonnage({
         worldId={worldId}
         onCreate={createAndClaimCharacterAction}
         onCancel={retourAuChoix}
+        descriptionObligatoire={solo}
       />
     );
   }

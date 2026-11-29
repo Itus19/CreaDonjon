@@ -11,6 +11,7 @@ import { insertBlock, listBlocksForEntity, updateBlockWithVersionCheck, type Blo
 import type { EntitySummary } from "@/src/server/repos/entities";
 import { canUserEditEntity } from "@/src/server/services/permissions";
 import { claimCampaignCharacter } from "@/src/server/repos/campaigns";
+import { descriptionEnBlocTexte, type ParagrapheDescription } from "@/src/core/entities/descriptionPersonnage";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -42,6 +43,8 @@ export async function createCharacterFromWizard(
      * (`app.can_edit_entity`). Absent : création par le MJ, rien à réclamer.
      */
     claimInCampaignId?: string;
+    /** V3.2-104 : l'étape « Description », qui devient le bloc Texte de la fiche. */
+    description?: readonly ParagrapheDescription[];
   }
 ): Promise<EntitySummary> {
   const entity = await createEntity(supabase, {
@@ -55,6 +58,21 @@ export async function createCharacterFromWizard(
   if (params.claimInCampaignId) {
     const claimed = await claimCampaignCharacter(supabase, { campaignId: params.claimInCampaignId, entityId: entity.id });
     if (!claimed) throw new Error("Réclamation de la fiche tout juste créée refusée (invariant : elle n'est liée à personne).");
+  }
+
+  // V3.2-104 : avant la fiche jouable, comme la description d'une page ; c'est là que la narration lit l'apparence.
+  const texte = params.description ? descriptionEnBlocTexte(params.description, () => crypto.randomUUID()) : null;
+  if (texte && texte.segments.length > 0) {
+    await insertBlock(supabase, {
+      entityId: entity.id,
+      blockType: "text",
+      display: defaultBlockDisplay("text", "Description"),
+      data: texte as unknown as Json,
+      displayOrder: 500,
+      visibilityLevel: "public",
+      visibilityScopeId: null,
+      createdBy: params.createdBy,
+    });
   }
 
   await insertBlock(supabase, {

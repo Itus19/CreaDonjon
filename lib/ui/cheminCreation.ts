@@ -22,7 +22,7 @@ import type { RemainingChoiceView } from "@/components/blocks/useResolvedRuleset
  * choix préfixée (`c:versatile.feat`).
  */
 
-export type CleEtape = "ident" | "espece" | "classe" | "carac" | "pv" | "histo" | "equip" | "sorts" | "apercu";
+export type CleEtape = "ident" | "descr" | "espece" | "classe" | "carac" | "pv" | "histo" | "equip" | "sorts" | "apercu";
 
 export interface OptionChoix {
   cle: string;
@@ -106,9 +106,13 @@ export interface EntreeChemin {
   sorts?: readonly SortCandidat[];
   /** V3.1-174 : les sous-classes à choisir (classes qui ont atteint le niveau de leur sous-classe). */
   sousClasses?: readonly SousClasseAChoisir[];
+  /** V3.2-104 : l'étape « Description » (création seulement, jamais la montée ni la réécriture d'une fiche). */
+  avecDescription?: boolean;
+  /** V3.2-104 : la description est exigée (solo) et encore vide : l'étape compte une chose à faire. */
+  descriptionAFaire?: boolean;
 }
 
-const ORDRE_ETAPES: readonly CleEtape[] = ["ident", "espece", "classe", "carac", "pv", "histo", "equip", "sorts", "apercu"];
+const ORDRE_ETAPES: readonly CleEtape[] = ["ident", "descr", "espece", "classe", "carac", "pv", "histo", "equip", "sorts", "apercu"];
 
 const ETAPE_DE_L_ORIGINE: Record<NonNullable<ChoiceSource["origin"]> | RemainingChoiceView["origin"], CleEtape> = {
   character: "ident",
@@ -241,9 +245,11 @@ export function construireChemin(entree: EntreeChemin): Chemin {
   regrouperDonsDHistorique(sous, racineDe, entree.ouverts);
   rangerSousClasses(sous, entree.sousClasses ?? []);
 
-  const etapes: Etape[] = ORDRE_ETAPES.filter((cle) => (cle !== "pv" || entree.avecPointsDeVie) && (cle !== "sorts" || entree.avecSorts)).map((cle) => {
+  const etapes: Etape[] = ORDRE_ETAPES.filter(
+    (cle) => (cle !== "pv" || entree.avecPointsDeVie) && (cle !== "sorts" || entree.avecSorts) && (cle !== "descr" || entree.avecDescription === true)
+  ).map((cle) => {
     const ici = sous.filter((s) => s.etape === cle);
-    return { cle, sous: ici, aFaire: ici.filter((s) => !s.fait).length };
+    return { cle, sous: ici, aFaire: ici.filter((s) => !s.fait).length + (cle === "descr" && entree.descriptionAFaire ? 1 : 0) };
   });
 
   const ordre = etapes.flatMap((e) => [e.cle, ...e.sous.map((s) => `c:${s.cle}`)]);

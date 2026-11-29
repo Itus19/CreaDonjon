@@ -19,7 +19,7 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 
 ---
 
-### ☐ V3.2-88 — En solo, le personnage créé est le personnage joué · `S` · sans modèle IA · Modèle conseillé : Sonnet
+### ☑ V3.2-88 — En solo, le personnage créé est le personnage joué · `S` · sans modèle IA · Modèle conseillé : Sonnet — **codé le 28 novembre**
 
 - Aujourd'hui, la création d'un monde solo envoie vers l'assistant de l'écran MJ, qui crée une fiche non réclamée (voir ci-dessus, point 3).
 - En solo, l'assistant s'ouvre dans l'espace joueur (`/joueur/nouveau-personnage`, qui réclame déjà par `claim_campaign_character`, V3.1-100) plutôt que dans l'écran MJ, et sa dernière étape mène au solo.
@@ -30,7 +30,7 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 
 **Sous-tâches Haiku** : libellés.
 
-### ☐ V3.2-104 — Le personnage se décrit à la création, et l'IA le lit · `S` · sans modèle IA · Modèle conseillé : Sonnet (le contexte de l'IA relu par Opus)
+### ☑ V3.2-104 — Le personnage se décrit à la création, et l'IA le lit · `S` · sans modèle IA · Modèle conseillé : Sonnet (le contexte de l'IA relu par Opus) — **codé le 28 novembre**
 
 - Retour de l'auteur (28 novembre) : la personne qui joue écrit elle-même la description de son personnage pendant la création, dans le bloc Texte de sa fiche. C'est là que l'IA trouve son apparence pour raconter.
 - Aujourd'hui, l'assistant n'a pas d'étape de description, et la narration ne reçoit du personnage joué que son nom et ses pronoms (`turnContext.ts`, « Le personnage joué, que la narration tutoie »).

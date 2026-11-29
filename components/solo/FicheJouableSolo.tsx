@@ -29,6 +29,9 @@ import FicheJouableSac from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
 import { jaugesBande } from "@/lib/ui/solo";
+import Link from "next/link";
+import { zTextBlockData } from "@/src/core/schemas/blocks/text";
+import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 
 /**
  * V3-D5 — La colonne droite de l'écran solo : la fiche jouable, au format
@@ -228,6 +231,8 @@ export default function FicheJouableSolo({
   const spellcasting = spellcastingBlock?.data as SpellcastingBlockData | undefined;
   const resources = resourcesBlock?.data as ResourcesBlockData | undefined;
   const infobox = infoboxBlock?.data as InfoboxBlockData | undefined;
+  // V3.2-104 : une fiche créée avant l'étape Description n'a pas d'apparence à raconter ; on le signale, sans bloquer.
+  const sansDescription = Array.isArray(blocks) && !blocks.some((b) => b.blockType === "text" && zTextBlockData.safeParse(b.data).data?.segments.some((seg) => segmentPlainText(seg) !== ""));
 
   const {
     sheet,
@@ -458,6 +463,12 @@ export default function FicheJouableSolo({
         proficiencyBonus={`${sheet.proficiencyBonus >= 0 ? "+" : ""}${sheet.proficiencyBonus}`}
         inspiration={inspiration}
       />
+
+      {sansDescription && (
+        <Link href={`/m/${worldSlug}/joueur/fiche`} className="w-fit rounded-full border border-edge px-2.5 py-1 text-xs text-ink-muted transition-colors hover:bg-panel-raised hover:text-ink">
+          Décris ton personnage : l&apos;IA ne connaît pas encore son apparence.
+        </Link>
+      )}
 
       {pending && (
         <div className="flex items-center gap-2 rounded-full border border-accent px-2.5 py-1 text-xs text-accent">

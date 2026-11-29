@@ -18,6 +18,9 @@ import AssistantNouveauPersonnage from "./AssistantNouveauPersonnage";
  * à son nom et à son portrait ; la réclamation se fait à la validation. Le
  * serveur revérifie que ce PJ est réclamable et sans fiche : sinon, retour
  * au carrousel (un lien recopié ne contourne rien).
+ *
+ * V3.2-88 : c'est aussi l'entrée du solo — « Jouer en solo » crée la partie
+ * puis mène ici, et la fiche créée mène droit à l'écran solo.
  */
 export default async function JoueurNouveauPersonnagePage({
   params,
@@ -35,16 +38,18 @@ export default async function JoueurNouveauPersonnagePage({
   if (!user) notFound();
   const t = await getTranslations("choixPersonnage");
 
+  const campaign = (await listCampaigns(supabase, world.id))[0] ?? null;
+
   if (!pj) {
+    // V3.2-88 / 104 : en solo, c'est ici qu'on arrive après « Jouer en solo » ; la description y est exigée.
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <h1 className="block-title text-base">{t("nouveauNom")}</h1>
-        <AssistantNouveauPersonnage worldSlug={worldSlug} worldId={world.id} pj={null} />
+        <AssistantNouveauPersonnage worldSlug={worldSlug} worldId={world.id} pj={null} solo={campaign?.mode === "solo"} />
       </div>
     );
   }
 
-  const campaign = (await listCampaigns(supabase, world.id))[0] ?? null;
   if (!campaign) redirect(`/m/${worldSlug}/joueur`);
   const { cartes } = await listCartesPersonnage(supabase, {
     campaignId: campaign.id,
@@ -79,6 +84,7 @@ export default async function JoueurNouveauPersonnagePage({
         worldSlug={worldSlug}
         worldId={world.id}
         pj={{ entityId: entity.id, name: entity.name, version: entity.version }}
+        solo={campaign.mode === "solo"}
       />
     </div>
   );
