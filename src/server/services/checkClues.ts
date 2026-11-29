@@ -59,7 +59,8 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
  * jamais s'il n'y avait rien.
  *
  * La cible : celle du jet (`entity:<id>`) ; sans cible, le seul PNJ de la
- * pièce s'il n'y en a qu'un. En combat (V3.2-86), une cible `participant:<id>`
+ * pièce s'il n'y en a qu'un, ou le lieu lui-même s'il n'y a personne
+ * (V3.2-109 : les indices d'une intrigue y sont posés). En combat (V3.2-86), une cible `participant:<id>`
  * se lit comme l'entité de ce participant, s'il en a une et si son combat est
  * celui de cette partie ; une créature anonyme ne révèle rien.
  *
@@ -90,6 +91,8 @@ export async function revealCluesFromCheck(
     const scene = await getSceneState(supabase, params.campaignId);
     const here = scene ? [...new Set(presentsIci(scene).map((p) => p.entityId))].filter((id) => id !== params.actorEntityId) : [];
     if (here.length === 1) entityId = here[0]!;
+    // V3.2-109 : personne d'autre dans la pièce, on fouille le lieu lui-même (les indices d'une intrigue y sont posés).
+    else if (here.length === 0 && scene?.locationId) entityId = scene.locationId;
   }
   if (!entityId || entityId === params.actorEntityId) return none;
 
