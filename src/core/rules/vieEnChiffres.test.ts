@@ -59,6 +59,69 @@ describe("vieEnChiffres (ADR 0124) — les chiffres d'une vie, lus dans le journ
   });
 
   it("un journal vide : des zéros et des absences, sans planter", () => {
-    expect(vieEnChiffres([])).toEqual({ armeFavorite: null, attaques: 0, touches: 0, critiques: 0, plusGrosCoup: null, degats: 0, competenceFavorite: null, tests: 0, testsReussis: 0, pireSerie: 0, meilleureSerie: 0, tours: 0, retours: 0 });
+    expect(vieEnChiffres([])).toEqual({ armeFavorite: null, attaques: 0, touches: 0, critiques: 0, plusGrosCoup: null, degats: 0, competenceFavorite: null, tests: 0, testsReussis: 0, pireSerie: 0, meilleureSerie: 0, tours: 0, retours: 0, sorts: 0, sortFavori: null, nuits: 0, repas: 0, quetes: { reussies: 0, echouees: 0, abandonnees: 0 } });
+  });
+
+  describe("V3.2-98 — les sorts lancés et les nuits passées", () => {
+    const sort = (id: string, seq: number, label: string, extra: Record<string, unknown> = {}) =>
+      ev(id, seq, "roll", "player", { spell: { key: label.toLowerCase(), label, level: 0, slot_level: 0, genre: "attack" }, ...extra });
+    const repos = (id: string, seq: number, entite = "pj", note = "Repos long") => ev(id, seq, "world_update", "player", { entity_id: entite, patch: {}, note });
+    const journalSorts = [
+      sort("s1", 1, "Trait de feu", { attack: { total: 14, critical: false }, verdict: "hit", damage: { total: 6 } }),
+      sort("s2", 2, "Soins"),
+      sort("s3", 3, "Trait de feu"),
+      repos("w1", 4),
+      repos("w2", 5, "pj", "Repos long — Second souffle rendu"),
+      repos("w3", 6, "pj", "Repos court"),
+      repos("w4", 7, "mabelle"),
+    ];
+
+    it("chaque sort lancé compte, et le préféré est le plus lancé", () => {
+      const v = vieEnChiffres(journalSorts, { pjId: "pj" });
+      expect(v.sorts).toBe(3);
+      expect(v.sortFavori).toEqual({ nom: "Trait de feu", fois: 2 });
+      // Une attaque de sort reste une attaque : elle compte aussi au combat.
+      expect(v.attaques).toBe(1);
+    });
+
+    it("une nuit est un repos long du personnage ; ni un repos court, ni celui d'un autre", () => {
+      expect(vieEnChiffres(journalSorts, { pjId: "pj" }).nuits).toBe(2);
+    });
+
+    it("ce qu'une annulation a défait ne compte pas", () => {
+      const annule = [...journalSorts, ev("u", 8, "system", "player", { undo_turn: { event_ids: ["s3", "w2"] } })];
+      const v = vieEnChiffres(annule, { pjId: "pj" });
+      expect(v.sorts).toBe(2);
+      expect(v.sortFavori).toEqual({ nom: "Trait de feu", fois: 1 });
+      expect(v.nuits).toBe(1);
+    });
+  });
+
+  describe("V3.2-98 — les repas pris", () => {
+    const repas = (id: string, seq: number, meal: Record<string, number>, entite = "pj") =>
+      ev(id, seq, "rule_application", "system", { source: "survival", entity_id: entite, meal, changes_text: [] });
+    const journalRepas = [
+      repas("m1", 1, { nourritureKg: 0.25, eauL: 0 }),
+      repas("m2", 2, { nourritureKg: 0, eauL: 1 }),
+      repas("m3", 3, { nourritureKg: 0.5, eauL: 2 }),
+      repas("m4", 4, { nourritureKg: 0.25, eauL: 0 }, "mabelle"),
+      // Le bilan d'une journée, sans repas : il ne compte pas.
+      ev("b1", 5, "rule_application", "system", { source: "survival", entity_id: "pj", changes_text: ["Fin du jour 2 : soif."] }),
+    ];
+
+    it("un repas compte quand il a nourri le personnage ; boire seul, ou le repas d'un autre, non", () => {
+      expect(vieEnChiffres(journalRepas, { pjId: "pj" }).repas).toBe(2);
+    });
+
+    it("un repas annulé ne compte pas", () => {
+      const annule = [...journalRepas, ev("u", 6, "system", "player", { undo_turn: { event_ids: ["m3"] } })];
+      expect(vieEnChiffres(annule, { pjId: "pj" }).repas).toBe(1);
+    });
+  });
+
+  it("V3.2-98 — les quêtes réussies et échouées, sans celles qu'une annulation a défaites", () => {
+    const quete = (id: string, seq: number, to: string) => ev(id, seq, "world_update", "system", { quest_change: { from: "active", to } });
+    const journalQuetes = [quete("q1", 1, "succeeded"), quete("q2", 2, "failed"), quete("q3", 3, "succeeded"), ev("u", 4, "system", "player", { undo_turn: { event_ids: ["q3"] } })];
+    expect(vieEnChiffres(journalQuetes).quetes).toEqual({ reussies: 1, echouees: 1, abandonnees: 0 });
   });
 });
