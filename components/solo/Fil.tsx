@@ -63,7 +63,7 @@ function RepliquePnj({ reaction }: { reaction: Replique }) {
   return (
     <figure className="m-0 flex max-w-[85%] flex-col self-start">
       {texte}
-      <figcaption className="-mt-px flex items-baseline gap-1.5 self-start rounded-b-md border border-t-0 border-edge bg-panel-raised px-2.5 pb-0.5 text-xs">
+      <figcaption className="-mt-px flex flex-wrap items-baseline gap-x-1.5 self-start rounded-b-md border border-t-0 border-edge bg-panel-raised px-2.5 pb-0.5 text-xs">
         <span className="font-semibold uppercase tracking-wide text-accent">{reaction.npcName}</span>
         {reaction.attitude && (
           <>
@@ -277,7 +277,10 @@ export default function Fil({
     );
   }
   return (
-    <div className="flex flex-col items-stretch gap-2">
+    // V3.2-1 : `wrap-anywhere` (hérité par tout le fil) coupe un mot sans espace, une adresse
+    // collée par exemple, au lieu de pousser l'écran de côté à 390 px. `break-words` ne suffit
+    // pas : il ne réduit pas la largeur minimale d'une bulle, qui déborderait quand même.
+    <div className="flex flex-col items-stretch gap-2 wrap-anywhere">
       {items.map((item) => {
         switch (item.kind) {
           case "narration":
