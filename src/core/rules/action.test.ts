@@ -125,6 +125,12 @@ describe("weaponDiceForRoll (le naturel des dégâts du solo)", () => {
 });
 
 describe("resolveDamageRoll", () => {
+  it("V3.2-117 : une variable de la formule (`{spell_mod}` d'un soin du SRD) se remplit avec la valeur donnée", () => {
+    const result = resolveDamageRoll({ formula: "1d8 + {spell_mod}", refs: { spell_mod: 3 }, critical: false }, sequenceRng([4]));
+    expect(result.total).toBe(8);
+    expect(resolveDamageRoll({ formula: "1d8 + {spell_mod}", refs: { spell_mod: 3 }, bonus: 2, critical: false }, sequenceRng([4])).total).toBe(10);
+  });
+
   it("les dés de l'arme seuls, pour Sauvagerie martiale : nombre, faces et somme, hors dés de bonus et modificateur", () => {
     const rng = sequenceRng([4, 2]); // 1d6 -> 5, puis le d4 de bonus -> 3
     const result = resolveDamageRoll({ formula: "1d6", abilityMod: 1, bonusDice: [{ count: 1, faces: 4, label: "Bénédiction", source: "test:benediction" }], critical: false }, rng);

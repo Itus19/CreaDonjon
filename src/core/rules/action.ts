@@ -119,6 +119,8 @@ export interface DamageRollInput {
   bonusDice?: readonly BonusDie[];
   /** ADR 0119 — chaque dé compte au moins cette valeur (Armes à deux mains : les 1 et 2 comptent 3). */
   dieMin?: number | null;
+  /** V3.2-117 : les variables de la formule (`{spell_mod}` d'un soin du SRD). */
+  refs?: Readonly<Record<string, number>>;
 }
 
 export interface DamageRollResult {
@@ -194,11 +196,11 @@ export function resolveDamageRoll(input: DamageRollInput, rng: Rng): DamageRollR
 
   const flatBonus = (input.abilityMod ?? 0) + (input.bonus ?? 0);
   if (flatBonus === 0) {
-    const r = evaluate(ast, {}, des, "roll");
+    const r = evaluate(ast, input.refs ?? {}, des, "roll");
     return { total: r.value, trace: r.trace, ast, expression: formatFormulaNode(ast), ...avecArme(r) };
   }
   const withBonus: FormulaNode = { op: "add", args: [ast, { op: "ref", name: "mod" }] };
-  const r = evaluate(withBonus, { mod: flatBonus }, des, "roll");
+  const r = evaluate(withBonus, { ...(input.refs ?? {}), mod: flatBonus }, des, "roll");
   return { total: r.value, trace: r.trace, ast: withBonus, expression: formatFormulaNode(withBonus), ...avecArme(r) };
 }
 

@@ -94,3 +94,38 @@ Retour de l'auteur (28 novembre) : seule l'XP d'une quête est automatique. L'or
 
 **Dépend de.** V3.2-94 et 95.
 
+
+### ☑ V3.2-117 — Les sorts de soin du SRD se jouent · `S` · sans modèle IA · Modèle conseillé : Sonnet
+
+Trouvé en faisant V3.2-96 (29 novembre) : `scripts/ingest-srd.ts` lit `damage_at_slot_level` et `damage_at_character_level`, mais pas `heal_at_slot_level`. Les sorts de soin du SRD (Soins, Mot de guérison, Soins de groupe…) n'ont donc pas de bloc `effects` : en solo, ils se lancent comme « effet laissé au récit », sans PV rendus.
+
+- L'import lit `heal_at_slot_level` et écrit la formule du soin au niveau de base dans `effects` (sans type de dégâts : `spellGenre` y reconnaît un soin), avec la montée par niveau d'emplacement comme pour les dégâts. Le modificateur de caractéristique d'incantation (`+ MOD` dans la donnée source) passe par le parser fermé, comme les autres formules.
+- Réimporter le SRD en ligne selon la méthode habituelle de l'import (voir `docs/QUOTAS.md` pour ce que ça coûte).
+
+**Critères d'acceptation**
+- [x] Test de l'import : Soins donne une formule de soin au niveau 1, plus forte à un emplacement de niveau 3.
+- [ ] En solo, « je lance Soins sur Mira » rend des PV, et soigne quelqu'un à 0 PV. *Après la réimportation du SRD en ligne.*
+
+*Fait le 29 novembre.* `srdHealing` (`srdMapping.ts`) lit `heal_at_slot_level` ; le « MOD » de la source devient la variable `{spell_mod}`, que `castSpell` remplit avec le modificateur de la caractéristique d'incantation (`resolveDamageRoll` reçoit ses variables). Points de vie temporaires (Simulacre de vie) et maximum augmenté (Aide) ne sont pas des soins : ils restent au récit. Le soin vaut aussi pour la fiche jouable de la table, qui lance par `castSpell`. Reste : réimporter le SRD en ligne.
+
+**Sous-tâches Haiku** : vérifications.
+
+### ☐ V3.2-118 — La durée d'un sort se décompte en combat · `S` · sans modèle IA · Modèle conseillé : Opus
+
+Trouvé en faisant V3.2-97 : un état imposé par un sort de concentration (Immobilisation de personne) ne tombe aujourd'hui qu'avec la concentration. La durée de la fiche (« Concentration, up to 1 minute ») n'est pas décomptée.
+
+- Lire la durée du sort (`spell_casting.duration`) en rounds (1 minute = 10 rounds, 10 minutes = 100) et la poser sur l'effet durable (`remainingRounds`) que `castSoloSpell` crée. La bascule de tour la décompte déjà (`expireFeatureEffects`).
+- Le jet de sauvegarde répété en fin de tour, quand la fiche le prévoit (Immobilisation de personne : Sagesse à la fin de chaque tour de la cible), passe par `repeatSave`, qui existe déjà (V3.1-195).
+
+**Critères d'acceptation**
+- [ ] Tests du noyau : la durée lue en rounds ; un effet d'une minute part après 10 rounds.
+- [ ] Un PNJ immobilisé qui réussit sa sauvegarde de fin de tour est libéré.
+
+### ☐ V3.2-119 — « Annuler ce tour » retire l'état posé sur un adversaire · `S` · sans modèle IA · Modèle conseillé : Opus
+
+Trouvé en faisant V3.2-97 : l'annulation retire les effets durables posés sur le personnage depuis le début du tour (`deleteFeatureEffectsCreatedSince`, filtré par `entity_id`), mais pas ceux posés sur une ligne de combat (`combat_participant_id`). Annuler un sort de concentration qui a immobilisé un gobelin laisse l'effet en base.
+
+- Étendre le retrait aux effets posés pendant le tour sur les lignes du combat de la partie, avec la même borne de temps. Seul le personnage solo administre son monde : l'écriture reste directe.
+
+**Critères d'acceptation**
+- [ ] Test d'intégration : lancer Immobilisation de personne en combat, annuler le tour, plus aucun effet ni état sur la ligne du gobelin.
