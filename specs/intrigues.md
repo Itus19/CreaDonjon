@@ -1,6 +1,6 @@
 # Spécification — Les intrigues et la destinée
 
-**Statut :** proposée le 28 novembre 2026 (V3.2-107, ADR 0127). Tickets : `docs/backlog-v3.2/13-intrigues.md` (V3.2-107 à 115).
+**Statut :** acceptée le 29 novembre 2026 (V3.2-107, ADR 0127). Tickets : `docs/backlog-v3.2/13-intrigues.md` (V3.2-107 à 115).
 **À lire avec :** `specs/vie-du-monde.md` (§6.1 réserve la place des intrigues, §7 les événements), `specs/generation-du-monde.md` §9 (la chronique), `specs/psyche-pnj.md` (pôles, aspirations), ADR 0104, 0115, 0117, 0118, 0122.
 
 ---
@@ -137,7 +137,7 @@ Deux réglages de partie, au lancement (V3.2-91) et en cours de route (V3.2-105)
 
 ## 9. Ce qui est stocké
 
-Décidé par l'ADR 0127 (proposée) : une intrigue née devient une **entité du wiki** réservée au MJ, avec un bloc `intrigue` (clé du gabarit, distribution, étape, dates). Rien n'est stocké pour une intrigue qui n'est pas née : le casting se recalcule. Les gabarits sont des données du code (`src/core/intrigues/gabarits.ts`), comme les archétypes de vie ; un monde pourra en ajouter plus tard, en données.
+Décidé par l'ADR 0127 : une intrigue née devient une **entité du wiki** réservée au MJ, avec un bloc `intrigue` (clé du gabarit, distribution, étape, dates). Rien n'est stocké pour une intrigue qui n'est pas née : le casting se recalcule. Les gabarits sont des données du code (`src/core/intrigues/gabarits.ts`), comme les archétypes de vie ; un monde pourra en ajouter plus tard, en données.
 
 ## 10. Ce qui existe déjà
 
