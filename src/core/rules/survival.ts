@@ -1,0 +1,185 @@
+import { z } from "zod";
+import type { PriceListGroup } from "../schemas/blocks/priceList";
+
+/**
+ * V3.2-106 — La faim et la soif, d'après le SRD 5.2.1 (vérifié) :
+ *
+ * - *Déshydratation* : 4 litres d'eau par jour (taille M) ; moins de la
+ *   moitié, 1 niveau d'Épuisement à la fin de la journée, qui ne se dissipe
+ *   pas tant que la créature n'a pas bu son quota d'un jour.
+ * - *Malnutrition* : 0,5 kg de nourriture par jour ; moins de la moitié,
+ *   sauvegarde de Constitution DD 10 ou 1 niveau d'Épuisement ; rien pendant
+ *   5 jours, 1 niveau d'office, puis 1 de plus chaque jour.
+ *
+ * Ce module ne stocke aucune jauge (règle 16) : il garde les faits (ce qui a
+ * été mangé et bu depuis minuit) et l'état propre de la règle (les jours à
+ * jeun d'affilée, la soif qui empêche le repos de retirer son épuisement),
+ * comme les jets contre la mort. Les mots de la fiche se recalculent à chaque
+ * lecture (`jaugesDeSurvie`). Le dé de la sauvegarde est lancé par
+ * l'appelant, côté serveur (règle 8) : le noyau ne reçoit que le total.
+ *
+ * Les portions (un repas, une boisson, l'outre) sont des choix de l'auteur,
+ * réglables ici : le SRD ne parle qu'en litres et en kilos par jour.
+ */
+
+export const EAU_QUOTA_L = 4;
+export const NOURRITURE_QUOTA_KG = 0.5;
+/** La sauvegarde de la malnutrition. */
+export const DD_MALNUTRITION = 10;
+/** Jours sans rien manger avant l'Épuisement d'office. */
+export const JOURS_DE_JEUNE = 5;
+
+/** Ce que vaut chaque geste. Un repas, la moitié d'une journée ; une ration, une journée ; l'outre (4 pintes du SRD), environ 2 litres. */
+export const PORTIONS = {
+  repas: 0.25,
+  ration: 0.5,
+  boisson: 1,
+  outre: 2,
+} as const;
+
+/** Au-delà, un saut de temps n'applique plus chaque journée : le personnage est mort bien avant (Épuisement 6). */
+const JOURS_MAX_PAR_BILAN = 30;
+/** Ce que la journée peut compter, pour qu'un texte répété n'empile pas des tonneaux. */
+const APPORT_MAX = 20;
+
+export interface SurvieEtat {
+  /** Le jour du monde que les compteurs `eauL` et `nourritureKg` décrivent. */
+  jour: number;
+  eauL: number;
+  nourritureKg: number;
+  /** Jours finis sans rien manger, d'affilée. */
+  joursSansManger: number;
+  /** Une journée sous la moitié de l'eau, pas encore compensée par un quota bu : le repos long ne retire pas l'Épuisement. */
+  soifEnCours: boolean;
+}
+
+export const zSurvieEtat = z.object({
+  jour: z.number().int().min(0),
+  eauL: z.number().min(0).max(APPORT_MAX),
+  nourritureKg: z.number().min(0).max(APPORT_MAX),
+  joursSansManger: z.number().int().min(0).max(10_000),
+  soifEnCours: z.boolean(),
+});
+
+export interface Apport {
+  eauL: number;
+  nourritureKg: number;
+}
+
+/** L'état d'une partie qui commence, ou d'un réglage qu'on allume : la journée en cours est réputée nourrie et abreuvée. */
+export function survieDuJour(jour: number): SurvieEtat {
+  return { jour, eauL: EAU_QUOTA_L, nourritureKg: NOURRITURE_QUOTA_KG, joursSansManger: 0, soifEnCours: false };
+}
+
+/** Ajoute un repas ou une boisson à la journée. Boire son quota d'un jour dissipe la soif en cours. */
+export function consommer(etat: SurvieEtat, apport: Partial<Apport>): SurvieEtat {
+  const eauL = Math.min(APPORT_MAX, etat.eauL + (apport.eauL ?? 0));
+  const nourritureKg = Math.min(APPORT_MAX, etat.nourritureKg + (apport.nourritureKg ?? 0));
+  return { ...etat, eauL, nourritureKg, soifEnCours: etat.soifEnCours && eauL < EAU_QUOTA_L };
+}
+
+/** Le repos long retire un niveau d'Épuisement, sauf tant que la soif n'est pas compensée (SRD, Déshydratation). */
+export function reposRetireEpuisement(etat: SurvieEtat): boolean {
+  return !etat.soifEnCours;
+}
+
+/**
+ * Applique les règles à chaque journée finie entre `etat.jour` et
+ * `jourCourant` (exclu). `jetCon` lance la sauvegarde de Constitution et rend
+ * son total ; il n'est appelé que quand la règle demande un jet.
+ */
+export function finirLesJournees(etat: SurvieEtat, jourCourant: number, jetCon: () => number): { etat: SurvieEtat; epuisement: number; faits: string[] } {
+  if (jourCourant <= etat.jour) return { etat, epuisement: 0, faits: [] };
+  let courant = etat;
+  let epuisement = 0;
+  const faits: string[] = [];
+  const debut = Math.max(etat.jour, jourCourant - JOURS_MAX_PAR_BILAN);
+  if (debut > etat.jour) courant = { ...courant, jour: debut };
+  for (let jour = debut; jour < jourCourant; jour++) {
+    let soifEnCours = courant.soifEnCours;
+    if (courant.eauL < EAU_QUOTA_L / 2) {
+      epuisement++;
+      soifEnCours = true;
+      faits.push(`Fin du jour ${jour} : moins de ${EAU_QUOTA_L / 2} litres d'eau bus, la soif coûte 1 niveau d'Épuisement.`);
+    }
+    const joursSansManger = courant.nourritureKg > 0 ? 0 : courant.joursSansManger + 1;
+    if (joursSansManger >= JOURS_DE_JEUNE) {
+      epuisement++;
+      faits.push(`Fin du jour ${jour} : ${joursSansManger} jours sans manger, 1 niveau d'Épuisement sans jet.`);
+    } else if (courant.nourritureKg < NOURRITURE_QUOTA_KG / 2) {
+      const total = jetCon();
+      const reussi = total >= DD_MALNUTRITION;
+      if (!reussi) epuisement++;
+      faits.push(
+        `Fin du jour ${jour} : trop peu mangé, sauvegarde de Constitution ${total} contre DD ${DD_MALNUTRITION}, ${reussi ? "réussie" : "ratée : 1 niveau d'Épuisement"}.`
+      );
+    }
+    courant = { jour: jour + 1, eauL: 0, nourritureKg: 0, joursSansManger, soifEnCours };
+  }
+  return { etat: courant, epuisement, faits };
+}
+
+/** Au repos long : une ration et l'outre, si le personnage en porte et seulement pour ce qui manque au quota du jour. */
+export function apportDuRepos(etat: SurvieEtat, porte: { ration: boolean; outre: boolean }): Apport {
+  return {
+    nourritureKg: porte.ration && etat.nourritureKg < NOURRITURE_QUOTA_KG ? PORTIONS.ration : 0,
+    eauL: porte.outre && etat.eauL < EAU_QUOTA_L ? PORTIONS.outre : 0,
+  };
+}
+
+/** Un objet du sac qui nourrit (une ration) ou abreuve (une outre, une gourde), d'après sa clé de règle ou son libellé. */
+export function sorteDeVivre(nom: string): "ration" | "outre" | null {
+  const n = nom.toLowerCase();
+  if (/ration/.test(n)) return "ration";
+  if (/waterskin|outre|gourde/.test(n)) return "outre";
+  return null;
+}
+
+// Un verbe conjugué au présent, à la personne de qui joue ; « bois » seulement s'il n'est pas un nom (« du bois », « le bois »).
+const MANGER = /\b(?:mange[sz]?|mangeons|mangez|dîne|dine|déjeune|dejeune|soupe|grignote|avale|dévore|devore|repas|petit[- ]d[ée]jeuner)\b/i;
+const RATION = /\bration/i;
+const BOIRE = /\b(?:je|tu|on|il|elle|iel)\s+(?:\w+\s+)?bois\b|\bbu(?:vons|vez)\b|\bboire\b|\bbuvant\b|\bme désaltère\b|\bétanche\b/i;
+
+/** Ce que le joueur dit manger ou boire dans son tour, ou `null` s'il n'en dit rien. */
+export function apportsDuTexte(texte: string): Apport | null {
+  const mange = MANGER.test(texte) || (RATION.test(texte) && /\b(?:mange|entame|ouvre|prends?)\b/i.test(texte));
+  const boit = BOIRE.test(texte);
+  if (!mange && !boit) return null;
+  return {
+    nourritureKg: mange ? (RATION.test(texte) ? PORTIONS.ration : PORTIONS.repas) : 0,
+    eauL: boit ? PORTIONS.boisson : 0,
+  };
+}
+
+/** Un achat à la carte d'un lieu (V3.2-9) : un plat nourrit, une boisson abreuve, une chambre ni l'un ni l'autre. */
+export function apportDeLAchat(rubrique: PriceListGroup | null): Apport | null {
+  if (rubrique === "starters" || rubrique === "mains" || rubrique === "desserts") return { nourritureKg: PORTIONS.repas, eauL: 0 };
+  if (rubrique === "drinks") return { nourritureKg: 0, eauL: PORTIONS.boisson };
+  return null;
+}
+
+export type JaugeFaim = "apaisee" | "presente" | "pressante";
+export type JaugeSoif = "etanchee" | "presente" | "pressante";
+
+/**
+ * Les deux jauges, en mots (« Faim : apaisée, présente, pressante »). Le
+ * matin, une journée commencée à vide n'inquiète pas encore ; l'après-midi,
+ * moins de la moitié du quota se fait sentir ; une veille à jeun ou une soif
+ * non compensée pressent. Recalculées, jamais stockées (règle 16).
+ */
+export function jaugesDeSurvie(etat: SurvieEtat, heure: number): { faim: JaugeFaim; soif: JaugeSoif } {
+  const apresMidi = heure >= 12;
+  const faim: JaugeFaim =
+    etat.nourritureKg >= NOURRITURE_QUOTA_KG / 2 ? "apaisee" : etat.joursSansManger > 0 ? "pressante" : apresMidi ? "presente" : "apaisee";
+  const soif: JaugeSoif = etat.eauL >= EAU_QUOTA_L / 2 ? "etanchee" : etat.soifEnCours ? "pressante" : apresMidi ? "presente" : "etanchee";
+  return { faim, soif };
+}
+
+/** Les mots des jauges, accordés à la faim et à la soif (jamais à la personne) : la fiche et la narration disent les mêmes. */
+export const MOTS_FAIM: Record<JaugeFaim, string> = { apaisee: "apaisée", presente: "présente", pressante: "pressante" };
+export const MOTS_SOIF: Record<JaugeSoif, string> = { etanchee: "étanchée", presente: "présente", pressante: "pressante" };
+
+/** Les deux jauges en une phrase, pour la fiche et pour la narration : « faim présente, soif étanchée ». */
+export function phraseSurvie(jauges: { faim: JaugeFaim; soif: JaugeSoif }): string {
+  return `faim ${MOTS_FAIM[jauges.faim]}, soif ${MOTS_SOIF[jauges.soif]}`;
+}

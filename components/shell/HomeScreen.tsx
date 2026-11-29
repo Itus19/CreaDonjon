@@ -370,8 +370,8 @@ export default function HomeScreen({
   canUseSoloMode: boolean;
   /** Chemin « Mener une partie » du panneau « Nouveau monde » : création en mode campagne et import. */
   menerPartie: React.ReactNode;
-  /** Chemin « Jouer en solo » ; `null` quand le compte ne peut pas créer de solo. */
-  jouerSolo: React.ReactNode | null;
+  /** Chemin « Jouer en solo » (V3.2-91 : il mène à l'écran « Nouvelle partie ») ; faux quand le compte ne peut pas créer de solo. */
+  jouerSolo: boolean;
 }) {
   const t = useTranslations("accueil");
   const estTelephone = useMatchMedia(WINDOWS_MOBILE_QUERY);

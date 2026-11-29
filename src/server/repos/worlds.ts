@@ -29,6 +29,17 @@ export async function listWorldsForCurrentUser(supabase: TypedClient): Promise<W
 }
 
 /**
+ * V3.2-91 — les mondes que cette personne possède, ceux qu'une nouvelle
+ * partie solo peut copier : copier le monde d'un autre ferait passer ses
+ * secrets de MJ dans un monde à soi. Une lecture, triée par nom.
+ */
+export async function listOwnedWorlds(supabase: TypedClient, ownerId: string): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await supabase.from("worlds").select("id, name").eq("owner_id", ownerId).order("name");
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/**
  * Recherche par id, pas par slug : `worlds.slug` n'est unique que par
  * proprietaire (`unique(owner_id, slug)`), deux mondes de deux
  * utilisateurs differents peuvent partager le meme slug — l'utiliser

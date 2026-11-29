@@ -145,8 +145,8 @@ describe("tradeOffersFromPriceList — la carte en catalogue", () => {
       ["chambre"]
     );
     expect(offers).toEqual([
-      { id: "lodging-1", label: "Une nuit à l'auberge", terms: ["Une nuit à l'auberge", "chambre"], priceCp: 50, ruleKey: null },
-      { id: "drinks-1", label: "Bière", terms: ["Bière"], priceCp: 4, ruleKey: "ale" },
+      { id: "lodging-1", label: "Une nuit à l'auberge", terms: ["Une nuit à l'auberge", "chambre"], priceCp: 50, ruleKey: null, group: "lodging" },
+      { id: "drinks-1", label: "Bière", terms: ["Bière"], priceCp: 4, ruleKey: "ale", group: "drinks" },
     ]);
   });
 });

@@ -1,0 +1,159 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import Interrupteur from "@/components/rules/Interrupteur";
+import { RECIT_PERSONNES, REGISTRE_MAX, STYLE_INTIME_MAX, type RecitPersonne } from "@/src/core/campaigns/recit";
+import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
+
+/** Ce que l'écran règle : tout ce qui se change aussi en cours de partie (V3.2-105). */
+export type ValeursReglagesPartie = Pick<CampaignTableSettings, "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst">;
+
+/**
+ * V3.2-91 / V3.2-105 — Les réglages d'une partie solo, un seul composant pour
+ * deux écrans : « Nouvelle partie » (avant que la partie existe, l'état reste
+ * local) et le volet « Réglages » de l'écran solo (chaque geste s'enregistre).
+ * Règle de l'auteur : tout réglage choisi au départ se change en cours de
+ * partie. Ce qui ne se change plus (graine, monde de départ) arrive par
+ * `lectureSeule`, affiché sans commande.
+ *
+ * Le composant est contrôlé : il rend `valeurs` et appelle `onChange` avec un
+ * réglage partiel, au geste pour les interrupteurs, en quittant le champ pour
+ * les deux textes (pas une écriture par frappe dans le volet).
+ */
+export default function ReglagesPartie({
+  valeurs,
+  onChange,
+  occupe = false,
+  lectureSeule,
+  avant,
+}: {
+  valeurs: ValeursReglagesPartie;
+  onChange: (patch: CampaignTableSettingsPatch) => void;
+  occupe?: boolean;
+  /** Le volet : graine et monde de départ, lus sans se changer. */
+  lectureSeule?: ReactNode;
+  /** « Nouvelle partie » : la section Le monde, propre à l'écran de départ. */
+  avant?: ReactNode;
+}) {
+  const t = useTranslations("partie");
+  const { recit } = valeurs;
+  const [registre, setRegistre] = useState(recit.registre);
+  const [styleIntime, setStyleIntime] = useState(recit.style_intime);
+  const libelles: Record<RecitPersonne, string> = { tu: t("recit.tu"), vous: t("recit.vous"), il: t("recit.il") };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {avant}
+      {lectureSeule && <Section titre={t("monde.titre")}>{lectureSeule}</Section>}
+
+      <Section titre={t("matures.titre")} aide={t("matures.aide")}>
+        <Interrupteur
+          actif={recit.scenes_intimes}
+          disabled={occupe}
+          onChange={() => onChange({ recit: { scenes_intimes: !recit.scenes_intimes } })}
+          titre={t("matures.intimes")}
+          aide={t("matures.intimesAide")}
+        />
+        {recit.scenes_intimes && (
+          <label className="flex flex-col gap-1 pl-1">
+            <span className="text-xs text-ink-muted">{t("matures.styleIntime")}</span>
+            <textarea
+              value={styleIntime}
+              maxLength={STYLE_INTIME_MAX}
+              rows={3}
+              onChange={(e) => setStyleIntime(e.target.value)}
+              onBlur={() => styleIntime !== recit.style_intime && onChange({ recit: { style_intime: styleIntime } })}
+              className="rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none"
+            />
+          </label>
+        )}
+        <Interrupteur
+          actif={recit.violence_crue}
+          disabled={occupe}
+          onChange={() => onChange({ recit: { violence_crue: !recit.violence_crue } })}
+          titre={t("matures.violence")}
+          aide={t("matures.violenceAide")}
+        />
+        <Interrupteur
+          actif={recit.themes_durs}
+          disabled={occupe}
+          onChange={() => onChange({ recit: { themes_durs: !recit.themes_durs } })}
+          titre={t("matures.durs")}
+          aide={t("matures.dursAide")}
+        />
+      </Section>
+
+      <Section titre={t("recit.titre")}>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("recit.personne")}>
+          {RECIT_PERSONNES.map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={recit.personne === p}
+              disabled={occupe}
+              onClick={() => p !== recit.personne && onChange({ recit: { personne: p } })}
+              className={`rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${recit.personne === p ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+            >
+              {libelles[p]}
+            </button>
+          ))}
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-ink-muted">{t("recit.registre")}</span>
+          <textarea
+            value={registre}
+            maxLength={REGISTRE_MAX}
+            rows={4}
+            onChange={(e) => setRegistre(e.target.value)}
+            onBlur={() => registre !== recit.registre && onChange({ recit: { registre } })}
+            className="rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none"
+          />
+        </label>
+        <Interrupteur
+          actif={valeurs.solo_show_outcome}
+          disabled={occupe}
+          onChange={() => onChange({ solo_show_outcome: !valeurs.solo_show_outcome })}
+          titre={t("recit.issue")}
+          aide={t("recit.issueAide")}
+        />
+      </Section>
+
+      <Section titre={t("jeu.titre")}>
+        <Interrupteur
+          actif={valeurs.solo_permadeath}
+          disabled={occupe}
+          onChange={() => onChange({ solo_permadeath: !valeurs.solo_permadeath })}
+          titre={t("jeu.mort")}
+          aide={valeurs.solo_permadeath ? t("jeu.mortDefinitive") : t("jeu.mortRevenir")}
+        />
+        <Interrupteur
+          actif={valeurs.solo_hunger_thirst}
+          disabled={occupe}
+          onChange={() => onChange({ solo_hunger_thirst: !valeurs.solo_hunger_thirst })}
+          titre={t("jeu.faim")}
+          aide={t("jeu.faimAide")}
+        />
+      </Section>
+    </div>
+  );
+}
+
+/** Une section repliable, ouverte d'office : on lance en un clic, on regarde si l'on veut. */
+export function Section({ titre, aide, children, ouverte = true }: { titre: string; aide?: string; children: ReactNode; ouverte?: boolean }) {
+  return (
+    <details open={ouverte} className="group rounded-lg border border-edge bg-panel">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-ink">
+        {titre}
+        <span aria-hidden="true" className="text-xs text-ink-muted transition-transform group-open:rotate-90 motion-reduce:transition-none">
+          ▸
+        </span>
+      </summary>
+      <div className="flex flex-col gap-3 border-t border-edge px-4 py-3">
+        {aide && <p className="text-xs text-ink-muted">{aide}</p>}
+        {children}
+      </div>
+    </details>
+  );
+}

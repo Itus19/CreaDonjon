@@ -1,5 +1,7 @@
 "use client";
 
+import VoletReglages, { type LectureReglages } from "@/components/solo/reglages/VoletReglages";
+import type { ValeursReglagesPartie } from "@/components/solo/reglages/ReglagesPartie";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -207,6 +209,7 @@ export default function ColonneMonde({
   quests,
   present,
   sketches,
+  reglages,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -214,6 +217,8 @@ export default function ColonneMonde({
   quests: QuestColumnEntry[];
   present: SceneView["present"];
   sketches: SceneView["sketches"];
+  /** V3.2-105 : les réglages de la partie, déjà lus par la page (aucune requête de plus). */
+  reglages?: { valeurs: ValeursReglagesPartie; lecture: LectureReglages };
 }) {
   // V3.2-12 : l'onglet vit dans le contexte de la coquille, pour que la bande du Monde replié puisse rouvrir le volet sur un onglet.
   const { ongletMonde: onglet, choisirOngletMonde: setOnglet, voletDeJeu } = useSoloContexte();
@@ -227,6 +232,7 @@ export default function ColonneMonde({
       {onglet === "changements" && <OngletChangements campaignId={campaignId} />}
       {/* V3.2-58 : le cahier, seulement dans le volet de jeu (le rail y mène). */}
       {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} />}
+      {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} initial={reglages.valeurs} lecture={reglages.lecture} />}
     </>
   );
 

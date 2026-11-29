@@ -98,11 +98,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
                 <ImportWorldForm canUseSoloMode={canUseSoloMode} />
               </>
             }
-            jouerSolo={
-              canUseSoloMode ? (
-                <CreateWorldForm rulesets={rulesetsCreation} canUseSoloMode={canUseSoloMode} modeInitial="solo" />
-              ) : null
-            }
+            jouerSolo={canUseSoloMode}
           />
         }
       />

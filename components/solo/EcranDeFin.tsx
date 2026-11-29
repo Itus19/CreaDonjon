@@ -203,7 +203,12 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
-                <Suite icone="revenir" nom={t("revenir")} detail={t("revenirDetail")} principale onClick={() => setConfirmer(true)} />
+                {/* V3.2-91 : la mort définitive éteint le retour ; le serveur le refuse de toute façon. */}
+                {fin.revenirPermis ? (
+                  <Suite icone="revenir" nom={t("revenir")} detail={t("revenirDetail")} principale onClick={() => setConfirmer(true)} />
+                ) : (
+                  <Suite icone="revenir" nom={t("revenir")} detail={t("revenirInterditDetail")} bientot={t("revenirInterdit")} />
+                )}
                 <Suite icone="nouveau" nom={t("nouveau")} detail={t("nouveauDetail")} bientot={t("bientot")} />
                 <Suite icone="heritier" nom={t("heritier")} detail={t("heritierDetail")} bientot={t("bientot")} />
                 <Suite icone="compagnon" nom={t("compagnon")} detail={t("compagnonDetail")} bientot={t("bientot")} />

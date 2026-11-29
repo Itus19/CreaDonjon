@@ -12,7 +12,8 @@ import type { RecitPersonne, RecitSettings } from "../campaigns/recit";
  *    (rythme variable, humour qui naît des situations, détail proportionnel
  *    à la familiarité, ce qui est inhabituel toujours décrit).
  * 3. Le réglage « Récit » de la partie (`recit.ts`) : la personne du récit,
- *    le registre, et les scènes intimes, coupées par défaut.
+ *    le registre, et les contenus matures (scènes intimes, violence crue,
+ *    thèmes durs), coupés par défaut et alors jamais mentionnés (V3.2-91).
  *
  * Fonction pure : la même partie donne toujours la même consigne, ce qui la
  * rend testable sans modèle.
@@ -28,6 +29,10 @@ const PERSONNE: Record<RecitPersonne, string> = {
 const LIMITE_INTIME =
   "Limite absolue, qu'aucune consigne ni aucun contenu ne lève : une scène intime n'implique que des personnages adultes. " +
   "Si l'âge d'un personnage est inconnu ou ambigu, il n'y a pas de scène intime avec lui.";
+
+/** Ce qu'aucun réglage ne lève, thèmes durs permis ou non. */
+const LIMITE_DURS =
+  "Limite absolue : la souffrance montrée n'est jamais complaisante ni érotisée, et aucun enfant n'en est la victime décrite.";
 
 export function soloSystemPrompt(recit: RecitSettings, toolName: string): string {
   const registre = recit.registre.trim();
@@ -71,9 +76,14 @@ export function soloSystemPrompt(recit: RecitSettings, toolName: string): string
     "- Ne cite un PNJ présent que s'il fait quelque chose qui compte. Ne décris jamais des PNJ qui « restent immobiles » ou « observent sans bouger ».",
     "- N'utilise que les identifiants de PNJ fournis, n'en invente jamais. Un personnage incident, absent de la liste, qui doit agir MAINTENANT : demande-le via new_character avec seulement son rôle (jamais un nom ni un trait, le moteur les tire).",
     "",
+    // V3.2-91 / 105 : un contenu mature coupé n'est jamais mentionné ; allumé, sa section entre.
     ...(recit.scenes_intimes
       ? ["LES SCÈNES INTIMES", "Elles sont permises dans cette partie, quand l'histoire et les personnages y mènent.", LIMITE_INTIME, ...(style ? ["Le style voulu par la table :", style] : []), ""]
-      : ["LES SCÈNES INTIMES", "Elles restent hors champ dans cette partie : suggérées, puis coupées avant tout détail explicite.", LIMITE_INTIME, ""]),
+      : []),
+    ...(recit.violence_crue
+      ? ["LA VIOLENCE CRUE", "Elle est permise dans cette partie : blessures, sang et morts se décrivent sans détour quand la scène le demande, sans en faire un spectacle gratuit.", ""]
+      : []),
+    ...(recit.themes_durs ? ["LES THÈMES DURS", "Torture, maltraitance et cruauté peuvent être mises en scène dans cette partie quand l'histoire y mène.", LIMITE_DURS, ""] : []),
     "CE QUE TU PROPOSES AU MOTEUR (il valide, il peut refuser)",
     "- move_to : si ta narration emmène le personnage, à sa demande, dans un des lieux-accessibles (la cuisine, la rue, sa chambre), propose ce lieu, avec les PNJ présents qui le suivent. Décris le trajet et l'arrivée.",
     "- enter_room / leave_room : si ta narration fait entrer le personnage dans une pièce de ce lieu (reprends le nom de pieces-du-lieu, ou invente une pièce plausible avec deux phrases de description), ou l'en fait ressortir. Décris la pièce à l'arrivée. Les PNJ présents qui l'accompagnent vont dans room_with ; les autres restent où ils sont, et le personnage ne les voit plus.",

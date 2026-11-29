@@ -70,7 +70,7 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - [x] Tests du noyau : deux graines différentes donnent deux occupants différents pour la même auberge ; la même graine donne le même occupant.
 - [x] Une partie existante sans graine garde exactement ses PNJ (graine absente lue comme `0`).
 
-### ☐ V3.2-91 — L'écran « Nouvelle partie » · `M` · sans modèle IA · Modèle conseillé : Sonnet (après le plan d'Opus)
+### ☐ V3.2-91 — L'écran « Nouvelle partie » · `M` · sans modèle IA · Modèle conseillé : Sonnet (après le plan d'Opus) — **codé le 28 novembre**, reste la vérification avec la carte Anteau
 
 - Remplace le formulaire « nom et règles » du chemin « Jouer en solo ». Un seul écran, en sections repliables, avec des valeurs par défaut qui permettent de lancer en un clic.
 - **Le monde** : nom de la partie ; monde de départ (vierge, un de mes mondes, importer une carte, V3.2-92) ; graine (V3.2-90), tirée d'office, avec un bouton pour la retirer et un champ pour la saisir ; système de règles.
@@ -81,9 +81,9 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - Tous ces réglages restent modifiables ensuite, en cours de partie, depuis l'écran solo (V3.2-105), sauf la graine et le monde de départ. Les deux écrans partagent le même composant de réglages.
 
 **Critères d'acceptation**
-- [ ] Lancer une partie avec les valeurs par défaut en un clic.
-- [ ] Les contenus matures sont coupés par défaut et la consigne de narration ne les mentionne pas tant qu'ils le sont (test de la consigne).
-- [ ] Planche du catalogue pour l'écran.
+- [x] Lancer une partie avec les valeurs par défaut en un clic.
+- [x] Les contenus matures sont coupés par défaut et la consigne de narration ne les mentionne pas tant qu'ils le sont (test de la consigne).
+- [x] Planche du catalogue pour l'écran.
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.
 
@@ -97,20 +97,22 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - [x] Avec la carte Anteau (fichiers du projet, `azgaar/`), une partie démarre dans l'une de ses villes. *Vérifié le 29 novembre sur la vraie base : import solo d'Anteau, scène ouverte dans une de ses villes, puis monde supprimé.*
 - [x] Une deuxième partie importée depuis une autre carte ne voit rien de la première.
 
-### ☐ V3.2-93 — Le parcours de première partie et la scène d'ouverture · `M` · **avec modèle IA** (la narration d'ouverture) · Modèle conseillé : Opus
+### ☐ V3.2-93 — Le parcours de première partie et la scène d'ouverture · `M` · **avec modèle IA** (la narration d'ouverture) · Modèle conseillé : Opus — **codé le 28 novembre**, reste l'essai en jouant
 
 - Le parcours, du bouton « Jouer en solo » au premier tour : nouvelle partie (V3.2-91), création du personnage (V3.2-88), questionnaire de psyché proposé et passable (V3.2-36, dès qu'il existe), puis la **scène d'ouverture**.
 - La scène d'ouverture : le lieu de départ (choisi ou tiré dans le monde), la date et l'heure, une accroche tirée d'une table à graine (arrivée en ville, réveil à l'auberge, embauche…), et une première narration de l'IA d'après ces faits. Le moteur fournit le lieu, l'heure et les présents ; l'IA ne les invente pas (règle 8).
 - Une partie interrompue en cours de parcours reprend là où elle s'était arrêtée (personnage pas encore créé : on revient à la création).
 
 **Critères d'acceptation**
-- [ ] Premier lancement complet sans passer par l'écran MJ ni l'onglet Personnage.
-- [ ] Le premier tour du journal porte le lieu, l'heure et l'accroche ; la narration d'ouverture les cite.
+- [x] Premier lancement complet sans passer par l'écran MJ ni l'onglet Personnage.
+- [x] Le premier tour du journal porte le lieu, l'heure et l'accroche ; la narration d'ouverture les cite.
 - [ ] Vérifié avec un faux fournisseur d'IA, puis en jouant.
+
+**Livré** : la table de dix accroches et le choix du moteur dans `src/core/rules/ouverture.ts` (8 tests), l'ouverture dans `src/server/services/ouverture.ts` (4 tests, base et narration simulées), l'écran `joueur/ouverture`. Le parcours : « Jouer en solo » → Nouvelle partie → création du personnage → ouverture → premier tour ; la page solo et l'ouverture renvoient chacune à l'étape manquante. L'ouverture est un événement du moteur (`rule_application`, source `opening`), pas un tour : « Annuler ce tour » ne la défait pas. La date reste le « aujourd'hui » du calendrier du monde (jour 1) ; seule l'heure se choisit. Un monde vierge reçoit un lieu, « Le Carrefour », à renommer dans le wiki. Le questionnaire de psyché (V3.2-36) s'insérera avant l'ouverture quand il existera.
 
 **Hors périmètre.** Une partie à plusieurs personnages joués.
 
-### ☐ V3.2-105 — Les réglages de la partie, depuis l'écran solo · `S` · sans modèle IA · Modèle conseillé : Sonnet
+### ☑ V3.2-105 — Les réglages de la partie, depuis l'écran solo · `S` · sans modèle IA · Modèle conseillé : Sonnet — **codé le 28 novembre**
 
 - Retour de l'auteur (28 novembre) : chaque réglage choisi au début d'une partie doit pouvoir s'allumer ou s'éteindre à tout moment de la partie.
 - **Aujourd'hui (vérifié)** : les réglages du récit (tu ou vous, registre, scènes intimes et leur style) ne vivent que dans l'écran MJ, « Gestion de campagne », panneau Récit (`RecitPanel`). L'écran solo n'a que la pastille « DD et réussites » (`solo_show_outcome`, `SoloScreen.tsx`). En solo, il faut donc quitter la partie pour passer par l'écran MJ.
@@ -119,12 +121,12 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - La pastille « DD et réussites » reste dans le fil, en raccourci.
 
 **Critères d'acceptation**
-- [ ] Couper les scènes intimes en cours de partie : la consigne du tour suivant ne les mentionne plus (test de la consigne).
-- [ ] Planche du catalogue mise à jour.
+- [x] Couper les scènes intimes en cours de partie : la consigne du tour suivant ne les mentionne plus (test de la consigne).
+- [x] Planche du catalogue mise à jour.
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.
 
-### ☐ V3.2-106 — La faim et la soif · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-106 — La faim et la soif · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Retour de l'auteur (28 novembre) : une jauge de faim et une de soif qui se vident avec le temps et l'effort, avec un réglage pour les activer, au début de la partie (V3.2-91) comme en cours de route (V3.2-105). Coupées par défaut.
 - **Ce que disent les règles (SRD 5.2.1, vérifié)** : *Déshydratation* : 4 litres d'eau par jour pour une créature de taille M ; moins de la moitié, 1 niveau d'Épuisement à la fin de la journée, qui ne se dissipe pas tant que la créature n'a pas bu son quota d'un jour. *Malnutrition* : 0,5 kg de nourriture par jour ; moins de la moitié, jet de sauvegarde de Constitution DD 10 ou 1 niveau d'Épuisement ; rien pendant 5 jours, 1 niveau d'Épuisement automatique, puis 1 de plus chaque jour. *Chaleur extrême* (38 °C ou plus) sans eau : sauvegarde de Constitution chaque heure, DD 5 puis +1 par heure. *Épuisement* : −2 par niveau à tout test d20, −1,50 m de vitesse par niveau, mort au niveau 6, un repos long en retire 1. Le SRD 2024 n'a pas de règle d'épuisement pour qui ne dort pas : le manque de sommeil reste hors périmètre.
@@ -133,8 +135,10 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 - **L'écran** : deux petites jauges sur la fiche jouable, en mots plutôt qu'en chiffres (« rassasié », « a faim », « affamé » ; « désaltéré », « a soif », « assoiffé »), et la narration reçoit l'état pour le raconter.
 
 **Critères d'acceptation**
-- [ ] Tests du noyau : une journée à moins de 2 litres donne 1 niveau d'Épuisement ; cinq jours sans manger en donnent un sans jet ; boire son quota permet au repos long suivant de retirer l'épuisement de la soif.
-- [ ] Réglage coupé : rien n'est compté ni affiché, et la narration n'en parle pas.
-- [ ] Planche du catalogue pour les jauges.
+- [x] Tests du noyau : une journée à moins de 2 litres donne 1 niveau d'Épuisement ; cinq jours sans manger en donnent un sans jet ; boire son quota permet au repos long suivant de retirer l'épuisement de la soif.
+- [x] Réglage coupé : rien n'est compté ni affiché, et la narration n'en parle pas.
+- [x] Planche du catalogue pour les jauges.
+
+**Livré** : les règles dans `src/core/rules/survival.ts` (20 tests), le branchement dans `src/server/services/survival.ts` et `turnLoop.ts`. Ce que le personnage a mangé et bu depuis minuit vit dans la scène (`scene.survival`, par entité), avec les jours à jeun et la soif non compensée : « Annuler ce tour » les restaure avec l'heure. Les mots des jauges se recalculent à chaque lecture. Un repas vaut 0,25 kg, une ration 0,5 kg, une boisson 1 L, l'outre 2 L (ses 4 pintes) : réglables dans `PORTIONS`. Les mots s'accordent à la faim et à la soif (« apaisée, présente, pressante ; étanchée… ») plutôt qu'à la personne, par écriture épicène. Le repas s'écrit au journal même survie coupée (pour V3.2-98), sans rien compter. Reste hors de ce ticket : la chaleur extrême de la météo.
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.

@@ -12,6 +12,8 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       reserve: [],
       solo_show_outcome: false,
       recit: DEFAULT_RECIT,
+      solo_permadeath: false,
+      solo_hunger_thirst: false,
       world_seed: 0,
       source_world_id: null,
     });
@@ -159,6 +161,21 @@ describe("le DD et l'issue des jets dans le solo (V3.2-20)", () => {
     expect(montre.solo_show_outcome).toBe(true);
     expect(montre.play_style).toBe("remote");
     expect(mergeTableSettings(montre, { inspiration_max: 2 }).solo_show_outcome).toBe(true);
+  });
+});
+
+describe("la mort et la survie du solo (V3.2-91, 105, 106)", () => {
+  it("par défaut : revenir avant le coup fatal est permis, faim et soif coupées ; une valeur illisible ne change rien", () => {
+    const s = parseTableSettings({ solo_permadeath: "oui", solo_hunger_thirst: 1 });
+    expect(s.solo_permadeath).toBe(false);
+    expect(s.solo_hunger_thirst).toBe(false);
+  });
+  it("se règlent par le schéma d'écriture, en cours de partie comme au départ", () => {
+    expect(zCampaignTableSettings.safeParse({ solo_permadeath: true, solo_hunger_thirst: true }).success).toBe(true);
+    const s = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { solo_permadeath: true, solo_hunger_thirst: true });
+    expect(s.solo_permadeath).toBe(true);
+    expect(s.solo_hunger_thirst).toBe(true);
+    expect(mergeTableSettings(s, { inspiration_max: 2 }).solo_hunger_thirst).toBe(true);
   });
 });
 
