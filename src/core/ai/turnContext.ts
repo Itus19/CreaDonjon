@@ -64,6 +64,8 @@ export interface TurnContextQuest {
   title: string;
   /** Les objectifs NON cochés seulement — ce qui reste à faire, pas l'historique. */
   openObjectives: string[];
+  /** V3.2-95 — les mêmes avec leur repère court (« E1 ») pour `quest_step` ; absent : la ligne garde sa forme d'avant. */
+  steps?: { token: string; text: string }[];
 }
 
 /** V3.2-94 — une quête écrite dans le wiki, pas commencée, dont le donneur est présent : il peut la confier. */
@@ -252,6 +254,10 @@ export const QUEST_INSTRUCTION =
 export const PLAYER_STATE_INSTRUCTION =
   "Consigne : la narration respecte l'état du personnage joué. Blessé, il souffre et peine ; un état (empoisonné, à terre, épuisé…) se voit dans ses gestes. Ne change jamais ses PV ni ses états : seul le moteur le fait, dans les faits établis.";
 
+/** V3.2-95 — une étape cochée par le récit passe d'abord par le moteur. */
+export const QUEST_STEP_INSTRUCTION =
+  "Consigne sur les étapes : quand ta narration montre le personnage accomplir une étape de quetes-en-cours, donne son repère dans quest_step (une par tour). Le moteur vérifie (l'objet dans le sac, le PNJ mort, le lieu atteint) et peut refuser : ne raconte pas que la quête est terminée ni qu'une récompense est remise, le moteur le dira au tour suivant.";
+
 export function npcLine(npc: TurnContextNpc): string {
   const attitude = npc.attitudeLabel ?? "attitude inconnue";
   const note = npc.note ? `, ${npc.note}` : "";
@@ -262,6 +268,7 @@ export function npcLine(npc: TurnContextNpc): string {
 }
 
 export function questLine(quest: TurnContextQuest): string {
+  if (quest.steps && quest.steps.length > 0) return `- ${quest.title} : ${quest.steps.map((e) => `[${e.token}] ${e.text}`).join(" ; ")}`;
   if (quest.openObjectives.length === 0) return `- ${quest.title}`;
   return `- ${quest.title} : ${quest.openObjectives.join(" ; ")}`;
 }
@@ -310,6 +317,7 @@ export function buildTurnContext(input: TurnContextInput): string {
       ? "Consigne : personne d'autre n'est avec le personnage là où il se trouve. N'y fais apparaître personne, sauf si le joueur fait venir quelqu'un."
       : null,
     input.quests.length > 0 ? fenceUntrustedData("quetes-en-cours", input.quests.map(questLine).join("\n")) : null,
+    input.quests.some((q) => (q.steps?.length ?? 0) > 0) ? QUEST_STEP_INSTRUCTION : null,
     (input.offerableQuests?.length ?? 0) > 0
       ? fenceUntrustedData(
           "quetes-a-confier",

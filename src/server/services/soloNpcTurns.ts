@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { DAMAGE_TYPE_LABELS_FR, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { sortDuVaincu, aSecourir, declencheursDeMoral, jetDeSecours, testDeMoral, type EtatDeCombat, type EspritDeCombat } from "@/src/core/rules/combatMinds";
 import { abilityModifier } from "@/src/core/rules/combat";
@@ -21,6 +21,10 @@ import { concentrationCheck } from "@/src/core/rules/spellCast";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
+import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -98,6 +102,12 @@ export async function jouerTourDesPnj(
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
     if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
+    // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque).
+    const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : []);
+    if (empeche) {
+      faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
+      continue;
+    }
     const zone = zones.get(pnj.entity_id) ?? "engaged";
     const allies = lignes.filter((p) => p.is_ally === pnj.is_ally && p.id !== pnj.id);
     const adversaires = lignes.filter((p) => p.is_ally !== pnj.is_ally);
@@ -220,6 +230,9 @@ export async function jouerTourDesPnj(
     faits.push(...(await jetsDeConcentration(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: pj.entity_id, pjLabel: pj.label, coups: coupsSurPj, aTerre: (pv.get(pj.id) ?? 0) <= 0, locale: params.locale ?? "fr" })));
   }
 
+  // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).
+  faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0) })));
+
   const inventairesAvant: { entity_id: string; inventory: unknown }[] = [];
   let capture: { gardeEntityId: string; gardeLabel: string; pjEntityId: string; pjLabel: string } | null = null;
   // ADR 0123, après les dégâts (un achevé ne doit pas les annuler) : ce que les vainqueurs font de lui, selon leur but.
@@ -310,3 +323,44 @@ export async function jetsDeConcentration(
   }
   return faits;
 }
+
+/**
+ * V3.2-118 — ce que la bascule de tour de la table fait (`combats.ts`), pour
+ * le round solo, que personne ne bascule à la main : à la fin du tour de
+ * chaque PNJ, ses sauvegardes refaites (Immobilisation de personne,
+ * `rollRepeatSavesAtTurnEnd`) ; puis, le tour du personnage commençant, la
+ * durée des effets qu'il a posés se décompte (`turn_start`). Les PNJ jouant
+ * à la suite sans que le personnage agisse entre eux, faire leurs fins de
+ * tour au bout du round revient au même.
+ *
+ * ADR 0118 §5 : seulement l'issue, jamais le dé ni le total d'un PNJ (le
+ * journal du MJ les garde). Coût (docs/QUOTAS.md) : à chaque round de combat,
+ * une lecture des effets du combat ; le reste seulement s'il y a un effet à
+ * refaire ou à décompter.
+ */
+export async function finDuRoundSolo(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; pnjs: readonly CombatParticipantRow[] }
+): Promise<string[]> {
+  const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: params.pnjs.map((p) => p.id) });
+  const payload = (r: (typeof lignes)[number]) => (r.payload ?? {}) as { repeatSave?: unknown; source?: unknown };
+  const faits: string[] = [];
+  for (const pnj of params.pnjs) {
+    if (!lignes.some((r) => r.combat_participant_id === pnj.id && payload(r).repeatSave)) continue;
+    const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId });
+    for (const j of jets) faits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+  }
+  const duree = (r: (typeof lignes)[number]) => (r.duration ?? {}) as { remainingRounds?: unknown };
+  if (lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) {
+    const partis = await expireFeatureEffects(supabase, {
+      campaignId: params.campaignId,
+      events: [{ kind: "turn_start", actor: params.pjEntityId }],
+      callerId: params.callerId,
+      callerIsGm: true,
+      combatId: params.combatId,
+    });
+    for (const e of partis) faits.push(`${e.label} prend fin : sa durée est écoulée.`);
+  }
+  return faits;
+}
+

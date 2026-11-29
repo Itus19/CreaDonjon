@@ -160,3 +160,17 @@ export function concentrationCheck(
   const total = natural + params.mod;
   return { dc, natural, total, kept: total >= dc };
 }
+
+/**
+ * V3.2-118 — la durée d'un sort (« Concentration, up to 1 minute ») en
+ * rounds de six secondes : 1 minute = 10 rounds. Instantané, jusqu'à
+ * dissipation ou illisible : `null`, pas de durée chiffrée (l'effet ne tombe
+ * alors qu'avec la concentration ou par sa propre règle).
+ */
+export function spellDurationRounds(duration: string): number | null {
+  const m = /(\d+)\s*(round|minute|hour|heure)/i.exec(duration);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const unit = m[2]!.toLowerCase();
+  return unit === "round" ? n : unit === "minute" ? n * 10 : n * 600;
+}

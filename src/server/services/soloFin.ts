@@ -146,7 +146,7 @@ async function lireFinEtMoments(
       combatsGagnes: lignes.filter((l) => l.status === "ended" && (l.hpCurrent ?? 0) > 0).length,
       decouvertes,
       fortuneCp: economie.currentCp,
-      vie: vieEnChiffres(journal),
+      vie: vieEnChiffres(journal, { pjId: qui.entityId }),
       titres: playerTitles({ rolls, table: soi, economy: { spentGp: economie.spentCp / 100, earnedGp: economie.earnedCp / 100 }, tiers }),
     },
   };

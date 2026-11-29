@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  srdHealing,
   progressionColumns,
   mapMulticlassPrerequisites,
   mapSuggestedAbilities,
@@ -857,5 +858,33 @@ describe("progressionColumns (V3.1-129)", () => {
         { level: 3, class_specific_channel_divinity_charges: 2, label: "texte" },
       ]),
     ).toEqual({ 1: { class_specific_channel_divinity_charges: 0, prof_bonus: 2 }, 3: { class_specific_channel_divinity_charges: 2 } });
+  });
+});
+
+describe("srdHealing (V3.2-117) — les soins d'un sort du SRD", () => {
+  const soins = {
+    level: 1,
+    desc: ["A creature you touch regains a number of hit points equal to 1d8 + your spellcasting ability modifier."],
+    heal_at_slot_level: { "1": "1d8 + MOD", "2": "2d8 + MOD", "3": "3d8 + MOD" },
+  };
+
+  it("le soin du niveau de base, et la table par emplacement ; « MOD » devient le modificateur d'incantation", () => {
+    expect(srdHealing(soins)).toEqual({
+      baseText: "1d8 + {spell_mod}",
+      table: { "1": "1d8 + {spell_mod}", "2": "2d8 + {spell_mod}", "3": "3d8 + {spell_mod}" },
+    });
+  });
+
+  it("un soin fixe (Guérison) se garde tel quel", () => {
+    expect(srdHealing({ level: 6, desc: ["regains 70 hit points"], heal_at_slot_level: { "6": "70", "7": "80" } })?.baseText).toBe("70");
+  });
+
+  it("des points de vie temporaires ou un maximum augmenté ne sont pas des soins", () => {
+    expect(srdHealing({ level: 1, desc: ["You gain 1d4 + 4 temporary hit points for the duration."], heal_at_slot_level: { "1": "1d4 + 4" } })).toBeNull();
+    expect(srdHealing({ level: 2, desc: ["Each target's hit point maximum and current hit points increase by 5."], heal_at_slot_level: { "2": "5" } })).toBeNull();
+  });
+
+  it("pas de soin : rien", () => {
+    expect(srdHealing({ level: 3 })).toBeNull();
   });
 });

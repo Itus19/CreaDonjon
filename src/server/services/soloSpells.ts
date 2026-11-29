@@ -4,7 +4,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
-import { castingCost, checkSpellCast, slotLevelsAvailable, spellAreaFromRaw, spellGenre, spellNeedsTarget, type SpellCastRefusal } from "@/src/core/rules/spellCast";
+import { castingCost, checkSpellCast, slotLevelsAvailable, spellAreaFromRaw, spellDurationRounds, spellGenre, spellNeedsTarget, type SpellCastRefusal } from "@/src/core/rules/spellCast";
 import { attackVerdict, damageAfterSave } from "@/src/core/rules/targeting";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import type { AdvantageState } from "@/src/core/rules/action";
@@ -91,6 +91,7 @@ export async function loadSpellBook(
       }),
       cost: castingCost(casting.data.casting_time),
       area: spellAreaFromRaw(raw.success ? raw.data : undefined),
+      durationRounds: spellDurationRounds(casting.data.duration),
     });
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
@@ -155,7 +156,16 @@ function listeFr(noms: readonly string[]): string {
  */
 async function holdByConcentration(
   supabase: TypedClient,
-  params: { campaignId: string; casterEntityId: string; spell: SpellOption; conditions: readonly string[]; bearers: readonly string[]; round: number | null }
+  params: {
+    campaignId: string;
+    casterEntityId: string;
+    spell: SpellOption;
+    conditions: readonly string[];
+    bearers: readonly string[];
+    round: number | null;
+    /** V3.2-118 : la sauvegarde que la cible refait à la fin de chacun de ses tours ; une réussite la libère. */
+    repeatSave: { ability: Ability; dc: number } | null;
+  }
 ): Promise<void> {
   const running = (await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running");
   if (!running) return;
@@ -176,12 +186,14 @@ async function holdByConcentration(
       modifiers: [],
       concentration: true,
       endsOn: [],
-      remainingRounds: null,
+      // V3.2-118 : la durée du sort, décomptée au début de chaque tour du lanceur (`expireEffects`, `turn_start`).
+      remainingRounds: params.spell.durationRounds,
       untilTurnEnd: null,
       untilRest: false,
       tokenGrants: null,
       tokenUsesLeft: 0,
       startedRound: params.round,
+      ...(params.repeatSave ? { repeatSave: params.repeatSave } : {}),
     };
     const row = effectToRow(effet, params.spell.key);
     await insertFeatureEffect(supabase, {
@@ -345,7 +357,7 @@ export async function castSoloSpell(
     // V3.2-97 : un état tenu par la concentration part avec elle (ADR 0060 §3) ; `castSpell` vient de poser la nouvelle.
     const tenus = issues.filter((i) => !i.passed).map((i) => i.id);
     if (spell.concentration && conditions.length > 0 && tenus.length > 0 && params.campaignId) {
-      await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions, bearers: tenus, round: running?.round ?? null });
+      await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions, bearers: tenus, round: running?.round ?? null, repeatSave: mechanics?.repeatSave ? { ability: saveAbility, dc: saveDc } : null });
     }
   } else if (spell.genre === "heal") {
     cast = await castSpell(supabase, { ...castBase, critical: false });

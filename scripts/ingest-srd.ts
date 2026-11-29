@@ -32,6 +32,7 @@ import {
   parseItemCost,
   parseItemWeight,
   parseWeaponData,
+  srdHealing,
 } from "../src/core/rules/srdMapping";
 
 interface ConversionFailure {
@@ -730,6 +731,18 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
     }
   }
 
+  // V3.2-117 : un sort de soin (Soins, Mot de guérison) — formule sans type de dégâts, que `spellGenre` lit comme un soin.
+  const healing = damage ? null : srdHealing(entry);
+  const healFormula = healing ? tryParseDiceFormula(healing.baseText) : undefined;
+  if (healing && healFormula) {
+    const effectsData = { effects: [{ id: "e1", formula: healFormula }] };
+    validateBlockData("effects", effectsData);
+    blocks.push({ block_type: "effects", display: { label: "Effets", layout: "formula_list" }, data: effectsData, display_order: 300 });
+    const scalingData = { axis: "slot_level" as const, base: Number(entry.level ?? 0), rule: null, table: healing.table };
+    validateBlockData("scaling", scalingData);
+    blocks.push({ block_type: "scaling", display: { label: "Montee en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
+  }
+
   return blocks;
 }
 
@@ -1237,7 +1250,9 @@ function mergeSpellTargets(category: string, item: SrdRecord, baseSystem: string
     blocks.push(block);
   }
   const effects = (block.data as { effects: Record<string, unknown>[] }).effects;
-  effects[0] = { ...effects[0], target };
+  // V3.2-118 : `repeat_save` n'est pas une restriction de cible ; il va sur l'effet lui-même.
+  const { repeat_save: repeatSave, ...cible } = target;
+  effects[0] = { ...effects[0], target: cible, ...(repeatSave ? { repeat_save: repeatSave } : {}) };
   validateBlockData("effects", block.data);
   mergedSpellTargets.add(`${baseSystem}/${entryIndex}`);
 }

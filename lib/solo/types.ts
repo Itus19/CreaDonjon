@@ -50,6 +50,8 @@ export interface SpellOption {
   cost: SpellCost;
   /** V3.2-97 : sa zone (cône, sphère…), `null` pour un sort à une cible ; une zone touche tous les présents nommés. */
   area: SpellArea | null;
+  /** V3.2-118 : sa durée en rounds (1 minute = 10), `null` pour un sort instantané ou sans durée chiffrée. */
+  durationRounds: number | null;
 }
 
 export interface IntentBarData {

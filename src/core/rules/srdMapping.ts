@@ -757,3 +757,27 @@ export function mapSuggestedAbilities(fields: ParsedFields): Ability[] | undefin
   return abilities.length > 0 ? abilities : undefined;
 }
 
+
+/** V3.2-117 — le nom de la variable que l'import met à la place du « MOD » du SRD : le modificateur de la caractéristique d'incantation. */
+export const SPELL_MOD_REF = "spell_mod";
+
+/**
+ * V3.2-117 — les soins d'un sort du SRD (`heal_at_slot_level`), que l'import
+ * ignorait : Soins et Mot de guérison n'avaient aucune formule et se jouaient
+ * « laissés au récit ». Le « MOD » de la donnée source devient une variable
+ * (`{spell_mod}`), que le lancer remplit avec le modificateur d'incantation.
+ * Des points de vie temporaires (Simulacre de vie) ou un maximum augmenté
+ * (Aide) ne sont pas des soins : rien, plutôt qu'un soin faux.
+ */
+export function srdHealing(entry: { level?: unknown; desc?: unknown; heal_at_slot_level?: unknown }): { baseText: string; table: Record<string, string> } | null {
+  const raw = entry.heal_at_slot_level;
+  if (raw === null || typeof raw !== "object") return null;
+  const desc = (Array.isArray(entry.desc) ? entry.desc.join(" ") : String(entry.desc ?? "")).toLowerCase();
+  if (/temporary hit points|hit point maximum/.test(desc)) return null;
+  const table: Record<string, string> = {};
+  for (const [level, text] of Object.entries(raw)) {
+    if (typeof text === "string") table[level] = text.replace(/\bMOD\b/g, `{${SPELL_MOD_REF}}`);
+  }
+  const baseText = table[String(entry.level ?? 0)];
+  return baseText ? { baseText, table } : null;
+}

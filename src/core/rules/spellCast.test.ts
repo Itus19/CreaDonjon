@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { castingCost, checkSpellCast, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellAreaFromRaw, spellGenre, spellNeedsTarget, defaultSlotLevel } from "./spellCast";
+import { castingCost, checkSpellCast, spellDurationRounds, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellAreaFromRaw, spellGenre, spellNeedsTarget, defaultSlotLevel } from "./spellCast";
 import { clearedSpellSlots } from "./restEffects";
 
 /** Une formule « 1d10 » telle que le parser fermé la rend : seule sa présence compte ici. */
@@ -166,5 +166,21 @@ describe("concentrationCheck — le jet de Constitution du personnage touché", 
   it("ni le 20 ni le 1 ne décident seuls : c'est une sauvegarde (règles 2024)", () => {
     expect(concentrationCheck({ damage: 60, mod: 0, rollState: "normal" }, des(20)).kept).toBe(false);
     expect(concentrationCheck({ damage: 2, mod: 9, rollState: "normal" }, des(1)).kept).toBe(true);
+  });
+});
+
+describe("spellDurationRounds — la durée d'un sort en rounds de combat (V3.2-118)", () => {
+  it("une minute vaut 10 rounds, une heure 600 ; « jusqu'à » et la concentration n'y changent rien", () => {
+    expect(spellDurationRounds("Concentration, up to 1 minute")).toBe(10);
+    expect(spellDurationRounds("1 round")).toBe(1);
+    expect(spellDurationRounds("10 minutes")).toBe(100);
+    expect(spellDurationRounds("Up to 1 hour")).toBe(600);
+    expect(spellDurationRounds("Concentration, jusqu'à 1 minute")).toBe(10);
+  });
+
+  it("instantané, jusqu'à dissipation ou illisible : pas de durée chiffrée", () => {
+    expect(spellDurationRounds("Instantaneous")).toBeNull();
+    expect(spellDurationRounds("Until dispelled")).toBeNull();
+    expect(spellDurationRounds("")).toBeNull();
   });
 });

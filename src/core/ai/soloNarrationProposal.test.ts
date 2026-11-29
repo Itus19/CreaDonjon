@@ -159,8 +159,19 @@ describe("V3.2-19 — enter_room et leave_room", () => {
   });
 });
 
+describe("V3.2-116 — notice_quest", () => {
+  it("une annonce n'a pas de donneur, et jamais de somme", () => {
+    const annonce = { title: "Loups au moulin", objectives: [{ text: "Chasser les loups" }], stakes: "serieux" };
+    expect(soloNarrationSchema([]).safeParse({ narration: "x", notice_quest: annonce }).success).toBe(true);
+    expect("notice_quest" in soloNarrationToolSchema([]).properties).toBe(true);
+    expect(soloNarrationSchema([]).safeParse({ narration: "x", notice_quest: { ...annonce, stakes: "enorme" } }).success).toBe(false);
+    const parsed = soloNarrationSchema([]).safeParse({ narration: "x", notice_quest: { ...annonce, reward: 50 } });
+    expect(parsed.success && "reward" in (parsed.data.notice_quest ?? {})).toBe(false);
+  });
+});
+
 describe("V3.2-94 — new_quest et quest_offer", () => {
-  const quete = { giver_id: "mira", title: "L'anneau perdu", objectives: ["Retrouver l'anneau"], stakes: "modeste" };
+  const quete = { giver_id: "mira", title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: "Le rapporter à Mira", item: "anneau" }], stakes: "modeste" };
   it("accepte une quête confiée par un présent, ou une quête à confier de la liste", () => {
     expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: quete }).success).toBe(true);
     expect(soloNarrationSchema(["mira"], [], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q1" } }).success).toBe(true);
@@ -175,5 +186,16 @@ describe("V3.2-94 — new_quest et quest_offer", () => {
     expect("new_quest" in soloNarrationToolSchema(["mira"]).properties).toBe(true);
     expect("quest_offer" in soloNarrationToolSchema(["mira"]).properties).toBe(false);
     expect("quest_offer" in soloNarrationToolSchema(["mira"], [], [], { offerableQuestIds: ["q1"] }).properties).toBe(true);
+  });
+});
+
+describe("V3.2-95 — quest_step, une étape ouverte par son repère", () => {
+  it("accepte un repère d'étape ouverte, rejette un repère inventé", () => {
+    expect(soloNarrationSchema([], [], [], { questStepIds: ["E1"] }).safeParse({ narration: "x", quest_step: { step_id: "E1" } }).success).toBe(true);
+    expect(soloNarrationSchema([], [], [], { questStepIds: ["E1"] }).safeParse({ narration: "x", quest_step: { step_id: "E9" } }).success).toBe(false);
+  });
+  it("sans étape ouverte, l'outil n'offre pas quest_step", () => {
+    expect("quest_step" in soloNarrationToolSchema([]).properties).toBe(false);
+    expect("quest_step" in soloNarrationToolSchema([], [], [], { questStepIds: ["E1"] }).properties).toBe(true);
   });
 });

@@ -37,7 +37,7 @@ import {
   type AttackRollResult,
   type DamageRollResult,
 } from "@/src/core/rules/action";
-import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
+import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -689,7 +689,9 @@ export async function castSpell(
       // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
       const damageType = effectsData?.effects[0]?.damage_type;
       const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}) });
-      damage = resolveDamageRoll({ formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical }, serverRng);
+      // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
+      const spellMod = ctx.sheet.spellcasting ? ctx.sheet.abilities[ctx.sheet.spellcasting.ability].mod : 0;
+      damage = resolveDamageRoll({ formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod } }, serverRng);
       await recordRoll(supabase, params.campaignId, {
         expression: damage.expression,
         ast: damage.ast,
@@ -755,7 +757,7 @@ export async function castSpell(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
@@ -767,6 +769,8 @@ export async function readSpellMechanics(
     hasFormula: Boolean(first?.formula),
     // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`).
     target: first?.target ?? null,
+    // V3.2-118 : la cible refait sa sauvegarde à la fin de chacun de ses tours.
+    repeatSave: first?.repeat_save === "turn_end",
   };
 }
 

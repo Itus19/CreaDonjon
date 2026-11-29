@@ -8,6 +8,8 @@ import { QUEST_STAKES } from "../rules/soloQuests";
 /** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
 export interface SoloNarrationQuestIds {
   offerableQuestIds?: string[];
+  /** V3.2-95 — les étapes encore ouvertes des quêtes en cours, par leur repère court (« E1 ») : ce qui borne `quest_step`. */
+  questStepIds?: string[];
 }
 
 /**
@@ -43,6 +45,7 @@ export interface SoloNarrationQuestIds {
 export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
   const npcIdSet = new Set(npcIds);
   const offerableSet = new Set(quests.offerableQuestIds ?? []);
+  const stepSet = new Set(quests.questStepIds ?? []);
   const knownEntityIdSet = new Set(knownEntityIds);
   const moveTargetIdSet = new Set(moveTargetIds);
   return z
@@ -84,12 +87,22 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
         .object({
           giver_id: z.string().min(1),
           title: z.string().trim().min(1).max(80),
-          objectives: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+          objectives: z.array(z.object({ text: z.string().trim().min(1).max(200), item: z.string().trim().min(1).max(80).optional() })).min(1).max(5),
+          stakes: z.enum(QUEST_STAKES),
+        })
+        .optional(),
+      /** V3.2-116 — une quête lue sur une annonce (guilde, mairie, panneau) : pas de donneur, le moteur fixe l'XP et la somme affichée. */
+      notice_quest: z
+        .object({
+          title: z.string().trim().min(1).max(80),
+          objectives: z.array(z.object({ text: z.string().trim().min(1).max(200), item: z.string().trim().min(1).max(80).optional() })).min(1).max(5),
           stakes: z.enum(QUEST_STAKES),
         })
         .optional(),
       /** V3.2-94 — une quête écrite dans le wiki que son donneur, présent, confie. */
       quest_offer: z.object({ quest_id: z.string().min(1) }).optional(),
+      /** V3.2-95 — le récit vient d'accomplir une étape d'une quête en cours ; le moteur vérifie (`verifierEtape`) avant de la cocher. */
+      quest_step: z.object({ step_id: z.string().min(1) }).optional(),
     })
     .strict()
     .superRefine((value, ctx) => {
@@ -116,6 +129,9 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       }
       if (value.new_quest && !npcIdSet.has(value.new_quest.giver_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["new_quest", "giver_id"], message: "donneur absent de la scene — jamais invente" });
+      }
+      if (value.quest_step && !stepSet.has(value.quest_step.step_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quest_step", "step_id"], message: "etape hors des etapes ouvertes — jamais inventee" });
       }
       if (value.quest_offer && !offerableSet.has(value.quest_offer.quest_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quest_offer", "quest_id"], message: "quete hors des quetes a confier — jamais inventee" });
@@ -144,6 +160,7 @@ export type SoloNarrationProposal = z.infer<ReturnType<typeof soloNarrationSchem
 
 export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
   const offerableQuestIds = quests.offerableQuestIds ?? [];
+  const questStepIds = quests.questStepIds ?? [];
   return {
     type: "object",
     properties: {
@@ -285,10 +302,53 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
               properties: {
                 giver_id: { type: "string", enum: npcIds, description: "Identifiant EXACT du PNJ qui confie la tache, jamais invente" },
                 title: { type: "string", description: "Titre court de la quete, en francais (ex: \"L'anneau de Mira\")" },
-                objectives: { type: "array", items: { type: "string" }, description: "Une a cinq etapes concretes, dans l'ordre (ex: \"Retrouver l'anneau\", \"Le rapporter a Mira\")" },
+                objectives: {
+                  type: "array",
+                  description: "Une a cinq etapes concretes, dans l'ordre",
+                  items: {
+                    type: "object",
+                    properties: {
+                      text: { type: "string", description: "L'etape (ex: \"Retrouver l'anneau\", \"Le rapporter a Mira\")" },
+                      item: { type: "string", description: "Optionnel : l'objet que le personnage doit avoir pour que l'etape soit faite, en un ou deux mots (ex: \"anneau\")" },
+                    },
+                    required: ["text"],
+                  },
+                },
                 stakes: { type: "string", enum: [...QUEST_STAKES], description: "L'enjeu : modeste (une course), serieux (un danger reel), grand (des vies ou un lieu en jeu)" },
               },
               required: ["giver_id", "title", "objectives", "stakes"],
+            },
+          }
+        : {}),
+      notice_quest: {
+        type: "object",
+        description:
+          "Optionnel, rare : le personnage lit une annonce affichee (guilde, mairie, panneau du village) qui offre un travail. Le moteur cree la quete, fixe l'XP et la somme promise. Jamais de somme dans ta narration : dis seulement qu'une recompense est promise.",
+        properties: {
+          title: { type: "string", description: "Titre court de l'annonce, en francais (ex: \"Loups au moulin\")" },
+          objectives: {
+            type: "array",
+            description: "Une a cinq etapes concretes, dans l'ordre",
+            items: {
+              type: "object",
+              properties: {
+                text: { type: "string", description: "L'etape" },
+                item: { type: "string", description: "Optionnel : l'objet a rapporter, en un ou deux mots" },
+              },
+              required: ["text"],
+            },
+          },
+          stakes: { type: "string", enum: [...QUEST_STAKES], description: "L'enjeu : modeste, serieux ou grand" },
+        },
+        required: ["title", "objectives", "stakes"],
+      },
+      ...(questStepIds.length > 0
+        ? {
+            quest_step: {
+              type: "object",
+              description: "Optionnel : ta narration montre le personnage accomplir une etape d'une quete en cours (quetes-en-cours). Le moteur verifie avant de la cocher.",
+              properties: { step_id: { type: "string", enum: questStepIds, description: "Le repere EXACT de l'etape (ex: E1)" } },
+              required: ["step_id"],
             },
           }
         : {}),

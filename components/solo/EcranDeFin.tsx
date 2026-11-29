@@ -173,17 +173,22 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
               <Ligne nom={t("competenceFavorite")} valeur={v.competenceFavorite?.nom ?? "–"} />
               <Ligne nom={t("testsReussis")} valeur={`${v.testsReussis} / ${v.tests}`} />
               <Ligne nom={t("series")} valeur={t("seriesValeur", { pire: v.pireSerie, meilleure: v.meilleureSerie })} />
+              <Ligne nom={t("sortFavori")} valeur={v.sortFavori?.nom ?? "–"} />
+              <Ligne nom={t("sortsLances")} valeur={v.sorts} />
             </Colonne>
             <Colonne titre={t("colVoyage")} graphe={<Trajet lieux={fin.lieux} aria={t("trajetAria", { lieux: fin.lieux.join(", ") })} />}>
               <Ligne nom={t("jours")} valeur={fin.jours ?? "–"} />
+              <Ligne nom={t("nuits")} valeur={v.nuits} />
+              <Ligne nom={t("repas")} valeur={v.repas} />
               <Ligne nom={t("lieux")} valeur={fin.lieux.length} />
               <Ligne nom={t("personnes")} valeur={fin.personnes} />
-              <Ligne nom={t("tours")} valeur={v.tours} />
-              <Ligne nom={t("retours")} valeur={v.retours} />
             </Colonne>
             <Colonne titre={t("colBourse")} graphe={<Bourse gagne={fin.chiffres.gagneCp} depense={fin.chiffres.depenseCp} libelles={{ gagne: t("gagne"), depense: t("depense") }} />}>
               <Ligne nom={t("fortune")} valeur={fin.chiffres.fortuneCp === null ? "–" : formatCpFr(fin.chiffres.fortuneCp)} />
               <Ligne nom={t("decouvertes")} valeur={fin.chiffres.decouvertes} />
+              <Ligne nom={t("quetes")} valeur={t("quetesValeur", { reussies: v.quetes.reussies, echouees: v.quetes.echouees })} />
+              <Ligne nom={t("tours")} valeur={v.tours} />
+              <Ligne nom={t("retours")} valeur={v.retours} />
             </Colonne>
           </div>
 
