@@ -24,7 +24,7 @@ import type { SceneState } from "@/src/core/rules/scene";
 import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
 import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18n/fr";
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
-import { intrigueSecrets } from "@/src/core/intrigues/contact";
+import { intrigueSecrets, touchedIntrigues } from "@/src/core/intrigues/contact";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -590,6 +590,8 @@ export interface SoloTurnContext {
   questSteps: QuestStepToken[];
   /** V3.2-112 — les intrigues du monde (secret du MJ), lues pour ce tour : la demande d'aide s'en sert sans relire. Jamais envoyées au client. */
   intrigueStates: IntrigueState[];
+  /** V3.2-112 — les intrigues touchées par leur repère (« I1 ») : ce qui borne `intrigue_help`. */
+  intrigueTokens: { token: string; seed: number }[];
   /** Vrai si le joueur pose une question : `narrateSoloTurn` n'exige la réplique du PNJ désigné (et ne réessaie) que dans ce cas. */
   addressedIsQuestion: boolean;
   /** Les présents tels que le modèle les a vus (nom déjà résolu par `known_as`, bande d'attitude) : la réplique retenue garde le nom et l'attitude de son PNJ pour le fil. */
@@ -738,7 +740,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates) };
 }
 
 /**

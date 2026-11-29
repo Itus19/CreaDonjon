@@ -20,7 +20,7 @@ import type { Segment } from "@/src/core/schemas/entities/segments";
 import { DEFAULT_TABLE_SETTINGS } from "@/src/core/campaigns/tableSettings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
-import { thwartIntrigue } from "@/src/core/intrigues/progress";
+import { hastenIntrigue, thwartIntrigue } from "@/src/core/intrigues/progress";
 import { helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
 import type { Destiny } from "@/src/core/intrigues/settings";
 import { offrirQuete } from "@/src/server/services/soloQuests";
@@ -765,4 +765,37 @@ export async function demanderDeLAide(
   });
   if (!saved.ok) console.error("Demande d'aide non notée sur le bloc de l'intrigue", row.id, saved.reason);
   return true;
+}
+
+/**
+ * V3.2-112 — Le récit a montré le personnage servir une intrigue qu'il a
+ * touchée (`intrigue_help`, borné à trois repères) : l'étape en cours se
+ * termine cette semaine (`hastenIntrigue`), et le moteur la fait avancer au
+ * prochain passage. Rend vrai si le bloc a changé.
+ *
+ * Coût : seulement quand le récit le dit. Les intrigues du monde, la scène,
+ * l'écriture du bloc.
+ */
+export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string; campaignId: string; callerId: string; seed: number }): Promise<boolean> {
+  const [blocks, scene] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue"), getSceneState(supabase, p.campaignId)]);
+  if (!scene) return false;
+  const row = blocks.find((b) => {
+    const parsed = zIntrigueBlockData.safeParse(b.data);
+    return parsed.success && parsed.data.seed === p.seed;
+  });
+  const parsed = row ? zIntrigueBlockData.safeParse(row.data) : null;
+  if (!row || !parsed?.success) return false;
+  const next = hastenIntrigue(parsed.data, weekOfDay(scene.time.day));
+  if (next === parsed.data) return false;
+  const saved = await updateBlockContent(supabase, {
+    id: row.id,
+    expectedVersion: row.version,
+    display: row.display,
+    data: next,
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    changedBy: p.callerId,
+  });
+  if (!saved.ok) console.error("Intrigue aidée non écrite", row.id, saved.reason);
+  return saved.ok;
 }

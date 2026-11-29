@@ -199,3 +199,14 @@ describe("V3.2-95 — quest_step, une étape ouverte par son repère", () => {
     expect("quest_step" in soloNarrationToolSchema([], [], [], { questStepIds: ["E1"] }).properties).toBe(true);
   });
 });
+
+describe("V3.2-112 — intrigue_help, une intrigue touchée par son repère", () => {
+  it("accepte un repère connu, refuse un repère inventé", () => {
+    expect(soloNarrationSchema([], [], [], { intrigueIds: ["I1"] }).safeParse({ narration: "x", intrigue_help: { intrigue_id: "I1" } }).success).toBe(true);
+    expect(soloNarrationSchema([], [], [], { intrigueIds: ["I1"] }).safeParse({ narration: "x", intrigue_help: { intrigue_id: "I4" } }).success).toBe(false);
+  });
+  it("sans intrigue touchée, l'outil n'offre pas intrigue_help", () => {
+    expect("intrigue_help" in soloNarrationToolSchema([]).properties).toBe(false);
+    expect("intrigue_help" in soloNarrationToolSchema([], [], [], { intrigueIds: ["I1"] }).properties).toBe(true);
+  });
+});

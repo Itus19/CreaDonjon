@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { castIntrigue } from "./casting";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
-import { advanceIntrigue, startIntrigue, thwartIntrigue, zIntrigueState, type IntrigueWorld } from "./progress";
+import { advanceIntrigue, hastenIntrigue, startIntrigue, thwartIntrigue, zIntrigueState, type IntrigueWorld } from "./progress";
 import type { IntrigueTemplate } from "./template";
 import { VIVIER_ESSAI } from "./vivierEssai";
 
@@ -110,6 +110,23 @@ describe("thwartIntrigue", () => {
     expect(events[0]!.effects).toContainEqual({ kind: "state", person: state.roles.instigateur, state: "imprisoned" });
     expect(thwartIntrigue(fin, template, 103).events).toEqual([]);
     expect(advanceIntrigue(fin, template, CALME, 500).events).toEqual([]);
+  });
+});
+
+describe("hastenIntrigue (V3.2-112)", () => {
+  it("aidée, l'étape en cours se termine cette semaine : l'intrigue avance au prochain passage", () => {
+    const { template, state } = naissance("vengeance_ancienne", 100);
+    expect(state.stageEndsWeek).toBeGreaterThan(100);
+    const aidee = hastenIntrigue(state, 100);
+    expect(aidee.stageEndsWeek).toBe(100);
+    expect(advanceIntrigue(aidee, template, CALME, 101).state.stage).toBeGreaterThan(state.stage);
+  });
+
+  it("ne recule jamais une échéance déjà plus proche, et laisse une intrigue finie telle quelle", () => {
+    const { template, state } = naissance("vengeance_ancienne", 100);
+    expect(hastenIntrigue(state, state.stageEndsWeek + 5)).toEqual(state);
+    const fin = thwartIntrigue(state, template, 101).state;
+    expect(hastenIntrigue(fin, 101)).toEqual(fin);
   });
 });
 

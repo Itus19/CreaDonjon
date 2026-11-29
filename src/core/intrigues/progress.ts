@@ -222,6 +222,17 @@ export function advanceIntrigue(state: IntrigueState, template: IntrigueTemplate
  * l'instigateur, prévenu la cible, détruit la preuve. Le moteur décide que
  * c'est le cas (V3.2-112) ; ce module applique l'échec, une seule fois.
  */
+/**
+ * V3.2-112 — Le personnage aide l'intrigue (le récit l'a dit, borné aux
+ * intrigues qu'il a touchées) : l'étape en cours se termine cette semaine, et
+ * l'intrigue avance au prochain passage du moteur. Aider la fait aboutir plus
+ * tôt ; elle garde ses étapes et ses effets.
+ */
+export function hastenIntrigue(state: IntrigueState, week: number): IntrigueState {
+  if (state.status !== "active" || state.stageEndsWeek <= week) return state;
+  return { ...state, stageEndsWeek: week };
+}
+
 export function thwartIntrigue(state: IntrigueState, template: IntrigueTemplate, week: number): IntrigueStep {
   if (state.status !== "active") return { state, events: [] };
   const next: IntrigueState = { ...state, status: "thwarted", endedWeek: week };

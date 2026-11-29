@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clueSegment } from "./clues";
-import { helpSeeker, intrigueSecrets, intrigueSeedOfSegment, questFromClue, questFromHelp } from "./contact";
+import { helpSeeker, intrigueSecrets, touchedIntrigues, intrigueSeedOfSegment, questFromClue, questFromHelp } from "./contact";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import type { IntrigueState } from "./progress";
 
@@ -54,6 +54,13 @@ describe("intrigueSecrets", () => {
     const out = intrigueSecrets([state({ questBlockId: "q1" })], []);
     expect(out).toHaveLength(1);
     expect(out[0]!.name).toBe(template.label);
+    expect(out[0]!.text.startsWith("[I1] ")).toBe(true);
+  });
+
+  it("au plus trois intrigues touchées, avec leur repère : ce qui borne l'aide du récit", () => {
+    const quatre = [1, 2, 3, 4].map((seed) => state({ seed, questBlockId: `q${seed}` }));
+    expect(touchedIntrigues(quatre)).toEqual([{ token: "I1", seed: 1 }, { token: "I2", seed: 2 }, { token: "I3", seed: 3 }]);
+    expect(touchedIntrigues([state(), state({ status: "succeeded", questBlockId: "q" })])).toEqual([]);
   });
 
   it("rien pour une intrigue finie, ni pour un PNJ hors casting", () => {

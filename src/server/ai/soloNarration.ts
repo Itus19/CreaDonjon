@@ -36,7 +36,7 @@ import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal"
 import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
 import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
-import { contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
+import { aiderIntrigue, contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -125,6 +125,8 @@ interface NarrationAttempt {
   newQuest?: { giverId: string; title: string; objectives: EtapeProposee[]; stakes: QuestStakes };
   /** V3.2-95 — l'étape que le récit dit accomplie, par son jeton (`E1`) ; `cocherEtapeDeQuete` vérifie. */
   questStep?: { token: string };
+  /** V3.2-112 — l'intrigue touchée que le récit montre servie, par son repère (`I1`) ; le moteur la fait avancer plus tôt. */
+  intrigueHelp?: { token: string };
   questOffer?: { questBlockId: string };
   /** V3.2-116 — une quête lue sur une annonce ; le moteur fixe la somme affichée. */
   noticeQuest?: AnnonceProposee;
@@ -198,6 +200,7 @@ async function attemptNarration(
       : undefined,
     questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
     questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
+    intrigueHelp: parsed.data.intrigue_help ? { token: parsed.data.intrigue_help.intrigue_id } : undefined,
     // V3.2-112 — une quête libre reste modeste : les enjeux sérieux et grands naissent des intrigues.
     noticeQuest: parsed.data.notice_quest ? { ...parsed.data.notice_quest, stakes: ENJEU_DUNE_QUETE_LIBRE } : undefined,
     inputTokens: result.inputTokens,
@@ -279,7 +282,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(parseTableSettings(rawSettings).recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, moveTargetIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token) };
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token) };
   const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
   if (!first.ok) return first;
 
@@ -289,6 +292,8 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   let chosenNpcs = npcs;
   // V3.2-95 : la table jeton → étape vue par l'essai retenu.
   let chosenSteps = firstContext.questSteps;
+  // V3.2-112 : la table repère → intrigue vue par l'essai retenu.
+  let chosenIntrigues = firstContext.intrigueTokens;
   if (first.newCharacterRequest) {
     // V3-C2 — jamais le modele qui invente un nom : le generateur tire une
     // esquisse (dés réels, journalisée), et SEULEMENT ALORS un second essai
@@ -315,11 +320,12 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         hints: params.hints,
         playerHpMax: params.playerHpMax ?? null,
       });
-      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token) });
+      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token) });
       if (second.ok) {
         chosen = second;
         chosenNpcs = retry.npcs;
         chosenSteps = retry.questSteps;
+        chosenIntrigues = retry.intrigueTokens;
       }
     }
   } else if (addressedNpcId && addressedIsQuestion && first.npcReaction?.npcId !== addressedNpcId) {
@@ -519,6 +525,17 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
       });
     } catch (erreur) {
       console.error("Demande d'aide impossible", erreur);
+    }
+  }
+
+  // V3.2-112 — le récit montre le personnage servir une intrigue touchée : le moteur la fait avancer plus tôt.
+  // Un tour déjà joué ne la pousse pas deux fois. Best-effort.
+  const aidee = chosen.intrigueHelp ? chosenIntrigues.find((t) => t.token === chosen.intrigueHelp!.token) : undefined;
+  if (params.npcCheckAllowed !== false && aidee) {
+    try {
+      await aiderIntrigue(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.userId, seed: aidee.seed });
+    } catch (erreur) {
+      console.error("Intrigue impossible à faire avancer", erreur);
     }
   }
 
