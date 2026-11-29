@@ -146,7 +146,13 @@ function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>):
  */
 function targetTerms(label: string): string[] {
   const withoutRank = label.replace(/\s+\d+$/, "").trim();
-  return withoutRank !== "" && withoutRank !== label ? [label, withoutRank] : [label];
+  // V3.2-97 : « les gobelins » désigne toute la bande — un sort de zone les touche tous.
+  return withoutRank !== "" && withoutRank !== label ? [...new Set([label, withoutRank, pluralFr(withoutRank)])] : [label];
+}
+
+/** Le pluriel régulier d'un nom (« gobelin » → « gobelins », « bandeau » → « bandeaux ») ; un nom en -s, -x ou -z ne change pas. */
+function pluralFr(word: string): string {
+  return /[sxz]$/i.test(word) ? word : /(au|eu)$/i.test(word) ? `${word}x` : `${word}s`;
 }
 
 /**
@@ -406,7 +412,7 @@ export type IntentChoice =
   | { kind: "ability_check"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "saving_throw"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   /** V3.2-96 : un sort, au niveau d'emplacement choisi (0 pour un sort mineur). Le serveur lance tout, comme les boutons de la fiche. */
-  | { kind: "cast_spell"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; slotLevel: number }
+  | { kind: "cast_spell"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; slotLevel: number; targetIds?: TargetId[] }
   /** V3.2-10 : un achat (offre de la carte), une vente ou un don (objet du sac). Le prix n'en fait pas partie : le serveur le relit. */
   | {
       kind: "trade";
@@ -759,6 +765,8 @@ export async function executeIntent(
       locale: params.locale,
       choice,
       target,
+      // V3.2-97 : seuls les présents que le serveur connaît ; une liste inventée ne vise personne.
+      targets: (choice.targetIds ?? []).flatMap((id) => data.targetDetails.filter((t) => t.id === id)),
     });
     if ("error" in cast) return cast;
     const payload = { intent, facts: cast.facts, ...cast.detail };

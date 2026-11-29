@@ -1,4 +1,5 @@
 import type { EffectsBlockData } from "../schemas/rule-blocks/blocks";
+import type { BudgetKind } from "./actionBudget";
 
 /**
  * V3.2-96 — Lancer un sort en solo : ce que le moteur sait en jouer, et où
@@ -92,4 +93,70 @@ export function checkSpellCast(params: {
   if (params.slotLevel < params.spellLevel) return { ok: false, reason: "slot_too_low" };
   if (!params.available.some((s) => s.level === params.slotLevel)) return { ok: false, reason: "no_slot_available" };
   return { ok: true };
+}
+
+/**
+ * V3.2-97 — ce que le sort prend dans un round, d'après le temps
+ * d'incantation de sa fiche (« 1 bonus action », « 1 réaction, … »). Une
+ * minute ou plus (`long`) ne tient pas dans un round. Un texte illisible
+ * compte comme une action : jamais un coût deviné plus court que la règle.
+ */
+export type SpellCost = Extract<BudgetKind, "action" | "bonus" | "reaction"> | "long";
+
+export function castingCost(castingTime: string): SpellCost {
+  const t = castingTime.toLowerCase();
+  if (/bonus/.test(t)) return "bonus";
+  if (/r[ée]action/.test(t)) return "reaction";
+  if (/minute|hour|heure|jour|day/.test(t)) return "long";
+  return "action";
+}
+
+export interface SpellArea {
+  /** `cone`, `cube`, `sphere`, `line`, `cylinder` (SRD 5e-bits). */
+  type: string;
+  /** En pieds, comme la donnée source. */
+  size: number;
+}
+
+/**
+ * V3.2-97 — la zone d'un sort. L'import du SRD n'en fait pas de bloc typé :
+ * elle reste dans les données brutes (`custom_table`, champ
+ * `area_of_effect`), d'où on la relit. Absente ou illisible : aucune zone.
+ */
+export function spellAreaFromRaw(raw: { columns?: readonly string[]; rows: readonly Record<string, unknown>[] } | undefined): SpellArea | null {
+  const value = raw?.rows.find((r) => r.field === "area_of_effect")?.value;
+  if (typeof value !== "string") return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (parsed !== null && typeof parsed === "object" && "type" in parsed && "size" in parsed && typeof parsed.type === "string" && typeof parsed.size === "number") {
+      return { type: parsed.type, size: parsed.size };
+    }
+  } catch (erreur) {
+    // Une donnée brute illisible n'est pas une zone ; on le dit, sans casser la lecture du sort.
+    console.error("Zone de sort illisible dans les données brutes", value, erreur);
+  }
+  return null;
+}
+
+/** Règles 2024 : touché en se concentrant, jet de Constitution DD 10 ou la moitié des dégâts si c'est plus, au plus 30. */
+export function concentrationSaveDc(damage: number): number {
+  return Math.min(30, Math.max(10, Math.floor(damage / 2)));
+}
+
+/**
+ * V3.2-97 — le jet de Constitution d'un personnage concentré quand un coup le
+ * touche : d20 + son modificateur de sauvegarde, contre `concentrationSaveDc`.
+ * Une sauvegarde : ni le 20 ni le 1 ne décident seuls. L'avantage de la fiche
+ * (Mage de guerre) garde le meilleur dé, le désavantage le pire.
+ */
+export function concentrationCheck(
+  params: { damage: number; mod: number; rollState: "advantage" | "disadvantage" | "normal" },
+  rng: { nextInt(max: number): number }
+): { dc: number; natural: number; total: number; kept: boolean } {
+  const dc = concentrationSaveDc(params.damage);
+  const first = rng.nextInt(20) + 1;
+  const second = params.rollState === "normal" ? first : rng.nextInt(20) + 1;
+  const natural = params.rollState === "advantage" ? Math.max(first, second) : params.rollState === "disadvantage" ? Math.min(first, second) : first;
+  const total = natural + params.mod;
+  return { dc, natural, total, kept: total >= dc };
 }

@@ -6,7 +6,7 @@ import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 export type { RaisonSansNarration };
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
 import type { TraceStep } from "@/src/core/formula/evaluate";
-import type { SlotChoice, SpellGenre } from "@/src/core/rules/spellCast";
+import type { SlotChoice, SpellArea, SpellCost, SpellGenre } from "@/src/core/rules/spellCast";
 
 export type { PendingRequest };
 
@@ -45,6 +45,10 @@ export interface SpellOption {
   genre: SpellGenre;
   concentration: boolean;
   slots: SlotChoice[];
+  /** V3.2-97 : ce que le sort prend dans un round, d'après son temps d'incantation (`long` : une minute ou plus, hors combat seulement). */
+  cost: SpellCost;
+  /** V3.2-97 : sa zone (cône, sphère…), `null` pour un sort à une cible ; une zone touche tous les présents nommés. */
+  area: SpellArea | null;
 }
 
 export interface IntentBarData {

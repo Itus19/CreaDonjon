@@ -15,13 +15,29 @@ let attaque = { total: 17, isCritical: false, isCriticalFail: false };
 let degats: { total: number } | undefined = { total: 7 };
 let concentration: { current: { spell_key: string; label: string }; broken: { spell_key: string; label: string } | null } | undefined;
 let naturelPnj = 5;
+/** Les naturels des PNJ, dans l'ordre des jets ; vide : `naturelPnj`. */
+let naturels: number[] = [];
+let combatEnCours: { id: string; status: string; round: number } | null = null;
+const effetsPoses: { bearer: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/runtimeState", () => ({ getRuntimeState: async () => ({ state: { spell_slots_used: {} } }) }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async () => [{ data: { __v: 1, size: "M", creature_type: "humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 } } }],
 }));
-vi.mock("@/src/server/repos/combats", () => ({ listCombatsForCampaign: async () => [], listCombatParticipants: async () => [] }));
+vi.mock("@/src/server/repos/combats", () => ({
+  listCombatsForCampaign: async () => (combatEnCours ? [combatEnCours] : []),
+  listCombatParticipants: async () => [
+    { id: "g1", entity_id: "gob-1" },
+    { id: "g2", entity_id: "gob-2" },
+  ],
+}));
+vi.mock("@/src/server/repos/activeEffects", () => ({
+  insertFeatureEffect: async (_s: unknown, e: { bearer: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }) => {
+    effetsPoses.push(e);
+    return {};
+  },
+}));
 vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [] }));
 vi.mock("@/src/server/services/rules", () => ({ resolveEntryBlocksInRulesetBatch: async () => new Map() }));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveRuleNames: async () => new Map() }));
@@ -32,7 +48,7 @@ vi.mock("@/src/server/services/soloCombatOpening", () => ({
     return { combatId: "combat-1", cibleAc: 13, fait: "Le combat s'ouvre." };
   },
 }));
-vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => naturelPnj - 1 } }));
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? naturelPnj) - 1 } }));
 vi.mock("@/src/server/services/characterActions", () => ({
   rollSpellAttack: async () => {
     appels.push("rollSpellAttack");
@@ -52,23 +68,26 @@ const ctx = {
   entityId: "pj",
   entityName: "Ysolde",
   rulesetId: "rs",
-  spellcastingData: { __v: 1, sources: [], known: ["fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
+  spellcastingData: { __v: 1, sources: [], known: ["fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
   sheet: { grantedSpells: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
 } as unknown as CharacterActionContext;
 
 const unEmplacement = [{ level: 1, remaining: 1, pool: "slots" as const }];
 const SORTS: SpellOption[] = [
-  { key: "fire-bolt", label: "Trait de feu", level: 0, genre: "attack", concentration: false, slots: [] },
-  { key: "light", label: "Lumière", level: 0, genre: "narrative", concentration: false, slots: [] },
-  { key: "burning-hands", label: "Mains brûlantes", level: 1, genre: "save", concentration: false, slots: unEmplacement },
-  { key: "cure-wounds", label: "Soins", level: 1, genre: "heal", concentration: false, slots: unEmplacement },
-  { key: "magic-missile", label: "Projectile magique", level: 1, genre: "damage", concentration: false, slots: [] },
+  { key: "fire-bolt", label: "Trait de feu", level: 0, genre: "attack", concentration: false, slots: [], cost: "action", area: null },
+  { key: "light", label: "Lumière", level: 0, genre: "narrative", concentration: false, slots: [], cost: "action", area: null },
+  { key: "burning-hands", label: "Mains brûlantes", level: 1, genre: "save", concentration: false, slots: unEmplacement, cost: "action", area: { type: "cone", size: 15 } },
+  { key: "cure-wounds", label: "Soins", level: 1, genre: "heal", concentration: false, slots: unEmplacement, cost: "action", area: null },
+  { key: "magic-missile", label: "Projectile magique", level: 1, genre: "damage", concentration: false, slots: [], cost: "action", area: null },
+  { key: "hold-person", label: "Immobilisation de personne", level: 1, genre: "save", concentration: true, slots: unEmplacement, cost: "action", area: null },
+  { key: "alarm", label: "Alarme", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "long", area: null },
 ];
 const gobelin: IntentTargetDetail = { id: "participant:g1", label: "Gobelin", ac: 13, hpCurrent: 7, source: "combat" };
+const gobelin2: IntentTargetDetail = { id: "participant:g2", label: "Gobelin 2", ac: 13, hpCurrent: 7, source: "combat" };
 const mabelle: IntentTargetDetail = { id: "entity:mabelle", label: "Mabelle", ac: null, hpCurrent: null, source: "scene" };
 
-function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel = 1) {
-  return castSoloSpell(supabase, { ctx, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId, slotLevel, advantage: "normal" }, target });
+function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel = 1, targets?: IntentTargetDetail[]) {
+  return castSoloSpell(supabase, { ctx, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId, slotLevel, advantage: "normal" }, target, ...(targets ? { targets } : {}) });
 }
 
 beforeEach(() => {
@@ -77,6 +96,9 @@ beforeEach(() => {
   degats = { total: 7 };
   concentration = undefined;
   naturelPnj = 5;
+  naturels = [];
+  combatEnCours = null;
+  effetsPoses.length = 0;
 });
 
 describe("un sort refusé ne coûte rien", () => {
@@ -87,6 +109,12 @@ describe("un sort refusé ne coûte rien", () => {
 
   it("un sort sans emplacement libre : aucun dé, aucun emplacement", async () => {
     expect(await lancer("magic-missile", gobelin)).toEqual({ error: "no_slot_available" });
+    expect(appels).toEqual([]);
+  });
+
+  it("un sort d'une minute pendant un combat (V3.2-97)", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    expect(await lancer("alarm", null)).toEqual({ error: "spell_too_long_for_combat" });
     expect(appels).toEqual([]);
   });
 
@@ -162,5 +190,56 @@ describe("ce que le sort fait", () => {
     if ("error" in r) throw new Error(r.error);
     expect(r.facts).toContain("La concentration de Ysolde sur Bénédiction est rompue.");
     expect(r.facts).toContain("Ysolde se concentre sur Soins.");
+  });
+});
+
+describe("en combat (V3.2-97)", () => {
+  it("Mains brûlantes sur deux gobelins : un dé de dégâts, une sauvegarde chacun, la moitié pour qui réussit", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    naturels = [15, 2];
+    const r = await lancer("burning-hands", gobelin, 1, [gobelin, gobelin2]);
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["castSpell:1:degats"]);
+    expect(r.effects).toEqual([
+      { action: "deal_damage", who: "participant:g1", amount: 3 },
+      { action: "deal_damage", who: "participant:g2", amount: 7 },
+      { action: "apply_condition", who: "participant:g2", key: "prone" },
+    ]);
+    expect(r.detail.targets).toEqual([
+      { id: "participant:g1", label: "Gobelin", passed: true, damage: 3 },
+      { id: "participant:g2", label: "Gobelin 2", passed: false, damage: 7 },
+    ]);
+    // Les dégâts d'une zone partent par cible : rien dans `detail.damage`, que la boucle appliquerait à la seule première.
+    expect(r.detail.damage).toBeUndefined();
+    expect(r.facts).toContain("Gobelin : sauvegarde réussie, 3 dégâts.");
+    expect(r.facts).toContain("Gobelin 2 : sauvegarde ratée, 7 dégâts.");
+  });
+
+  it("un sort à une cible ne touche que la première, même si la phrase en nomme deux", async () => {
+    const r = await lancer("hold-person", gobelin, 1, [gobelin, gobelin2]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects.every((e) => "who" in e && e.who === "participant:g1")).toBe(true);
+  });
+
+  it("le coût du sort part avec le tour : la boucle dépense l'action, l'action bonus ou la réaction qu'il dit", async () => {
+    const r = await lancer("fire-bolt", gobelin, 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.detail.spell).toMatchObject({ cost: "action" });
+  });
+
+  it("un état imposé par un sort de concentration est tenu par elle : sa perte l'emporte", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 3 };
+    naturelPnj = 2;
+    const r = await lancer("hold-person", gobelin);
+    if ("error" in r) throw new Error(r.error);
+    expect(effetsPoses).toHaveLength(1);
+    expect(effetsPoses[0]).toMatchObject({ bearer: { participantId: "g1" }, payload: { concentration: true, source: "pj", conditions: ["prone"] } });
+  });
+
+  it("une cible qui réussit sa sauvegarde ne porte rien", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 3 };
+    naturelPnj = 18;
+    await lancer("hold-person", gobelin);
+    expect(effetsPoses).toEqual([]);
   });
 });

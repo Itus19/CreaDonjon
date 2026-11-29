@@ -17,6 +17,10 @@ import { endCombat, orderParticipants } from "@/src/server/services/combats";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
+import { concentrationCheck } from "@/src/core/rules/spellCast";
+import { breakConcentration } from "@/src/server/services/concentration";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -44,7 +48,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function jouerTourDesPnj(
   supabase: TypedClient,
-  params: { campaignId: string; callerId: string; pcEntityId: string }
+  params: { campaignId: string; callerId: string; pcEntityId: string; locale?: Locale }
 ): Promise<string[]> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene?.activeCombatId) return [];
@@ -78,6 +82,8 @@ export async function jouerTourDesPnj(
   const zones = new Map(scene.present.map((p) => [p.entityId, p.zone as ZoneCombat]));
   const faits: string[] = [];
   const effets: ResolvedEffect[] = [];
+  /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
+  const coupsSurPj: number[] = [];
   let present = scene.present;
 
   // ADR 0122 : le but et le moral fixés à l'ouverture. Un combat ouvert par le MJ n'en a pas : les PNJ veulent vaincre et ne lâchent pas.
@@ -181,6 +187,7 @@ export async function jouerTourDesPnj(
     if (jet.touche && jet.degats > 0) {
       effets.push({ action: "deal_damage", who: `participant:${cible.id}`, amount: jet.degats });
       pv.set(cible.id, Math.max(0, (pv.get(cible.id) ?? 0) - jet.degats));
+      if (cible.id === pj.id) coupsSurPj.push(jet.degats);
     }
   }
 
@@ -207,6 +214,11 @@ export async function jouerTourDesPnj(
         combatId: combat.id,
       })
     : { changes: [] as string[] };
+
+  // V3.2-97 : touché pendant qu'il se concentre, le personnage fait un jet de Constitution par coup ; à 0 PV, la concentration tombe d'office.
+  if (coupsSurPj.length > 0 && pj.entity_id) {
+    faits.push(...(await jetsDeConcentration(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: pj.entity_id, pjLabel: pj.label, coups: coupsSurPj, aTerre: (pv.get(pj.id) ?? 0) <= 0, locale: params.locale ?? "fr" })));
+  }
 
   const inventairesAvant: { entity_id: string; inventory: unknown }[] = [];
   let capture: { gardeEntityId: string; gardeLabel: string; pjEntityId: string; pjLabel: string } | null = null;
@@ -257,4 +269,44 @@ export async function jouerTourDesPnj(
     } as unknown as Json,
   });
   return [...faits, ...changes];
+}
+
+/**
+ * V3.2-97 (règles 2024) — chaque coup qui touche un personnage concentré
+ * demande un jet de sauvegarde de Constitution, DD 10 ou la moitié des dégâts
+ * (`concentrationCheck`) ; le premier raté rompt la concentration, et un
+ * personnage tombé à 0 PV la perd sans jet. La rupture passe par le point
+ * unique (`breakConcentration`), qui retire les effets qu'elle tenait.
+ * Le serveur lance le dé, comme tous ceux d'un tour de PNJ (règle 8).
+ *
+ * Coût (docs/QUOTAS.md) : seulement quand un PNJ a touché le personnage,
+ * l'état de jeu ; la fiche ensuite, s'il se concentre.
+ */
+export async function jetsDeConcentration(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; pjEntityId: string; pjLabel: string; coups: readonly number[]; aTerre: boolean; locale: Locale }
+): Promise<string[]> {
+  const concentration = (await getEntityRuntimeState(supabase, params.pjEntityId, params.campaignId)).concentration;
+  if (!concentration) return [];
+  const rompre = async () => breakConcentration(supabase, { entityId: params.pjEntityId, campaignId: params.campaignId, actorUserId: params.callerId });
+  if (params.aTerre) {
+    await rompre();
+    return [`${params.pjLabel} tombe à 0 PV : sa concentration sur ${concentration.label} est rompue.`];
+  }
+  const ctx = await resolveCharacterActionContext(supabase, params.pjEntityId, params.campaignId, params.locale);
+  if (!ctx) throw new Error(`Fiche introuvable pour le jet de concentration : ${params.pjEntityId}`);
+  const sauvegarde = ctx.sheet.savingThrows.con;
+  const faits: string[] = [];
+  for (const degats of params.coups) {
+    const jet = concentrationCheck({ damage: degats, mod: sauvegarde.mod, rollState: sauvegarde.rollState }, serverRng);
+    const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
+    if (jet.kept) {
+      faits.push(`${params.pjLabel} garde sa concentration sur ${concentration.label} (${lu}).`);
+      continue;
+    }
+    await rompre();
+    faits.push(`${params.pjLabel} perd sa concentration sur ${concentration.label} (${lu}).`);
+    break;
+  }
+  return faits;
 }

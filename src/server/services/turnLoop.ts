@@ -56,12 +56,18 @@ const BUDGET_COST: Record<IntentChoice["kind"], BudgetKind> = {
   skill_check: "action",
   ability_check: "action",
   saving_throw: "free",
-  // V3.2-96 : un sort prend l'action, hors combat comme en combat ; son temps d'incantation propre vient avec V3.2-97.
+  // V3.2-96 : par défaut l'action ; V3.2-97 : le temps d'incantation du sort l'emporte (`spellCost`).
   cast_spell: "action",
   // V3.2-10 : payer ou vendre ne coûte pas d'action — un échange se fait hors combat, en conversation.
   trade: "free",
   free: "free",
 };
+
+/** V3.2-97 — ce que le sort lancé prend dans le round : l'action, l'action bonus ou la réaction de sa fiche (`detail.spell.cost`). */
+function spellCost(detail: Record<string, unknown>): BudgetKind {
+  const cost = (detail.spell as { cost?: unknown } | undefined)?.cost;
+  return cost === "bonus" || cost === "reaction" ? cost : "action";
+}
 
 /**
  * Combien de temps prend un tour.
@@ -101,7 +107,7 @@ export async function playTurn(
     record
   );
   // ADR 0121 (V3.2-73) : en combat, une action sans jet (« je recule ») est aussi un tour ; les PNJ jouent ensuite.
-  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId });
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale });
   return pnj.length > 0 ? { ...turn, changes: [...turn.changes, ...pnj] } : turn;
 }
 
@@ -195,7 +201,7 @@ async function finishEncashedTurn(
     outcome.record
   );
   // ADR 0121 (V3.2-73) : le tour du personnage fini (aucun dégât encore à lancer), les PNJ du combat jouent le leur.
-  const pnj = outcome.chained === null ? await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId }) : [];
+  const pnj = outcome.chained === null ? await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale }) : [];
   return { ...turn, changes: [...turn.changes, ...pnj], chained: outcome.chained };
 }
 
@@ -248,17 +254,23 @@ async function applyResolvedTurn(
   // V3-B2 ») et l'exemple que le ticket dessine — « Gobelin 2 : 7 → −1 PV ».
   // ADR 0121 : en combat, une cible visée comme présent de la scène (`entity:<id>`, l'attaque qui a ouvert le
   // combat) est désormais un participant ; ses PV vivent sur sa ligne, sous la clé `participant:<id>`.
-  let cleCible = targetId;
-  if (targetId?.startsWith("entity:") && sceneBefore?.activeCombatId) {
-    const entite = targetId.slice("entity:".length);
-    const ligne = (await listCombatParticipants(supabase, sceneBefore.activeCombatId)).find((p) => p.entity_id === entite);
-    if (ligne) cleCible = `participant:${ligne.id}`;
-  }
+  // V3.2-97 : toute clé `entity:` du tour (la cible, chaque présent d'une zone) devient sa ligne de combat. La scène
+  // est lue après `executeIntent` : un combat que ce tour vient d'ouvrir y figure déjà.
+  const combatDuTour = sceneBefore?.activeCombatId ?? null;
+  const lignesDuCombat = combatDuTour && [targetId, ...record.effects.map((e) => ("who" in e ? e.who : null))].some((k) => k?.startsWith("entity:"))
+    ? await listCombatParticipants(supabase, combatDuTour)
+    : [];
+  const enLigne = (cle: string): string => {
+    if (!cle.startsWith("entity:")) return cle;
+    const ligne = lignesDuCombat.find((p) => p.entity_id === cle.slice("entity:".length));
+    return ligne ? `participant:${ligne.id}` : cle;
+  };
+  const cleCible = targetId === null ? null : enLigne(targetId);
   if (damage && cleCible) {
     effects.push({ action: "deal_damage", who: cleCible, amount: damage.total });
   }
-  // V3.2-96 : les effets du tour qui visent la cible (soins, états d'un sort) suivent la même clé que les dégâts.
-  effects.push(...record.effects.map((e) => ("who" in e && targetId !== null && e.who === targetId && cleCible ? { ...e, who: cleCible } : e)));
+  // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
+  effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
 
   if (attack && typeof ac === "number" && targetId) {
     // Les trois faces de l'echange partent, pas seulement la premiere :
@@ -291,7 +303,7 @@ async function applyResolvedTurn(
     callerId: params.callerId,
     actor: { entityId: params.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
     scene,
-    spend: params.choiceKind !== null ? BUDGET_COST[params.choiceKind] : null,
+    spend: params.choiceKind === "cast_spell" ? spellCost(record.detail) : params.choiceKind !== null ? BUDGET_COST[params.choiceKind] : null,
     effects,
     note: `Tour solo — ${params.text}`,
     fromEventId: record.eventId,
