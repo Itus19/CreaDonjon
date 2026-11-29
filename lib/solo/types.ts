@@ -195,6 +195,8 @@ export interface TurnOutcome {
   time: { day: number; hour: number; minute: number } | null;
   /** V3.2-19 — la scène après un déplacement proposé par la narration et appliqué par le moteur ; absente sinon. */
   scene?: SceneView;
+  /** V3.2-100 — les PV max du personnage, déjà calculés par le tour : la narration dit son état sans recalculer la fiche. */
+  actorHpMax?: number;
   /**
    * La narration IA de ce tour (câblage de V3-B2) — `null` dans TOUS les cas
    * où elle n'a pas abouti : pas de fournisseur configuré, appel raté,

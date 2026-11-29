@@ -109,6 +109,8 @@ const isAbility = (id: string): id is Ability => (ABILITIES as readonly string[]
 function choiceFromDetection(choice: IntentChoice, detection: CheckDetection): IntentChoice {
   if (detection.kind === "none") return { kind: "free" };
   if (detection.kind === "trivial") return { kind: "free", sansJet: { raison: "evidente" } };
+  // V3.2-101 (ADR 0125) : aucune compétence en jeu ; le moteur lance l'oracle en jouant le tour.
+  if (detection.kind === "oracle") return { kind: "free", oracle: detection.likelihood };
   const targetId = choice.kind === "free" || choice.kind === "trade" ? null : choice.targetId;
   const advantage = choice.kind === "free" || choice.kind === "trade" ? "normal" : choice.advantage;
   const { action, tier } = detection;
@@ -387,6 +389,7 @@ export async function POST(request: NextRequest) {
         facts: result.record.facts,
         changes: result.changes,
         hints: result.hints,
+        playerHpMax: result.actorHpMax ?? null,
       });
       if (outcome.ok) {
         result.narration = { text: outcome.narration!, npcReaction: outcome.npcReaction ?? null };

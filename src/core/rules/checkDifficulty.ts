@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ORACLE_LIKELIHOODS } from "./oracle";
 
 /**
  * V3.2-22 (ADR 0113) — le palier de difficulté d'un test, et ce que le
@@ -51,5 +52,7 @@ export const zCheckClassification = z.discriminatedUnion("kind", [
       tier: z.enum(CHECK_TIERS),
     })
     .strict(),
+  // V3.2-101 (ADR 0125) : aucune compétence en jeu, mais un monde que rien ne fixe encore ; le serveur lance l'oracle.
+  z.object({ kind: z.literal("oracle"), likelihood: z.enum(ORACLE_LIKELIHOODS) }).strict(),
 ]);
 export type CheckClassification = z.infer<typeof zCheckClassification>;

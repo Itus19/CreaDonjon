@@ -1,4 +1,5 @@
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
+import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
 import { applyTrade, readInventorySnapshot } from "@/src/server/services/inventoryActions";
@@ -415,7 +416,8 @@ export type IntentChoice =
       /** V3.2-11 : un achat consommé sur place, mis sur l'ardoise du lieu plutôt que payé. */
       onTab?: boolean;
     }
-  | { kind: "free"; sansJet?: SansJet };
+  /** V3.2-101 (ADR 0125) : `oracle`, posé par la route d'après le classement, jamais reçu du navigateur ; le d20 se lance ici. */
+  | { kind: "free"; sansJet?: SansJet; oracle?: OracleLikelihood };
 
 /**
  * V3.2-10 — les refus propres à un échange : l'offre a quitté la carte, l'objet
@@ -727,7 +729,10 @@ export async function executeIntent(
     if (sansJet?.raison === "evidente") facts.push(`Réussite sans jet : action évidente pour ${data.actor.name}.`);
     if (sansJet?.raison === "automatique") facts.push(`${sansJet.what} : réussite automatique contre DD ${sansJet.dc}.`);
     if (sansJet?.raison === "joueur") facts.push(`Joué sans jet, au choix du joueur.`);
-    const payload = { intent, facts, resolution: sansJet ? `sans_jet_${sansJet.raison}` : "aucune" };
+    // V3.2-101 (ADR 0125) : le serveur lance l'oracle ; le d20 et la réponse sont journalisés avec le tour.
+    const oracle = !sansJet && choice.oracle ? consultOracle(choice.oracle, serverRng) : null;
+    if (oracle) facts.push(oracleFact(oracle));
+    const payload = { intent, facts, resolution: sansJet ? `sans_jet_${sansJet.raison}` : oracle ? "oracle" : "aucune", ...(oracle ? { oracle } : {}) };
     const eventId = await journalTurn(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,

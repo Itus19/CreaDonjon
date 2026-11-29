@@ -358,6 +358,8 @@ async function applyResolvedTurn(
     hints,
     ignored,
     time: scene?.time ?? null,
+    // V3.2-100 : la fiche est déjà calculée ici ; la narration en tire l'état du personnage sans la recalculer.
+    actorHpMax: ctx.sheet.hitPoints.max,
     // Cette fonction n'appelle jamais de modele (turnIntent.noAi.test.ts le
     // verrouille) : la narration, si elle existe, est ajoutee par
     // l'appelant (app/api/solo/tour/route.ts), apres coup, jamais ici.

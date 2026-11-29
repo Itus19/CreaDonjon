@@ -66,7 +66,11 @@ export async function classifySoloAction(
           { role: "user", content: user },
         ],
         tools: [{ name: CHECK_CLASSIFY_TOOL, description: "Classer l'action du joueur : faut-il un jet ?", inputSchema: checkClassifyToolSchema(SOLO_CLASSIFIABLE_ACTIONS) }],
-        maxOutputTokens: 200,
+        // V3.2-102 : 1 024 et non 200 — un modèle qui réfléchit (`<think>`) compte ses pensées dans ce plafond ; une réponse normale en prend une vingtaine.
+        maxOutputTokens: 1024,
+        // V3.2-102 : un classement, pas un récit — peu de hasard, et la réponse contrainte par le schéma en local.
+        temperature: 0.1,
+        structuredOutput: true,
       },
       limit
     );
