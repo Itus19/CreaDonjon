@@ -71,6 +71,7 @@ const SpellcastingBlockEditor = dynamic(
 );
 const ResourcesBlockEditor = dynamic(() => import("./ResourcesBlockEditor"));
 const SettlementBlockEditor = dynamic(() => import("./SettlementBlockEditor"));
+const RegimeBlockEditor = dynamic(() => import("./RegimeBlockEditor"));
 const MusicBlockEditor = dynamic(() => import("./MusicBlockEditor"));
 const EquippableBlockEditor = dynamic(() => import("./EquippableBlockEditor"));
 const GenealogyBlockEditor = dynamic(() => import("./GenealogyBlockEditor"));
@@ -107,6 +108,7 @@ import type { EquippableBlockData } from "@/src/core/schemas/blocks/equippable";
 import type { PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import PriceListBlockEditor from "./PriceListBlockEditor";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import type { RegimeBlockData } from "@/src/core/worldgen/regime";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
 import type { MusicBlockData } from "@/src/core/schemas/blocks/music";
@@ -162,6 +164,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   price_list: "Carte et tarifs",
   rooms: "Pièces",
   settlement: "Ville",
+  regime: "Régime",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */
@@ -320,6 +323,8 @@ export function BlockDataEditor({
       return <PriceListBlockEditor data={block.data as PriceListBlockData} onChange={(d) => onChange(d)} blockId={block.id} />;
     case "settlement":
       return <SettlementBlockEditor data={block.data as SettlementBlockData} onChange={(d) => onChange(d)} />;
+    case "regime":
+      return <RegimeBlockEditor data={block.data as RegimeBlockData} onChange={(d) => onChange(d)} />;
     case "rooms":
       return <RoomsBlockEditor data={block.data as RoomsBlockData} onChange={(d) => onChange(d)} />;
     case "equippable":

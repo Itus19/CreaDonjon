@@ -25,6 +25,7 @@ import { zSessionJournalMetaBlockData } from "./sessionJournalMeta";
 import { zEquippableBlockData, DEFAULT_EQUIPPABLE_BLOCK_DATA } from "./equippable";
 import { zPriceListBlockData, DEFAULT_PRICE_LIST_BLOCK_DATA } from "./priceList";
 import { zSettlementBlockData } from "./settlement";
+import { DEFAULT_REGIME_BLOCK_DATA, zRegimeBlockData } from "./regime";
 import { zRoomsBlockData, DEFAULT_ROOMS_BLOCK_DATA } from "./rooms";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/keys";
 
@@ -117,6 +118,9 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * G-3 (ADR 0109) : settlement — « Ville », une ville décrite par ses
  * agrégats (population, rang, richesse, biome, peuples, métiers) et une
  * graine ; les habitants se tirent à la découverte (`src/core/worldgen`).
+ * V3.2-33 : regime — « Régime », les agrégats sociopolitiques d'une ville
+ * (stabilité, emprise, légitimité…) et ses groupes d'intérêt. Toujours
+ * réservé au MJ (`GM_ONLY_BLOCK_TYPES`).
  */
 export const BLOCK_TYPES = [
   "text",
@@ -145,8 +149,24 @@ export const BLOCK_TYPES = [
   "price_list",
   "rooms",
   "settlement",
+  "regime",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
+
+/**
+ * V3.2-33 — Les types de bloc toujours réservés au MJ, quoi qu'en dise la
+ * requête : le régime d'une ville est un secret de MJ (specs/vie-du-monde.md
+ * §15), les joueurs n'en perçoivent que des signes. La RLS fait le reste.
+ */
+export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime"];
+
+/** La visibilité qu'un bloc reçoit vraiment : celle demandée, sauf pour un type réservé au MJ. */
+export function imposedVisibility(
+  blockType: string,
+  requested: { visibilityLevel: string; visibilityScopeId: string | null }
+): { visibilityLevel: string; visibilityScopeId: string | null } {
+  return (GM_ONLY_BLOCK_TYPES as readonly string[]).includes(blockType) ? { visibilityLevel: "gm", visibilityScopeId: null } : requested;
+}
 
 export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout> = {
   text: "prose",
@@ -175,6 +195,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   price_list: "table",
   rooms: "key_values",
   settlement: "key_values",
+  regime: "key_values",
 };
 type BlockDisplayLayout = z.infer<typeof zBlockDisplay>["layout"];
 
@@ -205,6 +226,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   price_list: zPriceListBlockData,
   rooms: zRoomsBlockData,
   settlement: zSettlementBlockData,
+  regime: zRegimeBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
@@ -301,6 +323,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
     peoples: [],
     trades: [],
   },
+  regime: DEFAULT_REGIME_BLOCK_DATA,
 };
 
 /**

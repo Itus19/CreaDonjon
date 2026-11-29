@@ -2311,6 +2311,29 @@
     "enAttente": "Waiting for the saving throw…"
   },
   "fiche": {
+    "regime": {
+      "avertissement": "GM only: players only perceive signs (guards, rumours, prices).",
+      "equilibre": "Equilibrium",
+      "aideEquilibre": "From −100 to +100. The town drifts back here within a few months when nothing shakes it.",
+      "dernierChoc": "After the last shock (week {semaine})",
+      "groupes": "Interest groups",
+      "aideGroupes": "Two to four trades of the town; their satisfaction weighs on legitimacy.",
+      "groupe": "Trade",
+      "satisfaction": "Satisfaction",
+      "ajouterGroupe": "Add a group",
+      "retirer": "Remove",
+      "aucun": "None",
+      "groupeEntre": "{cle} ({satisfaction})",
+      "agregats": {
+        "stability": "Stability",
+        "grip": "Grip",
+        "legitimacy": "Legitimacy",
+        "cohesion": "Cohesion",
+        "prosperity": "Prosperity",
+        "crime": "Crime",
+        "corruption": "Corruption"
+      }
+    },
     "ville": {
       "population": "Population",
       "rang": "Rank",

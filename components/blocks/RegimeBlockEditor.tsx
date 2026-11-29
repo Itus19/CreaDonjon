@@ -1,0 +1,89 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { BoutonPetit } from "@/components/rules/briques/ContexteBriques";
+import { remplacerA, retirerA } from "@/lib/ui/briquesRegle";
+import { REGIME_AGGREGATES, type InterestGroup, type RegimeAggregate, type RegimeBlockData } from "@/src/core/worldgen/regime";
+
+const CHAMP = "w-full rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none";
+
+/** Un entier de −100 à +100, ou rien : une saisie hors bornes est ignorée, comme dans le bloc « Ville ». */
+function borne(valeur: string): number | null {
+  const n = Number(valeur);
+  return Number.isInteger(n) && n >= -100 && n <= 100 ? n : null;
+}
+
+/**
+ * V3.2-33 — le bloc « Régime » d'une ville, réservé au MJ. Le MJ règle
+ * l'équilibre des sept agrégats et les groupes d'intérêt ; la valeur du jour,
+ * elle, ne se saisit pas : les événements et les intrigues la déplacent, et
+ * elle revient seule vers l'équilibre (`worldgen/regime.ts`).
+ */
+export default function RegimeBlockEditor({ data, onChange }: { data: RegimeBlockData; onChange: (d: RegimeBlockData) => void }) {
+  const t = useTranslations("fiche.regime");
+
+  const majEquilibre = (a: RegimeAggregate, v: number) => onChange({ ...data, equilibrium: { ...data.equilibrium, [a]: v } });
+  const groupes = data.interestGroups;
+  const majGroupes = (liste: InterestGroup[]) => onChange({ ...data, interestGroups: liste });
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-ink-soft">{t("avertissement")}</p>
+      <div className="flex flex-col gap-2">
+        <span className="text-xs text-ink-soft">
+          {t("equilibre")} · {t("aideEquilibre")}
+        </span>
+        <div className="grid grid-cols-2 gap-2 @md:grid-cols-4">
+          {REGIME_AGGREGATES.map((a) => (
+            <label key={a} className="flex min-w-0 flex-col gap-1 text-xs text-ink-soft">
+              {t(`agregats.${a}`)}
+              <input
+                type="number"
+                min={-100}
+                max={100}
+                step={1}
+                value={data.equilibrium[a]}
+                onChange={(e) => {
+                  const v = borne(e.target.value);
+                  if (v !== null) majEquilibre(a, v);
+                }}
+                className={`${CHAMP} font-mech`}
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="text-xs text-ink-soft">
+          {t("groupes")} · {t("aideGroupes")}
+        </span>
+        {groupes.map((g, i) => (
+          <div key={i} className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
+            <input aria-label={t("groupe")} value={g.key} onChange={(e) => majGroupes(remplacerA(groupes, i, { ...g, key: e.target.value }))} className={CHAMP} />
+            <input
+              aria-label={t("satisfaction")}
+              type="number"
+              min={-100}
+              max={100}
+              step={1}
+              value={g.satisfaction}
+              onChange={(e) => {
+                const v = borne(e.target.value);
+                if (v !== null) majGroupes(remplacerA(groupes, i, { ...g, satisfaction: v }));
+              }}
+              className={`${CHAMP} font-mech`}
+            />
+            <button type="button" onClick={() => majGroupes(retirerA(groupes, i))} className="pb-2 text-xs text-danger hover:underline">
+              {t("retirer")}
+            </button>
+          </div>
+        ))}
+        {groupes.length < 4 && (
+          <div>
+            <BoutonPetit onClick={() => majGroupes([...groupes, { key: "", satisfaction: 0 }])}>{t("ajouterGroupe")}</BoutonPetit>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
