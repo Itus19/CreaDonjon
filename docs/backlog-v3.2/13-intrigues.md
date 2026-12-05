@@ -270,7 +270,7 @@ Demande de l'auteur (5 décembre). Pendant un tour, le passage d'une semaine fai
 
 **Limites.** Le nom donné par l'habillage à une fiche déjà née n'est pas remis (il le sera au prochain habillage) ; la proposition d'IA consignée dans `ai_proposals` reste, comme journal.
 
-### ☐ V3.2-146 — L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-146 — L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Demande de l'auteur (5 décembre), pour débloquer V3.2-115. Spec : `specs/generation-du-monde.md` §9.2.
 
@@ -281,7 +281,11 @@ Demande de l'auteur (5 décembre), pour débloquer V3.2-115. Spec : `specs/gener
 - L'explication après coup par l'IA reste pour plus tard : la couche ne crée que des faits.
 
 **Critères d'acceptation**
-- [ ] Tests : même monde, même graine, même histoire ; une usurpation est suivie de l'exil de la maison déchue ; la maison au pouvoir au présent est celle du dernier souverain.
+- [x] Tests : même monde, même graine, même histoire ; une usurpation est suivie de l'exil de la maison déchue ; la maison au pouvoir au présent est celle du dernier souverain (`lineages.test.ts`, `timeline.test.ts`).
+
+**Fait (5 décembre).** `src/core/worldgen/history/lineages.ts`, appelé par `simulateHistory` (la chronique porte `lineages`) ; la frise reçoit les maisons, les souverains nommés, les usurpations et les exils (`specs/generation-du-monde.md` §9.2 ter). `npm run apercu:histoire` les montre.
+
+**Limite.** Seuls les mondes créés après ce ticket (nouvelle carte importée, nouveau monde généré) ont ces entrées ; la frise d'un monde déjà créé ne change pas.
 
 ### ☐ V3.2-115 — Trouver des intrigues dans la chronique (tamisage) · `M` · sans modèle IA · Modèle conseillé : Opus
 
