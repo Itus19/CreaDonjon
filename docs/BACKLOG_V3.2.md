@@ -37,6 +37,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 9. **Le début d'une partie solo** (`11-debut-de-partie.md`) : V3.2-88 (le personnage créé est le personnage joué) et 104 (sa description), puis 89 (un monde par partie, ADR 0126), 90 à 92 (graine, écran de nouvelle partie, carte importée), 93 (parcours et scène d'ouverture), 105 (les réglages en cours de partie), 106 (la faim et la soif).
 10. **Les quêtes et les sorts** (`12-quetes-et-sorts.md`) : V3.2-96 et 97 (les sorts), puis 94 et 95 (les quêtes), puis 98 (les chiffres de fin).
 11. **Les intrigues et la destinée** (`13-intrigues.md`) : V3.2-107 (spec et ADR), puis 108 et 110 (noyau, banque de gabarits), 109 (l'avancement, après V3.2-33), 111 et 112 (habillage, contact avec les quêtes), 113 (les réglages), 114 (le fil rouge), 115 plus tard, 121 (les indices à portée des sens).
+12. **Les plans d'espace** (`14-plans-d-espace.md`, ADR 0132) : V3.2-122 et 123 (noyau, gabarits), 124 (ce qui change), 125 (positions dans la scène), 126 (fouille et indices), 127 (combat), 128 (récit) ; puis le plan de ville à la demande, 129 (étude du portage) à 132.
 
 ---
 
@@ -205,6 +206,17 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-119 | ☑ | sans | « Annuler ce tour » retire l'état posé sur un adversaire | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-120 | ☑ | sans | Le récit lie les fiches connues (ADR 0129) | [`02-recit-et-liens.md`](backlog-v3.2/02-recit-et-liens.md) |
 | V3.2-121 | ☑ | sans | Les indices à portée des sens | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-122 | ☑ | sans | Noyau : le plan d'un espace, tiré à graine fixe | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-123 | ☐ | sans | Les gabarits d'espace | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-124 | ☐ | sans | Ce qui change dans un plan est mémorisé | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-125 | ☐ | sans | Les positions dans la scène solo | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-126 | ☐ | sans | Fouiller à portée, et la place des indices | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-127 | ☐ | sans | Le combat solo sur le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-128 | ☐ | **avec** | Le récit lit le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-129 | ☐ | sans | Étude : porter TownGeneratorOS | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-130 | ☐ | sans | Noyau : le plan d'une ville, tiré à la première visite | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-131 | ☐ | sans | Raccorder les lieux du wiki au plan de ville | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-132 | ☐ | sans | Afficher le plan de ville, au fil des découvertes | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 
 ---
 

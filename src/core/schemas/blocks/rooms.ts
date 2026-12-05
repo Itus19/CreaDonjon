@@ -27,6 +27,12 @@ export const zRoom = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(600),
   exposure: z.enum(ROOM_EXPOSURES).optional(),
+  /**
+   * V3.2-122 (ADR 0132) — ce que la pièce doit contenir (« la cheminée »,
+   * « le comptoir ») : le plan tiré à la demande les pose avant tout le reste,
+   * car le wiki l'emporte. Facultatif et sans changer `__v`.
+   */
+  features: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
 });
 export type Room = z.infer<typeof zRoom>;
 
