@@ -14,6 +14,9 @@ import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import type { SceneState } from "@/src/core/rules/scene";
+import { readSearchScope } from "@/src/core/rules/searchReach";
+import { BLOCS_DU_PLAN, indicesAPortee, motsDeLaPiece, planDepuisBlocs, presDe } from "@/src/server/services/scenePlan";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getCombatById, getCombatParticipantById } from "@/src/server/repos/combats";
 import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -36,6 +39,20 @@ const zCheckTurn = z.object({
   }),
   check: z.object({ total: z.number(), dc: z.number().nullable(), verdict: z.enum(["success", "fail"]).nullable() }),
 });
+
+const zSearchTurn = z.object({
+  intent: z.object({
+    kind: z.literal("skill_check"),
+    action_id: z.enum(["investigation", "perception"]),
+    target_id: z.string().nullable().optional(),
+  }),
+});
+
+/** V3.2-126 — Le tour est-il une fouille des lieux (Investigation ou Perception, sans personne visée) ? */
+export function estUneFouille(detail: unknown): boolean {
+  const lu = zSearchTurn.safeParse(detail);
+  return lu.success && !lu.data.intent.target_id;
+}
 
 function checkOf(kind: "skill_check" | "ability_check", actionId: string): RevealCheck | null {
   if (kind === "skill_check") return actionId in SKILL_ABILITIES ? { kind: "skill", key: actionId as Skill } : null;
@@ -76,7 +93,17 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
  */
 export async function revealCluesFromCheck(
   supabase: TypedClient,
-  params: { campaignId: string; world: { id: string; slug: string }; locale: Locale; actorEntityId: string; callerId: string; eventId: string; detail: unknown }
+  params: {
+    campaignId: string;
+    world: { id: string; slug: string };
+    locale: Locale;
+    actorEntityId: string;
+    callerId: string;
+    eventId: string;
+    detail: unknown;
+    /** V3.2-126 — la phrase du tour : elle dit si l'on fouille « ici » ou toute la pièce. */
+    text?: string;
+  }
 ): Promise<{ facts: string[]; revealed: number; intrigueClues?: { seed: number; text: string }[] }> {
   const none = { facts: [], revealed: 0 };
   const parsed = zCheckTurn.safeParse(params.detail);
@@ -87,6 +114,8 @@ export async function revealCluesFromCheck(
   if (!kind) return none;
   if (!(await isWorldAdmin(supabase, { worldId: params.world.id, userId: params.callerId }))) return none;
 
+  // V3.2-126 : la scène, quand on fouille le lieu lui-même (ses indices ont une place dans la pièce).
+  let lieuFouille: SceneState | null = null;
   let entityId: string | null = intent.target_id?.startsWith("entity:")
     ? intent.target_id.slice("entity:".length)
     : intent.target_id?.startsWith("participant:")
@@ -98,13 +127,20 @@ export async function revealCluesFromCheck(
     if (here.length === 1) entityId = here[0]!;
     // V3.2-109 : personne d'autre dans la pièce, on fouille le lieu lui-même (les indices d'une intrigue y sont posés).
     // V3.2-116 : le lieu seul, jamais ceux qui le contiennent : un indice ne se dévoile qu'à portée des sens.
-    else if (here.length === 0 && scene?.locationId) entityId = scene.locationId;
+    else if (here.length === 0 && scene?.locationId) {
+      entityId = scene.locationId;
+      lieuFouille = scene;
+    }
   }
   if (!entityId || entityId === params.actorEntityId) return none;
 
+  // Le lieu fouillé : ses blocs « Pièces » et « Plans des pièces » viennent dans la même lecture.
+  // V3.2-63 : et sa psyché, que la Perspicacité perçoit.
+  const types = lieuFouille
+    ? ["statblock", "inventory", "personality", "worldview", ...BLOCS_DU_PLAN]
+    : ["statblock", "inventory", "text", "personality", "worldview"];
   const [blocks, knownByEntity] = await Promise.all([
-    // V3.2-63 : et sa psyché, que la Perspicacité perçoit.
-    listBlocksByTypesForEntities(supabase, [entityId], ["statblock", "inventory", "text", "personality", "worldview"]),
+    listBlocksByTypesForEntities(supabase, [entityId], types),
     listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [entityId], userId: params.callerId }),
   ]);
   const sheetRow = blocks.find((b) => b.block_type === "statblock");
@@ -114,10 +150,22 @@ export async function revealCluesFromCheck(
   const sheetData = sheet?.success ? sheet.data : null;
   const gearData = gear?.success ? gear.data : null;
   // V3.2-81 : ses signes distinctifs dissimulés (un tatouage sous la manche), dans ses blocs texte.
-  const marks = blocks.filter((b) => b.block_type === "text").flatMap((b) => {
+  let marks = blocks.filter((b) => b.block_type === "text").flatMap((b) => {
     const lu = zTextBlockData.safeParse(b.data);
     return lu.success ? concealedMarks(lu.data.segments) : [];
   });
+  // V3.2-126 : dans le lieu, seule la zone fouillée compte (« ici », environ 3 m, ou toute la pièce) ;
+  // un indice ailleurs dans la pièce, ou dans une autre pièce, n'est jamais trouvé, quel que soit le jet.
+  const repereDe = new Map<string, string | null>();
+  if (lieuFouille) {
+    const lu = planDepuisBlocs(blocks, lieuFouille);
+    const scope = readSearchScope(params.text ?? "", motsDeLaPiece(lieuFouille));
+    const aPortee = indicesAPortee(lu, lieuFouille, { pcId: params.actorEntityId, scope });
+    if (aPortee !== null) {
+      for (const a of aPortee) repereDe.set(a.id, a.landmark);
+      marks = marks.filter((m) => repereDe.has(m.id));
+    }
+  }
   const persRow = blocks.find((b) => b.block_type === "personality");
   const visionRow = blocks.find((b) => b.block_type === "worldview");
   const pers = persRow ? zPersonalityBlockData.safeParse(persRow.data) : null;
@@ -125,8 +173,6 @@ export async function revealCluesFromCheck(
   const persData = pers?.success ? pers.data : null;
   const visionData = vision?.success ? vision.data : null;
   const lisPsyche = kind.kind === "skill" && kind.key === "insight" && (persData !== null || visionData !== null);
-  if (!sheetData && !gearData && marks.length === 0 && !lisPsyche) return none;
-
   const nameOf = async () => (await listEntitiesByIds(supabase, [entityId]))[0]?.name ?? "ce personnage";
   // Retour de l'auteur (27 novembre) : un jet raté et une fouille vide disent la même chose,
   // pour que la personne qui joue ne sache pas s'il n'y avait rien ou si son jet était trop faible.
@@ -134,6 +180,8 @@ export async function revealCluesFromCheck(
     facts: [`Rien trouvé sur ${await nameOf()} : ne dis pas s'il y avait quelque chose à trouver, et n'invente aucun détail.`],
     revealed: 0,
   });
+  // V3.2-126 : fouiller un lieu sans rien à portée dit « rien trouvé », comme une fouille ratée.
+  if (!sheetData && !gearData && marks.length === 0 && !lisPsyche) return lieuFouille ? nothingFound() : none;
   if (check.verdict === "fail") return nothingFound();
 
   const known = knownByEntity.get(entityId) ?? new Set<string>();
@@ -197,7 +245,9 @@ export async function revealCluesFromCheck(
     if (!fresh.has(markFacet(mark.id))) continue;
     const seed = intrigueSeedOfSegment(mark.id);
     if (seed !== null) intrigueClues.push({ seed, text: mark.text });
-    parts.push(seed !== null ? `indice : ${mark.text}` : `signe distinctif : ${mark.text}`);
+    const ou = presDe(repereDe.get(mark.id) ?? null);
+    const quoi = seed !== null ? "indice" : "signe distinctif";
+    parts.push(`${quoi}${ou ? ` ${ou}` : ""} : ${mark.text}`);
   }
   if (parts.length === 0) return { facts: [], revealed: revealed.length };
   return { facts: [`Indices découverts sur ${await nameOf()} : ${parts.join(", ")}.`], revealed: revealed.length, ...(intrigueClues.length > 0 ? { intrigueClues } : {}) };

@@ -183,6 +183,35 @@ export const INTENT_HYPOTHETICAL_MARKERS_FR: string[] = ["si je", "si j", "si on
  * comptoir », « je rejoins Garin ») : `readApproach` cherche ensuite un repère
  * du plan ou un présent après le verbe.
  */
+/**
+ * V3.2-126 — Les mots qui font fouiller toute la pièce plutôt qu'« ici »
+ * (environ 3 m autour du personnage). Le nom de la pièce courante s'y ajoute.
+ */
+export const SEARCH_ROOM_WORDS_FR: string[] = [
+  "toute la piece",
+  "la piece",
+  "la salle",
+  "partout",
+  "les lieux",
+  "tout le lieu",
+  "de fond en comble",
+  "la rue",
+  "la ruelle",
+  "la place",
+  "la cour",
+  "le quai",
+  "la chambre",
+  "la cave",
+  "la cuisine",
+  "la boutique",
+  "l'atelier",
+  "la forge",
+  "l'entrepot",
+  "l'ecurie",
+  "la nef",
+  "la maison",
+];
+
 export const APPROACH_VERBS_FR: string[] = [
   "je m'approche",
   "je m approche",

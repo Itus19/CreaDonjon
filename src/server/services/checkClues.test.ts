@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { SceneState } from "@/src/core/rules/scene";
 
 /**
  * V3.2-50 — La base est simulée ; on vérifie le câblage : quel PNJ, quelles
@@ -11,6 +12,7 @@ import type { Database } from "@/src/types/database";
 let admin = true;
 let presents: { entityId: string }[] = [];
 let lieu: string | null = null;
+let positions: { locationId: string; room: null; at: Record<string, { x: number; y: number }> } | undefined;
 let connues = new Set<string>();
 const ecrites: { entityId: string; facets: string[]; userId: string | null | undefined; sourceEventId: string | null | undefined }[] = [];
 
@@ -39,8 +41,11 @@ const inventaire = {
 };
 
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ present: presents, locationId: lieu }) }));
-vi.mock("@/src/core/rules/scenePresence", () => ({ presentsIci: (scene: { present: unknown[] }) => scene.present }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ present: presents, locationId: lieu, positions }) }));
+vi.mock("@/src/core/rules/scenePresence", async (orig) => ({
+  ...(await orig<typeof import("@/src/core/rules/scenePresence")>()),
+  presentsIci: (scene: { present: unknown[] }) => scene.present,
+}));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async (_s: unknown, ids: string[]) => [
     { entity_id: "mabelle", block_type: "statblock", data: statblock },
@@ -74,6 +79,8 @@ vi.mock("@/src/server/services/facetDiscoveries", () => ({
 }));
 
 const { revealAcFromAttack, revealCluesFromCheck } = await import("./checkClues");
+const { planDepuisBlocs, presDe } = await import("./scenePlan");
+const { clueSpot } = await import("@/src/core/rules/searchReach");
 const supabase = {} as SupabaseClient<Database>;
 const base = { campaignId: "c", world: { id: "w", slug: "monde" }, locale: "fr" as const, actorEntityId: "pj", callerId: "u", eventId: "ev-7" };
 const perception = (total: number, target: string | null = "entity:mabelle", verdict: "success" | "fail" = "success") => ({
@@ -85,6 +92,7 @@ beforeEach(() => {
   admin = true;
   presents = [];
   lieu = null;
+  positions = undefined;
   connues = new Set();
   ecrites.length = 0;
 });
@@ -122,6 +130,53 @@ describe("revealCluesFromCheck — V3.2-50", () => {
     expect(out.facts[0]).toContain("indice : Une lettre cachetée");
     // V3.2-112 : l'indice d'intrigue revient pour ouvrir une offre de quête.
     expect(out.intrigueClues).toEqual([{ seed: 1, text: "Une lettre cachetée sous une latte." }]);
+  });
+
+  describe("V3.2-126 — la zone fouillée dans la pièce", () => {
+    const fouille = { intent: { kind: "skill_check", action_id: "investigation", target_id: null }, check: { total: 12, dc: 10, verdict: "success" as const } };
+    const scene = { present: [{ entityId: "pj" }], locationId: "taverne" } as unknown as SceneState;
+    const lu = () => planDepuisBlocs([{ block_type: "text", display_order: 0, data: { __v: 1, segments: [] } }], scene);
+    const spot = () => clueSpot(lu().plan, lu().seed, "intrigue-1-lettre");
+    /** Le coin du plan le plus loin de l'indice. */
+    const loin = () => {
+      const { plan } = lu();
+      const s = spot().point;
+      return [{ x: 0, y: 0 }, { x: plan.width, y: 0 }, { x: 0, y: plan.depth }, { x: plan.width, y: plan.depth }]
+        .sort((a, b) => Math.hypot(b.x - s.x, b.y - s.y) - Math.hypot(a.x - s.x, a.y - s.y))[0]!;
+    };
+
+    beforeEach(() => {
+      presents = [{ entityId: "pj" }];
+      lieu = "taverne";
+    });
+
+    it("« ici », à côté de l'indice : trouvé, avec son repère", async () => {
+      positions = { locationId: "taverne", room: null, at: { pj: spot().point } };
+      const out = await revealCluesFromCheck(supabase, { ...base, detail: fouille, text: "je fouille" });
+      expect(ecrites[0]).toMatchObject({ entityId: "taverne", facets: ["mark:intrigue-1-lettre"] });
+      if (spot().landmark) expect(out.facts[0]).toContain(`indice ${presDe(spot().landmark)} : Une lettre`);
+    });
+
+    it("« ici », à plus de 3 m : rien trouvé, quel que soit le jet", async () => {
+      const p = loin();
+      expect(Math.hypot(p.x - spot().point.x, p.y - spot().point.y)).toBeGreaterThan(3);
+      positions = { locationId: "taverne", room: null, at: { pj: p } };
+      const out = await revealCluesFromCheck(supabase, { ...base, detail: { ...fouille, check: { total: 30, dc: 10, verdict: "success" as const } }, text: "je fouille" });
+      expect(ecrites).toEqual([]);
+      expect(out.facts[0]).toContain("Rien trouvé");
+    });
+
+    it("toute la pièce : trouvé de n'importe où", async () => {
+      positions = { locationId: "taverne", room: null, at: { pj: loin() } };
+      await revealCluesFromCheck(supabase, { ...base, detail: fouille, text: "je fouille toute la pièce" });
+      expect(ecrites[0]).toMatchObject({ facets: ["mark:intrigue-1-lettre"] });
+    });
+
+    it("sans position connue, la fouille couvre tout le lieu, comme avant les plans", async () => {
+      positions = undefined;
+      await revealCluesFromCheck(supabase, { ...base, detail: fouille, text: "je fouille" });
+      expect(ecrites[0]).toMatchObject({ facets: ["mark:intrigue-1-lettre"] });
+    });
   });
 
   it("V3.2-116 — la fouille ne dépasse pas le lieu où l'on est : l'indice d'un autre lieu reste caché", async () => {
