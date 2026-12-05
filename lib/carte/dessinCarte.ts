@@ -367,12 +367,12 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, carte: CartePrepare
   ctx.textBaseline = "middle";
   const pris: { x: number; y: number; w: number; h: number }[] = [];
   const libre = (x: number, y: number, w: number, h: number) => !pris.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 && Math.abs(p.y - y) < (p.h + h) / 2);
-  const ecrire = (texte: string, x: number, y: number, taille: number, espace: number) => {
+  const ecrire = (texte: string, x: number, y: number, taille: number, espace: number, reserve = true) => {
     ctx.font = `${taille}px Georgia, "Times New Roman", serif`;
     if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${espace}px`;
     const w = ctx.measureText(texte).width;
-    if (!libre(x, y, w, taille)) return;
-    pris.push({ x, y, w, h: taille });
+    if (reserve && !libre(x, y, w, taille)) return;
+    if (reserve) pris.push({ x, y, w, h: taille });
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = COULEURS_CARTE.halo;
     ctx.strokeText(texte, x, y);
@@ -405,16 +405,19 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, carte: CartePrepare
     }
     pris.push({ x: sx, y: sy, w: r * 2, h: r * 2 });
   }
+  // Les États d'abord, pâles et espacés : ils passent sous les noms de villes sans les chasser.
+  ctx.globalAlpha = 0.75;
+  for (const e of carte.etats) {
+    const [sx, sy] = ecran(e.x, e.y);
+    ecrire(e.name.toUpperCase(), sx, sy, 18, 3, false);
+  }
+  ctx.globalAlpha = 1;
   for (const s of ordre) {
     if (!visible(s)) continue;
     const [sx, sy] = ecran(u(s.x), u(s.y));
     if (sx < -60 || sy < -30 || sx > largeur + 60 || sy > hauteur + 30) continue;
     const taille = s.zone === "capitale" ? 15 : s.zone === "ville" ? 13 : 11;
     ecrire(s.name, sx, sy - rayon(s) - taille * 0.75, taille, 0);
-  }
-  for (const e of carte.etats) {
-    const [sx, sy] = ecran(e.x, e.y);
-    ecrire(e.name.toUpperCase(), sx, sy, 18, 3);
   }
   if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "0px";
 }
