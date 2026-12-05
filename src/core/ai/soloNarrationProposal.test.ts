@@ -230,3 +230,27 @@ describe("V3.2-38 — testimony, un présent parle d'un absent", () => {
     expect(parsed.success && parsed.data.testimony?.about_id).toBe("notable:v:3");
   });
 });
+
+describe("observations — V3.2-64", () => {
+  it("accepte la façon de parler et l'émotion d'un présent", () => {
+    const r = soloNarrationSchema(["npc-1"]).safeParse({
+      narration: "Bram grogne.",
+      observations: [
+        { npc_id: "npc-1", kind: "speech", text: "phrases brèves" },
+        { npc_id: "npc-1", kind: "emotion", text: "méfiant" },
+      ],
+    });
+    expect(r.success && r.data.observations).toHaveLength(2);
+  });
+
+  it("un PNJ inventé est refusé ; une forme fausse est ignorée, la narration reste", () => {
+    expect(soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", observations: [{ npc_id: "autre", kind: "emotion", text: "las" }] }).success).toBe(false);
+    const r = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", observations: [{ npc_id: "npc-1", kind: "odeur", text: "ail" }] });
+    expect(r.success && r.data.observations).toBeUndefined();
+  });
+
+  it("l'outil propose les observations seulement quand un PNJ est présent", () => {
+    expect(JSON.stringify(soloNarrationToolSchema(["npc-1"]))).toContain('"observations"');
+    expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"observations"');
+  });
+});

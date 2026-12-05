@@ -67,6 +67,10 @@ const NEEDS_SERVER_RESOLUTION: readonly BlockType[] = [
   // identifiant. Toujours réservée au MJ, et écartée de la réponse publique
   // avant tout filtrage, comme la carte d'un monde généré.
   "intrigue",
+  // space_plan (V3.2-124) : les retouches des plans d'un lieu, dont les objets
+  // posés (« la bourse de Garin ») et leur place. Toujours réservé au MJ, et
+  // écarté de la réponse publique avant tout filtrage, comme une intrigue.
+  "space_plan",
 ];
 
 /**
@@ -105,6 +109,10 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // identifiant d'entité. Toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`) : il
   // n'atteint jamais un lien public, la visibilité du bloc suffit.
   "regime",
+  // map_geometry (V3.2-141) : cellules, routes, côtes et position des villes,
+  // aucun identifiant d'entité. Toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`),
+  // et écarté de la réponse publique avant tout filtrage.
+  "map_geometry",
   // rooms (V3.2-19) : noms et descriptions de pièces, prose publique du bloc. Aucun
   // identifiant interne, aucun secret : une pièce secrète vit dans un bloc MJ.
   "rooms",

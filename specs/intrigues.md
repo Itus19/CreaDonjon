@@ -137,6 +137,8 @@ Deux réglages de partie, au lancement (V3.2-91) et en cours de route (V3.2-105)
 - En élu·e, l'instigateur et les alliés de chaque chapitre connaissent la prophétie (savoir des PNJ, ADR 0122).
 - Un chapitre s'ouvre au passage d'une semaine pendant un tour, dans la ville où se trouve le personnage.
 
+**Les rancunes de la chronique (V3.2-115).** Le tamis (`siftGrudges`) cherche dans la frise une maison renversée dont la lignée vit en exil pendant que l'usurpatrice règne encore. La ville d'exil gagne alors deux notables liés par une haine (une personne de la lignée déchue, un·e émissaire de la maison au pouvoir), que les gabarits distribuent comme les autres.
+
 ## 8. Ce que voient le joueur et l'IA
 
 - **Le joueur** ne voit une intrigue que par ce qu'il en découvre : indices, témoignages, la quête qui en naît. La page de l'intrigue est réservée au MJ.

@@ -143,7 +143,7 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.
 
-### ☐ V3.2-147 — Les lieux alentour naissent pendant la partie · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☐ V3.2-155 — Les lieux alentour naissent pendant la partie · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Demande de l'auteur (5 décembre) : en partant d'une carte importée, les villages autour de la ville de départ doivent exister sans geste de MJ.
 - **Aujourd'hui (vérifié le 5 décembre)** : l'import ne crée la page que des villes notables (capitales et cités d'Azgaar, 74 sur Anteau). Les autres lieux de la carte dorment dans le bloc `generated_world` de la frise. Ils ne naissent que par le bouton MJ « Révéler les lieux alentour » (`revealPlacesAround`, `src/server/services/worldReveal.ts`, rayon 25, 50 ou 100 km par la route, 30 lieux au plus). Le tour solo ne l'appelle jamais : un personnage qui part vers un hameau voisin ne le trouve pas dans le wiki, et le récit risque d'inventer un lieu hors de la carte.

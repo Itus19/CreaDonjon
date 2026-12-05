@@ -162,7 +162,7 @@ Faire passer des siècles sur la carte, au niveau des **groupes et des figures**
 | Couche | Contenu | Écrit dans |
 |---|---|---|
 | 1 | Trois types d'événements : fondation, guerre, mort d'un chef, sur un monde abstrait de test écrit à la main | La frise du monde (`world_timeline`, ADR 0048), portée `major` ou `notable` |
-| 2 | Les figures notables, leurs liens, leurs descendants | Des entités avec bloc `character`, `relations`, la généalogie (`src/core/genealogy/`) |
+| 2 | Les figures notables, leurs liens, leurs descendants (les maisons et leurs souverains : V3.2-146) | Des entités avec bloc `character`, `relations`, la généalogie (`src/core/genealogy/`) |
 | 3 | Les conséquences en chaîne (famine → guerre → chute → exil), l'explication après coup | La frise, et le texte des pages |
 | 4 | Les artefacts, les religions, les légendes | Des entités, des blocs `timeline` |
 
@@ -179,6 +179,16 @@ Chaque couche se termine par une chronique qu'on lit dans la frise du monde avan
 - **Le plafond** (500 par défaut) écarte d'abord les fins de règne, puis les fondations de villes, puis les guerres inventées ; il ne touche jamais aux fondations d'États ni aux guerres imposées.
 
 `chronicleToTimelineEntries` en fait des entrées de frise réservées au MJ (visibilité `gm`) : la toile de fond se découvre, elle ne s'affiche pas d'office.
+
+### 9.2 ter Les couches 2 et 3, telles qu'elles sont construites (V3.2-146)
+
+`simulateLineages` (`src/core/worldgen/history/lineages.ts`), appelé par `simulateHistory` avec sa propre graine (la couche 1 ne change pas) :
+
+- **Les maisons** : chaque État naît avec une maison régnante. Chaque règne de la couche 1 reçoit un souverain nommé (prénom et nom de maison, tirés de fragments, sans genre) ; la succession reste d'ordinaire dans la maison.
+- **Les usurpations** : une succession sur sept environ tourne à l'usurpation, une sur deux dans les trois ans qui suivent une guerre perdue (l'issue d'une guerre finie est tirée à sa propre graine, `warLosers`). Une nouvelle maison prend le trône.
+- **Les exils** : la maison déchue part dans la capitale d'un État voisin, sinon dans une autre ville de l'État ; sa lignée y vit encore au présent.
+- **Dans la frise** (réservé au MJ) : la fondation de chaque maison (`history:house:<maison>:<État>`, titre « Fondation de la maison X »), les fins de règne nommées, les usurpations (`history:usurpation:<année>:<État>:<usurpatrice>:<déchue>`, genre « trahison ») et les exils (`history:exile:<année>:<maison>:<ville>`). Le tamis des intrigues relit ces identifiants (V3.2-115).
+- Pas encore : les figures autres que les souverains (généraux, prétendants), les mariages entre maisons, l'explication après coup par l'IA, et l'écriture des souverains en pages du wiki.
 
 ### 9.3 Où elle tourne
 

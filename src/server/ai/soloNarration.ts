@@ -18,6 +18,7 @@ import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
 import { drawSketchForScene, recordSketchSpeechAndMaybeAnchor } from "@/src/server/services/sceneSketches";
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
 import { proposerFacade } from "@/src/server/services/attitudeFacade";
+import { appliquerObservations, type Observation } from "@/src/server/services/observations";
 import type { FacadeProposee } from "@/src/core/psyche/attitudeFacade";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration, applyRoomAfterNarration, moveSceneAfterNarration } from "@/src/server/services/narrationScene";
@@ -123,6 +124,8 @@ interface NarrationAttempt {
   npcRumour?: { npcId: string; claim: string };
   /** V3.2-15 — une façade proposée (une bande, jamais un nombre) ; `proposerFacade` juge. */
   npcFacade?: { npcId: string; proposee: FacadeProposee };
+  /** V3.2-64 — ce que la narration montre des présents (façon de parler, émotion) ; `appliquerObservations` les confronte au wiki. */
+  observations?: Observation[];
   /** V3.2-18 — une durée proposée, jamais appliquée telle quelle : `advanceSceneAfterNarration` la borne. */
   elapsed?: ElapsedProposal;
   /** V3.2-19 — un déplacement proposé vers un lieu voisin fourni ; `moveSceneAfterNarration` l'applique. */
@@ -206,6 +209,7 @@ async function attemptNarration(
     npcShare: parsed.data.npc_share ? { fromId: parsed.data.npc_share.from_npc, toId: parsed.data.npc_share.to_npc } : undefined,
     npcRumour: parsed.data.npc_rumour ? { npcId: parsed.data.npc_rumour.npc_id, claim: parsed.data.npc_rumour.claim } : undefined,
     npcFacade: parsed.data.npc_facade ? { npcId: parsed.data.npc_facade.npc_id, proposee: { axis: parsed.data.npc_facade.axis, shows: parsed.data.npc_facade.shows } } : undefined,
+    observations: parsed.data.observations?.map((o) => ({ npcId: o.npc_id, kind: o.kind, text: o.text })),
     elapsed: parsed.data.elapsed,
     moveTo: parsed.data.move_to ? { locationId: parsed.data.move_to.location_id, with: parsed.data.move_to.with ?? [] } : undefined,
     enterRoom: parsed.data.enter_room,
@@ -523,6 +527,23 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Façade impossible à poser", erreur);
+    }
+  }
+
+  // V3.2-64 — ce que la narration a montré des présents : humeur dans la scène, façon de parler découverte ou notée. Un tour rejoué ne le refait pas. Best-effort.
+  if (chosen.observations && chosen.observations.length > 0 && params.npcCheckAllowed !== false) {
+    try {
+      await appliquerObservations(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionId: params.sessionId,
+        sessionEventId: event.id,
+        callerId: params.userId,
+        observations: chosen.observations,
+      });
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Observations du récit impossibles à retenir", erreur);
     }
   }
 
