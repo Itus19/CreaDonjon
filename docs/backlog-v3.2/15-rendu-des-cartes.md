@@ -14,14 +14,14 @@ Choix de l'auteur (fil « Comparer rendu ASCII et carte Azgaar ») : **l'hybride
 
 ## Ordre recommandé
 
-V3.2-137 dès que V3.2-122 est fusionné, puis 138. Pour la carte du monde : 139, puis 140, puis 141. Les deux suites sont indépendantes.
+V3.2-139 dès que V3.2-122 est fusionné, puis 140. Pour la carte du monde : 141, puis 142, puis 143. Les deux suites sont indépendantes.
 
 ---
 
-### ☐ V3.2-137 — Noyau : la lumière et la vision sur la trame d'un plan · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☐ V3.2-139 — Noyau : la lumière et la vision sur la trame d'un plan · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - `src/core/rules/planSight.ts` : à partir d'un plan d'espace (V3.2-122) et de ses sources de lumière (meubles qui éclairent, torche portée, jour par les fenêtres et les portes), rendre pour chaque case de 1,5 m le niveau de lumière (vive, faible, obscurité, ADR 0078) et, depuis un point, les cases en ligne de vue (lancer d'ombres sur les meubles qui bloquent la vue et les murs).
-- Le même calcul sert à l'affichage (V3.2-138) et à la perception d'un indice (V3.2-126) : une seule source de vérité.
+- Le même calcul sert à l'affichage (V3.2-140) et à la perception d'un indice (V3.2-126) : une seule source de vérité.
 - Tests d'abord.
 
 **Critères d'acceptation**
@@ -31,10 +31,10 @@ V3.2-137 dès que V3.2-122 est fusionné, puis 138. Pour la carte du monde : 139
 
 **Dépend de.** V3.2-122.
 
-### ☐ V3.2-138 — Dessiner un plan d'espace, avec repli sur un caractère · `M` · sans modèle IA · Modèle conseillé : Sonnet
+### ☐ V3.2-140 — Dessiner un plan d'espace, avec repli sur un caractère · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 - Un composant client en canvas 2D dessine le plan visible : sol, murs, portes, fenêtres, meubles et présents. Chaque genre connu a sa petite fonction de dessin ; **un genre sans dessin s'affiche par son caractère et ses deux couleurs**, donnés par le catalogue (ADR 0133 §3).
-- La lumière et la vision de V3.2-137 se dessinent adoucies (une image basse résolution agrandie) ; dehors, la météo (ADR 0116) et l'heure se posent en calque.
+- La lumière et la vision de V3.2-139 se dessinent adoucies (une image basse résolution agrandie) ; dehors, la météo (ADR 0116) et l'heure se posent en calque.
 - Le serveur n'envoie que les cases vues ; une case vue autrefois arrive comme souvenir, sans ses occupants (règle 5).
 - Se déplacer au clic ou au clavier propose un déplacement au moteur ; le client n'en décide pas.
 - Réutiliser ce qui peut l'être de `PlanCombat` ; le même composant sert ensuite au combat sur le plan (V3.2-127) et au plan de ville (V3.2-132).
@@ -46,9 +46,9 @@ V3.2-137 dès que V3.2-122 est fusionné, puis 138. Pour la carte du monde : 139
 - [ ] Un présent hors de vue n'est jamais envoyé au client.
 - [ ] Un plan de 60 × 30 cases s'anime sans à-coups sur un téléphone ; l'animation s'arrête avec « réduire les animations ».
 
-**Dépend de.** V3.2-125, 137.
+**Dépend de.** V3.2-125, 139.
 
-### ☐ V3.2-139 — Garder la géométrie de la carte à l'import · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☐ V3.2-141 — Garder la géométrie de la carte à l'import · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - À la création d'un monde depuis une carte Azgaar (G-7b), extraire une géométrie compacte : cellules (sommets, hauteur, biome, État, lac), rivières, routes et sentiers, côtes lissées. Ordre de grandeur sur Anteau : environ 500 ko.
 - Un fichier par carte derrière l'interface de stockage (règle 24), réservé au MJ ; les mondes copiés de la même carte (ADR 0126) le partagent.
@@ -61,7 +61,7 @@ V3.2-137 dès que V3.2-122 est fusionné, puis 138. Pour la carte du monde : 139
 
 **Dépend de.** G-7b (fait).
 
-### ☐ V3.2-140 — La carte du monde dessinée, limitée à ce que sait le personnage · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☐ V3.2-142 — La carte du monde dessinée, limitée à ce que sait le personnage · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Dessin en canvas 2D dans le style d'Azgaar, comme la démo : biomes, côtes lissées, relief et forêts en icônes, rivières, routes, frontières, villes et noms. La carte se dessine une fois par niveau de zoom puis se garde en cache ; zoom et déplacement à la souris et au pincement.
 - Le serveur filtre avant l'envoi : le MJ reçoit tout ; un joueur ne reçoit que les cellules autour des lieux découverts et des chemins parcourus, et les villes qu'il connaît (règle 5, découvertes).
@@ -73,15 +73,15 @@ V3.2-137 dès que V3.2-122 est fusionné, puis 138. Pour la carte du monde : 139
 - [ ] Une ville non découverte n'est jamais envoyée à un joueur.
 - [ ] La carte d'Anteau entière s'affiche en moins d'une seconde sur un téléphone récent.
 
-**Dépend de.** V3.2-139.
+**Dépend de.** V3.2-141.
 
-### ☐ V3.2-141 — Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit · `S` · sans modèle IA · Modèle conseillé : Sonnet
+### ☐ V3.2-143 — Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 - Le groupe à sa position ; le brouillard de guerre adouci (inconnu noir, déjà vu voilé, en vue net) ; les nuages et la pluie ou la neige de la météo du moment (ADR 0116) ; la nuit, les villes éclairées.
-- Tout se calcule dans le navigateur à partir de ce que V3.2-140 a envoyé : aucune requête de plus.
+- Tout se calcule dans le navigateur à partir de ce que V3.2-142 a envoyé : aucune requête de plus.
 
 **Critères d'acceptation**
 - [ ] Ce qui est sous le brouillard reste illisible.
 - [ ] Changer l'heure ou la météo ne relance aucune requête.
 
-**Dépend de.** V3.2-140.
+**Dépend de.** V3.2-142.
