@@ -103,7 +103,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - Les réglages viennent de V3.2-113.
 
 **Écarts restants** :
-- L'archétype d'un PNJ du wiki n'est pas encore connu (V3.2-37).
+- ~~L'archétype d'un PNJ du wiki n'est pas encore connu (V3.2-37).~~ Corrigé le 5 décembre : le vivier lit l'archétype comme le radar de la fiche, choisi à la main (`routine`) ou déduit du métier de l'infobox (`archetypesOfSheets`). Un aubergiste écrit à la main peut tenir un rôle de personnel de lieu. Coût : l'infobox vient dans la même lecture que la personnalité.
 - Un tour annulé ne retire pas les écritures déjà faites, comme les notes du monde.
 
 ### ☑ V3.2-110 — La banque des gabarits de départ · `M` · sans modèle IA · Modèle conseillé : Opus
