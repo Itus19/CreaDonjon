@@ -194,7 +194,7 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 
 **Écart** : un habitué ancré n'a pas de lien durable vers le lieu (pas de relation « fréquente ») ; il garde sa place tant que la scène reste dans ce lieu. À revoir avec V3.2-37 (l'archétype sur la fiche).
 
-### ☐ V3.2-40 — Franchise, centres d'intérêt, normes et façades · `M` · sans modèle IA
+### ☑ V3.2-40 — Franchise, centres d'intérêt, normes et façades · `M` · sans modèle IA — **fait le 29 novembre**
 
 **Modèle conseillé : Opus** (schéma du bloc, noyau).
 
@@ -205,11 +205,15 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 - L'IA reçoit les trois intérêts montrés les plus forts et le dégoût montré le plus fort de chaque présent.
 
 **Critères d'acceptation**
-- [ ] Dans une ville tolérante, presque personne n'a de façade ; dans une ville pieuse et répressive, une minorité cache un goût condamné, quelques-uns militent.
-- [ ] La valeur vécue ne quitte jamais le serveur.
-- [ ] La fiche montre les quatre ou cinq intérêts les plus marqués, le reste se déroule.
+- [x] Dans une ville tolérante, presque personne n'a de façade ; dans une ville pieuse et répressive, une minorité cache un goût condamné, quelques-uns militent. (`facade.test.ts` : tolérante 0,9 %, moyenne 5 %, pieuse et répressive 25 % de façades et 6 % de militants.)
+- [x] La valeur vécue ne quitte jamais le serveur. (Vue publique, vue joueur, lecture des blocs hors MJ et hors auteur, ligne du PNJ dans le contexte du modèle.)
+- [x] La fiche montre les quatre ou cinq intérêts les plus marqués, le reste se déroule.
 
 **Sous-tâches Haiku** : libellés des intérêts et des bandes dans `messages/`, planche du catalogue.
+
+**Réalisé** (ADR 0131). Septième pôle `frankness_concealment` (libellés ; un bloc ancien l'ajoute à son premier souvenir). Bloc `personality` : `interests` (trente clés, `src/core/psyche/interests.ts`, valeurs non nulles seulement) et facette `intimacy` (situation, pudeur ↔ liberté, engagement ↔ légèreté). Bloc « Régime » : `norms`, réglées par le MJ. À l'enregistrement d'un bloc `personality`, le serveur cherche la ville de la personne et écrit posture et valeur montrée (`facadeFor`, `withInterestFacades`). Hors MJ et hors auteur : valeurs montrées, sans sexualité ni intimité (`personalityForNonGm`). Le modèle reçoit dans la ligne du PNJ « aime : … ; déteste : … » (valeurs montrées) et, dans les secrets du MJ, ce qui est caché ou la posture prise ; la sexualité seulement si le réglage « Récit » permet les scènes intimes et que l'âge connu est d'au moins 18 ans. Écran : `CentresInteret` et `IntimiteChamps` dans l'éditeur, liste en lecture dans la vue publique, normes dans l'éditeur du Régime ; planche « Centres d'intérêt et intimité » (WikiVisuel).
+
+**Écarts.** Les normes ne viennent pas encore de la faction au pouvoir (aucun lien ville → faction) : le MJ les règle. Changer les normes ne recalcule pas les habitants avant le prochain enregistrement de leur fiche. Pas encore codés : le goût qui baisse en se conformant, les créneaux clandestins et lieux cachés, les secrets servant de levier, les créneaux de routine ajoutés par une passion, l'attitude qui bouge quand une passion est partagée. L'orientation va dans `intimacy` avec V3.2-65. Planche du catalogue mise à jour dans le dépôt, pas encore republiée sur le canevas.
 
 ### ☐ V3.2-36 — Le questionnaire de psyché à la Ultima IV · `M` · sans modèle IA
 

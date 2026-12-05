@@ -6,6 +6,7 @@ import { GENERATOR_TOOLS } from "@/src/core/generators/tools";
 import { isFragmentNameSlot, isProseSlot } from "@/src/core/generators/types";
 import { renderGeneratorTemplate } from "@/src/core/generators/render";
 import { resolveSceneVariant, sceneTableKey, type ResolvedSceneAxis } from "@/src/core/generators/sceneVariant";
+import { placeChain } from "@/src/core/entity-tree/placeChain";
 import { zInfoboxBlockData, type InfoboxEntry } from "@/src/core/schemas/blocks/infobox";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { findEntityByKind } from "@/src/server/repos/entities";
@@ -40,8 +41,6 @@ type TypedClient = SupabaseClient<Database>;
  * par le modele vient apres, et il n'arbitre rien.
  */
 
-/** Profondeur maximale de la remontee `part_of` (taverne → quartier → ville → region → royaume). Borne aussi un cycle mal saisi. */
-const MAX_PLACE_DEPTH = 5;
 
 export interface SceneGenerationSlot {
   key: string;
@@ -69,16 +68,8 @@ export interface SceneGenerationResult {
 
 export type SceneGenerationError = "unknown_tool" | "no_scene" | "no_generators";
 
-/** Le lieu courant puis ses parents `part_of`, du plus proche au plus lointain. */
-export function placeChain(locationId: string, edges: { source_entity_id: string; target_entity_id: string }[]): string[] {
-  const chain = [locationId];
-  while (chain.length < MAX_PLACE_DEPTH) {
-    const parent = edges.find((e) => e.source_entity_id === chain[chain.length - 1])?.target_entity_id;
-    if (!parent || chain.includes(parent)) break;
-    chain.push(parent);
-  }
-  return chain;
-}
+/** Déplacée dans le noyau (V3.2-40) ; ré-exportée pour les appelants existants. */
+export { placeChain };
 
 export async function infoboxEntriesByPlace(supabase: TypedClient, placeIds: string[]): Promise<InfoboxEntry[][]> {
   const rows = await listBlocksByTypeForEntities(supabase, placeIds, "infobox");

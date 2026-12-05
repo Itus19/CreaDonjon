@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 import { BoutonPetit } from "@/components/rules/briques/ContexteBriques";
 import { remplacerA, retirerA } from "@/lib/ui/briquesRegle";
-import { REGIME_AGGREGATES, type InterestGroup, type RegimeAggregate, type RegimeBlockData } from "@/src/core/worldgen/regime";
+import { REGIME_AGGREGATES, type InterestGroup, type InterestNorm, type RegimeAggregate, type RegimeBlockData } from "@/src/core/worldgen/regime";
+import { INTEREST_KEYS, INTEREST_LABELS_FR, type InterestKey } from "@/src/core/psyche/interests";
 
 const CHAMP = "w-full rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none";
 
@@ -25,6 +26,10 @@ export default function RegimeBlockEditor({ data, onChange }: { data: RegimeBloc
   const majEquilibre = (a: RegimeAggregate, v: number) => onChange({ ...data, equilibrium: { ...data.equilibrium, [a]: v } });
   const groupes = data.interestGroups;
   const majGroupes = (liste: InterestGroup[]) => onChange({ ...data, interestGroups: liste });
+  // V3.2-40 : les normes de la ville sur les centres d'intérêt ; une norme à zéro n'est pas gardée.
+  const normes = data.norms;
+  const majNormes = (liste: InterestNorm[]) => onChange({ ...data, norms: liste.filter((n) => n.value !== 0) });
+  const libres = INTEREST_KEYS.filter((k) => !normes.some((n) => n.key === k));
 
   return (
     <div className="flex flex-col gap-3">
@@ -81,6 +86,48 @@ export default function RegimeBlockEditor({ data, onChange }: { data: RegimeBloc
         {groupes.length < 4 && (
           <div>
             <BoutonPetit onClick={() => majGroupes([...groupes, { key: "", satisfaction: 0 }])}>{t("ajouterGroupe")}</BoutonPetit>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="text-xs text-ink-soft">
+          {t("normes")} · {t("aideNormes")}
+        </span>
+        {normes.map((n, i) => (
+          <div key={n.key} className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
+            <select
+              aria-label={t("norme")}
+              value={n.key}
+              onChange={(e) => majNormes(remplacerA(normes, i, { ...n, key: e.target.value as InterestKey }))}
+              className={CHAMP}
+            >
+              {[n.key, ...libres].map((k) => (
+                <option key={k} value={k}>
+                  {INTEREST_LABELS_FR[k]}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label={t("valeurNorme")}
+              type="number"
+              min={-100}
+              max={100}
+              step={1}
+              value={n.value}
+              onChange={(e) => {
+                const v = borne(e.target.value);
+                if (v !== null && v !== 0) majNormes(remplacerA(normes, i, { ...n, value: v }));
+              }}
+              className={`${CHAMP} font-mech`}
+            />
+            <button type="button" onClick={() => majNormes(retirerA(normes, i))} className="pb-2 text-xs text-danger hover:underline">
+              {t("retirer")}
+            </button>
+          </div>
+        ))}
+        {libres.length > 0 && (
+          <div>
+            <BoutonPetit onClick={() => majNormes([...normes, { key: libres[0], value: -50 }])}>{t("ajouterNorme")}</BoutonPetit>
           </div>
         )}
       </div>

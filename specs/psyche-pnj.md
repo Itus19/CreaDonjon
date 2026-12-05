@@ -128,9 +128,11 @@ Attaché à toute entité qui décide : personnage, créature nommée, et — po
 }
 ```
 
-### Vos six pôles, retenus tels quels
+### Vos six pôles, retenus tels quels, et un septième
 
-`curiosité ↔ conservatisme` · `altruisme ↔ égoïsme` · `empathie ↔ dureté` · `impulsivité ↔ prudence` · `extraversion ↔ réserve` · `autorité ↔ indépendance`
+`curiosité ↔ conservatisme` · `altruisme ↔ égoïsme` · `empathie ↔ dureté` · `impulsivité ↔ prudence` · `extraversion ↔ réserve` · `autorité ↔ indépendance` · `franchise ↔ dissimulation`
+
+> **Ajouté le 29 novembre 2026 (V3.2-40, décision de l'auteur du 26 novembre).** Le septième pôle, `frankness_concealment` : une personne franche assume ce qu'elle vit, même au prix fort ; une personne dissimulatrice se compose une façade, même sans grand risque (`specs/vie-du-monde.md` §10.3, ADR 0131). Un bloc créé avant n'a pas ce pôle dans `poles` : il vaut 0, et son premier souvenir l'y ajoute. Le bloc gagne aussi les centres d'intérêt (`interests`) et la facette facultative `intimacy` (§10.1 et §10.2 de la même spécification).
 
 **Échelle de −100 à +100** (voir §1.5), 0 signifiant « ne s'en soucie pas » — une information, pas une absence de donnée.
 

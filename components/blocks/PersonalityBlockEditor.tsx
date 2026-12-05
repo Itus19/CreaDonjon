@@ -21,6 +21,7 @@ import {
   PERSONALITY_POLE_KEYS,
   type PersonalityPoleKey,
 } from "@/src/core/psyche/keys";
+import { CentresInteret, IntimiteChamps } from "@/components/entities/psyche/CentresInteret";
 import type { PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import {
   PERSONALITY_POLE_DESCRIPTIONS_FR,
@@ -257,6 +258,10 @@ export default function PersonalityBlockEditor({
         onVisibilite={changerVisibilite}
         nonAuteur={nonAuteur}
       />
+
+      <CentresInteret entries={data.interests} onChange={(interests) => onChange({ ...data, interests })} voirFacades={isGm} />
+
+      <IntimiteChamps value={data.intimacy} onChange={(intimacy) => onChange({ ...data, intimacy })} />
 
       <LignesEtLimites
         lines={data.lines}

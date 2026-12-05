@@ -49,7 +49,7 @@ import { resolveLair } from "@/src/server/services/statblockLair";
 import { buildEntityTree, withPlayerCharacterKinds, type EntityTreeGroup } from "@/src/core/entity-tree/build-tree";
 import { listPlayerCharacterEntityIds } from "@/src/server/services/worldPlayerCharacters";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
-import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
+import { personalityForNonGm, zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
 import { zRelationsGraphBlockData } from "@/src/core/schemas/blocks/relationsGraph";
 import {
@@ -444,7 +444,7 @@ function filterPersonalityAspirations(blockType: string, data: Json): Json {
     ...rest,
     visibility: { level: visibility.level, scopeId: visibility.scopeId },
   }));
-  return { ...parsed.data, aspirations } as unknown as Json;
+  return { ...parsed.data, aspirations, ...personalityForNonGm(parsed.data) } as unknown as Json;
 }
 
 function toVisibilityAware(row: BlockRow) {

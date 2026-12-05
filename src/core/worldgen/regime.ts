@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { applyDelta, clamp } from "../psyche/apply";
+import { INTEREST_KEYS, type InterestKey } from "../psyche/interests";
 import type { SettlementBlockData, SettlementShare } from "../schemas/blocks/settlement";
 import { deriveSeed } from "./seed";
 
@@ -55,6 +56,18 @@ export const zInterestGroup = z.object({
 });
 export type InterestGroup = z.infer<typeof zInterestGroup>;
 
+/**
+ * V3.2-40 — la norme d'une ville sur un centre d'intérêt (specs/vie-du-monde.md
+ * §10.3), de −100 (condamné) à +100 (valorisé). Réglée par le MJ ; seules
+ * les valeurs non nulles sont stockées. L'emprise dit à quel point on la
+ * fait respecter (`facade.ts`).
+ */
+export const zInterestNorm = z.object({
+  key: z.enum(INTEREST_KEYS),
+  value: zValue.refine((v) => v !== 0, "Une norme à zéro ne se stocke pas."),
+});
+export type InterestNorm = z.infer<typeof zInterestNorm>;
+
 export const zRegimeBlockData = z.object({
   __v: z.literal(1),
   equilibrium: zValues.default(NEUTRAL()),
@@ -66,6 +79,12 @@ export const zRegimeBlockData = z.object({
     .max(4)
     .refine((g) => new Set(g.map((x) => x.key)).size === g.length, "Un groupe apparaît deux fois")
     .default([]),
+  /** V3.2-40 — facultatif, donc sans changement de version. */
+  norms: z
+    .array(zInterestNorm)
+    .max(INTEREST_KEYS.length)
+    .refine((n) => new Set(n.map((x) => x.key)).size === n.length, "Une norme apparaît deux fois")
+    .default([]),
 });
 export type RegimeBlockData = z.infer<typeof zRegimeBlockData>;
 
@@ -75,7 +94,13 @@ export const DEFAULT_REGIME_BLOCK_DATA: RegimeBlockData = {
   current: NEUTRAL(),
   asOfWeek: null,
   interestGroups: [],
+  norms: [],
 };
+
+/** Les normes en dictionnaire, pour `applyFacades`. */
+export function normsRecord(r: Pick<RegimeBlockData, "norms">): Partial<Record<InterestKey, number>> {
+  return Object.fromEntries(r.norms.map((n) => [n.key, n.value]));
+}
 
 /** Demi-vie d'un écart à l'équilibre : la moitié du choc s'efface en six semaines. */
 const HALF_LIFE_WEEKS = 6;
@@ -152,5 +177,5 @@ export function initialRegime(settlement: SettlementBlockData): RegimeBlockData 
     crime: clamp(Math.round(-30 + 50 * size) + noise(), -100, 100),
     corruption: clamp(Math.round(-20 + 30 * size) + noise(), -100, 100),
   };
-  return { __v: 1, equilibrium, current: { ...equilibrium }, asOfWeek: null, interestGroups: deriveInterestGroups(settlement.trades) };
+  return { __v: 1, equilibrium, current: { ...equilibrium }, asOfWeek: null, interestGroups: deriveInterestGroups(settlement.trades), norms: [] };
 }

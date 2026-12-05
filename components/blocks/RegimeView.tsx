@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { REGIME_AGGREGATES, effectiveEquilibrium, type RegimeBlockData } from "@/src/core/worldgen/regime";
+import { INTEREST_LABELS_FR } from "@/src/core/psyche/interests";
 
 /**
  * V3.2-33 — le bloc « Régime » en lecture, pour le MJ seulement : la RLS ne
@@ -31,6 +32,12 @@ export default function RegimeView({ data }: { data: RegimeBlockData }) {
           <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("groupes")}</dt>
           <dd className="col-span-2 text-ink">{groupes}</dd>
         </div>
+        {data.norms.length > 0 && (
+          <div className="contents">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("normes")}</dt>
+            <dd className="col-span-2 text-ink">{data.norms.map((n) => `${INTEREST_LABELS_FR[n.key]} ${n.value > 0 ? "+" : ""}${n.value}`).join(", ")}</dd>
+          </div>
+        )}
       </dl>
     </div>
   );
