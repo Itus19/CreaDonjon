@@ -19,6 +19,9 @@ import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
 import { genericPlayerViewer } from "@/src/core/visibility";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
+import { etatVisible } from "@/src/core/rules/etatVisible";
+import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
+import { listEntityIdsWithPortrait } from "@/src/server/repos/entityPortraits";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { esquissesIci, oublierLesPieces, pieceCourante, presentsIci, ramenerIci } from "@/src/core/rules/scenePresence";
@@ -92,12 +95,16 @@ export async function loadSceneView(
   const ids = [scene.locationId, ...ici.map((p) => p.entityId), ...(nearestCityId ? [nearestCityId] : [])];
   const presentIds = ici.map((p) => p.entityId);
   // V3.2-61 : et les blocs Relation des présents, pour « T'appelle » (une lecture groupée, seulement en solo).
-  const [entities, attitudes, relationBlocks] = await Promise.all([
+  // V3.2-60 : les portraits et la dernière ligne de combat de chacun (blessure, conditions), deux lectures groupées de plus en solo.
+  const solo = Boolean(params.perceivedBy) && presentIds.length > 0;
+  const [entities, attitudes, relationBlocks, portraits, lignesDeCombat] = await Promise.all([
     listEntitiesByIds(supabase, ids),
     params.perceivedBy
       ? listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: presentIds, targetEntityId: params.perceivedBy })
       : Promise.resolve([]),
-    params.perceivedBy && presentIds.length > 0 ? listBlocksByTypeForEntities(supabase, presentIds, "relationship") : Promise.resolve([]),
+    solo ? listBlocksByTypeForEntities(supabase, presentIds, "relationship") : Promise.resolve([]),
+    solo ? listEntityIdsWithPortrait(supabase, presentIds) : Promise.resolve(new Set<string>()),
+    solo ? listLatestCombatLinesForEntities(supabase, { campaignId: params.campaignId, entityIds: presentIds }) : Promise.resolve(new Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[] }>()),
   ]);
   const byId = new Map(entities.map((e) => [e.id, e]));
   // ADR 0111 : la facade l'emporte axe par axe ; sans elle, le percu est le ressenti.
@@ -144,7 +151,15 @@ export async function loadSceneView(
       zone: p.zone,
       disposition: p.disposition,
       perception: perceptionById.get(p.entityId) ?? null,
-      ...(params.perceivedBy ? { envers: enversById.get(p.entityId) ?? null, appelle: appelleById.get(p.entityId) ?? null } : {}),
+      ...(params.perceivedBy
+        ? {
+            envers: enversById.get(p.entityId) ?? null,
+            appelle: appelleById.get(p.entityId) ?? null,
+            hasPortrait: portraits.has(p.entityId),
+            // Sans combat passé : indemne, sans condition. Les PV ne sortent jamais d'ici (règle 5), seul le mot.
+            etat: etatVisible(lignesDeCombat.get(p.entityId) ?? { hpCurrent: null, hpMax: null, conditions: [] }),
+          }
+        : {}),
     })),
     sketches: esquissesIci(scene).map((s) => ({ id: s.id, name: s.name, trait: s.trait, zone: s.zone, disposition: s.disposition })),
   };

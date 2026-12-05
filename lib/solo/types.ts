@@ -3,6 +3,7 @@ import type { IntentCatalog } from "@/src/core/rules/intent";
 import type { TradeCatalog } from "@/src/core/rules/tradeIntent";
 import type { PerceptionPercue } from "@/src/core/psyche/perception";
 import type { EnversToi } from "@/src/core/psyche/enversToi";
+import type { EtatVisible } from "@/src/core/rules/etatVisible";
 import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 
 export type { RaisonSansNarration };
@@ -148,6 +149,10 @@ export interface SceneView {
     envers?: EnversToi | null;
     /** V3.2-61 : comment cette personne appelle le personnage (`knownAs` de son bloc Relation, s'il est lisible). */
     appelle?: string | null;
+    /** V3.2-60 : la fiche a un portrait (servi par `/api/entities/[id]/portrait`). Absent hors du solo. */
+    hasPortrait?: boolean;
+    /** V3.2-60 : l'état qu'on voit, blessure en mot et conditions ; jamais les PV. Absent hors du solo. */
+    etat?: EtatVisible;
   }[];
   /** V3-C2 — les personnages incidents de la scene : un nom et un trait tires au generateur, jamais une fiche. */
   sketches: {
