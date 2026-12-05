@@ -32,6 +32,7 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
+import { volsDuTour } from "@/src/server/services/pickpocket";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -323,6 +324,7 @@ async function applyResolvedTurn(
   });
 
   let elapsedChange: string | null = null;
+  let faitsDuVol: string[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
@@ -378,7 +380,26 @@ async function applyResolvedTurn(
         }
       }
       const semaineAvant = weekOfDay(scene.time.day);
+      const heureAvant = { day: scene.time.day, hour: scene.time.hour };
       scene = advanceSceneTime(scene, minutes);
+      // V3.2-39 — pendant ces heures, une main a pu frôler la bourse ; un manque ancien peut se découvrir.
+      // Pas de vol pendant un sommeil (la foule n'est pas dans la chambre), mais le manque se découvre au réveil.
+      try {
+        const vols = await volsDuTour(supabase, {
+          scene,
+          depuis: heureAvant,
+          perceptionPassive: ctx.sheet.passives.perception.value,
+          volsPossibles: !sommeil,
+          bourseUtilisee: typeof record.detail.trade === "object" && record.detail.trade !== null,
+          entityId: params.entityId,
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+        });
+        scene = vols.scene;
+        faitsDuVol = vols.faits;
+      } catch (e) {
+        console.error("Vols du tour interrompus", e);
+      }
       // V3.2-109 — une semaine de jeu vient de passer : les intrigues de la ville avancent.
       if (weekOfDay(scene.time.day) !== semaineAvant) {
         try {
@@ -433,7 +454,7 @@ async function applyResolvedTurn(
   if (sommeil?.repos === "applique" && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
-  const extra = [elapsedChange, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  const extra = [elapsedChange, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },

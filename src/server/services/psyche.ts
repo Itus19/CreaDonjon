@@ -13,7 +13,9 @@ import {
   type WorldviewPoleKey,
 } from "@/src/core/psyche/keys";
 import { applyDelta } from "@/src/core/psyche/apply";
-import { getBlockById } from "@/src/server/repos/blocks";
+import { getBlockById, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { attractionCap, attractionsOf, capAttraction, gendersFromPronounSets } from "@/src/core/psyche/orientation";
+import { zPronouns } from "@/src/core/rules/pronouns";
 import { getEntityById } from "@/src/server/repos/entities";
 import { resolveCampaignId } from "@/src/server/services/campaigns";
 import {
@@ -69,12 +71,21 @@ async function addPoleEvent<TData extends { poles: { key: string; value: number;
   }
 
   const data = params.parse(existing.data);
+  // V3.2-40 : un pôle ajouté après la création du bloc (le septième,
+  // `frankness_concealment`) n'est pas dans `poles` ; son premier souvenir
+  // l'y ajoute, parti de zéro.
+  const absents = deltaEntries
+    .filter(([key]) => !data.poles.some((pole) => pole.key === key))
+    .map(([key, delta]) => ({ key, value: applyDelta(0, delta) }));
   const nextData: TData = {
     ...data,
-    poles: data.poles.map((pole) => {
-      const delta = params.deltas[pole.key];
-      return delta === undefined ? pole : { ...pole, value: applyDelta(pole.value, delta) };
-    }),
+    poles: [
+      ...data.poles.map((pole) => {
+        const delta = params.deltas[pole.key];
+        return delta === undefined ? pole : { ...pole, value: applyDelta(pole.value, delta) };
+      }),
+      ...absents,
+    ],
   };
 
   const result = await updateBlockContent(supabase, {
@@ -224,6 +235,26 @@ export type AddAttitudeEventResult =
   | { ok: true; axes: Partial<Record<RelationshipAxisKey, number>>; event: AttitudeEventRow }
   | { ok: false; reason: "no_campaign" | "unknown_axis" };
 
+/** Les jeux de pronoms d'un bloc `character` (vide quand rien n'est choisi : on ne devine pas). */
+function pronounSetsOf(data: unknown): string[] {
+  const lu = zPronouns.safeParse((data as { pronouns?: unknown } | null)?.pronouns);
+  return lu.success ? lu.data.sets : [];
+}
+
+/**
+ * V3.2-65 — Le plafond de l'attirance de `source` envers `target` : son
+ * orientation (fiche, ou tirée à graine fixe) contre le genre de la cible lu
+ * sur ses pronoms. Une lecture groupée (blocs `personality` et `character`
+ * des deux fiches), seulement quand une attirance monte.
+ */
+async function plafondAttirance(supabase: TypedClient, sourceId: string, targetId: string): Promise<number> {
+  const blocs = await listBlocksByTypesForEntities(supabase, [sourceId, targetId], ["personality", "character"]);
+  const bloc = (entityId: string, type: string) => blocs.find((b) => b.entity_id === entityId && b.block_type === type)?.data;
+  const personnalite = zPersonalityBlockData.safeParse(bloc(sourceId, "personality"));
+  const { sexual, romantic } = attractionsOf(sourceId, personnalite.success ? personnalite.data.intimacy?.orientation : null, pronounSetsOf(bloc(sourceId, "character")));
+  return attractionCap(sexual, romantic, gendersFromPronounSets(pronounSetsOf(bloc(targetId, "character"))));
+}
+
 /**
  * Ajoute un souvenir a une relation (V2-H1) : journalise dans
  * `attitude_events` (ajout seul, par paire) ET met a jour le cache
@@ -258,6 +289,11 @@ export async function addAttitudeEvent(
   const nextAxes: Partial<Record<RelationshipAxisKey, number>> = { ...currentAxes };
   for (const [key, delta] of deltaEntries) {
     nextAxes[key] = applyDelta(currentAxes[key] ?? 0, delta);
+  }
+  // V3.2-65 : une attirance qui monte s'arrête à la bande neutre quand la cible n'entre pas dans l'orientation.
+  const attirance = params.deltas.attraction_repulsion;
+  if (attirance !== undefined && attirance > 0 && nextAxes.attraction_repulsion !== undefined) {
+    nextAxes.attraction_repulsion = capAttraction(nextAxes.attraction_repulsion, await plafondAttirance(supabase, params.sourceEntityId, params.targetEntityId));
   }
 
   await upsertAttitude(supabase, {

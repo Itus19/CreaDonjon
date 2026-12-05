@@ -40,6 +40,9 @@ import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/sch
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
+import { rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
+import { eventPhrase, type CityEvent } from "@/src/core/worldgen/events";
+import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByIds } from "@/src/server/repos/entities";
@@ -170,7 +173,15 @@ export async function faireVivreLesIntrigues(
   }
 
   const regimeParsed = city.regime ? zRegimeBlockData.safeParse(city.regime.data) : null;
-  const regime: RegimeBlockData | null = regimeParsed?.success ? regimeParsed.data : null;
+  // V3.2-35 — d'abord les événements de la semaine passés loin du personnage (ou la semaine qui vient de passer) : leurs effets sur le régime pèsent sur ce qui suit.
+  const semaines = rattraperLaVille({
+    city: { seed: settlement.seed, population: settlement.population, zone: settlement.zone },
+    settlement,
+    regime: regimeParsed?.success ? regimeParsed.data : null,
+    lastWeek,
+    toWeek,
+  });
+  const regime: RegimeBlockData | null = semaines.regime;
 
   const stored = intrigueBlocks.flatMap((b) => {
     const parsed = zIntrigueBlockData.safeParse(b.data);
@@ -210,7 +221,7 @@ export async function faireVivreLesIntrigues(
   const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
   resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored, thread: redThread });
-  await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, settlement, calendar, relations: wikiRelations, clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId) });
+  await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, regimeTouched: semaines.touched, settlement, calendar, relations: wikiRelations, clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId) });
   await arrive(wikiRelations);
 
   const opened = chapitre ? resolved.changed.find((c) => c.index === null && c.state.redThreadChapter === chapitre.state.redThreadChapter) : undefined;
@@ -220,7 +231,55 @@ export async function faireVivreLesIntrigues(
     redThread = { ...redThread, chaptersOpened: (opened.state.redThreadChapter ?? 0) + 1, ...(redThread.enemyId || !instigator ? {} : { enemyId: instigator }) };
     if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: params.playerEntityId, thread: redThread, state: opened.state, template });
   }
-  return { ...scene, intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
+  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene, locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
+  const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
+  return { ...avecRumeurs, ...(vie ? { life: vie } : {}), intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
+}
+
+/** Les villes dont les nouvelles peuvent voyager : les plus peuplées, quarante au plus (le tirage de chacune est pur et rapide). */
+const SOURCES_DE_RUMEURS_MAX = 40;
+
+/**
+ * V3.2-35 — Les nouvelles qui voyagent (`specs/vie-du-monde.md` §8) : les
+ * événements de la semaine des autres villes, assez portés pour venir
+ * jusqu'ici, arrivent comme rumeurs après un délai selon la distance. Elles
+ * entrent dans les nouvelles du lieu (faits établis du tour suivant), une
+ * seule fois : `scene.rumourWeek` garde la dernière semaine passée au crible.
+ *
+ * Coût (docs/QUOTAS.md) : deux lectures (les blocs `settlement` et `regime`
+ * du monde), une fois par semaine de jeu, seulement quand la scène a une vie
+ * de lieu où les dire.
+ */
+async function faireVoyagerLesNouvelles(
+  supabase: TypedClient,
+  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locales: CityEvent[] }
+): Promise<SceneState> {
+  const fromWeek = p.scene.rumourWeek ?? p.toWeek - 1;
+  const suite = fromWeek < p.toWeek ? { ...p.scene, rumourWeek: p.toWeek } : p.scene;
+  const life = suite.life;
+  if (!life || life.locationId !== suite.locationId) return suite;
+  const deja = new Set(life.news.map((n) => n.id));
+  // Les grands événements de la ville même, la semaine passée ou celle-ci : on en parle partout en arrivant.
+  const ici = p.locales.filter((e) => !deja.has(e.id)).map((e) => ({ id: e.id, name: eventPhrase(e).slice(0, 300), change: "event" as const, told: false }));
+  const rumeurs = fromWeek < p.toWeek ? await rumeursVenuesDAilleurs(supabase, { ...p, fromWeek }) : [];
+  const nouvelles = [...ici, ...rumeurs.filter((r) => !deja.has(r.id)).map((r) => ({ id: r.id, name: r.phrase.slice(0, 300), change: "event" as const, told: false }))];
+  if (nouvelles.length === 0) return suite;
+  return { ...suite, life: { ...life, news: [...life.news, ...nouvelles].slice(-NEWS_KEPT) } };
+}
+
+async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number }) {
+  const [villes, regimes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "settlement"), listBlocksOfTypeForWorld(supabase, p.worldId, "regime")]);
+  const sources = villes
+    .flatMap((b) => {
+      const parsed = zSettlementBlockData.safeParse(b.data);
+      if (!parsed.success || b.entity_id === p.cityId) return [];
+      const reg = regimes.find((r) => r.entity_id === b.entity_id);
+      const regParsed = reg ? zRegimeBlockData.safeParse(reg.data) : null;
+      return [{ cityId: b.entity_id, name: b.entity_name, settlement: settlementForGame(parsed.data, p.gameSeed), regime: regParsed?.success ? regParsed.data : null }];
+    })
+    .sort((a, b) => b.settlement.population - a.settlement.population)
+    .slice(0, SOURCES_DE_RUMEURS_MAX);
+  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek });
 }
 
 /**
@@ -315,6 +374,8 @@ async function appliquer(
     out: CityCatchUp;
     stored: { block: BlockRow; state: CityCatchUp["changed"][number]["state"] }[];
     regime: RegimeBlockData | null;
+    /** V3.2-35 : les événements de la semaine ont déjà déplacé `regime`, à écrire même sans effet d'intrigue. */
+    regimeTouched?: boolean;
     settlement: Parameters<typeof initialRegime>[0];
     calendar: Awaited<ReturnType<typeof getCalendar>>;
     relations: { source: string; type: string; target: string }[];
@@ -325,7 +386,7 @@ async function appliquer(
 ): Promise<void> {
   const known = new Set(p.relations.map((r) => `${r.source}\u001f${r.type}\u001f${r.target}`));
   let regime = p.regime;
-  let regimeTouched = false;
+  let regimeTouched = p.regimeTouched ?? false;
   const dateOf = (week: number) => sceneCalendarDate(week * 7 + 1, p.calendar);
   const clues: { seed: number; clue: ResolvedClue }[] = [];
 
@@ -605,40 +666,10 @@ async function donnerUnePageAuxNotables(
 
   const fresh: string[] = [];
   for (const notable of p.notables.people.filter((n) => wanted.has(n.id))) {
-    const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive });
-    const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
-    const created = await promoteToEntity(supabase, {
-      worldId: p.worldId,
-      createdBy: p.callerId,
-      name: notable.label.charAt(0).toUpperCase() + notable.label.slice(1),
-      entityKind: "character",
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      blocks: [],
-      personality: { label: "Personnalité", poleDeltas: notable.poles as Record<string, number>, rest: personalityRest },
-    });
-    if (!created.ok) {
-      console.error("Page de notable non créée", notable.id, created.reason);
-      continue;
-    }
-    const entityId = created.entity.id;
+    const entityId = await creerPageDeNotable(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, cityId: p.city.cityId, notable, nomPublic: false });
+    if (!entityId) continue;
     pages.set(notable.id, entityId);
     fresh.push(notable.id);
-    const lien = await insertRelation(supabase, {
-      worldId: p.worldId,
-      sourceEntityId: entityId,
-      targetEntityId: p.city.cityId,
-      relationType: "located_in",
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      createdBy: p.callerId,
-      metadata: { notable: notable.id },
-    });
-    if (!lien.ok) console.error("Lien du notable à sa ville non créé", notable.id, lien.reason);
-    const drawn = await generateForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, toolKey: PNJ_TOOL_KEY, callerId: p.callerId });
-    const trueName = "error" in drawn ? null : drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim();
-    if (trueName) await upsertTrueName(supabase, { entityId, worldId: p.worldId, secret: { trueName, trueAliases: [] } });
-    else console.warn("Notable sans vrai nom : il garde son libellé", notable.id);
   }
 
   // Les liens calculés entre notables devenus pages, une fois chacun.
@@ -654,6 +685,54 @@ async function donnerUnePageAuxNotables(
     if (!res.ok && res.reason !== "duplicate") console.error("Lien entre notables non créé", r.type, res.reason);
   }
   return pages;
+}
+
+/**
+ * La page d'un notable : son libellé pour nom, sa personnalité tirée (réservée
+ * au MJ), un lien `located_in` vers sa ville qui garde son identifiant de
+ * notable. Son vrai nom est tiré au générateur PNJ : secret (ADR 0105), ou
+ * V3.2-38, pour une personnalité publique (`nomPublic`), son nom de page.
+ * `null` si la page n'a pas pu être créée.
+ */
+export async function creerPageDeNotable(
+  supabase: TypedClient,
+  p: { campaignId: string; worldId: string; callerId: string; cityId: string; notable: Notable; nomPublic: boolean }
+): Promise<string | null> {
+  const { notable } = p;
+  const drawn = await generateForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, toolKey: PNJ_TOOL_KEY, callerId: p.callerId });
+  const trueName = "error" in drawn ? null : (drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim() ?? null);
+  const label = notable.label.charAt(0).toUpperCase() + notable.label.slice(1);
+  const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive, routine: notable.archetype ?? null });
+  const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, interests: parsed.interests, intimacy: parsed.intimacy, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
+  const created = await promoteToEntity(supabase, {
+    worldId: p.worldId,
+    createdBy: p.callerId,
+    name: p.nomPublic && trueName ? trueName : label,
+    entityKind: "character",
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    blocks: [],
+    personality: { label: "Personnalité", poleDeltas: notable.poles as Record<string, number>, rest: personalityRest },
+  });
+  if (!created.ok) {
+    console.error("Page de notable non créée", notable.id, created.reason);
+    return null;
+  }
+  const entityId = created.entity.id;
+  const lien = await insertRelation(supabase, {
+    worldId: p.worldId,
+    sourceEntityId: entityId,
+    targetEntityId: p.cityId,
+    relationType: "located_in",
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    createdBy: p.callerId,
+    metadata: { notable: notable.id },
+  });
+  if (!lien.ok) console.error("Lien du notable à sa ville non créé", notable.id, lien.reason);
+  if (!trueName) console.warn("Notable sans vrai nom : il garde son libellé", notable.id);
+  else if (!p.nomPublic) await upsertTrueName(supabase, { entityId, worldId: p.worldId, secret: { trueName, trueAliases: [] } });
+  return entityId;
 }
 
 /** V3.2-116 — Le logis (`located_in`) et le travail (`works_at`) d'une personne, et les lieux qui contiennent un lieu, lus dans les liens du wiki. */

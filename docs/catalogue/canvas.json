@@ -58,7 +58,7 @@
     },
     "Solo.dc.html": {
       "expand": "fill",
-      "h": 4750,
+      "h": 5450,
       "is_interactive": true,
       "title": "7 · Mode solo",
       "w": 1280,
@@ -76,7 +76,7 @@
     },
     "WikiVisuel.dc.html": {
       "expand": "fill",
-      "h": 9100,
+      "h": 9550,
       "is_interactive": true,
       "title": "8 · Wiki visuel",
       "w": 1280,

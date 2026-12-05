@@ -12,7 +12,9 @@ export type ConsequenceKind =
   | "update_block"
   | "create_relation"
   | "set_discovery"
-  | "update_mechanical";
+  | "update_mechanical"
+  /** V3.2-32 — un rendez-vous inscrit à l'agenda d'une personne. */
+  | "set_agenda";
 
 /** Toujours une phrase, jamais une clé technique affichée telle quelle — les `kind` pas encore produits par ce lot restent lisibles au pire par leur nom. */
 export function describeConsequence(kind: ConsequenceKind, payload: unknown): string {
@@ -25,6 +27,10 @@ export function describeConsequence(kind: ConsequenceKind, payload: unknown): st
     }
     case "update_block":
       return typeof p.text === "string" ? p.text : "un ajout au texte";
+    case "set_agenda": {
+      const s = p.schedule && typeof p.schedule === "object" ? (p.schedule as Record<string, unknown>) : {};
+      return typeof s.reason === "string" ? `Rendez-vous noté : ${s.reason}` : "Un rendez-vous noté";
+    }
     default:
       return kind;
   }

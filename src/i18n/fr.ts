@@ -874,6 +874,8 @@ export const PERSONALITY_POLE_DESCRIPTIONS_FR: Record<string, string> = {
     "Extraversion : puise son energie dans le contact social, s'exprime ouvertement. Reserve : se livre peu, prefere l'observation ou la solitude.",
   authority_independence:
     "Autorite : cherche a diriger, decider pour le groupe. Independance : refuse d'obeir comme de commander, agit seul·e.",
+  frankness_concealment:
+    "Franchise : montre ce qu'elle vit et l'assume, quitte a en payer le prix. Dissimulation : compose une facade, meme sans grand risque.",
 };
 
 /**
@@ -977,6 +979,12 @@ export const PERSONALITY_POLES_FR: Record<PersonalityPoleKey, PoleDisplayFr> = {
     radar: "Autorité",
     positive: { label: "Autorité", gender: "f" },
     negative: { label: "Indépendance", gender: "f" },
+  },
+  frankness_concealment: {
+    label: "Dissimulation ↔ Franchise",
+    radar: "Franchise",
+    positive: { label: "Franchise", gender: "f" },
+    negative: { label: "Dissimulation", gender: "f" },
   },
 };
 

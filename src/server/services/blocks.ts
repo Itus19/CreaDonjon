@@ -1,4 +1,6 @@
 import "server-only";
+import { withInterestFacades } from "@/src/server/services/interestFacades";
+import { personalityForNonGm, zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { filterBlocks, type Viewer, type VisibilityLevel } from "@/src/core/visibility";
@@ -86,6 +88,12 @@ export function filtrerBlocsVisibles<R extends BlockRow>(rows: readonly R[], vie
   return filterBlocks(rows.map((row) => ({ ...toVisibilityAware(row), row })), viewer).map((aware) => aware.row);
 }
 
+function personalityDataForNonGm(data: Json): Json {
+  const parsed = zPersonalityBlockData.safeParse(data);
+  if (!parsed.success) return data;
+  return { ...parsed.data, ...personalityForNonGm(parsed.data) } as unknown as Json;
+}
+
 /**
  * Liste filtree par visibilite (docs/SCHEMA.md §4.2, §19.2) : la RLS ne
  * filtre que l'appartenance au monde, la visibilite fine (public/players/
@@ -102,7 +110,14 @@ export async function listVisibleBlocks(
     buildViewerForWorld(supabase, worldId, userId),
   ]);
   const visible = filterBlocks(rows.map(toVisibilityAware), viewer);
-  return visible.map((row) => ({ ...toVisibleBlock(row), ...(row.created_by !== userId ? { nonAuteur: true } : {}) }));
+  // V3.2-40 : hors MJ du monde et hors auteur du bloc, un bloc `personality`
+  // ne livre que les intérêts MONTRÉS (règle 5).
+  const mj = viewer.kind === "user" && (viewer.worldRole === "owner" || viewer.worldRole === "editor");
+  return visible.map((row) => {
+    const bloc = toVisibleBlock(row);
+    const filtre = !mj && row.created_by !== userId && row.block_type === "personality" ? personalityDataForNonGm(row.data) : bloc.data;
+    return { ...bloc, data: filtre, ...(row.created_by !== userId ? { nonAuteur: true } : {}) };
+  });
 }
 
 function isBlockType(value: string): value is BlockType {
@@ -324,7 +339,7 @@ export async function updateBlockContent(
   // produisait l'appel direct a `.parse` sur un schema absent.
   const schema = dataSchemaForBlockType(existing.block_type);
   if (!schema) throw new Error(`Type de bloc inconnu : "${existing.block_type}".`);
-  const validatedData = schema.parse(params.data);
+  const validatedData = await avantEcritureBloc(supabase, existing, schema.parse(params.data));
   const visibility = imposedVisibility(existing.block_type, params);
 
   const row = await updateBlockWithVersionCheck(supabase, {
@@ -340,6 +355,16 @@ export async function updateBlockContent(
   await apresEcritureBloc(supabase, { existing, row, validatedData, changedBy: params.changedBy });
 
   return { ok: true, block: toVisibleBlock(row) };
+}
+
+/**
+ * Ce que le moteur ajoute au contenu validé d'UN bloc, avant l'écriture :
+ * V3.2-40, les façades des centres d'intérêt d'un bloc `personality`
+ * (`withInterestFacades`), calculées par le serveur et jamais reçues du client.
+ */
+async function avantEcritureBloc(supabase: TypedClient, existing: BlockRow, validatedData: unknown): Promise<unknown> {
+  if (existing.block_type !== "personality") return validatedData;
+  return withInterestFacades(supabase, existing.entity_id, validatedData as PersonalityBlockData);
 }
 
 /**
@@ -415,7 +440,7 @@ export async function saveEntityBlocks(
     if (!isBlockType(existing.block_type)) throw new Error(`Type de bloc inconnu en base : ${existing.block_type}`);
     const schema = dataSchemaForBlockType(existing.block_type);
     if (!schema) throw new Error(`Type de bloc inconnu : "${existing.block_type}".`);
-    valides.push({ existing, change, validatedData: schema.parse(change.data) });
+    valides.push({ existing, change, validatedData: await avantEcritureBloc(supabase, existing, schema.parse(change.data)) });
   }
 
   const rows = await saveEntityBlocksBatch(

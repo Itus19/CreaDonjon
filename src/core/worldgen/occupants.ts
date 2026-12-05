@@ -1,6 +1,7 @@
 import { SeededRng, type Rng } from "../dice/rng";
 import type { SettlementBlockData, SettlementShare, SettlementWealth, SettlementZone } from "../schemas/blocks/settlement";
 import { archetypeParCle, type PlaceKind } from "./archetypes";
+import { agendaDe, type LigneAgenda } from "./agenda";
 import { position, type LifeMoment } from "./position";
 import { deriveSeed } from "./seed";
 
@@ -377,7 +378,13 @@ function patronsAt(settlement: SettlementBlockData, place: OccupantPlace, moment
  * veille dort encore à l'auberge ; le sergent est dans la rue pendant son
  * tour de garde, pas à la caserne.
  */
-export function materializeOccupants(settlement: SettlementBlockData, place: OccupantPlace, moment: OccupantMoment, workers: readonly WikiWorker[] = []): PresentOccupant[] {
+export function materializeOccupants(
+  settlement: SettlementBlockData,
+  place: OccupantPlace,
+  moment: OccupantMoment,
+  workers: readonly WikiWorker[] = [],
+  agenda: readonly LigneAgenda[] = []
+): PresentOccupant[] {
   if (!Number.isInteger(moment.hour) || moment.hour < 0 || moment.hour > 23) {
     throw new RangeError("L'heure doit être un entier de 0 à 23");
   }
@@ -385,7 +392,9 @@ export function materializeOccupants(settlement: SettlementBlockData, place: Occ
   for (const o of attachedPeople(settlement, place, moment.day, workers)) {
     const archetype = archetypeParCle(o.archetype);
     if (!archetype) continue;
-    const where = position({ seed: o.seed, archetype, places: o.places, ...(o.stay ? { stay: o.stay } : {}) }, moment);
+    // V3.2-32 : l'agenda et les états de la personne écrasent sa routine.
+    const exceptions = agendaDe(agenda, { seed: o.seed, ...(o.entityId ? { entityId: o.entityId } : {}) });
+    const where = position({ seed: o.seed, archetype, places: o.places, ...(o.stay ? { stay: o.stay } : {}), ...exceptions }, moment);
     if (where.kind === "place" && where.placeKey === place.key) present.push({ ...o, at: where.where });
   }
   return [...present, ...patronsAt(settlement, place, moment).map((o) => ({ ...o, at: TEMPLATES[place.type].kind }))];

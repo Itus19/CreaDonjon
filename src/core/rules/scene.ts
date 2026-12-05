@@ -6,6 +6,8 @@ import type { CalendarConfig, GameDate } from "../calendar/types";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
+import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
+import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 
 /**
@@ -121,6 +123,19 @@ export interface SceneState {
    */
   tabs?: SceneTabLine[];
   /**
+   * ADR 0130 — la partie attend un nouveau personnage : le précédent est mort
+   * et quelqu'un d'autre reprend. La scène garde le lieu et l'heure de la mort
+   * ; l'ouverture (`ouvrirLaPartie`) repart d'elles puis retire la marque.
+   * Facultative et sans changer `__v`.
+   */
+  releve?: true;
+  /**
+   * ADR 0130 (2c) — la relève est un héritage : l'ouverture remet à
+   * l'héritier ce qui reste au défunt, et écrit le lien (`lien`) quand
+   * l'héritier est créé pour l'occasion (`null` : un parent qui existait).
+   */
+  heritage?: { defuntId: string; lien: LienDHeritage | null };
+  /**
    * V3.2-19 — la pièce où se trouve le personnage, dans le lieu courant.
    * `anchored` : elle vient du bloc « Pièces » de la page du lieu ; sinon
    * c'est une esquisse (`roomSketches`). Facultative et sans changer `__v`,
@@ -141,6 +156,10 @@ export interface SceneState {
    * le rattrapage rejoué ne refait pas naître les mêmes intrigues.
    */
   intrigueWeeks?: Record<string, number>;
+  /** V3.2-35 — la dernière semaine dont les rumeurs des autres villes ont été passées au crible (`cityWeeks.ts`). */
+  rumourWeek?: number;
+  /** V3.2-38 — les villes dont le personnage connaît déjà de nom les personnalités publiques. */
+  publicFiguresCities?: string[];
   /**
    * V3.2-114 — le fil rouge des destinées héroïque et élu·e, tiré une fois de
    * la chronique (`redThread.ts`) et gardé tel quel : une frise retouchée
@@ -168,6 +187,13 @@ export interface SceneState {
    * l'heure. Absente : la survie est coupée, ou n'a pas encore commencé.
    */
   survival?: Record<string, SurvieEtat>;
+  /**
+   * V3.2-39 — les vols que le personnage n'a pas remarqués : les pièces sont
+   * déjà parties, le manque s'annonce plus tard, une fois (`pickpocket.ts`).
+   * Dans la scène pour survivre au changement de lieu et pour qu'« Annuler
+   * ce tour » les restaure. Absente : rien en attente.
+   */
+  deferredDiscoveries?: DecouverteDifferee[];
 }
 
 export interface SceneCombatMinds {
@@ -249,6 +275,8 @@ export const zSceneState = z.object({
     .optional(),
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
+  rumourWeek: z.number().int().optional(),
+  publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),
   redThread: zStoredRedThread.optional(),
   life: zSceneLife.optional(),
   combatMinds: z
@@ -270,6 +298,9 @@ export const zSceneState = z.object({
     })
     .optional(),
   survival: z.record(z.string(), zSurvieEtat).optional(),
+  deferredDiscoveries: z.array(zDecouverteDifferee).max(DECOUVERTES_MAX).optional(),
+  releve: z.literal(true).optional(),
+  heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
 });
 
 export function emptyScene(locationId: string, time: GameTime = { day: 1, hour: 8, minute: 0 }): SceneState {
@@ -331,7 +362,8 @@ export function advanceTime(time: GameTime, minutes: number): GameTime {
 export function advanceSceneTime(scene: SceneState, minutes: number): SceneState {
   const time = advanceTime(scene.time, minutes);
   // V3.2-31 : les gens du lieu vont et viennent avec l'heure, au même endroit pour la même raison.
-  return rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) });
+  // V3.2-34 : et la ville vit les heures passées ; le personnage voit ce qui arrive dans son lieu.
+  return rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) }, scene.time);
 }
 
 /**

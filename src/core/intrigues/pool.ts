@@ -30,7 +30,7 @@ export interface WikiPoolInput {
   /** Le personnage joué, présent dans la ville ; `null` hors du solo. */
   playerId: string | null;
   regime: RegimeValues | null;
-  /** L'archétype de vie connu de certaines personnes (V3.2-29, V3.2-37). */
+  /** L'archétype de vie connu de certaines personnes (V3.2-29) ; à défaut, celui choisi à la main sur la fiche (`routine`, V3.2-37). */
   archetypes?: ReadonlyMap<string, string>;
 }
 
@@ -49,7 +49,7 @@ export function poolFromWiki(input: WikiPoolInput): CastPool {
       id,
       siteId: input.siteId,
       motive: p?.motive ?? null,
-      archetype: input.archetypes?.get(id) ?? null,
+      archetype: input.archetypes?.get(id) ?? p?.routine ?? null,
       poles: Object.fromEntries((p?.poles ?? []).map((pole) => [pole.key, pole.value])),
       isPlayer: id === input.playerId,
     };

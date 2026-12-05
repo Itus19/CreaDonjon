@@ -260,6 +260,8 @@ Depuis le 12 octobre, le cliquet ne compte plus les lignes de commentaire : 17 d
 
 **L'écran de fin (ADR 0124, V3.2-78, 28 novembre)** : `components/solo/EcranDeFin.tsx` lit `/api/campaigns/:id/solo/fin` **seulement quand le personnage meurt** (l'écran s'ouvre alors), puis, la première fois, `POST …/fin/epilogue` (un appel d'IA par mort, gardé au journal ensuite). Aucune lecture au rendu d'une partie en cours, aucun sondage. Cas « à la demande ». Un fichier de plus. Revenir avant le coup fatal relit la fiche et le fil, sans `router.refresh()`.
 
+**L'agenda du MJ (V3.2-32, 29 novembre)** : `components/solo/AgendaMj.tsx` lit `/api/solo/agenda` **seulement quand le MJ ouvre le panneau de scène** (le composant n'existe pas avant). Une requête, aucun sondage ; noter ou retirer une ligne met à jour la liste locale (C5). Cas « à l'ouverture ». Un fichier de plus. Le jeu lui-même n'en a pas besoin : la scène garde l'agenda utile (`scene.life.agenda`), lu avec la vie du lieu au changement de lieu.
+
 **Un fichier de plus, et pourquoi** (V3.2-27, 26 novembre) : `components/solo/OngletChangements.tsx`. L'onglet « Changements » du Monde lit `/consequences` **à son ouverture**, puis toutes les 8 s tant qu'il reste ouvert. Avant, `SoloScreen` sondait cette route toutes les 4 s pendant toute la partie, onglet ou pas : le compte de fichiers monte d'un, le nombre de requêtes baisse. Cas « à la demande », comme `NomDeRegle.tsx`.
 
 Le test échoue si un compte augmente. Une correction qui le fait baisser **abaisse le plafond dans le même commit**. Un nouveau cas vraiment nécessaire se justifie dans son commit et ici.

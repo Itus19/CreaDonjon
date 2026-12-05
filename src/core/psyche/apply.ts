@@ -25,3 +25,23 @@ export function applyDelta(current: number, delta: number): number {
 export function replayDeltas(deltas: number[]): number {
   return deltas.reduce((current, delta) => applyDelta(current, delta), 0);
 }
+
+/**
+ * V3.2-36 — Le delta BRUT à journaliser pour qu'un pôle passe de `current`
+ * à `target` malgré l'amortissement (`applyDelta`) : s'éloigner du centre se
+ * divise par le facteur d'amortissement, y revenir ou changer de côté garde
+ * son plein effet. Sert au questionnaire, qui fixe des valeurs plutôt que
+ * des mouvements, en passant quand même par le journal (règle des pôles).
+ */
+export function deltaToward(current: number, target: number): number {
+  const ecart = target - current;
+  if (ecart === 0) return 0;
+  const movingAway = Math.sign(ecart) === Math.sign(current) || current === 0;
+  if (!movingAway) {
+    // Un delta de ce signe a son plein effet tant qu'il ne fait pas changer de côté ; au-delà, `applyDelta` le prend quand même en entier.
+    return ecart;
+  }
+  const facteur = 1 - Math.abs(current) / 100;
+  if (facteur <= 0) return 0;
+  return clamp(Math.round(ecart / facteur), -200, 200);
+}

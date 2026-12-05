@@ -17,6 +17,9 @@ import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getPlayerEconomy, listPlayerRolls } from "@/src/server/services/playerStats";
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { ecrireEpilogue } from "@/src/server/ai/soloEpilogue";
+import { listerCompagnons } from "@/src/server/services/soloCompagnons";
+import { listerHeritiers } from "@/src/server/services/soloHeritage";
+import type { LienDHeritage } from "@/src/core/rules/heritage";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -37,6 +40,10 @@ export type FinDePartie =
       epilogue: string | null;
       /** V3.2-91 : faux quand la mort est définitive dans cette partie (`solo_permadeath`) ; l'écran éteint « Revenir ». */
       revenirPermis: boolean;
+      /** ADR 0130 (2b) : les présents qui peuvent reprendre la route ; vide, « Reprendre un compagnon » s'éteint. */
+      compagnons: { id: string; nom: string }[];
+      /** ADR 0130 (2c) : les parents du wiki qui peuvent hériter. */
+      heritiers: { id: string; nom: string; lien: LienDHeritage }[];
       chiffres: {
         histogramme: { counts: number[]; total: number; tooFew: boolean };
         moyenne: number | null;
@@ -56,7 +63,7 @@ export type FinDePartie =
 type Refus = { refus: "introuvable" | "interdit" };
 
 /** Le personnage de la personne qui appelle, résolu ici, jamais d'un identifiant envoyé par le client. */
-async function personnageDuJoueur(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; worldId: string; mortDefinitive: boolean } | Refus> {
+export async function personnageDuJoueur(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; worldId: string; mortDefinitive: boolean } | Refus> {
   const campagne = await getCampaignById(supabase, params.campaignId);
   if (!campagne || campagne.mode !== "solo") return { refus: "introuvable" };
   const entityId = await getClaimedCharacterEntityId(supabase, params);
@@ -106,13 +113,15 @@ async function lireFinEtMoments(
   const journal = session ? (await listSessionEvents(supabase, session.id)).map(versJournal) : [];
   const chronique = chroniqueDuJournal(journal, { pjId: qui.entityId, maintenant: scene });
 
-  const [rolls, economie, tiers, lignes, decouvertes, nommes] = await Promise.all([
+  const [rolls, economie, tiers, lignes, decouvertes, nommes, compagnons, heritiers] = await Promise.all([
     listPlayerRolls(supabase, { campaignId: params.campaignId, entityId: qui.entityId }),
     getPlayerEconomy(supabase, { entityId: qui.entityId }),
     listPlayerTitleTiers(supabase),
     listEntityCombatLines(supabase, { entityId: qui.entityId, combatIds: chronique.combats }),
     countFacetDiscoveries(supabase, { campaignId: params.campaignId, userId: params.userId }),
     listEntitiesByIds(supabase, [...chronique.lieux, ...chronique.personnes]),
+    listerCompagnons(supabase, { campaignId: params.campaignId, pjId: qui.entityId, scene }),
+    listerHeritiers(supabase, { campaignId: params.campaignId, defuntId: qui.entityId }),
   ]);
 
   const nomDe = new Map(nommes.map((e) => [e.id, e.name]));
@@ -135,6 +144,8 @@ async function lireFinEtMoments(
     personnes: chronique.personnes.length,
     epilogue: epilogueDuJournal(journal),
     revenirPermis: !qui.mortDefinitive,
+    compagnons,
+    heritiers,
     chiffres: {
       histogramme,
       moyenne: d20Average(rolls),

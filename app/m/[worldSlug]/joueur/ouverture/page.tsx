@@ -31,7 +31,8 @@ export default async function OuverturePage({ params }: { params: Promise<{ worl
   const entityId = await getClaimedCharacterEntityId(supabase, { campaignId: campaign.id, userId: user.id });
   if (!entityId) redirect(`/m/${worldSlug}/joueur/nouveau-personnage`);
   const [scene, choix, graine] = await Promise.all([getSceneState(supabase, campaign.id), listSceneChoices(supabase, world.id), readGameSeed(supabase, campaign.id)]);
-  if (scene) redirect(`/m/${worldSlug}/joueur/solo`);
+  // ADR 0130 : une scène en attente de relève repasse par ici, avec le nouveau personnage.
+  if (scene && !scene.releve) redirect(`/m/${worldSlug}/joueur/solo`);
 
   const parDefaut = accrocheDeLaGraine(graine);
   return (

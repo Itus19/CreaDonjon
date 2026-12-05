@@ -61,7 +61,7 @@ Spécification : `specs/vie-du-monde.md` §3 à §5, §9. Dépend de la PR #17.
 
 **Écarts** : l'ajout à la main reste celui du panneau (l'entrée d'agenda « ici jusqu'à… » vient avec V3.2-32) ; les jours de semaine ne sont pas encore passés à `position()` (tous les jours sont ouvrés) ; le nom au premier contact est V3.2-45.
 
-### ☐ V3.2-32 — L'agenda : exceptions datées · `M` · avec modèle IA (pour vérifier)
+### ☑ V3.2-32 — L'agenda : exceptions datées · `M` · avec modèle IA (pour vérifier) — **fait le 29 novembre**
 
 **Modèle conseillé : Opus** (migration, RLS, sortie de l'IA).
 
@@ -70,24 +70,30 @@ Spécification : `specs/vie-du-monde.md` §3 à §5, §9. Dépend de la PR #17.
 - Saisie à la main par le MJ ; une exception passée s'efface.
 
 **Critères d'acceptation**
-- [ ] « Mabelle ira au marché demain à l'aube » : le lendemain à 6 h, elle n'est pas au comptoir.
-- [ ] Un rendez-vous proposé pour une personne ou un lieu inconnus est refusé et consigné.
-- [ ] Liste de contrôle `docs/SECURITE.md` passée pour la table et la route.
+- [x] « Mabelle ira au marché demain à l'aube » : le lendemain à 6 h, elle n'est pas au comptoir (`sceneLife.test.ts` ; à rejouer avec le modèle local).
+- [x] Un rendez-vous proposé pour une personne ou un lieu inconnus est refusé et consigné (`agenda.test.ts` ; ligne `ai_proposals` `set_agenda` au statut `rejected`, avec la raison).
+- [x] Liste de contrôle `docs/SECURITE.md` passée pour la table et la route (droit vérifié avant lecture, Zod, RLS MJ seulement, test d'intégration `lifeAgendaRls.integration.test.ts` à lancer une fois la migration appliquée).
 
-### ☐ V3.2-37 — L'archétype de vie sur la fiche, déduit du métier · `S` · sans modèle IA
+**Réalisé** : migration `20261129170000_agenda_de_la_vie.sql` (table `life_agenda` par partie, heures absolues de l'horloge, `set_agenda` dans `ai_proposals.kind`). Noyau `src/core/worldgen/agenda.ts` : `validerRendezVous` (personne présente, lieu courant ou accessible, futur, deux semaines et une journée au plus), `agendaDe` (la forme que lit `position()`). `materializeOccupants` reçoit l'agenda ; un PNJ du wiki qui a rendez-vous dans le lieu y vient pour la durée. La scène garde l'agenda utile (`scene.life.agenda`), lu avec la vie du lieu au changement de lieu (quatrième lecture en parallèle) : aucune requête de plus par tour. Narration : champ `schedule` (forme seule dans Zod, une forme fausse est ignorée sans jeter la narration), jugé et inscrit avant l'horloge (`src/server/services/lifeAgenda.ts`). « Annuler ce tour » efface le rendez-vous. Le MJ lit, note et retire des lignes dans le panneau de scène (`AgendaMj.tsx`, route `/api/solo/agenda`, planche `Solo.dc.html`).
+
+**Écarts** : une personne calculée qui a rendez-vous dans un autre lieu que le sien n'y apparaît pas (elle n'a que sa graine) : elle quitte seulement son lieu. La saisie à la main ne vise que des entités du wiki. La sortie `event` (arrestation) vient avec V3.2-34.
+
+### ☑ V3.2-37 — L'archétype de vie sur la fiche, déduit du métier · `S` · sans modèle IA — **fait le 29 novembre**
 
 **Modèle conseillé : Sonnet**, une fois V3.2-29 fait.
 
 - L'archétype visuel actuel (`src/core/psyche/archetype.ts`, deux pôles dominants) est **remplacé** par l'archétype de vie, à la même place et avec la même structure (nom, couleur de jeton) (décision 3).
-- Champ `routine` du bloc `personality` ; proposé depuis le métier, corrigeable à la main ; sans métier lisible : « reste où il est ».
+- Champ `routine` du bloc `personality` ; proposé depuis le métier, corrigeable à la main ; sans métier lisible : « reste sur place ».
 
 **Critères d'acceptation**
-- [ ] Une fiche « aubergiste » montre « Personnel de lieu » ; le changer à la main est gardé.
-- [ ] Planche du catalogue à jour.
+- [x] Une fiche « aubergiste » montre « Personnel de lieu » ; le changer à la main est gardé (`lifeArchetype.test.ts` ; à revoir dans l'app).
+- [x] Planche du catalogue à jour (`Fiche.dc.html`, section « Archétype de vie » ; le canevas publié est à republier).
 
-**Sous-tâches Haiku** : libellés dans `messages/`, planche du catalogue.
+**Réalisé** : `src/core/worldgen/lifeArchetype.ts` lit le métier dans l'infobox (entrée « Métier », « Profession », « Occupation », « Emploi », « Fonction », « Rôle ») et le range dans un archétype par racines de mots, du plus précis au plus vague (« marchand ambulant » avant « marchand »), féminin compris. Le champ `routine` du bloc `personality` (clé d'archétype, `null` = déduit) l'emporte. Sous le radar, le jeton prend la couleur de la famille de vie (sept jetons `--vie-*` dans les quatre thèmes) ; une liste juste dessous propose « Déduit du métier : … » et les seize archétypes. `src/core/psyche/archetype.ts` disparaît. Le vivier des intrigues lit `routine` quand aucun autre archétype n'est connu, et un notable d'intrigue qui devient une page garde son archétype dans ce champ.
 
-### ☐ V3.2-38 — Les absents : témoignages et personnalités publiques · `M` · avec modèle IA
+**Écarts** : la vue publique du bloc n'a plus de jeton : l'archétype dit où trouver la personne et peut trahir une façade (« Malfrat » sous un aubergiste), le joueur l'apprend en observant (règle absolue 5). La présence calculée (V3.2-31) ne lit pas encore `routine` pour un PNJ du wiki : un PNJ `works_at` suit toujours l'archétype du rôle qu'il remplace ; la teinte de la routine par les pôles reste neutre jusqu'à V3.2-40.
+
+### ☑ V3.2-38 — Les absents : témoignages et personnalités publiques · `M` · avec modèle IA — **fait le 5 décembre**
 
 **Modèle conseillé : Opus.**
 
@@ -95,8 +101,12 @@ Spécification : `specs/vie-du-monde.md` §3 à §5, §9. Dépend de la PR #17.
 - Un PNJ qui parle d'un absent : le moteur le retrouve ou le matérialise par sa graine, crée sa page (`mentioned`) et y note un **témoignage attribué** (« selon Mabelle… »), jamais un fait. Un détail qui contredit la simulation est refusé, ou marqué rumeur fausse si l'informateur a une raison de mentir (franchise, V3.2-40).
 
 **Critères d'acceptation**
-- [ ] Demander « où trouver le forgeron ? » crée sa page avec le témoignage, et aller voir confirme ou dément.
-- [ ] La vérité ne quitte jamais le serveur (règle absolue 5).
+- [ ] Demander « où trouver le forgeron ? » crée sa page avec le témoignage, et aller voir confirme ou dément. (Câblé et testé hors modèle ; à vérifier avec le modèle local, « À vérifier par l'auteur ».)
+- [x] La vérité ne quitte jamais le serveur (règle absolue 5) : le bloc « Témoignages » ne porte que la phrase attribuée ; vrai nom, personnalité et routine restent dans les blocs réservés au MJ et la simulation.
+
+**Réalisé** (option recommandée, en attente de la décision de l'auteur sur la carte posée le 5 décembre) : `src/core/worldgen/testimony.ts`. Les personnalités publiques sont le noble et le prêtre de chaque ville (ses deux premiers notables, toujours tirés) : en arrivant dans la ville (`soloScene`), elles reçoivent leur page sous leur vrai nom, qui est public, et la découverte `mentioned`, une fois par ville (`scene.publicFiguresCities`). Les absents : quand le joueur pose une question à un présent, le contexte du tour liste les notables de la ville qui ne sont pas là (sous leur page s'ils en ont une, `absents-de-la-ville`, une lecture), et la narration peut remplir `testimony` (informateur, absent, phrase). Le moteur juge l'informateur et l'absent (`validerTemoignage`), donne sa page au notable qui n'en a pas (`creerPageDeNotable`, extrait des intrigues), note « Selon Mabelle : « … » » dans le bloc public « Témoignages » par `ai_proposals` (ADR 0114 : « Changements » et « Annuler ce tour » le retrouvent), fait connaître la page (`mentioned`) et cite le témoignage dans la ligne du tour. La vie du lieu garde la page de sa ville (`life.cityId`).
+
+**Écarts** : un détail qui contredit la simulation n'est pas encore refusé ni marqué rumeur fausse : la franchise (V3.2-40) vient d'arriver et dira si l'informateur a une raison de mentir, ce branchement reste à faire ; en attendant, tout reste un témoignage attribué, que la simulation confirme ou dément sur place. Les absents se limitent aux notables de la ville (les PNJ du wiki attachés à d'autres lieux n'y sont pas encore). Une page de notable créée par une intrigue garde son libellé pour nom, même si c'est une personnalité publique.
 
 ## 2. La ville
 
@@ -119,7 +129,7 @@ Spécification : `specs/vie-du-monde.md` §6 à §8.
 
 **Écarts** : le lien à la faction au pouvoir reste la relation `leads` déjà en place, rien n'est stocké dans le bloc ; les normes viennent avec V3.2-40 ; la vue montre l'équilibre et la valeur du dernier choc, la valeur « du jour » s'affichera quand l'écran connaîtra la semaine du monde (V3.2-34/35) ; rien ne crée encore le bloc automatiquement sur une ville (le MJ l'ajoute, `initialRegime` servira à la génération).
 
-### ☐ V3.2-34 — Les événements à l'heure autour du personnage · `L`, à découper · sans modèle IA
+### ☑ V3.2-34 — Les événements à l'heure autour du personnage · `L`, à découper · sans modèle IA — **première tranche faite le 29 novembre**
 
 **Modèle conseillé : Opus.**
 
@@ -129,11 +139,15 @@ Spécification : `specs/vie-du-monde.md` §6 à §8.
 - Tirage à chaque tour qui fait passer du temps ; un événement ne se montre que si le personnage s'en aperçoit (décision 13).
 
 **Critères d'acceptation**
-- [ ] Sur un an simulé, un hameau paisible a peu d'incidents, un port agité plusieurs par jour.
-- [ ] Une ville répressive a moins d'événements visibles et plus de cachés qu'une ville laxiste de même taille.
-- [ ] Une arrestation suppose un crime connu ; la peine finit.
+- [x] Sur un an simulé, un hameau paisible a peu d'incidents, un port agité plusieurs par jour (`events.test.ts`).
+- [x] Une ville répressive a moins d'événements visibles et plus de cachés qu'une ville laxiste de même taille.
+- [x] Une arrestation suppose un crime connu ; la peine finit.
 
-### ☐ V3.2-35 — Le rattrapage et les nouvelles qui voyagent · `M` · sans modèle IA
+**Réalisé** : `src/core/worldgen/events.ts`, trente et un types (vingt-deux à l'heure, dix à la semaine, plus l'arrestation qui ne se tire jamais seule). Taux = base × (population en milliers)^1,15 × exp(Σ sensibilité × agrégat / 100), borné ; tirage de Poisson à graine fixe (ville, type, jour, heure). L'emprise cache et étouffe, le laisser-faire montre ; les événements de la répression restent visibles et montent avec l'emprise. Un crime visible ou étouffé mène à une arrestation selon l'emprise et la corruption, avec une peine finie selon la gravité. Dans la scène (`vivreLesHeures`, appelée par `advanceSceneTime`), les heures passées se tirent et seul ce qui arrive dans le lieu du personnage, non caché, devient une nouvelle dite comme fait établi ; au-delà de deux heures d'un coup, seule la dernière se voit. Le coupable d'un crime vu est une personne calculée présente ; arrêtée, elle part en prison (agenda de la scène) jusqu'à la fin de sa peine. Le régime de la ville (bloc MJ) est lu avec l'infobox, sans requête de plus ; sans bloc, l'équilibre de départ de la ville (`initialRegime`). Aucune requête de plus par tour.
+
+**Écarts (tranches suivantes)** : les effets des événements de la semaine sur le régime et les PNJ du wiki (« Changements ») arrivent avec le rattrapage (V3.2-35) ; un événement caché ne laisse pas encore d'indice (V3.2-81 à 87) ; le vol qui vise le personnage est V3.2-39 ; la prison d'une personne calculée vit dans la scène, pas en base. Le catalogue est à relire par l'auteur. La scène (avec l'agenda et le régime de la semaine) est lisible des membres du monde (`scene_states`) : dans une partie solo, qui a son propre monde (ADR 0126), c'est la seule personne qui joue, MJ de ce monde.
+
+### ☑ V3.2-35 — Le rattrapage et les nouvelles qui voyagent · `M` · sans modèle IA — **fait le 5 décembre**
 
 **Modèle conseillé : Opus.**
 
@@ -141,10 +155,14 @@ Spécification : `specs/vie-du-monde.md` §6 à §8.
 - Un événement de grande portée arrive comme rumeur ailleurs, avec un délai selon la distance.
 
 **Critères d'acceptation**
-- [ ] Revenir après trois semaines tire trois semaines, une seule fois ; rejouer la même arrivée donne le même résultat.
-- [ ] Le rattrapage d'un an se fait en moins d'une seconde.
+- [x] Revenir après trois semaines tire trois semaines, une seule fois ; rejouer la même arrivée donne le même résultat. (`cityWeeks.test.ts`)
+- [x] Le rattrapage d'un an se fait en moins d'une seconde. (`cityWeeks.test.ts`, dix ans aussi)
 
-### ☐ V3.2-39 — Un événement non remarqué se découvre plus tard · `S` · sans modèle IA
+**Réalisé** : `src/core/worldgen/cityWeeks.ts` (pur). `tranchesARattraper` découpe l'absence : la dernière année à la semaine, au mois au-delà (`eventsOfWeek` prend une durée), rien au-delà de dix ans ; une première visite donne les huit dernières semaines. `rattraperLaVille` tire ces semaines dans l'ordre et applique leurs effets au régime (`effects` des événements de la semaine du catalogue, `applyRegimeEffect`) : une émeute rend la suivante plus probable. Le rattrapage s'accroche à celui des intrigues (`faireVivreLesIntrigues`, à l'arrivée et à chaque semaine qui passe), avec la même dernière semaine (`scene.intrigueWeeks`) ; le régime déplacé s'écrit avec ceux des intrigues, et la vie du lieu prend le régime du jour. Les grands événements de la ville même, la semaine passée ou celle-ci, se disent à l'arrivée (nouvelles du lieu). Les nouvelles voyagent : un événement de portée `region` (trois sauts au plus dans l'arbre des lieux) ou `loin` (partout) d'une des quarante villes les plus peuplées arrive comme rumeur, avec un délai d'une semaine par saut au-delà du voisinage (six au plus), une seule fois (`scene.rumourWeek`). Coût : deux lectures (blocs `settlement` et `regime` du monde) une fois par semaine de jeu.
+
+**Écarts** : la dernière semaine tirée vit dans la scène (`intrigueWeeks`, déjà là pour les intrigues), pas dans le bloc `settlement` : chaque partie a son monde (ADR 0126), et la scène se restaure avec « Annuler ce tour ». Une rumeur se tire à l'équilibre du moment de la ville lointaine, sans ses semaines non rattrapées : le détail appris sur place peut différer (c'est un ouï-dire). Les effets des événements sur les PNJ du wiki (« Changements ») ne sont pas encore écrits ; le régime déplacé par un rattrapage n'est pas défait par « Annuler ce tour », comme les intrigues.
+
+### ☑ V3.2-39 — Un événement non remarqué se découvre plus tard · `S` · sans modèle IA — **fait le 5 décembre**
 
 **Modèle conseillé : Opus.**
 
@@ -153,8 +171,12 @@ Spécification : `specs/vie-du-monde.md` §6 à §8.
 - Le voleur existe et a une routine : on peut le retrouver.
 
 **Critères d'acceptation**
-- [ ] Un vol raté en Perception ne laisse aucune trace dans le fil avant la découverte.
-- [ ] La découverte arrive comme fait établi, et une seule fois.
+- [x] Un vol raté en Perception ne laisse aucune trace dans le fil avant la découverte. (`sceneLife.test.ts`)
+- [x] La découverte arrive comme fait établi, et une seule fois. (`sceneLife.test.ts`)
+
+**Réalisé** : `src/core/worldgen/pickpocket.ts` tire, pour chaque heure passée dans la foule (marché, taverne, auberge, de 7 h à 23 h), une tentative à graine fixe (lieu, heure) dont la chance suit le facteur de régime du vol à la tire du catalogue. Le voleur est l'une des personnes calculées que le personnage a près de lui : il a une graine, donc une routine, et revient dans ce lieu à ses heures. Le moteur lance son Escamotage (d20 + 2 à 6) contre la Perception passive de la fiche (égalité : remarqué). Remarqué : rien n'est pris, une phrase dans les faits du tour. Pas remarqué : 20 à 50 % de chaque pièce courante quittent la bourse (une révision du bloc `inventory`, par `changeCurrency`), rien n'est dit, et la scène garde une découverte différée (`deferredDiscoveries`, qui survit au changement de lieu). Elle se dit comme fait établi, sans nommer le voleur, au premier échange du personnage ou 2 à 5 heures après, puis disparaît. Branché dans la boucle du tour juste après l'horloge (`src/server/services/pickpocket.ts`) : aucune requête tant qu'aucun vol n'est tenté ; pas de vol pendant un sommeil, mais le manque se découvre au réveil. « Annuler ce tour » remet l'inventaire et la scène.
+
+**Écarts** : seules les pièces se volent, pas les objets du sac ; la fiche montre la bourse allégée dès le vol (le fil, lui, ne dit rien) ; aucun outil d'enquête dédié : retrouver le voleur passe par la narration et les jets habituels.
 
 ## 3. La psyché
 
@@ -176,7 +198,7 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 
 **Écart** : un habitué ancré n'a pas de lien durable vers le lieu (pas de relation « fréquente ») ; il garde sa place tant que la scène reste dans ce lieu. À revoir avec V3.2-37 (l'archétype sur la fiche).
 
-### ☐ V3.2-40 — Franchise, centres d'intérêt, normes et façades · `M` · sans modèle IA
+### ☑ V3.2-40 — Franchise, centres d'intérêt, normes et façades · `M` · sans modèle IA — **fait le 29 novembre**
 
 **Modèle conseillé : Opus** (schéma du bloc, noyau).
 
@@ -187,13 +209,17 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 - L'IA reçoit les trois intérêts montrés les plus forts et le dégoût montré le plus fort de chaque présent.
 
 **Critères d'acceptation**
-- [ ] Dans une ville tolérante, presque personne n'a de façade ; dans une ville pieuse et répressive, une minorité cache un goût condamné, quelques-uns militent.
-- [ ] La valeur vécue ne quitte jamais le serveur.
-- [ ] La fiche montre les quatre ou cinq intérêts les plus marqués, le reste se déroule.
+- [x] Dans une ville tolérante, presque personne n'a de façade ; dans une ville pieuse et répressive, une minorité cache un goût condamné, quelques-uns militent. (`facade.test.ts` : tolérante 0,9 %, moyenne 5 %, pieuse et répressive 25 % de façades et 6 % de militants.)
+- [x] La valeur vécue ne quitte jamais le serveur. (Vue publique, vue joueur, lecture des blocs hors MJ et hors auteur, ligne du PNJ dans le contexte du modèle.)
+- [x] La fiche montre les quatre ou cinq intérêts les plus marqués, le reste se déroule.
 
 **Sous-tâches Haiku** : libellés des intérêts et des bandes dans `messages/`, planche du catalogue.
 
-### ☐ V3.2-36 — Le questionnaire de psyché à la Ultima IV · `M` · sans modèle IA
+**Réalisé** (ADR 0131). Septième pôle `frankness_concealment` (libellés ; un bloc ancien l'ajoute à son premier souvenir). Bloc `personality` : `interests` (trente clés, `src/core/psyche/interests.ts`, valeurs non nulles seulement) et facette `intimacy` (situation, pudeur ↔ liberté, engagement ↔ légèreté). Bloc « Régime » : `norms`, réglées par le MJ. À l'enregistrement d'un bloc `personality`, le serveur cherche la ville de la personne et écrit posture et valeur montrée (`facadeFor`, `withInterestFacades`). Hors MJ et hors auteur : valeurs montrées, sans sexualité ni intimité (`personalityForNonGm`). Le modèle reçoit dans la ligne du PNJ « aime : … ; déteste : … » (valeurs montrées) et, dans les secrets du MJ, ce qui est caché ou la posture prise ; la sexualité seulement si le réglage « Récit » permet les scènes intimes et que l'âge connu est d'au moins 18 ans. Écran : `CentresInteret` et `IntimiteChamps` dans l'éditeur, liste en lecture dans la vue publique, normes dans l'éditeur du Régime ; planche « Centres d'intérêt et intimité » (WikiVisuel).
+
+**Écarts.** Les normes ne viennent pas encore de la faction au pouvoir (aucun lien ville → faction) : le MJ les règle. Changer les normes ne recalcule pas les habitants avant le prochain enregistrement de leur fiche. Pas encore codés : le goût qui baisse en se conformant, les créneaux clandestins et lieux cachés, les secrets servant de levier, les créneaux de routine ajoutés par une passion, l'attitude qui bouge quand une passion est partagée. L'orientation va dans `intimacy` avec V3.2-65. Planche du catalogue mise à jour dans le dépôt, pas encore republiée sur le canevas.
+
+### ☑ V3.2-36 — Le questionnaire de psyché à la Ultima IV · `M` · sans modèle IA — **fait le 5 décembre (PR #119), banque validée par l'auteur**
 
 **Modèle conseillé : Opus** pour la banque de dilemmes, **Sonnet** pour l'écran.
 
@@ -203,8 +229,12 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 - Le résultat se corrige à la main ; l'IA n'y répond jamais à la place de quelqu'un.
 
 **Critères d'acceptation**
-- [ ] Un passage complet remplit les pôles, les convictions, trois aspirations et quelques intérêts.
+- [x] Un passage complet remplit les pôles, les convictions, trois aspirations et quelques intérêts. (`questionnaire.test.ts`)
 - [ ] La banque de dilemmes est relue par l'auteur avant fusion.
-- [ ] Planche du catalogue pour l'écran du questionnaire.
+- [x] Planche du catalogue pour l'écran du questionnaire (Solo, « Questionnaire de psyché »).
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.
+
+**Réalisé.** La banque de trente dilemmes et le calcul vivent dans `src/core/psyche/questionnaire.ts` : chaque réponse déplace deux pôles (tempérament ou convictions) d'un cran de 20, amorti comme un souvenir ; dix dilemmes tirés par le serveur à chaque passage, en couvrant le plus de pôles possible ; deux pôles prioritaires choisis d'après le résultat. Puis trois aspirations (propositions ou texte libre, une par horizon), trois passions et deux dégoûts au plus parmi les centres d'intérêt (la sexualité seulement avec les scènes intimes permises et un âge connu d'au moins 18 ans), l'intimité facultative (V3.2-40, V3.2-65), et un aperçu avant d'écraser. Écran `QuestionnairePsyche`, page `/m/[monde]/questionnaire/[fiche]` ; en solo, la création du personnage y mène avant l'ouverture (`?suite=ouverture`), et le bouton « Passer le questionnaire » du bloc Personnalité y mène pour une fiche existante. L'application (`applyQuestionnaire`) passe les pôles par le journal (un souvenir « Questionnaire de psyché », delta calculé pour atteindre la valeur malgré l'amortissement, `deltaToward`) et le reste par l'écriture du bloc ; un bloc absent est créé. L'IA n'y intervient jamais.
+
+**Écarts.** L'archétype de routine n'est pas proposé à la fin pour un PNJ (V3.2-37 le déduit déjà du métier, et il se change sous le radar). La correction à la main se fait ensuite sur la fiche, pas dans l'aperçu.
