@@ -24,7 +24,7 @@ import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { hastenIntrigue, startIntrigue, thwartIntrigue } from "@/src/core/intrigues/progress";
 import { helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
 import { destinyHasThread, type Destiny } from "@/src/core/intrigues/settings";
-import { castChapter, chapterStakes, drawRedThread, RED_THREAD_CHAPTER_LEVELS, nextChapter, prophecyFacts, redThreadSourcesFromTimeline, redThreadStatus, toStoredRedThread, PROPHECY_FACET, type StoredRedThread } from "@/src/core/intrigues/redThread";
+import { castChapter, chapterStakes, drawRedThread, hasChaptersLeft, RED_THREAD_CHAPTER_LEVELS, nextChapter, prophecyFacts, redThreadSourcesFromTimeline, redThreadStatus, toStoredRedThread, PROPHECY_FACET, type StoredRedThread } from "@/src/core/intrigues/redThread";
 import { insertNpcKnowledge, listNpcKnowledge } from "@/src/server/repos/npcKnowledge";
 import type { QuestStakes } from "@/src/core/rules/soloQuests";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
@@ -45,7 +45,7 @@ import { eventPhrase, type CityEvent } from "@/src/core/worldgen/events";
 import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
-import { getEntityById, listEntitiesByIds } from "@/src/server/repos/entities";
+import { getEntityById, listEntitiesByIds, softDeleteEntity } from "@/src/server/repos/entities";
 import { insertRelation, listAllRelationsForWorld, listNotablePagesForCity, listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
 import { promoteToEntity } from "@/src/server/services/promotion";
@@ -59,6 +59,7 @@ import { addRelation, removeRelation } from "@/src/server/services/relations";
 import { placeChain } from "@/src/server/services/sceneGeneration";
 import { addTimelineEvent } from "@/src/server/services/timeline";
 import { readGameSeed, readTableSettings } from "@/src/server/services/tableSettings";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCalendar } from "@/src/server/services/worlds";
 
 type TypedClient = SupabaseClient<Database>;
@@ -127,7 +128,16 @@ async function findCity(supabase: TypedClient, locationId: string, edges: PartOf
  */
 export async function faireVivreLesIntrigues(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; callerId: string; playerEntityId: string | null; scene: SceneState; arrival?: boolean }
+  params: {
+    campaignId: string;
+    worldId: string;
+    callerId: string;
+    playerEntityId: string | null;
+    scene: SceneState;
+    arrival?: boolean;
+    /** V3.2-145 : la session du tour qui fait vivre les intrigues ; ses écritures sont relevées pour « Annuler ce tour ». Absente hors d'un tour. */
+    sessionId?: string;
+  }
 ): Promise<SceneState> {
   const { scene } = params;
   if (!scene.locationId) return scene;
@@ -140,13 +150,18 @@ export async function faireVivreLesIntrigues(
   const caughtUp = lastWeek !== null && lastWeek >= toWeek;
   if (caughtUp && !params.arrival) return scene;
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return scene;
+  const releve = params.sessionId ? releveDuTour(supabase, { campaignId: params.campaignId, sessionId: params.sessionId, callerId: params.callerId }) : undefined;
   // V3.2-116 : la semaine est déjà rattrapée, mais on arrive dans un lieu : ses indices en attente s'y posent.
   const arrive = (relations?: { source: string; type: string; target: string }[]) =>
-    params.arrival ? poserLesIndicesALArrivee(supabase, { worldId: params.worldId, callerId: params.callerId, city, edges, locationId: scene.locationId!, relations }) : Promise.resolve();
-  if (caughtUp) {
+    params.arrival ? poserLesIndicesALArrivee(supabase, { worldId: params.worldId, callerId: params.callerId, city, edges, locationId: scene.locationId!, relations, releve }) : Promise.resolve();
+  // V3.2-144 : à l'arrivée, un chapitre du fil rouge encore à ouvrir justifie un passage complet, même la semaine déjà rattrapée.
+  const chapitreAttendu = hasChaptersLeft(scene.redThread);
+  if (caughtUp && !chapitreAttendu) {
     await arrive();
     return scene;
   }
+  // V3.2-144 : à l'arrivée, la scène ne dit pas qui joue : le personnage de la partie, lu une fois.
+  const player = params.playerEntityId ?? (params.arrival ? await personnageDeLaPartie(supabase, params.campaignId) : null);
 
   const settlementParsed = zSettlementBlockData.safeParse(city.settlementRaw);
   if (!settlementParsed.success) return scene;
@@ -203,7 +218,7 @@ export async function faireVivreLesIntrigues(
     relations: wikiRelations,
     personalities,
     archetypes: archetypesOfSheets(candidates, personalities, infoboxes),
-    playerId: params.playerEntityId,
+    playerId: player,
     regime: regime ? regimeAt(regime, toWeek) : null,
   });
   const out = catchUpCity({
@@ -221,23 +236,23 @@ export async function faireVivreLesIntrigues(
   let redThread = scene.redThread ?? (destinyHasThread(settings.solo_destiny) ? await tirerLeFilRouge(supabase, { worldId: params.worldId, destiny: settings.solo_destiny, gameSeed, day: scene.time.day, calendar }) : null);
   // V3.2-114 : le chapitre dû au niveau du personnage s'ouvre ici, comme une intrigue née cette semaine.
   const chapitre =
-    redThread && params.playerEntityId && redThreadStatus(settings.solo_destiny) === "active"
-      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: params.playerEntityId, pool: withNotables(wikiPool, notables, materialized), intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek })
+    redThread && player && redThreadStatus(settings.solo_destiny) === "active"
+      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: player, pool: withNotables(wikiPool, notables, materialized), intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek })
       : null;
   if (chapitre) out.changed.push(chapitre);
 
-  const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations });
+  const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations, releve });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
   resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored, thread: redThread });
-  await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, regimeTouched: semaines.touched, settlement, calendar, relations: wikiRelations, clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId) });
+  await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, regimeTouched: semaines.touched, settlement, calendar, relations: wikiRelations, clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId), releve });
   await arrive(wikiRelations);
 
   const opened = chapitre ? resolved.changed.find((c) => c.index === null && c.state.redThreadChapter === chapitre.state.redThreadChapter) : undefined;
-  if (redThread && opened && params.playerEntityId) {
+  if (redThread && opened && player) {
     const template = INTRIGUE_TEMPLATES.find((t) => t.key === opened.state.templateKey)!;
     const instigator = opened.state.roles[template.roles[0]!.key] ?? null;
     redThread = { ...redThread, chaptersOpened: (opened.state.redThreadChapter ?? 0) + 1, ...(redThread.enemyId || !instigator ? {} : { enemyId: instigator }) };
-    if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: params.playerEntityId, thread: redThread, state: opened.state, template });
+    if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: player, thread: redThread, state: opened.state, template, releve });
   }
   const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene, locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
@@ -290,6 +305,12 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
   return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek });
 }
 
+/** V3.2-144 — Le personnage joué de la partie (le premier marqué PJ), ou `null`. Coût : une lecture, seulement à l'arrivée. */
+async function personnageDeLaPartie(supabase: TypedClient, campaignId: string): Promise<string | null> {
+  const rows = await listCampaignCharacters(supabase, campaignId);
+  return rows.filter((r) => r.is_pc).map((r) => r.entity_id).sort()[0] ?? null;
+}
+
 /**
  * V3.2-114 — Le chapitre du fil rouge dû au niveau du personnage, distribué
  * dans cette ville (`castChapter`), ou `null` : un chapitre est déjà en
@@ -327,7 +348,7 @@ async function chapitreDu(
  */
 async function faireConnaitreLaProphetie(
   supabase: TypedClient,
-  p: { campaignId: string; playerEntityId: string; thread: StoredRedThread; state: IntrigueState; template: IntrigueTemplate }
+  p: { campaignId: string; playerEntityId: string; thread: StoredRedThread; state: IntrigueState; template: IntrigueTemplate; releve?: Releve }
 ): Promise<void> {
   const knowers = [
     ...new Set(
@@ -340,8 +361,11 @@ async function faireConnaitreLaProphetie(
   if (knowers.length === 0) return;
   const known = await listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.playerEntityId, knowerIds: knowers });
   const facts = prophecyFacts(knowers.filter((k) => !known.some((f) => f.knowerId === k && f.facet === PROPHECY_FACET)), p.thread.sourceTitle ?? null);
+  if (facts.length === 0) return;
   try {
-    await insertNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.playerEntityId, facts, sourceEventId: null });
+    // V3.2-145 : pendant un tour, la prophétie apprise porte un relevé du tour, et s'oublie avec lui.
+    const sourceEventId = p.releve ? await p.releve.evenement() : null;
+    await insertNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.playerEntityId, facts, sourceEventId });
   } catch (erreur) {
     console.error("Prophétie non apprise par les PNJ du chapitre", erreur);
   }
@@ -405,6 +429,7 @@ async function appliquer(
     // 1. Le bloc de l'intrigue : mis à jour, ou né avec sa fiche.
     if (change.index !== null) {
       const { block } = p.stored[change.index]!;
+      if (p.releve) await p.releve.intrigue(block.id, p.stored[change.index]!.state);
       const saved = await updateBlockContent(supabase, {
         id: block.id,
         expectedVersion: block.version,
@@ -424,6 +449,7 @@ async function appliquer(
       if (change.state.dressing && !before.dressing) await renommerLaFiche(supabase, { callerId: p.callerId, entityId: block.entity_id, name: nomDeLaFiche(change.state, template, p.city.cityName) });
     } else {
       const entity = await createEntity(supabase, { worldId: p.worldId, createdBy: p.callerId, name: nomDeLaFiche(change.state, template, p.city.cityName), entityKind: "event", aliases: [] });
+      if (p.releve) await p.releve.ecrire({ kind: "entity_created", entity_id: entity.id });
       const created = await createBlockWithData(supabase, {
         entityId: entity.id,
         blockType: "intrigue",
@@ -452,13 +478,13 @@ async function appliquer(
       // V3.2-111 : le libellé donné par l'IA, s'il y en a un.
       for (const clue of event.clues) clues.push({ seed: change.state.seed, clue: { ...clue, label: change.state.dressing?.clues[clue.key] ?? clue.label } });
       // V3.2-112 : l'intrigue a abouti ou s'est éteinte sans que le personnage l'arrête : sa quête liée échoue.
-      if ((event.kind === "succeeded" || event.kind === "fizzled") && change.state.questBlockId) await echouerQueteLiee(supabase, { callerId: p.callerId, questBlockId: change.state.questBlockId });
+      if ((event.kind === "succeeded" || event.kind === "fizzled") && change.state.questBlockId) await echouerQueteLiee(supabase, { callerId: p.callerId, questBlockId: change.state.questBlockId, releve: p.releve });
       if (event.kind !== "stage_started") await ecrireDenouement(supabase, { worldId: p.worldId, callerId: p.callerId, city: p.city, template, dressing: change.state.dressing ?? null, kind: event.kind, date: dateOf(event.week), releve: p.releve });
     }
   }
 
   if (regimeTouched && regime) await ecrireRegime(supabase, { ...p, regime, releve: p.releve });
-  if (clues.length > 0) await poserLesIndices(supabase, { callerId: p.callerId, world: p.clueWorld, clues });
+  if (clues.length > 0) await poserLesIndices(supabase, { callerId: p.callerId, world: p.clueWorld, clues, releve: p.releve });
 }
 
 async function appliquerEffet(
@@ -666,6 +692,7 @@ async function donnerUnePageAuxNotables(
     notables: { people: readonly Notable[]; relations: readonly { from: string; type: string; to: string }[] };
     materialized: ReadonlyMap<string, string>;
     relations: { source: string; type: string; target: string }[];
+    releve?: Releve;
   }
 ): Promise<Map<string, string>> {
   const pages = new Map(p.materialized);
@@ -676,6 +703,8 @@ async function donnerUnePageAuxNotables(
   for (const notable of p.notables.people.filter((n) => wanted.has(n.id))) {
     const entityId = await creerPageDeNotable(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, cityId: p.city.cityId, notable, nomPublic: false });
     if (!entityId) continue;
+    // V3.2-145 : une page née pendant un tour part avec lui, et ses liens aussi.
+    if (p.releve) await p.releve.ecrire({ kind: "entity_created", entity_id: entityId });
     pages.set(notable.id, entityId);
     fresh.push(notable.id);
   }
@@ -765,18 +794,18 @@ function mondeDesIndices(relations: readonly { source: string; type: string; tar
  */
 async function poserLesIndices(
   supabase: TypedClient,
-  p: { callerId: string; world: ClueWorld; clues: { seed: number; clue: ResolvedClue }[] }
+  p: { callerId: string; world: ClueWorld; clues: { seed: number; clue: ResolvedClue }[]; releve?: Releve }
 ): Promise<void> {
   const byTarget = new Map<string, Segment[]>();
   for (const { seed, clue } of p.clues) {
     const target = clueTarget(clue, p.world);
     if (target) byTarget.set(target, [...(byTarget.get(target) ?? []), clueSegment(seed, clue)]);
   }
-  await ecrireIndices(supabase, { callerId: p.callerId, byTarget });
+  await ecrireIndices(supabase, { callerId: p.callerId, byTarget, releve: p.releve });
 }
 
 /** Ajoute les paragraphes dissimulés aux pages, dans leur premier bloc texte (créé s'il manque) ; un paragraphe déjà là n'est pas doublé. Rend les pages écrites. */
-async function ecrireIndices(supabase: TypedClient, p: { callerId: string; byTarget: ReadonlyMap<string, Segment[]> }): Promise<Set<string>> {
+async function ecrireIndices(supabase: TypedClient, p: { callerId: string; byTarget: ReadonlyMap<string, Segment[]>; releve?: Releve }): Promise<Set<string>> {
   const written = new Set<string>();
   if (p.byTarget.size === 0) return written;
   const texts = await listBlocksByTypeForEntities(supabase, [...p.byTarget.keys()], "text");
@@ -792,8 +821,10 @@ async function ecrireIndices(supabase: TypedClient, p: { callerId: string; byTar
         createdBy: p.callerId,
         data: { __v: 1, segments, dropCap: false },
       });
-      if (created.ok) written.add(target);
-      else console.error("Indices d'intrigue non posés", target);
+      if (created.ok) {
+        written.add(target);
+        if (p.releve) await p.releve.ecrire({ kind: "block_created", entity_id: target, block_type: "text" });
+      } else console.error("Indices d'intrigue non posés", target);
       continue;
     }
     const parsed = zTextBlockData.safeParse(block.data);
@@ -807,6 +838,7 @@ async function ecrireIndices(supabase: TypedClient, p: { callerId: string; byTar
       written.add(target);
       continue;
     }
+    if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: block.id, data: block.data });
     const saved = await updateBlockContent(supabase, {
       id: block.id,
       expectedVersion: block.version,
@@ -836,7 +868,7 @@ async function ecrireIndices(supabase: TypedClient, p: { callerId: string; byTar
  */
 async function poserLesIndicesALArrivee(
   supabase: TypedClient,
-  p: { worldId: string; callerId: string; city: CityFound; edges: PartOfEdge[]; locationId: string; relations?: { source: string; type: string; target: string }[] }
+  p: { worldId: string; callerId: string; city: CityFound; edges: PartOfEdge[]; locationId: string; relations?: { source: string; type: string; target: string }[]; releve?: Releve }
 ): Promise<void> {
   if (p.locationId === p.city.cityId) return;
   const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
@@ -864,12 +896,13 @@ async function poserLesIndicesALArrivee(
   const found = cluesOnArrival(waiting, { id: p.locationId, kind }, mondeDesIndices(relations, p.edges, p.city.cityId));
   if (found.length === 0) return;
 
-  const written = await ecrireIndices(supabase, { callerId: p.callerId, byTarget: new Map([[p.locationId, found.map((f) => clueSegment(f.seed, f.clue))]]) });
+  const written = await ecrireIndices(supabase, { callerId: p.callerId, byTarget: new Map([[p.locationId, found.map((f) => clueSegment(f.seed, f.clue))]]), releve: p.releve });
   if (!written.has(p.locationId)) return;
   for (const [index, { block, state }] of waiting.entries()) {
     const keys = found.filter((f) => f.index === index).map((f) => f.clue.key);
     if (keys.length === 0) continue;
     const placedClues = { ...(state.placedClues ?? {}), ...Object.fromEntries(keys.map((k) => [k, p.locationId])) };
+    if (p.releve) await p.releve.intrigue(block.id, state);
     const saved = await updateBlockContent(supabase, {
       id: block.id,
       expectedVersion: block.version,
@@ -952,11 +985,12 @@ async function habillerUneIntrigue(
 }
 
 /** V3.2-112 — La quête liée à une intrigue qui a abouti sans le personnage échoue, si elle n'était pas finie. */
-async function echouerQueteLiee(supabase: TypedClient, p: { callerId: string; questBlockId: string }): Promise<void> {
+async function echouerQueteLiee(supabase: TypedClient, p: { callerId: string; questBlockId: string; releve?: Releve }): Promise<void> {
   const bloc = await getBlockById(supabase, p.questBlockId);
   const data = bloc?.block_type === "quest" ? zQuestBlockData.safeParse(bloc.data) : null;
   if (!bloc || !data?.success) return;
   if (data.data.state !== "not_started" && data.data.state !== "in_progress") return;
+  if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: bloc.id, data: bloc.data });
   const saved = await updateBlockContent(supabase, {
     id: bloc.id,
     expectedVersion: bloc.version,
@@ -1010,8 +1044,8 @@ export async function contrecarrerIntrigueDeQuete(
   const city: CityFound = { cityId: state.siteId, cityName: cities[0]?.name ?? "la ville", settlementRaw: settlementRow!.data, regime: regimeRow };
   const wikiRelations = relations.map((r) => ({ source: r.source_entity_id, type: String(r.relation_type), target: r.target_entity_id }));
 
-  await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: found.block.id, data: state });
-  const releve: Releve = { campaignId: p.campaignId, ecrire: (effet) => releverEffet(supabase, { sessionId: p.sessionId, callerId: p.callerId, effet }) };
+  // L'état d'avant de l'intrigue est relevé par `appliquer`, comme pour toute intrigue changée pendant un tour.
+  const releve = releveDuTour(supabase, { campaignId: p.campaignId, sessionId: p.sessionId, callerId: p.callerId });
   await appliquer(supabase, {
     releve,
     worldId: p.worldId,
@@ -1229,6 +1263,30 @@ export async function restaurerIntrigues(supabase: TypedClient, p: { avant: read
 interface Releve {
   campaignId: string;
   ecrire: (effet: IntrigueSideEffect) => Promise<void>;
+  /** V3.2-145 : l'état d'un bloc `intrigue` avant que le tour le change. */
+  intrigue: (blockId: string, data: IntrigueState) => Promise<void>;
+  /** V3.2-145 : un relevé vide du tour, dont l'identifiant marque ce que la table `npc_knowledge` apprend pendant ce tour. */
+  evenement: () => Promise<string>;
+}
+
+/** V3.2-145 — Le relevé d'un tour : chaque écriture du moteur des intrigues pendant ce tour est notée, pour que « Annuler ce tour » la défasse. */
+function releveDuTour(supabase: TypedClient, p: { campaignId: string; sessionId: string; callerId: string }): Releve {
+  return {
+    campaignId: p.campaignId,
+    ecrire: (effet) => releverEffet(supabase, { sessionId: p.sessionId, callerId: p.callerId, effet }),
+    intrigue: (blockId, data) => releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId, data }),
+    evenement: async () =>
+      (
+        await insertSessionEvent(supabase, {
+          sessionId: p.sessionId,
+          seq: await nextEventSeq(supabase, p.sessionId),
+          kind: "world_update",
+          actor: "system",
+          actorUserId: p.callerId,
+          payload: { __v: 1, note: "" } as unknown as Json,
+        })
+      ).id,
+  };
 }
 
 /** Un effet de bord relevé : un `world_update` sans note, invisible dans le fil, payload jamais envoyé au client. */
@@ -1273,6 +1331,11 @@ export async function defaireEffetsDIntrigue(supabase: TypedClient, p: { worldId
         const blocs = await listBlocksByTypesForEntities(supabase, [effet.entity_id], [effet.block_type]);
         for (const b of blocs) await deleteBlock(supabase, b.id);
         n += blocs.length > 0 ? 1 : 0;
+      } else if (effet.kind === "entity_created") {
+        // V3.2-145 : la fiche née pendant le tour (une intrigue, une page de notable) part, avec ses liens.
+        for (const r of relations.filter((x) => x.source_entity_id === effet.entity_id || x.target_entity_id === effet.entity_id)) await removeRelation(supabase, r.id);
+        const { deleted } = await softDeleteEntity(supabase, effet.entity_id);
+        if (deleted) n += 1;
       } else if (effet.kind === "relation_added") {
         const r = relations.find((x) => x.source_entity_id === effet.source && String(x.relation_type) === effet.type && x.target_entity_id === effet.target);
         if (r) {

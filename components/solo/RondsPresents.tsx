@@ -24,7 +24,7 @@ import type { SceneView } from "@/lib/solo/types";
  * jetons. Clarté constante, seule la teinte change.
  */
 
-const COULEUR: Record<BandTier, string> = {
+export const COULEUR: Record<BandTier, string> = {
   extreme_neg: "oklch(0.66 0.19 25)",
   strong_neg: "oklch(0.70 0.17 38)",
   slight_neg: "oklch(0.76 0.14 65)",
@@ -33,7 +33,7 @@ const COULEUR: Record<BandTier, string> = {
   strong_pos: "oklch(0.76 0.16 150)",
   extreme_pos: "oklch(0.78 0.13 180)",
 };
-const ROSE = "oklch(0.76 0.15 350)";
+export const ROSE = "oklch(0.76 0.15 350)";
 
 /** Longueur de l'anneau d'amitié : un petit bout pour « haineux », la moitié pour « indifférent », le tour complet pour « dévoué ». */
 const LONGUEUR: Record<BandTier, number> = {

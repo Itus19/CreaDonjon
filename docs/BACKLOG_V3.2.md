@@ -53,10 +53,10 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - V3.2-32 : `20261129170000_agenda_de_la_vie.sql`, puis `npx vitest run src/server/repos/lifeAgendaRls.integration.test.ts`.
 - V3.2-85 : `npx vitest run src/server/repos/indicesEtSavoirRls.integration.test.ts`, une fois les trois migrations appliquées.
 
-**Avec le modèle local (LM Studio)** : V3.2-32 (un PNJ qui annonce « demain à l'aube, au marché » n'est plus au comptoir le lendemain), V3.2-38 (demander à l'aubergiste où trouver le noble ou un artisan : sa page naît avec « Selon … », puis aller voir ; et en arrivant dans une ville, le noble et le prêtre sont dans le wiki, de nom), V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue).
+**Avec le modèle local (LM Studio)** : V3.2-15 (poser au MJ une façade « amical » sur un PNJ qui hait le personnage : l'anneau du rail dit « amical », la narration le montre aimable, avec au plus un indice), V3.2-32 (un PNJ qui annonce « demain à l'aube, au marché » n'est plus au comptoir le lendemain), V3.2-38 (demander à l'aubergiste où trouver le noble ou un artisan : sa page naît avec « Selon … », puis aller voir ; et en arrivant dans une ville, le noble et le prêtre sont dans le wiki, de nom), V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue).
 
 **En jouant ou à l'écran** :
-- L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 72 (page wiki d'un PJ).
+- L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 60, 61 et 62 (le volet d'une personne : portrait, état visible, « Envers toi » en barres ; la fiche découverte, CA estimée puis exacte après une attaque, en tête pendant un combat), 72 (page wiki d'un PJ).
 - La narration : V3.2-17, 18, 19, 24, 100, 120 (les liens vers les fiches, sur de vrais récits).
 - Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
 - La vie du monde : V3.2-37 (l'archétype de vie sous le radar d'une fiche « aubergiste », puis changé à la main) ; V3.2-34 (relire le catalogue des événements dans `src/core/worldgen/events.ts`, puis passer une soirée dans une taverne) ; V3.2-39 (flâner au marché d'une ville agitée avec un personnage peu attentif : la bourse s'allège sans un mot, et le manque se dit une fois, au plus tard quelques heures après ou au premier achat) ; V3.2-35 (revenir dans une ville après quelques semaines : ses grands événements récents se disent à l'arrivée, et une émeute d'une grande ville finit par arriver ailleurs comme rumeur).
@@ -83,7 +83,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
 | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106) |
 | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98, 116 à 119) |
-| [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121) |
+| [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121, 144 à 146) |
 | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) | Le rendu hybride : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère (V3.2-139 à 143) |
 
 | Ticket | État | Modèle IA | Titre | Fichier |
@@ -102,7 +102,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-12 | ☑ | sans | Les volets : le fil s'étale, un onglet au bord de chaque volet | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-13 | ☑ | sans | L'attitude perçue des présents arrive à l'écran (ADR 0111) | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-14 | ☑ | sans | Les présents dans la bande du Monde fermé | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
-| V3.2-15 | ☐ | **avec** | Écrire la façade d'un PNJ, et la faire jouer au narrateur | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
+| V3.2-15 | ☑ | **avec** | Écrire la façade d'un PNJ, et la faire jouer au narrateur | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-16 | ☑ | sans | La fiche repliée montre des jauges circulaires | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-21 | ☑ | sans | Un nom de compétence ou d'arme au milieu d'une phrase ne lance plus de jet | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
 | V3.2-17 | ☑ | **avec** | Une consigne de MJ, et le contexte pour la suivre | [`05-narration.md`](backlog-v3.2/05-narration.md) |
@@ -155,9 +155,9 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-57 | ☑ | sans | Les fiches et les règles se lisent en entier dans le volet | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-58 | ☑ | sans | Les notes dans le volet | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-59 | ☑ | sans | La date et la saison, dans le bandeau et pour l'IA | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-60 | ☐ | sans | Le volet d'une personne : portrait, état, humeur | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-61 | ☐ | sans | « Envers toi » : barres continues avec zone floue | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-62 | ☐ | sans | Fiche, inventaire et magie découverts | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-60 | ☑ | sans | Le volet d'une personne : portrait, état, humeur | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-61 | ☑ | sans | « Envers toi » : barres continues avec zone floue | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-62 | ☑ | sans | Fiche, inventaire et magie découverts | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-63 | ☐ | sans | La psyché découverte | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-64 | ☐ | **avec** | Ce que l'IA observe, le moteur l'enregistre | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-65 | ☑ | sans | L'orientation dans la personnalité | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
@@ -209,8 +209,8 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-120 | ☑ | sans | Le récit lie les fiches connues (ADR 0129) | [`02-recit-et-liens.md`](backlog-v3.2/02-recit-et-liens.md) |
 | V3.2-121 | ☑ | sans | Les indices à portée des sens | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-122 | ☑ | sans | Noyau : le plan d'un espace, tiré à graine fixe | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-123 | ☐ | sans | Les gabarits d'espace | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-124 | ☐ | sans | Ce qui change dans un plan est mémorisé | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-123 | ☑ | sans | Les gabarits d'espace | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-124 | ☑ | sans | Ce qui change dans un plan est mémorisé | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-125 | ☐ | sans | Les positions dans la scène solo | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-126 | ☐ | sans | Fouiller à portée, et la place des indices | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-127 | ☐ | sans | Le combat solo sur le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
@@ -229,6 +229,10 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-141 | ☑ | sans | Garder la géométrie de la carte à l'import | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-142 | ☐ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-143 | ☐ | sans | Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-144 | ☑ | sans | Un chapitre du fil rouge s'ouvre aussi à l'arrivée dans une ville | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-145 | ☑ | sans | « Annuler ce tour » défait ce que le moteur a fait vivre pendant le tour | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-146 | ☐ | sans | L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-147 | ☐ | sans | Les sorts d'un PNJ, vus puis nommés | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 
 ---
 

@@ -26,6 +26,8 @@ export interface FaceRelation {
   target: { id: string; name: string; slug: string; entityKind: string; hasPortrait: boolean } | null;
   campaignId: string | null;
   axes: Partial<Record<RelationshipAxisKey, number>>;
+  /** V3.2-15 — la façade, au MJ seul (`null` sinon, ou sans façade). */
+  shownAxes: Partial<Record<RelationshipAxisKey, number>> | null;
   souvenirs: { count: number; last: { occurredAtIngame: unknown; createdAt: string } | null };
   block: { id: string; knownAs: string } | null;
   canEditSource: boolean;
@@ -60,6 +62,8 @@ export default function VueRelation({
   const [journal, setJournal] = useState<SouvenirDePaire[] | null>(null);
   const journalDemandeRef = useRef(false);
   const souvenirsRef = useRef<SouvenirsPsycheHandle>(null);
+  const [facade, setFacade] = useState(face.shownAxes);
+  const [liveFacade, setLiveFacade] = useState<Partial<Record<RelationshipAxisKey, number>>>({});
 
   const cible = face.target;
   if (!cible) return <p className="text-sm italic text-ink-muted">{t("cibleIntrouvable")}</p>;
@@ -116,6 +120,31 @@ export default function VueRelation({
     oublierJournal();
     souvenirsRef.current?.recharger();
     onEcrit();
+  }
+
+  /** V3.2-15 — pose la façade entière (un axe réglé, les autres gardés) ou la lève (`null`). */
+  async function ecrireFacade(suite: Partial<Record<RelationshipAxisKey, number>> | null) {
+    setOccupe(true);
+    setErreur(null);
+    const res = await fetch(`/api/entities/${face.source.id}/attitude-facade`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetEntityId: cible!.id, facade: suite, summary: suite === null ? t("facade.levee") : t("facade.reglage") }),
+    });
+    setOccupe(false);
+    if (!res.ok) {
+      const corps = (await res.json().catch(() => null)) as { error?: string } | null;
+      setErreur(corps?.error ?? t("erreurAxe"));
+      return;
+    }
+    const corps = (await res.json()) as { shownAxes: Partial<Record<RelationshipAxisKey, number>> | null };
+    setFacade(corps.shownAxes);
+    souvenirsRef.current?.recharger();
+    onEcrit();
+  }
+  function commitFacade(axe: RelationshipAxisKey, delta: number) {
+    const depart = facade?.[axe] ?? axes[axe] ?? 0;
+    return ecrireFacade({ ...(facade ?? {}), [axe]: Math.max(-100, Math.min(100, depart + delta)) });
   }
 
   function pourquoi(axe: RelationshipAxisKey): SouvenirDAxe[] | null {
@@ -179,6 +208,48 @@ export default function VueRelation({
             formaterDate={formaterDate}
           />
           {erreur && <p className="text-xs text-danger">{erreur}</p>}
+          {isGm && face.canEditSource && (
+            <details className="rounded-xl border border-edge px-3 py-2">
+              <summary className="cursor-pointer text-sm text-ink">
+                {t("facade.titre")}
+                {facade !== null && <span className="ml-2 text-xs text-ink-muted">{t("facade.active")}</span>}
+              </summary>
+              <p className="mt-2 text-xs text-ink-muted">{t("facade.aide")}</p>
+              <div className="mt-3">
+                <FilsPerles
+                  axes={affiches}
+                  valeurs={{ ...axes, ...(facade ?? {}), ...liveFacade }}
+                  onCommit={commitFacade}
+                  onLiveChange={(axe, valeur) =>
+                    setLiveFacade((prev) => {
+                      if (valeur === null) {
+                        if (!(axe in prev)) return prev;
+                        const suite = { ...prev };
+                        delete suite[axe];
+                        return suite;
+                      }
+                      return { ...prev, [axe]: valeur };
+                    })
+                  }
+                  occupe={occupe}
+                  lecture={false}
+                  valeurExacte
+                  pourquoi={() => []}
+                  onPourquoi={() => undefined}
+                  formaterDate={formaterDate}
+                />
+              </div>
+              {facade !== null && (
+                <button
+                  type="button"
+                  onClick={() => void ecrireFacade(null)}
+                  className="mt-3 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised"
+                >
+                  {t("facade.lever")}
+                </button>
+              )}
+            </details>
+          )}
           <SouvenirsPsyche
             genre="relation"
             entityId={face.source.id}

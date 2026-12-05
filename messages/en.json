@@ -2763,7 +2763,15 @@
       "pourquoiLigne": "{date}: {texte}",
       "mj": "GM",
       "mjTitre": "Visible to the GM only by default",
-      "versAxe": "towards {axe}"
+      "versAxe": "towards {axe}",
+      "facade": {
+        "titre": "What they let show",
+        "active": "facade in place",
+        "aide": "The facade: what this entity shows its target when it is not what it feels. Players only see its effect; the narrator gets both, told to narrate only the facade.",
+        "reglage": "Facade set by the GM",
+        "levee": "Facade dropped: shows what they feel",
+        "lever": "Show what they feel"
+      }
     },
     "lettrine": "Drop cap",
     "lettrineTitre": "Drop cap on the first paragraph",

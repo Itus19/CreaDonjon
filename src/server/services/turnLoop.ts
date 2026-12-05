@@ -32,6 +32,7 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
+import { getSessionEventById } from "@/src/server/repos/sessions";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 
 type TypedClient = SupabaseClient<Database>;
@@ -403,7 +404,9 @@ async function applyResolvedTurn(
       // V3.2-109 — une semaine de jeu vient de passer : les intrigues de la ville avancent.
       if (weekOfDay(scene.time.day) !== semaineAvant) {
         try {
-          scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, callerId: params.callerId, playerEntityId: params.entityId, scene });
+          // V3.2-145 : la session du tour, pour que « Annuler ce tour » défasse ce que les intrigues ont écrit.
+          const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
+          scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, callerId: params.callerId, playerEntityId: params.entityId, scene, sessionId });
         } catch (e) {
           // Le tour du joueur passe d'abord : les intrigues rattraperont au prochain passage de semaine.
           console.error("Rattrapage des intrigues interrompu", e);

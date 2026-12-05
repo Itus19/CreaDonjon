@@ -12,7 +12,7 @@ import type { Ability, Skill } from "./abilities";
  * - Perspicacité : ce qu'il ressent et comment il se tient (Sagesse,
  *   Charisme) ; à 5, sa vivacité d'esprit (Intelligence).
  * - Investigation : sa bourse et ce qu'il cache ; à 5, son Intelligence.
- * - Médecine : sa santé (PV) et sa Constitution.
+ * - Médecine : sa Constitution (V3.2-62 : plus ses PV, que l'écran ne montre jamais ; son état se voit déjà en un mot).
  * - Athlétisme : sa Force ; à 5, sa Constitution.
  * - Un jet de caractéristique : celle qu'on jauge (la Sagesse lit aussi le
  *   Charisme, comme la Perspicacité).
@@ -43,7 +43,7 @@ const BY_SKILL: Partial<Record<Skill, readonly (readonly Facet[])[]>> = {
   perception: [["ability:str", "concealed"], ["ac", "ability:dex"], ["actions"]],
   insight: [["ability:wis", "ability:cha"], ["ability:int"]],
   investigation: [["purse", "concealed"], ["ability:int"]],
-  medicine: [["hp", "ability:con"]],
+  medicine: [["ability:con"]],
   athletics: [["ability:str"], ["ability:con"]],
 };
 

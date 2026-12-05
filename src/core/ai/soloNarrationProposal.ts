@@ -6,6 +6,8 @@ import { NPC_CHECK_ACTION_KEYS } from "../rules/npcRolls";
 import { QUEST_STAKES } from "../rules/soloQuests";
 import { RENDEZ_VOUS_HEURES_MAX, RENDEZ_VOUS_JOURS_MAX, zRendezVousPropose } from "../worldgen/agenda";
 import { zTemoignagePropose } from "../worldgen/testimony";
+import { FACADE_CHOIX } from "../psyche/attitudeFacade";
+import { RELATIONSHIP_AXIS_KEYS } from "../psyche/keys";
 
 /** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
 export interface SoloNarrationQuestIds {
@@ -79,6 +81,12 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       npc_share: z.object({ from_npc: z.string().min(1), to_npc: z.string().min(1) }).optional(),
       /** V3.2-80 — un PNJ présent répand une rumeur sur le personnage ; le moteur la retient comme fausse (`spreadRumour`). */
       npc_rumour: z.object({ npc_id: z.string().min(1), claim: z.string().trim().min(1).max(300) }).optional(),
+      /**
+       * V3.2-15 (ADR 0111) — un PNJ présent se met à feindre envers le personnage, ou cesse de feindre.
+       * Une bande nommée, jamais un nombre : le moteur pose le chiffre (`validerFacadeProposee`).
+       * Une forme fausse est ignorée : la narration reste bonne, la façade ne bouge pas.
+       */
+      npc_facade: z.object({ npc_id: z.string().min(1), axis: z.enum(RELATIONSHIP_AXIS_KEYS), shows: z.enum(FACADE_CHOIX) }).optional().catch(undefined),
       /** V3.2-18 — une durée PROPOSÉE dans une liste fermée ; le moteur la borne (`minutesProposees`) et peut la refuser. */
       // ADR 0112, amendement du 26 novembre : une durée hors liste (une ellipse que l'IA tenterait
       // encore, « jusqu_au_matin ») est ignorée, pas fatale : la narration reste bonne, seul le temps ne passe pas.
@@ -147,6 +155,9 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       }
       if (value.npc_rumour && !npcIdSet.has(value.npc_rumour.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_rumour", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
+      }
+      if (value.npc_facade && !npcIdSet.has(value.npc_facade.npc_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_facade", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
       if (value.npc_check && !npcIdSet.has(value.npc_check.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_check", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
@@ -255,6 +266,21 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
                 claim: { type: "string", description: "La rumeur, une phrase courte en francais" },
               },
               required: ["npc_id", "claim"],
+            },
+            npc_facade: {
+              type: "object",
+              description:
+                "Optionnel et rare : un PNJ present decide de cacher ce qu'il ressent envers le personnage joue (il le hait mais lui sourit, il le craint mais fanfaronne), ou cesse de feindre (felt). Ta narration montre alors ce qu'il laisse voir. Jamais pour un simple changement d'humeur sincere.",
+              properties: {
+                npc_id: { type: "string", enum: npcIds, description: "Le PNJ qui feint" },
+                axis: { type: "string", enum: [...RELATIONSHIP_AXIS_KEYS], description: "L'axe feint (friendship_hostility : amitie ; trust_distrust : confiance ; fear_assurance : crainte ; attraction_repulsion : attirance...)" },
+                shows: {
+                  type: "string",
+                  enum: [...FACADE_CHOIX],
+                  description: "Ce qu'il laisse voir, de extreme_neg a extreme_pos ; felt : il cesse de feindre et montre ce qu'il ressent",
+                },
+              },
+              required: ["npc_id", "axis", "shows"],
             },
           }
         : {}),

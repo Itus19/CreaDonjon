@@ -129,6 +129,32 @@ export async function listCombatParticipants(supabase: TypedClient, combatId: st
   return data;
 }
 
+/**
+ * V3.2-60 — La dernière ligne de combat de chaque entité dans une partie
+ * (PV et conditions), pour l'état visible d'un présent. Une requête,
+ * seulement les colonnes utiles ; la plus récente par entité gagne.
+ */
+export async function listLatestCombatLinesForEntities(
+  supabase: TypedClient,
+  params: { campaignId: string; entityIds: string[] }
+): Promise<Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[] }>> {
+  const out = new Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[] }>();
+  if (params.entityIds.length === 0) return out;
+  const { data, error } = await supabase
+    .from("combat_participants")
+    .select("entity_id, hp_current, hp_max, conditions, created_at, combats!inner(campaign_id)")
+    .eq("combats.campaign_id", params.campaignId)
+    .in("entity_id", params.entityIds)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  for (const r of data) {
+    if (!r.entity_id || out.has(r.entity_id)) continue;
+    const conditions = Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : [];
+    out.set(r.entity_id, { hpCurrent: r.hp_current, hpMax: r.hp_max, conditions });
+  }
+  return out;
+}
+
 /** ADR 0124 — Les lignes d'UNE entité dans plusieurs combats, avec le statut du combat : une requête pour le bilan de fin. */
 export async function listEntityCombatLines(
   supabase: TypedClient,

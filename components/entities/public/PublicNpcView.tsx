@@ -20,6 +20,9 @@ function modificateur(score: number): string {
  * été découvert. Le serveur n'envoie que ces valeurs-là (`readNpcDisplayView`) ;
  * un « ? » marque ce qui reste à découvrir, sans jamais en porter la valeur.
  * Mêmes titres et filets que les blocs du wiki (`PublicBlockView`).
+ *
+ * V3.2-62 : la CA dite exacte (une attaque l'a montrée) ou estimée d'après
+ * l'armure vue (« 13 à 15 »), jamais les points de vie ; la bourse en mots.
  */
 export default function PublicNpcView({ view }: { view: NpcDisplayView }) {
   return (
@@ -38,8 +41,9 @@ export default function PublicNpcView({ view }: { view: NpcDisplayView }) {
               );
             })}
           </dl>
+          {/* V3.2-62 : la CA exacte ou estimée d'après l'armure vue ; jamais les PV. */}
           <p className="mt-2 text-sm text-ink-soft">
-            CA {view.ac ?? "?"} · PV {view.hp ?? "?"}
+            CA {view.acText ?? "?"}
             {view.speed ? ` · ${view.speed}` : ""}
           </p>
           {[...view.traits, ...view.actions].map((entry) => (
@@ -65,7 +69,10 @@ export default function PublicNpcView({ view }: { view: NpcDisplayView }) {
               ))}
             </ul>
           )}
-          <p className="mt-2 text-sm text-ink-soft">Bourse : {view.purse ?? "?"}</p>
+          {/* V3.2-62 : la bourse en un mot ; le montant compté au survol. */}
+          <p className="mt-2 text-sm text-ink-soft">
+            Bourse : {view.purseWords ? <span title={view.purse}>{view.purseWords}</span> : (view.purse ?? "?")}
+          </p>
         </div>
       )}
     </>

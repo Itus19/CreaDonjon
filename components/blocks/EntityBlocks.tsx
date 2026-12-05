@@ -112,6 +112,7 @@ import PriceListBlockEditor from "./PriceListBlockEditor";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { RegimeBlockData } from "@/src/core/worldgen/regime";
 import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
+import type { SpacePlanBlockData } from "@/src/core/schemas/blocks/spacePlan";
 import IntrigueView from "./IntrigueView";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
@@ -173,6 +174,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   regime: "Régime",
   generated_world: "Monde généré",
   intrigue: "Intrigue",
+  space_plan: "Plans des pièces",
   map_geometry: "Géométrie de la carte",
 };
 
@@ -356,6 +358,16 @@ export function BlockDataEditor({
       return (
         <p className="text-sm text-ink-soft">
           {monde.world.sites.length} villes sur la carte, dont {monde.places.length} avec leur page ; {monde.world.states.length} États.
+        </p>
+      );
+    }
+    case "space_plan": {
+      // V3.2-124 : le moteur pose les retouches des plans ; elles se lisent ici, sans s'éditer.
+      const plans = block.data as SpacePlanBlockData;
+      const retouches = Object.values(plans.spaces).reduce((n, liste) => n + liste.length, 0);
+      return (
+        <p className="text-sm text-ink-soft">
+          {retouches} retouche{retouches > 1 ? "s" : ""} sur {Object.keys(plans.spaces).length} espace{Object.keys(plans.spaces).length > 1 ? "s" : ""}. Le reste du plan se tire à chaque visite.
         </p>
       );
     }
@@ -598,6 +610,8 @@ export function BarreAjoutBloc({
               type !== "generated_world" &&
               // V3.2-109 : seul le moteur fait naître une intrigue.
               type !== "intrigue" &&
+              // V3.2-124 : seul le moteur retouche un plan.
+              type !== "space_plan" &&
               type !== "map_geometry" &&
               (!restrictAddableTypes || restrictAddableTypes.includes(type)) &&
               !(

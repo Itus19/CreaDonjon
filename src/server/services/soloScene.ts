@@ -14,6 +14,14 @@ import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { discoverEntity, listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { axesDepuisJson, perceptionPercue } from "@/src/core/psyche/perception";
+import { enversToi } from "@/src/core/psyche/enversToi";
+import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
+import { genericPlayerViewer } from "@/src/core/visibility";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
+import { etatVisible } from "@/src/core/rules/etatVisible";
+import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
+import { listEntityIdsWithPortrait } from "@/src/server/repos/entityPortraits";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { esquissesIci, oublierLesPieces, pieceCourante, presentsIci, ramenerIci } from "@/src/core/rules/scenePresence";
@@ -86,15 +94,29 @@ export async function loadSceneView(
   const ici = presentsIci(scene);
   const ids = [scene.locationId, ...ici.map((p) => p.entityId), ...(nearestCityId ? [nearestCityId] : [])];
   const presentIds = ici.map((p) => p.entityId);
-  const [entities, attitudes] = await Promise.all([
+  // V3.2-61 : et les blocs Relation des présents, pour « T'appelle » (une lecture groupée, seulement en solo).
+  // V3.2-60 : les portraits et la dernière ligne de combat de chacun (blessure, conditions), deux lectures groupées de plus en solo.
+  const solo = Boolean(params.perceivedBy) && presentIds.length > 0;
+  const [entities, attitudes, relationBlocks, portraits, lignesDeCombat] = await Promise.all([
     listEntitiesByIds(supabase, ids),
     params.perceivedBy
       ? listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: presentIds, targetEntityId: params.perceivedBy })
       : Promise.resolve([]),
+    solo ? listBlocksByTypeForEntities(supabase, presentIds, "relationship") : Promise.resolve([]),
+    solo ? listEntityIdsWithPortrait(supabase, presentIds) : Promise.resolve(new Set<string>()),
+    solo ? listLatestCombatLinesForEntities(supabase, { campaignId: params.campaignId, entityIds: presentIds }) : Promise.resolve(new Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[] }>()),
   ]);
   const byId = new Map(entities.map((e) => [e.id, e]));
   // ADR 0111 : la facade l'emporte axe par axe ; sans elle, le percu est le ressenti.
   const perceptionById = new Map(attitudes.map((a) => [a.source_entity_id, perceptionPercue(axesDepuisJson(a.axes), axesDepuisJson(a.shown_axes))]));
+  // V3.2-61 (ADR 0120 §6) : les barres perçues, arrondies à 5 ; le ressenti couvert par une façade ne sort pas d'ici (règle 5).
+  const enversById = new Map(attitudes.map((a) => [a.source_entity_id, enversToi(axesDepuisJson(a.axes), axesDepuisJson(a.shown_axes))]));
+  // « T'appelle » : le `knownAs` du bloc Relation du présent envers le personnage, seulement si une personne qui joue peut lire ce bloc (règle 5).
+  const appelleById = new Map<string, string>();
+  for (const bloc of filtrerBlocsVisibles(relationBlocks, genericPlayerViewer(params.campaignId))) {
+    const lu = zRelationshipBlockData.safeParse(bloc.data);
+    if (lu.success && lu.data.target?.kind === "entity" && lu.data.target.id === params.perceivedBy && lu.data.knownAs.trim() !== "") appelleById.set(bloc.entity_id, lu.data.knownAs.trim());
+  }
 
   // ME-5 : la météo se calcule à l'heure de la scène, jamais relue d'un tirage stocké.
   const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, partOfEdges: edges });
@@ -129,6 +151,15 @@ export async function loadSceneView(
       zone: p.zone,
       disposition: p.disposition,
       perception: perceptionById.get(p.entityId) ?? null,
+      ...(params.perceivedBy
+        ? {
+            envers: enversById.get(p.entityId) ?? null,
+            appelle: appelleById.get(p.entityId) ?? null,
+            hasPortrait: portraits.has(p.entityId),
+            // Sans combat passé : indemne, sans condition. Les PV ne sortent jamais d'ici (règle 5), seul le mot.
+            etat: etatVisible(lignesDeCombat.get(p.entityId) ?? { hpCurrent: null, hpMax: null, conditions: [] }),
+          }
+        : {}),
     })),
     sketches: esquissesIci(scene).map((s) => ({ id: s.id, name: s.name, trait: s.trait, zone: s.zone, disposition: s.disposition })),
   };
@@ -172,7 +203,15 @@ export function sceneDateLabel(sceneDay: number, calendar: CalendarConfigInput):
  */
 export async function setScene(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; locationId: string; present: string[]; callerId: string }
+  params: {
+    campaignId: string;
+    worldId: string;
+    locationId: string;
+    present: string[];
+    callerId: string;
+    /** V3.2-145 : un déplacement pendant un tour ; ce que les intrigues écrivent à l'arrivée est relevé pour « Annuler ce tour ». */
+    sessionId?: string;
+  }
 ): Promise<SceneState> {
   const existing = await getSceneState(supabase, params.campaignId);
   const locationChanged = !existing || existing.locationId !== params.locationId;
@@ -210,7 +249,7 @@ export async function setScene(
   // V3.2-109 — en arrivant dans une ville, ses intrigues rattrapent les semaines passées loin d'elle.
   if (locationChanged) {
     try {
-      scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, playerEntityId: null, scene, arrival: true });
+      scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, playerEntityId: null, scene, arrival: true, sessionId: params.sessionId });
     } catch (e) {
       console.error("Rattrapage des intrigues à l'arrivée interrompu", e);
     }

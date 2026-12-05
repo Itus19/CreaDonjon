@@ -45,6 +45,8 @@ export interface RelationshipFace {
   target: RelationshipFaceSide | null;
   campaignId: string | null;
   axes: Partial<Record<RelationshipAxisKey, number>>;
+  /** V3.2-15 — la façade (ADR 0111) : ce que la source laisse voir. Au MJ seul ; `null` sans façade ou pour un autre lecteur. */
+  shownAxes: Partial<Record<RelationshipAxisKey, number>> | null;
   souvenirs: { count: number; last: { occurredAtIngame: Json | null; createdAt: string } | null };
   /** Le bloc Relation de `source` qui vise `target`, s'il existe ET si le lecteur le voit. */
   block: { id: string; knownAs: string } | null;
@@ -98,7 +100,7 @@ export async function getRelationshipFace(
   // Sans bloc visible, la relation n'existe pas pour ce lecteur : ni valeurs ni souvenirs (règle 5).
   // Le MJ, lui, voit tout : la cible qu'il vient de choisir montre ses valeurs avant même que la carte soit enregistrée.
   if (!cibleVisible || !target || (!block && !admin)) {
-    return { source: side(source), target: target && cibleVisible ? side(target) : null, campaignId, axes: {}, souvenirs: vide, block, canEditSource };
+    return { source: side(source), target: target && cibleVisible ? side(target) : null, campaignId, axes: {}, shownAxes: null, souvenirs: vide, block, canEditSource };
   }
 
   const [attitude, compte] = await Promise.all([
@@ -113,6 +115,7 @@ export async function getRelationshipFace(
     target: side(target),
     campaignId,
     axes: attitude.axes,
+    shownAxes: admin ? attitude.shownAxes : null,
     souvenirs: {
       count: compte.count,
       last: compte.last ? { occurredAtIngame: compte.last.occurred_at_ingame, createdAt: compte.last.created_at } : null,

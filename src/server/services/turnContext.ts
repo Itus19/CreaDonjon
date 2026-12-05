@@ -45,7 +45,9 @@ import { describeWeatherForAi } from "@/src/core/ai/weatherText";
 import { sceneDateLabel } from "@/src/server/services/soloScene";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
 import { undoneEventIds } from "@/src/core/rules/turnUndo";
-import { getCurrentAttitude } from "@/src/server/services/psyche";
+import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
+import { axesDepuisJson } from "@/src/core/psyche/perception";
+import { consigneFacade } from "@/src/core/psyche/attitudeFacade";
 import { listActiveQuestsForWorld, listQuestsForWorld, type ActiveQuestSummary } from "@/src/server/services/quests";
 import { NPC_CHECK_SOURCE } from "@/src/server/services/npcChecks";
 import { knowledgeSecrets } from "@/src/server/services/npcKnowledge";
@@ -223,7 +225,8 @@ async function resolvePresentNpcs(
   // V3.1-193 : les blocs `character` des présents, en UNE requête avec le reste (client du joueur : la RLS ne rend que ce qu'il peut voir).
   // 26 nov. : et leurs blocs `text`, pour dire au modèle qui ils sont (une lecture de plus, groupée).
   // V3.2-45 : les vrais noms tenus secrets (nom pour la table, ADR 0105), seulement pour le MJ du monde.
-  const [entities, knownAs, characterBlocks, textBlocks, trueNames] = await Promise.all([
+  // V3.2-15 : et leurs attitudes envers le personnage, ressenti et façade, en une lecture (avant : une par présent).
+  const [entities, knownAs, characterBlocks, textBlocks, trueNames, attitudes] = await Promise.all([
     listEntitiesByIds(supabase, others.map((p) => p.entityId)),
     knownAsByTarget(supabase, params.playerEntityId),
     listBlocksByTypeForEntities(
@@ -238,7 +241,9 @@ async function resolvePresentNpcs(
       ["text", "personality"]
     ),
     lecteurs.joueur !== lecteurs.mj ? listTrueNamesForEntities(supabase, others.map((p) => p.entityId)) : Promise.resolve([]),
+    listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: others.map((p) => p.entityId), targetEntityId: params.playerEntityId }),
   ]);
+  const attitudeById = new Map(attitudes.map((a) => [a.source_entity_id, { ressenti: axesDepuisJson(a.axes) ?? {}, facade: axesDepuisJson(a.shown_axes) }]));
   const textes = textBlocks.filter((b) => b.block_type === "text");
   const descriptionById = firstParagraphByEntity(textes, lecteurs.joueur);
   const secretById = secretsByEntity(textes, lecteurs);
@@ -265,8 +270,9 @@ async function resolvePresentNpcs(
 
   const npcs: TurnContextNpc[] = [];
   for (const p of others) {
-    const { axes } = await getCurrentAttitude(supabase, params.worldId, p.entityId, params.playerEntityId);
-    const value = axes[GENERAL_ATTITUDE_AXIS];
+    // V3.2-15 (ADR 0111) : le mot dit ce que le PNJ LAISSE VOIR ; ce qu'il ressent, s'il feint, part dans ses secrets.
+    const attitude = attitudeById.get(p.entityId);
+    const value = attitude ? (attitude.facade?.[GENERAL_ATTITUDE_AXIS] ?? attitude.ressenti[GENERAL_ATTITUDE_AXIS]) : undefined;
     npcs.push({
       id: p.entityId,
       name: knownAs.get(p.entityId) ?? nameById.get(p.entityId) ?? p.entityId,
@@ -297,7 +303,9 @@ async function resolvePresentNpcs(
   }
   const secrets = npcs.flatMap((n) => {
     const temperamentSecret = temperaments.secret.get(n.id);
-    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
+    const attitude = attitudeById.get(n.id);
+    const facade = attitude ? (consigneFacade(attitude.ressenti, attitude.facade) ?? undefined) : undefined;
+    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), facade, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
       .filter((t): t is string => t !== undefined)
       .join(" ");
     return text ? [{ name: n.name, text }] : [];

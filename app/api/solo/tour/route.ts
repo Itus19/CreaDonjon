@@ -22,7 +22,7 @@ import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src
 import { anchorSketchesNamedInText } from "@/src/server/services/sceneSketches";
 import { ensureNpcSheetsForPresents } from "@/src/server/services/npcSheet";
 import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
-import { revealCluesFromCheck } from "@/src/server/services/checkClues";
+import { revealAcFromAttack, revealCluesFromCheck } from "@/src/server/services/checkClues";
 import { ouvrirQuetesDIntrigue } from "@/src/server/services/intrigues";
 import { observePcAtSight } from "@/src/server/services/npcKnowledge";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
@@ -435,6 +435,20 @@ export async function POST(request: NextRequest) {
       }
     } catch (erreur) {
       console.error("Indices du jet impossibles à révéler", erreur);
+    }
+
+    // V3.2-62 — une attaque contre un PNJ montre sa CA (le fait la dit déjà) : la fiche découverte la retient.
+    try {
+      await revealAcFromAttack(supabase, {
+        campaignId: parsed.data.campaignId,
+        worldId: world.id,
+        actorEntityId: parsed.data.entityId,
+        callerId: user.id,
+        eventId: result.record.eventId,
+        detail: result.record.detail,
+      });
+    } catch (erreur) {
+      console.error("CA de la cible impossible à retenir", erreur);
     }
 
     // V3.2-80 — « je cache ma dague sous ma cape » : un jet réussi la cache, avec son total pour DD secret. Avant que les PNJ regardent.

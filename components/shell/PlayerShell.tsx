@@ -218,9 +218,11 @@ export default function PlayerShell({
           <div className="flex flex-1 justify-around md:min-h-0 md:flex-col md:items-center md:justify-start md:gap-0.5 md:overflow-y-auto md:overflow-x-hidden md:p-2">
             {railDeJeu ? (
               <div className="hidden w-full flex-col gap-0.5 md:flex">
-                {/* En jeu : Quitter ramène à Personnage ; Chat et Prochaine session n'ont rien à faire ici. */}
+                {/* En jeu : Quitter ramène à l'accueil, la liste des parties, comme l'écran de fin
+                    (EcranDeFin). Avant, il menait à Personnage, l'écran joueur de la table du MJ.
+                    Chat et Prochaine session n'ont rien à faire ici. */}
                 <RailRow
-                  href={base}
+                  href="/"
                   icone={
                     <TraitSvg>
                       <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
