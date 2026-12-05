@@ -2912,7 +2912,7 @@
         "aspirationLibre": "Ou en tes propres mots",
         "passions": "Qu'est-ce qui te fait perdre la notion du temps ? ({max} au plus)",
         "degouts": "Qu'est-ce que tu ne supportes pas ? ({max} au plus)",
-        "intimiteIntro": "Partie facultative : l'intimité. Quelques questions directes, puis de petits dilemmes. Tu peux la sauter.",
+        "intimiteIntro": "Partie facultative : l'intimité. Quelques questions directes, puis de petits dilemmes. La passer garde tout le reste du questionnaire.",
         "intime": {
           "situation": "Où en es-tu côté cœur ?",
           "attirance": "Qui t'attire physiquement ?",
@@ -2921,7 +2921,7 @@
           "echelleBas": "1 : pas du tout",
           "echelleHaut": "10 : terriblement"
         },
-        "sauterIntimite": "Sauter cette partie",
+        "sauterIntimite": "Passer la partie intime",
         "apercuIntro": "Voici ce que le questionnaire écrira sur la fiche.",
         "temperament": "Tempérament",
         "convictions": "Convictions",

@@ -97,6 +97,11 @@ export default function QuestionnairePsyche({
     else if (liste.length < max) setListe([...liste, key]);
   }
 
+  function sauterIntimite() {
+    setIntimiteFaite(false);
+    setEtape({ kind: "apercu" });
+  }
+
   async function appliquer() {
     setEnvoi(true);
     setErreur(null);
@@ -207,7 +212,13 @@ export default function QuestionnairePsyche({
 
       {etape.kind === "intimite" && (
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-ink-soft">{t("intimiteIntro")}</p>
+          {/* La partie intime se passe seule, en haut : le reste du questionnaire est gardé. */}
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-sm text-ink-soft">{t("intimiteIntro")}</p>
+            <button type="button" onClick={sauterIntimite} className={`shrink-0 ${BOUTON_DISCRET}`}>
+              {t("sauterIntimite")}
+            </button>
+          </div>
           <IntimiteQuestions
             situation={situation}
             onSituation={setSituation}
@@ -231,14 +242,7 @@ export default function QuestionnairePsyche({
             >
               {t("suivant")}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIntimiteFaite(false);
-                setEtape({ kind: "apercu" });
-              }}
-              className={BOUTON_DISCRET}
-            >
+            <button type="button" onClick={sauterIntimite} className={BOUTON_DISCRET}>
               {t("sauterIntimite")}
             </button>
           </div>

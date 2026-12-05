@@ -2911,7 +2911,7 @@
         "aspirationLibre": "Or in your own words",
         "passions": "What makes you lose track of time? (up to {max})",
         "degouts": "What can't you stand? (up to {max})",
-        "intimiteIntro": "Optional part: intimacy. A few direct questions, then small dilemmas. You can skip it.",
+        "intimiteIntro": "Optional part: intimacy. A few direct questions, then small dilemmas. Skipping it keeps the rest of the questionnaire.",
         "intime": {
           "situation": "Where is your heart at?",
           "attirance": "Who are you physically attracted to?",
@@ -2920,7 +2920,7 @@
           "echelleBas": "1: not at all",
           "echelleHaut": "10: terribly"
         },
-        "sauterIntimite": "Skip this part",
+        "sauterIntimite": "Skip the intimate part",
         "apercuIntro": "Here is what the questionnaire will write on the sheet.",
         "temperament": "Temperament",
         "convictions": "Convictions",
