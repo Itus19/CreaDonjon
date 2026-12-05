@@ -102,7 +102,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   // V3.2-105 : les réglages de la partie, déjà lus dans la vague ci-dessus, pour le volet « Réglages ».
   const reglagesPartie = parseTableSettings(reglages);
   // V3.2-93 : une partie solo pas encore ouverte reprend à la scène d'ouverture, jamais sur un écran sans lieu.
-  if (campaign.mode === "solo" && !scene) redirect(`/m/${worldSlug}/joueur/ouverture`);
+  // ADR 0130 : après une mort, le personnage qui reprend entre aussi par l'ouverture.
+  if (campaign.mode === "solo" && (!scene || scene.releve)) redirect(`/m/${worldSlug}/joueur/ouverture`);
   const dateLabel = scene ? dateWithSeason(sceneDateLabel(scene.time.day, calendar), scene.weather?.season ?? null) : null;
 
   return (
@@ -155,6 +156,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             locations={choices.locations}
             candidates={choices.candidates}
             montrerIssue={reglagesPartie.solo_show_outcome}
+            // V3.2-120 (ADR 0129) : le récit ne lie que ce que l'onglet Wiki montre déjà, aucune lecture de plus.
+            fichesConnues={wiki.flatMap((g) => g.entries.map((e) => ({ id: e.id, name: e.name, aliases: e.aliases, slug: e.slug })))}
           />
         }
         fiche={

@@ -37,7 +37,8 @@ vi.mock("@/src/server/services/entities", () => ({
 }));
 vi.mock("@/src/server/services/soloScene", () => ({
   listSceneChoices: async () => ({ locations: etat.lieux, candidates: [] }),
-  setScene: async (_s: unknown, p: { locationId: string }) => emptyScene(p.locationId),
+  // Comme le vrai : une scène existante garde son heure en changeant de lieu.
+  setScene: async (_s: unknown, p: { locationId: string }) => (etat.scene ? { ...etat.scene, locationId: p.locationId } : emptyScene(p.locationId)),
 }));
 vi.mock("@/src/server/ai/soloNarration", () => ({
   narrerTourSoloSansFaillir: async (_s: unknown, p: { facts: string[]; fromEventId: string }) => {
@@ -76,6 +77,16 @@ describe("ouvrirLaPartie", () => {
     etat.scene = emptyScene("l1");
     expect(await ouvrirLaPartie(supabase, { ...base, lieuId: null, moment: "accroche", accrocheId: null })).toEqual({ error: "deja_ouverte" });
     expect(ecrits.evenements).toHaveLength(0);
+  });
+
+  it("ADR 0130 : après une mort, la relève s'ouvre le lendemain à l'heure de l'accroche, et la scène perd sa marque", async () => {
+    etat.scene = { ...emptyScene("l1", { day: 4, hour: 22, minute: 30 }), releve: true };
+    const r = await ouvrirLaPartie(supabase, { ...base, lieuId: "l1", moment: "matin", accrocheId: null });
+    expect(r).toEqual({ ok: true, narree: true });
+    const posee = ecrits.scenes.at(-1);
+    expect(posee?.time.day).toBe(5);
+    expect(posee?.time.hour).toBeGreaterThanOrEqual(5);
+    expect(posee?.releve).toBeUndefined();
   });
 
   it("un monde vierge reçoit un lieu pour que la scène ait où se tenir", async () => {

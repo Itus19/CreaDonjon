@@ -2,6 +2,8 @@ import { z } from "zod";
 import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly } from "../ai/promptSafety";
 import { normalizeForMatching } from "../linker/normalize";
 import type { IntrigueTemplate } from "./template";
+import type { IntrigueState } from "./progress";
+import type { RedThreadOrigin, StoredRedThread } from "./redThread";
 
 /**
  * V3.2-111 — L'habillage d'une intrigue par l'IA (specs/intrigues.md §6,
@@ -34,6 +36,29 @@ export interface DressingInput {
   cityName: string;
   /** Les rôles tenus, avec le nom de qui les tient (le vrai nom quand il existe : la sortie est réservée au MJ). */
   cast: readonly { roleKey: string; name: string }[];
+  /** V3.2-114 — un chapitre du fil rouge : l'habillage le relie au passé d'où vient le fil. */
+  thread?: DressingThread;
+}
+
+export interface DressingThread {
+  chapter: number;
+  chapters: number;
+  origin: RedThreadOrigin;
+  sourceTitle: string | null;
+  prophecy: boolean;
+}
+
+const ORIGIN_PHRASE: Record<RedThreadOrigin, string> = {
+  ancient_enemy: "un ennemi ancien, revenu d'une guerre d'il y a plus d'un siècle",
+  lineage: "une lignée, née d'une fin de règne",
+  artifact: "un artefact perdu pendant une guerre",
+  unfinished_war: "une guerre mal finie, dont les rancunes vivent encore",
+};
+
+/** Ce que l'habillage doit savoir d'un chapitre du fil rouge ; rien pour une intrigue ordinaire. */
+export function threadForDressing(state: Pick<IntrigueState, "redThreadChapter">, thread: StoredRedThread | null): DressingThread | undefined {
+  if (state.redThreadChapter === undefined || !thread) return undefined;
+  return { chapter: state.redThreadChapter, chapters: thread.chapters.length, origin: thread.origin, sourceTitle: thread.sourceTitle ?? null, prophecy: thread.prophecy };
 }
 
 const clueKeysOf = (template: IntrigueTemplate) => template.stages.flatMap((s) => s.clues.map((c) => c.key));
@@ -81,9 +106,20 @@ export function buildDressingMessages(input: DressingInput, previousErrors: read
     fenceDataOnly("ville", input.cityName),
     fenceDataOnly("personnes", roles),
     fenceDataOnly("etapes", stages),
+    ...(input.thread ? [fenceDataOnly("fil_rouge", threadText(input.thread))] : []),
   ].join("\n");
+  const link = input.thread ? "\nCette intrigue est un chapitre du fil rouge du personnage : relie son nom et sa phrase à ce passé." : "";
   const retry = previousErrors.length > 0 ? `\nTa réponse précédente a été refusée : ${previousErrors.join(" ; ")}. Corrige-la.` : "";
-  return { system: SYSTEM_PROMPT, user: `${data}\nRéponds avec l'outil ${DRESSING_TOOL}.${retry}` };
+  return { system: SYSTEM_PROMPT, user: `${data}${link}\nRéponds avec l'outil ${DRESSING_TOOL}.${retry}` };
+}
+
+function threadText(t: DressingThread): string {
+  return [
+    `Chapitre ${t.chapter + 1} sur ${t.chapters}.`,
+    `Origine : ${ORIGIN_PHRASE[t.origin]}.`,
+    ...(t.sourceTitle ? [`Le fait de la chronique : ${t.sourceTitle}.`] : []),
+    ...(t.prophecy ? ["Une prophétie entoure le personnage ; certains la connaissent."] : []),
+  ].join("\n");
 }
 
 /** Les mots qui comptent pour reconnaître un nom : minuscules, sans accents. */
@@ -125,6 +161,7 @@ export function validateDressing(raw: unknown, input: DressingInput): DressingCh
       [
         input.cityName,
         ...input.cast.map((c) => c.name),
+        input.thread?.sourceTitle ?? "",
         t.label,
         t.summary,
         ...t.roles.map((r) => r.label),

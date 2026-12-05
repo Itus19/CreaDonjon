@@ -97,6 +97,7 @@ const SessionJournalMetaBlockEditor = dynamic(
 import type { OtherEntityOption } from "@/components/entities/RelationsChips";
 import type { TextBlockData } from "@/src/core/schemas/blocks/text";
 import type { InfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { metierDesEntrees } from "@/src/core/worldgen/lifeArchetype";
 import type { ImageBlockData } from "@/src/core/schemas/blocks/image";
 import type { CustomTableBlockData } from "@/src/core/schemas/blocks/customTable";
 import type { RandomTableBlockData } from "@/src/core/schemas/blocks/randomTable";
@@ -178,6 +179,16 @@ function imagesDeLaFiche(siblings: BlockItem[]): Record<string, ImageBlockData> 
   const images: Record<string, ImageBlockData> = {};
   for (const b of siblings) if (b.blockType === "image") images[b.id] = b.data as ImageBlockData;
   return images;
+}
+
+/** V3.2-37 : le métier écrit dans une infobox de la fiche, d'où se déduit l'archétype de vie. */
+function metierDeLaFiche(siblings: BlockItem[]): string | null {
+  for (const b of siblings) {
+    if (b.blockType !== "infobox") continue;
+    const metier = metierDesEntrees((b.data as InfoboxBlockData).entries ?? []);
+    if (metier) return metier;
+  }
+  return null;
 }
 
 /** V3.1-189 : fait defiler jusqu'a un bloc de la fiche (`data-block-id`, `BlockCard`). */
@@ -400,6 +411,7 @@ export function BlockDataEditor({
           onEnregistrer={onEnregistrer}
           isGm={!hideAiAssist}
           nonAuteur={block.nonAuteur}
+          metier={metierDeLaFiche(siblings)}
         />
       );
     case "relationship":

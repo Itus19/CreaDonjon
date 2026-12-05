@@ -130,6 +130,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         motive: null,
         interests: [],
         intimacy: null,
+        routine: null,
         lines: slots["ligne-rouge"] ? [slots["ligne-rouge"]] : [],
         limits: slots.limite ? [slots.limite] : [],
         baseline: { trust: 0, affinity: 0, respect: 0, fear: 0 },

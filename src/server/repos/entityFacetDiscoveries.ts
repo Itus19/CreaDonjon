@@ -87,3 +87,10 @@ export async function rpcNpcPlayerView(supabase: TypedClient, params: { campaign
   if (error) throw new Error(error.message);
   return data;
 }
+
+/** ADR 0130 — la relève : les secrets percés par le défunt partent avec lui. */
+export async function deleteFacetDiscoveriesForUser(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<number> {
+  const { data, error } = await supabase.from("entity_facet_discoveries").delete().eq("campaign_id", params.campaignId).eq("user_id", params.userId).select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}

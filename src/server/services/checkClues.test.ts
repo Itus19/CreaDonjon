@@ -49,7 +49,6 @@ vi.mock("@/src/server/repos/blocks", () => ({
     { entity_id: "taverne", block_type: "text", data: { __v: 1, segments: [{ id: "intrigue-1-lettre", blockType: "paragraph", visibility: { level: "gm", scopeId: null }, content: [{ t: "text", v: "Une lettre cachetée sous une latte." }], align: "left", concealed: { dc: 10 } }] } },
   ].filter((b) => ids.includes(b.entity_id)),
 }));
-vi.mock("@/src/server/repos/relations", () => ({ listPartOfRelationsForWorld: async () => [{ source_entity_id: "quai", target_entity_id: "taverne" }] }));
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map([["mabelle", connues]]) }));
 const participants: Record<string, { id: string; combat_id: string; entity_id: string | null }> = {
   bandit: { id: "bandit", combat_id: "combat-1", entity_id: "mabelle" },
@@ -120,13 +119,13 @@ describe("revealCluesFromCheck — V3.2-50", () => {
     expect(out.intrigueClues).toEqual([{ seed: 1, text: "Une lettre cachetée sous une latte." }]);
   });
 
-  it("V3.2-109 — depuis un lieu qui ne cache rien, la fouille trouve l'indice posé sur le lieu qui le contient", async () => {
+  it("V3.2-116 — la fouille ne dépasse pas le lieu où l'on est : l'indice d'un autre lieu reste caché", async () => {
     presents = [{ entityId: "pj" }];
     lieu = "quai";
     const fouille = { intent: { kind: "skill_check", action_id: "investigation", target_id: null }, check: { total: 12, dc: 10, verdict: "success" as const } };
     const out = await revealCluesFromCheck(supabase, { ...base, detail: fouille });
-    expect(ecrites[0]).toMatchObject({ entityId: "taverne", facets: ["mark:intrigue-1-lettre"] });
-    expect(out.intrigueClues).toEqual([{ seed: 1, text: "Une lettre cachetée sous une latte." }]);
+    expect(ecrites).toEqual([]);
+    expect(out.intrigueClues).toBeUndefined();
   });
 
   it("Investigation : la bourse en pièces courantes", async () => {

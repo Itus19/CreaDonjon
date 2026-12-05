@@ -1453,10 +1453,15 @@
       "garder": "Keep the ending",
       "nouveau": "New character, same world",
       "nouveauDetail": "The world remembers you; someone else takes over.",
+      "nouveauQuestion": "Let your character rest for good, and create someone else in this world?",
+      "nouveauConfirmer": "Yes, someone else",
       "heritier": "Play the heir",
       "heritierDetail": "Someone close inherits your goods and debts.",
       "compagnon": "Take over a companion",
       "compagnonDetail": "Someone who travelled with you carries on.",
+      "compagnonQuestion": "Who takes the road in your place?",
+      "compagnonPersonne": "No one close to you was by your side when you fell.",
+      "compagnonAucun": "No one",
       "annees": "Let years go by",
       "anneesDetail": "The world lives without you, then you return.",
       "bientot": "Soon",
@@ -1465,6 +1470,7 @@
       "quitterDetail": "Back to the home page. The game stays in your list.",
       "chargement": "Loading the ending…",
       "erreur": "The ending screen could not load.",
+      "erreurNouveau": "The handover failed. Try again.",
       "erreurRevenir": "The turn could not be undone."
     },
     "railJeu": {
@@ -2772,6 +2778,11 @@
       "rejeteeBudget": "Proposal rejected (per-turn proposal limit reached)."
     },
     "psyche": {
+      "archetype": {
+        "libelle": "Life archetype",
+        "deduit": "From occupation: {archetype}",
+        "resteOuIlEst": "stays where they are"
+      },
       "radarLabel": "Personality radar",
       "radarLabelConvictions": "Convictions radar",
       "prioriteLabel": "Priority pole: {pole}",

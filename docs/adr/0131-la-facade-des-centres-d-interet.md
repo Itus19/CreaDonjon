@@ -1,4 +1,4 @@
-# ADR 0130 — La façade des centres d'intérêt est choisie par le moteur et écrite dans le bloc
+# ADR 0131 — La façade des centres d'intérêt est choisie par le moteur et écrite dans le bloc
 
 Statut : accepté (29 novembre 2026, V3.2-40)
 

@@ -121,6 +121,13 @@ export interface SceneState {
    */
   tabs?: SceneTabLine[];
   /**
+   * ADR 0130 — la partie attend un nouveau personnage : le précédent est mort
+   * et quelqu'un d'autre reprend. La scène garde le lieu et l'heure de la mort
+   * ; l'ouverture (`ouvrirLaPartie`) repart d'elles puis retire la marque.
+   * Facultative et sans changer `__v`.
+   */
+  releve?: true;
+  /**
    * V3.2-19 — la pièce où se trouve le personnage, dans le lieu courant.
    * `anchored` : elle vient du bloc « Pièces » de la page du lieu ; sinon
    * c'est une esquisse (`roomSketches`). Facultative et sans changer `__v`,
@@ -270,6 +277,7 @@ export const zSceneState = z.object({
     })
     .optional(),
   survival: z.record(z.string(), zSurvieEtat).optional(),
+  releve: z.literal(true).optional(),
 });
 
 export function emptyScene(locationId: string, time: GameTime = { day: 1, hour: 8, minute: 0 }): SceneState {
@@ -331,7 +339,8 @@ export function advanceTime(time: GameTime, minutes: number): GameTime {
 export function advanceSceneTime(scene: SceneState, minutes: number): SceneState {
   const time = advanceTime(scene.time, minutes);
   // V3.2-31 : les gens du lieu vont et viennent avec l'heure, au même endroit pour la même raison.
-  return rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) });
+  // V3.2-34 : et la ville vit les heures passées ; le personnage voit ce qui arrive dans son lieu.
+  return rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) }, scene.time);
 }
 
 /**

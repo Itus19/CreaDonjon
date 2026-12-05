@@ -1,0 +1,87 @@
+import type { GameTime, SceneState } from "./scene";
+
+/**
+ * ADR 0130 — La relève : le personnage est mort, quelqu'un d'autre reprend
+ * dans le même monde (ADR 0124, étape 2). Fonctions pures ; le service
+ * (`soloReleve.ts`) les applique.
+ */
+
+/**
+ * La scène que laisse le défunt : le lieu et l'heure restent (le monde ne
+ * remonte pas le temps), tout ce qui était à lui part. Les présents, les
+ * esquisses et le combat appartenaient à sa scène ; l'ardoise était la
+ * sienne (l'héritage la reprend à part) ; les derniers événements citent un
+ * journal qui se ferme. La marque `releve` fait passer la suite par
+ * l'ouverture.
+ */
+export function sceneDeReleve(scene: SceneState): SceneState {
+  const { tabs: _ardoise, combatMinds: _esprits, ...reste } = scene;
+  void _ardoise;
+  void _esprits;
+  return {
+    ...reste,
+    present: [],
+    sketches: [],
+    activeCombatId: null,
+    recentEvents: [],
+    budgets: {},
+    room: null,
+    releve: true,
+  };
+}
+
+/**
+ * La scène quand un compagnon reprend (2b) : on reste là, à la même heure,
+ * avec les mêmes gens, sans passer par l'ouverture. Le compagnon quitte les
+ * présents (il devient le personnage joué) ; le combat, l'ardoise et les
+ * derniers événements partent avec le défunt, comme pour toute relève.
+ */
+export function sceneDuCompagnon(scene: SceneState, compagnonId: string): SceneState {
+  const { tabs: _ardoise, combatMinds: _esprits, releve: _marque, ...reste } = scene;
+  void _ardoise;
+  void _esprits;
+  void _marque;
+  return { ...reste, present: scene.present.filter((p) => p.entityId !== compagnonId), activeCombatId: null, recentEvents: [], budgets: {} };
+}
+
+/** Les minutes qui séparent `de` du lendemain à `heure` pile : on n'arrive jamais avant la mort, ni le soir même. */
+export function minutesJusquAuLendemain(de: GameTime, heure: number): number {
+  return 24 * 60 - (de.hour * 60 + de.minute) + heure * 60;
+}
+
+/**
+ * Le paragraphe ajouté à la page du défunt. Tournure épicène ; ce qu'on ne
+ * sait pas est omis, jamais deviné. Pas de cause : le journal ne garde que la
+ * phrase du dernier jet, qui n'a pas sa place dans le wiki.
+ */
+export function phraseDuDefunt(faits: { jour: number | null; lieu: string | null }): string {
+  let phrase = "A trouvé la mort";
+  if (faits.jour !== null) phrase += ` le jour ${faits.jour}`;
+  if (faits.lieu) phrase += `, à ${faits.lieu}`;
+  return `${phrase}.`;
+}
+
+/** L'amitié envers le défunt à partir de laquelle un présent peut reprendre (axe `friendship_hostility`, de -100 à 100). */
+export const SEUIL_D_AMITIE = 40;
+
+/**
+ * Qui peut reprendre la route après la mort (« Reprendre un compagnon ») :
+ * un présent de la scène, vivant, qui était l'ami du défunt (amitié d'au
+ * moins `SEUIL_D_AMITIE`) ou qui le défendait au combat (but `defendre`).
+ * L'ordre est celui des présents.
+ */
+export function compagnonsPossibles(p: {
+  pjId: string;
+  presents: readonly string[];
+  morts: ReadonlySet<string>;
+  attitudes: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
+  esprits?: Readonly<Record<string, { but: string; protege: string | null }>>;
+}): string[] {
+  return p.presents.filter((id) => {
+    if (id === p.pjId || p.morts.has(id)) return false;
+    const amitie = p.attitudes.get(id)?.friendship_hostility;
+    if (typeof amitie === "number" && amitie >= SEUIL_D_AMITIE) return true;
+    const esprit = p.esprits?.[id];
+    return esprit?.but === "defendre" && esprit.protege === p.pjId;
+  });
+}

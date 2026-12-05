@@ -8,6 +8,7 @@ import BandeFiche from "@/components/solo/BandeFiche";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import ScenePanel from "@/components/solo/ScenePanel";
 import IntentBar from "@/components/solo/IntentBar";
+import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
 import PastilleJet from "@/components/solo/PastilleJet";
 import EcranDeFin from "@/components/solo/EcranDeFin";
@@ -105,6 +106,7 @@ export default function SoloScreen({
   locations,
   candidates,
   montrerIssue: montrerIssueInitial,
+  fichesConnues,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -115,9 +117,13 @@ export default function SoloScreen({
   candidates: { id: string; name: string }[];
   /** V3.2-20 : réglage de partie `solo_show_outcome`, lu avec la page. */
   montrerIssue: boolean;
+  /** V3.2-120 (ADR 0129) : les fiches de l'onglet Wiki, les seules que le récit peut lier. */
+  fichesConnues?: FicheConnue[];
 }) {
   const router = useRouter();
   const t = useTranslations("solo");
+  // V3.2-120 : un objet stable entre deux sondages du fil, pour que les liens ne se recalculent qu'à un nouvel index.
+  const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
   const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, definirInterlocuteur, definirHeure, deplierMonde } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
@@ -373,6 +379,7 @@ export default function SoloScreen({
           <Fil
             items={filItems}
             montrerIssue={montrerIssue}
+            liens={liensDuRecit}
             annulation={annulable}
             onAnnule={() => void apresGeste()}
             onVoirChangements={voirChangements}

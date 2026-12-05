@@ -61,7 +61,7 @@ Spécification : `specs/vie-du-monde.md` §3 à §5, §9. Dépend de la PR #17.
 
 **Écarts** : l'ajout à la main reste celui du panneau (l'entrée d'agenda « ici jusqu'à… » vient avec V3.2-32) ; les jours de semaine ne sont pas encore passés à `position()` (tous les jours sont ouvrés) ; le nom au premier contact est V3.2-45.
 
-### ☐ V3.2-32 — L'agenda : exceptions datées · `M` · avec modèle IA (pour vérifier)
+### ☑ V3.2-32 — L'agenda : exceptions datées · `M` · avec modèle IA (pour vérifier) — **fait le 29 novembre**
 
 **Modèle conseillé : Opus** (migration, RLS, sortie de l'IA).
 
@@ -70,22 +70,28 @@ Spécification : `specs/vie-du-monde.md` §3 à §5, §9. Dépend de la PR #17.
 - Saisie à la main par le MJ ; une exception passée s'efface.
 
 **Critères d'acceptation**
-- [ ] « Mabelle ira au marché demain à l'aube » : le lendemain à 6 h, elle n'est pas au comptoir.
-- [ ] Un rendez-vous proposé pour une personne ou un lieu inconnus est refusé et consigné.
-- [ ] Liste de contrôle `docs/SECURITE.md` passée pour la table et la route.
+- [x] « Mabelle ira au marché demain à l'aube » : le lendemain à 6 h, elle n'est pas au comptoir (`sceneLife.test.ts` ; à rejouer avec le modèle local).
+- [x] Un rendez-vous proposé pour une personne ou un lieu inconnus est refusé et consigné (`agenda.test.ts` ; ligne `ai_proposals` `set_agenda` au statut `rejected`, avec la raison).
+- [x] Liste de contrôle `docs/SECURITE.md` passée pour la table et la route (droit vérifié avant lecture, Zod, RLS MJ seulement, test d'intégration `lifeAgendaRls.integration.test.ts` à lancer une fois la migration appliquée).
 
-### ☐ V3.2-37 — L'archétype de vie sur la fiche, déduit du métier · `S` · sans modèle IA
+**Réalisé** : migration `20261129170000_agenda_de_la_vie.sql` (table `life_agenda` par partie, heures absolues de l'horloge, `set_agenda` dans `ai_proposals.kind`). Noyau `src/core/worldgen/agenda.ts` : `validerRendezVous` (personne présente, lieu courant ou accessible, futur, deux semaines et une journée au plus), `agendaDe` (la forme que lit `position()`). `materializeOccupants` reçoit l'agenda ; un PNJ du wiki qui a rendez-vous dans le lieu y vient pour la durée. La scène garde l'agenda utile (`scene.life.agenda`), lu avec la vie du lieu au changement de lieu (quatrième lecture en parallèle) : aucune requête de plus par tour. Narration : champ `schedule` (forme seule dans Zod, une forme fausse est ignorée sans jeter la narration), jugé et inscrit avant l'horloge (`src/server/services/lifeAgenda.ts`). « Annuler ce tour » efface le rendez-vous. Le MJ lit, note et retire des lignes dans le panneau de scène (`AgendaMj.tsx`, route `/api/solo/agenda`, planche `Solo.dc.html`).
+
+**Écarts** : une personne calculée qui a rendez-vous dans un autre lieu que le sien n'y apparaît pas (elle n'a que sa graine) : elle quitte seulement son lieu. La saisie à la main ne vise que des entités du wiki. La sortie `event` (arrestation) vient avec V3.2-34.
+
+### ☑ V3.2-37 — L'archétype de vie sur la fiche, déduit du métier · `S` · sans modèle IA — **fait le 29 novembre**
 
 **Modèle conseillé : Sonnet**, une fois V3.2-29 fait.
 
 - L'archétype visuel actuel (`src/core/psyche/archetype.ts`, deux pôles dominants) est **remplacé** par l'archétype de vie, à la même place et avec la même structure (nom, couleur de jeton) (décision 3).
-- Champ `routine` du bloc `personality` ; proposé depuis le métier, corrigeable à la main ; sans métier lisible : « reste où il est ».
+- Champ `routine` du bloc `personality` ; proposé depuis le métier, corrigeable à la main ; sans métier lisible : « reste sur place ».
 
 **Critères d'acceptation**
-- [ ] Une fiche « aubergiste » montre « Personnel de lieu » ; le changer à la main est gardé.
-- [ ] Planche du catalogue à jour.
+- [x] Une fiche « aubergiste » montre « Personnel de lieu » ; le changer à la main est gardé (`lifeArchetype.test.ts` ; à revoir dans l'app).
+- [x] Planche du catalogue à jour (`Fiche.dc.html`, section « Archétype de vie » ; le canevas publié est à republier).
 
-**Sous-tâches Haiku** : libellés dans `messages/`, planche du catalogue.
+**Réalisé** : `src/core/worldgen/lifeArchetype.ts` lit le métier dans l'infobox (entrée « Métier », « Profession », « Occupation », « Emploi », « Fonction », « Rôle ») et le range dans un archétype par racines de mots, du plus précis au plus vague (« marchand ambulant » avant « marchand »), féminin compris. Le champ `routine` du bloc `personality` (clé d'archétype, `null` = déduit) l'emporte. Sous le radar, le jeton prend la couleur de la famille de vie (sept jetons `--vie-*` dans les quatre thèmes) ; une liste juste dessous propose « Déduit du métier : … » et les seize archétypes. `src/core/psyche/archetype.ts` disparaît. Le vivier des intrigues lit `routine` quand aucun autre archétype n'est connu, et un notable d'intrigue qui devient une page garde son archétype dans ce champ.
+
+**Écarts** : la vue publique du bloc n'a plus de jeton : l'archétype dit où trouver la personne et peut trahir une façade (« Malfrat » sous un aubergiste), le joueur l'apprend en observant (règle absolue 5). La présence calculée (V3.2-31) ne lit pas encore `routine` pour un PNJ du wiki : un PNJ `works_at` suit toujours l'archétype du rôle qu'il remplace ; la teinte de la routine par les pôles reste neutre jusqu'à V3.2-40.
 
 ### ☐ V3.2-38 — Les absents : témoignages et personnalités publiques · `M` · avec modèle IA
 
@@ -119,7 +125,7 @@ Spécification : `specs/vie-du-monde.md` §6 à §8.
 
 **Écarts** : le lien à la faction au pouvoir reste la relation `leads` déjà en place, rien n'est stocké dans le bloc ; les normes viennent avec V3.2-40 ; la vue montre l'équilibre et la valeur du dernier choc, la valeur « du jour » s'affichera quand l'écran connaîtra la semaine du monde (V3.2-34/35) ; rien ne crée encore le bloc automatiquement sur une ville (le MJ l'ajoute, `initialRegime` servira à la génération).
 
-### ☐ V3.2-34 — Les événements à l'heure autour du personnage · `L`, à découper · sans modèle IA
+### ☑ V3.2-34 — Les événements à l'heure autour du personnage · `L`, à découper · sans modèle IA — **première tranche faite le 29 novembre**
 
 **Modèle conseillé : Opus.**
 
@@ -129,9 +135,13 @@ Spécification : `specs/vie-du-monde.md` §6 à §8.
 - Tirage à chaque tour qui fait passer du temps ; un événement ne se montre que si le personnage s'en aperçoit (décision 13).
 
 **Critères d'acceptation**
-- [ ] Sur un an simulé, un hameau paisible a peu d'incidents, un port agité plusieurs par jour.
-- [ ] Une ville répressive a moins d'événements visibles et plus de cachés qu'une ville laxiste de même taille.
-- [ ] Une arrestation suppose un crime connu ; la peine finit.
+- [x] Sur un an simulé, un hameau paisible a peu d'incidents, un port agité plusieurs par jour (`events.test.ts`).
+- [x] Une ville répressive a moins d'événements visibles et plus de cachés qu'une ville laxiste de même taille.
+- [x] Une arrestation suppose un crime connu ; la peine finit.
+
+**Réalisé** : `src/core/worldgen/events.ts`, trente et un types (vingt-deux à l'heure, dix à la semaine, plus l'arrestation qui ne se tire jamais seule). Taux = base × (population en milliers)^1,15 × exp(Σ sensibilité × agrégat / 100), borné ; tirage de Poisson à graine fixe (ville, type, jour, heure). L'emprise cache et étouffe, le laisser-faire montre ; les événements de la répression restent visibles et montent avec l'emprise. Un crime visible ou étouffé mène à une arrestation selon l'emprise et la corruption, avec une peine finie selon la gravité. Dans la scène (`vivreLesHeures`, appelée par `advanceSceneTime`), les heures passées se tirent et seul ce qui arrive dans le lieu du personnage, non caché, devient une nouvelle dite comme fait établi ; au-delà de deux heures d'un coup, seule la dernière se voit. Le coupable d'un crime vu est une personne calculée présente ; arrêtée, elle part en prison (agenda de la scène) jusqu'à la fin de sa peine. Le régime de la ville (bloc MJ) est lu avec l'infobox, sans requête de plus ; sans bloc, l'équilibre de départ de la ville (`initialRegime`). Aucune requête de plus par tour.
+
+**Écarts (tranches suivantes)** : les effets des événements de la semaine sur le régime et les PNJ du wiki (« Changements ») arrivent avec le rattrapage (V3.2-35) ; un événement caché ne laisse pas encore d'indice (V3.2-81 à 87) ; le vol qui vise le personnage est V3.2-39 ; la prison d'une personne calculée vit dans la scène, pas en base. Le catalogue est à relire par l'auteur. La scène (avec l'agenda et le régime de la semaine) est lisible des membres du monde (`scene_states`) : dans une partie solo, qui a son propre monde (ADR 0126), c'est la seule personne qui joue, MJ de ce monde.
 
 ### ☐ V3.2-35 — Le rattrapage et les nouvelles qui voyagent · `M` · sans modèle IA
 
@@ -193,7 +203,7 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 
 **Sous-tâches Haiku** : libellés des intérêts et des bandes dans `messages/`, planche du catalogue.
 
-**Réalisé** (ADR 0130). Septième pôle `frankness_concealment` (libellés, archétype, jetons de couleur ; un bloc ancien l'ajoute à son premier souvenir). Bloc `personality` : `interests` (trente clés, `src/core/psyche/interests.ts`, valeurs non nulles seulement) et facette `intimacy` (situation, pudeur ↔ liberté, engagement ↔ légèreté). Bloc « Régime » : `norms`, réglées par le MJ. À l'enregistrement d'un bloc `personality`, le serveur cherche la ville de la personne et écrit posture et valeur montrée (`facadeFor`, `withInterestFacades`). Hors MJ et hors auteur : valeurs montrées, sans sexualité ni intimité (`personalityForNonGm`). Le modèle reçoit dans la ligne du PNJ « aime : … ; déteste : … » (valeurs montrées) et, dans les secrets du MJ, ce qui est caché ou la posture prise ; la sexualité seulement si le réglage « Récit » permet les scènes intimes et que l'âge connu est d'au moins 18 ans. Écran : `CentresInteret` et `IntimiteChamps` dans l'éditeur, liste en lecture dans la vue publique, normes dans l'éditeur du Régime ; planche « Centres d'intérêt et intimité » (WikiVisuel).
+**Réalisé** (ADR 0131). Septième pôle `frankness_concealment` (libellés ; un bloc ancien l'ajoute à son premier souvenir). Bloc `personality` : `interests` (trente clés, `src/core/psyche/interests.ts`, valeurs non nulles seulement) et facette `intimacy` (situation, pudeur ↔ liberté, engagement ↔ légèreté). Bloc « Régime » : `norms`, réglées par le MJ. À l'enregistrement d'un bloc `personality`, le serveur cherche la ville de la personne et écrit posture et valeur montrée (`facadeFor`, `withInterestFacades`). Hors MJ et hors auteur : valeurs montrées, sans sexualité ni intimité (`personalityForNonGm`). Le modèle reçoit dans la ligne du PNJ « aime : … ; déteste : … » (valeurs montrées) et, dans les secrets du MJ, ce qui est caché ou la posture prise ; la sexualité seulement si le réglage « Récit » permet les scènes intimes et que l'âge connu est d'au moins 18 ans. Écran : `CentresInteret` et `IntimiteChamps` dans l'éditeur, liste en lecture dans la vue publique, normes dans l'éditeur du Régime ; planche « Centres d'intérêt et intimité » (WikiVisuel).
 
 **Écarts.** Les normes ne viennent pas encore de la faction au pouvoir (aucun lien ville → faction) : le MJ les règle. Changer les normes ne recalcule pas les habitants avant le prochain enregistrement de leur fiche. Pas encore codés : le goût qui baisse en se conformant, les créneaux clandestins et lieux cachés, les secrets servant de levier, les créneaux de routine ajoutés par une passion, l'attitude qui bouge quand une passion est partagée. L'orientation va dans `intimacy` avec V3.2-65. Planche du catalogue mise à jour dans le dépôt, pas encore republiée sur le canevas.
 

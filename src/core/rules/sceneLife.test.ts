@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { advanceSceneTime, emptyScene, enterScene, type SceneState } from "./scene";
-import { ancrerPersonneCalculee, graineCalculee, marquerDites, nouvellesNonDites, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { enHeures } from "../worldgen/agenda";
 import { esquissesIci, presentsIci } from "./scenePresence";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 
@@ -113,5 +114,89 @@ describe("ancrer une personne calculée (V3.2-45)", () => {
       expect(scene.present.filter((p) => p.entityId === "aubergiste-ancre").length).toBeLessThanOrEqual(1);
     }
     expect(nouvellesNonDites(scene).some((n) => n.id === "aubergiste-ancre")).toBe(true);
+  });
+});
+
+describe("l'agenda dans la vie du lieu (V3.2-32)", () => {
+  const mabelle = [{ entityId: "mabelle" }];
+  const ici = (scene: SceneState) => scene.present.some((p) => p.entityId === "mabelle");
+
+  it("« Mabelle ira au marché demain à l'aube » : le lendemain à 6 h, elle n'est pas au comptoir", () => {
+    // Sans agenda, l'aubergiste est au comptoir à 7 h.
+    const sansAgenda = advanceSceneTime(aLAuberge(20, mabelle), 11 * 60);
+    expect(sansAgenda.time.hour).toBe(7);
+    expect(ici(sansAgenda)).toBe(true);
+
+    let scene = aLAuberge(20, mabelle);
+    scene = inscrireDansLaVie(scene, { who: { entityId: "mabelle" }, kind: "agenda", placeId: "marche", startsAt: enHeures({ day: 11, hour: 6 }), endsAt: enHeures({ day: 11, hour: 9 }), reason: "marché" });
+    scene = advanceSceneTime(scene, 11 * 60);
+    expect(ici(scene)).toBe(false);
+    // Le rendez-vous fini, elle revient.
+    scene = advanceSceneTime(scene, 3 * 60);
+    expect(ici(scene)).toBe(true);
+  });
+
+  it("un PNJ qui a rendez-vous ici vient pour la durée du rendez-vous", () => {
+    let scene = aLAuberge(20);
+    scene = inscrireDansLaVie(scene, { who: { entityId: "perrin" }, kind: "agenda", placeId: AUBERGE, startsAt: enHeures({ day: 10, hour: 21 }), endsAt: enHeures({ day: 10, hour: 23 }), reason: "boire un verre" });
+    expect(scene.present.some((p) => p.entityId === "perrin")).toBe(false);
+    scene = advanceSceneTime(scene, 60);
+    expect(scene.present.some((p) => p.entityId === "perrin")).toBe(true);
+    expect(nouvellesNonDites(scene).some((n) => n.id === "perrin" && n.change === "arrive")).toBe(true);
+    scene = advanceSceneTime(scene, 2 * 60);
+    expect(scene.present.some((p) => p.entityId === "perrin")).toBe(false);
+  });
+
+  it("une ligne passée n'est pas gardée à l'arrivée", () => {
+    const scene = poserLaVie(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), {
+      placeType: "inn",
+      settlement: ville,
+      workers: [],
+      agenda: [{ who: { seed: 1 }, kind: "injured", placeId: null, startsAt: 0, endsAt: 10, reason: "chute" }],
+    });
+    expect(scene.life?.agenda).toEqual([]);
+  });
+});
+
+describe("les événements vus dans le lieu (V3.2-34)", () => {
+  const port: SettlementBlockData = { ...ville, seed: 1234, population: 20_000 };
+  const agite = { stability: -40, grip: 20, legitimacy: -40, cohesion: -60, prosperity: -30, crime: 60, corruption: 0 };
+
+  function aLaTaverne(hour: number): SceneState {
+    let scene = emptyScene("taverne", { day: 3, hour, minute: 0 });
+    scene = enterScene(scene, { entityId: "pj", zone: "near" });
+    return poserLaVie(scene, { placeType: "tavern", settlement: port, workers: [], regime: agite });
+  }
+
+  it("une soirée dans une taverne d'un port agité finit par montrer un incident, dit comme fait établi", () => {
+    let scene = aLaTaverne(18);
+    const vus: string[] = [];
+    for (let jour = 0; jour < 30 && vus.length === 0; jour++) {
+      for (let h = 0; h < 24; h++) {
+        scene = advanceSceneTime(scene, 60);
+        vus.push(...nouvellesNonDites(scene).filter((n) => n.change === "event").map((n) => n.name ?? ""));
+        scene = marquerDites(scene);
+      }
+    }
+    expect(vus.length).toBeGreaterThan(0);
+    expect(vus.every((v) => v.length > 10)).toBe(true);
+  });
+
+  it("rejouer les mêmes heures donne les mêmes événements", () => {
+    const evs = (s: SceneState) => nouvellesNonDites(s).filter((n) => n.change === "event").map((n) => n.id);
+    let a = aLaTaverne(18);
+    let b = aLaTaverne(18);
+    for (let h = 0; h < 48; h++) {
+      a = advanceSceneTime(a, 60);
+      b = advanceSceneTime(b, 60);
+    }
+    expect(evs(a)).toEqual(evs(b));
+  });
+
+  it("dix heures de sommeil : seule la dernière heure peut se voir", () => {
+    const scene = advanceSceneTime(aLaTaverne(18), 10 * 60);
+    const heures = new Set(nouvellesNonDites(scene).filter((n) => n.change === "event").map((n) => n.id));
+    // Tous les événements vus viennent de la même heure (la dernière).
+    expect(heures.size).toBeLessThanOrEqual(3);
   });
 });

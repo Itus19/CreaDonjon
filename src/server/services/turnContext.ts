@@ -607,6 +607,8 @@ export interface SoloTurnContext {
   moveTargetIds: string[];
   /** V3.2-19 — les mêmes avec leur nom : le contrôle d'une pièce inventée refuse le nom d'un lieu voisin. */
   moveTargets: { id: string; name: string }[];
+  /** V3.2-32 — les lieux où un présent peut se donner rendez-vous : le lieu courant et les lieux accessibles. Borne `schedule`. */
+  schedulePlaceIds: string[];
   /** V3.2-19 — les pièces du bloc « Pièces » visibles du joueur, telles qu'écrites. */
   wikiRooms: Room[];
   /** V3.2-19 — le nom du lieu courant, pour le même contrôle. */
@@ -771,7 +773,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates) };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates) };
 }
 
 /**

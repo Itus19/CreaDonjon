@@ -56,14 +56,16 @@ export async function buildWikiColumn(
     nodes: flatten(g.items).filter((n) => n.id === playerEntityId || discoveredIds.has(n.id)),
   }));
   const allIds = flatByGroup.flatMap((g) => g.nodes.map((n) => n.id));
-  const excerpts = await resolveEntityRefExcerpts(supabase, allIds, viewer);
+  // V3.2-120 (ADR 0129) : les alias, pour que le fil lie le récit ; une requête groupée de plus, à l'ouverture de l'écran seulement.
+  const [excerpts, fiches] = await Promise.all([resolveEntityRefExcerpts(supabase, allIds, viewer), listEntitiesByIds(supabase, allIds)]);
+  const aliases = new Map(fiches.map((f) => [f.id, f.aliases]));
 
   return flatByGroup
     .filter((g) => g.nodes.length > 0)
     .map((g) => ({
       kind: g.kind,
       label: kindLabels[g.kind] ?? g.kind,
-      entries: g.nodes.map((n) => ({ id: n.id, name: n.name, slug: n.slug, excerpt: excerpts.get(n.id) ?? null })),
+      entries: g.nodes.map((n) => ({ id: n.id, name: n.name, slug: n.slug, aliases: aliases.get(n.id) ?? [], excerpt: excerpts.get(n.id) ?? null })),
     }));
 }
 

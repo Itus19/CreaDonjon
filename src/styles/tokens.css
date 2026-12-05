@@ -119,9 +119,16 @@
   --pole-reserve:      oklch(0.76 0.11 260);
   --pole-authority:    oklch(0.76 0.11 300);
   --pole-independence: oklch(0.76 0.11 170);
-  --pole-frankness:    oklch(0.76 0.11 110);
-  --pole-concealment:  oklch(0.76 0.11 320);
   --pole-neutral:      oklch(0.76 0.02 var(--h));
+  /* Familles d'archetypes de vie (V3.2-37, src/core/worldgen/lifeArchetype.ts) :
+     le jeton sous le radar du bloc personality. Meme L/C que les poles. */
+  --vie-travail:  oklch(0.76 0.11 80);
+  --vie-ordre:    oklch(0.76 0.11 300);
+  --vie-foi:      oklch(0.76 0.11 260);
+  --vie-errance:  oklch(0.76 0.11 170);
+  --vie-loisir:   oklch(0.76 0.11 25);
+  --vie-ombre:    oklch(0.76 0.11 350);
+  --vie-age:      oklch(0.76 0.11 140);
 
   --accent:       oklch(0.76 0.13 78);
   --accent-hover: oklch(0.82 0.13 78);
@@ -183,9 +190,14 @@
   --pole-reserve:      oklch(0.80 0.11 260);
   --pole-authority:    oklch(0.80 0.11 300);
   --pole-independence: oklch(0.80 0.11 170);
-  --pole-frankness:    oklch(0.80 0.11 110);
-  --pole-concealment:  oklch(0.80 0.11 320);
   --pole-neutral:      oklch(0.80 0.02 var(--h));
+  --vie-travail:  oklch(0.80 0.11 80);
+  --vie-ordre:    oklch(0.80 0.11 300);
+  --vie-foi:      oklch(0.80 0.11 260);
+  --vie-errance:  oklch(0.80 0.11 170);
+  --vie-loisir:   oklch(0.80 0.11 25);
+  --vie-ombre:    oklch(0.80 0.11 350);
+  --vie-age:      oklch(0.80 0.11 140);
 }
 
 /* --accent : bouton clair sur fond sombre (dark/dim) devient bouton fonce
@@ -234,9 +246,14 @@
   --pole-reserve:      oklch(0.22 0.11 260);
   --pole-authority:    oklch(0.22 0.11 300);
   --pole-independence: oklch(0.22 0.11 170);
-  --pole-frankness:    oklch(0.22 0.11 110);
-  --pole-concealment:  oklch(0.22 0.11 320);
   --pole-neutral:      oklch(0.22 0.02 var(--h));
+  --vie-travail:  oklch(0.22 0.11 80);
+  --vie-ordre:    oklch(0.22 0.11 300);
+  --vie-foi:      oklch(0.22 0.11 260);
+  --vie-errance:  oklch(0.22 0.11 170);
+  --vie-loisir:   oklch(0.22 0.11 25);
+  --vie-ombre:    oklch(0.22 0.11 350);
+  --vie-age:      oklch(0.22 0.11 140);
 
   --accent:       oklch(0.42 0.13 78);
   --accent-hover: oklch(0.48 0.13 78);
@@ -286,9 +303,14 @@
   --pole-reserve:      oklch(0.36 0.11 260);
   --pole-authority:    oklch(0.36 0.11 300);
   --pole-independence: oklch(0.36 0.11 170);
-  --pole-frankness:    oklch(0.36 0.11 110);
-  --pole-concealment:  oklch(0.36 0.11 320);
   --pole-neutral:      oklch(0.36 0.02 var(--h));
+  --vie-travail:  oklch(0.36 0.11 80);
+  --vie-ordre:    oklch(0.36 0.11 300);
+  --vie-foi:      oklch(0.36 0.11 260);
+  --vie-errance:  oklch(0.36 0.11 170);
+  --vie-loisir:   oklch(0.36 0.11 25);
+  --vie-ombre:    oklch(0.36 0.11 350);
+  --vie-age:      oklch(0.36 0.11 140);
 
   --accent:       oklch(0.40 0.13 78);
   --accent-hover: oklch(0.46 0.13 78);

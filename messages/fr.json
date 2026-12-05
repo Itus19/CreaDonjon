@@ -1454,10 +1454,15 @@
       "garder": "Garder la fin",
       "nouveau": "Nouveau personnage, même monde",
       "nouveauDetail": "Le monde se souvient de toi ; quelqu'un d'autre reprend.",
+      "nouveauQuestion": "Laisser ton personnage reposer pour de bon, et créer quelqu'un d'autre dans ce monde ?",
+      "nouveauConfirmer": "Oui, quelqu'un d'autre",
       "heritier": "Jouer l'héritier ou l'héritière",
       "heritierDetail": "Un proche hérite de tes biens et de tes dettes.",
       "compagnon": "Reprendre un compagnon",
       "compagnonDetail": "Une personne qui voyageait avec toi continue.",
+      "compagnonQuestion": "Qui reprend la route à ta place ?",
+      "compagnonPersonne": "Personne de proche n'était à tes côtés quand tu es tombé·e.",
+      "compagnonAucun": "Personne",
       "annees": "Laisser passer des années",
       "anneesDetail": "Le monde vit sans toi, puis tu reviens.",
       "bientot": "Bientôt",
@@ -1466,6 +1471,7 @@
       "quitterDetail": "Retour à l'accueil. La partie reste dans ta liste.",
       "chargement": "Chargement de la fin…",
       "erreur": "L'écran de fin n'a pas pu se charger.",
+      "erreurNouveau": "La relève n'a pas pu se faire. Réessaie.",
       "erreurRevenir": "Le tour n'a pas pu être annulé."
     },
     "railJeu": {
@@ -2773,6 +2779,11 @@
       "rejeteeBudget": "Proposition rejetée (limite de propositions par tour atteinte)."
     },
     "psyche": {
+      "archetype": {
+        "libelle": "Archétype de vie",
+        "deduit": "Déduit du métier : {archetype}",
+        "resteOuIlEst": "reste sur place"
+      },
       "radarLabel": "Radar de personnalité",
       "radarLabelConvictions": "Radar des convictions",
       "prioriteLabel": "Pôle prioritaire : {pole}",

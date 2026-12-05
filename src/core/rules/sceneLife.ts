@@ -4,6 +4,9 @@ import { zSettlementBlockData, type SettlementBlockData } from "../schemas/block
 import { archetypeParCle } from "../worldgen/archetypes";
 import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type WikiWorker } from "../worldgen/occupants";
 import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldgen/placePresence";
+import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
+import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "../worldgen/events";
+import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
 
 /**
  * V3.2-31 — La vie du lieu dans la scène (`specs/vie-du-monde.md` §5, §9).
@@ -29,13 +32,16 @@ import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldg
  */
 
 export const NEWS_KEPT = 20;
+/** Les lignes d'agenda gardées dans la scène : les plus proches d'abord. */
+export const AGENDA_KEPT = 60;
 
 export interface SceneNews {
   /** Identifiant dans la scène : une entité, ou `calc-<graine>`. */
   id: string;
   /** Le libellé d'une esquisse au moment du fait ; `null` pour une entité, que le serveur nomme comme le joueur la connaît. */
   name: string | null;
-  change: "arrive" | "leave";
+  /** V3.2-34 : `event`, un événement de la ville que le personnage a vu ; `name` porte alors sa phrase. */
+  change: "arrive" | "leave" | "event";
   told: boolean;
 }
 
@@ -45,6 +51,18 @@ export interface SceneLife {
   placeType: OccupantPlaceType;
   settlement: SettlementBlockData;
   workers: WikiWorker[];
+  /**
+   * V3.2-32 : l'agenda de la partie qui touche ce lieu ou ses gens (rendez-vous,
+   * états), lu au changement de lieu et complété quand le moteur inscrit un
+   * rendez-vous : la présence se recalcule toujours sans requête.
+   */
+  agenda: LigneAgenda[];
+  /**
+   * V3.2-34 : les agrégats du régime de la ville cette semaine (bloc `regime`,
+   * secret du MJ, jamais envoyé au client) ; `null` : l'équilibre de départ
+   * tiré de la ville (`initialRegime`).
+   */
+  regime: RegimeValues | null;
   /** Les personnes que le moteur a fait entrer, avec la pièce qu'il leur a donnée. */
   computed: { id: string; room: string | null }[];
   news: SceneNews[];
@@ -55,9 +73,14 @@ export const zSceneLife = z.object({
   placeType: z.enum(OCCUPANT_PLACE_TYPES),
   settlement: zSettlementBlockData,
   workers: z.array(z.object({ entityId: z.string().min(1), archetype: z.string().min(1).optional(), seed: z.number().int().min(0).max(0xffffffff).optional() })).max(40),
+  agenda: z.array(zLigneAgenda).max(AGENDA_KEPT).default([]),
+  regime: z
+    .object(Object.fromEntries(REGIME_AGGREGATES.map((a) => [a, z.number().int().min(-100).max(100)])) as Record<(typeof REGIME_AGGREGATES)[number], z.ZodNumber>)
+    .nullable()
+    .default(null),
   computed: z.array(z.object({ id: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(80),
   news: z
-    .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(160).nullable(), change: z.enum(["arrive", "leave"]), told: z.boolean() }))
+    .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(300).nullable(), change: z.enum(["arrive", "leave", "event"]), told: z.boolean() }))
     .max(NEWS_KEPT),
 });
 
@@ -85,13 +108,47 @@ interface Calcule {
 
 function calculer(scene: SceneState, life: SceneLife): Calcule[] {
   const moment = { day: scene.time.day, hour: scene.time.hour };
-  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers).map((o) => ({
+  const agenda = life.agenda ?? [];
+  const attaches: Calcule[] = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, agenda).map((o) => ({
     id: occupantId(o),
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
     name: occupantLabel(o),
     trait: archetypeParCle(o.archetype)?.label ?? o.archetype,
   }));
+  // V3.2-32 : un PNJ du wiki qui a rendez-vous ici, sans y être attaché, vient pour la durée du rendez-vous.
+  const maintenant = enHeures(moment);
+  const deja = new Set(attaches.map((c) => c.entityId ?? c.id));
+  const visiteurs: Calcule[] = [];
+  for (const l of agenda) {
+    if (l.kind !== "agenda" || l.placeId !== life.locationId || !("entityId" in l.who)) continue;
+    if (l.startsAt > maintenant || (l.endsAt !== null && maintenant >= l.endsAt) || deja.has(l.who.entityId)) continue;
+    // Un état (prison, fuite) l'emporte sur le rendez-vous, comme dans `position()`.
+    const empeche = agenda.some((e) => e.kind !== "agenda" && "entityId" in e.who && e.who.entityId === (l.who as { entityId: string }).entityId && e.startsAt <= maintenant && (e.endsAt === null || maintenant < e.endsAt));
+    if (empeche) continue;
+    deja.add(l.who.entityId);
+    visiteurs.push({ id: l.who.entityId, entityId: l.who.entityId, room: null, name: "", trait: "" });
+  }
+  return [...attaches, ...visiteurs];
+}
+
+/** Garde les lignes encore valables, les plus proches d'abord, dans la limite de la scène. */
+export function agendaUtile(lignes: readonly LigneAgenda[], maintenant: { day: number; hour: number }): LigneAgenda[] {
+  return lignes
+    .filter((l) => !estPassee(l, maintenant))
+    .sort((a, b) => a.startsAt - b.startsAt)
+    .slice(0, AGENDA_KEPT);
+}
+
+/**
+ * V3.2-32 — Le moteur vient d'inscrire une ligne d'agenda : la scène la garde
+ * et recalcule la présence (sans nouvelle : le changement se verra quand
+ * l'heure viendra).
+ */
+export function inscrireDansLaVie(scene: SceneState, ligne: LigneAgenda): SceneState {
+  const life = scene.life;
+  if (!life) return scene;
+  return { ...scene, life: { ...life, agenda: agendaUtile([...(life.agenda ?? []), ligne], scene.time) } };
 }
 
 /**
@@ -100,11 +157,14 @@ function calculer(scene: SceneState, life: SceneLife): Calcule[] {
  * là, pas les voir entrer. Sans type de lieu connu, retire la vie : la
  * présence reste celle posée à la main, comme avant ce ticket.
  */
-export function poserLaVie(scene: SceneState, entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[] } | null): SceneState {
+export function poserLaVie(
+  scene: SceneState,
+  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null } | null
+): SceneState {
   const sansVie = { ...scene };
   delete sansVie.life;
   if (!entrees) return sansVie;
-  const life: SceneLife = { locationId: scene.locationId, ...entrees, computed: [], news: [] };
+  const life: SceneLife = { locationId: scene.locationId, ...entrees, agenda: agendaUtile(entrees.agenda ?? [], scene.time), regime: entrees.regime ?? null, computed: [], news: [] };
   return appliquer({ ...sansVie, life }, life, { nouvelles: false });
 }
 
@@ -113,10 +173,70 @@ export function poserLaVie(scene: SceneState, entrees: { placeType: OccupantPlac
  * pas sortir un adversaire parce que l'heure tourne), rien si la vie a été
  * lue pour un autre lieu.
  */
-export function rafraichirLaVie(scene: SceneState): SceneState {
+export function rafraichirLaVie(scene: SceneState, depuis?: { day: number; hour: number }): SceneState {
   const life = scene.life;
   if (!life || life.locationId !== scene.locationId || scene.activeCombatId) return scene;
-  return appliquer(scene, life, { nouvelles: true });
+  const vecue = depuis ? vivreLesHeures(scene, life, depuis) : scene;
+  return appliquer(vecue, vecue.life ?? life, { nouvelles: true });
+}
+
+/** Au-delà de deux heures passées d'un coup (un somme, une longue tâche), le personnage ne voit que la dernière. */
+const HEURES_VUES_MAX = 2;
+
+/** La ville du lieu, pour les événements. */
+function villeDe(life: SceneLife): EventCity {
+  return { seed: life.settlement.seed, population: life.settlement.population, zone: life.settlement.zone };
+}
+
+export function regimeDeLaVie(life: SceneLife): RegimeValues {
+  return life.regime ?? effectiveEquilibrium(initialRegime(life.settlement));
+}
+
+/**
+ * V3.2-34 — Les heures qui viennent de passer dans la ville du lieu : les
+ * événements tirés à graine fixe (`eventsAt`), et seuls ceux que le
+ * personnage voit dans SON lieu deviennent des nouvelles (décision 13).
+ * Le coupable d'un crime vu est l'une des personnes calculées présentes, si
+ * elles sont là ; s'il est arrêté, une ligne d'agenda « en prison » jusqu'à la
+ * fin de sa peine le fait sortir au recalcul qui suit.
+ *
+ * Rien n'est écrit en base : ce qui n'a touché personne se recalcule, et la
+ * prison d'une personne calculée vit dans la scène, le temps qu'on y reste.
+ */
+export function vivreLesHeures(scene: SceneState, life: SceneLife, depuis: { day: number; hour: number }): SceneState {
+  const de = enHeures(depuis);
+  const a = enHeures(scene.time);
+  if (a <= de) return scene;
+  const premiere = a - de > HEURES_VUES_MAX ? a : de + 1;
+  const ville = villeDe(life);
+  const regime = regimeDeLaVie(life);
+  const ici = { placeType: life.placeType, placeKey: life.locationId };
+  const calcules = scene.sketches.filter((sk) => sk.locationId === scene.locationId && graineCalculee(sk.id) !== null).map((sk) => graineCalculee(sk.id)!);
+  const dejaDites = new Set(life.news.map((n) => n.id));
+  const vus: CityEvent[] = [];
+  for (let h = premiere; h <= a; h++) {
+    const t = enInstant(h);
+    for (const ev of eventsAt(ville, regime, t.day, t.hour)) if (perceivedBy(ev, ici, ville) && !dejaDites.has(ev.id)) vus.push(ev);
+  }
+  if (vus.length === 0) return scene;
+
+  const coupables = new Map<string, number>();
+  const coupableDe = (ev: CityEvent): number | null => {
+    if (ev.culpritSeed === undefined || calcules.length === 0) return null;
+    const cle = ev.causeId ?? ev.id;
+    if (!coupables.has(cle)) coupables.set(cle, calcules[ev.culpritSeed % calcules.length]!);
+    return coupables.get(cle)!;
+  };
+  let agenda = life.agenda ?? [];
+  for (const ev of vus) {
+    const fin = sentenceEnds(ev);
+    const qui = coupableDe(ev);
+    if (fin !== null && qui !== null) {
+      agenda = [...agenda, { who: { seed: qui }, kind: "prison", placeId: null, startsAt: ev.day * 24 + ev.hour, endsAt: fin, reason: "arrêté·e après un crime vu" }];
+    }
+  }
+  const nouvelles: SceneNews[] = vus.map((ev) => ({ id: ev.id, name: eventPhrase(ev), change: "event", told: false }));
+  return { ...scene, life: { ...life, agenda: agendaUtile(agenda, scene.time), news: [...life.news, ...nouvelles].slice(-NEWS_KEPT) } };
 }
 
 function appliquer(scene: SceneState, life: SceneLife, options: { nouvelles: boolean }): SceneState {
@@ -222,5 +342,6 @@ export function marquerDites(scene: SceneState): SceneState {
 
 /** Une nouvelle en phrase, pour les faits établis du tour (« aubergiste, d'âge mûr arrive »). */
 export function phraseDeNouvelle(name: string, change: SceneNews["change"]): string {
+  if (change === "event") return name;
   return change === "arrive" ? `${name} arrive près du personnage.` : `${name} s'en va.`;
 }

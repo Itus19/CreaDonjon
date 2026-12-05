@@ -1074,6 +1074,8 @@ create unique index entity_discoveries_uniq on entity_discoveries
 
 `npc_knowledge (id, campaign_id, knower_entity_id, subject_entity_id, facet null, claim null, is_true, source, told_by_entity_id null, source_event_id, learned_at)`, migration `20261128100000_savoir_des_pnj` (ADR 0122, V3.2-80). Le miroir de la table précédente : ce qu'un PNJ (`knower`) sait du personnage joué (`subject`), dans une partie. Une facette (même grammaire) ou une affirmation en mots (`claim`, 300 caractères au plus), au moins l'une des deux ; `claim` est ce que le PNJ en retient, figé quand il l'apprend. `is_true` faux : une rumeur fausse. `source` : `observation` (vu, ou jet réussi), `told` (de `told_by_entity_id`), `rumour`. Index unique (partie, PNJ, sujet, facette) quand la facette existe. RLS : lecture, ajout et retrait par le MJ du monde ou le MJ de la partie seulement ; aucune mise à jour. La personne qui joue à une table ne la lit jamais ; la narration solo la reçoit dans la partie réservée au MJ (ADR 0117).
 
+`life_agenda (id, campaign_id, who_entity_id null, who_seed null, kind, place_entity_id null, starts_at, ends_at null, reason, source, proposal_id null, created_at)`, migration `20261129170000_agenda_de_la_vie` (V3.2-32, `specs/vie-du-monde.md` §5.1). L'agenda d'une partie : les exceptions datées qui écrasent la routine d'une personne. Qui : une entité ou la graine d'une personne calculée, exactement l'une des deux. `kind` : `agenda` (un rendez-vous dans `place_entity_id`, une journée au plus), `prison`, `injured` ou `fled` (un état ; sans fin, jusqu'à nouvel ordre). `starts_at` et `ends_at` en heures absolues de l'horloge de la partie (`jour × 24 + heure`), fin exclue. `source` : `ai` (proposé par la narration, `proposal_id` vers la ligne `ai_proposals` `set_agenda`), `gm` (saisie à la main), `event` (V3.2-34). Une ligne passée s'efface à l'inscription suivante ; la scène garde les lignes utiles (`scene.life.agenda`), lues au changement de lieu. RLS : lecture, ajout et retrait par le MJ du monde ou le MJ de la partie seulement ; aucune mise à jour. La même migration ajoute `set_agenda` à `ai_proposals.kind`.
+
 ---
 
 ## 14. Jets de dés
@@ -1165,7 +1167,7 @@ create table ai_proposals (
   session_event_id uuid references session_events(id),
   kind             text not null check (kind in
                      ('create_entity','update_entity','create_block','update_block',
-                      'create_relation','set_discovery','update_mechanical')),
+                      'create_relation','set_discovery','update_mechanical','set_agenda')),
   target_entity_id uuid references entities(id),
   payload          jsonb not null,
   status           text not null default 'pending'
