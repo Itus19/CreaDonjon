@@ -215,7 +215,7 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 
 **Écarts.** Les normes ne viennent pas encore de la faction au pouvoir (aucun lien ville → faction) : le MJ les règle. Changer les normes ne recalcule pas les habitants avant le prochain enregistrement de leur fiche. Pas encore codés : le goût qui baisse en se conformant, les créneaux clandestins et lieux cachés, les secrets servant de levier, les créneaux de routine ajoutés par une passion, l'attitude qui bouge quand une passion est partagée. L'orientation va dans `intimacy` avec V3.2-65. Planche du catalogue mise à jour dans le dépôt, pas encore republiée sur le canevas.
 
-### ☐ V3.2-36 — Le questionnaire de psyché à la Ultima IV · `M` · sans modèle IA — **codé le 5 décembre, banque en relecture par l'auteur**
+### ☑ V3.2-36 — Le questionnaire de psyché à la Ultima IV · `M` · sans modèle IA — **fait le 5 décembre (PR #119), banque validée par l'auteur**
 
 **Modèle conseillé : Opus** pour la banque de dilemmes, **Sonnet** pour l'écran.
 

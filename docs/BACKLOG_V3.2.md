@@ -120,7 +120,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-33 | ☑ | sans | Le régime d'une ville | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-34 | ☑ | sans | Les événements à l'heure autour du personnage | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-35 | ☑ | sans | Le rattrapage et les nouvelles qui voyagent | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
-| V3.2-36 | ☐ | sans | Le questionnaire de psyché à la Ultima IV | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
+| V3.2-36 | ☑ | sans | Le questionnaire de psyché à la Ultima IV | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-37 | ☑ | sans | L'archétype de vie sur la fiche, déduit du métier | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-38 | ☐ | avec | Les absents : témoignages et personnalités publiques | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-39 | ☑ | sans | Un événement non remarqué se découvre plus tard | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
