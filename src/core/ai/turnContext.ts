@@ -58,6 +58,12 @@ export interface TurnContextNpc {
   description?: string;
   /** V3.2-100 — « tempérament : Dureté forte ; parle : sec » (`npcTemperamentText`), lu sur son bloc `personality` quand le personnage peut le voir. */
   temperament?: string;
+  /**
+   * V3.2-64 — ce que le personnage a déjà remarqué de lui et que le moteur a
+   * retenu (humeur vue, objets découverts, façon de parler entendue,
+   * `remarquesSurPnj`) : un fait établi, que la narration ne contredit pas.
+   */
+  noticed?: string;
 }
 
 export interface TurnContextQuest {
@@ -270,7 +276,8 @@ export function npcLine(npc: TurnContextNpc): string {
   const pronoms = npc.pronouns ? `, pronoms : ${npc.pronouns}` : "";
   const qui = npc.description ? ` — ${npc.description}` : "";
   const temperament = npc.temperament ? ` (${npc.temperament})` : "";
-  return `- ${npc.name} (id: ${npc.id}) — ${ZONE_LABELS[npc.zone]}, ${attitude}${note}${pronoms}${qui}${temperament}`;
+  const remarque = npc.noticed ? ` [déjà remarqué, fait établi : ${npc.noticed}]` : "";
+  return `- ${npc.name} (id: ${npc.id}) — ${ZONE_LABELS[npc.zone]}, ${attitude}${note}${pronoms}${qui}${temperament}${remarque}`;
 }
 
 export function questLine(quest: TurnContextQuest): string {
