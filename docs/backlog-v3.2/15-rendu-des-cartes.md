@@ -1,0 +1,87 @@
+# Backlog V3.2 — 15. Le rendu des cartes
+
+Question de l'auteur (5 décembre) : un rendu en caractères colorés à la Dwarf Fortress conviendrait-il aux cartes, ou fait-il perdre du visuel pour rien face à Azgaar ? Une démo jouable compare les deux habillages sur les mêmes données : https://claude.ai/artifact/AcxzegBPwYesirmwjK9aVL
+
+Choix de l'auteur (fil « Comparer rendu ASCII et carte Azgaar ») : **l'hybride**. La carte du monde dessinée façon Azgaar ; les plans d'espace dessinés sur leur trame, avec un caractère pour tout objet qui n'a pas encore de dessin. Décision : ADR 0133.
+
+## Ce qui existe (vérifié le 5 décembre)
+
+- **La carte gardée** : le bloc `generated_world` (`src/core/schemas/blocks/generatedWorld.ts`) garde le monde abstrait (villes, États, liens), **sans aucune géométrie** : ni cellules, ni côtes, ni rivières.
+- **Les plans d'espace** : spécifiés par l'ADR 0132 et V3.2-122 à 132, pas encore construits.
+- **Qui voit qui** : niveaux de lumière et sens (`src/core/rules/perception.ts`, ADR 0078), sans calcul de ligne de vue sur un plan.
+- **Le plan de combat à table** : `components/shell/combat/PlanCombat.tsx`.
+- **La démo** : un lancer d'ombres, une carte de lumière par case et le dessin des deux habillages, en canvas 2D sans bibliothèque. Copie dans les fichiers du projet (`apercu-ascii/index.html`) : elle sert de croquis, pas de code à reprendre tel quel.
+
+## Ordre recommandé
+
+V3.2-137 dès que V3.2-122 est fusionné, puis 138. Pour la carte du monde : 139, puis 140, puis 141. Les deux suites sont indépendantes.
+
+---
+
+### ☐ V3.2-137 — Noyau : la lumière et la vision sur la trame d'un plan · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- `src/core/rules/planSight.ts` : à partir d'un plan d'espace (V3.2-122) et de ses sources de lumière (meubles qui éclairent, torche portée, jour par les fenêtres et les portes), rendre pour chaque case de 1,5 m le niveau de lumière (vive, faible, obscurité, ADR 0078) et, depuis un point, les cases en ligne de vue (lancer d'ombres sur les meubles qui bloquent la vue et les murs).
+- Le même calcul sert à l'affichage (V3.2-138) et à la perception d'un indice (V3.2-126) : une seule source de vérité.
+- Tests d'abord.
+
+**Critères d'acceptation**
+- [ ] Un mur ou un meuble qui bloque la vue cache ce qui est derrière ; une porte ouverte et une fenêtre laissent passer la vue et la lumière.
+- [ ] Une torche éclaire en lumière vive puis faible selon les portées des règles ; une pièce sans source est dans l'obscurité la nuit.
+- [ ] Un plan de 40 m de côté se calcule en moins de 5 ms.
+
+**Dépend de.** V3.2-122.
+
+### ☐ V3.2-138 — Dessiner un plan d'espace, avec repli sur un caractère · `M` · sans modèle IA · Modèle conseillé : Sonnet
+
+- Un composant client en canvas 2D dessine le plan visible : sol, murs, portes, fenêtres, meubles et présents. Chaque genre connu a sa petite fonction de dessin ; **un genre sans dessin s'affiche par son caractère et ses deux couleurs**, donnés par le catalogue (ADR 0133 §3).
+- La lumière et la vision de V3.2-137 se dessinent adoucies (une image basse résolution agrandie) ; dehors, la météo (ADR 0116) et l'heure se posent en calque.
+- Le serveur n'envoie que les cases vues ; une case vue autrefois arrive comme souvenir, sans ses occupants (règle 5).
+- Se déplacer au clic ou au clavier propose un déplacement au moteur ; le client n'en décide pas.
+- Réutiliser ce qui peut l'être de `PlanCombat` ; le même composant sert ensuite au combat sur le plan (V3.2-127) et au plan de ville (V3.2-132).
+
+**Sous-tâches Haiku** : planche du catalogue, libellés.
+
+**Critères d'acceptation**
+- [ ] Un meuble d'un genre sans dessin s'affiche par son caractère, jamais en blanc ni en erreur.
+- [ ] Un présent hors de vue n'est jamais envoyé au client.
+- [ ] Un plan de 60 × 30 cases s'anime sans à-coups sur un téléphone ; l'animation s'arrête avec « réduire les animations ».
+
+**Dépend de.** V3.2-125, 137.
+
+### ☐ V3.2-139 — Garder la géométrie de la carte à l'import · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- À la création d'un monde depuis une carte Azgaar (G-7b), extraire une géométrie compacte : cellules (sommets, hauteur, biome, État, lac), rivières, routes et sentiers, côtes lissées. Ordre de grandeur sur Anteau : environ 500 ko.
+- Un fichier par carte derrière l'interface de stockage (règle 24), réservé au MJ ; les mondes copiés de la même carte (ADR 0126) le partagent.
+- Un monde importé avant ce ticket n'a pas de géométrie : la carte dit qu'il faut réimporter, sans erreur.
+- `docs/QUOTAS.md` dit ce qu'une carte consomme en stockage.
+
+**Critères d'acceptation**
+- [ ] Réimporter la même carte donne un fichier identique.
+- [ ] Copier un monde pour une nouvelle partie ne duplique pas le fichier.
+
+**Dépend de.** G-7b (fait).
+
+### ☐ V3.2-140 — La carte du monde dessinée, limitée à ce que sait le personnage · `M` · sans modèle IA · Modèle conseillé : Opus
+
+- Dessin en canvas 2D dans le style d'Azgaar, comme la démo : biomes, côtes lissées, relief et forêts en icônes, rivières, routes, frontières, villes et noms. La carte se dessine une fois par niveau de zoom puis se garde en cache ; zoom et déplacement à la souris et au pincement.
+- Le serveur filtre avant l'envoi : le MJ reçoit tout ; un joueur ne reçoit que les cellules autour des lieux découverts et des chemins parcourus, et les villes qu'il connaît (règle 5, découvertes).
+- Remplace G-7c (`specs/generation-du-monde.md`).
+
+**Sous-tâches Haiku** : planche du catalogue.
+
+**Critères d'acceptation**
+- [ ] Une ville non découverte n'est jamais envoyée à un joueur.
+- [ ] La carte d'Anteau entière s'affiche en moins d'une seconde sur un téléphone récent.
+
+**Dépend de.** V3.2-139.
+
+### ☐ V3.2-141 — Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit · `S` · sans modèle IA · Modèle conseillé : Sonnet
+
+- Le groupe à sa position ; le brouillard de guerre adouci (inconnu noir, déjà vu voilé, en vue net) ; les nuages et la pluie ou la neige de la météo du moment (ADR 0116) ; la nuit, les villes éclairées.
+- Tout se calcule dans le navigateur à partir de ce que V3.2-140 a envoyé : aucune requête de plus.
+
+**Critères d'acceptation**
+- [ ] Ce qui est sous le brouillard reste illisible.
+- [ ] Changer l'heure ou la météo ne relance aucune requête.
+
+**Dépend de.** V3.2-140.

@@ -131,7 +131,7 @@ Lu sur l'export « Complet » de la carte *Anteau* de l'auteur (Azgaar 1.159.0, 
 | `pack.events` | 8 | Guerres et vassalités datées (années 194 à 354) : Azgaar fait déjà un peu d'histoire |
 | `nameBases` | 43 | Les bases de noms par culture, utiles aux tables de noms |
 
-L'image SVG de la même carte (900 ko) se pose telle quelle dans le bloc carte : les `x`/`y` des villes s'y placent sans conversion.
+L'image SVG de la même carte (900 ko) se pose telle quelle dans le bloc carte : les `x`/`y` des villes s'y placent sans conversion. L'ADR 0133 préfère toutefois dessiner la carte depuis une géométrie extraite du JSON (V3.2-139, 140) : l'image d'un seul tenant ne se filtre pas selon ce que connaît le personnage.
 
 ### 8.2 Créer un monde depuis une carte (G-7b)
 
@@ -205,4 +205,4 @@ Le simulateur est **pur** (`src/core/worldgen/history/`), donc il tourne n'impor
 | G-6b | Figer la chronique dans la frise d'un monde : écriture en une fois sur la fiche `world_timeline` | Opus | fait par G-7b pour un monde créé depuis une carte ; ajouter une chronique à un monde existant attend un besoin |
 | G-7a | La lecture d'un export Azgaar en monde abstrait, aperçu par `npm run apercu:azgaar` | Opus | fait |
 | G-7b | Créer un monde depuis une carte Azgaar : villes notables avec leur bloc `settlement`, factions des États, carte gardée, chronique figée (G-6b), révélation des lieux alentour par le MJ | Opus | fait |
-| G-7c | Poser l'image SVG de la carte dans un bloc carte et une punaise par ville | Opus | à faire |
+| G-7c | ~~Poser l'image SVG de la carte dans un bloc carte et une punaise par ville~~ Remplacé par V3.2-139 à 141 (ADR 0133) : la carte est dessinée depuis une géométrie gardée à l'import, pour n'envoyer au joueur que ce qu'il connaît | Opus | remplacé |
