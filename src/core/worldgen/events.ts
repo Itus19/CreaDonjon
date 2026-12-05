@@ -52,6 +52,10 @@ export interface EventType {
   phrase: string;
   /** Le chemin vers le personnage joué (V3.2-39) : jamais tiré ici. */
   targetsPc?: boolean;
+  /** V3.2-35 : ce qu'un événement de la semaine fait aux agrégats du régime (un choc, qui fond ensuite vers l'équilibre). */
+  effects?: Partial<Record<RegimeAggregate, number>>;
+  /** V3.2-35 : jusqu'où la nouvelle voyage ; absent, elle reste dans la ville. `loin` : partout, avec un délai selon la distance. */
+  reach?: "region" | "loin";
 }
 
 /**
@@ -83,16 +87,16 @@ export const EVENT_TYPES: readonly EventType[] = [
   { key: "marche_noir", label: "Marché noir", scale: "hour", place: "tavern", base: 0.15, sensitivity: { crime: 1, grip: 1 }, hours: [22, 4], hidden: 0.8, crime: 2, phrase: "Dans l'arrière-salle, on marchande des caisses sans marque." },
   { key: "reunion_secrete", label: "Réunion secrète", scale: "hour", place: "tavern", base: 0.1, sensitivity: { legitimacy: -1.5, grip: 1 }, hours: [22, 2], hidden: 0.9, phrase: "Quelques silhouettes encapuchonnées se retrouvent dans un coin sombre." },
   // — À la semaine —
-  { key: "emeute", label: "Émeute", scale: "week", place: "street", base: 0.01, sensitivity: { legitimacy: -2, prosperity: -1.5, stability: -1, grip: -0.5 }, incident: true, phrase: "Une émeute a éclaté : on parle de vitres brisées et de gardes débordés." },
-  { key: "incendie", label: "Incendie", scale: "week", place: "street", base: 0.03, sensitivity: { prosperity: -0.5 }, incident: true, phrase: "Un incendie a ravagé plusieurs maisons d'un quartier." },
-  { key: "epidemie", label: "Épidémie", scale: "week", place: "street", base: 0.005, sensitivity: { prosperity: -1 }, phrase: "Une fièvre court dans les quartiers pauvres ; les temples ne désemplissent pas." },
-  { key: "foire", label: "Foire", scale: "week", place: "market", base: 0.06, sensitivity: { prosperity: 1.5, stability: 0.5 }, phrase: "Une foire s'installe : bateleurs, bestiaux et marchands venus de loin." },
-  { key: "execution_publique", label: "Exécution publique", scale: "week", place: "market", base: 0.01, sensitivity: { grip: 2.5 }, repression: true, phrase: "Une exécution publique a eu lieu sur la grand-place." },
-  { key: "mariage_notable", label: "Mariage notable", scale: "week", place: "temple", base: 0.04, sensitivity: { stability: 0.5, prosperity: 0.5 }, phrase: "Deux familles en vue ont célébré un mariage fastueux." },
-  { key: "mort_notable", label: "Mort d'un notable", scale: "week", place: "street", base: 0.02, sensitivity: {}, phrase: "Un notable de la ville est mort ; sa succession fait jaser." },
-  { key: "disette", label: "Disette", scale: "week", place: "market", base: 0.01, sensitivity: { prosperity: -2.5 }, phrase: "Le pain manque ; les prix du grain flambent." },
-  { key: "complot_decouvert", label: "Complot découvert", scale: "week", place: "barracks", base: 0.01, sensitivity: { legitimacy: -1.5, grip: 1 }, phrase: "On dit qu'un complot contre le pouvoir a été déjoué." },
-  { key: "greve", label: "Grève", scale: "week", place: "workshop", base: 0.02, sensitivity: { prosperity: -1.5, cohesion: -1 }, phrase: "Les ateliers d'une guilde ont cessé le travail." },
+  { key: "emeute", label: "Émeute", scale: "week", place: "street", base: 0.01, sensitivity: { legitimacy: -2, prosperity: -1.5, stability: -1, grip: -0.5 }, incident: true, phrase: "Une émeute a éclaté : on parle de vitres brisées et de gardes débordés.", effects: { stability: -15, legitimacy: -8, grip: 5 }, reach: "loin" },
+  { key: "incendie", label: "Incendie", scale: "week", place: "street", base: 0.03, sensitivity: { prosperity: -0.5 }, incident: true, phrase: "Un incendie a ravagé plusieurs maisons d'un quartier.", effects: { prosperity: -8, cohesion: 4 }, reach: "region" },
+  { key: "epidemie", label: "Épidémie", scale: "week", place: "street", base: 0.005, sensitivity: { prosperity: -1 }, phrase: "Une fièvre court dans les quartiers pauvres ; les temples ne désemplissent pas.", effects: { prosperity: -10, stability: -6, cohesion: -4 }, reach: "loin" },
+  { key: "foire", label: "Foire", scale: "week", place: "market", base: 0.06, sensitivity: { prosperity: 1.5, stability: 0.5 }, phrase: "Une foire s'installe : bateleurs, bestiaux et marchands venus de loin.", effects: { prosperity: 6, cohesion: 2 }, reach: "region" },
+  { key: "execution_publique", label: "Exécution publique", scale: "week", place: "market", base: 0.01, sensitivity: { grip: 2.5 }, repression: true, phrase: "Une exécution publique a eu lieu sur la grand-place.", effects: { grip: 5, legitimacy: -3, crime: -3 }, reach: "region" },
+  { key: "mariage_notable", label: "Mariage notable", scale: "week", place: "temple", base: 0.04, sensitivity: { stability: 0.5, prosperity: 0.5 }, phrase: "Deux familles en vue ont célébré un mariage fastueux.", effects: { stability: 3 } },
+  { key: "mort_notable", label: "Mort d'un notable", scale: "week", place: "street", base: 0.02, sensitivity: {}, phrase: "Un notable de la ville est mort ; sa succession fait jaser.", effects: { stability: -4 }, reach: "region" },
+  { key: "disette", label: "Disette", scale: "week", place: "market", base: 0.01, sensitivity: { prosperity: -2.5 }, phrase: "Le pain manque ; les prix du grain flambent.", effects: { prosperity: -12, stability: -8, crime: 6 }, reach: "loin" },
+  { key: "complot_decouvert", label: "Complot découvert", scale: "week", place: "barracks", base: 0.01, sensitivity: { legitimacy: -1.5, grip: 1 }, phrase: "On dit qu'un complot contre le pouvoir a été déjoué.", effects: { grip: 8, legitimacy: -5 }, reach: "loin" },
+  { key: "greve", label: "Grève", scale: "week", place: "workshop", base: 0.02, sensitivity: { prosperity: -1.5, cohesion: -1 }, phrase: "Les ateliers d'une guilde ont cessé le travail.", effects: { prosperity: -6, cohesion: -4 } },
 ];
 
 const ARRESTATION: EventType = {
@@ -244,14 +248,15 @@ export function eventsAt(city: EventCity, regime: RegimeValues, day: number, hou
 }
 
 /** Les événements de la semaine `week` dans cette ville (le rattrapage, V3.2-35, les tire pour les villes lointaines). */
-export function eventsOfWeek(city: EventCity, regime: RegimeValues, week: number): CityEvent[] {
+export function eventsOfWeek(city: EventCity, regime: RegimeValues, week: number, span = 1): CityEvent[] {
   if (city.population <= 0) return [];
   const thousands = city.population / 1000;
   const out: CityEvent[] = [];
   for (const type of EVENT_TYPES) {
     if (type.scale !== "week") continue;
-    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime);
-    out.push(...draw(city, regime, type, lambda, week * 7, 12, "w"));
+    // V3.2-35 : au-delà d'un an d'absence, on tire par mois (`span` = 4 semaines d'un coup).
+    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span;
+    out.push(...draw(city, regime, type, lambda, week * 7, 12, span === 1 ? "w" : `w${span}`));
   }
   return out;
 }

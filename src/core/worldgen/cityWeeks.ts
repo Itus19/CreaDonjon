@@ -1,0 +1,172 @@
+import type { SettlementBlockData } from "../schemas/blocks/settlement";
+import { applyRegimeEffect, initialRegime, regimeAt, type RegimeAggregate, type RegimeBlockData } from "./regime";
+import { eventTypeOf, eventsOfWeek, type CityEvent, type EventCity } from "./events";
+
+/**
+ * V3.2-35 — Le rattrapage d'une ville et les nouvelles qui voyagent
+ * (`specs/vie-du-monde.md` §8, décision 14, ADR 0115).
+ *
+ * Loin du personnage, le monde vit à la semaine. Rien ne tourne en continu :
+ * à l'arrivée dans une ville (ou quand une semaine passe là où il se
+ * trouve), on TIRE les semaines écoulées depuis la dernière tirée, à graine
+ * fixe, et leurs événements déplacent le régime de la ville (un choc qui
+ * fond ensuite vers l'équilibre, `applyRegimeEffect`). Au-delà d'un an
+ * d'absence, on tire par mois ; au-delà de dix ans, plus rien : le régime a
+ * de toute façon rejoint son équilibre depuis longtemps.
+ *
+ * Un événement d'une grande portée (une émeute, une disette) arrive ailleurs
+ * comme rumeur, avec un délai selon la distance dans l'arbre des lieux.
+ *
+ * Module PUR.
+ */
+
+/** Une première visite donne à la ville ses huit dernières semaines (comme les intrigues, `FIRST_VISIT_WEEKS`). */
+const PREMIERE_VISITE = 8;
+/** La dernière année se tire à la semaine. */
+const UN_AN = 52;
+/** Au-delà, par mois de quatre semaines. */
+const UN_MOIS = 4;
+/** Et rien au-delà de dix ans. */
+const DIX_ANS = 520;
+/** Les rumeurs d'au plus huit semaines d'un coup (un long voyage ne rapporte pas des années de nouvelles). */
+const RUMEURS_MAX_SEMAINES = 8;
+
+export interface Tranche {
+  week: number;
+  /** 1 : une semaine ; 4 : un mois d'un coup, à partir de `week`. */
+  span: number;
+}
+
+/** Les tranches à tirer pour aller de `lastWeek` (déjà tirée) à `toWeek`, dans l'ordre. */
+export function tranchesARattraper(lastWeek: number | null, toWeek: number): Tranche[] {
+  const last = Math.max(lastWeek ?? toWeek - PREMIERE_VISITE, toWeek - DIX_ANS);
+  if (last >= toWeek) return [];
+  const debutSemaines = Math.max(last, toWeek - UN_AN);
+  const out: Tranche[] = [];
+  for (let w = last + 1; w <= debutSemaines; w += UN_MOIS) out.push({ week: w, span: Math.min(UN_MOIS, debutSemaines - w + 1) });
+  for (let w = debutSemaines + 1; w <= toWeek; w++) out.push({ week: w, span: 1 });
+  return out;
+}
+
+export interface RattrapageDeVille {
+  /** Les événements de la semaine tirés, dans l'ordre. */
+  events: CityEvent[];
+  /** Le régime après leurs effets ; `null` si rien ne l'a touché et qu'il n'existait pas. */
+  regime: RegimeBlockData | null;
+  touched: boolean;
+}
+
+/**
+ * Tire les semaines écoulées et applique leurs effets au régime, semaine
+ * après semaine : une émeute rend la suivante plus probable. Même arrivée,
+ * même résultat.
+ */
+export function rattraperLaVille(params: { city: EventCity; settlement: SettlementBlockData; regime: RegimeBlockData | null; lastWeek: number | null; toWeek: number }): RattrapageDeVille {
+  let regime = params.regime;
+  let touched = false;
+  const events: CityEvent[] = [];
+  for (const t of tranchesARattraper(params.lastWeek, params.toWeek)) {
+    const base = regime ?? initialRegime(params.settlement);
+    const drawn = eventsOfWeek(params.city, regimeAt(base, t.week), t.week, t.span);
+    for (const ev of drawn) {
+      events.push(ev);
+      const effects = eventTypeOf(ev.key)?.effects;
+      if (!effects) continue;
+      for (const [agg, delta] of Object.entries(effects) as [RegimeAggregate, number][]) {
+        regime = applyRegimeEffect(regime ?? initialRegime(params.settlement), t.week, agg, delta);
+        touched = true;
+      }
+    }
+  }
+  return { events, regime, touched };
+}
+
+interface Arete {
+  source_entity_id: string;
+  target_entity_id: string;
+}
+
+/** Le nombre de sauts entre deux lieux dans l'arbre « fait partie de », `null` s'ils ne se rejoignent pas. */
+export function distanceEnSauts(a: string, b: string, edges: readonly Arete[]): number | null {
+  if (a === b) return 0;
+  const voisins = new Map<string, string[]>();
+  for (const e of edges) {
+    voisins.set(e.source_entity_id, [...(voisins.get(e.source_entity_id) ?? []), e.target_entity_id]);
+    voisins.set(e.target_entity_id, [...(voisins.get(e.target_entity_id) ?? []), e.source_entity_id]);
+  }
+  const vus = new Map<string, number>([[a, 0]]);
+  const file = [a];
+  while (file.length > 0) {
+    const ici = file.shift()!;
+    for (const v of voisins.get(ici) ?? []) {
+      if (vus.has(v)) continue;
+      const d = vus.get(ici)! + 1;
+      if (v === b) return d;
+      vus.set(v, d);
+      file.push(v);
+    }
+  }
+  return null;
+}
+
+/** Le délai d'une rumeur, en semaines : une de plus par sauts au-delà du voisinage, six au plus. */
+export function delaiDeRumeur(sauts: number | null): number {
+  if (sauts === null) return 6;
+  return Math.min(6, Math.max(1, sauts - 1));
+}
+
+/** Une nouvelle de cette sorte va-t-elle aussi loin ? `region` : trois sauts au plus ; `loin` : partout. */
+export function voyageJusqua(key: string, sauts: number | null): boolean {
+  const reach = eventTypeOf(key)?.reach;
+  if (reach === "loin") return true;
+  return reach === "region" && sauts !== null && sauts <= 3;
+}
+
+export function phraseDeRumeur(ville: string, key: string): string {
+  const phrase = eventTypeOf(key)?.phrase ?? key;
+  return `Une rumeur arrive de ${ville} : « ${phrase} »`;
+}
+
+export interface SourceDeRumeur {
+  cityId: string;
+  name: string;
+  settlement: SettlementBlockData;
+  regime: RegimeBlockData | null;
+}
+
+export interface Rumeur {
+  id: string;
+  cityId: string;
+  /** La semaine où elle arrive ici. */
+  week: number;
+  phrase: string;
+}
+
+/**
+ * Les rumeurs qui arrivent dans la ville `hereId` pendant les semaines
+ * `]fromWeek, toWeek]` : les événements de la semaine des autres villes, tirés
+ * comme leur rattrapage les tirerait à l'équilibre du moment (un ouï-dire peut
+ * différer du détail qu'on apprendra sur place), assez portés pour venir
+ * jusqu'ici, et pas cachés.
+ */
+export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number }): Rumeur[] {
+  const from = Math.max(params.fromWeek, params.toWeek - RUMEURS_MAX_SEMAINES);
+  if (from >= params.toWeek) return [];
+  const out: Rumeur[] = [];
+  for (const src of params.sources) {
+    if (src.cityId === params.hereId) continue;
+    const sauts = distanceEnSauts(params.hereId, src.cityId, params.edges);
+    const delai = delaiDeRumeur(sauts);
+    const city: EventCity = { seed: src.settlement.seed, population: src.settlement.population, zone: src.settlement.zone };
+    const base = src.regime ?? initialRegime(src.settlement);
+    for (let arrivee = from + 1; arrivee <= params.toWeek; arrivee++) {
+      const w = arrivee - delai;
+      if (w < 0) continue;
+      for (const ev of eventsOfWeek(city, regimeAt(base, w), w)) {
+        if (ev.visibility === "hidden" || !voyageJusqua(ev.key, sauts)) continue;
+        out.push({ id: `rumeur-${ev.id}`, cityId: src.cityId, week: arrivee, phrase: phraseDeRumeur(src.name, ev.key) });
+      }
+    }
+  }
+  return out;
+}
