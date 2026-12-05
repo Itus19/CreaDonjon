@@ -29,6 +29,7 @@ import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runt
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { placerDansLePlan } from "@/src/server/services/scenePlan";
 import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
@@ -326,6 +327,7 @@ async function applyResolvedTurn(
 
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
+  let faitsDuPlan: string[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
@@ -430,6 +432,18 @@ async function applyResolvedTurn(
     for (const id of [record.eventId, applicationEventId].filter((i): i is string => i !== null)) {
       scene = rememberEvent(scene, id);
     }
+    // V3.2-125 — les positions dans le plan de la pièce, et un déplacement écrit (« je m'approche du comptoir »).
+    // Une chaîne résolue (`choiceKind: null`) poursuit un tour déjà placé : rien à refaire.
+    if (params.choiceKind !== null) {
+      try {
+        const place = await placerDansLePlan(supabase, scene, { pcId: params.entityId, text: params.text });
+        scene = place.scene;
+        faitsDuPlan = place.faits;
+      } catch (e) {
+        // Le tour passe d'abord : sans plan, les zones restent celles d'avant.
+        console.error("Positions dans le plan non mises à jour", e);
+      }
+    }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
   }
 
@@ -457,7 +471,7 @@ async function applyResolvedTurn(
   if (sommeil?.repos === "applique" && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
-  const extra = [elapsedChange, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  const extra = [elapsedChange, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
