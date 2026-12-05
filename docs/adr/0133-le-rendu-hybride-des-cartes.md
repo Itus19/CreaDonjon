@@ -30,6 +30,6 @@ Constats de la démo :
 ## Conséquences
 
 - `specs/generation-du-monde.md` : G-7c (« poser l'image SVG ») est remplacé par V3.2-141 à 143.
-- La géométrie d'une carte pèse quelques centaines de ko : elle va dans un fichier par carte, derrière l'interface de stockage (règle 24), et les mondes copiés d'une même carte (ADR 0126) partagent le même fichier. Un monde importé avant V3.2-141 n'a pas de géométrie : sa carte ne s'affiche pas tant qu'on ne réimporte pas la carte.
+- La géométrie d'une carte pèse quelques centaines de ko (441 ko pour Anteau). *Amendé par V3.2-141, 5 décembre 2026* : elle va dans un bloc `map_geometry` réservé au MJ, à côté du bloc `generated_world` sur la fiche de la frise, et non dans un fichier. Le stockage de fichiers n'accepte que des images, et sa barrière ouvre tout le dossier d'un monde à chaque membre : un fichier réservé au MJ y serait lisible par les personnes qui jouent. Le bloc reprend la barrière déjà sûre (RLS, visibilité MJ, écarté des liens publics) et suit la copie d'un monde sans code de plus. Contrepartie : chaque partie copiée garde son propre exemplaire, au lieu d'un fichier partagé. Un monde importé avant V3.2-141 n'a pas de géométrie : sa carte ne s'affiche pas tant qu'on ne réimporte pas la carte.
 - Les plans de ville (V3.2-132) et le combat solo sur le plan (V3.2-127) utilisent le dessin de plan de V3.2-140.
-- Coût serveur : la lecture du fichier de géométrie à l'ouverture de la carte, puis rien ; tout le reste se dessine chez la personne qui joue (`docs/QUOTAS.md`).
+- Coût serveur : la lecture du bloc de géométrie à l'ouverture de la carte, puis rien ; tout le reste se dessine chez la personne qui joue (`docs/QUOTAS.md`).

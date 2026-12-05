@@ -2,6 +2,7 @@ import { WORLD_EXPORT_FORMAT_VERSION, type WorldExport } from "../schemas/worldE
 import { defaultBlockDisplay } from "../schemas/blocks/registry";
 import type { TimelineBlockData } from "../schemas/blocks/timeline";
 import type { GeneratedWorldBlockData } from "../schemas/blocks/generatedWorld";
+import type { MapGeometryBlockData } from "../schemas/blocks/mapGeometry";
 import { WORLD_TIMELINE_ENTITY_NAME, WORLD_TIMELINE_KIND } from "../timeline/worldTimeline";
 import type { AbstractWorld } from "./world";
 import type { Chronicle } from "./history/simulate";
@@ -16,15 +17,16 @@ import { chronicleToTimelineEntries } from "./history/timeline";
  *   (G-3), rangée sous son État par une relation `part_of` ; les autres
  *   naissent à la découverte (choix de l'auteur, 26 novembre 2026) ;
  * - sur la fiche de la frise du monde (ADR 0048) : la **carte entière**
- *   (bloc `generated_world`, qui dit quelles villes ont déjà leur page) et la
- *   **chronique**, si on la donne.
+ *   (bloc `generated_world`, qui dit quelles villes ont déjà leur page), sa
+ *   **géométrie** pour la dessiner (bloc `map_geometry`, V3.2-141) et la
+ *   **chronique**, si on les donne.
  *
  * Tout ce qui vient de la génération est réservé au MJ : la toile de fond se
  * découvre (ADR 0104 §3), elle ne s'affiche pas d'office. Le fichier ne
  * dépend d'aucune carte précise : il lit le monde abstrait, que l'import
  * Azgaar remplit ou qu'on écrit à la main.
  */
-export function worldToExport(world: AbstractWorld, options: { name: string; chronicle: Chronicle | null }): WorldExport {
+export function worldToExport(world: AbstractWorld, options: { name: string; chronicle: Chronicle | null; geometry?: MapGeometryBlockData | null }): WorldExport {
   const name = options.name.trim();
   if (name.length === 0) throw new RangeError("Le nom du monde est requis.");
 
@@ -64,6 +66,17 @@ export function worldToExport(world: AbstractWorld, options: { name: string; chr
     displayOrder: 1,
     visibilityLevel: "gm",
   });
+  // V3.2-141 : de quoi dessiner la carte, quand le fichier le permet (ADR 0133).
+  if (options.geometry) {
+    blocks.push({
+      entityRef: timelineRef,
+      blockType: "map_geometry",
+      display: defaultBlockDisplay("map_geometry", "Géométrie de la carte"),
+      data: options.geometry,
+      displayOrder: 2,
+      visibilityLevel: "gm",
+    });
+  }
 
   const relations: WorldExport["relations"] = notables.flatMap((s) =>
     s.stateId === null ? [] : [{ sourceRef: siteRef(s.id), targetRef: stateRef(s.stateId), relationType: "part_of" as const, visibilityLevel: "gm" as const }]
