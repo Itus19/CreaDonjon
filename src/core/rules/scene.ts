@@ -149,6 +149,8 @@ export interface SceneState {
    * le rattrapage rejoué ne refait pas naître les mêmes intrigues.
    */
   intrigueWeeks?: Record<string, number>;
+  /** V3.2-35 — la dernière semaine dont les rumeurs des autres villes ont été passées au crible (`cityWeeks.ts`). */
+  rumourWeek?: number;
   /**
    * V3.2-114 — le fil rouge des destinées héroïque et élu·e, tiré une fois de
    * la chronique (`redThread.ts`) et gardé tel quel : une frise retouchée
@@ -264,6 +266,7 @@ export const zSceneState = z.object({
     .optional(),
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
+  rumourWeek: z.number().int().optional(),
   redThread: zStoredRedThread.optional(),
   life: zSceneLife.optional(),
   combatMinds: z
