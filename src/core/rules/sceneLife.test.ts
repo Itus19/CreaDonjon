@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceSceneTime, emptyScene, enterScene, type SceneState } from "./scene";
-import { ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
 import { enHeures } from "../worldgen/agenda";
 import { esquissesIci, presentsIci } from "./scenePresence";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -198,5 +198,65 @@ describe("les événements vus dans le lieu (V3.2-34)", () => {
     const heures = new Set(nouvellesNonDites(scene).filter((n) => n.change === "event").map((n) => n.id));
     // Tous les événements vus viennent de la même heure (la dernière).
     expect(heures.size).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("le vol qui vise le personnage (V3.2-39)", () => {
+  const port: SettlementBlockData = { ...ville, seed: 4321, population: 20_000 };
+  const agite = { stability: -40, grip: 0, legitimacy: -40, cohesion: -60, prosperity: -60, crime: 90, corruption: 0 };
+  const pleine = { pp: 0, gp: 20, ep: 0, sp: 40, cp: 10 };
+
+  function auMarche(): SceneState {
+    let scene = emptyScene("marche", { day: 3, hour: 8, minute: 0 });
+    scene = enterScene(scene, { entityId: "pj", zone: "near" });
+    return poserLaVie(scene, { placeType: "market", settlement: port, workers: [], regime: agite });
+  }
+
+  /** Des heures au marché, Perception passive 1 : le premier vol passe inaperçu. */
+  function jusquAuVol(): { scene: SceneState; faitsDuVol: string[]; delta: Record<string, number | undefined> } {
+    let scene = auMarche();
+    for (let h = 0; h < 24 * 60; h++) {
+      const avant = scene.time;
+      scene = advanceSceneTime(scene, 60);
+      const vols = tentativesContreLePersonnage(scene, avant);
+      if (vols.length === 0) continue;
+      const r = resoudreLesVols(scene, vols, 1, pleine);
+      if (Object.keys(r.delta).length > 0) return { scene: r.scene, faitsDuVol: r.faits, delta: r.delta };
+    }
+    throw new Error("aucun vol en soixante jours");
+  }
+
+  it("un vol raté en Perception ne laisse aucune trace dans le fil avant la découverte", () => {
+    const { scene, faitsDuVol, delta } = jusquAuVol();
+    expect(faitsDuVol).toEqual([]);
+    expect(Object.values(delta).every((n) => (n ?? 0) < 0)).toBe(true);
+    expect(nouvellesNonDites(scene).some((n) => (n.name ?? "").includes("bourse"))).toBe(false);
+    expect(annoncerLesDecouvertes(scene, false).faits).toEqual([]);
+    expect(scene.deferredDiscoveries).toHaveLength(1);
+  });
+
+  it("la découverte arrive comme fait établi, et une seule fois", () => {
+    let { scene } = jusquAuVol();
+    const dites: string[] = [];
+    for (let h = 0; h < 12; h++) {
+      scene = advanceSceneTime(scene, 60);
+      const a = annoncerLesDecouvertes(scene, false);
+      dites.push(...a.faits);
+      scene = a.scene;
+    }
+    expect(dites).toHaveLength(1);
+    expect(dites[0]).toContain("Ta bourse est plus légère");
+    expect(scene.deferredDiscoveries).toBeUndefined();
+  });
+
+  it("payer avant l'heure fait découvrir le manque tout de suite", () => {
+    const { scene } = jusquAuVol();
+    expect(annoncerLesDecouvertes(scene, true).faits).toHaveLength(1);
+  });
+
+  it("le voleur est une personne calculée présente : il a une graine, donc une routine", () => {
+    const { scene } = jusquAuVol();
+    const voleur = scene.deferredDiscoveries![0]!.thief;
+    expect(scene.sketches.some((s) => graineCalculee(s.id) === voleur.seed)).toBe(true);
   });
 });

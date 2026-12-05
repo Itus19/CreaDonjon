@@ -11,12 +11,14 @@ import type { GameTime, SceneState } from "./scene";
  * remonte pas le temps), tout ce qui était à lui part. Les présents, les
  * esquisses et le combat appartenaient à sa scène ; l'ardoise était la
  * sienne (l'héritage la reprend à part) ; les derniers événements citent un
- * journal qui se ferme. La marque `releve` fait passer la suite par
- * l'ouverture.
+ * journal qui se ferme ; un vol à la tire pas encore remarqué (V3.2-39)
+ * visait sa bourse, et ne s'annonce pas à quelqu'un d'autre. La marque
+ * `releve` fait passer la suite par l'ouverture.
  */
 export function sceneDeReleve(scene: SceneState, heritage?: NonNullable<SceneState["heritage"]>): SceneState {
-  const { tabs: ardoise, combatMinds: _esprits, ...reste } = scene;
+  const { tabs: ardoise, combatMinds: _esprits, deferredDiscoveries: _vols, ...reste } = scene;
   void _esprits;
+  void _vols;
   return {
     ...reste,
     // 2c : l'héritier reprend les dettes du défunt, ardoise comprise.
@@ -35,11 +37,13 @@ export function sceneDeReleve(scene: SceneState, heritage?: NonNullable<SceneSta
  * La scène quand un compagnon reprend (2b) : on reste là, à la même heure,
  * avec les mêmes gens, sans passer par l'ouverture. Le compagnon quitte les
  * présents (il devient le personnage joué) ; le combat, l'ardoise et les
- * derniers événements partent avec le défunt, comme pour toute relève.
+ * derniers événements partent avec le défunt, comme pour toute relève, et
+ * le vol à la tire qu'il n'avait pas encore remarqué.
  */
 export function sceneDuCompagnon(scene: SceneState, compagnonId: string): SceneState {
-  const { tabs: _ardoise, combatMinds: _esprits, releve: _marque, ...reste } = scene;
+  const { tabs: _ardoise, combatMinds: _esprits, releve: _marque, deferredDiscoveries: _vols, ...reste } = scene;
   void _ardoise;
+  void _vols;
   void _esprits;
   void _marque;
   return { ...reste, present: scene.present.filter((p) => p.entityId !== compagnonId), activeCombatId: null, recentEvents: [], budgets: {} };

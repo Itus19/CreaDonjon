@@ -7,6 +7,7 @@ import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
+import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 
 /**
@@ -182,6 +183,13 @@ export interface SceneState {
    * l'heure. Absente : la survie est coupée, ou n'a pas encore commencé.
    */
   survival?: Record<string, SurvieEtat>;
+  /**
+   * V3.2-39 — les vols que le personnage n'a pas remarqués : les pièces sont
+   * déjà parties, le manque s'annonce plus tard, une fois (`pickpocket.ts`).
+   * Dans la scène pour survivre au changement de lieu et pour qu'« Annuler
+   * ce tour » les restaure. Absente : rien en attente.
+   */
+  deferredDiscoveries?: DecouverteDifferee[];
 }
 
 export interface SceneCombatMinds {
@@ -284,6 +292,7 @@ export const zSceneState = z.object({
     })
     .optional(),
   survival: z.record(z.string(), zSurvieEtat).optional(),
+  deferredDiscoveries: z.array(zDecouverteDifferee).max(DECOUVERTES_MAX).optional(),
   releve: z.literal(true).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
 });

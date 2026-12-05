@@ -6,6 +6,8 @@ import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupa
 import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldgen/placePresence";
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
 import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "../worldgen/events";
+import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
+import type { Currency, CurrencyDelta } from "./currency";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
 
 /**
@@ -237,6 +239,67 @@ export function vivreLesHeures(scene: SceneState, life: SceneLife, depuis: { day
   }
   const nouvelles: SceneNews[] = vus.map((ev) => ({ id: ev.id, name: eventPhrase(ev), change: "event", told: false }));
   return { ...scene, life: { ...life, agenda: agendaUtile(agenda, scene.time), news: [...life.news, ...nouvelles].slice(-NEWS_KEPT) } };
+}
+
+/**
+ * V3.2-39 — Les vols tentés contre le personnage pendant les heures qui
+ * viennent de passer dans ce lieu (`pickpocket.ts`). Le voleur est l'une
+ * des personnes calculées que le personnage a près de lui maintenant ; au-delà
+ * de deux heures d'un coup, seule la dernière compte, comme pour ce qu'il voit.
+ */
+export function tentativesContreLePersonnage(scene: SceneState, depuis: { day: number; hour: number }): TentativeDeVol[] {
+  const life = scene.life;
+  if (!life || life.locationId !== scene.locationId || scene.activeCombatId) return [];
+  const de = enHeures(depuis);
+  const a = enHeures(scene.time);
+  if (a <= de) return [];
+  const voleurs = [...visibles(scene)]
+    .map(([id, label]) => ({ seed: graineCalculee(id), label }))
+    .filter((v): v is { seed: number; label: string } => v.seed !== null && v.label !== "");
+  return tentativesDeVol({ city: villeDe(life), regime: regimeDeLaVie(life), placeType: life.placeType, placeKey: life.locationId, depuis: a - de > HEURES_VUES_MAX ? a - 1 : de, jusqua: a, voleurs });
+}
+
+/**
+ * Résout les tentatives, l'une après l'autre sur la même bourse : ce qui est
+ * remarqué devient un fait du tour ; ce qui ne l'est pas retire des pièces
+ * (`delta`, que le serveur écrit) et attend dans la scène, sans un mot.
+ */
+export function resoudreLesVols(
+  scene: SceneState,
+  tentatives: readonly TentativeDeVol[],
+  perceptionPassive: number,
+  bourse: Currency
+): { scene: SceneState; delta: CurrencyDelta; faits: string[] } {
+  let reste = bourse;
+  const delta: Record<string, number> = {};
+  const faits: string[] = [];
+  const attente = [...(scene.deferredDiscoveries ?? [])];
+  for (const t of tentatives) {
+    const issue = resoudreVol(t, perceptionPassive, reste);
+    if (issue.kind === "remarque") faits.push(issue.phrase);
+    if (issue.kind !== "vole") continue;
+    for (const [coin, n] of Object.entries(issue.delta)) delta[coin] = (delta[coin] ?? 0) + (n ?? 0);
+    reste = { ...reste, ...Object.fromEntries(Object.entries(issue.delta).map(([c, n]) => [c, reste[c as keyof Currency] as number + (n ?? 0)])) };
+    attente.push({ ...issue.decouverte, locationId: scene.locationId });
+  }
+  const suite = attente.length > 0 ? { ...scene, deferredDiscoveries: attente.slice(-DECOUVERTES_MAX) } : scene;
+  return { scene: suite, delta, faits };
+}
+
+/**
+ * Les manques à annoncer ce tour, comme faits établis, puis retirés de la
+ * scène : une découverte ne se dit qu'une fois. `bourseUtilisee` : le
+ * personnage paie ou reçoit quelque chose ce tour.
+ */
+export function annoncerLesDecouvertes(scene: SceneState, bourseUtilisee: boolean): { scene: SceneState; faits: string[] } {
+  const liste = scene.deferredDiscoveries ?? [];
+  if (liste.length === 0) return { scene, faits: [] };
+  const { dues, restantes } = decouvertesDues(liste, enHeures(scene.time), bourseUtilisee);
+  if (dues.length === 0) return { scene, faits: [] };
+  const suite = { ...scene };
+  if (restantes.length > 0) suite.deferredDiscoveries = restantes;
+  else delete suite.deferredDiscoveries;
+  return { scene: suite, faits: dues.map(phraseDeDecouverte) };
 }
 
 function appliquer(scene: SceneState, life: SceneLife, options: { nouvelles: boolean }): SceneState {
