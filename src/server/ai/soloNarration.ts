@@ -17,6 +17,8 @@ import { drawPriceListForScene } from "@/src/server/services/priceListDraw";
 import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
 import { drawSketchForScene, recordSketchSpeechAndMaybeAnchor } from "@/src/server/services/sceneSketches";
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
+import { proposerFacade } from "@/src/server/services/attitudeFacade";
+import type { FacadeProposee } from "@/src/core/psyche/attitudeFacade";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration, applyRoomAfterNarration, moveSceneAfterNarration } from "@/src/server/services/narrationScene";
 import type { ElapsedProposal } from "@/src/core/rules/elapsed";
@@ -41,6 +43,9 @@ import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rul
 import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
 import { aiderIntrigue, contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
+
+/** Un identifiant de fiche (les esquisses ont un identifiant local, sans attitude enregistrée). */
+const UUID_FICHE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -116,6 +121,8 @@ interface NarrationAttempt {
   /** V3.2-80 — un PNJ dit à un autre ce qu'il sait du personnage ; une rumeur fausse. */
   npcShare?: { fromId: string; toId: string };
   npcRumour?: { npcId: string; claim: string };
+  /** V3.2-15 — une façade proposée (une bande, jamais un nombre) ; `proposerFacade` juge. */
+  npcFacade?: { npcId: string; proposee: FacadeProposee };
   /** V3.2-18 — une durée proposée, jamais appliquée telle quelle : `advanceSceneAfterNarration` la borne. */
   elapsed?: ElapsedProposal;
   /** V3.2-19 — un déplacement proposé vers un lieu voisin fourni ; `moveSceneAfterNarration` l'applique. */
@@ -198,6 +205,7 @@ async function attemptNarration(
       : undefined,
     npcShare: parsed.data.npc_share ? { fromId: parsed.data.npc_share.from_npc, toId: parsed.data.npc_share.to_npc } : undefined,
     npcRumour: parsed.data.npc_rumour ? { npcId: parsed.data.npc_rumour.npc_id, claim: parsed.data.npc_rumour.claim } : undefined,
+    npcFacade: parsed.data.npc_facade ? { npcId: parsed.data.npc_facade.npc_id, proposee: { axis: parsed.data.npc_facade.axis, shows: parsed.data.npc_facade.shows } } : undefined,
     elapsed: parsed.data.elapsed,
     moveTo: parsed.data.move_to ? { locationId: parsed.data.move_to.location_id, with: parsed.data.move_to.with ?? [] } : undefined,
     enterRoom: parsed.data.enter_room,
@@ -494,6 +502,27 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Savoir des PNJ impossible à transmettre", erreur);
+    }
+  }
+
+  // V3.2-15 — un présent se met à feindre, ou cesse : le moteur juge et pose le chiffre. Un tour rejoué ne le refait pas. Best-effort.
+  if (chosen.npcFacade && params.npcCheckAllowed !== false) {
+    try {
+      const facade = await proposerFacade(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionEventId: event.id,
+        callerId: params.userId,
+        npcId: chosen.npcFacade.npcId,
+        pcEntityId: params.playerEntityId,
+        proposee: chosen.npcFacade.proposee,
+        // Les esquisses n'ont pas d'attitude enregistrée : seuls les présents réels (identifiant de fiche).
+        presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
+      });
+      if (!facade.ok) console.warn(`Façade refusée par le moteur (${facade.raison})`);
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Façade impossible à poser", erreur);
     }
   }
 

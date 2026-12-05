@@ -14,7 +14,9 @@ export type AiProposalKind =
   | "set_discovery"
   | "update_mechanical"
   /** V3.2-32 — un rendez-vous proposé par la narration (migration `20261129170000_agenda_de_la_vie`). */
-  | "set_agenda";
+  | "set_agenda"
+  /** V3.2-15 — une façade proposée par la narration (migration `20261205120000_facade_proposee`). */
+  | "set_attitude";
 /** V3-F2 : `reverted`, une proposition défaite par l'annulation d'un tour du solo (sa ligne reste). */
 export type AiProposalStatus = "pending" | "applied" | "rejected" | "failed" | "reverted";
 

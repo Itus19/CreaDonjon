@@ -34,11 +34,15 @@ export interface ConsequencesDrawer {
  * jamais un par proposition.
  */
 export async function buildConsequencesDrawer(supabase: TypedClient, params: { campaignId: string; sessionId: string }): Promise<ConsequencesDrawer> {
-  const [pendingRows, sessionEventIds] = await Promise.all([
+  const [pendingBrut, sessionEventIds] = await Promise.all([
     listPendingAiProposalsForCampaign(supabase, params.campaignId),
     listSessionEventIds(supabase, params.sessionId),
   ]);
-  const appliedRows = await listAppliedAiProposalsBySessionEventIds(supabase, sessionEventIds);
+  // V3.2-15 : une façade est un secret du MJ ; le tiroir part à l'écran de la personne qui joue, elle n'y entre jamais.
+  type Row = Awaited<ReturnType<typeof listPendingAiProposalsForCampaign>>[number];
+  const montrable = (r: Row): r is Row & { kind: ConsequenceKind } => r.kind !== "set_attitude";
+  const pendingRows = pendingBrut.filter(montrable);
+  const appliedRows = (await listAppliedAiProposalsBySessionEventIds(supabase, sessionEventIds)).filter(montrable);
 
   const targetIds = [...pendingRows, ...appliedRows]
     .map((r) => r.targetEntityId)

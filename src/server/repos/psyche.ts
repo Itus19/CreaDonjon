@@ -80,8 +80,12 @@ export interface EntityAttitudeRow {
   source_entity_id: string;
   target_entity_id: string;
   axes: Json;
+  /** ADR 0111 : la façade, `null` quand la source montre ce qu'elle ressent. */
+  shown_axes: Json | null;
   updated_at: string;
 }
+
+const ATTITUDE_COLUMNS = "id, campaign_id, source_entity_id, target_entity_id, axes, shown_axes, updated_at";
 
 /** `null` si aucun evenement n'a encore ete journalise pour cette paire dans cette campagne — pas une ligne a zero, une absence. */
 export async function getAttitude(
@@ -90,7 +94,7 @@ export async function getAttitude(
 ): Promise<EntityAttitudeRow | null> {
   const { data, error } = await supabase
     .from("entity_attitudes")
-    .select("id, campaign_id, source_entity_id, target_entity_id, axes, updated_at")
+    .select(ATTITUDE_COLUMNS)
     .eq("campaign_id", params.campaignId)
     .eq("source_entity_id", params.sourceEntityId)
     .eq("target_entity_id", params.targetEntityId)
@@ -109,11 +113,9 @@ export async function listAttitudesTowardTarget(
   params: { campaignId: string; sourceEntityIds: string[]; targetEntityId: string }
 ): Promise<{ source_entity_id: string; axes: Json; shown_axes: Json | null }[]> {
   if (params.sourceEntityIds.length === 0) return [];
-  // `*` plutôt que la liste des colonnes : tant que la migration 20261125150000 (ADR 0111) n'est pas
-  // appliquée, `shown_axes` n'existe pas et une sélection nommée ferait échouer l'écran solo entier.
   const { data, error } = await supabase
     .from("entity_attitudes")
-    .select("*")
+    .select("source_entity_id, axes, shown_axes")
     .eq("campaign_id", params.campaignId)
     .eq("target_entity_id", params.targetEntityId)
     .in("source_entity_id", params.sourceEntityIds);
@@ -121,10 +123,13 @@ export async function listAttitudesTowardTarget(
   return data.map((row) => ({ source_entity_id: row.source_entity_id, axes: row.axes, shown_axes: row.shown_axes ?? null }));
 }
 
-/** Cache reconstructible (docs/adr/0013-tables-psyche-pnj.md) : upsert sur (campaign_id, source_entity_id, target_entity_id), jamais un insert qui dupliquerait la paire. */
+/**
+ * Cache reconstructible (docs/adr/0013-tables-psyche-pnj.md) : upsert sur (campaign_id, source_entity_id, target_entity_id), jamais un insert qui dupliquerait la paire.
+ * `shownAxes` absent : la façade n'est pas touchée (V3.2-15) ; `null` : elle tombe.
+ */
 export async function upsertAttitude(
   supabase: TypedClient,
-  params: { campaignId: string; sourceEntityId: string; targetEntityId: string; axes: Json }
+  params: { campaignId: string; sourceEntityId: string; targetEntityId: string; axes: Json; shownAxes?: Json | null }
 ): Promise<EntityAttitudeRow> {
   const { data, error } = await supabase
     .from("entity_attitudes")
@@ -134,11 +139,12 @@ export async function upsertAttitude(
         source_entity_id: params.sourceEntityId,
         target_entity_id: params.targetEntityId,
         axes: params.axes,
+        ...(params.shownAxes !== undefined ? { shown_axes: params.shownAxes } : {}),
         updated_at: new Date().toISOString(),
       },
       { onConflict: "campaign_id,source_entity_id,target_entity_id" }
     )
-    .select("id, campaign_id, source_entity_id, target_entity_id, axes, updated_at")
+    .select(ATTITUDE_COLUMNS)
     .single();
   if (error) throw new Error(error.message);
   return data;
@@ -151,6 +157,12 @@ export interface AttitudeEventRow {
   target_entity_id: string;
   summary: string;
   deltas: Json;
+  /**
+   * ADR 0111 : les deltas de la façade, et peut-être `reset` (`src/core/psyche/attitudeFacade.ts`).
+   * Rendus seulement par l'écriture : les listes de souvenirs partent à l'écran d'une personne qui joue,
+   * et la façade est un secret du MJ (règle 5).
+   */
+  shown_deltas?: Json;
   origin: string;
   session_event_id: string | null;
   occurred_at_ingame: Json | null;
@@ -171,6 +183,8 @@ export async function insertAttitudeEvent(
     targetEntityId: string;
     summary: string;
     deltas: Json;
+    /** V3.2-15 : absent, la façade ne bouge pas. */
+    shownDeltas?: Json;
     origin: string;
     sessionEventId: string | null;
     occurredAtIngame: Json | null;
@@ -184,11 +198,12 @@ export async function insertAttitudeEvent(
       target_entity_id: params.targetEntityId,
       summary: params.summary,
       deltas: params.deltas,
+      ...(params.shownDeltas !== undefined ? { shown_deltas: params.shownDeltas } : {}),
       origin: params.origin,
       session_event_id: params.sessionEventId,
       occurred_at_ingame: params.occurredAtIngame,
     })
-    .select(ATTITUDE_EVENT_COLUMNS)
+    .select(`${ATTITUDE_EVENT_COLUMNS}, shown_deltas`)
     .single();
   if (error) throw new Error(error.message);
   return data;

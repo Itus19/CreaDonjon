@@ -1167,7 +1167,8 @@ create table ai_proposals (
   session_event_id uuid references session_events(id),
   kind             text not null check (kind in
                      ('create_entity','update_entity','create_block','update_block',
-                      'create_relation','set_discovery','update_mechanical','set_agenda')),
+                      'create_relation','set_discovery','update_mechanical','set_agenda',
+                      'set_attitude')),
   target_entity_id uuid references entities(id),
   payload          jsonb not null,
   status           text not null default 'pending'
@@ -1635,4 +1636,6 @@ alter table attitude_events  add column shown_deltas jsonb not null default '{}'
 ```
 
 La perception se calcule par `perceptionPercue` (`src/core/psyche/perception.ts`) : la façade l'emporte axe par axe, un axe absent retombe sur le ressenti. Seules des bandes partent vers l'écran ; la valeur ressentie jamais (règle absolue 5).
+
+**Écrire la façade (V3.2-15).** `shown_deltas` porte des axes et, peut-être, `"reset": true` : la façade d'avant tombe avant d'appliquer les deltas. Poser une façade exacte s'écrit `{"reset": true, "friendship_hostility": 50}` (depuis zéro, `applyDelta(0, v)` vaut `v`) ; la lever, `{"reset": true}`. Le même pas (`appliquerSouvenir`, `src/core/psyche/attitudeFacade.ts`) sert l'écriture et le rejeu. Trois auteurs : le MJ (route `attitude-facade`, origine `gm`), la narration par proposition validée (`ai_proposals.kind = 'set_attitude'`, migration `20261205120000_facade_proposee.sql`, origine `ai`), et l'annulation d'un tour, qui remet la façade d'avant (origine `system`). Les listes de souvenirs envoyées à l'écran ne portent pas `shown_deltas`.
 
