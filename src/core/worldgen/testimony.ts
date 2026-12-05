@@ -15,6 +15,11 @@ import type { Notable } from "../intrigues/notables";
  * (« selon Mabelle : … »), jamais comme un fait. La vérité reste celle de la
  * simulation (sa routine, son régime) : le joueur la découvre en allant voir.
  *
+ * **Les personnages du wiki** sont aussi des absents (choix de l'auteur,
+ * 2026-12-05) : ceux qu'on a écrits à la main, pas seulement les notables
+ * tirés. Ceux qui vivent ou travaillent dans la ville passent avant les
+ * notables ordinaires ; les autres ferment la liste.
+ *
  * Module PUR.
  */
 
@@ -29,18 +34,69 @@ export function figuresPubliques(notables: readonly Notable[]): Notable[] {
 }
 
 export interface Absent {
-  /** L'identifiant donné à la narration : la page du notable s'il en a une, sinon `notable:<ville>:<rang>`. */
+  /** L'identifiant donné à la narration : la page de la personne si elle en a une, sinon `notable:<ville>:<rang>`. */
   id: string;
-  notableId: string;
+  /** Le notable tiré qu'elle est ; `null` pour un personnage écrit dans le wiki. */
+  notableId: string | null;
   label: string;
 }
 
-/** Les notables de la ville qui ne sont pas là, dans l'ordre (les personnalités publiques d'abord). */
-export function absentsDeLaVille(params: { notables: readonly Notable[]; pages: ReadonlyMap<string, string>; presents: ReadonlySet<string> }): Absent[] {
-  return params.notables
-    .map((n) => ({ id: params.pages.get(n.id) ?? n.id, notableId: n.id, label: n.label }))
-    .filter((a) => !params.presents.has(a.id))
-    .slice(0, ABSENTS_MAX);
+/** Un personnage du wiki (ni le personnage joué, ni une page de notable). */
+export interface PersonneDuWiki {
+  id: string;
+  name: string;
+}
+
+/**
+ * Les absents dont on peut parler, dans l'ordre : les personnalités publiques,
+ * les personnages du wiki rattachés à la ville, les autres notables, puis les
+ * autres personnages du wiki. Jamais un présent, jamais deux fois la même page.
+ */
+export function absentsDeLaVille(params: {
+  notables: readonly Notable[];
+  pages: ReadonlyMap<string, string>;
+  presents: ReadonlySet<string>;
+  wiki?: readonly PersonneDuWiki[];
+  /** Les personnages du wiki qui vivent ou travaillent dans la ville. */
+  wikiDeLaVille?: ReadonlySet<string>;
+}): Absent[] {
+  const publics = new Set(figuresPubliques(params.notables).map((n) => n.id));
+  const notable = (n: Notable): Absent => ({ id: params.pages.get(n.id) ?? n.id, notableId: n.id, label: n.label });
+  const pagesDeNotables = new Set(params.pages.values());
+  const wiki = (params.wiki ?? []).filter((p) => !pagesDeNotables.has(p.id)).map((p): Absent => ({ id: p.id, notableId: null, label: p.name }));
+  const deLaVille = (a: Absent) => params.wikiDeLaVille?.has(a.id) ?? false;
+  const ordre = [
+    ...params.notables.filter((n) => publics.has(n.id)).map(notable),
+    ...wiki.filter(deLaVille),
+    ...params.notables.filter((n) => !publics.has(n.id)).map(notable),
+    ...wiki.filter((a) => !deLaVille(a)),
+  ];
+  return ordre.filter((a) => !params.presents.has(a.id)).slice(0, ABSENTS_MAX);
+}
+
+interface Lien {
+  source_entity_id: string;
+  target_entity_id: string;
+}
+
+/**
+ * Les personnes rattachées à la ville : un lien `located_in` ou `works_at`
+ * (`liens`) vers la ville ou un lieu qui en fait partie, à toute profondeur
+ * de l'arbre `part_of` (`partOf` : la source fait partie de la cible).
+ */
+export function rattachesALaVille(cityId: string, partOf: readonly Lien[], liens: readonly Lien[]): Set<string> {
+  const lieux = new Set([cityId]);
+  const file = [cityId];
+  while (file.length > 0) {
+    const ici = file.shift()!;
+    for (const e of partOf) {
+      if (e.target_entity_id === ici && !lieux.has(e.source_entity_id)) {
+        lieux.add(e.source_entity_id);
+        file.push(e.source_entity_id);
+      }
+    }
+  }
+  return new Set(liens.filter((l) => lieux.has(l.target_entity_id)).map((l) => l.source_entity_id));
 }
 
 export const zTemoignagePropose = z.object({

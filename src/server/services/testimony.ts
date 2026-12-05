@@ -57,7 +57,9 @@ export async function noterTemoignage(
     return { ok: false, raison: verdict.raison };
   }
 
-  const entityId = UUID.test(verdict.absent.id) ? verdict.absent.id : await pageDuNotable(supabase, { ...params, notableId: verdict.absent.notableId, nomPublic: false });
+  // Un personnage du wiki a déjà sa page ; un notable tiré la reçoit s'il n'en a pas.
+  const notableId = verdict.absent.notableId;
+  const entityId = UUID.test(verdict.absent.id) ? verdict.absent.id : notableId ? await pageDuNotable(supabase, { ...params, notableId, nomPublic: false }) : null;
   if (!entityId) return { ok: false, raison: "page_impossible" };
 
   const informant = params.informants.find((i) => i.id === params.propose.informant_id)!.name;

@@ -1,10 +1,10 @@
 import "server-only";
-import { absentsDeLaVille, type Absent } from "@/src/core/worldgen/testimony";
+import { absentsDeLaVille, rattachesALaVille, type Absent } from "@/src/core/worldgen/testimony";
 import { notablesOfCity } from "@/src/core/intrigues/notables";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { nouvellesNonDites, phraseDeNouvelle } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
-import { listNotablePagesForCity, listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { listNotablePagesForCity, listPartOfRelationsForWorld, listPlaceLinksForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
 import { filterBlocks, type VisibilityLevel } from "@/src/core/visibility";
 import { pronounGuidance, zPronouns } from "@/src/core/rules/pronouns";
@@ -29,7 +29,7 @@ import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repo
 import { intrigueSecrets, touchedIntrigues } from "@/src/core/intrigues/contact";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
-import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { listEntitiesByIds, listEntitiesByKinds } from "@/src/server/repos/entities";
 import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/repos/sessions";
 import { lireBudget } from "@/src/core/rules/questReward";
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
@@ -701,11 +701,29 @@ async function resolveMoney(
  * page quand ils en ont une. Coût : une lecture (les pages de notables de la
  * ville), seulement quand le joueur pose une question à un présent.
  */
-async function resolveAbsents(supabase: TypedClient, params: { worldId: string; scene: SceneState; presentIds: string[] }): Promise<Absent[]> {
+/**
+ * V3.2-38 — Les absents dont un présent peut parler : les notables de la ville
+ * et les personnages du wiki (choix de l'auteur, 2026-12-05), sans le
+ * personnage joué. Coût : quatre lectures en parallèle, seulement quand la
+ * personne qui joue pose une question à un présent.
+ */
+async function resolveAbsents(supabase: TypedClient, params: { worldId: string; scene: SceneState; presentIds: string[]; playerEntityId: string }): Promise<Absent[]> {
   const life = params.scene.life;
   if (!life?.cityId || life.locationId !== params.scene.locationId) return [];
-  const pages = await listNotablePagesForCity(supabase, params.worldId, life.cityId);
-  return absentsDeLaVille({ notables: notablesOfCity(life.settlement, life.cityId).people, pages, presents: new Set(params.presentIds) });
+  const [pages, personnes, partOf, liens] = await Promise.all([
+    listNotablePagesForCity(supabase, params.worldId, life.cityId),
+    listEntitiesByKinds(supabase, params.worldId, ["character", "npc"]),
+    listPartOfRelationsForWorld(supabase, params.worldId),
+    listPlaceLinksForWorld(supabase, params.worldId),
+  ]);
+  const wiki = personnes.filter((p) => p.id !== params.playerEntityId).map((p) => ({ id: p.id, name: p.name }));
+  return absentsDeLaVille({
+    notables: notablesOfCity(life.settlement, life.cityId).people,
+    pages,
+    presents: new Set(params.presentIds),
+    wiki,
+    wikiDeLaVille: rattachesALaVille(life.cityId, partOf, liens),
+  });
 }
 
 export async function buildSoloTurnContext(
@@ -773,7 +791,7 @@ export async function buildSoloTurnContext(
   const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));
   const aConfier = offerableQuests(allQuests, realNpcs);
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs }) : [];
-  const absents = scene && addressedIsQuestion && npcs.length > 0 ? await resolveAbsents(supabase, { worldId: params.worldId, scene, presentIds: npcs.map((n) => n.id) }) : [];
+  const absents = scene && addressedIsQuestion && npcs.length > 0 ? await resolveAbsents(supabase, { worldId: params.worldId, scene, presentIds: npcs.map((n) => n.id), playerEntityId: params.playerEntityId }) : [];
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
   const survie = scene?.survival?.[params.playerEntityId];

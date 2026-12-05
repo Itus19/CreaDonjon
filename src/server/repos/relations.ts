@@ -177,6 +177,20 @@ export async function listWorksAtForPlace(supabase: TypedClient, worldId: string
 }
 
 /**
+ * V3.2-38 — Les liens « personne → lieu » du monde (`located_in`, `works_at`) :
+ * qui vit ou travaille où, pour ranger les personnages du wiki par ville.
+ */
+export async function listPlaceLinksForWorld(supabase: TypedClient, worldId: string): Promise<{ source_entity_id: string; target_entity_id: string }[]> {
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id, target_entity_id")
+    .eq("world_id", worldId)
+    .in("relation_type", ["located_in", "works_at"]);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/**
  * V3.2-109 — Les notables d'une ville devenus pages : leur lien `located_in`
  * vers la ville porte l'identifiant du notable (`metadata.notable`). Rend
  * notable → entité.
