@@ -2,6 +2,8 @@ import type { PersonalityBlockData } from "../schemas/blocks/personality";
 import { RELATION_TYPES, type RelationType } from "../relations/inverses";
 import type { RegimeValues } from "../worldgen/regime";
 import type { CastPerson, CastPool, CastRelation } from "./casting";
+import type { InfoboxEntry } from "../schemas/blocks/infobox";
+import { archetypeDeVie, metierDesEntrees } from "../worldgen/lifeArchetype";
 
 /**
  * V3.2-109, étape 2 — Le vivier d'une ville, lu dans le wiki : les PNJ qui
@@ -72,6 +74,27 @@ export function placesOfCity(cityId: string, edges: readonly { source_entity_id:
         grew = true;
       }
     }
+  }
+  return out;
+}
+
+/**
+ * V3.2-37 (écart des intrigues) — L'archétype de vie de chaque PNJ du wiki,
+ * comme sous son radar : celui choisi à la main (`routine`), sinon celui que
+ * suggère le métier de son infobox. Un aubergiste écrit à la main peut ainsi
+ * tenir un rôle réservé au personnel d'un lieu, sans qu'on ait touché à sa
+ * fiche. Rien n'est stocké (règle 16) : l'archétype se relit à chaque passage.
+ */
+export function archetypesOfSheets(
+  ids: readonly string[],
+  personalities: ReadonlyMap<string, PersonalityBlockData>,
+  infoboxes: ReadonlyMap<string, readonly InfoboxEntry[]>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const id of ids) {
+    const metier = metierDesEntrees(infoboxes.get(id) ?? []);
+    const key = archetypeDeVie({ routine: personalities.get(id)?.routine ?? null, metier }).key;
+    if (key) out.set(id, key);
   }
   return out;
 }

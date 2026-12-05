@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
-import { placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
+import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue, type ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
@@ -14,7 +14,7 @@ import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { infoboxValueText, zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { infoboxValueText, zInfoboxBlockData, type InfoboxEntry } from "@/src/core/schemas/blocks/infobox";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { placeTypeOf } from "@/src/core/worldgen/placePresence";
 import type { Segment } from "@/src/core/schemas/entities/segments";
@@ -167,9 +167,16 @@ export async function faireVivreLesIntrigues(
   const wikiRelations = relations.map((r) => ({ source: r.source_entity_id, type: String(r.relation_type), target: r.target_entity_id }));
   const candidates = [...new Set(wikiRelations.filter((r) => (r.type === "works_at" || r.type === "located_in") && places.has(r.target)).map((r) => r.source))];
   const personalities = new Map<string, PersonalityBlockData>();
-  for (const b of candidates.length > 0 ? await listBlocksByTypeForEntities(supabase, candidates, "personality") : []) {
-    const parsed = zPersonalityBlockData.safeParse(b.data);
-    if (parsed.success) personalities.set(b.entity_id, parsed.data);
+  const infoboxes = new Map<string, InfoboxEntry[]>();
+  // V3.2-37 : la fiche et l'infobox en une lecture ; le métier donne l'archétype quand aucun n'est choisi à la main.
+  for (const b of candidates.length > 0 ? await listBlocksByTypesForEntities(supabase, candidates, ["personality", "infobox"]) : []) {
+    if (b.block_type === "personality") {
+      const parsed = zPersonalityBlockData.safeParse(b.data);
+      if (parsed.success) personalities.set(b.entity_id, parsed.data);
+    } else {
+      const parsed = zInfoboxBlockData.safeParse(b.data);
+      if (parsed.success) infoboxes.set(b.entity_id, [...(infoboxes.get(b.entity_id) ?? []), ...parsed.data.entries]);
+    }
   }
 
   const regimeParsed = city.regime ? zRegimeBlockData.safeParse(city.regime.data) : null;
@@ -195,6 +202,7 @@ export async function faireVivreLesIntrigues(
     placeIds: places,
     relations: wikiRelations,
     personalities,
+    archetypes: archetypesOfSheets(candidates, personalities, infoboxes),
     playerId: params.playerEntityId,
     regime: regime ? regimeAt(regime, toWeek) : null,
   });
