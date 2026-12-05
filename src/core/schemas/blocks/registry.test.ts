@@ -120,6 +120,8 @@ describe("imposedVisibility : les blocs toujours réservés au MJ", () => {
   it("force le bloc « Régime » en visibilité MJ, quoi que demande le client", () => {
     expect(imposedVisibility("regime", { visibilityLevel: "public", visibilityScopeId: null })).toEqual({ visibilityLevel: "gm", visibilityScopeId: null });
     expect(imposedVisibility("regime", { visibilityLevel: "restricted", visibilityScopeId: "x" })).toEqual({ visibilityLevel: "gm", visibilityScopeId: null });
+    // V3.2-124 : les retouches des plans disent où est caché ce qu'on a posé.
+    expect(imposedVisibility("space_plan", { visibilityLevel: "public", visibilityScopeId: null })).toEqual({ visibilityLevel: "gm", visibilityScopeId: null });
   });
 
   it("laisse les autres blocs à la visibilité demandée", () => {

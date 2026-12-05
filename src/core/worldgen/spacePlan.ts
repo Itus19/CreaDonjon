@@ -111,6 +111,8 @@ export interface PlanFurniture {
   cover: CoverLevel;
   glyph: FurnitureGlyph;
   light?: FurnitureLight;
+  /** Brisé par une retouche (V3.2-124) : il reste au sol, sans abri ni masque. */
+  broken?: boolean;
 }
 
 export interface SpacePlan {
