@@ -2883,7 +2883,19 @@
         "liberte": "Liberté",
         "engagementLegerete": "Engagement ↔ Légèreté",
         "engagement": "Engagement",
-        "legerete": "Légèreté"
+        "legerete": "Légèreté",
+        "orientation": {
+          "aide": "Orientation : vide, le moteur la tire à graine fixe quand il en a besoin, toujours la même.",
+          "sexuelle": "Attirance",
+          "romantique": "Sentiments",
+          "relationnelle": "En couple",
+          "nonPrecisee": "Non précisée",
+          "personne": "Personne",
+          "genres": { "f": "Femmes", "m": "Hommes", "n": "Personnes non binaires" },
+          "styles": { "monogamous": "Exclusif", "open": "Couple ouvert", "polyamorous": "Polyamour", "solitary": "Sans couple" },
+          "nuance": "Nuance : {champ}",
+          "nuancePlaceholder": "nuance libre"
+        }
       }
     },
     "chronologie": {
