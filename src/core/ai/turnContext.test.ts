@@ -381,3 +381,16 @@ describe("V3.2-95 — les étapes des quêtes en cours, par leur repère", () =>
     expect(buildTurnContext(input())).not.toContain(QUEST_STEP_INSTRUCTION);
   });
 });
+
+describe("V3.2-38 — les absents de la ville", () => {
+  it("encadrés, avec leur repère et la consigne du témoignage", () => {
+    const out = buildTurnContext(input({ absents: [{ id: "notable:v:0", label: "noble, d'âge mûr" }] }));
+    expect(out).toContain("absents-de-la-ville");
+    expect(out).toContain("noble, d'âge mûr (id: notable:v:0)");
+    expect(out).toContain("remplis testimony");
+  });
+
+  it("rien sans absent", () => {
+    expect(buildTurnContext(input({}))).not.toContain("absents-de-la-ville");
+  });
+});

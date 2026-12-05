@@ -5,6 +5,7 @@ import { CHECK_TIERS } from "../rules/checkDifficulty";
 import { NPC_CHECK_ACTION_KEYS } from "../rules/npcRolls";
 import { QUEST_STAKES } from "../rules/soloQuests";
 import { RENDEZ_VOUS_HEURES_MAX, RENDEZ_VOUS_JOURS_MAX, zRendezVousPropose } from "../worldgen/agenda";
+import { zTemoignagePropose } from "../worldgen/testimony";
 
 /** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
 export interface SoloNarrationQuestIds {
@@ -15,6 +16,8 @@ export interface SoloNarrationQuestIds {
   intrigueIds?: string[];
   /** V3.2-32 — les lieux où un présent peut se donner rendez-vous (le lieu courant et les lieux accessibles) : ce qui borne `schedule`. */
   schedulePlaceIds?: string[];
+  /** V3.2-38 — les absents de la ville dont un présent peut parler (repère du tour) : ce qui borne `testimony`. */
+  absentIds?: string[];
 }
 
 /**
@@ -118,6 +121,12 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
        * et un refus est consigné sans jeter la narration.
        */
       schedule: zRendezVousPropose.optional().catch(undefined),
+      /**
+       * V3.2-38 — un présent parle d'un absent de la ville. Une forme fausse est
+       * ignorée ; l'informateur et l'absent, c'est le moteur qui les juge
+       * (`validerTemoignage`), et ce qui est dit reste un témoignage attribué.
+       */
+      testimony: zTemoignagePropose.optional().catch(undefined),
     })
     .strict()
     .superRefine((value, ctx) => {
@@ -407,6 +416,21 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
                 reason: { type: "string", description: "Pourquoi, en quelques mots" },
               },
               required: ["who", "place_id", "day_offset", "hour", "hours", "reason"],
+            },
+          }
+        : {}),
+      ...(npcIds.length > 0 && (quests.absentIds ?? []).length > 0
+        ? {
+            testimony: {
+              type: "object",
+              description:
+                "Optionnel : un PNJ present parle d'une personne de la ville qui n'est pas la (liste des absents). Ce qu'il en dit est note sur sa page comme son temoignage, jamais comme un fait : il peut se tromper ou mentir.",
+              properties: {
+                informant_id: { type: "string", enum: npcIds, description: "Identifiant EXACT du PNJ qui parle" },
+                about_id: { type: "string", enum: quests.absentIds, description: "Identifiant EXACT de l'absent, dans la liste des absents" },
+                claim: { type: "string", description: "Ce qu'il en dit, en une phrase (ou le trouver, ce qu'il fait)" },
+              },
+              required: ["informant_id", "about_id", "claim"],
             },
           }
         : {}),

@@ -1,8 +1,10 @@
 import "server-only";
+import { absentsDeLaVille, type Absent } from "@/src/core/worldgen/testimony";
+import { notablesOfCity } from "@/src/core/intrigues/notables";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { nouvellesNonDites, phraseDeNouvelle } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
-import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { listNotablePagesForCity, listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
 import { filterBlocks, type VisibilityLevel } from "@/src/core/visibility";
 import { pronounGuidance, zPronouns } from "@/src/core/rules/pronouns";
@@ -647,6 +649,8 @@ export interface SoloTurnContext {
   addressedIsQuestion: boolean;
   /** Les présents tels que le modèle les a vus (nom déjà résolu par `known_as`, bande d'attitude) : la réplique retenue garde le nom et l'attitude de son PNJ pour le fil. */
   npcs: TurnContextNpc[];
+  /** V3.2-38 — les absents de la ville dont un présent peut parler ce tour : ce qui borne `testimony`. */
+  absents: Absent[];
   /** V3.2-45 — les vrais noms secrets des présents : une narration qui en écrit un le révèle (`revelerNomsDits`). */
   trueNames: { entityId: string; trueName: string }[];
 }
@@ -690,6 +694,18 @@ async function resolveMoney(
       : [],
     tab: tabAt(params.scene, locationId).map((line) => `« ${line.label} », ${formatCpFr(line.priceCp)}, ${line.creditor ? `due à ${line.creditor}` : "due au lieu"}`),
   };
+}
+
+/**
+ * V3.2-38 — Les notables de la ville du lieu qui ne sont pas là, sous leur
+ * page quand ils en ont une. Coût : une lecture (les pages de notables de la
+ * ville), seulement quand le joueur pose une question à un présent.
+ */
+async function resolveAbsents(supabase: TypedClient, params: { worldId: string; scene: SceneState; presentIds: string[] }): Promise<Absent[]> {
+  const life = params.scene.life;
+  if (!life?.cityId || life.locationId !== params.scene.locationId) return [];
+  const pages = await listNotablePagesForCity(supabase, params.worldId, life.cityId);
+  return absentsDeLaVille({ notables: notablesOfCity(life.settlement, life.cityId).people, pages, presents: new Set(params.presentIds) });
 }
 
 export async function buildSoloTurnContext(
@@ -757,6 +773,7 @@ export async function buildSoloTurnContext(
   const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));
   const aConfier = offerableQuests(allQuests, realNpcs);
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs }) : [];
+  const absents = scene && addressedIsQuestion && npcs.length > 0 ? await resolveAbsents(supabase, { worldId: params.worldId, scene, presentIds: npcs.map((n) => n.id) }) : [];
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
   const survie = scene?.survival?.[params.playerEntityId];
@@ -788,10 +805,11 @@ export async function buildSoloTurnContext(
     currentRoom,
     elsewhere,
     secrets,
+    absents: absents.map((a) => ({ id: a.id, label: a.label })),
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates) };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates), absents };
 }
 
 /**
