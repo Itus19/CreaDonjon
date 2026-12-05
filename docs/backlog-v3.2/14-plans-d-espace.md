@@ -2,7 +2,7 @@
 
 Question de l'auteur (29 novembre) : une grille viendra à terme (« je fouille la zone » autour de moi n'est pas « je fouille la rue »), mais comment l'articuler avec la génération du monde, où chaque partie a sa carte et où les détails n'existent qu'une fois découverts ?
 
-Choix de l'auteur (fil « Concevoir la grille avec la génération du monde ») : **un plan en mètres pour chaque espace, tiré à la demande à graine fixe** (option B), puis, en seconde étape, **le plan de ville tiré à la première visite** depuis les traits d'Azgaar. Décision : ADR 0130.
+Choix de l'auteur (fil « Concevoir la grille avec la génération du monde ») : **un plan en mètres pour chaque espace, tiré à la demande à graine fixe** (option B), puis, en seconde étape, **le plan de ville tiré à la première visite** depuis les traits d'Azgaar. Décision : ADR 0132.
 
 ## Ce qui existe (vérifié le 29 novembre)
 
@@ -111,7 +111,7 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 
 - Lire TownGeneratorOS (Watabou, GPL-3.0, Haxe) : taille, ce qu'il produit (remparts, quartiers, rues, bâtiments), ce qu'il demande en entrée, et ce qu'il faudrait porter en TypeScript pur pour `src/core`.
 - Comparer avec un générateur écrit à la main, et avec toute autre bibliothèque ouverte trouvée.
-- Amender l'ADR 0130 ; prévoir la notice dans `NOTICE.md` si du code est repris.
+- Amender l'ADR 0132 ; prévoir la notice dans `NOTICE.md` si du code est repris.
 
 **Critères d'acceptation**
 - [ ] L'auteur choisit entre portage et écriture à la main, avec une estimation en tickets.

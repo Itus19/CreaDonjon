@@ -1,4 +1,4 @@
-# ADR 0130 — Un plan en mètres pour chaque espace, tiré à la demande
+# ADR 0132 — Un plan en mètres pour chaque espace, tiré à la demande
 
 **Statut** : proposée (29 novembre 2026, choix de l'auteur dans le fil « Concevoir la grille avec la génération du monde » : option B). Mise en œuvre : V3.2-122 à 128, puis V3.2-129 à 132 pour le plan de ville.
 
