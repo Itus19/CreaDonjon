@@ -14,12 +14,13 @@ import type { GameTime, SceneState } from "./scene";
  * journal qui se ferme. La marque `releve` fait passer la suite par
  * l'ouverture.
  */
-export function sceneDeReleve(scene: SceneState): SceneState {
-  const { tabs: _ardoise, combatMinds: _esprits, ...reste } = scene;
-  void _ardoise;
+export function sceneDeReleve(scene: SceneState, heritage?: NonNullable<SceneState["heritage"]>): SceneState {
+  const { tabs: ardoise, combatMinds: _esprits, ...reste } = scene;
   void _esprits;
   return {
     ...reste,
+    // 2c : l'héritier reprend les dettes du défunt, ardoise comprise.
+    ...(heritage ? { heritage, ...(ardoise ? { tabs: ardoise } : {}) } : {}),
     present: [],
     sketches: [],
     activeCombatId: null,

@@ -31,6 +31,12 @@ describe("sceneDeReleve (ADR 0130)", () => {
     expect(releve.releve).toBe(true);
   });
 
+  it("2c : un héritage garde l'ardoise et dit qui hérite de qui", () => {
+    const releve = sceneDeReleve(sceneDeMort(), { defuntId: "pj-1", lien: "enfant" });
+    expect(releve.tabs).toHaveLength(1);
+    expect(releve.heritage).toEqual({ defuntId: "pj-1", lien: "enfant" });
+  });
+
   it("reste une scène valide", () => {
     expect(zSceneState.safeParse(sceneDeReleve(sceneDeMort())).success).toBe(true);
   });

@@ -12,6 +12,8 @@ import { deleteFacetDiscoveriesForUser } from "@/src/server/repos/entityFacetDis
 import { endSession, getOpenSessionForCampaign, insertSessionEvent, listSessionEvents, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { listerCompagnons } from "@/src/server/services/soloCompagnons";
+import { listerHeritiers } from "@/src/server/services/soloHeritage";
+import type { LienDHeritage } from "@/src/core/rules/heritage";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { getWorldById } from "@/src/server/repos/worlds";
 import { appendNoteSegment } from "@/src/server/services/aiProposals";
@@ -22,16 +24,24 @@ import { personnageDuJoueur } from "@/src/server/services/soloFin";
 
 type TypedClient = SupabaseClient<Database>;
 
-export type ReleveRefus = "introuvable" | "interdit" | "vivant" | "pas_compagnon";
+export type ReleveRefus = "introuvable" | "interdit" | "vivant" | "pas_compagnon" | "pas_heritier";
 
-/** Qui reprend : quelqu'un de neuf, ou un compagnon présent à la mort (ADR 0130, 2b). */
-export type ModeDeReleve = { mode: "nouveau" } | { mode: "compagnon"; entityId: string };
+/**
+ * Qui reprend : quelqu'un de neuf, un compagnon présent à la mort (ADR 0130,
+ * 2b), ou un héritier (2c) : un parent du wiki (`entityId`) ou une personne
+ * à créer, reliée au défunt (`lien`).
+ */
+export type ModeDeReleve =
+  | { mode: "nouveau" }
+  | { mode: "compagnon"; entityId: string }
+  | { mode: "heritier"; entityId: string }
+  | { mode: "heritier"; lien: LienDHeritage };
 
 /**
  * ADR 0130 — La relève : le personnage est mort (trois échecs aux jets
  * contre la mort), quelqu'un d'autre reprend dans le même monde : un
  * nouveau personnage sans lien avec le défunt, ou un compagnon présent à sa
- * mort (2b, voir plus bas) ; l'héritier s'ajoutera ici.
+ * mort (2b), ou un héritier (2c).
  *
  * Dans l'ordre, pour qu'un échec en route laisse une partie qui se reprend :
  * 1. le combat en cours se clôt ;
@@ -48,6 +58,9 @@ export type ModeDeReleve = { mode: "nouveau" } | { mode: "compagnon"; entityId: 
  * Un compagnon (2b) saute 3 et 5 : la scène continue sans ouverture, il
  * sait ce que le défunt savait ; le fil neuf s'ouvre sur « X reprend la
  * route », puis la création écrit sa fiche complète sur sa propre page.
+ * Un héritier (2c) suit le chemin du nouveau personnage, mais la scène garde
+ * l'ardoise et note qui hérite de qui : l'ouverture lui remet les biens, les
+ * dettes et la moitié des sentiments des PNJ (`recevoirHeritage`).
  * Rien n'est effacé du défunt lui-même : sa fiche, son état (mort), ses
  * jets et son journal restent.
  *
@@ -67,6 +80,11 @@ export async function passerLaMain(
   const compagnon = params.qui.mode === "compagnon" ? params.qui.entityId : null;
   if (compagnon && !(await listerCompagnons(supabase, { campaignId: params.campaignId, pjId: qui.entityId, scene: avant })).some((c) => c.id === compagnon)) {
     return { refus: "pas_compagnon" };
+  }
+  // 2c : un héritier du wiki est revérifié côté serveur, jamais pris du client.
+  const heritierId = params.qui.mode === "heritier" && "entityId" in params.qui ? params.qui.entityId : null;
+  if (heritierId && !(await listerHeritiers(supabase, { campaignId: params.campaignId, defuntId: qui.entityId })).some((h) => h.id === heritierId)) {
+    return { refus: "pas_heritier" };
   }
   if (avant?.activeCombatId) await endCombat(supabase, { combatId: avant.activeCombatId, actorUserId: params.userId });
 
@@ -91,11 +109,14 @@ export async function passerLaMain(
     await releaseClaimedCharacter(supabase, { ...base, entityId: qui.entityId });
     return { ok: true, suite: `/m/${monde.slug}/joueur/nouveau-personnage?pj=${compagnon}` };
   }
-  if (scene) await putSceneState(supabase, { ...base, state: sceneDeReleve(scene), updatedBy: params.userId });
+  const heritage = params.qui.mode === "heritier" ? { defuntId: qui.entityId, lien: "lien" in params.qui ? params.qui.lien : null } : undefined;
+  if (scene) await putSceneState(supabase, { ...base, state: sceneDeReleve(scene, heritage), updatedBy: params.userId });
   if (session) await endSession(supabase, session.id);
   await Promise.all([deleteDiscoveriesForUser(supabase, base), deleteFacetDiscoveriesForUser(supabase, base)]);
+  // 2c : un parent du wiki devient un PJ ouvert, que la création reprend (`?pj=`), comme un compagnon.
+  if (heritierId) await upsertCampaignCharacter(supabase, { campaignId: params.campaignId, entityId: heritierId, userId: null, isPc: true });
   await releaseClaimedCharacter(supabase, { ...base, entityId: qui.entityId });
-  return { ok: true, suite: `/m/${monde.slug}/joueur/nouveau-personnage` };
+  return { ok: true, suite: `/m/${monde.slug}/joueur/nouveau-personnage${heritierId ? `?pj=${heritierId}` : ""}` };
 }
 
 /** 2b — le premier fait du fil neuf : sans ouverture, il dit qui reprend. Écrit par le moteur, qu'« Annuler ce tour » ne défait pas. */

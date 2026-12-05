@@ -14,7 +14,7 @@ vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: as
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => etat.scene,
   putSceneState: async (_s: unknown, p: { state: SceneState }) => {
-    faits.push(`scene:${p.state.releve ? "releve" : "?"}:${p.state.present.length}`);
+    faits.push(`scene:${p.state.releve ? "releve" : "?"}:${p.state.present.length}${p.state.heritage ? `:herite:${p.state.heritage.defuntId}:${p.state.heritage.lien}` : ""}`);
   },
 }));
 vi.mock("@/src/server/services/combats", () => ({
@@ -24,6 +24,7 @@ vi.mock("@/src/server/services/combats", () => ({
   },
 }));
 vi.mock("@/src/server/services/soloCompagnons", () => ({ listerCompagnons: async () => [{ id: "ami", nom: "Mira" }] }));
+vi.mock("@/src/server/services/soloHeritage", () => ({ listerHeritiers: async () => [{ id: "fille", nom: "Isaure", lien: "enfant" }] }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "sess-2" }));
 vi.mock("@/src/server/repos/sessions", () => ({
   getOpenSessionForCampaign: async () => ({ id: "sess" }),
@@ -100,6 +101,24 @@ describe("passerLaMain (ADR 0130)", () => {
 
   it("2b : quelqu'un qui n'est pas un compagnon possible est refusé, sans rien écrire", async () => {
     expect(await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "compagnon", entityId: "pnj" } })).toEqual({ refus: "pas_compagnon" });
+    expect(faits).toEqual([]);
+  });
+
+  it("2c : un parent du wiki hérite ; la scène garde la marque d'héritage, le parent devient un PJ ouvert", async () => {
+    const r = await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "heritier", entityId: "fille" } });
+    expect(r).toEqual({ ok: true, suite: "/m/anteau/joueur/nouveau-personnage?pj=fille" });
+    expect(faits).toEqual(["combat:cb", "page:b1:A trouvé la mort le jour 4, à La Halte.", "scene:releve:0:herite:pj:null", "fin-session:sess", "oubli", "ouvert:fille:null", "lache:pj"]);
+  });
+
+  it("2c : un héritier à créer ne donne que son lien, et passe par la création", async () => {
+    const r = await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "heritier", lien: "fratrie" } });
+    expect(r).toEqual({ ok: true, suite: "/m/anteau/joueur/nouveau-personnage" });
+    expect(faits).toContain("scene:releve:0:herite:pj:fratrie");
+    expect(faits.some((f) => f.startsWith("ouvert:"))).toBe(false);
+  });
+
+  it("2c : une personne qui n'est pas parente du défunt est refusée, sans rien écrire", async () => {
+    expect(await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "heritier", entityId: "pnj" } })).toEqual({ refus: "pas_heritier" });
     expect(faits).toEqual([]);
   });
 });
