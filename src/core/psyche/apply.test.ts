@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyDelta, clamp, replayDeltas } from "./apply";
+import { applyDelta, clamp, deltaToward, replayDeltas } from "./apply";
 
 describe("clamp", () => {
   it("borne aux extremes", () => {
@@ -70,5 +70,14 @@ describe("replayDeltas", () => {
 
   it("une liste vide reste au centre neutre", () => {
     expect(replayDeltas([])).toBe(0);
+  });
+});
+
+describe("deltaToward (V3.2-36)", () => {
+  it("atteint la cible depuis zéro, depuis le même côté et depuis l'autre côté", () => {
+    for (const [c, t] of [[0, 40], [30, 60], [50, -20], [-40, 30], [60, 20], [-20, -70]] as const) {
+      expect(Math.abs(applyDelta(c, deltaToward(c, t)) - t), `${c} → ${t}`).toBeLessThanOrEqual(1);
+    }
+    expect(deltaToward(25, 25)).toBe(0);
   });
 });

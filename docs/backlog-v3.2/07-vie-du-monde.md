@@ -215,7 +215,7 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 
 **Écarts.** Les normes ne viennent pas encore de la faction au pouvoir (aucun lien ville → faction) : le MJ les règle. Changer les normes ne recalcule pas les habitants avant le prochain enregistrement de leur fiche. Pas encore codés : le goût qui baisse en se conformant, les créneaux clandestins et lieux cachés, les secrets servant de levier, les créneaux de routine ajoutés par une passion, l'attitude qui bouge quand une passion est partagée. L'orientation va dans `intimacy` avec V3.2-65. Planche du catalogue mise à jour dans le dépôt, pas encore republiée sur le canevas.
 
-### ☐ V3.2-36 — Le questionnaire de psyché à la Ultima IV · `M` · sans modèle IA
+### ☐ V3.2-36 — Le questionnaire de psyché à la Ultima IV · `M` · sans modèle IA — **codé le 5 décembre, banque en relecture par l'auteur**
 
 **Modèle conseillé : Opus** pour la banque de dilemmes, **Sonnet** pour l'écran.
 
@@ -225,8 +225,12 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 - Le résultat se corrige à la main ; l'IA n'y répond jamais à la place de quelqu'un.
 
 **Critères d'acceptation**
-- [ ] Un passage complet remplit les pôles, les convictions, trois aspirations et quelques intérêts.
+- [x] Un passage complet remplit les pôles, les convictions, trois aspirations et quelques intérêts. (`questionnaire.test.ts`)
 - [ ] La banque de dilemmes est relue par l'auteur avant fusion.
-- [ ] Planche du catalogue pour l'écran du questionnaire.
+- [x] Planche du catalogue pour l'écran du questionnaire (Solo, « Questionnaire de psyché »).
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.
+
+**Réalisé.** La banque de trente dilemmes et le calcul vivent dans `src/core/psyche/questionnaire.ts` : chaque réponse déplace deux pôles (tempérament ou convictions) d'un cran de 20, amorti comme un souvenir ; dix dilemmes tirés par le serveur à chaque passage, en couvrant le plus de pôles possible ; deux pôles prioritaires choisis d'après le résultat. Puis trois aspirations (propositions ou texte libre, une par horizon), trois passions et deux dégoûts au plus parmi les centres d'intérêt (la sexualité seulement avec les scènes intimes permises et un âge connu d'au moins 18 ans), l'intimité facultative (V3.2-40, V3.2-65), et un aperçu avant d'écraser. Écran `QuestionnairePsyche`, page `/m/[monde]/questionnaire/[fiche]` ; en solo, la création du personnage y mène avant l'ouverture (`?suite=ouverture`), et le bouton « Passer le questionnaire » du bloc Personnalité y mène pour une fiche existante. L'application (`applyQuestionnaire`) passe les pôles par le journal (un souvenir « Questionnaire de psyché », delta calculé pour atteindre la valeur malgré l'amortissement, `deltaToward`) et le reste par l'écriture du bloc ; un bloc absent est créé. L'IA n'y intervient jamais.
+
+**Écarts.** L'archétype de routine n'est pas proposé à la fin pour un PNJ (V3.2-37 le déduit déjà du métier, et il se change sous le radar). La correction à la main se fait ensuite sur la fiche, pas dans l'aperçu.

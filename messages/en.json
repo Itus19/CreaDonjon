@@ -2895,6 +2895,29 @@
           "nuance": "Nuance: {champ}",
           "nuancePlaceholder": "free nuance"
         }
+      },
+      "questionnaire": {
+        "titre": "Psyche questionnaire: {nom}",
+        "intro": "Ten dilemmas, no right answer: each choice shapes a trait. Everything can be corrected by hand on the sheet afterwards.",
+        "progression": "Dilemma {n} of {total}",
+        "precedent": "← Previous dilemma",
+        "suivant": "Next",
+        "aspirationLibre": "Or in your own words",
+        "passions": "What makes you lose track of time? (up to {max})",
+        "degouts": "What can't you stand? (up to {max})",
+        "intimiteIntro": "Optional part: intimacy. You can skip it.",
+        "sauterIntimite": "Skip this part",
+        "apercuIntro": "Here is what the questionnaire will write on the sheet.",
+        "temperament": "Temperament",
+        "convictions": "Convictions",
+        "aspirations": "Aspirations",
+        "rienDeMarque": "nothing marked",
+        "ecrase": "Applying replaces the sheet's current poles, aspirations and interests.",
+        "appliquer": "Apply to the sheet",
+        "recommencer": "Start over",
+        "attente": "Saving…",
+        "passer": "Skip the questionnaire",
+        "bouton": "Take the questionnaire"
       }
     },
     "chronologie": {

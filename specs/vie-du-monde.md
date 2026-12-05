@@ -242,6 +242,8 @@ Il passe par les règles (décision 12) : un vol à la tire oppose l'Escamotage 
 
 Le questionnaire est le même pour le MJ humain et pour le solo. L'IA n'y répond jamais à la place de quelqu'un.
 
+**Ce qui est codé (V3.2-36).** La banque et le calcul : `src/core/psyche/questionnaire.ts` (un cran vaut 20, amorti comme un souvenir) ; l'écran : `QuestionnairePsyche`, page `/m/[monde]/questionnaire/[fiche]`. Les pôles passent par le journal de psyché, un souvenir « Questionnaire de psyché » par bloc.
+
 ### 10.1 L'intimité
 
 Ce qui existe : l'axe `attirance ↔ répulsion` des relations (`specs/psyche-pnj.md` §3, romances actives par défaut, attirance perçue, ADR 0111) et le réglage « Récit » de la campagne (scènes intimes coupées par défaut, entre adultes seulement, V3.2-5). Ce qui manque : rien, dans la fiche, ne dit **qui attire** un personnage ni **son rapport à l'intimité**. L'attirance d'un PNJ pour le personnage joué tombe donc au hasard des événements.
