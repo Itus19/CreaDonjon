@@ -77,14 +77,14 @@ export async function advanceSceneAfterNarration(
  */
 export async function moveSceneAfterNarration(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; callerId: string; playerEntityId: string; locationId: string; followers: string[] }
+  params: { campaignId: string; worldId: string; callerId: string; playerEntityId: string; locationId: string; followers: string[]; sessionId?: string }
 ): Promise<boolean> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene || scene.activeCombatId || scene.locationId === params.locationId) return false;
   const suivent = new Set([params.playerEntityId, ...params.followers]);
   // V3.2-28 : seuls ceux de la même pièce peuvent suivre.
   const present = presentsIci(scene).map((p) => p.entityId).filter((id) => suivent.has(id));
-  await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId });
+  await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId });
   return true;
 }
 

@@ -203,7 +203,15 @@ export function sceneDateLabel(sceneDay: number, calendar: CalendarConfigInput):
  */
 export async function setScene(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; locationId: string; present: string[]; callerId: string }
+  params: {
+    campaignId: string;
+    worldId: string;
+    locationId: string;
+    present: string[];
+    callerId: string;
+    /** V3.2-145 : un déplacement pendant un tour ; ce que les intrigues écrivent à l'arrivée est relevé pour « Annuler ce tour ». */
+    sessionId?: string;
+  }
 ): Promise<SceneState> {
   const existing = await getSceneState(supabase, params.campaignId);
   const locationChanged = !existing || existing.locationId !== params.locationId;
@@ -241,7 +249,7 @@ export async function setScene(
   // V3.2-109 — en arrivant dans une ville, ses intrigues rattrapent les semaines passées loin d'elle.
   if (locationChanged) {
     try {
-      scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, playerEntityId: null, scene, arrival: true });
+      scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, playerEntityId: null, scene, arrival: true, sessionId: params.sessionId });
     } catch (e) {
       console.error("Rattrapage des intrigues à l'arrivée interrompu", e);
     }

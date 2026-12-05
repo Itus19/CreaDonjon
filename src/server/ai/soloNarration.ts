@@ -678,6 +678,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   if (chosen.moveTo) {
     try {
       const moved = await moveSceneAfterNarration(supabase, {
+        sessionId: params.sessionId,
         campaignId: params.campaignId,
         worldId: params.worldId,
         callerId: params.userId,

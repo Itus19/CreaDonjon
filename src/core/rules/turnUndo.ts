@@ -53,7 +53,9 @@ export type IntrigueSideEffect =
   | { kind: "block_created"; entity_id: string; block_type: string }
   | { kind: "timeline_entry_added"; entry_id: string }
   | { kind: "relation_added"; source: string; type: string; target: string }
-  | { kind: "attitude_before"; campaign_id: string; source: string; target: string; axes: unknown };
+  | { kind: "attitude_before"; campaign_id: string; source: string; target: string; axes: unknown }
+  /** V3.2-145 : une fiche née pendant le tour (une intrigue, une page de notable). */
+  | { kind: "entity_created"; entity_id: string };
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -161,6 +163,7 @@ function lireEffet(r: unknown): IntrigueSideEffect | null {
   if (!estObjet(r)) return null;
   if (r.kind === "block_before" && chaine(r.block_id)) return { kind: "block_before", block_id: r.block_id, data: r.data ?? null };
   if (r.kind === "block_created" && chaine(r.entity_id) && chaine(r.block_type)) return { kind: "block_created", entity_id: r.entity_id, block_type: r.block_type };
+  if (r.kind === "entity_created" && chaine(r.entity_id)) return { kind: "entity_created", entity_id: r.entity_id };
   if (r.kind === "timeline_entry_added" && chaine(r.entry_id)) return { kind: "timeline_entry_added", entry_id: r.entry_id };
   if (r.kind === "relation_added" && chaine(r.source) && chaine(r.type) && chaine(r.target)) return { kind: "relation_added", source: r.source, type: r.type, target: r.target };
   if (r.kind === "attitude_before" && chaine(r.campaign_id) && chaine(r.source) && chaine(r.target)) return { kind: "attitude_before", campaign_id: r.campaign_id, source: r.source, target: r.target, axes: r.axes ?? null };
