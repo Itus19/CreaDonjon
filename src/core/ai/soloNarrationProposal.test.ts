@@ -215,7 +215,7 @@ describe("V3.2-38 — testimony, un présent parle d'un absent", () => {
   it("n'apparaît dans l'outil qu'avec des présents et des absents, l'absent dans une liste fermée", () => {
     const sans = soloNarrationToolSchema(["mabelle"], [], [], {}).properties as Record<string, unknown>;
     expect(sans.testimony).toBeUndefined();
-    const avec = soloNarrationToolSchema(["mabelle"], [], [], { absentIds: ["notable:v:0"] }).properties as Record<string, { properties: { about_id: { enum: string[] } } }>;
+    const avec = soloNarrationToolSchema(["mabelle"], [], [], { absentIds: ["notable:v:0"] }).properties as unknown as Record<string, { properties: { about_id: { enum: string[] } } }>;
     expect(avec.testimony!.properties.about_id.enum).toEqual(["notable:v:0"]);
   });
 
