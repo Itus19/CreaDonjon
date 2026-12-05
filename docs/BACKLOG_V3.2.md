@@ -38,6 +38,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 10. **Les quêtes et les sorts** (`12-quetes-et-sorts.md`) : V3.2-96 et 97 (les sorts), puis 94 et 95 (les quêtes), puis 98 (les chiffres de fin).
 11. **Les intrigues et la destinée** (`13-intrigues.md`) : V3.2-107 (spec et ADR), puis 108 et 110 (noyau, banque de gabarits), 109 (l'avancement, après V3.2-33), 111 et 112 (habillage, contact avec les quêtes), 113 (les réglages), 114 (le fil rouge), 115 plus tard, 121 (les indices à portée des sens).
 12. **Les plans d'espace** (`14-plans-d-espace.md`, ADR 0132) : V3.2-122 et 123 (noyau, gabarits), 124 (ce qui change), 125 (positions dans la scène), 126 (fouille et indices), 127 (combat), 128 (récit) ; puis le plan de ville à la demande, 129 (étude du portage) à 132.
+13. **Le rendu des cartes** (`15-rendu-des-cartes.md`, ADR 0133) : après V3.2-122, 139 (lumière et vision sur le plan) puis 140 (le dessin du plan) ; pour la carte du monde, 141 (la géométrie gardée), 142 (la carte dessinée), 143 (ses calques).
 
 ---
 
@@ -83,6 +84,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106) |
 | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98, 116 à 119) |
 | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121) |
+| [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) | Le rendu hybride : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère (V3.2-139 à 143) |
 
 | Ticket | État | Modèle IA | Titre | Fichier |
 |---|---|---|---|---|
@@ -222,6 +224,11 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-135 | ☑ | sans | Les questions d'intimité | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-136 | ☑ | sans | Une réponse de compromis à chaque dilemme | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-137 | ☐ | avec | Le récit tient compte de l'intimité du personnage | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
+| V3.2-139 | ☐ | sans | Noyau : la lumière et la vision sur la trame d'un plan | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-140 | ☐ | sans | Dessiner un plan d'espace, avec repli sur un caractère | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-141 | ☐ | sans | Garder la géométrie de la carte à l'import | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-142 | ☐ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-143 | ☐ | sans | Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 
 ---
 
