@@ -51,7 +51,7 @@ export async function createAndClaimCharacterAction(
     return { error: "Décris ton personnage : une phrase suffit." };
   }
 
-  await createCharacterFromWizard(supabase, {
+  const cree = await createCharacterFromWizard(supabase, {
     worldId: parsed.data.worldId,
     createdBy: user.id,
     name: parsed.data.name,
@@ -65,8 +65,9 @@ export async function createAndClaimCharacterAction(
   });
 
   revalidatePath(`/m/${worldSlug}`, "layout");
-  // V3.2-88 : en solo, le personnage créé est le personnage joué ; V3.2-93 : il entre dans la partie par la scène d'ouverture.
-  redirect(solo ? `/m/${worldSlug}/joueur/ouverture` : `/m/${worldSlug}/joueur`);
+  // V3.2-88 : en solo, le personnage créé est le personnage joué ; V3.2-93 : il entre dans la partie par la scène d'ouverture,
+  // V3.2-36 : après le questionnaire de psyché, proposé et passable.
+  redirect(solo ? `/m/${worldSlug}/questionnaire/${cree.id}?suite=ouverture` : `/m/${worldSlug}/joueur`);
 }
 
 /**

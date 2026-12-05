@@ -2896,6 +2896,29 @@
           "nuance": "Nuance : {champ}",
           "nuancePlaceholder": "nuance libre"
         }
+      },
+      "questionnaire": {
+        "titre": "Questionnaire de psyché : {nom}",
+        "intro": "Dix dilemmes, sans bonne réponse : chaque choix dessine un trait. Tout se corrige ensuite à la main sur la fiche.",
+        "progression": "Dilemme {n} sur {total}",
+        "precedent": "← Dilemme précédent",
+        "suivant": "Suivant",
+        "aspirationLibre": "Ou en tes propres mots",
+        "passions": "Qu'est-ce qui te fait perdre la notion du temps ? ({max} au plus)",
+        "degouts": "Qu'est-ce que tu ne supportes pas ? ({max} au plus)",
+        "intimiteIntro": "Partie facultative : l'intimité. Tu peux la sauter.",
+        "sauterIntimite": "Sauter cette partie",
+        "apercuIntro": "Voici ce que le questionnaire écrira sur la fiche.",
+        "temperament": "Tempérament",
+        "convictions": "Convictions",
+        "aspirations": "Aspirations",
+        "rienDeMarque": "rien de marqué",
+        "ecrase": "Appliquer remplace les pôles, les aspirations et les centres d'intérêt actuels de la fiche.",
+        "appliquer": "Appliquer à la fiche",
+        "recommencer": "Recommencer",
+        "attente": "Enregistrement…",
+        "passer": "Sauter le questionnaire",
+        "bouton": "Passer le questionnaire"
       }
     },
     "chronologie": {

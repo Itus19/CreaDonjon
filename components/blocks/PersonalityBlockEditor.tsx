@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import PersonalityRadar from "@/components/entities/psyche/PersonalityRadar";
 import PoleBars from "@/components/entities/psyche/PoleBars";
 import SouvenirsPsyche, {
@@ -280,6 +281,11 @@ export default function PersonalityBlockEditor({
           onChange({ ...data, speech: { ...data.speech, tics } })
         }
       />
+
+      {/* V3.2-36 : repasser le questionnaire de psyché ; il montre un aperçu avant d'écraser. */}
+      <Link href={`/m/${worldSlug}/questionnaire/${entityId}`} className="self-start text-xs text-accent transition-colors hover:text-accent-hover hover:underline">
+        {t("questionnaire.bouton")}
+      </Link>
 
       <SouvenirsPsyche
         genre="personality"

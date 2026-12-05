@@ -39,6 +39,24 @@ code{font-family:'Geist Mono',ui-monospace,monospace;font-size:0.92em}
 <h2 class="font-display text-3xl font-extrabold text-ink" style="letter-spacing:-0.02em">Mode solo</h2>
 <p class="text-sm text-ink-muted">La colonne de fiche compacte et le fil de la partie.</p>
 </div>
+<section id="questionnaire-psyche" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">Questionnaire de psyché</h2>
+<span class="text-xs text-ink-muted">psyche/QuestionnairePsyche.tsx · app/m/[worldSlug]/questionnaire/[entityId]</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">V3.2-36 — après la création du personnage, avant la scène d'ouverture (et par « Passer le questionnaire » sur le bloc Personnalité). Un dilemme à la fois, deux réponses en cartes ; puis les aspirations et les centres d'intérêt en pastilles, l'intimité facultative, et un aperçu avant d'écraser la fiche. « Sauter le questionnaire » reste en bas à chaque étape.</p>
+<div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-muted"><span>Mouvement : <span class="text-ink">couleurs, 150 ms</span></span></div>
+<div class="grid gap-3" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="flex flex-col gap-1.5">
+<span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Un dilemme</span>
+<div class="flex min-h-[64px] flex-col gap-4 rounded-lg border border-edge bg-panel p-6"><div class="flex flex-col gap-1"><h1 class="text-base font-semibold text-ink">Questionnaire de psyché : Arlen</h1><p class="text-sm text-ink-soft">Dix dilemmes, sans bonne réponse : chaque choix dessine un trait. Tout se corrige ensuite à la main sur la fiche.</p><p class="text-xs text-ink-muted">Dilemme 3 sur 10</p></div><div class="flex flex-col gap-3"><p class="text-sm text-ink">Un ami te demande de mentir pour lui devant le juge. Sans ton témoignage, il sera condamné pour un vol qu'il a bien commis.</p><button type="button" class="rounded-lg border border-edge px-3 py-2 text-left text-sm text-ink transition-colors hover:border-accent hover:bg-accent/10">Tu mens : on ne livre pas un ami.</button><button type="button" class="rounded-lg border border-edge px-3 py-2 text-left text-sm text-ink transition-colors hover:border-accent hover:bg-accent/10 st-hover">Tu dis la vérité : la loi vaut pour tout le monde.</button><button type="button" class="self-start text-xs text-accent hover:underline">← Dilemme précédent</button></div><a class="self-start text-xs text-ink-muted transition-colors hover:text-ink hover:underline">Sauter le questionnaire</a></div>
+</div><div class="flex flex-col gap-1.5">
+<span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Les centres d'intérêt</span>
+<div class="flex min-h-[64px] flex-col gap-4 rounded-lg border border-edge bg-panel p-6"><div class="flex flex-col gap-1"><h1 class="text-base font-semibold text-ink">Questionnaire de psyché : Arlen</h1><p class="text-sm text-ink-soft">Dix dilemmes, sans bonne réponse : chaque choix dessine un trait. Tout se corrige ensuite à la main sur la fiche.</p></div><div role="group" class="flex flex-col gap-1.5"><span class="text-sm font-medium text-ink">Qu'est-ce qui te fait perdre la notion du temps ? (3 au plus)</span><div class="flex flex-wrap gap-1"><button type="button" class="rounded-full border px-2.5 py-0.5 text-xs transition-colors border-accent bg-accent/10 text-accent">Musique</button><button type="button" class="rounded-full border px-2.5 py-0.5 text-xs transition-colors border-edge text-ink-muted hover:bg-panel-raised hover:text-ink">Danse</button><button type="button" class="rounded-full border px-2.5 py-0.5 text-xs transition-colors border-accent bg-accent/10 text-accent">Mer</button><button type="button" class="rounded-full border px-2.5 py-0.5 text-xs transition-colors border-edge text-ink-muted hover:bg-panel-raised hover:text-ink">Foi</button><button type="button" class="rounded-full border px-2.5 py-0.5 text-xs transition-colors border-edge text-ink-muted hover:bg-panel-raised hover:text-ink">Magie</button></div></div><div class="flex gap-2"><button type="button" class="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50">Suivant</button></div><a class="self-start text-xs text-ink-muted transition-colors hover:text-ink hover:underline">Sauter le questionnaire</a></div>
+</div><div class="flex flex-col gap-1.5">
+<span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Aperçu avant d'écraser</span>
+<div class="flex min-h-[64px] flex-col gap-3 rounded-lg border border-edge bg-panel p-6"><p class="text-sm text-ink-soft">Voici ce que le questionnaire écrira sur la fiche.</p><dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm"><dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Tempérament</dt><dd class="text-ink">Curiosité forte, Franchise légère</dd><dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Convictions</dt><dd class="text-ink">Justice forte</dd></dl><p class="text-xs text-ink-muted">Appliquer remplace les pôles, les aspirations et les centres d'intérêt actuels de la fiche.</p><div class="flex flex-wrap items-center gap-2"><button type="button" class="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50">Appliquer à la fiche</button><button type="button" class="rounded-full border border-edge px-4 py-2 text-sm text-ink transition-colors hover:bg-panel-raised">Recommencer</button></div></div>
+</div></div>
+</section>
 <section id="agenda-mj" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
 <div class="flex flex-wrap items-baseline justify-between gap-3">
 <h2 class="font-display text-2xl font-bold text-ink">Agenda du MJ (V3.2-32)</h2>
@@ -236,7 +254,7 @@ code{font-family:'Geist Mono',ui-monospace,monospace;font-size:0.92em}
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":4750}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":5450}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
