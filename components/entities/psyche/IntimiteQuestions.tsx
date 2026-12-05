@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { AttiranceChamps } from "@/components/entities/psyche/CentresInteret";
-import type { IntimacyQuestion } from "@/src/core/psyche/intimacyQuestionnaire";
+import { DESIRE_SCALE, type IntimacyQuestion } from "@/src/core/psyche/intimacyQuestionnaire";
 import { RELATIONAL_STYLES, type Orientation } from "@/src/core/psyche/orientation";
 import { INTIMACY_SITUATIONS, type PersonalityIntimacy } from "@/src/core/schemas/blocks/personality";
 
@@ -15,7 +15,8 @@ const QUESTION = "text-sm font-medium text-ink";
  * V3.2-135 — la partie Intimité du questionnaire : d'abord des questions
  * directes (situation, attirance, sentiments, façon de vivre le couple), puis
  * les petits dilemmes de pudeur, d'engagement et, quand la sexualité a lieu
- * d'être, de désir (`intimacyQuestionnaire.ts`), trois réponses chacun.
+ * d'être, de désir (`intimacyQuestionnaire.ts`), trois réponses chacun ; pour
+ * finir, le manque de tendresse et de sexualité sur une échelle de 1 à 10.
  * Composant contrôlé : l'état vit dans `QuestionnairePsyche`.
  */
 export default function IntimiteQuestions({
@@ -26,6 +27,9 @@ export default function IntimiteQuestions({
   questions,
   reponses,
   onRepondre,
+  echelle,
+  manque,
+  onManque,
 }: {
   situation: PersonalityIntimacy["situation"];
   onSituation: (s: PersonalityIntimacy["situation"]) => void;
@@ -34,6 +38,10 @@ export default function IntimiteQuestions({
   questions: IntimacyQuestion[];
   reponses: Record<string, 0 | 1 | 2>;
   onRepondre: (id: string, choix: 0 | 1 | 2) => void;
+  /** L'échelle du désir, posée seulement quand la sexualité a lieu d'être. */
+  echelle: boolean;
+  manque: number | null;
+  onManque: (n: number) => void;
 }) {
   const t = useTranslations("fiche.psyche.questionnaire.intime");
   const ti = useTranslations("fiche.psyche.intimite");
@@ -93,6 +101,23 @@ export default function IntimiteQuestions({
           </div>
         </div>
       ))}
+
+      {echelle && (
+        <div role="group" aria-label={DESIRE_SCALE.text} className="flex flex-col gap-1.5">
+          <span className={QUESTION}>{DESIRE_SCALE.text}</span>
+          <div className="flex flex-wrap gap-1">
+            {Array.from({ length: DESIRE_SCALE.max - DESIRE_SCALE.min + 1 }, (_, i) => DESIRE_SCALE.min + i).map((n) => (
+              <button key={n} type="button" aria-pressed={manque === n} onClick={() => onManque(n)} className={`w-8 ${PASTILLE} ${manque === n ? PASTILLE_ON : PASTILLE_OFF}`}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className="flex justify-between text-xs text-ink-muted" style={{ maxWidth: "22rem" }}>
+            <span>{t("echelleBas")}</span>
+            <span>{t("echelleHaut")}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { drawIntimacyQuestions, INTIMACY_QUESTIONS, INTIMACY_QUESTIONS_PER_AXIS, intimacyFromAnswers, withDesire } from "./intimacyQuestionnaire";
+import { DESIRE_QUESTIONS_PER_RUN, desireScaleDelta, drawIntimacyQuestions, INTIMACY_QUESTIONS, INTIMACY_QUESTIONS_PER_AXIS, INTIME_CRAN, intimacyFromAnswers, withDesire } from "./intimacyQuestionnaire";
 
 describe("la banque de questions d'intimité", () => {
-  it("trois questions par axe, aux identifiants uniques, chacune avec trois réponses du − au +", () => {
+  it("trois dilemmes pour la pudeur et l'engagement, deux pour le désir, chacun avec trois réponses du − au +", () => {
     expect(new Set(INTIMACY_QUESTIONS.map((q) => q.id)).size).toBe(INTIMACY_QUESTIONS.length);
-    for (const axis of ["modesty", "commitment", "desire"] as const) expect(INTIMACY_QUESTIONS.filter((q) => q.axis === axis)).toHaveLength(3);
+    for (const axis of ["modesty", "commitment"] as const) expect(INTIMACY_QUESTIONS.filter((q) => q.axis === axis)).toHaveLength(3);
+    expect(INTIMACY_QUESTIONS.filter((q) => q.axis === "desire")).toHaveLength(2);
     for (const q of INTIMACY_QUESTIONS) expect(q.choices.map((c) => c.sign)).toEqual([-1, 0, 1]);
   });
 });
 
 describe("tirage", () => {
-  it("deux questions par axe, toujours les mêmes pour une graine", () => {
+  it("deux dilemmes par axe, un pour le désir, toujours les mêmes pour une graine", () => {
     const a = drawIntimacyQuestions(5, { desire: true });
-    expect(a).toHaveLength(3 * INTIMACY_QUESTIONS_PER_AXIS);
+    expect(a).toHaveLength(2 * INTIMACY_QUESTIONS_PER_AXIS + DESIRE_QUESTIONS_PER_RUN);
     expect(drawIntimacyQuestions(5, { desire: true }).map((q) => q.id)).toEqual(a.map((q) => q.id));
   });
 
@@ -37,6 +38,17 @@ describe("résultat", () => {
 
   it("une réponse mesurée ne déplace rien, mais compte comme répondue", () => {
     expect(intimacyFromAnswers(questions, reponses("desire", 1)).desire).toBe(0);
+  });
+
+  it("l'échelle de 1 à 10 va d'un cran vers l'aversion à un cran vers le désir, et compte en dernier", () => {
+    expect(desireScaleDelta(1)).toBe(-INTIME_CRAN);
+    expect(desireScaleDelta(10)).toBe(INTIME_CRAN);
+    expect(Math.abs(desireScaleDelta(5))).toBeLessThan(5);
+    expect(desireScaleDelta(42)).toBe(INTIME_CRAN);
+    expect(intimacyFromAnswers(questions, {}, 10).desire).toBe(INTIME_CRAN);
+    expect(intimacyFromAnswers(questions, {}, null).desire).toBeNull();
+    const fort = intimacyFromAnswers(questions, reponses("desire", 2), 10).desire!;
+    expect(fort).toBeGreaterThan(INTIME_CRAN);
   });
 
   it("le désir devient l'intérêt « sexualité » ; zéro le retire ; sans réponse, rien ne change", () => {

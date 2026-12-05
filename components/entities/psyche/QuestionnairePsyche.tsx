@@ -75,13 +75,14 @@ export default function QuestionnairePsyche({
   const [situation, setSituation] = useState<PersonalityIntimacy["situation"]>(null);
   const [orientation, setOrientation] = useState<Orientation>(EMPTY_ORIENTATION);
   const [reponsesIntimes, setReponsesIntimes] = useState<Record<string, 0 | 1 | 2>>({});
+  const [manque, setManque] = useState<number | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
   const exclure: InterestKey[] = sexualite ? [] : ["sexuality"];
   const listeInterets = INTEREST_KEYS.filter((k) => !exclure.includes(k));
   const poles = useMemo(() => polesFromAnswers(dilemmas, reponses), [dilemmas, reponses]);
-  const penchants = intimacyFromAnswers(questionsIntimes, reponsesIntimes);
+  const penchants = intimacyFromAnswers(questionsIntimes, reponsesIntimes, sexualite ? manque : null);
   // V3.2-135 : le désir répondu remplace l'intérêt « sexualité » choisi plus tôt.
   const interets = withDesire(interestsFromAnswers(passions, degouts, exclure), intimiteFaite ? penchants.desire : null);
   const intimite: PersonalityIntimacy | null = intimiteFaite ? { orientation, situation, modesty: penchants.modesty ?? 0, commitment: penchants.commitment ?? 0 } : null;
@@ -215,6 +216,9 @@ export default function QuestionnairePsyche({
             questions={questionsIntimes}
             reponses={reponsesIntimes}
             onRepondre={(id, choix) => setReponsesIntimes((r) => ({ ...r, [id]: choix }))}
+            echelle={sexualite}
+            manque={manque}
+            onManque={setManque}
           />
           <div className="flex gap-2">
             <button

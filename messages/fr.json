@@ -2911,7 +2911,9 @@
           "situation": "Où en es-tu côté cœur ?",
           "attirance": "Qui t'attire physiquement ?",
           "sentiments": "Pour qui ton cœur peut-il battre ?",
-          "couple": "Comment vis-tu le couple ?"
+          "couple": "Comment vis-tu le couple ?",
+          "echelleBas": "1 : pas du tout",
+          "echelleHaut": "10 : terriblement"
         },
         "sauterIntimite": "Sauter cette partie",
         "apercuIntro": "Voici ce que le questionnaire écrira sur la fiche.",

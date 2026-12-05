@@ -45,6 +45,8 @@ export interface IntimacyQuestion {
 /** Un cran d'intimité : deux réponses dans le même sens donnent un penchant net (bande forte), jamais extrême. */
 export const INTIME_CRAN = 35;
 export const INTIMACY_QUESTIONS_PER_AXIS = 2;
+/** Le désir : un dilemme tiré, puis l'échelle (`DESIRE_SCALE`). */
+export const DESIRE_QUESTIONS_PER_RUN = 1;
 
 export const INTIMACY_QUESTIONS: readonly IntimacyQuestion[] = [
   {
@@ -127,19 +129,29 @@ export const INTIMACY_QUESTIONS: readonly IntimacyQuestion[] = [
       { text: "Jamais : c'est trop te demander.", sign: 1 },
     ],
   },
-  {
-    id: "mois-de-route",
-    axis: "desire",
-    text: "Après des mois de route en solitaire, que te manque-t-il le plus ?",
-    choices: [
-      { text: "Pas grand-chose : le désir n'a jamais beaucoup compté pour toi.", sign: -1 },
-      { text: "Une conversation et un bon repas.", sign: 0 },
-      { text: "Une peau contre la tienne.", sign: 1 },
-    ],
-  },
 ];
 
-/** Deux questions par axe, tirées à graine fixe ; le désir seulement si la sexualité a lieu d'être. */
+/**
+ * La dernière question du désir, sur une échelle de 1 à 10 (demande de
+ * l'auteur, 5 décembre) : toujours posée quand le désir l'est, après les
+ * dilemmes. 1 pousse d'un cran vers l'aversion, 10 d'un cran vers le désir,
+ * le milieu presque pas.
+ */
+export const DESIRE_SCALE = {
+  id: "manque-apres-la-route",
+  text: "Après des mois de route en solitaire, à quel point la tendresse et la sexualité t'ont-elles manqué ?",
+  min: 1,
+  max: 10,
+} as const;
+
+/** Le delta d'une réponse à l'échelle : de −`INTIME_CRAN` (1) à +`INTIME_CRAN` (10), linéaire. */
+export function desireScaleDelta(value: number): number {
+  const v = Math.min(DESIRE_SCALE.max, Math.max(DESIRE_SCALE.min, Math.round(value)));
+  const milieu = (DESIRE_SCALE.min + DESIRE_SCALE.max) / 2;
+  return Math.round(((v - milieu) / (DESIRE_SCALE.max - milieu)) * INTIME_CRAN);
+}
+
+/** Deux dilemmes par axe (un seul pour le désir, que l'échelle complète), tirés à graine fixe ; le désir seulement si la sexualité a lieu d'être. */
 export function drawIntimacyQuestions(seed: number, options: { desire: boolean }, bank: readonly IntimacyQuestion[] = INTIMACY_QUESTIONS): IntimacyQuestion[] {
   const rng = new SeededRng(seed);
   return INTIMACY_AXES.filter((axis) => axis !== "desire" || options.desire).flatMap((axis) => {
@@ -148,7 +160,7 @@ export function drawIntimacyQuestions(seed: number, options: { desire: boolean }
       const j = rng.nextInt(i + 1);
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    return pool.slice(0, INTIMACY_QUESTIONS_PER_AXIS);
+    return pool.slice(0, axis === "desire" ? DESIRE_QUESTIONS_PER_RUN : INTIMACY_QUESTIONS_PER_AXIS);
   });
 }
 
@@ -156,14 +168,16 @@ export function drawIntimacyQuestions(seed: number, options: { desire: boolean }
  * Les trois penchants d'après les réponses (`answers[id]` = 0, 1 ou 2), en
  * partant de zéro et amortis comme un souvenir (`applyDelta`). `null` : aucun
  * dilemme de cet axe n'a reçu de réponse (la fiche garde ce qu'elle a).
+ * `manque` : la réponse à l'échelle du désir, comptée en dernier.
  */
-export function intimacyFromAnswers(questions: readonly IntimacyQuestion[], answers: Readonly<Record<string, 0 | 1 | 2>>): Record<IntimacyAxis, number | null> {
+export function intimacyFromAnswers(questions: readonly IntimacyQuestion[], answers: Readonly<Record<string, 0 | 1 | 2>>, manque: number | null = null): Record<IntimacyAxis, number | null> {
   const out: Record<IntimacyAxis, number | null> = { modesty: null, commitment: null, desire: null };
   for (const q of questions) {
     const answer = answers[q.id];
     if (answer === undefined) continue;
     out[q.axis] = applyDelta(out[q.axis] ?? 0, q.choices[answer].sign * INTIME_CRAN);
   }
+  if (manque !== null) out.desire = applyDelta(out.desire ?? 0, desireScaleDelta(manque));
   return out;
 }
 

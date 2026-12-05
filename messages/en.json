@@ -2910,7 +2910,9 @@
           "situation": "Where is your heart at?",
           "attirance": "Who are you physically attracted to?",
           "sentiments": "Who can your heart beat for?",
-          "couple": "How do you live relationships?"
+          "couple": "How do you live relationships?",
+          "echelleBas": "1: not at all",
+          "echelleHaut": "10: terribly"
         },
         "sauterIntimite": "Skip this part",
         "apercuIntro": "Here is what the questionnaire will write on the sheet.",

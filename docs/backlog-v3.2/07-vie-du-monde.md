@@ -266,7 +266,7 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 **Modèle conseillé : Opus** pour la banque. Demande de l'auteur : des questions sur l'intimité pour l'orientation relationnelle, la libido, l'orientation sexuelle.
 
 **Critères d'acceptation**
-- [x] L'orientation (attirance, sentiments, façon de vivre le couple) et la situation se demandent directement ; pudeur, engagement et désir en dilemmes à trois réponses, deux par axe tirés parmi trois. (`intimacyQuestionnaire.test.ts`)
+- [x] L'orientation (attirance, sentiments, façon de vivre le couple) et la situation se demandent directement ; pudeur et engagement en dilemmes à trois réponses, deux par axe tirés parmi trois ; le désir en un dilemme tiré parmi deux, puis le manque de tendresse et de sexualité sur une échelle de 1 à 10. Les dilemmes portent sur des normes et la conduite d'autrui, pour qu'une réponse ait le même sens quel que soit le genre. (`intimacyQuestionnaire.test.ts`)
 - [x] Le désir devient l'intérêt « sexualité » (pas de champ nouveau) ; ses questions ne sont posées que si la sexualité a lieu d'être.
 - [ ] La banque est relue par l'auteur avant fusion.
 
