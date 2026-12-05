@@ -48,6 +48,25 @@ export interface FurnitureSpec {
   against?: "wall";
   /** Seulement dans une ville au moins aussi riche. */
   minWealth?: SettlementWealth;
+  /**
+   * Le repli du dessin (ADR 0133 §3) : un caractère et deux couleurs (encre,
+   * fond), pour un genre de meuble qui n'a pas encore son image.
+   */
+  glyph?: FurnitureGlyph;
+  /** Une source de lumière (cheminée, lanterne), en mètres, comme `light.bright` et `light.dim` (ADR 0078). */
+  light?: FurnitureLight;
+}
+
+export interface FurnitureGlyph {
+  char: string;
+  /** Couleurs en hexadécimal (`#rrggbb`). */
+  ink: string;
+  ground: string;
+}
+
+export interface FurnitureLight {
+  bright: number;
+  dim: number;
 }
 
 export interface SpaceTemplate {
@@ -90,6 +109,8 @@ export interface PlanFurniture {
   d: number;
   blocksSight: boolean;
   cover: CoverLevel;
+  glyph: FurnitureGlyph;
+  light?: FurnitureLight;
 }
 
 export interface SpacePlan {
@@ -103,6 +124,15 @@ export interface SpacePlan {
 
 /** Un repère demandé que le gabarit ne connaît pas : un objet d'un mètre, qui ne prétend à rien. */
 const GENERIC_SIZE = { w: 1, d: 1 } as const;
+/** Le caractère d'un meuble sans repli donné : la première lettre de son nom, article retiré. */
+const DEFAULT_INK = "#8a7f6e";
+const DEFAULT_GROUND = "#2b2620";
+
+export function defaultGlyph(landmark: string): FurnitureGlyph {
+  const words = landmark.trim().split(/[\s']+/).filter((w) => !/^(le|la|les|l|un|une|des|du|de)$/i.test(w));
+  const first = (words[0] ?? landmark).trim().charAt(0) || "?";
+  return { char: first.toLowerCase(), ink: DEFAULT_INK, ground: DEFAULT_GROUND };
+}
 const WEALTH_RANK: Record<SettlementWealth, number> = { modeste: 0, correcte: 1, reputee: 2 };
 const ATTEMPTS = 40;
 
@@ -230,6 +260,15 @@ function candidate(rng: SeededRng, spec: { w: number; d: number; against?: "wall
   return { x: rng.nextInt(Math.max(1, cols - w + 1)), y: rng.nextInt(Math.max(1, rows - d + 1)), w, d };
 }
 
+/** Les rectangles à essayer : `ATTEMPTS` tirés au hasard, puis, si `thorough`, toutes les positions dans l'ordre. */
+function* candidates(rng: SeededRng, spec: { w: number; d: number; against?: "wall" }, cols: number, rows: number, thorough: boolean): Generator<Rect> {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) yield candidate(rng, spec, cols, rows);
+  if (!thorough) return;
+  for (const [w, d] of [[spec.w, spec.d], [spec.d, spec.w]] as const) {
+    for (let y = 0; y + d <= rows; y++) for (let x = 0; x + w <= cols; x++) yield { x, y, w, d };
+  }
+}
+
 export function drawSpacePlan(input: SpacePlanInput): SpacePlan {
   const { template } = input;
   // `deriveSeed` refuse une graine invalide (RangeError).
@@ -254,10 +293,14 @@ export function drawSpacePlan(input: SpacePlanInput): SpacePlan {
   const unplaced: string[] = [];
   const ranks = new Map<string, number>();
 
-  const place = (landmark: string, spec: Omit<FurnitureSpec, "landmark" | "count" | "minWealth">): boolean => {
+  /**
+   * Pose un meuble. D'abord au hasard ; un meuble qui doit exister (`thorough` :
+   * demandé par la page, ou obligatoire) essaie ensuite chaque position, dans
+   * les deux sens, contre un mur ou non, avant d'être déclaré sans place.
+   */
+  const place = (landmark: string, spec: Omit<FurnitureSpec, "landmark" | "count" | "minWealth">, thorough: boolean): boolean => {
     const size = { w: toUnits(spec.size.w), d: toUnits(spec.size.d), against: spec.against };
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const rect = candidate(rng, size, cols, rows);
+    for (const rect of candidates(rng, size, cols, rows, thorough)) {
       if (!grid.isFree(rect)) continue;
       grid.fill(rect, 1);
       if (!grid.connected(starts)) {
@@ -276,6 +319,8 @@ export function drawSpacePlan(input: SpacePlanInput): SpacePlan {
         d: toMetres(rect.d),
         blocksSight: spec.blocksSight,
         cover: spec.cover,
+        glyph: spec.glyph ?? defaultGlyph(landmark),
+        ...(spec.light ? { light: spec.light } : {}),
       });
       return true;
     }
@@ -287,22 +332,26 @@ export function drawSpacePlan(input: SpacePlanInput): SpacePlan {
   for (const feature of input.features ?? []) {
     const spec = template.furniture.find((f) => slugify(f.landmark) === slugify(feature));
     const placed = spec
-      ? place(spec.landmark, spec)
-      : place(feature, { size: GENERIC_SIZE, blocksSight: false, cover: "none" });
+      ? place(spec.landmark, spec, true)
+      : place(feature, { size: GENERIC_SIZE, blocksSight: false, cover: "none" }, true);
     if (!placed) unplaced.push(feature);
     else if (spec) fromFeatures.set(spec, (fromFeatures.get(spec) ?? 0) + 1);
   }
 
-  for (const spec of template.furniture) {
-    if (spec.minWealth && WEALTH_RANK[input.wealth] < WEALTH_RANK[spec.minWealth]) continue;
-    const [min, max] = spec.count ?? [1, 1];
-    const already = fromFeatures.get(spec) ?? 0;
-    const wanted = between(rng, min, max) - already;
-    for (let i = 0; i < wanted; i++) {
-      // Un meuble facultatif sans place est simplement absent ; un meuble obligatoire est signalé.
-      if (!place(spec.landmark, spec) && already + i < min) unplaced.push(spec.landmark);
-    }
+  // Le nombre de chaque meuble se tire d'abord ; les meubles obligatoires se posent avant les facultatifs,
+  // pour qu'une table de plus ne prenne jamais la place du lit.
+  const wanted = template.furniture
+    .filter((spec) => !spec.minWealth || WEALTH_RANK[input.wealth] >= WEALTH_RANK[spec.minWealth])
+    .map((spec) => {
+      const [min, max] = spec.count ?? [1, 1];
+      const already = fromFeatures.get(spec) ?? 0;
+      return { spec, required: Math.max(0, min - already), optional: Math.max(0, between(rng, min, max) - Math.max(min, already)) };
+    });
+  for (const { spec, required } of wanted) {
+    for (let i = 0; i < required; i++) if (!place(spec.landmark, spec, true)) unplaced.push(spec.landmark);
   }
+  // Un meuble facultatif sans place est simplement absent.
+  for (const { spec, optional } of wanted) for (let i = 0; i < optional; i++) place(spec.landmark, spec, false);
 
   return {
     width: toMetres(cols),
