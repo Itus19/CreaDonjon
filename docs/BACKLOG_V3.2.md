@@ -157,7 +157,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-62 | ☐ | sans | Fiche, inventaire et magie découverts | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-63 | ☐ | sans | La psyché découverte | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-64 | ☐ | **avec** | Ce que l'IA observe, le moteur l'enregistre | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-65 | ☐ | sans | L'orientation dans la personnalité | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-65 | ☑ | sans | L'orientation dans la personnalité | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-66 | ☑ | sans | ADR : le moteur ouvre un combat en solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-67 | ☐ | sans | Le combat dans le rail | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-68 | ☐ | sans | L'initiative dans le fil | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |

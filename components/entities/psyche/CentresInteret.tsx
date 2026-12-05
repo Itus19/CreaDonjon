@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { INTEREST_LABELS_FR, interestBandLabel, type InterestEntry, type InterestKey } from "@/src/core/psyche/interests";
 import { INTIMACY_SITUATIONS, type PersonalityIntimacy } from "@/src/core/schemas/blocks/personality";
 import { lignesAffichees, PAS_INTERET, poserInteret, resteReplie } from "@/lib/ui/centresInteret";
+import { ATTRACTION_GENDERS, EMPTY_ORIENTATION, RELATIONAL_STYLES, type AttractionGender, type Orientation } from "@/src/core/psyche/orientation";
+import { basculerGenre } from "@/lib/ui/orientation";
 
 /**
  * V3.2-40 — les centres d'intérêt d'une fiche (specs/vie-du-monde.md §10.2).
@@ -95,7 +97,7 @@ export function IntimiteChamps({ value, onChange }: { value: PersonalityIntimacy
   const t = useTranslations("fiche.psyche.intimite");
   if (!value) {
     return (
-      <button type="button" onClick={() => onChange({ situation: null, modesty: 0, commitment: 0 })} className="self-start text-xs text-accent transition-colors hover:text-accent-hover hover:underline">
+      <button type="button" onClick={() => onChange({ orientation: EMPTY_ORIENTATION, situation: null, modesty: 0, commitment: 0 })} className="self-start text-xs text-accent transition-colors hover:text-accent-hover hover:underline">
         {t("ajouter")}
       </button>
     );
@@ -123,8 +125,87 @@ export function IntimiteChamps({ value, onChange }: { value: PersonalityIntimacy
           ))}
         </select>
       </label>
+      <OrientationChamps value={value.orientation} onChange={(orientation) => onChange({ ...value, orientation })} />
       <JaugeIntime label={t("pudeurLiberte")} gauche={t("pudeur")} droite={t("liberte")} value={value.modesty} onChange={(modesty) => onChange({ ...value, modesty })} />
       <JaugeIntime label={t("engagementLegerete")} gauche={t("engagement")} droite={t("legerete")} value={value.commitment} onChange={(commitment) => onChange({ ...value, commitment })} />
+    </div>
+  );
+}
+
+const PASTILLE = "rounded-full border px-2.5 py-0.5 text-xs transition-colors";
+const PASTILLE_ON = "border-accent bg-accent/10 text-accent";
+const PASTILLE_OFF = "border-edge text-ink-muted hover:bg-panel-raised hover:text-ink";
+
+/**
+ * V3.2-65 — une attirance (sexuelle ou romantique) : « Non précisée » (le
+ * moteur la tire à graine fixe au besoin), « Personne », ou des genres en
+ * pastilles, plus une nuance en texte libre.
+ */
+function AttiranceChamps({ label, value, onChange }: { label: string; value: Orientation["sexual"]; onChange: (v: Orientation["sexual"]) => void }) {
+  const t = useTranslations("fiche.psyche.intimite.orientation");
+  const genres = value.genders;
+  return (
+    <div className="flex flex-col gap-1">
+      <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
+        <span className="mr-1 text-xs text-ink-soft">{label}</span>
+        <button type="button" aria-pressed={genres === null} onClick={() => onChange({ ...value, genders: null })} className={`${PASTILLE} ${genres === null ? PASTILLE_ON : PASTILLE_OFF}`}>
+          {t("nonPrecisee")}
+        </button>
+        <button type="button" aria-pressed={genres !== null && genres.length === 0} onClick={() => onChange({ ...value, genders: [] })} className={`${PASTILLE} ${genres !== null && genres.length === 0 ? PASTILLE_ON : PASTILLE_OFF}`}>
+          {t("personne")}
+        </button>
+        {ATTRACTION_GENDERS.map((g: AttractionGender) => {
+          const on = genres?.includes(g) ?? false;
+          return (
+            <button key={g} type="button" aria-pressed={on} onClick={() => onChange({ ...value, genders: basculerGenre(genres, g) })} className={`${PASTILLE} ${on ? PASTILLE_ON : PASTILLE_OFF}`}>
+              {t(`genres.${g}`)}
+            </button>
+          );
+        })}
+      </div>
+      <input
+        value={value.note}
+        onChange={(e) => onChange({ ...value, note: e.target.value })}
+        placeholder={t("nuancePlaceholder")}
+        aria-label={t("nuance", { champ: label })}
+        maxLength={200}
+        className="bg-transparent text-xs text-ink-soft outline-none"
+      />
+    </div>
+  );
+}
+
+/** V3.2-65 — l'orientation : sexuelle, romantique, relationnelle (listes fermées plus texte libre). */
+function OrientationChamps({ value, onChange }: { value: Orientation; onChange: (v: Orientation) => void }) {
+  const t = useTranslations("fiche.psyche.intimite.orientation");
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-edge pt-1.5">
+      <span className="text-xs text-ink-muted">{t("aide")}</span>
+      <AttiranceChamps label={t("sexuelle")} value={value.sexual} onChange={(sexual) => onChange({ ...value, sexual })} />
+      <AttiranceChamps label={t("romantique")} value={value.romantic} onChange={(romantic) => onChange({ ...value, romantic })} />
+      <label className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+        {t("relationnelle")}
+        <select
+          value={value.relational.style ?? ""}
+          onChange={(e) => onChange({ ...value, relational: { ...value.relational, style: e.target.value === "" ? null : (e.target.value as Orientation["relational"]["style"]) } })}
+          className="rounded-md border border-edge bg-transparent px-2 py-1 text-sm text-ink"
+        >
+          <option value="">{t("nonPrecisee")}</option>
+          {RELATIONAL_STYLES.map((st) => (
+            <option key={st} value={st}>
+              {t(`styles.${st}`)}
+            </option>
+          ))}
+        </select>
+        <input
+          value={value.relational.note}
+          onChange={(e) => onChange({ ...value, relational: { ...value.relational, note: e.target.value } })}
+          placeholder={t("nuancePlaceholder")}
+          aria-label={t("nuance", { champ: t("relationnelle") })}
+          maxLength={200}
+          className="min-w-0 flex-1 bg-transparent text-xs text-ink-soft outline-none"
+        />
+      </label>
     </div>
   );
 }

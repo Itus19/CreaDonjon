@@ -2882,7 +2882,19 @@
         "liberte": "Freedom",
         "engagementLegerete": "Commitment ↔ Lightness",
         "engagement": "Commitment",
-        "legerete": "Lightness"
+        "legerete": "Lightness",
+        "orientation": {
+          "aide": "Orientation: left empty, the engine draws it from a fixed seed when needed, always the same.",
+          "sexuelle": "Attraction",
+          "romantique": "Feelings",
+          "relationnelle": "Relationship",
+          "nonPrecisee": "Not specified",
+          "personne": "No one",
+          "genres": { "f": "Women", "m": "Men", "n": "Non-binary people" },
+          "styles": { "monogamous": "Exclusive", "open": "Open relationship", "polyamorous": "Polyamory", "solitary": "Single by choice" },
+          "nuance": "Nuance: {champ}",
+          "nuancePlaceholder": "free nuance"
+        }
       }
     },
     "chronologie": {

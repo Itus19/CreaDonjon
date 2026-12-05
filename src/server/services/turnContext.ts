@@ -53,6 +53,7 @@ import { npcTemperamentText, playerStateText } from "@/src/core/ai/sceneCharacte
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
+import { attractionsOf, orientationText } from "@/src/core/psyche/orientation";
 import { hiddenInterestsText, interestsAsShown, interestsText, isAdultAge, type IntimacyGate } from "@/src/core/psyche/interests";
 
 /** V3-B4 — « les *n* dernières narrations » : même n que `RECENT_EVENTS_KEPT` (`src/core/rules/scene.ts`), pas de raison d'en choisir un autre. */
@@ -275,9 +276,26 @@ async function resolvePresentNpcs(
     });
   }
   const trueNameById = new Map(trueNames.map((t) => [t.entityId, t.trueName]));
+  // V3.2-65 : l'orientation de chaque présent adulte, celle de la fiche ou tirée à graine fixe, en secret du MJ (le moteur plafonne l'attirance avec elle).
+  const orientationParId = new Map<string, string>();
+  if (lecteurs.joueur !== lecteurs.mj) {
+    const blocsMj = filtrerBlocsVisibles(
+      textBlocks.filter((b) => b.block_type === "personality"),
+      lecteurs.mj
+    );
+    for (const n of npcs) {
+      if (!isAdultAge(ageById.get(n.id))) continue;
+      const bloc = blocsMj.find((b) => b.entity_id === n.id);
+      const orientation = bloc ? zPersonalityBlockData.safeParse(bloc.data).data?.intimacy?.orientation : null;
+      const sets = zPronouns.safeParse((characterBlocks.find((b) => b.entity_id === n.id)?.data as { pronouns?: unknown } | null)?.pronouns);
+      const { sexual, romantic } = attractionsOf(n.id, orientation, sets.success ? sets.data.sets : []);
+      const texte = orientationText(sexual, romantic, orientation);
+      if (texte) orientationParId.set(n.id, `Orientation : ${texte}.`);
+    }
+  }
   const secrets = npcs.flatMap((n) => {
     const temperamentSecret = temperaments.secret.get(n.id);
-    const text = [secretById.get(n.id), temperamentSecret, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
+    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
       .filter((t): t is string => t !== undefined)
       .join(" ");
     return text ? [{ name: n.name, text }] : [];

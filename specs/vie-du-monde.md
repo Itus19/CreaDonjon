@@ -247,7 +247,7 @@ Le questionnaire est le même pour le MJ humain et pour le solo. L'IA n'y répon
 Ce qui existe : l'axe `attirance ↔ répulsion` des relations (`specs/psyche-pnj.md` §3, romances actives par défaut, attirance perçue, ADR 0111) et le réglage « Récit » de la campagne (scènes intimes coupées par défaut, entre adultes seulement, V3.2-5). Ce qui manque : rien, dans la fiche, ne dit **qui attire** un personnage ni **son rapport à l'intimité**. L'attirance d'un PNJ pour le personnage joué tombe donc au hasard des événements.
 
 Le bloc `personality` gagne une facette facultative, `intimacy` :
-- **attirance** : vers quels genres (y compris aucun, et le neutre), pour que l'axe d'attirance d'une relation ne puisse monter que là où c'est cohérent ;
+- **attirance** : vers quels genres (y compris aucun, et le neutre), pour que l'axe d'attirance d'une relation ne puisse monter que là où c'est cohérent ; codée en V3.2-65 comme une **orientation** sexuelle, romantique et relationnelle (`intimacy.orientation`), vide par défaut et tirée à graine fixe au besoin ;
 - **rapport à l'intimité** : un pôle `pudeur ↔ liberté`, et un pôle `engagement ↔ légèreté` ;
 - **situation** : seul, en couple, marié, veuf, avec un lien vers la fiche du partenaire quand il existe (relations `married_to`, `partner_of`).
 - le **désir** n'est pas un champ à part : c'est l'intérêt « sexualité » de la liste commune (§10.2), avec sa jauge comme les autres.

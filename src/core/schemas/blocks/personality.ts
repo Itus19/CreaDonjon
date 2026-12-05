@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PERSONALITY_POLE_KEYS } from "@/src/core/psyche/keys";
 import { MOTIVES } from "@/src/core/psyche/motives";
 import { INTEREST_KEYS, INTEREST_POSTURES, interestsAsShown } from "@/src/core/psyche/interests";
+import { EMPTY_ORIENTATION, zOrientation } from "@/src/core/psyche/orientation";
 import { archetypeParCle } from "@/src/core/worldgen/archetypes";
 
 /**
@@ -60,6 +61,8 @@ export const INTIMACY_SITUATIONS = ["single", "couple", "married", "widowed"] as
  * Le désir n'est pas ici : c'est l'intérêt « sexualité ».
  */
 const zIntimacy = z.object({
+  /** V3.2-65 — l'orientation : vide par défaut, tirée à graine fixe quand le moteur en a besoin (`orientation.ts`). */
+  orientation: zOrientation.default(EMPTY_ORIENTATION),
   situation: z.enum(INTIMACY_SITUATIONS).nullable().default(null),
   /** − pudeur, + liberté. */
   modesty: zPole100.default(0),
