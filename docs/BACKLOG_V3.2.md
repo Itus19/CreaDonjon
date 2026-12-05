@@ -210,7 +210,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-121 | ☑ | sans | Les indices à portée des sens | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-122 | ☑ | sans | Noyau : le plan d'un espace, tiré à graine fixe | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-123 | ☑ | sans | Les gabarits d'espace | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-124 | ☐ | sans | Ce qui change dans un plan est mémorisé | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-124 | ☑ | sans | Ce qui change dans un plan est mémorisé | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-125 | ☐ | sans | Les positions dans la scène solo | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-126 | ☐ | sans | Fouiller à portée, et la place des indices | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-127 | ☐ | sans | Le combat solo sur le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
