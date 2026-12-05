@@ -38,7 +38,8 @@ import { distinctiveMarks, readSegmentsWithMarks, type MarkReader } from "@/src/
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { asSoloPlayer } from "@/src/core/visibility/soloPlayer";
-import { readNpcDisplayView, type NpcDisplayView } from "@/src/server/services/facetDiscoveries";
+import { readNpcDisplayView, readNpcPsycheView, type NpcDisplayView } from "@/src/server/services/facetDiscoveries";
+import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { personalityForNonGm, zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -322,6 +323,8 @@ export async function getPlayerEntityDetail(
   wikiBackground: WikiBackground | null;
   /** V3.2-51 : en partie solo, ce que le personnage a découvert de ce PNJ (fiche allégée, équipement). */
   npcView: NpcDisplayView | null;
+  /** V3.2-63 : en partie solo, la psyché de ce PNJ que le personnage a découverte. */
+  psycheView: PsycheDecouverte | null;
 } | null> {
   const { worldId, entitySlug, userId, locale = "fr" } = params;
   const entity = await entityFor(supabase, worldId, entitySlug);
@@ -570,8 +573,10 @@ export async function getPlayerEntityDetail(
     npcCampaign && params.worldSlug
       ? await readNpcDisplayView(supabase, { campaignId: npcCampaign, entityId: entity.id, userId, world: { id: worldId, slug: params.worldSlug }, locale, atTable: !solo })
       : null;
+  // V3.2-63 : en solo seulement (la personne qui joue lit les blocs de psyché du MJ).
+  const psycheView = solo ? await readNpcPsycheView(supabase, { campaignId: solo, entityId: entity.id, userId }) : null;
 
-  return { entity, blocks: blocksWithMapSource, relations, portraitLayout, wikiBackground, npcView };
+  return { entity, blocks: blocksWithMapSource, relations, portraitLayout, wikiBackground, npcView, psycheView };
 }
 
 /** Les fiches citées par les blocs de la page, et les clés de règle citées par ses textes. */

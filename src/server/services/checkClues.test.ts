@@ -45,6 +45,11 @@ vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async (_s: unknown, ids: string[]) => [
     { entity_id: "mabelle", block_type: "statblock", data: statblock },
     { entity_id: "mabelle", block_type: "inventory", data: inventaire },
+    {
+      entity_id: "mabelle",
+      block_type: "personality",
+      data: { __v: 1, poles: [{ key: "empathy_hardness", value: -60 }], aspirations: [{ id: "asp-1", text: "Venger son frère", horizon: "life", intensity: 3, visibility: { level: "gm", scopeId: null } }] },
+    },
     { entity_id: "mabelle", block_type: "text", data: { __v: 1, segments: [{ id: "s2", blockType: "paragraph", visibility: { level: "gm", scopeId: null }, content: [{ t: "text", v: "Un serpent tatoué sur l'avant-bras." }], align: "left", concealed: { dc: 15 } }] } },
     { entity_id: "taverne", block_type: "text", data: { __v: 1, segments: [{ id: "intrigue-1-lettre", blockType: "paragraph", visibility: { level: "gm", scopeId: null }, content: [{ t: "text", v: "Une lettre cachetée sous une latte." }], align: "left", concealed: { dc: 10 } }] } },
   ].filter((b) => ids.includes(b.entity_id)),
@@ -197,5 +202,22 @@ describe("revealAcFromAttack — V3.2-62", () => {
     admin = false;
     await revealAcFromAttack(supabase, { ...params, detail: attaque("entity:mabelle") });
     expect(ecrites).toHaveLength(0);
+  });
+});
+
+describe("revealCluesFromCheck — V3.2-63, la Perspicacité lit la psyché", () => {
+  const perspicacite = (total: number) => ({ intent: { kind: "skill_check", action_id: "insight", target_id: "entity:mabelle" }, check: { total, dc: 12, verdict: "success" as const } });
+
+  it("à 5 de marge, l'aspiration cachée la plus forte est découverte, liée au tour, et dite à la narration", async () => {
+    const out = await revealCluesFromCheck(supabase, { ...base, detail: perspicacite(17) });
+    expect(ecrites[0]!.facets).toEqual(expect.arrayContaining(["pole:empathy_hardness", "aspiration:asp-1"]));
+    expect(ecrites[0]!.sourceEventId).toBe("ev-7");
+    expect(out.facts[0]).toContain("aspire en secret à : Venger son frère");
+  });
+
+  it("à peine réussi : son tempérament, pas encore l'aspiration", async () => {
+    await revealCluesFromCheck(supabase, { ...base, detail: perspicacite(12) });
+    expect(ecrites[0]!.facets).toContain("pole:empathy_hardness");
+    expect(ecrites[0]!.facets).not.toContain("aspiration:asp-1");
   });
 });
