@@ -3,6 +3,7 @@
 import { AvatarPresent, libellePerception } from "@/components/solo/RondsPresents";
 import { ZONE_LABELS } from "@/components/solo/ScenePanel";
 import VoletLecture from "@/components/solo/VoletLecture";
+import EnversToi from "@/components/solo/EnversToi";
 import type { SceneView } from "@/lib/solo/types";
 
 /**
@@ -11,11 +12,12 @@ import type { SceneView } from "@/lib/solo/types";
  *
  * Ce qu'il montre aujourd'hui, avec ce que le serveur sait déjà donner : le
  * grand anneau d'attitude PERÇUE (ADR 0111 : des crans, jamais la valeur
- * ressentie), le nom, l'attitude en mots, la distance, l'humeur de la scène,
+ * ressentie), le nom, la distance, l'humeur de la scène, « Envers toi » en
+ * barres continues avec zone floue (V3.2-61, `EnversToi`),
  * puis sa page du wiki en entier, en vue joueur (`VoletLecture`).
  *
  * Ce qui viendra (même ticket et suivants) : le portrait dans l'anneau,
- * l'état physique, les barres continues avec zone floue (V3.2-61), la fiche,
+ * l'état physique, la fiche,
  * l'inventaire et la psyché découverts (V3.2-62, 63). Ils attendent des
  * données que rien n'écrit encore (V3.2-15, V3.2-49).
  */
@@ -42,10 +44,14 @@ export default function VoletPersonne({
         <span className="text-xs text-ink-muted">{[ZONE_LABELS[zone], humeur].filter(Boolean).join(" · ")}</span>
       </div>
 
-      <section className="flex flex-col gap-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Envers toi</h3>
-        <p className="text-sm text-ink">{attitude ?? "Rien de perceptible pour l'instant."}</p>
-      </section>
+      {personne?.envers !== undefined ? (
+        <EnversToi envers={personne.envers} appelle={personne.appelle ?? null} />
+      ) : (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Envers toi</h3>
+          <p className="text-sm text-ink">{attitude ?? "Rien de perceptible pour l'instant."}</p>
+        </section>
+      )}
 
       {esquisse && <p className="text-sm text-ink-soft">{esquisse.trait}. Pas encore de page au wiki : « garder cette fiche » dans Présents lui en donne une.</p>}
 
