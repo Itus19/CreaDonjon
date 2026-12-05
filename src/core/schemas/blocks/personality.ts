@@ -68,6 +68,10 @@ const zIntimacy = z.object({
   modesty: zPole100.default(0),
   /** − engagement, + légèreté. */
   commitment: zPole100.default(0),
+  /** V3.2-135 — sa propre nudité : − gêne, + aisance (devant des personnes nues comme habillées). */
+  nudity_self: zPole100.default(0),
+  /** V3.2-135 — la nudité des autres : − surprise, + habitude. Oriente le récit (V3.2-137). */
+  nudity_seen: zPole100.default(0),
 });
 
 export const zPersonalityBlockData = z.object({

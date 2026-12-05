@@ -23,6 +23,13 @@ describe("la banque de dilemmes", () => {
     }
   });
 
+  it("chaque compromis marque au moins un pôle que les deux valeurs opposées ne touchent pas", () => {
+    for (const d of DILEMMAS) {
+      const opposes = new Set([...Object.keys(d.choices[0].deltas), ...Object.keys(d.choices[1].deltas)]);
+      expect(Object.keys(d.choices[2].deltas).some((k) => !opposes.has(k)), d.id).toBe(true);
+    }
+  });
+
   it("chaque pôle est touché par au moins trois dilemmes", () => {
     const compte = new Map<string, number>();
     for (const d of DILEMMAS) for (const k of new Set(d.choices.flatMap((c) => Object.keys(c.deltas)))) compte.set(k, (compte.get(k) ?? 0) + 1);
@@ -61,6 +68,14 @@ describe("résultat", () => {
     const marques = [...Object.values(r.personality), ...Object.values(r.worldview)].filter((v) => v !== 0);
     expect(marques.length).toBeGreaterThanOrEqual(8);
     expect(priorityFromResult(r.personality).length).toBeGreaterThan(0);
+  });
+
+  it("le compromis déplace ses propres pôles", () => {
+    const d = DILEMMAS.find((x) => x.id === "faux-temoignage")!;
+    const r = polesFromAnswers([d], { "faux-temoignage": 2 });
+    expect(r.personality.frankness_concealment).toBe(-CRAN);
+    expect(r.personality.impulse_prudence).toBe(-CRAN);
+    expect(r.personality.altruism_selfishness).toBe(0);
   });
 
   it("une question sans réponse ne compte pas", () => {

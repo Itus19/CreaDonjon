@@ -242,7 +242,7 @@ Il passe par les règles (décision 12) : un vol à la tire oppose l'Escamotage 
 
 Le questionnaire est le même pour le MJ humain et pour le solo. L'IA n'y répond jamais à la place de quelqu'un.
 
-**Ce qui est codé (V3.2-36).** La banque et le calcul : `src/core/psyche/questionnaire.ts` (un cran vaut 20, amorti comme un souvenir) ; l'écran : `QuestionnairePsyche`, page `/m/[monde]/questionnaire/[fiche]`. Les pôles passent par le journal de psyché, un souvenir « Questionnaire de psyché » par bloc.
+**Ce qui est codé (V3.2-36).** La banque et le calcul : `src/core/psyche/questionnaire.ts` (un cran vaut 20, amorti comme un souvenir) ; l'écran : `QuestionnairePsyche`, page `/m/[monde]/questionnaire/[fiche]`. Les pôles passent par le journal de psyché, un souvenir « Questionnaire de psyché » par bloc. Depuis V3.2-133 à 136 : proposé à la création dans tous les modes et toujours passable ; trois réponses par dilemme, la troisième un compromis qui marque d'autres traits ; l'intimité en questions directes (orientation, situation) et en dilemmes à trois réponses (pudeur, engagement, désir, ce dernier devenant l'intérêt « sexualité ») ; une synthèse de la psyché et du caractère pour finir.
 
 ### 10.1 L'intimité
 
