@@ -266,11 +266,11 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 **Modèle conseillé : Opus** pour la banque. Demande de l'auteur : des questions sur l'intimité pour l'orientation relationnelle, la libido, l'orientation sexuelle.
 
 **Critères d'acceptation**
-- [x] L'orientation (attirance, sentiments, façon de vivre le couple) et la situation se demandent directement ; pudeur et engagement en dilemmes à trois réponses, deux par axe tirés parmi trois ; le désir en un dilemme tiré parmi deux, puis le manque de tendresse et de sexualité sur une échelle de 1 à 10. Les dilemmes portent sur des normes et la conduite d'autrui, pour qu'une réponse ait le même sens quel que soit le genre. (`intimacyQuestionnaire.test.ts`)
+- [x] L'orientation (attirance, sentiments, façon de vivre le couple) et la situation se demandent directement ; pudeur, engagement et nudité vue (surprise ↔ habitude) en dilemmes à trois réponses, deux par axe tirés parmi trois ; la nudité personnelle (gêne ↔ aisance) en une paire toujours posée, nu·e parmi des personnes nues puis devant des personnes habillées ; le désir en un dilemme tiré parmi deux, puis le manque de tendresse et de sexualité sur une échelle de 1 à 10. Les dilemmes portent sur des normes et la conduite d'autrui, pour qu'une réponse ait le même sens quel que soit le genre. (`intimacyQuestionnaire.test.ts`)
 - [x] Le désir devient l'intérêt « sexualité » (pas de champ nouveau) ; ses questions ne sont posées que si la sexualité a lieu d'être.
 - [ ] La banque est relue par l'auteur avant fusion.
 
-**Réalisé.** `src/core/psyche/intimacyQuestionnaire.ts` (cran de 35, amorti), écran `IntimiteQuestions`.
+**Réalisé.** `src/core/psyche/intimacyQuestionnaire.ts` (cran de 35, amorti), écran `IntimiteQuestions`. Deux champs nouveaux dans la facette `intimacy` : `nudity_self` et `nudity_seen` (JSON, 0 par défaut, aucune migration), réglables à la main dans l'éditeur.
 
 ### ☐ V3.2-136 — Une réponse de compromis à chaque dilemme · `S` · sans modèle IA — **codé le 5 décembre, banque en relecture par l'auteur**
 
@@ -280,3 +280,14 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 - [x] Chaque dilemme a un compromis qui déplace deux pôles d'un cran, dont au moins un que les deux valeurs opposées ne touchent pas. (`questionnaire.test.ts`)
 - [x] Le compromis s'affiche entre les deux valeurs.
 - [ ] Les trente compromis sont relus par l'auteur avant fusion.
+
+### ☐ V3.2-137 — Le récit tient compte de l'intimité du personnage · `S` · sans modèle IA pour coder, avec pour vérifier
+
+**Modèle conseillé : Opus** (contexte du narrateur). Idée de l'auteur (5 décembre) : la nudité vue (`nudity_seen`, surprise ↔ habitude) oriente le récit ; une personne habituée décrit sans s'arrêter, une personne surprise se trouble. De même pour la pudeur et la nudité personnelle.
+
+- Le narrateur reçoit, pour le personnage joué, une ligne de consigne tirée des bandes nommées de la facette `intimacy` (jamais les nombres), seulement si le réglage « Récit » permet le contenu concerné.
+- Pour les PNJ présents, la même chose dans les secrets du MJ (ADR 0117), comme l'orientation.
+
+**Critères d'acceptation**
+- [ ] La consigne apparaît dans le contexte du tour quand la facette est remplie, et pas autrement (test de `turnContext`).
+- [ ] Vérifié à l'usage avec le modèle local.

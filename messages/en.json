@@ -2883,6 +2883,12 @@
         "engagementLegerete": "Commitment ↔ Lightness",
         "engagement": "Commitment",
         "legerete": "Lightness",
+        "nuditePerso": "Own nudity: unease ↔ ease",
+        "gene": "Unease",
+        "aisance": "Ease",
+        "nuditeVue": "Others' nudity: surprise ↔ habit",
+        "surprise": "Surprise",
+        "habitude": "Habit",
         "orientation": {
           "aide": "Orientation: left empty, the engine draws it from a fixed seed when needed, always the same.",
           "sexuelle": "Attraction",
@@ -2940,6 +2946,10 @@
           "session": "Tonight"
         },
         "plutot": "rather {cote}",
+        "nuditePersoGene": "Uneasy being naked",
+        "nuditePersoAise": "At ease naked",
+        "nuditeVueSurprise": "Surprised by nudity",
+        "nuditeVueHabitude": "Used to nudity",
         "corriger": "Everything can be corrected by hand on the sheet.",
         "continuer": "Continue",
         "ouvrirFiche": "Open the sheet"

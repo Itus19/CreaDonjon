@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DESIRE_QUESTIONS_PER_RUN, desireScaleDelta, drawIntimacyQuestions, INTIMACY_QUESTIONS, INTIMACY_QUESTIONS_PER_AXIS, INTIME_CRAN, intimacyFromAnswers, withDesire } from "./intimacyQuestionnaire";
 
 describe("la banque de questions d'intimité", () => {
-  it("trois dilemmes pour la pudeur et l'engagement, deux pour le désir, chacun avec trois réponses du − au +", () => {
+  it("trois dilemmes pour la pudeur, l'engagement et la nudité vue, deux pour la nudité personnelle et le désir, chacun avec trois réponses du − au +", () => {
     expect(new Set(INTIMACY_QUESTIONS.map((q) => q.id)).size).toBe(INTIMACY_QUESTIONS.length);
-    for (const axis of ["modesty", "commitment"] as const) expect(INTIMACY_QUESTIONS.filter((q) => q.axis === axis)).toHaveLength(3);
+    for (const axis of ["modesty", "commitment", "nudity_seen"] as const) expect(INTIMACY_QUESTIONS.filter((q) => q.axis === axis)).toHaveLength(3);
+    expect(INTIMACY_QUESTIONS.filter((q) => q.axis === "nudity_self")).toHaveLength(2);
     expect(INTIMACY_QUESTIONS.filter((q) => q.axis === "desire")).toHaveLength(2);
     for (const q of INTIMACY_QUESTIONS) expect(q.choices.map((c) => c.sign)).toEqual([-1, 0, 1]);
   });
@@ -13,13 +14,17 @@ describe("la banque de questions d'intimité", () => {
 describe("tirage", () => {
   it("deux dilemmes par axe, un pour le désir, toujours les mêmes pour une graine", () => {
     const a = drawIntimacyQuestions(5, { desire: true });
-    expect(a).toHaveLength(2 * INTIMACY_QUESTIONS_PER_AXIS + DESIRE_QUESTIONS_PER_RUN);
+    expect(a).toHaveLength(4 * INTIMACY_QUESTIONS_PER_AXIS + DESIRE_QUESTIONS_PER_RUN);
     expect(drawIntimacyQuestions(5, { desire: true }).map((q) => q.id)).toEqual(a.map((q) => q.id));
+  });
+
+  it("la nudité personnelle pose toujours sa paire, parmi des personnes nues d'abord", () => {
+    for (const seed of [1, 2, 3]) expect(drawIntimacyQuestions(seed, { desire: false }).filter((q) => q.axis === "nudity_self").map((q) => q.id)).toEqual(["bains-tous-nus", "fresque-du-temple"]);
   });
 
   it("sans désir quand la sexualité n'a pas lieu d'être", () => {
     const a = drawIntimacyQuestions(5, { desire: false });
-    expect(a).toHaveLength(2 * INTIMACY_QUESTIONS_PER_AXIS);
+    expect(a).toHaveLength(4 * INTIMACY_QUESTIONS_PER_AXIS);
     expect(a.some((q) => q.axis === "desire")).toBe(false);
   });
 });

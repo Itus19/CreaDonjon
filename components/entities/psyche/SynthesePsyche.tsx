@@ -67,6 +67,8 @@ export default function SynthesePsyche({
         orientationText(intimite.orientation.sexual.genders, intimite.orientation.romantic.genders, intimite.orientation),
         penchant(intimite.modesty, ti("pudeur"), ti("liberte")),
         penchant(intimite.commitment, ti("engagement"), ti("legerete")),
+        penchant(intimite.nudity_self, t("nuditePersoGene"), t("nuditePersoAise")),
+        penchant(intimite.nudity_seen, t("nuditeVueSurprise"), t("nuditeVueHabitude")),
       ].filter((l): l is string => Boolean(l))
     : [];
 

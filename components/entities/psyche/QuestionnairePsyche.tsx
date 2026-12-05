@@ -85,7 +85,7 @@ export default function QuestionnairePsyche({
   const penchants = intimacyFromAnswers(questionsIntimes, reponsesIntimes, sexualite ? manque : null);
   // V3.2-135 : le désir répondu remplace l'intérêt « sexualité » choisi plus tôt.
   const interets = withDesire(interestsFromAnswers(passions, degouts, exclure), intimiteFaite ? penchants.desire : null);
-  const intimite: PersonalityIntimacy | null = intimiteFaite ? { orientation, situation, modesty: penchants.modesty ?? 0, commitment: penchants.commitment ?? 0 } : null;
+  const intimite: PersonalityIntimacy | null = intimiteFaite ? { orientation, situation, modesty: penchants.modesty ?? 0, commitment: penchants.commitment ?? 0, nudity_self: penchants.nudity_self ?? 0, nudity_seen: penchants.nudity_seen ?? 0 } : null;
 
   function repondre(index: number, choix: DilemmaAnswer) {
     setReponses((r) => ({ ...r, [dilemmas[index].id]: choix }));

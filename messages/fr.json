@@ -2884,6 +2884,12 @@
         "engagementLegerete": "Engagement ↔ Légèreté",
         "engagement": "Engagement",
         "legerete": "Légèreté",
+        "nuditePerso": "Sa nudité : gêne ↔ aisance",
+        "gene": "Gêne",
+        "aisance": "Aisance",
+        "nuditeVue": "Nudité des autres : surprise ↔ habitude",
+        "surprise": "Surprise",
+        "habitude": "Habitude",
         "orientation": {
           "aide": "Orientation : vide, le moteur la tire à graine fixe quand il en a besoin, toujours la même.",
           "sexuelle": "Attirance",
@@ -2941,6 +2947,10 @@
           "session": "Ce soir"
         },
         "plutot": "plutôt {cote}",
+        "nuditePersoGene": "Gêne d'être nu·e",
+        "nuditePersoAise": "À l'aise nu·e",
+        "nuditeVueSurprise": "Surprise face à la nudité",
+        "nuditeVueHabitude": "Habitude de la nudité",
         "corriger": "Tout se corrige à la main sur la fiche.",
         "continuer": "Continuer",
         "ouvrirFiche": "Ouvrir la fiche"

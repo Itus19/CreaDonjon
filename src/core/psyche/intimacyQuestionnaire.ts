@@ -8,8 +8,12 @@ import type { InterestEntry } from "./interests";
  * L'orientation (attirance, sentiments, façon de vivre le couple) et la
  * situation se demandent DIRECTEMENT, à l'écran : les déduire de dilemmes
  * n'aurait pas de sens. Trois penchants se lisent en petits dilemmes :
- * - `modesty` : − pudeur, + liberté (facette `intimacy`) ;
+ * - `modesty` : − pudeur, + liberté (facette `intimacy`) : ce qu'on montre et dit en public ;
  * - `commitment` : − engagement, + légèreté (facette `intimacy`) ;
+ * - `nudity_self` : sa propre nudité, − gêne, + aisance. Deux dilemmes
+ *   toujours posés ensemble : nu·e parmi des personnes nues, puis devant des
+ *   personnes habillées (l'écart entre les deux dit quelque chose) ;
+ * - `nudity_seen` : la nudité des autres, − surprise, + habitude ;
  * - `desire` : − aversion, + passion. Le désir n'a pas de champ à lui : c'est
  *   l'intérêt « sexualité » (V3.2-40), et ses questions ne sont posées que
  *   quand la sexualité a lieu d'être (romances, scènes intimes, âge adulte).
@@ -26,7 +30,7 @@ import type { InterestEntry } from "./interests";
  * Module PUR. La banque est de la DONNÉE éditoriale, relue par l'auteur.
  */
 
-export const INTIMACY_AXES = ["modesty", "commitment", "desire"] as const;
+export const INTIMACY_AXES = ["modesty", "commitment", "nudity_self", "nudity_seen", "desire"] as const;
 export type IntimacyAxis = (typeof INTIMACY_AXES)[number];
 
 export interface IntimacyChoice {
@@ -52,7 +56,7 @@ export const INTIMACY_QUESTIONS: readonly IntimacyQuestion[] = [
   {
     id: "baiser-en-public",
     axis: "modesty",
-    text: "Sur la place du marché, deux amoureux s'embrassent longuement devant tout le monde.",
+    text: "Sur la place du marché, un couple s'embrasse longuement devant tout le monde.",
     choices: [
       { text: "Ça ne se fait pas : certaines choses restent entre quatre murs.", sign: -1 },
       { text: "Tu détournes le regard : chacun ses usages.", sign: 0 },
@@ -77,6 +81,56 @@ export const INTIMACY_QUESTIONS: readonly IntimacyQuestion[] = [
       { text: "Tu approuves : la décence protège tout le monde.", sign: -1 },
       { text: "Ça t'est égal : tu t'habilles comme d'habitude.", sign: 0 },
       { text: "Tu t'y opposes : chacun s'habille comme bon lui semble.", sign: 1 },
+    ],
+  },
+  {
+    id: "bains-tous-nus",
+    axis: "nudity_self",
+    text: "Aux bains de la ville, tout le monde est nu. Tu es la seule personne à porter encore ta tunique.",
+    choices: [
+      { text: "Tu la gardes, tant pis pour les regards.", sign: -1 },
+      { text: "Tu l'ôtes, un peu raide.", sign: 0 },
+      { text: "Tu l'ôtes sans y penser.", sign: 1 },
+    ],
+  },
+  {
+    id: "fresque-du-temple",
+    axis: "nudity_self",
+    text: "Un peintre te demande de poser nu·e pour une fresque du temple, face à sa classe d'élèves, tout habillée.",
+    choices: [
+      { text: "Tu refuses net.", sign: -1 },
+      { text: "Tu acceptes, avec un drapé.", sign: 0 },
+      { text: "Tu acceptes sans la moindre gêne.", sign: 1 },
+    ],
+  },
+  {
+    id: "baignade-des-pecheurs",
+    axis: "nudity_seen",
+    text: "Une famille de pêcheurs se baigne nue dans la rivière, à deux pas du chemin.",
+    choices: [
+      { text: "Tu rougis et tu presses le pas.", sign: -1 },
+      { text: "Tu salues poliment, sans t'attarder.", sign: 0 },
+      { text: "Tu salues comme si de rien n'était.", sign: 1 },
+    ],
+  },
+  {
+    id: "atelier-du-sculpteur",
+    axis: "nudity_seen",
+    text: "Dans l'atelier du sculpteur, les modèles posent sans vêtements entre deux conversations.",
+    choices: [
+      { text: "Tu ressors aussitôt, mal à l'aise.", sign: -1 },
+      { text: "Tu restes, en regardant surtout les statues.", sign: 0 },
+      { text: "Tu bavardes avec les modèles comme avec n'importe qui.", sign: 1 },
+    ],
+  },
+  {
+    id: "bains-a-l-etranger",
+    axis: "nudity_seen",
+    text: "En voyage, tu découvres une ville où l'on se baigne nu dans les fontaines publiques.",
+    choices: [
+      { text: "Tu ne sais plus où poser les yeux.", sign: -1 },
+      { text: "Tu t'y fais au bout de quelques jours.", sign: 0 },
+      { text: "Tu n'y prêtes même pas attention.", sign: 1 },
     ],
   },
   {
@@ -151,11 +205,17 @@ export function desireScaleDelta(value: number): number {
   return Math.round(((v - milieu) / (DESIRE_SCALE.max - milieu)) * INTIME_CRAN);
 }
 
-/** Deux dilemmes par axe (un seul pour le désir, que l'échelle complète), tirés à graine fixe ; le désir seulement si la sexualité a lieu d'être. */
+/**
+ * Deux dilemmes par axe (un seul pour le désir, que l'échelle complète),
+ * tirés à graine fixe ; la nudité personnelle pose toujours sa paire ; le
+ * désir seulement si la sexualité a lieu d'être.
+ */
 export function drawIntimacyQuestions(seed: number, options: { desire: boolean }, bank: readonly IntimacyQuestion[] = INTIMACY_QUESTIONS): IntimacyQuestion[] {
   const rng = new SeededRng(seed);
   return INTIMACY_AXES.filter((axis) => axis !== "desire" || options.desire).flatMap((axis) => {
     const pool = bank.filter((q) => q.axis === axis);
+    // La nudité personnelle : la paire entière, dans l'ordre (parmi des personnes nues, puis habillées).
+    if (axis === "nudity_self") return pool;
     for (let i = pool.length - 1; i > 0; i--) {
       const j = rng.nextInt(i + 1);
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -171,7 +231,7 @@ export function drawIntimacyQuestions(seed: number, options: { desire: boolean }
  * `manque` : la réponse à l'échelle du désir, comptée en dernier.
  */
 export function intimacyFromAnswers(questions: readonly IntimacyQuestion[], answers: Readonly<Record<string, 0 | 1 | 2>>, manque: number | null = null): Record<IntimacyAxis, number | null> {
-  const out: Record<IntimacyAxis, number | null> = { modesty: null, commitment: null, desire: null };
+  const out: Record<IntimacyAxis, number | null> = { modesty: null, commitment: null, nudity_self: null, nudity_seen: null, desire: null };
   for (const q of questions) {
     const answer = answers[q.id];
     if (answer === undefined) continue;
