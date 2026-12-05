@@ -27,14 +27,14 @@ L'auteur apprend à coder sur ce projet. Explique tes choix. Ne livre pas de cod
 | Fichier | Contenu | Quand le lire |
 |---|---|---|
 | `docs/ARCHITECTURE.md` | La carte du code : couches et règles d'import, trajet d'une requête, barrières de sécurité, sous-systèmes, « où mettre du code nouveau » | En début de session si le code est inconnu ; **mis à jour par tout ticket qui déplace une frontière** |
-| `docs/SCHEMA.md` | Schéma de données, SQL, RLS, formules | Avant toute migration ou requête |
+| `docs/SCHEMA.md` | Schéma de données, SQL, RLS, formules | Avant toute migration ou requête : **les sections des tables touchées** (sommaire au §0), pas le document entier |
 | `docs/CABLAGE.md` | Comment un écran charge ses données : règles C1 à C7, mesures, carte des écrans, cliquet (ADR 0055) | **Avant tout ticket qui crée ou modifie un écran, un hook de chargement, une route `/api` lue par un écran ou un layout** |
 | `docs/QUOTAS.md` | Limites des plans gratuits Vercel et Supabase, ce qui les consomme chez nous, réflexes Q1-Q7 (code) et T1-T5 (tests, mesures) | **Avant tout ticket qui ajoute un chargement, une route, un sondage, du temps réel, des images, et avant de lancer tests, mesures ou scripts contre la vraie base** |
-| `docs/SECURITE.md` | Modèle de menace, **liste de contrôle** de toute route/action/migration, registre des failles, secrets et navigateur, en-têtes, dépendances, sauvegardes | **Avant tout ticket qui touche une route, une action serveur, une migration, un compte, une variable d'environnement ou une dépendance** |
+| `docs/SECURITE.md` | Modèle de menace, **liste de contrôle** de toute route/action/migration, registre des failles, secrets et navigateur, en-têtes, dépendances, sauvegardes | **Avant tout ticket qui touche une route, une action serveur, une migration, un compte, une variable d'environnement ou une dépendance** : la liste de contrôle du §2 suffit pour coder ; le reste quand le ticket porte sur ce sujet |
 | `docs/TESTS.md` | Niveaux de test, comptes de test (jamais de compte neuf), Banc d'essai, parcours de vérification à la main | Avant d'écrire un test d'intégration ou de vérifier à la main |
 | `docs/CHARTE-UI.md` | Jetons, recettes de boutons/champs/listes, états d'écran | **Avant tout code d'interface** |
 | `docs/catalogue/` | Catalogue d'interface : chaque élément, ses états, ses animations (index au §9 de la charte) | Avant de créer ou modifier un élément d'interface |
-| `docs/BACKLOG_V3.2.md`, `docs/BACKLOG_V3.1.md`, `docs/BACKLOG_V3.md` | **Backlogs actifs**, par ordre de priorité : V3.2 (le solo à l'usage, ce qui gêne en jouant), V3.1 (rugosités et refonte « verre minéral »), V3 (le mode solo, lots A à F, R, Z). Chacun est un **index** (feuille de route, ordre, table ticket → fichier) ; les tickets vivent dans `docs/backlog-v3*/`, un fichier par partie. Chaque ticket dit son modèle conseillé, et son titre s'il faut un **modèle d'IA** joignable. **Ne lis que le fichier du ticket en cours.** Les backlogs V1, V2 et V2.1 sont clos : archives | Au début de chaque tâche |
+| `docs/BACKLOG_V3.2.md`, `docs/BACKLOG_V3.1.md`, `docs/BACKLOG_V3.md` | **Backlogs actifs**, par ordre de priorité : V3.2 (le solo à l'usage, ce qui gêne en jouant), V3.1 (rugosités et refonte « verre minéral »), V3 (le mode solo, lots A à F, R, Z). Chacun est un **index** (feuille de route, ordre, table ticket → fichier) ; les tickets vivent dans `docs/backlog-v3*/`, un fichier par partie. Chaque ticket dit son modèle conseillé, et son titre s'il faut un **modèle d'IA** joignable. **Ne lis que le ticket en cours** : `npm run ticket -- V3.2-147` l'affiche seul. Les backlogs V1, V2 et V2.1 sont clos : archives | Au début de chaque tâche |
 | `docs/adr/0104-le-cap-du-mode-solo.md` | Les décisions de l'auteur sur le solo (voir « Le cap du mode solo » ci-dessous) | **Avant tout ticket du solo, du moteur de jeu ou des prompts** |
 | `specs/module-joueur-et-solo.md` | Compagnon joueur et interface solo | Tickets solo ou compagnon |
 | `docs/etude-regles-jouables.md` | Les briques qui rendent toute règle jouable par le moteur (ADR 0059, 0060) | Avant de saisir ou de câbler une règle jouable |
@@ -71,6 +71,8 @@ npm run typecheck
 npm run lint
 npm run test
 npm run test:core          # noyau pur, rapide
+npm run test:unit          # tout sauf l'intégration contre la base, sortie courte
+npm run ticket -- V3.2-147 # affiche un seul ticket du backlog
 npm run test:coverage
 supabase start
 supabase db reset
@@ -153,7 +155,7 @@ Une fiche créée ainsi appartient à un ruleset `personal_reference`, jamais à
 
 **Un ticket à la fois.** Le ticket est fini quand ses critères d'acceptation passent — pas quand le code « a l'air bon ».
 
-**Avant de commencer :** relis le ticket, vérifie qu'il ne contredit rien dans `docs/SCHEMA.md`, et annonce ton plan en trois à cinq lignes avant d'écrire du code.
+**Avant de commencer :** relis le ticket, vérifie qu'il ne contredit rien dans les sections de `docs/SCHEMA.md` qui portent sur les tables qu'il touche, et annonce ton plan en trois à cinq lignes avant d'écrire du code.
 
 **Pour le noyau pur (`src/core`) : écris les tests d'abord.** C'est là qu'est toute la logique difficile, et ces tests s'exécutent en millisecondes.
 
@@ -161,7 +163,7 @@ Une fiche créée ainsi appartient à un ruleset `personal_reference`, jamais à
 
 **Les plans gratuits sont une contrainte de conception** (`docs/QUOTAS.md`). Un débordement ne facture rien : il coupe l'app pour toute la table. Tout nouveau chargement, sondage, abonnement temps réel ou script contre la vraie base dit ce qu'il consomme. On teste sobrement : jamais de compte neuf, et pas de suite complète en boucle.
 
-**Avant de dire qu'une tâche est terminée :** `npm run typecheck && npm run lint && npm run test` passent. Sinon la tâche n'est pas terminée. En itérant, ne relance que le fichier de test concerné ou `npm run test:core` : la suite complète coûte quelques milliers de requêtes à la base (`docs/QUOTAS.md` T2), on la lance une fois, avant de pousser.
+**Avant de dire qu'une tâche est terminée :** `npm run typecheck && npm run lint && npm run test` passent. Sinon la tâche n'est pas terminée. En itérant, ne relance que le fichier de test concerné, `npm run test:core` ou `npm run test:unit` : la suite complète coûte quelques milliers de requêtes à la base (`docs/QUOTAS.md` T2), on la lance une fois, avant de pousser.
 
 **Commits :** petits, en français, à l'impératif. `feat: ajoute la table des déclencheurs`, `fix: corrige la récursion RLS sur campaign_members`.
 

@@ -22,7 +22,7 @@ L'analyse et ses chiffres : [`docs/audit/2026-12-05-consommation-tokens.md`](../
 
 ---
 
-### ☐ V3.2-149 — Lire une section, pas un document · `S` · sans modèle IA · Modèle conseillé : Sonnet
+### ☑ V3.2-149 — Lire une section, pas un document · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Le levier le plus rentable, sans risque : les mêmes règles, lues par morceaux.
 
@@ -32,9 +32,11 @@ Le levier le plus rentable, sans risque : les mêmes règles, lues par morceaux.
 - `CLAUDE.md`, « Avant de dire qu'une tâche est terminée » : en itérant, `npm run test:unit` ou le fichier touché ; la suite complète une fois avant de pousser (inchangé).
 
 **Critères d'acceptation**
-- [ ] `npm run ticket -- V3.2-140` n'affiche que V3.2-140 ; un numéro inconnu le dit et sort en erreur.
-- [ ] `npm run test:unit` ne lance aucun fichier `*.integration.test.ts`.
-- [ ] `CLAUDE.md` ne demande plus de lire un document entier quand une section suffit.
+- [x] `npm run ticket -- V3.2-140` n'affiche que V3.2-140 ; un numéro inconnu le dit et sort en erreur.
+- [x] `npm run test:unit` ne lance aucun fichier `*.integration.test.ts`.
+- [x] `CLAUDE.md` ne demande plus de lire un document entier quand une section suffit.
+
+**Fait le 5 décembre** (PR #138) : `scripts/ticket.mjs` (V3, V3.1 et V3.2), `npm run test:unit` (5 255 tests, 90 s, aucun fichier d'intégration), `CLAUDE.md` renvoie aux sections de `SCHEMA.md`, au §2 de `SECURITE.md` et au ticket seul. Les planches du catalogue restent lues en entier jusqu'à V3.2-153.
 
 ---
 
