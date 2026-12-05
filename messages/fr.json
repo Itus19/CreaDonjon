@@ -2764,7 +2764,15 @@
       "pourquoiLigne": "{date} : {texte}",
       "mj": "MJ",
       "mjTitre": "Visible du MJ seul par défaut",
-      "versAxe": "vers {axe}"
+      "versAxe": "vers {axe}",
+      "facade": {
+        "titre": "Ce qu'il laisse voir",
+        "active": "façade en place",
+        "aide": "La façade : ce que la fiche montre à sa cible, quand ce n'est pas ce qu'elle ressent. La personne qui joue n'en voit que l'effet ; le narrateur reçoit les deux, avec la consigne de ne raconter que la façade.",
+        "reglage": "Façade réglée par le MJ",
+        "levee": "Façade levée : montre ce qu'il ressent",
+        "lever": "Montrer ce qu'il ressent"
+      }
     },
     "lettrine": "Lettrine",
     "lettrineTitre": "Lettrine sur le premier paragraphe",

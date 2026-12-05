@@ -37,6 +37,7 @@ export async function GET(
   if (!(await canReadRelationship(supabase, { sourceEntityId: id, targetEntityId: targetId, userId: user.id }))) {
     return NextResponse.json({ axes: {}, campaignId: null }, { status: 200 });
   }
-  const result = await getCurrentAttitude(supabase, entity.world_id, id, targetId);
-  return NextResponse.json(result, { status: 200 });
+  // V3.2-15 : la façade reste au serveur ; seuls les axes de la relation, comme avant.
+  const { axes, campaignId } = await getCurrentAttitude(supabase, entity.world_id, id, targetId);
+  return NextResponse.json({ axes, campaignId }, { status: 200 });
 }

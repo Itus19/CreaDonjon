@@ -20,6 +20,7 @@ const face = (kind: string): FaceRelation => ({
   target: { id: "t", name: "Alliance des Lords", slug: "alliance", entityKind: kind, hasPortrait: false },
   campaignId: "c",
   axes: { trust_distrust: 50, friendship_hostility: -50, attraction_repulsion: 90 },
+  shownAxes: null,
   souvenirs: { count: 5, last: { occurredAtIngame: null, createdAt: "2026-10-07T12:00:00Z" } },
   block: { id: "b", knownAs: "" },
   canEditSource: true,

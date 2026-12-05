@@ -13,6 +13,8 @@ import {
   type WorldviewPoleKey,
 } from "@/src/core/psyche/keys";
 import { applyDelta } from "@/src/core/psyche/apply";
+import { appliquerSouvenir, souvenirDeFacade, type ShownDeltasJson } from "@/src/core/psyche/attitudeFacade";
+import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { getBlockById, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { attractionCap, attractionsOf, capAttraction, gendersFromPronounSets } from "@/src/core/psyche/orientation";
 import { zPronouns } from "@/src/core/rules/pronouns";
@@ -198,6 +200,8 @@ export async function setPersonalityEventVisibility(supabase: TypedClient, id: s
 
 export interface AttitudeAxes {
   axes: Partial<Record<RelationshipAxisKey, number>>;
+  /** V3.2-15 — la façade (ADR 0111), `null` sans façade. Réservée au MJ et au narrateur : jamais à l'écran d'une personne qui joue. */
+  shownAxes: Partial<Record<RelationshipAxisKey, number>> | null;
   campaignId: string | null;
 }
 
@@ -225,14 +229,14 @@ export async function getCurrentAttitude(
   targetEntityId: string
 ): Promise<AttitudeAxes> {
   const campaignId = await resolveCampaignId(supabase, worldId);
-  if (!campaignId) return { axes: {}, campaignId: null };
+  if (!campaignId) return { axes: {}, shownAxes: null, campaignId: null };
 
   const row = await getAttitude(supabase, { campaignId, sourceEntityId, targetEntityId });
-  return { axes: (row?.axes as Partial<Record<RelationshipAxisKey, number>>) ?? {}, campaignId };
+  return { axes: (row?.axes as Partial<Record<RelationshipAxisKey, number>>) ?? {}, shownAxes: row ? axesDepuisJson(row.shown_axes) : null, campaignId };
 }
 
 export type AddAttitudeEventResult =
-  | { ok: true; axes: Partial<Record<RelationshipAxisKey, number>>; event: AttitudeEventRow }
+  | { ok: true; axes: Partial<Record<RelationshipAxisKey, number>>; shownAxes: Partial<Record<RelationshipAxisKey, number>> | null; event: AttitudeEventRow }
   | { ok: false; reason: "no_campaign" | "unknown_axis" };
 
 /** Les jeux de pronoms d'un bloc `character` (vide quand rien n'est choisi : on ne devine pas). */
@@ -271,12 +275,17 @@ export async function addAttitudeEvent(
     targetEntityId: string;
     summary: string;
     deltas: Partial<Record<RelationshipAxisKey, number>>;
+    /** V3.2-15 — la façade qui bouge avec ce souvenir (`souvenirDeFacade` pour en poser une exacte) ; absente, elle ne bouge pas. */
+    shownDeltas?: ShownDeltasJson;
     occurredAtIngame: GameDate | null;
     origin: "gm" | "ai" | "player" | "system";
+    /** Le `session_event` du tour qui a écrit ce souvenir, quand il y en a un. */
+    sessionEventId?: string | null;
   }
 ): Promise<AddAttitudeEventResult> {
   const deltaEntries = Object.entries(params.deltas) as [RelationshipAxisKey, number][];
-  if (deltaEntries.some(([key]) => !RELATIONSHIP_AXIS_KEYS.includes(key))) {
+  const shownKeys = Object.keys(params.shownDeltas ?? {}).filter((k) => k !== "reset");
+  if ([...deltaEntries.map(([key]) => key), ...shownKeys].some((key) => !(RELATIONSHIP_AXIS_KEYS as readonly string[]).includes(key))) {
     return { ok: false, reason: "unknown_axis" };
   }
 
@@ -285,11 +294,12 @@ export async function addAttitudeEvent(
   if (!campaignId) return { ok: false, reason: "no_campaign" };
 
   const existing = await getAttitude(supabase, { campaignId, sourceEntityId: params.sourceEntityId, targetEntityId: params.targetEntityId });
-  const currentAxes = (existing?.axes as Partial<Record<RelationshipAxisKey, number>>) ?? {};
-  const nextAxes: Partial<Record<RelationshipAxisKey, number>> = { ...currentAxes };
-  for (const [key, delta] of deltaEntries) {
-    nextAxes[key] = applyDelta(currentAxes[key] ?? 0, delta);
-  }
+  // V3.2-15 : le même pas que le rejeu (`appliquerSouvenir`), pour le ressenti comme pour la façade.
+  const suite = appliquerSouvenir(
+    { axes: axesDepuisJson(existing?.axes) ?? {}, shown: existing ? axesDepuisJson(existing.shown_axes) : null },
+    { deltas: params.deltas, shownDeltas: params.shownDeltas ?? null }
+  );
+  const nextAxes = suite.axes;
   // V3.2-65 : une attirance qui monte s'arrête à la bande neutre quand la cible n'entre pas dans l'orientation.
   const attirance = params.deltas.attraction_repulsion;
   if (attirance !== undefined && attirance > 0 && nextAxes.attraction_repulsion !== undefined) {
@@ -301,6 +311,7 @@ export async function addAttitudeEvent(
     sourceEntityId: params.sourceEntityId,
     targetEntityId: params.targetEntityId,
     axes: nextAxes as Json,
+    ...(params.shownDeltas !== undefined ? { shownAxes: (suite.shown as Json | null) ?? null } : {}),
   });
 
   const event = await insertAttitudeEvent(supabase, {
@@ -309,12 +320,42 @@ export async function addAttitudeEvent(
     targetEntityId: params.targetEntityId,
     summary: params.summary,
     deltas: params.deltas as Json,
+    ...(params.shownDeltas !== undefined ? { shownDeltas: params.shownDeltas as Json } : {}),
     origin: params.origin,
-    sessionEventId: null,
+    sessionEventId: params.sessionEventId ?? null,
     occurredAtIngame: params.occurredAtIngame,
   });
 
-  return { ok: true, axes: nextAxes, event };
+  return { ok: true, axes: nextAxes, shownAxes: suite.shown, event };
+}
+
+/**
+ * V3.2-15 — Pose (ou lève, `facade: null`) la façade d'une source envers une
+ * cible, exactement : un souvenir sans delta ressenti, dont `shown_deltas`
+ * repart de zéro (`souvenirDeFacade`). Le MJ depuis le bloc Relation, le
+ * moteur pour une proposition acceptée de l'IA ou pour défaire un tour.
+ */
+export function setAttitudeFacade(
+  supabase: TypedClient,
+  params: {
+    sourceEntityId: string;
+    targetEntityId: string;
+    facade: Partial<Record<RelationshipAxisKey, number>> | null;
+    summary: string;
+    origin: "gm" | "ai" | "system";
+    sessionEventId?: string | null;
+  }
+): Promise<AddAttitudeEventResult> {
+  return addAttitudeEvent(supabase, {
+    sourceEntityId: params.sourceEntityId,
+    targetEntityId: params.targetEntityId,
+    summary: params.summary,
+    deltas: {},
+    shownDeltas: souvenirDeFacade(params.facade),
+    occurredAtIngame: null,
+    origin: params.origin,
+    sessionEventId: params.sessionEventId ?? null,
+  });
 }
 
 /**
