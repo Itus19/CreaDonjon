@@ -17,6 +17,12 @@ import type { InterestEntry } from "./interests";
  * Chaque axe est une échelle, pas un conflit de valeurs : la réponse du
  * milieu (« mesurée ») y a sa place et ne déplace rien.
  *
+ * Approche sociologique (demande de l'auteur, 5 décembre) : les dilemmes
+ * portent sur ce qu'on pense des normes et des conduites d'autrui, jamais sur
+ * la façon dont on vit d'être regardé·e ou exposé·e, qui dépend du genre de la
+ * personne et des rôles qu'on lui prête. Une même réponse doit avoir le même
+ * sens pour tout le monde.
+ *
  * Module PUR. La banque est de la DONNÉE éditoriale, relue par l'auteur.
  */
 
@@ -42,33 +48,33 @@ export const INTIMACY_QUESTIONS_PER_AXIS = 2;
 
 export const INTIMACY_QUESTIONS: readonly IntimacyQuestion[] = [
   {
-    id: "bains-mixtes",
+    id: "baiser-en-public",
     axis: "modesty",
-    text: "Aux bains publics, la seule cuve libre est mixte.",
+    text: "Sur la place du marché, deux amoureux s'embrassent longuement devant tout le monde.",
     choices: [
-      { text: "Tu repasses plus tard : il y a des choses qu'on ne montre pas.", sign: -1 },
-      { text: "Tu y entres en gardant ta chemise.", sign: 0 },
-      { text: "Tu te déshabilles sans y penser : un corps est un corps.", sign: 1 },
+      { text: "Ça ne se fait pas : certaines choses restent entre quatre murs.", sign: -1 },
+      { text: "Tu détournes le regard : chacun ses usages.", sign: 0 },
+      { text: "Tu souris : l'amour n'a pas à se cacher.", sign: 1 },
     ],
   },
   {
-    id: "chanson-paillarde",
+    id: "confidences-a-table",
     axis: "modesty",
-    text: "À la taverne, on entonne une chanson paillarde et on te tend le refrain.",
+    text: "Au repas, quelqu'un raconte sans détour sa nuit de noces.",
     choices: [
-      { text: "Tu rougis et tu changes de table.", sign: -1 },
-      { text: "Tu souris sans chanter.", sign: 0 },
-      { text: "Tu chantes le couplet le plus cru, plus fort que tout le monde.", sign: 1 },
+      { text: "Tu changes de sujet : ça ne regarde personne.", sign: -1 },
+      { text: "Tu écoutes, un peu mal à l'aise.", sign: 0 },
+      { text: "Tu ris et tu poses des questions.", sign: 1 },
     ],
   },
   {
-    id: "regard-insistant",
+    id: "tenues-d-ete",
     axis: "modesty",
-    text: "Quelqu'un te dévisage avec insistance, l'air intéressé.",
+    text: "Le conseil de la ville veut interdire les tenues légères pendant les fêtes d'été.",
     choices: [
-      { text: "Tu détournes les yeux, mal à l'aise.", sign: -1 },
-      { text: "Tu fais mine de ne rien remarquer.", sign: 0 },
-      { text: "Tu lui rends son regard, avec un sourire qui en dit long.", sign: 1 },
+      { text: "Tu approuves : la décence protège tout le monde.", sign: -1 },
+      { text: "Ça t'est égal : tu t'habilles comme d'habitude.", sign: 0 },
+      { text: "Tu t'y opposes : chacun s'habille comme bon lui semble.", sign: 1 },
     ],
   },
   {
@@ -82,13 +88,13 @@ export const INTIMACY_QUESTIONS: readonly IntimacyQuestion[] = [
     ],
   },
   {
-    id: "rencontre-de-passage",
+    id: "couple-qui-se-separe",
     axis: "commitment",
-    text: "Une rencontre de passage te plaît beaucoup, mais tu repars demain.",
+    text: "Un couple de tes amis se sépare après vingt ans, sans dispute, simplement lassé.",
     choices: [
-      { text: "Tu restes : on ne croise pas ça deux fois.", sign: -1 },
-      { text: "Vous échangez vos noms, au cas où.", sign: 0 },
-      { text: "Tu profites de la soirée et tu repars le cœur léger.", sign: 1 },
+      { text: "Quel gâchis : on ne défait pas une vie à deux.", sign: -1 },
+      { text: "C'est triste, mais ça les regarde.", sign: 0 },
+      { text: "Tant mieux : on ne reste pas ensemble par habitude.", sign: 1 },
     ],
   },
   {
@@ -102,23 +108,23 @@ export const INTIMACY_QUESTIONS: readonly IntimacyQuestion[] = [
     ],
   },
   {
-    id: "chambre-unique",
+    id: "conversation-au-coin-du-feu",
     axis: "desire",
-    text: "L'auberge n'a plus qu'une chambre, et la personne qui t'attire propose de la partager.",
+    text: "Au coin du feu, la conversation glisse vers les plaisirs de la chair.",
     choices: [
-      { text: "Tu dors à l'écurie.", sign: -1 },
-      { text: "Tu acceptes, et rien de plus.", sign: 0 },
-      { text: "Tu acceptes, et tu espères bien plus.", sign: 1 },
+      { text: "Tu t'ennuies vite : le sujet t'indiffère.", sign: -1 },
+      { text: "Tu écoutes avec intérêt, sans t'y attarder.", sign: 0 },
+      { text: "Tu t'animes : c'est l'un de tes sujets favoris.", sign: 1 },
     ],
   },
   {
-    id: "maison-close",
+    id: "voeu-de-chastete",
     axis: "desire",
-    text: "Ton escorte veut finir la soirée à la maison close du port.",
+    text: "Un vœu de chasteté t'ouvrirait les portes d'un ordre prestigieux.",
     choices: [
-      { text: "Tu attends dehors, sans comprendre ce qu'on y trouve.", sign: -1 },
-      { text: "Tu suis pour boire un verre.", sign: 0 },
-      { text: "Tu connais déjà le nom de la patronne.", sign: 1 },
+      { text: "Tu le prononces sans peine.", sign: -1 },
+      { text: "Tu hésites longuement.", sign: 0 },
+      { text: "Jamais : c'est trop te demander.", sign: 1 },
     ],
   },
   {
