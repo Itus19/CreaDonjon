@@ -39,6 +39,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 11. **Les intrigues et la destinée** (`13-intrigues.md`) : V3.2-107 (spec et ADR), puis 108 et 110 (noyau, banque de gabarits), 109 (l'avancement, après V3.2-33), 111 et 112 (habillage, contact avec les quêtes), 113 (les réglages), 114 (le fil rouge), 115 plus tard, 121 (les indices à portée des sens).
 12. **Les plans d'espace** (`14-plans-d-espace.md`, ADR 0132) : V3.2-122 et 123 (noyau, gabarits), 124 (ce qui change), 125 (positions dans la scène), 126 (fouille et indices), 127 (combat), 128 (récit) ; puis le plan de ville à la demande, 129 (étude du portage) à 132.
 13. **Le rendu des cartes** (`15-rendu-des-cartes.md`, ADR 0133) : après V3.2-122, 139 (lumière et vision sur le plan) puis 140 (le dessin du plan) ; pour la carte du monde, 141 (la géométrie gardée), 142 (la carte dessinée), 143 (ses calques).
+14. **L'outillage de Claude** (`16-outillage-claude.md`, audit du 5 décembre) : V3.2-149 (lire une section) puis 150 (déléguer à nouveau), qui font l'essentiel du gain ; 151 (règle et histoire séparées, index) ; 152 (`CLAUDE.md` allégé, après 149 et 151) ; 153 (planches, sur choix de l'auteur).
 
 ---
 
@@ -233,6 +234,12 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-145 | ☑ | sans | « Annuler ce tour » défait ce que le moteur a fait vivre pendant le tour | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-146 | ☐ | sans | L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-147 | ☐ | sans | Les sorts d'un PNJ, vus puis nommés | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-148 | ☑ | sans | Analyser ce que coûte une session, et proposer les changements | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-149 | ☐ | sans | Lire une section, pas un document | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-150 | ☐ | sans | Déléguer à nouveau, avec des briefs à jour | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-151 | ☐ | sans | Séparer la règle de l'histoire, et indexer | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-152 | ☐ | sans | `CLAUDE.md` sous 200 lignes, consignes chargées à la demande | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-153 | ☐ | sans | Des planches du catalogue qu'on lit par section | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 
 ---
 
