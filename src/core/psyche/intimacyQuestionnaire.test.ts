@@ -19,7 +19,7 @@ describe("tirage", () => {
   });
 
   it("la nudité personnelle pose toujours sa paire, parmi des personnes nues d'abord", () => {
-    for (const seed of [1, 2, 3]) expect(drawIntimacyQuestions(seed, { desire: false }).filter((q) => q.axis === "nudity_self").map((q) => q.id)).toEqual(["bains-tous-nus", "fresque-du-temple"]);
+    for (const seed of [1, 2, 3]) expect(drawIntimacyQuestions(seed, { desire: false }).filter((q) => q.axis === "nudity_self").map((q) => q.id)).toEqual(["bains-tous-nus", "seul-nu-aux-bains"]);
   });
 
   it("sans désir quand la sexualité n'a pas lieu d'être", () => {

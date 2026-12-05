@@ -11,8 +11,9 @@ import type { InterestEntry } from "./interests";
  * - `modesty` : − pudeur, + liberté (facette `intimacy`) : ce qu'on montre et dit en public ;
  * - `commitment` : − engagement, + légèreté (facette `intimacy`) ;
  * - `nudity_self` : sa propre nudité, − gêne, + aisance. Deux dilemmes
- *   toujours posés ensemble : nu·e parmi des personnes nues, puis devant des
- *   personnes habillées (l'écart entre les deux dit quelque chose) ;
+ *   toujours posés ensemble : nu·e parmi des personnes nues, puis seule
+ *   personne nue dans un espace mixte où les autres sont habillées (l'écart
+ *   entre les deux dit quelque chose) ;
  * - `nudity_seen` : la nudité des autres, − surprise, + habitude ;
  * - `desire` : − aversion, + passion. Le désir n'a pas de champ à lui : c'est
  *   l'intérêt « sexualité » (V3.2-40), et ses questions ne sont posées que
@@ -94,13 +95,13 @@ export const INTIMACY_QUESTIONS: readonly IntimacyQuestion[] = [
     ],
   },
   {
-    id: "fresque-du-temple",
+    id: "seul-nu-aux-bains",
     axis: "nudity_self",
-    text: "Un peintre te demande de poser nu·e pour une fresque du temple, face à sa classe d'élèves, tout habillée.",
+    text: "Aux bains, où le nu et le maillot se côtoient, tu te baignes nu·e. Peu à peu, les autres personnes nues s'en vont et un groupe en tenue s'installe : tu restes la seule personne nue.",
     choices: [
-      { text: "Tu refuses net.", sign: -1 },
-      { text: "Tu acceptes, avec un drapé.", sign: 0 },
-      { text: "Tu acceptes sans la moindre gêne.", sign: 1 },
+      { text: "Tu te rhabilles.", sign: -1 },
+      { text: "Tu restes nu·e, mais tu n'es pas vraiment à l'aise.", sign: 0 },
+      { text: "Tu restes nu·e, parfaitement à l'aise.", sign: 1 },
     ],
   },
   {
