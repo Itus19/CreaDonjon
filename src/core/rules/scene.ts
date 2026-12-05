@@ -9,6 +9,7 @@ import { zSurvieEtat, type SurvieEtat } from "./survival";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
 import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
+import { zScenePositions, type ScenePositions } from "./scenePositions";
 
 /**
  * V3-A4 — L'etat de scene (specs/moteur-de-jeu.md §6).
@@ -194,6 +195,13 @@ export interface SceneState {
    * ce tour » les restaure. Absente : rien en attente.
    */
   deferredDiscoveries?: DecouverteDifferee[];
+  /**
+   * V3.2-125 (ADR 0132 §7) — où se tiennent le personnage et les présents
+   * dans le plan de la pièce courante, en mètres (`scenePositions.ts`). Dans
+   * la scène pour qu'« Annuler ce tour » les restaure. Absente, ou d'un autre
+   * lieu ou d'une autre pièce : les zones restent celles d'aujourd'hui.
+   */
+  positions?: ScenePositions;
 }
 
 export interface SceneCombatMinds {
@@ -299,6 +307,7 @@ export const zSceneState = z.object({
     .optional(),
   survival: z.record(z.string(), zSurvieEtat).optional(),
   deferredDiscoveries: z.array(zDecouverteDifferee).max(DECOUVERTES_MAX).optional(),
+  positions: zScenePositions.optional(),
   releve: z.literal(true).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
 });

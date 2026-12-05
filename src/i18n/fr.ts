@@ -178,6 +178,26 @@ export const INTENT_HYPOTHETICAL_MARKERS_FR: string[] = ["si je", "si j", "si on
  * « échanger » et « troquer » sont absents : un troc objet contre objet
  * demande les objets du PNJ, qu'aucun catalogue ne porte encore.
  */
+/**
+ * V3.2-125 — ce qui dit un déplacement dans la pièce (« je m'approche du
+ * comptoir », « je rejoins Garin ») : `readApproach` cherche ensuite un repère
+ * du plan ou un présent après le verbe.
+ */
+export const APPROACH_VERBS_FR: string[] = [
+  "je m'approche",
+  "je m approche",
+  "je vais",
+  "je me dirige",
+  "je rejoins",
+  "je m'avance",
+  "je m'installe",
+  "je m'assois",
+  "je m'assieds",
+  "je me poste",
+  "je traverse la salle",
+  "je me rends",
+];
+
 export const TRADE_VERBS_FR: TradeVerb[] = [
   {
     direction: "buy",
