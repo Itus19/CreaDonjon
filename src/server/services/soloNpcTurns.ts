@@ -274,6 +274,9 @@ export async function jouerTourDesPnj(
     payload: {
       __v: 1,
       source: "npc_turns",
+      // V3.2-67 : le combat que ce tour joue, et s'il le clôt — ce qui découpe le déroulé en rounds (`derouleDuCombat`).
+      combat_id: combat.id,
+      ...(fini ? { combat_fini: true } : {}),
       changes_text: [...faits, ...changes],
       hints_text: [],
       ignored_text: [],

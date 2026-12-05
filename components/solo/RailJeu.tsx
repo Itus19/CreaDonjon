@@ -59,7 +59,7 @@ function ContenuRailJeu({
 }) {
   const t = useTranslations("solo");
   const { replie } = useRailReplie();
-  const { ongletMonde, interlocuteur, ouvrirPersonne } = useSoloContexte();
+  const { ongletMonde, interlocuteur, ouvrirPersonne, combatActif } = useSoloContexte();
   const { visibles, autres } = rondsDuRail(present, sketches);
 
   return (
@@ -87,6 +87,17 @@ function ContenuRailJeu({
           libelle={t("railJeu.reglages")}
           actif={voletOuvert && ongletMonde === "reglages"}
           onClick={() => basculerVolet("reglages")}
+        />
+        {/* V3.2-67 (ADR 0120 §3) : le combat ; rouge et pulsé tant qu'un combat est en cours. */}
+        <RailRow
+          icone={
+            <span className={`block size-full ${combatActif ? "text-danger animate-pulse motion-reduce:animate-none" : ""}`}>
+              <IconeTrait>{ICONES_MONDE.combat}</IconeTrait>
+            </span>
+          }
+          libelle={combatActif ? t("railJeu.combatEnCours") : t("railJeu.combat")}
+          actif={voletOuvert && ongletMonde === "combat"}
+          onClick={() => basculerVolet("combat")}
         />
       </div>
 
