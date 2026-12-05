@@ -18,7 +18,8 @@ import type { OverwriteCharacterFromWizardInput } from "@/app/m/[worldSlug]/(mon
  * jamais une fiche flottante que le MJ devrait ensuite attribuer à la main
  * (contrairement à l'écran MJ, `mj/creation-personnage/actions.ts`, qui ne
  * fait que créer). Redirige vers l'onglet Personnage joueur, jamais la
- * fiche MJ ; en solo (V3.2-88), directement vers la partie.
+ * fiche MJ ; en solo (V3.2-88), vers la partie. Dans les deux cas, le
+ * questionnaire de psyché passe d'abord (V3.2-133).
  */
 export async function createAndClaimCharacterAction(
   worldSlug: string,
@@ -65,9 +66,9 @@ export async function createAndClaimCharacterAction(
   });
 
   revalidatePath(`/m/${worldSlug}`, "layout");
-  // V3.2-88 : en solo, le personnage créé est le personnage joué ; V3.2-93 : il entre dans la partie par la scène d'ouverture,
-  // V3.2-36 : après le questionnaire de psyché, proposé et passable.
-  redirect(solo ? `/m/${worldSlug}/questionnaire/${cree.id}?suite=ouverture` : `/m/${worldSlug}/joueur`);
+  // V3.2-36, V3.2-133 : le questionnaire de psyché, proposé et passable, dans tous les modes. Ensuite, en solo
+  // (V3.2-88, V3.2-93), le personnage joué entre dans la partie par la scène d'ouverture ; sinon, l'onglet joueur.
+  redirect(`/m/${worldSlug}/questionnaire/${cree.id}?suite=${solo ? "ouverture" : "joueur"}`);
 }
 
 /**

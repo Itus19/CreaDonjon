@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { isAdultAge, sexualityAllowed } from "@/src/core/psyche/interests";
+import { drawIntimacyQuestions } from "@/src/core/psyche/intimacyQuestionnaire";
 import { drawDilemmas } from "@/src/core/psyche/questionnaire";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -11,12 +12,14 @@ import { canUserEditEntityById } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import QuestionnairePsyche from "@/components/entities/psyche/QuestionnairePsyche";
+import { destinationApresQuestionnaire, lireSuite } from "@/lib/questionnaire/suite";
 
 /**
  * V3.2-36 — Le questionnaire de psyché d'une fiche : proposé après la
- * création d'un personnage joué (en solo, avant la scène d'ouverture,
- * `?suite=ouverture`) et par un bouton sur le bloc Personnalité d'une fiche
- * existante. Dix dilemmes tirés au hasard par le serveur à chaque passage.
+ * création d'un personnage dans tous les modes (V3.2-133 : en solo avant la
+ * scène d'ouverture, `?suite=ouverture` ; hors solo vers l'onglet joueur,
+ * `?suite=joueur` ; par le MJ vers la fiche) et par un bouton sur le bloc
+ * Personnalité d'une fiche existante. Toujours passable. Dix dilemmes tirés au hasard par le serveur à chaque passage.
  *
  * La sexualité n'est proposée qu'avec les romances actives, les scènes
  * intimes permises dans la partie solo et un âge connu d'au moins 18 ans
@@ -40,7 +43,7 @@ export default async function QuestionnairePage({ params, searchParams }: { para
   const intimateScenesAllowed = solo ? parseTableSettings(await getCampaignTableSettingsRaw(supabase, solo.id)).recit.scenes_intimes : false;
   const sexualite = sexualityAllowed({ romancesActive: true, intimateScenesAllowed, isAdult: isAdultAge(typeof age === "number" ? age : null) });
 
-  const suiteFinale = suite === "ouverture" ? "ouverture" : "fiche";
+  const suiteFinale = lireSuite(suite);
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-6">
       <QuestionnairePsyche
@@ -48,9 +51,10 @@ export default async function QuestionnairePage({ params, searchParams }: { para
         entityId={entity.id}
         entityName={entity.name}
         dilemmas={drawDilemmas(serverRng.nextInt(0x7fffffff))}
+        questionsIntimes={drawIntimacyQuestions(serverRng.nextInt(0x7fffffff), { desire: sexualite })}
         sexualite={sexualite}
         suite={suiteFinale}
-        passerHref={suiteFinale === "ouverture" ? `/m/${worldSlug}/joueur/ouverture` : `/m/${worldSlug}/f/${entity.slug}`}
+        passerHref={destinationApresQuestionnaire(worldSlug, entity.slug, suiteFinale)}
       />
     </div>
   );

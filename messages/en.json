@@ -2883,6 +2883,12 @@
         "engagementLegerete": "Commitment ↔ Lightness",
         "engagement": "Commitment",
         "legerete": "Lightness",
+        "nuditePerso": "Own nudity: unease ↔ ease",
+        "gene": "Unease",
+        "aisance": "Ease",
+        "nuditeVue": "Others' nudity: surprise ↔ habit",
+        "surprise": "Surprise",
+        "habitude": "Habit",
         "orientation": {
           "aide": "Orientation: left empty, the engine draws it from a fixed seed when needed, always the same.",
           "sexuelle": "Attraction",
@@ -2905,8 +2911,16 @@
         "aspirationLibre": "Or in your own words",
         "passions": "What makes you lose track of time? (up to {max})",
         "degouts": "What can't you stand? (up to {max})",
-        "intimiteIntro": "Optional part: intimacy. You can skip it.",
-        "sauterIntimite": "Skip this part",
+        "intimiteIntro": "Optional part: intimacy. A few direct questions, then small dilemmas. Skipping it keeps the rest of the questionnaire.",
+        "intime": {
+          "situation": "Where is your heart at?",
+          "attirance": "Who are you physically attracted to?",
+          "sentiments": "Who can your heart beat for?",
+          "couple": "How do you live relationships?",
+          "echelleBas": "1: not at all",
+          "echelleHaut": "10: terribly"
+        },
+        "sauterIntimite": "Skip the intimate part",
         "apercuIntro": "Here is what the questionnaire will write on the sheet.",
         "temperament": "Temperament",
         "convictions": "Convictions",
@@ -2918,6 +2932,27 @@
         "attente": "Saving…",
         "passer": "Skip the questionnaire",
         "bouton": "Take the questionnaire"
+      },
+      "synthese": {
+        "titre": "{nom} at a glance",
+        "intro": "The sheet's character and psyche, gathered after the questionnaire.",
+        "caractere": "Character",
+        "pronoms": "pronouns: {pronoms}",
+        "prioritaires": "Priorities: {poles}",
+        "radarConvictions": "Convictions",
+        "horizons": {
+          "life": "A lifetime",
+          "arc": "Right now",
+          "session": "Tonight"
+        },
+        "plutot": "rather {cote}",
+        "nuditePersoGene": "Uneasy being naked",
+        "nuditePersoAise": "At ease naked",
+        "nuditeVueSurprise": "Surprised by nudity",
+        "nuditeVueHabitude": "Used to nudity",
+        "corriger": "Everything can be corrected by hand on the sheet.",
+        "continuer": "Continue",
+        "ouvrirFiche": "Open the sheet"
       }
     },
     "chronologie": {

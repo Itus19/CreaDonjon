@@ -97,7 +97,7 @@ export function IntimiteChamps({ value, onChange }: { value: PersonalityIntimacy
   const t = useTranslations("fiche.psyche.intimite");
   if (!value) {
     return (
-      <button type="button" onClick={() => onChange({ orientation: EMPTY_ORIENTATION, situation: null, modesty: 0, commitment: 0 })} className="self-start text-xs text-accent transition-colors hover:text-accent-hover hover:underline">
+      <button type="button" onClick={() => onChange({ orientation: EMPTY_ORIENTATION, situation: null, modesty: 0, commitment: 0, nudity_self: 0, nudity_seen: 0 })} className="self-start text-xs text-accent transition-colors hover:text-accent-hover hover:underline">
         {t("ajouter")}
       </button>
     );
@@ -128,6 +128,8 @@ export function IntimiteChamps({ value, onChange }: { value: PersonalityIntimacy
       <OrientationChamps value={value.orientation} onChange={(orientation) => onChange({ ...value, orientation })} />
       <JaugeIntime label={t("pudeurLiberte")} gauche={t("pudeur")} droite={t("liberte")} value={value.modesty} onChange={(modesty) => onChange({ ...value, modesty })} />
       <JaugeIntime label={t("engagementLegerete")} gauche={t("engagement")} droite={t("legerete")} value={value.commitment} onChange={(commitment) => onChange({ ...value, commitment })} />
+      <JaugeIntime label={t("nuditePerso")} gauche={t("gene")} droite={t("aisance")} value={value.nudity_self} onChange={(nudity_self) => onChange({ ...value, nudity_self })} />
+      <JaugeIntime label={t("nuditeVue")} gauche={t("surprise")} droite={t("habitude")} value={value.nudity_seen} onChange={(nudity_seen) => onChange({ ...value, nudity_seen })} />
     </div>
   );
 }
@@ -141,7 +143,7 @@ const PASTILLE_OFF = "border-edge text-ink-muted hover:bg-panel-raised hover:tex
  * moteur la tire à graine fixe au besoin), « Personne », ou des genres en
  * pastilles, plus une nuance en texte libre.
  */
-function AttiranceChamps({ label, value, onChange }: { label: string; value: Orientation["sexual"]; onChange: (v: Orientation["sexual"]) => void }) {
+export function AttiranceChamps({ label, value, onChange }: { label: string; value: Orientation["sexual"]; onChange: (v: Orientation["sexual"]) => void }) {
   const t = useTranslations("fiche.psyche.intimite.orientation");
   const genres = value.genders;
   return (

@@ -2884,6 +2884,12 @@
         "engagementLegerete": "Engagement ↔ Légèreté",
         "engagement": "Engagement",
         "legerete": "Légèreté",
+        "nuditePerso": "Sa nudité : gêne ↔ aisance",
+        "gene": "Gêne",
+        "aisance": "Aisance",
+        "nuditeVue": "Nudité des autres : surprise ↔ habitude",
+        "surprise": "Surprise",
+        "habitude": "Habitude",
         "orientation": {
           "aide": "Orientation : vide, le moteur la tire à graine fixe quand il en a besoin, toujours la même.",
           "sexuelle": "Attirance",
@@ -2906,8 +2912,16 @@
         "aspirationLibre": "Ou en tes propres mots",
         "passions": "Qu'est-ce qui te fait perdre la notion du temps ? ({max} au plus)",
         "degouts": "Qu'est-ce que tu ne supportes pas ? ({max} au plus)",
-        "intimiteIntro": "Partie facultative : l'intimité. Tu peux la sauter.",
-        "sauterIntimite": "Sauter cette partie",
+        "intimiteIntro": "Partie facultative : l'intimité. Quelques questions directes, puis de petits dilemmes. La passer garde tout le reste du questionnaire.",
+        "intime": {
+          "situation": "Où en es-tu côté cœur ?",
+          "attirance": "Qui t'attire physiquement ?",
+          "sentiments": "Pour qui ton cœur peut-il battre ?",
+          "couple": "Comment vis-tu le couple ?",
+          "echelleBas": "1 : pas du tout",
+          "echelleHaut": "10 : terriblement"
+        },
+        "sauterIntimite": "Passer la partie intime",
         "apercuIntro": "Voici ce que le questionnaire écrira sur la fiche.",
         "temperament": "Tempérament",
         "convictions": "Convictions",
@@ -2917,8 +2931,29 @@
         "appliquer": "Appliquer à la fiche",
         "recommencer": "Recommencer",
         "attente": "Enregistrement…",
-        "passer": "Sauter le questionnaire",
-        "bouton": "Passer le questionnaire"
+        "passer": "Passer le questionnaire",
+        "bouton": "Faire le questionnaire"
+      },
+      "synthese": {
+        "titre": "{nom} en un coup d'œil",
+        "intro": "Le caractère et la psyché de la fiche, rassemblés après le questionnaire.",
+        "caractere": "Caractère",
+        "pronoms": "pronoms : {pronoms}",
+        "prioritaires": "Prioritaires : {poles}",
+        "radarConvictions": "Convictions",
+        "horizons": {
+          "life": "Une vie",
+          "arc": "En ce moment",
+          "session": "Ce soir"
+        },
+        "plutot": "plutôt {cote}",
+        "nuditePersoGene": "Gêne d'être nu·e",
+        "nuditePersoAise": "À l'aise nu·e",
+        "nuditeVueSurprise": "Surprise face à la nudité",
+        "nuditeVueHabitude": "Habitude de la nudité",
+        "corriger": "Tout se corrige à la main sur la fiche.",
+        "continuer": "Continuer",
+        "ouvrirFiche": "Ouvrir la fiche"
       }
     },
     "chronologie": {
