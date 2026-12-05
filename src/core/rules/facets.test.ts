@@ -73,6 +73,7 @@ describe("playerViewOfInventory", () => {
     const vue = playerViewOfInventory(SAC, new Set(["item:pnj-1", "purse"]));
     expect(vue.items.map((i) => i.id)).toEqual(["pnj-1"]);
     expect(vue.currency).toEqual(SAC.currency);
+    expect(vue.purseWords).toBe("bien garnie");
   });
 
   it("une vue ne porte jamais le drapeau « caché » ni les notes", () => {

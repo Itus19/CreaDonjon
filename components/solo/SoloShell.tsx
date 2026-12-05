@@ -154,7 +154,7 @@ export default function SoloShell({
   /** V3.2-12 : le contenu de la bande du Monde replié (ordinateur). Absent : la bande ne porte que son nom. */
   bandeMonde?: ReactNode;
   /** ADR 0120 : les présents du rail de jeu. Absent : la coquille garde ses deux volets d'avant (MJ, jeu à distance). */
-  railJeu?: { present: SceneView["present"]; sketches: SceneView["sketches"] };
+  railJeu?: { present: SceneView["present"]; sketches: SceneView["sketches"]; inCombat?: boolean };
 }) {
   const t = useTranslations("solo");
   const [gaucheRepliee, basculerGauche] = usePliMemorise(`creadonjon:solo:${worldSlug}:gauche`);
@@ -341,7 +341,7 @@ export default function SoloShell({
                 )}
                 {!lecture && personneOuverte && (
                   <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                    <VoletPersonne worldSlug={worldSlug} personne={personne} esquisse={esquisse} />
+                    <VoletPersonne worldSlug={worldSlug} personne={personne} esquisse={esquisse} enCombat={railJeu?.inCombat === true} />
                   </div>
                 )}
                 {/* La liste reste montée sous la lecture : sa recherche et son défilement survivent au retour. */}

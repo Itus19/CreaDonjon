@@ -34,6 +34,7 @@ export default function PublicEntityBody({
   hrefBase,
   ruleHrefBase,
   npcView,
+  npcViewFirst = false,
 }: {
   entity: EntitySummary;
   blocks: PublicBlock[];
@@ -44,6 +45,8 @@ export default function PublicEntityBody({
   ruleHrefBase?: string;
   /** V3.2-51 : en partie solo, ce que le personnage a découvert d'un PNJ. Absent ailleurs. */
   npcView?: NpcDisplayView | null;
+  /** V3.2-62 : en combat, cette vue passe avant les blocs de la page. */
+  npcViewFirst?: boolean;
 }) {
   // V2.1-14 : plus aucune branche propre a `session_journal` ici. Le bloc
   // Seance revient dans le fil comme tout autre bloc (il est desormais
@@ -79,6 +82,11 @@ export default function PublicEntityBody({
 
   return (
     <div>
+      {npcView && npcViewFirst && (
+        <div className="mb-4 flex flex-col">
+          <PublicNpcView view={npcView} />
+        </div>
+      )}
       {/* `flow-root` : contient le flottement du portrait a l'interieur de
           ce seul conteneur, sans affecter les blocs suivants ni depasser
           si le texte encadre est court. */}
@@ -149,7 +157,7 @@ export default function PublicEntityBody({
           ))}
         </div>
       )}
-      {npcView && (
+      {npcView && !npcViewFirst && (
         <div className="mt-4 flex flex-col">
           <PublicNpcView view={npcView} />
         </div>

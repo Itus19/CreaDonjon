@@ -171,3 +171,43 @@ export async function revealCluesFromCheck(
   if (parts.length === 0) return { facts: [], revealed: revealed.length };
   return { facts: [`Indices découverts sur ${await nameOf()} : ${parts.join(", ")}.`], revealed: revealed.length, ...(intrigueClues.length > 0 ? { intrigueClues } : {}) };
 }
+
+const zAttackTurn = z.object({
+  intent: z.object({ target_id: z.string().nullable().optional() }),
+  ac: z.number(),
+});
+
+/**
+ * V3.2-62 — Une attaque contre un PNJ montre sa classe d'armure : le fait du
+ * tour la dit déjà (« contre CA 15 — touché »). Le moteur l'enregistre comme
+ * facette `ac`, liée au tour (« Annuler ce tour » la retire, V3.2-83) ; la
+ * fiche découverte remplace alors l'estimation par la valeur exacte.
+ *
+ * Sans CA connue du moteur (`ac: null`), rien n'est révélé. Mêmes cibles et
+ * même garde que les indices. Coût : rien hors d'une attaque ciblée ; sinon
+ * deux lectures au plus pour un participant, une des facettes, une écriture.
+ */
+export async function revealAcFromAttack(
+  supabase: TypedClient,
+  params: { campaignId: string; worldId: string; actorEntityId: string; callerId: string; eventId: string; detail: unknown }
+): Promise<boolean> {
+  const parsed = zAttackTurn.safeParse(params.detail);
+  if (!parsed.success) return false;
+  const target = parsed.data.intent.target_id;
+  if (!target) return false;
+  const entityId = target.startsWith("entity:")
+    ? target.slice("entity:".length)
+    : target.startsWith("participant:")
+      ? await entityOfParticipant(supabase, target.slice("participant:".length), params.campaignId)
+      : null;
+  if (!entityId || entityId === params.actorEntityId) return false;
+  if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return false;
+  const { revealed } = await revealFacets(supabase, {
+    campaignId: params.campaignId,
+    entityId,
+    facets: ["ac"],
+    userId: params.callerId,
+    sourceEventId: params.eventId,
+  });
+  return revealed.length > 0;
+}

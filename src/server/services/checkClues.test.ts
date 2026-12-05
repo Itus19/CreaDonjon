@@ -68,7 +68,7 @@ vi.mock("@/src/server/services/facetDiscoveries", () => ({
   nameInventoryItems: async (_s: unknown, p: { items: { id: string; label?: string; qty: number }[] }) => p.items.map((i) => ({ id: i.id, name: i.label ?? "objet", qty: i.qty })),
 }));
 
-const { revealCluesFromCheck } = await import("./checkClues");
+const { revealAcFromAttack, revealCluesFromCheck } = await import("./checkClues");
 const supabase = {} as SupabaseClient<Database>;
 const base = { campaignId: "c", world: { id: "w", slug: "monde" }, locale: "fr" as const, actorEntityId: "pj", callerId: "u", eventId: "ev-7" };
 const perception = (total: number, target: string | null = "entity:mabelle", verdict: "success" | "fail" = "success") => ({
@@ -172,6 +172,30 @@ describe("revealCluesFromCheck — V3.2-86, en combat", () => {
 
   it("un participant d'un combat d'une autre partie ne révèle rien", async () => {
     expect(await revealCluesFromCheck(supabase, { ...base, detail: perception(13, "participant:ailleurs") })).toEqual({ facts: [], revealed: 0 });
+    expect(ecrites).toHaveLength(0);
+  });
+});
+
+describe("revealAcFromAttack — V3.2-62", () => {
+  const attaque = (target: string | null, ac: number | null = 11) => ({ intent: { kind: "weapon_attack", action_id: "epee", target_id: target }, ac, verdict: "hit" });
+  const params = { campaignId: "c", worldId: "w", actorEntityId: "pj", callerId: "u", eventId: "ev-9" };
+
+  it("une attaque contre Mabelle retient sa CA, pour qui a lancé, liée au tour", async () => {
+    expect(await revealAcFromAttack(supabase, { ...params, detail: attaque("entity:mabelle") })).toBe(true);
+    expect(ecrites).toEqual([{ entityId: "mabelle", facets: ["ac"], userId: "u", sourceEventId: "ev-9" }]);
+  });
+
+  it("en combat, un participant se lit comme son entité ; une créature anonyme ne révèle rien", async () => {
+    await revealAcFromAttack(supabase, { ...params, detail: attaque("participant:bandit") });
+    await revealAcFromAttack(supabase, { ...params, detail: attaque("participant:loup") });
+    expect(ecrites.map((e) => e.entityId)).toEqual(["mabelle"]);
+  });
+
+  it("sans CA connue, sans cible ou pour qui n'est pas MJ du monde : rien", async () => {
+    await revealAcFromAttack(supabase, { ...params, detail: attaque("entity:mabelle", null) });
+    await revealAcFromAttack(supabase, { ...params, detail: attaque(null) });
+    admin = false;
+    await revealAcFromAttack(supabase, { ...params, detail: attaque("entity:mabelle") });
     expect(ecrites).toHaveLength(0);
   });
 });
