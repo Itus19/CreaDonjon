@@ -129,6 +129,8 @@ export interface SceneView {
    */
   weather: SceneWeatherView | null;
   inCombat: boolean;
+  /** V3.2-67 : le combat en cours, pour le volet Combat du rail. `null` ou absent : aucun. */
+  combatId?: string | null;
   /**
    * V3.2-106 — la faim et la soif du personnage, en mots, recalculées à
    * l'heure de la scène (`jaugesDeSurvie`). `null` : la scène ne les compte

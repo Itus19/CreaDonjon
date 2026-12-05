@@ -154,7 +154,7 @@ export default function SoloShell({
   /** V3.2-12 : le contenu de la bande du Monde replié (ordinateur). Absent : la bande ne porte que son nom. */
   bandeMonde?: ReactNode;
   /** ADR 0120 : les présents du rail de jeu. Absent : la coquille garde ses deux volets d'avant (MJ, jeu à distance). */
-  railJeu?: { present: SceneView["present"]; sketches: SceneView["sketches"]; inCombat?: boolean };
+  railJeu?: { present: SceneView["present"]; sketches: SceneView["sketches"]; combatId?: string | null };
 }) {
   const t = useTranslations("solo");
   const [gaucheRepliee, basculerGauche] = usePliMemorise(`creadonjon:solo:${worldSlug}:gauche`);
@@ -245,9 +245,21 @@ export default function SoloShell({
   const rechargerFiche = useCallback(() => rechargeRef.current?.(), []);
   // V3.2-18 : l'heure rendue par le dernier tour, pour le bandeau (rendu une fois par la page serveur).
   const [heure, definirHeure] = useState<GameTime | null>(null);
+  // V3.2-67 : le combat en cours, d'abord lu par la page serveur, puis par chaque relecture du fil.
+  const [combat, setCombat] = useState<{ id: string | null; repere: number | null }>({ id: railJeu?.combatId ?? null, repere: null });
+  const definirCombat = useCallback(
+    (id: string | null, repere: number | null) =>
+      setCombat((precedent) => {
+        // Hors combat, le repère ne compte pas : le volet ne se relit pas à chaque récit.
+        const suivant = { id, repere: id === null ? null : repere };
+        return precedent.id === suivant.id && precedent.repere === suivant.repere ? precedent : suivant;
+      }),
+    []
+  );
+  const combatActif = combat.id;
   const contexte = useMemo(
-    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne }),
-    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne]
+    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat }),
+    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat]
   );
 
   /**
@@ -289,6 +301,18 @@ export default function SoloShell({
           className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-edge bg-panel px-3 py-2 ${vue === "jeu" ? "" : "max-md:hidden"}`}
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">{entete}</div>
+          {/* V3.2-67 : la pastille du combat ; elle ouvre le volet Combat là où il existe. */}
+          {combatActif !== null && (
+            <button
+              type="button"
+              onClick={voletDeJeu ? () => basculerVolet("combat") : undefined}
+              disabled={!voletDeJeu}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-danger/60 bg-danger/10 px-2.5 py-0.5 text-xs font-medium text-danger disabled:cursor-default"
+            >
+              <span aria-hidden="true" className="size-2 rounded-full bg-danger animate-pulse motion-reduce:animate-none" />
+              {t("railJeu.combatEnCours")}
+            </button>
+          )}
         </header>
 
         {/* De 768 a 1024 px, les trois colonnes deviennent trois onglets, et
@@ -341,7 +365,7 @@ export default function SoloShell({
                 )}
                 {!lecture && personneOuverte && (
                   <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                    <VoletPersonne worldSlug={worldSlug} personne={personne} esquisse={esquisse} enCombat={railJeu?.inCombat === true} />
+                    <VoletPersonne worldSlug={worldSlug} personne={personne} esquisse={esquisse} enCombat={combatActif !== null} />
                   </div>
                 )}
                 {/* La liste reste montée sous la lecture : sa recherche et son défilement survivent au retour. */}
@@ -371,7 +395,11 @@ export default function SoloShell({
             {quetes}
           </section>
 
-          <section aria-label={t("aria.fil")} className={`relative min-h-0 ${cachee(vue === "jeu", colonne === "jeu")} lg:block`}>
+          {/* V3.2-67 : en combat, la zone de jeu se cerne de rouge. */}
+          <section
+            aria-label={t("aria.fil")}
+            className={`relative min-h-0 rounded-lg ${combatActif !== null ? "ring-2 ring-danger/60" : ""} ${cachee(vue === "jeu", colonne === "jeu")} lg:block`}
+          >
             {!voletDeJeu && (
             <OngletVolet
               cote="gauche"
