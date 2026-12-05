@@ -148,7 +148,7 @@ function poisson(lambda: number, rng: SeededRng): number {
 }
 
 /** Le facteur des agrégats : exp(Σ s × v / 100), borné. */
-function regimeFactor(type: EventType, regime: RegimeValues): number {
+export function regimeFactor(type: EventType, regime: RegimeValues): number {
   let x = 0;
   for (const [agg, s] of Object.entries(type.sensitivity) as [RegimeAggregate, number][]) x += s * (regime[agg] ?? 0) / 100;
   return clamp(Math.exp(x), 0.1, 10);
