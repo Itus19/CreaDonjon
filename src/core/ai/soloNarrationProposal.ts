@@ -424,7 +424,7 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
             testimony: {
               type: "object",
               description:
-                "Optionnel : un PNJ present parle d'une personne de la ville qui n'est pas la (liste des absents). Ce qu'il en dit est note sur sa page comme son temoignage, jamais comme un fait : il peut se tromper ou mentir.",
+                "Optionnel : un PNJ present parle d'une personne qui n'est pas la (liste des absents : notables de la ville et personnages du wiki). Ce qu'il en dit est note sur sa page comme son temoignage, jamais comme un fait : il peut se tromper ou mentir.",
               properties: {
                 informant_id: { type: "string", enum: npcIds, description: "Identifiant EXACT du PNJ qui parle" },
                 about_id: { type: "string", enum: quests.absentIds, description: "Identifiant EXACT de l'absent, dans la liste des absents" },
