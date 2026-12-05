@@ -231,7 +231,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-142 | ☐ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-143 | ☐ | sans | Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-144 | ☑ | sans | Un chapitre du fil rouge s'ouvre aussi à l'arrivée dans une ville | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
-| V3.2-145 | ☐ | sans | « Annuler ce tour » défait ce que le moteur a fait vivre pendant le tour | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-145 | ☑ | sans | « Annuler ce tour » défait ce que le moteur a fait vivre pendant le tour | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-146 | ☐ | sans | L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 
 ---

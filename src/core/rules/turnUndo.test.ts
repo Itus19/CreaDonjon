@@ -92,6 +92,22 @@ describe("lastUndoableTurn", () => {
     expect(lastUndoableTurn(journal)?.intrigueEffects).toBeUndefined();
   });
 
+  it("V3.2-145 : ce que les intrigues ont fait vivre pendant le tour (fiche née, intrigue avancée, indice posé) se défait avec lui", () => {
+    const tour = lastUndoableTurn([
+      ev("a", 1, "player_action", "player", { undo_before: { entity_id: "pj", runtime: null, scene: null } }),
+      ev("b", 2, "world_update", "system", { note: "", intrigue_before: { block_id: "intrigue-1", data: { stage: 0 } } }),
+      ev("c", 3, "world_update", "system", { note: "", intrigue_effect: { kind: "entity_created", entity_id: "fiche-neuve" } }),
+      ev("d", 4, "world_update", "system", { note: "", intrigue_effect: { kind: "block_before", block_id: "texte-garin", data: { segments: [] } } }),
+      ev("e", 5, "world_update", "system", { note: "", intrigue_effect: { kind: "entity_created" } }),
+    ]);
+    expect(tour?.intriguesBefore).toEqual([{ block_id: "intrigue-1", data: { stage: 0 } }]);
+    expect(tour?.intrigueEffects).toEqual([
+      { kind: "entity_created", entity_id: "fiche-neuve" },
+      { kind: "block_before", block_id: "texte-garin", data: { segments: [] } },
+    ]);
+    expect(tour?.eventIds).toContain("c");
+  });
+
   it("un tour sans état relevé (journal d'avant V3-F2) se défait sans restaurer d'état", () => {
     expect(lastUndoableTurn([ev("a", 1, "player_action", "player"), ev("n", 2, "narration", "ai")])).toMatchObject({ startId: "a", before: null });
   });
