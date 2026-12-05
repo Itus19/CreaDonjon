@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { castChapter, chapterBand, prophecyFacts, PROPHECY_FACET, chapterStakes, drawRedThread, nextChapter, openChapters, redThreadSourcesFromTimeline, redThreadStatus, templateSeverity, toStoredRedThread, zStoredRedThread, RED_THREAD_CHAPTER_LEVELS, type RedThreadSource } from "./redThread";
+import { castChapter, chapterBand, hasChaptersLeft, prophecyFacts, PROPHECY_FACET, chapterStakes, drawRedThread, nextChapter, openChapters, redThreadSourcesFromTimeline, redThreadStatus, templateSeverity, toStoredRedThread, zStoredRedThread, RED_THREAD_CHAPTER_LEVELS, type RedThreadSource } from "./redThread";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import { VIVIER_ESSAI } from "./vivierEssai";
 import type { CastPool } from "./casting";
@@ -100,6 +100,12 @@ describe("prophecyFacts", () => {
 describe("les chapitres du fil rouge", () => {
   const POOL: CastPool = { ...VIVIER_ESSAI, people: [...VIVIER_ESSAI.people, { id: "pj", siteId: VIVIER_ESSAI.siteId, motive: null, archetype: null, poles: {}, isPlayer: true }] };
   const THREAD = { seed: 99, chapters: RED_THREAD_CHAPTER_LEVELS.map((level) => ({ level })) };
+
+  it("V3.2-144 — tant qu'il reste un chapitre, une arrivée le cherche", () => {
+    expect(hasChaptersLeft({ ...THREAD })).toBe(true);
+    expect(hasChaptersLeft({ ...THREAD, chaptersOpened: 5 })).toBe(false);
+    expect(hasChaptersLeft(undefined)).toBe(false);
+  });
 
   it("le prochain chapitre s'ouvre avec le niveau, un à la fois", () => {
     expect(nextChapter({ ...THREAD }, 1)).toBe(0);

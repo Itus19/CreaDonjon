@@ -164,6 +164,11 @@ export function chapterStakes(chapter: number, total: number): QuestStakes {
   return chapterBand(chapter, total) === 0 ? "serieux" : "grand";
 }
 
+/** V3.2-144 — Le fil a-t-il encore un chapitre à ouvrir ? Assez pour qu'une arrivée dans une ville le cherche. */
+export function hasChaptersLeft(thread: Pick<StoredRedThread, "chapters" | "chaptersOpened"> | undefined | null): boolean {
+  return !!thread && (thread.chaptersOpened ?? 0) < thread.chapters.length;
+}
+
 /** Le prochain chapitre à ouvrir à ce niveau, ou `null` (tous ouverts, ou le niveau n'y est pas encore). */
 export function nextChapter(thread: Pick<StoredRedThread, "chapters" | "chaptersOpened">, level: number): number | null {
   const opened = thread.chaptersOpened ?? 0;

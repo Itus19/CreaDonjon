@@ -214,7 +214,7 @@ V3.2-107 (spec et ADR) d'abord. Puis V3.2-108 et 110 (noyau pur, sans base ni IA
 - En élu·e, l'instigateur et les alliés de chaque chapitre apprennent la prophétie (`prophecyFacts`, facette `prophecy` du savoir des PNJ) : la narration la reçoit pour les PNJ présents (ADR 0117).
 - Tests : `redThread.test.ts`, `dressing.test.ts`, `contact.test.ts`.
 
-**Limites connues** : un chapitre ne s'ouvre pas à l'arrivée dans une ville (le personnage n'y est pas encore dans le vivier), seulement au passage d'une semaine ; comme les autres écritures d'un rattrapage pendant un tour, son ouverture ne s'annule pas avec « Annuler ce tour ».
+**Limites connues** : levées par V3.2-144 (chapitre à l'arrivée) et V3.2-145 (annulation).
 
 ### ☑ V3.2-121 — Les indices à portée des sens · `M` · sans modèle IA · Modèle conseillé : Opus
 
@@ -238,6 +238,42 @@ Retour de l'auteur (29 novembre) : un indice ne doit jamais se dévoiler hors de
 
 **Limite.** Un indice dont aucun lieu correspondant n'apparaît jamais reste en attente, et l'intrigue suit son cours.
 
+### ☑ V3.2-144 — Un chapitre du fil rouge s'ouvre aussi à l'arrivée dans une ville · `S` · sans modèle IA · Modèle conseillé : Opus
+
+Demande de l'auteur (5 décembre) : lever la limite de V3.2-114. Un chapitre ne s'ouvrait qu'au passage d'une semaine pendant un tour, parce qu'à l'arrivée la scène ne dit pas qui joue, et le personnage n'était donc pas dans le vivier.
+
+- À l'arrivée dans un lieu (`setScene`), le moteur lit le personnage joué de la partie (le PJ de `campaign_characters`) et le met dans le vivier, comme pendant un tour.
+- Une ville dont la semaine est déjà rattrapée fait quand même un passage complet à l'arrivée quand le fil a encore un chapitre à ouvrir (`hasChaptersLeft`). Le rattrapage n'y fait rien de plus : aucune semaine à simuler.
+
+**Critères d'acceptation**
+- [x] Tests : tant qu'il reste un chapitre, une arrivée le cherche ; plus aucun, elle ne fait rien de plus.
+
+**Coût.** À l'arrivée seulement : une lecture des personnages de la partie ; dans une ville déjà rattrapée, le passage complet (liens, intrigues, réglages, calendrier, notables) tant que le fil a un chapitre à ouvrir.
+
+### ☐ V3.2-145 — « Annuler ce tour » défait ce que le moteur a fait vivre pendant le tour · `M` · sans modèle IA · Modèle conseillé : Opus
+
+Demande de l'auteur (5 décembre). Pendant un tour, le passage d'une semaine fait vivre les intrigues : elles avancent, naissent, posent des indices, écrivent des effets (régime, attitudes, liens, frise, fiches). Seule l'intrigue déjouée par une quête était relevée (V3.2-112) ; le reste survivait à l'annulation.
+
+- Le rattrapage déclenché par un tour relève chaque écriture dans le journal du tour, comme l'intrigue déjouée : l'état d'avant de chaque bloc `intrigue` changé, les intrigues nées (leur fiche), les indices posés, les effets de bord.
+- « Annuler ce tour » les défait : blocs remis, fiches nées retirées, paragraphes d'indice retirés.
+- Le fil rouge (`chaptersOpened`, `enemyId`) vit dans la scène, déjà remise par l'annulation.
+
+**Critères d'acceptation**
+- [ ] Tests : un tour qui fait naître une intrigue, puis annulé, la retire ; un indice posé pendant le tour est retiré ; un bloc avancé revient à son état d'avant.
+
+### ☐ V3.2-146 — L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) · `M` · sans modèle IA · Modèle conseillé : Opus
+
+Demande de l'auteur (5 décembre), pour débloquer V3.2-115. Spec : `specs/generation-du-monde.md` §9.2.
+
+- **Couche 2, les figures** : chaque État a ses maisons ; chaque règne a un souverain nommé, d'une maison. La succession va d'ordinaire à un descendant de la même maison.
+- **Couche 3, les conséquences en chaîne** : une succession peut être une usurpation (une autre maison prend le trône) ; la maison déchue part en exil dans une ville voisine, et sa lignée y vit encore au présent. Une guerre perdue peut aussi coûter le trône.
+- Fonction pure, à graine fixe, à la suite de la couche 1 ; mêmes plafonds.
+- La frise reçoit les souverains nommés, les usurpations et les exils, réservés au MJ, avec des identifiants stables que le moteur relit (`history:usurpation:…`, `history:exile:…`).
+- L'explication après coup par l'IA reste pour plus tard : la couche ne crée que des faits.
+
+**Critères d'acceptation**
+- [ ] Tests : même monde, même graine, même histoire ; une usurpation est suivie de l'exil de la maison déchue ; la maison au pouvoir au présent est celle du dernier souverain.
+
 ### ☐ V3.2-115 — Trouver des intrigues dans la chronique (tamisage) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Plus tard. Quand la chronique saura produire des figures et des trahisons (couches 2 et 3, `specs/generation-du-monde.md` §9.2), un tamis cherche des motifs d'histoire dans ses faits (« A a trahi B ; un descendant de B vit ; A est au pouvoir ») et les donne comme conditions de distribution aux gabarits (méthode de Felt et Winnow, Kreminski : l'idée, pas le code).
@@ -246,4 +282,4 @@ Retour de l'auteur (29 novembre) : un indice ne doit jamais se dévoiler hors de
 **Critères d'acceptation**
 - [ ] Tests sur une chronique de test : une trahison suivie d'une descendance vivante donne une rancune utilisable par un gabarit de vengeance.
 
-**Dépend de.** Couches 2 et 3 de l'histoire, V3.2-108.
+**Dépend de.** V3.2-146 (couches 2 et 3 de l'histoire), V3.2-108.
