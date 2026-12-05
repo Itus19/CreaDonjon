@@ -11,6 +11,7 @@ import { createEntity } from "@/src/server/services/entities";
 import { serverRng } from "@/src/server/services/rng";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { listSceneChoices, setScene } from "@/src/server/services/soloScene";
+import { recevoirHeritage } from "@/src/server/services/soloHeritage";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 
 type TypedClient = SupabaseClient<Database>;
@@ -67,11 +68,13 @@ export async function ouvrirLaPartie(
   const posee = await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: ouverture.lieu.id, present: [], callerId: params.userId });
   // Après une mort, le monde ne remonte pas le temps : on arrive le lendemain, à l'heure de l'accroche.
   const minutes = existante ? minutesJusquAuLendemain(existante.time, ouverture.heure) : ((ouverture.heure - HEURE_DE_SCENE_NEUVE + 24) % 24) * 60;
-  const { releve: _marque, ...sansMarque } = posee;
+  const { releve: _marque, heritage, ...sansMarque } = posee;
   void _marque;
   if (minutes > 0 || existante) await putSceneState(supabase, { campaignId: params.campaignId, state: advanceSceneTime(sansMarque, minutes), updatedBy: params.userId });
 
-  const faits = faitsDOuverture(ouverture);
+  const faits = [...faitsDOuverture(ouverture)];
+  // ADR 0130 (2c) : l'héritier ou l'héritière reçoit ce qui reste au défunt avant d'entrer en jeu ; la narration le sait.
+  if (heritage) faits.push(...(await recevoirHeritage(supabase, { worldId: params.worldId, campaignId: params.campaignId, userId: params.userId, defuntId: heritage.defuntId, heritierId: params.playerEntityId, lien: heritage.lien })));
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   const evenement = await insertSessionEvent(supabase, {
     sessionId,

@@ -1,17 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { LIENS_D_HERITAGE } from "@/src/core/rules/heritage";
 import { passerLaMain } from "@/src/server/services/soloReleve";
 
 const zParams = z.object({ campaignId: z.string().uuid() });
-/** ADR 0130 : liste fermée des relèves ; l'héritier s'y ajoutera. Le compagnon est revérifié côté serveur contre la scène. */
-const zCorps = z.discriminatedUnion("mode", [z.object({ mode: z.literal("nouveau") }).strict(), z.object({ mode: z.literal("compagnon"), entityId: z.string().uuid() }).strict()]);
+/** ADR 0130 : liste fermée des relèves. Le compagnon et l'héritier du wiki sont revérifiés côté serveur ; un héritier à créer ne donne que son lien. */
+const zCorps = z.union([
+  z.object({ mode: z.literal("nouveau") }).strict(),
+  z.object({ mode: z.literal("compagnon"), entityId: z.string().uuid() }).strict(),
+  z.object({ mode: z.literal("heritier"), entityId: z.string().uuid() }).strict(),
+  z.object({ mode: z.literal("heritier"), lien: z.enum(LIENS_D_HERITAGE) }).strict(),
+]);
 
 const ERREURS = {
   introuvable: { status: 404, error: "Partie introuvable." },
   interdit: { status: 403, error: "Cette partie n'est pas la tienne." },
   vivant: { status: 409, error: "Ton personnage est encore en vie." },
   pas_compagnon: { status: 409, error: "Cette personne ne peut pas reprendre la route." },
+  pas_heritier: { status: 409, error: "Cette personne ne peut pas hériter." },
 } as const;
 
 /**

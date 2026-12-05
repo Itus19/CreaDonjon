@@ -12,6 +12,7 @@ function sceneDeMort(): SceneState {
     budgets: { "pj-1": { action: false, bonus: true, reaction: true, movement: 0 } as unknown as SceneState["budgets"][string] },
     tabs: [{ locationId: "lieu-halte", label: "Une chope", priceCp: 4, creditor: "Mabelle" }],
     room: { locationId: "lieu-halte", name: "La salle", description: "", anchored: true },
+    deferredDiscoveries: [{ id: "vol-1" } as unknown as NonNullable<SceneState["deferredDiscoveries"]>[number]],
   };
 }
 
@@ -28,7 +29,14 @@ describe("sceneDeReleve (ADR 0130)", () => {
     expect(releve.tabs).toBeUndefined();
     expect(releve.room).toBeNull();
     expect(releve.combatMinds).toBeUndefined();
+    expect(releve.deferredDiscoveries).toBeUndefined();
     expect(releve.releve).toBe(true);
+  });
+
+  it("2c : un héritage garde l'ardoise et dit qui hérite de qui", () => {
+    const releve = sceneDeReleve(sceneDeMort(), { defuntId: "pj-1", lien: "enfant" });
+    expect(releve.tabs).toHaveLength(1);
+    expect(releve.heritage).toEqual({ defuntId: "pj-1", lien: "enfant" });
   });
 
   it("reste une scène valide", () => {
@@ -83,6 +91,7 @@ describe("sceneDuCompagnon (2b)", () => {
     expect(s.activeCombatId).toBeNull();
     expect(s.tabs).toBeUndefined();
     expect(s.releve).toBeUndefined();
+    expect(s.deferredDiscoveries).toBeUndefined();
     expect(zSceneState.safeParse(s).success).toBe(true);
   });
 });
