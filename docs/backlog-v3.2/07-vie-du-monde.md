@@ -230,7 +230,7 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 
 **Critères d'acceptation**
 - [x] Un passage complet remplit les pôles, les convictions, trois aspirations et quelques intérêts. (`questionnaire.test.ts`)
-- [ ] La banque de dilemmes est relue par l'auteur avant fusion.
+- [x] La banque de dilemmes est relue par l'auteur avant fusion (5 décembre).
 - [x] Planche du catalogue pour l'écran du questionnaire (Solo, « Questionnaire de psyché »).
 
 **Sous-tâches Haiku** : libellés, planche du catalogue.
@@ -238,3 +238,45 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 **Réalisé.** La banque de trente dilemmes et le calcul vivent dans `src/core/psyche/questionnaire.ts` : chaque réponse déplace deux pôles (tempérament ou convictions) d'un cran de 20, amorti comme un souvenir ; dix dilemmes tirés par le serveur à chaque passage, en couvrant le plus de pôles possible ; deux pôles prioritaires choisis d'après le résultat. Puis trois aspirations (propositions ou texte libre, une par horizon), trois passions et deux dégoûts au plus parmi les centres d'intérêt (la sexualité seulement avec les scènes intimes permises et un âge connu d'au moins 18 ans), l'intimité facultative (V3.2-40, V3.2-65), et un aperçu avant d'écraser. Écran `QuestionnairePsyche`, page `/m/[monde]/questionnaire/[fiche]` ; en solo, la création du personnage y mène avant l'ouverture (`?suite=ouverture`), et le bouton « Passer le questionnaire » du bloc Personnalité y mène pour une fiche existante. L'application (`applyQuestionnaire`) passe les pôles par le journal (un souvenir « Questionnaire de psyché », delta calculé pour atteindre la valeur malgré l'amortissement, `deltaToward`) et le reste par l'écriture du bloc ; un bloc absent est créé. L'IA n'y intervient jamais.
 
 **Écarts.** L'archétype de routine n'est pas proposé à la fin pour un PNJ (V3.2-37 le déduit déjà du métier, et il se change sous le radar). La correction à la main se fait ensuite sur la fiche, pas dans l'aperçu.
+
+### ☐ V3.2-133 — Le questionnaire à la création, dans tous les modes · `S` · sans modèle IA — **codé le 5 décembre, en relecture**
+
+**Modèle conseillé : Sonnet.** Demande de l'auteur (5 décembre) : le questionnaire de psyché est proposé à la création d'un personnage dans tous les modes (solo, MJ humain), passable par un bouton « Passer le questionnaire ».
+
+**Critères d'acceptation**
+- [x] La création d'un PJ (solo ou non) et la création par l'assistant du MJ mènent au questionnaire, puis à la suite propre à chaque mode (ouverture, onglet joueur, fiche). (`lib/questionnaire/suite.test.ts`)
+- [x] « Passer le questionnaire » est un bouton visible à chaque étape et n'écrit rien.
+
+**Réalisé.** Suite en liste fermée (`ouverture`, `joueur`, `fiche`, `lib/questionnaire/suite.ts`), jamais une adresse reçue telle quelle. Le bouton de la fiche qui lance le questionnaire devient « Faire le questionnaire » (« Passer » voulant dire sauter).
+
+**Écarts.** Un PJ préparé par le MJ et réclamé dans le carrousel (V3.1-83) ne passe pas par le questionnaire : sa psyché vient du MJ et serait écrasée.
+
+### ☐ V3.2-134 — La synthèse de la psyché et du caractère · `S` · sans modèle IA — **codé le 5 décembre, en relecture**
+
+**Modèle conseillé : Sonnet.** Demande de l'auteur : à la fin du questionnaire, un écran qui rassemble les blocs de psyché et de caractère pour une vue d'ensemble.
+
+**Critères d'acceptation**
+- [x] Après « Appliquer », un écran montre l'identité (espèce, classes, historique, pronoms), le tempérament et les convictions (radars et bandes nommées), les prioritaires, les aspirations, les centres d'intérêt et l'intimité, puis « Continuer » vers la suite. (`lib/ui/synthesePsyche.test.ts`)
+- [x] Réservé à qui peut modifier la fiche (règle 5). Planche du catalogue (Solo, « Questionnaire de psyché »).
+
+**Réalisé.** Page `/m/[monde]/questionnaire/[fiche]/synthese`, composant `SynthesePsyche` sans état, rendu côté serveur.
+
+### ☐ V3.2-135 — Les questions d'intimité · `S` · sans modèle IA — **codé le 5 décembre, banque en relecture par l'auteur**
+
+**Modèle conseillé : Opus** pour la banque. Demande de l'auteur : des questions sur l'intimité pour l'orientation relationnelle, la libido, l'orientation sexuelle.
+
+**Critères d'acceptation**
+- [x] L'orientation (attirance, sentiments, façon de vivre le couple) et la situation se demandent directement ; pudeur, engagement et désir en dilemmes à trois réponses, deux par axe tirés parmi trois. (`intimacyQuestionnaire.test.ts`)
+- [x] Le désir devient l'intérêt « sexualité » (pas de champ nouveau) ; ses questions ne sont posées que si la sexualité a lieu d'être.
+- [ ] La banque est relue par l'auteur avant fusion.
+
+**Réalisé.** `src/core/psyche/intimacyQuestionnaire.ts` (cran de 35, amorti), écran `IntimiteQuestions`.
+
+### ☐ V3.2-136 — Une réponse de compromis à chaque dilemme · `S` · sans modèle IA — **codé le 5 décembre, banque en relecture par l'auteur**
+
+**Modèle conseillé : Opus.** Choix de l'auteur (5 décembre) : trois réponses par dilemme, la troisième étant un compromis écrit qui marque d'autres traits, plutôt qu'une réponse neutre qui aplatirait les personnages.
+
+**Critères d'acceptation**
+- [x] Chaque dilemme a un compromis qui déplace deux pôles d'un cran, dont au moins un que les deux valeurs opposées ne touchent pas. (`questionnaire.test.ts`)
+- [x] Le compromis s'affiche entre les deux valeurs.
+- [ ] Les trente compromis sont relus par l'auteur avant fusion.

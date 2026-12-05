@@ -18,7 +18,7 @@ export interface CreateCharacterFromWizardInput {
 
 /**
  * Cree le personnage compose par l'assistant (V2-G1, ecran MJ) et redirige
- * vers sa fiche. Appelee directement comme une fonction depuis le client
+ * vers sa fiche, après le questionnaire de psyché (V3.2-133). Appelee directement comme une fonction depuis le client
  * (pas un `<form action>`) : la donnee est un objet compose sur plusieurs
  * etapes, pas des champs de formulaire — meme mecanisme Next.js, juste un
  * autre point d'entree que `createBlankEntityAction`.
@@ -51,5 +51,6 @@ export async function createCharacterFromWizardAction(
   });
 
   revalidatePath(`/m/${worldSlug}`, "layout");
-  redirect(`/m/${worldSlug}/f/${entity.slug}`);
+  // V3.2-133 : le questionnaire de psyché d'abord, passable, puis la fiche.
+  redirect(`/m/${worldSlug}/questionnaire/${entity.id}?suite=fiche`);
 }

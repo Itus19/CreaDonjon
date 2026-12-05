@@ -2905,7 +2905,13 @@
         "aspirationLibre": "Or in your own words",
         "passions": "What makes you lose track of time? (up to {max})",
         "degouts": "What can't you stand? (up to {max})",
-        "intimiteIntro": "Optional part: intimacy. You can skip it.",
+        "intimiteIntro": "Optional part: intimacy. A few direct questions, then small dilemmas. You can skip it.",
+        "intime": {
+          "situation": "Where is your heart at?",
+          "attirance": "Who are you physically attracted to?",
+          "sentiments": "Who can your heart beat for?",
+          "couple": "How do you live relationships?"
+        },
         "sauterIntimite": "Skip this part",
         "apercuIntro": "Here is what the questionnaire will write on the sheet.",
         "temperament": "Temperament",
@@ -2918,6 +2924,23 @@
         "attente": "Saving…",
         "passer": "Skip the questionnaire",
         "bouton": "Take the questionnaire"
+      },
+      "synthese": {
+        "titre": "{nom} at a glance",
+        "intro": "The sheet's character and psyche, gathered after the questionnaire.",
+        "caractere": "Character",
+        "pronoms": "pronouns: {pronoms}",
+        "prioritaires": "Priorities: {poles}",
+        "radarConvictions": "Convictions",
+        "horizons": {
+          "life": "A lifetime",
+          "arc": "Right now",
+          "session": "Tonight"
+        },
+        "plutot": "rather {cote}",
+        "corriger": "Everything can be corrected by hand on the sheet.",
+        "continuer": "Continue",
+        "ouvrirFiche": "Open the sheet"
       }
     },
     "chronologie": {

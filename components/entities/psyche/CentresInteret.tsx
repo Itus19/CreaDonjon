@@ -141,7 +141,7 @@ const PASTILLE_OFF = "border-edge text-ink-muted hover:bg-panel-raised hover:tex
  * moteur la tire à graine fixe au besoin), « Personne », ou des genres en
  * pastilles, plus une nuance en texte libre.
  */
-function AttiranceChamps({ label, value, onChange }: { label: string; value: Orientation["sexual"]; onChange: (v: Orientation["sexual"]) => void }) {
+export function AttiranceChamps({ label, value, onChange }: { label: string; value: Orientation["sexual"]; onChange: (v: Orientation["sexual"]) => void }) {
   const t = useTranslations("fiche.psyche.intimite.orientation");
   const genres = value.genders;
   return (

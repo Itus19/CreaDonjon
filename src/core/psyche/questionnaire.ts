@@ -6,7 +6,10 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS, type PersonalityPoleKey, ty
 /**
  * V3.2-36 — Le questionnaire de psyché à la Ultima IV (specs/vie-du-monde.md §10).
  *
- * Une suite de dilemmes, chacun opposant deux valeurs. Chaque réponse
+ * Une suite de dilemmes, chacun opposant deux valeurs, plus une troisième
+ * réponse de compromis (V3.2-136, choix de l'auteur) : éviter de trancher est
+ * déjà un trait, donc le compromis marque au moins un AUTRE pôle (prudence,
+ * dissimulation, diplomatie…), jamais un milieu vide. Chaque réponse
  * déplace deux pôles d'un cran (`CRAN`), du tempérament (bloc
  * `personality`) ou des convictions (bloc `worldview`, l'équivalent des
  * vertus d'Ultima IV, décision 15). Dix dilemmes tirés d'une banque de
@@ -30,11 +33,18 @@ export interface DilemmaChoice {
   deltas: Partial<Record<PoleKey, 1 | -1>>;
 }
 
+/** Une réponse : 0 et 1 les deux valeurs opposées, 2 le compromis. */
+export type DilemmaAnswer = 0 | 1 | 2;
+
 export interface Dilemma {
   id: string;
   text: string;
-  choices: readonly [DilemmaChoice, DilemmaChoice];
+  /** Les deux valeurs opposées, puis le compromis (V3.2-136). */
+  choices: readonly [DilemmaChoice, DilemmaChoice, DilemmaChoice];
 }
+
+/** L'ordre d'affichage : le compromis entre les deux valeurs qu'il départage. */
+export const DISPLAY_ORDER: readonly DilemmaAnswer[] = [0, 2, 1];
 
 /**
  * La banque. Rappel des signes : `curiosity_caution` + curiosité,
@@ -52,6 +62,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu mens : on ne livre pas un ami.", deltas: { altruism_selfishness: 1, authority_independence: -1 } },
       { text: "Tu dis la vérité : la loi vaut pour tout le monde.", deltas: { mercy_justice: 1, frankness_concealment: 1 } },
+      { text: "Tu dis au juge que tu ne te souviens de rien.", deltas: { frankness_concealment: -1, impulse_prudence: -1 } },
     ],
   },
   {
@@ -60,6 +71,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu l'ouvres : il faut savoir ce qu'elle cache.", deltas: { curiosity_caution: 1, impulse_prudence: 1 } },
       { text: "Tu la laisses : certains sceaux protègent les vivants.", deltas: { curiosity_caution: -1, sacred_profane: -1 } },
+      { text: "Tu recopies l'inscription pour la faire traduire, et tu reviendras.", deltas: { impulse_prudence: -1, tradition_progress: 1 } },
     ],
   },
   {
@@ -68,6 +80,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu le laisses filer, et tu lui donnes quelques pièces.", deltas: { empathy_hardness: 1, mercy_justice: -1 } },
       { text: "Tu le remets au guet : voler reste voler.", deltas: { empathy_hardness: -1, mercy_justice: 1 } },
+      { text: "Tu reprends ta bourse, puis tu lui paies un repas en le sermonnant.", deltas: { altruism_selfishness: 1, authority_independence: 1 } },
     ],
   },
   {
@@ -76,6 +89,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu prends la tête et tu donnes les ordres.", deltas: { authority_independence: 1, extraversion_reserve: 1 } },
       { text: "Tu refuses : chacun peut choisir sa route, toi la tienne.", deltas: { authority_independence: -1, order_freedom: 1 } },
+      { text: "Tu réunis tout le monde pour qu'on choisisse ensemble.", deltas: { individual_collective: 1, extraversion_reserve: 1 } },
     ],
   },
   {
@@ -84,6 +98,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu te tais : ce n'est pas ton histoire.", deltas: { frankness_concealment: -1, individual_collective: -1 } },
       { text: "Tu lui dis de parler, sinon tu le feras.", deltas: { frankness_concealment: 1, wealth_honor: 1 } },
+      { text: "Tu te tais, à condition qu'elle y mette fin.", deltas: { mercy_justice: -1, authority_independence: 1 } },
     ],
   },
   {
@@ -92,6 +107,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu y vas, et tu finis par danser sur les tables.", deltas: { extraversion_reserve: 1, impulse_prudence: 1 } },
       { text: "Tu restes à l'écart, avec un livre et une chandelle.", deltas: { extraversion_reserve: -1, curiosity_caution: 1 } },
+      { text: "Tu passes saluer par politesse, puis tu rentres tôt.", deltas: { tradition_progress: -1, impulse_prudence: -1 } },
     ],
   },
   {
@@ -100,6 +116,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu y participes, avec ferveur.", deltas: { sacred_profane: -1, tradition_progress: -1 } },
       { text: "Tu n'y vois qu'une vieille superstition, et tu le dis.", deltas: { sacred_profane: 1, frankness_concealment: 1 } },
+      { text: "Tu y assistes par respect, sans y croire.", deltas: { frankness_concealment: -1, individual_collective: 1 } },
     ],
   },
   {
@@ -108,6 +125,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu défends le moulin : le monde doit avancer.", deltas: { tradition_progress: 1, individual_collective: -1 } },
       { text: "Tu soutiens les ouvriers : leur pain d'abord.", deltas: { tradition_progress: -1, individual_collective: 1 } },
+      { text: "Tu proposes que le moulin emploie les ouvriers à le faire tourner.", deltas: { altruism_selfishness: 1, curiosity_caution: 1 } },
     ],
   },
   {
@@ -116,6 +134,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu acceptes : ta parole et ton nom valent plus que ta peau.", deltas: { wealth_honor: 1, peace_force: 1 } },
       { text: "Tu tournes les talons : un mot ne vaut pas une vie.", deltas: { peace_force: -1, impulse_prudence: -1 } },
+      { text: "Tu réponds par un mot d'esprit qui fait rire toute la salle.", deltas: { extraversion_reserve: 1, peace_force: -1 } },
     ],
   },
   {
@@ -124,6 +143,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu le gardes : la chance sourit à qui la saisit.", deltas: { wealth_honor: -1, altruism_selfishness: -1 } },
       { text: "Tu le rapportes au temple.", deltas: { wealth_honor: 1, sacred_profane: -1 } },
+      { text: "Tu en gardes une part pour ta peine et tu rapportes le reste.", deltas: { wealth_honor: -1, frankness_concealment: -1 } },
     ],
   },
   {
@@ -132,6 +152,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu le soignes de ton mieux.", deltas: { empathy_hardness: 1, peace_force: -1 } },
       { text: "Tu passes ton chemin : il aurait fait pareil.", deltas: { empathy_hardness: -1, peace_force: 1 } },
+      { text: "Tu lui donnes à boire, puis tu le fais prisonnier.", deltas: { mercy_justice: 1, authority_independence: 1 } },
     ],
   },
   {
@@ -140,6 +161,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu exiges des preuves avant qu'on le touche.", deltas: { mercy_justice: 1, impulse_prudence: -1 } },
       { text: "Tu te ranges avec la foule : mieux vaut prévenir.", deltas: { individual_collective: 1, impulse_prudence: 1 } },
+      { text: "Tu éloignes discrètement l'étranger de la foule.", deltas: { empathy_hardness: 1, frankness_concealment: -1 } },
     ],
   },
   {
@@ -148,6 +170,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu pars dès l'aube.", deltas: { curiosity_caution: 1, impulse_prudence: 1 } },
       { text: "Tu la vends à un explorateur et tu gardes ton confort.", deltas: { curiosity_caution: -1, wealth_honor: -1 } },
+      { text: "Tu montes une expédition et tu cherches des compagnons.", deltas: { extraversion_reserve: 1, impulse_prudence: -1 } },
     ],
   },
   {
@@ -156,6 +179,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu partages ce pain.", deltas: { altruism_selfishness: 1, individual_collective: 1 } },
       { text: "Tu le gardes : si tu tombes, tu ne pourras aider personne.", deltas: { altruism_selfishness: -1, impulse_prudence: -1 } },
+      { text: "Tu leur donnes la moitié et tu gardes l'autre.", deltas: { empathy_hardness: 1, impulse_prudence: -1 } },
     ],
   },
   {
@@ -164,6 +188,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu les rejoins : cet édit est injuste.", deltas: { order_freedom: 1, authority_independence: -1 } },
       { text: "Tu restes chez toi : sans ordre, c'est le chaos.", deltas: { order_freedom: -1, impulse_prudence: -1 } },
+      { text: "Tu proposes de vous réunir chez toi, discrètement.", deltas: { frankness_concealment: -1, extraversion_reserve: 1 } },
     ],
   },
   {
@@ -172,6 +197,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu le dénonces devant la guilde.", deltas: { frankness_concealment: 1, empathy_hardness: 1 } },
       { text: "Tu serres les dents et tu termines ta formation.", deltas: { frankness_concealment: -1, tradition_progress: -1 } },
+      { text: "Tu protèges les plus jeunes en douce, sans rien dire à la guilde.", deltas: { altruism_selfishness: 1, empathy_hardness: 1 } },
     ],
   },
   {
@@ -180,6 +206,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu tiens parole, quoi qu'il en coûte.", deltas: { wealth_honor: 1, sacred_profane: -1 } },
       { text: "Tu la brûles : les morts n'ont plus besoin de rien.", deltas: { wealth_honor: -1, sacred_profane: 1 } },
+      { text: "Tu paies un messager sûr pour la porter.", deltas: { wealth_honor: 1, impulse_prudence: -1 } },
     ],
   },
   {
@@ -188,6 +215,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu frappes : un tyran de moins.", deltas: { peace_force: 1, order_freedom: 1 } },
       { text: "Tu renonces : on ne bâtit rien sur un meurtre.", deltas: { peace_force: -1, order_freedom: -1 } },
+      { text: "Tu préviens ses ennemis et tu leur laisses la décision.", deltas: { authority_independence: -1, frankness_concealment: -1 } },
     ],
   },
   {
@@ -196,6 +224,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu en profites pour jouer un tout autre rôle.", deltas: { frankness_concealment: -1, extraversion_reserve: 1 } },
       { text: "Tu restes toi-même, masque ou pas.", deltas: { frankness_concealment: 1, extraversion_reserve: -1 } },
+      { text: "Tu restes toi-même, mais tu dis tout haut ce que tu tais à visage découvert.", deltas: { frankness_concealment: 1, impulse_prudence: 1 } },
     ],
   },
   {
@@ -204,6 +233,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu le contredis devant tout l'équipage.", deltas: { authority_independence: 1, frankness_concealment: 1 } },
       { text: "Tu obéis : à bord, un seul commande.", deltas: { order_freedom: -1, authority_independence: -1 } },
+      { text: "Tu vas lui parler en privé.", deltas: { empathy_hardness: 1, extraversion_reserve: -1 } },
     ],
   },
   {
@@ -212,6 +242,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu reprends la forge : la lignée continue.", deltas: { tradition_progress: -1, individual_collective: 1 } },
       { text: "Tu vends la forge et tu pars.", deltas: { tradition_progress: 1, curiosity_caution: 1 } },
+      { text: "Tu gardes la forge et tu étudies les étoiles le soir.", deltas: { curiosity_caution: 1, impulse_prudence: -1 } },
     ],
   },
   {
@@ -220,6 +251,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu la préviens en secret.", deltas: { altruism_selfishness: 1, frankness_concealment: -1 } },
       { text: "Tu te tais et tu gardes l'information pour plus tard.", deltas: { altruism_selfishness: -1, wealth_honor: -1 } },
+      { text: "Tu fais échouer le complot sans qu'on sache que c'est toi.", deltas: { frankness_concealment: -1, authority_independence: 1 } },
     ],
   },
   {
@@ -228,6 +260,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu le soignes et le relâches en forêt.", deltas: { empathy_hardness: 1, order_freedom: 1 } },
       { text: "Tu le livres aux bergers : leurs bêtes passent avant.", deltas: { empathy_hardness: -1, individual_collective: 1 } },
+      { text: "Tu le caches jusqu'à ce qu'un montreur de bêtes l'emmène loin d'ici.", deltas: { empathy_hardness: 1, impulse_prudence: -1 } },
     ],
   },
   {
@@ -236,6 +269,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu joues : la vie est trop courte.", deltas: { impulse_prudence: 1, wealth_honor: -1 } },
       { text: "Tu refuses poliment.", deltas: { impulse_prudence: -1, curiosity_caution: -1 } },
+      { text: "Tu mises une seule pièce, pour le plaisir du jeu.", deltas: { extraversion_reserve: 1, curiosity_caution: 1 } },
     ],
   },
   {
@@ -244,6 +278,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu appliques la loi, le cœur lourd.", deltas: { mercy_justice: 1, order_freedom: -1 } },
       { text: "Tu le relâches, contre l'avis de tous.", deltas: { mercy_justice: -1, authority_independence: 1 } },
+      { text: "Tu le condamnes à des travaux au service de la ville.", deltas: { tradition_progress: 1, individual_collective: 1 } },
     ],
   },
   {
@@ -252,6 +287,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu montes sur la fontaine pour lui répondre.", deltas: { extraversion_reserve: 1, order_freedom: -1 } },
       { text: "Tu écoutes de loin, sans te mêler à rien.", deltas: { extraversion_reserve: -1, impulse_prudence: -1 } },
+      { text: "Tu demandes à l'orateur ce qu'il propose à la place.", deltas: { curiosity_caution: 1, frankness_concealment: 1 } },
     ],
   },
   {
@@ -260,6 +296,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu acceptes : sa vie avant les dogmes.", deltas: { sacred_profane: 1, altruism_selfishness: 1 } },
       { text: "Tu refuses : certaines portes ne s'ouvrent pas.", deltas: { sacred_profane: -1, curiosity_caution: -1 } },
+      { text: "Tu demandes conseil au prêtre avant de décider.", deltas: { impulse_prudence: -1, sacred_profane: -1 } },
     ],
   },
   {
@@ -268,6 +305,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu refuses, et tu le fais savoir.", deltas: { wealth_honor: 1, frankness_concealment: 1 } },
       { text: "Tu acceptes : l'argent n'a pas d'odeur.", deltas: { wealth_honor: -1, empathy_hardness: -1 } },
+      { text: "Tu acceptes, et tu libères les captifs en route.", deltas: { altruism_selfishness: 1, frankness_concealment: -1 } },
     ],
   },
   {
@@ -276,6 +314,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu les rejoins et tu fais tes rondes.", deltas: { individual_collective: 1, peace_force: 1 } },
       { text: "Tu préfères t'occuper de ta propre porte.", deltas: { individual_collective: -1, extraversion_reserve: -1 } },
+      { text: "Tu soignes les blessés des rondes, sans porter d'arme.", deltas: { empathy_hardness: 1, peace_force: -1 } },
     ],
   },
   {
@@ -284,6 +323,7 @@ export const DILEMMAS: readonly Dilemma[] = [
     choices: [
       { text: "Tu le prends et tu le lis la nuit.", deltas: { curiosity_caution: 1, tradition_progress: 1 } },
       { text: "Tu le lui rends sans un mot.", deltas: { curiosity_caution: -1, order_freedom: -1 } },
+      { text: "Tu le feuillettes dans la boutique, sans l'emporter.", deltas: { curiosity_caution: 1, impulse_prudence: -1 } },
     ],
   },
 ];
@@ -324,11 +364,11 @@ export interface PoleResult {
 const PERSONALITY_SET = new Set<string>(PERSONALITY_POLE_KEYS);
 
 /**
- * Les pôles d'après les réponses (`answers[dilemmaId]` = 0 ou 1), en partant
+ * Les pôles d'après les réponses (`answers[dilemmaId]` = 0, 1 ou 2), en partant
  * de zéro, chaque cran amorti comme un souvenir (`applyDelta`) : trois crans
  * dans le même sens donnent un trait fort, jamais un extrême d'un coup.
  */
-export function polesFromAnswers(dilemmas: readonly Dilemma[], answers: Readonly<Record<string, 0 | 1>>): PoleResult {
+export function polesFromAnswers(dilemmas: readonly Dilemma[], answers: Readonly<Record<string, DilemmaAnswer>>): PoleResult {
   const personality = Object.fromEntries(PERSONALITY_POLE_KEYS.map((k) => [k, 0])) as Record<PersonalityPoleKey, number>;
   const worldview = Object.fromEntries(WORLDVIEW_POLE_KEYS.map((k) => [k, 0])) as Record<WorldviewPoleKey, number>;
   for (const d of dilemmas) {

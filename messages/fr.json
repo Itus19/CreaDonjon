@@ -2906,7 +2906,13 @@
         "aspirationLibre": "Ou en tes propres mots",
         "passions": "Qu'est-ce qui te fait perdre la notion du temps ? ({max} au plus)",
         "degouts": "Qu'est-ce que tu ne supportes pas ? ({max} au plus)",
-        "intimiteIntro": "Partie facultative : l'intimité. Tu peux la sauter.",
+        "intimiteIntro": "Partie facultative : l'intimité. Quelques questions directes, puis de petits dilemmes. Tu peux la sauter.",
+        "intime": {
+          "situation": "Où en es-tu côté cœur ?",
+          "attirance": "Qui t'attire physiquement ?",
+          "sentiments": "Pour qui ton cœur peut-il battre ?",
+          "couple": "Comment vis-tu le couple ?"
+        },
         "sauterIntimite": "Sauter cette partie",
         "apercuIntro": "Voici ce que le questionnaire écrira sur la fiche.",
         "temperament": "Tempérament",
@@ -2917,8 +2923,25 @@
         "appliquer": "Appliquer à la fiche",
         "recommencer": "Recommencer",
         "attente": "Enregistrement…",
-        "passer": "Sauter le questionnaire",
-        "bouton": "Passer le questionnaire"
+        "passer": "Passer le questionnaire",
+        "bouton": "Faire le questionnaire"
+      },
+      "synthese": {
+        "titre": "{nom} en un coup d'œil",
+        "intro": "Le caractère et la psyché de la fiche, rassemblés après le questionnaire.",
+        "caractere": "Caractère",
+        "pronoms": "pronoms : {pronoms}",
+        "prioritaires": "Prioritaires : {poles}",
+        "radarConvictions": "Convictions",
+        "horizons": {
+          "life": "Une vie",
+          "arc": "En ce moment",
+          "session": "Ce soir"
+        },
+        "plutot": "plutôt {cote}",
+        "corriger": "Tout se corrige à la main sur la fiche.",
+        "continuer": "Continuer",
+        "ouvrirFiche": "Ouvrir la fiche"
       }
     },
     "chronologie": {

@@ -205,6 +205,10 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-119 | ☑ | sans | « Annuler ce tour » retire l'état posé sur un adversaire | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) |
 | V3.2-120 | ☑ | sans | Le récit lie les fiches connues (ADR 0129) | [`02-recit-et-liens.md`](backlog-v3.2/02-recit-et-liens.md) |
 | V3.2-121 | ☑ | sans | Les indices à portée des sens | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-133 | ☐ | sans | Le questionnaire à la création, dans tous les modes | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
+| V3.2-134 | ☐ | sans | La synthèse de la psyché et du caractère | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
+| V3.2-135 | ☐ | sans | Les questions d'intimité | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
+| V3.2-136 | ☐ | sans | Une réponse de compromis à chaque dilemme | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 
 ---
 
