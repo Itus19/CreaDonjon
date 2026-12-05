@@ -15,6 +15,7 @@ import { useSoloContexte } from "@/components/solo/SoloContexte";
 import { AvatarPresent, libellePerception } from "@/components/solo/RondsPresents";
 import OngletChangements from "@/components/solo/OngletChangements";
 import VoletNotes from "@/components/solo/VoletNotes";
+import OngletCarte from "@/components/solo/OngletCarte";
 import type { QuestColumnEntry, SceneView, WikiColumnGroup } from "@/lib/solo/types";
 
 /**
@@ -230,6 +231,7 @@ export default function ColonneMonde({
       {onglet === "presents" && <OngletPresents present={present} sketches={sketches} worldSlug={worldSlug} campaignId={campaignId} />}
       {onglet === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} />}
       {onglet === "changements" && <OngletChangements campaignId={campaignId} />}
+      {onglet === "carte" && <OngletCarte campaignId={campaignId} />}
       {/* V3.2-58 : le cahier, seulement dans le volet de jeu (le rail y mène). */}
       {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} />}
       {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} initial={reglages.valeurs} lecture={reglages.lecture} />}
@@ -250,6 +252,7 @@ export default function ColonneMonde({
           { value: "wiki", label: "Wiki" },
           { value: "quetes", label: "Quêtes" },
           { value: "presents", label: "Présents" },
+          { value: "carte", label: "Carte" },
           { value: "regles", label: "Règles" },
           { value: "changements", label: "Changements" },
         ]}

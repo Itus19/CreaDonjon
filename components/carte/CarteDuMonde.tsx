@@ -1,0 +1,170 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import type { MapView } from "@/src/core/worldgen/mapView";
+import { cameraAjustee, dessinerCarte, preparerCarte, type Camera } from "@/lib/carte/dessinCarte";
+
+/**
+ * V3.2-142 (ADR 0133) — la carte du monde dessinée, avec zoom et
+ * déplacement à la souris (molette, glisser) et au doigt (glisser, pincer).
+ *
+ * Reçoit une `MapView` déjà filtrée par le serveur : elle ne montre jamais
+ * que ce qu'on lui a envoyé. Les tracés se construisent une fois
+ * (`preparerCarte`) ; un geste ne fait que redessiner, à la prochaine image.
+ */
+
+const ZOOM_MIN = 0.15;
+const ZOOM_MAX = 40;
+const BOUTON =
+  "flex h-8 w-8 items-center justify-center rounded-md border border-edge bg-panel text-ink shadow-sm transition-colors hover:bg-panel-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
+
+export default function CarteDuMonde({ view, className = "" }: { view: MapView; className?: string }) {
+  const boite = useRef<HTMLDivElement>(null);
+  const toile = useRef<HTMLCanvasElement>(null);
+  const camera = useRef<Camera | null>(null);
+  const image = useRef<number | null>(null);
+  const pointeurs = useRef(new Map<number, { x: number; y: number }>());
+  const carte = useMemo(() => preparerCarte(view), [view]);
+
+  const dessiner = useCallback(() => {
+    image.current = null;
+    const canvas = toile.current;
+    const conteneur = boite.current;
+    const cam = camera.current;
+    if (!canvas || !conteneur || !cam) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    dessinerCarte(ctx, carte, cam, conteneur.clientWidth, conteneur.clientHeight, Math.min(2, window.devicePixelRatio || 1));
+  }, [carte]);
+
+  const demander = useCallback(() => {
+    if (image.current === null) image.current = requestAnimationFrame(dessiner);
+  }, [dessiner]);
+
+  const recentrer = useCallback(() => {
+    const conteneur = boite.current;
+    if (!conteneur) return;
+    camera.current = cameraAjustee(carte, conteneur.clientWidth, conteneur.clientHeight);
+    demander();
+  }, [carte, demander]);
+
+  // La taille du canvas suit celle de sa boîte ; la première fois, la caméra montre tout ce qui est connu.
+  useEffect(() => {
+    const conteneur = boite.current;
+    const canvas = toile.current;
+    if (!conteneur || !canvas) return;
+    const ajuster = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(conteneur.clientWidth * dpr);
+      canvas.height = Math.round(conteneur.clientHeight * dpr);
+      if (!camera.current) camera.current = cameraAjustee(carte, conteneur.clientWidth, conteneur.clientHeight);
+      demander();
+    };
+    ajuster();
+    const obs = new ResizeObserver(ajuster);
+    obs.observe(conteneur);
+    return () => {
+      obs.disconnect();
+      if (image.current !== null) cancelAnimationFrame(image.current);
+      image.current = null;
+    };
+  }, [carte, demander]);
+
+  useEffect(() => {
+    camera.current = null;
+    recentrer();
+  }, [recentrer]);
+
+  /** Zoome d'un facteur en gardant fixe le point d'écran (sx, sy). */
+  const zoomer = useCallback(
+    (facteur: number, sx: number, sy: number) => {
+      const cam = camera.current;
+      const conteneur = boite.current;
+      if (!cam || !conteneur) return;
+      const scale = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, cam.scale * facteur));
+      const dx = sx - conteneur.clientWidth / 2;
+      const dy = sy - conteneur.clientHeight / 2;
+      camera.current = { x: cam.x + dx / cam.scale - dx / scale, y: cam.y + dy / cam.scale - dy / scale, scale };
+      demander();
+    },
+    [demander]
+  );
+
+  // La molette : passive: false pour que la page ne défile pas sous la carte.
+  useEffect(() => {
+    const canvas = toile.current;
+    if (!canvas) return;
+    const molette = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      zoomer(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+    };
+    canvas.addEventListener("wheel", molette, { passive: false });
+    return () => canvas.removeEventListener("wheel", molette);
+  }, [zoomer]);
+
+  const appui = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointeurs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  };
+
+  const mouvement = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const avant = pointeurs.current.get(e.pointerId);
+    const cam = camera.current;
+    if (!avant || !cam) return;
+    const tous = [...pointeurs.current.entries()];
+    if (tous.length === 1) {
+      camera.current = { ...cam, x: cam.x - (e.clientX - avant.x) / cam.scale, y: cam.y - (e.clientY - avant.y) / cam.scale };
+      pointeurs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      demander();
+      return;
+    }
+    // Deux doigts : l'écart entre eux donne le zoom, autour de leur milieu.
+    const autre = tous.find(([id]) => id !== e.pointerId)?.[1];
+    if (!autre) return;
+    const ecartAvant = Math.hypot(avant.x - autre.x, avant.y - autre.y);
+    const ecartApres = Math.hypot(e.clientX - autre.x, e.clientY - autre.y);
+    pointeurs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ecartAvant < 1) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    zoomer(ecartApres / ecartAvant, (e.clientX + autre.x) / 2 - r.left, (e.clientY + autre.y) / 2 - r.top);
+  };
+
+  const relache = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointeurs.current.delete(e.pointerId);
+  };
+
+  const zoomCentre = (facteur: number) => {
+    const conteneur = boite.current;
+    if (conteneur) zoomer(facteur, conteneur.clientWidth / 2, conteneur.clientHeight / 2);
+  };
+
+  return (
+    <div ref={boite} className={`relative h-full min-h-64 w-full overflow-hidden rounded-lg ${className}`}>
+      <canvas
+        ref={toile}
+        className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
+        role="img"
+        aria-label={`Carte du monde : ${view.sites.length} ville${view.sites.length > 1 ? "s" : ""} connue${view.sites.length > 1 ? "s" : ""}`}
+        onPointerDown={appui}
+        onPointerMove={mouvement}
+        onPointerUp={relache}
+        onPointerCancel={relache}
+      />
+      <div className="absolute right-2 top-2 flex flex-col gap-1">
+        <button type="button" className={BOUTON} onClick={() => zoomCentre(1.5)} aria-label="Rapprocher">
+          +
+        </button>
+        <button type="button" className={BOUTON} onClick={() => zoomCentre(1 / 1.5)} aria-label="Éloigner">
+          −
+        </button>
+        <button type="button" className={BOUTON} onClick={recentrer} aria-label="Recentrer sur ce qui est connu">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <circle cx="8" cy="8" r="4.5" />
+            <path d="M8 1v3M8 12v3M1 8h3M12 8h3" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
