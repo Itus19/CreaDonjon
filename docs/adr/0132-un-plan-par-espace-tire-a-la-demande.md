@@ -33,6 +33,6 @@ Le moteur sait déjà la moitié du travail : des positions en mètres sans case
 - Coût en base quasi nul : seules les retouches s'écrivent (`docs/QUOTAS.md`). Coût en calcul : un tirage pur, en millisecondes, à l'entrée dans un espace.
 - Le combat solo passe sur le plan déjà construit pour la table (`PlanCombat`), dans une fenêtre repliable (décidé le 18 novembre).
 - L'éditeur de plans fait maison du jeu à distance sert à retoucher un plan.
-- Le rendu hybride et la vue sur le plan sont tranchés par l'ADR 0133 : lumière par case de 1,5 m et ligne de vue par lancer d'ombres (V3.2-137, réutilisé par la fouille de V3.2-126), dessin client par genre de meuble avec un caractère et deux couleurs de repli (V3.2-138).
+- Le rendu hybride et la vue sur le plan sont tranchés par l'ADR 0133 : lumière par case de 1,5 m et ligne de vue par lancer d'ombres (V3.2-139, réutilisé par la fouille de V3.2-126), dessin client par genre de meuble avec un caractère et deux couleurs de repli (V3.2-140).
 - `specs/generation-du-monde.md` §7 renvoie ici. `docs/SCHEMA.md` gagne le bloc `space_plan` avec V3.2-124.
 - Hors périmètre : la taille des créatures (un jeton reste un point), les étages superposés dans un même plan, les terrains hors des villes.

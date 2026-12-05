@@ -37,7 +37,7 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 - Une quinzaine de gabarits écrits en données, dans le code comme les archétypes (ADR 0127) : salle commune, comptoir, cuisine, chambre, cave, atelier, boutique, entrepôt, nef, cour, écurie, rue, ruelle, place, quai.
 - Chaque gabarit : plage de dimensions, mobilier probable avec ses drapeaux, sorties typiques, variantes selon la richesse de la ville (`settlement.wealth`).
 - Le genre d'une pièce se déduit de son nom quand il n'est pas donné, comme `outdoorKindOf` (V3.2-121).
-- Pour le rendu et la vue (ADR 0133) : chaque meuble porte un caractère et deux couleurs de repli (V3.2-138), et un drapeau « éclaire » avec sa portée en mètres (cheminée, lanterne) pour la lumière de V3.2-137.
+- Pour le rendu et la vue (ADR 0133) : chaque meuble porte un caractère et deux couleurs de repli (V3.2-140), et un drapeau « éclaire » avec sa portée en mètres (cheminée, lanterne) pour la lumière de V3.2-139.
 
 **Sous-tâches Haiku** : recenser les noms de pièces déjà présents dans les blocs `rooms` des mondes de test.
 
@@ -75,7 +75,7 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 
 - Deux fouilles : « ici » (environ 3 m autour du personnage, une minute) et « la pièce » (toute la surface, en un temps qui croît avec elle). Le classement d'intention les distingue (`intent.ts`).
 - L'emplacement d'un indice dans la pièce se tire de la graine et de l'indice, sur un repère qui lui convient (« sous le comptoir », « derrière l'autel ») : rien de plus n'est stocké.
-- Un indice ne se révèle que dans la zone fouillée, ou par la Perception passive s'il est en ligne de vue, à portée des sens et assez éclairé (`perception.ts`), ligne de vue et lumière par `planSight.ts`, V3.2-137).
+- Un indice ne se révèle que dans la zone fouillée, ou par la Perception passive s'il est en ligne de vue, à portée des sens et assez éclairé (`perception.ts`), ligne de vue et lumière par `planSight.ts`, V3.2-139).
 - Une fouille vide et une fouille ratée disent pareil : « tu n'as rien trouvé ».
 
 **Critères d'acceptation**
@@ -87,7 +87,7 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 ### ☐ V3.2-127 — Le combat solo sur le plan · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - À l'ouverture d'un combat (ADR 0121), les positions de la scène deviennent celles du plan de combat ; le mobilier donne l'abri.
-- Le plan s'affiche dans une fenêtre repliable (décision du 18 novembre), en réutilisant `PlanCombat`. Le dessin et la ligne de vue suivent l'ADR 0133 (V3.2-137, 138).
+- Le plan s'affiche dans une fenêtre repliable (décision du 18 novembre), en réutilisant `PlanCombat`. Le dessin et la ligne de vue suivent l'ADR 0133 (V3.2-139, 140).
 - Les tactiques des PNJ (moral, but, V3.2-73) choisissent leurs déplacements sur le plan.
 
 **Critères d'acceptation**
@@ -142,7 +142,7 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 
 ### ☐ V3.2-132 — Afficher le plan de ville, au fil des découvertes · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
-- Le plan de ville s'affiche dans le volet de la carte, dessiné selon l'ADR 0133 (V3.2-138) ; seules les rues et les bâtiments découverts sont dessinés (brouillard de guerre, ADR 0117), filtrés côté serveur.
+- Le plan de ville s'affiche dans le volet de la carte, dessiné selon l'ADR 0133 (V3.2-140) ; seules les rues et les bâtiments découverts sont dessinés (brouillard de guerre, ADR 0117), filtrés côté serveur.
 
 **Sous-tâches Haiku** : planche du catalogue.
 
