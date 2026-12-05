@@ -703,7 +703,7 @@ export async function creerPageDeNotable(
   const trueName = "error" in drawn ? null : (drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim() ?? null);
   const label = notable.label.charAt(0).toUpperCase() + notable.label.slice(1);
   const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive, routine: notable.archetype ?? null });
-  const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
+  const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, interests: parsed.interests, intimacy: parsed.intimacy, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
   const created = await promoteToEntity(supabase, {
     worldId: p.worldId,
     createdBy: p.callerId,

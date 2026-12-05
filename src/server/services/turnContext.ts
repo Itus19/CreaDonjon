@@ -52,7 +52,11 @@ import { knowledgeSecrets } from "@/src/server/services/npcKnowledge";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { npcTemperamentText, playerStateText } from "@/src/core/ai/sceneCharacters";
-import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
+import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
+import { attractionsOf, orientationText } from "@/src/core/psyche/orientation";
+import { hiddenInterestsText, interestsAsShown, interestsText, isAdultAge, type IntimacyGate } from "@/src/core/psyche/interests";
 
 /** V3-B4 — « les *n* dernières narrations » : même n que `RECENT_EVENTS_KEPT` (`src/core/rules/scene.ts`), pas de raison d'en choisir un autre. */
 export const RECENT_NARRATIONS_KEPT = 5;
@@ -162,13 +166,18 @@ function secretsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForE
  * V3.2-100 — le tempérament de chaque présent (`npcTemperamentText`). Un bloc
  * `personality` que le personnage peut lire va dans la ligne du PNJ ; un bloc
  * que seul le MJ lit va dans ses secrets (ADR 0117) : l'IA le joue sans le dire.
+ *
+ * V3.2-40 — et ses centres d'intérêt : dans la ligne, les trois plus forts et
+ * le dégoût le plus fort tels qu'il les MONTRE ; dans les secrets, ce qu'il
+ * cache derrière une façade ou la posture qu'il a prise face à la norme.
  */
 function temperamentsByEntity(
   blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>,
-  lecteurs: { joueur: Viewer; mj: Viewer }
+  lecteurs: { joueur: Viewer; mj: Viewer },
+  gateFor: (entityId: string) => IntimacyGate
 ): { connu: Map<string, string>; secret: Map<string, string> } {
   const lire = (viewer: Viewer) => {
-    const out = new Map<string, string>();
+    const out = new Map<string, PersonalityBlockData>();
     for (const bloc of filtrerBlocsVisibles(blocks, viewer)) {
       if (out.has(bloc.entity_id)) continue;
       const parsed = zPersonalityBlockData.safeParse(bloc.data);
@@ -176,14 +185,25 @@ function temperamentsByEntity(
         console.error("Bloc de personnalité illisible, omis du contexte", bloc.entity_id, parsed.error.issues);
         continue;
       }
-      const texte = npcTemperamentText(parsed.data);
-      if (texte) out.set(bloc.entity_id, texte);
+      out.set(bloc.entity_id, parsed.data);
     }
     return out;
   };
-  const connu = lire(lecteurs.joueur);
-  if (lecteurs.joueur === lecteurs.mj) return { connu, secret: new Map() };
-  const secret = new Map([...lire(lecteurs.mj)].filter(([id]) => !connu.has(id)));
+  const ligne = (id: string, data: PersonalityBlockData) =>
+    [npcTemperamentText(data), interestsText(interestsAsShown(data.interests), gateFor(id))].filter((t): t is string => t !== null).join(" ; ") || null;
+  const connusBruts = lire(lecteurs.joueur);
+  const connu = new Map<string, string>();
+  for (const [id, data] of connusBruts) {
+    const texte = ligne(id, data);
+    if (texte) connu.set(id, texte);
+  }
+  const secret = new Map<string, string>();
+  for (const [id, data] of lecteurs.joueur === lecteurs.mj ? new Map<string, PersonalityBlockData>() : lire(lecteurs.mj)) {
+    const temperament = connusBruts.has(id) ? null : ligne(id, data);
+    const facades = hiddenInterestsText(data.interests, gateFor(id));
+    const texte = [temperament ? `Son ${temperament}.` : null, facades ? `En secret, ${facades}.` : null].filter((t): t is string => t !== null).join(" ");
+    if (texte) secret.set(id, texte);
+  }
   return { connu, secret };
 }
 
@@ -222,7 +242,19 @@ async function resolvePresentNpcs(
   const textes = textBlocks.filter((b) => b.block_type === "text");
   const descriptionById = firstParagraphByEntity(textes, lecteurs.joueur);
   const secretById = secretsByEntity(textes, lecteurs);
-  const temperaments = temperamentsByEntity(textBlocks.filter((b) => b.block_type === "personality"), lecteurs);
+  // V3.2-40 : la sexualité ne part au modèle que si le réglage « Récit » permet les scènes intimes et que le PNJ est adulte (âge connu).
+  // Une lecture de la campagne, seulement quand un présent a l'intérêt « sexualité » (`docs/QUOTAS.md` Q1).
+  const sexualiteEnJeu = textBlocks.some(
+    (b) => b.block_type === "personality" && (zPersonalityBlockData.safeParse(b.data).data?.interests.some((i) => i.key === "sexuality") ?? false)
+  );
+  const intimateScenesAllowed = sexualiteEnJeu && parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId)).recit.scenes_intimes;
+  const ageById = new Map<string, number | null>();
+  for (const b of characterBlocks) {
+    const age = (b.data as { age?: unknown } | null)?.age;
+    ageById.set(b.entity_id, typeof age === "number" ? age : null);
+  }
+  const gateFor = (id: string): IntimacyGate => ({ romancesActive: true, intimateScenesAllowed, isAdult: isAdultAge(ageById.get(id)) });
+  const temperaments = temperamentsByEntity(textBlocks.filter((b) => b.block_type === "personality"), lecteurs, gateFor);
   const nameById = new Map(entities.map((e) => [e.id, e.name]));
   const pronounsById = new Map<string, string>();
   for (const b of characterBlocks) {
@@ -246,9 +278,26 @@ async function resolvePresentNpcs(
     });
   }
   const trueNameById = new Map(trueNames.map((t) => [t.entityId, t.trueName]));
+  // V3.2-65 : l'orientation de chaque présent adulte, celle de la fiche ou tirée à graine fixe, en secret du MJ (le moteur plafonne l'attirance avec elle).
+  const orientationParId = new Map<string, string>();
+  if (lecteurs.joueur !== lecteurs.mj) {
+    const blocsMj = filtrerBlocsVisibles(
+      textBlocks.filter((b) => b.block_type === "personality"),
+      lecteurs.mj
+    );
+    for (const n of npcs) {
+      if (!isAdultAge(ageById.get(n.id))) continue;
+      const bloc = blocsMj.find((b) => b.entity_id === n.id);
+      const orientation = bloc ? zPersonalityBlockData.safeParse(bloc.data).data?.intimacy?.orientation : null;
+      const sets = zPronouns.safeParse((characterBlocks.find((b) => b.entity_id === n.id)?.data as { pronouns?: unknown } | null)?.pronouns);
+      const { sexual, romantic } = attractionsOf(n.id, orientation, sets.success ? sets.data.sets : []);
+      const texte = orientationText(sexual, romantic, orientation);
+      if (texte) orientationParId.set(n.id, `Orientation : ${texte}.`);
+    }
+  }
   const secrets = npcs.flatMap((n) => {
     const temperamentSecret = temperaments.secret.get(n.id);
-    const text = [secretById.get(n.id), temperamentSecret ? `Son ${temperamentSecret}.` : undefined, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
+    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
       .filter((t): t is string => t !== undefined)
       .join(" ");
     return text ? [{ name: n.name, text }] : [];

@@ -11,7 +11,15 @@ import type { FinDePartie } from "@/src/server/services/soloFin";
 type Mort = Extract<FinDePartie, { status: "mort" }>;
 
 /** La question de chaque confirmation en place. */
-const QUESTION = { revenir: "revenirQuestion", nouveau: "nouveauQuestion", compagnon: "compagnonQuestion" } as const;
+const QUESTION = { revenir: "revenirQuestion", nouveau: "nouveauQuestion", compagnon: "compagnonQuestion", heritier: "heritierQuestion" } as const;
+/** 2c : les trois liens d'un héritier à créer, et leur libellé. */
+const LIENS_A_CREER = [
+  ["enfant", "heritierCreerEnfant"],
+  ["fratrie", "heritierCreerFratrie"],
+  ["apprenti", "heritierCreerApprenti"],
+] as const;
+const LIEN_LIBELLE = { enfant: "lienEnfant", fratrie: "lienFratrie", apprenti: "lienApprenti" } as const;
+const BOUTON_SECOND = "min-h-11 rounded-full border border-edge bg-panel-raised px-5 text-sm shadow-md hover:border-ink-muted disabled:opacity-50";
 const BOUTON_CONFIRMER = "min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-ink shadow-md transition-colors hover:bg-accent-hover disabled:opacity-50";
 
 /**
@@ -34,7 +42,7 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
   const [erreur, setErreur] = useState<string | null>(null);
   const [epilogue, setEpilogue] = useState<{ etat: "attente" | "ok" | "absent"; texte: string }>({ etat: "attente", texte: "" });
   // La suite qu'on confirme en place : revenir avant le coup fatal, ou laisser la main (ADR 0130).
-  const [confirmer, setConfirmer] = useState<"revenir" | "nouveau" | "compagnon" | null>(null);
+  const [confirmer, setConfirmer] = useState<"revenir" | "nouveau" | "compagnon" | "heritier" | null>(null);
   const [occupe, setOccupe] = useState(false);
   const titreRef = useRef<HTMLHeadingElement>(null);
   const dansLeNavigateur = useSyncExternalStore(
@@ -103,9 +111,12 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
 
   /**
    * ADR 0130 — le défunt repose ; quelqu'un d'autre reprend dans le même monde : un nouveau personnage
-   * (création puis ouverture), ou un compagnon présent (2b : création de sa fiche, puis retour dans la scène).
+   * (création puis ouverture), un compagnon présent (2b : création de sa fiche, puis retour dans la scène),
+   * ou un héritier (2c : un parent du wiki ou une personne à créer, puis l'ouverture qui lui remet l'héritage).
    */
-  async function laisserLaMain(qui: { mode: "nouveau" } | { mode: "compagnon"; entityId: string }) {
+  async function laisserLaMain(
+    qui: { mode: "nouveau" } | { mode: "compagnon"; entityId: string } | { mode: "heritier"; entityId: string } | { mode: "heritier"; lien: "enfant" | "fratrie" | "apprenti" }
+  ) {
     setOccupe(true);
     setErreur(null);
     try {
@@ -236,6 +247,20 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
                       {c.nom}
                     </button>
                   ))
+                ) : confirmer === "heritier" ? (
+                  // 2c : un bouton par parent du wiki (revérifié côté serveur), puis les trois liens d'une personne à créer.
+                  <>
+                    {fin.heritiers.map((h) => (
+                      <button key={h.id} type="button" disabled={occupe} onClick={() => void laisserLaMain({ mode: "heritier", entityId: h.id })} className={BOUTON_CONFIRMER}>
+                        {h.nom} <span className="font-normal opacity-80">({t(LIEN_LIBELLE[h.lien])})</span>
+                      </button>
+                    ))}
+                    {LIENS_A_CREER.map(([lien, cle]) => (
+                      <button key={lien} type="button" disabled={occupe} onClick={() => void laisserLaMain({ mode: "heritier", lien })} className={fin.heritiers.length > 0 ? BOUTON_SECOND : BOUTON_CONFIRMER}>
+                        {t(cle)}
+                      </button>
+                    ))}
+                  </>
                 ) : (
                   <button type="button" disabled={occupe} onClick={() => void (confirmer === "revenir" ? revenir() : laisserLaMain({ mode: "nouveau" }))} className={BOUTON_CONFIRMER}>
                     {confirmer === "revenir" ? t("revenirConfirmer") : t("nouveauConfirmer")}
@@ -254,7 +279,7 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
                   <Suite icone="revenir" nom={t("revenir")} detail={t("revenirInterditDetail")} bientot={t("revenirInterdit")} />
                 )}
                 <Suite icone="nouveau" nom={t("nouveau")} detail={t("nouveauDetail")} onClick={() => setConfirmer("nouveau")} />
-                <Suite icone="heritier" nom={t("heritier")} detail={t("heritierDetail")} bientot={t("bientot")} />
+                <Suite icone="heritier" nom={t("heritier")} detail={t("heritierDetail")} onClick={() => setConfirmer("heritier")} />
                 {fin.compagnons.length > 0 ? (
                   <Suite icone="compagnon" nom={t("compagnon")} detail={t("compagnonDetail")} onClick={() => setConfirmer("compagnon")} />
                 ) : (

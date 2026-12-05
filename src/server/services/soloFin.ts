@@ -18,6 +18,8 @@ import { getPlayerEconomy, listPlayerRolls } from "@/src/server/services/playerS
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { ecrireEpilogue } from "@/src/server/ai/soloEpilogue";
 import { listerCompagnons } from "@/src/server/services/soloCompagnons";
+import { listerHeritiers } from "@/src/server/services/soloHeritage";
+import type { LienDHeritage } from "@/src/core/rules/heritage";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -40,6 +42,8 @@ export type FinDePartie =
       revenirPermis: boolean;
       /** ADR 0130 (2b) : les présents qui peuvent reprendre la route ; vide, « Reprendre un compagnon » s'éteint. */
       compagnons: { id: string; nom: string }[];
+      /** ADR 0130 (2c) : les parents du wiki qui peuvent hériter. */
+      heritiers: { id: string; nom: string; lien: LienDHeritage }[];
       chiffres: {
         histogramme: { counts: number[]; total: number; tooFew: boolean };
         moyenne: number | null;
@@ -109,7 +113,7 @@ async function lireFinEtMoments(
   const journal = session ? (await listSessionEvents(supabase, session.id)).map(versJournal) : [];
   const chronique = chroniqueDuJournal(journal, { pjId: qui.entityId, maintenant: scene });
 
-  const [rolls, economie, tiers, lignes, decouvertes, nommes, compagnons] = await Promise.all([
+  const [rolls, economie, tiers, lignes, decouvertes, nommes, compagnons, heritiers] = await Promise.all([
     listPlayerRolls(supabase, { campaignId: params.campaignId, entityId: qui.entityId }),
     getPlayerEconomy(supabase, { entityId: qui.entityId }),
     listPlayerTitleTiers(supabase),
@@ -117,6 +121,7 @@ async function lireFinEtMoments(
     countFacetDiscoveries(supabase, { campaignId: params.campaignId, userId: params.userId }),
     listEntitiesByIds(supabase, [...chronique.lieux, ...chronique.personnes]),
     listerCompagnons(supabase, { campaignId: params.campaignId, pjId: qui.entityId, scene }),
+    listerHeritiers(supabase, { campaignId: params.campaignId, defuntId: qui.entityId }),
   ]);
 
   const nomDe = new Map(nommes.map((e) => [e.id, e.name]));
@@ -140,6 +145,7 @@ async function lireFinEtMoments(
     epilogue: epilogueDuJournal(journal),
     revenirPermis: !qui.mortDefinitive,
     compagnons,
+    heritiers,
     chiffres: {
       histogramme,
       moyenne: d20Average(rolls),

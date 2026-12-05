@@ -255,3 +255,17 @@ export async function updateAttitudeEventVisibility(
   const { error } = await supabase.from("attitude_events").update({ is_public: isPublic }).eq("id", id);
   if (error) throw new Error(error.message);
 }
+
+/** ADR 0130 (2c) — tout ce que les PNJ de cette partie pensent d'UNE cible (le défunt), pour l'héritage. Une requête. */
+export async function listAllAttitudesTowardTarget(
+  supabase: TypedClient,
+  params: { campaignId: string; targetEntityId: string }
+): Promise<{ source_entity_id: string; axes: Json }[]> {
+  const { data, error } = await supabase
+    .from("entity_attitudes")
+    .select("source_entity_id, axes")
+    .eq("campaign_id", params.campaignId)
+    .eq("target_entity_id", params.targetEntityId);
+  if (error) throw new Error(error.message);
+  return data;
+}

@@ -47,6 +47,8 @@ describe("rendu public : aucun nombre", () => {
       priority: [],
       aspirations: [],
       motive: null,
+      interests: [],
+      intimacy: null,
       routine: null,
       lines: [],
       limits: [],

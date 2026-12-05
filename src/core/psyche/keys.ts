@@ -10,6 +10,8 @@ export const PERSONALITY_POLE_KEYS = [
   "impulse_prudence",
   "extraversion_reserve",
   "authority_independence",
+  /** V3.2-40 — le septième pôle (décision de l'auteur, 26 novembre) : + franchise, − dissimulation. Pèse sur la façade (`facade.ts`). */
+  "frankness_concealment",
 ] as const;
 export type PersonalityPoleKey = (typeof PERSONALITY_POLE_KEYS)[number];
 
