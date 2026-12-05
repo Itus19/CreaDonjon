@@ -147,6 +147,28 @@ describe("drawSpacePlan (V3.2-122)", () => {
     expect(plan.furniture.length + plan.unplaced.length).toBe(3);
   });
 
+  it("pose les meubles obligatoires avant les facultatifs", () => {
+    const etroit: SpaceTemplate = {
+      key: "etroit",
+      width: [4, 4],
+      depth: [4, 4],
+      furniture: [
+        { landmark: "un tabouret", size: { w: 0.5, d: 0.5 }, blocksSight: false, cover: "none", count: [0, 30] },
+        { landmark: "le lit", size: { w: 2, d: 1.5 }, blocksSight: false, cover: "half", against: "wall" },
+      ],
+    };
+    for (let seed = 1; seed <= 30; seed++) {
+      const plan = drawSpacePlan({ ...base, seed, template: etroit, exits: [{ to: "couloir" }] });
+      expect(plan.furniture.some((f) => f.landmark === "le lit")).toBe(true);
+      expect(plan.unplaced).toEqual([]);
+    }
+  });
+
+  it("donne à un meuble sans repli de dessin la première lettre de son nom", () => {
+    const coffre = drawSpacePlan({ ...base, features: ["un vieux coffre"] }).furniture.find((f) => f.landmark === "un vieux coffre");
+    expect(coffre?.glyph.char).toBe("v");
+  });
+
   it("donne à chaque meuble un identifiant stable et unique", () => {
     const plan = drawSpacePlan(base);
     const ids = plan.furniture.map((f) => f.id);
