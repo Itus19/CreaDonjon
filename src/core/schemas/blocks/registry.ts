@@ -28,6 +28,7 @@ import { zSettlementBlockData } from "./settlement";
 import { DEFAULT_REGIME_BLOCK_DATA, zRegimeBlockData } from "./regime";
 import { DEFAULT_INTRIGUE_BLOCK_DATA, zIntrigueBlockData } from "./intrigue";
 import { zGeneratedWorldBlockData, DEFAULT_GENERATED_WORLD_BLOCK_DATA } from "./generatedWorld";
+import { zMapGeometryBlockData, DEFAULT_MAP_GEOMETRY_BLOCK_DATA } from "./mapGeometry";
 import { zRoomsBlockData, DEFAULT_ROOMS_BLOCK_DATA } from "./rooms";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/keys";
 
@@ -128,6 +129,9 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * G-7b (ADR 0109) : generated_world — « Monde généré », toute la carte d'un
  * monde créé depuis Azgaar, posée sur la frise du monde, réservée au MJ ;
  * ses villes naissent à la découverte. Jamais dans la palette.
+ * V3.2-141 (ADR 0133) : map_geometry — « Géométrie de la carte », de quoi
+ * dessiner la carte d'un monde créé depuis Azgaar, posée à côté du monde
+ * généré. Toujours réservée au MJ (`GM_ONLY_BLOCK_TYPES`). Jamais dans la palette.
  */
 export const BLOCK_TYPES = [
   "text",
@@ -159,6 +163,7 @@ export const BLOCK_TYPES = [
   "regime",
   "generated_world",
   "intrigue",
+  "map_geometry",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -167,7 +172,7 @@ export type BlockType = (typeof BLOCK_TYPES)[number];
  * requête : le régime d'une ville est un secret de MJ (specs/vie-du-monde.md
  * §15), les joueurs n'en perçoivent que des signes. La RLS fait le reste.
  */
-export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue"];
+export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "map_geometry"];
 
 /** La visibilité qu'un bloc reçoit vraiment : celle demandée, sauf pour un type réservé au MJ. */
 export function imposedVisibility(
@@ -206,6 +211,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   settlement: "key_values",
   regime: "key_values",
   generated_world: "key_values",
+  map_geometry: "key_values",
   intrigue: "key_values",
 };
 type BlockDisplayLayout = z.infer<typeof zBlockDisplay>["layout"];
@@ -239,6 +245,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   settlement: zSettlementBlockData,
   regime: zRegimeBlockData,
   generated_world: zGeneratedWorldBlockData,
+  map_geometry: zMapGeometryBlockData,
   intrigue: zIntrigueBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
@@ -341,6 +348,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   },
   regime: DEFAULT_REGIME_BLOCK_DATA,
   generated_world: DEFAULT_GENERATED_WORLD_BLOCK_DATA,
+  map_geometry: DEFAULT_MAP_GEOMETRY_BLOCK_DATA,
   intrigue: DEFAULT_INTRIGUE_BLOCK_DATA,
 };
 

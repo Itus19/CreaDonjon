@@ -529,7 +529,8 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   // de partage, quelle que soit sa visibilité (elle nomme toutes les villes,
   // découvertes ou non). Défense en profondeur : elle est déjà réservée au MJ.
   // V3.2-109 : même traitement pour une intrigue, qui nomme ses protagonistes.
-  const visible = filterBlocks(rows.filter((row) => row.block_type !== "generated_world" && row.block_type !== "intrigue").map(toVisibilityAware), { kind: "anonymous" })
+  // V3.2-141 : et pour la géométrie de la carte, qui montre tout le monde.
+  const visible = filterBlocks(rows.filter((row) => row.block_type !== "generated_world" && row.block_type !== "intrigue" && row.block_type !== "map_geometry").map(toVisibilityAware), { kind: "anonymous" })
     .map((row) => ({
       id: row.id,
       blockType: row.block_type,

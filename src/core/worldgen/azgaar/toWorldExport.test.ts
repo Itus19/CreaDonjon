@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { azgaarFileToWorldExport, historyYears } from "./toWorldExport";
-import { petiteCarte } from "./petiteCarte";
+import { petiteCarte, petiteCarteDessinable } from "./petiteCarte";
+import { WORLD_TIMELINE_KIND } from "../../timeline/worldTimeline";
 import { zWorldExport } from "../../schemas/worldExport";
 
 describe("azgaarFileToWorldExport", () => {
@@ -20,6 +21,18 @@ describe("azgaarFileToWorldExport", () => {
     const carte = petiteCarte();
     delete (carte.info as { mapName?: string }).mapName;
     expect(azgaarFileToWorldExport(carte).data.world.name).toBe("Monde Azgaar");
+  });
+
+  it("garde la géométrie de la carte sur la frise, réservée au MJ, quand le fichier permet de la dessiner", () => {
+    const { data } = azgaarFileToWorldExport(petiteCarteDessinable());
+    const frise = data.entities.find((e) => e.entityKind === WORLD_TIMELINE_KIND);
+    const bloc = data.blocks.find((b) => b.blockType === "map_geometry");
+    expect(bloc).toMatchObject({ entityRef: frise?.ref, visibilityLevel: "gm" });
+    expect(() => zWorldExport.parse(data)).not.toThrow();
+  });
+
+  it("importe quand même une carte qu'on ne peut pas dessiner, sans géométrie", () => {
+    expect(azgaarFileToWorldExport(petiteCarte()).data.blocks.some((b) => b.blockType === "map_geometry")).toBe(false);
   });
 
   it("refuse un fichier qui n'est pas une carte Azgaar, avec un message lisible", () => {

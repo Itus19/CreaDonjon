@@ -37,3 +37,41 @@ export function petiteCarte() {
     },
   };
 }
+
+/**
+ * La même petite carte, avec ce qu'il faut pour la dessiner (V3.2-141) : six
+ * cellules carrées de 10 unités, deux rangées de trois, une mer, un lac, une
+ * rivière. Sommet n : x = (n % 4) × 10, y = ⌊n / 4⌋ × 10.
+ */
+export function petiteCarteDessinable() {
+  const carte = petiteCarte();
+  const vertices = Array.from({ length: 12 }, (_, n) => ({ i: n, p: [(n % 4) * 10, Math.floor(n / 4) * 10] }));
+  //               mer          terre        terre        terre        lac          terre
+  const heights = [5, 30, 35, 40, 18, 50];
+  const features = [1, 2, 2, 2, 3, 2];
+  const states = [0, 1, 1, 2, 0, 3];
+  const cells = carte.pack.cells.map((cell, i) => {
+    const col = i % 3;
+    const row = Math.floor(i / 3);
+    const v = [row * 4 + col, row * 4 + col + 1, (row + 1) * 4 + col + 1, (row + 1) * 4 + col];
+    return { ...cell, v, p: [col * 10 + 5, row * 10 + 5.04], h: heights[i], f: features[i], state: states[i] };
+  });
+  return {
+    ...carte,
+    pack: {
+      ...carte.pack,
+      cells,
+      vertices,
+      features: [
+        0,
+        { i: 1, type: "ocean", land: false, vertices: [] },
+        { i: 2, type: "island", land: true, vertices: [1, 3, 11, 9, 10, 6, 5] },
+        { i: 3, type: "lake", land: false, vertices: [5, 6, 10, 9] },
+      ],
+      rivers: [
+        { i: 1, cells: [2, 5, -1], discharge: 144 },
+        { i: 2, cells: [3], discharge: 4 },
+      ],
+    },
+  };
+}
