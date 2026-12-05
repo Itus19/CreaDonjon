@@ -188,6 +188,12 @@ export interface TurnContextInput {
    * dans celle du personnage. Encadrés.
    */
   elsewhere?: { name: string; room: string | null }[];
+  /**
+   * V3.2-38 — les gens de la ville qui ne sont pas là et dont un présent peut
+   * parler (`testimony`), seulement quand le joueur pose une question. Leur
+   * libellé (« noble, d'âge mûr ») et leur repère. Encadrés.
+   */
+  absents?: { id: string; label: string }[];
 }
 
 /** Exportes : V3-D4 (`gmQuestionContext.ts`) en est le second consommateur — meme lieu, memes PNJ, memes quetes, pour une question hors du temps de jeu plutot qu'une narration de tour. */
@@ -312,6 +318,9 @@ export function buildTurnContext(input: TurnContextInput): string {
     // V3.2-28 : qui est ailleurs dans le lieu, et une vraie consigne (hors balise) sur ce qu'on en fait.
     (input.elsewhere?.length ?? 0) > 0
       ? `${fenceUntrustedData("ailleurs-dans-le-lieu", (input.elsewhere ?? []).map((e) => `- ${e.name} (${e.room ?? "espace principal du lieu"})`).join("\n"))}\n\nConsigne : les personnes d'ailleurs-dans-le-lieu ne sont pas avec le personnage. Il peut les entendre de loin ou les retrouver en changeant de pièce, mais elles ne parlent ni n'agissent à côté de lui.`
+      : null,
+    (input.absents?.length ?? 0) > 0
+      ? `${fenceUntrustedData("absents-de-la-ville", (input.absents ?? []).map((a) => `- ${a.label} (id: ${a.id})`).join("\n"))}\n\nConsigne : si un PNJ présent parle de l'une de ces personnes (où la trouver, ce qu'elle fait), remplis testimony. Il ne dit que ce que sa place lui permet de savoir, et il peut se tromper.`
       : null,
     input.npcs.length === 0 && (input.currentRoom !== null || (input.elsewhere?.length ?? 0) > 0)
       ? "Consigne : personne d'autre n'est avec le personnage là où il se trouve. N'y fais apparaître personne, sauf si le joueur fait venir quelqu'un."

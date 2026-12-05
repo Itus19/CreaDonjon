@@ -1,4 +1,5 @@
 import "server-only";
+import { faireConnaitreLesFiguresPubliques } from "@/src/server/services/testimony";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { jaugesDeSurvie } from "@/src/core/rules/survival";
 import type { Database } from "@/src/types/database";
@@ -212,6 +213,12 @@ export async function setScene(
       scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, playerEntityId: null, scene, arrival: true });
     } catch (e) {
       console.error("Rattrapage des intrigues à l'arrivée interrompu", e);
+    }
+    // V3.2-38 — et le personnage y connaît de nom ses personnalités publiques.
+    try {
+      scene = await faireConnaitreLesFiguresPubliques(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
+    } catch (e) {
+      console.error("Personnalités publiques non connues à l'arrivée", e);
     }
   }
 

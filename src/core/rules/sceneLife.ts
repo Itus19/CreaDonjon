@@ -65,6 +65,8 @@ export interface SceneLife {
    * tiré de la ville (`initialRegime`).
    */
   regime: RegimeValues | null;
+  /** V3.2-38 : la page de la ville dont vient `settlement` (ses notables en dépendent) ; absente pour une ville lue dans l'infobox seule. */
+  cityId?: string;
   /** Les personnes que le moteur a fait entrer, avec la pièce qu'il leur a donnée. */
   computed: { id: string; room: string | null }[];
   news: SceneNews[];
@@ -80,6 +82,7 @@ export const zSceneLife = z.object({
     .object(Object.fromEntries(REGIME_AGGREGATES.map((a) => [a, z.number().int().min(-100).max(100)])) as Record<(typeof REGIME_AGGREGATES)[number], z.ZodNumber>)
     .nullable()
     .default(null),
+  cityId: z.string().min(1).optional(),
   computed: z.array(z.object({ id: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(80),
   news: z
     .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(300).nullable(), change: z.enum(["arrive", "leave", "event"]), told: z.boolean() }))
@@ -161,12 +164,13 @@ export function inscrireDansLaVie(scene: SceneState, ligne: LigneAgenda): SceneS
  */
 export function poserLaVie(
   scene: SceneState,
-  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null } | null
+  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null } | null
 ): SceneState {
   const sansVie = { ...scene };
   delete sansVie.life;
   if (!entrees) return sansVie;
-  const life: SceneLife = { locationId: scene.locationId, ...entrees, agenda: agendaUtile(entrees.agenda ?? [], scene.time), regime: entrees.regime ?? null, computed: [], news: [] };
+  const { cityId, ...reste } = entrees;
+  const life: SceneLife = { locationId: scene.locationId, ...reste, ...(cityId ? { cityId } : {}), agenda: agendaUtile(entrees.agenda ?? [], scene.time), regime: entrees.regime ?? null, computed: [], news: [] };
   return appliquer({ ...sansVie, life }, life, { nouvelles: false });
 }
 

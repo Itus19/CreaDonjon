@@ -93,7 +93,7 @@ Spécification : `specs/vie-du-monde.md` §3 à §5, §9. Dépend de la PR #17.
 
 **Écarts** : la vue publique du bloc n'a plus de jeton : l'archétype dit où trouver la personne et peut trahir une façade (« Malfrat » sous un aubergiste), le joueur l'apprend en observant (règle absolue 5). La présence calculée (V3.2-31) ne lit pas encore `routine` pour un PNJ du wiki : un PNJ `works_at` suit toujours l'archétype du rôle qu'il remplace ; la teinte de la routine par les pôles reste neutre jusqu'à V3.2-40.
 
-### ☐ V3.2-38 — Les absents : témoignages et personnalités publiques · `M` · avec modèle IA
+### ☑ V3.2-38 — Les absents : témoignages et personnalités publiques · `M` · avec modèle IA — **fait le 5 décembre**
 
 **Modèle conseillé : Opus.**
 
@@ -101,8 +101,12 @@ Spécification : `specs/vie-du-monde.md` §3 à §5, §9. Dépend de la PR #17.
 - Un PNJ qui parle d'un absent : le moteur le retrouve ou le matérialise par sa graine, crée sa page (`mentioned`) et y note un **témoignage attribué** (« selon Mabelle… »), jamais un fait. Un détail qui contredit la simulation est refusé, ou marqué rumeur fausse si l'informateur a une raison de mentir (franchise, V3.2-40).
 
 **Critères d'acceptation**
-- [ ] Demander « où trouver le forgeron ? » crée sa page avec le témoignage, et aller voir confirme ou dément.
-- [ ] La vérité ne quitte jamais le serveur (règle absolue 5).
+- [ ] Demander « où trouver le forgeron ? » crée sa page avec le témoignage, et aller voir confirme ou dément. (Câblé et testé hors modèle ; à vérifier avec le modèle local, « À vérifier par l'auteur ».)
+- [x] La vérité ne quitte jamais le serveur (règle absolue 5) : le bloc « Témoignages » ne porte que la phrase attribuée ; vrai nom, personnalité et routine restent dans les blocs réservés au MJ et la simulation.
+
+**Réalisé** (option recommandée, en attente de la décision de l'auteur sur la carte posée le 5 décembre) : `src/core/worldgen/testimony.ts`. Les personnalités publiques sont le noble et le prêtre de chaque ville (ses deux premiers notables, toujours tirés) : en arrivant dans la ville (`soloScene`), elles reçoivent leur page sous leur vrai nom, qui est public, et la découverte `mentioned`, une fois par ville (`scene.publicFiguresCities`). Les absents : quand le joueur pose une question à un présent, le contexte du tour liste les notables de la ville qui ne sont pas là (sous leur page s'ils en ont une, `absents-de-la-ville`, une lecture), et la narration peut remplir `testimony` (informateur, absent, phrase). Le moteur juge l'informateur et l'absent (`validerTemoignage`), donne sa page au notable qui n'en a pas (`creerPageDeNotable`, extrait des intrigues), note « Selon Mabelle : « … » » dans le bloc public « Témoignages » par `ai_proposals` (ADR 0114 : « Changements » et « Annuler ce tour » le retrouvent), fait connaître la page (`mentioned`) et cite le témoignage dans la ligne du tour. La vie du lieu garde la page de sa ville (`life.cityId`).
+
+**Écarts** : un détail qui contredit la simulation n'est pas encore refusé ni marqué rumeur fausse : il faut la franchise (V3.2-40) pour savoir si l'informateur a une raison de mentir ; en attendant, tout reste un témoignage attribué, que la simulation confirme ou dément sur place. Les absents se limitent aux notables de la ville (les PNJ du wiki attachés à d'autres lieux n'y sont pas encore). Une page de notable créée par une intrigue garde son libellé pour nom, même si c'est une personnalité publique.
 
 ## 2. La ville
 

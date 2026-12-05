@@ -1,6 +1,8 @@
 import "server-only";
 import type { RendezVousPropose } from "@/src/core/worldgen/agenda";
 import { inscrireRendezVous } from "@/src/server/services/lifeAgenda";
+import { noterTemoignage } from "@/src/server/services/testimony";
+import type { TemoignagePropose } from "@/src/core/worldgen/testimony";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
@@ -131,6 +133,8 @@ interface NarrationAttempt {
   intrigueHelp?: { token: string };
   /** V3.2-32 — un rendez-vous annoncé par un présent ; le moteur le juge avant de l'inscrire. */
   schedule?: RendezVousPropose;
+  /** V3.2-38 — un présent parle d'un absent ; le moteur juge et note le témoignage. */
+  testimony?: TemoignagePropose;
   questOffer?: { questBlockId: string };
   /** V3.2-116 — une quête lue sur une annonce ; le moteur fixe la somme affichée. */
   noticeQuest?: AnnonceProposee;
@@ -206,6 +210,7 @@ async function attemptNarration(
     questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
     intrigueHelp: parsed.data.intrigue_help ? { token: parsed.data.intrigue_help.intrigue_id } : undefined,
     schedule: parsed.data.schedule,
+    testimony: parsed.data.testimony,
     // V3.2-112 — une quête libre reste modeste : les enjeux sérieux et grands naissent des intrigues.
     noticeQuest: parsed.data.notice_quest ? { ...parsed.data.notice_quest, stakes: ENJEU_DUNE_QUETE_LIBRE } : undefined,
     inputTokens: result.inputTokens,
@@ -287,7 +292,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(parseTableSettings(rawSettings).recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, moveTargetIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds };
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id) };
   const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
   if (!first.ok) return first;
 
@@ -295,6 +300,8 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   // Les présents vus par l'essai retenu : le second essai d'un nouveau
   // personnage voit une esquisse de plus, absente de `npcs`.
   let chosenNpcs = npcs;
+  // V3.2-38 : les absents vus par l'essai retenu.
+  let chosenAbsents = firstContext.absents;
   // V3.2-95 : la table jeton → étape vue par l'essai retenu.
   let chosenSteps = firstContext.questSteps;
   // V3.2-112 : la table repère → intrigue vue par l'essai retenu.
@@ -325,10 +332,11 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         hints: params.hints,
         playerHpMax: params.playerHpMax ?? null,
       });
-      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token), schedulePlaceIds: retry.schedulePlaceIds });
+      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token), schedulePlaceIds: retry.schedulePlaceIds, absentIds: retry.absents.map((a) => a.id) });
       if (second.ok) {
         chosen = second;
         chosenNpcs = retry.npcs;
+        chosenAbsents = retry.absents;
         chosenSteps = retry.questSteps;
         chosenIntrigues = retry.intrigueTokens;
       }
@@ -594,6 +602,27 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Rendez-vous impossible à inscrire", erreur);
+    }
+  }
+
+  // V3.2-38 — un présent a parlé d'un absent : le moteur juge, donne une page, note le témoignage attribué.
+  // Un tour déjà joué (« raconter autrement ») ne renote rien. Best-effort.
+  if (chosen.testimony && params.npcCheckAllowed !== false) {
+    try {
+      const note = await noterTemoignage(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionId: params.sessionId,
+        sessionEventId: event.id,
+        callerId: params.userId,
+        propose: chosen.testimony,
+        informants: chosenNpcs.map((n) => ({ id: n.id, name: n.name })),
+        absents: chosenAbsents,
+      });
+      if (!note.ok) console.warn(`Témoignage refusé par le moteur (${note.raison})`);
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Témoignage impossible à noter", erreur);
     }
   }
 

@@ -666,40 +666,10 @@ async function donnerUnePageAuxNotables(
 
   const fresh: string[] = [];
   for (const notable of p.notables.people.filter((n) => wanted.has(n.id))) {
-    const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive, routine: notable.archetype ?? null });
-    const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
-    const created = await promoteToEntity(supabase, {
-      worldId: p.worldId,
-      createdBy: p.callerId,
-      name: notable.label.charAt(0).toUpperCase() + notable.label.slice(1),
-      entityKind: "character",
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      blocks: [],
-      personality: { label: "Personnalité", poleDeltas: notable.poles as Record<string, number>, rest: personalityRest },
-    });
-    if (!created.ok) {
-      console.error("Page de notable non créée", notable.id, created.reason);
-      continue;
-    }
-    const entityId = created.entity.id;
+    const entityId = await creerPageDeNotable(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, cityId: p.city.cityId, notable, nomPublic: false });
+    if (!entityId) continue;
     pages.set(notable.id, entityId);
     fresh.push(notable.id);
-    const lien = await insertRelation(supabase, {
-      worldId: p.worldId,
-      sourceEntityId: entityId,
-      targetEntityId: p.city.cityId,
-      relationType: "located_in",
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      createdBy: p.callerId,
-      metadata: { notable: notable.id },
-    });
-    if (!lien.ok) console.error("Lien du notable à sa ville non créé", notable.id, lien.reason);
-    const drawn = await generateForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, toolKey: PNJ_TOOL_KEY, callerId: p.callerId });
-    const trueName = "error" in drawn ? null : drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim();
-    if (trueName) await upsertTrueName(supabase, { entityId, worldId: p.worldId, secret: { trueName, trueAliases: [] } });
-    else console.warn("Notable sans vrai nom : il garde son libellé", notable.id);
   }
 
   // Les liens calculés entre notables devenus pages, une fois chacun.
@@ -715,6 +685,54 @@ async function donnerUnePageAuxNotables(
     if (!res.ok && res.reason !== "duplicate") console.error("Lien entre notables non créé", r.type, res.reason);
   }
   return pages;
+}
+
+/**
+ * La page d'un notable : son libellé pour nom, sa personnalité tirée (réservée
+ * au MJ), un lien `located_in` vers sa ville qui garde son identifiant de
+ * notable. Son vrai nom est tiré au générateur PNJ : secret (ADR 0105), ou
+ * V3.2-38, pour une personnalité publique (`nomPublic`), son nom de page.
+ * `null` si la page n'a pas pu être créée.
+ */
+export async function creerPageDeNotable(
+  supabase: TypedClient,
+  p: { campaignId: string; worldId: string; callerId: string; cityId: string; notable: Notable; nomPublic: boolean }
+): Promise<string | null> {
+  const { notable } = p;
+  const drawn = await generateForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, toolKey: PNJ_TOOL_KEY, callerId: p.callerId });
+  const trueName = "error" in drawn ? null : (drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim() ?? null);
+  const label = notable.label.charAt(0).toUpperCase() + notable.label.slice(1);
+  const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive, routine: notable.archetype ?? null });
+  const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
+  const created = await promoteToEntity(supabase, {
+    worldId: p.worldId,
+    createdBy: p.callerId,
+    name: p.nomPublic && trueName ? trueName : label,
+    entityKind: "character",
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    blocks: [],
+    personality: { label: "Personnalité", poleDeltas: notable.poles as Record<string, number>, rest: personalityRest },
+  });
+  if (!created.ok) {
+    console.error("Page de notable non créée", notable.id, created.reason);
+    return null;
+  }
+  const entityId = created.entity.id;
+  const lien = await insertRelation(supabase, {
+    worldId: p.worldId,
+    sourceEntityId: entityId,
+    targetEntityId: p.cityId,
+    relationType: "located_in",
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    createdBy: p.callerId,
+    metadata: { notable: notable.id },
+  });
+  if (!lien.ok) console.error("Lien du notable à sa ville non créé", notable.id, lien.reason);
+  if (!trueName) console.warn("Notable sans vrai nom : il garde son libellé", notable.id);
+  else if (!p.nomPublic) await upsertTrueName(supabase, { entityId, worldId: p.worldId, secret: { trueName, trueAliases: [] } });
+  return entityId;
 }
 
 /** V3.2-116 — Le logis (`located_in`) et le travail (`works_at`) d'une personne, et les lieux qui contiennent un lieu, lus dans les liens du wiki. */

@@ -44,7 +44,7 @@ const zWorksAtMetadata = z.object({ seed: z.number().int().min(0).max(0xffffffff
 export async function lireLaVieDuLieu(
   supabase: TypedClient,
   params: { worldId: string; campaignId: string; locationId: string; edges: PartOfEdge[]; gameSeed: number; now: number }
-): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[]; regime: RegimeValues | null } | null> {
+): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[]; regime: RegimeValues | null; cityId: string | null } | null> {
   const chain = placeChain(params.locationId, params.edges);
   const [entities, blocks, workerIds, agendaRows] = await Promise.all([
     listEntitiesByIds(supabase, [params.locationId]),
@@ -86,5 +86,7 @@ export async function lireLaVieDuLieu(
   const regimeBlock = chain.map((id) => sorted.find((b) => b.entity_id === id && b.block_type === "regime")).find((b) => b !== undefined);
   const parsedRegime = regimeBlock ? zRegimeBlockData.safeParse(regimeBlock.data) : null;
   const regime = parsedRegime?.success ? regimeAt(parsedRegime.data, week) : null;
-  return { placeType, settlement, workers, agenda, regime };
+  // V3.2-38 : la page de la ville au bloc `settlement`, d'où se tirent ses notables.
+  const cityId = facts.find((f) => f.settlement)?.id ?? null;
+  return { placeType, settlement, workers, agenda, regime, cityId };
 }

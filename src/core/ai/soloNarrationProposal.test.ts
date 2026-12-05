@@ -210,3 +210,23 @@ describe("V3.2-112 — intrigue_help, une intrigue touchée par son repère", ()
     expect("intrigue_help" in soloNarrationToolSchema([], [], [], { intrigueIds: ["I1"] }).properties).toBe(true);
   });
 });
+
+describe("V3.2-38 — testimony, un présent parle d'un absent", () => {
+  it("n'apparaît dans l'outil qu'avec des présents et des absents, l'absent dans une liste fermée", () => {
+    const sans = soloNarrationToolSchema(["mabelle"], [], [], {}).properties as Record<string, unknown>;
+    expect(sans.testimony).toBeUndefined();
+    const avec = soloNarrationToolSchema(["mabelle"], [], [], { absentIds: ["notable:v:0"] }).properties as Record<string, { properties: { about_id: { enum: string[] } } }>;
+    expect(avec.testimony!.properties.about_id.enum).toEqual(["notable:v:0"]);
+  });
+
+  it("une forme fausse est ignorée sans jeter la narration", () => {
+    const parsed = soloNarrationSchema(["mabelle"]).safeParse({ narration: "Elle hausse les épaules.", testimony: { informant_id: "mabelle" } });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.testimony).toBeUndefined();
+  });
+
+  it("une forme juste passe : c'est le moteur qui juge l'informateur et l'absent", () => {
+    const parsed = soloNarrationSchema(["mabelle"]).safeParse({ narration: "« Le forgeron ? Au Chaudron. »", testimony: { informant_id: "mabelle", about_id: "notable:v:3", claim: "il boit au Chaudron" } });
+    expect(parsed.success && parsed.data.testimony?.about_id).toBe("notable:v:3");
+  });
+});
