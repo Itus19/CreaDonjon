@@ -18,7 +18,11 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getCombatById, getCombatParticipantById } from "@/src/server/repos/combats";
 import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
 import { isWorldAdmin } from "@/src/server/services/permissions";
-import { formatCpFr } from "@/src/i18n/fr";
+import { formatCpFr, PERSONALITY_POLES_FR, WORLDVIEW_POLES_FR } from "@/src/i18n/fr";
+import { psycheRevealedByInsight } from "@/src/core/psyche/psycheDecouverte";
+import { poleBandLabel } from "@/src/core/psyche/poles";
+import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
+import { zWorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -99,7 +103,8 @@ export async function revealCluesFromCheck(
   if (!entityId || entityId === params.actorEntityId) return none;
 
   const [blocks, knownByEntity] = await Promise.all([
-    listBlocksByTypesForEntities(supabase, [entityId], ["statblock", "inventory", "text"]),
+    // V3.2-63 : et sa psyché, que la Perspicacité perçoit.
+    listBlocksByTypesForEntities(supabase, [entityId], ["statblock", "inventory", "text", "personality", "worldview"]),
     listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [entityId], userId: params.callerId }),
   ]);
   const sheetRow = blocks.find((b) => b.block_type === "statblock");
@@ -113,7 +118,14 @@ export async function revealCluesFromCheck(
     const lu = zTextBlockData.safeParse(b.data);
     return lu.success ? concealedMarks(lu.data.segments) : [];
   });
-  if (!sheetData && !gearData && marks.length === 0) return none;
+  const persRow = blocks.find((b) => b.block_type === "personality");
+  const visionRow = blocks.find((b) => b.block_type === "worldview");
+  const pers = persRow ? zPersonalityBlockData.safeParse(persRow.data) : null;
+  const vision = visionRow ? zWorldviewBlockData.safeParse(visionRow.data) : null;
+  const persData = pers?.success ? pers.data : null;
+  const visionData = vision?.success ? vision.data : null;
+  const lisPsyche = kind.kind === "skill" && kind.key === "insight" && (persData !== null || visionData !== null);
+  if (!sheetData && !gearData && marks.length === 0 && !lisPsyche) return none;
 
   const nameOf = async () => (await listEntitiesByIds(supabase, [entityId]))[0]?.name ?? "ce personnage";
   // Retour de l'auteur (27 novembre) : un jet raté et une fouille vide disent la même chose,
@@ -124,13 +136,18 @@ export async function revealCluesFromCheck(
   });
   if (check.verdict === "fail") return nothingFound();
 
-  const facets = facetsRevealedByCheck({
-    check: kind,
-    total: check.total,
-    dc: check.dc,
-    npc: { sheet: sheetData ? { actions: sheetData.actions.length, traits: sheetData.traits.length } : null, gear: gearData, marks },
-    known: knownByEntity.get(entityId) ?? new Set<string>(),
-  });
+  const known = knownByEntity.get(entityId) ?? new Set<string>();
+  const facets = [
+    ...facetsRevealedByCheck({
+      check: kind,
+      total: check.total,
+      dc: check.dc,
+      npc: { sheet: sheetData ? { actions: sheetData.actions.length, traits: sheetData.traits.length } : null, gear: gearData, marks },
+      known,
+    }),
+    // V3.2-63 : la Perspicacité lit aussi sa psyché ; une aspiration cachée ne se découvre que comme ça (ou par un aveu, plus tard).
+    ...(lisPsyche ? psycheRevealedByInsight({ margin: check.total - check.dc, personality: persData, worldview: visionData, known }) : []),
+  ];
   if (facets.length === 0) return nothingFound();
   const { revealed } = await revealFacets(supabase, { campaignId: params.campaignId, entityId, facets, userId: params.callerId, sourceEventId: params.eventId });
   if (revealed.length === 0) return nothingFound();
@@ -159,6 +176,20 @@ export async function revealCluesFromCheck(
       const c = view.currency;
       parts.push(`bourse : ${formatCpFr(c.pp * 1000 + c.gp * 100 + c.ep * 50 + c.sp * 10 + c.cp)}`);
     }
+  }
+  // V3.2-63 : ce que la Perspicacité a perçu de sa psyché, en mots.
+  if (persData) {
+    for (const pole of persData.poles) if (fresh.has(`pole:${pole.key}`)) parts.push(`tempérament : ${poleBandLabel(PERSONALITY_POLES_FR[pole.key], pole.value)}`);
+    for (const a of persData.aspirations) if (fresh.has(`aspiration:${a.id}`)) parts.push(`aspire en secret à : ${a.text}`);
+    persData.lines.forEach((l, i) => {
+      if (fresh.has(`line:${i}`)) parts.push(`ne franchira pas cette ligne : ${l}`);
+    });
+    persData.limits.forEach((l, i) => {
+      if (fresh.has(`limit:${i}`)) parts.push(`limite : ${l}`);
+    });
+  }
+  if (visionData) {
+    for (const pole of visionData.poles) if (fresh.has(`worldview:${pole.key}`)) parts.push(`conviction : ${poleBandLabel(WORLDVIEW_POLES_FR[pole.key], pole.value)}`);
   }
   // V3.2-112 : un indice d'intrigue se dit « indice », et revient à l'appelant pour ouvrir une offre de quête.
   const intrigueClues: { seed: number; text: string }[] = [];
