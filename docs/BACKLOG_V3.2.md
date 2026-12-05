@@ -84,7 +84,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`10-correctifs-moteur.md`](backlog-v3.2/10-correctifs-moteur.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
 | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106) |
 | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98, 116 à 119) |
-| [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121) |
+| [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121, 144 à 146) |
 | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) | Le rendu hybride : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère (V3.2-139 à 143) |
 
 | Ticket | État | Modèle IA | Titre | Fichier |
@@ -230,6 +230,9 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-141 | ☐ | sans | Garder la géométrie de la carte à l'import | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-142 | ☐ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-143 | ☐ | sans | Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-144 | ☑ | sans | Un chapitre du fil rouge s'ouvre aussi à l'arrivée dans une ville | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-145 | ☐ | sans | « Annuler ce tour » défait ce que le moteur a fait vivre pendant le tour | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
+| V3.2-146 | ☐ | sans | L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 
 ---
 

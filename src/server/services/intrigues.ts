@@ -24,7 +24,7 @@ import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { hastenIntrigue, startIntrigue, thwartIntrigue } from "@/src/core/intrigues/progress";
 import { helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
 import { destinyHasThread, type Destiny } from "@/src/core/intrigues/settings";
-import { castChapter, chapterStakes, drawRedThread, RED_THREAD_CHAPTER_LEVELS, nextChapter, prophecyFacts, redThreadSourcesFromTimeline, redThreadStatus, toStoredRedThread, PROPHECY_FACET, type StoredRedThread } from "@/src/core/intrigues/redThread";
+import { castChapter, chapterStakes, drawRedThread, hasChaptersLeft, RED_THREAD_CHAPTER_LEVELS, nextChapter, prophecyFacts, redThreadSourcesFromTimeline, redThreadStatus, toStoredRedThread, PROPHECY_FACET, type StoredRedThread } from "@/src/core/intrigues/redThread";
 import { insertNpcKnowledge, listNpcKnowledge } from "@/src/server/repos/npcKnowledge";
 import type { QuestStakes } from "@/src/core/rules/soloQuests";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
@@ -59,6 +59,7 @@ import { addRelation, removeRelation } from "@/src/server/services/relations";
 import { placeChain } from "@/src/server/services/sceneGeneration";
 import { addTimelineEvent } from "@/src/server/services/timeline";
 import { readGameSeed, readTableSettings } from "@/src/server/services/tableSettings";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCalendar } from "@/src/server/services/worlds";
 
 type TypedClient = SupabaseClient<Database>;
@@ -143,10 +144,14 @@ export async function faireVivreLesIntrigues(
   // V3.2-116 : la semaine est déjà rattrapée, mais on arrive dans un lieu : ses indices en attente s'y posent.
   const arrive = (relations?: { source: string; type: string; target: string }[]) =>
     params.arrival ? poserLesIndicesALArrivee(supabase, { worldId: params.worldId, callerId: params.callerId, city, edges, locationId: scene.locationId!, relations }) : Promise.resolve();
-  if (caughtUp) {
+  // V3.2-144 : à l'arrivée, un chapitre du fil rouge encore à ouvrir justifie un passage complet, même la semaine déjà rattrapée.
+  const chapitreAttendu = hasChaptersLeft(scene.redThread);
+  if (caughtUp && !chapitreAttendu) {
     await arrive();
     return scene;
   }
+  // V3.2-144 : à l'arrivée, la scène ne dit pas qui joue : le personnage de la partie, lu une fois.
+  const player = params.playerEntityId ?? (params.arrival ? await personnageDeLaPartie(supabase, params.campaignId) : null);
 
   const settlementParsed = zSettlementBlockData.safeParse(city.settlementRaw);
   if (!settlementParsed.success) return scene;
@@ -203,7 +208,7 @@ export async function faireVivreLesIntrigues(
     relations: wikiRelations,
     personalities,
     archetypes: archetypesOfSheets(candidates, personalities, infoboxes),
-    playerId: params.playerEntityId,
+    playerId: player,
     regime: regime ? regimeAt(regime, toWeek) : null,
   });
   const out = catchUpCity({
@@ -221,8 +226,8 @@ export async function faireVivreLesIntrigues(
   let redThread = scene.redThread ?? (destinyHasThread(settings.solo_destiny) ? await tirerLeFilRouge(supabase, { worldId: params.worldId, destiny: settings.solo_destiny, gameSeed, day: scene.time.day, calendar }) : null);
   // V3.2-114 : le chapitre dû au niveau du personnage s'ouvre ici, comme une intrigue née cette semaine.
   const chapitre =
-    redThread && params.playerEntityId && redThreadStatus(settings.solo_destiny) === "active"
-      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: params.playerEntityId, pool: withNotables(wikiPool, notables, materialized), intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek })
+    redThread && player && redThreadStatus(settings.solo_destiny) === "active"
+      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: player, pool: withNotables(wikiPool, notables, materialized), intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek })
       : null;
   if (chapitre) out.changed.push(chapitre);
 
@@ -233,11 +238,11 @@ export async function faireVivreLesIntrigues(
   await arrive(wikiRelations);
 
   const opened = chapitre ? resolved.changed.find((c) => c.index === null && c.state.redThreadChapter === chapitre.state.redThreadChapter) : undefined;
-  if (redThread && opened && params.playerEntityId) {
+  if (redThread && opened && player) {
     const template = INTRIGUE_TEMPLATES.find((t) => t.key === opened.state.templateKey)!;
     const instigator = opened.state.roles[template.roles[0]!.key] ?? null;
     redThread = { ...redThread, chaptersOpened: (opened.state.redThreadChapter ?? 0) + 1, ...(redThread.enemyId || !instigator ? {} : { enemyId: instigator }) };
-    if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: params.playerEntityId, thread: redThread, state: opened.state, template });
+    if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: player, thread: redThread, state: opened.state, template });
   }
   const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene, locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
@@ -288,6 +293,12 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
     .sort((a, b) => b.settlement.population - a.settlement.population)
     .slice(0, SOURCES_DE_RUMEURS_MAX);
   return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek });
+}
+
+/** V3.2-144 — Le personnage joué de la partie (le premier marqué PJ), ou `null`. Coût : une lecture, seulement à l'arrivée. */
+async function personnageDeLaPartie(supabase: TypedClient, campaignId: string): Promise<string | null> {
+  const rows = await listCampaignCharacters(supabase, campaignId);
+  return rows.filter((r) => r.is_pc).map((r) => r.entity_id).sort()[0] ?? null;
 }
 
 /**
