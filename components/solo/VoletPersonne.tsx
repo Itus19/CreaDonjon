@@ -20,9 +20,11 @@ import type { SceneView } from "@/lib/solo/types";
  * puis sa page du wiki en entier, en vue joueur (`VoletLecture`).
  *
  * V3.2-60 : le portrait du wiki dans l'anneau, l'état visible (blessure en
- * mot, conditions, humeur), jamais les PV. Ce qui viendra : la fiche,
- * l'inventaire et la psyché découverts (V3.2-62, 63). Ils attendent des
- * données que rien n'écrit encore (V3.2-15, V3.2-49).
+ * mot, conditions, humeur), jamais les PV.
+ *
+ * V3.2-62 : la fiche découverte (CA estimée, bourse en mots) vient avec la
+ * page du wiki ; pendant un combat, la page passe avant « Envers toi » et la
+ * fiche en tête de la page. Ce qui viendra : la psyché découverte (V3.2-63).
  */
 /** ADR 0120 : un mot et une pastille de couleur, jamais les PV. */
 const BLESSURE: Record<WoundState, { mot: string; couleur: string }> = {
@@ -58,16 +60,24 @@ export default function VoletPersonne({
   worldSlug,
   personne,
   esquisse,
+  enCombat = false,
 }: {
   worldSlug: string;
   personne?: SceneView["present"][number];
   esquisse?: SceneView["sketches"][number];
+  /** V3.2-62 : en combat, la fiche découverte passe en tête. */
+  enCombat?: boolean;
 }) {
   const nom = personne?.name ?? esquisse?.name ?? "";
   const perception = personne?.perception ?? null;
   const zone = personne?.zone ?? esquisse?.zone ?? "near";
   const humeur = personne?.disposition ?? esquisse?.disposition ?? null;
   const attitude = libellePerception(perception);
+  const pageWiki = personne?.slug ? (
+    <section className="flex flex-col gap-2 border-t border-edge pt-3">
+      <VoletLecture worldSlug={worldSlug} cible={{ type: "fiche", cle: personne.slug }} ficheEnTete={enCombat} />
+    </section>
+  ) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -93,6 +103,8 @@ export default function VoletPersonne({
         )}
       </div>
 
+      {enCombat && pageWiki}
+
       {personne?.envers !== undefined ? (
         <EnversToi envers={personne.envers} appelle={personne.appelle ?? null} />
       ) : (
@@ -104,11 +116,7 @@ export default function VoletPersonne({
 
       {esquisse && <p className="text-sm text-ink-soft">{esquisse.trait}. Pas encore de page au wiki : « garder cette fiche » dans Présents lui en donne une.</p>}
 
-      {personne?.slug && (
-        <section className="flex flex-col gap-2 border-t border-edge pt-3">
-          <VoletLecture worldSlug={worldSlug} cible={{ type: "fiche", cle: personne.slug }} />
-        </section>
-      )}
+      {!enCombat && pageWiki}
     </div>
   );
 }

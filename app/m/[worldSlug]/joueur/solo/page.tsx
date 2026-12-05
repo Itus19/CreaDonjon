@@ -144,7 +144,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
           </BandeMonde>
         }
         // ADR 0120 (V3.2-55) : le rail de jeu porte les présents ; la scène est déjà chargée, aucune requête de plus.
-        railJeu={{ present: scene?.present ?? [], sketches: scene?.sketches ?? [] }}
+        railJeu={{ present: scene?.present ?? [], sketches: scene?.sketches ?? [], inCombat: scene?.inCombat === true }}
         quetes={<QuetesTelephone quests={quests} />}
         jeu={
           <SoloScreen

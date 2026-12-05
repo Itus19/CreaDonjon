@@ -35,7 +35,7 @@ type Etat = { cle: string; statut: "pret"; fiche?: FicheJoueur; regle?: RuleEntr
  * du wiki, rendue par le même corps de fiche. Règle : la route `/window` des
  * règles, rendue par `RuleEntryView`, comme le panneau de renvoi.
  */
-export default function VoletLecture({ worldSlug, cible }: { worldSlug: string; cible: CibleLecture }) {
+export default function VoletLecture({ worldSlug, cible, ficheEnTete = false }: { worldSlug: string; cible: CibleLecture; /** V3.2-62 : en combat, la fiche découverte d'un PNJ avant le reste de sa page. */ ficheEnTete?: boolean }) {
   const cleCible = `${cible.type}:${cible.cle}`;
   const [etat, setEtat] = useState<Etat | null>(null);
 
@@ -71,7 +71,7 @@ export default function VoletLecture({ worldSlug, cible }: { worldSlug: string; 
   if (etat.fiche) {
     return (
       <div className="text-sm">
-        <PublicEntityBody {...etat.fiche} hrefBase={`/m/${worldSlug}/joueur/wiki`} ruleHrefBase={`/m/${worldSlug}/joueur/regles`} />
+        <PublicEntityBody {...etat.fiche} npcViewFirst={ficheEnTete} hrefBase={`/m/${worldSlug}/joueur/wiki`} ruleHrefBase={`/m/${worldSlug}/joueur/regles`} />
       </div>
     );
   }

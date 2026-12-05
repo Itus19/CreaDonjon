@@ -8,6 +8,9 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
+import { resolveEquipmentData } from "@/src/server/services/resolvedRuleset";
+import { caEstimee, texteCa } from "@/src/core/rules/ficheDecouverte";
+import type { ArmorData } from "@/src/core/rules/srdMapping";
 import { formatCpFr } from "@/src/i18n/fr";
 import type { Locale } from "@/src/i18n/request";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
@@ -79,14 +82,21 @@ export async function readNpcPlayerViews(
 /** Ce que l'écran du wiki affiche d'un PNJ : seulement ce qui est découvert, avec des noms lisibles. */
 export interface NpcDisplayView {
   abilities: PlayerStatblockView["abilities"];
-  ac?: number;
-  hp?: number;
+  /**
+   * V3.2-62 — La classe d'armure telle que le personnage la connaît : exacte
+   * si une attaque ou un jet l'a montrée, sinon estimée d'après l'armure vue
+   * (« 18 », « 13 à 15 », « 11 + ? »). Absente quand rien ne permet de la
+   * deviner. Les points de vie ne sont jamais montrés.
+   */
+  acText?: string;
   speed?: string;
   actions: { name: string; text: string }[];
   traits: { name: string; text: string }[];
   items: { id: string; name: string; qty: number }[];
   /** La bourse, en pièces courantes (« 3 po 4 pa »), si elle est découverte. */
   purse?: string;
+  /** V3.2-62 — la même, en un mot (« bien garnie »). */
+  purseWords?: string;
   hasSheet: boolean;
   hasGear: boolean;
 }
@@ -98,10 +108,11 @@ export interface NpcDisplayView {
  */
 export async function nameInventoryItems(
   supabase: TypedClient,
-  params: { world: { id: string; slug: string }; locale: Locale; items: readonly { id: string; qty: number; label?: string; ref?: BlockReference }[] }
+  params: { world: { id: string; slug: string }; locale: Locale; items: readonly { id: string; qty: number; label?: string; ref?: BlockReference }[]; rulesetId?: string | null }
 ): Promise<{ id: string; name: string; qty: number }[]> {
   const refs = params.items.flatMap((i) => (i.ref ? [i.ref] : []));
-  const chips = refs.length > 0 ? await resolveBlockReferences(supabase, params.world, await getWorldDefaultRulesetId(supabase, params.world.id), params.locale, refs) : [];
+  const rulesetId = refs.length > 0 ? (params.rulesetId !== undefined ? params.rulesetId : await getWorldDefaultRulesetId(supabase, params.world.id)) : null;
+  const chips = refs.length > 0 ? await resolveBlockReferences(supabase, params.world, rulesetId, params.locale, refs) : [];
   let chipIndex = 0;
   return params.items.map((i) => {
     if (!i.ref) return { id: i.id, name: i.label ?? "objet", qty: i.qty };
@@ -143,19 +154,40 @@ export async function readNpcDisplayView(
     : (await readNpcPlayerViews(supabase, { campaignId: params.campaignId, entityIds: [params.entityId], userId: params.userId })).get(params.entityId);
   if (!view || (!view.sheet && !view.gear)) return null;
 
-  const named = await nameInventoryItems(supabase, { world: params.world, locale: params.locale, items: view.gear?.items ?? [] });
+  const items = view.gear?.items ?? [];
+  // L'armure vue : les objets portés, découverts, qui renvoient à une fiche de règle.
+  const portes = items.flatMap((i) => (i.equipped && "ref" in i && i.ref.kind === "rule" ? [i.ref.key] : []));
+  const rulesetId = items.some((i) => "ref" in i) ? await getWorldDefaultRulesetId(supabase, params.world.id) : null;
+  const [named, armures] = await Promise.all([
+    nameInventoryItems(supabase, { world: params.world, locale: params.locale, items, rulesetId }),
+    armuresVues(supabase, rulesetId, portes),
+  ]);
+
+  const dex = view.sheet?.abilities.dex;
+  const acConnue = view.sheet?.ac;
+  const acText =
+    acConnue !== undefined || armures.length > 0
+      ? texteCa(caEstimee({ armures, acConnue, ...(dex !== undefined ? { dexMod: Math.floor((dex - 10) / 2) } : {}) }))
+      : undefined;
 
   const currency = view.gear?.currency;
   return {
     abilities: view.sheet?.abilities ?? {},
-    ...(view.sheet?.ac !== undefined ? { ac: view.sheet.ac } : {}),
-    ...(view.sheet?.hp !== undefined ? { hp: view.sheet.hp } : {}),
+    ...(acText !== undefined ? { acText } : {}),
     ...(view.sheet?.speed !== undefined ? { speed: view.sheet.speed } : {}),
     actions: view.sheet?.actions ?? [],
     traits: view.sheet?.traits ?? [],
     items: named,
     ...(currency ? { purse: formatCpFr(currency.pp * 1000 + currency.gp * 100 + currency.ep * 50 + currency.sp * 10 + currency.cp) } : {}),
+    ...(view.gear?.purseWords ? { purseWords: view.gear.purseWords } : {}),
     hasSheet: view.sheet !== null,
     hasGear: view.gear !== null,
   };
+}
+
+/** V3.2-62 — Les données d'armure des objets portés et vus (une lecture groupée, aucune sans armure). */
+async function armuresVues(supabase: TypedClient, rulesetId: string | null, keys: string[]): Promise<ArmorData[]> {
+  if (!rulesetId || keys.length === 0) return [];
+  const { armor } = await resolveEquipmentData(supabase, rulesetId, keys);
+  return keys.flatMap((k) => (armor[k] ? [armor[k]] : []));
 }

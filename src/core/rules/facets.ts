@@ -3,6 +3,7 @@ import type { InventoryBlockData } from "../schemas/blocks/inventory";
 import type { BlockAbility } from "../schemas/blocks/abilities";
 import { z } from "zod";
 import { zBlockReference, type BlockReference } from "../schemas/blocks/reference";
+import { bourseEnMots } from "./ficheDecouverte";
 
 /**
  * V3.2-49 (ADR 0118) — Les facettes d'un PNJ et la vue joueur.
@@ -54,6 +55,8 @@ export type PlayerItemView = { id: string; qty: number; equipped: boolean } & ({
 export interface PlayerInventoryView {
   items: PlayerItemView[];
   currency?: InventoryBlockData["currency"];
+  /** V3.2-62 — la bourse découverte, dite en un mot (« maigre ») ; le montant exact reste dans `currency`. */
+  purseWords?: string;
 }
 
 export function playerViewOfInventory(data: InventoryBlockData, known: ReadonlySet<string>): PlayerInventoryView {
@@ -63,7 +66,10 @@ export function playerViewOfInventory(data: InventoryBlockData, known: ReadonlyS
       const common = { id: item.id, qty: item.qty, equipped: item.equipped === true };
       return "ref" in item ? { ...common, ref: item.ref } : { ...common, label: item.label };
     });
-  return known.has("purse") ? { items, currency: data.currency } : { items };
+  if (!known.has("purse")) return { items };
+  const c = data.currency;
+  const purseWords = bourseEnMots(c.pp * 1000 + c.gp * 100 + c.ep * 50 + c.sp * 10 + c.cp);
+  return { items, currency: data.currency, purseWords };
 }
 
 /** Les facettes qu'on découvre en voyant le PNJ : ce qu'il porte sans le cacher. */
@@ -99,6 +105,7 @@ const zPlayerNpcView = z.object({
         ])
       ),
       currency: z.object({ pp: z.number(), gp: z.number(), ep: z.number(), sp: z.number(), cp: z.number() }).optional(),
+      purseWords: z.string().optional(),
     })
     .nullable(),
 });

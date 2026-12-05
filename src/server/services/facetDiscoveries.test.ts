@@ -20,7 +20,20 @@ vi.mock("@/src/server/repos/blocks", () => ({
   },
 }));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveBlockReferences: async () => [] }));
-vi.mock("@/src/server/repos/worlds", () => ({ getWorldDefaultRulesetId: async () => null }));
+vi.mock("@/src/server/repos/worlds", () => ({ getWorldDefaultRulesetId: async () => "rs" }));
+vi.mock("@/src/server/services/resolvedRuleset", () => ({
+  resolveEquipmentData: async (_s: unknown, _r: string, keys: string[]) => ({
+    armor: Object.fromEntries(
+      keys.map((k) => [
+        k,
+        k === "chain-mail" ? { category: "Heavy", base: 16, dexBonus: false } : k === "shield" ? { category: "Shield", base: 2, dexBonus: false } : null,
+      ])
+    ),
+    weapon: {},
+    weight: {},
+    cost: {},
+  }),
+}));
 
 const { readNpcDisplayView } = await import("./facetDiscoveries");
 const supabase = {} as SupabaseClient<Database>;
@@ -34,7 +47,7 @@ describe("readNpcDisplayView à table — V3.2-87", () => {
   it("la CA découverte par la table, et rien d'autre de la fiche", async () => {
     rpc = async () => ({ sheet: { abilities: {}, ac: 11, actions: [], traits: [] }, gear: null });
     const vue = await readNpcDisplayView(supabase, base);
-    expect(vue).toMatchObject({ ac: 11, abilities: {}, actions: [], items: [], hasSheet: true, hasGear: false });
+    expect(vue).toMatchObject({ acText: "11", abilities: {}, actions: [], items: [], hasSheet: true, hasGear: false });
     expect(vue).not.toHaveProperty("hp");
     expect(blocsLus).toBe(0);
   });
@@ -52,5 +65,29 @@ describe("readNpcDisplayView à table — V3.2-87", () => {
     expect(await readNpcDisplayView(supabase, base)).toBeNull();
     expect(erreurs).toHaveBeenCalled();
     erreurs.mockRestore();
+  });
+});
+
+describe("readNpcDisplayView — V3.2-62", () => {
+  it("garde en cotte de mailles et bouclier : « CA 18 », sans jet ; jamais de PV", async () => {
+    rpc = async () => ({
+      sheet: { abilities: {}, hp: 22, actions: [], traits: [] },
+      gear: {
+        items: [
+          { id: "a", qty: 1, equipped: true, ref: { kind: "rule", key: "chain-mail" } },
+          { id: "b", qty: 1, equipped: true, ref: { kind: "rule", key: "shield" } },
+          { id: "c", qty: 1, equipped: false, ref: { kind: "rule", key: "plate" } },
+        ],
+      },
+    });
+    const vue = await readNpcDisplayView(supabase, base);
+    expect(vue?.acText).toBe("18");
+    expect(JSON.stringify(vue)).not.toMatch(/"hp"|22/);
+  });
+
+  it("ni armure vue ni CA découverte : pas de CA du tout", async () => {
+    rpc = async () => ({ sheet: { abilities: { dex: 14 }, actions: [], traits: [] }, gear: null });
+    const vue = await readNpcDisplayView(supabase, base);
+    expect(vue && "acText" in vue).toBe(false);
   });
 });

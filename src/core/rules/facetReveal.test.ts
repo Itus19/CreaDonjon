@@ -36,8 +36,8 @@ describe("facetsRevealedByCheck — V3.2-50 (ADR 0118 §5)", () => {
     expect(facetsRevealedByCheck({ check: { kind: "skill", key: "investigation" }, total: 13, dc: 12, npc: mabelle, known: rien })).toEqual(["purse", "item:pnj-1"]);
   });
 
-  it("Médecine : sa santé et sa Constitution", () => {
-    expect(facetsRevealedByCheck({ check: { kind: "skill", key: "medicine" }, total: 12, dc: 12, npc: mabelle, known: rien })).toEqual(["hp", "ability:con"]);
+  it("Médecine : sa Constitution, jamais ses PV (V3.2-62)", () => {
+    expect(facetsRevealedByCheck({ check: { kind: "skill", key: "medicine" }, total: 12, dc: 12, npc: mabelle, known: rien })).toEqual(["ability:con"]);
   });
 
   it("un jet de caractéristique révèle la caractéristique jaugée", () => {
