@@ -77,7 +77,7 @@ La délégation est en place mais n'est presque plus utilisée depuis le 26 nove
 
 ---
 
-### ☐ V3.2-152 — `CLAUDE.md` sous 200 lignes, consignes chargées à la demande · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-152 — `CLAUDE.md` sous 200 lignes, consignes chargées à la demande · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Claude Code charge un fichier de `.claude/rules/` qui déclare `paths:` seulement quand la session touche un fichier correspondant.
 
@@ -87,11 +87,13 @@ Claude Code charge un fichier de `.claude/rules/` qui déclare `paths:` seulemen
 - ADR qui note la décision et ce qui reste toujours chargé.
 
 **Critères d'acceptation**
-- [ ] `CLAUDE.md` fait moins de 200 lignes et garde les 24 règles absolues, mot pour mot.
+- [x] `CLAUDE.md` fait moins de 200 lignes et garde les 24 règles absolues, mot pour mot.
 - [ ] Une session qui ouvre un fichier de `supabase/migrations/` voit la consigne SCHEMA et SECURITE §2 ; une session qui n'ouvre que du wiki ne la voit pas.
-- [ ] Aucune consigne ne disparaît : chaque ligne retirée de `CLAUDE.md` est retrouvée dans une règle, un skill ou un document.
+- [x] Aucune consigne ne disparaît : chaque ligne retirée de `CLAUDE.md` est retrouvée dans une règle, un skill ou un document.
 
 **Dépend de.** V3.2-149, 151.
+
+**Fait le 5 décembre** (PR #138, ADR 0134). `CLAUDE.md` : 198 lignes (221 avant), 15 Ko (18 avant), règles absolues inchangées. Cinq règles à chemins dans `.claude/rules/` : `base-et-migrations` (dont le SQL complet à montrer à l'auteur), `noyau`, `interface`, `routes-et-serveur`, `ia`. Skill `saisir-regles`. Chaque ligne retirée de la table des documents se retrouve dans une règle, la ligne `specs/*.md` ou l'index des ADR. Le deuxième critère suit la documentation de Claude Code ; il reste à le constater dans une vraie session (ouvrir une migration et voir la consigne arriver).
 
 ---
 

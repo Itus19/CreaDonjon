@@ -106,7 +106,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-142 | ☐ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-143 | ☐ | sans | Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-147 | ☐ | sans | Les sorts d'un PNJ, vus puis nommés | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-152 | ☐ | sans | `CLAUDE.md` sous 200 lignes, consignes chargées à la demande | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-153 | ☐ | sans | Des planches du catalogue qu'on lit par section | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-154 | ☐ | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 
@@ -261,3 +260,4 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | V3.2-149 | ☑ | sans | Lire une section, pas un document | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-150 | ☑ | sans | Déléguer à nouveau, avec des briefs à jour | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-151 | ☑ | sans | Séparer la règle de l'histoire, et indexer | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-152 | ☑ | sans | `CLAUDE.md` sous 200 lignes, consignes chargées à la demande | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |

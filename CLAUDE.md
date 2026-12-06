@@ -24,37 +24,21 @@ L'auteur apprend à coder sur ce projet. Explique tes choix. Ne livre pas de cod
 
 ## Documents de référence
 
+**Lis par section, jamais un document entier quand une section suffit.** Charger dix documents à chaque session gaspille du contexte (audit `docs/audit/2026-12-05-consommation-tokens.md`).
+
+**Consignes par dossier** : `.claude/rules/` (base et migrations, noyau, interface, routes et serveur, IA) se charge tout seul quand tu touches ces fichiers, et dit quand lire `SCHEMA.md`, `SECURITE.md` §2, `QUOTAS.md`, `CABLAGE.md`, `CHARTE-UI.md`, le catalogue ou `CLE-MOTEUR.md`. Pour planifier un ticket avant d'ouvrir un fichier, lis la règle du dossier visé.
+
 | Fichier | Contenu | Quand le lire |
 |---|---|---|
-| `docs/ARCHITECTURE.md` | La carte du code : couches et règles d'import, trajet d'une requête, barrières de sécurité, sous-systèmes, « où mettre du code nouveau » | En début de session si le code est inconnu ; **mis à jour par tout ticket qui déplace une frontière** |
-| `docs/SCHEMA.md` | Schéma de données, SQL, RLS, formules | Avant toute migration ou requête : **les sections des tables touchées** (sommaire au §0), pas le document entier |
-| `docs/CABLAGE.md` | Comment un écran charge ses données : règles C1 à C7, mesures, carte des écrans, cliquet (ADR 0055) | **Avant tout ticket qui crée ou modifie un écran, un hook de chargement, une route `/api` lue par un écran ou un layout** |
-| `docs/QUOTAS.md` | Limites des plans gratuits Vercel et Supabase, ce qui les consomme chez nous, réflexes Q1-Q7 (code) et T1-T5 (tests, mesures) | **Avant tout ticket qui ajoute un chargement, une route, un sondage, du temps réel, des images, et avant de lancer tests, mesures ou scripts contre la vraie base** |
-| `docs/SECURITE.md` | Modèle de menace, **liste de contrôle** de toute route/action/migration, registre des failles, secrets et navigateur, en-têtes, dépendances, sauvegardes | **Avant tout ticket qui touche une route, une action serveur, une migration, un compte, une variable d'environnement ou une dépendance** : la liste de contrôle du §2 suffit pour coder ; le reste quand le ticket porte sur ce sujet |
-| `docs/TESTS.md` | Niveaux de test, comptes de test (jamais de compte neuf), Banc d'essai, parcours de vérification à la main | Avant d'écrire un test d'intégration ou de vérifier à la main |
-| `docs/CHARTE-UI.md` | Jetons, recettes de boutons/champs/listes, états d'écran | **Avant tout code d'interface** |
-| `docs/catalogue/` | Catalogue d'interface : chaque élément, ses états, ses animations (index au §9 de la charte) | Avant de créer ou modifier un élément d'interface |
-| `docs/BACKLOG_V3.2.md`, `docs/BACKLOG_V3.1.md`, `docs/BACKLOG_V3.md` | **Backlogs actifs**, par ordre de priorité : V3.2 (le solo à l'usage, ce qui gêne en jouant), V3.1 (rugosités et refonte « verre minéral »), V3 (le mode solo, lots A à F, R, Z). Chacun est un **index** (feuille de route, ordre, table ticket → fichier) ; les tickets vivent dans `docs/backlog-v3*/`, un fichier par partie. Chaque ticket dit son modèle conseillé, et son titre s'il faut un **modèle d'IA** joignable. **Ne lis que le ticket en cours** : `npm run ticket -- V3.2-147` l'affiche seul. Les backlogs V1, V2 et V2.1 sont clos : archives | Au début de chaque tâche |
-| `docs/adr/0104-le-cap-du-mode-solo.md` | Les décisions de l'auteur sur le solo (voir « Le cap du mode solo » ci-dessous) | **Avant tout ticket du solo, du moteur de jeu ou des prompts** |
-| `specs/module-joueur-et-solo.md` | Compagnon joueur et interface solo | Tickets solo ou compagnon |
-| `docs/etude-regles-jouables.md` | Les briques qui rendent toute règle jouable par le moteur (ADR 0059, 0060) | Avant de saisir ou de câbler une règle jouable |
-| `docs/CLE-MOTEUR.md` | La clé qui signe les écritures du moteur (ADR 0041) | Avant de toucher au ciblage, aux signatures ou à leurs variables d'environnement |
+| `docs/BACKLOG_V3.2.md`, `docs/BACKLOG_V3.1.md`, `docs/BACKLOG_V3.md` | **Backlogs actifs**, par ordre de priorité : V3.2 (le solo à l'usage), V3.1 (rugosités, « verre minéral »), V3 (le mode solo, lots A à F, R, Z). Chacun est un **index** ; les tickets vivent dans `docs/backlog-v3*/`. Chaque ticket dit son modèle conseillé, et s'il faut un **modèle d'IA** joignable. V1, V2 et V2.1 sont clos | Au début de chaque tâche : **le ticket seul**, `npm run ticket -- V3.2-147` |
+| `docs/ARCHITECTURE.md` | La carte du code : couches, règles d'import, trajet d'une requête, barrières de sécurité, « où mettre du code nouveau » | En début de session si le code est inconnu ; **mis à jour par tout ticket qui déplace une frontière** |
+| `docs/SCHEMA.md` | Schéma de données, SQL, RLS, formules | Avant toute migration ou requête : **les sections des tables touchées** (sommaire au §0) |
+| `docs/adr/README.md` | Index des décisions d'architecture, une ligne chacune | Avant de « corriger » quelque chose qui semble étrange : cherche dans l'index, puis ouvre l'ADR |
+| `docs/adr/0104-le-cap-du-mode-solo.md` | Les décisions de l'auteur sur le solo (ci-dessous) | **Avant tout ticket du solo, du moteur de jeu ou des prompts** |
+| `docs/TESTS.md` | Niveaux de test, comptes de test (jamais de compte neuf), Banc d'essai, vérification à la main | Avant d'écrire un test d'intégration ou de vérifier à la main |
 | `docs/PDD.md` | Source de vérité fonctionnelle | Avant toute décision produit |
-| `docs/adr/` | Décisions d'architecture et leurs raisons | Avant de « corriger » quelque chose qui semble étrange |
-| `specs/regles-couche.md` | Fiches de règles, renvois, surcharge, contrat moteur/IA | Tickets règles |
-| `specs/regles-blocs.md` | Blocs typés des règles, primitives, mises en page | Tickets règles |
-| `specs/wiki-blocs.md` | Catalogue des blocs de wiki | Tickets wiki |
-| `specs/wiki-liens-et-personnages.md` | Liens, mentions, modèle de personnage, modificateurs | Tickets personnage |
-| `specs/fiche-personnage-interactive.md` | Fiche jouable, actions, onglets | Tickets fiche |
-| `specs/psyche-pnj.md` | Relations, personnalité, pôles | Tickets PNJ |
-| `specs/outils-mj.md` | Tables, générateurs, rencontres, initiative | Tickets outils |
-| `specs/coquille-et-design.md` | Coquille, jetons de design, composants | Tickets interface |
-| `specs/cible-locale-et-ia.md` | Cible locale, fournisseurs d'IA | Avant toute dépendance d'infrastructure |
-| `specs/moteur-de-jeu.md` | Déclencheurs, économie d'action, scène | Tickets V3 |
-| `specs/generation-du-monde.md` | Carte Azgaar, villes en agrégat, histoire simulée (V4, ADR 0109) | Tickets de génération du monde |
-| `specs/ruleset-personnel.md` | Rulesets personnels et leur cadre | Saisie de règles |
-
-Ne lis que ce dont le ticket a besoin. Charger dix documents à chaque session gaspille du contexte.
+| `specs/*.md` | Une spec par sous-système ; le nom du fichier dit le sujet (wiki, règles, fiche, PNJ, outils du MJ, moteur de jeu, solo, génération du monde, cible locale et IA…) | Tickets du sous-système, à la section concernée |
+| `docs/historique/` | Ce qui a été fait et mesuré : registre des failles, mesures d'octobre, correctifs de septembre | Seulement pour enquêter |
 
 ---
 
@@ -139,15 +123,7 @@ Décisions de l'auteur, détaillées dans `docs/adr/0104-le-cap-du-mode-solo.md`
 
 ## Saisir des règles
 
-Tu peux créer, structurer et compléter des fiches de règles — sous-classes, dons, historiques, espèces, monstres, objets — à la demande de l'auteur, y compris à partir de contenu qu'il te fournit.
-
-Deux points de méthode, purement architecturaux :
-
-**Le contenu de règles est de la donnée, pas du code.** Il va en base, ou dans un fichier de `data/personnel/` (ignoré par Git) destiné à être importé. Jamais dans une migration, un script de seed ou un fichier suivi par Git — au même titre qu'on ne commiterait pas le contenu d'un wiki.
-
-**Structure la mécanique, référence la prose.** Les valeurs, formules, propriétés et effets vont dans les blocs typés. Pour les longues descriptions d'ambiance, préfère une référence de page (« MdJ 2024, p. 178 ») : c'est plus rapide à saisir, plus léger en base, et l'auteur a les livres à portée de main.
-
-Une fiche créée ainsi appartient à un ruleset `personal_reference`, jamais à une base officielle.
+Créer ou compléter des fiches de règles (sous-classes, dons, historiques, espèces, monstres, objets) à la demande de l'auteur : charge le skill **`saisir-regles`**. En bref : le contenu de règles est de la donnée (en base ou dans `data/personnel/`, jamais dans un fichier suivi par Git), la mécanique va dans les blocs typés, la prose se référence par page, et la fiche appartient à un ruleset `personal_reference`.
 
 ---
 
@@ -169,13 +145,12 @@ Une fiche créée ainsi appartient à un ruleset `personal_reference`, jamais à
 
 ## Répartition par modèle
 
-L'auteur lance la session principale avec **Opus**, qui orchestre. **Autorisation durable** : Opus délègue de lui-même, sans qu'on le lui demande, aux sous-agents du projet (`.claude/agents/`), y compris dans les fils d'un projet Claude. C'est le principal levier pour dépenser moins (audit `docs/audit/2026-12-05-consommation-tokens.md`).
+L'auteur lance la session principale avec **Opus**, qui orchestre. **Autorisation durable** : Opus délègue de lui-même, sans qu'on le lui demande, aux sous-agents du projet (`.claude/agents/`), y compris dans les fils d'un projet Claude. C'est le principal levier pour dépenser moins.
 
-- **Opus garde** la conception, les ADR, la sécurité, la RLS, les migrations, le noyau du moteur, l'IA, et les tickets marqués « Modèle conseillé : Opus ». Il relit **chaque diff** délégué avant de commiter. Ce qui est délégué reste sous sa responsabilité.
-- **`dev-sonnet`** code un ticket marqué « Sonnet » de bout en bout, d'après sa spécification, une fois le plan annoncé. Il ne commite pas.
-- **`aide-haiku`** fait les gestes mécaniques listés sous « Sous-tâches Haiku » dans chaque ticket : vérifications et résumé des échecs, libellés, planche du catalogue, recensement d'usages.
-- **Ne pas déléguer** ce qui tient en quelques lignes, ni ce qui exige le contexte déjà chargé : un sous-agent repart de zéro, et le relancer coûte plus cher que le faire.
-- **Avant toute délégation, charge le skill `deleguer`** (`.claude/skills/deleguer/`) : tri, modèle de brief, relecture, journal des coûts (`docs/DELEGATIONS.md`).
+- **Opus garde** la conception, les ADR, la sécurité, la RLS, les migrations, le noyau du moteur, l'IA, et les tickets marqués « Opus » ; il en **délègue l'écran** à `dev-sonnet` et les **vérifications** à `aide-haiku`. Il relit **chaque diff** délégué avant de commiter.
+- **`dev-sonnet`** code un ticket marqué « Sonnet » d'après sa spécification, une fois le plan annoncé. **`aide-haiku`** fait les gestes mécaniques (« Sous-tâches Haiku » de chaque ticket) et rend des résumés de dix lignes. Aucun ne commite.
+- **Ne pas déléguer** ce qui tient en quelques lignes, ni ce qui exige le contexte déjà chargé.
+- **Avant toute délégation, charge le skill `deleguer`** : tri, modèle de brief, relecture, journal des coûts (`docs/DELEGATIONS.md`).
 
 ## Quand t'arrêter et demander
 
@@ -183,7 +158,7 @@ L'auteur lance la session principale avec **Opus**, qui orchestre. **Autorisatio
 - La tâche entre en conflit avec une règle absolue.
 - Deux implémentations sont raisonnables et le choix engage le reste du projet.
 - Le ticket est ambigu sur un point qui change le résultat.
-- Tu t'apprêtes à ajouter une dépendance : indique laquelle, sa licence, sa taille, et pourquoi le faire à la main serait pire.
+- Tu t'apprêtes à ajouter une dépendance : indique laquelle, sa licence, sa taille, et pourquoi le faire à la main serait pire (`docs/SECURITE.md` §6).
 
 Quand une décision structurante est prise, écris un ADR dans `docs/adr/NNNN-titre.md` : contexte, options, décision, conséquences. Dix lignes suffisent.
 

@@ -127,3 +127,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0131](0131-la-facade-des-centres-d-interet.md) | La façade des centres d'intérêt est choisie par le moteur et écrite dans le bloc | accepté |
 | [0132](0132-un-plan-par-espace-tire-a-la-demande.md) | Un plan en mètres pour chaque espace, tiré à la demande | proposée |
 | [0133](0133-le-rendu-hybride-des-cartes.md) | Le rendu hybride des cartes : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère | accepté |
+| [0134](0134-consignes-chargees-a-la-demande.md) | Les consignes de Claude se chargent à la demande | acceptée |
