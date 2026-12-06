@@ -43,6 +43,8 @@ import { concealedMarks } from "@/src/core/rules/concealedMarks";
 import { premierParagraphe } from "@/src/core/entities/premierePhrase";
 import { paragraphesDe, secretsEntre } from "@/src/core/ai/secretsMj";
 import { zRoomsBlockData, type Room } from "@/src/core/schemas/blocks/rooms";
+import { BLOCS_DU_PLAN, planDepuisBlocs } from "@/src/server/services/scenePlan";
+import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
@@ -672,8 +674,9 @@ async function resolveLocationPage(
   supabase: TypedClient,
   locationId: string,
   lecteurs: { joueur: Viewer; mj: Viewer }
-): Promise<{ description: string | null; rooms: Room[]; secret: string | null }> {
-  const lignes = await listBlocksByTypesForEntities(supabase, [locationId], ["text", "rooms"]);
+): Promise<{ description: string | null; rooms: Room[]; secret: string | null; lignes: Awaited<ReturnType<typeof listBlocksByTypesForEntities>> }> {
+  // V3.2-128 : les retouches du plan viennent dans la même lecture ; le plan se tire de ces lignes, sans autre requête.
+  const lignes = await listBlocksByTypesForEntities(supabase, [locationId], [...BLOCS_DU_PLAN]);
   // ADR 0117 : la description et les pièces sont ce que le personnage sait ; le reste de la page, le secret du MJ.
   const viewer = lecteurs.joueur;
   const secret = secretsByEntity(lignes.filter((l) => l.block_type === "text"), lecteurs).get(locationId) ?? null;
@@ -692,7 +695,7 @@ async function resolveLocationPage(
     const aware = parsed.data.segments.map((segment) => ({ ...segment, visibility: { ...segment.visibility, createdBy: null } }));
     description = premierParagraphe(filterSegments(aware, viewer));
   }
-  return { description, rooms, secret };
+  return { description, rooms, secret, lignes };
 }
 
 /**
@@ -881,7 +884,7 @@ export async function buildSoloTurnContext(
     resolveMoney(supabase, { playerEntityId: params.playerEntityId, scene }),
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))
-      : Promise.resolve({ description: null, rooms: [] as Room[], secret: null }),
+      : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
     scene ? resolveMoveTargets(supabase, params.worldId, scene.locationId, params.viewer) : Promise.resolve([]),
     resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }),
     weatherP,
@@ -936,6 +939,8 @@ export async function buildSoloTurnContext(
     moveTargets,
     rooms: knownRooms,
     currentRoom,
+    // V3.2-128 : ce que l'espace contient vraiment, d'après les blocs déjà lus. Le plan l'emporte sur le récit.
+    ...(scene ? { plan: planDuRecitPour(planDepuisBlocs(locationPage.lignes, scene), scene, { pcId: params.playerEntityId, roomsVues: locationPage.rooms, people: npcs.map((n) => ({ id: n.id, name: n.name })) }) } : {}),
     elsewhere,
     secrets,
     absents: absents.map((a) => ({ id: a.id, label: a.label })),
