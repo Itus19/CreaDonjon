@@ -1488,7 +1488,9 @@
       "autres": "+{n}",
       "autresAria": "See the {n} other people present",
       "fermerVolet": "Close the panel",
-      "voletAria": "Consultation panel"
+      "voletAria": "Consultation panel",
+      "combat": "Combat",
+      "combatEnCours": "Combat under way"
     },
     "meteo": {
       "dehors": "Outside: {condition}",
@@ -1652,7 +1654,8 @@
       "regles": "Rules",
       "changements": "Changes",
       "carte": "Map",
-      "notes": "Notes"
+      "notes": "Notes",
+      "combat": "Combat"
     },
     "barre": {
       "jeu": "Game",

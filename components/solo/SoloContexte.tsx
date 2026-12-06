@@ -35,7 +35,7 @@ import type { JaugesBande } from "@/lib/ui/solo";
  *   (`HeureScene`). `null` : aucun tour depuis l'ouverture, l'heure de la
  *   page fait foi.
  */
-export type OngletMonde = "wiki" | "quetes" | "presents" | "regles" | "changements" | "carte" | "notes" | "reglages";
+export type OngletMonde = "wiki" | "quetes" | "presents" | "regles" | "changements" | "carte" | "notes" | "reglages" | "combat";
 
 interface SoloContexteValeur {
   replie: boolean;
@@ -56,6 +56,11 @@ interface SoloContexteValeur {
   voletDeJeu: boolean;
   /** ADR 0120 (V3.2-60) : ouvre le volet sur une personne présente (identifiant de fiche ou d'esquisse). */
   ouvrirPersonne: (id: string) => void;
+  /** V3.2-67 : le combat en cours (identifiant), relu par le fil ; `null` hors combat. */
+  combatActif: string | null;
+  /** V3.2-67 : le dernier élément du fil pendant un combat, pour relire le volet Combat quand un tour s'y ajoute. */
+  repereCombat: number | null;
+  definirCombat: (combatId: string | null, repere: number | null) => void;
 }
 
 const SoloContexte = createContext<SoloContexteValeur>({
@@ -75,6 +80,9 @@ const SoloContexte = createContext<SoloContexteValeur>({
   definirHeure: () => {},
   voletDeJeu: false,
   ouvrirPersonne: () => {},
+  combatActif: null,
+  repereCombat: null,
+  definirCombat: () => {},
 });
 
 export const SoloContexteProvider = SoloContexte.Provider;

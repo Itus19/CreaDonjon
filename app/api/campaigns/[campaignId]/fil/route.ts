@@ -20,5 +20,6 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const supabase = await createClient();
   const [sessionId, scene] = await Promise.all([getOrOpenSessionForCampaign(supabase, campaignId), getSceneState(supabase, campaignId)]);
   const items = await buildFilForSession(supabase, sessionId, scene?.time ?? null);
-  return NextResponse.json({ items }, { status: 200 });
+  // V3.2-67 : le combat en cours, déjà dans la scène lue : le rail s'allume sans requête de plus.
+  return NextResponse.json({ items, combatId: scene?.activeCombatId ?? null }, { status: 200 });
 }

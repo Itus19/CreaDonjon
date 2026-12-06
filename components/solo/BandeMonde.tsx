@@ -29,6 +29,8 @@ export const ICONES_MONDE: Record<OngletMonde, ReactNode> = {
   notes: <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 5h8M8 12h8M8 16h5" />,
   // V3.2-105 : trois curseurs (les réglages de la partie).
   reglages: <path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0M14 4v4M8 10v4M16 16v4" />,
+  // V3.2-67 : deux épées croisées (le combat).
+  combat: <path d="M4 4l10 10m-2.5 1.5 3-3M14 14l2 2m0 0 2.5 2.5M16 16l-1.5 1.5M20 4 10 14m2.5 1.5-3-3M10 14l-2 2m0 0-2.5 2.5M8 16l1.5 1.5" />,
 };
 
 const ORDRE: OngletMonde[] = ["wiki", "quetes", "presents", "carte", "regles", "changements"];

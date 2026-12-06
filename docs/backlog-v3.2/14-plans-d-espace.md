@@ -63,19 +63,27 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 
 **Dépend de.** V3.2-122.
 
-### ☐ V3.2-125 — Les positions dans la scène solo · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-125 — Les positions dans la scène solo · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Le personnage et les présents ont une position dans le plan de la pièce où ils se trouvent (état de scène). À l'entrée : près de la sortie empruntée ; les présents, sur un repère qui va avec leur archétype (le tavernier au comptoir).
 - Se déplacer vers un repère ou une personne : le moteur calcule la distance et le temps.
 - Les zones `engaged`, `near`, `far` deviennent une lecture des distances (ADR 0077). Sans plan, elles restent celles d'aujourd'hui.
 
 **Critères d'acceptation**
-- [ ] Une scène sans plan se joue exactement comme avant.
-- [ ] « Je m'approche du comptoir » met le personnage au contact du tavernier.
+- [x] Une scène sans plan se joue exactement comme avant.
+- [x] « Je m'approche du comptoir » met le personnage au contact du tavernier.
+
+**Fait (5 décembre).** Noyau : `src/core/rules/scenePositions.ts` (`placeActors`, `approach`, `zoneBetween`, `readApproach`, `landmarkFor`) et `scenePlacement.ts` (`refreshPositions`), avec leurs tests. La scène garde `positions` (lieu, pièce, un point par acteur), champ facultatif sans changer `__v`. Serveur : `src/server/services/scenePlan.ts` tire le plan de la pièce courante (gabarit d'après le nom de la pièce, ou d'après le genre du lieu pour l'espace principal ; une pièce ouvre sur l'espace principal, l'espace principal sur dehors et sur chaque pièce), applique les retouches, puis tient les positions à jour dans le tour solo (`turnLoop.ts`, avant l'écriture de la scène, jamais en combat). Un verbe de déplacement (`APPROACH_VERBS_FR`) suivi d'un repère ou d'un présent déplace le personnage ; la phrase (« Le personnage se déplace près du comptoir (6 m). ») part dans les faits du tour pour la narration.
+
+Les zones : à l'entrée dans une pièce, les positions font foi et réécrivent la zone de chaque présent ; ensuite, une zone changée par un effet ou par le récit fait foi, et la personne est reposée dans cette zone. Une scène sans `positions` (ou en combat) garde ses zones telles quelles.
+
+Coût (`docs/QUOTAS.md`) : une lecture de blocs par tour hors combat, plus une lecture des noms des présents quand la phrase contient un verbe de déplacement.
+
+**Écarts** : la distance est à vol d'oiseau (le chemin autour des meubles viendra avec la vue, V3.2-139) ; le repère d'un métier n'est connu que pour les PNJ du wiki reliés au lieu (`works_at` avec archétype), pas pour les occupants calculés ; le personnage entre par la sortie de la pièce d'où il vient, mais une pièce n'a qu'une sortie (vers l'espace principal) tant que le bloc « Pièces » ne dit pas quelles pièces se touchent.
 
 **Dépend de.** V3.2-122, 123.
 
-### ☐ V3.2-126 — Fouiller à portée, et la place des indices · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-126 — Fouiller à portée, et la place des indices · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - Deux fouilles : « ici » (environ 3 m autour du personnage, une minute) et « la pièce » (toute la surface, en un temps qui croît avec elle). Le classement d'intention les distingue (`intent.ts`).
 - L'emplacement d'un indice dans la pièce se tire de la graine et de l'indice, sur un repère qui lui convient (« sous le comptoir », « derrière l'autel ») : rien de plus n'est stocké.
@@ -83,10 +91,22 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 - Une fouille vide et une fouille ratée disent pareil : « tu n'as rien trouvé ».
 
 **Critères d'acceptation**
-- [ ] Un indice à 10 m n'est jamais trouvé par une fouille « ici ».
-- [ ] Un indice derrière un meuble qui bloque la vue n'est pas vu passivement.
+- [x] Un indice à 10 m n'est jamais trouvé par une fouille « ici ».
+- [x] Un indice derrière un meuble qui bloque la vue n'est pas vu passivement.
 
 **Dépend de.** V3.2-121, 125.
+
+**Fait (5 décembre).** Le noyau est `src/core/rules/searchReach.ts` : `readSearchScope`, `withinSearch`, `searchMinutes` (une minute par 10 m²), `clueSpace`, `clueSpot` et `noticesPassively`. La Perception passive porte à 9 m, en ligne de vue (`planSight`, V3.2-139) ; la pénombre retire 5, sauf vision dans le noir. Dedans, la lumière ambiante a un cran de moins que dehors, et le jour entre par la porte.
+- Une fouille sans précision vaut « ici ». Elle couvre toute la pièce quand la phrase nomme la pièce ou dit « partout » (`SEARCH_ROOM_WORDS_FR`, plus le nom de la pièce où l'on est). Les minutes de la fouille passent avant la narration.
+- La fouille d'un lieu (`revealCluesFromCheck`) ne garde que les indices de la zone fouillée et dit leur repère (« près du comptoir »). Sans position connue, elle couvre tout le lieu, comme avant.
+- À chaque tour hors combat, `placerDansLePlan` cherche ce que la Perception passive remarque, et l'écrit lié au tour (« Annuler ce tour » le défait). Un indice d'intrigue remarqué ainsi ouvre une quête, comme un indice trouvé en fouillant.
+- Fouiller un lieu sans rien à portée dit maintenant « rien trouvé ». Avant, la réponse se taisait, ce qui trahissait qu'il n'y avait rien.
+
+**Écarts.**
+- Le repère d'un indice est tiré au hasard parmi les meubles intacts. Le texte de l'indice ne sert pas encore à choisir un repère qui lui convient.
+- Ajouter une pièce au lieu peut ranger un indice pas encore découvert dans un autre espace.
+
+**Coût.** Aucune lecture de plus par tour : les blocs texte du lieu viennent dans la lecture du plan. Il y a une lecture de plus pour une fouille de toute la pièce, qui doit mesurer sa durée. Quand la Perception passive remarque un indice, s'ajoutent la garde de MJ, les facettes déjà connues et une écriture.
 
 ### ☐ V3.2-127 — Le combat solo sur le plan · `M` · sans modèle IA · Modèle conseillé : Opus
 

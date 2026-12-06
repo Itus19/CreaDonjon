@@ -94,3 +94,27 @@ export async function deleteFacetDiscoveriesForUser(supabase: TypedClient, param
   if (error) throw new Error(error.message);
   return (data ?? []).length;
 }
+
+/**
+ * V3.2-63 — « Comment tu le sais » : pour chaque facette découverte d'un PNJ,
+ * la sorte du tour qui l'a fait découvrir et, pour un jet, ce qu'on a lancé
+ * (`payload.check.what`, jamais tout le journal). Une lecture.
+ */
+export async function listFacetSources(
+  supabase: TypedClient,
+  params: { campaignId: string; entityId: string; userId: string | null }
+): Promise<{ facet: string; kind: string | null; what: string | null }[]> {
+  if (params.userId !== null && !UUID.test(params.userId)) throw new Error("Identifiant de personne invalide");
+  let query = supabase
+    .from("entity_facet_discoveries")
+    .select("facet, session_events(kind, what:payload->check->>what)")
+    .eq("campaign_id", params.campaignId)
+    .eq("entity_id", params.entityId);
+  query = params.userId ? query.or(`user_id.is.null,user_id.eq.${params.userId}`) : query.is("user_id", null);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data.map((row) => {
+    const ev = row.session_events as { kind?: unknown; what?: unknown } | null;
+    return { facet: row.facet, kind: typeof ev?.kind === "string" ? ev.kind : null, what: typeof ev?.what === "string" ? ev.what : null };
+  });
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE_INSTRUCTION } from "../rules/oracle";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, type TurnContextInput } from "./turnContext";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -392,5 +392,14 @@ describe("V3.2-38 — les absents de la ville", () => {
 
   it("rien sans absent", () => {
     expect(buildTurnContext(input({}))).not.toContain("absents-de-la-ville");
+  });
+});
+
+describe("npcLine — V3.2-64", () => {
+  it("ce que le personnage a déjà remarqué part comme fait établi", () => {
+    expect(npcLine({ id: "npc-1", name: "Bram", attitudeLabel: null, zone: "near", noticed: "humeur : méfiant ; porte en vue : Dague" })).toContain(
+      "[déjà remarqué, fait établi : humeur : méfiant ; porte en vue : Dague]"
+    );
+    expect(npcLine({ id: "npc-1", name: "Bram", attitudeLabel: null, zone: "near" })).not.toContain("remarqué");
   });
 });

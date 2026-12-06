@@ -117,21 +117,29 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Écarts.** Les sorts : un PNJ ne lance encore aucun sort en solo, rien ne peut donc être « vu » ; la partie magie part dans V3.2-147. Un PNJ sans armure vue n'a pas de CA estimée (« CA ? ») : une armure naturelle ou un sort ne se devinent pas à l'œil. Les autres ressources (FP, emplacements, PV max) ne sont toujours pas envoyées.
 
-### ☐ V3.2-63 — La psyché découverte · `M` · sans modèle IA · Modèle conseillé : Opus — **après V3.2-49**
+### ☑ V3.2-63 — La psyché découverte · `M` · sans modèle IA · Modèle conseillé : Opus — **après V3.2-49**
 
 - Tempérament (6 pôles), Convictions (7), Aspirations, Lignes et limites, Façon de parler, Ses liens, Ce qui a changé son attitude : seulement les éléments découverts, chacun avec « comment tu le sais » au survol.
 - Facettes de psyché dans la table de V3.2-49 (ADR 0120 §7).
 
 **Critères d'acceptation**
-- [ ] Une aspiration cachée n'apparaît qu'après un jet de Perspicacité réussi ou un aveu.
+- [x] Une aspiration cachée n'apparaît qu'après un jet de Perspicacité réussi (`psycheDecouverte.test.ts`, `checkClues.test.ts`, `facetDiscoveries.test.ts`) ; l'aveu part dans V3.2-154.
 
-### ☐ V3.2-64 — Ce que l'IA observe, le moteur l'enregistre · `M` · **avec** modèle IA · Modèle conseillé : Opus
+**Réalisé.** `src/core/psyche/psycheDecouverte.ts` : les facettes de psyché (`pole:<clé>`, `worldview:<clé>`, `aspiration:<id>`, `line:<rang>`, `limit:<rang>`, `speech`), acceptées par `isFacetKey` (aucune migration : le `check` de la table les admet déjà). `psycheRevealedByInsight` : un jet de Perspicacité réussi fait percevoir le trait de tempérament le plus marqué ; à 5 de marge, l'aspiration la plus forte qu'il cache ; à 10, une conviction et une ligne. La narration le reçoit comme indice (« aspire en secret à : … »). `readNpcPsycheView` (solo seulement) construit la vue : seulement les facettes découvertes, chacune avec « comment tu le sais » tiré du tour qui l'a fait découvrir (« Jet réussi : Sagesse (Perspicacité) », « Remarqué pendant le récit »), une lecture des facettes avec leur tour (`listFacetSources`). `PublicPsycheView` l'affiche sous la fiche découverte, dans le volet comme dans le wiki solo : Tempérament, Convictions, Aspirations, Lignes à ne pas franchir, Limites, Façon de parler ; la source au survol (et dite aux lecteurs d'écran).
+
+**Écarts.** L'aveu (un PNJ qui confie une aspiration) et « Ce qui a changé son attitude » partent dans V3.2-154. « Ses liens » restent ceux que la page montre déjà par la visibilité de ses relations : pas encore de facette `link:<id>`. Un bloc de psyché lisible des joueurs reste rendu par ses propres blocs ; la vue découverte n'y ajoute que ce qui est découvert.
+
+### ☑ V3.2-64 — Ce que l'IA observe, le moteur l'enregistre · `M` · **avec** modèle IA · Modèle conseillé : Opus
 
 - La sortie structurée du tour gagne des observations (façon de parler, objet vu, émotion visible, humeur de scène) ; le moteur les confronte au wiki, écrit les facettes découvertes et l'humeur dans `scene.disposition` ; ce que le wiki n'a pas passe par `ai_proposals`.
 - Aux tours suivants, l'IA reçoit les observations comme faits établis.
 
 **Critères d'acceptation**
-- [ ] Une observation contraire au wiki est refusée et journalisée.
+- [x] Une observation contraire au wiki est refusée et journalisée (`narratedItems.test.ts` : une arme absente ou un objet caché, `ai_proposals` `rejected` avec sa raison).
+
+**Réalisé.** La sortie du tour gagne `observations` (trois au plus : `speech`, façon de parler ; `emotion`, émotion visible), bornées aux présents. `appliquerObservations` (`src/server/services/observations.ts`) : l'émotion devient l'humeur du présent ou de l'esquisse dans la scène (`disposition`, `avecHumeurs`) ; une façon de parler que le bloc `personality` connaît déjà est découverte telle que le wiki la dit (facette `speech`, nouvelle), sinon elle devient une note du monde (`ai_proposals`, relisible dans Changements). L'objet vu reste `npc_item` (V3.2-54), désormais confronté à la fiche avant tout ajout (`jugerObjetVu`) : un objet déjà là, même nommé autrement, est découvert ; caché ou arme absente, il est refusé et journalisé, sans rien montrer (le refus trahirait l'objet). Aux tours suivants, chaque présent porte « déjà remarqué, fait établi » : humeur, objets découverts, façon de parler entendue (`remarquesDesPresents`, une lecture des facettes de plus par tour). Tout est lié au tour : « Annuler ce tour » retire facette et note et restaure la scène.
+
+**Écarts.** L'humeur de scène générale (de la pièce, pas d'un présent) n'existe pas encore : seule l'humeur de chaque présent est retenue. Une façon de parler que le wiki connaît n'est pas comparée au texte de l'IA (le code ne juge pas le sens d'une phrase) : le wiki l'emporte, l'observation ne fait que la découvrir. Au passage, l'article en tête d'un nom d'objet n'avale plus le début d'un mot (« Lettre », « Lanterne »).
 
 ### ☑ V3.2-65 — L'orientation dans la personnalité · `S` · sans modèle IA · Modèle conseillé : Opus — **fait le 5 décembre**
 
@@ -167,9 +175,13 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Remise à jour du 29 novembre.** L'ADR est accepté et l'ouverture est codée : ticket terminé. L'initiative du personnage part avec V3.2-68 ; la demande d'attaque abandonnée et l'agresseur caché suivent le chantier du combat à l'écran (V3.2-67, 68).
 
-### ☐ V3.2-67 — Le combat dans le rail · `M` · sans modèle IA · Modèle conseillé : Opus — **après V3.2-66**
+### ☑ V3.2-67 — Le combat dans le rail · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 5 décembre**
 
 - L'entrée Combat passe au rouge, pulse et ouvre le volet sur le combat ; historique des combats, déroulé round par round. Contour rouge autour de la zone de jeu ; pastille d'état dans le bandeau ; distances en mètres.
+
+**Fait.** Noyau testé : `src/core/rules/combatSoloVue.ts` (`vueDuCombatSolo` : ordre d'initiative, qui joue, camps vus depuis le personnage, blessure en un mot, conditions, distance en mètres depuis la position du plan ou la zone traduite en mètres ; jamais les PV, et les participants cachés n'en sortent pas, règle 5) et `src/core/rules/derouleCombat.ts` (`derouleDuCombat` : le journal d'un combat regroupé en rounds de 6 s, tours annulés exclus). Les tours des PNJ portent désormais `combat_id` et `combat_fini` dans le journal. Serveur : `soloCombatVolet.ts` (réservé au personnage du joueur) derrière deux routes `GET /api/campaigns/[id]/solo/combats` et `.../combats/[combatId]`, lues au geste. La route du fil rend aussi `combatId` (déjà dans la scène lue, aucune requête de plus) : l'entrée Combat du rail passe au rouge et pulse, la zone de jeu se cerne de rouge, une pastille « Combat en cours » s'affiche dans le bandeau et ouvre le volet ; le volet se relit quand un combat commence, finit, ou quand le fil s'allonge pendant le combat. Le volet d'une personne met la fiche en tête dès que le fil voit le combat, sans attendre un rechargement.
+
+**Écarts.** Les combats finis avant ce ticket n'ont pas de déroulé (leurs tours ne portaient pas l'identifiant du combat) : le volet le dit. Sans plan d'espace, la distance est la zone (« au contact (1,5 m ou moins) », « à portée (9 m ou moins) », « au loin (plus de 9 m) »).
 
 ### ☐ V3.2-68 — L'initiative dans le fil · `M` · sans modèle IA · Modèle conseillé : Opus — **après V3.2-66**
 
@@ -335,3 +347,11 @@ Reste de V3.2-62. Quand un PNJ lance un sort sous les yeux du personnage, sa fic
 **Critères d'acceptation**
 - [ ] Un sort vu et non identifié : « sait lancer des sorts », sans nom ni niveau dans la réponse.
 - [ ] Après un jet d'Arcanes réussi, le nom du sort, lié au tour (« Annuler ce tour » le retire).
+
+### ☐ V3.2-154 — L'aveu d'un PNJ, et ce qui a changé son attitude · `M` · **avec** modèle IA · Modèle conseillé : Opus — **après V3.2-63**
+
+Reste de V3.2-63. Un PNJ qui confie une aspiration ou une limite (la narration le signale en citant l'élément que les secrets du MJ lui donnent, par son repère) la fait découvrir, liée au tour. Le volet montre aussi « Ce qui a changé son attitude » : les souvenirs du PNJ envers le personnage dont la cause est connue de lui (ce qu'il a fait devant ce PNJ), jamais les autres.
+
+**Critères d'acceptation**
+- [ ] Un aveu cite une aspiration par son repère ; le moteur refuse un repère inconnu et journalise le refus.
+- [ ] « Ce qui a changé son attitude » ne liste que des souvenirs nés d'un geste du personnage vu par ce PNJ.

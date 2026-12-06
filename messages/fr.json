@@ -1489,7 +1489,9 @@
       "autres": "+{n}",
       "autresAria": "Voir les {n} autres personnes présentes",
       "fermerVolet": "Fermer le volet",
-      "voletAria": "Volet de consultation"
+      "voletAria": "Volet de consultation",
+      "combat": "Combat",
+      "combatEnCours": "Combat en cours"
     },
     "meteo": {
       "dehors": "Dehors : {condition}",
@@ -1653,7 +1655,8 @@
       "regles": "Règles",
       "changements": "Changements",
       "carte": "Carte",
-      "notes": "Notes"
+      "notes": "Notes",
+      "combat": "Combat"
     },
     "barre": {
       "jeu": "Jeu",

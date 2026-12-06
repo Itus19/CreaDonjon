@@ -5,6 +5,7 @@ import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
+import { grudgeNotables, siftGrudges } from "@/src/core/intrigues/sifting";
 import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue, type ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
@@ -211,7 +212,8 @@ export async function faireVivreLesIntrigues(
   });
 
   // Décision de l'auteur (29 novembre) : les habitants calculés de la ville tiennent aussi des rôles.
-  const notables = notablesOfCity(settlement, city.cityId);
+  // V3.2-115 : les rancunes que le tamis trouve dans la chronique vivent aussi dans la ville d'exil, en notables.
+  const notables = avecRancunes(notablesOfCity(settlement, city.cityId), await rancunesDeLaVille(supabase, { worldId: params.worldId, cityId: city.cityId, siteId: settlement.siteId }));
   const wikiPool = poolFromWiki({
     siteId: city.cityId,
     placeIds: places,
@@ -303,6 +305,28 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
     .sort((a, b) => b.settlement.population - a.settlement.population)
     .slice(0, SOURCES_DE_RUMEURS_MAX);
   return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek });
+}
+
+/**
+ * V3.2-115 — Les rancunes de la chronique (`siftGrudges`) dont la lignée
+ * déchue vit dans cette ville, en notables (`grudgeNotables`). Seule une
+ * ville tirée d'une carte (son `settlement.siteId`) peut en avoir : les
+ * entrées de la chronique citent les villes de la carte.
+ *
+ * Coût : les blocs `timeline` du monde, à chaque rattrapage d'une ville tirée d'une carte.
+ */
+async function rancunesDeLaVille(supabase: TypedClient, p: { worldId: string; cityId: string; siteId: string | undefined }): Promise<ReturnType<typeof grudgeNotables>> {
+  if (!p.siteId) return { people: [], relations: [] };
+  const rows = await listBlocksOfTypeForWorld(supabase, p.worldId, "timeline");
+  const entries = rows.flatMap((r) => {
+    const parsed = zTimelineBlockData.safeParse(r.data);
+    return parsed.success ? parsed.data.entries : [];
+  });
+  return grudgeNotables(siftGrudges(entries), { cityId: p.cityId, siteId: p.siteId });
+}
+
+function avecRancunes<T extends ReturnType<typeof grudgeNotables>>(base: T, rancunes: ReturnType<typeof grudgeNotables>): T {
+  return rancunes.people.length === 0 ? base : { ...base, people: [...base.people, ...rancunes.people], relations: [...base.relations, ...rancunes.relations] };
 }
 
 /** V3.2-144 — Le personnage joué de la partie (le premier marqué PJ), ou `null`. Coût : une lecture, seulement à l'arrivée. */

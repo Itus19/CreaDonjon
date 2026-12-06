@@ -9,7 +9,7 @@ import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 import type { CheckDetection } from "@/src/core/ai/checkClassify";
 import { classifySoloAction } from "@/src/server/ai/soloClassify";
 import type { AiProvider } from "@/src/server/ai/provider";
-import { playTurn } from "@/src/server/services/turnLoop";
+import { playTurn, type ServerTurnOutcome } from "@/src/server/services/turnLoop";
 import { jetContreLaMortDuTour } from "@/src/server/services/soloDowned";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -296,6 +296,10 @@ export async function POST(request: NextRequest) {
   if ("error" in result) {
     return NextResponse.json({ error: REASON_MESSAGE[result.error] }, { status: REASON_STATUS[result.error] });
   }
+  // V3.2-126 : les indices d'intrigue remarqués sans chercher ouvrent une quête, comme ceux d'un jet ; jamais envoyés au client.
+  const serveur: ServerTurnOutcome = result;
+  const indicesRemarques = serveur.indicesRemarques ?? [];
+  delete serveur.indicesRemarques;
 
   // La narration : TOUJOURS apres, TOUJOURS best-effort. Le tour ci-dessus
   // est deja complet et journalise — un fournisseur injoignable, une
@@ -413,11 +417,13 @@ export async function POST(request: NextRequest) {
         callerId: user.id,
         eventId: result.record.eventId,
         detail: result.record.detail,
+        text: common.text,
       });
       indices = clues.revealed;
       result.record.facts.push(...clues.facts);
       // V3.2-112 — l'indice d'une intrigue ouvre une quête liée (une annonce, sans nom ni coupable).
-      if (clues.intrigueClues && clues.intrigueClues.length > 0) {
+      const pistesDIntrigue = [...(clues.intrigueClues ?? []), ...indicesRemarques];
+      if (pistesDIntrigue.length > 0) {
         const pistes = await ouvrirQuetesDIntrigue(supabase, {
           worldId: world.id,
           campaignId: parsed.data.campaignId,
@@ -425,7 +431,7 @@ export async function POST(request: NextRequest) {
           sessionEventId: result.record.eventId,
           callerId: user.id,
           playerEntityId: parsed.data.entityId,
-          clues: clues.intrigueClues,
+          clues: pistesDIntrigue,
         });
         result.record.facts.push(...pistes);
         if (pistes.length > 0 && !result.scene) {

@@ -14,6 +14,7 @@ import { ZONE_LABELS } from "@/components/solo/ScenePanel";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import { AvatarPresent, libellePerception } from "@/components/solo/RondsPresents";
 import OngletChangements from "@/components/solo/OngletChangements";
+import VoletCombat from "@/components/solo/VoletCombat";
 import VoletNotes from "@/components/solo/VoletNotes";
 import OngletCarte from "@/components/solo/OngletCarte";
 import type { QuestColumnEntry, SceneView, WikiColumnGroup } from "@/lib/solo/types";
@@ -222,7 +223,7 @@ export default function ColonneMonde({
   reglages?: { valeurs: ValeursReglagesPartie; lecture: LectureReglages };
 }) {
   // V3.2-12 : l'onglet vit dans le contexte de la coquille, pour que la bande du Monde replié puisse rouvrir le volet sur un onglet.
-  const { ongletMonde: onglet, choisirOngletMonde: setOnglet, voletDeJeu } = useSoloContexte();
+  const { ongletMonde: onglet, choisirOngletMonde: setOnglet, voletDeJeu, combatActif, repereCombat } = useSoloContexte();
 
   const contenu = (
     <>
@@ -235,6 +236,8 @@ export default function ColonneMonde({
       {/* V3.2-58 : le cahier, seulement dans le volet de jeu (le rail y mène). */}
       {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} />}
       {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} initial={reglages.valeurs} lecture={reglages.lecture} />}
+      {/* V3.2-67 : le combat en cours et l'historique, seulement dans le volet de jeu. */}
+      {onglet === "combat" && voletDeJeu && <VoletCombat campaignId={campaignId} combatActif={combatActif} repere={repereCombat} />}
     </>
   );
 
