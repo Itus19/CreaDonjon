@@ -38,18 +38,39 @@ export function moveToward(
   if (distance(from, target) <= CONTACT_METRES + 1e-9) return { point: from, metres: 0, contact: true };
   const contact = approach(plan, at, actorId, { person: targetId });
   if (contact && contact.metres <= metres + 1e-9) return { point: contact.point, metres: contact.metres, contact: true };
-  let best: Point | null = null;
-  let bestD = distance(from, target);
+  const pas = stepToward(plan, at, actorId, target, metres);
+  if (!pas || pas.metres === 0) return null;
+  return { point: pas.point, metres: pas.metres, contact: distance(pas.point, target) <= CONTACT_METRES + 1e-9 };
+}
+
+/**
+ * Vers un point du plan (une place déjà choisie : le contact, un repère) :
+ * il y arrive s'il est à portée de `metres`, sinon il s'arrête à la place
+ * libre la plus proche du point qu'il peut atteindre. Sert au PJ en combat,
+ * qui ne va pas plus loin que sa vitesse en un tour.
+ */
+export function stepToward(
+  plan: SpacePlan,
+  at: Record<string, Point>,
+  actorId: string,
+  dest: Point,
+  metres: number,
+): { point: Point; metres: number; reached: boolean } | null {
+  const from = at[actorId];
+  if (!from) return null;
+  const d0 = distance(from, dest);
+  if (d0 <= metres + 1e-9) return { point: dest, metres: arrondi(d0), reached: true };
+  let best = from;
+  let bestD = d0;
   for (const p of freePlaces(plan, at, actorId)) {
     if (distance(from, p) > metres + 1e-9) continue;
-    const d = distance(p, target);
+    const d = distance(p, dest);
     if (d < bestD) {
       best = p;
       bestD = d;
     }
   }
-  if (!best) return null;
-  return { point: best, metres: arrondi(distance(from, best)), contact: bestD <= CONTACT_METRES + 1e-9 };
+  return { point: best, metres: arrondi(distance(from, best)), reached: false };
 }
 
 /** Un tireur à découvert face à `threatId` : l'abri demi ou trois quarts le plus proche, à portée de sa vitesse. `null` s'il est déjà à l'abri ou n'en trouve pas. */
