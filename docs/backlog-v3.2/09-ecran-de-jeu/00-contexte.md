@@ -53,4 +53,5 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 | [V3.2-99](099-le-titre-bretteur-sans-record-de.md) | ☑ | Sonnet | sans | Le titre « Bretteur » sans record de dégâts |
 | [V3.2-103](103-les-signes-distinctifs-en-liste-sur.md) | ☑ | Opus | sans | Les signes distinctifs, en liste sur la fiche |
 | [V3.2-147](147-les-sorts-d-un-pnj-vus.md) | ☐ | Opus | sans | Les sorts d'un PNJ, vus puis nommés |
-| [V3.2-154](154-l-aveu-d-un-pnj-et.md) | ☐ | Opus | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude |
+| [V3.2-154](154-l-aveu-d-un-pnj-et.md) | ☑ | Opus | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude |
+| [V3.2-157](157-ce-que-le-personnage-fait-devant.md) | ☐ | Opus | **avec** | Ce que le personnage fait devant un PNJ change ce qu'il ressent |

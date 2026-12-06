@@ -3,6 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { insertFacetDiscoveries, listFacetDiscoveries, listFacetSources, rpcNpcPlayerView } from "@/src/server/repos/entityFacetDiscoveries";
 import { isPsycheFacet, vuePsyche, type PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
+import { souvenirsVusParLui } from "@/src/core/psyche/aveux";
+import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { listAttitudeEvents } from "@/src/server/repos/psyche";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zWorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
@@ -219,9 +222,11 @@ export async function readNpcPsycheView(
   supabase: TypedClient,
   params: { campaignId: string; entityId: string; userId: string }
 ): Promise<PsycheDecouverte | null> {
-  const lignes = (await listFacetSources(supabase, params)).filter((l) => isPsycheFacet(l.facet));
-  if (lignes.length === 0) return null;
-  const blocks = await listBlocksByTypesForEntities(supabase, [params.entityId], ["personality", "worldview"]);
+  // V3.2-154 : ses souvenirs envers le personnage, en même temps que les facettes.
+  const [toutes, souvenirs] = await Promise.all([listFacetSources(supabase, params), souvenirsEnversLePj(supabase, params)]);
+  const lignes = toutes.filter((l) => isPsycheFacet(l.facet));
+  if (lignes.length === 0 && souvenirs.length === 0) return null;
+  const blocks = lignes.length > 0 ? await listBlocksByTypesForEntities(supabase, [params.entityId], ["personality", "worldview"]) : [];
   const pers = blocks.find((b) => b.block_type === "personality");
   const vision = blocks.find((b) => b.block_type === "worldview");
   const personality = pers ? zPersonalityBlockData.safeParse(pers.data) : null;
@@ -237,5 +242,18 @@ export async function readNpcPsycheView(
     known: new Set(lignes.map((l) => l.facet)),
     blocsVisibles: false,
     sources,
+    souvenirs,
   });
+}
+
+/**
+ * V3.2-154 — « Ce qui a changé son attitude » : les 20 derniers souvenirs du
+ * PNJ envers le personnage de CE lecteur, filtrés par `souvenirsVusParLui`
+ * (seulement ceux qu'un geste du personnage fait devant lui a écrits).
+ * Coût : le personnage du lecteur, puis le journal de la paire (deux lectures).
+ */
+async function souvenirsEnversLePj(supabase: TypedClient, params: { campaignId: string; entityId: string; userId: string }) {
+  const pj = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
+  if (!pj || pj === params.entityId) return [];
+  return souvenirsVusParLui(await listAttitudeEvents(supabase, { campaignId: params.campaignId, sourceEntityId: params.entityId, targetEntityId: pj }));
 }

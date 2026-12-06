@@ -97,6 +97,8 @@ export interface PsycheDecouverte {
   lignes: ElementPsyche[];
   limites: ElementPsyche[];
   parle: ElementPsyche | null;
+  /** V3.2-154 — « Ce qui a changé son attitude » : la cause des souvenirs nés d'un geste du personnage vu par ce PNJ (`souvenirsVusParLui`). */
+  attitude: ElementPsyche[];
 }
 
 /**
@@ -111,10 +113,12 @@ export function vuePsyche(p: {
   /** Les blocs `personality` et `worldview` sont lisibles de la personne qui joue (visibilité du wiki). */
   blocsVisibles: boolean;
   sources: ReadonlyMap<string, PsycheSource>;
+  /** V3.2-154 — déjà filtrés par `souvenirsVusParLui` (src/core/psyche/aveux.ts). */
+  souvenirs?: readonly ElementPsyche[];
 }): PsycheDecouverte | null {
   const connu = (facette: string, lisible: boolean): PsycheSource | null =>
     p.known.has(facette) ? (p.sources.get(facette) ?? SOURCE_INCONNUE) : lisible ? SOURCE_PAGE : null;
-  const vue: PsycheDecouverte = { temperament: [], convictions: [], aspirations: [], lignes: [], limites: [], parle: null };
+  const vue: PsycheDecouverte = { temperament: [], convictions: [], aspirations: [], lignes: [], limites: [], parle: null, attitude: [...(p.souvenirs ?? [])] };
   const pers = p.personality;
   if (pers) {
     for (const pole of [...pers.poles].sort((a, b) => Math.abs(b.value) - Math.abs(a.value))) {
@@ -143,6 +147,6 @@ export function vuePsyche(p: {
     const source = connu(`worldview:${pole.key}`, p.blocsVisibles && !neutre);
     if (source) vue.convictions.push({ key: pole.key, texte: poleBandLabel(WORLDVIEW_POLES_FR[pole.key], pole.value), source });
   }
-  const vide = vue.temperament.length + vue.convictions.length + vue.aspirations.length + vue.lignes.length + vue.limites.length === 0 && vue.parle === null;
+  const vide = vue.temperament.length + vue.convictions.length + vue.aspirations.length + vue.lignes.length + vue.limites.length + vue.attitude.length === 0 && vue.parle === null;
   return vide ? null : vue;
 }

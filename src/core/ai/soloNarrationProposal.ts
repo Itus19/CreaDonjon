@@ -92,6 +92,11 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
        * V3.2-64 — ce que la narration montre d'un présent : sa façon de parler, une émotion visible.
        * Le moteur les confronte au wiki (`src/server/services/observations.ts`). Une forme fausse est ignorée.
        */
+      /**
+       * V3.2-154 — un présent confie une aspiration, une ligne ou une limite que les secrets du MJ lui donnent,
+       * citée par son repère. Le moteur juge le repère contre sa fiche (`jugerAveu`) ; une forme fausse est ignorée.
+       */
+      npc_confide: z.object({ npc_id: z.string().min(1), ref: z.string().trim().min(1).max(80) }).optional().catch(undefined),
       observations: z
         .array(z.object({ npc_id: z.string().min(1), kind: z.enum(OBSERVATION_KINDS), text: z.string().trim().min(1).max(200) }))
         .max(3)
@@ -168,6 +173,9 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       }
       if (value.npc_facade && !npcIdSet.has(value.npc_facade.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_facade", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
+      }
+      if (value.npc_confide && !npcIdSet.has(value.npc_confide.npc_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_confide", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
       for (const [i, o] of (value.observations ?? []).entries()) {
         if (!npcIdSet.has(o.npc_id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["observations", i, "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
@@ -294,6 +302,16 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
                 },
               },
               required: ["npc_id", "axis", "shows"],
+            },
+            npc_confide: {
+              type: "object",
+              description:
+                "Optionnel et rare : un PNJ present confie au personnage joue une aspiration, une ligne ou une limite que secrets-du-mj lui donnent entre crochets. Ta narration le fait dire ; cite le repere exact, jamais un repere invente.",
+              properties: {
+                npc_id: { type: "string", enum: npcIds, description: "Le PNJ qui se confie" },
+                ref: { type: "string", description: "Le repere exact donne entre crochets dans secrets-du-mj (ex: aspiration:asp-1, limit:0)" },
+              },
+              required: ["npc_id", "ref"],
             },
             observations: {
               type: "array",
