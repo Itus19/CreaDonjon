@@ -26,6 +26,8 @@ export const ICONES_MONDE: Record<OngletMonde, ReactNode> = {
   changements: <path d="M4 20h16M7 16l9.5-9.5a2.1 2.1 0 0 1 3 3L10 19H7v-3Z" />,
   // V3.2-142 : une carte pliée en trois volets.
   carte: <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" />,
+  // V3.2-140 : le plan d'une pièce, une porte dans un mur.
+  plan: <path d="M4 4h16v16H4V4Zm0 10h6m4 0h6M12 4v6" />,
   notes: <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 5h8M8 12h8M8 16h5" />,
   // V3.2-105 : trois curseurs (les réglages de la partie).
   reglages: <path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0M14 4v4M8 10v4M16 16v4" />,
@@ -33,7 +35,7 @@ export const ICONES_MONDE: Record<OngletMonde, ReactNode> = {
   combat: <path d="M4 4l10 10m-2.5 1.5 3-3M14 14l2 2m0 0 2.5 2.5M16 16l-1.5 1.5M20 4 10 14m2.5 1.5-3-3M10 14l-2 2m0 0-2.5 2.5M8 16l1.5 1.5" />,
 };
 
-const ORDRE: OngletMonde[] = ["wiki", "quetes", "presents", "carte", "regles", "changements"];
+const ORDRE: OngletMonde[] = ["wiki", "quetes", "presents", "plan", "carte", "regles", "changements"];
 
 export default function BandeMonde({ children }: { children?: ReactNode }) {
   const t = useTranslations("solo.bandeMonde");

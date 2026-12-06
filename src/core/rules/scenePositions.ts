@@ -173,6 +173,22 @@ export function approach(
   return point ? { point, metres: Math.round(distance(from, point) * 10) / 10 } : null;
 }
 
+/**
+ * V3.2-140 — le personnage `actorId` va vers un point du plan (un toucher, une
+ * flèche du clavier) : la place libre la plus proche de ce point, hors des
+ * meubles et à un demi-mètre des autres. `null` hors du plan, ou si l'acteur
+ * n'y est pas posé. Le client propose le point ; c'est ici qu'il devient une
+ * place.
+ */
+export function goTo(plan: SpacePlan, at: Record<string, Point>, actorId: string, target: Point): { point: Point; metres: number } | null {
+  const from = at[actorId];
+  if (!from) return null;
+  if (target.x < 0 || target.y < 0 || target.x > plan.width || target.y > plan.depth) return null;
+  const others = Object.entries(at).filter(([id]) => id !== actorId).map(([, p]) => p);
+  const point = nearest(candidates(plan).filter((p) => freeOf(p, others)), target);
+  return point ? { point, metres: Math.round(distance(from, point) * 10) / 10 } : null;
+}
+
 /** La zone entre deux acteurs posés, ou `null` si l'un des deux ne l'est pas. */
 export function zoneBetween(at: Record<string, Point>, a: string, b: string): "engaged" | "near" | "far" | null {
   const pa = at[a];
