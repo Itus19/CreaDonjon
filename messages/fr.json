@@ -1640,7 +1640,15 @@
       "sansCarte": "Pas de carte pour ce monde",
       "rienDeConnu": "Rien de connu sur la carte",
       "rienDeConnuDetail": "La carte se dévoile au fil des villes découvertes.",
-      "legende": "Ce que ton personnage connaît du monde : les villes découvertes et le pays alentour."
+      "legende": "Ce que ton personnage connaît du monde : les villes découvertes et le pays alentour.",
+      "selecteur": "Choisir la vue",
+      "ville": "Ville",
+      "monde": "Monde",
+      "planTitre": "Plan de {nom}",
+      "ici": "ici",
+      "echelle": "100 m",
+      "aucunLieu": "Tu ne connais encore aucun lieu de cette ville.",
+      "legendeVille": "Ce que ton personnage connaît de la ville : la muraille, la place, les lieux découverts et les rues qui y mènent."
     },
     "plan": {
       "titre": "Plan de la pièce",

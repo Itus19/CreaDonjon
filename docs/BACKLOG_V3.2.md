@@ -68,6 +68,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt) et « Recommencer à neuf » (l'écran « Nouvelle partie » s'ouvre avec le monde d'origine déjà choisi).
 - Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
 - La carte du monde : V3.2-142 (réimporter Anteau, ouvrir la carte entière sur la fiche de la frise et sur un vrai téléphone ; en partie, l'onglet Carte ne montre que les villes découvertes) ; V3.2-143 (le groupe sur sa ville, la nuit et la météo du moment sur la carte).
+- Le plan de ville : V3.2-132 (dans une ville, l'onglet Carte s'ouvre sur « Ville » : muraille, place, lieux découverts et rues devant eux, le lieu où l'on est en accent ; lisibilité en thème clair et sombre, sur un bourg et une capitale).
 - Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
 
 ---
@@ -97,7 +98,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-132](backlog-v3.2/14-plans-d-espace/132-afficher-le-plan-de-ville-au.md) | ☐ | Sonnet | sans | Afficher le plan de ville, au fil des découvertes |
 | [V3.2-147](backlog-v3.2/09-ecran-de-jeu/147-les-sorts-d-un-pnj-vus.md) | ☐ | Opus | sans | Les sorts d'un PNJ, vus puis nommés |
 | [V3.2-157](backlog-v3.2/09-ecran-de-jeu/157-ce-que-le-personnage-fait-devant.md) | ☐ | Opus | **avec** | Ce que le personnage fait devant un PNJ change ce qu'il ressent |
 | [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☐ | Opus | **avec** | Laisser passer des années avant de reprendre |
@@ -249,6 +249,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-160](backlog-v3.2/14-plans-d-espace/160-porter-le-modele-de-ville-et-les-quartiers.md) | ☑ | Opus | sans | Porter le modèle de ville et les quartiers de TownGeneratorOS |
 | [V3.2-130](backlog-v3.2/14-plans-d-espace/130-noyau-le-plan-d-une-ville.md) | ☑ | Opus | sans | Noyau : le plan d'une ville, tiré depuis sa page |
 | [V3.2-131](backlog-v3.2/14-plans-d-espace/131-raccorder-les-lieux-du-wiki-au.md) | ☑ | Opus | sans | Raccorder les lieux du wiki au plan de ville |
+| [V3.2-132](backlog-v3.2/14-plans-d-espace/132-afficher-le-plan-de-ville-au.md) | ☑ | Sonnet | sans | Afficher le plan de ville, au fil des découvertes |
 | [V3.2-133](backlog-v3.2/07-vie-du-monde/133-le-questionnaire-a-la-creation-dans.md) | ☑ | Sonnet* | sans | Le questionnaire à la création, dans tous les modes |
 | [V3.2-134](backlog-v3.2/07-vie-du-monde/134-la-synthese-de-la-psyche-et.md) | ☑ | Sonnet* | sans | La synthèse de la psyché et du caractère |
 | [V3.2-135](backlog-v3.2/07-vie-du-monde/135-les-questions-d-intimite.md) | ☑ | Opus* | sans | Les questions d'intimité |
