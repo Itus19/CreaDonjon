@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE_INSTRUCTION } from "../rules/oracle";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PC_INTIMACY_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -154,6 +154,21 @@ describe("V3.1-193 — les pronoms d'un PNJ présent", () => {
     const out = buildTurnContext(input({ player: { name: "Perrin", description: "Petite et vive." } }));
     expect(out).not.toContain("signes-dissimules-du-personnage");
     expect(out).not.toContain(PC_CONCEALED_INSTRUCTION);
+  });
+
+  it("V3.2-137 : la ligne d'intimité voyage dans la balise du personnage, la consigne hors balise", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", intimacy: "Nudité des autres : habitude nette (une personne nue est décrite sans s'y arrêter)" } }));
+    const section = out.slice(out.indexOf('<donnee source="personnage-joue">'));
+    const dedans = section.slice(0, section.indexOf("</donnee>"));
+    expect(dedans).toContain("Intimité : Nudité des autres : habitude nette");
+    expect(dedans).not.toContain(PC_INTIMACY_INSTRUCTION);
+    expect(out).toContain(PC_INTIMACY_INSTRUCTION);
+  });
+
+  it("V3.2-137 : sans ligne d'intimité, ni ligne ni consigne", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin" } }));
+    expect(out).not.toContain("Intimité :");
+    expect(out).not.toContain(PC_INTIMACY_INSTRUCTION);
   });
 
   it("sans personnage joué connu, aucune balise pour rien", () => {
