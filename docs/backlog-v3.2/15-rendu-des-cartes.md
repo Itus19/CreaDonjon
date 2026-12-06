@@ -29,7 +29,7 @@ V3.2-139 dès que V3.2-122 est fusionné, puis 140. Pour la carte du monde : 141
 - [x] Une torche éclaire en lumière vive puis faible selon les portées des règles ; une pièce sans source est dans l'obscurité la nuit.
 - [x] Un plan de 40 m de côté se calcule en moins de 5 ms.
 
-**Fait (5 décembre).** `src/core/rules/planSight.ts` : `planCells`, `cellOf`, `cellCenter`, `planSight(plan, from, {range?}) → Set<number>` (les cases vues), `planLight(plan, {ambient, carried?, daylight?, outside?}) → {cols, rows, light: number[]}` (un niveau `LIGHT_LEVEL` par case, à plat, ligne par ligne). La ligne de vue est un segment échantillonné tous les 10 cm plutôt qu'un lancer d'ombres : plus simple à vérifier, et environ 1,5 ms sur un plan de 40 m. Le jour entre par les sorties qui donnent dehors (vive 3 m puis faible 3 m). Les plans n'ont pas encore de fenêtres : le jour par une fenêtre attendra qu'un gabarit en pose.
+**Fait (5 décembre).** `src/core/rules/planSight.ts` : `planCells`, `cellOf`, `cellCenter`, `planSight(plan, from, {range?}) → Set<number>` (les cases vues), `planLight(plan, {ambient, carried?, daylight?, outside?}) → {cols, rows, light: number[]}` (un niveau `LIGHT_LEVEL` par case, à plat, ligne par ligne). La ligne de vue est un segment échantillonné tous les 25 cm plutôt qu'un lancer d'ombres : plus simple à vérifier, et moins d'une milliseconde sur un plan de 40 m. Le jour entre par les sorties qui donnent dehors (vive 3 m puis faible 3 m). Les plans n'ont pas encore de fenêtres : le jour par une fenêtre attendra qu'un gabarit en pose.
 
 **Dépend de.** V3.2-122.
 
