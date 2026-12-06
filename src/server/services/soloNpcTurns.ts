@@ -8,7 +8,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { ciblesDeZone, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
+import { ciblesDeZone, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -258,10 +258,19 @@ export async function jouerTourDesPnj(
           ennemi: p.is_ally !== pnj.is_ally,
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
-      const ciblesPour = (m: MecaniqueSort) =>
-        ciblesDeZone({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+      // V3.2-164 : ses alliés pris dans la zone comptent contre le sort ; un évocateur (Sculpter les sorts) en épargne 1 + le niveau.
+      const sesAllies = new Set(autres.filter((o) => !o.ennemi).map((o) => o.id));
+      const sculpte = sculpteLesSorts(statblocks.get(pnj.entity_id)?.traits);
+      const ciblesPour = (m: MecaniqueSort, niveau: number) => {
+        const prises = ciblesDeZone({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+        const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
+        return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
+      };
       const cle = sortDuTour({
-        sorts: sortsJouables(incantation, mecaniques, utilises, (m) => ciblesPour(m).filter((id) => autres.find((o) => o.id === id)?.ennemi).length),
+        sorts: sortsJouables(incantation, mecaniques, utilises, (m, niveau) => {
+          const { cibles } = ciblesPour(m, niveau);
+          return { ennemis: cibles.filter((id) => !sesAllies.has(id)).length, allies: cibles.filter((id) => sesAllies.has(id)).length };
+        }),
         moyenneArme: action.kind === "attack" ? moyenneDegats(action.attack) : null,
         ...(esprit ? { but: esprit.but } : {}),
       });
@@ -269,7 +278,8 @@ export async function jouerTourDesPnj(
       const mecanique = cle ? mecaniques.get(cle) : undefined;
       if (sort && mecanique) {
         const cibles: CibleDeSort[] = [];
-        for (const id of ciblesPour(mecanique)) {
+        const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
+        for (const id of prises.cibles) {
           const ligne = lignes.find((p) => p.id === id)!;
           let bonusSauvegarde: BonusDeSauvegarde = () => 0;
           if (ligne.id === pj.id && pj.entity_id) {
@@ -294,6 +304,10 @@ export async function jouerTourDesPnj(
           modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
         });
         faits.push(...lance.faits);
+        if (prises.epargnes.length > 0) {
+          const noms = prises.epargnes.map((id) => lignes.find((p) => p.id === id)!.label);
+          faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);
+        }
         if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [`spell:${sort.key}`]: (utilises[`spell:${sort.key}`] ?? 0) + 1 });
         // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
         if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(pnj.entity_id, new Set([...(sortsVus.get(pnj.entity_id) ?? []), sort.key]));

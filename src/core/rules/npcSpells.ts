@@ -102,6 +102,8 @@ export interface SortJouable {
   impose: boolean;
   /** V3.2-162 — combien d'ennemis du PNJ il toucherait (une zone) ; 1 par défaut. */
   touches?: number;
+  /** V3.2-164 — combien de ses alliés il toucherait (une zone, après Sculpter les sorts) ; 0 par défaut. */
+  allies?: number;
 }
 
 /**
@@ -111,14 +113,17 @@ export interface SortJouable {
  * sort à volonté ne remplace pas une arme ; qui veut survivre ne gaspille
  * pas ses sorts. Un sort sans dégâts ou qui impose un état n'est pas joué.
  * V3.2-162 : un sort de zone vaut ses dégâts fois les ennemis qu'il prend.
+ * V3.2-164 (choix de l'auteur) : chaque allié pris retire autant qu'un ennemi
+ * en rapporte ; un sort qui ne vaut rien ou moins n'est pas joué. Un PNJ peut
+ * donc sacrifier un allié quand la zone prend assez d'ennemis.
  */
-/** V3.2-162 — ce que vaut un sort ce tour : ses dégâts moyens fois les ennemis qu'il touche. */
-const valeur = (s: SortJouable) => s.moyenne * Math.max(1, s.touches ?? 1);
+/** Ce que vaut un sort ce tour : ses dégâts moyens fois (ennemis touchés − alliés touchés). */
+const valeur = (s: SortJouable) => s.moyenne * (Math.max(1, s.touches ?? 1) - (s.allies ?? 0));
 
 export function sortDuTour(p: { sorts: readonly SortJouable[]; moyenneArme: number | null; but?: ButDeCombat }): string | null {
   if (p.but === "survivre") return null;
   const jouables = p.sorts
-    .filter((s) => s.moyenne > 0 && !s.impose && (s.usages === null ? p.moyenneArme === null : s.utilises < s.usages))
+    .filter((s) => valeur(s) > 0 && !s.impose && (s.usages === null ? p.moyenneArme === null : s.utilises < s.usages))
     .sort((a, b) => valeur(b) - valeur(a));
   const choisi = jouables[0];
   if (!choisi) return null;
@@ -211,3 +216,21 @@ export function ciblesDeZone(p: {
   return p.autres.filter((o) => o.id === p.cible.id || (o.ennemi && o.zone === "engaged")).map((o) => o.id);
 }
 
+
+/**
+ * V3.2-164 — Sculpter les sorts (magicien évocateur, niveau 6, SRD 2024) : un
+ * sort d'évocation épargne jusqu'à 1 + son niveau créatures choisies, qui
+ * réussissent leur sauvegarde et ne subissent aucun dégât. Le PNJ choisit ses
+ * alliés touchés, dans l'ordre de `cibles` ; les épargnés sortent des cibles.
+ * `niveau` : celui où le sort est lancé (0 pour un sort mineur).
+ */
+export function epargnerAllies(p: { cibles: readonly string[]; allies: ReadonlySet<string>; sculpte: boolean; ecole: string | null; niveau: number }): string[] {
+  const evocation = p.ecole !== null && /^[ée]vocation$/i.test(p.ecole.trim());
+  if (!p.sculpte || !evocation) return [];
+  return p.cibles.filter((id) => p.allies.has(id)).slice(0, 1 + p.niveau);
+}
+
+/** V3.2-164 — la fiche porte le trait « Sculpter les sorts » (nom anglais du SRD ou français). */
+export function sculpteLesSorts(traits: readonly { name: string }[] | undefined): boolean {
+  return (traits ?? []).some((t) => /^(sculpt spells|sculpter les sorts)$/i.test(t.name.trim()));
+}
