@@ -21,6 +21,8 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getCombatById, getCombatParticipantById } from "@/src/server/repos/combats";
 import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
+import { facetteSortReconnu } from "@/src/core/rules/npcSpells";
 import { formatCpFr, PERSONALITY_POLES_FR, WORLDVIEW_POLES_FR } from "@/src/i18n/fr";
 import { psycheRevealedByInsight } from "@/src/core/psyche/psycheDecouverte";
 import { poleBandLabel } from "@/src/core/psyche/poles";
@@ -65,6 +67,11 @@ async function entityOfParticipant(supabase: TypedClient, participantId: string,
   if (!participant?.entity_id) return null;
   const combat = await getCombatById(supabase, participant.combat_id);
   return combat?.campaign_id === campaignId ? participant.entity_id : null;
+}
+
+/** Le nom d'une fiche, pour une phrase de fait établi. */
+async function nomDe(supabase: TypedClient, entityId: string): Promise<string> {
+  return (await listEntitiesByIds(supabase, [entityId]))[0]?.name ?? "ce personnage";
 }
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -133,6 +140,19 @@ export async function revealCluesFromCheck(
     }
   }
   if (!entityId || entityId === params.actorEntityId) return none;
+
+  // V3.2-147 : un jet d'Arcanes sur un PNJ qu'on a vu lancer un sort le nomme, lié au tour (« Annuler ce tour » le retire).
+  // Le DD a été fixé par le moteur à la proposition du jet, d'après le niveau du sort (`sortAReconnaitreChez`).
+  if (kind.kind === "skill" && kind.key === "arcana") {
+    const sort = await sortAReconnaitreChez(supabase, { campaignId: params.campaignId, npcEntityId: entityId, callerId: params.callerId, locale: params.locale });
+    if (sort) {
+      if (check.verdict !== "success" || check.total < sort.dd) {
+        return { facts: [`${await nomDe(supabase, entityId)} : le personnage ne reconnaît pas le sort qu'il a vu lancer. Ne le nomme pas.`], revealed: 0 };
+      }
+      const { revealed } = await revealFacets(supabase, { campaignId: params.campaignId, entityId, facets: [facetteSortReconnu(sort.key)], userId: params.callerId, sourceEventId: params.eventId });
+      return { facts: [`Le personnage reconnaît le sort que ${await nomDe(supabase, entityId)} a lancé : ${sort.nom} (niveau ${sort.niveau}).`], revealed: revealed.length };
+    }
+  }
 
   // Le lieu fouillé : ses blocs « Pièces » et « Plans des pièces » viennent dans la même lecture.
   // V3.2-63 : et sa psyché, que la Perspicacité perçoit.

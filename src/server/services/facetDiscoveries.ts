@@ -12,7 +12,7 @@ import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { isFacetKey, parseNpcPlayerView, playerViewOfInventory, playerViewOfStatblock, type PlayerInventoryView, type PlayerStatblockView } from "@/src/core/rules/facets";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
-import { resolveBlockReferences } from "@/src/server/services/referenceChips";
+import { resolveBlockReferences, resolveRuleNames } from "@/src/server/services/referenceChips";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { resolveEquipmentData } from "@/src/server/services/resolvedRuleset";
 import { caEstimee, texteCa } from "@/src/core/rules/ficheDecouverte";
@@ -103,6 +103,9 @@ export interface NpcDisplayView {
   purse?: string;
   /** V3.2-62 — la même, en un mot (« bien garnie »). */
   purseWords?: string;
+  /** V3.2-147 — il a été vu lancer un sort ; `spells` : les noms de ceux que le personnage a reconnus (jamais un sort vu sans être reconnu). */
+  castsSpells: boolean;
+  spells: string[];
   hasSheet: boolean;
   hasGear: boolean;
 }
@@ -164,9 +167,12 @@ export async function readNpcDisplayView(
   // L'armure vue : les objets portés, découverts, qui renvoient à une fiche de règle.
   const portes = items.flatMap((i) => (i.equipped && "ref" in i && i.ref.kind === "rule" ? [i.ref.key] : []));
   const rulesetId = items.some((i) => "ref" in i) ? await getWorldDefaultRulesetId(supabase, params.world.id) : null;
-  const [named, armures] = await Promise.all([
+  const sortsReconnus = view.sheet?.spells ?? [];
+  const rulesetSorts = sortsReconnus.length > 0 ? (rulesetId ?? (await getWorldDefaultRulesetId(supabase, params.world.id))) : null;
+  const [named, armures, nomsDesSorts] = await Promise.all([
     nameInventoryItems(supabase, { world: params.world, locale: params.locale, items, rulesetId }),
     armuresVues(supabase, rulesetId, portes),
+    rulesetSorts ? resolveRuleNames(supabase, rulesetSorts, params.locale, sortsReconnus) : Promise.resolve(new Map<string, string>()),
   ]);
 
   const dex = view.sheet?.abilities.dex;
@@ -186,6 +192,8 @@ export async function readNpcDisplayView(
     items: named,
     ...(currency ? { purse: formatCpFr(currency.pp * 1000 + currency.gp * 100 + currency.ep * 50 + currency.sp * 10 + currency.cp) } : {}),
     ...(view.gear?.purseWords ? { purseWords: view.gear.purseWords } : {}),
+    castsSpells: view.sheet?.magic === true,
+    spells: sortsReconnus.map((k) => nomsDesSorts.get(k) ?? k),
     hasSheet: view.sheet !== null,
     hasGear: view.gear !== null,
   };
