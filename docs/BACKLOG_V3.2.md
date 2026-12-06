@@ -100,6 +100,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 |---|---|---|---|---|
 | [V3.2-157](backlog-v3.2/09-ecran-de-jeu/157-ce-que-le-personnage-fait-devant.md) | ☐ | Opus | **avec** | Ce que le personnage fait devant un PNJ change ce qu'il ressent |
 | [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☐ | Opus | **avec** | Laisser passer des années avant de reprendre |
+| [V3.2-155](backlog-v3.2/11-debut-de-partie/155-les-lieux-alentour-naissent-pendant.md) | ☐ | Opus | sans | Les lieux alentour naissent pendant la partie |
 | [V3.2-163](backlog-v3.2/14-plans-d-espace/163-marcher-dans-les-rues-de-la-ville.md) | ☐ | Opus | sans | Marcher dans les rues de la ville, d'un tronçon à l'autre |
 
 ---
