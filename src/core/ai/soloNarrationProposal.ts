@@ -74,6 +74,8 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
         .optional(),
       /** V3.2-54 — un objet que la narration met dans les mains d'un PNJ présent ; le moteur décide s'il entre dans son inventaire (`itemFromNarration`). */
       npc_item: z.object({ npc_id: z.string().min(1), name: z.string().trim().min(1).max(80) }).optional(),
+      /** V3.2-128 — une sortie ou un objet que la narration montre dans la pièce et que le plan n'a pas : le moteur le juge (`jugerDetailDeLaPiece`). Une forme fausse est ignorée. */
+      room_feature: z.object({ kind: z.enum(["exit", "object"]), name: z.string().trim().min(1).max(80) }).optional().catch(undefined),
       /** V3.2-52 — un PNJ présent tente une action incertaine, choisie dans une liste fermée avec son palier ; le moteur lance le dé (`jouerJetDePnj`). */
       npc_check: z
         .object({ npc_id: z.string().min(1), action: z.enum(NPC_CHECK_ACTION_KEYS), tier: z.enum(CHECK_TIERS), target: z.enum(["pc"]).optional().catch(undefined) })
