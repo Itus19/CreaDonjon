@@ -10,7 +10,8 @@ import { zRoomsBlockData, type Room, type RoomExposure, type RoomsBlockData } fr
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
 import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
-import type { Point } from "@/src/core/rules/geometry";
+import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { stepToward } from "@/src/core/rules/npcPlanMoves";
 import { planLight, planSight } from "@/src/core/rules/planSight";
 import {
   ambientIn,
@@ -25,7 +26,7 @@ import { exposureHere } from "@/src/core/weather/perceived";
 import { drawSpacePlan, type CoverLevel, type SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { listCombatParticipants } from "@/src/server/repos/combats";
+import { listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, zSpacePlanBlockData, type PlanEdit } from "@/src/core/worldgen/spacePlanEdits";
 import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTemplates";
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
@@ -225,9 +226,14 @@ export async function placerDansLePlan(
     lu?: PlanDuLieu | null;
     /** V3.2-126 — de quoi remarquer un indice sans chercher, et l'écrire lié au tour. */
     remarquer?: { sens: SensDuPj; campaignId: string; worldId: string; callerId: string; eventId: string | null };
+    /** V3.2-127 — la vitesse du personnage, en mètres : en combat, il ne va pas plus loin en un tour. */
+    vitesse?: number;
   },
 ): Promise<{ scene: SceneState; faits: string[]; remarques: { seed: number; text: string }[] }> {
-  if (scene.activeCombatId) return { scene, faits: [], remarques: [] };
+  if (scene.activeCombatId) {
+    const bouge = await deplacerEnCombat(supabase, scene, { ...params, combatId: scene.activeCombatId });
+    return { ...bouge, remarques: [] };
+  }
   const lu = params.lu ?? (await planDeLaPiece(supabase, scene));
   if (!lu) return { scene, faits: [], remarques: [] };
   const placed = await deplacer(supabase, scene, lu, params);
@@ -321,8 +327,58 @@ async function deplacer(
 }
 
 /**
- * V3.2-127 (ADR 0132) — L'abri que le mobilier de la pièce donne à la cible
- * d'une attaque : demi (+2 à la CA), trois quarts (+5) ou total (on ne peut
+ * V3.2-127 (ADR 0132) — En combat, « je m'approche du comptoir » ou « je
+ * rejoins le garde » déplace la ligne du personnage dans le combat, pas plus
+ * loin que sa vitesse en un tour ; les zones des présents sont relues depuis
+ * sa nouvelle place (c'est d'elles que dépend une attaque au contact). Les
+ * positions de la scène, figées à l'ouverture du combat, ne bougent pas.
+ * Le mouvement n'est pas décompté d'un tour à l'autre : en solo, chaque tour
+ * du personnage repart avec toute sa vitesse.
+ *
+ * Coût : seulement si la phrase a un verbe de déplacement — les lignes du
+ * combat, les blocs du lieu (le plan), une écriture de la ligne du personnage.
+ */
+async function deplacerEnCombat(
+  supabase: TypedClient,
+  scene: SceneState,
+  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; combatId: string },
+): Promise<{ scene: SceneState; faits: string[] }> {
+  const rien = { scene, faits: [] };
+  if (approachVerbAt(params.text, APPROACH_VERBS_FR) === -1) return rien;
+  const rows = await listCombatParticipants(supabase, params.combatId);
+  const at: Record<string, Point> = {};
+  for (const r of rows) if (r.pos_x !== null && r.pos_y !== null) at[r.id] = { x: Number(r.pos_x), y: Number(r.pos_y) };
+  const pj = rows.find((r) => r.entity_id === params.pcId);
+  if (!pj || !at[pj.id]) return rien;
+  const lu = params.lu ?? (await planDeLaPiece(supabase, scene));
+  if (!lu) return rien;
+  const landmarks = [...new Set(lu.plan.furniture.map((f) => f.landmark))];
+  const people = rows.filter((r) => r.id !== pj.id && at[r.id]).map((r) => ({ id: r.id, name: r.label }));
+  const target = readApproach(params.text, APPROACH_VERBS_FR, landmarks, people);
+  if (!target) return rien;
+  const visee = approach(lu.plan, at, pj.id, target);
+  if (!visee) return rien;
+  const pas = stepToward(lu.plan, at, pj.id, visee.point, params.vitesse ?? 9);
+  if (!pas || pas.metres === 0) return rien;
+  await updateCombatParticipant(supabase, pj.id, { position: pas.point });
+  const ici = { ...at, [pj.id]: pas.point };
+  const zoneDe = new Map(rows.filter((r) => r.entity_id && ici[r.id]).map((r) => [r.entity_id!, zoneFromDistance(distance(ici[r.id]!, pas.point))]));
+  const next: SceneState = { ...scene, present: scene.present.map((p) => (zoneDe.has(p.entityId) ? { ...p, zone: zoneDe.get(p.entityId)! } : p)) };
+  const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
+  const m = String(pas.metres).replace(".", ",");
+  return {
+    scene: next,
+    faits: [
+      pas.reached
+        ? `Le personnage se déplace près ${deLandmark(vers)} (${m} m).`
+        : `Le personnage se déplace vers ${vers} (${m} m) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
+    ],
+  };
+}
+
+/**
+ * V3.2-127 (ADR 0132) — L'abri que le mobilier de la pièce, et les créatures
+ * sur la ligne (demi-abri), donnent à la cible d'une attaque : demi (+2 à la CA), trois quarts (+5) ou total (on ne peut
  * pas la viser). En combat, les positions sont celles des participants ;
  * avant, celles de la scène. `null` quand le plan ou les positions manquent :
  * l'attaque se joue alors comme sans plan.
@@ -338,24 +394,32 @@ export async function abriDeLaCible(
   if (!scene) return null;
   let from: Point | null = null;
   let to: Point | null = null;
+  // Les autres créatures posées : sur la ligne, elles donnent un demi-abri.
+  let autres: Point[] = [];
   if (scene.activeCombatId) {
     const rows = await listCombatParticipants(supabase, scene.activeCombatId);
     const posOf = (r: (typeof rows)[number] | undefined): Point | null =>
       r && r.pos_x !== null && r.pos_y !== null ? { x: Number(r.pos_x), y: Number(r.pos_y) } : null;
-    from = posOf(rows.find((r) => r.entity_id === params.actorEntityId));
-    to = params.targetId.startsWith("participant:")
-      ? posOf(rows.find((r) => r.id === params.targetId.slice("participant:".length)))
-      : posOf(rows.find((r) => `entity:${r.entity_id}` === params.targetId));
+    const tireur = rows.find((r) => r.entity_id === params.actorEntityId);
+    const cible = params.targetId.startsWith("participant:")
+      ? rows.find((r) => r.id === params.targetId.slice("participant:".length))
+      : rows.find((r) => `entity:${r.entity_id}` === params.targetId);
+    from = posOf(tireur);
+    to = posOf(cible);
+    // Une créature à terre (0 PV) ne fait pas écran.
+    autres = rows.filter((r) => r !== tireur && r !== cible && r.hp_current !== 0).flatMap((r) => posOf(r) ?? []);
   } else if (params.targetId.startsWith("entity:")) {
     const pos = scene.positions;
     if (pos && pos.locationId === scene.locationId && pos.room === pieceCourante(scene)) {
+      const cibleId = params.targetId.slice("entity:".length);
       from = pos.at[params.actorEntityId] ?? null;
-      to = pos.at[params.targetId.slice("entity:".length)] ?? null;
+      to = pos.at[cibleId] ?? null;
+      autres = Object.entries(pos.at).filter(([id]) => id !== params.actorEntityId && id !== cibleId).map(([, p]) => p);
     }
   }
   if (!from || !to) return null;
   const lu = await planDeLaPiece(supabase, scene);
   if (!lu) return null;
-  const level = coverBetween(lu.plan, from, to);
+  const level = coverBetween(lu.plan, from, to, autres);
   return { level, bonus: coverAcBonus(level) };
 }

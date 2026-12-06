@@ -1,15 +1,16 @@
 import { CONTACT_METRES, distance, feetToPlanMetres, type Point } from "./geometry";
 import { coverBetween } from "./planCover";
-import { approach, freePlaces } from "./scenePositions";
+import { walkDistances } from "./planPaths";
+import { freePlaces } from "./scenePositions";
 import type { CoverLevel, SpacePlan } from "../worldgen/spacePlan";
 
 /**
  * V3.2-127 (ADR 0132) — où un PNJ va sur le plan pendant son tour, en
  * fonctions PURES. La tactique (`tactiqueDuPnj`, ADR 0122) choisit quoi
- * faire ; ces fonctions disent où : aller au contact de sa cible, en ligne
+ * faire ; ces fonctions disent où : aller au contact de sa cible, à pied
  * droite et sans dépasser sa vitesse, ou, pour un tireur à découvert, gagner
- * l'abri le plus proche d'où il peut encore tirer. Les détours autour des
- * meubles ne sont pas calculés : la distance parcourue est à vol d'oiseau.
+ * l'abri le plus proche d'où il peut encore tirer. La distance parcourue est
+ * celle d'un chemin à pied qui contourne les meubles (`planPaths`).
  */
 
 const DEFAULT_SPEED_METRES = 9;
@@ -24,7 +25,7 @@ export function speedInMetres(speed: string): number {
 
 const arrondi = (n: number) => Math.round(n * 10) / 10;
 
-/** Vers sa cible : au contact s'il l'atteint, sinon la place libre la plus proche d'elle à portée de sa vitesse. */
+/** Vers sa cible : au contact s'il l'atteint à pied, sinon la place libre la plus proche d'elle à portée de sa vitesse. */
 export function moveToward(
   plan: SpacePlan,
   at: Record<string, Point>,
@@ -36,20 +37,72 @@ export function moveToward(
   const target = at[targetId];
   if (!from || !target) return null;
   if (distance(from, target) <= CONTACT_METRES + 1e-9) return { point: from, metres: 0, contact: true };
-  const contact = approach(plan, at, actorId, { person: targetId });
-  if (contact && contact.metres <= metres + 1e-9) return { point: contact.point, metres: contact.metres, contact: true };
-  let best: Point | null = null;
-  let bestD = distance(from, target);
+  const walk = walkDistances(plan, from);
+  let contact: { point: Point; metres: number } | null = null;
   for (const p of freePlaces(plan, at, actorId)) {
-    if (distance(from, p) > metres + 1e-9) continue;
-    const d = distance(p, target);
-    if (d < bestD) {
-      best = p;
-      bestD = d;
+    if (distance(p, target) > CONTACT_METRES + 1e-9) continue;
+    const d = walk(p);
+    if (d <= metres + 1e-9 && (!contact || d < contact.metres)) contact = { point: p, metres: d };
+  }
+  if (contact) return { point: contact.point, metres: arrondi(contact.metres), contact: true };
+  const pas = closestReachable(plan, at, actorId, target, metres, walk);
+  if (!pas) return null;
+  return { point: pas.point, metres: arrondi(pas.metres), contact: distance(pas.point, target) <= CONTACT_METRES + 1e-9 };
+}
+
+/**
+ * Vers un point du plan (une place déjà choisie : le contact, un repère) :
+ * il y arrive si le chemin à pied tient dans `metres`, sinon il s'arrête à la
+ * place libre, à sa portée, d'où le reste du chemin est le plus court. Sert
+ * au PJ en combat, qui ne va pas plus loin que sa vitesse en un tour.
+ */
+export function stepToward(
+  plan: SpacePlan,
+  at: Record<string, Point>,
+  actorId: string,
+  dest: Point,
+  metres: number,
+): { point: Point; metres: number; reached: boolean } | null {
+  const from = at[actorId];
+  if (!from) return null;
+  const walk = walkDistances(plan, from);
+  const d0 = walk(dest);
+  if (d0 <= metres + 1e-9) return { point: dest, metres: arrondi(d0), reached: true };
+  const pas = closestReachable(plan, at, actorId, dest, metres, walk);
+  return pas ? { point: pas.point, metres: arrondi(pas.metres), reached: false } : { point: from, metres: 0, reached: false };
+}
+
+/**
+ * La place libre à portée de pied d'où il reste le moins de chemin jusqu'à
+ * `dest` ; `null` si aucune ne rapproche. Un point hors d'atteinte (enclos) :
+ * on se rapproche à vol d'oiseau.
+ */
+function closestReachable(
+  plan: SpacePlan,
+  at: Record<string, Point>,
+  actorId: string,
+  dest: Point,
+  metres: number,
+  walk: (p: Point) => number,
+): { point: Point; metres: number } | null {
+  const from = at[actorId]!;
+  const back = walkDistances(plan, dest);
+  const reste = (p: Point) => {
+    const d = back(p);
+    return d === Number.POSITIVE_INFINITY ? distance(p, dest) : d;
+  };
+  let best: { point: Point; metres: number } | null = null;
+  let bestReste = reste(from);
+  for (const p of freePlaces(plan, at, actorId)) {
+    const d = walk(p);
+    if (d > metres + 1e-9) continue;
+    const r = reste(p);
+    if (r < bestReste - 1e-9) {
+      best = { point: p, metres: d };
+      bestReste = r;
     }
   }
-  if (!best) return null;
-  return { point: best, metres: arrondi(distance(from, best)), contact: bestD <= CONTACT_METRES + 1e-9 };
+  return best;
 }
 
 /** Un tireur à découvert face à `threatId` : l'abri demi ou trois quarts le plus proche, à portée de sa vitesse. `null` s'il est déjà à l'abri ou n'en trouve pas. */
@@ -64,9 +117,10 @@ export function seekCover(
   const threat = at[threatId];
   if (!from || !threat) return null;
   if (coverBetween(plan, threat, from) !== "none") return null;
+  const walk = walkDistances(plan, from);
   let best: { point: Point; metres: number; level: CoverLevel } | null = null;
   for (const p of freePlaces(plan, at, actorId)) {
-    const d = distance(from, p);
+    const d = walk(p);
     if (d > metres + 1e-9 || (best && d >= best.metres)) continue;
     const level = coverBetween(plan, threat, p);
     // Un abri total cache aussi la cible : il ne pourrait plus tirer.

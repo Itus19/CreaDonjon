@@ -51,3 +51,23 @@ describe("l'abri que donne le mobilier (V3.2-127)", () => {
     expect(coverBetween({ ...salle, furniture: [table] }, { x: 6, y: 6.5 }, tavernier)).toBe("none");
   });
 });
+
+describe("l'abri que donne une créature (V3.2-127)", () => {
+  const nue: SpacePlan = { ...salle, furniture: [] };
+  it("une créature sur la ligne de tir donne un demi-abri", () => {
+    expect(coverBetween(nue, { x: 1, y: 5 }, { x: 9, y: 5 }, [{ x: 5, y: 5.3 }])).toBe("half");
+  });
+
+  it("une créature à côté de la ligne ne gêne pas", () => {
+    expect(coverBetween(nue, { x: 1, y: 5 }, { x: 9, y: 5 }, [{ x: 5, y: 6.5 }])).toBe("none");
+  });
+
+  it("une créature derrière la cible, ou derrière le tireur, ne compte pas", () => {
+    expect(coverBetween(nue, { x: 1, y: 5 }, { x: 9, y: 5 }, [{ x: 11, y: 5 }, { x: 0, y: 5 }])).toBe("none");
+  });
+
+  it("le meilleur abri l'emporte : un meuble trois quarts passe avant la créature", () => {
+    const plan = { ...salle, furniture: [meuble("un pilier", 3, 4.5, 1, 1, { cover: "three_quarters" })] };
+    expect(coverBetween(plan, { x: 1, y: 5 }, { x: 9, y: 5 }, [{ x: 6, y: 5 }])).toBe("three_quarters");
+  });
+});

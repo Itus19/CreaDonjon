@@ -254,10 +254,12 @@ export async function jouerTourDesPnj(
           avant = ` se met à l'abri (${COVER_LABEL_FR[a.level]}, ${metresFr(a.metres)}) et`;
         }
       }
-      const abri = coverBetween(plan!, at[pnj.id]!, at[cible.id]!);
+      // Les autres créatures debout sur la ligne donnent un demi-abri ; une créature à terre ne fait pas écran.
+      const autres = Object.entries(at).filter(([id]) => id !== pnj.id && id !== cible.id && (pv.get(id) ?? 0) > 0).map(([, p]) => p);
+      const abri = coverBetween(plan!, at[pnj.id]!, at[cible.id]!, autres);
       const bonus = coverAcBonus(abri);
       if (bonus === null) {
-        faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${cible.label}, à l'abri derrière le mobilier.`);
+        faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${cible.label}, entièrement à l'abri.`);
         continue;
       }
       bonusAbri = bonus;

@@ -9,8 +9,10 @@ import { COVER_LEVELS, type CoverLevel, type SpacePlan } from "../worldgen/space
  *
  * Mesure : le segment de l'attaquant à la cible traverse-t-il le rectangle
  * d'un meuble intact ? Un meuble qui contient l'attaquant ou la cible ne
- * compte pas (on ne s'abrite pas derrière la table où l'on est monté). Les
- * créatures entre les deux ne donnent pas encore d'abri.
+ * compte pas (on ne s'abrite pas derrière la table où l'on est monté). Une
+ * créature dont le corps (un demi-mètre autour de sa place) touche le segment
+ * donne un demi-abri, comme dans les règles. Les détours ne comptent pas ici :
+ * c'est une ligne de tir.
  */
 
 const RANG: Record<CoverLevel, number> = Object.fromEntries(COVER_LEVELS.map((c, i) => [c, i])) as Record<CoverLevel, number>;
@@ -45,8 +47,24 @@ function segmentHitsRect(a: Point, b: Point, f: { x: number; y: number; w: numbe
   return true;
 }
 
-export function coverBetween(plan: SpacePlan, from: Point, to: Point): CoverLevel {
+/** Le rayon d'une créature de taille moyenne sur la ligne de tir. */
+const CREATURE_RADIUS = 0.5;
+
+/** La distance d'un point au segment [a, b]. */
+function distanceToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 < EPS ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** `creatures` : les autres créatures posées, ni le tireur ni la cible. */
+export function coverBetween(plan: SpacePlan, from: Point, to: Point, creatures: readonly Point[] = []): CoverLevel {
   let best: CoverLevel = "none";
+  // Une créature au-delà d'une extrémité ne touche le segment que par son bout : on l'écarte.
+  const between = (c: Point) => distanceToSegment(c, from, to) <= CREATURE_RADIUS && Math.hypot(c.x - from.x, c.y - from.y) > CREATURE_RADIUS && Math.hypot(c.x - to.x, c.y - to.y) > CREATURE_RADIUS;
+  if (creatures.some(between)) best = "half";
   for (const f of plan.furniture) {
     if (f.broken || f.cover === "none" || RANG[f.cover] <= RANG[best]) continue;
     if (contains(f, from) || contains(f, to)) continue;
