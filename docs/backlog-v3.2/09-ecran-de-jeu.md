@@ -175,6 +175,8 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Remise à jour du 29 novembre.** L'ADR est accepté et l'ouverture est codée : ticket terminé. L'initiative du personnage part avec V3.2-68 ; la demande d'attaque abandonnée et l'agresseur caché suivent le chantier du combat à l'écran (V3.2-67, 68).
 
+**Restes codés le 6 décembre.** *La demande abandonnée* : une demande qui avait ouvert un combat sans qu'aucun dé ne roule (le jet d'initiative de V3.2-68, ou l'ancienne attaque d'ouverture), remplacée par un autre geste ou jouée « sans jet », retire ce combat et la scène l'oublie (`retirerCombatNonEngage`) ; le journal le dit. Le retrait passe avant toute nouvelle ouverture, qu'un combat fantôme bloquait. Un combat déjà engagé (initiative lancée) n'est jamais retiré ainsi. *L'agresseur caché* : `agresseurCache` (noyau, testé) lit l'état Caché ou Invisible du personnage (clé ou nom français), ou une Discrétion réussie à son dernier geste encore vivant ; caché, il surprend tout le camp d'en face, et le fait d'ouverture le dit (« frappant depuis sa cachette »). Coût : deux lectures de plus à l'ouverture d'un combat, aucune par tour.
+
 ### ☑ V3.2-67 — Le combat dans le rail · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 5 décembre**
 
 - L'entrée Combat passe au rouge, pulse et ouvre le volet sur le combat ; historique des combats, déroulé round par round. Contour rouge autour de la zone de jeu ; pastille d'état dans le bandeau ; distances en mètres.
