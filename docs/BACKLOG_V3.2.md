@@ -39,7 +39,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 9. **Le début d'une partie solo** (`11-debut-de-partie/`) : V3.2-88 (le personnage créé est le personnage joué) et 104 (sa description), puis 89 (un monde par partie, ADR 0126), 90 à 92 (graine, écran de nouvelle partie, carte importée), 93 (parcours et scène d'ouverture), 105 (les réglages en cours de partie), 106 (la faim et la soif).
 10. **Les quêtes et les sorts** (`12-quetes-et-sorts/`) : V3.2-96 et 97 (les sorts), puis 94 et 95 (les quêtes), puis 98 (les chiffres de fin).
 11. **Les intrigues et la destinée** (`13-intrigues/`) : V3.2-107 (spec et ADR), puis 108 et 110 (noyau, banque de gabarits), 109 (l'avancement, après V3.2-33), 111 et 112 (habillage, contact avec les quêtes), 113 (les réglages), 114 (le fil rouge), 115 plus tard, 121 (les indices à portée des sens).
-12. **Les plans d'espace** (`14-plans-d-espace/`, ADR 0132) : V3.2-122 et 123 (noyau, gabarits), 124 (ce qui change), 125 (positions dans la scène), 126 (fouille et indices), 127 (combat), 128 (récit) ; puis le plan de ville à la demande : 129 (étude, l'auteur a choisi de porter TownGeneratorOS), 159 et 160 (portage), 130 (raccord à Azgaar), 131, 132.
+12. **Les plans d'espace** (`14-plans-d-espace/`, ADR 0132) : V3.2-122 et 123 (noyau, gabarits), 124 (ce qui change), 125 (positions dans la scène), 126 (fouille et indices), 127 (combat), 128 (récit) ; puis le plan de ville à la demande : 129 (étude, l'auteur a choisi de porter TownGeneratorOS), 159 et 160 (portage), 130 (raccord à Azgaar), 131, 132 ; puis 163 (marcher dans les rues).
 13. **Le rendu des cartes** (`15-rendu-des-cartes/`, ADR 0133) : après V3.2-122, 139 (lumière et vision sur le plan) puis 140 (le dessin du plan) ; pour la carte du monde, 141 (la géométrie gardée), 142 (la carte dessinée), 143 (ses calques).
 14. **L'outillage de Claude** (`16-outillage-claude/`, audit du 5 décembre) : V3.2-149 (lire une section) puis 150 (déléguer à nouveau), qui font l'essentiel du gain ; 151 (règle et histoire séparées, index) ; 152 (`CLAUDE.md` allégé, après 149 et 151) ; 153 (planches, sur choix de l'auteur).
 
@@ -100,6 +100,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 |---|---|---|---|---|
 | [V3.2-157](backlog-v3.2/09-ecran-de-jeu/157-ce-que-le-personnage-fait-devant.md) | ☐ | Opus | **avec** | Ce que le personnage fait devant un PNJ change ce qu'il ressent |
 | [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☐ | Opus | **avec** | Laisser passer des années avant de reprendre |
+| [V3.2-163](backlog-v3.2/14-plans-d-espace/163-marcher-dans-les-rues-de-la-ville.md) | ☐ | Opus | sans | Marcher dans les rues de la ville, d'un tronçon à l'autre |
 
 ---
 
