@@ -13,7 +13,7 @@ import type { SpacePlan } from "../worldgen/spacePlan";
  * lumière, et à les dessiner.
  *
  * Ligne de vue : un segment du point de départ au centre de la case visée,
- * échantillonné tous les dix centimètres ; il est coupé s'il traverse une
+ * échantillonné tous les 25 cm (six points par case) ; il est coupé s'il traverse une
  * case opaque autre que celle de départ et celle visée (on voit l'armoire,
  * pas ce qu'elle cache). Une case est opaque quand un meuble qui bloque la vue,
  * non brisé, couvre son centre ; un meuble trop petit pour couvrir un centre
@@ -34,7 +34,8 @@ const DAYLIGHT_BY_DOOR: Readonly<Record<Exclude<Lighting, "dark">, { bright: num
   dim: { bright: 0, dim: 3 },
 };
 
-const SAMPLE_METRES = 0.1;
+/** Le pas d'échantillonnage du segment : six points par case. */
+const SAMPLE_METRES = 0.25;
 const EPS = 1e-9;
 
 export interface PlanCells {
@@ -85,15 +86,35 @@ function opaqueCells(plan: SpacePlan): Uint8Array {
   return opaque;
 }
 
-function clearLine(plan: SpacePlan, opaque: Uint8Array, from: Point, fromCell: number, target: number): boolean {
+/** La trame, calculée une fois par appel : les boucles chaudes n'appellent plus `planCells`. */
+interface Grid {
+  cols: number;
+  rows: number;
+  width: number;
+  depth: number;
+}
+
+function gridOf(plan: SpacePlan): Grid {
+  return { ...planCells(plan), width: plan.width, depth: plan.depth };
+}
+
+/** `cellOf` sans revérifier les bornes : le point est sur le segment entre deux points du plan. */
+function cellAt(g: Grid, x: number, y: number): number {
+  const col = Math.min(g.cols - 1, Math.max(0, Math.floor(x / SIGHT_CELL_METRES)));
+  const row = Math.min(g.rows - 1, Math.max(0, Math.floor(y / SIGHT_CELL_METRES)));
+  return row * g.cols + col;
+}
+
+function clearLine(g: Grid, opaque: Uint8Array, from: Point, fromCell: number, target: number): boolean {
   if (target === fromCell) return true;
-  const to = cellCenter(plan, target);
-  const steps = Math.max(1, Math.ceil(distance(from, to) / SAMPLE_METRES));
+  const tx = ((target % g.cols) + 0.5) * SIGHT_CELL_METRES;
+  const ty = (Math.floor(target / g.cols) + 0.5) * SIGHT_CELL_METRES;
+  const steps = Math.max(1, Math.ceil(Math.hypot(tx - from.x, ty - from.y) / SAMPLE_METRES));
+  const dx = (tx - from.x) / steps;
+  const dy = (ty - from.y) / steps;
   for (let s = 1; s < steps; s++) {
-    const t = s / steps;
-    const c = cellOf(plan, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
-    if (c === null || c === fromCell || c === target) continue;
-    if (opaque[c]) return false;
+    const c = cellAt(g, from.x + dx * s, from.y + dy * s);
+    if (c !== fromCell && c !== target && opaque[c]) return false;
   }
   return true;
 }
@@ -102,9 +123,14 @@ function sightWith(plan: SpacePlan, opaque: Uint8Array, from: Point, range: numb
   const seen = new Set<number>();
   const fromCell = cellOf(plan, from);
   if (fromCell === null) return seen;
+  const g = gridOf(plan);
   for (let i = 0; i < opaque.length; i++) {
-    if (range !== undefined && distance(from, cellCenter(plan, i)) > range + EPS) continue;
-    if (clearLine(plan, opaque, from, fromCell, i)) seen.add(i);
+    if (range !== undefined) {
+      const cx = ((i % g.cols) + 0.5) * SIGHT_CELL_METRES;
+      const cy = (Math.floor(i / g.cols) + 0.5) * SIGHT_CELL_METRES;
+      if (Math.hypot(cx - from.x, cy - from.y) > range + EPS) continue;
+    }
+    if (clearLine(g, opaque, from, fromCell, i)) seen.add(i);
   }
   return seen;
 }
