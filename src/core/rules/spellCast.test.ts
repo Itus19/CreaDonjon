@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { castingCost, checkSpellCast, spellDurationRounds, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellAreaFromRaw, spellGenre, spellNeedsTarget, defaultSlotLevel } from "./spellCast";
+import { castingCost, checkSpellCast, spellDurationRounds, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellAreaFromRaw, spellGenre, spellSchoolFromRaw, spellNeedsTarget, defaultSlotLevel } from "./spellCast";
 import { clearedSpellSlots } from "./restEffects";
 
 /** Une formule « 1d10 » telle que le parser fermé la rend : seule sa présence compte ici. */
@@ -137,6 +137,15 @@ describe("spellAreaFromRaw — la zone d'un sort, lue dans ses données brutes d
     expect(spellAreaFromRaw(undefined)).toBeNull();
     expect(spellAreaFromRaw({ columns: [], rows: [{ field: "range", value: "Touch" }] })).toBeNull();
     expect(spellAreaFromRaw(brut("pas du json"))).toBeNull();
+  });
+});
+
+describe("spellSchoolFromRaw — V3.2-164, l'école d'un sort, lue dans ses données brutes du SRD", () => {
+  it("l'index de l'école, ou null sans école lisible", () => {
+    expect(spellSchoolFromRaw({ columns: ["field", "value"], rows: [{ field: "school", value: '{"index":"evocation","name":"Evocation"}' }] })).toBe("evocation");
+    expect(spellSchoolFromRaw({ columns: [], rows: [{ field: "range", value: "Touch" }] })).toBeNull();
+    expect(spellSchoolFromRaw({ columns: [], rows: [{ field: "school", value: "pas du json" }] })).toBeNull();
+    expect(spellSchoolFromRaw(undefined)).toBeNull();
   });
 });
 

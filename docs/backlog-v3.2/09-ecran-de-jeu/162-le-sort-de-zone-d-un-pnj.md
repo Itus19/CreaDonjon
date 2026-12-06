@@ -23,4 +23,4 @@ Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BA
 
 Critères : `npcSpells.test.ts` (sphère sur le plan avec allié du lanceur, cône qui part du lanceur, sans plan, valeur d'une zone) et `npcSpellCasting.test.ts` (un jet de dégâts, deux sauvegardes, moitié pour la réussite).
 
-**Écarts.** La zone se pose toujours sur la cible que la tactique choisit, sans chercher le point qui prendrait le plus d'ennemis ni éviter ses propres alliés. Sans plan, les alliés du lanceur ne sont jamais pris (on ne sait pas où ils sont). Le mobilier n'abrite pas d'une zone (pas de bonus à la sauvegarde de Dextérité pour un sort de PNJ).
+**Écarts.** La zone se pose toujours sur la cible que la tactique choisit, sans chercher le point qui prendrait le plus d'ennemis ; les alliés pris comptent contre le sort depuis V3.2-164. Sans plan, les alliés du lanceur ne sont jamais pris (on ne sait pas où ils sont). Le mobilier n'abrite pas d'une zone (pas de bonus à la sauvegarde de Dextérité pour un sort de PNJ).
