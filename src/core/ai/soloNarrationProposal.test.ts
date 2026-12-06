@@ -254,3 +254,23 @@ describe("observations — V3.2-64", () => {
     expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"observations"');
   });
 });
+
+describe("npc_feelings — V3.2-157", () => {
+  const ressenti = { npc_id: "npc-1", axis: "trust_distrust", toward: "more", weight: "notable", cause: "Tu lui as rendu sa bourse." };
+
+  it("accepte un axe, un sens, une ampleur nommée et une cause ; jamais un nombre", () => {
+    const r = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [ressenti] });
+    expect(r.success && r.data.npc_feelings).toEqual([ressenti]);
+    const chiffre = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [{ ...ressenti, weight: 12 }] });
+    expect(chiffre.success && chiffre.data.npc_feelings).toBeUndefined();
+  });
+
+  it("refuse un PNJ inventé", () => {
+    expect(soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [{ ...ressenti, npc_id: "autre" }] }).success).toBe(false);
+  });
+
+  it("l'outil le propose seulement quand un PNJ est présent", () => {
+    expect(JSON.stringify(soloNarrationToolSchema(["npc-1"]))).toContain('"npc_feelings"');
+    expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"npc_feelings"');
+  });
+});
