@@ -83,3 +83,45 @@ describe("la Perception passive dans la pièce", () => {
     expect(indicesRemarques(lu({ exposure: "outdoor" }), scene({ x: 14.5, y: 5.5 }), { pcId: "pj", sens })).toEqual([]);
   });
 });
+
+describe("le tronçon de rue comme pièce (V3.2-163)", async () => {
+  const { planDepuisBlocs, positionsAJour } = await import("./scenePlan");
+  const { emptyScene } = await import("@/src/core/rules/scene");
+  const rue = {
+    townId: "ville",
+    piece: "rue-3-1",
+    template: "rue" as const,
+    length: 28,
+    neighbours: [
+      { id: "rue-3-0", template: "rue" as const, direction: "nord" as const },
+      { id: "place", template: "place" as const, direction: "sud" as const },
+    ],
+    doors: ["auberge", "repaire"],
+    from: "auberge",
+  };
+  const dansLaRue = { ...emptyScene("ville"), street: rue };
+
+  it("sur la ville, le plan est celui du tronçon : sa longueur, ses voisins et les portes qui y donnent", () => {
+    const lu = planDepuisBlocs([], dansLaRue);
+    expect(lu.spaceKey).toBe("rue-3-1");
+    expect(lu.plan.width).toBe(28);
+    expect(lu.plan.exits.map((e) => e.to).sort()).toEqual(["auberge", "place", "repaire", "rue-3-0"]);
+    expect(lu.exposure).toBe("outdoor");
+    expect(lu.marks).toEqual([]);
+  });
+
+  it("le personnage sort de la porte du lieu d'où il vient", () => {
+    const lu = planDepuisBlocs([], dansLaRue);
+    const { scene: posee, entry } = positionsAJour(dansLaRue, lu, "pj");
+    expect(entry).toBe("auberge");
+    const porte = lu.plan.exits.find((e) => e.to === "auberge")!;
+    const pj = posee.positions!.at.pj!;
+    const bord = porte.side === "north" ? pj.y : porte.side === "south" ? lu.plan.depth - pj.y : porte.side === "west" ? pj.x : lu.plan.width - pj.x;
+    expect(bord).toBeLessThan(3);
+  });
+
+  it("dans un lieu de la ville, le tronçon gardé ne tient pas lieu de pièce", () => {
+    const lu = planDepuisBlocs([], { ...dansLaRue, locationId: "auberge" });
+    expect(lu.spaceKey).not.toBe("rue-3-1");
+  });
+});

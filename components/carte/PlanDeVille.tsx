@@ -3,6 +3,7 @@ import type { PlanPoint } from "@/src/core/worldgen/ville/planDeVille";
 
 /**
  * V3.2-132 — le plan de la ville, dessiné en SVG selon l'ADR 0133.
+ * V3.2-163 : le tronçon (ou la place) où se tient le personnage est à l'accent.
  * Composant pur : il reçoit une `VueDeVille` déjà filtrée par le serveur
  * (brouillard de guerre, ADR 0117) et ne dessine que ce qu'on lui envoie.
  * Coordonnées en mètres, centrées sur la ville ; couleurs = jetons de la charte.
@@ -49,9 +50,25 @@ export default function PlanDeVille({ nom, view, libelles }: { nom: string; view
         {view.water.map((w, i) => (
           <polygon key={`e${i}`} points={pts(w)} className="fill-ink-muted/25 stroke-ink-muted/40" strokeWidth={u * 0.6} />
         ))}
-        {view.plaza && <polygon points={pts(view.plaza)} className="fill-panel-raised stroke-edge" strokeWidth={u * 0.6} />}
-        {view.streets.map((s) => (
-          <polyline key={s.id} points={pts(s.line)} className="fill-none stroke-edge-strong" strokeWidth={u * 2.4} strokeLinecap="round" strokeLinejoin="round" />
+        {view.plaza && (
+          <polygon
+            points={pts(view.plaza)}
+            data-here={view.plazaHere ? "true" : undefined}
+            className={view.plazaHere ? "fill-accent/30 stroke-accent" : "fill-panel-raised stroke-edge"}
+            strokeWidth={view.plazaHere ? u * 1.2 : u * 0.6}
+          />
+        )}
+        {/* V3.2-163 : le tronçon où se tient le personnage, à l'accent, par-dessus les autres. */}
+        {[...view.streets].sort((a, b) => Number(a.here) - Number(b.here)).map((s) => (
+          <polyline
+            key={s.id}
+            points={pts(s.line)}
+            data-here={s.here ? "true" : undefined}
+            className={s.here ? "fill-none stroke-accent" : "fill-none stroke-edge-strong"}
+            strokeWidth={u * 2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         ))}
         {view.wall && enceinte(view.wall, "muraille")}
         {view.citadel && enceinte(view.citadel, "citadelle")}
