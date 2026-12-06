@@ -11,12 +11,14 @@ import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
  */
 
 vi.mock("server-only", () => ({}));
-let participants: { id: string; entity_id: string | null; label: string; pos_x: number | null; pos_y: number | null }[] = [];
-const ecrits: { id: string; position: unknown }[] = [];
+type Ligne = { id: string; entity_id: string | null; label: string; pos_x: number | null; pos_y: number | null; initiative: number | null; display_order: number; turn_usage: unknown };
+let participants: Ligne[] = [];
+const ecrits: { id: string; position: unknown; turnUsage: unknown }[] = [];
 vi.mock("@/src/server/repos/combats", () => ({
+  getCombatById: async () => ({ id: "combat-1", round: 2, turn_index: 0 }),
   listCombatParticipants: async () => participants,
-  updateCombatParticipant: async (_s: unknown, id: string, patch: { position: unknown }) => {
-    ecrits.push({ id, position: patch.position });
+  updateCombatParticipant: async (_s: unknown, id: string, patch: { position: unknown; turnUsage: unknown }) => {
+    ecrits.push({ id, position: patch.position, turnUsage: patch.turnUsage });
     return null;
   },
 }));
@@ -45,8 +47,8 @@ const scene = {
 beforeEach(() => {
   ecrits.length = 0;
   participants = [
-    { id: "p-pj", entity_id: "pj", label: "Ysolde", pos_x: 1, pos_y: 3 },
-    { id: "p-garde", entity_id: "garde", label: "Garin", pos_x: 6, pos_y: 3 },
+    { id: "p-pj", entity_id: "pj", label: "Ysolde", pos_x: 1, pos_y: 3, initiative: 15, display_order: 0, turn_usage: {} },
+    { id: "p-garde", entity_id: "garde", label: "Garin", pos_x: 6, pos_y: 3, initiative: 10, display_order: 1, turn_usage: {} },
   ];
 });
 
@@ -78,5 +80,27 @@ describe("le personnage se déplace en combat (V3.2-127)", () => {
     participants[0] = { ...participants[0]!, pos_x: null, pos_y: null };
     await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je rejoins Garin", lu, vitesse: 9 });
     expect(ecrits).toEqual([]);
+  });
+
+  it("le mouvement du round est compté : ce qui a déjà été parcouru ne revient pas avant le round suivant", async () => {
+    // Le personnage est premier dans l'ordre ; son tour de ce round-ci est daté « 2:0 ». Il a déjà fait 8 m.
+    participants[0] = { ...participants[0]!, turn_usage: { reaction_at: null, once: {}, budget: { at: "2:0", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0, moved: 8 } } };
+    await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je m'approche du comptoir", lu, vitesse: 9 });
+    const pos = ecrits[0]!.position as { x: number; y: number };
+    expect(Math.hypot(pos.x - 1, pos.y - 3)).toBeLessThanOrEqual(1 + 1e-9);
+    expect((ecrits[0]!.turnUsage as { budget: { moved: number } }).budget.moved).toBeLessThanOrEqual(9);
+
+    // Tout parcouru : plus rien ne bouge, et le fil le dit.
+    ecrits.length = 0;
+    participants[0] = { ...participants[0]!, turn_usage: { reaction_at: null, once: {}, budget: { at: "2:0", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0, moved: 9 } } };
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je m'approche du comptoir", lu, vitesse: 9 });
+    expect(ecrits).toEqual([]);
+    expect(r.faits[0]).toContain("déjà fait tout son mouvement");
+  });
+
+  it("un budget d'un round passé ne compte plus", async () => {
+    participants[0] = { ...participants[0]!, turn_usage: { reaction_at: null, once: {}, budget: { at: "1:0", action: 0, bonus: 1, attacks: 0, extraNotMagic: 0, moved: 9 } } };
+    await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je rejoins Garin", lu, vitesse: 9 });
+    expect(ecrits).toHaveLength(1);
   });
 });
