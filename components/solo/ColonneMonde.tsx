@@ -17,6 +17,7 @@ import OngletChangements from "@/components/solo/OngletChangements";
 import VoletCombat from "@/components/solo/VoletCombat";
 import VoletNotes from "@/components/solo/VoletNotes";
 import OngletCarte from "@/components/solo/OngletCarte";
+import OngletPlan from "@/components/solo/OngletPlan";
 import type { Calques } from "@/lib/carte/calques";
 import type { QuestColumnEntry, SceneView, WikiColumnGroup } from "@/lib/solo/types";
 
@@ -229,6 +230,8 @@ export default function ColonneMonde({
   // V3.2-12 : l'onglet vit dans le contexte de la coquille, pour que la bande du Monde replié puisse rouvrir le volet sur un onglet.
   const { ongletMonde: onglet, choisirOngletMonde: setOnglet, voletDeJeu, combatActif, repereCombat } = useSoloContexte();
 
+  const cleScene = `${ciel?.locationId ?? ""}|${ciel?.hour ?? ""}:${ciel?.minute ?? ""}|${present.map((p) => `${p.entityId}:${p.zone}`).join(",")}|${sketches.map((s) => `${s.id}:${s.zone}`).join(",")}`;
+
   const contenu = (
     <>
       {onglet === "wiki" && <OngletWiki worldSlug={worldSlug} groups={wiki} />}
@@ -237,6 +240,8 @@ export default function ColonneMonde({
       {onglet === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} />}
       {onglet === "changements" && <OngletChangements campaignId={campaignId} />}
       {onglet === "carte" && <OngletCarte campaignId={campaignId} ciel={ciel} />}
+      {/* V3.2-140 : relu à chaque tour joué (l'heure, le lieu ou les présents changent). */}
+      {onglet === "plan" && <OngletPlan campaignId={campaignId} ciel={ciel} cleScene={cleScene} />}
       {/* V3.2-58 : le cahier, seulement dans le volet de jeu (le rail y mène). */}
       {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} />}
       {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} initial={reglages.valeurs} lecture={reglages.lecture} />}
@@ -259,6 +264,7 @@ export default function ColonneMonde({
           { value: "wiki", label: "Wiki" },
           { value: "quetes", label: "Quêtes" },
           { value: "presents", label: "Présents" },
+          { value: "plan", label: "Plan" },
           { value: "carte", label: "Carte" },
           { value: "regles", label: "Règles" },
           { value: "changements", label: "Changements" },

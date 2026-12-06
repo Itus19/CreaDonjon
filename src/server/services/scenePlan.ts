@@ -152,7 +152,7 @@ export async function planDeLaPiece(supabase: TypedClient, scene: SceneState): P
 }
 
 /** La position du personnage dans le plan courant, si elle est connue et à jour (même lieu, même pièce). */
-function positionDuPj(scene: SceneState, pcId: string): Point | null {
+export function positionDuPj(scene: SceneState, pcId: string): Point | null {
   const pos = scene.positions;
   if (!pos || pos.locationId !== scene.locationId || pos.room !== pieceCourante(scene)) return null;
   return pos.at[pcId] ?? null;
@@ -260,6 +260,36 @@ export async function placerDansLePlan(
   return { scene: placed.scene, faits: [...placed.faits, ...faits], remarques };
 }
 
+/**
+ * Les positions de la pièce tenues à jour : les nouveaux venus posés, les zones
+ * changées par le récit respectées (`refreshPositions`). Pure, sans lecture.
+ */
+export function positionsAJour(scene: SceneState, lu: PlanDuLieu, pcId: string): { scene: SceneState; entry: string } {
+  const { plan, rooms } = lu;
+  const prev = scene.positions;
+  const entry = prev && prev.locationId === scene.locationId ? (prev.room === null ? MAIN_SPACE_KEY : roomKeyOf(prev.room, rooms)) : "dehors";
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  const archetypes = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
+  const next = refreshPositions(scene, plan, {
+    pcId,
+    entry,
+    nearOf: (id) => landmarkFor(archetypes.get(id), plan),
+    seed: deriveSeed(life?.settlement.seed ?? 0, scene.locationId, "positions"),
+  });
+  return { scene: next, entry };
+}
+
+/** V3.2-140 — Le personnage posé en `point` ; les zones des présents relues depuis là. */
+export function poserLePj(scene: SceneState, lu: PlanDuLieu, params: { pcId: string; entry: string; point: Point }): SceneState {
+  if (!scene.positions) return scene;
+  return refreshPositions({ ...scene, positions: { ...scene.positions, at: { ...scene.positions.at, [params.pcId]: params.point } } }, lu.plan, {
+    pcId: params.pcId,
+    entry: params.entry,
+    nearOf: () => null,
+    seed: 0,
+  });
+}
+
 /** Les positions tenues à jour, et le déplacement écrit s'il y en a un. */
 async function deplacer(
   supabase: TypedClient,
@@ -267,18 +297,10 @@ async function deplacer(
   lu: PlanDuLieu,
   params: { pcId: string; text: string },
 ): Promise<{ scene: SceneState; faits: string[] }> {
-  const { plan, rooms } = lu;
-
-  const prev = scene.positions;
-  const entry = prev && prev.locationId === scene.locationId ? (prev.room === null ? MAIN_SPACE_KEY : roomKeyOf(prev.room, rooms)) : "dehors";
-  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
-  const archetypes = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
-  let next = refreshPositions(scene, plan, {
-    pcId: params.pcId,
-    entry,
-    nearOf: (id) => landmarkFor(archetypes.get(id), plan),
-    seed: deriveSeed(life?.settlement.seed ?? 0, scene.locationId, "positions"),
-  });
+  const { plan } = lu;
+  const tenu = positionsAJour(scene, lu, params.pcId);
+  const entry = tenu.entry;
+  let next = tenu.scene;
 
   // Un déplacement écrit : seulement si la phrase en a le verbe, pour ne lire les noms qu'à ce moment-là.
   if (approachVerbAt(params.text, APPROACH_VERBS_FR) === -1 || !next.positions) return { scene: next, faits: [] };
@@ -293,12 +315,7 @@ async function deplacer(
   if (!target) return { scene: next, faits: [] };
   const moved = approach(plan, next.positions.at, params.pcId, target);
   if (!moved) return { scene: next, faits: [] };
-  next = refreshPositions({ ...next, positions: { ...next.positions, at: { ...next.positions.at, [params.pcId]: moved.point } } }, plan, {
-    pcId: params.pcId,
-    entry,
-    nearOf: () => null,
-    seed: 0,
-  });
+  next = poserLePj(next, lu, { pcId: params.pcId, entry, point: moved.point });
   const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
   return { scene: next, faits: [`Le personnage se déplace près ${deLandmark(vers)} (${String(moved.metres).replace(".", ",")} m).`] };
 }

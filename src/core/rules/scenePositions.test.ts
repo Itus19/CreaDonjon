@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SpacePlan } from "../worldgen/spacePlan";
-import { approach, placeActors, readApproach, zoneBetween, type ScenePositions } from "./scenePositions";
+import { approach, goTo, placeActors, readApproach, zoneBetween, type ScenePositions } from "./scenePositions";
 
 /** Une salle de 10 × 8 m : porte au sud, comptoir au nord, une table au milieu. */
 const salle: SpacePlan = {
@@ -76,6 +76,30 @@ describe("s'approcher (V3.2-125)", () => {
   it("rend null pour un repère que la pièce n'a pas, ou une personne absente", () => {
     expect(approach(salle, at, "pj", { landmark: "la cheminée" })).toBeNull();
     expect(approach(salle, at, "pj", { person: "absent" })).toBeNull();
+  });
+});
+
+describe("aller à un point du plan (V3.2-140)", () => {
+  const at = { pj: { x: 4.75, y: 7.25 }, tavernier: { x: 5.25, y: 1.25 } };
+
+  it("prend la place libre la plus proche du point visé", () => {
+    const r = goTo(salle, at, "pj", { x: 1.1, y: 1.1 });
+    expect(r).not.toBeNull();
+    expect(dist(r!.point, { x: 1.1, y: 1.1 })).toBeLessThanOrEqual(0.5);
+    expect(r!.metres).toBeCloseTo(dist(at.pj, r!.point), 1);
+  });
+
+  it("ne pose jamais dans un meuble ni sur quelqu'un", () => {
+    const dansTable = goTo(salle, at, "pj", { x: 4.75, y: 4.5 })!;
+    expect(inside(dansTable.point, salle)).toBe(true);
+    const surTavernier = goTo(salle, at, "pj", at.tavernier)!;
+    expect(dist(surTavernier.point, at.tavernier)).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it("refuse un point hors du plan, ou un acteur absent", () => {
+    expect(goTo(salle, at, "pj", { x: -2, y: 3 })).toBeNull();
+    expect(goTo(salle, at, "pj", { x: 3, y: 9 })).toBeNull();
+    expect(goTo(salle, at, "inconnu", { x: 3, y: 3 })).toBeNull();
   });
 });
 
