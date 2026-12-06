@@ -100,6 +100,12 @@ export interface TurnContextPlayer {
   concealedMarks?: string[];
   /** V3.2-100 — « PV 5/12, blessures sérieuses ; états : Empoisonné » (`playerStateText`) : un fait du moteur, que le récit respecte. */
   state?: string;
+  /**
+   * V3.2-137 — ses penchants d'intimité nommés (`intimacyNarration`), jamais
+   * les nombres. Absent quand la facette est vide, quand le réglage « Récit »
+   * coupe les scènes intimes, ou quand l'âge adulte n'est pas établi.
+   */
+  intimacy?: string;
 }
 
 export interface TurnContextInput {
@@ -279,6 +285,10 @@ export const QUEST_INSTRUCTION =
 export const PLAYER_STATE_INSTRUCTION =
   "Consigne : la narration respecte l'état du personnage joué. Blessé, il souffre et peine ; un état (empoisonné, à terre, épuisé…) se voit dans ses gestes. Ne change jamais ses PV ni ses états : seul le moteur le fait, dans les faits établis.";
 
+/** V3.2-137 — les penchants d'intimité du personnage joué teintent son ressenti, sans décider à sa place. */
+export const PC_INTIMACY_INSTRUCTION =
+  "Consigne : la ligne Intimité du personnage joué teinte ce que la narration dit de son ressenti devant la nudité, le corps et le désir (trouble ou indifférence, gêne ou aisance). Elle ne lui prête jamais un acte, une parole ni un choix que la personne qui joue n'a pas écrits.";
+
 /** V3.2-95 — une étape cochée par le récit passe d'abord par le moteur. */
 export const QUEST_STEP_INSTRUCTION =
   "Consigne sur les étapes : quand ta narration montre le personnage accomplir une étape de quetes-en-cours, donne son repère dans quest_step (une par tour). Le moteur vérifie (l'objet dans le sac, le PNJ mort, le lieu atteint) et peut refuser : ne raconte pas que la quête est terminée ni qu'une récompense est remise, le moteur le dira au tour suivant.";
@@ -316,9 +326,11 @@ export function buildTurnContext(input: TurnContextInput): string {
     input.player
       ? fenceUntrustedData(
           "personnage-joue",
-          `${input.player.name}${input.player.pronouns ? ` (pronoms : ${input.player.pronouns})` : ""}${input.player.description ? `\nApparence : ${input.player.description}` : ""}${input.player.state ? `\nÉtat : ${input.player.state}` : ""}`
+          `${input.player.name}${input.player.pronouns ? ` (pronoms : ${input.player.pronouns})` : ""}${input.player.description ? `\nApparence : ${input.player.description}` : ""}${input.player.state ? `\nÉtat : ${input.player.state}` : ""}${input.player.intimacy ? `\nIntimité : ${input.player.intimacy}` : ""}`
         )
       : null,
+    // V3.2-137 : la consigne d'intimité, hors balise, seulement quand la ligne existe.
+    input.player?.intimacy ? PC_INTIMACY_INSTRUCTION : null,
     // V3.2-104 : ses signes dissimulés, à part, et la consigne (une vraie instruction) hors balise.
     (input.player?.concealedMarks?.length ?? 0) > 0
       ? `${fenceUntrustedData("signes-dissimules-du-personnage", (input.player?.concealedMarks ?? []).map((m) => `- ${m}`).join("\n"))}\n\n${PC_CONCEALED_INSTRUCTION}`
