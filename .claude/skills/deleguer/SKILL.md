@@ -30,7 +30,7 @@ Repères de taille :
 Un sous-agent **repart de zéro**. Chaque information que le brief ne donne pas, il la cherchera en lisant, et c'est ce qui coûte. Un bon brief tient en 10 à 25 lignes :
 
 ```
-Ticket : V3.2-NN — <titre> ; affiche-le avec `npm run ticket -- V3.2-NN` (n'ouvre pas le fichier de partie).
+Ticket : V3.2-NN — <titre> ; affiche-le avec `npm run ticket -- V3.2-NN` (n'ouvre ni l'index ni le dossier du thème).
         (dire s'il est « avec modèle IA » et si le fournisseur est joignable)
 But : <une phrase>.
 Plan décidé (ne pas rediscuter) :
@@ -50,7 +50,7 @@ Rends : fichiers touchés ; critères cochés ou non (et pourquoi) ; à vérifie
 hésitations. Court : pas de recopie du code.
 ```
 
-Pour une planche du catalogue, donne **le fichier et le titre de la section** : le sous-agent la trouve par `grep -n` et ne lit que ses lignes. Une planche lue en entière coûte 40 000 à 150 000 jetons (journal).
+Pour une planche du catalogue, donne **la planche et l'identifiant de la section** (`docs/catalogue/SOMMAIRE.md`) : le sous-agent l'affiche par `npm run catalogue:section -- <Planche> <identifiant>` et ne lit que ses lignes. Une planche lue en entière coûte 40 000 à 150 000 jetons (journal).
 
 Pour `aide-haiku`, **regroupe en une seule délégation** les sous-tâches Haiku d'un même ticket : libellés, planche, vérifications. Donne-lui les **clés et les textes exacts**, jamais « trouve les libellés à ajouter ».
 

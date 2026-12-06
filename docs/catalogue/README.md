@@ -4,6 +4,7 @@ Le catalogue montre chaque élément d'interface **tel qu'il est codé**, avec s
 
 - **Canevas publié** : https://claude.ai/artifact/LcTPxvcvSbg1TdMqyrJD3G (privé, celui de l'auteur).
 - **Sources** : un fichier `.dc.html` par planche, et `canvas.json` (position et taille de chaque planche sur le canevas).
+- **Sommaire** : [`SOMMAIRE.md`](SOMMAIRE.md) liste les sections de chaque planche (identifiant, titre, composant, taille). Une planche pèse jusqu'à 340 Ko : **on ne la lit jamais en entier**. `npm run catalogue:section -- Solo jauges` affiche une seule section avec ses numéros de ligne ; le script du bas de la planche (`renderVals()`) se lit à part, par `grep -n`. Après avoir ajouté, renommé ou supprimé une section : `npm run catalogue:sommaire` (V3.2-153).
 - **Style** : jamais recopié. Chaque planche charge le CSS compilé de l'application, produit par `scripts/catalogue/build-css.mjs`.
 
 ## Quand toucher au catalogue

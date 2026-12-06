@@ -1,6 +1,6 @@
 # Audit — ce que coûte une session Claude sur CreaDonjon (5 décembre 2026)
 
-Ticket : [V3.2-148](../backlog-v3.2/16-outillage-claude.md). Question de l'auteur : rendre le projet moins gourmand en jetons Claude (délégation, organisation des fichiers `.md`, etc.).
+Ticket : [V3.2-148](../backlog-v3.2/16-outillage-claude/148-analyser-ce-que-coute-une-session.md). Question de l'auteur : rendre le projet moins gourmand en jetons Claude (délégation, organisation des fichiers `.md`, etc.).
 
 **Unité.** Les jetons sont estimés à partir de la taille des fichiers, à raison d'environ **3,5 caractères par jeton** pour du français. C'est un ordre de grandeur, suffisant pour comparer.
 
@@ -109,6 +109,6 @@ Le levier 1 et le levier 2 font à eux deux l'essentiel du gain : ce sont les gr
 
 ## 6. Suite proposée
 
-Les leviers deviennent des tickets du backlog V3.2, dans `docs/backlog-v3.2/16-outillage-claude.md` : V3.2-149 (lire une section, sans regret), 150 (déléguer à nouveau), 151 (séparer règle et histoire, index), 152 (`CLAUDE.md` et règles à chemins), 153 (planches découpées). L'auteur choisit lesquels appliquer.
+Les leviers deviennent des tickets du backlog V3.2, dans `docs/backlog-v3.2/16-outillage-claude/` : V3.2-149 (lire une section, sans regret), 150 (déléguer à nouveau), 151 (séparer règle et histoire, index), 152 (`CLAUDE.md` et règles à chemins), 153 (planches découpées). L'auteur choisit lesquels appliquer.
 
 Sources : [mémoire de Claude Code](https://code.claude.com/docs/en/memory), [fenêtre de contexte](https://code.claude.com/docs/en/context-window), [skills](https://code.claude.com/docs/en/skills), [sous-agents](https://code.claude.com/docs/en/sub-agents).

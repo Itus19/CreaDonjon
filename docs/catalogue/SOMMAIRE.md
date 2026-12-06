@@ -1,0 +1,180 @@
+# Sommaire des planches du catalogue
+
+Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas éditer à la main**, relancer le script après avoir ajouté, renommé ou supprimé une section.
+
+**Lire une section, jamais une planche entière** : `npm run catalogue:section -- <Planche> <identifiant>` l'affiche seule, avec ses numéros de ligne ; on la modifie ensuite à ces lignes.
+
+## Controles.dc.html (51 Ko, 6 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `boutons` | Boutons | Recettes de docs/CHARTE-UI.md §3 | 18 |
+| `champs` | Champ de saisie | Recette CHARTE-UI §3 « Champ de saisie » | 3 |
+| `dates` | Date et heure (natif) | Natif — pas de composant | 3 |
+| `liste` | Liste déroulante | components/shared/Dropdown.tsx | 8 |
+| `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
+| `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
+
+## Ecrans.dc.html (59 Ko, 11 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `grille` | Grille de disponibilités (cases) | AvailabilityGrid.tsx | 4 |
+| `curseur` | Curseur de plage horaire | components/shell/scheduling/TimeRangeSlider.tsx | 2 |
+| `curseur-natif` | Curseur natif (range) | PersonnalisationPanel.tsx · PersonalityPoleSliders.tsx · MusicBlockEditor.tsx · ImageBlockEditor.tsx | 1 |
+| `compteur` | Compteur ▲▼ | components/shared/Stepper.tsx | 3 |
+| `des` | Outil de dés unique | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 10 |
+| `barres` | Barres de progression | CharacterSheetHeader.tsx · InventoryPanel.tsx | 2 |
+| `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
+| `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
+| `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
+| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/reglages/ReglagesPartie.tsx | 7 |
+| `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
+
+## Fiche.dc.html (148 Ko, 21 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `bouclier` | Bouclier de CA et badges de statistique | CharacterSheetHeader.tsx (StatBadge) · FicheJouableEnTete.tsx (Bouclier) · RangeeChiffree.tsx | 6 |
+| `caracs` | Caractéristiques et sauvegardes | PlayableCharacterSheet.tsx | 9 |
+| `competences` | Compétences et pastilles de maîtrise | PlayableCharacterSheet.tsx | 5 |
+| `jets` | Boutons de jet | InventoryPanel.tsx (ActionButton) · ActionsTab.tsx | 10 |
+| `choix-rouverts` | Choix rouverts par le repos | components/blocks/ChoixRouverts.tsx | 4 |
+| `icones-des` | Icônes de dés | components/shared/DieIcon.tsx | 4 |
+| `nom-table` | Nom pour la table (AG-12) | app/m/…/f/[entitySlug]/EditEntityForm.tsx (en-tête de la fiche, sous les alias) | 3 |
+| `archetype-vie` | Archétype de vie (V3.2-37) | components/entities/psyche/PersonalityRadar.tsx, components/blocks/PersonalityBlockEditor.tsx | 3 |
+| `emplacements` | Égaliseur : emplacements et ressources | Egaliseur.tsx | 5 |
+| `objet` | Carte d'objet | InventoryPanel.tsx (ItemCard) | 13 |
+| `objet-equipable` | Bloc « Objet équipable » (AG-19) | components/blocks/EquippableBlockEditor.tsx · rules/briques/ContexteBriques.tsx | 9 |
+| `porte-monnaie` | Porte-monnaie | InventoryPanel.tsx · FicheJouableSac.tsx · lib/ui/monnaie.ts | 8 |
+| `fiche-divers` | États, avertissement, barres PV/XP | CharacterSheetHeader.tsx | 3 |
+| `mourant` | Jets contre la mort (0 PV) | components/blocks/BlocMourant.tsx · lib/ui/etatMourant.ts | 6 |
+| `nom-de-regle` | Nom de règle | components/blocks/NomDeRegle.tsx · components/shared/FeuilleDuBas.tsx | 5 |
+| `commande-e` | Jauge à commandes (CommandeE) | components/shared/CommandeE.tsx (CommandeE · CommandeESquelette) · CharacterSheetHeader.tsx (InspirationBadge) | 17 |
+| `jet-monstre` | Bouton de jet de monstre | components/rules/MonsterRollButton.tsx | 2 |
+| `identite` | Identité : prénom, nom, naissance | CharacterSheetHeader.tsx (NameFields · BirthFields) | 5 |
+| `actions-jouables` | Onglet Actions — règles jouables (V3.1-131) | components/blocks/ActivationsPanel.tsx · lib/ui/activationFiche.ts | 6 |
+| `actions-modifiees` | Actions modifiées : budget du tour, action bonus, sorts (V3.1-166) | components/shell/combat/CombatJoueur.tsx · components/blocks/ActivationsPanel.tsx | 5 |
+| `valeurs-calculees` | Valeurs calculées : dés de bonus, sens, vitesses, maîtrises accordées (V3.1-157) | TuileCaracteristique.tsx · RangeeChiffree.tsx · ActionsTab.tsx · MasteriesTab.tsx · PlayableCharacterSheet.tsx · lib/ui/valeursCalculees.ts · lib/ui/modificateursFiche.ts | 6 |
+
+## Main.dc.html (19 Ko, 1 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `fondations` | Fondations | src/styles/tokens.css · app/layout.tsx (polices) | 7 |
+
+## Navigation.dc.html (118 Ko, 11 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `onglets` | Onglets — pilule glissante | components/shared/Tabs.tsx · ADR 0034 | 6 |
+| `puces` | Puces et étiquettes | Recette CHARTE-UI §3 « Puce » · InfoTags.tsx · CampaignDetail.tsx | 4 |
+| `liens-entites` | Puces d'entité et relations | EntityChip.tsx · RelationsChips.tsx | 2 |
+| `menu` | Menu d'actions ⋮ | components/shared/ActionsMenu.tsx | 5 |
+| `bloc` | En-tête de bloc et visibilité | blocks/BlockCard.tsx · blocks/EntityBlocks.tsx (PaletteAjoutBloc) · shared/EyeIcon.tsx · shared/visibilityOptions.ts | 17 |
+| `arbo` | Arborescence des entités | components/shell/EntityTree.tsx | 4 |
+| `sommaire-regles` | Sommaire des règles dans le rail (AG-15) | components/rules/SommaireRegles.tsx (mode rail) · RulesSidebar.tsx · AddRuleMenu.tsx | 10 |
+| `outils-mj-rail` | Outils du MJ et pastilles | components/shell/MjSidebar.tsx (MjToolLink) · Rail.tsx (ContenuLigne) | 5 |
+| `rail-repliable` | Rail repliable | components/shell/Rail.tsx · Sidebar.tsx · PlayerShell.tsx | 28 |
+| `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
+| `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
+
+## OutilsMJ.dc.html (337 Ko, 25 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 8 |
+| `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · lib/ui/planCombat.ts | 5 |
+| `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 6 |
+| `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
+| `table-aleatoire` | Table aléatoire | RandomTableBlockEditor.tsx · shared/DeAnime.tsx · lib/ui/tirageTable.ts · lib/ui/animationDe.ts | 8 |
+| `quete` | Quête | QuestBlockEditor.tsx · quest/QuestLigne.tsx · PublicQuestBlock.tsx · lib/ui/quete.ts | 12 |
+| `musique` | Musique | MusicBlockEditor.tsx · lib/ui/musique.ts | 15 |
+| `creature` | Fiche de créature | CreatureSheet.tsx · BouclierCA.tsx · EtatsEnCours.tsx · TuileCaracteristique.tsx · lib/ui/creature.ts | 23 |
+| `rencontres` | Rencontres : l'atelier et son budget | components/shell/EncounterBuilder.tsx · lib/ui/atelierRencontres.ts | 3 |
+| `creation` | Assistant de création de personnage | CharacterCreatorWizard.tsx · characterCreator/* · lib/ui/cheminCreation.ts | 63 |
+| `ecran-titre` | Écran-titre | app/login/EcranTitre.tsx · components/brand/CadreTitre.tsx · components/brand/LogoApp.tsx | 5 |
+| `accueil` | Accueil et personnalisation | HomeShell.tsx · AccueilHaut.tsx · NouveauMonde.tsx · HomeScreen.tsx · BackgroundPicker.tsx · PersonnalisationPanel.tsx | 28 |
+| `compte` | Compte | components/shell/PageCompte.tsx | 7 |
+| `choix-personnage` | Choix du personnage | app/m/[worldSlug]/joueur/ChooseCharacterScreen.tsx | 6 |
+| `administration` | Administration | components/shell/PageAdministration.tsx | 29 |
+| `probabilites` | Probabilités | components/shell/PartyProbabilityTable.tsx | 9 |
+| `calendrier` | Calendrier ingame | components/shell/CalendarSettingsPanel.tsx · components/shell/calendrier/ | 9 |
+| `generateurs` | Générateurs | components/shell/GeneratorToolPanel.tsx · components/shell/generateurs/ | 4 |
+| `livre` | Livre de sessions | components/shell/sessionJournal/ · lib/ui/livreDeSessions.ts | 7 |
+| `cahier` | Cahier (bloc-notes) | components/shell/notebook/ · lib/ui/cahier.ts | 4 |
+| `publication` | Publication | PublicationPanel.tsx · ApercuVisiteur.tsx · ShareLinkPanel.tsx · lib/ui/publication.ts | 3 |
+| `regles-actives` | Règles actives | ReglesActivesPanel.tsx · RulesetSelector.tsx · Interrupteur.tsx · lib/ui/reglesActives.ts | 11 |
+| `editeur-briques` | Éditeur de briques | PlayableBricksEditor.tsx · briques/ · BriquesLecture.tsx · BadgeCouverture.tsx · ReglesNonJouables.tsx · AvertissementReglesNonJouables.tsx · lib/ui/briquesRegle.ts · ChampFormule.tsx · BriqueReaction.tsx · CurrencySystemEditor.tsx | 30 |
+| `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
+| `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
+
+## Solo.dc.html (125 Ko, 20 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `questionnaire-psyche` | Questionnaire de psyché | psyche/QuestionnairePsyche.tsx · IntimiteQuestions.tsx · SynthesePsyche.tsx · app/m/[worldSlug]/questionnaire/[entityId] | 10 |
+| `agenda-mj` | Agenda du MJ (V3.2-32) | components/solo/AgendaMj.tsx (dans le panneau de scène ouvert) | 4 |
+| `jauges` | Jauges circulaires | FicheJouableEnTete.tsx (JaugeCirculaire) | 9 |
+| `solo-fiche` | Fiche compacte du mode solo | FicheJouableEnTete.tsx | 6 |
+| `fil` | Fil du mode solo | components/solo/Fil.tsx | 6 |
+| `pastille-jet` | Pastille de jet dans le fil | components/solo/PastilleJet.tsx · SoloScreen.tsx · shared/DeAnime.tsx (CarreDe) · V3.2-20, V3.2-24 | 6 |
+| `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" | 25 |
+| `echange` | Échange compris par le moteur | components/solo/IntentBar.tsx · V3.2-10 | 7 |
+| `ailes` | Ailes d'ordinateur | SoloShell.tsx · BandeMonde.tsx · BandeFiche.tsx | 4 |
+| `ronds-presents` | Ronds des présents | RondsPresents.tsx · ColonneMonde.tsx | 1 |
+| `rail-de-jeu` | Rail de jeu et volet de consultation | PlayerShell.tsx · RailJeu.tsx · SoloShell.tsx · VoletLecture.tsx · ADR 0120 · V3.2-55 à 57 | 2 |
+| `volet-combat` | Le combat dans le rail | RailJeu.tsx · VoletCombat.tsx · SoloShell.tsx · Fil.tsx · src/core/rules/combatSoloVue.ts · derouleCombat.ts · ADR 0120 §3 · V3.2-67, 68 | 5 |
+| `volet-personne` | Volet d'une personne | VoletPersonne.tsx · EnversToi.tsx · src/core/psyche/enversToi.ts · ADR 0120 · V3.2-60, 61 | 6 |
+| `ecran-de-fin` | Écran de fin de partie | EcranDeFin.tsx · StatsJoueur.tsx (Histogramme) · ADR 0124, 0130 · V3.2-78 | 3 |
+| `reglage-recit` | Réglage « Récit » | components/shell/RecitPanel.tsx · Gestion de campagne · V3.2-5 | 3 |
+| `ligne-du-tour` | Ligne du tour et onglet « Changements » | components/solo/Fil.tsx (TurnSummaryRow) · AnnulerTour.tsx · OngletChangements.tsx · V3.2-27, ADR 0114 | 4 |
+| `carte-quete` | Carte d'une quête proposée | components/solo/CarteQuete.tsx · Fil.tsx · V3.2-94, ADR 0128 | 3 |
+| `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · lib/carte/dessinCarte.ts · V3.2-142, ADR 0133 | 3 |
+| `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, ADR 0133 | 2 |
+| `solo-telephone` | Solo sur téléphone | PlayerShell.tsx · SoloScreen.tsx · QuetesTelephone.tsx | 4 |
+
+## Surfaces.dc.html (56 Ko, 9 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `confirmation` | Fenêtre de confirmation | components/shared/ConfirmDialog.tsx | 6 |
+| `surfaces` | Panneaux, cartes, état vide | Recettes CHARTE-UI §3 · EmptyState.tsx · Panel.tsx | 3 |
+| `ascenseur` | Ascenseur (barre de défilement) | app/globals.css (::-webkit-scrollbar, .no-scrollbar) | 4 |
+| `infobulle` | Info-bulle | AvailabilityGrid.tsx (pas de composant partagé) | 2 |
+| `apercu` | Carte d'aperçu d'un renvoi | components/entities/public/RefPreviewLayer.tsx | 1 |
+| `chat` | Bulles de discussion | components/shell/ChatPanel.tsx | 9 |
+| `bandeaux` | Bandeaux et badges d'état | ViewAsBanner.tsx · ModifiedBlockBadge.tsx · MissingBlocksBanner.tsx | 2 |
+| `volets` | Volets à onglets | components/shell/VoletsLayer.tsx · lib/ui/volets.ts | 12 |
+| `pastille` | Pastille chrome | components/shell/ChromePill.tsx | 4 |
+
+## Telephone.dc.html (64 Ko, 4 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `feuille-du-bas` | Feuille du bas (téléphone) | components/shared/FeuilleDuBas.tsx · lib/ui/feuilleDuBas.ts | 13 |
+| `barre-flottante` | Barre flottante (téléphone) | components/shell/BarreFlottante.tsx · BarreTelephoneMj.tsx · PlayerShell.tsx | 15 |
+| `accueil-lecteur` | Accueil du lecteur (téléphone) | components/shell/AccueilLecteur.tsx · components/shell/ListeRecents.tsx (liste et SectionRecemment) | 9 |
+| `editeur-plein-ecran` | Éditeur plein écran (téléphone) | components/blocks/EditeurPleinEcran.tsx · EditEntityForm.tsx (crayon « Modifier la fiche ») | 16 |
+
+## WikiVisuel.dc.html (139 Ko, 17 sections)
+
+| Identifiant | Titre | Composant | Ko |
+|---|---|---|---|
+| `carte` | Épingles et calques de carte | MapPinMarker.tsx · MapLayersPanel.tsx | 13 |
+| `arbre` | Arbre généalogique et graphe des relations | FamilyTreeCard.tsx · FamilyTreeCanvas.tsx · RelationsGraphNodeCard.tsx · RelationsGraphCanvas.tsx | 17 |
+| `radar` | Personnalité et Convictions | PoleRadar.tsx · PoleBars.tsx · PersonnaliteChamps.tsx · SouvenirsPsyche.tsx · blocks/WorldviewBlockEditor.tsx · lib/ui/psycheBloc.ts | 21 |
+| `interets` | Centres d'intérêt et intimité | psyche/CentresInteret.tsx · lib/ui/centresInteret.ts · blocks/RegimeBlockEditor.tsx (normes) | 7 |
+| `relation` | Bloc Relation | blocks/RelationshipBlockEditor.tsx · psyche/VueRelation.tsx · PortraitRelation.tsx · FilsPerles.tsx · lib/ui/relationFace.ts | 9 |
+| `frise` | Frise chronologique | components/entities/timeline/TimelineAxis.tsx | 3 |
+| `frise-monde` | Frise du monde (Chronologie, MJ) | components/shell/WorldTimelineView.tsx · components/shell/frise/ · lib/ui/frise.ts · app/m/[worldSlug]/joueur/chronologie/page.tsx | 8 |
+| `encadre` | Bloc Encadré | blocks/InfoboxBlockEditor.tsx · lib/ui/encadre.ts | 7 |
+| `tableau` | Bloc Tableau | blocks/CustomTableBlockEditor.tsx · lib/ui/tableauBloc.ts | 7 |
+| `carte-tarifs` | Bloc Carte et tarifs | blocks/PriceListView.tsx · blocks/PriceListBlockEditor.tsx · lib/ui/carteTarifs.ts | 6 |
+| `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |
+| `ville` | Bloc Ville | blocks/SettlementView.tsx · blocks/SettlementBlockEditor.tsx | 5 |
+| `image` | Bloc Image et image dans le texte | blocks/ImageBlockEditor.tsx · entities/richtext/InlineImage.tsx · lib/ui/imageBloc.ts | 8 |
+| `fiche-personnage-lecture` | Blocs de fiche en lecture | PublicFicheBlocks.tsx · V3.2-72 | 1 |
+| `signes-distinctifs` | Signes distinctifs | entities/public/PublicDistinctiveMarks.tsx · V3.2-103 | 3 |
+| `pnj-decouvert` | Fiche et équipement d'un PNJ, selon les découvertes | entities/public/PublicNpcView.tsx · V3.2-51 (ADR 0118) | 3 |
+| `chronologie` | Bloc Chronologie | blocks/TimelineBlockEditor.tsx · entities/timeline/AxeBande.tsx · lib/ui/axeBande.ts | 5 |

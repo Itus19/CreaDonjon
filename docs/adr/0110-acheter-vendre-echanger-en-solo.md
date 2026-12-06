@@ -36,4 +36,4 @@ B, en quatre pièces.
 - Chaque échange réglé écrit le bloc `inventory` par le même chemin que `changeCurrency` (une révision, immuable) et doit pouvoir **s'annuler** comme un tour : `undo_before` gagne l'inventaire, il ne garde aujourd'hui que l'état d'exécution et la scène.
 - La sortie du modèle ne change pas : aucun nouveau canal, aucun appel de plus. Seul le contexte grossit de deux lignes encadrées.
 - Route ou action nouvelle : schéma Zod, autorisation par `canEditEntity`, liste de contrôle de `docs/SECURITE.md`.
-- Tickets : V3.2-8 à V3.2-11 (`docs/backlog-v3.2/04-commerce.md`).
+- Tickets : V3.2-8 à V3.2-11 (`docs/backlog-v3.2/04-commerce/`).

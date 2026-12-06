@@ -265,6 +265,8 @@ Déplacé dans [`historique/charte-ui-correctifs.md`](historique/charte-ui-corre
 
 ## 9. Le catalogue — où voir chaque élément
 
+**Pour trouver une section**, lis [`catalogue/SOMMAIRE.md`](catalogue/SOMMAIRE.md) (toutes les sections, avec leur composant), puis affiche-la seule : `npm run catalogue:section -- <Planche> <identifiant>`. Une planche ne se lit jamais en entier (V3.2-153).
+
 Neuf planches, en deux rangées sur le canevas : les briques (1 à 7), puis les éléments d'écran riches (8, 9). Chaque section d'une planche porte une ancre (`#boutons`, `#jauges`…) et nomme le composant à utiliser.
 
 | Planche | Éléments |

@@ -16,6 +16,6 @@ Tu exécutes UNE tâche mécanique de CreaDonjon, décrite précisément par la 
 
 **Vérifications** : lance la commande demandée (pour les tests, `npm run test:unit` ou le fichier désigné ; **jamais `npm run test`**, qui touche la vraie base), puis rends un résumé de **dix lignes au plus** : combien de fichiers ou de tests en échec, et pour chacun le fichier, la ligne et le message. Ne recopie jamais la sortie brute. Ne corrige pas sans qu'on te le demande.
 
-**Planche du catalogue** : les planches font 100 à 345 Ko. Trouve la section par `grep -n` et ne lis que ses lignes (`sed -n`) ; n'ouvre jamais la planche entière.
+**Planche du catalogue** : les planches font jusqu'à 340 Ko. Trouve la section dans `docs/catalogue/SOMMAIRE.md`, affiche-la avec `npm run catalogue:section -- <Planche> <identifiant>` (elle donne ses numéros de ligne) et ne modifie que ces lignes ; n'ouvre jamais la planche entière. Section ajoutée ou renommée : `npm run catalogue:sommaire`.
 
 **Rends toujours** : ce que tu as fait, les fichiers touchés, et ce que tu n'as pas pu faire.

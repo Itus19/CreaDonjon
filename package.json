@@ -12,6 +12,8 @@
     "test:core": "vitest run src/core",
     "test:unit": "vitest run --project unit --reporter=dot",
     "ticket": "node scripts/ticket.mjs",
+    "catalogue:sommaire": "node scripts/catalogue/sommaire.mjs",
+    "catalogue:section": "node scripts/catalogue/sommaire.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "verifier:secrets": "node --env-file-if-exists=.env.local scripts/verifier-secrets-build.mjs",
