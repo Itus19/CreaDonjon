@@ -12,7 +12,7 @@ import CarteDuMonde from "@/components/carte/CarteDuMonde";
  * requête de plus.
  */
 export default function CarteDuMondeMj({ geometry, generated }: { geometry: MapGeometryBlockData; generated: GeneratedWorldBlockData }) {
-  const view = useMemo(() => mapViewOf(geometry, generated.world, { kind: "all" }), [geometry, generated]);
+  const view = useMemo(() => mapViewOf(geometry, generated.world, { kind: "all" }, new Map(generated.places.map((p) => [p.siteId, p.entity.id]))), [geometry, generated]);
   return (
     <div className="h-[28rem]">
       <CarteDuMonde view={view} />

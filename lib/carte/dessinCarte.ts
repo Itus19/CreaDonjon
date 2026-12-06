@@ -80,6 +80,9 @@ export interface CartePreparee {
   sentiers: Path2D;
   routesMer: Path2D;
   frontieres: Path2D;
+  /** V3.2-143 : tout ce qui est connu (l'union des cellules), et son bord avec l'inconnu. */
+  connu: Path2D;
+  bordConnu: Path2D;
   icones: Icone[];
   /** Les tracés des icônes, un jeu par palier de zoom (puissance de deux), gardés une fois faits. */
   paliers: Map<number, TracesIcones>;
@@ -148,6 +151,27 @@ export function preparerCarte(view: MapView): CartePreparee {
     }
   });
   if (!Number.isFinite(cadre.minX)) Object.assign(cadre, { minX: 0, minY: 0, maxX: view.width, maxY: view.height });
+  // Le connu et son bord : une arête qui n'appartient qu'à une cellule gardée touche l'inconnu (ou le bord de la carte).
+  const connu = new Path2D();
+  const aretes = new Map<string, [number, number, number]>();
+  for (const loop of view.cells.vertices) {
+    connu.moveTo(vx(loop[0]), vy(loop[0]));
+    for (let k = 1; k < loop.length; k++) connu.lineTo(vx(loop[k]), vy(loop[k]));
+    connu.closePath();
+    loop.forEach((a, k) => {
+      const b = loop[(k + 1) % loop.length];
+      const cle = a < b ? `${a}|${b}` : `${b}|${a}`;
+      const deja = aretes.get(cle);
+      aretes.set(cle, [a, b, (deja?.[2] ?? 0) + 1]);
+    });
+  }
+  const bordConnu = new Path2D();
+  for (const [a, b, n] of aretes.values()) {
+    if (n !== 1) continue;
+    bordConnu.moveTo(vx(a), vy(a));
+    bordConnu.lineTo(vx(b), vy(b));
+  }
+
   // Le contour du même ton que le remplissage efface les fines lignes entre cellules.
   const terrain: Calque[] = [...parCouleur].map(([couleur, path]) => ({ path, fill: couleur, stroke: couleur }));
 
@@ -211,7 +235,7 @@ export function preparerCarte(view: MapView): CartePreparee {
     return acc && acc.n >= 8 ? [{ name: s.name, x: acc.x / acc.n, y: acc.y / acc.n }] : [];
   });
 
-  return { view, terrain, decoupe, cotes, rivieres, routes, sentiers, routesMer, frontieres, icones, paliers: new Map(), cadre, etats };
+  return { view, terrain, decoupe, cotes, rivieres, routes, sentiers, routesMer, frontieres, connu, bordConnu, icones, paliers: new Map(), cadre, etats };
 }
 
 /**
@@ -267,8 +291,20 @@ export function cameraAjustee(carte: CartePreparee, largeur: number, hauteur: nu
 
 const RAYON_VILLE: Record<MapViewSite["zone"], number> = { capitale: 5, ville: 3.6, bourg: 2.4 };
 
-/** Dessine la carte à la caméra donnée, sur un canvas de `largeur` × `hauteur` pixels CSS. */
-export function dessinerCarte(ctx: CanvasRenderingContext2D, carte: CartePreparee, camera: Camera, largeur: number, hauteur: number, dpr: number): void {
+/**
+ * Dessine la carte à la caméra donnée, sur un canvas de `largeur` × `hauteur`
+ * pixels CSS. `sousLesNoms` (V3.2-143) pose les calques entre le pays et les
+ * noms : la nuit assombrit le pays, jamais les noms des villes.
+ */
+export function dessinerCarte(
+  ctx: CanvasRenderingContext2D,
+  carte: CartePreparee,
+  camera: Camera,
+  largeur: number,
+  hauteur: number,
+  dpr: number,
+  sousLesNoms?: () => void
+): void {
   const { scale } = camera;
   const ox = camera.x - largeur / 2 / scale;
   const oy = camera.y - hauteur / 2 / scale;
@@ -360,6 +396,8 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, carte: CartePrepare
     ctx.strokeStyle = "rgba(30,90,60,.7)";
     ctx.stroke(icones.marais);
   }
+
+  sousLesNoms?.();
 
   // Les noms, en pixels d'écran, sans se chevaucher : capitales d'abord.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

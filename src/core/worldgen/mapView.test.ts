@@ -20,7 +20,7 @@ describe("mapViewOf — tout (MJ)", () => {
     expect(vue.whole).toBe(true);
     expect(vue.cells.vertices).toHaveLength(6);
     expect(vue.sites.map((s) => s.name)).toEqual(["Hornver", "Ostral", "Gué-Salé"]);
-    expect(vue.sites[0]).toMatchObject({ id: "b-1", x: 100, y: 100, zone: "capitale" });
+    expect(vue.sites[0]).toMatchObject({ id: "b-1", entityId: null, x: 100, y: 100, zone: "capitale" });
     expect(vue.states.map((s) => s.name).sort()).toEqual(["Grania", "Vriia"]);
   });
 
@@ -63,6 +63,12 @@ describe("mapViewOf — ce que sait le personnage", () => {
     for (const r of vue.routes) for (let i = 0; i < r.points.length; i += 2) {
       expect(Math.hypot(r.points[i] / 10 - 10, r.points[i + 1] / 10 - 10) * 4).toBeLessThanOrEqual(30);
     }
+  });
+
+  it("donne la page d'une ville connue, pour y poser le groupe", () => {
+    const vue = mapViewOf(geo, world, { kind: "known", siteIds: new Set(["b-1"]), stateIds: new Set(), radiusKm: 30 }, new Map([["b-1", "page-hornver"], ["b-2", "page-ostral"]]));
+    expect(vue.sites).toEqual([expect.objectContaining({ id: "b-1", entityId: "page-hornver" })]);
+    expect(JSON.stringify(vue)).not.toContain("page-ostral");
   });
 
   it("ne nomme que les États dont la faction est découverte", () => {

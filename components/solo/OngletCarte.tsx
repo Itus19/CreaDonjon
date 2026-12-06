@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/shell/EmptyState";
 import CarteDuMonde from "@/components/carte/CarteDuMonde";
 import type { MapView } from "@/src/core/worldgen/mapView";
+import type { Calques } from "@/lib/carte/calques";
 
 /**
  * V3.2-142 (ADR 0133) — l'onglet Carte du volet Monde : la carte du monde
@@ -15,8 +16,12 @@ import type { MapView } from "@/src/core/worldgen/mapView";
 
 type Etat = { kind: "chargement" } | { kind: "carte"; view: MapView } | { kind: "vide"; message: string } | { kind: "erreur" };
 
-export default function OngletCarte({ campaignId }: { campaignId: string }) {
+/** `ciel` (V3.2-143) : le lieu, l'heure et la météo de la scène, déjà chargés avec la page. */
+export default function OngletCarte({ campaignId, ciel }: { campaignId: string; ciel?: Calques }) {
   const t = useTranslations("solo.carte");
+  // Un objet neuf à chaque rendu de la page ne doit pas redessiner pour rien : on suit ses valeurs, par leur texte.
+  const cle = ciel ? JSON.stringify(ciel) : "";
+  const calques = useMemo(() => (cle ? (JSON.parse(cle) as Calques) : undefined), [cle]);
   const [etat, setEtat] = useState<Etat>({ kind: "chargement" });
 
   useEffect(() => {
@@ -48,7 +53,7 @@ export default function OngletCarte({ campaignId }: { campaignId: string }) {
   if (etat.view.sites.length === 0) return <EmptyState title={t("rienDeConnu")} description={t("rienDeConnuDetail")} />;
   return (
     <div className="flex h-full min-h-80 flex-col gap-2">
-      <CarteDuMonde view={etat.view} className="flex-1" />
+      <CarteDuMonde view={etat.view} calques={calques} className="flex-1" />
       <p className="text-xs text-ink-muted">{t("legende")}</p>
     </div>
   );
