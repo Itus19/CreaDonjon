@@ -288,6 +288,36 @@ function NoteRow({ item }: { item: Extract<FilItem, { kind: "note" }> }) {
   );
 }
 
+/**
+ * V3.2-68 (ADR 0120 §3) — la carte « Ordre d'initiative », sous le jet
+ * d'initiative du personnage : chaque rang, le sien souligné, l'autre camp en
+ * rouge ; « Round 1 · 6 s ». Les créatures cachées n'y sont jamais (serveur).
+ */
+function OrdreInitiativeRow({ item }: { item: Extract<FilItem, { kind: "initiative_order" }> }) {
+  return (
+    <section aria-label="Ordre d'initiative" className="rounded-md border border-danger/60 bg-panel-sunken px-3 py-2">
+      <h3 className="flex items-baseline justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-danger">
+        Ordre d&apos;initiative <span className="font-normal normal-case tracking-normal text-ink-soft">Round {item.round} · 6 s</span>
+      </h3>
+      <ol className="mt-1.5 flex flex-col gap-0.5">
+        {item.rangs.map((r, i) => (
+          <li key={i} className={`flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-sm ${r.soi ? "bg-panel-raised font-medium text-ink" : "text-ink-soft"}`}>
+            <span className="truncate">
+              <span className="mr-1.5 text-xs text-ink-muted">{i + 1}.</span>
+              {r.label}
+              {r.soi ? " (toi)" : ""}
+            </span>
+            <span className="flex shrink-0 items-center gap-2">
+              <span className={`text-xs ${r.camp === "allie" ? "text-ink-muted" : "text-danger"}`}>{r.camp === "allie" ? "ton camp" : "en face"}</span>
+              <span className="w-6 text-right font-semibold tabular-nums text-ink">{r.initiative ?? "?"}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function filRowKey(item: FilItem): string {
   return item.id;
 }
@@ -352,6 +382,8 @@ export default function Fil({
               return <TurnSummaryRow key={filRowKey(item)} item={item} annulation={annulation} onAnnule={onAnnule} onVoirChangements={onVoirChangements} />;
             case "quest_offer":
               return <CarteQuete key={filRowKey(item)} item={item} reponse={reponseQuete} onRepondu={onQueteRepondue} />;
+            case "initiative_order":
+              return <OrdreInitiativeRow key={filRowKey(item)} item={item} />;
             case "other":
               return null;
           }

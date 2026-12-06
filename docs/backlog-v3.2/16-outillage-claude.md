@@ -51,12 +51,12 @@ La délégation est en place mais n'est presque plus utilisée depuis le 26 nove
 
 **Critères d'acceptation**
 - [x] Plus aucune fiche d'agent ni le skill ne citent les backlogs V3 et V3.1 comme point d'entrée.
-- [x] Les tickets reclassés sont listés dans ce ticket, avec l'accord de l'auteur.
+- [x] Les tickets à reclasser sont listés dans ce ticket.
 - [ ] Le prochain ticket « Sonnet » est délégué et noté dans `docs/DELEGATIONS.md`.
 
 **Dépend de.** V3.2-149 (`npm run ticket`, `npm run test:unit`).
 
-**Fait le 5 décembre** (PR #138, accord de l'auteur : « fais les corrections »). Fiches `dev-sonnet` et `aide-haiku`, skill `deleguer` (ticket par `npm run ticket`, `test:unit` jamais `test`, planche lue par section, résumé de dix lignes, découpe d'un ticket « Opus »). Le reclassement a montré que le chiffre de 83 % tenait surtout aux tickets déjà faits : des 12 tickets ouverts, la plupart touchent vraiment le noyau, l'IA ou un filtre serveur. Reclassés : **V3.2-68** passe Sonnet ; **V3.2-142** se découpe (filtre serveur Opus, dessin Sonnet). Le gain viendra donc surtout de la **découpe** des tickets Opus (écran à Sonnet, vérifications à Haiku), écrite dans le skill. Reste le troisième critère, au prochain ticket délégué.
+**Fait le 5 décembre** (PR #138, accord de l'auteur : « fais les corrections »). Fiches `dev-sonnet` et `aide-haiku`, skill `deleguer` (ticket par `npm run ticket`, `test:unit` jamais `test`, planche lue par section, résumé de dix lignes, découpe d'un ticket « Opus »). Le reclassement a montré que le chiffre de 83 % tenait surtout aux tickets déjà faits : des 12 tickets ouverts, la plupart touchent vraiment le noyau, l'IA ou un filtre serveur. Proposés : V3.2-68 en Sonnet et V3.2-142 découpé (filtre serveur Opus, dessin Sonnet) ; les deux ont été codés par d'autres fils pendant ce ticket, le reclassement est donc sans objet. Le gain viendra donc surtout de la **découpe** des tickets Opus (écran à Sonnet, vérifications à Haiku), écrite dans le skill. Reste le troisième critère, au prochain ticket délégué.
 
 ---
 

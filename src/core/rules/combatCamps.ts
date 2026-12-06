@@ -1,3 +1,5 @@
+import { perceptionConditions } from "./perception";
+import { undoneEventIds, type JournalEvent } from "./turnUndo";
 import { SeededRng } from "../dice/rng";
 import { seedFromId } from "./priceList";
 import type { TriggerZone } from "./triggers";
@@ -129,4 +131,25 @@ export function surprisDuCombat(params: {
     const amitie = parId.get(id)?.envers[params.agresseurId]?.amitie ?? 0;
     return amitie > -SEUIL_LIEN_FORT;
   });
+}
+
+/**
+ * Reste de V3.2-66 (ADR 0121, point 4) — l'agresseur est-il caché au moment
+ * d'attaquer ? Oui s'il porte l'état Caché ou Invisible (écrit par le moteur
+ * ou par le MJ, en clé ou en français), ou si son dernier geste encore vivant
+ * dans le journal est une Discrétion réussie, sans autre geste depuis.
+ * Un agresseur caché surprend tout le camp d'en face (`surprisDuCombat`).
+ */
+export function agresseurCache(p: { conditions: readonly string[]; journal: readonly JournalEvent[] }): boolean {
+  if (perceptionConditions(p.conditions).some((c) => c === "hidden" || c === "invisible")) return true;
+  const defaits = undoneEventIds(p.journal);
+  const vivants = [...p.journal]
+    .sort((a, b) => a.seq - b.seq)
+    .filter((e) => !defaits.has(e.id) && !(e.kind === "system" && typeof e.payload.undo_turn === "object"));
+  // Le dernier geste du personnage ; ce que le moteur et le récit écrivent ensuite (la ligne du tour) ne le défait pas.
+  const dernier = vivants.findLast((e) => e.actor === "player");
+  if (!dernier || dernier.kind !== "roll") return false;
+  const intent = dernier.payload.intent as { kind?: unknown; action_id?: unknown } | undefined;
+  const check = dernier.payload.check as { verdict?: unknown } | undefined;
+  return intent?.kind === "skill_check" && intent.action_id === "stealth" && check?.verdict === "success";
 }

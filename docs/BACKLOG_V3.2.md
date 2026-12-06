@@ -57,7 +57,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 **Avec le modèle local (LM Studio)** : V3.2-64 (parler à un PNJ sans façon de parler au wiki : une note « Façon de parler » apparaît dans Changements ; son humeur vue s'affiche sous son nom dans le volet ; une arme qu'il n'a pas, nommée par le récit, n'entre pas dans sa fiche), V3.2-15 (poser au MJ une façade « amical » sur un PNJ qui hait le personnage : l'anneau du rail dit « amical », la narration le montre aimable, avec au plus un indice), V3.2-32 (un PNJ qui annonce « demain à l'aube, au marché » n'est plus au comptoir le lendemain), V3.2-38 (demander à l'aubergiste où trouver le noble ou un artisan : sa page naît avec « Selon … », puis aller voir ; et en arrivant dans une ville, le noble et le prêtre sont dans le wiki, de nom), V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue).
 
 **En jouant ou à l'écran** :
-- L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 60 à 63 (le volet d'une personne : la psyché découverte après un jet de Perspicacité, « comment tu le sais » au survol ; portrait, état visible, « Envers toi » en barres ; la fiche découverte, CA estimée puis exacte après une attaque, en tête pendant un combat), 67 (le combat dans le rail : entrée rouge et pulsée, contour, pastille du bandeau, volet Combat et déroulé des combats passés), 72 (page wiki d'un PJ).
+- L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 60 à 63 (le volet d'une personne : la psyché découverte après un jet de Perspicacité, « comment tu le sais » au survol ; portrait, état visible, « Envers toi » en barres ; la fiche découverte, CA estimée puis exacte après une attaque, en tête pendant un combat), 67 (le combat dans le rail : entrée rouge et pulsée, contour, pastille du bandeau, volet Combat et déroulé des combats passés), 68 (attaquer un présent : la pastille « Initiative » d'abord, la carte de l'ordre, un PNJ plus rapide frappe avant l'attaque, pastilles d'économie d'action dans le volet ; reste de 66 : changer d'avis avant l'initiative retire le combat, attaquer juste après une Discrétion réussie surprend tout le monde), 72 (page wiki d'un PJ).
 - La narration : V3.2-17, 18, 19, 24, 100, 120 (les liens vers les fiches, sur de vrais récits).
 - Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
 - La vie du monde : V3.2-37 (l'archétype de vie sous le radar d'une fiche « aubergiste », puis changé à la main) ; V3.2-34 (relire le catalogue des événements dans `src/core/worldgen/events.ts`, puis passer une soirée dans une taverne) ; V3.2-39 (flâner au marché d'une ville agitée avec un personnage peu attentif : la bourse s'allège sans un mot, et le manque se dit une fois, au plus tard quelques heures après ou au premier achat) ; V3.2-35 (revenir dans une ville après quelques semaines : ses grands événements récents se disent à l'arrivée, et une émeute d'une grande ville finit par arriver ailleurs comme rumeur).
@@ -65,6 +65,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - Le début de partie : V3.2-91 (avec la carte Anteau), 93.
 - La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt).
 - Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
+- La carte du monde : V3.2-142 (réimporter Anteau, ouvrir la carte entière sur la fiche de la frise et sur un vrai téléphone ; en partie, l'onglet Carte ne montre que les villes découvertes).
 
 ---
 
@@ -93,7 +94,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 | Ticket | État | Modèle IA | Titre | Fichier |
 |---|---|---|---|---|
-| V3.2-68 | ☐ | sans | L'initiative dans le fil | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-78 | ☐ | **avec** | Fin de partie, et continuer dans le même monde | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-127 | ☐ | sans | Le combat solo sur le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-128 | ☐ | **avec** | Le récit lit le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
@@ -103,7 +103,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-132 | ☐ | sans | Afficher le plan de ville, au fil des découvertes | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-137 | ☐ | avec | Le récit tient compte de l'intimité du personnage | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-140 | ☐ | sans | Dessiner un plan d'espace, avec repli sur un caractère | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
-| V3.2-142 | ☐ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-143 | ☐ | sans | Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-147 | ☐ | sans | Les sorts d'un PNJ, vus puis nommés | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-153 | ☐ | sans | Des planches du catalogue qu'on lit par section | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
@@ -140,11 +139,11 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | V3.2-14 | ☑ | sans | Les présents dans la bande du Monde fermé | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-15 | ☑ | **avec** | Écrire la façade d'un PNJ, et la faire jouer au narrateur | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
 | V3.2-16 | ☑ | sans | La fiche repliée montre des jauges circulaires | [`03-colonnes.md`](backlog-v3.2/03-colonnes.md) |
-| V3.2-21 | ☑ | sans | Un nom de compétence ou d'arme au milieu d'une phrase ne lance plus de jet | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
 | V3.2-17 | ☑ | **avec** | Une consigne de MJ, et le contexte pour la suivre | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-18 | ☑ | sans | L'horloge suit l'histoire | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-19 | ☑ | **avec** | L'IA t'emmène ailleurs : lieux et pièces | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-20 | ☑ | sans | Le jet demandé se lance depuis le récit, DD et issue masqués au choix | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
+| V3.2-21 | ☑ | sans | Un nom de compétence ou d'arme au milieu d'une phrase ne lance plus de jet | [`01-ecran-du-solo.md`](backlog-v3.2/01-ecran-du-solo.md) |
 | V3.2-22 | ☑ | sans | Du palier au DD, et la réussite automatique | [`06-jet-ou-pas.md`](backlog-v3.2/06-jet-ou-pas.md) |
 | V3.2-23 | ☑ | **avec** | Le classifieur, son prompt et son corpus | [`06-jet-ou-pas.md`](backlog-v3.2/06-jet-ou-pas.md) |
 | V3.2-24 | ☑ | sans | Le classement joue le tour, la pastille propose | [`06-jet-ou-pas.md`](backlog-v3.2/06-jet-ou-pas.md) |
@@ -164,12 +163,11 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | V3.2-38 | ☑ | avec | Les absents : témoignages et personnalités publiques | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-39 | ☑ | sans | Un événement non remarqué se découvre plus tard | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-40 | ☑ | sans | Franchise, centres d'intérêt, normes et façades | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
-| V3.2-45 | ☑ | sans | Le nom d'une personne calculée, au premier contact | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-41 | ☑ | sans | Les PNJ restent dans leur rôle, les prix se disent, la pluie reste dehors | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-42 | ☑ | sans | La carte se tire dès qu'on la demande | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-43 | ☑ | sans | En solo, l'IA sait ce que sait le MJ (ADR 0117) | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-44 | ☑ | sans | Une esquisse servie ou nommée par son prénom devient une fiche | [`05-narration.md`](backlog-v3.2/05-narration.md) |
-| V3.2-53 | ☑ | sans | Ceux qui partagent la pièce entrent au Wiki | [`05-narration.md`](backlog-v3.2/05-narration.md) |
+| V3.2-45 | ☑ | sans | Le nom d'une personne calculée, au premier contact | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-46 | ☑ | sans | Jauger quelqu'un n'est pas l'attaquer | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
 | V3.2-47 | ☑ | sans | La fiche de base d'un PNJ, tirée du SRD | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
 | V3.2-48 | ☑ | sans | Équipement probable et bourse | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
@@ -177,15 +175,8 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | V3.2-50 | ☑ | sans | Un jet réussi révèle des indices | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
 | V3.2-51 | ☑ | sans | En solo, le wiki se lit en vue joueur | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
 | V3.2-52 | ☑ | **avec** | Le moteur fait les jets des PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-53 | ☑ | sans | Ceux qui partagent la pièce entrent au Wiki | [`05-narration.md`](backlog-v3.2/05-narration.md) |
 | V3.2-54 | ☑ | **avec** | Le récit nourrit la fiche du PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-80 | ☑ | **avec** | Ce que les PNJ savent du personnage | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-81 | ☑ | sans | Les signes distinctifs dissimulés (paragraphes de description) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-82 | ☑ | sans | Les jets opposés (mensonge contre Perspicacité, Discrétion contre Perception) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-83 | ☑ | sans | « Annuler ce tour » efface aussi ce que le tour a appris | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-84 | ☑ | sans | Plus de verbes pour cacher | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-85 | ☑ | sans | Test d'intégration de la RLS des indices et du savoir des PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-86 | ☑ | sans | Les indices en combat | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
-| V3.2-87 | ☑ | sans | Les indices dans le jeu à table | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
 | V3.2-55 | ☑ | sans | En jeu, le rail devient le rail de jeu | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-56 | ☑ | sans | Le volet de consultation | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-57 | ☑ | sans | Les fiches et les règles se lisent en entier dans le volet | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
@@ -199,6 +190,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | V3.2-65 | ☑ | sans | L'orientation dans la personnalité | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-66 | ☑ | sans | ADR : le moteur ouvre un combat en solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-67 | ☑ | sans | Le combat dans le rail | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-68 | ☑ | sans | L'initiative dans le fil | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-69 | ☑ | sans | « Demande honorée » ne sort plus dans la ligne du tour | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-70 | ☑ | sans | Une attaque demande sa cible ; l'attaque à mains nues existe | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-71 | ☑ | sans | L'outil de dés ne s'ouvre plus après le résultat | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
@@ -208,6 +200,14 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | V3.2-75 | ☑ | sans | Le personnage à terre : jets contre la mort, un allié qui stabilise | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-76 | ☑ | sans | Le sort de qui tombe, et la fin de la partie solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-77 | ☑ | sans | Le butin passe chez le voleur, le capturé est enfermé | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-80 | ☑ | **avec** | Ce que les PNJ savent du personnage | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-81 | ☑ | sans | Les signes distinctifs dissimulés (paragraphes de description) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-82 | ☑ | sans | Les jets opposés (mensonge contre Perspicacité, Discrétion contre Perception) | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-83 | ☑ | sans | « Annuler ce tour » efface aussi ce que le tour a appris | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-84 | ☑ | sans | Plus de verbes pour cacher | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-85 | ☑ | sans | Test d'intégration de la RLS des indices et du savoir des PNJ | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-86 | ☑ | sans | Les indices en combat | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
+| V3.2-87 | ☑ | sans | Les indices dans le jeu à table | [`08-fiche-pnj.md`](backlog-v3.2/08-fiche-pnj.md) |
 | V3.2-88 | ☑ | sans | En solo, le personnage créé est le personnage joué | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-89 | ☑ | sans | Un monde à soi pour chaque partie solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-90 | ☑ | sans | La graine du monde | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
@@ -253,6 +253,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | V3.2-136 | ☑ | sans | Une réponse de compromis à chaque dilemme | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-139 | ☑ | sans | Noyau : la lumière et la vision sur la trame d'un plan | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-141 | ☑ | sans | Garder la géométrie de la carte à l'import | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-142 | ☑ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-144 | ☑ | sans | Un chapitre du fil rouge s'ouvre aussi à l'arrivée dans une ville | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-145 | ☑ | sans | « Annuler ce tour » défait ce que le moteur a fait vivre pendant le tour | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-146 | ☑ | sans | L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |

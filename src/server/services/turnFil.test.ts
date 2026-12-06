@@ -206,3 +206,29 @@ describe("V3.2-94 — la carte d'une offre de quête", () => {
     expect(apres.at(-1)).toMatchObject({ kind: "turn_summary", changes: ["Quête acceptée : L'anneau perdu"] });
   });
 });
+
+describe("V3.2-68 — la carte « Ordre d'initiative »", () => {
+  it("suit le jet d'initiative, qui ne répète ni l'ordre ni la phrase de l'attaque suivante", () => {
+    const evts = [
+      row({
+        id: "ini",
+        seq: 1,
+        kind: "roll",
+        payload: {
+          intent: { text: "J'attaque Mabelle", kind: "initiative" },
+          facts: ["Le combat commence : Bram contre Mabelle.", "Bram — Initiative : 12 (dé : 10).", "Ordre d'initiative : Mabelle (18), Bram (12)."],
+          check: { total: 12, verdict: null, trace: [] },
+          initiative_order: { round: 1, rangs: [{ label: "Mabelle", initiative: 18, soi: false, camp: "adverse" }, { label: "Bram", initiative: 12, soi: true, camp: "allie" }] },
+        },
+      }),
+      row({ id: "att", seq: 2, kind: "roll", payload: { intent: { text: "J'attaque Mabelle", kind: "weapon_attack", after_initiative: true }, facts: ["Bram attaque Mabelle."], attack: { total: 9, trace: [] }, verdict: "miss" } }),
+    ];
+    const items = withTurnSummaries(evts, null).filter((i) => i.kind !== "turn_summary");
+    expect(items.map((i) => i.kind)).toEqual(["roll", "initiative_order", "roll"]);
+    const jet = items[0] as Extract<(typeof items)[number], { kind: "roll" }>;
+    expect(jet.facts).toEqual(["Le combat commence : Bram contre Mabelle.", "Bram — Initiative : 12 (dé : 10)."]);
+    expect(jet.actionText).toBe("J'attaque Mabelle");
+    expect(items[1]).toMatchObject({ id: "initiative-ini", round: 1, rangs: [{ label: "Mabelle", initiative: 18 }, { label: "Bram", soi: true }] });
+    expect((items[2] as Extract<(typeof items)[number], { kind: "roll" }>).actionText).toBeNull();
+  });
+});

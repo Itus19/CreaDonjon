@@ -54,7 +54,8 @@ function mapPlayerAction(base: { id: string; seq: number; createdAt: string }, p
 }
 
 function mapRoll(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>): FilItem {
-  const facts = (payload.facts as string[] | undefined) ?? [];
+  // V3.2-68 : l'ordre d'initiative a sa carte, juste dessous ; le jet ne le répète pas.
+  const facts = ((payload.facts as string[] | undefined) ?? []).filter((f) => !(payload.initiative_order && f.startsWith("Ordre d'initiative :")));
   const origin = (payload.origin as string | undefined) ?? null;
   const check = payload.check as { total: number; verdict: "success" | "fail" | null; trace: TraceStep[] } | undefined;
   const attack = payload.attack as { total: number; trace: TraceStep[] } | null | undefined;
@@ -62,8 +63,9 @@ function mapRoll(base: { id: string; seq: number; createdAt: string }, payload: 
   const attackVerdict = payload.verdict as "hit" | "miss" | null | undefined;
   // V3.2-20 : la phrase du joueur, montrée en bulle au-dessus du jet. Pas pour
   // les dégâts chaînés : ils portent la même phrase que l'attaque qui les précède.
-  const intent = payload.intent as { text?: unknown; kind?: unknown } | undefined;
-  const actionText = typeof intent?.text === "string" && intent.text !== "" && intent.kind !== "weapon_damage" ? intent.text : null;
+  // V3.2-68 : ni pour l'attaque qui suit un jet d'initiative, déjà sous la même phrase.
+  const intent = payload.intent as { text?: unknown; kind?: unknown; after_initiative?: unknown } | undefined;
+  const actionText = typeof intent?.text === "string" && intent.text !== "" && intent.kind !== "weapon_damage" && intent.after_initiative !== true ? intent.text : null;
 
   if (check) {
     return { ...base, kind: "roll", facts, total: check.total, verdict: check.verdict, trace: check.trace, origin, actionText };
@@ -113,6 +115,19 @@ function mapQuestOffer(base: { id: string; seq: number; createdAt: string }, pay
     rewardText: negociees.has(o.block_id) ? (negociees.get(o.block_id) ?? null) : typeof o.reward_text === "string" && o.reward_text !== "" ? o.reward_text : null,
     etat,
   };
+}
+
+/** V3.2-68 — la carte « Ordre d'initiative » d'un jet d'initiative ; `null` si le payload n'en porte pas. */
+export function mapInitiativeOrder(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>): FilItem | null {
+  const o = payload.initiative_order as { round?: unknown; rangs?: unknown } | undefined;
+  if (!o || !Array.isArray(o.rangs)) return null;
+  const rangs = o.rangs.flatMap((r: unknown) => {
+    if (typeof r !== "object" || r === null) return [];
+    const x = r as { label?: unknown; initiative?: unknown; soi?: unknown; camp?: unknown };
+    if (typeof x.label !== "string") return [];
+    return [{ label: x.label, initiative: typeof x.initiative === "number" ? x.initiative : null, soi: x.soi === true, camp: x.camp === "allie" ? ("allie" as const) : ("adverse" as const) }];
+  });
+  return { ...base, id: `initiative-${base.id}`, kind: "initiative_order", round: typeof o.round === "number" ? o.round : 1, rangs };
 }
 
 /** V3-D4 — la reponse du MJ a une question posee hors du temps de jeu (`askSoloGm`, `src/server/ai/soloGmQuestion.ts`). */
@@ -175,6 +190,9 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     // Une carte d'offre reste dans le fil, même dans un tour : on y répond.
     if (offre) items.push(offre);
     else if (!replie) items.push(mapSessionEventToFilItem(e));
+    // V3.2-68 : sous le jet d'initiative, la carte de l'ordre.
+    const ordre = e.kind === "roll" ? mapInitiativeOrder(base, (e.payload as Record<string, unknown> | null) ?? {}) : null;
+    if (ordre) items.push(ordre);
     const r = parFin.get(e.id);
     if (r) {
       items.push({

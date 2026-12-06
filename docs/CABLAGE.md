@@ -128,6 +128,8 @@ Depuis le 12 octobre, le cliquet ne compte plus les lignes de commentaire : 17 d
 
 **Un fichier de plus, et pourquoi** (V3.2-27, 26 novembre) : `components/solo/OngletChangements.tsx`. L'onglet « Changements » du Monde lit `/consequences` **à son ouverture**, puis toutes les 8 s tant qu'il reste ouvert. Avant, `SoloScreen` sondait cette route toutes les 4 s pendant toute la partie, onglet ou pas : le compte de fichiers monte d'un, le nombre de requêtes baisse. Cas « à la demande », comme `NomDeRegle.tsx`.
 
+**La carte du monde (V3.2-142, 5 décembre)** : `components/solo/OngletCarte.tsx` lit `/api/campaigns/:id/carte` **à l'ouverture de l'onglet Carte**, une fois, sans sondage : la carte change au rythme des découvertes, rouvrir l'onglet la relit. Cinq lectures côté serveur (campagne ; frise et découvertes ensemble ; les deux blocs de la carte ensemble), une réponse de quelques ko (Anteau : ≈ 3,5 ko pour quatre villes connues). Cas « à l'ouverture ». Un fichier de plus. Côté MJ, la carte entière se dessine sur la fiche de la frise depuis ses blocs, déjà chargés avec la fiche : aucune lecture de plus.
+
 Le test échoue si un compte augmente. Une correction qui le fait baisser **abaisse le plafond dans le même commit**. Un nouveau cas vraiment nécessaire se justifie dans son commit et ici.
 
 ## 7. Le recâblage (V3.1-62, étape 3)

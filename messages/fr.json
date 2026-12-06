@@ -1631,6 +1631,14 @@
     "deplierMonde": "Déplier le Monde",
     "replierFiche": "Replier la Fiche",
     "deplierFiche": "Déplier la Fiche",
+    "carte": {
+      "chargement": "Lecture de la carte…",
+      "erreur": "La carte n'a pas pu être lue. Rouvre l'onglet pour réessayer.",
+      "sansCarte": "Pas de carte pour ce monde",
+      "rienDeConnu": "Rien de connu sur la carte",
+      "rienDeConnuDetail": "La carte se dévoile au fil des villes découvertes.",
+      "legende": "Ce que ton personnage connaît du monde : les villes découvertes et le pays alentour."
+    },
     "bandeMonde": {
       "presentsAria": "Les personnes présentes",
       "sansFiche": "sans fiche",
@@ -1646,6 +1654,7 @@
       "presents": "Présents",
       "regles": "Règles",
       "changements": "Changements",
+      "carte": "Carte",
       "notes": "Notes",
       "combat": "Combat"
     },
