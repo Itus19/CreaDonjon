@@ -1,4 +1,4 @@
-# ☑ V3.2-159 — Un PNJ lance un sort de sa fiche en combat · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-161 — Un PNJ lance un sort de sa fiche en combat · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

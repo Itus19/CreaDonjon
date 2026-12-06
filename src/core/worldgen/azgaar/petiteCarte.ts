@@ -13,7 +13,7 @@ export function petiteCarte() {
       ],
       burgs: [
         0,
-        { i: 1, name: "Hornver", cell: 1, x: 10, y: 10, state: 1, culture: 1, capital: 1, population: 48.739, group: "capital" },
+        { i: 1, name: "Hornver", cell: 1, x: 10, y: 10, state: 1, culture: 1, capital: 1, population: 48.739, group: "capital", citadel: 1, walls: 1, plaza: 1, temple: 1, shanty: 0, port: 12 },
         { i: 2, name: "Ostral", cell: 3, x: 40, y: 10, state: 2, culture: 1, capital: 1, population: 4.2, group: "town" },
         { i: 3, name: "Gué-Salé", cell: 4, x: 40, y: 40, state: 0, culture: 0, capital: 0, population: 0.45, group: "village" },
         { i: 4, name: "Ruine", cell: 5, x: 0, y: 0, state: 1, culture: 1, capital: 0, population: 1, removed: true },

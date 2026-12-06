@@ -37,6 +37,12 @@ describe("azgaarToAbstractWorld", () => {
     expect(gue).toMatchObject({ population: 450, biome: "wetland", zone: "bourg", wealth: "modeste" });
   });
 
+  it("garde les traits de la ville pour son plan, et rien quand l'export n'en dit rien (V3.2-130)", () => {
+    const hornver = world.sites.find((s) => s.name === "Hornver")?.settlement;
+    expect(hornver?.townFeatures).toEqual({ walls: true, citadel: true, plaza: true, temple: true, shanty: false, port: true });
+    expect(world.sites.find((s) => s.name === "Ostral")?.settlement.townFeatures).toBeUndefined();
+  });
+
   it("donne à chaque ville une graine propre et stable", () => {
     const seeds = world.sites.map((s) => s.settlement.seed);
     expect(new Set(seeds).size).toBe(seeds.length);

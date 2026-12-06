@@ -52,7 +52,7 @@ export function formuleAuNiveau(m: MecaniqueSort, niveau: number): string | null
 }
 
 /**
- * V3.2-159 — La mécanique des sorts que les PNJ du combat savent lancer, en
+ * V3.2-161 — La mécanique des sorts que les PNJ du combat savent lancer, en
  * une lecture groupée de leurs fiches de règle (et de leurs noms). Rien n'est
  * lu sans PNJ lanceur de sorts.
  * Coût : la partie et le ruleset du monde, les fiches des sorts, leurs noms.
@@ -117,7 +117,7 @@ export interface SortLance {
 }
 
 /**
- * V3.2-159 — Un PNJ lance un sort de sa fiche sur une cible : sauvegarde
+ * V3.2-161 — Un PNJ lance un sort de sa fiche sur une cible : sauvegarde
  * contre le DD de sa fiche, ou jet d'attaque de sort contre la CA ; les dés
  * lancés par le serveur (règle 8). Une cible, même pour un sort de zone.
  * `nomVu` : le nom que le personnage lui connaît (reconnu), sinon `null`, et

@@ -62,7 +62,7 @@ const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
  * écriture par PV changé, une écriture de scène quand une zone ou un moral
  * change, et un événement de journal. V3.2-127 : quand les participants sont
  * posés sur le plan, une lecture des blocs du lieu (le plan) et une écriture
- * par PNJ qui s'est déplacé. V3.2-159 : quand un PNJ du combat a une action
+ * par PNJ qui s'est déplacé. V3.2-161 : quand un PNJ du combat a une action
  * d'incantation, la partie, le ruleset, les fiches de ses sorts et leurs noms,
  * plus les facettes des lanceurs ; par sort lancé, une écriture de sa ligne
  * (usages) et, s'il est vu, une écriture groupée de facettes (V3.2-147).
@@ -96,7 +96,7 @@ export async function jouerTourDesPnj(
   const medecine = new Map<string, number>();
   /** V3.2-127 : la vitesse au sol de chaque fiche allégée, en mètres. */
   const vitesses = new Map<string, number>();
-  /** V3.2-159 : les fiches allégées entières (sauvegardes d'une cible de sort) et les sorts de ceux qui en lancent. */
+  /** V3.2-161 : les fiches allégées entières (sauvegardes d'une cible de sort) et les sorts de ceux qui en lancent. */
   const statblocks = new Map<string, StatblockBlockData>();
   const incantations = new Map<string, IncantationPnj>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
@@ -111,7 +111,7 @@ export async function jouerTourDesPnj(
     medecine.set(b.entity_id, competence ?? abilityModifier(parsed.data.abilities.wis));
   }
 
-  // V3.2-159 : la mécanique de leurs sorts, et ce que le personnage en a reconnu (V3.2-147). Rien sans lanceur de sorts.
+  // V3.2-161 : la mécanique de leurs sorts, et ce que le personnage en a reconnu (V3.2-147). Rien sans lanceur de sorts.
   const [mecaniques, connuDuPj] =
     incantations.size > 0
       ? await Promise.all([
@@ -243,7 +243,7 @@ export async function jouerTourDesPnj(
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
     const action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
 
-    // V3.2-159 : un sort de sa fiche, s'il frappe plus fort que sa meilleure arme à portée (`sortDuTour`).
+    // V3.2-161 : un sort de sa fiche, s'il frappe plus fort que sa meilleure arme à portée (`sortDuTour`).
     const incantation = incantations.get(pnj.entity_id);
     if (incantation && ennemis.length > 0) {
       const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
@@ -402,7 +402,7 @@ export async function jouerTourDesPnj(
       if (sort === "capture" && auteur.entity_id) capture = { gardeEntityId: auteur.entity_id, gardeLabel: auteur.label, pjEntityId: pj.entity_id, pjLabel: pj.label };
     }
   }
-  // V3.2-159 : les usages de sorts dépensés, sur la ligne de combat (relevée avant : « Annuler ce tour » les rend).
+  // V3.2-161 : les usages de sorts dépensés, sur la ligne de combat (relevée avant : « Annuler ce tour » les rend).
   for (const [participantId, resourcesUsed] of usagesApres) {
     await patchCombatParticipant(supabase, { participantId, patch: { resourcesUsed }, actorUserId: params.callerId, note: "Sort lancé par un PNJ" });
   }

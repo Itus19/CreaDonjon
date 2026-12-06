@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IncantationPnj } from "@/src/core/rules/npcSpells";
 
-/** V3.2-159 — Un PNJ lance un sort : le dé du serveur est simulé ; on vérifie le DD de la fiche, les dégâts, et que le nom ne sort que reconnu (V3.2-147). */
+/** V3.2-161 — Un PNJ lance un sort : le dé du serveur est simulé ; on vérifie le DD de la fiche, les dégâts, et que le nom ne sort que reconnu (V3.2-147). */
 
 let des: number[] = [];
 vi.mock("server-only", () => ({}));
@@ -43,7 +43,7 @@ beforeEach(() => {
   des = [];
 });
 
-describe("sortsJouables — V3.2-159", () => {
+describe("sortsJouables — V3.2-161", () => {
   it("chaque sort avec la moyenne de ses dégâts au niveau où il le lance, et ses usages déjà dépensés", () => {
     expect(sortsJouables(mage, mecaniques, { "spell:fireball": 1 })).toEqual([
       { key: "light", usages: null, utilises: 0, moyenne: 0, impose: false },
@@ -53,7 +53,7 @@ describe("sortsJouables — V3.2-159", () => {
   });
 });
 
-describe("resoudreSortDePnj — V3.2-159 et V3.2-147", () => {
+describe("resoudreSortDePnj — V3.2-161 et V3.2-147", () => {
   const cible = { label: "Ysolde", ac: 15, bonusSauvegarde: () => 2 };
 
   it("sauvegarde ratée contre le DD de sa fiche : tous les dégâts ; le nom du sort reste caché s'il n'est pas reconnu", () => {

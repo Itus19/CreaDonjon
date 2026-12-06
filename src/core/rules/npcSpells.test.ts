@@ -10,7 +10,7 @@ const fanatique = {
   text: "The cultist casts one of the following spells, using Wisdom as the spellcasting ability (spell save DC 12, +4 to hit with spell attacks): At Will: Light, Thaumaturgy 2/Day: Command 1/Day: Hold Person",
 };
 
-describe("incantationDuPnj — V3.2-159", () => {
+describe("incantationDuPnj — V3.2-161", () => {
   it("lit la caractéristique, le DD, les sorts et leurs usages par jour dans l'action du SRD 2024", () => {
     const lu = incantationDuPnj([{ name: "Arcane Burst", text: "Melee or Ranged Attack Roll: +6" }, mage]);
     expect(lu?.caracteristique).toBe("int");
@@ -46,7 +46,7 @@ describe("incantationDuPnj — V3.2-159", () => {
   });
 });
 
-describe("moyenneFormule — V3.2-159", () => {
+describe("moyenneFormule — V3.2-161", () => {
   it("la moyenne d'une formule de dés", () => {
     expect(moyenneFormule("8d6")).toBe(28);
     expect(moyenneFormule("2d8 + 3")).toBe(12);
@@ -54,7 +54,7 @@ describe("moyenneFormule — V3.2-159", () => {
   });
 });
 
-describe("sortDuTour — V3.2-159", () => {
+describe("sortDuTour — V3.2-161", () => {
   const boule: SortJouable = { key: "fireball", usages: 2, utilises: 0, moyenne: 31.5, impose: false };
   const cone: SortJouable = { key: "cone-of-cold", usages: 1, utilises: 0, moyenne: 36, impose: false };
   const immobiliser: SortJouable = { key: "hold-person", usages: 1, utilises: 0, moyenne: 0, impose: true };

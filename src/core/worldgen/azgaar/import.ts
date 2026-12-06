@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BIOMES } from "../biomes";
 import { deriveSeed } from "../seed";
-import type { SettlementWealth, SettlementZone } from "../../schemas/blocks/settlement";
+import type { SettlementTownFeatures, SettlementWealth, SettlementZone } from "../../schemas/blocks/settlement";
 import type { AbstractWorld, WorldLink, WorldSite, WorldState, WorldWarAnchor } from "../world";
 
 /**
@@ -33,6 +33,13 @@ const zAzgaarBurg = z.object({
   population: z.number().min(0),
   group: z.string().optional(),
   removed: z.boolean().optional(),
+  /** Les traits du plan de ville (V3.2-130) : 1 ou 0 ; `port` est la cellule du port, 0 sans port. */
+  citadel: z.number().optional(),
+  walls: z.number().optional(),
+  plaza: z.number().optional(),
+  temple: z.number().optional(),
+  shanty: z.number().optional(),
+  port: z.number().optional(),
 });
 
 const zAzgaarState = z.object({
@@ -114,6 +121,21 @@ function wealthOf(population: number): SettlementWealth {
   return "modeste";
 }
 
+/** Les traits de la ville que donne Azgaar ; `undefined` si l'export n'en a aucun (ancienne version). */
+function townFeaturesOf(b: z.infer<typeof zAzgaarBurg>): SettlementTownFeatures | undefined {
+  const flag = (v: number | undefined): boolean | undefined => (v === undefined ? undefined : v > 0);
+  const features: SettlementTownFeatures = {
+    walls: flag(b.walls),
+    citadel: flag(b.citadel),
+    plaza: flag(b.plaza),
+    temple: flag(b.temple),
+    shanty: flag(b.shanty),
+    port: flag(b.port),
+  };
+  const known = Object.fromEntries(Object.entries(features).filter(([, v]) => v !== undefined));
+  return Object.keys(known).length === 0 ? undefined : known;
+}
+
 function yearOf(raw: string | number | undefined): number | null {
   if (raw === undefined || raw === "") return null;
   const n = Number(raw);
@@ -137,6 +159,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const sites: WorldSite[] = burgs.map((b) => {
     const population = Math.round(b.population * settings.populationRate);
     const biome = BIOMES[pack.cells[b.cell]?.biome ?? -1] ?? "grassland";
+    const townFeatures = townFeaturesOf(b);
     return {
       id: `b-${b.i}`,
       name: b.name,
@@ -150,6 +173,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
         zone: zoneOf(b.capital === 1, b.group, population),
         wealth: wealthOf(population),
         biome,
+        ...(townFeatures ? { townFeatures } : {}),
         peoples: [],
         trades: [],
       },

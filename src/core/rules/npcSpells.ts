@@ -2,7 +2,7 @@ import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
 
 /**
- * V3.2-159 — Les sorts d'un PNJ à fiche allégée (bloc `statblock`), lus dans
+ * V3.2-161 — Les sorts d'un PNJ à fiche allégée (bloc `statblock`), lus dans
  * l'action « Spellcasting » telle que le SRD 2024 l'écrit :
  * « The mage casts one of the following spells, using Intelligence as the
  * spellcasting ability (spell save DC 14): At Will: Light, Mage Hand
