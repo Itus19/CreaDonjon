@@ -61,7 +61,8 @@ import { totalValueCp } from "@/src/core/rules/currency";
 import { tradeForGift, tradeForOffer, tradeForSale, tradeForTab, tradeOffersFromPriceList, type TradeCatalog, type TradeDirection, type TradeItemEntry } from "@/src/core/rules/tradeIntent";
 import type { Trade, TradeMissing } from "@/src/core/rules/trade";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
-import { getCombatById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
 import { carteDInitiative } from "@/src/core/rules/combatSoloVue";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
@@ -1097,6 +1098,18 @@ function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical:
   return { kind: "weapon_damage", action_id: itemId, dc: null, die_max: dieMax, modifier, chips: [{ label: libelle, value: modifier }], what, bonus_dice: bonus, ...(plancher ? { die_min: plancher } : {}), ...(lightExtra ? { light_extra: true } : {}) };
 }
 
+/** V3.2-147 — Le sort vu à reconnaître chez la cible (un présent, ou un participant du combat de cette partie). */
+async function sortVuDeLaCible(supabase: TypedClient, p: { campaignId: string; targetId: string; callerId: string; locale: Locale }) {
+  let npcEntityId: string | null = null;
+  if (p.targetId.startsWith("entity:")) npcEntityId = p.targetId.slice("entity:".length);
+  else if (p.targetId.startsWith("participant:")) {
+    const participant = await getCombatParticipantById(supabase, p.targetId.slice("participant:".length));
+    const combat = participant?.entity_id ? await getCombatById(supabase, participant.combat_id) : null;
+    npcEntityId = combat?.campaign_id === p.campaignId ? (participant?.entity_id ?? null) : null;
+  }
+  return npcEntityId ? sortAReconnaitreChez(supabase, { campaignId: p.campaignId, npcEntityId, callerId: p.callerId, locale: p.locale }) : null;
+}
+
 /**
  * Reservee aux choix MECANIQUES d'une fiche EN campagne. L'action libre et
  * la fiche vue hors campagne n'ont rien a poser — aucun etat de jeu a
@@ -1144,8 +1157,16 @@ export async function proposeIntentRequest(
     basis.what = what;
   }
 
-  const tierDc = oppose ? oppose.dc : tier ? dcForTier(tier) : null;
-  if (!oppose && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
+  // V3.2-147 : un jet d'Arcanes sur un PNJ qu'on a vu lancer un sort cherche à le reconnaître ; le moteur fixe le DD
+  // d'après le niveau du sort (15 + niveau). Un DD saisi à la main l'emporte.
+  const aReconnaitre =
+    !oppose && choice.kind === "skill_check" && choice.actionId === "arcana" && choice.dc === null && target
+      ? await sortVuDeLaCible(supabase, { campaignId: params.campaignId, targetId: target.id, callerId: params.callerId, locale: params.locale })
+      : null;
+  if (aReconnaitre) basis.what = `${basis.what}, pour reconnaître le sort de ${target?.label ?? "la cible"}`;
+
+  const tierDc = oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : tier ? dcForTier(tier) : null;
+  if (!oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
 
   // V3.2-127 (ADR 0132) : le mobilier entre l'attaquant et la cible l'abrite ; un abri total interdit de la viser.
   let abri: Awaited<ReturnType<typeof abriDeLaCible>> = null;

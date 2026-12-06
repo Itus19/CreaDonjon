@@ -5,6 +5,7 @@ import { z } from "zod";
 import { zBlockReference, type BlockReference } from "../schemas/blocks/reference";
 import { bourseEnMots } from "./ficheDecouverte";
 import { isPsycheFacet } from "../psyche/psycheDecouverte";
+import { estIncantation, FACETTE_MAGIE, incantationDuPnj, sortsReconnus } from "./npcSpells";
 
 /**
  * V3.2-49 (ADR 0118) — Les facettes d'un PNJ et la vue joueur.
@@ -22,7 +23,8 @@ import { isPsycheFacet } from "../psyche/psycheDecouverte";
  */
 
 const ABILITY_KEYS: readonly BlockAbility[] = ["str", "dex", "con", "int", "wis", "cha"];
-const FACET_PATTERN = /^(?:ac|hp|speed|purse|speech|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark):[A-Za-z0-9_-]{1,64})$/;
+// V3.2-147 : `magic` (il sait lancer des sorts), `spell_seen:<clé>` (vu, pas reconnu), `spell:<clé>` (reconnu), `npcSpells.ts`.
+const FACET_PATTERN = /^(?:ac|hp|speed|purse|speech|magic|(?:spell|spell_seen):[a-z0-9-]{1,64}|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark):[A-Za-z0-9_-]{1,64})$/;
 
 export function isFacetKey(value: string): boolean {
   // V3.2-63 : et les facettes de psyché (`pole:<clé>`, `aspiration:<id>`…, `psycheDecouverte.ts`).
@@ -36,6 +38,10 @@ export interface PlayerStatblockView {
   speed?: string;
   actions: { name: string; text: string }[];
   traits: { name: string; text: string }[];
+  /** V3.2-147 — il a été vu lancer un sort. Jamais le nom ni le niveau d'un sort vu sans être reconnu. */
+  magic?: true;
+  /** V3.2-147 — les clés des sorts de sa fiche que le personnage a reconnus. */
+  spells?: string[];
 }
 
 export function playerViewOfStatblock(data: StatblockBlockData, known: ReadonlySet<string>): PlayerStatblockView {
@@ -43,12 +49,17 @@ export function playerViewOfStatblock(data: StatblockBlockData, known: ReadonlyS
   for (const ability of ABILITY_KEYS) if (known.has(`ability:${ability}`)) abilities[ability] = data.abilities[ability];
   const view: PlayerStatblockView = {
     abilities,
-    actions: data.actions.filter((_, i) => known.has(`action:${i}`)).map((a) => ({ name: a.name, text: a.text })),
+    // V3.2-147 : l'action d'incantation ne se montre jamais telle quelle (elle nomme tous ses sorts) : la magie passe par `magic` et `spells`.
+    actions: data.actions.filter((a, i) => known.has(`action:${i}`) && !estIncantation(a.name)).map((a) => ({ name: a.name, text: a.text })),
     traits: data.traits.filter((_, i) => known.has(`trait:${i}`)).map((t) => ({ name: t.name, text: t.text })),
   };
   if (known.has("ac")) view.ac = data.ac.value;
   if (known.has("hp")) view.hp = data.hp.value;
   if (known.has("speed")) view.speed = data.speed;
+  if (known.has(FACETTE_MAGIE)) view.magic = true;
+  const siens = new Set(incantationDuPnj(data.actions)?.sorts.map((s) => s.key) ?? []);
+  const reconnus = sortsReconnus(known).filter((k) => siens.has(k));
+  if (reconnus.length > 0) view.spells = reconnus;
   return view;
 }
 

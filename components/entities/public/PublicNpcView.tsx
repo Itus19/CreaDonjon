@@ -51,6 +51,13 @@ export default function PublicNpcView({ view }: { view: NpcDisplayView }) {
               <span className="font-medium text-ink">{entry.name}.</span> {entry.text}
             </p>
           ))}
+          {/* V3.2-147 : vu lancer un sort, il « sait lancer des sorts » ; un jet d'Arcanes nomme chaque sort. */}
+          {view.castsSpells && (
+            <p className="mt-2 text-sm text-ink-soft">
+              <span className="font-medium text-ink">Magie.</span> Sait lancer des sorts
+              {view.spells.length > 0 ? ` : ${view.spells.join(", ")}.` : "."}
+            </p>
+          )}
           <p className="mt-2 text-xs text-ink-muted">Le reste se découvre en jouant : observer, jauger, fouiller.</p>
         </div>
       )}
