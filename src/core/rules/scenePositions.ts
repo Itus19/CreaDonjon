@@ -35,7 +35,9 @@ export const zScenePositions = z.object({
   at: z.record(z.string().min(1), zPoint),
 });
 
-const STEP = 0.5;
+/** Le pas des places du plan, en mètres : la trame des places libres et des chemins (`planPaths`). */
+export const PLACE_STEP_METRES = 0.5;
+const STEP = PLACE_STEP_METRES;
 /** Deux personnes ne se tiennent pas à moins d'un demi-mètre. */
 const PERSONAL_SPACE = 0.5;
 /** À portée de main d'un meuble : au plus à 0,75 m de son bord. */
