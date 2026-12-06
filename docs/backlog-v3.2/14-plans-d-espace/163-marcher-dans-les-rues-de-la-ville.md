@@ -1,4 +1,4 @@
-# ☐ V3.2-163 — Marcher dans les rues de la ville, d'un tronçon à l'autre · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-163 — Marcher dans les rues de la ville, d'un tronçon à l'autre · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../BACKLOG_V3.2.md)
 
@@ -21,8 +21,18 @@ Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../.
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Sortir d'un lieu pose le personnage sur le tronçon devant sa porte ; l'onglet Plan montre ce tronçon.
-- [ ] Aller d'un lieu connu à un autre suit les rues du plan, et l'heure avance du temps de marche.
-- [ ] Une rue parcourue apparaît ensuite dans l'onglet Ville ; une rue jamais parcourue ni devant un lieu connu n'est jamais envoyée.
+- [x] Sortir d'un lieu pose le personnage sur le tronçon devant sa porte ; l'onglet Plan montre ce tronçon.
+- [x] Aller d'un lieu connu à un autre suit les rues du plan, et l'heure avance du temps de marche.
+- [x] Une rue parcourue apparaît ensuite dans l'onglet Ville ; une rue jamais parcourue ni devant un lieu connu n'est jamais envoyée.
 
 **Dépend de.** V3.2-131, V3.2-132.
+
+**Ce qui a été fait.**
+- Noyau : `src/core/worldgen/ville/ruesDeVille.ts` (graphe des tronçons : deux tronçons sont voisins quand le bout de l'un touche le tracé de l'autre à moins de 1,5 m ; plus court chemin de Dijkstra, du milieu d'un tronçon au milieu du dernier ; entrée de la ville par la première porte de la muraille, sinon par le bout de rue le plus loin du centre ; porte d'un lieu sur un tronçon ou sur la place ; direction en huit vents ; temps de marche à 80 m par minute, le rythme normal de voyage). Mesuré sur 30 villes de 500 à 40 000 âmes : le graphe est toujours d'un seul tenant (6 à 172 tronçons).
+- `marcheEnVille.ts` : la rue de la scène (`street`) et les tronçons parcourus (`streetsWalked`), deux champs facultatifs de l'état de scène, **sans migration** (une facette découverte aurait demandé de changer la contrainte de forme de `entity_facet_discoveries`). `passerEnVille` dit ce que devient la rue à chaque changement de lieu ; `rueDuPlanCourant`, `gabaritDuTroncon` (la rue a la longueur de son tronçon, 6 à 40 m), `sortiesDuTroncon` (voisins, puis huit portes au plus : une porte se voit de la rue, connue ou non), `rueDuRecit`.
+- Scène : `setScene` appelle `marcherEnVille` (`src/server/services/ruesDeLaScene.ts`) à chaque changement de lieu, avant de lire la vie du lieu : sortir d'un lieu (ou de sa cave) pose le personnage devant sa porte, aller vers un lieu de la ville suit les rues et avance l'heure, revenir dans la rue oublie les places d'un passage d'avant. `planDepuisBlocs` tire le plan du tronçon quand la scène est sur la ville, hors de toute pièce ; le personnage y entre par la porte du lieu d'où il sort. `lireLaVille` (dans `villeConnue.ts`) est partagé avec l'onglet Ville.
+- Récit : dans la rue, `piece-actuelle` dit « Une rue de <ville> » (ou la place), sa longueur, les lieux connus qui y donnent et les rues voisines ; les sorties de `plan-de-la-piece` se nomment « la suite de la rue », « la place » ou le nom d'un lieu connu, jamais celui d'un lieu inconnu. Une lecture des découvertes de plus par tour, dans la rue seulement.
+- Carte : `vueDeVilleConnue` ajoute les tronçons parcourus et marque celui où l'on se tient (`here`, `plazaHere`) ; `PlanDeVille.tsx` le dessine à l'accent. Planche Solo et sommaire du catalogue mis à jour.
+- Coût (`docs/QUOTAS.md`) : au changement de lieu dans une ville, une à trois lectures (blocs de la chaîne, lieux et infobox en parallèle) ; rien de sondé.
+- Pas fait : marcher d'un tronçon à l'autre sans but (« je descends la rue ») ; on va de lieu en lieu, et le plan d'un tronçon montre ses sorties. À vérifier par l'auteur : une partie dans une ville, sortir de l'auberge (onglet Plan, onglet Ville), puis aller au temple (heure, rues parcourues).
+

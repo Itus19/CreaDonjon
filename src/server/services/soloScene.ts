@@ -1,4 +1,5 @@
 import "server-only";
+import { marcherEnVille } from "@/src/server/services/ruesDeLaScene";
 import { faireConnaitreLesFiguresPubliques } from "@/src/server/services/testimony";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { jaugesDeSurvie } from "@/src/core/rules/survival";
@@ -243,6 +244,15 @@ export async function setScene(
 
   // V3.2-31 : un autre lieu (ou une scène d'avant ce ticket), on relit ce qui le fait vivre ; ensuite l'heure suffit.
   const edges = await listPartOfRelationsForWorld(supabase, params.worldId);
+  // V3.2-163 — dans une ville, on change de lieu par ses rues : le tronçon devant la porte, le temps de marche.
+  // Avant la vie du lieu, qui se lit à l'heure d'arrivée.
+  if (locationChanged) {
+    try {
+      scene = await marcherEnVille(supabase, { scene, avant: existing?.locationId ?? null, edges });
+    } catch (e) {
+      console.error("Marche dans les rues de la ville interrompue", e);
+    }
+  }
   if (locationChanged || !scene.life) {
     const gameSeed = await readGameSeed(supabase, params.campaignId);
     scene = poserLaVie(scene, await lireLaVieDuLieu(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: params.locationId, edges, gameSeed, now: enHeures(scene.time) }));

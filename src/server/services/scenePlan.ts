@@ -34,6 +34,7 @@ import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, zSpacePlanBlockData, typ
 import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTemplates";
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
 import { deriveSeed } from "@/src/core/worldgen/seed";
+import { gabaritDuTroncon, rueDuPlanCourant, sortiesDuTroncon, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
 import { APPROACH_VERBS_FR, SEARCH_ROOM_WORDS_FR } from "@/src/i18n/fr";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -108,6 +109,9 @@ export function planDepuisBlocs(
     parsedRooms.push(lu.data);
   }
   const rooms = parsedRooms.flatMap((r) => r.rooms);
+  // V3.2-163 : dans la rue de la ville, le tronçon tient lieu de pièce.
+  const rue = rueDuPlanCourant(scene);
+  if (rue) return planDuTroncon(blocks, scene, rue);
   const mainExposure = parsedRooms.find((r) => r.main_exposure !== undefined)?.main_exposure;
   const name = pieceCourante(scene);
   const room = name ? trouverPiece(name, rooms) : null;
@@ -148,6 +152,30 @@ export function planDepuisBlocs(
     seed,
     marks,
   };
+}
+
+/**
+ * V3.2-163 — Le plan du tronçon de rue où se tient le personnage : la rue a la
+ * longueur de son tronçon, ses sorties sont les tronçons voisins et les portes
+ * des lieux qui y donnent (une porte se voit de la rue, connue ou non ; le
+ * récit ne nomme que les lieux connus). Les retouches sont celles de la ville,
+ * rangées sous l'identifiant du tronçon. Aucun indice ne s'y range.
+ */
+function planDuTroncon(blocks: readonly { block_type: string; data: unknown }[], scene: SceneState, rue: RueDeLaScene): PlanDuLieu {
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  const seed = deriveSeed(life?.settlement.seed ?? 0, scene.locationId, rue.piece);
+  const drawn = drawSpacePlan({
+    template: gabaritDuTroncon(rue),
+    roomId: rue.piece,
+    exits: sortiesDuTroncon(rue),
+    wealth: life?.settlement.wealth ?? "correcte",
+    seed,
+  });
+  const planBlock = blocks.find((b) => b.block_type === "space_plan");
+  const edits = planBlock ? zSpacePlanBlockData.safeParse(planBlock.data) : null;
+  if (edits && !edits.success) console.warn(`Bloc « Plans des pièces » illisible sur ${scene.locationId}, retouches ignorées`);
+  const { plan, ignored } = applyPlanEdits(drawn, edits?.success ? editsForSpace(edits.data, rue.piece) : []);
+  return { plan, ignored, rooms: [], spaceKey: rue.piece, spaces: [], exposure: "outdoor", seed, marks: [] };
 }
 
 export async function planDeLaPiece(supabase: TypedClient, scene: SceneState): Promise<PlanDuLieu | null> {
@@ -276,7 +304,9 @@ export async function placerDansLePlan(
 export function positionsAJour(scene: SceneState, lu: PlanDuLieu, pcId: string): { scene: SceneState; entry: string } {
   const { plan, rooms } = lu;
   const prev = scene.positions;
-  const entry = prev && prev.locationId === scene.locationId ? (prev.room === null ? MAIN_SPACE_KEY : roomKeyOf(prev.room, rooms)) : "dehors";
+  // V3.2-163 : en arrivant sur un tronçon de rue, le personnage sort de la porte d'où il vient.
+  const rue = rueDuPlanCourant(scene);
+  const entry = prev && prev.locationId === scene.locationId ? (prev.room === null ? (rue?.piece ?? MAIN_SPACE_KEY) : roomKeyOf(prev.room, rooms)) : (rue?.from ?? "dehors");
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
   const archetypes = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
   const next = refreshPositions(scene, plan, {
