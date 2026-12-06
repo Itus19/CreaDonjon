@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
+import { coverBetween } from "@/src/core/rules/planCover";
 
 /**
  * V3.2-127 — L'abri de la cible d'une attaque, mesuré sur le plan de la pièce.
@@ -12,7 +13,7 @@ import type { SceneState } from "@/src/core/rules/scene";
 vi.mock("server-only", () => ({}));
 let scene: SceneState | null = null;
 let blocs: { block_type: string; data: unknown; display_order: number }[] = [];
-let participants: { id: string; entity_id: string | null; pos_x: number | null; pos_y: number | null }[] = [];
+let participants: { id: string; entity_id: string | null; pos_x: number | null; pos_y: number | null; hp_current?: number | null }[] = [];
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async () => blocs }));
 vi.mock("@/src/server/repos/combats", () => ({ listCombatParticipants: async () => participants }));
@@ -62,5 +63,22 @@ describe("abriDeLaCible (V3.2-127)", () => {
     scene = { ...base, activeCombatId: "combat-1" } as SceneState;
     participants = [{ id: "p-pj", entity_id: "pj", pos_x: null, pos_y: null }];
     expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toBeNull();
+  });
+
+  it("une créature debout sur la ligne donne un demi-abri ; à terre, plus rien", async () => {
+    const { plan } = planDepuisBlocs([], base);
+    // Une ligne dégagée de tout meuble, d'un bord à l'autre de la pièce.
+    let y = 0.25;
+    while (coverBetween(plan, { x: 0.25, y }, { x: plan.width - 0.25, y }) !== "none") y += 0.25;
+    scene = { ...base, activeCombatId: "combat-1" } as SceneState;
+    const ligne = (hp: number | null) => [
+      { id: "p-pj", entity_id: "pj", pos_x: 0.25, pos_y: y },
+      { id: "p-garde", entity_id: "garde", pos_x: plan.width - 0.25, pos_y: y },
+      { id: "p-ivrogne", entity_id: "ivrogne", pos_x: plan.width / 2, pos_y: y, hp_current: hp },
+    ];
+    participants = ligne(4);
+    expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toEqual({ level: "half", bonus: 2 });
+    participants = ligne(0);
+    expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toEqual({ level: "none", bonus: 0 });
   });
 });
