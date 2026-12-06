@@ -18,6 +18,8 @@ let naturelPnj = 5;
 /** Les naturels des PNJ, dans l'ordre des jets ; vide : `naturelPnj`. */
 let naturels: number[] = [];
 let combatEnCours: { id: string; status: string; round: number } | null = null;
+/** V3.2-127 : l'abri que le plan donne à chaque cible ; absent, aucun plan. */
+let abri: { level: string; bonus: number | null } | null = null;
 const effetsPoses: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -48,6 +50,7 @@ vi.mock("@/src/server/services/soloCombatOpening", () => ({
     return { combatId: "combat-1", cibleAc: 13, fait: "Le combat s'ouvre." };
   },
 }));
+vi.mock("@/src/server/services/scenePlan", () => ({ abriDeLaCible: async () => abri }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? naturelPnj) - 1 } }));
 vi.mock("@/src/server/services/characterActions", () => ({
   rollSpellAttack: async () => {
@@ -99,6 +102,7 @@ beforeEach(() => {
   naturels = [];
   combatEnCours = null;
   effetsPoses.length = 0;
+  abri = null;
 });
 
 describe("un sort refusé ne coûte rien", () => {
@@ -243,5 +247,30 @@ describe("en combat (V3.2-97)", () => {
     naturelPnj = 18;
     await lancer("hold-person", gobelin);
     expect(effetsPoses).toEqual([]);
+  });
+});
+
+describe("l'abri du plan (V3.2-127)", () => {
+  it("une attaque de sort contre une cible à demi abritée : +2 à sa CA, et le fil le dit", async () => {
+    abri = { level: "half", bonus: 2 };
+    attaque = { total: 14, isCritical: false, isCriticalFail: false };
+    const r = await lancer("fire-bolt", gobelin, 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.facts[0]).toContain("contre CA 15 (abri : +2) — raté");
+  });
+
+  it("une cible entièrement à l'abri : refusé avant tout dé", async () => {
+    abri = { level: "total", bonus: null };
+    expect(await lancer("fire-bolt", gobelin, 0)).toEqual({ error: "total_cover" });
+    expect(appels).toEqual([]);
+  });
+
+  it("une sauvegarde de Dextérité derrière un abri : le bonus aide la cible", async () => {
+    abri = { level: "three_quarters", bonus: 5 };
+    naturelPnj = 9; // 9 + 5 = 14 ≥ DD 13 : réussie grâce à l'abri seulement
+    const r = await lancer("burning-hands", gobelin);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.detail.save).toEqual({ ability: "dex", dc: 13, passed: true });
+    expect(r.facts.join(" ")).toContain("sauvegarde réussie (abri : +5)");
   });
 });

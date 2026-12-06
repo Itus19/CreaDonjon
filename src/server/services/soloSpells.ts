@@ -25,6 +25,7 @@ import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
+import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { serverRng } from "@/src/server/services/rng";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 
@@ -104,7 +105,8 @@ export function spellIntentActions(spells: readonly SpellOption[]): IntentAction
 }
 
 /** Les refus propres à un sort : ils ne sortent que du chemin `cast_spell`, jamais d'un encaissement. */
-export type SpellRefusal = SpellCastRefusal | "spell_needs_target" | "no_save_data" | "spell_too_long_for_combat";
+/** V3.2-127 : `total_cover`, la cible d'un sort d'attaque est entièrement à l'abri du mobilier. */
+export type SpellRefusal = SpellCastRefusal | "spell_needs_target" | "no_save_data" | "spell_too_long_for_combat" | "total_cover";
 export type SpellErrorReason = SpellRefusal | "not_a_spellcaster" | "not_found";
 
 export interface CastSoloSpellResult {
@@ -281,6 +283,22 @@ export async function castSoloSpell(
   const hostile =
     spell.genre === "attack" || spell.genre === "damage" || (spell.genre === "save" && (mechanics?.hasFormula === true || (mechanics?.target?.immune_conditions_block?.length ?? 0) > 0));
   const visePresent = cibles.find((c) => c.source === "scene" && c.id.startsWith("entity:"));
+
+  // V3.2-127 (ADR 0132) : le mobilier entre le lanceur et chaque cible l'abrite, mesuré avant d'ouvrir le combat.
+  // Un sort d'attaque : +2 ou +5 à la CA, refusé derrière un abri total. Une sauvegarde de Dextérité : +2 ou +5 au jet.
+  const abris = new Map<string, number>();
+  if (params.campaignId && (spell.genre === "attack" || saveAbility === "dex")) {
+    for (const c of cibles) {
+      try {
+        const abri = await abriDeLaCible(supabase, { campaignId: params.campaignId, actorEntityId: ctx.entityId, targetId: c.id });
+        if (abri?.bonus === null && spell.genre === "attack") return { error: "total_cover" };
+        if (abri?.bonus) abris.set(c.id, abri.bonus);
+      } catch (e) {
+        // Le sort passe d'abord : sans plan lisible, il se joue comme sans plan.
+        console.error("Abri de la cible du sort non mesuré", e);
+      }
+    }
+  }
   const ouverture =
     hostile && params.campaignId && !running && visePresent
       ? await ouvrirCombatSolo(supabase, {
@@ -293,7 +311,10 @@ export async function castSoloSpell(
         })
       : null;
   if (ouverture) facts.push(ouverture.fait);
-  const ac = ouverture ? ouverture.cibleAc : (target?.ac ?? null);
+  const acBase = ouverture ? ouverture.cibleAc : (target?.ac ?? null);
+  const bonusAbri = target ? (abris.get(target.id) ?? 0) : 0;
+  const ac = acBase === null ? null : acBase + bonusAbri;
+  const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
 
   const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale };
   const detail: Record<string, unknown> = {
@@ -312,7 +333,7 @@ export async function castSoloSpell(
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
       `${who} lance ${spell.label}${sur} : ${attack.total} (dé : ${attack.trace[0]?.value ?? attack.total})${advantageLabel(choice.advantage)}` +
-        (ac === null ? "" : ` contre CA ${ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
+        (ac === null ? "" : ` contre CA ${ac}${abriLu} — ${verdict === "hit" ? "touché" : "raté"}`) +
         `${crit}.`
     );
     detail.attack = { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace };
@@ -332,11 +353,12 @@ export async function castSoloSpell(
     const issues: { id: string; label: string; passed: boolean; damage: number }[] = [];
     for (const cible of cibles) {
       const { bonus, hint } = await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale });
-      const jet = resoudreJetPnj(bonus, saveDc, serverRng);
+      const abriDex = abris.get(cible.id) ?? 0;
+      const jet = resoudreJetPnj(bonus + abriDex, saveDc, serverRng);
       const amount = cast.damage ? damageAfterSave(cast.damage.total, jet.reussi, mechanics?.save?.effectOnSuccess) : 0;
       // ADR 0118 §5 : ni le dé ni le total de la cible — ils trahiraient sa fiche. Le DD et l'issue suffisent au récit.
       facts.push(
-        `${cible.label} : sauvegarde ${jet.reussi ? "réussie" : "ratée"}` +
+        `${cible.label} : sauvegarde ${jet.reussi ? "réussie" : "ratée"}${abriDex > 0 ? ` (abri : +${abriDex})` : ""}` +
           (cast.damage ? (amount > 0 ? `, ${amount} dégâts.` : `, aucun dégât.`) : ".")
       );
       if (hint) facts.push(hint);
