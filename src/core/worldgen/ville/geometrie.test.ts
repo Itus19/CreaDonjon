@@ -90,3 +90,14 @@ describe("le graphe", () => {
     expect(g.aStar(a!, d!)).toBeNull();
   });
 });
+
+describe("le cercle d'un triangle", () => {
+  it("se calcule même quand le réordonnancement aligne deux sommets sur un axe", async () => {
+    const { Triangle } = await import("./voronoi");
+    // Remis dans le sens direct, (0,0) et (-10,0) se suivent : même y, tangente infinie.
+    const t = new Triangle(new Pt(0, 0), new Pt(0, 10), new Pt(-10, 0));
+    expect(t.c.x).toBeCloseTo(-5, 9);
+    expect(t.c.y).toBeCloseTo(5, 9);
+    expect(t.r).toBeCloseTo(Math.SQRT2 * 5, 9);
+  });
+});
