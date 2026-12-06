@@ -1638,6 +1638,20 @@
       "rienDeConnuDetail": "The map unfolds as towns are discovered.",
       "legende": "What your character knows of the world: discovered towns and the land around them."
     },
+    "plan": {
+      "titre": "Room plan",
+      "chargement": "Reading the plan…",
+      "erreur": "The plan could not be read. Reopen the tab to try again.",
+      "sansPlan": "No plan for now",
+      "refus": "This move could not be made.",
+      "legende": "What your character sees from here; the rest of the room, already seen, stays veiled. Tap the plan to move there.",
+      "description": "In sight: {noms}.",
+      "descriptionSeul": "Nobody else in sight.",
+      "aideClavier": "Arrow keys move you one square.",
+      "rapprocher": "Zoom in",
+      "eloigner": "Zoom out",
+      "recentrer": "Recenter on the room"
+    },
     "bandeMonde": {
       "presentsAria": "People present",
       "sansFiche": "no sheet",
@@ -1654,6 +1668,7 @@
       "regles": "Rules",
       "changements": "Changes",
       "carte": "Map",
+      "plan": "Room plan",
       "notes": "Notes",
       "combat": "Combat"
     },

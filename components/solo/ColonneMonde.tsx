@@ -17,6 +17,8 @@ import OngletChangements from "@/components/solo/OngletChangements";
 import VoletCombat from "@/components/solo/VoletCombat";
 import VoletNotes from "@/components/solo/VoletNotes";
 import OngletCarte from "@/components/solo/OngletCarte";
+import OngletPlan from "@/components/solo/OngletPlan";
+import type { Calques } from "@/lib/carte/calques";
 import type { QuestColumnEntry, SceneView, WikiColumnGroup } from "@/lib/solo/types";
 
 /**
@@ -212,6 +214,7 @@ export default function ColonneMonde({
   present,
   sketches,
   reglages,
+  ciel,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -221,9 +224,13 @@ export default function ColonneMonde({
   sketches: SceneView["sketches"];
   /** V3.2-105 : les réglages de la partie, déjà lus par la page (aucune requête de plus). */
   reglages?: { valeurs: ValeursReglagesPartie; lecture: LectureReglages };
+  /** V3.2-143 : le lieu, l'heure et la météo de la scène, pour les calques de la carte (aucune requête de plus). */
+  ciel?: Calques;
 }) {
   // V3.2-12 : l'onglet vit dans le contexte de la coquille, pour que la bande du Monde replié puisse rouvrir le volet sur un onglet.
   const { ongletMonde: onglet, choisirOngletMonde: setOnglet, voletDeJeu, combatActif, repereCombat } = useSoloContexte();
+
+  const cleScene = `${ciel?.locationId ?? ""}|${ciel?.hour ?? ""}:${ciel?.minute ?? ""}|${present.map((p) => `${p.entityId}:${p.zone}`).join(",")}|${sketches.map((s) => `${s.id}:${s.zone}`).join(",")}`;
 
   const contenu = (
     <>
@@ -232,7 +239,9 @@ export default function ColonneMonde({
       {onglet === "presents" && <OngletPresents present={present} sketches={sketches} worldSlug={worldSlug} campaignId={campaignId} />}
       {onglet === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} />}
       {onglet === "changements" && <OngletChangements campaignId={campaignId} />}
-      {onglet === "carte" && <OngletCarte campaignId={campaignId} />}
+      {onglet === "carte" && <OngletCarte campaignId={campaignId} ciel={ciel} />}
+      {/* V3.2-140 : relu à chaque tour joué (l'heure, le lieu ou les présents changent). */}
+      {onglet === "plan" && <OngletPlan campaignId={campaignId} ciel={ciel} cleScene={cleScene} />}
       {/* V3.2-58 : le cahier, seulement dans le volet de jeu (le rail y mène). */}
       {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} />}
       {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} initial={reglages.valeurs} lecture={reglages.lecture} />}
@@ -255,6 +264,7 @@ export default function ColonneMonde({
           { value: "wiki", label: "Wiki" },
           { value: "quetes", label: "Quêtes" },
           { value: "presents", label: "Présents" },
+          { value: "plan", label: "Plan" },
           { value: "carte", label: "Carte" },
           { value: "regles", label: "Règles" },
           { value: "changements", label: "Changements" },

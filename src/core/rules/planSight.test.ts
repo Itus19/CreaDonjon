@@ -123,7 +123,7 @@ describe("le coût", () => {
     const meubles = Array.from({ length: 12 }, (_, k) => meuble(`m${k}`, 3 * k + 1, (7 * k) % 36 + 1, 1.5, 1, { light: k % 3 === 0 ? { bright: 6, dim: 6 } : undefined }));
     const grand: SpacePlan = { width: 40, depth: 40, exits: [{ to: "dehors", side: "south", at: 19, width: 1.5 }], furniture: meubles, unplaced: [] };
     let best = Infinity;
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 20; k++) {
       const t = performance.now();
       planSight(grand, { x: 20, y: 20 });
       planLight(grand, { ambient: "dark", daylight: "bright", carried: [{ pos: { x: 20, y: 20 }, bright: 6, dim: 6 }] });

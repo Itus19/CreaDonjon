@@ -130,6 +130,8 @@ Depuis le 12 octobre, le cliquet ne compte plus les lignes de commentaire : 17 d
 
 **La carte du monde (V3.2-142, 5 décembre)** : `components/solo/OngletCarte.tsx` lit `/api/campaigns/:id/carte` **à l'ouverture de l'onglet Carte**, une fois, sans sondage : la carte change au rythme des découvertes, rouvrir l'onglet la relit. Cinq lectures côté serveur (campagne ; frise et découvertes ensemble ; les deux blocs de la carte ensemble), une réponse de quelques ko (Anteau : ≈ 3,5 ko pour quatre villes connues). Cas « à l'ouverture ». Un fichier de plus. Côté MJ, la carte entière se dessine sur la fiche de la frise depuis ses blocs, déjà chargés avec la fiche : aucune lecture de plus.
 
+**Le plan de la pièce (V3.2-140, 6 décembre)** : `components/solo/OngletPlan.tsx` lit `/api/campaigns/:id/plan` **à l'ouverture de l'onglet Plan, puis quand la scène change** (l'heure, le lieu ou les présents : un tour joué), jamais en sondage. Côté serveur : campagne, personnage et scène ensemble, blocs du lieu, fiche (vision dans le noir, lumière portée), noms des présents vus. Toucher le plan propose un déplacement (`POST`, une écriture de la scène) et la réponse porte la vue d'après : aucune relecture. Cas « à l'ouverture ». Un fichier de plus.
+
 Le test échoue si un compte augmente. Une correction qui le fait baisser **abaisse le plafond dans le même commit**. Un nouveau cas vraiment nécessaire se justifie dans son commit et ici.
 
 ## 7. Le recâblage (V3.1-62, étape 3)

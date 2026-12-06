@@ -22,7 +22,10 @@ import {
   type SearchScope,
 } from "@/src/core/rules/searchReach";
 import { exposureHere } from "@/src/core/weather/perceived";
-import { drawSpacePlan, type SpacePlan } from "@/src/core/worldgen/spacePlan";
+import { drawSpacePlan, type CoverLevel, type SpacePlan } from "@/src/core/worldgen/spacePlan";
+import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { listCombatParticipants } from "@/src/server/repos/combats";
 import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, zSpacePlanBlockData, type PlanEdit } from "@/src/core/worldgen/spacePlanEdits";
 import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTemplates";
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
@@ -149,7 +152,7 @@ export async function planDeLaPiece(supabase: TypedClient, scene: SceneState): P
 }
 
 /** La position du personnage dans le plan courant, si elle est connue et à jour (même lieu, même pièce). */
-function positionDuPj(scene: SceneState, pcId: string): Point | null {
+export function positionDuPj(scene: SceneState, pcId: string): Point | null {
   const pos = scene.positions;
   if (!pos || pos.locationId !== scene.locationId || pos.room !== pieceCourante(scene)) return null;
   return pos.at[pcId] ?? null;
@@ -257,6 +260,36 @@ export async function placerDansLePlan(
   return { scene: placed.scene, faits: [...placed.faits, ...faits], remarques };
 }
 
+/**
+ * Les positions de la pièce tenues à jour : les nouveaux venus posés, les zones
+ * changées par le récit respectées (`refreshPositions`). Pure, sans lecture.
+ */
+export function positionsAJour(scene: SceneState, lu: PlanDuLieu, pcId: string): { scene: SceneState; entry: string } {
+  const { plan, rooms } = lu;
+  const prev = scene.positions;
+  const entry = prev && prev.locationId === scene.locationId ? (prev.room === null ? MAIN_SPACE_KEY : roomKeyOf(prev.room, rooms)) : "dehors";
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  const archetypes = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
+  const next = refreshPositions(scene, plan, {
+    pcId,
+    entry,
+    nearOf: (id) => landmarkFor(archetypes.get(id), plan),
+    seed: deriveSeed(life?.settlement.seed ?? 0, scene.locationId, "positions"),
+  });
+  return { scene: next, entry };
+}
+
+/** V3.2-140 — Le personnage posé en `point` ; les zones des présents relues depuis là. */
+export function poserLePj(scene: SceneState, lu: PlanDuLieu, params: { pcId: string; entry: string; point: Point }): SceneState {
+  if (!scene.positions) return scene;
+  return refreshPositions({ ...scene, positions: { ...scene.positions, at: { ...scene.positions.at, [params.pcId]: params.point } } }, lu.plan, {
+    pcId: params.pcId,
+    entry: params.entry,
+    nearOf: () => null,
+    seed: 0,
+  });
+}
+
 /** Les positions tenues à jour, et le déplacement écrit s'il y en a un. */
 async function deplacer(
   supabase: TypedClient,
@@ -264,18 +297,10 @@ async function deplacer(
   lu: PlanDuLieu,
   params: { pcId: string; text: string },
 ): Promise<{ scene: SceneState; faits: string[] }> {
-  const { plan, rooms } = lu;
-
-  const prev = scene.positions;
-  const entry = prev && prev.locationId === scene.locationId ? (prev.room === null ? MAIN_SPACE_KEY : roomKeyOf(prev.room, rooms)) : "dehors";
-  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
-  const archetypes = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
-  let next = refreshPositions(scene, plan, {
-    pcId: params.pcId,
-    entry,
-    nearOf: (id) => landmarkFor(archetypes.get(id), plan),
-    seed: deriveSeed(life?.settlement.seed ?? 0, scene.locationId, "positions"),
-  });
+  const { plan } = lu;
+  const tenu = positionsAJour(scene, lu, params.pcId);
+  const entry = tenu.entry;
+  let next = tenu.scene;
 
   // Un déplacement écrit : seulement si la phrase en a le verbe, pour ne lire les noms qu'à ce moment-là.
   if (approachVerbAt(params.text, APPROACH_VERBS_FR) === -1 || !next.positions) return { scene: next, faits: [] };
@@ -290,12 +315,47 @@ async function deplacer(
   if (!target) return { scene: next, faits: [] };
   const moved = approach(plan, next.positions.at, params.pcId, target);
   if (!moved) return { scene: next, faits: [] };
-  next = refreshPositions({ ...next, positions: { ...next.positions, at: { ...next.positions.at, [params.pcId]: moved.point } } }, plan, {
-    pcId: params.pcId,
-    entry,
-    nearOf: () => null,
-    seed: 0,
-  });
+  next = poserLePj(next, lu, { pcId: params.pcId, entry, point: moved.point });
   const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
   return { scene: next, faits: [`Le personnage se déplace près ${deLandmark(vers)} (${String(moved.metres).replace(".", ",")} m).`] };
+}
+
+/**
+ * V3.2-127 (ADR 0132) — L'abri que le mobilier de la pièce donne à la cible
+ * d'une attaque : demi (+2 à la CA), trois quarts (+5) ou total (on ne peut
+ * pas la viser). En combat, les positions sont celles des participants ;
+ * avant, celles de la scène. `null` quand le plan ou les positions manquent :
+ * l'attaque se joue alors comme sans plan.
+ *
+ * Coût : la scène, les blocs du lieu (la lecture du plan), et en combat les
+ * lignes des participants. Une fois par attaque.
+ */
+export async function abriDeLaCible(
+  supabase: TypedClient,
+  params: { campaignId: string; actorEntityId: string; targetId: string },
+): Promise<{ level: CoverLevel; bonus: number | null } | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene) return null;
+  let from: Point | null = null;
+  let to: Point | null = null;
+  if (scene.activeCombatId) {
+    const rows = await listCombatParticipants(supabase, scene.activeCombatId);
+    const posOf = (r: (typeof rows)[number] | undefined): Point | null =>
+      r && r.pos_x !== null && r.pos_y !== null ? { x: Number(r.pos_x), y: Number(r.pos_y) } : null;
+    from = posOf(rows.find((r) => r.entity_id === params.actorEntityId));
+    to = params.targetId.startsWith("participant:")
+      ? posOf(rows.find((r) => r.id === params.targetId.slice("participant:".length)))
+      : posOf(rows.find((r) => `entity:${r.entity_id}` === params.targetId));
+  } else if (params.targetId.startsWith("entity:")) {
+    const pos = scene.positions;
+    if (pos && pos.locationId === scene.locationId && pos.room === pieceCourante(scene)) {
+      from = pos.at[params.actorEntityId] ?? null;
+      to = pos.at[params.targetId.slice("entity:".length)] ?? null;
+    }
+  }
+  if (!from || !to) return null;
+  const lu = await planDeLaPiece(supabase, scene);
+  if (!lu) return null;
+  const level = coverBetween(lu.plan, from, to);
+  return { level, bonus: coverAcBonus(level) };
 }

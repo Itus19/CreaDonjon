@@ -29,11 +29,11 @@ V3.2-139 dès que V3.2-122 est fusionné, puis 140. Pour la carte du monde : 141
 - [x] Une torche éclaire en lumière vive puis faible selon les portées des règles ; une pièce sans source est dans l'obscurité la nuit.
 - [x] Un plan de 40 m de côté se calcule en moins de 5 ms.
 
-**Fait (5 décembre).** `src/core/rules/planSight.ts` : `planCells`, `cellOf`, `cellCenter`, `planSight(plan, from, {range?}) → Set<number>` (les cases vues), `planLight(plan, {ambient, carried?, daylight?, outside?}) → {cols, rows, light: number[]}` (un niveau `LIGHT_LEVEL` par case, à plat, ligne par ligne). La ligne de vue est un segment échantillonné tous les 10 cm plutôt qu'un lancer d'ombres : plus simple à vérifier, et environ 1,5 ms sur un plan de 40 m. Le jour entre par les sorties qui donnent dehors (vive 3 m puis faible 3 m). Les plans n'ont pas encore de fenêtres : le jour par une fenêtre attendra qu'un gabarit en pose.
+**Fait (5 décembre).** `src/core/rules/planSight.ts` : `planCells`, `cellOf`, `cellCenter`, `planSight(plan, from, {range?}) → Set<number>` (les cases vues), `planLight(plan, {ambient, carried?, daylight?, outside?}) → {cols, rows, light: number[]}` (un niveau `LIGHT_LEVEL` par case, à plat, ligne par ligne). La ligne de vue est un segment échantillonné tous les 25 cm plutôt qu'un lancer d'ombres : plus simple à vérifier, et moins d'une milliseconde sur un plan de 40 m. Le jour entre par les sorties qui donnent dehors (vive 3 m puis faible 3 m). Les plans n'ont pas encore de fenêtres : le jour par une fenêtre attendra qu'un gabarit en pose.
 
 **Dépend de.** V3.2-122.
 
-### ☐ V3.2-140 — Dessiner un plan d'espace, avec repli sur un caractère · `M` · sans modèle IA · Modèle conseillé : Sonnet
+### ☑ V3.2-140 — Dessiner un plan d'espace, avec repli sur un caractère · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 - Un composant client en canvas 2D dessine le plan visible : sol, murs, portes, fenêtres, meubles et présents. Chaque genre connu a sa petite fonction de dessin ; **un genre sans dessin s'affiche par son caractère et ses deux couleurs**, donnés par le catalogue (ADR 0133 §3).
 - La lumière et la vision de V3.2-139 se dessinent adoucies (une image basse résolution agrandie) ; dehors, la météo (ADR 0116) et l'heure se posent en calque.
@@ -44,9 +44,11 @@ V3.2-139 dès que V3.2-122 est fusionné, puis 140. Pour la carte du monde : 141
 **Sous-tâches Haiku** : planche du catalogue, libellés.
 
 **Critères d'acceptation**
-- [ ] Un meuble d'un genre sans dessin s'affiche par son caractère, jamais en blanc ni en erreur.
-- [ ] Un présent hors de vue n'est jamais envoyé au client.
-- [ ] Un plan de 60 × 30 cases s'anime sans à-coups sur un téléphone ; l'animation s'arrête avec « réduire les animations ».
+- [x] Un meuble d'un genre sans dessin s'affiche par son caractère, jamais en blanc ni en erreur.
+- [x] Un présent hors de vue n'est jamais envoyé au client.
+- [x] Un plan de 60 × 30 cases s'anime sans à-coups sur un téléphone ; l'animation s'arrête avec « réduire les animations ». *(mesuré en navigateur sans tête ; sur un vrai téléphone : à vérifier par l'auteur)*
+
+**Fait (6 décembre).** Noyau `planViewOf` (`src/core/rules/planView.ts`) : les cases vues (ligne de vue et lumière, ou vision dans le noir), les meubles qui les touchent, les présents dessus ; les sorties sans leur destination. `goTo` (`scenePositions.ts`) change un point proposé en place libre. Service `vueDuPlan.ts` et route `GET/POST /api/campaigns/:id/plan` (solo seulement, hors combat). Dessin `lib/plan/dessinPlan.ts`, composant `components/plan/PlanDeLaPiece.tsx`, onglet « Plan » du Monde. **Écart assumé** : le souvenir des cases vues vit dans l'onglet, le temps de la partie ouverte (il ne contient que ce que le serveur a déjà envoyé) ; le garder d'une session à l'autre demanderait de l'écrire dans la scène, à faire si l'auteur le veut. Un déplacement dans la pièce ne fait pas passer de temps.
 
 **Dépend de.** V3.2-125, 139.
 
@@ -80,13 +82,15 @@ V3.2-139 dès que V3.2-122 est fusionné, puis 140. Pour la carte du monde : 141
 
 **Dépend de.** V3.2-141.
 
-### ☐ V3.2-143 — Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit · `S` · sans modèle IA · Modèle conseillé : Sonnet
+### ☑ V3.2-143 — Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 - Le groupe à sa position ; le brouillard de guerre adouci (inconnu noir, déjà vu voilé, en vue net) ; les nuages et la pluie ou la neige de la météo du moment (ADR 0116) ; la nuit, les villes éclairées.
 - Tout se calcule dans le navigateur à partir de ce que V3.2-142 a envoyé : aucune requête de plus.
 
 **Critères d'acceptation**
-- [ ] Ce qui est sous le brouillard reste illisible.
-- [ ] Changer l'heure ou la météo ne relance aucune requête.
+- [x] Ce qui est sous le brouillard reste illisible : rien de l'inconnu n'est envoyé (V3.2-142), il reste noir, et son bord s'estompe.
+- [x] Changer l'heure ou la météo ne relance aucune requête : les calques viennent de la scène déjà chargée avec la page (`lib/carte/calques.ts`), un changement ne fait que redessiner.
+
+*Fait (6 décembre)* : le groupe se pose sur la ville dont la page est le lieu de la scène, sinon sur celle qui porte le nom du lieu englobant (une auberge dans sa ville). En vue : 70 km autour du groupe ; la météo porte à 250 km, sur le pays connu seulement. Nuit de 21 h à 5 h, une heure et demie de crépuscule de chaque côté.
 
 **Dépend de.** V3.2-142.

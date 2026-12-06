@@ -32,7 +32,7 @@ export function useEmplacementRailJeu(): HTMLElement | null {
   return useContext(EmplacementRailJeu);
 }
 
-const ENTREES: OngletMonde[] = ["quetes", "changements", "wiki", "carte", "regles"];
+const ENTREES: OngletMonde[] = ["quetes", "changements", "wiki", "plan", "carte", "regles"];
 
 function IconeTrait({ children }: { children: ReactNode }) {
   return (
