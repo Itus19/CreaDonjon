@@ -10,6 +10,7 @@ import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
 import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
+import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 
 /**
  * V3-A4 — L'etat de scene (specs/moteur-de-jeu.md §6).
@@ -202,6 +203,14 @@ export interface SceneState {
    * lieu ou d'une autre pièce : les zones restent celles d'aujourd'hui.
    */
   positions?: ScenePositions;
+  /**
+   * V3.2-163 (ADR 0132) — le tronçon de rue de la ville où se tient le
+   * personnage (`marcheEnVille.ts`), gardé pendant qu'il est dans un lieu de
+   * cette ville : la prochaine marche en part.
+   */
+  street?: RueDeLaScene;
+  /** V3.2-163 — les tronçons parcourus, par ville : l'onglet Ville les montre. */
+  streetsWalked?: Record<string, string[]>;
 }
 
 export interface SceneCombatMinds {
@@ -308,6 +317,8 @@ export const zSceneState = z.object({
   survival: z.record(z.string(), zSurvieEtat).optional(),
   deferredDiscoveries: z.array(zDecouverteDifferee).max(DECOUVERTES_MAX).optional(),
   positions: zScenePositions.optional(),
+  street: zRueDeLaScene.optional(),
+  streetsWalked: zTronconsParcourus.optional(),
   releve: z.literal(true).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
 });

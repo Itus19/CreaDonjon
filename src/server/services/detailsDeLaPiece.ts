@@ -47,8 +47,18 @@ function placesAJour(scene: SceneState, pcId: string): Readonly<Record<string, P
  * filtrées, règle 5), seules à nommer une sortie. `people` : les présents
  * nommés comme le joueur les connaît.
  */
-export function planDuRecitPour(lu: PlanDuLieu, scene: SceneState, params: { pcId: string; roomsVues: readonly Room[]; people: readonly { id: string; name: string }[] }): PlanDuRecit {
-  return planPourLeRecit({ plan: lu.plan, at: placesAJour(scene, params.pcId), pcId: params.pcId, people: params.people, nomDeSortie: nommeur(params.roomsVues) });
+export function planDuRecitPour(
+  lu: PlanDuLieu,
+  scene: SceneState,
+  params: {
+    pcId: string;
+    roomsVues: readonly Room[];
+    people: readonly { id: string; name: string }[];
+    /** V3.2-163 — dans la rue, les sorties se nomment d'après le tronçon (`rueDuRecit`). */
+    nomDeSortie?: (to: string) => string | null;
+  },
+): PlanDuRecit {
+  return planPourLeRecit({ plan: lu.plan, at: placesAJour(scene, params.pcId), pcId: params.pcId, people: params.people, nomDeSortie: params.nomDeSortie ?? nommeur(params.roomsVues) });
 }
 
 export type DetailOutcome = { ok: true; verdict: "present" | "pose" } | { ok: false; reason: "refused" | "no_scene" | "forbidden" | "conflict" };

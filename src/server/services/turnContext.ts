@@ -11,6 +11,8 @@ import { pronounGuidance, zPronouns } from "@/src/core/rules/pronouns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
+import { listDiscoveredEntityIds } from "@/src/server/services/discoveries";
+import { rueDuPlanCourant, rueDuRecit, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
 import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest, type TurnContextOfferableQuest } from "@/src/core/ai/turnContext";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import { buildGmQuestionContext } from "@/src/core/ai/gmQuestionContext";
@@ -729,6 +731,21 @@ async function resolveMoveTargets(supabase: TypedClient, worldId: string, locati
   return entities.filter((e) => e.entity_kind === "location" && visibles.has(e.id)).map((e) => ({ id: e.id, name: e.name }));
 }
 
+/**
+ * V3.2-163 — Le tronçon de rue dit au récit. Les noms des lieux viennent des
+ * lieux accessibles déjà lus (les lieux de la ville, depuis la ville) ; seuls
+ * ceux que la personne qui joue a découverts sont nommés. Une lecture des
+ * découvertes, dans la rue seulement.
+ */
+async function rueRacontee(
+  supabase: TypedClient,
+  p: { rue: RueDeLaScene; townName: string; campaignId: string; viewer: Viewer; moveTargets: readonly { id: string; name: string }[] },
+): Promise<ReturnType<typeof rueDuRecit>> {
+  const connus = p.viewer.kind === "user" ? await listDiscoveredEntityIds(supabase, p.campaignId, p.viewer.userId) : new Set<string>();
+  const noms = new Map(p.moveTargets.filter((l) => connus.has(l.id)).map((l) => [l.id, l.name]));
+  return rueDuRecit(p.rue, { townName: p.townName, nomsConnus: noms });
+}
+
 export interface SoloTurnContext {
   /** Le texte pret a poser en message `user`. */
   text: string;
@@ -905,7 +922,10 @@ export async function buildSoloTurnContext(
   // V3.2-19 : les pièces connues ici, celles du wiki puis les esquisses de la scène ; et celle où l'on est.
   const roomSketchesHere = (scene?.roomSketches ?? []).filter((r) => r.locationId === scene?.locationId);
   const knownRooms = [...locationPage.rooms.map((r) => ({ name: r.name, description: r.description })), ...roomSketchesHere.map((r) => ({ name: r.name, description: r.description }))];
-  const currentRoom = scene?.room && scene.room.locationId === scene.locationId ? { name: scene.room.name, description: scene.room.description } : null;
+  // V3.2-163 : dans la rue, le tronçon tient lieu de pièce ; il ne nomme que les lieux que le personnage connaît.
+  const rue = scene ? rueDuPlanCourant(scene) : null;
+  const rueDite = rue && locationEntity ? await rueRacontee(supabase, { rue, townName: locationEntity.name, campaignId: params.campaignId, viewer: params.viewer, moveTargets }) : null;
+  const currentRoom = rueDite ? rueDite.piece : scene?.room && scene.room.locationId === scene.locationId ? { name: scene.room.name, description: scene.room.description } : null;
   const realNpcs = presents.npcs;
   // ADR 0117 : ce que seul le MJ sait du lieu et des présents, à part. V3.2-80 : et ce que chaque présent sait du personnage.
   const savoirs = player ? await knowledgeSecrets(supabase, { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: player.name, npcs: presents.npcs.map((n) => ({ id: n.id, name: n.name })) }) : [];
@@ -951,7 +971,7 @@ export async function buildSoloTurnContext(
     rooms: knownRooms,
     currentRoom,
     // V3.2-128 : ce que l'espace contient vraiment, d'après les blocs déjà lus. Le plan l'emporte sur le récit.
-    ...(scene ? { plan: planDuRecitPour(planDepuisBlocs(locationPage.lignes, scene), scene, { pcId: params.playerEntityId, roomsVues: locationPage.rooms, people: npcs.map((n) => ({ id: n.id, name: n.name })) }) } : {}),
+    ...(scene ? { plan: planDuRecitPour(planDepuisBlocs(locationPage.lignes, scene), scene, { pcId: params.playerEntityId, roomsVues: locationPage.rooms, people: npcs.map((n) => ({ id: n.id, name: n.name })), ...(rueDite ? { nomDeSortie: rueDite.nomDeSortie } : {}) }) } : {}),
     elsewhere,
     secrets,
     absents: absents.map((a) => ({ id: a.id, label: a.label })),

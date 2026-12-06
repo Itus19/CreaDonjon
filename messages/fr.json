@@ -1648,7 +1648,7 @@
       "ici": "ici",
       "echelle": "100 m",
       "aucunLieu": "Tu ne connais encore aucun lieu de cette ville.",
-      "legendeVille": "Ce que ton personnage connaît de la ville : la muraille, la place, les lieux découverts et les rues qui y mènent."
+      "legendeVille": "Ce que ton personnage connaît de la ville : la muraille, la place, les lieux découverts, les rues devant eux et celles déjà parcourues. La rue où tu te tiens est surlignée."
     },
     "plan": {
       "titre": "Plan de la pièce",
