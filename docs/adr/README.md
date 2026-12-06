@@ -1,0 +1,129 @@
+# Index des ADR
+
+Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir un ADR** (`grep -i` sur un mot du sujet), puis n'ouvre que celui qui répond. Créé le 5 décembre 2026 (V3.2-151) pour éviter d'ouvrir les ADR au hasard des noms de fichiers.
+
+**Pour l'allonger :** un nouvel ADR (gabarit `0000-template.md`) ajoute sa ligne en bas, avec le statut de son en-tête ; quand un ADR en remplace un autre, mets à jour le statut de l'ancien ici aussi.
+
+| ADR | Titre | Statut |
+|---|---|---|
+| [0001](0001-nouveau-projet-supabase.md) | Nouveau projet Supabase dedie a la refonte | acceptee |
+| [0002](0002-modele-visibilite.md) | Modèle de visibilité à deux colonnes | acceptée |
+| [0003](0003-identifiants-anglais.md) | Identifiants techniques en anglais, français dans i18n | acceptée |
+| [0004](0004-ast-formules.md) | Formules parsées une fois vers un AST, jamais évaluées via eval() | acceptée |
+| [0005](0005-journal-ajout-seul.md) | Journal de session en ajout seul | acceptée |
+| [0006](0006-fenetres-flottantes.md) | Fenêtres flottantes avec URL, en remplacement du panneau unique | acceptée — la partie « fenêtres flottant |
+| [0007](0007-moteur-fiche-derivee.md) | Forme du moteur de fiche dérivée (Modifier, ResolvedRuleset, DerivedSheet) | acceptée |
+| [0008](0008-campagne-entite-faction.md) | Lien entre une campagne et l'entité `faction` de son groupe de joueurs | acceptée |
+| [0009](0009-viabilite-solo.md) | Verdict du spike de viabilité du solo (V2-S1) | acceptée |
+| [0010](0010-couleurs-ecoles-de-magie.md) | Quatrième catégorie de couleur sémantique : les écoles de magie | acceptée |
+| [0011](0011-fenetres-partagees-monde-regles.md) | Fenêtres flottantes partagées entre Monde et Règles | acceptée |
+| [0012](0012-hebergement-vercel-supabase-gratuit.md) | Hébergement sur Vercel + Supabase (paliers gratuits), usage personnel | acceptée |
+| [0013](0013-tables-psyche-pnj.md) | Tables de la psyché des PNJ (personnalité, attitudes, journal) | acceptée |
+| [0014](0014-role-superadmin.md) | Rôle superadmin : fonction RLS dédiée, pas le client `service_role` | acceptée |
+| [0015](0015-provisioning-comptes-invites.md) | Un deuxième trou confiné pour le client service-role, jamais l'élargissement du premier | acceptée |
+| [0016](0016-voir-comme-changement-session-reel.md) | « Voir comme » : changement de session réel, jamais une superposition en lecture seule | acceptée |
+| [0017](0017-cartes-modele-et-stockage.md) | Cartes (Lot I) : blocs propriétaires/référents, visibilité en ET, activation de `assets` | acceptée |
+| [0018](0018-visibilite-publique-anonyme.md) | Un asset `public` doit rester lisible par un role Postgres `anon`, pas seulement par RLS | acceptée |
+| [0019](0019-suppression-douce-vs-rls-select.md) | Une politique SELECT qui masque une ligne bloque sa propre suppression douce | acceptée |
+| [0020](0020-charte-interface-normative.md) | Une charte d'interface normative, distincte de la spécification de design | acceptée |
+| [0021](0021-pas-de-next-image-sur-les-images-d-entite.md) | Pas de `next/image` sur les images d'entité | acceptée |
+| [0022](0022-lecteur-youtube-pilote.md) | Lecteur YouTube piloté : le fondu contre l'iframe bête | acceptée |
+| [0023](0023-enregistrement-des-blocs.md) | Un contrôle discret enregistre son bloc immédiatement | acceptée |
+| [0024](0024-droits-implicites-vs-octrois-explicites.md) | Un droit qu'aucun geste ne peut reprendre n'a pas sa place dans `can_edit_entity` | acceptée |
+| [0025](0025-le-defilement-appartient-aux-fenetres.md) | Le défilement appartient aux fenêtres et aux barres latérales, jamais au document | acceptée |
+| [0026](0026-deux-presentations-d-onglets.md) | Deux présentations d'onglets, distinguées par leur rôle et non par leur dessin | acceptée |
+| [0027](0027-conditions-de-declencheur-hors-de-l-ast-numerique.md) | Les conditions de déclencheur ont leur propre type, hors de l'AST numérique | acceptée |
+| [0028](0028-evenements-de-test-et-discrimination-des-evenements.md) | Les tests de caractéristique et de compétence deviennent des événements, et un événement peut dire lequel il est | acceptée |
+| [0029](0029-un-declencheur-peut-accorder-du-budget-d-action.md) | Un déclencheur peut accorder du budget d'action | acceptée |
+| [0030](0030-ecriture-du-ruleset-actif-reservee-au-createur.md) | Écrire dans le ruleset actif d'un monde ne devrait pas être réservé à son créateur | proposée |
+| [0031](0031-comptes-tag-et-mots-de-passe-natifs.md) | Comptes « tag » à mot de passe natif, liens joueurs réutilisables, réinitialisation médiée | acceptée |
+| [0032](0032-le-tag-visible-du-mj-de-la-campagne.md) | Le tag d'un compte devient visible du MJ de sa campagne | acceptée — amende l'ADR 0031 §3 |
+| [0033](0033-un-catalogue-d-interface-visuel.md) | Un catalogue d'interface visuel, construit sur le vrai CSS | accepté |
+| [0034](0034-la-pilule-glissante-remplace-le-classeur.md) | La pilule glissante remplace les intercalaires de classeur | accepté |
+| [0035](0035-un-seul-outil-de-des.md) | Un seul outil de dés, par lequel passent tous les jets | accepté |
+| [0036](0036-les-donnees-de-la-refonte-verre-mineral.md) | Les données sous la refonte « verre minéral » | accepté le 4 octobre 2026 |
+| [0037](0037-une-page-partagee-devient-une-entite.md) | Une page de notes partagée avec la table devient sa propre entité | accepté le 5 octobre 2026 |
+| [0038](0038-salon-de-table-et-jets-dans-le-chat.md) | Le salon de table et les jets dans le chat | accepté le 5 octobre 2026 |
+| [0039](0039-nom-public-antre-nous.md) | Nom public « Antre Nous », nom technique CreaDonjon | accepté par l'auteur le 9 octobre 2026 |
+| [0040](0040-l-initiative-se-ferme-aux-joueurs.md) | L'initiative se ferme aux joueurs, une vue filtrée la leur rouvre | acceptée |
+| [0041](0041-ecritures-du-moteur-au-nom-d-un-joueur.md) | Les écritures du moteur au nom d'un joueur | acceptée le 10 octobre — **option B |
+| [0042](0042-cibler-et-resoudre.md) | Cibler et résoudre : un cœur commun extrait du tour solo | acceptée |
+| [0043](0043-ce-que-les-joueurs-modifient.md) | Ce que les joueurs modifient : la base ferme, le serveur règle | acceptée |
+| [0044](0044-les-sauvegardes-demandees.md) | Les sauvegardes demandées à la cible | acceptée |
+| [0045](0045-pacte-recharge-partielle-multiclassage.md) | Magie de pacte, recharge partielle, emplacements du multiclassé | acceptée |
+| [0046](0046-regles-de-personnage-et-choix-generiques.md) | Les règles de personnage en données, et un seul mécanisme de choix | acceptée |
+| [0047](0047-le-fond-par-defaut-du-wiki.md) | Le fond par défaut du wiki | acceptée |
+| [0048](0048-les-donnees-de-la-chronologie.md) | Les données de la Chronologie du monde | acceptée |
+| [0049](0049-rejoindre-sans-pj-et-lien-nominatif.md) | Rejoindre sans choisir de PJ, et le lien qui vise un PJ | acceptée |
+| [0050](0050-effet-accorder-l-inspiration.md) | Un effet de déclencheur qui accorde l'inspiration, et les effets d'un repos appliqués | acceptée |
+| [0051](0051-retour-de-voir-comme-par-jeton.md) | Le retour de « voir comme » reprend sa propre session, jamais un identifiant | acceptée |
+| [0052](0052-agir-sur-le-compte-d-un-membre.md) | Agir sur le compte d'un autre : membre de la campagne, et compte « tag » seulement | acceptée |
+| [0053](0053-repartition-par-modele.md) | Une session Opus qui délègue à Sonnet et à Haiku | acceptée |
+| [0054](0054-graphify-essai.md) | Graphify : essayé, gardé comme outil d'audit ponctuel, pas en continu | acceptée |
+| [0055](0055-conventions-de-cablage.md) | Conventions de câblage : une donnée, un chargement, au bon moment | acceptée |
+| [0056](0056-donnees-de-la-fiche-avec-la-page.md) | Les données de la fiche partent avec la page (promesse en flux) | acceptée |
+| [0057](0057-images-effacees-quand-plus-rien-ne-les-designe.md) | Une image est effacée quand plus rien ne la désigne | accepté |
+| [0058](0058-un-monde-solo-se-copie-il-ne-se-convertit-pas.md) | Un monde solo se copie, il ne se convertit pas | accepté |
+| [0059](0059-toute-regle-est-jouable-par-le-moteur.md) | Toute règle est jouable par le moteur | acceptée |
+| [0060](0060-la-fondation-des-regles-jouables.md) | La fondation des règles jouables : activation, ressources déclarées, effets qui durent | acceptée |
+| [0061](0061-l-identite-de-l-application.md) | L'identité de l'application : une ligne unique, lisible par tous | acceptée |
+| [0062](0062-le-mot-de-passe-d-un-lien-reste-sur-le-serveur.md) | Le mot de passe d'un lien : une preuve signée, un hash qui ne sort pas | acceptée |
+| [0063](0063-naissance-en-date-de-jeu.md) | La naissance se stocke en date de jeu, l'âge se dérive | acceptée |
+| [0064](0064-attribution-des-jets-et-paliers-de-titres.md) | Chaque jet dit qui l'a lancé, pour quel personnage, et de quel genre | acceptée |
+| [0065](0065-enregistrement-groupe-des-blocs.md) | L'éditeur plein écran enregistre ses blocs en une transaction | — |
+| [0066](0066-fenetres-du-mj-en-deux-volets.md) | Les fenêtres du MJ en deux volets à onglets | acceptée |
+| [0067](0067-mentions-dans-une-valeur-d-encadre.md) | Les mentions dans une valeur d'Encadré | acceptée |
+| [0068](0068-chemin-de-creation-et-expertise.md) | Le chemin de création recalculé, et l'expertise comme choix | acceptée |
+| [0069](0069-lecture-signee-du-combat.md) | Le moteur lit le combat au nom d'un joueur : lecture signée | acceptée |
+| [0070](0070-journal-a-deux-versions.md) | Le journal de session à deux versions : les phrases pour tous, les chiffres pour le MJ | acceptée |
+| [0071](0071-devoir-de-journal-page-a-l-assignation.md) | Le devoir de journal : la page naît à l'assignation, « Devoir fait » publie, le MJ valide | acceptée |
+| [0072](0072-version-maison-d-une-regle-officielle.md) | La version maison d'une règle officielle : une copie sous la même clé | acceptée |
+| [0073](0073-effets-actifs-par-instance-de-combat.md) | Les effets qui durent se rangent par instance de combat | acceptée |
+| [0074](0074-les-valeurs-calculees.md) | Les valeurs calculées : modificateurs en formule et en dé, dés en formule, nouvelles cibles | acceptée |
+| [0075](0075-intervenir-sur-un-jet.md) | Intervenir sur un jet : réactions, jet suspendu, une fois par tour | acceptée |
+| [0076](0076-les-actions-modifiees.md) | Les actions modifiées : sorts jouables, économie d'action comptée, options de lancement | acceptée |
+| [0077](0077-conditions-de-jeu-et-distances.md) | Les conditions de jeu et les distances réelles : plan, zones, auras, défenses, conditions d'équipement | acceptée |
+| [0078](0078-le-modele-du-monde.md) | Le modèle du monde : qui voit qui, les formes, les invocations, les cas uniques | acceptée |
+| [0079](0079-image-posee-dans-le-texte.md) | Une image se pose dans le texte, à n'importe quel endroit d'une phrase | acceptée |
+| [0080](0080-plusieurs-demandes-de-disponibilites.md) | Plusieurs demandes de disponibilités ouvertes à la fois | acceptée |
+| [0095](0095-pv-temporaires-et-regain-d-une-ressource.md) | PV temporaires, dé relu, et regain d'une ressource contre une autre dépense | accepté |
+| [0096](0096-incantation-de-sous-classe-apres-un-sort-et-majeste.md) | Incantation d'une sous-classe, « après un sort lancé », sauvegarde de l'assaillant et échec d'office | acceptée |
+| [0097](0097-sorts-de-sous-classe-et-sauvegardes-contre-vos-sorts.md) | Les sorts d'une sous-classe lanceuse, et les sauvegardes contre vos sorts | acceptée |
+| [0098](0098-js-repete-et-sort-sans-activation.md) | Le JS répété en fin de tour, et « lancer un sort » qui n'a pas d'activation | acceptée |
+| [0099](0099-sorts-a-sauvegarde-d-une-joueuse.md) | Les sorts à sauvegarde d'une joueuse | acceptée |
+| [0100](0100-la-couverture-du-srd.md) | La couverture du SRD : ce que « jouable » veut dire, et le compte jusqu'à 100 % | acceptée |
+| [0101](0101-le-jeton-porte-une-regle.md) | Le jeton porte une règle : valeurs figées, réaction d'une règle absente de la fiche, usage décompté | acceptée |
+| [0102](0102-le-systeme-monetaire-en-donnees.md) | Le système monétaire en données | acceptée |
+| [0103](0103-le-fournisseur-d-ia-de-chaque-compte.md) | Le fournisseur d'IA de chaque compte | acceptée |
+| [0103](0103-le-jeu-a-distance.md) | Le jeu à distance | acceptée |
+| [0104](0104-le-cap-du-mode-solo.md) | Le cap du mode solo | acceptée |
+| [0105](0105-le-nom-pour-la-table.md) | Le nom pour la table | acceptée |
+| [0106](0106-copie-de-ruleset-par-monde.md) | Un ruleset personnel choisi pour un monde en devient une copie | accepté |
+| [0107](0107-objet-equipable.md) | Un artéfact agit sur la fiche par un bloc « Objet équipable » | accepté |
+| [0108](0108-plusieurs-fournisseurs-ia.md) | Plusieurs fournisseurs d'IA par compte, un seul qui sert | acceptée |
+| [0109](0109-la-generation-du-monde-demarre.md) | La génération du monde démarre | acceptée |
+| [0110](0110-acheter-vendre-echanger-en-solo.md) | Acheter, vendre, échanger en solo : le moteur règle, le PNJ réagit | acceptée le 25 novembre 2026 |
+| [0111](0111-l-attitude-percue.md) | L'attitude perçue : ce qu'un PNJ laisse voir | accepté |
+| [0112](0112-l-horloge-suit-l-histoire.md) | L'horloge suit l'histoire : le joueur écrit une durée, ou l'IA la propose dans une liste fermée | acceptée le 25 novembre 2026 |
+| [0113](0113-le-detecteur-de-sens.md) | Faut-il un jet ? L'IA classe la phrase dans une liste fermée, le moteur fixe le DD | acceptée le 26 novembre 2026 |
+| [0114](0114-notes-du-monde-d-office-et-ligne-du-tour.md) | Les notes du monde s'écrivent d'office, la ligne du tour dit ce qui a changé | acceptée le 26 novembre 2026 |
+| [0115](0115-la-vie-du-monde-se-calcule.md) | La vie du monde se calcule : routines déterministes, événements à deux niveaux de détail, régime qui règle leur visibilité | acceptée le 26 novembre 2026 |
+| [0116](0116-la-meteo-se-calcule.md) | La météo se calcule : climat du lieu, saison du calendrier, perçu selon qu'on est dedans ou dehors | proposée |
+| [0117](0117-en-solo-l-ia-sait-ce-que-sait-le-mj.md) | En solo, l'IA sait ce que sait le MJ, à part de ce que sait le personnage | acceptée le 26 novembre 2026 |
+| [0118](0118-la-fiche-allegee-des-pnj-et-les-indices.md) | Une fiche allégée pour chaque PNJ, dévoilée par indices | acceptée le 26 novembre 2026 |
+| [0119](0119-les-regles-du-guerrier-jouables.md) | Les règles d'un guerrier de niveau 3 rendues jouables | accepté · Fil « Rendre jouables les 7 rè |
+| [0120](0120-l-ecran-de-jeu-rail-volet-et-personnes.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne | acceptée le 27 novembre 2026 |
+| [0121](0121-le-moteur-ouvre-un-combat-en-solo.md) | En solo, le moteur ouvre le combat, choisit les camps et joue les PNJ | acceptée le 27 novembre 2026 |
+| [0122](0122-ce-que-les-pnj-savent-du-personnage.md) | Ce que les PNJ savent du personnage | acceptée le 28 novembre 2026 |
+| [0122](0122-le-moral-et-le-but-des-pnj-en-combat.md) | Le moral et le but des PNJ en combat | acceptée le 28 novembre 2026 |
+| [0123](0123-le-sort-de-qui-tombe-et-la-fin-de-partie.md) | Le sort de qui tombe, et la fin de la partie solo | acceptée le 28 novembre 2026 |
+| [0124](0124-la-fin-de-partie-et-la-suite-dans-le-meme-monde.md) | La fin de partie, et la suite dans le même monde | acceptée le 28 novembre 2026 : l'auteur  |
+| [0125](0125-l-oracle-des-actions-libres.md) | L'oracle des actions libres : l'IA classe la probabilité, le serveur lance le d20 | acceptée le 28 novembre 2026 |
+| [0126](0126-un-monde-a-soi-pour-chaque-partie.md) | Un monde à soi pour chaque partie solo | acceptée le 29 novembre 2026 : l'auteur  |
+| [0127](0127-les-intrigues-sont-des-gabarits-distribues-par-le-moteur.md) | Les intrigues sont des gabarits distribués par le moteur | acceptée le 29 novembre 2026 : l'auteur  |
+| [0128](0128-les-quetes-du-solo.md) | Les quêtes du solo : proposées par le récit, tranchées par le moteur | acceptée |
+| [0129](0129-le-recit-lie-les-fiches-connues.md) | Le récit lie les fiches que la personne qui joue connaît déjà | acceptée |
+| [0130](0130-la-releve-apres-la-mort.md) | La relève : quelqu'un reprend après la mort, dans le même monde | acceptée |
+| [0131](0131-la-facade-des-centres-d-interet.md) | La façade des centres d'intérêt est choisie par le moteur et écrite dans le bloc | accepté |
+| [0132](0132-un-plan-par-espace-tire-a-la-demande.md) | Un plan en mètres pour chaque espace, tiré à la demande | proposée |
+| [0133](0133-le-rendu-hybride-des-cartes.md) | Le rendu hybride des cartes : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère | accepté |

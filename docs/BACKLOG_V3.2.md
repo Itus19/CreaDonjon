@@ -85,7 +85,43 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106) |
 | [`12-quetes-et-sorts.md`](backlog-v3.2/12-quetes-et-sorts.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98, 116 à 119) |
 | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121, 144 à 146) |
+| [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) | Les plans d'espace : le plan d'une pièce tiré à graine fixe, positions, fouille, combat, plan de ville (V3.2-122 à 132, ADR 0132) |
 | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) | Le rendu hybride : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère (V3.2-139 à 143) |
+| [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) | L'outillage de Claude : dépenser moins de jetons (V3.2-148 à 153, audit du 5 décembre) |
+
+**Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : `npm run ticket -- V3.2-NN`.
+
+| Ticket | État | Modèle IA | Titre | Fichier |
+|---|---|---|---|---|
+| V3.2-68 | ☐ | sans | L'initiative dans le fil | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-78 | ☐ | **avec** | Fin de partie, et continuer dans le même monde | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-127 | ☐ | sans | Le combat solo sur le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-128 | ☐ | **avec** | Le récit lit le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-129 | ☐ | sans | Étude : porter TownGeneratorOS | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-130 | ☐ | sans | Noyau : le plan d'une ville, tiré à la première visite | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-131 | ☐ | sans | Raccorder les lieux du wiki au plan de ville | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-132 | ☐ | sans | Afficher le plan de ville, au fil des découvertes | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
+| V3.2-137 | ☐ | avec | Le récit tient compte de l'intimité du personnage | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
+| V3.2-140 | ☐ | sans | Dessiner un plan d'espace, avec repli sur un caractère | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-142 | ☐ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-143 | ☐ | sans | Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
+| V3.2-147 | ☐ | sans | Les sorts d'un PNJ, vus puis nommés | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+| V3.2-152 | ☐ | sans | `CLAUDE.md` sous 200 lignes, consignes chargées à la demande | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-153 | ☐ | sans | Des planches du catalogue qu'on lit par section | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-154 | ☐ | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
+
+---
+
+## Méthode
+
+Mêmes règles qu'ailleurs : `docs/CHARTE-UI.md` avant tout code d'interface, une planche du catalogue par élément nouveau ou modifié (`docs/catalogue/`), `docs/CABLAGE.md` avant tout nouveau chargement, `docs/QUOTAS.md` pour ce que ça consomme. Jamais d'émoji.
+
+
+---
+
+## Terminés
+
+Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en jouant est dans « À vérifier par l'auteur ».
 
 | Ticket | État | Modèle IA | Titre | Fichier |
 |---|---|---|---|---|
@@ -164,7 +200,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-65 | ☑ | sans | L'orientation dans la personnalité | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-66 | ☑ | sans | ADR : le moteur ouvre un combat en solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-67 | ☑ | sans | Le combat dans le rail | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-68 | ☐ | sans | L'initiative dans le fil | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-69 | ☑ | sans | « Demande honorée » ne sort plus dans la ligne du tour | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-70 | ☑ | sans | Une attaque demande sa cible ; l'attaque à mains nues existe | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-71 | ☑ | sans | L'outil de dés ne s'ouvre plus après le résultat | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
@@ -174,7 +209,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-75 | ☑ | sans | Le personnage à terre : jets contre la mort, un allié qui stabilise | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-76 | ☑ | sans | Le sort de qui tombe, et la fin de la partie solo | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-77 | ☑ | sans | Le butin passe chez le voleur, le capturé est enfermé | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-| V3.2-78 | ☐ | **avec** | Fin de partie, et continuer dans le même monde | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-88 | ☑ | sans | En solo, le personnage créé est le personnage joué | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-89 | ☑ | sans | Un monde à soi pour chaque partie solo | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
 | V3.2-90 | ☑ | sans | La graine du monde | [`11-debut-de-partie.md`](backlog-v3.2/11-debut-de-partie.md) |
@@ -214,36 +248,16 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-124 | ☑ | sans | Ce qui change dans un plan est mémorisé | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-125 | ☑ | sans | Les positions dans la scène solo | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-126 | ☑ | sans | Fouiller à portée, et la place des indices | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-127 | ☐ | sans | Le combat solo sur le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-128 | ☐ | **avec** | Le récit lit le plan | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-129 | ☐ | sans | Étude : porter TownGeneratorOS | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-130 | ☐ | sans | Noyau : le plan d'une ville, tiré à la première visite | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-131 | ☐ | sans | Raccorder les lieux du wiki au plan de ville | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
-| V3.2-132 | ☐ | sans | Afficher le plan de ville, au fil des découvertes | [`14-plans-d-espace.md`](backlog-v3.2/14-plans-d-espace.md) |
 | V3.2-133 | ☑ | sans | Le questionnaire à la création, dans tous les modes | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-134 | ☑ | sans | La synthèse de la psyché et du caractère | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-135 | ☑ | sans | Les questions d'intimité | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-136 | ☑ | sans | Une réponse de compromis à chaque dilemme | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
-| V3.2-137 | ☐ | avec | Le récit tient compte de l'intimité du personnage | [`07-vie-du-monde.md`](backlog-v3.2/07-vie-du-monde.md) |
 | V3.2-139 | ☑ | sans | Noyau : la lumière et la vision sur la trame d'un plan | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
-| V3.2-140 | ☐ | sans | Dessiner un plan d'espace, avec repli sur un caractère | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-141 | ☑ | sans | Garder la géométrie de la carte à l'import | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
-| V3.2-142 | ☐ | sans | La carte du monde dessinée, limitée à ce que sait le personnage | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
-| V3.2-143 | ☐ | sans | Les calques de la carte : le groupe, le brouillard de guerre, la météo, le jour et la nuit | [`15-rendu-des-cartes.md`](backlog-v3.2/15-rendu-des-cartes.md) |
 | V3.2-144 | ☑ | sans | Un chapitre du fil rouge s'ouvre aussi à l'arrivée dans une ville | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-145 | ☑ | sans | « Annuler ce tour » défait ce que le moteur a fait vivre pendant le tour | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
 | V3.2-146 | ☑ | sans | L'histoire du monde : figures, maisons et trahisons (couches 2 et 3) | [`13-intrigues.md`](backlog-v3.2/13-intrigues.md) |
-| V3.2-147 | ☐ | sans | Les sorts d'un PNJ, vus puis nommés | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-148 | ☑ | sans | Analyser ce que coûte une session, et proposer les changements | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-149 | ☑ | sans | Lire une section, pas un document | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-150 | ☑ | sans | Déléguer à nouveau, avec des briefs à jour | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
-| V3.2-151 | ☐ | sans | Séparer la règle de l'histoire, et indexer | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
-| V3.2-152 | ☐ | sans | `CLAUDE.md` sous 200 lignes, consignes chargées à la demande | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
-| V3.2-153 | ☐ | sans | Des planches du catalogue qu'on lit par section | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
-| V3.2-154 | ☐ | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
-
----
-
-## Méthode
-
-Mêmes règles qu'ailleurs : `docs/CHARTE-UI.md` avant tout code d'interface, une planche du catalogue par élément nouveau ou modifié (`docs/catalogue/`), `docs/CABLAGE.md` avant tout nouveau chargement, `docs/QUOTAS.md` pour ce que ça consomme. Jamais d'émoji.
+| V3.2-151 | ☑ | sans | Séparer la règle de l'histoire, et indexer | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |

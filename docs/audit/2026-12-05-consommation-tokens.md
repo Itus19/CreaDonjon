@@ -52,9 +52,9 @@ Plusieurs documents de règles portent leur propre historique, relu à chaque fo
 
 Soit ~55 Ko (~15 000 jetons) d'archives dans des fichiers que `CLAUDE.md` fait lire en entier.
 
-### Les 133 ADR n'ont pas d'index
+### Les 121 ADR n'ont pas d'index
 
-`CLAUDE.md` dit de lire `docs/adr/` avant de « corriger » ce qui semble étrange. Il y a 133 fichiers (700 Ko) et aucun sommaire : la session ouvre des ADR au hasard des noms de fichiers ou fait des recherches successives.
+`CLAUDE.md` dit de lire `docs/adr/` avant de « corriger » ce qui semble étrange. Il y a 121 ADR (700 Ko) et aucun sommaire : la session ouvre des ADR au hasard des noms de fichiers ou fait des recherches successives.
 
 ### Les sorties de commande
 
