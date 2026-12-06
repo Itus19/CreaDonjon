@@ -17,9 +17,9 @@ Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../
 
 **Dépend de.** La simulation d'histoire (V4, ADR 0109) : finalement non, voir ci-dessous.
 
-**Ce qui a été fait** (6 décembre 2026, ADR 0135). La simulation d'histoire ne sait que remonter vers le présent : plutôt que l'attendre, l'option « vie et morts, frontières fixes » a été proposée à l'auteur et codée.
-- Noyau : `src/core/rules/annees.ts` (durées fermées de six mois à vingt-cinq ans, jours d'après le calendrier, morts tirées à graine fixe d'après l'âge et l'espèce, sentiments qui s'estompent, faits racontés) ; `src/core/worldgen/history/apres.ts` (le règne en cours relu dans la frise, puis les successions et usurpations, en entrées de frise publiques) ; `axesHerites` reçoit les mois passés.
-- Serveur : `src/server/services/soloAnnees.ts` (`laisserPasserLesAnnees`), appelé par `passerLaMain` entre la relève et l'ouverture quand la route reçoit `mois` (jamais pour un compagnon) ; l'ouverture raconte `scene.absence` puis la retire ; l'héritier choisi survit ; `ecrireSurLaPage` partagé (`pageDuDefunt.ts`).
-- Écran : le bouton est allumé ; sa confirmation demande la durée, puis qui reprend (quelqu'un de neuf ou un héritier).
+**Ce qui a été fait** (6 décembre 2026, PR #167, ADR 0135). La simulation d'histoire ne sait que remonter vers le présent : plutôt que l'attendre, trois options ont été proposées à l'auteur, qui a choisi « Tout, guerres et conquêtes comprises ».
+- Noyau : `src/core/rules/annees.ts` (durées fermées de six mois à vingt-cinq ans, jours d'après le calendrier, morts et naissances tirées à graine fixe, sentiments qui s'estompent, faits racontés) ; `src/core/worldgen/history/apres.ts` (le règne en cours relu dans la frise, successions et usurpations) ; `src/core/worldgen/history/guerresApres.ts` (guerres entre voisins, villes prises, populations) ; `axesHerites` reçoit les mois passés.
+- Serveur : `src/server/services/soloAnnees.ts` (`laisserPasserLesAnnees`), appelé par `passerLaMain` entre la relève et l'ouverture quand la route reçoit `mois` (jamais pour un compagnon) ; il écrit les morts, les enfants (page, fiche, liens), la frise, le monde généré et les pages des villes ; l'ouverture raconte `scene.absence` puis la retire ; l'héritier choisi survit.
+- Écran : le bouton est allumé ; sa confirmation demande la durée, puis qui reprend.
 - Critère 1 : `soloReleve.test.ts` et `soloAnnees.test.ts` (base simulée). Critère 2 : `soloAnnees.integration.test.ts`, passé sur la vraie base le 6 décembre.
-- Reste : les guerres, conquêtes, naissances et la croissance des villes (option B de l'ADR 0135) ; la narration d'ouverture est à vérifier avec le modèle local.
+- Reste : le dessin de la carte garde les frontières de l'import ; une défaite ne pousse pas encore à l'usurpation ; la narration d'ouverture est à vérifier avec le modèle local.

@@ -145,24 +145,123 @@ export interface SuccessionRacontee {
   maisonDechue: string | null;
 }
 
+/** Une guerre racontée : son nom, ses années, ses vainqueurs (déjà nommés). */
+export interface GuerreRacontee {
+  nom: string;
+  debut: number;
+  fin: number;
+  vainqueurs: string | null;
+}
+
+/** Une ville dont la population a changé d'au moins un cinquième. */
+export interface VilleRacontee {
+  nom: string;
+  avant: number;
+  apres: number;
+}
+
+/** À partir de quel changement (en part de la population) une ville se raconte. */
+export const CHANGEMENT_NOTABLE = 0.2;
+
 /**
  * Les faits de l'absence pour la narration d'ouverture : la durée, les
- * changements de règne (des nouvelles publiques), et le seul nombre des
- * morts : la personne qui reprend découvrira lesquelles en route, sur les
- * pages du wiki.
+ * guerres et les villes prises, les changements de règne, les villes qui ont
+ * beaucoup grandi ou décliné (des nouvelles publiques), et le seul nombre
+ * des morts et des naissances : la personne qui reprend découvrira
+ * lesquelles en route, sur les pages du wiki.
  */
-export function faitsDeLAbsence(p: { mois: number; successions: readonly SuccessionRacontee[]; morts: number }): string[] {
+export function faitsDeLAbsence(p: {
+  mois: number;
+  successions: readonly SuccessionRacontee[];
+  morts: number;
+  guerres?: readonly GuerreRacontee[];
+  conquetes?: readonly { year: number; ville: string; de: string; vers: string }[];
+  villes?: readonly VilleRacontee[];
+  naissances?: number;
+}): string[] {
   const duree = libelleDeDuree(p.mois);
   const faits = [`${duree.charAt(0).toUpperCase()}${duree.slice(1)} ${p.mois === 12 ? "a" : "ont"} passé depuis la mort du personnage précédent.`];
+  for (const g of p.guerres ?? []) {
+    const annees = g.fin === g.debut ? `en ${g.debut}` : `de ${g.debut} à ${g.fin}`;
+    faits.push(`${g.nom}, ${annees}${g.vainqueurs ? ` : victoire de ${g.vainqueurs}` : ""}.`);
+  }
+  for (const c of p.conquetes ?? []) faits.push(`En ${c.year}, ${c.vers} a pris ${c.ville} à ${c.de}.`);
   for (const s of p.successions) {
     if (s.usurpation && s.maisonDechue) faits.push(`En ${s.year}, à ${s.etat}, la maison ${s.maisonDechue} a perdu le trône : ${s.nouveau} s'en est emparé·e.`);
     else faits.push(`En ${s.year}, à ${s.etat}, ${s.ancien ?? "le souverain ou la souveraine"} est mort${s.ancien ? "" : "·e"} ; ${s.nouveau} règne désormais.`);
   }
+  for (const v of p.villes ?? []) faits.push(`${v.nom} a ${v.apres > v.avant ? "grandi" : "décliné"} : environ ${arrondir(v.apres)} habitants, contre ${arrondir(v.avant)} avant.`);
   if (p.morts > 0) faits.push(`${p.morts} ${p.morts > 1 ? "personnes connues du monde sont mortes" : "personne connue du monde est morte"} entre-temps (vieillesse, maladie, accident).`);
+  const n = p.naissances ?? 0;
+  if (n > 0) faits.push(`${n} ${n > 1 ? "enfants sont nés" : "enfant est né"} dans des familles connues du monde.`);
   return faits.slice(0, FAITS_MAX);
+}
+
+/** Un nombre d'habitants arrondi pour un récit : « 4 800 », « 52 000 ». */
+function arrondir(n: number): string {
+  const pas = n >= 10_000 ? 1000 : n >= 1000 ? 100 : 10;
+  return (Math.round(n / pas) * pas).toLocaleString("fr-FR").replace(/\u202f/g, " ");
+}
+
+/** Les villes dont la population a changé d'au moins un cinquième. */
+export function villesQuiOntChange(populations: readonly { nom: string; avant: number; apres: number }[]): VilleRacontee[] {
+  return populations.filter((v) => v.avant > 0 && Math.abs(v.apres - v.avant) / v.avant >= CHANGEMENT_NOTABLE);
 }
 
 /** Le paragraphe ajouté à la page d'une personne morte pendant l'absence. Tournure épicène ; sans date connue, pas d'année. */
 export function phraseDUneMortPendantLAbsence(annee: number | null): string {
   return annee === null ? "Est décédé·e pendant les années qui ont suivi la mort du personnage précédent." : `Est décédé·e en ${annee}.`;
+}
+
+/** Au plus tant de naissances écrites par absence (chacune crée une page). */
+export const NAISSANCES_MAX = 20;
+
+export interface Couple {
+  a: PersonneDuMonde;
+  b: PersonneDuMonde;
+}
+
+/**
+ * Les enfants nés pendant l'absence, des couples du wiki (mariés ou en
+ * couple, vivants). Il faut connaître les deux âges : un couple sans dates
+ * n'a pas d'enfant tiré au hasard. Le plus jeune des deux, ramené à un âge
+ * humain, doit avoir de 18 à 42 ans ; une chance sur cinq par an, deux ans
+ * au moins entre deux enfants, deux enfants au plus par absence. Un parent
+ * mort pendant l'absence (`morts`, le mois de sa mort) n'a plus d'enfant
+ * ensuite. Graine propre à chaque couple ; le prénom aussi.
+ */
+export function tirerLesNaissances(p: {
+  couples: readonly Couple[];
+  mois: number;
+  graine: number;
+  depuisJour: number;
+  morts: ReadonlyMap<string, number>;
+  prenom: (rng: SeededRng) => string;
+  max?: number;
+}): { parents: [string, string]; moisDeNaissance: number; prenom: string }[] {
+  const naissances: { parents: [string, string]; moisDeNaissance: number; prenom: string }[] = [];
+  const tries = [...p.couples].map((c) => (c.a.id < c.b.id ? c : { a: c.b, b: c.a })).sort((x, y) => `${x.a.id}|${x.b.id}`.localeCompare(`${y.a.id}|${y.b.id}`));
+  for (const { a, b } of tries) {
+    if (a.age === null || b.age === null) continue;
+    const rng = new SeededRng(deriveSeed(p.graine >>> 0, "absence-naissances", p.depuisJour, a.id, b.id));
+    const fin = Math.min(p.mois, p.morts.get(a.id) ?? Infinity, p.morts.get(b.id) ?? Infinity);
+    let enfants = 0;
+    let libreDes = 0;
+    for (let debut = 0; debut < fin && enfants < 2; debut += 12) {
+      const duree = Math.min(12, fin - debut);
+      const plusJeune = Math.min((a.age + debut / 12) / facteurDEspece(a.espece), (b.age + debut / 12) / facteurDEspece(b.espece));
+      if (plusJeune < 18 || plusJeune > 42 || debut < libreDes) continue;
+      if (rng.nextInt(1_000_000) >= (duree / 12 / 5) * 1_000_000) continue;
+      const mois = debut + 1 + rng.nextInt(duree);
+      naissances.push({ parents: [a.id, b.id], moisDeNaissance: mois, prenom: p.prenom(rng) });
+      enfants += 1;
+      libreDes = mois + 24;
+    }
+  }
+  return naissances.sort((x, y) => x.moisDeNaissance - y.moisDeNaissance || x.parents.join().localeCompare(y.parents.join())).slice(0, p.max ?? NAISSANCES_MAX);
+}
+
+/** Le paragraphe de la page d'un enfant né pendant l'absence. */
+export function phraseDUneNaissance(p: { annee: number | null; parents: [string, string] }): string {
+  return `Né·e${p.annee === null ? " pendant les années qui ont suivi la mort du personnage précédent" : ` en ${p.annee}`}, enfant de ${p.parents[0]} et de ${p.parents[1]}.`;
 }

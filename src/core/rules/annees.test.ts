@@ -14,6 +14,9 @@ import {
   risqueAnnuel,
   sceneApresLAbsence,
   tirerLesMorts,
+  tirerLesNaissances,
+  villesQuiOntChange,
+  NAISSANCES_MAX,
 } from "./annees";
 
 describe("joursDAbsence (V3.2-158)", () => {
@@ -139,5 +142,57 @@ describe("phraseDUneMortPendantLAbsence", () => {
   it("date la mort quand le calendrier le permet", () => {
     expect(phraseDUneMortPendantLAbsence(1207)).toBe("Est décédé·e en 1207.");
     expect(phraseDUneMortPendantLAbsence(null)).toContain("pendant les années");
+  });
+});
+
+describe("tirerLesNaissances", () => {
+  const prenom = () => "Ilda";
+  const couple = (i: number, ageA: number | null, ageB: number | null) => ({ a: { id: `a${i}`, age: ageA, espece: null }, b: { id: `b${i}`, age: ageB, espece: null } });
+  const jeunes = Array.from({ length: 30 }, (_, i) => couple(i, 25, 27));
+
+  it("fait naître des enfants aux couples en âge, au plus deux, espacés de deux ans", () => {
+    const n = tirerLesNaissances({ couples: jeunes, mois: 120, graine: 5, depuisJour: 1, morts: new Map(), prenom, max: 1000 });
+    expect(n.length).toBeGreaterThan(10);
+    for (const c of jeunes) {
+      const siens = n.filter((x) => x.parents[0] === c.a.id);
+      expect(siens.length).toBeLessThanOrEqual(2);
+      if (siens.length === 2) expect(Math.abs(siens[1]!.moisDeNaissance - siens[0]!.moisDeNaissance)).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  it("aucun enfant pour un couple âgé ou sans dates, ni après la mort d'un parent", () => {
+    const vieux = Array.from({ length: 30 }, (_, i) => couple(i, 70, 68));
+    const inconnus = Array.from({ length: 30 }, (_, i) => couple(i, null, 30));
+    expect(tirerLesNaissances({ couples: [...vieux, ...inconnus], mois: 120, graine: 5, depuisJour: 1, morts: new Map(), prenom })).toEqual([]);
+    const morts = new Map(jeunes.map((c) => [c.a.id, 1]));
+    expect(tirerLesNaissances({ couples: jeunes, mois: 120, graine: 5, depuisJour: 1, morts, prenom })).toEqual([]);
+  });
+
+  it("est déterministe et plafonné", () => {
+    const a = tirerLesNaissances({ couples: jeunes, mois: 300, graine: 9, depuisJour: 3, morts: new Map(), prenom });
+    expect(a).toEqual(tirerLesNaissances({ couples: [...jeunes].reverse(), mois: 300, graine: 9, depuisJour: 3, morts: new Map(), prenom }));
+    expect(a.length).toBeLessThanOrEqual(NAISSANCES_MAX);
+  });
+});
+
+describe("faitsDeLAbsence, guerres et villes", () => {
+  it("raconte les guerres, les villes prises, les villes changées et les naissances", () => {
+    const faits = faitsDeLAbsence({
+      mois: 300,
+      successions: [],
+      morts: 0,
+      guerres: [{ nom: "Guerre entre Grania et Vriia", debut: 1003, fin: 1007, vainqueurs: "Grania" }],
+      conquetes: [{ year: 1007, ville: "Pellemont", de: "Vriia", vers: "Grania" }],
+      villes: villesQuiOntChange([
+        { nom: "Hornver", avant: 48_739, apres: 62_100 },
+        { nom: "Berton", avant: 6200, apres: 6300 },
+      ]),
+      naissances: 2,
+    });
+    expect(faits).toContain("Guerre entre Grania et Vriia, de 1003 à 1007 : victoire de Grania.");
+    expect(faits).toContain("En 1007, Grania a pris Pellemont à Vriia.");
+    expect(faits).toContain("Hornver a grandi : environ 62 000 habitants, contre 49 000 avant.");
+    expect(faits.join(" ")).not.toContain("Berton");
+    expect(faits).toContain("2 enfants sont nés dans des familles connues du monde.");
   });
 });
