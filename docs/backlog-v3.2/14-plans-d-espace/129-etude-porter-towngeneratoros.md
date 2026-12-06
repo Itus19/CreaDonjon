@@ -8,3 +8,5 @@ Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../.
 
 **Critères d'acceptation**
 - [ ] L'auteur choisit entre portage et écriture à la main, avec une estimation en tickets.
+
+**Fait (6 décembre).** Étude écrite dans l'ADR 0132, amendement du 6 décembre : TownGeneratorOS fait 2 600 lignes utiles, sans dépendance hors un type `Point` ; recommandation de porter, en quatre tickets à la place de V3.2-130. Reste le choix de l'auteur.
