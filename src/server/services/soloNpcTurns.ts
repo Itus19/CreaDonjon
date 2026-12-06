@@ -10,7 +10,13 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { getCombatById, listCombatParticipants, updateCombat } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
+import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
+import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
+import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { COVER_LABEL_FR } from "@/src/i18n/fr";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants } from "@/src/server/services/combats";
@@ -27,6 +33,8 @@ import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 
 type TypedClient = SupabaseClient<Database>;
+
+const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
 
 /**
  * ADR 0121, point 5 (V3.2-73) — Les PNJ du combat jouent leur tour, entre deux
@@ -48,7 +56,9 @@ type TypedClient = SupabaseClient<Database>;
  * Coût (docs/QUOTAS.md) : à chaque tour EN COMBAT seulement, le combat, ses
  * participants, la scène et les fiches des PNJ (quatre lectures), puis une
  * écriture par PV changé, une écriture de scène quand une zone ou un moral
- * change, et un événement de journal.
+ * change, et un événement de journal. V3.2-127 : quand les participants sont
+ * posés sur le plan, une lecture des blocs du lieu (le plan) et une écriture
+ * par PNJ qui s'est déplacé.
  */
 export async function jouerTourDesPnj(
   supabase: TypedClient,
@@ -77,10 +87,13 @@ export async function jouerTourDesPnj(
   const fiches = new Map<string, ReturnType<typeof npcAttacks>>();
   /** Le modificateur de Sagesse (Médecine) de chaque fiche allégée, pour stabiliser un allié. */
   const medecine = new Map<string, number>();
+  /** V3.2-127 : la vitesse au sol de chaque fiche allégée, en mètres. */
+  const vitesses = new Map<string, number>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
     fiches.set(b.entity_id, npcAttacks(parsed.data.actions));
+    vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
     const competence = Object.entries(parsed.data.skills ?? {}).find(([cle]) => /^m[eé]dec?ine$/i.test(cle))?.[1];
     medecine.set(b.entity_id, competence ?? abilityModifier(parsed.data.abilities.wis));
   }
@@ -96,6 +109,26 @@ export async function jouerTourDesPnj(
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
   let present = scene.present;
+
+  // V3.2-127 (ADR 0132) : le plan de la pièce, quand les participants y sont posés. Les PNJ s'y déplacent,
+  // et le mobilier abrite leurs cibles. Sans plan, le combat se joue par zones, comme avant.
+  const at: Record<string, Point> = {};
+  for (const l of lignes) if (l.pos_x !== null && l.pos_y !== null) at[l.id] = { x: Number(l.pos_x), y: Number(l.pos_y) };
+  let plan: SpacePlan | null = null;
+  if (at[pj.id] && Object.keys(at).length >= 2) {
+    try {
+      plan = (await planDeLaPiece(supabase, scene))?.plan ?? null;
+    } catch (e) {
+      console.error("Plan de la pièce illisible pour le tour des PNJ : combat par zones", e);
+    }
+  }
+  const bouges = new Set<string>();
+  const deplacer = (pnj: CombatParticipantRow, point: Point) => {
+    at[pnj.id] = point;
+    bouges.add(pnj.id);
+    const pjPos = at[pj.id];
+    if (pjPos && pnj.entity_id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zoneFromDistance(distance(point, pjPos)) } : p));
+  };
 
   // ADR 0122 : le but et le moral fixés à l'ouverture. Un combat ouvert par le MJ n'en a pas : les PNJ veulent vaincre et ne lâchent pas.
   const minds = scene.combatMinds?.combatId === combat.id ? scene.combatMinds : null;
@@ -115,7 +148,10 @@ export async function jouerTourDesPnj(
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
       continue;
     }
-    const zone = zones.get(pnj.entity_id) ?? "engaged";
+    const surLePlan = plan !== null && at[pnj.id] !== undefined;
+    // Sur le plan, la zone se lit dans la distance au personnage.
+    const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
+    const vitesse = vitesses.get(pnj.entity_id) ?? speedInMetres("");
     const allies = lignes.filter((p) => p.is_ally === pnj.is_ally && p.id !== pnj.id);
     const adversaires = lignes.filter((p) => p.is_ally !== pnj.is_ally);
 
@@ -186,18 +222,54 @@ export async function jouerTourDesPnj(
       continue;
     }
     if (action.kind === "approach") {
-      faits.push(`${pnj.label} s'approche.`);
-      present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
+      const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse) : null;
+      if (m) deplacer(pnj, m.point);
+      else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
+      faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
       continue;
     }
-    if (action.approche) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "engaged" } : p));
 
     const cible = lignes.find((p) => p.id === action.targetId)!;
-    const jet = resoudreAttaquePnj(action.attack, cible.ac, serverRng);
+    let avant = action.approche ? " s'approche et" : "";
+    let bonusAbri = 0;
+    if (surLePlan && at[cible.id]) {
+      avant = "";
+      if (action.attack.melee && !action.attack.ranged) {
+        // Au corps à corps : il faut d'abord le contact.
+        const m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+        if (m && m.metres > 0) {
+          deplacer(pnj, m.point);
+          avant = ` s'approche (${metresFr(m.metres)}) et`;
+        }
+        if (!m?.contact) {
+          if (m && m.metres > 0) faits.push(`${pnj.label} s'approche de ${cible.label} (${metresFr(m.metres)}).`);
+          else faits.push(`${pnj.label} ne trouve pas de chemin jusqu'à ${cible.label}.`);
+          continue;
+        }
+      } else {
+        // Un tireur à découvert gagne d'abord un abri.
+        const a = seekCover(plan!, at, pnj.id, cible.id, vitesse);
+        if (a) {
+          deplacer(pnj, a.point);
+          avant = ` se met à l'abri (${COVER_LABEL_FR[a.level]}, ${metresFr(a.metres)}) et`;
+        }
+      }
+      const abri = coverBetween(plan!, at[pnj.id]!, at[cible.id]!);
+      const bonus = coverAcBonus(abri);
+      if (bonus === null) {
+        faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${cible.label}, à l'abri derrière le mobilier.`);
+        continue;
+      }
+      bonusAbri = bonus;
+    }
+
+    const ca = cible.ac === null ? null : cible.ac + bonusAbri;
+    const jet = resoudreAttaquePnj(action.attack, ca, serverRng);
     const types = [...new Set(action.attack.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${cible.ac} — touché` : ` contre CA ${cible.ac} — raté`;
+    const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
+    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
     faits.push(
-      `${pnj.label}${action.approche ? " s'approche et" : ""} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
+      `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
         `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
         (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.` : "")
     );
@@ -256,6 +328,8 @@ export async function jouerTourDesPnj(
       if (sort === "capture" && auteur.entity_id) capture = { gardeEntityId: auteur.entity_id, gardeLabel: auteur.label, pjEntityId: pj.entity_id, pjLabel: pj.label };
     }
   }
+  // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
+  for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
   if (!params.avantLePjSeulement) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   if (present !== scene.present || espritsChanges || fini) {
     const apres = await getSceneState(supabase, params.campaignId);

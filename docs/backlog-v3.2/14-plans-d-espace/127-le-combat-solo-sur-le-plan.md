@@ -17,10 +17,18 @@ Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../.
 - À l'ouverture du combat, chacun entre là où il se tenait dans le plan (`pos_x`, `pos_y`).
 - L'attaque d'arme du personnage (`abriDeLaCible`) mesure l'abri sur les positions de la scène avant le combat, et sur celles des participants pendant. Sans plan ou sans position, rien ne change.
 
+**Deuxième partie faite (6 décembre).** Quand les participants sont posés sur le plan, le tour des PNJ s'y joue (`src/core/rules/npcPlanMoves.ts` et `soloNpcTurns.ts`).
+- La zone d'un PNJ se lit dans sa distance au personnage.
+- Au corps à corps, un PNJ va au contact en ligne droite, sans dépasser sa vitesse (lue dans la fiche allégée, 9 m sinon). Trop loin, il fait le chemin qu'il peut et ne frappe pas.
+- Un tireur à découvert gagne d'abord l'abri demi ou trois quarts le plus proche, d'où il peut encore tirer, puis tire.
+- Le mobilier abrite la cible d'un PNJ : sa CA augmente du bonus, et le fait le dit (« contre CA 15 (abri : +2) »). Sans ligne d'attaque (abri total), le PNJ ne tire pas.
+- Les places gagnées s'écrivent sur les participants. Sans plan, le combat se joue par zones, comme avant.
+
 **Reste.**
-- Les attaques des PNJ et les sorts d'attaque ne lisent pas encore l'abri.
+- Les sorts d'attaque ne lisent pas encore l'abri.
 - Les créatures ne donnent pas encore d'abri.
-- Les PNJ ne choisissent pas encore leurs déplacements sur le plan.
+- Les détours autour des meubles ne sont pas calculés (distance à vol d'oiseau).
+- Le personnage ne se déplace pas encore sur le plan en combat.
 - La fenêtre repliable du plan attend le dessin (V3.2-140).
 
-**Coût.** À chaque attaque d'arme du personnage : la scène, les blocs du lieu et, en combat, les lignes des participants.
+**Coût.** À chaque attaque d'arme du personnage : la scène, les blocs du lieu et, en combat, les lignes des participants. À chaque tour de PNJ sur le plan : une lecture des blocs du lieu, et une écriture par PNJ qui s'est déplacé.

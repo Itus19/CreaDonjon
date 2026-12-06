@@ -189,6 +189,12 @@ export function goTo(plan: SpacePlan, at: Record<string, Point>, actorId: string
   return point ? { point, metres: Math.round(distance(from, point) * 10) / 10 } : null;
 }
 
+/** V3.2-127 — Les places libres du plan pour `actorId` : hors des meubles et à un demi-mètre des autres posés. */
+export function freePlaces(plan: SpacePlan, at: Record<string, Point>, actorId: string): Point[] {
+  const others = Object.entries(at).filter(([id]) => id !== actorId).map(([, p]) => p);
+  return candidates(plan).filter((p) => freeOf(p, others));
+}
+
 /** La zone entre deux acteurs posés, ou `null` si l'un des deux ne l'est pas. */
 export function zoneBetween(at: Record<string, Point>, a: string, b: string): "engaged" | "near" | "far" | null {
   const pa = at[a];
