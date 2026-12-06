@@ -20,6 +20,7 @@ import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
 import { proposerFacade } from "@/src/server/services/attitudeFacade";
 import { appliquerObservations, type Observation } from "@/src/server/services/observations";
 import { appliquerAveu } from "@/src/server/services/aveux";
+import { appliquerDetailDeLaPiece } from "@/src/server/services/detailsDeLaPiece";
 import type { FacadeProposee } from "@/src/core/psyche/attitudeFacade";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration, applyRoomAfterNarration, moveSceneAfterNarration } from "@/src/server/services/narrationScene";
@@ -118,6 +119,8 @@ interface NarrationAttempt {
   /** V3-C3 — une suggestion redactionnelle, jamais ecrite directement (`proposeWorldNote`). */
   worldNote?: { entityId: string; text: string; aspect?: WorldNoteAspect };
   npcItem?: { npcId: string; name: string };
+  /** V3.2-128 — une sortie ou un objet que la narration montre dans la pièce ; `appliquerDetailDeLaPiece` le confronte au plan. */
+  roomFeature?: { kind: "exit" | "object"; name: string };
   /** V3.2-52 — une tentative de PNJ dans la liste fermée ; `jouerJetDePnj` lance le dé. */
   npcCheck?: { npcId: string; action: NpcCheckAction; tier: CheckTier; onPc: boolean };
   /** V3.2-80 — un PNJ dit à un autre ce qu'il sait du personnage ; une rumeur fausse. */
@@ -206,6 +209,7 @@ async function attemptNarration(
       ? { entityId: parsed.data.world_note.entity_id, text: parsed.data.world_note.text, ...(parsed.data.world_note.aspect ? { aspect: parsed.data.world_note.aspect } : {}) }
       : undefined,
     npcItem: parsed.data.npc_item ? { npcId: parsed.data.npc_item.npc_id, name: parsed.data.npc_item.name } : undefined,
+    roomFeature: parsed.data.room_feature,
     npcCheck: parsed.data.npc_check
       ? { npcId: parsed.data.npc_check.npc_id, action: parsed.data.npc_check.action, tier: parsed.data.npc_check.tier, onPc: parsed.data.npc_check.target === "pc" }
       : undefined,
@@ -759,6 +763,25 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Pièce proposée par la narration impossible à poser", erreur);
+    }
+  }
+
+  // V3.2-128 — le détail que la narration montre dans la pièce, confronté au plan : seulement si elle n'a changé ni de lieu ni de pièce.
+  if (chosen.roomFeature && !chosen.moveTo && !chosen.enterRoom && !chosen.leaveRoom) {
+    try {
+      const detail = await appliquerDetailDeLaPiece(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionEventId: event.id,
+        pcId: params.playerEntityId,
+        callerId: params.userId,
+        detail: chosen.roomFeature,
+        roomsVues: firstContext.wikiRooms,
+      });
+      if (!detail.ok && detail.reason !== "refused") console.warn(`Détail de la pièce non posé (${detail.reason})`);
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Détail de la pièce impossible à juger", erreur);
     }
   }
 

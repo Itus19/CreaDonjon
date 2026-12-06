@@ -1,4 +1,4 @@
-# ☐ V3.2-78 — Fin de partie, et continuer dans le même monde · `M` · **avec modèle IA** (l'épilogue) · Modèle conseillé : Opus — **étape 1 codée le 28 novembre (ADR 0124) ; étape 2 en cours (ADR 0130)**
+# ☑ V3.2-78 — Fin de partie, et continuer dans le même monde · `M` · **avec modèle IA** (l'épilogue) · Modèle conseillé : Opus — **étapes 1 et 2 codées (ADR 0124, 0130), « Recommencer à neuf » le 6 décembre ; le temps qui passe part en V3.2-158**
 
 Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../BACKLOG_V3.2.md)
 
@@ -25,3 +25,9 @@ Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../
 **Dépend de.** La copie du monde par partie (projet à part) pour 4 à 7 sans toucher au monde d'une autre partie ; la généalogie (`src/core/genealogy`) pour l'héritier ; la création de personnage solo pour 4 à 6.
 
 **Hors périmètre.** La mort d'un compagnon ; la mort en partie à MJ humain (c'est le MJ qui décide).
+
+**Ce qui a été fait** (clôture le 6 décembre 2026).
+- Étapes 1 et 2 : ci-dessus (PR #68, #110, #112, #114).
+- Point 8, « Recommencer à neuf » : chaque partie a maintenant son monde (ADR 0126). Le bouton est actif à l'écran de fin (`EcranDeFin.tsx`) : il ouvre « Nouvelle partie » avec le monde d'origine de la partie (`table_settings.source_world_id`, rendu par `lireFinDePartie`) déjà choisi, donc une copie fraîche de ce monde ; sans monde d'origine, l'écran s'ouvre sans choix. La page vérifie l'identifiant (Zod) et qu'il désigne un monde de la personne. La partie finie n'est pas touchée. Planche `ecran-de-fin` mise à jour.
+- Point 7, « Laisser passer des années » : reste éteint, il attend la simulation d'histoire (V4). Détaché en **V3.2-158**.
+- À vérifier à l'écran : dans « À vérifier par l'auteur ».

@@ -49,9 +49,10 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 | [V3.2-75](075-le-personnage-a-terre-jets-contre.md) | ☑ | Opus | sans | Le personnage à terre : jets contre la mort, un allié qui stabilise |
 | [V3.2-76](076-le-sort-de-qui-tombe-et.md) | ☑ | Opus | sans | Le sort de qui tombe, et la fin de la partie solo |
 | [V3.2-77](077-le-butin-passe-chez-le-voleur.md) | ☑ | Opus | sans | Le butin passe chez le voleur, le capturé est enfermé |
-| [V3.2-78](078-fin-de-partie-et-continuer-dans.md) | ☐ | Opus | **avec** | Fin de partie, et continuer dans le même monde |
+| [V3.2-78](078-fin-de-partie-et-continuer-dans.md) | ☑ | Opus | **avec** | Fin de partie, et continuer dans le même monde |
 | [V3.2-99](099-le-titre-bretteur-sans-record-de.md) | ☑ | Sonnet | sans | Le titre « Bretteur » sans record de dégâts |
 | [V3.2-103](103-les-signes-distinctifs-en-liste-sur.md) | ☑ | Opus | sans | Les signes distinctifs, en liste sur la fiche |
 | [V3.2-147](147-les-sorts-d-un-pnj-vus.md) | ☐ | Opus | sans | Les sorts d'un PNJ, vus puis nommés |
 | [V3.2-154](154-l-aveu-d-un-pnj-et.md) | ☑ | Opus | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude |
 | [V3.2-157](157-ce-que-le-personnage-fait-devant.md) | ☐ | Opus | **avec** | Ce que le personnage fait devant un PNJ change ce qu'il ressent |
+| [V3.2-158](158-laisser-passer-des-annees-avant-de.md) | ☐ | Opus | **avec** | Laisser passer des années avant de reprendre |

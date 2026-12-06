@@ -44,6 +44,8 @@ export type FinDePartie =
       compagnons: { id: string; nom: string }[];
       /** ADR 0130 (2c) : les parents du wiki qui peuvent hériter. */
       heritiers: { id: string; nom: string; lien: LienDHeritage }[];
+      /** V3.2-78 (point 8) : le monde d'où cette partie a été copiée (ADR 0126), que « Recommencer à neuf » propose de recopier ; `null` pour une partie sans source. */
+      sourceWorldId: string | null;
       chiffres: {
         histogramme: { counts: number[]; total: number; tooFew: boolean };
         moyenne: number | null;
@@ -63,12 +65,16 @@ export type FinDePartie =
 type Refus = { refus: "introuvable" | "interdit" };
 
 /** Le personnage de la personne qui appelle, résolu ici, jamais d'un identifiant envoyé par le client. */
-export async function personnageDuJoueur(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; worldId: string; mortDefinitive: boolean } | Refus> {
+export async function personnageDuJoueur(
+  supabase: TypedClient,
+  params: { campaignId: string; userId: string }
+): Promise<{ entityId: string; worldId: string; mortDefinitive: boolean; sourceWorldId: string | null } | Refus> {
   const campagne = await getCampaignById(supabase, params.campaignId);
   if (!campagne || campagne.mode !== "solo") return { refus: "introuvable" };
   const entityId = await getClaimedCharacterEntityId(supabase, params);
   if (!entityId) return { refus: "interdit" };
-  return { entityId, worldId: campagne.world_id, mortDefinitive: parseTableSettings(campagne.table_settings).solo_permadeath };
+  const reglages = parseTableSettings(campagne.table_settings);
+  return { entityId, worldId: campagne.world_id, mortDefinitive: reglages.solo_permadeath, sourceWorldId: reglages.source_world_id };
 }
 
 const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} });
@@ -146,6 +152,7 @@ async function lireFinEtMoments(
     revenirPermis: !qui.mortDefinitive,
     compagnons,
     heritiers,
+    sourceWorldId: qui.sourceWorldId,
     chiffres: {
       histogramme,
       moyenne: d20Average(rolls),

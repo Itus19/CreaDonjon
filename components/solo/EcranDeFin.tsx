@@ -271,7 +271,7 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-7">
                 {/* V3.2-91 : la mort définitive éteint le retour ; le serveur le refuse de toute façon. */}
                 {fin.revenirPermis ? (
                   <Suite icone="revenir" nom={t("revenir")} detail={t("revenirDetail")} principale onClick={() => setConfirmer("revenir")} />
@@ -286,6 +286,13 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
                   <Suite icone="compagnon" nom={t("compagnon")} detail={t("compagnonPersonne")} bientot={t("compagnonAucun")} />
                 )}
                 <Suite icone="annees" nom={t("annees")} detail={t("anneesDetail")} bientot={t("plusTard")} />
+                {/* V3.2-78 (point 8) : une partie neuve, copiée à nouveau du monde d'origine quand il y en a un (ADR 0126) ; celle-ci reste telle quelle. */}
+                <Suite
+                  icone="neuf"
+                  nom={t("neuf")}
+                  detail={fin.sourceWorldId ? t("neufDetail") : t("neufDetailVierge")}
+                  onClick={() => router.push(fin.sourceWorldId ? `/nouvelle-partie?monde=${encodeURIComponent(fin.sourceWorldId)}` : "/nouvelle-partie")}
+                />
                 <Suite icone="quitter" nom={t("quitter")} detail={t("quitterDetail")} onClick={() => router.push("/")} />
               </div>
             )}
@@ -422,6 +429,13 @@ const ICONES: Record<string, ReactNode> = {
       <path d="M6 3h12M6 21h12" />
       <path d="M7 3c0 5 10 5 10 9s-10 4-10 9" />
       <path d="M17 3c0 5-10 5-10 9" />
+    </>
+  ),
+  neuf: (
+    <>
+      <path d="M21 12a9 9 0 1 1-3-6.7" />
+      <path d="M21 3v6h-6" />
+      <path d="M12 8v8M8 12h8" />
     </>
   ),
   quitter: (

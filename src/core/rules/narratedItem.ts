@@ -55,6 +55,11 @@ function normalize(name: string): string {
     .trim();
 }
 
+/** V3.2-128 — Une arme ou une armure courante, nommée en français : jamais ajoutée par le récit, ni à un PNJ ni dans une pièce. */
+export function estUneArmeOuArmure(name: string): boolean {
+  return RULE_BY_NAME[normalize(name)] !== undefined;
+}
+
 export function itemFromNarration(narrated: { name: string }, inventory: InventoryBlockData): InventoryItem | null {
   const label = narrated.name.trim().replace(/\s+/g, " ");
   if (label === "" || label.length > 80) return null;

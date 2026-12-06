@@ -100,6 +100,12 @@ export interface TurnContextPlayer {
   concealedMarks?: string[];
   /** V3.2-100 — « PV 5/12, blessures sérieuses ; états : Empoisonné » (`playerStateText`) : un fait du moteur, que le récit respecte. */
   state?: string;
+  /**
+   * V3.2-137 — ses penchants d'intimité nommés (`intimacyNarration`), jamais
+   * les nombres. Absent quand la facette est vide, quand le réglage « Récit »
+   * coupe les scènes intimes, ou quand l'âge adulte n'est pas établi.
+   */
+  intimacy?: string;
 }
 
 export interface TurnContextInput {
@@ -188,6 +194,12 @@ export interface TurnContextInput {
   /** V3.2-19 — la pièce où se trouve le personnage, `null` s'il est dans le lieu sans pièce précise. Encadrée. */
   currentRoom: { name: string; description: string } | null;
   /**
+   * V3.2-128 — le plan de l'espace où se trouve le personnage (`planPourLeRecit`) :
+   * ses repères, ses sorties et la place des gens. Noms du monde : encadrés ;
+   * la consigne qui l'accompagne est hors balise.
+   */
+  plan?: { reperes: string[]; sorties: string[]; places: string[] };
+  /**
    * V3.2-28 — les présents du lieu qui sont dans une AUTRE pièce
    * (`presentsAilleurs`) : nom tel que le joueur le connaît, et leur pièce
    * (`null` : l'espace principal). Le modèle les sait là sans les faire agir
@@ -237,6 +249,13 @@ export const MONEY_INSTRUCTION_NO_PRICE_LIST =
  * La météo tirée (V3-C6) est celle du dehors. Sans cette consigne, la pluie
  * tombait sur une ardoise au milieu d'une salle d'auberge (26 novembre).
  */
+/**
+ * V3.2-128 — le plan l'emporte sur le récit (ADR 0104 §2) : sans cette
+ * consigne, le modèle ouvrait des portes que la pièce n'a pas.
+ */
+export const PLAN_INSTRUCTION =
+  "Consigne sur le plan : plan-de-la-piece dit ce que l'espace où se trouve le personnage contient vraiment. Tu ne décris aucune porte, fenêtre, escalier, trappe ni passage qui ne soit dans ses sorties, et tu places les gens là où il les met. Tu peux évoquer de petits objets du décor (une chope, une bougie) ; si ta narration montre une sortie ou un objet qui n'est pas dans plan-de-la-piece, signale-le dans room_feature : le moteur l'accepte ou le refuse.";
+
 export const WEATHER_INSTRUCTION =
   "Consigne : la météo du lieu est celle du dehors. Quand le personnage est à l'intérieur, elle ne se perçoit que par les fenêtres, le toit, la porte ou les vêtements de ceux qui entrent ; elle ne mouille ni n'abîme rien de ce qui est dedans.";
 
@@ -265,6 +284,10 @@ export const QUEST_INSTRUCTION =
 /** V3.2-100 — sans elle, le récit disait le personnage « frais et dispos » à 2 PV. */
 export const PLAYER_STATE_INSTRUCTION =
   "Consigne : la narration respecte l'état du personnage joué. Blessé, il souffre et peine ; un état (empoisonné, à terre, épuisé…) se voit dans ses gestes. Ne change jamais ses PV ni ses états : seul le moteur le fait, dans les faits établis.";
+
+/** V3.2-137 — les penchants d'intimité du personnage joué teintent son ressenti, sans décider à sa place. */
+export const PC_INTIMACY_INSTRUCTION =
+  "Consigne : la ligne Intimité du personnage joué teinte ce que la narration dit de son ressenti devant la nudité, le corps et le désir (trouble ou indifférence, gêne ou aisance). Elle ne lui prête jamais un acte, une parole ni un choix que la personne qui joue n'a pas écrits.";
 
 /** V3.2-95 — une étape cochée par le récit passe d'abord par le moteur. */
 export const QUEST_STEP_INSTRUCTION =
@@ -303,9 +326,11 @@ export function buildTurnContext(input: TurnContextInput): string {
     input.player
       ? fenceUntrustedData(
           "personnage-joue",
-          `${input.player.name}${input.player.pronouns ? ` (pronoms : ${input.player.pronouns})` : ""}${input.player.description ? `\nApparence : ${input.player.description}` : ""}${input.player.state ? `\nÉtat : ${input.player.state}` : ""}`
+          `${input.player.name}${input.player.pronouns ? ` (pronoms : ${input.player.pronouns})` : ""}${input.player.description ? `\nApparence : ${input.player.description}` : ""}${input.player.state ? `\nÉtat : ${input.player.state}` : ""}${input.player.intimacy ? `\nIntimité : ${input.player.intimacy}` : ""}`
         )
       : null,
+    // V3.2-137 : la consigne d'intimité, hors balise, seulement quand la ligne existe.
+    input.player?.intimacy ? PC_INTIMACY_INSTRUCTION : null,
     // V3.2-104 : ses signes dissimulés, à part, et la consigne (une vraie instruction) hors balise.
     (input.player?.concealedMarks?.length ?? 0) > 0
       ? `${fenceUntrustedData("signes-dissimules-du-personnage", (input.player?.concealedMarks ?? []).map((m) => `- ${m}`).join("\n"))}\n\n${PC_CONCEALED_INSTRUCTION}`
@@ -314,6 +339,16 @@ export function buildTurnContext(input: TurnContextInput): string {
     input.player?.state ? PLAYER_STATE_INSTRUCTION : null,
     input.currentRoom
       ? fenceUntrustedData("piece-actuelle", `${input.currentRoom.name}${input.currentRoom.description ? ` — ${input.currentRoom.description}` : ""}`)
+      : null,
+    input.plan
+      ? `${fenceUntrustedData(
+          "plan-de-la-piece",
+          [
+            `Repères : ${input.plan.reperes.length > 0 ? input.plan.reperes.join(", ") : "aucun meuble"}`,
+            `Sorties : ${input.plan.sorties.join(" ; ")}`,
+            ...input.plan.places.map((p) => `- ${p}`),
+          ].join("\n")
+        )}\n\n${PLAN_INSTRUCTION}`
       : null,
     input.rooms.length > 0 ? fenceUntrustedData("pieces-du-lieu", input.rooms.map((r) => `- ${r.name}${r.description ? ` : ${r.description}` : ""}`).join("\n")) : null,
     input.moveTargets.length > 0 ? fenceUntrustedData("lieux-accessibles", input.moveTargets.map((l) => `- ${l.name} (id: ${l.id})`).join("\n")) : null,

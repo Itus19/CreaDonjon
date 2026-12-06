@@ -41,4 +41,4 @@ Spécification : `specs/vie-du-monde.md` §10. Ne dépend pas de la PR #17.
 | [V3.2-134](134-la-synthese-de-la-psyche-et.md) | ☑ | Sonnet* | sans | La synthèse de la psyché et du caractère |
 | [V3.2-135](135-les-questions-d-intimite.md) | ☑ | Opus* | sans | Les questions d'intimité |
 | [V3.2-136](136-une-reponse-de-compromis-a-chaque.md) | ☑ | Opus* | sans | Une réponse de compromis à chaque dilemme |
-| [V3.2-137](137-le-recit-tient-compte-de-l.md) | ☐ | Opus* | sans (avec pour vérifier) | Le récit tient compte de l'intimité du personnage |
+| [V3.2-137](137-le-recit-tient-compte-de-l.md) | ☑ | Opus* | sans (avec pour vérifier) | Le récit tient compte de l'intimité du personnage |

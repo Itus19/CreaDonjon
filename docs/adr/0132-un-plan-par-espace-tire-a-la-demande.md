@@ -36,3 +36,22 @@ Le moteur sait déjà la moitié du travail : des positions en mètres sans case
 - Le rendu hybride et la vue sur le plan sont tranchés par l'ADR 0133 : lumière par case de 1,5 m et ligne de vue par lancer d'ombres (V3.2-139, réutilisé par la fouille de V3.2-126), dessin client par genre de meuble avec un caractère et deux couleurs de repli (V3.2-140).
 - `specs/generation-du-monde.md` §7 renvoie ici. `docs/SCHEMA.md` gagne le bloc `space_plan` avec V3.2-124.
 - Hors périmètre : la taille des créatures (un jeton reste un point), les étages superposés dans un même plan, les terrains hors des villes.
+
+## Amendement du 6 décembre 2026 : étude du plan de ville (V3.2-129)
+
+**Ce que contient TownGeneratorOS** (dépôt `watabou/TownGeneratorOS`, GPL-3.0, Haxe/OpenFL, lu le 6 décembre). 4 400 lignes, dont environ **2 600 utiles à la génération** : la géométrie (`geom/` : polygones, Voronoï, graphe et chemin le plus court, segments, splines, 1 100 lignes), le modèle de la ville (`building/` : `Model`, `CurtainWall`, `Topology`, `Cutter`, `Patch`, 800 lignes), les quartiers (`wards/` : quatorze genres, 600 lignes) et trois utilitaires (aléa, tableaux, points). Le reste (affichage, interface, moteur de jeu `coogee`) ne se porte pas. La seule dépendance du cœur est le type `Point` d'OpenFL et une classe d'erreur.
+
+- **Entrées** : un nombre de quartiers (6 pour un bourg, 15 pour une petite ville, 40 pour une métropole), une graine, et trois drapeaux tirés au sort (place, citadelle, remparts), faciles à imposer depuis Azgaar.
+- **Sorties** : les quartiers (polygones), chacun avec son genre (artisans, marchands, cathédrale, marché, bidonville, patriciat, administration, militaire, parc, ferme, porte, château) ; les remparts, leurs tours et leurs portes ; les rues intérieures et les routes extérieures (polylignes) ; les empreintes des bâtiments (polygones). L'unité vaut à peu près le mètre (une maison d'artisan fait de 10 à 90 unités carrées).
+- **Déterministe** : un générateur à congruence (48271, 2³¹−1), global. Une forme ratée relance le tirage avec la suite de l'aléa, ce qui reste déterministe pour une graine donnée.
+- **Manques** : ni rivière, ni côte, ni port dans cette version ouverte (Watabou les a ajoutés ensuite sans publier le code). Le drapeau « port » d'Azgaar demandera une découpe de côte écrite ici.
+- **Pièges du portage** : le code compare les sommets par identité d'objet (`indexOf`, `==`) et les déplace en place (lissage des rues, jonctions) ; un portage fidèle garde des objets partagés, sans copier les points. L'aléa global devient un générateur passé en paramètre (graine de `deriveSeed`).
+
+**Autres pistes regardées.** Écrire à la main : on referait les mêmes briques (Voronoï, polygones, découpe des îlots, chemins), environ 1 500 lignes avec un résultat moins abouti, sans gain de licence puisque le GPL est acceptable ici. `d3-delaunay` (ISC) pourrait remplacer le Voronoï, mais c'est une dépendance de plus pour 260 lignes. Les générateurs de villes modernes (champs de tenseurs, ProbableTrain/MapGenerator) donnent des grilles contemporaines, pas une ville médiévale.
+
+**Recommandation : porter.** Le portage est mécanique (Haxe et TypeScript sont proches), testable par graine, et donne d'emblée remparts, portes, quartiers typés et bâtiments. Estimation : **V3.2-130 se découpe en quatre tickets** :
+1. la géométrie (`Polygon`, `Voronoi`, `Graph`, `Segment`, `Spline`, aléa en paramètre) et ses tests (`M`) ;
+2. le modèle : quartiers, remparts, portes, rues (`Model`, `CurtainWall`, `Topology`, `Patch`) (`M`) ;
+3. les quartiers et les bâtiments (`wards/`, `Cutter`) (`M`) ;
+4. le raccord à Azgaar : population vers nombre de quartiers, drapeaux imposés, temple vers cathédrale, bidonville, graine dérivée, mètres, côte simple pour un port, et la notice dans `NOTICE.md` (`S`).
+Puis V3.2-131 et 132 inchangés. Le code porté vit dans `src/core/worldgen/ville/`, avec l'en-tête de licence GPL-3.0 et l'attribution à Watabou dans chaque fichier repris.
