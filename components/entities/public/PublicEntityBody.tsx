@@ -10,6 +10,8 @@ import PublicRelations from "./PublicRelations";
 import PublicMusicToggle from "./PublicMusicToggle";
 import RefPreviewLayer from "./RefPreviewLayer";
 import PublicNpcView from "./PublicNpcView";
+import PublicPsycheView from "./PublicPsycheView";
+import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 import type { NpcDisplayView } from "@/src/server/services/facetDiscoveries";
 import type { EntityRefPreview, RuleRefPreview } from "@/src/server/services/refPreview";
 
@@ -35,6 +37,7 @@ export default function PublicEntityBody({
   ruleHrefBase,
   npcView,
   npcViewFirst = false,
+  psycheView,
 }: {
   entity: EntitySummary;
   blocks: PublicBlock[];
@@ -47,6 +50,8 @@ export default function PublicEntityBody({
   npcView?: NpcDisplayView | null;
   /** V3.2-62 : en combat, cette vue passe avant les blocs de la page. */
   npcViewFirst?: boolean;
+  /** V3.2-63 : en partie solo, la psyché découverte de ce PNJ. */
+  psycheView?: PsycheDecouverte | null;
 }) {
   // V2.1-14 : plus aucune branche propre a `session_journal` ici. Le bloc
   // Seance revient dans le fil comme tout autre bloc (il est desormais
@@ -134,7 +139,7 @@ export default function PublicEntityBody({
         )}
       </div>
 
-      {contentBlocks.length === 0 && !npcView && <p className="mt-4 text-sm text-ink-muted">Aucun contenu public pour cette fiche.</p>}
+      {contentBlocks.length === 0 && !npcView && !psycheView && <p className="mt-4 text-sm text-ink-muted">Aucun contenu public pour cette fiche.</p>}
       {restBlocks.length > 0 && (
         <div className="mt-4 flex flex-col">
           {/* V2.1-17 : `suppressBottomRule` se decide en regardant le bloc
@@ -160,6 +165,11 @@ export default function PublicEntityBody({
       {npcView && !npcViewFirst && (
         <div className="mt-4 flex flex-col">
           <PublicNpcView view={npcView} />
+        </div>
+      )}
+      {psycheView && (
+        <div className="mt-4 flex flex-col">
+          <PublicPsycheView view={psycheView} />
         </div>
       )}
       {/* V2.1-18 lot 3 : une seule instance, montee seulement si la fiche

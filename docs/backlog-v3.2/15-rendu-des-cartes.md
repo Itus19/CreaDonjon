@@ -18,16 +18,18 @@ V3.2-139 dès que V3.2-122 est fusionné, puis 140. Pour la carte du monde : 141
 
 ---
 
-### ☐ V3.2-139 — Noyau : la lumière et la vision sur la trame d'un plan · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-139 — Noyau : la lumière et la vision sur la trame d'un plan · `M` · sans modèle IA · Modèle conseillé : Opus
 
 - `src/core/rules/planSight.ts` : à partir d'un plan d'espace (V3.2-122) et de ses sources de lumière (meubles qui éclairent, torche portée, jour par les fenêtres et les portes), rendre pour chaque case de 1,5 m le niveau de lumière (vive, faible, obscurité, ADR 0078) et, depuis un point, les cases en ligne de vue (lancer d'ombres sur les meubles qui bloquent la vue et les murs).
 - Le même calcul sert à l'affichage (V3.2-140) et à la perception d'un indice (V3.2-126) : une seule source de vérité.
 - Tests d'abord.
 
 **Critères d'acceptation**
-- [ ] Un mur ou un meuble qui bloque la vue cache ce qui est derrière ; une porte ouverte et une fenêtre laissent passer la vue et la lumière.
-- [ ] Une torche éclaire en lumière vive puis faible selon les portées des règles ; une pièce sans source est dans l'obscurité la nuit.
-- [ ] Un plan de 40 m de côté se calcule en moins de 5 ms.
+- [x] Un mur ou un meuble qui bloque la vue cache ce qui est derrière ; une porte ouverte et une fenêtre laissent passer la vue et la lumière.
+- [x] Une torche éclaire en lumière vive puis faible selon les portées des règles ; une pièce sans source est dans l'obscurité la nuit.
+- [x] Un plan de 40 m de côté se calcule en moins de 5 ms.
+
+**Fait (5 décembre).** `src/core/rules/planSight.ts` : `planCells`, `cellOf`, `cellCenter`, `planSight(plan, from, {range?}) → Set<number>` (les cases vues), `planLight(plan, {ambient, carried?, daylight?, outside?}) → {cols, rows, light: number[]}` (un niveau `LIGHT_LEVEL` par case, à plat, ligne par ligne). La ligne de vue est un segment échantillonné tous les 10 cm plutôt qu'un lancer d'ombres : plus simple à vérifier, et environ 1,5 ms sur un plan de 40 m. Le jour entre par les sorties qui donnent dehors (vive 3 m puis faible 3 m). Les plans n'ont pas encore de fenêtres : le jour par une fenêtre attendra qu'un gabarit en pose.
 
 **Dépend de.** V3.2-122.
 
@@ -48,16 +50,17 @@ V3.2-139 dès que V3.2-122 est fusionné, puis 140. Pour la carte du monde : 141
 
 **Dépend de.** V3.2-125, 139.
 
-### ☐ V3.2-141 — Garder la géométrie de la carte à l'import · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-141 — Garder la géométrie de la carte à l'import · `M` · sans modèle IA · Modèle conseillé : Opus
 
-- À la création d'un monde depuis une carte Azgaar (G-7b), extraire une géométrie compacte : cellules (sommets, hauteur, biome, État, lac), rivières, routes et sentiers, côtes lissées. Ordre de grandeur sur Anteau : environ 500 ko.
-- Un fichier par carte derrière l'interface de stockage (règle 24), réservé au MJ ; les mondes copiés de la même carte (ADR 0126) le partagent.
-- Un monde importé avant ce ticket n'a pas de géométrie : la carte dit qu'il faut réimporter, sans erreur.
+- À la création d'un monde depuis une carte Azgaar (G-7b), extraire une géométrie compacte : cellules (sommets, hauteur, biome, État, lac), rivières, routes et sentiers, côtes (lissées au dessin). Mesuré sur Anteau : 441 ko.
+- Un bloc `map_geometry` réservé au MJ sur la fiche de la frise, à côté du `generated_world` (ADR 0133 amendé : un fichier réservé au MJ ne serait pas protégé par la barrière actuelle du stockage). Chaque monde copié (ADR 0126) garde son exemplaire.
+- Une carte qu'on ne peut pas dessiner (champs absents) s'importe quand même, sans géométrie.
+- Un monde importé avant ce ticket n'a pas de géométrie : la carte (V3.2-142) dira qu'il faut réimporter, sans erreur.
 - `docs/QUOTAS.md` dit ce qu'une carte consomme en stockage.
 
 **Critères d'acceptation**
-- [ ] Réimporter la même carte donne un fichier identique.
-- [ ] Copier un monde pour une nouvelle partie ne duplique pas le fichier.
+- [x] Réimporter la même carte donne une géométrie identique (`geometry.test.ts`, vérifié aussi sur Anteau).
+- [x] ~~Copier un monde ne duplique pas le fichier.~~ Remplacé (ADR 0133 amendé) : la copie emporte le bloc, ≈ 0,45 Mo de plus par partie, dit dans `docs/QUOTAS.md`.
 
 **Dépend de.** G-7b (fait).
 

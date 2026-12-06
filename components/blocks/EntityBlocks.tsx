@@ -115,6 +115,7 @@ import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { SpacePlanBlockData } from "@/src/core/schemas/blocks/spacePlan";
 import IntrigueView from "./IntrigueView";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
 import type { MusicBlockData } from "@/src/core/schemas/blocks/music";
@@ -174,6 +175,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   generated_world: "Monde généré",
   intrigue: "Intrigue",
   space_plan: "Plans des pièces",
+  map_geometry: "Géométrie de la carte",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */
@@ -366,6 +368,15 @@ export function BlockDataEditor({
       return (
         <p className="text-sm text-ink-soft">
           {retouches} retouche{retouches > 1 ? "s" : ""} sur {Object.keys(plans.spaces).length} espace{Object.keys(plans.spaces).length > 1 ? "s" : ""}. Le reste du plan se tire à chaque visite.
+        </p>
+      );
+    }
+    case "map_geometry": {
+      // V3.2-141 : posée par l'import, elle sert à dessiner la carte ; elle ne s'édite pas.
+      const geo = block.data as MapGeometryBlockData;
+      return (
+        <p className="text-sm text-ink-soft">
+          {geo.cells.vertices.length} cellules, {geo.rivers.length} rivières, {geo.routes.length} routes ; sert à dessiner la carte du monde.
         </p>
       );
     }
@@ -601,6 +612,7 @@ export function BarreAjoutBloc({
               type !== "intrigue" &&
               // V3.2-124 : seul le moteur retouche un plan.
               type !== "space_plan" &&
+              type !== "map_geometry" &&
               (!restrictAddableTypes || restrictAddableTypes.includes(type)) &&
               !(
                 (type === "personality" || type === "worldview") &&

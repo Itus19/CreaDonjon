@@ -4,6 +4,7 @@ import type { BlockAbility } from "../schemas/blocks/abilities";
 import { z } from "zod";
 import { zBlockReference, type BlockReference } from "../schemas/blocks/reference";
 import { bourseEnMots } from "./ficheDecouverte";
+import { isPsycheFacet } from "../psyche/psycheDecouverte";
 
 /**
  * V3.2-49 (ADR 0118) — Les facettes d'un PNJ et la vue joueur.
@@ -13,6 +14,7 @@ import { bourseEnMots } from "./ficheDecouverte";
  * action ou un trait par son rang (`action:0`, `trait:1`), un objet par son
  * identifiant (`item:pnj-1`), la bourse (`purse`), un signe distinctif
  * dissimulé par son paragraphe (`mark:<id>`, V3.2-81).
+ * V3.2-64 : `speech`, la façon de parler du bloc `personality`, entendue.
  *
  * La vue joueur se CONSTRUIT à partir des facettes découvertes, champ par
  * champ, plutôt que de retirer ce qui est caché : un champ ajouté plus tard
@@ -20,10 +22,11 @@ import { bourseEnMots } from "./ficheDecouverte";
  */
 
 const ABILITY_KEYS: readonly BlockAbility[] = ["str", "dex", "con", "int", "wis", "cha"];
-const FACET_PATTERN = /^(?:ac|hp|speed|purse|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark):[A-Za-z0-9_-]{1,64})$/;
+const FACET_PATTERN = /^(?:ac|hp|speed|purse|speech|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark):[A-Za-z0-9_-]{1,64})$/;
 
 export function isFacetKey(value: string): boolean {
-  return FACET_PATTERN.test(value);
+  // V3.2-63 : et les facettes de psyché (`pole:<clé>`, `aspiration:<id>`…, `psycheDecouverte.ts`).
+  return FACET_PATTERN.test(value) || isPsycheFacet(value);
 }
 
 export interface PlayerStatblockView {

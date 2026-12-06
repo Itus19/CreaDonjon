@@ -70,16 +70,65 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "major",
       };
     }
+    const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);
     return {
       id: `history:ruler_death:${event.stateId}:${event.rulerOrdinal}`,
       date: yearDate(event.year),
       kind: "death",
-      title: `Fin du ${ordinal(event.rulerOrdinal)} règne ${de(nameOf(event.stateId))}`,
+      title: `Fin du ${ordinal(event.rulerOrdinal)} règne ${de(nameOf(event.stateId))}${ruler ? ` : ${ruler.name}` : ""}`,
       summary: "",
       visibility,
       scope: "notable",
     };
   };
 
-  return chronicle.events.map(toEntry);
+  // V3.2-146 — couches 2 et 3 : les maisons, les usurpations, les exils.
+  const lineages = chronicle.lineages;
+  if (!lineages) return chronicle.events.map(toEntry);
+  const houseName = new Map(lineages.houses.map((h) => [h.id, h.name]));
+  const houseOf = (id: string) => `la maison ${houseName.get(id) ?? id}`;
+  const houseEntries: TimelineEntry[] = lineages.houses.map((h) => ({
+    id: `history:house:${h.id}:${h.stateId}`,
+    date: yearDate(h.foundedYear),
+    kind: "founding",
+    title: houseTitle(h.name),
+    summary: "",
+    visibility,
+    scope: "detail",
+  }));
+  const lineageEntries: TimelineEntry[] = lineages.events.map((e) =>
+    e.kind === "usurpation"
+      ? {
+          id: `history:usurpation:${e.year}:${e.stateId}:${e.usurperHouseId}:${e.deposedHouseId}`,
+          date: yearDate(e.year),
+          kind: "betrayal",
+          title: `${capitalize(houseOf(e.usurperHouseId))} renverse ${houseOf(e.deposedHouseId)} et prend le trône ${de(nameOf(e.stateId))}`,
+          summary: e.afterWarYear !== null ? `Après une guerre perdue, achevée en ${e.afterWarYear}.` : "",
+          visibility,
+          scope: "major",
+        }
+      : {
+          id: `history:exile:${e.year}:${e.houseId}:${e.siteId}`,
+          date: yearDate(e.year),
+          kind: "custom",
+          title: `${capitalize(houseOf(e.houseId))} part en exil à ${siteName.get(e.siteId) ?? e.siteId}`,
+          summary: "",
+          visibility,
+          scope: "notable",
+        },
+  );
+  // Le même ordre que la chronique : par année, les maisons et leurs drames à leur place.
+  return [...chronicle.events.map(toEntry), ...houseEntries, ...lineageEntries].sort((a, b) => a.date.year - b.date.year);
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Le titre de la fondation d'une maison. Le tamis des intrigues (V3.2-115) y relit le nom : `houseNameOfTitle`. */
+export function houseTitle(name: string): string {
+  return `Fondation de la maison ${name}`;
+}
+
+/** Le nom d'une maison relu dans le titre de sa fondation, ou `null`. */
+export function houseNameOfTitle(title: string): string | null {
+  return /^Fondation de la maison (.+)$/.exec(title)?.[1] ?? null;
 }

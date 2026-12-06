@@ -42,7 +42,7 @@ describe("worldToExport", () => {
     const bloc = exp.blocks.find((b) => b.entityRef === frise[0]?.ref && b.blockType === "timeline");
     expect(bloc).toBeDefined();
     const data = bloc?.data as { entries: { visibility: { level: string } }[] };
-    expect(data.entries).toHaveLength(chronicle.events.length);
+    expect(data.entries).toHaveLength(chronicle.events.length + chronicle.lineages.houses.length + chronicle.lineages.events.length);
     for (const e of data.entries) expect(e.visibility.level).toBe("gm");
   });
 

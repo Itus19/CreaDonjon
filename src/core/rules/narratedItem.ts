@@ -40,7 +40,8 @@ const RULE_BY_NAME: Record<string, string> = {
   cimeterre: "scimitar",
 };
 
-const ARTICLES = /^(?:une?|la|le|les|l'|des|du|de la|sa|son|ses)\s*/u;
+// Un article suivi d'une espace (« la lanterne » ; pas le « la » de « lanterne »), ou l'élision.
+const ARTICLES = /^(?:(?:une?|la|le|les|des|du|de la|sa|son|ses)\s+|l['’]\s*)/u;
 
 function normalize(name: string): string {
   return name
@@ -69,4 +70,44 @@ export function itemFromNarration(narrated: { name: string }, inventory: Invento
   while (used.has(`recit-${n}`)) n++;
   const display = label.replace(ARTICLES, "");
   return { id: `recit-${n}`, qty: 1, equipped: true, label: display.charAt(0).toUpperCase() + display.slice(1) };
+}
+
+export type ObjetVu =
+  | { verdict: "revele"; itemId: string }
+  | { verdict: "nouveau"; item: InventoryItem }
+  | { verdict: "refuse"; raison: "cache" | "absent_de_la_fiche" | "invalide" };
+
+/**
+ * V3.2-64 — L'objet que le récit montre chez un PNJ, confronté à sa fiche
+ * AVANT tout ajout : un objet déjà là (même nommé autrement : « couteau »
+ * pour une dague, le nom français d'une fiche de règle) est découvert ; un
+ * objet caché ne se voit pas sans jet (refusé, sauf s'il est déjà découvert,
+ * `connus`) ; une arme ou une armure absente est refusée ; un objet ordinaire
+ * absent entre dans l'inventaire (`itemFromNarration`).
+ *
+ * `nomsParId` : le nom français des objets qui renvoient à une fiche de règle.
+ */
+export function jugerObjetVu(
+  nom: string,
+  inventaire: InventoryBlockData,
+  nomsParId: Readonly<Record<string, string>>,
+  connus: ReadonlySet<string> = new Set()
+): ObjetVu {
+  const cle = normalize(nom);
+  if (cle === "") return { verdict: "refuse", raison: "invalide" };
+  const regle = RULE_BY_NAME[cle];
+  const trouve = inventaire.items.find((item) => {
+    if ("ref" in item) {
+      const nomFr = nomsParId[item.id];
+      return (item.ref.kind === "rule" && regle === item.ref.key) || (nomFr !== undefined && normalize(nomFr) === cle);
+    }
+    return normalize(item.label) === cle;
+  });
+  if (trouve) {
+    if (trouve.concealed === true && !connus.has(`item:${trouve.id}`)) return { verdict: "refuse", raison: "cache" };
+    return { verdict: "revele", itemId: trouve.id };
+  }
+  if (regle) return { verdict: "refuse", raison: "absent_de_la_fiche" };
+  const item = itemFromNarration({ name: nom }, inventaire);
+  return item ? { verdict: "nouveau", item } : { verdict: "refuse", raison: "invalide" };
 }

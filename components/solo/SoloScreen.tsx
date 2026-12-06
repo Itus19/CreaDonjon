@@ -124,7 +124,7 @@ export default function SoloScreen({
   const t = useTranslations("solo");
   // V3.2-120 : un objet stable entre deux sondages du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, definirInterlocuteur, definirHeure, deplierMonde } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, definirInterlocuteur, definirHeure, deplierMonde, definirCombat } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
@@ -164,7 +164,8 @@ export default function SoloScreen({
   async function reloadCenter() {
     const filRes = await fetch(`/api/campaigns/${campaignId}/fil`);
     if (!filRes.ok) return;
-    const body = (await filRes.json()) as { items: FilItem[] };
+    const body = (await filRes.json()) as { items: FilItem[]; combatId?: string | null };
+    definirCombat(body.combatId ?? null, body.items.at(-1)?.seq ?? null);
     // La ligne du tour (V3.2-27) n'est pas annoncée : le récit qu'elle suit l'est.
     const newest = body.items.findLast((i) => i.kind !== "turn_summary");
     if (newest && newest.seq !== lastSeqRef.current) {

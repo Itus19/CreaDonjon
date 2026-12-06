@@ -32,7 +32,7 @@ const SAC: InventoryBlockData = {
 
 describe("isFacetKey", () => {
   it("accepte les formes prévues, refuse le reste", () => {
-    for (const ok of ["ability:str", "ac", "hp", "speed", "purse", "item:pnj-1", "action:0", "trait:2"]) expect(isFacetKey(ok), ok).toBe(true);
+    for (const ok of ["ability:str", "ac", "hp", "speed", "purse", "speech", "item:pnj-1", "action:0", "trait:2"]) expect(isFacetKey(ok), ok).toBe(true);
     for (const ko of ["ability:force", "item:", "ac:1", "PURSE", "skill:Perception; drop table", "action:-1"]) expect(isFacetKey(ko), ko).toBe(false);
   });
 });

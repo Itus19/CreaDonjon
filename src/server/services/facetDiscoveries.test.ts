@@ -6,17 +6,20 @@ import type { Database } from "@/src/types/database";
 
 let rpc: () => Promise<unknown> = async () => null;
 let blocsLus = 0;
+let sources: { facet: string; kind: string | null; what: string | null }[] = [];
+let blocsPsyche: unknown[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({
   rpcNpcPlayerView: () => rpc(),
   listFacetDiscoveries: async () => new Map(),
   insertFacetDiscoveries: async () => undefined,
+  listFacetSources: async () => sources,
 }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypesForEntities: async () => {
+  listBlocksByTypesForEntities: async (_s: unknown, _ids: string[], types: string[]) => {
     blocsLus++;
-    return [];
+    return types.includes("personality") ? blocsPsyche : [];
   },
 }));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveBlockReferences: async () => [] }));
@@ -35,7 +38,7 @@ vi.mock("@/src/server/services/resolvedRuleset", () => ({
   }),
 }));
 
-const { readNpcDisplayView } = await import("./facetDiscoveries");
+const { readNpcDisplayView, readNpcPsycheView } = await import("./facetDiscoveries");
 const supabase = {} as SupabaseClient<Database>;
 const base = { campaignId: "c", entityId: "mabelle", userId: "u", world: { id: "w", slug: "m" }, locale: "fr" as const, atTable: true };
 
@@ -89,5 +92,24 @@ describe("readNpcDisplayView — V3.2-62", () => {
     rpc = async () => ({ sheet: { abilities: { dex: 14 }, actions: [], traits: [] }, gear: null });
     const vue = await readNpcDisplayView(supabase, base);
     expect(vue && "acText" in vue).toBe(false);
+  });
+});
+
+describe("readNpcPsycheView — V3.2-63", () => {
+  const perso = { __v: 1, poles: [{ key: "empathy_hardness", value: -60 }], aspirations: [{ id: "asp-1", text: "Venger son frère", horizon: "life", intensity: 3, visibility: { level: "gm", scopeId: null } }] };
+
+  it("rien de découvert : rien, sans lire les blocs", async () => {
+    sources = [{ facet: "ability:str", kind: "roll", what: "Force" }];
+    blocsPsyche = [{ entity_id: "mabelle", block_type: "personality", data: perso }];
+    expect(await readNpcPsycheView(supabase, { campaignId: "c", entityId: "mabelle", userId: "u" })).toBeNull();
+    expect(blocsLus).toBe(0);
+  });
+
+  it("une aspiration découverte, avec comment tu le sais ; rien d'autre ne part", async () => {
+    sources = [{ facet: "aspiration:asp-1", kind: "roll", what: "Sagesse (Perspicacité)" }];
+    blocsPsyche = [{ entity_id: "mabelle", block_type: "personality", data: perso }];
+    const vue = await readNpcPsycheView(supabase, { campaignId: "c", entityId: "mabelle", userId: "u" });
+    expect(vue?.aspirations).toEqual([{ id: "asp-1", texte: "Venger son frère", source: "Jet réussi : Sagesse (Perspicacité)" }]);
+    expect(JSON.stringify(vue)).not.toMatch(/Dureté/);
   });
 });

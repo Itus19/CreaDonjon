@@ -1,6 +1,7 @@
 import { SeededRng } from "../../dice/rng";
 import { deriveSeed } from "../seed";
 import { stateNeighbors, type AbstractWorld } from "../world";
+import { simulateLineages, type Lineages } from "./lineages";
 
 /**
  * Le simulateur d'histoire, couche 1 (specs/generation-du-monde.md §9,
@@ -40,6 +41,8 @@ export interface Chronicle {
   events: HistoryEvent[];
   /** Événements écartés par le plafond. */
   dropped: number;
+  /** V3.2-146 — couches 2 et 3 : les maisons, les souverains nommés, les usurpations et les exils. */
+  lineages: Lineages;
 }
 
 export interface HistoryOptions {
@@ -176,5 +179,5 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
     .map((x) => x.event);
 
-  return { startYear, presentYear, events: kept, dropped: events.length - kept.length };
+  return { startYear, presentYear, events: kept, dropped: events.length - kept.length, lineages: simulateLineages(world, { presentYear, events: kept }) };
 }

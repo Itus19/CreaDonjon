@@ -530,7 +530,8 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   // découvertes ou non). Défense en profondeur : elle est déjà réservée au MJ.
   // V3.2-109 : même traitement pour une intrigue, qui nomme ses protagonistes.
   // V3.2-124 : et pour les retouches des plans, qui disent où un objet a été posé.
-  const horsPartage = new Set(["generated_world", "intrigue", "space_plan"]);
+  // V3.2-141 : et pour la géométrie de la carte, qui montre tout le monde.
+  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry"]);
   const visible = filterBlocks(rows.filter((row) => !horsPartage.has(row.block_type)).map(toVisibilityAware), { kind: "anonymous" })
     .map((row) => ({
       id: row.id,

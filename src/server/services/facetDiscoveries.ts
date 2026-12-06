@@ -1,7 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { insertFacetDiscoveries, listFacetDiscoveries, rpcNpcPlayerView } from "@/src/server/repos/entityFacetDiscoveries";
+import { insertFacetDiscoveries, listFacetDiscoveries, listFacetSources, rpcNpcPlayerView } from "@/src/server/repos/entityFacetDiscoveries";
+import { isPsycheFacet, vuePsyche, type PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
+import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
+import { zWorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { isFacetKey, parseNpcPlayerView, playerViewOfInventory, playerViewOfStatblock, type PlayerInventoryView, type PlayerStatblockView } from "@/src/core/rules/facets";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -190,4 +193,49 @@ async function armuresVues(supabase: TypedClient, rulesetId: string | null, keys
   if (!rulesetId || keys.length === 0) return [];
   const { armor } = await resolveEquipmentData(supabase, rulesetId, keys);
   return keys.flatMap((k) => (armor[k] ? [armor[k]] : []));
+}
+
+/** V3.2-63 — « comment tu le sais », d'après le tour qui a fait découvrir la facette. */
+function sourceLisible(kind: string | null, what: string | null): string | null {
+  if (what) return `Jet réussi : ${what}`;
+  if (kind === "narration") return "Remarqué pendant le récit";
+  return null;
+}
+
+/**
+ * V3.2-63 (ADR 0120 §7) — La psyché d'UN PNJ que le personnage a découverte,
+ * pour son volet et sa page du wiki solo : tempérament, convictions,
+ * aspirations, lignes et limites, façon de parler, chacun avec « comment tu
+ * le sais ». Seules les facettes découvertes partent (règle 5) ; ce que la
+ * page montre déjà par sa visibilité reste rendu par ses propres blocs.
+ *
+ * En solo seulement : la personne qui joue, propriétaire du monde, lit les
+ * blocs `personality` et `worldview` du MJ. `null` quand rien n'est découvert.
+ *
+ * Coût : une lecture des facettes avec leur tour ; une des deux blocs
+ * seulement si une facette de psyché est connue.
+ */
+export async function readNpcPsycheView(
+  supabase: TypedClient,
+  params: { campaignId: string; entityId: string; userId: string }
+): Promise<PsycheDecouverte | null> {
+  const lignes = (await listFacetSources(supabase, params)).filter((l) => isPsycheFacet(l.facet));
+  if (lignes.length === 0) return null;
+  const blocks = await listBlocksByTypesForEntities(supabase, [params.entityId], ["personality", "worldview"]);
+  const pers = blocks.find((b) => b.block_type === "personality");
+  const vision = blocks.find((b) => b.block_type === "worldview");
+  const personality = pers ? zPersonalityBlockData.safeParse(pers.data) : null;
+  const worldview = vision ? zWorldviewBlockData.safeParse(vision.data) : null;
+  const sources = new Map<string, string>();
+  for (const l of lignes) {
+    const lisible = sourceLisible(l.kind, l.what);
+    if (lisible && !sources.has(l.facet)) sources.set(l.facet, lisible);
+  }
+  return vuePsyche({
+    personality: personality?.success ? personality.data : null,
+    worldview: worldview?.success ? worldview.data : null,
+    known: new Set(lignes.map((l) => l.facet)),
+    blocsVisibles: false,
+    sources,
+  });
 }

@@ -2,6 +2,7 @@ import type { WorldExport } from "../../schemas/worldExport";
 import { simulateHistory } from "../history/simulate";
 import { worldToExport } from "../toWorldExport";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
+import { azgaarToMapGeometry } from "./geometry";
 
 /** Ce que l'écran d'import annonce avant de créer le monde. */
 export interface AzgaarWorldSummary {
@@ -38,7 +39,7 @@ export function azgaarFileToWorldExport(json: unknown): { data: WorldExport; sum
   const chronicle = simulateHistory(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear)) });
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
   return {
-    data: worldToExport(world, { name, chronicle }),
+    data: worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, world) }),
     summary: { name, sites: world.sites.length, notables: world.sites.filter((s) => s.notable).length, states: world.states.length, events: chronicle.events.length, presentYear: world.presentYear },
   };
 }

@@ -19,6 +19,10 @@ import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
 import { esquissesAilleurs, esquissesIci, pieceCourante, presentsAilleurs, presentsIci } from "@/src/core/rules/scenePresence";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { remarquesSurPnj, texteDeParole } from "@/src/core/rules/observations";
+import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
+import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
+import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
@@ -216,7 +220,7 @@ function vraiNomSecret(trueName: string): string {
 
 async function resolvePresentNpcs(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; playerEntityId: string; viewer: Viewer; present: { entityId: string; zone: TurnContextNpc["zone"] }[] }
+  params: { worldId: string; campaignId: string; playerEntityId: string; viewer: Viewer; present: { entityId: string; zone: TurnContextNpc["zone"]; disposition?: string }[] }
 ): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[] }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
   if (others.length === 0) return { npcs: [], secrets: [], trueNames: [] };
@@ -226,7 +230,8 @@ async function resolvePresentNpcs(
   // 26 nov. : et leurs blocs `text`, pour dire au modèle qui ils sont (une lecture de plus, groupée).
   // V3.2-45 : les vrais noms tenus secrets (nom pour la table, ADR 0105), seulement pour le MJ du monde.
   // V3.2-15 : et leurs attitudes envers le personnage, ressenti et façade, en une lecture (avant : une par présent).
-  const [entities, knownAs, characterBlocks, textBlocks, trueNames, attitudes] = await Promise.all([
+  // V3.2-64 : et ce que le personnage en a découvert (une lecture des facettes), avec leurs inventaires dans la lecture des blocs.
+  const [entities, knownAs, characterBlocks, textBlocks, trueNames, attitudes, facettes] = await Promise.all([
     listEntitiesByIds(supabase, others.map((p) => p.entityId)),
     knownAsByTarget(supabase, params.playerEntityId),
     listBlocksByTypeForEntities(
@@ -238,11 +243,13 @@ async function resolvePresentNpcs(
     listBlocksByTypesForEntities(
       supabase,
       others.map((p) => p.entityId),
-      ["text", "personality"]
+      ["text", "personality", "inventory"]
     ),
     lecteurs.joueur !== lecteurs.mj ? listTrueNamesForEntities(supabase, others.map((p) => p.entityId)) : Promise.resolve([]),
     listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: others.map((p) => p.entityId), targetEntityId: params.playerEntityId }),
+    listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: others.map((p) => p.entityId), userId: params.viewer.kind === "user" ? params.viewer.userId : null }),
   ]);
+  const remarques = await remarquesDesPresents(supabase, { worldId: params.worldId, others, blocs: textBlocks, facettes });
   const attitudeById = new Map(attitudes.map((a) => [a.source_entity_id, { ressenti: axesDepuisJson(a.axes) ?? {}, facade: axesDepuisJson(a.shown_axes) }]));
   const textes = textBlocks.filter((b) => b.block_type === "text");
   const descriptionById = firstParagraphByEntity(textes, lecteurs.joueur);
@@ -281,6 +288,7 @@ async function resolvePresentNpcs(
       ...(pronounsById.has(p.entityId) ? { pronouns: pronounsById.get(p.entityId) } : {}),
       ...(descriptionById.has(p.entityId) ? { description: descriptionById.get(p.entityId) } : {}),
       ...(temperaments.connu.has(p.entityId) ? { temperament: temperaments.connu.get(p.entityId) } : {}),
+      ...(remarques.has(p.entityId) ? { noticed: remarques.get(p.entityId) } : {}),
     });
   }
   const trueNameById = new Map(trueNames.map((t) => [t.entityId, t.trueName]));
@@ -371,8 +379,59 @@ async function resolveLifeNews(
   });
 }
 
-function sketchesAsNpcs(sketches: { id: string; name: string; trait: string; zone: TurnContextNpc["zone"] }[]): TurnContextNpc[] {
-  return sketches.map((s) => ({ id: s.id, name: s.name, attitudeLabel: null, zone: s.zone, note: s.trait }));
+function sketchesAsNpcs(sketches: { id: string; name: string; trait: string; zone: TurnContextNpc["zone"]; disposition?: string }[]): TurnContextNpc[] {
+  return sketches.map((s) => {
+    // V3.2-64 : l'humeur qu'une narration a vue chez une esquisse, comme fait établi.
+    const noticed = remarquesSurPnj({ objets: [], parle: null, humeur: s.disposition ?? null });
+    return { id: s.id, name: s.name, attitudeLabel: null, zone: s.zone, note: s.trait, ...(noticed ? { noticed } : {}) };
+  });
+}
+
+/**
+ * V3.2-64 — Ce que le personnage a déjà remarqué de chaque présent, retenu
+ * par le moteur : son humeur dans la scène, les objets découverts de son
+ * inventaire, sa façon de parler une fois entendue (facette `speech`). Rien
+ * qui ne soit découvert : un objet caché non trouvé n'apparaît pas.
+ *
+ * Coût : aucune lecture de plus que les blocs et les facettes déjà lus, sauf
+ * une résolution des noms de règle quand un objet découvert renvoie à une
+ * fiche de règle (deux lectures).
+ */
+async function remarquesDesPresents(
+  supabase: TypedClient,
+  params: {
+    worldId: string;
+    others: { entityId: string; disposition?: string }[];
+    blocs: { entity_id: string; block_type: string; data: unknown }[];
+    facettes: Map<string, Set<string>>;
+  }
+): Promise<Map<string, string>> {
+  const objetsVus = new Map<string, { label?: string; key?: string }[]>();
+  for (const p of params.others) {
+    const connus = params.facettes.get(p.entityId);
+    const bloc = params.blocs.find((b) => b.entity_id === p.entityId && b.block_type === "inventory");
+    const sac = connus && bloc ? zInventoryBlockData.safeParse(bloc.data) : null;
+    if (!sac?.success || !connus) continue;
+    objetsVus.set(
+      p.entityId,
+      sac.data.items
+        .filter((i) => connus.has(`item:${i.id}`))
+        .map((i) => ("ref" in i ? (i.ref.kind === "rule" ? { key: i.ref.key } : {}) : { label: i.label }))
+    );
+  }
+  const cles = [...new Set([...objetsVus.values()].flat().flatMap((o) => (o.key ? [o.key] : [])))];
+  const rulesetId = cles.length > 0 ? await getWorldDefaultRulesetId(supabase, params.worldId) : null;
+  const noms = rulesetId ? await resolveRuleNames(supabase, rulesetId, "fr", cles) : new Map<string, string>();
+
+  const resultat = new Map<string, string>();
+  for (const p of params.others) {
+    const objets = (objetsVus.get(p.entityId) ?? []).flatMap((o) => (o.label ? [o.label] : o.key ? [noms.get(o.key) ?? o.key] : []));
+    const fiche = params.facettes.get(p.entityId)?.has("speech") ? params.blocs.find((b) => b.entity_id === p.entityId && b.block_type === "personality") : undefined;
+    const lue = fiche ? zPersonalityBlockData.safeParse(fiche.data) : null;
+    const texte = remarquesSurPnj({ objets, parle: lue?.success ? texteDeParole(lue.data.speech) : null, humeur: p.disposition ?? null });
+    if (texte) resultat.set(p.entityId, texte);
+  }
+  return resultat;
 }
 
 /**

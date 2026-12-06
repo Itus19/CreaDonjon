@@ -8,6 +8,7 @@ import { RENDEZ_VOUS_HEURES_MAX, RENDEZ_VOUS_JOURS_MAX, zRendezVousPropose } fro
 import { zTemoignagePropose } from "../worldgen/testimony";
 import { FACADE_CHOIX } from "../psyche/attitudeFacade";
 import { RELATIONSHIP_AXIS_KEYS } from "../psyche/keys";
+import { OBSERVATION_KINDS } from "../rules/observations";
 
 /** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
 export interface SoloNarrationQuestIds {
@@ -87,6 +88,15 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
        * Une forme fausse est ignorée : la narration reste bonne, la façade ne bouge pas.
        */
       npc_facade: z.object({ npc_id: z.string().min(1), axis: z.enum(RELATIONSHIP_AXIS_KEYS), shows: z.enum(FACADE_CHOIX) }).optional().catch(undefined),
+      /**
+       * V3.2-64 — ce que la narration montre d'un présent : sa façon de parler, une émotion visible.
+       * Le moteur les confronte au wiki (`src/server/services/observations.ts`). Une forme fausse est ignorée.
+       */
+      observations: z
+        .array(z.object({ npc_id: z.string().min(1), kind: z.enum(OBSERVATION_KINDS), text: z.string().trim().min(1).max(200) }))
+        .max(3)
+        .optional()
+        .catch(undefined),
       /** V3.2-18 — une durée PROPOSÉE dans une liste fermée ; le moteur la borne (`minutesProposees`) et peut la refuser. */
       // ADR 0112, amendement du 26 novembre : une durée hors liste (une ellipse que l'IA tenterait
       // encore, « jusqu_au_matin ») est ignorée, pas fatale : la narration reste bonne, seul le temps ne passe pas.
@@ -158,6 +168,9 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       }
       if (value.npc_facade && !npcIdSet.has(value.npc_facade.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_facade", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
+      }
+      for (const [i, o] of (value.observations ?? []).entries()) {
+        if (!npcIdSet.has(o.npc_id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["observations", i, "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
       if (value.npc_check && !npcIdSet.has(value.npc_check.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_check", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
@@ -281,6 +294,21 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
                 },
               },
               required: ["npc_id", "axis", "shows"],
+            },
+            observations: {
+              type: "array",
+              maxItems: 3,
+              description:
+                "Optionnel : ce que ta narration MONTRE d'un PNJ present. speech : sa facon de parler (registre, tic de langage), quand il parle ; emotion : l'emotion qu'il laisse voir, en un a trois mots (mefiant, soulage). Le moteur les confronte au wiki et les retient.",
+              items: {
+                type: "object",
+                properties: {
+                  npc_id: { type: "string", enum: npcIds, description: "Identifiant EXACT du PNJ, jamais invente" },
+                  kind: { type: "string", enum: [...OBSERVATION_KINDS] },
+                  text: { type: "string", description: "Court, en francais (ex: \"phrases breves, jure souvent\", \"mefiant\")" },
+                },
+                required: ["npc_id", "kind", "text"],
+              },
             },
           }
         : {}),
