@@ -65,7 +65,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - La vie du monde : V3.2-37 (l'archétype de vie sous le radar d'une fiche « aubergiste », puis changé à la main) ; V3.2-34 (relire le catalogue des événements dans `src/core/worldgen/events.ts`, puis passer une soirée dans une taverne) ; V3.2-39 (flâner au marché d'une ville agitée avec un personnage peu attentif : la bourse s'allège sans un mot, et le manque se dit une fois, au plus tard quelques heures après ou au premier achat) ; V3.2-35 (revenir dans une ville après quelques semaines : ses grands événements récents se disent à l'arrivée, et une émeute d'une grande ville finit par arriver ailleurs comme rumeur).
 - Le combat : V3.2-66 ; 127 (le combat sur le plan : l'abri du mobilier et des créatures, les détours, l'onglet Plan pendant un combat et le mouvement du round).
 - Le début de partie : V3.2-91 (avec la carte Anteau), 93.
-- La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt).
+- La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt) et « Recommencer à neuf » (l'écran « Nouvelle partie » s'ouvre avec le monde d'origine déjà choisi).
 - Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
 - La carte du monde : V3.2-142 (réimporter Anteau, ouvrir la carte entière sur la fiche de la frise et sur un vrai téléphone ; en partie, l'onglet Carte ne montre que les villes découvertes) ; V3.2-143 (le groupe sur sa ville, la nuit et la météo du moment sur la carte).
 - Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
@@ -97,13 +97,13 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-78](backlog-v3.2/09-ecran-de-jeu/078-fin-de-partie-et-continuer-dans.md) | ☐ | Opus | **avec** | Fin de partie, et continuer dans le même monde |
 | [V3.2-129](backlog-v3.2/14-plans-d-espace/129-etude-porter-towngeneratoros.md) | ☐ | Opus | sans | Étude : porter TownGeneratorOS |
 | [V3.2-130](backlog-v3.2/14-plans-d-espace/130-noyau-le-plan-d-une-ville.md) | ☐ | Opus | sans | Noyau : le plan d'une ville, tiré à la première visite |
 | [V3.2-131](backlog-v3.2/14-plans-d-espace/131-raccorder-les-lieux-du-wiki-au.md) | ☐ | Opus | sans | Raccorder les lieux du wiki au plan de ville |
 | [V3.2-132](backlog-v3.2/14-plans-d-espace/132-afficher-le-plan-de-ville-au.md) | ☐ | Sonnet | sans | Afficher le plan de ville, au fil des découvertes |
 | [V3.2-147](backlog-v3.2/09-ecran-de-jeu/147-les-sorts-d-un-pnj-vus.md) | ☐ | Opus | sans | Les sorts d'un PNJ, vus puis nommés |
 | [V3.2-154](backlog-v3.2/09-ecran-de-jeu/154-l-aveu-d-un-pnj-et.md) | ☐ | Opus | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude |
+| [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☐ | Opus | **avec** | Laisser passer des années avant de reprendre |
 
 ---
 
@@ -197,6 +197,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-75](backlog-v3.2/09-ecran-de-jeu/075-le-personnage-a-terre-jets-contre.md) | ☑ | Opus | sans | Le personnage à terre : jets contre la mort, un allié qui stabilise |
 | [V3.2-76](backlog-v3.2/09-ecran-de-jeu/076-le-sort-de-qui-tombe-et.md) | ☑ | Opus | sans | Le sort de qui tombe, et la fin de la partie solo |
 | [V3.2-77](backlog-v3.2/09-ecran-de-jeu/077-le-butin-passe-chez-le-voleur.md) | ☑ | Opus | sans | Le butin passe chez le voleur, le capturé est enfermé |
+| [V3.2-78](backlog-v3.2/09-ecran-de-jeu/078-fin-de-partie-et-continuer-dans.md) | ☑ | Opus | **avec** | Fin de partie, et continuer dans le même monde |
 | [V3.2-80](backlog-v3.2/08-fiche-pnj/080-ce-que-les-pnj-savent-du.md) | ☑ | Opus | **avec** | Ce que les PNJ savent du personnage |
 | [V3.2-81](backlog-v3.2/08-fiche-pnj/081-les-signes-distinctifs-dissimules.md) | ☑ | Opus | sans | Les signes distinctifs dissimulés |
 | [V3.2-82](backlog-v3.2/08-fiche-pnj/082-les-jets-opposes.md) | ☑ | Opus | sans | Les jets opposés |
