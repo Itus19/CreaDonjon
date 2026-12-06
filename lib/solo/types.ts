@@ -338,4 +338,10 @@ export type FilItem =
       rewardText: string | null;
       etat: "en_attente" | "acceptee" | "refusee";
     }
+  /**
+   * V3.2-68 (ADR 0120 §3) — la carte « Ordre d'initiative », posée sous le jet
+   * d'initiative du personnage : tout l'ordre, chaque rang, les camps vus
+   * depuis lui. Jamais une créature cachée. Lue dans le payload du jet.
+   */
+  | { id: string; seq: number; createdAt: string; kind: "initiative_order"; round: number; rangs: { label: string; initiative: number | null; soi: boolean; camp: "allie" | "adverse" }[] }
   | { id: string; seq: number; createdAt: string; kind: "other"; label: string };

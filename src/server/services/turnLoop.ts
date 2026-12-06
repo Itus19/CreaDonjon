@@ -28,6 +28,8 @@ import {
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
 import { estUneFouille } from "@/src/server/services/checkClues";
@@ -217,16 +219,48 @@ async function finishEncashedTurn(
   // a part : ils ne rouvrent pas le tour, ne depensent rien, ne font pas
   // avancer l'horloge une seconde fois pour le meme coup. `choiceKind: null`
   // porte exactement cette distinction jusque dans `applyResolvedTurn`.
-  const choiceKind: IntentChoice["kind"] | null = intent.kind === "weapon_damage" ? null : intent.kind;
+  // V3.2-68 : le jet d'initiative non plus — il ouvre le combat, l'attaque qui suit ouvrira le tour.
+  const choiceKind: IntentChoice["kind"] | null = intent.kind === "weapon_damage" || intent.kind === "initiative" ? null : intent.kind;
 
   const turn = await applyResolvedTurn(
     supabase,
     { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: intent.text, choiceKind, reactors },
     outcome.record
   );
+  const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
+  if (intent.kind === "initiative") {
+    // V3.2-68 (règles 2024) : l'ordre connu, ceux qui sont plus rapides que le personnage jouent avant son attaque.
+    const avant = await jouerTourDesPnj(supabase, { ...pnjParams, avantLePjSeulement: true });
+    const chained = outcome.chained ? await attaqueEncorePossible(supabase, params, outcome.chained) : null;
+    return { ...turn, changes: [...turn.changes, ...avant], chained };
+  }
   // ADR 0121 (V3.2-73) : le tour du personnage fini (aucun dégât encore à lancer), les PNJ du combat jouent le leur.
-  const pnj = outcome.chained === null ? await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale }) : [];
+  const pnj = outcome.chained === null ? await jouerTourDesPnj(supabase, pnjParams) : [];
   return { ...turn, changes: [...turn.changes, ...pnj], chained: outcome.chained };
+}
+
+/**
+ * V3.2-68 — après les PNJ plus rapides : le personnage à terre, ou un combat
+ * déjà fini (tous en fuite), ne porte plus l'attaque annoncée ; la demande
+ * tombe, journalisée. Deux lectures (l'état de jeu, la scène).
+ */
+async function attaqueEncorePossible(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string },
+  suite: PendingRequest
+): Promise<PendingRequest | null> {
+  const [etat, scene] = await Promise.all([getEntityRuntimeState(supabase, params.entityId, params.campaignId), getSceneState(supabase, params.campaignId)]);
+  if (etat.hp.current > 0 && scene?.activeCombatId) return suite;
+  const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  await applyRuntimeStateChange(supabase, {
+    entityId: params.entityId,
+    campaignId: params.campaignId,
+    patch: { pending_request: null },
+    note: `Demande abandonnée : « ${suite.what} » — ${etat.hp.current > 0 ? "le combat est fini" : "le personnage est à terre"}`,
+    sessionId,
+    actor: "system",
+  });
+  return null;
 }
 
 async function applyResolvedTurn(
