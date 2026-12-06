@@ -34,6 +34,21 @@ function uniqueKeys(list: readonly SettlementShare[]): boolean {
   return new Set(list.map((s) => s.key)).size === list.length;
 }
 
+/**
+ * V3.2-130 : ce qu'Azgaar dit de la ville (remparts, citadelle, place, temple,
+ * bidonville, port), que le plan de ville respecte. Un trait absent est tiré
+ * au sort par le plan, comme pour une ville importée avant ce ticket.
+ */
+export const zSettlementTownFeatures = z.object({
+  walls: z.boolean().optional(),
+  citadel: z.boolean().optional(),
+  plaza: z.boolean().optional(),
+  temple: z.boolean().optional(),
+  shanty: z.boolean().optional(),
+  port: z.boolean().optional(),
+});
+export type SettlementTownFeatures = z.infer<typeof zSettlementTownFeatures>;
+
 export const zSettlementBlockData = z.object({
   __v: z.literal(1),
   seed: z.number().int().min(0).max(0xffffffff),
@@ -43,6 +58,8 @@ export const zSettlementBlockData = z.object({
   biome: z.enum(BIOMES),
   /** ME-2 (specs/meteo.md §3.1) : le climat importé de la carte de CE monde ; ce qui manque vient du biome. Facultatif, donc sans changement de version. */
   climate: zSettlementClimate.optional(),
+  /** V3.2-130 : les traits de la ville sur la carte. Facultatif, donc sans changement de version. */
+  townFeatures: zSettlementTownFeatures.optional(),
   peoples: z.array(zSettlementShare).max(32).refine(uniqueKeys, "Un peuple apparaît deux fois").default([]),
   trades: z.array(zSettlementShare).max(64).refine(uniqueKeys, "Un métier apparaît deux fois").default([]),
   /**
