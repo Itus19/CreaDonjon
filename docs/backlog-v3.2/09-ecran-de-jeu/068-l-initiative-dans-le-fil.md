@@ -1,0 +1,9 @@
+# ☑ V3.2-68 — L'initiative dans le fil · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 6 décembre**
+
+Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../BACKLOG_V3.2.md)
+
+- Pastille de jet d'initiative dans le fil (rangs des PNJ cachés tant qu'on n'a pas lancé), puis la carte « Ordre d'initiative ». Rounds de 6 s, économie d'action en pastilles.
+
+**Fait.** Une attaque qui ouvre le combat pose d'abord une demande `initiative` (nouveau genre de `pending_request`, sans migration : `state` est un jsonb), qui porte l'attaque en `then` ; la pastille du fil la lance comme tout jet (volet, à la main ou depuis la fiche, le serveur lance le dé, règle 8 ; surprise : désavantage). `ouvrirCombatSolo` laisse vide l'initiative du personnage (`initiativeDuPj: "pastille"`). Le jet écrit son rang, le fait d'ouverture et la carte `initiative_order` (rangs sans les créatures cachées, `carteDInitiative`) ; le fil la montre sous le jet (`mapInitiativeOrder`). Puis, règles 2024, les PNJ plus rapides que le personnage jouent avant son attaque (`jouerTourDesPnj` avec `avantLePjSeulement`, sans changer de round, marqué `avant_le_pj` pour le déroulé) ; l'attaque n'est posée que s'il est debout et le combat en cours. Le volet Combat cache les rangs tant que le personnage n'a pas lancé, marque son tour à lui quand l'écran l'attend, et montre son économie d'action en pastilles (`economieEnPastilles`, d'après le budget de la scène). « Annuler ce tour » sur le jet d'initiative retire le combat et la demande qui y était liée (vaut aussi pour l'ancienne attaque d'ouverture).
+
+**Écarts.** Un combat ouvert par un sort lance encore l'initiative du personnage côté serveur (le sort n'a pas de pastille de jet d'attaque). L'économie d'action se compte par action du personnage (le budget repart à chaque geste), pas encore par round.

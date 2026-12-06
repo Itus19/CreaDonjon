@@ -129,6 +129,8 @@ export interface SceneView {
    */
   weather: SceneWeatherView | null;
   inCombat: boolean;
+  /** V3.2-67 : le combat en cours, pour le volet Combat du rail. `null` ou absent : aucun. */
+  combatId?: string | null;
   /**
    * V3.2-106 — la faim et la soif du personnage, en mots, recalculées à
    * l'heure de la scène (`jaugesDeSurvie`). `null` : la scène ne les compte
@@ -336,4 +338,10 @@ export type FilItem =
       rewardText: string | null;
       etat: "en_attente" | "acceptee" | "refusee";
     }
+  /**
+   * V3.2-68 (ADR 0120 §3) — la carte « Ordre d'initiative », posée sous le jet
+   * d'initiative du personnage : tout l'ordre, chaque rang, les camps vus
+   * depuis lui. Jamais une créature cachée. Lue dans le payload du jet.
+   */
+  | { id: string; seq: number; createdAt: string; kind: "initiative_order"; round: number; rangs: { label: string; initiative: number | null; soi: boolean; camp: "allie" | "adverse" }[] }
   | { id: string; seq: number; createdAt: string; kind: "other"; label: string };

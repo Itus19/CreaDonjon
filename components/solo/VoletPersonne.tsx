@@ -24,7 +24,9 @@ import type { SceneView } from "@/lib/solo/types";
  *
  * V3.2-62 : la fiche découverte (CA estimée, bourse en mots) vient avec la
  * page du wiki ; pendant un combat, la page passe avant « Envers toi » et la
- * fiche en tête de la page. Ce qui viendra : la psyché découverte (V3.2-63).
+ * fiche en tête de la page.
+ *
+ * V3.2-63 : la psyché découverte vient aussi avec la page (`PublicPsycheView`).
  */
 /** ADR 0120 : un mot et une pastille de couleur, jamais les PV. */
 const BLESSURE: Record<WoundState, { mot: string; couleur: string }> = {

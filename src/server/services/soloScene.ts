@@ -143,6 +143,7 @@ export async function loadSceneView(
     lighting: scene.lighting,
     weather: { ...meteo.weather, exposure: meteo.exposure },
     inCombat: scene.activeCombatId !== null,
+    combatId: scene.activeCombatId,
     survival: survie ? jaugesDeSurvie(survie, scene.time.hour) : null,
     present: ici.map((p) => ({
       entityId: p.entityId,

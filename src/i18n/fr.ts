@@ -178,6 +178,58 @@ export const INTENT_HYPOTHETICAL_MARKERS_FR: string[] = ["si je", "si j", "si on
  * « échanger » et « troquer » sont absents : un troc objet contre objet
  * demande les objets du PNJ, qu'aucun catalogue ne porte encore.
  */
+/**
+ * V3.2-125 — ce qui dit un déplacement dans la pièce (« je m'approche du
+ * comptoir », « je rejoins Garin ») : `readApproach` cherche ensuite un repère
+ * du plan ou un présent après le verbe.
+ */
+/**
+ * V3.2-126 — Les mots qui font fouiller toute la pièce plutôt qu'« ici »
+ * (environ 3 m autour du personnage). Le nom de la pièce courante s'y ajoute.
+ */
+/** V3.2-127 — Les abris du mobilier, comme le récit les dit. */
+export const COVER_LABEL_FR = { none: "sans abri", half: "abri demi", three_quarters: "abri aux trois quarts", total: "abri total" } as const;
+
+export const SEARCH_ROOM_WORDS_FR: string[] = [
+  "toute la piece",
+  "la piece",
+  "la salle",
+  "partout",
+  "les lieux",
+  "tout le lieu",
+  "de fond en comble",
+  "la rue",
+  "la ruelle",
+  "la place",
+  "la cour",
+  "le quai",
+  "la chambre",
+  "la cave",
+  "la cuisine",
+  "la boutique",
+  "l'atelier",
+  "la forge",
+  "l'entrepot",
+  "l'ecurie",
+  "la nef",
+  "la maison",
+];
+
+export const APPROACH_VERBS_FR: string[] = [
+  "je m'approche",
+  "je m approche",
+  "je vais",
+  "je me dirige",
+  "je rejoins",
+  "je m'avance",
+  "je m'installe",
+  "je m'assois",
+  "je m'assieds",
+  "je me poste",
+  "je traverse la salle",
+  "je me rends",
+];
+
 export const TRADE_VERBS_FR: TradeVerb[] = [
   {
     direction: "buy",

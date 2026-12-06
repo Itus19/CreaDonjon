@@ -28,7 +28,12 @@ import {
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
+import { estUneFouille } from "@/src/server/services/checkClues";
+import { readSearchScope, searchMinutes } from "@/src/core/rules/searchReach";
 import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
@@ -97,6 +102,13 @@ function rubriqueAchetee(trade: unknown): PriceListGroup | null {
   return PRICE_LIST_GROUPS.find((g) => g === t.group) ?? null;
 }
 
+/**
+ * V3.2-126 — Le tour tel que le serveur le garde : `indicesRemarques` (les
+ * indices d'intrigue que la Perception passive vient de faire découvrir)
+ * sert à la route pour ouvrir une quête, et n'est jamais envoyé au client.
+ */
+export type ServerTurnOutcome = TurnOutcome & { indicesRemarques?: { seed: number; text: string }[] };
+
 export async function playTurn(
   supabase: TypedClient,
   params: {
@@ -109,7 +121,7 @@ export async function playTurn(
     corrected: boolean;
     choice: IntentChoice;
   }
-): Promise<TurnOutcome | { error: IntentErrorReason }> {
+): Promise<ServerTurnOutcome | { error: IntentErrorReason }> {
   // La mecanique, telle que B1 la resout — et telle qu'elle se journalise,
   // AVANT tout le reste.
   const record = await executeIntent(supabase, params);
@@ -207,16 +219,48 @@ async function finishEncashedTurn(
   // a part : ils ne rouvrent pas le tour, ne depensent rien, ne font pas
   // avancer l'horloge une seconde fois pour le meme coup. `choiceKind: null`
   // porte exactement cette distinction jusque dans `applyResolvedTurn`.
-  const choiceKind: IntentChoice["kind"] | null = intent.kind === "weapon_damage" ? null : intent.kind;
+  // V3.2-68 : le jet d'initiative non plus — il ouvre le combat, l'attaque qui suit ouvrira le tour.
+  const choiceKind: IntentChoice["kind"] | null = intent.kind === "weapon_damage" || intent.kind === "initiative" ? null : intent.kind;
 
   const turn = await applyResolvedTurn(
     supabase,
     { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: intent.text, choiceKind, reactors },
     outcome.record
   );
+  const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
+  if (intent.kind === "initiative") {
+    // V3.2-68 (règles 2024) : l'ordre connu, ceux qui sont plus rapides que le personnage jouent avant son attaque.
+    const avant = await jouerTourDesPnj(supabase, { ...pnjParams, avantLePjSeulement: true });
+    const chained = outcome.chained ? await attaqueEncorePossible(supabase, params, outcome.chained) : null;
+    return { ...turn, changes: [...turn.changes, ...avant], chained };
+  }
   // ADR 0121 (V3.2-73) : le tour du personnage fini (aucun dégât encore à lancer), les PNJ du combat jouent le leur.
-  const pnj = outcome.chained === null ? await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale }) : [];
+  const pnj = outcome.chained === null ? await jouerTourDesPnj(supabase, pnjParams) : [];
   return { ...turn, changes: [...turn.changes, ...pnj], chained: outcome.chained };
+}
+
+/**
+ * V3.2-68 — après les PNJ plus rapides : le personnage à terre, ou un combat
+ * déjà fini (tous en fuite), ne porte plus l'attaque annoncée ; la demande
+ * tombe, journalisée. Deux lectures (l'état de jeu, la scène).
+ */
+async function attaqueEncorePossible(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string },
+  suite: PendingRequest
+): Promise<PendingRequest | null> {
+  const [etat, scene] = await Promise.all([getEntityRuntimeState(supabase, params.entityId, params.campaignId), getSceneState(supabase, params.campaignId)]);
+  if (etat.hp.current > 0 && scene?.activeCombatId) return suite;
+  const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  await applyRuntimeStateChange(supabase, {
+    entityId: params.entityId,
+    campaignId: params.campaignId,
+    patch: { pending_request: null },
+    note: `Demande abandonnée : « ${suite.what} » — ${etat.hp.current > 0 ? "le combat est fini" : "le personnage est à terre"}`,
+    sessionId,
+    actor: "system",
+  });
+  return null;
 }
 
 async function applyResolvedTurn(
@@ -233,7 +277,7 @@ async function applyResolvedTurn(
     reactors?: readonly string[];
   },
   record: ResolvedTurnRecord
-): Promise<TurnOutcome> {
+): Promise<ServerTurnOutcome> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) throw new Error(`Entite introuvable pour appliquer un tour deja resolu : ${params.entityId}`);
 
@@ -326,6 +370,10 @@ async function applyResolvedTurn(
 
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
+  let faitsDuPlan: string[] = [];
+  // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
+  let planDuTour: PlanDuLieu | null = null;
+  let indicesRemarques: { seed: number; text: string }[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
@@ -353,7 +401,22 @@ async function applyResolvedTurn(
         maintenant: scene.time,
         dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null,
       });
-      const minutes = sommeil ? sommeil.minutes : (minutesEcrites ?? minutesForTurn(scene));
+      // V3.2-126 — fouiller toute la pièce prend un temps qui croît avec sa surface ; « ici », une minute.
+      let minutesDeFouille: number | null = null;
+      if (!sommeil && minutesEcrites === null && !scene.activeCombatId && estUneFouille(record.detail)) {
+        if (readSearchScope(params.text, motsDeLaPiece(scene)) === "room") {
+          try {
+            planDuTour = await planDeLaPiece(supabase, scene);
+            if (planDuTour) {
+              minutesDeFouille = searchMinutes("room", planDuTour.plan);
+              faitsDuPlan.push(`Le personnage fouille toute la pièce : ${minutesDeFouille} minute${minutesDeFouille > 1 ? "s" : ""}.`);
+            }
+          } catch (e) {
+            console.error("Plan de la pièce illisible pour la durée de la fouille", e);
+          }
+        }
+      }
+      const minutes = sommeil ? sommeil.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -430,6 +493,34 @@ async function applyResolvedTurn(
     for (const id of [record.eventId, applicationEventId].filter((i): i is string => i !== null)) {
       scene = rememberEvent(scene, id);
     }
+    // V3.2-125 — les positions dans le plan de la pièce, et un déplacement écrit (« je m'approche du comptoir »).
+    // Une chaîne résolue (`choiceKind: null`) poursuit un tour déjà placé : rien à refaire.
+    if (params.choiceKind !== null) {
+      try {
+        const place = await placerDansLePlan(supabase, scene, {
+          pcId: params.entityId,
+          text: params.text,
+          lu: planDuTour,
+          remarquer: {
+            sens: {
+              passive: ctx.sheet.passives.perception.value,
+              darkvision: ctx.sheet.senses.darkvision?.value ?? 0,
+              light: ctx.sheet.light,
+            },
+            campaignId: params.campaignId,
+            worldId: ctx.worldId,
+            callerId: params.callerId,
+            eventId: record.eventId,
+          },
+        });
+        scene = place.scene;
+        faitsDuPlan = [...faitsDuPlan, ...place.faits];
+        indicesRemarques = place.remarques;
+      } catch (e) {
+        // Le tour passe d'abord : sans plan, les zones restent celles d'avant.
+        console.error("Positions dans le plan non mises à jour", e);
+      }
+    }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
   }
 
@@ -457,7 +548,7 @@ async function applyResolvedTurn(
   if (sommeil?.repos === "applique" && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
-  const extra = [elapsedChange, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  const extra = [elapsedChange, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
@@ -471,5 +562,6 @@ async function applyResolvedTurn(
     // verrouille) : la narration, si elle existe, est ajoutee par
     // l'appelant (app/api/solo/tour/route.ts), apres coup, jamais ici.
     narration: null,
+    ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
   };
 }

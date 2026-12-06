@@ -9,6 +9,7 @@ import type { EntityPortraitLayout } from "@/src/server/repos/entityPortraits";
 import type { PublicBlock, PublicRelation } from "@/src/server/services/publicShare";
 import type { CibleLecture } from "@/lib/ui/railJeu";
 import type { NpcDisplayView } from "@/src/server/services/facetDiscoveries";
+import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 
 const RuleEntryView = dynamic(() => import("@/components/rules/RuleEntryView"), {
   ssr: false,
@@ -22,6 +23,8 @@ interface FicheJoueur {
   portraitLayout: EntityPortraitLayout;
   /** V3.2-51 : ce que le personnage a découvert d'un PNJ. */
   npcView?: NpcDisplayView | null;
+  /** V3.2-63 : la psyché découverte d'un PNJ. */
+  psycheView?: PsycheDecouverte | null;
 }
 
 type Etat = { cle: string; statut: "pret"; fiche?: FicheJoueur; regle?: RuleEntryDetail } | { cle: string; statut: "erreur" };

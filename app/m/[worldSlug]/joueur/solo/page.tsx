@@ -120,6 +120,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             quests={quests}
             present={scene?.present ?? []}
             sketches={scene?.sketches ?? []}
+            ciel={scene ? { locationId: scene.locationId, nearestCityName: scene.nearestCity?.name ?? null, hour: scene.time.hour, minute: scene.time.minute, weather: scene.weather } : undefined}
             reglages={{
               valeurs: { recit: reglagesPartie.recit, solo_show_outcome: reglagesPartie.solo_show_outcome, solo_permadeath: reglagesPartie.solo_permadeath, solo_hunger_thirst: reglagesPartie.solo_hunger_thirst,
                 solo_intrigue_density: reglagesPartie.solo_intrigue_density,
@@ -144,7 +145,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
           </BandeMonde>
         }
         // ADR 0120 (V3.2-55) : le rail de jeu porte les présents ; la scène est déjà chargée, aucune requête de plus.
-        railJeu={{ present: scene?.present ?? [], sketches: scene?.sketches ?? [], inCombat: scene?.inCombat === true }}
+        railJeu={{ present: scene?.present ?? [], sketches: scene?.sketches ?? [], combatId: scene?.combatId ?? null }}
         quetes={<QuetesTelephone quests={quests} />}
         jeu={
           <SoloScreen

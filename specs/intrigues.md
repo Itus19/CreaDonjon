@@ -1,6 +1,6 @@
 # Spécification — Les intrigues et la destinée
 
-**Statut :** acceptée le 29 novembre 2026 (V3.2-107, ADR 0127). Tickets : `docs/backlog-v3.2/13-intrigues.md` (V3.2-107 à 115).
+**Statut :** acceptée le 29 novembre 2026 (V3.2-107, ADR 0127). Tickets : `docs/backlog-v3.2/13-intrigues/` (V3.2-107 à 115).
 **À lire avec :** `specs/vie-du-monde.md` (§6.1 réserve la place des intrigues, §7 les événements), `specs/generation-du-monde.md` §9 (la chronique), `specs/psyche-pnj.md` (pôles, aspirations), ADR 0104, 0115, 0117, 0118, 0122.
 
 ---

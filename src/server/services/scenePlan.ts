@@ -1,0 +1,361 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { SceneState } from "@/src/core/rules/scene";
+import { esquissesIci, pieceCourante, presentsIci } from "@/src/core/rules/scenePresence";
+import { refreshPositions } from "@/src/core/rules/scenePlacement";
+import { approach, approachVerbAt, deLandmark, landmarkFor, readApproach } from "@/src/core/rules/scenePositions";
+import { idDePiece, trouverPiece } from "@/src/core/rules/rooms";
+import { zRoomsBlockData, type Room, type RoomExposure, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
+import { zTextBlockData } from "@/src/core/schemas/blocks/text";
+import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
+import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
+import type { Point } from "@/src/core/rules/geometry";
+import { planLight, planSight } from "@/src/core/rules/planSight";
+import {
+  ambientIn,
+  clueSpace,
+  clueSpot,
+  noticesPassively,
+  PASSIVE_NOTICE_METRES,
+  withinSearch,
+  type SearchScope,
+} from "@/src/core/rules/searchReach";
+import { exposureHere } from "@/src/core/weather/perceived";
+import { drawSpacePlan, type CoverLevel, type SpacePlan } from "@/src/core/worldgen/spacePlan";
+import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { listCombatParticipants } from "@/src/server/repos/combats";
+import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, zSpacePlanBlockData, type PlanEdit } from "@/src/core/worldgen/spacePlanEdits";
+import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTemplates";
+import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
+import { deriveSeed } from "@/src/core/worldgen/seed";
+import { APPROACH_VERBS_FR, SEARCH_ROOM_WORDS_FR } from "@/src/i18n/fr";
+import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { revealFacets } from "@/src/server/services/facetDiscoveries";
+import { isWorldAdmin } from "@/src/server/services/permissions";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V3.2-125 (ADR 0132) — le plan de la pièce où se trouve le personnage, et les
+ * positions de la scène dans ce plan.
+ *
+ * Le plan se tire à chaque tour (une fonction pure, quelques millisecondes) et
+ * n'est jamais stocké : seules ses retouches le sont (bloc `space_plan`,
+ * V3.2-124). Le moteur lit les blocs « Pièces » du lieu tels quels, secrets
+ * compris : le plan n'est jamais envoyé au client ici, il ne sert qu'à poser
+ * les positions et à mesurer un déplacement.
+ *
+ * Coût (`docs/QUOTAS.md`) : une lecture de blocs par tour hors combat, et une
+ * lecture des noms des présents seulement quand la phrase contient un verbe de
+ * déplacement.
+ */
+
+/** Le gabarit de l'espace principal d'après le genre du lieu, quand la vie du lieu le connaît. */
+const MAIN_KIND_BY_PLACE: Record<OccupantPlaceType, SpaceKind> = {
+  inn: "salle-commune",
+  tavern: "salle-commune",
+  temple: "nef",
+  market: "place",
+  barracks: "salle-commune",
+  workshop: "atelier",
+  hermitage: "piece",
+};
+
+/** Une pièce pas encore entrée dans le wiki (une esquisse) n'a pas d'identifiant : on le dérive de son nom. */
+function roomKeyOf(name: string, rooms: readonly Room[]): string {
+  return trouverPiece(name, rooms)?.id ?? idDePiece(name, []);
+}
+
+/** V3.2-126 — Tout ce que le moteur tire des blocs du lieu pour la pièce où se trouve le personnage. */
+export interface PlanDuLieu {
+  plan: SpacePlan;
+  ignored: PlanEdit[];
+  rooms: Room[];
+  /** L'espace courant : `@lieu`, ou l'identifiant de la pièce. */
+  spaceKey: string;
+  /** Les espaces du lieu où un indice peut se ranger : l'espace principal et les pièces du wiki. */
+  spaces: string[];
+  exposure: RoomExposure;
+  /** La graine du lieu, celle du plan. */
+  seed: number;
+  /** Les paragraphes dissimulés des pages « texte » du lieu (indices, V3.2-81 et 109). */
+  marks: { id: string; dc: number; text: string }[];
+}
+
+/** Les types de blocs à lire pour `planDepuisBlocs`, en une seule requête. */
+export const BLOCS_DU_PLAN = ["rooms", "space_plan", "text"] as const;
+
+/** Le plan de la pièce courante, tiré des blocs déjà lus du lieu. Sans lecture. */
+export function planDepuisBlocs(
+  blocks: readonly { block_type: string; data: unknown; display_order: number }[],
+  scene: SceneState,
+): PlanDuLieu {
+  const roomBlocks = blocks.filter((b) => b.block_type === "rooms").sort((a, b) => a.display_order - b.display_order);
+  const parsedRooms: RoomsBlockData[] = [];
+  for (const b of roomBlocks) {
+    const lu = zRoomsBlockData.safeParse(b.data);
+    if (!lu.success) {
+      console.warn(`Bloc « Pièces » illisible sur ${scene.locationId}, ignoré pour le plan`);
+      continue;
+    }
+    parsedRooms.push(lu.data);
+  }
+  const rooms = parsedRooms.flatMap((r) => r.rooms);
+  const mainExposure = parsedRooms.find((r) => r.main_exposure !== undefined)?.main_exposure;
+  const name = pieceCourante(scene);
+  const room = name ? trouverPiece(name, rooms) : null;
+  const spaceKey = name ? roomKeyOf(name, rooms) : MAIN_SPACE_KEY;
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  const template = name
+    ? spaceTemplateFor({ name, exposure: room?.exposure })
+    : spaceTemplateFor({ name: "", kind: life ? MAIN_KIND_BY_PLACE[life.placeType] : undefined, exposure: mainExposure });
+  const exits = name ? [{ to: MAIN_SPACE_KEY }] : [{ to: "dehors" }, ...rooms.slice(0, 8).map((r) => ({ to: r.id }))];
+  const seed = deriveSeed(life?.settlement.seed ?? 0, scene.locationId);
+  const drawn = drawSpacePlan({
+    template,
+    roomId: spaceKey,
+    exits,
+    wealth: life?.settlement.wealth ?? "correcte",
+    seed,
+    features: room?.features,
+  });
+  if (drawn.unplaced.length > 0) console.warn(`Plan de ${scene.locationId}/${spaceKey} : sans place pour ${drawn.unplaced.join(", ")}`);
+  const planBlock = blocks.find((b) => b.block_type === "space_plan");
+  const edits = planBlock ? zSpacePlanBlockData.safeParse(planBlock.data) : null;
+  if (edits && !edits.success) console.warn(`Bloc « Plans des pièces » illisible sur ${scene.locationId}, retouches ignorées`);
+  const { plan, ignored } = applyPlanEdits(drawn, edits?.success ? editsForSpace(edits.data, spaceKey) : []);
+  if (ignored.length > 0) console.warn(`Plan de ${scene.locationId}/${spaceKey} : ${ignored.length} retouche(s) sans effet`);
+  const marks = blocks
+    .filter((b) => b.block_type === "text")
+    .flatMap((b) => {
+      const lu = zTextBlockData.safeParse(b.data);
+      return lu.success ? concealedMarks(lu.data.segments) : [];
+    });
+  return {
+    plan,
+    ignored,
+    rooms,
+    spaceKey,
+    spaces: [MAIN_SPACE_KEY, ...rooms.map((r) => r.id)],
+    exposure: exposureHere({ roomBlocks: parsedRooms, roomName: name, buildingHint: life !== null }),
+    seed,
+    marks,
+  };
+}
+
+export async function planDeLaPiece(supabase: TypedClient, scene: SceneState): Promise<PlanDuLieu | null> {
+  const blocks = await listBlocksByTypesForEntities(supabase, [scene.locationId], [...BLOCS_DU_PLAN]);
+  return planDepuisBlocs(blocks, scene);
+}
+
+/** La position du personnage dans le plan courant, si elle est connue et à jour (même lieu, même pièce). */
+export function positionDuPj(scene: SceneState, pcId: string): Point | null {
+  const pos = scene.positions;
+  if (!pos || pos.locationId !== scene.locationId || pos.room !== pieceCourante(scene)) return null;
+  return pos.at[pcId] ?? null;
+}
+
+/** Les mots qui font fouiller toute la pièce : les génériques, et le nom de la pièce où l'on est. */
+export function motsDeLaPiece(scene: SceneState): string[] {
+  const piece = pieceCourante(scene);
+  return piece ? [...SEARCH_ROOM_WORDS_FR, piece] : SEARCH_ROOM_WORDS_FR;
+}
+
+/**
+ * V3.2-126 — Les indices de la pièce que cette fouille atteint, avec leur
+ * repère. `null` quand la position du personnage n'est pas connue : la fouille
+ * couvre alors tout le lieu, comme avant les plans.
+ */
+export function indicesAPortee(lu: PlanDuLieu, scene: SceneState, params: { pcId: string; scope: SearchScope }): { id: string; landmark: string | null }[] | null {
+  const pc = positionDuPj(scene, params.pcId);
+  if (!pc) return null;
+  return lu.marks.flatMap((m) => {
+    if (clueSpace(lu.seed, m.id, lu.spaces) !== lu.spaceKey) return [];
+    const spot = clueSpot(lu.plan, lu.seed, m.id);
+    return withinSearch(params.scope, pc, spot.point) ? [{ id: m.id, landmark: spot.landmark }] : [];
+  });
+}
+
+/** Ce que le personnage sent sans chercher : sa Perception passive, sa vision dans le noir, la lumière qu'il porte. */
+export interface SensDuPj {
+  passive: number;
+  darkvision: number;
+  light: { bright: number; dim: number } | null;
+}
+
+/** V3.2-126 — Les indices de la pièce que la Perception passive remarque, d'après la vue et la lumière du plan. */
+export function indicesRemarques(lu: PlanDuLieu, scene: SceneState, params: { pcId: string; sens: SensDuPj }): { id: string; dc: number; text: string; landmark: string | null }[] {
+  const pc = positionDuPj(scene, params.pcId);
+  if (!pc) return [];
+  const ici = lu.marks.filter((m) => clueSpace(lu.seed, m.id, lu.spaces) === lu.spaceKey);
+  if (ici.length === 0) return [];
+  const light = planLight(lu.plan, {
+    ambient: ambientIn(scene.lighting, lu.exposure),
+    daylight: scene.lighting,
+    carried: params.sens.light ? [{ pos: pc, ...params.sens.light }] : [],
+  });
+  const sight = planSight(lu.plan, pc, { range: PASSIVE_NOTICE_METRES });
+  return ici.flatMap((m) => {
+    const spot = clueSpot(lu.plan, lu.seed, m.id);
+    const vu = noticesPassively({ plan: lu.plan, light, sight, from: pc, spot: spot.point, passive: params.sens.passive, dc: m.dc, darkvision: params.sens.darkvision });
+    return vu ? [{ ...m, landmark: spot.landmark }] : [];
+  });
+}
+
+/** « près du comptoir », ou rien sans repère. */
+export function presDe(landmark: string | null): string {
+  return landmark ? `près ${deLandmark(landmark)}` : "";
+}
+
+/**
+ * Tient les positions à jour avant que la scène du tour soit écrite, et joue
+ * un déplacement écrit par le joueur (« je m'approche du comptoir »). Rend la
+ * phrase du déplacement pour la narration. Rien en combat.
+ */
+export async function placerDansLePlan(
+  supabase: TypedClient,
+  scene: SceneState,
+  params: {
+    pcId: string;
+    text: string;
+    /** Le plan déjà tiré ce tour (une fouille de toute la pièce l'a lu pour mesurer son temps). */
+    lu?: PlanDuLieu | null;
+    /** V3.2-126 — de quoi remarquer un indice sans chercher, et l'écrire lié au tour. */
+    remarquer?: { sens: SensDuPj; campaignId: string; worldId: string; callerId: string; eventId: string | null };
+  },
+): Promise<{ scene: SceneState; faits: string[]; remarques: { seed: number; text: string }[] }> {
+  if (scene.activeCombatId) return { scene, faits: [], remarques: [] };
+  const lu = params.lu ?? (await planDeLaPiece(supabase, scene));
+  if (!lu) return { scene, faits: [], remarques: [] };
+  const placed = await deplacer(supabase, scene, lu, params);
+  if (!params.remarquer) return { ...placed, remarques: [] };
+
+  // V3.2-126 — la Perception passive, sur ce que le personnage voit de la pièce depuis sa place.
+  const r = params.remarquer;
+  const vus = indicesRemarques(lu, placed.scene, { pcId: params.pcId, sens: r.sens });
+  if (vus.length === 0) return { ...placed, remarques: [] };
+  // Les paragraphes dissimulés sont réservés au MJ du monde : en solo, la personne qui joue.
+  if (!(await isWorldAdmin(supabase, { worldId: r.worldId, userId: r.callerId }))) return { ...placed, remarques: [] };
+  const { revealed } = await revealFacets(supabase, {
+    campaignId: r.campaignId,
+    entityId: scene.locationId,
+    facets: vus.map((v) => markFacet(v.id)),
+    userId: r.callerId,
+    sourceEventId: r.eventId,
+  });
+  const fresh = new Set(revealed);
+  const neufs = vus.filter((v) => fresh.has(markFacet(v.id)));
+  const faits = neufs.map((v) => {
+    const ou = presDe(v.landmark);
+    const quoi = intrigueSeedOfSegment(v.id) !== null ? "un indice" : "un détail";
+    return `Sans chercher, le personnage remarque ${quoi}${ou ? `, ${ou}` : ""} : ${v.text}`;
+  });
+  const remarques = neufs.flatMap((v) => {
+    const seed = intrigueSeedOfSegment(v.id);
+    return seed !== null ? [{ seed, text: v.text }] : [];
+  });
+  return { scene: placed.scene, faits: [...placed.faits, ...faits], remarques };
+}
+
+/**
+ * Les positions de la pièce tenues à jour : les nouveaux venus posés, les zones
+ * changées par le récit respectées (`refreshPositions`). Pure, sans lecture.
+ */
+export function positionsAJour(scene: SceneState, lu: PlanDuLieu, pcId: string): { scene: SceneState; entry: string } {
+  const { plan, rooms } = lu;
+  const prev = scene.positions;
+  const entry = prev && prev.locationId === scene.locationId ? (prev.room === null ? MAIN_SPACE_KEY : roomKeyOf(prev.room, rooms)) : "dehors";
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  const archetypes = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
+  const next = refreshPositions(scene, plan, {
+    pcId,
+    entry,
+    nearOf: (id) => landmarkFor(archetypes.get(id), plan),
+    seed: deriveSeed(life?.settlement.seed ?? 0, scene.locationId, "positions"),
+  });
+  return { scene: next, entry };
+}
+
+/** V3.2-140 — Le personnage posé en `point` ; les zones des présents relues depuis là. */
+export function poserLePj(scene: SceneState, lu: PlanDuLieu, params: { pcId: string; entry: string; point: Point }): SceneState {
+  if (!scene.positions) return scene;
+  return refreshPositions({ ...scene, positions: { ...scene.positions, at: { ...scene.positions.at, [params.pcId]: params.point } } }, lu.plan, {
+    pcId: params.pcId,
+    entry: params.entry,
+    nearOf: () => null,
+    seed: 0,
+  });
+}
+
+/** Les positions tenues à jour, et le déplacement écrit s'il y en a un. */
+async function deplacer(
+  supabase: TypedClient,
+  scene: SceneState,
+  lu: PlanDuLieu,
+  params: { pcId: string; text: string },
+): Promise<{ scene: SceneState; faits: string[] }> {
+  const { plan } = lu;
+  const tenu = positionsAJour(scene, lu, params.pcId);
+  const entry = tenu.entry;
+  let next = tenu.scene;
+
+  // Un déplacement écrit : seulement si la phrase en a le verbe, pour ne lire les noms qu'à ce moment-là.
+  if (approachVerbAt(params.text, APPROACH_VERBS_FR) === -1 || !next.positions) return { scene: next, faits: [] };
+  const landmarks = [...new Set(plan.furniture.map((f) => f.landmark))];
+  const presentIds = presentsIci(next).map((p) => p.entityId);
+  const names = presentIds.length > 0 ? await listEntitiesByIds(supabase, presentIds) : [];
+  const people = [
+    ...names.map((e) => ({ id: e.id, name: e.name })),
+    ...esquissesIci(next).map((s) => ({ id: s.id, name: s.name })),
+  ];
+  const target = readApproach(params.text, APPROACH_VERBS_FR, landmarks, people);
+  if (!target) return { scene: next, faits: [] };
+  const moved = approach(plan, next.positions.at, params.pcId, target);
+  if (!moved) return { scene: next, faits: [] };
+  next = poserLePj(next, lu, { pcId: params.pcId, entry, point: moved.point });
+  const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
+  return { scene: next, faits: [`Le personnage se déplace près ${deLandmark(vers)} (${String(moved.metres).replace(".", ",")} m).`] };
+}
+
+/**
+ * V3.2-127 (ADR 0132) — L'abri que le mobilier de la pièce donne à la cible
+ * d'une attaque : demi (+2 à la CA), trois quarts (+5) ou total (on ne peut
+ * pas la viser). En combat, les positions sont celles des participants ;
+ * avant, celles de la scène. `null` quand le plan ou les positions manquent :
+ * l'attaque se joue alors comme sans plan.
+ *
+ * Coût : la scène, les blocs du lieu (la lecture du plan), et en combat les
+ * lignes des participants. Une fois par attaque.
+ */
+export async function abriDeLaCible(
+  supabase: TypedClient,
+  params: { campaignId: string; actorEntityId: string; targetId: string },
+): Promise<{ level: CoverLevel; bonus: number | null } | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene) return null;
+  let from: Point | null = null;
+  let to: Point | null = null;
+  if (scene.activeCombatId) {
+    const rows = await listCombatParticipants(supabase, scene.activeCombatId);
+    const posOf = (r: (typeof rows)[number] | undefined): Point | null =>
+      r && r.pos_x !== null && r.pos_y !== null ? { x: Number(r.pos_x), y: Number(r.pos_y) } : null;
+    from = posOf(rows.find((r) => r.entity_id === params.actorEntityId));
+    to = params.targetId.startsWith("participant:")
+      ? posOf(rows.find((r) => r.id === params.targetId.slice("participant:".length)))
+      : posOf(rows.find((r) => `entity:${r.entity_id}` === params.targetId));
+  } else if (params.targetId.startsWith("entity:")) {
+    const pos = scene.positions;
+    if (pos && pos.locationId === scene.locationId && pos.room === pieceCourante(scene)) {
+      from = pos.at[params.actorEntityId] ?? null;
+      to = pos.at[params.targetId.slice("entity:".length)] ?? null;
+    }
+  }
+  if (!from || !to) return null;
+  const lu = await planDeLaPiece(supabase, scene);
+  if (!lu) return null;
+  const level = coverBetween(lu.plan, from, to);
+  return { level, bonus: coverAcBonus(level) };
+}

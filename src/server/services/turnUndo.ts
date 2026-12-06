@@ -165,7 +165,10 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
     } else {
       const runtime = zRuntimeState.safeParse(tour.before.runtime);
       if (runtime.success) {
-        await putRuntimeState(supabase, { entityId: tour.before.entity_id, campaignId: params.campaignId, state: runtime.data as unknown as Json });
+        // V3.2-68 : une demande liée au combat que ce tour retire (l'initiative, l'attaque qui l'ouvrait) tombe avec lui.
+        const ouvert = runtime.data.pending_request?.combat_opened_id;
+        const etat = ouvert && combatsDuTour.has(ouvert) ? { ...runtime.data, pending_request: null } : runtime.data;
+        await putRuntimeState(supabase, { entityId: tour.before.entity_id, campaignId: params.campaignId, state: etat as unknown as Json });
         state = true;
       }
     }

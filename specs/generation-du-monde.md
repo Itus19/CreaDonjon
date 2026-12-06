@@ -92,7 +92,7 @@ Un lieu se découpe en espaces reliés (porte, escalier, ouverture). Chaque type
 
 Ce chapitre reste au niveau des intentions : ses gabarits se décideront avec la tranche « ville + auberge » du solo (ticket G-4).
 
-**Le plan d'un espace** (ADR 0132, 29 novembre 2026) : chaque espace a un plan en mètres, sans cases, tiré à la demande à graine fixe depuis son gabarit et les agrégats de la ville ; seules les retouches sont stockées. Le plan de ville, tiré à la première visite depuis les traits d'Azgaar, vient en seconde étape. Tickets : V3.2-122 à 132 (`docs/backlog-v3.2/14-plans-d-espace.md`).
+**Le plan d'un espace** (ADR 0132, 29 novembre 2026) : chaque espace a un plan en mètres, sans cases, tiré à la demande à graine fixe depuis son gabarit et les agrégats de la ville ; seules les retouches sont stockées. Le plan de ville, tiré à la première visite depuis les traits d'Azgaar, vient en seconde étape. Tickets : V3.2-122 à 132 (`docs/backlog-v3.2/14-plans-d-espace/`).
 
 ## 8. La carte : Azgaar
 

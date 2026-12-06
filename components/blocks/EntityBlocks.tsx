@@ -116,6 +116,7 @@ import type { SpacePlanBlockData } from "@/src/core/schemas/blocks/spacePlan";
 import IntrigueView from "./IntrigueView";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
+import CarteDuMondeMj from "@/components/carte/CarteDuMondeMj";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
 import type { MusicBlockData } from "@/src/core/schemas/blocks/music";
@@ -372,12 +373,16 @@ export function BlockDataEditor({
       );
     }
     case "map_geometry": {
-      // V3.2-141 : posée par l'import, elle sert à dessiner la carte ; elle ne s'édite pas.
+      // V3.2-141 : posée par l'import, elle ne s'édite pas. V3.2-142 : le MJ y voit toute la carte, dessinée.
       const geo = block.data as MapGeometryBlockData;
+      const monde = siblings.find((b) => b.blockType === "generated_world")?.data as GeneratedWorldBlockData | undefined;
       return (
-        <p className="text-sm text-ink-soft">
-          {geo.cells.vertices.length} cellules, {geo.rivers.length} rivières, {geo.routes.length} routes ; sert à dessiner la carte du monde.
-        </p>
+        <div className="flex flex-col gap-2">
+          {monde && <CarteDuMondeMj geometry={geo} generated={monde} />}
+          <p className="text-sm text-ink-soft">
+            {geo.cells.vertices.length} cellules, {geo.rivers.length} rivières, {geo.routes.length} routes. Les joueurs n&apos;en voient que ce que leur personnage connaît.
+          </p>
+        </div>
       );
     }
     case "intrigue":

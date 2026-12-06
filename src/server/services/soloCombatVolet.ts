@@ -1,0 +1,110 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { economieEnPastilles, initiativeDuPjLancee, vueDuCombatSolo, type LigneDeCombat, type ParticipantVu, type ZoneSolo } from "@/src/core/rules/combatSoloVue";
+import { sortByInitiative } from "@/src/core/rules/combat";
+import { derouleDuCombat, type RoundDeCombat } from "@/src/core/rules/derouleCombat";
+import type { JournalEvent } from "@/src/core/rules/turnUndo";
+import { presentsIci } from "@/src/core/rules/scenePresence";
+import { getActiveCombatForCampaign, getCombatById, listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { listSessionEvents } from "@/src/server/repos/sessions";
+import { personnageDuJoueur } from "@/src/server/services/soloFin";
+
+type TypedClient = SupabaseClient<Database>;
+type Refus = { refus: "introuvable" | "interdit" };
+
+export interface CombatsDuVolet {
+  actif: {
+    id: string;
+    round: number;
+    participants: ParticipantVu[];
+    /** V3.2-68 : faux tant que le personnage n'a pas lancé son initiative (les rangs restent cachés). */
+    initiativeLancee: boolean;
+    /** V3.2-68 : l'économie d'action du personnage, en pastilles. */
+    economie: { libelle: string; epuisee: boolean }[];
+  } | null;
+  passes: { id: string; nom: string | null; rounds: number; date: string }[];
+}
+
+/**
+ * V3.2-67 (ADR 0120 §3) — Ce que le volet Combat du solo montre à
+ * l'ouverture : le combat en cours (ordre d'initiative, qui joue, camps,
+ * blessures en mots, distances en mètres ; jamais les PV, `vueDuCombatSolo`)
+ * et l'historique des combats de la partie.
+ *
+ * Réservé à la personne qui joue ce personnage (`personnageDuJoueur`). Lu
+ * au geste (ouvrir le volet), jamais en sondage (docs/QUOTAS.md).
+ *
+ * Coût : la campagne et le personnage (deux lectures), puis trois lectures
+ * groupées (combat en cours, combats de la partie, scène), et les lignes du
+ * combat en cours s'il y en a un.
+ */
+export async function lireCombatsDuVolet(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<CombatsDuVolet | Refus> {
+  const qui = await personnageDuJoueur(supabase, params);
+  if ("refus" in qui) return { refus: qui.refus };
+  const [actif, tous, scene] = await Promise.all([
+    getActiveCombatForCampaign(supabase, params.campaignId),
+    listCombatsForCampaign(supabase, params.campaignId),
+    getSceneState(supabase, params.campaignId),
+  ]);
+  let vueActive: CombatsDuVolet["actif"] = null;
+  if (actif) {
+    const lignes = await listCombatParticipants(supabase, actif.id);
+    const zones = new Map<string, ZoneSolo>((scene ? presentsIci(scene) : []).map((p) => [p.entityId, p.zone]));
+    const vues: LigneDeCombat[] = lignes.map((l) => ({
+        id: l.id,
+        label: l.label,
+        entityId: l.entity_id,
+        initiative: l.initiative,
+        displayOrder: l.display_order,
+        hpCurrent: l.hp_current,
+        hpMax: l.hp_max,
+        conditions: Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : [],
+        isAlly: l.is_ally,
+        hidden: l.hidden_from_players,
+        pos: l.pos_x !== null && l.pos_y !== null ? { x: l.pos_x, y: l.pos_y } : null,
+      }));
+    // En solo, les PNJ jouent d'un trait entre deux tours du personnage : quand l'écran attend, c'est à lui (V3.2-68).
+    const turnIndex = sortByInitiative(vues).findIndex((l) => l.entityId === qui.entityId);
+    const participants = vueDuCombatSolo(vues, { turnIndex, pcEntityId: qui.entityId, zones });
+    vueActive = {
+      id: actif.id,
+      round: actif.round,
+      participants,
+      initiativeLancee: initiativeDuPjLancee(vues, qui.entityId),
+      economie: economieEnPastilles(scene?.budgets[qui.entityId] ?? null),
+    };
+  }
+  const passes = tous
+    .filter((c) => c.status === "ended")
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((c) => ({ id: c.id, nom: c.name, rounds: c.round, date: c.created_at }));
+  return { actif: vueActive, passes };
+}
+
+/**
+ * V3.2-67 — Le déroulé d'un combat de la partie, round par round
+ * (`derouleDuCombat`), lu dans le journal de sa séance. `deroule: null` pour
+ * un combat fini avant que les rounds soient marqués.
+ *
+ * Coût : la campagne et le personnage, le combat, puis le journal de sa séance (une lecture).
+ */
+export async function lireDerouleDuCombat(
+  supabase: TypedClient,
+  params: { campaignId: string; userId: string; combatId: string }
+): Promise<{ deroule: RoundDeCombat[] | null } | Refus> {
+  const qui = await personnageDuJoueur(supabase, params);
+  if ("refus" in qui) return { refus: qui.refus };
+  const combat = await getCombatById(supabase, params.combatId);
+  if (!combat || combat.campaign_id !== params.campaignId) return { refus: "introuvable" };
+  if (!combat.session_id) return { deroule: null };
+  const journal: JournalEvent[] = (await listSessionEvents(supabase, combat.session_id)).map((e) => ({
+    id: e.id,
+    seq: e.seq,
+    kind: e.kind,
+    actor: e.actor,
+    payload: (e.payload as Record<string, unknown> | null) ?? {},
+  }));
+  return { deroule: derouleDuCombat(journal, combat.id, combat.status === "running") };
+}

@@ -1489,7 +1489,9 @@
       "autres": "+{n}",
       "autresAria": "Voir les {n} autres personnes présentes",
       "fermerVolet": "Fermer le volet",
-      "voletAria": "Volet de consultation"
+      "voletAria": "Volet de consultation",
+      "combat": "Combat",
+      "combatEnCours": "Combat en cours"
     },
     "meteo": {
       "dehors": "Dehors : {condition}",
@@ -1629,6 +1631,28 @@
     "deplierMonde": "Déplier le Monde",
     "replierFiche": "Replier la Fiche",
     "deplierFiche": "Déplier la Fiche",
+    "carte": {
+      "chargement": "Lecture de la carte…",
+      "erreur": "La carte n'a pas pu être lue. Rouvre l'onglet pour réessayer.",
+      "sansCarte": "Pas de carte pour ce monde",
+      "rienDeConnu": "Rien de connu sur la carte",
+      "rienDeConnuDetail": "La carte se dévoile au fil des villes découvertes.",
+      "legende": "Ce que ton personnage connaît du monde : les villes découvertes et le pays alentour."
+    },
+    "plan": {
+      "titre": "Plan de la pièce",
+      "chargement": "Lecture du plan…",
+      "erreur": "Le plan n'a pas pu être lu. Rouvre l'onglet pour réessayer.",
+      "sansPlan": "Pas de plan pour l'instant",
+      "refus": "Ce déplacement n'a pas pu se faire.",
+      "legende": "Ce que ton personnage voit d'ici ; le reste de la pièce, déjà vu, reste voilé. Touche le plan pour t'y déplacer.",
+      "description": "En vue : {noms}.",
+      "descriptionSeul": "Personne d'autre en vue.",
+      "aideClavier": "Les flèches du clavier te déplacent d'une case.",
+      "rapprocher": "Rapprocher",
+      "eloigner": "Éloigner",
+      "recentrer": "Recentrer sur la pièce"
+    },
     "bandeMonde": {
       "presentsAria": "Les personnes présentes",
       "sansFiche": "sans fiche",
@@ -1644,7 +1668,10 @@
       "presents": "Présents",
       "regles": "Règles",
       "changements": "Changements",
-      "notes": "Notes"
+      "carte": "Carte",
+      "plan": "Plan",
+      "notes": "Notes",
+      "combat": "Combat"
     },
     "barre": {
       "jeu": "Jeu",

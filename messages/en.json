@@ -1488,7 +1488,9 @@
       "autres": "+{n}",
       "autresAria": "See the {n} other people present",
       "fermerVolet": "Close the panel",
-      "voletAria": "Consultation panel"
+      "voletAria": "Consultation panel",
+      "combat": "Combat",
+      "combatEnCours": "Combat under way"
     },
     "meteo": {
       "dehors": "Outside: {condition}",
@@ -1628,6 +1630,28 @@
     "deplierMonde": "Expand the World",
     "replierFiche": "Collapse the Sheet",
     "deplierFiche": "Expand the Sheet",
+    "carte": {
+      "chargement": "Reading the map…",
+      "erreur": "The map could not be read. Reopen the tab to try again.",
+      "sansCarte": "No map for this world",
+      "rienDeConnu": "Nothing known on the map yet",
+      "rienDeConnuDetail": "The map unfolds as towns are discovered.",
+      "legende": "What your character knows of the world: discovered towns and the land around them."
+    },
+    "plan": {
+      "titre": "Room plan",
+      "chargement": "Reading the plan…",
+      "erreur": "The plan could not be read. Reopen the tab to try again.",
+      "sansPlan": "No plan for now",
+      "refus": "This move could not be made.",
+      "legende": "What your character sees from here; the rest of the room, already seen, stays veiled. Tap the plan to move there.",
+      "description": "In sight: {noms}.",
+      "descriptionSeul": "Nobody else in sight.",
+      "aideClavier": "Arrow keys move you one square.",
+      "rapprocher": "Zoom in",
+      "eloigner": "Zoom out",
+      "recentrer": "Recenter on the room"
+    },
     "bandeMonde": {
       "presentsAria": "People present",
       "sansFiche": "no sheet",
@@ -1643,7 +1667,10 @@
       "presents": "Present",
       "regles": "Rules",
       "changements": "Changes",
-      "notes": "Notes"
+      "carte": "Map",
+      "plan": "Room plan",
+      "notes": "Notes",
+      "combat": "Combat"
     },
     "barre": {
       "jeu": "Game",

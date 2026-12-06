@@ -52,7 +52,14 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function jouerTourDesPnj(
   supabase: TypedClient,
-  params: { campaignId: string; callerId: string; pcEntityId: string; locale?: Locale }
+  params: {
+    campaignId: string;
+    callerId: string;
+    pcEntityId: string;
+    locale?: Locale;
+    /** V3.2-68 : au premier round, seuls ceux qui précèdent le personnage dans l'ordre jouent, et le round ne change pas. */
+    avantLePjSeulement?: boolean;
+  }
 ): Promise<string[]> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene?.activeCombatId) return [];
@@ -64,7 +71,7 @@ export async function jouerTourDesPnj(
   if (rangPj < 0) return [];
   const pj = ordre[rangPj]!;
   // Ceux qui suivent le personnage dans l'ordre, puis ceux d'avant : un tour de table, jusqu'à lui.
-  const suite = [...ordre.slice(rangPj + 1), ...ordre.slice(0, rangPj)];
+  const suite = params.avantLePjSeulement ? ordre.slice(0, rangPj) : [...ordre.slice(rangPj + 1), ...ordre.slice(0, rangPj)];
 
   const entites = suite.map((p) => p.entity_id).filter((id): id is string => id !== null);
   const fiches = new Map<string, ReturnType<typeof npcAttacks>>();
@@ -249,7 +256,7 @@ export async function jouerTourDesPnj(
       if (sort === "capture" && auteur.entity_id) capture = { gardeEntityId: auteur.entity_id, gardeLabel: auteur.label, pjEntityId: pj.entity_id, pjLabel: pj.label };
     }
   }
-  await updateCombat(supabase, combat.id, { round: combat.round + 1 });
+  if (!params.avantLePjSeulement) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   if (present !== scene.present || espritsChanges || fini) {
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -274,6 +281,11 @@ export async function jouerTourDesPnj(
     payload: {
       __v: 1,
       source: "npc_turns",
+      // V3.2-67 : le combat que ce tour joue, et s'il le clôt — ce qui découpe le déroulé en rounds (`derouleDuCombat`).
+      combat_id: combat.id,
+      ...(fini ? { combat_fini: true } : {}),
+      // V3.2-68 : ceux qui jouent avant le personnage au premier round : ce tour ne ferme pas de round.
+      ...(params.avantLePjSeulement ? { avant_le_pj: true } : {}),
       changes_text: [...faits, ...changes],
       hints_text: [],
       ignored_text: [],
