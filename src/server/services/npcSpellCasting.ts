@@ -8,7 +8,7 @@ import { formatFormulaNode } from "@/src/core/formula";
 import { DAMAGE_TYPE_LABELS_FR, resoudreAttaquePnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
-import { spellAreaFromRaw, spellGenre, type SpellGenre } from "@/src/core/rules/spellCast";
+import { spellAreaFromRaw, spellGenre, spellSchoolFromRaw, type SpellGenre } from "@/src/core/rules/spellCast";
 import { damageAfterSave } from "@/src/core/rules/targeting";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
 import { zCustomTableBlockData, zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
@@ -44,6 +44,8 @@ export interface MecaniqueSort {
   scaling: ScalingBlockData | undefined;
   /** V3.2-162 — sa zone (données brutes du SRD), et si elle part du lanceur. */
   zone: ZoneDeSort | null;
+  /** V3.2-163 — son école (« evocation »), pour Sculpter les sorts. */
+  ecole?: string;
 }
 
 /** La formule de dégâts du sort au niveau où il est lancé ; `null` sans dégâts. */
@@ -78,6 +80,7 @@ export async function chargerSortsDesPnj(
     const scaling = zScalingBlockData.safeParse(blocs?.blocksByType.get("scaling"));
     const brut = zCustomTableBlockData.safeParse(blocs?.blocksByType.get("custom_table"));
     const aire = spellAreaFromRaw(brut.success ? brut.data : undefined);
+    const ecole = spellSchoolFromRaw(brut.success ? brut.data : undefined);
     const premier = effets.success ? effets.data.effects[0] : undefined;
     const caracteristique = premier?.save ? caracteristiqueDe(premier.save.ability) : null;
     out.set(key, {
@@ -91,6 +94,7 @@ export async function chargerSortsDesPnj(
       effets: effets.success ? effets.data : undefined,
       scaling: scaling.success ? scaling.data : undefined,
       zone: aire ? { ...aire, depuisSoi: /^self|^personnel/i.test(casting.data.range.trim()) } : null,
+      ...(ecole ? { ecole } : {}),
     });
   }
   return out;
@@ -101,16 +105,26 @@ export function sortsJouables(
   incantation: IncantationPnj,
   mecaniques: ReadonlyMap<string, MecaniqueSort>,
   utilises: Readonly<Record<string, number>>,
-  /** V3.2-162 — combien d'ennemis du lanceur ce sort toucherait ce tour. */
-  touchesPour: (m: MecaniqueSort) => number = () => 1
+  /** V3.2-162 — combien d'ennemis du lanceur ce sort toucherait ce tour ; V3.2-163 : et combien de ses alliés. */
+  touchesPour: (m: MecaniqueSort, niveauLance: number) => { ennemis: number; allies: number } = () => ({ ennemis: 1, allies: 0 })
 ): SortJouable[] {
   return incantation.sorts.flatMap((s) => {
     const m = mecaniques.get(s.key);
     if (!m) return [];
     const jouable = (m.genre === "save" && m.sauvegarde !== null && incantation.dd !== null) || (m.genre === "attack" && incantation.bonusAttaque !== null);
     const formule = jouable ? formuleAuNiveau(m, s.niveauLance ?? m.niveau) : null;
-    const touches = m.zone ? touchesPour(m) : 1;
-    return [{ key: s.key, usages: s.usages, utilises: utilises[`spell:${s.key}`] ?? 0, moyenne: formule ? moyenneFormule(formule) : 0, impose: m.impose, ...(touches !== 1 ? { touches } : {}) }];
+    const { ennemis: touches, allies } = m.zone ? touchesPour(m, s.niveauLance ?? m.niveau) : { ennemis: 1, allies: 0 };
+    return [
+      {
+        key: s.key,
+        usages: s.usages,
+        utilises: utilises[`spell:${s.key}`] ?? 0,
+        moyenne: formule ? moyenneFormule(formule) : 0,
+        impose: m.impose,
+        ...(touches !== 1 ? { touches } : {}),
+        ...(allies > 0 ? { allies } : {}),
+      },
+    ];
   });
 }
 

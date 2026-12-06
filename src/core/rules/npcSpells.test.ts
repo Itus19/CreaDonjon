@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ciblesDeZone, cleDeSort, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
+import { ciblesDeZone, cleDeSort, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
 
 const mage = {
   name: "Spellcasting",
@@ -136,5 +136,52 @@ describe("sortDuTour — V3.2-162, une zone vaut ses dégâts fois les ennemis t
     const boule: SortJouable = { key: "fireball", usages: 2, utilises: 0, moyenne: 28, impose: false, touches: 3 };
     const eclair: SortJouable = { key: "witch-bolt", usages: 2, utilises: 0, moyenne: 40, impose: false };
     expect(sortDuTour({ sorts: [eclair, boule], moyenneArme: 10 })).toBe("fireball");
+  });
+});
+
+describe("sortDuTour — V3.2-163, chaque allié touché compte contre le sort", () => {
+  const boule: SortJouable = { key: "fireball", usages: 2, utilises: 0, moyenne: 28, impose: false, touches: 3 };
+  const eclair: SortJouable = { key: "witch-bolt", usages: 2, utilises: 0, moyenne: 40, impose: false };
+
+  it("trois ennemis et deux alliés valent un seul ennemi : le sort à une cible l'emporte", () => {
+    expect(sortDuTour({ sorts: [eclair, { ...boule, allies: 2 }], moyenneArme: 10 })).toBe("witch-bolt");
+  });
+
+  it("autant d'alliés que d'ennemis : le sort ne vaut rien, le PNJ garde son arme", () => {
+    expect(sortDuTour({ sorts: [{ ...boule, touches: 1, allies: 1 }], moyenneArme: 5 })).toBeNull();
+    expect(sortDuTour({ sorts: [{ ...boule, touches: 1, allies: 1 }], moyenneArme: null })).toBeNull();
+  });
+
+  it("plus d'ennemis que d'alliés : le sort peut valoir le sacrifice", () => {
+    expect(sortDuTour({ sorts: [{ ...boule, touches: 4, allies: 1 }], moyenneArme: 10 })).toBe("fireball");
+  });
+});
+
+describe("epargnerAllies — V3.2-163, Sculpter les sorts", () => {
+  const cibles = ["pj", "garde", "chien", "acolyte"];
+  const allies = new Set(["garde", "chien", "acolyte"]);
+
+  it("un évocateur épargne 1 + le niveau du sort de ses alliés, dans l'ordre", () => {
+    expect(epargnerAllies({ cibles, allies, sculpte: true, ecole: "evocation", niveau: 1 })).toEqual(["garde", "chien"]);
+    expect(epargnerAllies({ cibles, allies, sculpte: true, ecole: "Évocation", niveau: 3 })).toEqual(["garde", "chien", "acolyte"]);
+  });
+
+  it("sans le trait, ou pour un sort d'une autre école : personne n'est épargné", () => {
+    expect(epargnerAllies({ cibles, allies, sculpte: false, ecole: "evocation", niveau: 3 })).toEqual([]);
+    expect(epargnerAllies({ cibles, allies, sculpte: true, ecole: "conjuration", niveau: 3 })).toEqual([]);
+    expect(epargnerAllies({ cibles, allies, sculpte: true, ecole: null, niveau: 3 })).toEqual([]);
+  });
+
+  it("jamais un ennemi", () => {
+    expect(epargnerAllies({ cibles: ["pj"], allies, sculpte: true, ecole: "evocation", niveau: 3 })).toEqual([]);
+  });
+});
+
+describe("sculpteLesSorts — V3.2-163", () => {
+  it("lit le trait dans la fiche, en anglais ou en français", () => {
+    expect(sculpteLesSorts([{ name: "Sculpt Spells" }])).toBe(true);
+    expect(sculpteLesSorts([{ name: "Sculpter les sorts" }])).toBe(true);
+    expect(sculpteLesSorts([{ name: "Magic Resistance" }])).toBe(false);
+    expect(sculpteLesSorts(undefined)).toBe(false);
   });
 });

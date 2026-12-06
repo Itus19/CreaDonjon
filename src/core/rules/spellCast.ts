@@ -138,6 +138,20 @@ export function spellAreaFromRaw(raw: { columns?: readonly string[]; rows: reado
   return null;
 }
 
+/** V3.2-163 — l'école d'un sort (son `index`, « evocation »), lue dans ses données brutes du SRD ; `null` sans école lisible. */
+export function spellSchoolFromRaw(raw: { columns?: readonly string[]; rows: readonly Record<string, unknown>[] } | undefined): string | null {
+  const value = raw?.rows.find((r) => r.field === "school")?.value;
+  if (typeof value !== "string") return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (parsed !== null && typeof parsed === "object" && "index" in parsed && typeof parsed.index === "string") return parsed.index;
+  } catch (erreur) {
+    // Une donnée brute illisible n'est pas une école ; on le dit, sans casser la lecture du sort.
+    console.error("École de sort illisible dans les données brutes", value, erreur);
+  }
+  return null;
+}
+
 /** Règles 2024 : touché en se concentrant, jet de Constitution DD 10 ou la moitié des dégâts si c'est plus, au plus 30. */
 export function concentrationSaveDc(damage: number): number {
   return Math.min(30, Math.max(10, Math.floor(damage / 2)));
