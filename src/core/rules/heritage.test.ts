@@ -5,6 +5,10 @@ import { axesHerites, fusionnerHeritage, heritiersPossibles, relationDHeritage }
 const vide = (): InventoryBlockData => ({ __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } });
 
 describe("axesHerites (ADR 0130, 2c)", () => {
+  it("V3.2-158 : après dix ans d'absence, la moitié héritée s'estompe encore de moitié", () => {
+    expect(axesHerites({ friendship_hostility: 80, trust_distrust: -3 }, 120)).toEqual({ friendship_hostility: 20 });
+  });
+
   it("la moitié de chaque sentiment, arrondie vers zéro, sans les axes inconnus ni les zéros", () => {
     expect(axesHerites({ friendship_hostility: 61, trust_distrust: -35, fear_assurance: 1, inconnu: 80 })).toEqual({ friendship_hostility: 30, trust_distrust: -17 });
   });
