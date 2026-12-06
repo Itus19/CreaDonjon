@@ -70,7 +70,7 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
-import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
+import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -1139,6 +1139,11 @@ export async function proposeIntentRequest(
   const tierDc = oppose ? oppose.dc : tier ? dcForTier(tier) : null;
   if (!oppose && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
 
+  // Reste de V3.2-66 : la demande qu'on remplace avait ouvert un combat sans qu'aucun dé ne roule (l'initiative
+  // ou l'ancienne attaque d'ouverture) : ce combat n'a pas eu lieu. Retiré AVANT d'en ouvrir un autre, qu'il bloquerait.
+  const previous = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  const combatRetire = await retirerCombatNonEngage(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: previous.pending_request?.combat_opened_id });
+
   // ADR 0121 : attaquer un présent de la scène ouvre le combat d'office ; la CA vient alors de sa fiche.
   const ouverture =
     basis.kind === "weapon_attack" && target?.source === "scene" && target.id.startsWith("entity:")
@@ -1194,10 +1199,9 @@ export async function proposeIntentRequest(
   // (jamais un empilement — voir runtimeState.test.ts) ; ce qui manquait
   // ici est la TRACE : sans elle, une demande qui disparait sans reponse
   // ne laisse rien dans le journal pour expliquer pourquoi.
-  const previous = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   const note = previous.pending_request
-    ? `Demande abandonnée : « ${previous.pending_request.what} » — remplacée par : ${request.what}`
+    ? `Demande abandonnée : « ${previous.pending_request.what} » — remplacée par : ${request.what}${combatRetire ? " (le combat qu'elle ouvrait n'a pas eu lieu)" : ""}`
     : `Jet demandé : ${request.what}`;
 
   await applyRuntimeStateChange(supabase, {

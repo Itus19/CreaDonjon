@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { campsDuCombat, surprisDuCombat, type PresentAuCombat } from "./combatCamps";
+import { agresseurCache, campsDuCombat, surprisDuCombat, type PresentAuCombat } from "./combatCamps";
 
 const pj = "pj";
 const mabelle = "mabelle";
@@ -124,5 +124,27 @@ describe("surprisDuCombat (ADR 0121, point 4 ; surprise des règles 2024)", () =
 
   it("l'agresseur et les siens ne sont jamais surpris", () => {
     expect(surprisDuCombat({ camps, agresseurId: pj, presents, agresseurCache: true })).not.toContain(pj);
+  });
+});
+
+describe("agresseurCache (ADR 0121, point 4 ; reste de V3.2-66)", () => {
+  const ev = (seq: number, kind: string, actor: string, payload: Record<string, unknown>, id = `e${seq}`) => ({ id, seq, kind, actor, payload });
+  const discretion = (verdict: "success" | "fail") => ({ intent: { kind: "skill_check", action_id: "stealth" }, check: { verdict } });
+
+  it("l'état Caché ou Invisible du personnage, quelle que soit son écriture", () => {
+    expect(agresseurCache({ conditions: ["Caché"], journal: [] })).toBe(true);
+    expect(agresseurCache({ conditions: ["invisible"], journal: [] })).toBe(true);
+    expect(agresseurCache({ conditions: ["prone"], journal: [] })).toBe(false);
+  });
+
+  it("une Discrétion réussie au dernier geste du personnage, sans autre geste depuis", () => {
+    expect(agresseurCache({ conditions: [], journal: [ev(1, "roll", "player", discretion("success")), ev(2, "rule_application", "system", {}), ev(3, "narration", "ai", {})] })).toBe(true);
+    expect(agresseurCache({ conditions: [], journal: [ev(1, "roll", "player", discretion("fail"))] })).toBe(false);
+    // Un autre geste depuis : il n'est plus caché.
+    expect(agresseurCache({ conditions: [], journal: [ev(1, "roll", "player", discretion("success")), ev(2, "player_action", "player", {})] })).toBe(false);
+    // Un tour annulé ne compte pas.
+    expect(
+      agresseurCache({ conditions: [], journal: [ev(1, "roll", "player", discretion("success"), "d"), ev(2, "system", "system", { undo_turn: { event_ids: ["d"] } })] })
+    ).toBe(false);
   });
 });

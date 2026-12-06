@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { campsDuCombat, surprisDuCombat, type LiensEnvers, type PresentAuCombat } from "@/src/core/rules/combatCamps";
+import { agresseurCache, campsDuCombat, surprisDuCombat, type LiensEnvers, type PresentAuCombat } from "@/src/core/rules/combatCamps";
 import { rollInitiative } from "@/src/core/rules/combat";
 import { combineAdvantage } from "@/src/core/rules/action";
 import { presentsIci } from "@/src/core/rules/scenePresence";
@@ -17,7 +17,9 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { addEntityParticipant, initiativeForParticipant, setCombatStatus } from "@/src/server/services/combats";
+import { addEntityParticipant, deleteCombatById, initiativeForParticipant, setCombatStatus } from "@/src/server/services/combats";
+import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { listSessionEvents } from "@/src/server/repos/sessions";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
 
@@ -51,7 +53,8 @@ export interface CombatOuvert {
  *
  * Coût (docs/QUOTAS.md) : une fois par combat, quatre lectures groupées
  * (attitudes envers l'agresseur, envers la cible, tempéraments, visions du
- * monde pour le but et le moral de l'ADR 0122), puis une
+ * monde pour le but et le moral de l'ADR 0122), deux pour savoir si
+ * l'agresseur est caché (son état de jeu, le journal de la séance), puis une
  * écriture par participant. Rien à chaque tour.
  */
 export async function ouvrirCombatSolo(
@@ -116,9 +119,15 @@ export async function ouvrirCombatSolo(
     juridictionGarde: scene.life !== null && scene.life !== undefined,
     graine,
   });
-  const surpris = new Set(surprisDuCombat({ camps, agresseurId: params.actorEntityId, presents, agresseurCache: false }));
-
+  // Reste de V3.2-66 : un agresseur caché (état Caché ou Invisible, ou une Discrétion réussie juste avant) surprend tout le camp d'en face.
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  const [etatAgresseur, journal] = await Promise.all([getEntityRuntimeState(supabase, params.actorEntityId, params.campaignId), listSessionEvents(supabase, sessionId)]);
+  const cache = agresseurCache({
+    conditions: etatAgresseur.conditions,
+    journal: journal.map((e) => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} })),
+  });
+  const surpris = new Set(surprisDuCombat({ camps, agresseurId: params.actorEntityId, presents, agresseurCache: cache }));
+
   const combat = await insertCombat(supabase, { campaignId: params.campaignId, sessionId, name: null });
 
   // En série : `addEntityParticipant` calcule l'ordre d'affichage d'après les lignes déjà écrites.
@@ -170,7 +179,34 @@ export async function ouvrirCombatSolo(
   const surprisNoms = [...surpris].filter((id) => entres.some((e) => e.id === id));
   const fait =
     `Le combat commence : ${liste(camps.agresseurs)} contre ${liste(camps.defenseurs)}.` +
-    (surprisNoms.length > 0 ? ` Pris par surprise : ${liste(surprisNoms)}.` : "") +
+    (surprisNoms.length > 0 ? ` Pris par surprise${cache ? `, ${nom.get(params.actorEntityId) ?? "l'agresseur"} frappant depuis sa cachette` : ""} : ${liste(surprisNoms)}.` : "") +
     (camps.horsCombat.length > 0 ? ` Restent à l'écart : ${liste(camps.horsCombat.map((h) => h.id))}.` : "");
   return { combatId: combat.id, cibleAc, fait, ...(initiativePj ? { initiativePj } : {}) };
+}
+
+/**
+ * Reste de V3.2-66 — une demande abandonnée avant tout jet (remplacée par un
+ * autre geste, ou jouée sans jet) qui avait ouvert un combat : ce combat n'a
+ * jamais eu lieu. Il part, et la scène l'oublie. Un combat déjà engagé (son
+ * jet d'initiative lancé : l'attaque qui suit ne porte plus
+ * `combat_opened_id`) n'est jamais touché ici.
+ *
+ * Coût : la scène et le combat (deux lectures), puis la suppression et une
+ * écriture de scène ; seulement quand la demande abandonnée en portait un.
+ */
+export async function retirerCombatNonEngage(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; combatId: string | undefined }
+): Promise<boolean> {
+  if (!params.combatId) return false;
+  const [scene, combats] = await Promise.all([getSceneState(supabase, params.campaignId), listCombatsForCampaign(supabase, params.campaignId)]);
+  const combat = combats.find((c) => c.id === params.combatId);
+  if (!combat || combat.status !== "running") return false;
+  await deleteCombatById(supabase, combat.id);
+  if (scene && scene.activeCombatId === combat.id) {
+    const state = { ...scene, activeCombatId: null };
+    if (state.combatMinds?.combatId === combat.id) delete state.combatMinds;
+    await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });
+  }
+  return true;
 }
