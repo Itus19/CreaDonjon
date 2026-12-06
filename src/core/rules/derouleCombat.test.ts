@@ -47,3 +47,18 @@ describe("derouleDuCombat — V3.2-67", () => {
     expect(derouleDuCombat([ev("roll", { combat_opened_id: "c1", facts: ["x"] })], "c1", false)).toBeNull();
   });
 });
+
+describe("derouleDuCombat — V3.2-68", () => {
+  it("les PNJ qui jouent avant le personnage restent dans le premier round", () => {
+    seq = 0;
+    const journal = [
+      ev("roll", { combat_opened_id: "c1", facts: ["Le combat commence.", "Bram — Initiative : 9 (dé : 7)."] }),
+      ev("rule_application", { source: "npc_turns", combat_id: "c1", avant_le_pj: true, changes_text: ["Mabelle frappe Bram."] }),
+      ev("roll", { facts: ["Bram attaque Mabelle — raté."] }),
+      ev("rule_application", { source: "npc_turns", combat_id: "c1", changes_text: ["Le garde s'approche."] }),
+    ];
+    expect(derouleDuCombat(journal, "c1", true)).toEqual([
+      { round: 1, faits: ["Le combat commence.", "Bram — Initiative : 9 (dé : 7).", "Mabelle frappe Bram.", "Bram attaque Mabelle — raté.", "Le garde s'approche."] },
+    ]);
+  });
+});

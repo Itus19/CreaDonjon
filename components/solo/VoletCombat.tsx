@@ -100,6 +100,8 @@ export default function VoletCombat({ campaignId, combatActif, repere }: { campa
           <h3 className="flex items-baseline justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-danger">
             Combat en cours <span className="font-normal normal-case tracking-normal text-ink-soft">Round {actif.round} · 6 s</span>
           </h3>
+          {/* V3.2-68 : tant que le personnage n'a pas lancé, aucun rang ne se voit. */}
+          {!actif.initiativeLancee && <p className="text-xs text-ink-soft">Lance ton initiative dans le récit : l&apos;ordre s&apos;affichera ensuite.</p>}
           <ol className="flex flex-col gap-1">
             {actif.participants.map((p) => (
               <li
@@ -127,6 +129,16 @@ export default function VoletCombat({ campaignId, combatActif, repere }: { campa
                   {p.distance && <span className="text-ink-muted">· {p.distance}</span>}
                   {p.enCours && <span className="font-medium text-danger">· joue</span>}
                 </span>
+                {/* V3.2-68 : ce qui reste du tour du personnage (ADR 0059), en pastilles. */}
+                {p.soi && actif.initiativeLancee && (
+                  <span className="mt-0.5 flex flex-wrap gap-1" aria-label="Ton économie d'action">
+                    {actif.economie.map((e) => (
+                      <span key={e.libelle} className={`rounded-full border px-1.5 text-xs ${e.epuisee ? "border-edge text-ink-muted line-through" : "border-edge-strong text-ink"}`}>
+                        {e.libelle}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </li>
             ))}
           </ol>

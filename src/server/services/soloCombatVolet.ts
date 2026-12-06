@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { vueDuCombatSolo, type ParticipantVu, type ZoneSolo } from "@/src/core/rules/combatSoloVue";
+import { economieEnPastilles, initiativeDuPjLancee, vueDuCombatSolo, type LigneDeCombat, type ParticipantVu, type ZoneSolo } from "@/src/core/rules/combatSoloVue";
+import { sortByInitiative } from "@/src/core/rules/combat";
 import { derouleDuCombat, type RoundDeCombat } from "@/src/core/rules/derouleCombat";
 import type { JournalEvent } from "@/src/core/rules/turnUndo";
 import { presentsIci } from "@/src/core/rules/scenePresence";
@@ -14,7 +15,15 @@ type TypedClient = SupabaseClient<Database>;
 type Refus = { refus: "introuvable" | "interdit" };
 
 export interface CombatsDuVolet {
-  actif: { id: string; round: number; participants: ParticipantVu[] } | null;
+  actif: {
+    id: string;
+    round: number;
+    participants: ParticipantVu[];
+    /** V3.2-68 : faux tant que le personnage n'a pas lancé son initiative (les rangs restent cachés). */
+    initiativeLancee: boolean;
+    /** V3.2-68 : l'économie d'action du personnage, en pastilles. */
+    economie: { libelle: string; epuisee: boolean }[];
+  } | null;
   passes: { id: string; nom: string | null; rounds: number; date: string }[];
 }
 
@@ -43,8 +52,7 @@ export async function lireCombatsDuVolet(supabase: TypedClient, params: { campai
   if (actif) {
     const lignes = await listCombatParticipants(supabase, actif.id);
     const zones = new Map<string, ZoneSolo>((scene ? presentsIci(scene) : []).map((p) => [p.entityId, p.zone]));
-    const participants = vueDuCombatSolo(
-      lignes.map((l) => ({
+    const vues: LigneDeCombat[] = lignes.map((l) => ({
         id: l.id,
         label: l.label,
         entityId: l.entity_id,
@@ -56,10 +64,17 @@ export async function lireCombatsDuVolet(supabase: TypedClient, params: { campai
         isAlly: l.is_ally,
         hidden: l.hidden_from_players,
         pos: l.pos_x !== null && l.pos_y !== null ? { x: l.pos_x, y: l.pos_y } : null,
-      })),
-      { turnIndex: actif.turn_index, pcEntityId: qui.entityId, zones }
-    );
-    vueActive = { id: actif.id, round: actif.round, participants };
+      }));
+    // En solo, les PNJ jouent d'un trait entre deux tours du personnage : quand l'écran attend, c'est à lui (V3.2-68).
+    const turnIndex = sortByInitiative(vues).findIndex((l) => l.entityId === qui.entityId);
+    const participants = vueDuCombatSolo(vues, { turnIndex, pcEntityId: qui.entityId, zones });
+    vueActive = {
+      id: actif.id,
+      round: actif.round,
+      participants,
+      initiativeLancee: initiativeDuPjLancee(vues, qui.entityId),
+      economie: economieEnPastilles(scene?.budgets[qui.entityId] ?? null),
+    };
   }
   const passes = tous
     .filter((c) => c.status === "ended")

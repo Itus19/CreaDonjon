@@ -29,14 +29,21 @@ export interface CombatOuvert {
   cibleAc: number | null;
   /** Le fait pour le récit : qui contre qui, qui est surpris. */
   fait: string;
+  /**
+   * V3.2-68 : l'initiative du personnage, laissée à lancer depuis la pastille
+   * du fil (`initiativeDuPj: "pastille"`) — son modificateur et son avantage,
+   * surprise comprise. Absent : le serveur l'a déjà lancée.
+   */
+  initiativePj?: { mod: number; advantage: "normal" | "advantage" | "disadvantage" };
 }
 
 /**
  * ADR 0121 — Le moteur ouvre un combat en solo quand la personne qui joue
  * attaque un présent. Les camps viennent de `campsDuCombat`, la surprise de
  * `surprisDuCombat` (règle 2024 : désavantage à l'initiative), les CA et PV
- * des fiches (`addEntityParticipant`). Le serveur lance toutes les
- * initiatives ; la pastille d'initiative du personnage viendra avec V3.2-68.
+ * des fiches (`addEntityParticipant`). Le serveur lance les initiatives des
+ * PNJ ; celle du personnage aussi, sauf `initiativeDuPj: "pastille"`
+ * (V3.2-68) : elle reste vide, et la personne qui joue la lance depuis le fil.
  *
  * Rien n'est ouvert : hors partie solo (seul un administrateur du monde écrit
  * un combat, migration 20261010120000), quand un combat tourne déjà, ou
@@ -49,7 +56,7 @@ export interface CombatOuvert {
  */
 export async function ouvrirCombatSolo(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; actorEntityId: string; targetEntityId: string; callerId: string; locale: Locale }
+  params: { campaignId: string; worldId: string; actorEntityId: string; targetEntityId: string; callerId: string; locale: Locale; initiativeDuPj?: "pastille" }
 ): Promise<CombatOuvert | null> {
   const [admin, scene, combats] = await Promise.all([
     isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }),
@@ -116,6 +123,7 @@ export async function ouvrirCombatSolo(
 
   // En série : `addEntityParticipant` calcule l'ordre d'affichage d'après les lignes déjà écrites.
   let cibleAc: number | null = null;
+  let initiativePj: CombatOuvert["initiativePj"];
   const entres: { id: string; participantId: string; label: string }[] = [];
   for (const [id, allie] of [...camps.agresseurs.map((i) => [i, true] as const), ...camps.defenseurs.map((i) => [i, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: params.campaignId, locale: params.locale, isAlly: allie });
@@ -124,6 +132,10 @@ export async function ouvrirCombatSolo(
     entres.push({ id, participantId: ligne.id, label: ligne.label });
     const init = await initiativeForParticipant(supabase, ligne, params.campaignId, params.locale);
     const avantage = surpris.has(id) ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
+    if (id === params.actorEntityId && params.initiativeDuPj === "pastille") {
+      initiativePj = { mod: init.mod, advantage: avantage };
+      continue;
+    }
     await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage) });
   }
 
@@ -160,5 +172,5 @@ export async function ouvrirCombatSolo(
     `Le combat commence : ${liste(camps.agresseurs)} contre ${liste(camps.defenseurs)}.` +
     (surprisNoms.length > 0 ? ` Pris par surprise : ${liste(surprisNoms)}.` : "") +
     (camps.horsCombat.length > 0 ? ` Restent à l'écart : ${liste(camps.horsCombat.map((h) => h.id))}.` : "");
-  return { combatId: combat.id, cibleAc, fait };
+  return { combatId: combat.id, cibleAc, fait, ...(initiativePj ? { initiativePj } : {}) };
 }

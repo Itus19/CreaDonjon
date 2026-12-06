@@ -61,7 +61,8 @@ import { totalValueCp } from "@/src/core/rules/currency";
 import { tradeForGift, tradeForOffer, tradeForSale, tradeForTab, tradeOffersFromPriceList, type TradeCatalog, type TradeDirection, type TradeItemEntry } from "@/src/core/rules/tradeIntent";
 import type { Trade, TradeMissing } from "@/src/core/rules/trade";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
-import { listCombatsForCampaign, listCombatParticipants } from "@/src/server/repos/combats";
+import { getCombatById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { carteDInitiative } from "@/src/core/rules/combatSoloVue";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
@@ -1148,10 +1149,11 @@ export async function proposeIntentRequest(
           targetEntityId: target.id.slice("entity:".length),
           callerId: params.callerId,
           locale: params.locale,
+          initiativeDuPj: "pastille",
         })
       : null;
 
-  const request: PendingRequest = {
+  const attaque: PendingRequest = {
     ...basis,
     dc: basis.kind === "weapon_attack" ? (ouverture ? ouverture.cibleAc : (target?.ac ?? null)) : (tierDc ?? basis.dc),
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
@@ -1162,6 +1164,29 @@ export async function proposeIntentRequest(
     player_action_text: params.text,
     critical: false,
   };
+  // V3.2-68 (ADR 0121, point 4) : le combat s'ouvre sur le jet d'initiative du personnage, lancé depuis le fil ;
+  // l'attaque suit, une fois l'ordre connu et les PNJ plus rapides passés. Le fait d'ouverture part avec l'initiative.
+  const request: PendingRequest =
+    ouverture?.initiativePj
+      ? {
+          kind: "initiative",
+          action_id: "initiative",
+          target_id: null,
+          target_label: null,
+          advantage: ouverture.initiativePj.advantage,
+          dc: null,
+          die_max: 20,
+          modifier: ouverture.initiativePj.mod,
+          chips: [{ label: "Initiative", value: ouverture.initiativePj.mod }],
+          what: "Initiative",
+          actor_name: data.actor.name,
+          player_action_text: params.text,
+          critical: false,
+          combat_opened: ouverture.fait,
+          combat_opened_id: ouverture.combatId,
+          then: { ...attaque, combat_opened: undefined, combat_opened_id: undefined, after_initiative: true },
+        }
+      : attaque;
 
   // « Une nouvelle intention remplace la precedente plutot que de
   // s'empiler — et l'abandon est journalise, jamais silencieux. » Le
@@ -1349,6 +1374,8 @@ async function finishResolution(
     });
   }
 
+  if (pending.kind === "initiative") return resoudreInitiative(supabase, params, { pending, natural, total, expression, trace, origin, sessionId, recordDiceRoll });
+
   if (pending.kind === "weapon_attack") {
     // Critique amélioré (Champion) : le critique suit la plage des règles du personnage, plus seulement le 20.
     const isCritical = natural >= (ctx ? soloCritRange(ctx, pending) : 20);
@@ -1380,6 +1407,8 @@ async function finishResolution(
       target_id: pending.target_id,
       target_label: pending.target_label,
       corrected: false,
+      // V3.2-68 : la phrase est déjà au-dessus du jet d'initiative ; le fil ne la répète pas.
+      ...(pending.after_initiative ? { after_initiative: true } : {}),
     };
     const payload = {
       intent,
@@ -1497,4 +1526,84 @@ async function finishResolution(
   const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
   await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
   return { record: { kind: "roll", facts, eventId, detail: payload, effects: firedTriggers }, chained: null };
+}
+
+/**
+ * V3.2-68 (ADR 0121, point 4) — le jet d'initiative du personnage, lancé
+ * depuis la pastille du fil. Le total devient son rang dans le combat que son
+ * geste a ouvert ; le fil reçoit la carte « Ordre d'initiative » (les rangs
+ * des PNJ, cachés jusque-là, sauf les créatures cachées) ; puis la demande
+ * qui suivait (l'attaque) est posée. Les PNJ plus rapides jouent entre les
+ * deux (`finishEncashedTurn`, turnLoop.ts).
+ *
+ * Un combat qui n'existe plus (le tour qui l'a ouvert a été annulé) : la
+ * demande tombe, et le fait le dit.
+ *
+ * Coût : le combat et ses lignes (deux lectures), une écriture de ligne.
+ */
+async function resoudreInitiative(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string },
+  j: {
+    pending: PendingRequest;
+    natural: number;
+    total: number;
+    expression: string;
+    trace: TraceStep[];
+    origin: RollOrigin;
+    sessionId: string;
+    recordDiceRoll: (what: string, dc: number | null, verdict: "success" | "fail" | null, extra: Json) => Promise<void>;
+  }
+): Promise<ResolveIntentOutcome> {
+  const { pending } = j;
+  await j.recordDiceRoll(pending.what, null, null, {});
+  const combatId = pending.combat_opened_id ?? null;
+  const [combat, lignes] = combatId ? await Promise.all([getCombatById(supabase, combatId), listCombatParticipants(supabase, combatId)]) : [null, []];
+  const ligne = lignes.find((l) => l.entity_id === params.entityId);
+  const enCours = combat !== null && combat.status === "running" && ligne !== undefined;
+  if (enCours) await updateCombatParticipant(supabase, ligne.id, { initiative: j.total });
+
+  const rangs = enCours
+    ? carteDInitiative(
+        lignes.map((l) => ({
+          id: l.id,
+          label: l.label,
+          entityId: l.entity_id,
+          initiative: l.id === ligne.id ? j.total : l.initiative,
+          displayOrder: l.display_order,
+          hpCurrent: l.hp_current,
+          hpMax: l.hp_max,
+          conditions: [],
+          isAlly: l.is_ally,
+          hidden: l.hidden_from_players,
+          pos: null,
+        })),
+        params.entityId
+      )
+    : [];
+  const facts = [
+    ...(enCours && pending.combat_opened ? [pending.combat_opened] : []),
+    `${pending.actor_name} — Initiative : ${j.total} (dé : ${j.natural}).`,
+    ...(enCours ? [`Ordre d'initiative : ${rangs.map((r) => `${r.label} (${r.initiative ?? "?"})`).join(", ")}.`] : ["Le combat n'a plus lieu."]),
+  ];
+  const payload = {
+    intent: { text: pending.player_action_text, kind: pending.kind, action_id: pending.action_id, target_id: null, target_label: null, corrected: false },
+    facts,
+    check: { what: pending.what, expression: j.expression, total: j.total, dc: null, verdict: null, trace: j.trace },
+    origin: j.origin,
+    // ADR 0121 : « Annuler ce tour » retire le combat ouvert avec ce jet, le premier du combat.
+    ...(enCours && combatId ? { combat_opened_id: combatId, initiative_order: { round: 1, rangs } } : {}),
+  };
+  const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
+
+  const chained: PendingRequest | null = enCours && pending.then ? pending.then : null;
+  await applyRuntimeStateChange(supabase, {
+    entityId: params.entityId,
+    campaignId: params.campaignId,
+    patch: { pending_request: chained },
+    note: chained ? `Jet demandé : ${chained.what}` : "Demande honorée",
+    sessionId: j.sessionId,
+    actor: "system",
+  });
+  return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained };
 }
