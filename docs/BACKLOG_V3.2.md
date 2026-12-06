@@ -98,7 +98,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V3.2-78](backlog-v3.2/09-ecran-de-jeu/078-fin-de-partie-et-continuer-dans.md) | ☐ | Opus | **avec** | Fin de partie, et continuer dans le même monde |
-| [V3.2-127](backlog-v3.2/14-plans-d-espace/127-le-combat-solo-sur-le-plan.md) | ☐ | Opus | sans | Le combat solo sur le plan |
 | [V3.2-128](backlog-v3.2/14-plans-d-espace/128-le-recit-lit-le-plan.md) | ☐ | Opus | **avec** | Le récit lit le plan |
 | [V3.2-129](backlog-v3.2/14-plans-d-espace/129-etude-porter-towngeneratoros.md) | ☐ | Opus | sans | Étude : porter TownGeneratorOS |
 | [V3.2-130](backlog-v3.2/14-plans-d-espace/130-noyau-le-plan-d-une-ville.md) | ☐ | Opus | sans | Noyau : le plan d'une ville, tiré à la première visite |
@@ -247,6 +246,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-124](backlog-v3.2/14-plans-d-espace/124-ce-qui-change-dans-un-plan.md) | ☑ | Opus | sans | Ce qui change dans un plan est mémorisé |
 | [V3.2-125](backlog-v3.2/14-plans-d-espace/125-les-positions-dans-la-scene-solo.md) | ☑ | Opus | sans | Les positions dans la scène solo |
 | [V3.2-126](backlog-v3.2/14-plans-d-espace/126-fouiller-a-portee-et-la-place.md) | ☑ | Opus | sans | Fouiller à portée, et la place des indices |
+| [V3.2-127](backlog-v3.2/14-plans-d-espace/127-le-combat-solo-sur-le-plan.md) | ☑ | Opus | sans | Le combat solo sur le plan |
 | [V3.2-133](backlog-v3.2/07-vie-du-monde/133-le-questionnaire-a-la-creation-dans.md) | ☑ | Sonnet* | sans | Le questionnaire à la création, dans tous les modes |
 | [V3.2-134](backlog-v3.2/07-vie-du-monde/134-la-synthese-de-la-psyche-et.md) | ☑ | Sonnet* | sans | La synthèse de la psyché et du caractère |
 | [V3.2-135](backlog-v3.2/07-vie-du-monde/135-les-questions-d-intimite.md) | ☑ | Opus* | sans | Les questions d'intimité |

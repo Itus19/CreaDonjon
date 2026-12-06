@@ -30,7 +30,7 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 | [V3.2-124](124-ce-qui-change-dans-un-plan.md) | ☑ | Opus | sans | Ce qui change dans un plan est mémorisé |
 | [V3.2-125](125-les-positions-dans-la-scene-solo.md) | ☑ | Opus | sans | Les positions dans la scène solo |
 | [V3.2-126](126-fouiller-a-portee-et-la-place.md) | ☑ | Opus | sans | Fouiller à portée, et la place des indices |
-| [V3.2-127](127-le-combat-solo-sur-le-plan.md) | ☐ | Opus | sans | Le combat solo sur le plan |
+| [V3.2-127](127-le-combat-solo-sur-le-plan.md) | ☑ | Opus | sans | Le combat solo sur le plan |
 | [V3.2-128](128-le-recit-lit-le-plan.md) | ☐ | Opus | **avec** | Le récit lit le plan |
 | [V3.2-129](129-etude-porter-towngeneratoros.md) | ☐ | Opus | sans | Étude : porter TownGeneratorOS |
 | [V3.2-130](130-noyau-le-plan-d-une-ville.md) | ☐ | Opus | sans | Noyau : le plan d'une ville, tiré à la première visite |

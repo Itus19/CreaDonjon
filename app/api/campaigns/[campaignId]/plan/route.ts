@@ -12,8 +12,8 @@ const ERREURS = {
   not_solo: { status: 409, error: "Le plan de la pièce ne se montre qu'en partie solo." },
   forbidden: { status: 403, error: "Seule la personne qui joue cette partie voit son plan." },
   no_scene: { status: 404, error: "La partie n'a pas encore de scène." },
-  in_combat: { status: 409, error: "Pendant un combat, c'est le plan du combat qui compte." },
   no_place: { status: 422, error: "Aucune place libre par là." },
+  no_movement: { status: 409, error: "Ton personnage a déjà fait tout son mouvement ce round-ci." },
 } as const;
 
 async function appelante() {

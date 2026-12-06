@@ -11,8 +11,19 @@ import type { Point } from "@/src/core/rules/geometry";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { listCombatParticipants } from "@/src/server/repos/combats";
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
-import { planDeLaPiece, poserLePj, positionDuPj, positionsAJour, type PlanDuLieu } from "@/src/server/services/scenePlan";
+import {
+  pasDuPjEnCombat,
+  planDeLaPiece,
+  poserLePj,
+  positionDuPj,
+  positionsAJour,
+  positionsDuCombat,
+  zonesDepuis,
+  type PlanDuLieu,
+} from "@/src/server/services/scenePlan";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -28,10 +39,16 @@ type TypedClient = SupabaseClient<Database>;
  * Le client ne décide d'aucune place : il propose un point, le moteur le
  * change en place libre (`goTo`) et écrit la scène.
  *
+ * V3.2-127 — En combat, le même plan montre les participants à leur place de
+ * combat (leur étiquette pour nom), et un toucher déplace la ligne du
+ * personnage, au plus du mouvement qui lui reste ce round (`pasDuPjEnCombat`).
+ *
  * Coût (`docs/QUOTAS.md`) : à l'ouverture de l'onglet Plan et après chaque
  * tour, la campagne, le personnage, la scène, les blocs du lieu, la fiche
  * (vision dans le noir, lumière portée : quelques lectures groupées) et les
  * noms des présents vus ; un déplacement y ajoute une écriture de la scène.
+ * En combat : les lignes du combat au lieu des noms ; un déplacement lit le
+ * combat et écrit la ligne du personnage, puis la scène (les zones).
  */
 
 export type VueDuPlan = PlanView & {
@@ -41,19 +58,23 @@ export type VueDuPlan = PlanView & {
 
 export type VueDuPlanResult =
   | { ok: true; view: VueDuPlan }
-  | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "no_scene" | "in_combat" };
+  | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "no_scene" };
+
+type LignesDuCombat = Awaited<ReturnType<typeof listCombatParticipants>>;
 
 interface Contexte {
   scene: SceneState;
   pcId: string;
   lu: PlanDuLieu;
   entry: string;
+  /** En combat : les lignes du combat, d'où viennent les places. */
+  combat: { id: string; rows: LignesDuCombat } | null;
 }
 
 async function lireLeContexte(
   supabase: TypedClient,
   params: { campaignId: string; userId: string },
-): Promise<{ ok: true; ctx: Contexte } | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "no_scene" | "in_combat" }> {
+): Promise<{ ok: true; ctx: Contexte } | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "no_scene" }> {
   const campaign = await getCampaignById(supabase, params.campaignId);
   if (!campaign) return { ok: false, reason: "not_found" };
   if (campaign.mode !== "solo") return { ok: false, reason: "not_solo" };
@@ -64,19 +85,25 @@ async function lireLeContexte(
   ]);
   if (!pcId) return { ok: false, reason: "forbidden" };
   if (!sceneLue) return { ok: false, reason: "no_scene" };
-  // En combat, c'est le plan du combat qui se montre (V3.2-127 l'amènera ici).
-  if (sceneLue.activeCombatId) return { ok: false, reason: "in_combat" };
   const lu = await planDeLaPiece(supabase, sceneLue);
   if (!lu) return { ok: false, reason: "no_scene" };
+  // V3.2-127 : en combat, les places sont celles des lignes du combat, figées dans la scène depuis l'ouverture.
+  if (sceneLue.activeCombatId) {
+    const rows = await listCombatParticipants(supabase, sceneLue.activeCombatId);
+    return { ok: true, ctx: { scene: sceneLue, pcId, lu, entry: "", combat: { id: sceneLue.activeCombatId, rows } } };
+  }
   // Avant le premier tour dans cette pièce, personne n'est encore posé : on pose sans écrire.
   const tenu = positionsAJour(sceneLue, lu, pcId);
-  return { ok: true, ctx: { scene: tenu.scene, pcId, lu, entry: tenu.entry } };
+  return { ok: true, ctx: { scene: tenu.scene, pcId, lu, entry: tenu.entry, combat: null } };
 }
 
-async function vueDepuis(supabase: TypedClient, campaignId: string, ctx: Contexte): Promise<VueDuPlan> {
+type Fiche = Awaited<ReturnType<typeof resolveCharacterActionContext>>;
+
+async function vueDepuis(supabase: TypedClient, campaignId: string, ctx: Contexte, ficheLue?: Fiche): Promise<VueDuPlan> {
   const { scene, pcId, lu } = ctx;
+  const fiche = ficheLue ?? (await resolveCharacterActionContext(supabase, pcId, campaignId, "fr"));
+  if (ctx.combat) return vueDuCombat(ctx, ctx.combat.rows, fiche);
   const from = positionDuPj(scene, pcId);
-  const fiche = await resolveCharacterActionContext(supabase, pcId, campaignId, "fr");
   const carried = fiche?.sheet.light && from ? [{ pos: from, ...fiche.sheet.light }] : [];
   const light = planLight(lu.plan, { ambient: ambientIn(scene.lighting, lu.exposure), daylight: scene.lighting, carried });
   const sight = from ? planSight(lu.plan, from) : new Set<number>();
@@ -98,6 +125,25 @@ async function vueDepuis(supabase: TypedClient, campaignId: string, ctx: Context
   return { ...vue, cle: `${scene.locationId}/${lu.spaceKey}` };
 }
 
+/** En combat : les participants posés, le personnage compris ; leur étiquette de combat sert de nom (aucune lecture de plus). */
+function vueDuCombat(ctx: Contexte, rows: LignesDuCombat, fiche: Fiche): VueDuPlan {
+  const { scene, pcId, lu } = ctx;
+  const at = positionsDuCombat(rows);
+  const pj = rows.find((r) => r.entity_id === pcId);
+  const from = pj ? (at[pj.id] ?? null) : null;
+  const carried = fiche?.sheet.light && from ? [{ pos: from, ...fiche.sheet.light }] : [];
+  const light = planLight(lu.plan, { ambient: ambientIn(scene.lighting, lu.exposure), daylight: scene.lighting, carried });
+  const sight = from ? planSight(lu.plan, from) : new Set<number>();
+  const people = rows.flatMap((r) => {
+    const p = at[r.id];
+    if (!p) return [];
+    const estPj = r.id === pj?.id;
+    return [{ id: estPj ? pcId : r.id, name: estPj ? (fiche?.entityName ?? r.label) : r.label, kind: estPj ? ("pc" as const) : ("present" as const), at: p }];
+  });
+  const vue = planViewOf({ plan: lu.plan, from, light, sight, darkvision: fiche?.sheet.senses.darkvision?.value ?? 0, people, exposure: lu.exposure });
+  return { ...vue, cle: `${scene.locationId}/${lu.spaceKey}` };
+}
+
 export async function loadVueDuPlan(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<VueDuPlanResult> {
   const r = await lireLeContexte(supabase, params);
   if (!r.ok) return r;
@@ -112,13 +158,42 @@ export async function loadVueDuPlan(supabase: TypedClient, params: { campaignId:
 export async function deplacerSurLePlan(
   supabase: TypedClient,
   params: { campaignId: string; userId: string; target: Point },
-): Promise<VueDuPlanResult | { ok: false; reason: "no_place" }> {
+): Promise<VueDuPlanResult | { ok: false; reason: "no_place" | "no_movement" }> {
   const r = await lireLeContexte(supabase, params);
   if (!r.ok) return r;
   const { scene, pcId, lu, entry } = r.ctx;
+  if (r.ctx.combat) return deplacerEnCombatAuToucher(supabase, { ...params, ctx: r.ctx, combat: r.ctx.combat });
   const moved = scene.positions ? goTo(lu.plan, scene.positions.at, pcId, params.target) : null;
   if (!moved) return { ok: false, reason: "no_place" };
   const next = poserLePj(scene, lu, { pcId, entry, point: moved.point });
   await putSceneState(supabase, { campaignId: params.campaignId, state: next, updatedBy: params.userId });
   return { ok: true, view: await vueDepuis(supabase, params.campaignId, { ...r.ctx, scene: next }) };
+}
+
+/**
+ * V3.2-127 — En combat, toucher le plan déplace la ligne du personnage vers
+ * la place libre la plus proche du point, par un chemin qui contourne les
+ * meubles, au plus du mouvement qui lui reste ce round. Tout parcouru :
+ * `no_movement`. Les zones des présents sont relues depuis sa place.
+ */
+async function deplacerEnCombatAuToucher(
+  supabase: TypedClient,
+  params: { campaignId: string; userId: string; target: Point; ctx: Contexte; combat: { id: string; rows: LignesDuCombat } },
+): Promise<VueDuPlanResult | { ok: false; reason: "no_place" | "no_movement" }> {
+  const { ctx, combat } = params;
+  const at = positionsDuCombat(combat.rows);
+  const pj = combat.rows.find((r) => r.entity_id === ctx.pcId);
+  if (!pj || !at[pj.id]) return { ok: false, reason: "no_place" };
+  const visee = goTo(ctx.lu.plan, at, pj.id, params.target);
+  if (!visee) return { ok: false, reason: "no_place" };
+  const fiche = await resolveCharacterActionContext(supabase, ctx.pcId, params.campaignId, "fr");
+  const vitesse = fiche ? feetToPlanMetres(fiche.sheet.speed.value) : 9;
+  const pas = await pasDuPjEnCombat(supabase, { combatId: combat.id, rows: combat.rows, plan: ctx.lu.plan, dest: visee.point, vitesse, pcId: ctx.pcId });
+  if (!pas) return { ok: false, reason: "no_place" };
+  if (pas.metres === 0) return pas.reste <= 0 ? { ok: false, reason: "no_movement" } : { ok: false, reason: "no_place" };
+  const ici = { ...at, [pj.id]: pas.point };
+  const scene = zonesDepuis(ctx.scene, combat.rows, ici, pas.point);
+  await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.userId });
+  const rows = combat.rows.map((r) => (r.id === pj.id ? { ...r, pos_x: pas.point.x, pos_y: pas.point.y } : r));
+  return { ok: true, view: await vueDepuis(supabase, params.campaignId, { ...ctx, scene, combat: { id: combat.id, rows } }, fiche) };
 }

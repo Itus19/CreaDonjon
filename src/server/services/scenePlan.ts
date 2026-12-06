@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Database, Json } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import { esquissesIci, pieceCourante, presentsIci } from "@/src/core/rules/scenePresence";
 import { refreshPositions } from "@/src/core/rules/scenePlacement";
@@ -26,7 +26,10 @@ import { exposureHere } from "@/src/core/weather/perceived";
 import { drawSpacePlan, type CoverLevel, type SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { orderParticipants } from "@/src/server/services/combats";
+import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { budgetForTurn, ownTurnStamp, spendMovement } from "@/src/core/rules/turnBudget";
 import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, zSpacePlanBlockData, type PlanEdit } from "@/src/core/worldgen/spacePlanEdits";
 import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTemplates";
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
@@ -332,11 +335,12 @@ async function deplacer(
  * loin que sa vitesse en un tour ; les zones des présents sont relues depuis
  * sa nouvelle place (c'est d'elles que dépend une attaque au contact). Les
  * positions de la scène, figées à l'ouverture du combat, ne bougent pas.
- * Le mouvement n'est pas décompté d'un tour à l'autre : en solo, chaque tour
- * du personnage repart avec toute sa vitesse.
+ * Le mouvement du round est compté (`pasDuPjEnCombat`) : toucher le plan
+ * puis écrire « je rejoins Garin » partagent la même vitesse.
  *
  * Coût : seulement si la phrase a un verbe de déplacement — les lignes du
- * combat, les blocs du lieu (le plan), une écriture de la ligne du personnage.
+ * combat, le combat, les blocs du lieu (le plan), une écriture de la ligne du
+ * personnage.
  */
 async function deplacerEnCombat(
   supabase: TypedClient,
@@ -346,8 +350,7 @@ async function deplacerEnCombat(
   const rien = { scene, faits: [] };
   if (approachVerbAt(params.text, APPROACH_VERBS_FR) === -1) return rien;
   const rows = await listCombatParticipants(supabase, params.combatId);
-  const at: Record<string, Point> = {};
-  for (const r of rows) if (r.pos_x !== null && r.pos_y !== null) at[r.id] = { x: Number(r.pos_x), y: Number(r.pos_y) };
+  const at = positionsDuCombat(rows);
   const pj = rows.find((r) => r.entity_id === params.pcId);
   if (!pj || !at[pj.id]) return rien;
   const lu = params.lu ?? (await planDeLaPiece(supabase, scene));
@@ -358,12 +361,11 @@ async function deplacerEnCombat(
   if (!target) return rien;
   const visee = approach(lu.plan, at, pj.id, target);
   if (!visee) return rien;
-  const pas = stepToward(lu.plan, at, pj.id, visee.point, params.vitesse ?? 9);
-  if (!pas || pas.metres === 0) return rien;
-  await updateCombatParticipant(supabase, pj.id, { position: pas.point });
-  const ici = { ...at, [pj.id]: pas.point };
-  const zoneDe = new Map(rows.filter((r) => r.entity_id && ici[r.id]).map((r) => [r.entity_id!, zoneFromDistance(distance(ici[r.id]!, pas.point))]));
-  const next: SceneState = { ...scene, present: scene.present.map((p) => (zoneDe.has(p.entityId) ? { ...p, zone: zoneDe.get(p.entityId)! } : p)) };
+  const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, pcId: params.pcId });
+  if (!pas || pas.metres === 0) {
+    return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : [] };
+  }
+  const next = zonesDepuis(scene, rows, { ...at, [pj.id]: pas.point }, pas.point);
   const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
   const m = String(pas.metres).replace(".", ",");
   return {
@@ -374,6 +376,51 @@ async function deplacerEnCombat(
         : `Le personnage se déplace vers ${vers} (${m} m) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
     ],
   };
+}
+
+type LigneDeCombat = Awaited<ReturnType<typeof listCombatParticipants>>[number];
+
+/** Les places des participants posés, par identifiant de ligne. */
+export function positionsDuCombat(rows: readonly LigneDeCombat[]): Record<string, Point> {
+  const at: Record<string, Point> = {};
+  for (const r of rows) if (r.pos_x !== null && r.pos_y !== null) at[r.id] = { x: Number(r.pos_x), y: Number(r.pos_y) };
+  return at;
+}
+
+/** Les zones des présents relues depuis la place du personnage (c'est d'elles que dépend une attaque au contact). */
+export function zonesDepuis(scene: SceneState, rows: readonly LigneDeCombat[], at: Record<string, Point>, pc: Point): SceneState {
+  const zoneDe = new Map(rows.filter((r) => r.entity_id && at[r.id]).map((r) => [r.entity_id!, zoneFromDistance(distance(at[r.id]!, pc))]));
+  return { ...scene, present: scene.present.map((p) => (zoneDe.has(p.entityId) ? { ...p, zone: zoneDe.get(p.entityId)! } : p)) };
+}
+
+/**
+ * V3.2-127 — Un pas du personnage en combat vers `dest`, au plus du mouvement
+ * qui lui reste ce round : le compte de tour de sa ligne (`turn_usage`, daté
+ * comme le reste de l'économie d'action, ADR 0076) garde ce qu'il a déjà
+ * parcouru, au toucher du plan comme par une phrase. En solo, le round avance
+ * après le tour des PNJ : le mouvement revient alors. Une seule écriture, la
+ * place et le compte ensemble. `null` si le personnage n'est pas posé.
+ */
+export async function pasDuPjEnCombat(
+  supabase: TypedClient,
+  params: { combatId: string; rows: readonly LigneDeCombat[]; plan: SpacePlan; dest: Point; vitesse: number; pcId: string },
+): Promise<{ point: Point; metres: number; reached: boolean; reste: number } | null> {
+  const pj = params.rows.find((r) => r.entity_id === params.pcId);
+  const at = positionsDuCombat(params.rows);
+  if (!pj || !at[pj.id]) return null;
+  const combat = await getCombatById(supabase, params.combatId);
+  if (!combat) return null;
+  const ordre = orderParticipants(params.rows as LigneDeCombat[]);
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === pj.id)));
+  const lu = zTurnUsage.safeParse(pj.turn_usage);
+  const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+  const budget = budgetForTurn(usage.budget, stamp);
+  const reste = Math.max(0, params.vitesse + (budget.extraMovement ?? 0) - (budget.moved ?? 0));
+  const pas = stepToward(params.plan, at, pj.id, params.dest, reste);
+  if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, reached: pas?.reached ?? false, reste };
+  const depense = spendMovement(budget, pas.metres, params.vitesse);
+  await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
+  return { ...pas, reste: Math.max(0, reste - pas.metres) };
 }
 
 /**

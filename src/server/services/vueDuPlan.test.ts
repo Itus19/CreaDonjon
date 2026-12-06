@@ -43,7 +43,18 @@ vi.mock("@/src/server/repos/entities", () => ({
   listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === "aubergiste" ? "Bertrand" : "Le guetteur" })),
 }));
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ entityName: "Ilse", sheet: { light: null, senses: {} } }),
+  resolveCharacterActionContext: async () => ({ entityName: "Ilse", sheet: { light: null, senses: {}, speed: { value: 30 } } }),
+}));
+type Ligne = { id: string; entity_id: string | null; label: string; pos_x: number | null; pos_y: number | null; initiative: number; display_order: number; turn_usage: unknown };
+let lignes: Ligne[] = [];
+const lignesEcrites: { id: string; position: unknown }[] = [];
+vi.mock("@/src/server/repos/combats", () => ({
+  getCombatById: async () => ({ id: "combat", round: 1, turn_index: 0 }),
+  listCombatParticipants: async () => lignes,
+  updateCombatParticipant: async (_s: unknown, id: string, patch: { position: unknown }) => {
+    lignesEcrites.push({ id, position: patch.position });
+    return null;
+  },
 }));
 vi.mock("@/src/server/services/scenePlan", async (importOriginal) => {
   const vrai = await importOriginal<typeof import("@/src/server/services/scenePlan")>();
@@ -69,6 +80,12 @@ beforeEach(() => {
     positions: { locationId: "auberge", room: null, at: { pj: { x: 0.75, y: 3 }, aubergiste: { x: 2.5, y: 4.5 }, guetteur: { x: 8, y: 3 } } },
   };
   ecrite = null;
+  lignesEcrites.length = 0;
+  lignes = [
+    { id: "l-pj", entity_id: "pj", label: "Ilse", pos_x: 0.75, pos_y: 3, initiative: 15, display_order: 0, turn_usage: {} },
+    { id: "l-aub", entity_id: "aubergiste", label: "Aubergiste", pos_x: 2.5, pos_y: 4.5, initiative: 12, display_order: 1, turn_usage: {} },
+    { id: "l-gue", entity_id: "guetteur", label: "Guetteur", pos_x: 8, pos_y: 3, initiative: 10, display_order: 2, turn_usage: {} },
+  ];
 });
 
 describe("loadVueDuPlan", () => {
@@ -82,14 +99,42 @@ describe("loadVueDuPlan", () => {
     expect(r.view.cle).toBe("auberge/@lieu");
   });
 
-  it("ne montre rien hors d'une partie solo, ni à une autre personne, ni en combat", async () => {
+  it("ne montre rien hors d'une partie solo, ni à une autre personne", async () => {
     campagne = { mode: "table", gm_user_id: "u" };
     expect(await loadVueDuPlan(supabase, qui)).toEqual({ ok: false, reason: "not_solo" });
     campagne = { mode: "solo", gm_user_id: "autre" };
     expect(await loadVueDuPlan(supabase, qui)).toEqual({ ok: false, reason: "forbidden" });
-    campagne = { mode: "solo", gm_user_id: "u" };
+  });
+});
+
+describe("le plan en combat (V3.2-127)", () => {
+  it("les participants à leur place de combat ; le guetteur derrière l'armoire ne part toujours pas", async () => {
     scene = { ...scene!, activeCombatId: "combat" };
-    expect(await loadVueDuPlan(supabase, qui)).toEqual({ ok: false, reason: "in_combat" });
+    const r = await loadVueDuPlan(supabase, qui);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.view.people.map((p) => p.name).sort()).toEqual(["Aubergiste", "Ilse"]);
+    expect(JSON.stringify(r.view)).not.toContain("Guetteur");
+    expect(JSON.stringify(r.view)).not.toContain("l-gue");
+  });
+
+  it("toucher le plan déplace la ligne du personnage, et relit les zones", async () => {
+    scene = { ...scene!, activeCombatId: "combat" };
+    const r = await deplacerSurLePlan(supabase, { ...qui, target: { x: 2.5, y: 3.5 } });
+    expect(r.ok).toBe(true);
+    expect(lignesEcrites.map((l) => l.id)).toEqual(["l-pj"]);
+    expect(ecrite?.present.find((p) => p.entityId === "aubergiste")?.zone).toBe("engaged");
+    // Les positions de la scène restent celles d'avant le combat.
+    expect(ecrite?.positions?.at.pj).toEqual({ x: 0.75, y: 3 });
+  });
+
+  it("tout le mouvement du round parcouru : refusé, rien d'écrit", async () => {
+    scene = { ...scene!, activeCombatId: "combat" };
+    // Premier dans l'ordre, au round 1 : son tour est daté « 1:0 ».
+    lignes[0] = { ...lignes[0]!, turn_usage: { reaction_at: null, once: {}, budget: { at: "1:0", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0, moved: 9 } } };
+    expect(await deplacerSurLePlan(supabase, { ...qui, target: { x: 2.5, y: 3.5 } })).toEqual({ ok: false, reason: "no_movement" });
+    expect(lignesEcrites).toEqual([]);
+    expect(ecrite).toBeNull();
   });
 });
 

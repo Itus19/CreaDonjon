@@ -1,4 +1,4 @@
-# ☐ V3.2-127 — Le combat solo sur le plan · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-127 — Le combat solo sur le plan · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../BACKLOG_V3.2.md)
 
@@ -30,7 +30,6 @@ Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../.
 - Les déplacements contournent les meubles (`src/core/rules/planPaths.ts`, un Dijkstra sur la trame d'un demi-mètre, sans couper les coins) : aller au contact, se mettre à l'abri, aller vers un repère.
 - En combat, « je m'approche du comptoir » ou « je rejoins Garin » déplace la ligne du personnage, pas plus loin que sa vitesse en un tour, et relit les zones des présents depuis sa place (`placerDansLePlan` → `deplacerEnCombat`). Le mouvement n'est pas décompté d'un tour à l'autre : chaque tour solo repart avec toute sa vitesse.
 
-**Reste.**
-- La fenêtre repliable du plan attend le dessin (V3.2-140).
+**Quatrième partie faite (6 décembre).** Le plan se montre aussi en combat : l'onglet « Plan » du Monde (V3.2-140, `vueDuPlan.ts`) dessine les participants à leur place de combat, leur étiquette pour nom, avec le même filtre de vue (un participant hors de vue ne part pas). Toucher le plan déplace la ligne du personnage par le chemin qui contourne les meubles. Le mouvement du round est compté dans le compte de tour de sa ligne (`turn_usage`, daté comme l'économie d'action, ADR 0076) : toucher le plan et écrire « je rejoins Garin » partagent la même vitesse, qui revient au round suivant, après le tour des PNJ. Tout parcouru : « Ton personnage a déjà fait tout son mouvement ce round-ci. » **Écart assumé** : l'onglet du Monde tient lieu de fenêtre repliable (il se replie avec le volet), plutôt qu'une fenêtre de plus par-dessus le fil.
 
-**Coût.** À chaque attaque d'arme du personnage : la scène, les blocs du lieu et, en combat, les lignes des participants. À chaque tour de PNJ sur le plan : une lecture des blocs du lieu, et une écriture par PNJ qui s'est déplacé. À chaque sort d'attaque ou de sauvegarde de Dextérité : la mesure de l'abri par cible (la scène, les blocs du lieu, les lignes du combat). En combat, une phrase avec un verbe de déplacement : les lignes du combat, les blocs du lieu et une écriture de la ligne du personnage. Les chemins sont calculés en mémoire, sans lecture.
+**Coût.** À chaque attaque d'arme du personnage : la scène, les blocs du lieu et, en combat, les lignes des participants. À chaque tour de PNJ sur le plan : une lecture des blocs du lieu, et une écriture par PNJ qui s'est déplacé. À chaque sort d'attaque ou de sauvegarde de Dextérité : la mesure de l'abri par cible (la scène, les blocs du lieu, les lignes du combat). En combat, une phrase avec un verbe de déplacement : les lignes du combat, les blocs du lieu et une écriture de la ligne du personnage. Les chemins sont calculés en mémoire, sans lecture. L'onglet Plan en combat lit les lignes du combat au lieu des noms des présents ; un toucher lit le combat, écrit la ligne du personnage puis la scène (les zones).
