@@ -70,6 +70,8 @@ import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
+import { abriDeLaCible } from "@/src/server/services/scenePlan";
+import { COVER_LABEL_FR } from "@/src/i18n/fr";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -437,7 +439,13 @@ export type RollChoice = Exclude<IntentChoice, { kind: "free" } | { kind: "trade
 export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict" | "trade_refused" | "no_tab_here" | "tab_full" | "tab_services_only";
 
 /** Les raisons des deux resolveurs reutilises, sans en inventer une : `characterActions` pour les armes, `checkRolls` pour les tests. */
-export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason;
+/** V3.2-127 : `total_cover`, la cible est entièrement à l'abri du mobilier. */
+export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover";
+
+/** La CA augmentée de l'abri ; sans CA connue, rien à augmenter. */
+function avecAbri(ac: number | null, bonus: number): number | null {
+  return ac === null ? null : ac + bonus;
+}
 
 
 function advantageLabel(advantage: AdvantageState): string {
@@ -1138,6 +1146,20 @@ export async function proposeIntentRequest(
   const tierDc = oppose ? oppose.dc : tier ? dcForTier(tier) : null;
   if (!oppose && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
 
+  // V3.2-127 (ADR 0132) : le mobilier entre l'attaquant et la cible l'abrite ; un abri total interdit de la viser.
+  let abri: Awaited<ReturnType<typeof abriDeLaCible>> = null;
+  if (basis.kind === "weapon_attack" && target) {
+    try {
+      abri = await abriDeLaCible(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, targetId: target.id });
+    } catch (e) {
+      // L'attaque passe d'abord : sans plan lisible, elle se joue comme sans plan.
+      console.error("Abri de la cible non mesuré", e);
+    }
+    if (abri && abri.bonus === null) return { error: "total_cover" };
+    if (abri && abri.bonus) basis.what = `${basis.what}, ${target.label} à l'abri (${COVER_LABEL_FR[abri.level]}, +${abri.bonus} à la CA)`;
+  }
+  const bonusAbri = abri?.bonus ?? 0;
+
   // ADR 0121 : attaquer un présent de la scène ouvre le combat d'office ; la CA vient alors de sa fiche.
   const ouverture =
     basis.kind === "weapon_attack" && target?.source === "scene" && target.id.startsWith("entity:")
@@ -1153,7 +1175,7 @@ export async function proposeIntentRequest(
 
   const request: PendingRequest = {
     ...basis,
-    dc: basis.kind === "weapon_attack" ? (ouverture ? ouverture.cibleAc : (target?.ac ?? null)) : (tierDc ?? basis.dc),
+    dc: basis.kind === "weapon_attack" ? avecAbri(ouverture ? ouverture.cibleAc : (target?.ac ?? null), bonusAbri) : (tierDc ?? basis.dc),
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,

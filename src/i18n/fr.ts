@@ -187,6 +187,9 @@ export const INTENT_HYPOTHETICAL_MARKERS_FR: string[] = ["si je", "si j", "si on
  * V3.2-126 — Les mots qui font fouiller toute la pièce plutôt qu'« ici »
  * (environ 3 m autour du personnage). Le nom de la pièce courante s'y ajoute.
  */
+/** V3.2-127 — Les abris du mobilier, comme le récit les dit. */
+export const COVER_LABEL_FR = { none: "sans abri", half: "abri demi", three_quarters: "abri aux trois quarts", total: "abri total" } as const;
+
 export const SEARCH_ROOM_WORDS_FR: string[] = [
   "toute la piece",
   "la piece",

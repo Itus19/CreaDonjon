@@ -5,7 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import { campsDuCombat, surprisDuCombat, type LiensEnvers, type PresentAuCombat } from "@/src/core/rules/combatCamps";
 import { rollInitiative } from "@/src/core/rules/combat";
 import { combineAdvantage } from "@/src/core/rules/action";
-import { presentsIci } from "@/src/core/rules/scenePresence";
+import { pieceCourante, presentsIci } from "@/src/core/rules/scenePresence";
 import { archetypeCalcule } from "@/src/core/rules/sceneLife";
 import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -114,6 +114,10 @@ export async function ouvrirCombatSolo(
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   const combat = await insertCombat(supabase, { campaignId: params.campaignId, sessionId, name: null });
 
+  // V3.2-127 (ADR 0132) : les positions de la scène, si elles sont celles de ce lieu et de cette pièce.
+  const positionsDuPlan =
+    scene.positions && scene.positions.locationId === scene.locationId && scene.positions.room === pieceCourante(scene) ? scene.positions.at : null;
+
   // En série : `addEntityParticipant` calcule l'ordre d'affichage d'après les lignes déjà écrites.
   let cibleAc: number | null = null;
   const entres: { id: string; participantId: string; label: string }[] = [];
@@ -124,7 +128,9 @@ export async function ouvrirCombatSolo(
     entres.push({ id, participantId: ligne.id, label: ligne.label });
     const init = await initiativeForParticipant(supabase, ligne, params.campaignId, params.locale);
     const avantage = surpris.has(id) ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
-    await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage) });
+    // V3.2-127 : chacun entre au combat là où il se tenait dans le plan de la pièce.
+    const pos = positionsDuPlan?.[id];
+    await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage), ...(pos ? { position: pos } : {}) });
   }
 
   // ADR 0122 : le but et le moral de chaque PNJ entré, fixés une fois pour tout le combat.
