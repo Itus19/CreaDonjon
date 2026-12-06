@@ -42,6 +42,7 @@ import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks } from "@/src/core/rules/concealedMarks";
 import { premierParagraphe } from "@/src/core/entities/premierePhrase";
 import { paragraphesDe, secretsEntre } from "@/src/core/ai/secretsMj";
+import { confidencesPossibles, texteDesConfidences } from "@/src/core/psyche/aveux";
 import { zRoomsBlockData, type Room } from "@/src/core/schemas/blocks/rooms";
 import { BLOCS_DU_PLAN, planDepuisBlocs } from "@/src/server/services/scenePlan";
 import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
@@ -311,12 +312,22 @@ async function resolvePresentNpcs(
   // V3.2-65 : l'orientation de chaque présent adulte, celle de la fiche ou tirée à graine fixe, en secret du MJ (le moteur plafonne l'attirance avec elle).
   // V3.2-137 : et ses penchants d'intimité nommés, seulement si le réglage « Récit » permet les scènes intimes.
   const orientationParId = new Map<string, string>();
+  // V3.2-154 : ce que chaque présent pourrait confier, avec son repère (l'aveu, `npc_confide`, que le moteur juge).
+  const confidencesParId = new Map<string, string>();
   const intimiteParId = new Map<string, string>();
   if (lecteurs.joueur !== lecteurs.mj) {
     const blocsMj = filtrerBlocsVisibles(
       textBlocks.filter((b) => b.block_type === "personality"),
       lecteurs.mj
     );
+    const lisiblesDuJoueur = new Set(filtrerBlocsVisibles(textBlocks.filter((b) => b.block_type === "personality"), lecteurs.joueur).map((b) => b.entity_id));
+    for (const n of npcs) {
+      const bloc = blocsMj.find((b) => b.entity_id === n.id);
+      const fiche = bloc ? zPersonalityBlockData.safeParse(bloc.data) : null;
+      if (!fiche?.success) continue;
+      const texte = texteDesConfidences(confidencesPossibles({ personality: fiche.data, known: facettes.get(n.id) ?? new Set<string>(), lisibles: { bloc: lisiblesDuJoueur.has(n.id) } }));
+      if (texte) confidencesParId.set(n.id, texte);
+    }
     for (const n of npcs) {
       if (!isAdultAge(ageById.get(n.id))) continue;
       const bloc = blocsMj.find((b) => b.entity_id === n.id);
@@ -334,7 +345,7 @@ async function resolvePresentNpcs(
     const temperamentSecret = temperaments.secret.get(n.id);
     const attitude = attitudeById.get(n.id);
     const facade = attitude ? (consigneFacade(attitude.ressenti, attitude.facade) ?? undefined) : undefined;
-    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), intimiteParId.get(n.id), facade, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
+    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), intimiteParId.get(n.id), confidencesParId.get(n.id), facade, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
       .filter((t): t is string => t !== undefined)
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
