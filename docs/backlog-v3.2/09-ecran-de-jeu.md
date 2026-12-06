@@ -175,6 +175,8 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Remise à jour du 29 novembre.** L'ADR est accepté et l'ouverture est codée : ticket terminé. L'initiative du personnage part avec V3.2-68 ; la demande d'attaque abandonnée et l'agresseur caché suivent le chantier du combat à l'écran (V3.2-67, 68).
 
+**Restes codés le 6 décembre.** *La demande abandonnée* : une demande qui avait ouvert un combat sans qu'aucun dé ne roule (le jet d'initiative de V3.2-68, ou l'ancienne attaque d'ouverture), remplacée par un autre geste ou jouée « sans jet », retire ce combat et la scène l'oublie (`retirerCombatNonEngage`) ; le journal le dit. Le retrait passe avant toute nouvelle ouverture, qu'un combat fantôme bloquait. Un combat déjà engagé (initiative lancée) n'est jamais retiré ainsi. *L'agresseur caché* : `agresseurCache` (noyau, testé) lit l'état Caché ou Invisible du personnage (clé ou nom français), ou une Discrétion réussie à son dernier geste encore vivant ; caché, il surprend tout le camp d'en face, et le fait d'ouverture le dit (« frappant depuis sa cachette »). Coût : deux lectures de plus à l'ouverture d'un combat, aucune par tour.
+
 ### ☑ V3.2-67 — Le combat dans le rail · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 5 décembre**
 
 - L'entrée Combat passe au rouge, pulse et ouvre le volet sur le combat ; historique des combats, déroulé round par round. Contour rouge autour de la zone de jeu ; pastille d'état dans le bandeau ; distances en mètres.
@@ -183,9 +185,13 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Écarts.** Les combats finis avant ce ticket n'ont pas de déroulé (leurs tours ne portaient pas l'identifiant du combat) : le volet le dit. Sans plan d'espace, la distance est la zone (« au contact (1,5 m ou moins) », « à portée (9 m ou moins) », « au loin (plus de 9 m) »).
 
-### ☐ V3.2-68 — L'initiative dans le fil · `M` · sans modèle IA · Modèle conseillé : Opus — **après V3.2-66**
+### ☑ V3.2-68 — L'initiative dans le fil · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 6 décembre**
 
 - Pastille de jet d'initiative dans le fil (rangs des PNJ cachés tant qu'on n'a pas lancé), puis la carte « Ordre d'initiative ». Rounds de 6 s, économie d'action en pastilles.
+
+**Fait.** Une attaque qui ouvre le combat pose d'abord une demande `initiative` (nouveau genre de `pending_request`, sans migration : `state` est un jsonb), qui porte l'attaque en `then` ; la pastille du fil la lance comme tout jet (volet, à la main ou depuis la fiche, le serveur lance le dé, règle 8 ; surprise : désavantage). `ouvrirCombatSolo` laisse vide l'initiative du personnage (`initiativeDuPj: "pastille"`). Le jet écrit son rang, le fait d'ouverture et la carte `initiative_order` (rangs sans les créatures cachées, `carteDInitiative`) ; le fil la montre sous le jet (`mapInitiativeOrder`). Puis, règles 2024, les PNJ plus rapides que le personnage jouent avant son attaque (`jouerTourDesPnj` avec `avantLePjSeulement`, sans changer de round, marqué `avant_le_pj` pour le déroulé) ; l'attaque n'est posée que s'il est debout et le combat en cours. Le volet Combat cache les rangs tant que le personnage n'a pas lancé, marque son tour à lui quand l'écran l'attend, et montre son économie d'action en pastilles (`economieEnPastilles`, d'après le budget de la scène). « Annuler ce tour » sur le jet d'initiative retire le combat et la demande qui y était liée (vaut aussi pour l'ancienne attaque d'ouverture).
+
+**Écarts.** Un combat ouvert par un sort lance encore l'initiative du personnage côté serveur (le sort n'a pas de pastille de jet d'attaque). L'économie d'action se compte par action du personnage (le budget repart à chaque geste), pas encore par round.
 
 ### ☑ V3.2-73 — Le tour d'un PNJ en combat · `M` · **avec** modèle IA · Modèle conseillé : Opus — **tactique fixe codée le 27 novembre**
 

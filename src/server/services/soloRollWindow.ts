@@ -53,6 +53,8 @@ const ROLL_KIND: Record<PendingRequest["kind"], PendingRollKind> = {
   skill_check: "check",
   ability_check: "check",
   saving_throw: "save",
+  // V3.2-68 : l'initiative est un test de Dextérité (règles 2024) ; ce qui modifie un test la modifie.
+  initiative: "check",
 };
 
 /** `entity:<uuid>` désigne une entité, `participant:<uuid>` une ligne de combat — les deux clés que le réservoir emploie. */

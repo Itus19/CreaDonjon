@@ -7,7 +7,8 @@ import { undoneEventIds, type JournalEvent } from "./turnUndo";
  * Le combat commence au tour qui l'a ouvert (`combat_opened_id`, ADR 0121).
  * Chaque tour des PNJ (`source: "npc_turns"`) porte depuis ce ticket le
  * combat qu'il joue (`combat_id`) et ferme un round ; le dernier porte
- * `combat_fini`. Les faits sont ceux que le fil montre déjà (`facts` d'un
+ * `combat_fini`. Ceux qui jouent avant le personnage au premier round
+ * (`avant_le_pj`, V3.2-68) restent dans ce round. Les faits sont ceux que le fil montre déjà (`facts` d'un
  * tour, `changes_text` des PNJ) : aucun secret de plus. Ce qu'une annulation
  * a défait n'y entre pas.
  *
@@ -42,6 +43,11 @@ export function derouleDuCombat(events: readonly JournalEvent[], combatId: strin
         continue;
       }
       marque = true;
+      // V3.2-68 : au premier round, ceux qui jouent avant le personnage ne ferment pas le round.
+      if (e.payload.avant_le_pj === true && e.payload.combat_fini !== true) {
+        enAttente.push(...textes(e.payload.changes_text));
+        continue;
+      }
       rounds.push({ round: rounds.length + 1, faits: [...enAttente, ...textes(e.payload.changes_text)] });
       enAttente = [];
       if (e.payload.combat_fini === true) return rounds;

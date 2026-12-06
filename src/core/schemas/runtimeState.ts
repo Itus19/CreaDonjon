@@ -14,10 +14,10 @@ import { z } from "zod";
  * désavantage gagné), donc ce qui a été PROMIS au joueur au moment de la
  * demande est ce qui doit compter, pas ce que la fiche dit maintenant.
  */
-export const PENDING_REQUEST_KINDS = ["weapon_attack", "weapon_damage", "skill_check", "ability_check", "saving_throw"] as const;
+export const PENDING_REQUEST_KINDS = ["weapon_attack", "weapon_damage", "skill_check", "ability_check", "saving_throw", "initiative"] as const;
 export type PendingRequestKind = (typeof PENDING_REQUEST_KINDS)[number];
 
-export const zPendingRequest = z.object({
+const zPendingRequestBase = z.object({
   kind: z.enum(PENDING_REQUEST_KINDS),
   /** id d'objet d'inventaire pour une arme, clé de compétence/caractéristique sinon — même `action_id` que `IntentChoice`. */
   action_id: z.string().min(1),
@@ -62,7 +62,17 @@ export const zPendingRequest = z.object({
   combat_opened: z.string().optional(),
   /** ADR 0121 : le combat que cette attaque a ouvert — « Annuler ce tour » le retire avec elle. */
   combat_opened_id: z.string().uuid().optional(),
+  /** V3.2-68 : une attaque posée après le jet d'initiative qui ouvre le combat ; le fil ne remontre pas la phrase du joueur au-dessus d'elle. */
+  after_initiative: z.boolean().optional(),
 });
+
+/**
+ * V3.2-68 (ADR 0121, point 4) — `initiative` : le jet d'initiative du
+ * personnage, demandé quand son attaque ouvre un combat. `then` est la
+ * demande qui le suit (l'attaque elle-même), posée une fois l'ordre connu et
+ * les PNJ plus rapides passés. Un seul niveau : `then` n'a pas de `then`.
+ */
+export const zPendingRequest = zPendingRequestBase.extend({ then: zPendingRequestBase.optional() });
 export type PendingRequest = z.infer<typeof zPendingRequest>;
 
 /**

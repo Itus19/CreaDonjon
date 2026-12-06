@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ABILITIES, SKILLS, type Ability, type Skill } from "@/src/core/rules/sheet";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { executeIntent, proposeIntentRequest, readClassifyContext, type IntentChoice } from "@/src/server/services/turnIntent";
-import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import type { CheckDetection } from "@/src/core/ai/checkClassify";
 import { classifySoloAction } from "@/src/server/ai/soloClassify";
 import type { AiProvider } from "@/src/server/ai/provider";
@@ -234,6 +235,9 @@ export async function POST(request: NextRequest) {
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
     // V3.2-24 : « Sans jet » — la demande posée part, tracée au journal comme toute demande abandonnée.
     const sessionId = await getOrOpenSessionForCampaign(supabase, campaignId);
+    // Reste de V3.2-66 : si cette demande avait ouvert un combat, il n'a pas eu lieu.
+    const avant = await getEntityRuntimeState(supabase, parsed.data.entityId, campaignId);
+    await retirerCombatNonEngage(supabase, { campaignId, callerId: user.id, combatId: avant.pending_request?.combat_opened_id });
     await applyRuntimeStateChange(supabase, { entityId: parsed.data.entityId, campaignId, patch: { pending_request: null }, note: "Demande abandonnée : jouée sans jet", sessionId, actor: "player", actorUserId: user.id });
   } else if (
     campaignId &&

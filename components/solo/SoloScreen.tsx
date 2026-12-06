@@ -91,6 +91,8 @@ function summarizeForAnnounce(item: FilItem): string {
       return item.answer;
     case "quest_offer":
       return item.title;
+    case "initiative_order":
+      return `Ordre d'initiative : ${item.rangs.map((r) => r.label).join(", ")}`;
     case "turn_summary":
     case "other":
       return "";
