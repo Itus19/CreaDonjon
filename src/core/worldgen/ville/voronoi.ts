@@ -17,14 +17,16 @@ export class Triangle {
     this.p2 = s > 0 ? p2 : p3;
     this.p3 = s > 0 ? p3 : p2;
 
-    const x1 = (p1.x + this.p2.x) / 2;
-    const y1 = (p1.y + this.p2.y) / 2;
-    const x2 = (this.p2.x + this.p3.x) / 2;
-    const y2 = (this.p2.y + this.p3.y) / 2;
-    const dx1 = p1.y - this.p2.y;
-    const dy1 = this.p2.x - p1.x;
-    const dx2 = this.p2.y - this.p3.y;
-    const dy2 = this.p3.x - this.p2.x;
+    // Le cercle se calcule sur les sommets DANS L'ORDRE REÇU, comme l'original :
+    // l'ordre réordonné peut aligner deux sommets sur un axe (tangente infinie).
+    const x1 = (p1.x + p2.x) / 2;
+    const y1 = (p1.y + p2.y) / 2;
+    const x2 = (p2.x + p3.x) / 2;
+    const y2 = (p2.y + p3.y) / 2;
+    const dx1 = p1.y - p2.y;
+    const dy1 = p2.x - p1.x;
+    const dx2 = p2.y - p3.y;
+    const dy2 = p3.x - p2.x;
     const tg1 = dy1 / dx1;
     const t2 = (y1 - y2 - (x1 - x2) * tg1) / (dy2 - dx2 * tg1);
     this.c = new Pt(x2 + dx2 * t2, y2 + dy2 * t2);
