@@ -110,3 +110,36 @@ describe("parseNpcPlayerView — V3.2-87, la vue rendue par la base", () => {
     expect(parseNpcPlayerView(brute)?.sheet).not.toHaveProperty("notes_mj");
   });
 });
+
+describe("playerViewOfStatblock — V3.2-147, la magie vue puis nommée", () => {
+  const mage = {
+    ...FICHE,
+    actions: [
+      ...FICHE.actions,
+      { name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Light 2/Day Each: Fireball (level 4 version), Invisibility" },
+    ],
+  };
+
+  it("un sort vu, pas reconnu : « sait lancer des sorts », sans nom ni niveau", () => {
+    const vue = playerViewOfStatblock(mage, new Set(["magic", "spell_seen:fireball"]));
+    expect(vue.magic).toBe(true);
+    expect(vue.spells).toBeUndefined();
+    expect(JSON.stringify(vue)).not.toMatch(/fireball|Fireball|level|niveau/i);
+  });
+
+  it("reconnu : sa clé, seulement s'il est sur sa fiche", () => {
+    expect(playerViewOfStatblock(mage, new Set(["magic", "spell:fireball", "spell:cone-of-cold"])).spells).toEqual(["fireball"]);
+  });
+
+  it("les clés de facette de la magie", () => {
+    for (const ok of ["magic", "spell:fireball", "spell_seen:cone-of-cold"]) expect(isFacetKey(ok), ok).toBe(true);
+    expect(isFacetKey("spell:Fireball")).toBe(false);
+  });
+});
+
+describe("playerViewOfStatblock — V3.2-147, l'action d'incantation", () => {
+  it("découverte comme action, elle ne montre jamais la liste de ses sorts", () => {
+    const mage = { ...FICHE, actions: [{ name: "Spellcasting", text: "At Will: Light 1/Day: Fireball" }] };
+    expect(playerViewOfStatblock(mage, new Set(["action:0"])).actions).toEqual([]);
+  });
+});

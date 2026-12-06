@@ -78,6 +78,9 @@ vi.mock("@/src/server/services/facetDiscoveries", () => ({
   nameInventoryItems: async (_s: unknown, p: { items: { id: string; label?: string; qty: number }[] }) => p.items.map((i) => ({ id: i.id, name: i.label ?? "objet", qty: i.qty })),
 }));
 
+let sortVu: { key: string; nom: string; niveau: number; dd: number } | null = null;
+vi.mock("@/src/server/services/npcSpellCasting", () => ({ sortAReconnaitreChez: async () => sortVu }));
+
 const { revealAcFromAttack, revealCluesFromCheck } = await import("./checkClues");
 const { planDepuisBlocs, presDe } = await import("./scenePlan");
 const { clueSpot } = await import("@/src/core/rules/searchReach");
@@ -95,6 +98,7 @@ beforeEach(() => {
   positions = undefined;
   connues = new Set();
   ecrites.length = 0;
+  sortVu = null;
 });
 
 describe("revealCluesFromCheck — V3.2-50", () => {
@@ -276,3 +280,22 @@ describe("revealCluesFromCheck — V3.2-63, la Perspicacité lit la psyché", ()
     expect(ecrites[0]!.facets).not.toContain("aspiration:asp-1");
   });
 });
+
+describe("revealCluesFromCheck — V3.2-147, reconnaître un sort vu", () => {
+  const arcanes = (total: number, verdict: "success" | "fail" = "success") => ({ intent: { kind: "skill_check", action_id: "arcana", target_id: "entity:mabelle" }, check: { total, dc: 18, verdict } });
+
+  it("un jet d'Arcanes réussi nomme le sort, lié au tour", async () => {
+    sortVu = { key: "fireball", nom: "Boule de feu", niveau: 3, dd: 18 };
+    const out = await revealCluesFromCheck(supabase, { ...base, detail: arcanes(19) });
+    expect(ecrites).toEqual([{ entityId: "mabelle", facets: ["spell:fireball"], userId: "u", sourceEventId: "ev-7" }]);
+    expect(out.facts).toEqual(["Le personnage reconnaît le sort que Mabelle a lancé : Boule de feu (niveau 3)."]);
+  });
+
+  it("raté : rien n'est écrit, et le nom ne sort pas", async () => {
+    sortVu = { key: "fireball", nom: "Boule de feu", niveau: 3, dd: 18 };
+    const out = await revealCluesFromCheck(supabase, { ...base, detail: arcanes(12, "fail") });
+    expect(ecrites).toEqual([]);
+    expect(JSON.stringify(out)).not.toMatch(/Boule|fireball|niveau/);
+  });
+});
+

@@ -3,13 +3,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { insertFacetDiscoveries, listFacetDiscoveries, listFacetSources, rpcNpcPlayerView } from "@/src/server/repos/entityFacetDiscoveries";
 import { isPsycheFacet, vuePsyche, type PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
+import { souvenirsVusParLui } from "@/src/core/psyche/aveux";
+import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { listAttitudeEvents } from "@/src/server/repos/psyche";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zWorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { isFacetKey, parseNpcPlayerView, playerViewOfInventory, playerViewOfStatblock, type PlayerInventoryView, type PlayerStatblockView } from "@/src/core/rules/facets";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
-import { resolveBlockReferences } from "@/src/server/services/referenceChips";
+import { resolveBlockReferences, resolveRuleNames } from "@/src/server/services/referenceChips";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { resolveEquipmentData } from "@/src/server/services/resolvedRuleset";
 import { caEstimee, texteCa } from "@/src/core/rules/ficheDecouverte";
@@ -100,6 +103,9 @@ export interface NpcDisplayView {
   purse?: string;
   /** V3.2-62 — la même, en un mot (« bien garnie »). */
   purseWords?: string;
+  /** V3.2-147 — il a été vu lancer un sort ; `spells` : les noms de ceux que le personnage a reconnus (jamais un sort vu sans être reconnu). */
+  castsSpells: boolean;
+  spells: string[];
   hasSheet: boolean;
   hasGear: boolean;
 }
@@ -161,9 +167,12 @@ export async function readNpcDisplayView(
   // L'armure vue : les objets portés, découverts, qui renvoient à une fiche de règle.
   const portes = items.flatMap((i) => (i.equipped && "ref" in i && i.ref.kind === "rule" ? [i.ref.key] : []));
   const rulesetId = items.some((i) => "ref" in i) ? await getWorldDefaultRulesetId(supabase, params.world.id) : null;
-  const [named, armures] = await Promise.all([
+  const sortsReconnus = view.sheet?.spells ?? [];
+  const rulesetSorts = sortsReconnus.length > 0 ? (rulesetId ?? (await getWorldDefaultRulesetId(supabase, params.world.id))) : null;
+  const [named, armures, nomsDesSorts] = await Promise.all([
     nameInventoryItems(supabase, { world: params.world, locale: params.locale, items, rulesetId }),
     armuresVues(supabase, rulesetId, portes),
+    rulesetSorts ? resolveRuleNames(supabase, rulesetSorts, params.locale, sortsReconnus) : Promise.resolve(new Map<string, string>()),
   ]);
 
   const dex = view.sheet?.abilities.dex;
@@ -183,6 +192,8 @@ export async function readNpcDisplayView(
     items: named,
     ...(currency ? { purse: formatCpFr(currency.pp * 1000 + currency.gp * 100 + currency.ep * 50 + currency.sp * 10 + currency.cp) } : {}),
     ...(view.gear?.purseWords ? { purseWords: view.gear.purseWords } : {}),
+    castsSpells: view.sheet?.magic === true,
+    spells: sortsReconnus.map((k) => nomsDesSorts.get(k) ?? k),
     hasSheet: view.sheet !== null,
     hasGear: view.gear !== null,
   };
@@ -219,9 +230,11 @@ export async function readNpcPsycheView(
   supabase: TypedClient,
   params: { campaignId: string; entityId: string; userId: string }
 ): Promise<PsycheDecouverte | null> {
-  const lignes = (await listFacetSources(supabase, params)).filter((l) => isPsycheFacet(l.facet));
-  if (lignes.length === 0) return null;
-  const blocks = await listBlocksByTypesForEntities(supabase, [params.entityId], ["personality", "worldview"]);
+  // V3.2-154 : ses souvenirs envers le personnage, en même temps que les facettes.
+  const [toutes, souvenirs] = await Promise.all([listFacetSources(supabase, params), souvenirsEnversLePj(supabase, params)]);
+  const lignes = toutes.filter((l) => isPsycheFacet(l.facet));
+  if (lignes.length === 0 && souvenirs.length === 0) return null;
+  const blocks = lignes.length > 0 ? await listBlocksByTypesForEntities(supabase, [params.entityId], ["personality", "worldview"]) : [];
   const pers = blocks.find((b) => b.block_type === "personality");
   const vision = blocks.find((b) => b.block_type === "worldview");
   const personality = pers ? zPersonalityBlockData.safeParse(pers.data) : null;
@@ -237,5 +250,18 @@ export async function readNpcPsycheView(
     known: new Set(lignes.map((l) => l.facet)),
     blocsVisibles: false,
     sources,
+    souvenirs,
   });
+}
+
+/**
+ * V3.2-154 — « Ce qui a changé son attitude » : les 20 derniers souvenirs du
+ * PNJ envers le personnage de CE lecteur, filtrés par `souvenirsVusParLui`
+ * (seulement ceux qu'un geste du personnage fait devant lui a écrits).
+ * Coût : le personnage du lecteur, puis le journal de la paire (deux lectures).
+ */
+async function souvenirsEnversLePj(supabase: TypedClient, params: { campaignId: string; entityId: string; userId: string }) {
+  const pj = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
+  if (!pj || pj === params.entityId) return [];
+  return souvenirsVusParLui(await listAttitudeEvents(supabase, { campaignId: params.campaignId, sourceEntityId: params.entityId, targetEntityId: pj }));
 }

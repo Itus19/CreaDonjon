@@ -40,6 +40,7 @@ export default function PublicPsycheView({ view }: { view: PsycheDecouverte }) {
       <Rubrique titre="Lignes à ne pas franchir" elements={view.lignes} />
       <Rubrique titre="Limites" elements={view.limites} />
       <Rubrique titre="Façon de parler" elements={view.parle ? [view.parle] : []} />
+      <Rubrique titre="Ce qui a changé son attitude" elements={view.attitude ?? []} />
       <p className="mt-2 text-xs text-ink-muted">Survole un élément pour savoir comment tu le sais.</p>
     </div>
   );

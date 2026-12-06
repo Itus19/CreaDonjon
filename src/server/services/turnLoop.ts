@@ -31,6 +31,7 @@ import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
 import { estUneFouille } from "@/src/server/services/checkClues";
 import { readSearchScope, searchMinutes } from "@/src/core/rules/searchReach";
@@ -501,6 +502,7 @@ async function applyResolvedTurn(
           pcId: params.entityId,
           text: params.text,
           lu: planDuTour,
+          vitesse: feetToPlanMetres(ctx.sheet.speed.value),
           remarquer: {
             sens: {
               passive: ctx.sheet.passives.perception.value,

@@ -17,6 +17,10 @@ sous CC-BY-4.0, le contenu reste disponible à ces conditions.
 
 `src/core/worldgen/azgaar/` lit le format d'export JSON d'Azgaar's Fantasy Map Generator (https://github.com/Azgaar/Fantasy-Map-Generator), logiciel sous licence MIT. Aucune ligne de son code n'est reprise : seul son format de fichier est lu. Les cartes importées appartiennent à la personne qui les a générées.
 
+## TownGeneratorOS (Medieval Fantasy City Generator)
+
+`src/core/worldgen/ville/` est un portage en TypeScript de TownGeneratorOS de Oleg Dolya (watabou), https://github.com/watabou/TownGeneratorOS, logiciel sous licence GNU GPL-3.0. Les fichiers portés gardent cet en-tête et cette licence ; CreaDonjon est un outil personnel qui n'est pas distribué, ce que la GPL permet (ADR 0132, amendement du 6 décembre 2026).
+
 ## Rappels
 
 - Aucune autre attribution à Wizards of the Coast que celle prescrite ci-dessus.

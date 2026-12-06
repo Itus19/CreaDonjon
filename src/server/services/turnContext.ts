@@ -42,7 +42,10 @@ import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks } from "@/src/core/rules/concealedMarks";
 import { premierParagraphe } from "@/src/core/entities/premierePhrase";
 import { paragraphesDe, secretsEntre } from "@/src/core/ai/secretsMj";
+import { confidencesPossibles, texteDesConfidences } from "@/src/core/psyche/aveux";
 import { zRoomsBlockData, type Room } from "@/src/core/schemas/blocks/rooms";
+import { BLOCS_DU_PLAN, planDepuisBlocs } from "@/src/server/services/scenePlan";
+import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
@@ -62,6 +65,10 @@ import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/sch
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { attractionsOf, orientationText } from "@/src/core/psyche/orientation";
+import { intimacyNarration } from "@/src/core/psyche/intimacyNarration";
+import { ageFromCharacter } from "@/src/core/genealogy/lifeDates";
+import { sceneCalendarDate } from "@/src/core/rules/scene";
+import type { GameDate } from "@/src/core/calendar/types";
 import { hiddenInterestsText, interestsAsShown, interestsText, isAdultAge, type IntimacyGate } from "@/src/core/psyche/interests";
 
 /** V3-B4 — « les *n* dernières narrations » : même n que `RECENT_EVENTS_KEPT` (`src/core/rules/scene.ts`), pas de raison d'en choisir un autre. */
@@ -220,7 +227,17 @@ function vraiNomSecret(trueName: string): string {
 
 async function resolvePresentNpcs(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; playerEntityId: string; viewer: Viewer; present: { entityId: string; zone: TurnContextNpc["zone"]; disposition?: string }[] }
+  params: {
+    worldId: string;
+    campaignId: string;
+    playerEntityId: string;
+    viewer: Viewer;
+    present: { entityId: string; zone: TurnContextNpc["zone"]; disposition?: string }[];
+    /** V3.2-137 — la date du jour du monde, pour l'âge tiré de la naissance (sans elle, seul l'ancien champ `age` compte). */
+    today?: Promise<GameDate | null>;
+    /** V3.2-137 — le réglage « Récit » permet-il les scènes intimes ? Lu une fois par tour, à la demande (`docs/QUOTAS.md` Q1). */
+    scenesIntimes?: () => Promise<boolean>;
+  }
 ): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[] }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
   if (others.length === 0) return { npcs: [], secrets: [], trueNames: [] };
@@ -259,12 +276,12 @@ async function resolvePresentNpcs(
   const sexualiteEnJeu = textBlocks.some(
     (b) => b.block_type === "personality" && (zPersonalityBlockData.safeParse(b.data).data?.interests.some((i) => i.key === "sexuality") ?? false)
   );
-  const intimateScenesAllowed = sexualiteEnJeu && parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId)).recit.scenes_intimes;
+  const lireScenesIntimes = params.scenesIntimes ?? (async () => parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId)).recit.scenes_intimes);
+  const intimateScenesAllowed = sexualiteEnJeu && (await lireScenesIntimes());
+  // V3.2-137 : l'âge vient aussi de la naissance (V3.1-48), à la date du jour du monde ; avant, seul l'ancien champ `age` comptait.
+  const today = (await params.today) ?? null;
   const ageById = new Map<string, number | null>();
-  for (const b of characterBlocks) {
-    const age = (b.data as { age?: unknown } | null)?.age;
-    ageById.set(b.entity_id, typeof age === "number" ? age : null);
-  }
+  for (const b of characterBlocks) ageById.set(b.entity_id, ageFromCharacter(b.data, today));
   const gateFor = (id: string): IntimacyGate => ({ romancesActive: true, intimateScenesAllowed, isAdult: isAdultAge(ageById.get(id)) });
   const temperaments = temperamentsByEntity(textBlocks.filter((b) => b.block_type === "personality"), lecteurs, gateFor);
   const nameById = new Map(entities.map((e) => [e.id, e.name]));
@@ -293,16 +310,31 @@ async function resolvePresentNpcs(
   }
   const trueNameById = new Map(trueNames.map((t) => [t.entityId, t.trueName]));
   // V3.2-65 : l'orientation de chaque présent adulte, celle de la fiche ou tirée à graine fixe, en secret du MJ (le moteur plafonne l'attirance avec elle).
+  // V3.2-137 : et ses penchants d'intimité nommés, seulement si le réglage « Récit » permet les scènes intimes.
   const orientationParId = new Map<string, string>();
+  // V3.2-154 : ce que chaque présent pourrait confier, avec son repère (l'aveu, `npc_confide`, que le moteur juge).
+  const confidencesParId = new Map<string, string>();
+  const intimiteParId = new Map<string, string>();
   if (lecteurs.joueur !== lecteurs.mj) {
     const blocsMj = filtrerBlocsVisibles(
       textBlocks.filter((b) => b.block_type === "personality"),
       lecteurs.mj
     );
+    const lisiblesDuJoueur = new Set(filtrerBlocsVisibles(textBlocks.filter((b) => b.block_type === "personality"), lecteurs.joueur).map((b) => b.entity_id));
+    for (const n of npcs) {
+      const bloc = blocsMj.find((b) => b.entity_id === n.id);
+      const fiche = bloc ? zPersonalityBlockData.safeParse(bloc.data) : null;
+      if (!fiche?.success) continue;
+      const texte = texteDesConfidences(confidencesPossibles({ personality: fiche.data, known: facettes.get(n.id) ?? new Set<string>(), lisibles: { bloc: lisiblesDuJoueur.has(n.id) } }));
+      if (texte) confidencesParId.set(n.id, texte);
+    }
     for (const n of npcs) {
       if (!isAdultAge(ageById.get(n.id))) continue;
       const bloc = blocsMj.find((b) => b.entity_id === n.id);
-      const orientation = bloc ? zPersonalityBlockData.safeParse(bloc.data).data?.intimacy?.orientation : null;
+      const intimacy = bloc ? zPersonalityBlockData.safeParse(bloc.data).data?.intimacy : null;
+      const orientation = intimacy?.orientation ?? null;
+      const penchants = intimacyNarration(intimacy);
+      if (penchants && (await lireScenesIntimes())) intimiteParId.set(n.id, `Intimité : ${penchants}.`);
       const sets = zPronouns.safeParse((characterBlocks.find((b) => b.entity_id === n.id)?.data as { pronouns?: unknown } | null)?.pronouns);
       const { sexual, romantic } = attractionsOf(n.id, orientation, sets.success ? sets.data.sets : []);
       const texte = orientationText(sexual, romantic, orientation);
@@ -313,7 +345,7 @@ async function resolvePresentNpcs(
     const temperamentSecret = temperaments.secret.get(n.id);
     const attitude = attitudeById.get(n.id);
     const facade = attitude ? (consigneFacade(attitude.ressenti, attitude.facade) ?? undefined) : undefined;
-    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), facade, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
+    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), intimiteParId.get(n.id), confidencesParId.get(n.id), facade, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
       .filter((t): t is string => t !== undefined)
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
@@ -445,17 +477,33 @@ async function remarquesDesPresents(
  */
 async function resolvePlayer(
   supabase: TypedClient,
-  params: { playerEntityId: string; campaignId: string; hpMax: number | null; lecteurs: { joueur: Viewer; mj: Viewer } }
+  params: {
+    playerEntityId: string;
+    campaignId: string;
+    hpMax: number | null;
+    lecteurs: { joueur: Viewer; mj: Viewer };
+    today: Promise<GameDate | null>;
+    scenesIntimes: () => Promise<boolean>;
+  }
 ): Promise<TurnContextPlayer | null> {
   const [entities, blocks, runtimeRow] = await Promise.all([
     listEntitiesByIds(supabase, [params.playerEntityId]),
-    listBlocksByTypesForEntities(supabase, [params.playerEntityId], ["character", "text"]),
+    // V3.2-137 : et son bloc `personality`, dans la même lecture.
+    listBlocksByTypesForEntities(supabase, [params.playerEntityId], ["character", "text", "personality"]),
     getRuntimeState(supabase, params.playerEntityId, params.campaignId),
   ]);
   const entity = entities[0];
   if (!entity) return null;
-  const lu = zPronouns.safeParse((blocks.find((b) => b.block_type === "character")?.data as { pronouns?: unknown } | null)?.pronouns);
+  const characterData = blocks.find((b) => b.block_type === "character")?.data;
+  const lu = zPronouns.safeParse((characterData as { pronouns?: unknown } | null)?.pronouns);
   const pronouns = lu.success ? pronounGuidance(lu.data) : null;
+  // V3.2-137 : ses penchants d'intimité nommés, seulement adulte et si le réglage « Récit » permet les scènes intimes (la lecture du réglage n'a lieu que si la facette dit quelque chose).
+  const personnalite = filtrerBlocsVisibles(
+    blocks.filter((b) => b.block_type === "personality"),
+    params.lecteurs.mj
+  )[0];
+  const penchants = personnalite ? intimacyNarration(zPersonalityBlockData.safeParse(personnalite.data).data?.intimacy) : null;
+  const intimacy = penchants && isAdultAge(ageFromCharacter(characterData, await params.today)) && (await params.scenesIntimes()) ? penchants : null;
   const textBlocks = blocks.filter((b) => b.block_type === "text");
   // Coupée comme celle d'un PNJ, lue comme le personnage se voit : un signe dissimulé n'y entre pas.
   const description = firstParagraphByEntity(textBlocks, params.lecteurs.joueur).get(params.playerEntityId);
@@ -485,6 +533,7 @@ async function resolvePlayer(
     ...(state ? { state } : {}),
     ...(description ? { description } : {}),
     ...(marks.length > 0 ? { concealedMarks: marks } : {}),
+    ...(intimacy ? { intimacy } : {}),
   };
 }
 
@@ -636,8 +685,9 @@ async function resolveLocationPage(
   supabase: TypedClient,
   locationId: string,
   lecteurs: { joueur: Viewer; mj: Viewer }
-): Promise<{ description: string | null; rooms: Room[]; secret: string | null }> {
-  const lignes = await listBlocksByTypesForEntities(supabase, [locationId], ["text", "rooms"]);
+): Promise<{ description: string | null; rooms: Room[]; secret: string | null; lignes: Awaited<ReturnType<typeof listBlocksByTypesForEntities>> }> {
+  // V3.2-128 : les retouches du plan viennent dans la même lecture ; le plan se tire de ces lignes, sans autre requête.
+  const lignes = await listBlocksByTypesForEntities(supabase, [locationId], [...BLOCS_DU_PLAN]);
   // ADR 0117 : la description et les pièces sont ce que le personnage sait ; le reste de la page, le secret du MJ.
   const viewer = lecteurs.joueur;
   const secret = secretsByEntity(lignes.filter((l) => l.block_type === "text"), lecteurs).get(locationId) ?? null;
@@ -656,7 +706,7 @@ async function resolveLocationPage(
     const aware = parsed.data.segments.map((segment) => ({ ...segment, visibility: { ...segment.visibility, createdBy: null } }));
     description = premierParagraphe(filterSegments(aware, viewer));
   }
-  return { description, rooms, secret };
+  return { description, rooms, secret, lignes };
 }
 
 /**
@@ -814,12 +864,23 @@ export async function buildSoloTurnContext(
   }
 ): Promise<SoloTurnContext> {
   const scene = await getSceneState(supabase, params.campaignId);
+  // ME-5 : de quoi calculer la météo de la scène (calendrier, climat, pièces). V3.2-137 : sa date sert aussi à l'âge des présents.
+  const weatherP = scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId }) : Promise.resolve(null);
+  // L'échec de la lecture remonte par `Promise.all` plus bas ; ici, il ne fait que retirer l'âge tiré de la naissance (sans rejet orphelin).
+  const today = weatherP.then(
+    (ctx) => (scene && ctx ? sceneCalendarDate(scene.time.day, ctx.calendar) : null),
+    (e: unknown) => {
+      console.error("Date du jour illisible, âges tirés de la naissance omis", e);
+      return null;
+    }
+  );
+  const scenesIntimes = memoOnce(async () => parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId)).recit.scenes_intimes);
 
   // V3.2-28 : l'IA ne voit avec le personnage que ceux de sa pièce ; les autres, à part.
   const [locationEntity, presents, allQuests, history, player, money, locationPage, moveTargets, elsewhere, weatherCtx] = await Promise.all([
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
-      ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene) })
+      ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes })
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
     resolveAllQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
@@ -828,15 +889,16 @@ export async function buildSoloTurnContext(
       campaignId: params.campaignId,
       hpMax: params.playerHpMax ?? null,
       lecteurs: lecteursDuTour(params.viewer, params.campaignId),
+      today,
+      scenesIntimes,
     }),
     resolveMoney(supabase, { playerEntityId: params.playerEntityId, scene }),
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))
-      : Promise.resolve({ description: null, rooms: [] as Room[], secret: null }),
+      : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
     scene ? resolveMoveTargets(supabase, params.worldId, scene.locationId, params.viewer) : Promise.resolve([]),
     resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }),
-    // ME-5 : de quoi calculer la météo de la scène (calendrier, climat, pièces).
-    scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId }) : Promise.resolve(null),
+    weatherP,
   ]);
   const recentNarrations = history.narrations;
   const locationDescription = locationPage.description;
@@ -888,6 +950,8 @@ export async function buildSoloTurnContext(
     moveTargets,
     rooms: knownRooms,
     currentRoom,
+    // V3.2-128 : ce que l'espace contient vraiment, d'après les blocs déjà lus. Le plan l'emporte sur le récit.
+    ...(scene ? { plan: planDuRecitPour(planDepuisBlocs(locationPage.lignes, scene), scene, { pcId: params.playerEntityId, roomsVues: locationPage.rooms, people: npcs.map((n) => ({ id: n.id, name: n.name })) }) } : {}),
     elsewhere,
     secrets,
     absents: absents.map((a) => ({ id: a.id, label: a.label })),
@@ -940,6 +1004,12 @@ export async function buildSoloGmQuestionContext(
       question: params.question,
     }),
   };
+}
+
+/** Une lecture paresseuse partagée : faite au premier appel, jamais deux fois dans le même tour. */
+function memoOnce<T>(f: () => Promise<T>): () => Promise<T> {
+  let p: Promise<T> | null = null;
+  return () => (p ??= f());
 }
 
 /**

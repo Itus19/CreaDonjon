@@ -1472,6 +1472,9 @@
       "lienApprenti": "apprenti·e",
       "annees": "Laisser passer des années",
       "anneesDetail": "Le monde vit sans toi, puis tu reviens.",
+      "neuf": "Recommencer à neuf",
+      "neufDetail": "Une nouvelle partie, dans une copie fraîche du monde de départ.",
+      "neufDetailVierge": "Une nouvelle partie, dans un monde à choisir.",
       "plusTard": "Plus tard",
       "quitter": "Quitter la partie",
       "quitterDetail": "Retour à l'accueil. La partie reste dans ta liste.",
@@ -1637,7 +1640,15 @@
       "sansCarte": "Pas de carte pour ce monde",
       "rienDeConnu": "Rien de connu sur la carte",
       "rienDeConnuDetail": "La carte se dévoile au fil des villes découvertes.",
-      "legende": "Ce que ton personnage connaît du monde : les villes découvertes et le pays alentour."
+      "legende": "Ce que ton personnage connaît du monde : les villes découvertes et le pays alentour.",
+      "selecteur": "Choisir la vue",
+      "ville": "Ville",
+      "monde": "Monde",
+      "planTitre": "Plan de {nom}",
+      "ici": "ici",
+      "echelle": "100 m",
+      "aucunLieu": "Tu ne connais encore aucun lieu de cette ville.",
+      "legendeVille": "Ce que ton personnage connaît de la ville : la muraille, la place, les lieux découverts et les rues qui y mènent."
     },
     "plan": {
       "titre": "Plan de la pièce",

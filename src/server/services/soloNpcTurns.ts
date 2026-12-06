@@ -1,19 +1,29 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { sortDuVaincu, aSecourir, declencheursDeMoral, jetDeSecours, testDeMoral, type EtatDeCombat, type EspritDeCombat } from "@/src/core/rules/combatMinds";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
-import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { ciblesDeZone, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
+import { bonusDeFicheAllegee, chargerSortsDesPnj, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
+import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
+import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { getCombatById, listCombatParticipants, updateCombat } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
+import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
+import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
+import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { COVER_LABEL_FR } from "@/src/i18n/fr";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { endCombat, orderParticipants } from "@/src/server/services/combats";
+import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
@@ -27,6 +37,8 @@ import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 
 type TypedClient = SupabaseClient<Database>;
+
+const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
 
 /**
  * ADR 0121, point 5 (V3.2-73) — Les PNJ du combat jouent leur tour, entre deux
@@ -48,7 +60,12 @@ type TypedClient = SupabaseClient<Database>;
  * Coût (docs/QUOTAS.md) : à chaque tour EN COMBAT seulement, le combat, ses
  * participants, la scène et les fiches des PNJ (quatre lectures), puis une
  * écriture par PV changé, une écriture de scène quand une zone ou un moral
- * change, et un événement de journal.
+ * change, et un événement de journal. V3.2-127 : quand les participants sont
+ * posés sur le plan, une lecture des blocs du lieu (le plan) et une écriture
+ * par PNJ qui s'est déplacé. V3.2-161 : quand un PNJ du combat a une action
+ * d'incantation, la partie, le ruleset, les fiches de ses sorts et leurs noms,
+ * plus les facettes des lanceurs ; par sort lancé, une écriture de sa ligne
+ * (usages) et, s'il est vu, une écriture groupée de facettes (V3.2-147).
  */
 export async function jouerTourDesPnj(
   supabase: TypedClient,
@@ -77,13 +94,35 @@ export async function jouerTourDesPnj(
   const fiches = new Map<string, ReturnType<typeof npcAttacks>>();
   /** Le modificateur de Sagesse (Médecine) de chaque fiche allégée, pour stabiliser un allié. */
   const medecine = new Map<string, number>();
+  /** V3.2-127 : la vitesse au sol de chaque fiche allégée, en mètres. */
+  const vitesses = new Map<string, number>();
+  /** V3.2-161 : les fiches allégées entières (sauvegardes d'une cible de sort) et les sorts de ceux qui en lancent. */
+  const statblocks = new Map<string, StatblockBlockData>();
+  const incantations = new Map<string, IncantationPnj>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
     fiches.set(b.entity_id, npcAttacks(parsed.data.actions));
+    statblocks.set(b.entity_id, parsed.data);
+    const incantation = incantationDuPnj(parsed.data.actions);
+    if (incantation && incantation.sorts.some((s) => s.usages !== null)) incantations.set(b.entity_id, incantation);
+    vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
     const competence = Object.entries(parsed.data.skills ?? {}).find(([cle]) => /^m[eé]dec?ine$/i.test(cle))?.[1];
     medecine.set(b.entity_id, competence ?? abilityModifier(parsed.data.abilities.wis));
   }
+
+  // V3.2-161 : la mécanique de leurs sorts, et ce que le personnage en a reconnu (V3.2-147). Rien sans lanceur de sorts.
+  const [mecaniques, connuDuPj] =
+    incantations.size > 0
+      ? await Promise.all([
+          chargerSortsDesPnj(supabase, { campaignId: params.campaignId, incantations: [...incantations.values()], locale: params.locale ?? "fr" }),
+          listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [...incantations.keys()], userId: params.callerId }),
+        ])
+      : [new Map<string, MecaniqueSort>(), new Map<string, Set<string>>()];
+  /** Les usages dépensés par participant (`resources_used`), et les sorts vus par le personnage, par PNJ. */
+  const usagesApres = new Map<string, Record<string, number>>();
+  const sortsVus = new Map<string, Set<string>>();
+  let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
 
   // Le personnage à terre : mourant (un allié peut le stabiliser), stabilisé ou mort. Lu seulement s'il est à 0 PV.
   const etatPj = (pj.hp_current ?? 0) <= 0 && pj.entity_id ? await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId) : null;
@@ -96,6 +135,26 @@ export async function jouerTourDesPnj(
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
   let present = scene.present;
+
+  // V3.2-127 (ADR 0132) : le plan de la pièce, quand les participants y sont posés. Les PNJ s'y déplacent,
+  // et le mobilier abrite leurs cibles. Sans plan, le combat se joue par zones, comme avant.
+  const at: Record<string, Point> = {};
+  for (const l of lignes) if (l.pos_x !== null && l.pos_y !== null) at[l.id] = { x: Number(l.pos_x), y: Number(l.pos_y) };
+  let plan: SpacePlan | null = null;
+  if (at[pj.id] && Object.keys(at).length >= 2) {
+    try {
+      plan = (await planDeLaPiece(supabase, scene))?.plan ?? null;
+    } catch (e) {
+      console.error("Plan de la pièce illisible pour le tour des PNJ : combat par zones", e);
+    }
+  }
+  const bouges = new Set<string>();
+  const deplacer = (pnj: CombatParticipantRow, point: Point) => {
+    at[pnj.id] = point;
+    bouges.add(pnj.id);
+    const pjPos = at[pj.id];
+    if (pjPos && pnj.entity_id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zoneFromDistance(distance(point, pjPos)) } : p));
+  };
 
   // ADR 0122 : le but et le moral fixés à l'ouverture. Un combat ouvert par le MJ n'en a pas : les PNJ veulent vaincre et ne lâchent pas.
   const minds = scene.combatMinds?.combatId === combat.id ? scene.combatMinds : null;
@@ -115,7 +174,10 @@ export async function jouerTourDesPnj(
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
       continue;
     }
-    const zone = zones.get(pnj.entity_id) ?? "engaged";
+    const surLePlan = plan !== null && at[pnj.id] !== undefined;
+    // Sur le plan, la zone se lit dans la distance au personnage.
+    const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
+    const vitesse = vitesses.get(pnj.entity_id) ?? speedInMetres("");
     const allies = lignes.filter((p) => p.is_ally === pnj.is_ally && p.id !== pnj.id);
     const adversaires = lignes.filter((p) => p.is_ally !== pnj.is_ally);
 
@@ -181,23 +243,138 @@ export async function jouerTourDesPnj(
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
     const action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
 
+    // V3.2-161 : un sort de sa fiche, s'il frappe plus fort que sa meilleure arme à portée (`sortDuTour`).
+    // V3.2-162 : un sort de zone touche tous ceux qui s'y trouvent (`ciblesDeZone`), et vaut ses dégâts fois les ennemis pris.
+    const incantation = incantations.get(pnj.entity_id);
+    if (incantation && ennemis.length > 0) {
+      const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+      const visee = lignes.find((p) => p.id === (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id))!;
+      // Les autres debout, avec leur place sur le plan et leur zone vis-à-vis du personnage.
+      const autres = lignes
+        .filter((p) => p.id !== pnj.id && (pv.get(p.id) ?? 0) > 0)
+        .map((p) => ({
+          id: p.id,
+          pos: plan ? (at[p.id] ?? null) : null,
+          ennemi: p.is_ally !== pnj.is_ally,
+          zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
+        }));
+      // V3.2-164 : ses alliés pris dans la zone comptent contre le sort ; un évocateur (Sculpter les sorts) en épargne 1 + le niveau.
+      const sesAllies = new Set(autres.filter((o) => !o.ennemi).map((o) => o.id));
+      const sculpte = sculpteLesSorts(statblocks.get(pnj.entity_id)?.traits);
+      const ciblesPour = (m: MecaniqueSort, niveau: number) => {
+        const prises = ciblesDeZone({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+        const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
+        return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
+      };
+      const cle = sortDuTour({
+        sorts: sortsJouables(incantation, mecaniques, utilises, (m, niveau) => {
+          const { cibles } = ciblesPour(m, niveau);
+          return { ennemis: cibles.filter((id) => !sesAllies.has(id)).length, allies: cibles.filter((id) => sesAllies.has(id)).length };
+        }),
+        moyenneArme: action.kind === "attack" ? moyenneDegats(action.attack) : null,
+        ...(esprit ? { but: esprit.but } : {}),
+      });
+      const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
+      const mecanique = cle ? mecaniques.get(cle) : undefined;
+      if (sort && mecanique) {
+        const cibles: CibleDeSort[] = [];
+        const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
+        for (const id of prises.cibles) {
+          const ligne = lignes.find((p) => p.id === id)!;
+          let bonusSauvegarde: BonusDeSauvegarde = () => 0;
+          if (ligne.id === pj.id && pj.entity_id) {
+            ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+            const jets = ficheDuPj?.sheet.savingThrows;
+            bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
+          } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
+            bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+          }
+          cibles.push({ id: ligne.id, label: ligne.label, ac: ligne.ac, bonusSauvegarde });
+        }
+        const fiche = statblocks.get(pnj.entity_id)!;
+        const connu = connuDuPj.get(pnj.entity_id) ?? new Set<string>();
+        const lance = resoudreSortDePnj({
+          lanceur: pnj.label,
+          cibles,
+          incantation,
+          mecanique,
+          niveauLance: sort.niveauLance,
+          // V3.2-147 : le nom seulement s'il est reconnu ; sinon « un sort ».
+          nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
+          modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
+        });
+        faits.push(...lance.faits);
+        if (prises.epargnes.length > 0) {
+          const noms = prises.epargnes.map((id) => lignes.find((p) => p.id === id)!.label);
+          faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);
+        }
+        if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [`spell:${sort.key}`]: (utilises[`spell:${sort.key}`] ?? 0) + 1 });
+        // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
+        if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(pnj.entity_id, new Set([...(sortsVus.get(pnj.entity_id) ?? []), sort.key]));
+        for (const [id, montant] of lance.degats) {
+          effets.push({ action: "deal_damage", who: `participant:${id}`, amount: montant });
+          pv.set(id, Math.max(0, (pv.get(id) ?? 0) - montant));
+          if (id === pj.id) coupsSurPj.push(montant);
+        }
+        continue;
+      }
+    }
+
     if (action.kind === "dodge") {
       faits.push(`${pnj.label} esquive (action Esquiver).`);
       continue;
     }
     if (action.kind === "approach") {
-      faits.push(`${pnj.label} s'approche.`);
-      present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
+      const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse) : null;
+      if (m) deplacer(pnj, m.point);
+      else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
+      faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
       continue;
     }
-    if (action.approche) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "engaged" } : p));
 
     const cible = lignes.find((p) => p.id === action.targetId)!;
-    const jet = resoudreAttaquePnj(action.attack, cible.ac, serverRng);
+    let avant = action.approche ? " s'approche et" : "";
+    let bonusAbri = 0;
+    if (surLePlan && at[cible.id]) {
+      avant = "";
+      if (action.attack.melee && !action.attack.ranged) {
+        // Au corps à corps : il faut d'abord le contact.
+        const m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+        if (m && m.metres > 0) {
+          deplacer(pnj, m.point);
+          avant = ` s'approche (${metresFr(m.metres)}) et`;
+        }
+        if (!m?.contact) {
+          if (m && m.metres > 0) faits.push(`${pnj.label} s'approche de ${cible.label} (${metresFr(m.metres)}).`);
+          else faits.push(`${pnj.label} ne trouve pas de chemin jusqu'à ${cible.label}.`);
+          continue;
+        }
+      } else {
+        // Un tireur à découvert gagne d'abord un abri.
+        const a = seekCover(plan!, at, pnj.id, cible.id, vitesse);
+        if (a) {
+          deplacer(pnj, a.point);
+          avant = ` se met à l'abri (${COVER_LABEL_FR[a.level]}, ${metresFr(a.metres)}) et`;
+        }
+      }
+      // Les autres créatures debout sur la ligne donnent un demi-abri ; une créature à terre ne fait pas écran.
+      const autres = Object.entries(at).filter(([id]) => id !== pnj.id && id !== cible.id && (pv.get(id) ?? 0) > 0).map(([, p]) => p);
+      const abri = coverBetween(plan!, at[pnj.id]!, at[cible.id]!, autres);
+      const bonus = coverAcBonus(abri);
+      if (bonus === null) {
+        faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${cible.label}, entièrement à l'abri.`);
+        continue;
+      }
+      bonusAbri = bonus;
+    }
+
+    const ca = cible.ac === null ? null : cible.ac + bonusAbri;
+    const jet = resoudreAttaquePnj(action.attack, ca, serverRng);
     const types = [...new Set(action.attack.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${cible.ac} — touché` : ` contre CA ${cible.ac} — raté`;
+    const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
+    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
     faits.push(
-      `${pnj.label}${action.approche ? " s'approche et" : ""} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
+      `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
         `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
         (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.` : "")
     );
@@ -256,6 +433,12 @@ export async function jouerTourDesPnj(
       if (sort === "capture" && auteur.entity_id) capture = { gardeEntityId: auteur.entity_id, gardeLabel: auteur.label, pjEntityId: pj.entity_id, pjLabel: pj.label };
     }
   }
+  // V3.2-161 : les usages de sorts dépensés, sur la ligne de combat (relevée avant : « Annuler ce tour » les rend).
+  for (const [participantId, resourcesUsed] of usagesApres) {
+    await patchCombatParticipant(supabase, { participantId, patch: { resourcesUsed }, actorUserId: params.callerId, note: "Sort lancé par un PNJ" });
+  }
+  // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
+  for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
   if (!params.avantLePjSeulement) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   if (present !== scene.present || espritsChanges || fini) {
     const apres = await getSceneState(supabase, params.campaignId);
@@ -272,7 +455,7 @@ export async function jouerTourDesPnj(
   if (fini && capture) faits.push(await emmenerEnCaptivite(supabase, { campaignId: params.campaignId, callerId: params.callerId, ...capture }));
 
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
-  await insertSessionEvent(supabase, {
+  const evenement = await insertSessionEvent(supabase, {
     sessionId,
     seq: await nextEventSeq(supabase, sessionId),
     kind: "rule_application",
@@ -293,6 +476,10 @@ export async function jouerTourDesPnj(
       ...(inventairesAvant.length > 0 ? { others_inventory_before: inventairesAvant } : {}),
     } as unknown as Json,
   });
+  // V3.2-147 : les sorts vus, liés à ce tour : « sait lancer des sorts », et de quoi fixer le DD d'un jet d'Arcanes.
+  for (const [npcId, vus] of sortsVus) {
+    await revealFacets(supabase, { campaignId: params.campaignId, entityId: npcId, facets: [FACETTE_MAGIE, ...[...vus].map(facetteSortVu)], userId: params.callerId, sourceEventId: evenement.id });
+  }
   return [...faits, ...changes];
 }
 

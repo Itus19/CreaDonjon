@@ -39,7 +39,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 9. **Le début d'une partie solo** (`11-debut-de-partie/`) : V3.2-88 (le personnage créé est le personnage joué) et 104 (sa description), puis 89 (un monde par partie, ADR 0126), 90 à 92 (graine, écran de nouvelle partie, carte importée), 93 (parcours et scène d'ouverture), 105 (les réglages en cours de partie), 106 (la faim et la soif).
 10. **Les quêtes et les sorts** (`12-quetes-et-sorts/`) : V3.2-96 et 97 (les sorts), puis 94 et 95 (les quêtes), puis 98 (les chiffres de fin).
 11. **Les intrigues et la destinée** (`13-intrigues/`) : V3.2-107 (spec et ADR), puis 108 et 110 (noyau, banque de gabarits), 109 (l'avancement, après V3.2-33), 111 et 112 (habillage, contact avec les quêtes), 113 (les réglages), 114 (le fil rouge), 115 plus tard, 121 (les indices à portée des sens).
-12. **Les plans d'espace** (`14-plans-d-espace/`, ADR 0132) : V3.2-122 et 123 (noyau, gabarits), 124 (ce qui change), 125 (positions dans la scène), 126 (fouille et indices), 127 (combat), 128 (récit) ; puis le plan de ville à la demande, 129 (étude du portage) à 132.
+12. **Les plans d'espace** (`14-plans-d-espace/`, ADR 0132) : V3.2-122 et 123 (noyau, gabarits), 124 (ce qui change), 125 (positions dans la scène), 126 (fouille et indices), 127 (combat), 128 (récit) ; puis le plan de ville à la demande : 129 (étude, l'auteur a choisi de porter TownGeneratorOS), 159 et 160 (portage), 130 (raccord à Azgaar), 131, 132 ; puis 163 (marcher dans les rues).
 13. **Le rendu des cartes** (`15-rendu-des-cartes/`, ADR 0133) : après V3.2-122, 139 (lumière et vision sur le plan) puis 140 (le dessin du plan) ; pour la carte du monde, 141 (la géométrie gardée), 142 (la carte dessinée), 143 (ses calques).
 14. **L'outillage de Claude** (`16-outillage-claude/`, audit du 5 décembre) : V3.2-149 (lire une section) puis 150 (déléguer à nouveau), qui font l'essentiel du gain ; 151 (règle et histoire séparées, index) ; 152 (`CLAUDE.md` allégé, après 149 et 151) ; 153 (planches, sur choix de l'auteur).
 
@@ -56,18 +56,19 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - V3.2-32 : `20261129170000_agenda_de_la_vie.sql`, puis `npx vitest run src/server/repos/lifeAgendaRls.integration.test.ts`.
 - V3.2-85 : `npx vitest run src/server/repos/indicesEtSavoirRls.integration.test.ts`, une fois les trois migrations appliquées.
 
-**Avec le modèle local (LM Studio)** : V3.2-64 (parler à un PNJ sans façon de parler au wiki : une note « Façon de parler » apparaît dans Changements ; son humeur vue s'affiche sous son nom dans le volet ; une arme qu'il n'a pas, nommée par le récit, n'entre pas dans sa fiche), V3.2-15 (poser au MJ une façade « amical » sur un PNJ qui hait le personnage : l'anneau du rail dit « amical », la narration le montre aimable, avec au plus un indice), V3.2-32 (un PNJ qui annonce « demain à l'aube, au marché » n'est plus au comptoir le lendemain), V3.2-38 (demander à l'aubergiste où trouver le noble ou un artisan : sa page naît avec « Selon … », puis aller voir ; et en arrivant dans une ville, le noble et le prêtre sont dans le wiki, de nom), V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue).
+**Avec le modèle local (LM Studio)** : V3.2-64 (parler à un PNJ sans façon de parler au wiki : une note « Façon de parler » apparaît dans Changements ; son humeur vue s'affiche sous son nom dans le volet ; une arme qu'il n'a pas, nommée par le récit, n'entre pas dans sa fiche), V3.2-15 (poser au MJ une façade « amical » sur un PNJ qui hait le personnage : l'anneau du rail dit « amical », la narration le montre aimable, avec au plus un indice), V3.2-32 (un PNJ qui annonce « demain à l'aube, au marché » n'est plus au comptoir le lendemain), V3.2-38 (demander à l'aubergiste où trouver le noble ou un artisan : sa page naît avec « Selon … », puis aller voir ; et en arrivant dans une ville, le noble et le prêtre sont dans le wiki, de nom), V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue), V3.2-154 (se lier avec un PNJ jusqu'à ce qu'il confie une aspiration cachée : elle apparaît dans son volet), V3.2-128 (dix tours dans une auberge : la narration ne cite aucune porte absente du plan ; elle place les gens là où l'onglet Plan les montre ; un objet qu'elle pose, une bougie, apparaît sur le plan), V3.2-137 (« Récit » avec scènes intimes, un personnage adulte « habitude » de la nudité devant une personne nue : la narration la décrit sans s'y arrêter ; « surprise » : elle se trouble ; scènes intimes coupées : rien ne change).
 
 **En jouant ou à l'écran** :
 - L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 60 à 63 (le volet d'une personne : la psyché découverte après un jet de Perspicacité, « comment tu le sais » au survol ; portrait, état visible, « Envers toi » en barres ; la fiche découverte, CA estimée puis exacte après une attaque, en tête pendant un combat), 67 (le combat dans le rail : entrée rouge et pulsée, contour, pastille du bandeau, volet Combat et déroulé des combats passés), 68 (attaquer un présent : la pastille « Initiative » d'abord, la carte de l'ordre, un PNJ plus rapide frappe avant l'attaque, pastilles d'économie d'action dans le volet ; reste de 66 : changer d'avis avant l'initiative retire le combat, attaquer juste après une Discrétion réussie surprend tout le monde), 72 (page wiki d'un PJ).
 - La narration : V3.2-17, 18, 19, 24, 100, 120 (les liens vers les fiches, sur de vrais récits).
 - Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
 - La vie du monde : V3.2-37 (l'archétype de vie sous le radar d'une fiche « aubergiste », puis changé à la main) ; V3.2-34 (relire le catalogue des événements dans `src/core/worldgen/events.ts`, puis passer une soirée dans une taverne) ; V3.2-39 (flâner au marché d'une ville agitée avec un personnage peu attentif : la bourse s'allège sans un mot, et le manque se dit une fois, au plus tard quelques heures après ou au premier achat) ; V3.2-35 (revenir dans une ville après quelques semaines : ses grands événements récents se disent à l'arrivée, et une émeute d'une grande ville finit par arriver ailleurs comme rumeur).
-- Le combat : V3.2-66.
+- Le combat : V3.2-66 ; 127 (le combat sur le plan : l'abri du mobilier et des créatures, les détours, l'onglet Plan pendant un combat et le mouvement du round) ; V3.2-161, 162 et 147 (affronter un mage du SRD avec un allié à ses côtés : sa Boule de feu vous prend tous les deux : il lance « un sort », sa fiche dit « sait lancer des sorts » ; un jet d'Arcanes réussi le nomme, et les tours suivants disent « Boule de feu » ; il faut que la fiche allégée garde l'action « Spellcasting » du SRD, en anglais) ; V3.2-164 (sur le plan, un mage dont un garde allié est collé au personnage préfère un sort à une cible à sa Boule de feu ; avec le trait « Sculpter les sorts » sur sa fiche, le récit dit qu'il épargne son garde).
 - Le début de partie : V3.2-91 (avec la carte Anteau), 93.
-- La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt).
+- La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt) et « Recommencer à neuf » (l'écran « Nouvelle partie » s'ouvre avec le monde d'origine déjà choisi).
 - Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
 - La carte du monde : V3.2-142 (réimporter Anteau, ouvrir la carte entière sur la fiche de la frise et sur un vrai téléphone ; en partie, l'onglet Carte ne montre que les villes découvertes) ; V3.2-143 (le groupe sur sa ville, la nuit et la météo du moment sur la carte).
+- Le plan de ville : V3.2-132 (dans une ville, l'onglet Carte s'ouvre sur « Ville » : muraille, place, lieux découverts et rues devant eux, le lieu où l'on est en accent ; lisibilité en thème clair et sombre, sur un bourg et une capitale).
 - Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
 
 ---
@@ -97,17 +98,10 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-78](backlog-v3.2/09-ecran-de-jeu/078-fin-de-partie-et-continuer-dans.md) | ☐ | Opus | **avec** | Fin de partie, et continuer dans le même monde |
-| [V3.2-127](backlog-v3.2/14-plans-d-espace/127-le-combat-solo-sur-le-plan.md) | ☐ | Opus | sans | Le combat solo sur le plan |
-| [V3.2-128](backlog-v3.2/14-plans-d-espace/128-le-recit-lit-le-plan.md) | ☐ | Opus | **avec** | Le récit lit le plan |
-| [V3.2-129](backlog-v3.2/14-plans-d-espace/129-etude-porter-towngeneratoros.md) | ☐ | Opus | sans | Étude : porter TownGeneratorOS |
-| [V3.2-130](backlog-v3.2/14-plans-d-espace/130-noyau-le-plan-d-une-ville.md) | ☐ | Opus | sans | Noyau : le plan d'une ville, tiré à la première visite |
-| [V3.2-131](backlog-v3.2/14-plans-d-espace/131-raccorder-les-lieux-du-wiki-au.md) | ☐ | Opus | sans | Raccorder les lieux du wiki au plan de ville |
-| [V3.2-132](backlog-v3.2/14-plans-d-espace/132-afficher-le-plan-de-ville-au.md) | ☐ | Sonnet | sans | Afficher le plan de ville, au fil des découvertes |
-| [V3.2-137](backlog-v3.2/07-vie-du-monde/137-le-recit-tient-compte-de-l.md) | ☐ | Opus* | sans (avec pour vérifier) | Le récit tient compte de l'intimité du personnage |
-| [V3.2-147](backlog-v3.2/09-ecran-de-jeu/147-les-sorts-d-un-pnj-vus.md) | ☐ | Opus | sans | Les sorts d'un PNJ, vus puis nommés |
-| [V3.2-154](backlog-v3.2/09-ecran-de-jeu/154-l-aveu-d-un-pnj-et.md) | ☐ | Opus | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude |
+| [V3.2-157](backlog-v3.2/09-ecran-de-jeu/157-ce-que-le-personnage-fait-devant.md) | ☐ | Opus | **avec** | Ce que le personnage fait devant un PNJ change ce qu'il ressent |
+| [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☐ | Opus | **avec** | Laisser passer des années avant de reprendre |
 | [V3.2-155](backlog-v3.2/11-debut-de-partie/155-les-lieux-alentour-naissent-pendant.md) | ☐ | Opus | sans | Les lieux alentour naissent pendant la partie |
+| [V3.2-163](backlog-v3.2/14-plans-d-espace/163-marcher-dans-les-rues-de-la-ville.md) | ☐ | Opus | sans | Marcher dans les rues de la ville, d'un tronçon à l'autre |
 
 ---
 
@@ -201,6 +195,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-75](backlog-v3.2/09-ecran-de-jeu/075-le-personnage-a-terre-jets-contre.md) | ☑ | Opus | sans | Le personnage à terre : jets contre la mort, un allié qui stabilise |
 | [V3.2-76](backlog-v3.2/09-ecran-de-jeu/076-le-sort-de-qui-tombe-et.md) | ☑ | Opus | sans | Le sort de qui tombe, et la fin de la partie solo |
 | [V3.2-77](backlog-v3.2/09-ecran-de-jeu/077-le-butin-passe-chez-le-voleur.md) | ☑ | Opus | sans | Le butin passe chez le voleur, le capturé est enfermé |
+| [V3.2-78](backlog-v3.2/09-ecran-de-jeu/078-fin-de-partie-et-continuer-dans.md) | ☑ | Opus | **avec** | Fin de partie, et continuer dans le même monde |
 | [V3.2-80](backlog-v3.2/08-fiche-pnj/080-ce-que-les-pnj-savent-du.md) | ☑ | Opus | **avec** | Ce que les PNJ savent du personnage |
 | [V3.2-81](backlog-v3.2/08-fiche-pnj/081-les-signes-distinctifs-dissimules.md) | ☑ | Opus | sans | Les signes distinctifs dissimulés |
 | [V3.2-82](backlog-v3.2/08-fiche-pnj/082-les-jets-opposes.md) | ☑ | Opus | sans | Les jets opposés |
@@ -248,10 +243,19 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-124](backlog-v3.2/14-plans-d-espace/124-ce-qui-change-dans-un-plan.md) | ☑ | Opus | sans | Ce qui change dans un plan est mémorisé |
 | [V3.2-125](backlog-v3.2/14-plans-d-espace/125-les-positions-dans-la-scene-solo.md) | ☑ | Opus | sans | Les positions dans la scène solo |
 | [V3.2-126](backlog-v3.2/14-plans-d-espace/126-fouiller-a-portee-et-la-place.md) | ☑ | Opus | sans | Fouiller à portée, et la place des indices |
+| [V3.2-127](backlog-v3.2/14-plans-d-espace/127-le-combat-solo-sur-le-plan.md) | ☑ | Opus | sans | Le combat solo sur le plan |
+| [V3.2-128](backlog-v3.2/14-plans-d-espace/128-le-recit-lit-le-plan.md) | ☑ | Opus | **avec** | Le récit lit le plan |
+| [V3.2-129](backlog-v3.2/14-plans-d-espace/129-etude-porter-towngeneratoros.md) | ☑ | Opus | sans | Étude : porter TownGeneratorOS |
+| [V3.2-159](backlog-v3.2/14-plans-d-espace/159-porter-la-geometrie-de-towngeneratoros.md) | ☑ | Opus | sans | Porter la géométrie de TownGeneratorOS |
+| [V3.2-160](backlog-v3.2/14-plans-d-espace/160-porter-le-modele-de-ville-et-les-quartiers.md) | ☑ | Opus | sans | Porter le modèle de ville et les quartiers de TownGeneratorOS |
+| [V3.2-130](backlog-v3.2/14-plans-d-espace/130-noyau-le-plan-d-une-ville.md) | ☑ | Opus | sans | Noyau : le plan d'une ville, tiré depuis sa page |
+| [V3.2-131](backlog-v3.2/14-plans-d-espace/131-raccorder-les-lieux-du-wiki-au.md) | ☑ | Opus | sans | Raccorder les lieux du wiki au plan de ville |
+| [V3.2-132](backlog-v3.2/14-plans-d-espace/132-afficher-le-plan-de-ville-au.md) | ☑ | Sonnet | sans | Afficher le plan de ville, au fil des découvertes |
 | [V3.2-133](backlog-v3.2/07-vie-du-monde/133-le-questionnaire-a-la-creation-dans.md) | ☑ | Sonnet* | sans | Le questionnaire à la création, dans tous les modes |
 | [V3.2-134](backlog-v3.2/07-vie-du-monde/134-la-synthese-de-la-psyche-et.md) | ☑ | Sonnet* | sans | La synthèse de la psyché et du caractère |
 | [V3.2-135](backlog-v3.2/07-vie-du-monde/135-les-questions-d-intimite.md) | ☑ | Opus* | sans | Les questions d'intimité |
 | [V3.2-136](backlog-v3.2/07-vie-du-monde/136-une-reponse-de-compromis-a-chaque.md) | ☑ | Opus* | sans | Une réponse de compromis à chaque dilemme |
+| [V3.2-137](backlog-v3.2/07-vie-du-monde/137-le-recit-tient-compte-de-l.md) | ☑ | Opus* | sans (avec pour vérifier) | Le récit tient compte de l'intimité du personnage |
 | [V3.2-139](backlog-v3.2/15-rendu-des-cartes/139-noyau-la-lumiere-et-la-vision.md) | ☑ | Opus | sans | Noyau : la lumière et la vision sur la trame d'un plan |
 | [V3.2-140](backlog-v3.2/15-rendu-des-cartes/140-dessiner-un-plan-d-espace-avec.md) | ☑ | Sonnet | sans | Dessiner un plan d'espace, avec repli sur un caractère |
 | [V3.2-141](backlog-v3.2/15-rendu-des-cartes/141-garder-la-geometrie-de-la-carte.md) | ☑ | Opus | sans | Garder la géométrie de la carte à l'import |
@@ -267,3 +271,8 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-152](backlog-v3.2/16-outillage-claude/152-claude-md-sous-200-lignes-consignes.md) | ☑ | Opus | sans | `CLAUDE.md` sous 200 lignes, consignes chargées à la demande |
 | [V3.2-153](backlog-v3.2/16-outillage-claude/153-des-planches-du-catalogue-qu-on.md) | ☑ | Sonnet | sans | Des planches du catalogue qu'on lit par section |
 | [V3.2-156](backlog-v3.2/16-outillage-claude/156-un-fichier-par-ticket.md) | ☑ | Opus | sans | Un fichier par ticket, et l'index dit l'état et le modèle |
+| [V3.2-154](backlog-v3.2/09-ecran-de-jeu/154-l-aveu-d-un-pnj-et.md) | ☑ | Opus | **avec** | L'aveu d'un PNJ, et ce qui a changé son attitude |
+| [V3.2-147](backlog-v3.2/09-ecran-de-jeu/147-les-sorts-d-un-pnj-vus.md) | ☑ | Opus | sans | Les sorts d'un PNJ, vus puis nommés |
+| [V3.2-161](backlog-v3.2/09-ecran-de-jeu/161-un-pnj-lance-un-sort.md) | ☑ | Opus | sans | Un PNJ lance un sort de sa fiche en combat |
+| [V3.2-162](backlog-v3.2/09-ecran-de-jeu/162-le-sort-de-zone-d-un-pnj.md) | ☑ | Opus | sans | Le sort de zone d'un PNJ touche tous ceux qui s'y trouvent |
+| [V3.2-164](backlog-v3.2/09-ecran-de-jeu/164-les-allies-dans-un-sort-de-zone.md) | ☑ | Opus | sans | Un PNJ compte ses alliés avant un sort de zone, et l'évocateur les épargne |

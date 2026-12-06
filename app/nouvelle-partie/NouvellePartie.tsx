@@ -34,18 +34,21 @@ export default function NouvellePartie({
   rulesets,
   mondes,
   graineInitiale,
+  mondeInitial = null,
 }: {
   rulesets: { id: string; name: string; is_official_base: boolean }[];
   mondes: { id: string; name: string }[];
   /** Tirée par la page, côté serveur : un tirage au premier rendu donnerait deux graines (serveur et navigateur). */
   graineInitiale: number;
+  /** V3.2-78 (point 8) : « Recommencer à neuf » arrive avec le monde d'origine de la partie finie, déjà choisi. Toujours un des `mondes`. */
+  mondeInitial?: string | null;
 }) {
   const t = useTranslations("partie");
   const router = useRouter();
   const [nom, setNom] = useState(t("monde.nomParDefaut"));
-  const [source, setSource] = useState<Source>("vierge");
+  const [source, setSource] = useState<Source>(mondeInitial ? "monde" : "vierge");
   const [rulesetId, setRulesetId] = useState(rulesets[0]?.id ?? "");
-  const [mondeId, setMondeId] = useState(mondes[0]?.id ?? "");
+  const [mondeId, setMondeId] = useState(mondeInitial ?? mondes[0]?.id ?? "");
   const [carte, setCarte] = useState<{ data: unknown; resume: string } | null>(null);
   const [lectureCarte, setLectureCarte] = useState(false);
   const [graine, setGraine] = useState(String(graineInitiale));

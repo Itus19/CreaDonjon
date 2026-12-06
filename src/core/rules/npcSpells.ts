@@ -1,0 +1,236 @@
+import type { Ability } from "./abilities";
+import type { ButDeCombat } from "./combatMinds";
+import { areaTargets, feetToPlanMetres, type AreaShape, type Point } from "./geometry";
+import type { ZoneCombat } from "./npcRolls";
+
+/**
+ * V3.2-161 — Les sorts d'un PNJ à fiche allégée (bloc `statblock`), lus dans
+ * l'action « Spellcasting » telle que le SRD 2024 l'écrit :
+ * « The mage casts one of the following spells, using Intelligence as the
+ * spellcasting ability (spell save DC 14): At Will: Light, Mage Hand
+ * 2/Day Each: Fireball (level 4 version), Invisibility 1/Day Each: Fly ».
+ *
+ * Le DD, le bonus et les usages viennent de la fiche ; la mécanique de
+ * chaque sort vient de sa fiche de règle (le serveur la lit) ; les dés se
+ * lancent côté serveur (règle 8). Ici, seulement la lecture et le choix.
+ *
+ * Module PUR.
+ */
+
+export interface SortDePnj {
+  /** La clé de la fiche de règle (`fireball`), tirée du nom anglais. */
+  key: string;
+  nom: string;
+  /** `null` : à volonté. */
+  usages: number | null;
+  /** « (level 4 version) » : le niveau auquel il le lance, au-dessus du sien. */
+  niveauLance: number | null;
+}
+
+export interface IncantationPnj {
+  caracteristique: Ability;
+  dd: number | null;
+  bonusAttaque: number | null;
+  sorts: SortDePnj[];
+}
+
+const CARACS: Record<string, Ability> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
+const GROUPE = /(At Will|\d+\/Day(?: Each)?)\s*:/gi;
+
+/** La clé de règle d'un nom de sort du SRD : « Cone of Cold » → `cone-of-cold` ; « Long- strider » (coupure du PDF) → `longstrider`. */
+export function cleDeSort(nom: string): string {
+  return nom
+    .replace(/-\s+/g, "")
+    .replace(/\([^)]*\)/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/** L'action d'incantation d'une fiche du SRD (« Spellcasting »). */
+export function estIncantation(nom: string): boolean {
+  return /^spellcasting\b/i.test(nom.trim());
+}
+
+export function incantationDuPnj(actions: readonly { name: string; text: string }[]): IncantationPnj | null {
+  const action = actions.find((a) => estIncantation(a.name));
+  if (!action) return null;
+  const texte = action.text;
+  const carac = /using (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)/i.exec(texte);
+  const dd = /spell save DC (\d+)/i.exec(texte);
+  const bonus = /([+\-−]\s*\d+) to hit with spell attacks/i.exec(texte);
+  const reperes = [...texte.matchAll(GROUPE)];
+  const sorts: SortDePnj[] = [];
+  reperes.forEach((m, i) => {
+    const debut = m.index! + m[0].length;
+    const fin = i + 1 < reperes.length ? reperes[i + 1]!.index! : texte.length;
+    const usages = /^at will$/i.test(m[1]!) ? null : Number(/^\d+/.exec(m[1]!)![0]);
+    for (const brut of texte.slice(debut, fin).split(",")) {
+      const nom = brut.replace(/\([^)]*\)/g, "").replace(/-\s+/g, "").trim();
+      const key = cleDeSort(brut);
+      if (!key) continue;
+      const niveau = /\(level (\d+) version\)/i.exec(brut);
+      sorts.push({ key, nom, usages, niveauLance: niveau ? Number(niveau[1]) : null });
+    }
+  });
+  return {
+    caracteristique: CARACS[(carac?.[1] ?? "intelligence").toLowerCase()]!,
+    dd: dd ? Number(dd[1]) : null,
+    bonusAttaque: bonus ? Number(bonus[1]!.replace(/\s/g, "").replace("−", "-")) : null,
+    sorts,
+  };
+}
+
+/** La moyenne d'une formule de dégâts écrite (« 8d6 », « 2d8 + 3 ») ; 0 sans dé ni nombre. */
+export function moyenneFormule(texte: string): number {
+  let somme = 0;
+  for (const m of texte.matchAll(/(\d+)d(\d+)/g)) somme += (Number(m[1]) * (Number(m[2]) + 1)) / 2;
+  const sansDes = texte.replace(/\d+d\d+/g, "");
+  for (const m of sansDes.matchAll(/([+\-])\s*(\d+)/g)) somme += (m[1] === "-" ? -1 : 1) * Number(m[2]);
+  return somme;
+}
+
+/** Un sort tel que le moteur sait le jouer pour ce PNJ, ce tour. */
+export interface SortJouable {
+  key: string;
+  usages: number | null;
+  utilises: number;
+  /** La moyenne de ses dégâts au niveau où le PNJ le lance ; 0 sans dégâts. */
+  moyenne: number;
+  /** Il impose un état (Immobilisation de personne) : pas encore joué par le moteur pour un PNJ. */
+  impose: boolean;
+  /** V3.2-162 — combien d'ennemis du PNJ il toucherait (une zone) ; 1 par défaut. */
+  touches?: number;
+  /** V3.2-164 — combien de ses alliés il toucherait (une zone, après Sculpter les sorts) ; 0 par défaut. */
+  allies?: number;
+}
+
+/**
+ * La tactique fixe (ADR 0121, V3.2-73), étendue aux sorts : le PNJ lance le
+ * sort de dégâts le plus fort qui lui reste quand il frappe plus fort que sa
+ * meilleure arme à portée (`moyenneArme`, `null` sans arme utilisable). Un
+ * sort à volonté ne remplace pas une arme ; qui veut survivre ne gaspille
+ * pas ses sorts. Un sort sans dégâts ou qui impose un état n'est pas joué.
+ * V3.2-162 : un sort de zone vaut ses dégâts fois les ennemis qu'il prend.
+ * V3.2-164 (choix de l'auteur) : chaque allié pris retire autant qu'un ennemi
+ * en rapporte ; un sort qui ne vaut rien ou moins n'est pas joué. Un PNJ peut
+ * donc sacrifier un allié quand la zone prend assez d'ennemis.
+ */
+/** Ce que vaut un sort ce tour : ses dégâts moyens fois (ennemis touchés − alliés touchés). */
+const valeur = (s: SortJouable) => s.moyenne * (Math.max(1, s.touches ?? 1) - (s.allies ?? 0));
+
+export function sortDuTour(p: { sorts: readonly SortJouable[]; moyenneArme: number | null; but?: ButDeCombat }): string | null {
+  if (p.but === "survivre") return null;
+  const jouables = p.sorts
+    .filter((s) => valeur(s) > 0 && !s.impose && (s.usages === null ? p.moyenneArme === null : s.utilises < s.usages))
+    .sort((a, b) => valeur(b) - valeur(a));
+  const choisi = jouables[0];
+  if (!choisi) return null;
+  return p.moyenneArme === null || valeur(choisi) > p.moyenneArme ? choisi.key : null;
+}
+
+/**
+ * V3.2-147 — Ce que le personnage sait de la magie d'un PNJ, en facettes
+ * (`entity_facet_discoveries`, liées au tour) :
+ * - `magic` : il l'a vu lancer un sort, il « sait lancer des sorts » ;
+ * - `spell_seen:<clé>` : CE sort a été vu, sans être reconnu. Jamais montré
+ *   tel quel (la clé dit le nom) : il sert au moteur à fixer le DD ;
+ * - `spell:<clé>` : reconnu par un jet d'Arcanes, son nom se montre.
+ */
+export const FACETTE_MAGIE = "magic";
+export const facetteSortVu = (key: string) => `spell_seen:${key}`;
+export const facetteSortReconnu = (key: string) => `spell:${key}`;
+
+/** Les clés des sorts reconnus. */
+export function sortsReconnus(known: ReadonlySet<string>): string[] {
+  return [...known].filter((f) => f.startsWith("spell:")).map((f) => f.slice("spell:".length));
+}
+
+/**
+ * Le sort qu'un jet d'Arcanes cherche à reconnaître : parmi ceux vus et pas
+ * encore reconnus, le plus bas (puis par clé), pour que la proposition du jet
+ * et sa lecture désignent le même. DD 15 + son niveau (règles 2024).
+ * `niveaux` : le niveau auquel le PNJ le lance.
+ */
+export function sortAReconnaitre(p: { known: ReadonlySet<string>; niveaux: ReadonlyMap<string, number> }): { key: string; niveau: number; dd: number } | null {
+  const candidats = [...p.known]
+    .filter((f) => f.startsWith("spell_seen:"))
+    .map((f) => f.slice("spell_seen:".length))
+    .filter((key) => !p.known.has(facetteSortReconnu(key)) && p.niveaux.has(key))
+    .map((key) => ({ key, niveau: p.niveaux.get(key)! }))
+    .sort((a, b) => a.niveau - b.niveau || a.key.localeCompare(b.key));
+  const choisi = candidats[0];
+  return choisi ? { ...choisi, dd: 15 + choisi.niveau } : null;
+}
+
+/** V3.2-162 — la zone d'un sort (`spellAreaFromRaw`, en pieds), et si elle part du lanceur (portée « Self »). */
+export interface ZoneDeSort {
+  type: string;
+  size: number;
+  depuisSoi: boolean;
+}
+
+const FORMES: Record<string, AreaShape> = { cone: "cone", line: "line", sphere: "sphere", cube: "cube", cylinder: "sphere" };
+
+/**
+ * V3.2-162 — Qui un sort de PNJ touche. Sans zone : la cible seule.
+ *
+ * Sur le plan (le lanceur et la cible posés) : la zone du sort, en mètres,
+ * posée sur la cible (une sphère, un cube, un cylindre lu comme une sphère),
+ * ou partant du lanceur vers elle (un cône, une ligne, une zone « Self ») ;
+ * tous ceux qui s'y trouvent, alliés du lanceur compris, jamais le lanceur
+ * pour une zone qui part de lui.
+ *
+ * Sans plan, les zones du solo se lisent depuis le personnage : une cible au
+ * contact du personnage (ou le personnage lui-même) entraîne tous les ennemis
+ * du lanceur au contact du personnage ; sinon, la cible seule. Les alliés du
+ * lanceur ne sont pas pris : sans positions, on ne sait pas où ils sont.
+ *
+ * Rendus dans l'ordre de `autres`, la cible toujours dedans.
+ */
+export function ciblesDeZone(p: {
+  zone: ZoneDeSort | null;
+  lanceur: { id: string; pos: Point | null };
+  cible: { id: string; pos: Point | null };
+  /** Les autres participants debout (cible comprise, lanceur exclu) ; `ennemi` : du lanceur ; `zone` : vis-à-vis du personnage, « engaged » pour lui-même. */
+  autres: readonly { id: string; pos: Point | null; ennemi: boolean; zone: ZoneCombat }[];
+}): string[] {
+  if (!p.zone) return [p.cible.id];
+  const forme = FORMES[p.zone.type.toLowerCase()] ?? "sphere";
+  if (p.lanceur.pos && p.cible.pos) {
+    const directionnelle = forme === "cone" || forme === "line";
+    const lu = areaTargets({
+      area: { shape: forme, size: feetToPlanMetres(p.zone.size), origin: directionnelle || p.zone.depuisSoi ? "self" : "point" },
+      caster: p.lanceur,
+      point: p.cible.pos,
+      aim: p.cible.pos,
+      others: p.autres.map((o) => ({ id: o.id, pos: o.pos })),
+    });
+    const ids = new Set(lu.ok ? lu.ids : []);
+    ids.add(p.cible.id);
+    return p.autres.filter((o) => ids.has(o.id)).map((o) => o.id);
+  }
+  const cible = p.autres.find((o) => o.id === p.cible.id);
+  if (!cible || cible.zone !== "engaged") return [p.cible.id];
+  return p.autres.filter((o) => o.id === p.cible.id || (o.ennemi && o.zone === "engaged")).map((o) => o.id);
+}
+
+
+/**
+ * V3.2-164 — Sculpter les sorts (magicien évocateur, niveau 6, SRD 2024) : un
+ * sort d'évocation épargne jusqu'à 1 + son niveau créatures choisies, qui
+ * réussissent leur sauvegarde et ne subissent aucun dégât. Le PNJ choisit ses
+ * alliés touchés, dans l'ordre de `cibles` ; les épargnés sortent des cibles.
+ * `niveau` : celui où le sort est lancé (0 pour un sort mineur).
+ */
+export function epargnerAllies(p: { cibles: readonly string[]; allies: ReadonlySet<string>; sculpte: boolean; ecole: string | null; niveau: number }): string[] {
+  const evocation = p.ecole !== null && /^[ée]vocation$/i.test(p.ecole.trim());
+  if (!p.sculpte || !evocation) return [];
+  return p.cibles.filter((id) => p.allies.has(id)).slice(0, 1 + p.niveau);
+}
+
+/** V3.2-164 — la fiche porte le trait « Sculpter les sorts » (nom anglais du SRD ou français). */
+export function sculpteLesSorts(traits: readonly { name: string }[] | undefined): boolean {
+  return (traits ?? []).some((t) => /^(sculpt spells|sculpter les sorts)$/i.test(t.name.trim()));
+}

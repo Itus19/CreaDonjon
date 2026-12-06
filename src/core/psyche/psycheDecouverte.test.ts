@@ -63,3 +63,12 @@ describe("vuePsyche — V3.2-63", () => {
     expect(vue?.parle?.texte).toBe("sec");
   });
 });
+
+describe("vuePsyche — V3.2-154, ce qui a changé son attitude", () => {
+  it("les souvenirs vus suffisent à rendre une vue, même sans autre facette", () => {
+    const souvenirs = [{ texte: "Tu lui as rendu sa bourse", source: "Tu étais là, sous ses yeux" }];
+    const vue = vuePsyche({ personality: personnalite, worldview: convictions, known: new Set(), blocsVisibles: false, sources: new Map(), souvenirs });
+    expect(vue?.attitude).toEqual(souvenirs);
+    expect(vue?.aspirations).toEqual([]);
+  });
+});

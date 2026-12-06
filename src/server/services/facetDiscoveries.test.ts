@@ -22,6 +22,15 @@ vi.mock("@/src/server/repos/blocks", () => ({
     return types.includes("personality") ? blocsPsyche : [];
   },
 }));
+let souvenirs: unknown[] = [];
+let pairesLues: { sourceEntityId: string; targetEntityId: string }[] = [];
+vi.mock("@/src/server/repos/campaigns", () => ({ getClaimedCharacterEntityId: async () => "pj" }));
+vi.mock("@/src/server/repos/psyche", () => ({
+  listAttitudeEvents: async (_s: unknown, p: { sourceEntityId: string; targetEntityId: string }) => {
+    pairesLues.push(p);
+    return souvenirs;
+  },
+}));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveBlockReferences: async () => [] }));
 vi.mock("@/src/server/repos/worlds", () => ({ getWorldDefaultRulesetId: async () => "rs" }));
 vi.mock("@/src/server/services/resolvedRuleset", () => ({
@@ -44,6 +53,8 @@ const base = { campaignId: "c", entityId: "mabelle", userId: "u", world: { id: "
 
 beforeEach(() => {
   blocsLus = 0;
+  souvenirs = [];
+  pairesLues = [];
 });
 
 describe("readNpcDisplayView à table — V3.2-87", () => {
@@ -111,5 +122,21 @@ describe("readNpcPsycheView — V3.2-63", () => {
     const vue = await readNpcPsycheView(supabase, { campaignId: "c", entityId: "mabelle", userId: "u" });
     expect(vue?.aspirations).toEqual([{ id: "asp-1", texte: "Venger son frère", source: "Jet réussi : Sagesse (Perspicacité)" }]);
     expect(JSON.stringify(vue)).not.toMatch(/Dureté/);
+  });
+});
+
+describe("readNpcPsycheView — V3.2-154, ce qui a changé son attitude", () => {
+  it("seulement les souvenirs nés d'un geste du personnage vu par ce PNJ, sans lire les blocs s'il n'y a qu'eux", async () => {
+    sources = [];
+    souvenirs = [
+      { summary: "Tu lui as rendu sa bourse", origin: "ai", session_event_id: "t1", deltas: { friendship_hostility: 5 } },
+      { summary: "Le MJ l'a décidé", origin: "gm", session_event_id: null, deltas: { friendship_hostility: -20 } },
+      { summary: "Se met à feindre", origin: "ai", session_event_id: "t2", deltas: {} },
+    ];
+    const vue = await readNpcPsycheView(supabase, { campaignId: "c", entityId: "mabelle", userId: "u" });
+    expect(pairesLues).toEqual([{ campaignId: "c", sourceEntityId: "mabelle", targetEntityId: "pj" }]);
+    expect(vue?.attitude).toEqual([{ texte: "Tu lui as rendu sa bourse", source: "Tu étais là, sous ses yeux" }]);
+    expect(JSON.stringify(vue)).not.toMatch(/MJ|feindre|friendship/);
+    expect(blocsLus).toBe(0);
   });
 });

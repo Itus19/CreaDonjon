@@ -35,7 +35,9 @@ export const zScenePositions = z.object({
   at: z.record(z.string().min(1), zPoint),
 });
 
-const STEP = 0.5;
+/** Le pas des places du plan, en mètres : la trame des places libres et des chemins (`planPaths`). */
+export const PLACE_STEP_METRES = 0.5;
+const STEP = PLACE_STEP_METRES;
 /** Deux personnes ne se tiennent pas à moins d'un demi-mètre. */
 const PERSONAL_SPACE = 0.5;
 /** À portée de main d'un meuble : au plus à 0,75 m de son bord. */
@@ -187,6 +189,12 @@ export function goTo(plan: SpacePlan, at: Record<string, Point>, actorId: string
   const others = Object.entries(at).filter(([id]) => id !== actorId).map(([, p]) => p);
   const point = nearest(candidates(plan).filter((p) => freeOf(p, others)), target);
   return point ? { point, metres: Math.round(distance(from, point) * 10) / 10 } : null;
+}
+
+/** V3.2-127 — Les places libres du plan pour `actorId` : hors des meubles et à un demi-mètre des autres posés. */
+export function freePlaces(plan: SpacePlan, at: Record<string, Point>, actorId: string): Point[] {
+  const others = Object.entries(at).filter(([id]) => id !== actorId).map(([, p]) => p);
+  return candidates(plan).filter((p) => freeOf(p, others));
 }
 
 /** La zone entre deux acteurs posés, ou `null` si l'un des deux ne l'est pas. */

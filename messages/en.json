@@ -1471,6 +1471,9 @@
       "lienApprenti": "apprentice",
       "annees": "Let years go by",
       "anneesDetail": "The world lives without you, then you return.",
+      "neuf": "Start afresh",
+      "neufDetail": "A new game, in a fresh copy of the starting world.",
+      "neufDetailVierge": "A new game, in a world of your choice.",
       "plusTard": "Later",
       "quitter": "Leave the game",
       "quitterDetail": "Back to the home page. The game stays in your list.",
@@ -1636,7 +1639,15 @@
       "sansCarte": "No map for this world",
       "rienDeConnu": "Nothing known on the map yet",
       "rienDeConnuDetail": "The map unfolds as towns are discovered.",
-      "legende": "What your character knows of the world: discovered towns and the land around them."
+      "legende": "What your character knows of the world: discovered towns and the land around them.",
+      "selecteur": "Choose the view",
+      "ville": "Town",
+      "monde": "World",
+      "planTitre": "Plan of {nom}",
+      "ici": "here",
+      "echelle": "100 m",
+      "aucunLieu": "You don't know any place in this town yet.",
+      "legendeVille": "What your character knows of the town: the wall, the square, the places discovered and the streets leading to them."
     },
     "plan": {
       "titre": "Room plan",

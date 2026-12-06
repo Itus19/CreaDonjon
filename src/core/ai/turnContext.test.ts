@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ORACLE_INSTRUCTION } from "../rules/oracle";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAN_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PC_INTIMACY_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -156,6 +156,21 @@ describe("V3.1-193 — les pronoms d'un PNJ présent", () => {
     expect(out).not.toContain(PC_CONCEALED_INSTRUCTION);
   });
 
+  it("V3.2-137 : la ligne d'intimité voyage dans la balise du personnage, la consigne hors balise", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin", intimacy: "Nudité des autres : habitude nette (une personne nue est décrite sans s'y arrêter)" } }));
+    const section = out.slice(out.indexOf('<donnee source="personnage-joue">'));
+    const dedans = section.slice(0, section.indexOf("</donnee>"));
+    expect(dedans).toContain("Intimité : Nudité des autres : habitude nette");
+    expect(dedans).not.toContain(PC_INTIMACY_INSTRUCTION);
+    expect(out).toContain(PC_INTIMACY_INSTRUCTION);
+  });
+
+  it("V3.2-137 : sans ligne d'intimité, ni ligne ni consigne", () => {
+    const out = buildTurnContext(input({ player: { name: "Perrin" } }));
+    expect(out).not.toContain("Intimité :");
+    expect(out).not.toContain(PC_INTIMACY_INSTRUCTION);
+  });
+
   it("sans personnage joué connu, aucune balise pour rien", () => {
     expect(buildTurnContext(input({ player: null }))).not.toContain("personnage-joue");
   });
@@ -280,6 +295,25 @@ describe("buildTurnContext — ce qui fait vivre la scène (retour de jeu du 25 
     expect(out.slice(out.indexOf('<donnee source="piece-actuelle">'))).toContain("La cuisine — Basse et enfumée.");
     const pieces = out.slice(out.indexOf('<donnee source="pieces-du-lieu">'));
     expect(pieces).toContain("- La cave");
+  });
+
+  it("V3.2-128 — le plan de la pièce voyage dans sa balise, et la consigne, hors balise, interdit d'inventer une sortie", () => {
+    const out = buildTurnContext(
+      input({ plan: { reperes: ["le comptoir"], sorties: ["au sud, vers l'extérieur"], places: ["Le personnage : près du comptoir"] } })
+    );
+    const debut = out.indexOf('<donnee source="plan-de-la-piece">');
+    expect(debut).toBeGreaterThan(-1);
+    const balise = out.slice(debut, out.indexOf("</donnee>", debut));
+    expect(balise).toContain("Repères : le comptoir");
+    expect(balise).toContain("Sorties : au sud, vers l'extérieur");
+    expect(balise).toContain("Le personnage : près du comptoir");
+    expect(out.slice(out.indexOf("</donnee>", debut))).toContain(PLAN_INSTRUCTION);
+  });
+
+  it("V3.2-128 — sans plan, ni balise ni consigne", () => {
+    const out = buildTurnContext(input());
+    expect(out).not.toContain("plan-de-la-piece");
+    expect(out).not.toContain(PLAN_INSTRUCTION);
   });
 
   it("V3.2-19 — hors de toute pièce, ni balise de pièce actuelle ni liste vide", () => {

@@ -19,6 +19,8 @@ import { drawSketchForScene, recordSketchSpeechAndMaybeAnchor } from "@/src/serv
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
 import { proposerFacade } from "@/src/server/services/attitudeFacade";
 import { appliquerObservations, type Observation } from "@/src/server/services/observations";
+import { appliquerAveu } from "@/src/server/services/aveux";
+import { appliquerDetailDeLaPiece } from "@/src/server/services/detailsDeLaPiece";
 import type { FacadeProposee } from "@/src/core/psyche/attitudeFacade";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration, applyRoomAfterNarration, moveSceneAfterNarration } from "@/src/server/services/narrationScene";
@@ -117,6 +119,8 @@ interface NarrationAttempt {
   /** V3-C3 — une suggestion redactionnelle, jamais ecrite directement (`proposeWorldNote`). */
   worldNote?: { entityId: string; text: string; aspect?: WorldNoteAspect };
   npcItem?: { npcId: string; name: string };
+  /** V3.2-128 — une sortie ou un objet que la narration montre dans la pièce ; `appliquerDetailDeLaPiece` le confronte au plan. */
+  roomFeature?: { kind: "exit" | "object"; name: string };
   /** V3.2-52 — une tentative de PNJ dans la liste fermée ; `jouerJetDePnj` lance le dé. */
   npcCheck?: { npcId: string; action: NpcCheckAction; tier: CheckTier; onPc: boolean };
   /** V3.2-80 — un PNJ dit à un autre ce qu'il sait du personnage ; une rumeur fausse. */
@@ -124,6 +128,8 @@ interface NarrationAttempt {
   npcRumour?: { npcId: string; claim: string };
   /** V3.2-15 — une façade proposée (une bande, jamais un nombre) ; `proposerFacade` juge. */
   npcFacade?: { npcId: string; proposee: FacadeProposee };
+  /** V3.2-154 — un présent se confie : le repère cité, que le moteur juge (`appliquerAveu`). */
+  npcConfide?: { npcId: string; repere: string };
   /** V3.2-64 — ce que la narration montre des présents (façon de parler, émotion) ; `appliquerObservations` les confronte au wiki. */
   observations?: Observation[];
   /** V3.2-18 — une durée proposée, jamais appliquée telle quelle : `advanceSceneAfterNarration` la borne. */
@@ -203,11 +209,13 @@ async function attemptNarration(
       ? { entityId: parsed.data.world_note.entity_id, text: parsed.data.world_note.text, ...(parsed.data.world_note.aspect ? { aspect: parsed.data.world_note.aspect } : {}) }
       : undefined,
     npcItem: parsed.data.npc_item ? { npcId: parsed.data.npc_item.npc_id, name: parsed.data.npc_item.name } : undefined,
+    roomFeature: parsed.data.room_feature,
     npcCheck: parsed.data.npc_check
       ? { npcId: parsed.data.npc_check.npc_id, action: parsed.data.npc_check.action, tier: parsed.data.npc_check.tier, onPc: parsed.data.npc_check.target === "pc" }
       : undefined,
     npcShare: parsed.data.npc_share ? { fromId: parsed.data.npc_share.from_npc, toId: parsed.data.npc_share.to_npc } : undefined,
     npcRumour: parsed.data.npc_rumour ? { npcId: parsed.data.npc_rumour.npc_id, claim: parsed.data.npc_rumour.claim } : undefined,
+    npcConfide: parsed.data.npc_confide ? { npcId: parsed.data.npc_confide.npc_id, repere: parsed.data.npc_confide.ref } : undefined,
     npcFacade: parsed.data.npc_facade ? { npcId: parsed.data.npc_facade.npc_id, proposee: { axis: parsed.data.npc_facade.axis, shows: parsed.data.npc_facade.shows } } : undefined,
     observations: parsed.data.observations?.map((o) => ({ npcId: o.npc_id, kind: o.kind, text: o.text })),
     elapsed: parsed.data.elapsed,
@@ -530,6 +538,24 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
+  // V3.2-154 — un présent se confie : le moteur juge le repère, et l'élément devient découvert. Un tour rejoué ne le refait pas. Best-effort.
+  if (chosen.npcConfide && params.npcCheckAllowed !== false) {
+    try {
+      await appliquerAveu(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionEventId: event.id,
+        callerId: params.userId,
+        npcId: chosen.npcConfide.npcId,
+        repere: chosen.npcConfide.repere,
+        presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
+      });
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Aveu impossible à retenir", erreur);
+    }
+  }
+
   // V3.2-64 — ce que la narration a montré des présents : humeur dans la scène, façon de parler découverte ou notée. Un tour rejoué ne le refait pas. Best-effort.
   if (chosen.observations && chosen.observations.length > 0 && params.npcCheckAllowed !== false) {
     try {
@@ -737,6 +763,25 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Pièce proposée par la narration impossible à poser", erreur);
+    }
+  }
+
+  // V3.2-128 — le détail que la narration montre dans la pièce, confronté au plan : seulement si elle n'a changé ni de lieu ni de pièce.
+  if (chosen.roomFeature && !chosen.moveTo && !chosen.enterRoom && !chosen.leaveRoom) {
+    try {
+      const detail = await appliquerDetailDeLaPiece(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionEventId: event.id,
+        pcId: params.playerEntityId,
+        callerId: params.userId,
+        detail: chosen.roomFeature,
+        roomsVues: firstContext.wikiRooms,
+      });
+      if (!detail.ok && detail.reason !== "refused") console.warn(`Détail de la pièce non posé (${detail.reason})`);
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Détail de la pièce impossible à juger", erreur);
     }
   }
 
