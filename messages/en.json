@@ -1630,6 +1630,14 @@
     "deplierMonde": "Expand the World",
     "replierFiche": "Collapse the Sheet",
     "deplierFiche": "Expand the Sheet",
+    "carte": {
+      "chargement": "Reading the map…",
+      "erreur": "The map could not be read. Reopen the tab to try again.",
+      "sansCarte": "No map for this world",
+      "rienDeConnu": "Nothing known on the map yet",
+      "rienDeConnuDetail": "The map unfolds as towns are discovered.",
+      "legende": "What your character knows of the world: discovered towns and the land around them."
+    },
     "bandeMonde": {
       "presentsAria": "People present",
       "sansFiche": "no sheet",
@@ -1645,6 +1653,7 @@
       "presents": "Present",
       "regles": "Rules",
       "changements": "Changes",
+      "carte": "Map",
       "notes": "Notes",
       "combat": "Combat"
     },
