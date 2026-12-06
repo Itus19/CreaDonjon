@@ -60,5 +60,6 @@ export async function loadKnownWorldMap(supabase: TypedClient, params: { campaig
   const siteIds = new Set(generated.places.filter((p) => discovered.has(p.entity.id)).map((p) => p.siteId));
   const stateIds = new Set(generated.factions.filter((f) => discovered.has(f.entity.id)).map((f) => f.stateId));
 
-  return { ok: true, view: mapViewOf(geometry, generated.world, { kind: "known", siteIds, stateIds, radiusKm: KNOWN_RADIUS_KM }) };
+  const pages = new Map(generated.places.map((p) => [p.siteId, p.entity.id]));
+  return { ok: true, view: mapViewOf(geometry, generated.world, { kind: "known", siteIds, stateIds, radiusKm: KNOWN_RADIUS_KM }, pages) };
 }

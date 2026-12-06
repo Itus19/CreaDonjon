@@ -33,6 +33,8 @@ export type MapKnowledge =
 
 export interface MapViewSite {
   id: string;
+  /** V3.2-143 : la page du wiki de la ville, quand elle en a une, pour y poser le groupe. */
+  entityId: string | null;
   name: string;
   x: number;
   y: number;
@@ -75,11 +77,12 @@ function runs<T>(items: readonly T[], keep: (item: T) => boolean, closed: boolea
   return out;
 }
 
-export function mapViewOf(geo: MapGeometryBlockData, world: AbstractWorld, knowledge: MapKnowledge): MapView {
+/** `pages` : la page de chaque ville qui en a une (`generated_world.places`), par identifiant de ville. */
+export function mapViewOf(geo: MapGeometryBlockData, world: AbstractWorld, knowledge: MapKnowledge, pages: ReadonlyMap<string, string> = new Map()): MapView {
   const siteById = new Map(world.sites.map((s) => [s.id, s]));
   const toSite = (p: MapGeometryBlockData["sites"][number]): MapViewSite[] => {
     const site = siteById.get(p.id);
-    return site ? [{ id: p.id, name: site.name, x: p.x, y: p.y, zone: site.settlement.zone }] : [];
+    return site ? [{ id: p.id, entityId: pages.get(p.id) ?? null, name: site.name, x: p.x, y: p.y, zone: site.settlement.zone }] : [];
   };
   const base = { width: geo.width, height: geo.height, kmPerUnit: geo.kmPerUnit };
 

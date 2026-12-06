@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { MapView } from "@/src/core/worldgen/mapView";
 import { cameraAjustee, dessinerCarte, preparerCarte, type Camera } from "@/lib/carte/dessinCarte";
+import { dessinerCalques, dessinerGroupe, type Calques } from "@/lib/carte/calques";
 
 /**
  * V3.2-142 (ADR 0133) — la carte du monde dessinée, avec zoom et
@@ -18,13 +19,18 @@ const ZOOM_MAX = 40;
 const BOUTON =
   "flex h-8 w-8 items-center justify-center rounded-md border border-edge bg-panel text-ink shadow-sm transition-colors hover:bg-panel-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
 
-export default function CarteDuMonde({ view, className = "" }: { view: MapView; className?: string }) {
+/**
+ * `calques` (V3.2-143) : le groupe, le brouillard, la météo, le jour et la
+ * nuit, tirés de la scène déjà chargée. Les changer redessine seulement.
+ */
+export default function CarteDuMonde({ view, calques, className = "" }: { view: MapView; calques?: Calques; className?: string }) {
   const boite = useRef<HTMLDivElement>(null);
   const toile = useRef<HTMLCanvasElement>(null);
   const camera = useRef<Camera | null>(null);
   const image = useRef<number | null>(null);
   const pointeurs = useRef(new Map<number, { x: number; y: number }>());
   const carte = useMemo(() => preparerCarte(view), [view]);
+  const calquesCourants = useRef(calques);
 
   const dessiner = useCallback(() => {
     image.current = null;
@@ -34,7 +40,10 @@ export default function CarteDuMonde({ view, className = "" }: { view: MapView; 
     if (!canvas || !conteneur || !cam) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    dessinerCarte(ctx, carte, cam, conteneur.clientWidth, conteneur.clientHeight, Math.min(2, window.devicePixelRatio || 1));
+    const [w, h, dpr] = [conteneur.clientWidth, conteneur.clientHeight, Math.min(2, window.devicePixelRatio || 1)];
+    const c = calquesCourants.current;
+    dessinerCarte(ctx, carte, cam, w, h, dpr, c ? () => dessinerCalques(ctx, carte, cam, w, h, dpr, c) : undefined);
+    if (c) dessinerGroupe(ctx, carte, cam, w, h, dpr, c);
   }, [carte]);
 
   const demander = useCallback(() => {
@@ -74,6 +83,12 @@ export default function CarteDuMonde({ view, className = "" }: { view: MapView; 
     camera.current = null;
     recentrer();
   }, [recentrer]);
+
+  // Une autre heure, une autre météo, un autre lieu : on redessine, sans rien relire.
+  useEffect(() => {
+    calquesCourants.current = calques;
+    demander();
+  }, [calques, demander]);
 
   /** Zoome d'un facteur en gardant fixe le point d'écran (sx, sy). */
   const zoomer = useCallback(
