@@ -138,7 +138,7 @@ export function spellAreaFromRaw(raw: { columns?: readonly string[]; rows: reado
   return null;
 }
 
-/** V3.2-163 — l'école d'un sort (son `index`, « evocation »), lue dans ses données brutes du SRD ; `null` sans école lisible. */
+/** V3.2-164 — l'école d'un sort (son `index`, « evocation »), lue dans ses données brutes du SRD ; `null` sans école lisible. */
 export function spellSchoolFromRaw(raw: { columns?: readonly string[]; rows: readonly Record<string, unknown>[] } | undefined): string | null {
   const value = raw?.rows.find((r) => r.field === "school")?.value;
   if (typeof value !== "string") return null;

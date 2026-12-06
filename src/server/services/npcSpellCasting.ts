@@ -44,7 +44,7 @@ export interface MecaniqueSort {
   scaling: ScalingBlockData | undefined;
   /** V3.2-162 — sa zone (données brutes du SRD), et si elle part du lanceur. */
   zone: ZoneDeSort | null;
-  /** V3.2-163 — son école (« evocation »), pour Sculpter les sorts. */
+  /** V3.2-164 — son école (« evocation »), pour Sculpter les sorts. */
   ecole?: string;
 }
 
@@ -105,7 +105,7 @@ export function sortsJouables(
   incantation: IncantationPnj,
   mecaniques: ReadonlyMap<string, MecaniqueSort>,
   utilises: Readonly<Record<string, number>>,
-  /** V3.2-162 — combien d'ennemis du lanceur ce sort toucherait ce tour ; V3.2-163 : et combien de ses alliés. */
+  /** V3.2-162 — combien d'ennemis du lanceur ce sort toucherait ce tour ; V3.2-164 : et combien de ses alliés. */
   touchesPour: (m: MecaniqueSort, niveauLance: number) => { ennemis: number; allies: number } = () => ({ ennemis: 1, allies: 0 })
 ): SortJouable[] {
   return incantation.sorts.flatMap((s) => {

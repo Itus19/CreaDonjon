@@ -1,4 +1,4 @@
-# ☑ V3.2-163 — Un PNJ compte ses alliés avant un sort de zone, et l'évocateur les épargne · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-164 — Un PNJ compte ses alliés avant un sort de zone, et l'évocateur les épargne · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

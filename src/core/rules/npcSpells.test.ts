@@ -139,7 +139,7 @@ describe("sortDuTour — V3.2-162, une zone vaut ses dégâts fois les ennemis t
   });
 });
 
-describe("sortDuTour — V3.2-163, chaque allié touché compte contre le sort", () => {
+describe("sortDuTour — V3.2-164, chaque allié touché compte contre le sort", () => {
   const boule: SortJouable = { key: "fireball", usages: 2, utilises: 0, moyenne: 28, impose: false, touches: 3 };
   const eclair: SortJouable = { key: "witch-bolt", usages: 2, utilises: 0, moyenne: 40, impose: false };
 
@@ -157,7 +157,7 @@ describe("sortDuTour — V3.2-163, chaque allié touché compte contre le sort",
   });
 });
 
-describe("epargnerAllies — V3.2-163, Sculpter les sorts", () => {
+describe("epargnerAllies — V3.2-164, Sculpter les sorts", () => {
   const cibles = ["pj", "garde", "chien", "acolyte"];
   const allies = new Set(["garde", "chien", "acolyte"]);
 
@@ -177,7 +177,7 @@ describe("epargnerAllies — V3.2-163, Sculpter les sorts", () => {
   });
 });
 
-describe("sculpteLesSorts — V3.2-163", () => {
+describe("sculpteLesSorts — V3.2-164", () => {
   it("lit le trait dans la fiche, en anglais ou en français", () => {
     expect(sculpteLesSorts([{ name: "Sculpt Spells" }])).toBe(true);
     expect(sculpteLesSorts([{ name: "Sculpter les sorts" }])).toBe(true);

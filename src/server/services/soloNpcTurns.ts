@@ -258,7 +258,7 @@ export async function jouerTourDesPnj(
           ennemi: p.is_ally !== pnj.is_ally,
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
-      // V3.2-163 : ses alliés pris dans la zone comptent contre le sort ; un évocateur (Sculpter les sorts) en épargne 1 + le niveau.
+      // V3.2-164 : ses alliés pris dans la zone comptent contre le sort ; un évocateur (Sculpter les sorts) en épargne 1 + le niveau.
       const sesAllies = new Set(autres.filter((o) => !o.ennemi).map((o) => o.id));
       const sculpte = sculpteLesSorts(statblocks.get(pnj.entity_id)?.traits);
       const ciblesPour = (m: MecaniqueSort, niveau: number) => {

@@ -102,7 +102,7 @@ export interface SortJouable {
   impose: boolean;
   /** V3.2-162 — combien d'ennemis du PNJ il toucherait (une zone) ; 1 par défaut. */
   touches?: number;
-  /** V3.2-163 — combien de ses alliés il toucherait (une zone, après Sculpter les sorts) ; 0 par défaut. */
+  /** V3.2-164 — combien de ses alliés il toucherait (une zone, après Sculpter les sorts) ; 0 par défaut. */
   allies?: number;
 }
 
@@ -113,7 +113,7 @@ export interface SortJouable {
  * sort à volonté ne remplace pas une arme ; qui veut survivre ne gaspille
  * pas ses sorts. Un sort sans dégâts ou qui impose un état n'est pas joué.
  * V3.2-162 : un sort de zone vaut ses dégâts fois les ennemis qu'il prend.
- * V3.2-163 (choix de l'auteur) : chaque allié pris retire autant qu'un ennemi
+ * V3.2-164 (choix de l'auteur) : chaque allié pris retire autant qu'un ennemi
  * en rapporte ; un sort qui ne vaut rien ou moins n'est pas joué. Un PNJ peut
  * donc sacrifier un allié quand la zone prend assez d'ennemis.
  */
@@ -218,7 +218,7 @@ export function ciblesDeZone(p: {
 
 
 /**
- * V3.2-163 — Sculpter les sorts (magicien évocateur, niveau 6, SRD 2024) : un
+ * V3.2-164 — Sculpter les sorts (magicien évocateur, niveau 6, SRD 2024) : un
  * sort d'évocation épargne jusqu'à 1 + son niveau créatures choisies, qui
  * réussissent leur sauvegarde et ne subissent aucun dégât. Le PNJ choisit ses
  * alliés touchés, dans l'ordre de `cibles` ; les épargnés sortent des cibles.
@@ -230,7 +230,7 @@ export function epargnerAllies(p: { cibles: readonly string[]; allies: ReadonlyS
   return p.cibles.filter((id) => p.allies.has(id)).slice(0, 1 + p.niveau);
 }
 
-/** V3.2-163 — la fiche porte le trait « Sculpter les sorts » (nom anglais du SRD ou français). */
+/** V3.2-164 — la fiche porte le trait « Sculpter les sorts » (nom anglais du SRD ou français). */
 export function sculpteLesSorts(traits: readonly { name: string }[] | undefined): boolean {
   return (traits ?? []).some((t) => /^(sculpt spells|sculpter les sorts)$/i.test(t.name.trim()));
 }

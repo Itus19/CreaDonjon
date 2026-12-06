@@ -140,7 +140,7 @@ describe("spellAreaFromRaw — la zone d'un sort, lue dans ses données brutes d
   });
 });
 
-describe("spellSchoolFromRaw — V3.2-163, l'école d'un sort, lue dans ses données brutes du SRD", () => {
+describe("spellSchoolFromRaw — V3.2-164, l'école d'un sort, lue dans ses données brutes du SRD", () => {
   it("l'index de l'école, ou null sans école lisible", () => {
     expect(spellSchoolFromRaw({ columns: ["field", "value"], rows: [{ field: "school", value: '{"index":"evocation","name":"Evocation"}' }] })).toBe("evocation");
     expect(spellSchoolFromRaw({ columns: [], rows: [{ field: "range", value: "Touch" }] })).toBeNull();
