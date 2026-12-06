@@ -64,7 +64,7 @@ V3.2-139 dès que V3.2-122 est fusionné, puis 140. Pour la carte du monde : 141
 
 **Dépend de.** G-7b (fait).
 
-### ☐ V3.2-142 — La carte du monde dessinée, limitée à ce que sait le personnage · `M` · sans modèle IA · Modèle conseillé : Opus
+### ☐ V3.2-142 — La carte du monde dessinée, limitée à ce que sait le personnage · `M` · sans modèle IA · Modèle conseillé : Opus pour le filtre serveur, puis Sonnet pour le dessin (V3.2-150)
 
 - Dessin en canvas 2D dans le style d'Azgaar, comme la démo : biomes, côtes lissées, relief et forêts en icônes, rivières, routes, frontières, villes et noms. La carte se dessine une fois par niveau de zoom puis se garde en cache ; zoom et déplacement à la souris et au pincement.
 - Le serveur filtre avant l'envoi : le MJ reçoit tout ; un joueur ne reçoit que les cellules autour des lieux découverts et des chemins parcourus, et les villes qu'il connaît (règle 5, découvertes).

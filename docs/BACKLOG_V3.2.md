@@ -236,7 +236,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | V3.2-147 | ☐ | sans | Les sorts d'un PNJ, vus puis nommés | [`09-ecran-de-jeu.md`](backlog-v3.2/09-ecran-de-jeu.md) |
 | V3.2-148 | ☑ | sans | Analyser ce que coûte une session, et proposer les changements | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-149 | ☑ | sans | Lire une section, pas un document | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
-| V3.2-150 | ☐ | sans | Déléguer à nouveau, avec des briefs à jour | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
+| V3.2-150 | ☑ | sans | Déléguer à nouveau, avec des briefs à jour | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-151 | ☐ | sans | Séparer la règle de l'histoire, et indexer | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-152 | ☐ | sans | `CLAUDE.md` sous 200 lignes, consignes chargées à la demande | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |
 | V3.2-153 | ☐ | sans | Des planches du catalogue qu'on lit par section | [`16-outillage-claude.md`](backlog-v3.2/16-outillage-claude.md) |

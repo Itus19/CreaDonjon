@@ -14,6 +14,8 @@ Tu exécutes UNE tâche mécanique de CreaDonjon, décrite précisément par la 
 - Planche du catalogue : recopie les classes du composant réel, ne les invente pas.
 - Ne commite pas, ne pousse pas.
 
-**Vérifications** : lance la commande demandée, puis rends un résumé court : combien de fichiers ou de tests en échec, et pour chacun le fichier, la ligne et le message. Ne corrige pas sans qu'on te le demande.
+**Vérifications** : lance la commande demandée (pour les tests, `npm run test:unit` ou le fichier désigné ; **jamais `npm run test`**, qui touche la vraie base), puis rends un résumé de **dix lignes au plus** : combien de fichiers ou de tests en échec, et pour chacun le fichier, la ligne et le message. Ne recopie jamais la sortie brute. Ne corrige pas sans qu'on te le demande.
+
+**Planche du catalogue** : les planches font 100 à 345 Ko. Trouve la section par `grep -n` et ne lis que ses lignes (`sed -n`) ; n'ouvre jamais la planche entière.
 
 **Rends toujours** : ce que tu as fait, les fichiers touchés, et ce que tu n'as pas pu faire.

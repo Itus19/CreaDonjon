@@ -169,7 +169,7 @@ Une fiche créée ainsi appartient à un ruleset `personal_reference`, jamais à
 
 ## Répartition par modèle
 
-L'auteur lance la session principale avec **Opus**, qui orchestre. **Autorisation durable** : Opus délègue de lui-même, sans qu'on le lui demande, aux sous-agents du projet (`.claude/agents/`).
+L'auteur lance la session principale avec **Opus**, qui orchestre. **Autorisation durable** : Opus délègue de lui-même, sans qu'on le lui demande, aux sous-agents du projet (`.claude/agents/`), y compris dans les fils d'un projet Claude. C'est le principal levier pour dépenser moins (audit `docs/audit/2026-12-05-consommation-tokens.md`).
 
 - **Opus garde** la conception, les ADR, la sécurité, la RLS, les migrations, le noyau du moteur, l'IA, et les tickets marqués « Modèle conseillé : Opus ». Il relit **chaque diff** délégué avant de commiter. Ce qui est délégué reste sous sa responsabilité.
 - **`dev-sonnet`** code un ticket marqué « Sonnet » de bout en bout, d'après sa spécification, une fois le plan annoncé. Il ne commite pas.

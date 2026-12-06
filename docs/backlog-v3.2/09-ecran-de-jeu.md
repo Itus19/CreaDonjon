@@ -183,7 +183,7 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 
 **Écarts.** Les combats finis avant ce ticket n'ont pas de déroulé (leurs tours ne portaient pas l'identifiant du combat) : le volet le dit. Sans plan d'espace, la distance est la zone (« au contact (1,5 m ou moins) », « à portée (9 m ou moins) », « au loin (plus de 9 m) »).
 
-### ☐ V3.2-68 — L'initiative dans le fil · `M` · sans modèle IA · Modèle conseillé : Opus — **après V3.2-66**
+### ☐ V3.2-68 — L'initiative dans le fil · `M` · sans modèle IA · Modèle conseillé : Sonnet (reclassé le 5 décembre, V3.2-150 : écran sur des données de combat qui existent) — **après V3.2-66**
 
 - Pastille de jet d'initiative dans le fil (rangs des PNJ cachés tant qu'on n'a pas lancé), puis la carte « Ordre d'initiative ». Rounds de 6 s, économie d'action en pastilles.
 

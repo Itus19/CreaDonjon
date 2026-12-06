@@ -30,8 +30,8 @@ Repères de taille :
 Un sous-agent **repart de zéro**. Chaque information que le brief ne donne pas, il la cherchera en lisant, et c'est ce qui coûte. Un bon brief tient en 10 à 25 lignes :
 
 ```
-Ticket : V3.1-NN — <titre>, dans docs/backlog-v3.1/<fichier>.md (ne lis que ce ticket).
-        (ou V3-XN, dans docs/backlog-v3/<fichier>.md ; dire s'il est « avec modèle IA » et si le fournisseur est joignable)
+Ticket : V3.2-NN — <titre> ; affiche-le avec `npm run ticket -- V3.2-NN` (n'ouvre pas le fichier de partie).
+        (dire s'il est « avec modèle IA » et si le fournisseur est joignable)
 But : <une phrase>.
 Plan décidé (ne pas rediscuter) :
 1. …
@@ -42,12 +42,15 @@ Arrête-toi et rends la question si : <cas prévisibles : schéma, sécurité, c
 Sécurité : si le ticket touche une route, une action serveur, une migration ou un compte,
 coche la liste de docs/SECURITE.md §2 et dis dans le compte rendu ce que tu as coché.
 Quotas : si le ticket ajoute un chargement, une route, un sondage, du temps réel ou des images,
-lis docs/QUOTAS.md (réflexes Q1-Q7) ; ne lance que les tests du fichier touché (T2).
+lis docs/QUOTAS.md (réflexes Q1-Q7) ; ne lance que les tests du fichier touché ou `npm run test:unit`,
+jamais `npm run test` (T2).
 Câblage : si le ticket touche un écran, un hook de chargement ou un layout, lis docs/CABLAGE.md
 (règles C1 à C7) avant de coder ; le test lib/cablage.test.ts ne doit pas monter.
 Rends : fichiers touchés ; critères cochés ou non (et pourquoi) ; à vérifier en direct ;
 hésitations. Court : pas de recopie du code.
 ```
+
+Pour une planche du catalogue, donne **le fichier et le titre de la section** : le sous-agent la trouve par `grep -n` et ne lit que ses lignes. Une planche lue en entière coûte 40 000 à 150 000 jetons (journal).
 
 Pour `aide-haiku`, **regroupe en une seule délégation** les sous-tâches Haiku d'un même ticket : libellés, planche, vérifications. Donne-lui les **clés et les textes exacts**, jamais « trouve les libellés à ajouter ».
 
@@ -57,6 +60,8 @@ Pour `aide-haiku`, **regroupe en une seule délégation** les sous-tâches Haiku
 - **Le même agent pour corriger** : pour une reprise, envoie un message à l'agent déjà lancé (`SendMessage`) plutôt qu'en ouvrir un nouveau, qui relirait tout.
 - **Des comptes rendus courts** : le résultat d'un sous-agent entre dans le contexte d'Opus. Exige des listes, pas de prose, pas de code recopié ; Opus lit le diff lui-même.
 - **Pas de délégation en cascade** : un sous-agent ne lance jamais d'autre sous-agent. C'est Opus qui répartit.
+- **Découper un ticket « Opus »** : la plupart des tickets restants sont marqués Opus pour leur noyau ou leur filtre serveur. Opus code cette partie, puis délègue l'écran à `dev-sonnet` (d'après la planche) et les vérifications à `aide-haiku`. Le marquage dit qui **conçoit**, pas qui tape chaque ligne.
+- **Les journaux de test hors du contexte d'Opus** : en itérant sur un ticket long, faites lancer les tests par `aide-haiku`, qui rend dix lignes, plutôt que de lire la sortie complète.
 
 ## 4. Relire avant de commiter
 

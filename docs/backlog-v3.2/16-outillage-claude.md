@@ -40,7 +40,7 @@ Le levier le plus rentable, sans risque : les mêmes règles, lues par morceaux.
 
 ---
 
-### ☐ V3.2-150 — Déléguer à nouveau, avec des briefs à jour · `S` · sans modèle IA · Modèle conseillé : Opus
+### ☑ V3.2-150 — Déléguer à nouveau, avec des briefs à jour · `S` · sans modèle IA · Modèle conseillé : Opus
 
 La délégation est en place mais n'est presque plus utilisée depuis le 26 novembre, et ses fiches pointent vers les anciens backlogs.
 
@@ -50,11 +50,13 @@ La délégation est en place mais n'est presque plus utilisée depuis le 26 nove
 - `CLAUDE.md`, « Répartition par modèle » : rappeler que l'autorisation durable vaut aussi dans les fils de projet.
 
 **Critères d'acceptation**
-- [ ] Plus aucune fiche d'agent ni le skill ne citent les backlogs V3 et V3.1 comme point d'entrée.
-- [ ] Les tickets reclassés sont listés dans ce ticket, avec l'accord de l'auteur.
+- [x] Plus aucune fiche d'agent ni le skill ne citent les backlogs V3 et V3.1 comme point d'entrée.
+- [x] Les tickets reclassés sont listés dans ce ticket, avec l'accord de l'auteur.
 - [ ] Le prochain ticket « Sonnet » est délégué et noté dans `docs/DELEGATIONS.md`.
 
 **Dépend de.** V3.2-149 (`npm run ticket`, `npm run test:unit`).
+
+**Fait le 5 décembre** (PR #138, accord de l'auteur : « fais les corrections »). Fiches `dev-sonnet` et `aide-haiku`, skill `deleguer` (ticket par `npm run ticket`, `test:unit` jamais `test`, planche lue par section, résumé de dix lignes, découpe d'un ticket « Opus »). Le reclassement a montré que le chiffre de 83 % tenait surtout aux tickets déjà faits : des 12 tickets ouverts, la plupart touchent vraiment le noyau, l'IA ou un filtre serveur. Reclassés : **V3.2-68** passe Sonnet ; **V3.2-142** se découpe (filtre serveur Opus, dessin Sonnet). Le gain viendra donc surtout de la **découpe** des tickets Opus (écran à Sonnet, vérifications à Haiku), écrite dans le skill. Reste le troisième critère, au prochain ticket délégué.
 
 ---
 
