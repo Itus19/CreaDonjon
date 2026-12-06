@@ -8,8 +8,8 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
-import { bonusDeFicheAllegee, chargerSortsDesPnj, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
+import { ciblesDeZone, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
+import { bonusDeFicheAllegee, chargerSortsDesPnj, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -244,31 +244,48 @@ export async function jouerTourDesPnj(
     const action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
 
     // V3.2-161 : un sort de sa fiche, s'il frappe plus fort que sa meilleure arme à portée (`sortDuTour`).
+    // V3.2-162 : un sort de zone touche tous ceux qui s'y trouvent (`ciblesDeZone`), et vaut ses dégâts fois les ennemis pris.
     const incantation = incantations.get(pnj.entity_id);
     if (incantation && ennemis.length > 0) {
       const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+      const visee = lignes.find((p) => p.id === (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id))!;
+      // Les autres debout, avec leur place sur le plan et leur zone vis-à-vis du personnage.
+      const autres = lignes
+        .filter((p) => p.id !== pnj.id && (pv.get(p.id) ?? 0) > 0)
+        .map((p) => ({
+          id: p.id,
+          pos: plan ? (at[p.id] ?? null) : null,
+          ennemi: p.is_ally !== pnj.is_ally,
+          zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
+        }));
+      const ciblesPour = (m: MecaniqueSort) =>
+        ciblesDeZone({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
       const cle = sortDuTour({
-        sorts: sortsJouables(incantation, mecaniques, utilises),
+        sorts: sortsJouables(incantation, mecaniques, utilises, (m) => ciblesPour(m).filter((id) => autres.find((o) => o.id === id)?.ennemi).length),
         moyenneArme: action.kind === "attack" ? moyenneDegats(action.attack) : null,
         ...(esprit ? { but: esprit.but } : {}),
       });
       const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
       const mecanique = cle ? mecaniques.get(cle) : undefined;
       if (sort && mecanique) {
-        const cible = lignes.find((p) => p.id === (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id))!;
-        let bonusSauvegarde: BonusDeSauvegarde = () => 0;
-        if (cible.id === pj.id && pj.entity_id) {
-          ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-          const jets = ficheDuPj?.sheet.savingThrows;
-          bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
-        } else if (cible.entity_id && statblocks.has(cible.entity_id)) {
-          bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(cible.entity_id)!);
+        const cibles: CibleDeSort[] = [];
+        for (const id of ciblesPour(mecanique)) {
+          const ligne = lignes.find((p) => p.id === id)!;
+          let bonusSauvegarde: BonusDeSauvegarde = () => 0;
+          if (ligne.id === pj.id && pj.entity_id) {
+            ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+            const jets = ficheDuPj?.sheet.savingThrows;
+            bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
+          } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
+            bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+          }
+          cibles.push({ id: ligne.id, label: ligne.label, ac: ligne.ac, bonusSauvegarde });
         }
         const fiche = statblocks.get(pnj.entity_id)!;
         const connu = connuDuPj.get(pnj.entity_id) ?? new Set<string>();
         const lance = resoudreSortDePnj({
           lanceur: pnj.label,
-          cible: { label: cible.label, ac: cible.ac, bonusSauvegarde },
+          cibles,
           incantation,
           mecanique,
           niveauLance: sort.niveauLance,
@@ -276,14 +293,14 @@ export async function jouerTourDesPnj(
           nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
           modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
         });
-        faits.push(lance.fait);
+        faits.push(...lance.faits);
         if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [`spell:${sort.key}`]: (utilises[`spell:${sort.key}`] ?? 0) + 1 });
         // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
         if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(pnj.entity_id, new Set([...(sortsVus.get(pnj.entity_id) ?? []), sort.key]));
-        if (lance.degats > 0) {
-          effets.push({ action: "deal_damage", who: `participant:${cible.id}`, amount: lance.degats });
-          pv.set(cible.id, Math.max(0, (pv.get(cible.id) ?? 0) - lance.degats));
-          if (cible.id === pj.id) coupsSurPj.push(lance.degats);
+        for (const [id, montant] of lance.degats) {
+          effets.push({ action: "deal_damage", who: `participant:${id}`, amount: montant });
+          pv.set(id, Math.max(0, (pv.get(id) ?? 0) - montant));
+          if (id === pj.id) coupsSurPj.push(montant);
         }
         continue;
       }

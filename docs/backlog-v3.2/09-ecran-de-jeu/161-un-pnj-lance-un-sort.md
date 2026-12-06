@@ -21,4 +21,4 @@ Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BA
 
 Critères : `npcSpells.test.ts` (lecture du mage et du fanatique, choix du sort, usages épuisés), `npcSpellCasting.test.ts` (Boule de feu au niveau 4 : 9d6, échec et réussite).
 
-**Écarts.** Une seule cible, même pour un sort de zone. Les sorts qui imposent un état (Immobilisation de personne, Injonction, Enchevêtrement) ne sont pas encore lancés : il faudrait tenir l'état par la concentration du PNJ. Le plan de la pièce (abri, déplacement) ne joue pas pour un sort de PNJ. Les usages par jour se comptent par combat, pas par journée de jeu.
+**Écarts.** Une seule cible, même pour un sort de zone (repris par V3.2-162). Les sorts qui imposent un état (Immobilisation de personne, Injonction, Enchevêtrement) ne sont pas encore lancés : il faudrait tenir l'état par la concentration du PNJ. Le plan de la pièce (abri, déplacement) ne joue pas pour un sort de PNJ. Les usages par jour se comptent par combat, pas par journée de jeu.

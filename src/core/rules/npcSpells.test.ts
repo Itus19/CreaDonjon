@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleDeSort, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
+import { ciblesDeZone, cleDeSort, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
 
 const mage = {
   name: "Spellcasting",
@@ -94,5 +94,47 @@ describe("sortAReconnaitre — V3.2-147", () => {
     expect(facetteSortVu("fireball")).toBe("spell_seen:fireball");
     expect(facetteSortReconnu("fireball")).toBe("spell:fireball");
     expect(sortsReconnus(new Set(["spell:fireball", "spell_seen:command", "magic"]))).toEqual(["fireball"]);
+  });
+});
+
+describe("ciblesDeZone — V3.2-162", () => {
+  const boule = { type: "sphere", size: 20, depuisSoi: false };
+  const autres = [
+    { id: "pj", pos: { x: 10, y: 0 }, ennemi: true, zone: "engaged" as const },
+    { id: "ami", pos: { x: 11, y: 0 }, ennemi: true, zone: "engaged" as const },
+    { id: "loin", pos: { x: 30, y: 0 }, ennemi: true, zone: "far" as const },
+    { id: "gobelin", pos: { x: 12, y: 2 }, ennemi: false, zone: "engaged" as const },
+  ];
+
+  it("sans zone : la cible seule", () => {
+    expect(ciblesDeZone({ zone: null, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 10, y: 0 } }, autres })).toEqual(["pj"]);
+  });
+
+  it("sur le plan : tous ceux qui sont dans la sphère de 6 m posée sur la cible, alliés du lanceur compris", () => {
+    expect(ciblesDeZone({ zone: boule, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 10, y: 0 } }, autres })).toEqual(["pj", "ami", "gobelin"]);
+  });
+
+  it("sur le plan : un cône part du lanceur, vers la cible, sans le prendre", () => {
+    const cone = { type: "cone", size: 15, depuisSoi: true };
+    const proches = [
+      { id: "pj", pos: { x: 3, y: 0 }, ennemi: true, zone: "engaged" as const },
+      { id: "derriere", pos: { x: -3, y: 0 }, ennemi: true, zone: "near" as const },
+      { id: "ami", pos: { x: 4, y: 1 }, ennemi: true, zone: "engaged" as const },
+    ];
+    expect(ciblesDeZone({ zone: cone, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 3, y: 0 } }, autres: proches })).toEqual(["pj", "ami"]);
+  });
+
+  it("sans plan : la cible au contact du personnage entraîne les ennemis du lanceur au contact ; sinon, elle seule", () => {
+    const sansPlan = autres.map((o) => ({ ...o, pos: null }));
+    expect(ciblesDeZone({ zone: boule, lanceur: { id: "mage", pos: null }, cible: { id: "pj", pos: null }, autres: sansPlan })).toEqual(["pj", "ami"]);
+    expect(ciblesDeZone({ zone: boule, lanceur: { id: "mage", pos: null }, cible: { id: "loin", pos: null }, autres: sansPlan })).toEqual(["loin"]);
+  });
+});
+
+describe("sortDuTour — V3.2-162, une zone vaut ses dégâts fois les ennemis touchés", () => {
+  it("une Boule de feu sur trois ennemis l'emporte sur un sort plus fort à une cible", () => {
+    const boule: SortJouable = { key: "fireball", usages: 2, utilises: 0, moyenne: 28, impose: false, touches: 3 };
+    const eclair: SortJouable = { key: "witch-bolt", usages: 2, utilises: 0, moyenne: 40, impose: false };
+    expect(sortDuTour({ sorts: [eclair, boule], moyenneArme: 10 })).toBe("fireball");
   });
 });

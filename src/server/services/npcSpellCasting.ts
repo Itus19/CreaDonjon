@@ -6,12 +6,12 @@ import { resolveDamageRoll } from "@/src/core/rules/action";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { formatFormulaNode } from "@/src/core/formula";
 import { DAMAGE_TYPE_LABELS_FR, resoudreAttaquePnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
-import { incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable } from "@/src/core/rules/npcSpells";
+import { incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
-import { spellGenre, type SpellGenre } from "@/src/core/rules/spellCast";
+import { spellAreaFromRaw, spellGenre, type SpellGenre } from "@/src/core/rules/spellCast";
 import { damageAfterSave } from "@/src/core/rules/targeting";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
-import { zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zCustomTableBlockData, zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
@@ -42,6 +42,8 @@ export interface MecaniqueSort {
   impose: boolean;
   effets: EffectsBlockData | undefined;
   scaling: ScalingBlockData | undefined;
+  /** V3.2-162 — sa zone (données brutes du SRD), et si elle part du lanceur. */
+  zone: ZoneDeSort | null;
 }
 
 /** La formule de dégâts du sort au niveau où il est lancé ; `null` sans dégâts. */
@@ -74,6 +76,8 @@ export async function chargerSortsDesPnj(
     if (!casting.success) continue;
     const effets = zEffectsBlockData.safeParse(blocs?.blocksByType.get("effects"));
     const scaling = zScalingBlockData.safeParse(blocs?.blocksByType.get("scaling"));
+    const brut = zCustomTableBlockData.safeParse(blocs?.blocksByType.get("custom_table"));
+    const aire = spellAreaFromRaw(brut.success ? brut.data : undefined);
     const premier = effets.success ? effets.data.effects[0] : undefined;
     const caracteristique = premier?.save ? caracteristiqueDe(premier.save.ability) : null;
     out.set(key, {
@@ -86,19 +90,27 @@ export async function chargerSortsDesPnj(
       impose: (premier?.target?.immune_conditions_block?.length ?? 0) > 0,
       effets: effets.success ? effets.data : undefined,
       scaling: scaling.success ? scaling.data : undefined,
+      zone: aire ? { ...aire, depuisSoi: /^self|^personnel/i.test(casting.data.range.trim()) } : null,
     });
   }
   return out;
 }
 
 /** Les sorts de ce PNJ que le moteur sait jouer, avec ce qu'il en a déjà lancé (`resources_used`, clé `spell:<clé>`). */
-export function sortsJouables(incantation: IncantationPnj, mecaniques: ReadonlyMap<string, MecaniqueSort>, utilises: Readonly<Record<string, number>>): SortJouable[] {
+export function sortsJouables(
+  incantation: IncantationPnj,
+  mecaniques: ReadonlyMap<string, MecaniqueSort>,
+  utilises: Readonly<Record<string, number>>,
+  /** V3.2-162 — combien d'ennemis du lanceur ce sort toucherait ce tour. */
+  touchesPour: (m: MecaniqueSort) => number = () => 1
+): SortJouable[] {
   return incantation.sorts.flatMap((s) => {
     const m = mecaniques.get(s.key);
     if (!m) return [];
     const jouable = (m.genre === "save" && m.sauvegarde !== null && incantation.dd !== null) || (m.genre === "attack" && incantation.bonusAttaque !== null);
     const formule = jouable ? formuleAuNiveau(m, s.niveauLance ?? m.niveau) : null;
-    return [{ key: s.key, usages: s.usages, utilises: utilises[`spell:${s.key}`] ?? 0, moyenne: formule ? moyenneFormule(formule) : 0, impose: m.impose }];
+    const touches = m.zone ? touchesPour(m) : 1;
+    return [{ key: s.key, usages: s.usages, utilises: utilises[`spell:${s.key}`] ?? 0, moyenne: formule ? moyenneFormule(formule) : 0, impose: m.impose, ...(touches !== 1 ? { touches } : {}) }];
   });
 }
 
@@ -110,22 +122,31 @@ export function bonusDeFicheAllegee(fiche: StatblockBlockData): BonusDeSauvegard
 }
 
 export interface SortLance {
-  /** La phrase du tour ; le nom du sort seulement s'il est reconnu (V3.2-147). */
-  fait: string;
-  degats: number;
+  /** Les phrases du tour ; le nom du sort seulement s'il est reconnu (V3.2-147). */
+  faits: string[];
+  /** Les dégâts de chaque cible touchée (identifiant de participant). */
+  degats: Map<string, number>;
   niveau: number;
 }
 
+export interface CibleDeSort {
+  id: string;
+  label: string;
+  ac: number | null;
+  bonusSauvegarde: BonusDeSauvegarde;
+}
+
 /**
- * V3.2-161 — Un PNJ lance un sort de sa fiche sur une cible : sauvegarde
- * contre le DD de sa fiche, ou jet d'attaque de sort contre la CA ; les dés
- * lancés par le serveur (règle 8). Une cible, même pour un sort de zone.
- * `nomVu` : le nom que le personnage lui connaît (reconnu), sinon `null`, et
- * la phrase dit seulement « un sort ».
+ * V3.2-161 — Un PNJ lance un sort de sa fiche : sauvegarde contre le DD de
+ * sa fiche, ou jet d'attaque de sort contre la CA ; les dés lancés par le
+ * serveur (règle 8). V3.2-162 : une zone touche toutes ses `cibles` ; les
+ * dégâts se lancent une fois, chacune fait sa sauvegarde (règles 2024). Un
+ * sort d'attaque ne vise que la première. `nomVu` : le nom que le personnage
+ * lui connaît (reconnu), sinon `null`, et la phrase dit seulement « un sort ».
  */
 export function resoudreSortDePnj(p: {
   lanceur: string;
-  cible: { label: string; ac: number | null; bonusSauvegarde: BonusDeSauvegarde };
+  cibles: readonly CibleDeSort[];
   incantation: IncantationPnj;
   mecanique: MecaniqueSort;
   niveauLance: number | null;
@@ -138,29 +159,33 @@ export function resoudreSortDePnj(p: {
   const formule = formuleAuNiveau(m, niveau);
   const quoi = p.nomVu ?? "un sort";
   const types = m.typeDegats ? ` ${DAMAGE_TYPE_LABELS_FR[m.typeDegats.toLowerCase()] ?? m.typeDegats}` : "";
-  const lancer = (critique: boolean) => (formule ? resolveDamageRoll({ formula: formule, critical: critique, refs: { [SPELL_MOD_REF]: p.modIncantation } }, serverRng).total : 0);
+  const lancer = (critique: boolean) => (formule ? Math.max(0, resolveDamageRoll({ formula: formule, critical: critique, refs: { [SPELL_MOD_REF]: p.modIncantation } }, serverRng).total) : 0);
+  const degats = new Map<string, number>();
+  const premiere = p.cibles[0]!;
 
   if (m.genre === "attack" && p.incantation.bonusAttaque !== null) {
-    const jet = resoudreAttaquePnj({ name: quoi, melee: false, ranged: true, attackBonus: p.incantation.bonusAttaque, damage: [] }, p.cible.ac, serverRng);
-    const degats = jet.touche ? Math.max(0, lancer(jet.critique)) : 0;
-    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${p.cible.ac} — touché` : ` contre CA ${p.cible.ac} — raté`;
+    const jet = resoudreAttaquePnj({ name: quoi, melee: false, ranged: true, attackBonus: p.incantation.bonusAttaque, damage: [] }, premiere.ac, serverRng);
+    const total = jet.touche ? lancer(jet.critique) : 0;
+    if (total > 0) degats.set(premiere.id, total);
+    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${premiere.ac} — touché` : ` contre CA ${premiere.ac} — raté`;
     return {
-      fait: `${p.lanceur} lance ${quoi} sur ${p.cible.label} : ${jet.total} (dé : ${jet.naturel})${verdict}${jet.critique ? " — critique" : ""}.${degats > 0 ? ` Dégâts : ${degats}${types}.` : ""}`,
+      faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : ${jet.total} (dé : ${jet.naturel})${verdict}${jet.critique ? " — critique" : ""}.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`],
       degats,
       niveau,
     };
   }
   const sauvegarde = m.sauvegarde!;
   const dd = p.incantation.dd!;
-  const jet = resoudreJetPnj(p.cible.bonusSauvegarde(sauvegarde.caracteristique), dd, serverRng);
-  const degats = damageAfterSave(Math.max(0, lancer(false)), jet.reussi, sauvegarde.surReussite);
-  return {
-    fait:
-      `${p.lanceur} lance ${quoi} sur ${p.cible.label} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd} — ` +
-      `${jet.reussi ? "réussie" : "ratée"} (${jet.total}, dé : ${jet.naturel})${degats > 0 ? `, ${degats} dégâts${types}` : ", aucun dégât"}.`,
-    degats,
-    niveau,
+  const jetDeDegats = lancer(false);
+  const issue = (c: CibleDeSort) => {
+    const jet = resoudreJetPnj(c.bonusSauvegarde(sauvegarde.caracteristique), dd, serverRng);
+    const subis = damageAfterSave(jetDeDegats, jet.reussi, sauvegarde.surReussite);
+    if (subis > 0) degats.set(c.id, subis);
+    return `${jet.reussi ? "réussie" : "ratée"} (${jet.total}, dé : ${jet.naturel})${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
   };
+  const entete = `${p.lanceur} lance ${quoi} sur ${p.cibles.map((c) => c.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd}`;
+  if (p.cibles.length === 1) return { faits: [`${entete} — ${issue(premiere)}.`], degats, niveau };
+  return { faits: [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)], degats, niveau };
 }
 
 /**
