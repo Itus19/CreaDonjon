@@ -1,0 +1,9 @@
+# ☑ V3.2-67 — Le combat dans le rail · `M` · sans modèle IA · Modèle conseillé : Opus — **codé le 5 décembre**
+
+Thème : [09-ecran-de-jeu](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../BACKLOG_V3.2.md)
+
+- L'entrée Combat passe au rouge, pulse et ouvre le volet sur le combat ; historique des combats, déroulé round par round. Contour rouge autour de la zone de jeu ; pastille d'état dans le bandeau ; distances en mètres.
+
+**Fait.** Noyau testé : `src/core/rules/combatSoloVue.ts` (`vueDuCombatSolo` : ordre d'initiative, qui joue, camps vus depuis le personnage, blessure en un mot, conditions, distance en mètres depuis la position du plan ou la zone traduite en mètres ; jamais les PV, et les participants cachés n'en sortent pas, règle 5) et `src/core/rules/derouleCombat.ts` (`derouleDuCombat` : le journal d'un combat regroupé en rounds de 6 s, tours annulés exclus). Les tours des PNJ portent désormais `combat_id` et `combat_fini` dans le journal. Serveur : `soloCombatVolet.ts` (réservé au personnage du joueur) derrière deux routes `GET /api/campaigns/[id]/solo/combats` et `.../combats/[combatId]`, lues au geste. La route du fil rend aussi `combatId` (déjà dans la scène lue, aucune requête de plus) : l'entrée Combat du rail passe au rouge et pulse, la zone de jeu se cerne de rouge, une pastille « Combat en cours » s'affiche dans le bandeau et ouvre le volet ; le volet se relit quand un combat commence, finit, ou quand le fil s'allonge pendant le combat. Le volet d'une personne met la fiche en tête dès que le fil voit le combat, sans attendre un rechargement.
+
+**Écarts.** Les combats finis avant ce ticket n'ont pas de déroulé (leurs tours ne portaient pas l'identifiant du combat) : le volet le dit. Sans plan d'espace, la distance est la zone (« au contact (1,5 m ou moins) », « à portée (9 m ou moins) », « au loin (plus de 9 m) »).

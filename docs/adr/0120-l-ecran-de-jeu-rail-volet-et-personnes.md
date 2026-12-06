@@ -1,7 +1,7 @@
 # 0120 — L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne
 
 **Date :** 2026-11-27
-**Statut :** acceptée le 27 novembre 2026 (choix de l'auteur dans le fil « Repenser les écrans solo et à distance », maquettes à l'appui). Livrée par V3.2-55 à 68 (`docs/backlog-v3.2/09-ecran-de-jeu.md`).
+**Statut :** acceptée le 27 novembre 2026 (choix de l'auteur dans le fil « Repenser les écrans solo et à distance », maquettes à l'appui). Livrée par V3.2-55 à 68 (`docs/backlog-v3.2/09-ecran-de-jeu/`).
 
 Maquettes : écran entier <https://claude.ai/artifact/PVTf6Lvj167TpHx43vFzPA> (option B, v2) ; volet d'une personne et matrice des données <https://claude.ai/artifact/WBb2ad4MJytXezSDnQmUzs> (v3).
 

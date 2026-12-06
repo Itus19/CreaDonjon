@@ -344,7 +344,7 @@ Rien n'existe encore pour les archétypes de routine, l'agenda, le régime d'une
 
 ## 14. Découpage
 
-Les tickets détaillés vivent dans [`docs/backlog-v3.2/07-vie-du-monde.md`](../docs/backlog-v3.2/07-vie-du-monde.md) ; le tableau ci-dessous en est le résumé.
+Les tickets détaillés vivent dans [`docs/backlog-v3.2/07-vie-du-monde/`](../docs/backlog-v3.2/07-vie-du-monde/00-contexte.md) ; le tableau ci-dessous en est le résumé.
 
 | Ticket | Contenu | Modèle conseillé | Dépend de |
 |---|---|---|---|
