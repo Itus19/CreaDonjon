@@ -4,8 +4,8 @@ import { Alea } from "./alea";
 import { CurtainWall, VilleRatee } from "./murailles";
 import { Patch } from "./patch";
 import { Pt } from "./point";
-import { borders, compactness, contains, distance, findEdge, next, smoothVertexEq, type Polygon } from "./polygon";
-import { Castle, Farm, GateWard, Market, TAUDIS, Ward, WARDS } from "./quartiers";
+import { borders, centroid, compactness, contains, distance, findEdge, next, smoothVertexEq, type Polygon } from "./polygon";
+import { Castle, Cathedral, CraftsmenWard, Farm, GateWard, Market, Slum, TAUDIS, Ward, WARDS } from "./quartiers";
 import { last, minBy, remove, sign } from "./tableaux";
 import { Topology } from "./topologie";
 import { Voronoi } from "./voronoi";
@@ -20,6 +20,14 @@ export interface OptionsDeVille {
   readonly plaza?: boolean;
   readonly citadel?: boolean;
   readonly walls?: boolean;
+  /**
+   * Ajouts de CreaDonjon (V3.2-130), absents de l'original : `true` garantit un
+   * temple, `false` l'ôte ; `shanty` fait des faubourgs aux portes des taudis ;
+   * `coastAngle` (radians) met la mer de ce côté, juste au-delà de la ville.
+   */
+  readonly temple?: boolean;
+  readonly shanty?: boolean;
+  readonly coastAngle?: number;
 }
 
 /** Au-delà, on renonce plutôt que de boucler sans fin (l'original réessaie indéfiniment). */
@@ -36,9 +44,14 @@ export class Model {
   private readonly plazaNeeded: boolean;
   private readonly citadelNeeded: boolean;
   private readonly wallsNeeded: boolean;
+  private readonly temple: boolean | undefined;
+  private readonly shanty: boolean;
+  private readonly coastAngle: number | undefined;
 
   topology: Topology | null = null;
   patches: Patch[] = [];
+  /** Les parcelles sous la mer (V3.2-130), hors de `patches`. */
+  waterbody: Patch[] = [];
   /** Les parcelles dans les murs (ou toutes celles de la ville si elle est ouverte). */
   inner: Patch[] = [];
   citadel: Patch | null = null;
@@ -66,6 +79,9 @@ export class Model {
     this.plazaNeeded = options.plaza ?? plaza;
     this.citadelNeeded = options.citadel ?? citadel;
     this.wallsNeeded = options.walls ?? walls;
+    this.temple = options.temple;
+    this.shanty = options.shanty ?? false;
+    this.coastAngle = options.coastAngle;
 
     for (;;) {
       try {
@@ -87,6 +103,7 @@ export class Model {
     this.plaza = null;
     this.wall = null;
     this.border = null;
+    this.waterbody = [];
     this.buildPatches();
     this.optimizeJunctions();
     this.buildWalls();
@@ -135,6 +152,21 @@ export class Model {
       }
       n++;
     }
+    if (this.coastAngle !== undefined) this.flood(this.coastAngle);
+  }
+
+  /**
+   * La mer (V3.2-130) : les parcelles hors de la ville dont le centre passe,
+   * dans la direction de la côte, le centre le plus avancé d'un quartier. Elles
+   * quittent `patches` : ni mur, ni route, ni quartier n'y vont.
+   */
+  private flood(angle: number): void {
+    const dir = new Pt(Math.cos(angle), Math.sin(angle));
+    const ville = this.citadel === null ? this.inner : this.inner.concat([this.citadel]);
+    let limite = Number.NEGATIVE_INFINITY;
+    for (const p of ville) limite = Math.max(limite, centroid(p.shape).dot(dir));
+    this.waterbody = this.patches.filter((p) => !p.withinCity && centroid(p.shape).dot(dir) > limite);
+    this.patches = this.patches.filter((p) => !this.waterbody.includes(p));
   }
 
   private buildWalls(): void {
@@ -148,6 +180,7 @@ export class Model {
 
     const radius = border.getRadius();
     this.patches = this.patches.filter((p) => distance(p.shape, this.center) < radius * 3);
+    this.waterbody = this.waterbody.filter((p) => distance(p.shape, this.center) < radius * 3);
     this.gates = border.gates;
 
     if (this.citadel !== null) {
@@ -308,6 +341,7 @@ export class Model {
       bestPatch.ward = type.creer(this, bestPatch);
       remove(unassigned, bestPatch);
     }
+    this.imposeTemple();
 
     // Les faubourgs devant les portes de la muraille.
     if (this.wall !== null) {
@@ -316,7 +350,7 @@ export class Model {
         for (const patch of this.patchByVertex(gate)) {
           if (patch.ward === null) {
             patch.withinCity = true;
-            patch.ward = new GateWard(this, patch);
+            patch.ward = this.shanty ? new Slum(this, patch) : new GateWard(this, patch);
           }
         }
       }
@@ -330,6 +364,22 @@ export class Model {
       } else if (patch.ward === null) {
         patch.ward = alea.bool(0.2) && compactness(patch.shape) >= 0.7 ? new Farm(this, patch) : new Ward(this, patch);
       }
+    }
+  }
+
+  /** Le temple que dit Azgaar (V3.2-130) : garanti au meilleur endroit, ou remplacé par des artisans. */
+  private imposeTemple(): void {
+    if (this.temple === undefined) return;
+    const temples = this.inner.filter((p) => p.ward instanceof Cathedral);
+    if (this.temple && temples.length === 0) {
+      const libres = this.inner.filter((p) => p !== this.plaza);
+      const horsPortes = libres.filter((p) => !(p.ward instanceof GateWard));
+      const candidats = horsPortes.length > 0 ? horsPortes : libres;
+      if (candidats.length === 0) return;
+      const best = minBy(candidats, (p) => Cathedral.rateLocation(this, p));
+      best.ward = new Cathedral(this, best);
+    } else if (!this.temple) {
+      for (const p of temples) p.ward = new CraftsmenWard(this, p);
     }
   }
 

@@ -97,7 +97,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-130](backlog-v3.2/14-plans-d-espace/130-noyau-le-plan-d-une-ville.md) | ☐ | Opus | sans | Noyau : le plan d'une ville, tiré depuis sa page |
 | [V3.2-131](backlog-v3.2/14-plans-d-espace/131-raccorder-les-lieux-du-wiki-au.md) | ☐ | Opus | sans | Raccorder les lieux du wiki au plan de ville |
 | [V3.2-132](backlog-v3.2/14-plans-d-espace/132-afficher-le-plan-de-ville-au.md) | ☐ | Sonnet | sans | Afficher le plan de ville, au fil des découvertes |
 | [V3.2-147](backlog-v3.2/09-ecran-de-jeu/147-les-sorts-d-un-pnj-vus.md) | ☐ | Opus | sans | Les sorts d'un PNJ, vus puis nommés |
@@ -249,6 +248,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-129](backlog-v3.2/14-plans-d-espace/129-etude-porter-towngeneratoros.md) | ☑ | Opus | sans | Étude : porter TownGeneratorOS |
 | [V3.2-159](backlog-v3.2/14-plans-d-espace/159-porter-la-geometrie-de-towngeneratoros.md) | ☑ | Opus | sans | Porter la géométrie de TownGeneratorOS |
 | [V3.2-160](backlog-v3.2/14-plans-d-espace/160-porter-le-modele-de-ville-et-les-quartiers.md) | ☑ | Opus | sans | Porter le modèle de ville et les quartiers de TownGeneratorOS |
+| [V3.2-130](backlog-v3.2/14-plans-d-espace/130-noyau-le-plan-d-une-ville.md) | ☑ | Opus | sans | Noyau : le plan d'une ville, tiré depuis sa page |
 | [V3.2-133](backlog-v3.2/07-vie-du-monde/133-le-questionnaire-a-la-creation-dans.md) | ☑ | Sonnet* | sans | Le questionnaire à la création, dans tous les modes |
 | [V3.2-134](backlog-v3.2/07-vie-du-monde/134-la-synthese-de-la-psyche-et.md) | ☑ | Sonnet* | sans | La synthèse de la psyché et du caractère |
 | [V3.2-135](backlog-v3.2/07-vie-du-monde/135-les-questions-d-intimite.md) | ☑ | Opus* | sans | Les questions d'intimité |
