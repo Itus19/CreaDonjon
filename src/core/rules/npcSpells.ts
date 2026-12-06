@@ -1,5 +1,7 @@
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
+import { areaTargets, feetToPlanMetres, type AreaShape, type Point } from "./geometry";
+import type { ZoneCombat } from "./npcRolls";
 
 /**
  * V3.2-161 — Les sorts d'un PNJ à fiche allégée (bloc `statblock`), lus dans
@@ -98,6 +100,8 @@ export interface SortJouable {
   moyenne: number;
   /** Il impose un état (Immobilisation de personne) : pas encore joué par le moteur pour un PNJ. */
   impose: boolean;
+  /** V3.2-162 — combien d'ennemis du PNJ il toucherait (une zone) ; 1 par défaut. */
+  touches?: number;
 }
 
 /**
@@ -106,15 +110,19 @@ export interface SortJouable {
  * meilleure arme à portée (`moyenneArme`, `null` sans arme utilisable). Un
  * sort à volonté ne remplace pas une arme ; qui veut survivre ne gaspille
  * pas ses sorts. Un sort sans dégâts ou qui impose un état n'est pas joué.
+ * V3.2-162 : un sort de zone vaut ses dégâts fois les ennemis qu'il prend.
  */
+/** V3.2-162 — ce que vaut un sort ce tour : ses dégâts moyens fois les ennemis qu'il touche. */
+const valeur = (s: SortJouable) => s.moyenne * Math.max(1, s.touches ?? 1);
+
 export function sortDuTour(p: { sorts: readonly SortJouable[]; moyenneArme: number | null; but?: ButDeCombat }): string | null {
   if (p.but === "survivre") return null;
   const jouables = p.sorts
     .filter((s) => s.moyenne > 0 && !s.impose && (s.usages === null ? p.moyenneArme === null : s.utilises < s.usages))
-    .sort((a, b) => b.moyenne - a.moyenne);
+    .sort((a, b) => valeur(b) - valeur(a));
   const choisi = jouables[0];
   if (!choisi) return null;
-  return p.moyenneArme === null || choisi.moyenne > p.moyenneArme ? choisi.key : null;
+  return p.moyenneArme === null || valeur(choisi) > p.moyenneArme ? choisi.key : null;
 }
 
 /**
@@ -150,3 +158,56 @@ export function sortAReconnaitre(p: { known: ReadonlySet<string>; niveaux: Reado
   const choisi = candidats[0];
   return choisi ? { ...choisi, dd: 15 + choisi.niveau } : null;
 }
+
+/** V3.2-162 — la zone d'un sort (`spellAreaFromRaw`, en pieds), et si elle part du lanceur (portée « Self »). */
+export interface ZoneDeSort {
+  type: string;
+  size: number;
+  depuisSoi: boolean;
+}
+
+const FORMES: Record<string, AreaShape> = { cone: "cone", line: "line", sphere: "sphere", cube: "cube", cylinder: "sphere" };
+
+/**
+ * V3.2-162 — Qui un sort de PNJ touche. Sans zone : la cible seule.
+ *
+ * Sur le plan (le lanceur et la cible posés) : la zone du sort, en mètres,
+ * posée sur la cible (une sphère, un cube, un cylindre lu comme une sphère),
+ * ou partant du lanceur vers elle (un cône, une ligne, une zone « Self ») ;
+ * tous ceux qui s'y trouvent, alliés du lanceur compris, jamais le lanceur
+ * pour une zone qui part de lui.
+ *
+ * Sans plan, les zones du solo se lisent depuis le personnage : une cible au
+ * contact du personnage (ou le personnage lui-même) entraîne tous les ennemis
+ * du lanceur au contact du personnage ; sinon, la cible seule. Les alliés du
+ * lanceur ne sont pas pris : sans positions, on ne sait pas où ils sont.
+ *
+ * Rendus dans l'ordre de `autres`, la cible toujours dedans.
+ */
+export function ciblesDeZone(p: {
+  zone: ZoneDeSort | null;
+  lanceur: { id: string; pos: Point | null };
+  cible: { id: string; pos: Point | null };
+  /** Les autres participants debout (cible comprise, lanceur exclu) ; `ennemi` : du lanceur ; `zone` : vis-à-vis du personnage, « engaged » pour lui-même. */
+  autres: readonly { id: string; pos: Point | null; ennemi: boolean; zone: ZoneCombat }[];
+}): string[] {
+  if (!p.zone) return [p.cible.id];
+  const forme = FORMES[p.zone.type.toLowerCase()] ?? "sphere";
+  if (p.lanceur.pos && p.cible.pos) {
+    const directionnelle = forme === "cone" || forme === "line";
+    const lu = areaTargets({
+      area: { shape: forme, size: feetToPlanMetres(p.zone.size), origin: directionnelle || p.zone.depuisSoi ? "self" : "point" },
+      caster: p.lanceur,
+      point: p.cible.pos,
+      aim: p.cible.pos,
+      others: p.autres.map((o) => ({ id: o.id, pos: o.pos })),
+    });
+    const ids = new Set(lu.ok ? lu.ids : []);
+    ids.add(p.cible.id);
+    return p.autres.filter((o) => ids.has(o.id)).map((o) => o.id);
+  }
+  const cible = p.autres.find((o) => o.id === p.cible.id);
+  if (!cible || cible.zone !== "engaged") return [p.cible.id];
+  return p.autres.filter((o) => o.id === p.cible.id || (o.ennemi && o.zone === "engaged")).map((o) => o.id);
+}
+

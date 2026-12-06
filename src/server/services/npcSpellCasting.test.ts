@@ -30,9 +30,10 @@ const bouleDeFeu: Mecanique = {
   impose: false,
   effets: { effects: [{ id: "e1", damage_type: "fire", formula: { op: "dice", count: 8, faces: 6 }, save: { ability: "dex", effect_on_success: "half damage" } }] },
   scaling: { axis: "slot_level", base: 3, rule: null, table: { "3": "8d6", "4": "9d6" } },
+  zone: { type: "sphere", size: 20, depuisSoi: false },
 };
-const immobiliser: Mecanique = { ...bouleDeFeu, key: "hold-person", nom: "Immobilisation de personne", niveau: 2, typeDegats: undefined, impose: true, effets: { effects: [{ id: "e1", save: { ability: "wis" } }] }, scaling: undefined };
-const lumiere: Mecanique = { ...bouleDeFeu, key: "light", nom: "Lumière", niveau: 0, genre: "narrative", sauvegarde: null, typeDegats: undefined, effets: undefined, scaling: undefined };
+const immobiliser: Mecanique = { ...bouleDeFeu, key: "hold-person", nom: "Immobilisation de personne", niveau: 2, typeDegats: undefined, impose: true, effets: { effects: [{ id: "e1", save: { ability: "wis" } }] }, scaling: undefined, zone: null };
+const lumiere: Mecanique = { ...bouleDeFeu, key: "light", nom: "Lumière", niveau: 0, genre: "narrative", sauvegarde: null, typeDegats: undefined, effets: undefined, scaling: undefined, zone: null };
 const mecaniques = new Map([
   ["fireball", bouleDeFeu],
   ["hold-person", immobiliser],
@@ -45,30 +46,47 @@ beforeEach(() => {
 
 describe("sortsJouables — V3.2-161", () => {
   it("chaque sort avec la moyenne de ses dégâts au niveau où il le lance, et ses usages déjà dépensés", () => {
-    expect(sortsJouables(mage, mecaniques, { "spell:fireball": 1 })).toEqual([
+    expect(sortsJouables(mage, mecaniques, { "spell:fireball": 1 }, () => 3)).toEqual([
       { key: "light", usages: null, utilises: 0, moyenne: 0, impose: false },
-      { key: "fireball", usages: 2, utilises: 1, moyenne: 31.5, impose: false },
+      { key: "fireball", usages: 2, utilises: 1, moyenne: 31.5, impose: false, touches: 3 },
       { key: "hold-person", usages: 1, utilises: 0, moyenne: 0, impose: true },
     ]);
   });
 });
 
 describe("resoudreSortDePnj — V3.2-161 et V3.2-147", () => {
-  const cible = { label: "Ysolde", ac: 15, bonusSauvegarde: () => 2 };
+  const cible = { id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 2 };
 
   it("sauvegarde ratée contre le DD de sa fiche : tous les dégâts ; le nom du sort reste caché s'il n'est pas reconnu", () => {
-    des = [5, 6, 6, 6, 6, 6, 6, 6, 6, 6];
-    const lance = resoudreSortDePnj({ lanceur: "Le mage", cible, incantation: mage, mecanique: bouleDeFeu, niveauLance: 4, nomVu: null, modIncantation: 3 });
-    expect(lance.degats).toBe(54);
+    des = [6, 6, 6, 6, 6, 6, 6, 6, 6, 5];
+    const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [cible], incantation: mage, mecanique: bouleDeFeu, niveauLance: 4, nomVu: null, modIncantation: 3 });
+    expect(lance.degats).toEqual(new Map([["pj", 54]]));
     expect(lance.niveau).toBe(4);
-    expect(lance.fait).toBe("Le mage lance un sort sur Ysolde : sauvegarde de Dextérité DD 14 — ratée (7, dé : 5), 54 dégâts de feu.");
-    expect(lance.fait).not.toMatch(/feu sur|Boule|Fireball|niveau/);
+    expect(lance.faits).toEqual(["Le mage lance un sort sur Ysolde : sauvegarde de Dextérité DD 14 — ratée (7, dé : 5), 54 dégâts de feu."]);
+    expect(lance.faits.join(" ")).not.toMatch(/feu sur|Boule|Fireball|niveau/);
   });
 
   it("sauvegarde réussie : la moitié ; reconnu, le sort est nommé", () => {
-    des = [15, 2, 2, 2, 2, 2, 2, 2, 2, 2];
-    const lance = resoudreSortDePnj({ lanceur: "Le mage", cible, incantation: mage, mecanique: bouleDeFeu, niveauLance: 4, nomVu: "Boule de feu", modIncantation: 3 });
-    expect(lance.degats).toBe(9);
-    expect(lance.fait).toMatch(/^Le mage lance Boule de feu sur Ysolde : .* réussie .* 9 dégâts de feu\.$/);
+    des = [2, 2, 2, 2, 2, 2, 2, 2, 2, 15];
+    const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [cible], incantation: mage, mecanique: bouleDeFeu, niveauLance: 4, nomVu: "Boule de feu", modIncantation: 3 });
+    expect(lance.degats).toEqual(new Map([["pj", 9]]));
+    expect(lance.faits[0]).toMatch(/^Le mage lance Boule de feu sur Ysolde : .* réussie .* 9 dégâts de feu\.$/);
   });
 });
+
+describe("resoudreSortDePnj — V3.2-162, une zone", () => {
+  it("les dégâts se lancent une fois ; chaque cible fait sa sauvegarde", () => {
+    // 9d6 tous à 4 (36), puis la sauvegarde de Ysolde (dé 5 : ratée) et celle de l'ami (dé 18 : réussie, moitié).
+    des = [4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 18];
+    const ysolde = { id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 2 };
+    const ami = { id: "ami", label: "Bram", ac: 12, bonusSauvegarde: () => 0 };
+    const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [ysolde, ami], incantation: mage, mecanique: bouleDeFeu, niveauLance: 4, nomVu: null, modIncantation: 3 });
+    expect(lance.degats).toEqual(new Map([["pj", 36], ["ami", 18]]));
+    expect(lance.faits).toEqual([
+      "Le mage lance un sort sur Ysolde et Bram : sauvegarde de Dextérité DD 14.",
+      "Ysolde : sauvegarde ratée (7, dé : 5), 36 dégâts de feu.",
+      "Bram : sauvegarde réussie (18, dé : 18), 18 dégâts de feu.",
+    ]);
+  });
+});
+
