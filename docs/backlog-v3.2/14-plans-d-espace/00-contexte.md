@@ -38,3 +38,4 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 | [V3.2-130](130-noyau-le-plan-d-une-ville.md) | ☑ | Opus | sans | Noyau : le plan d'une ville, tiré depuis sa page |
 | [V3.2-131](131-raccorder-les-lieux-du-wiki-au.md) | ☑ | Opus | sans | Raccorder les lieux du wiki au plan de ville |
 | [V3.2-132](132-afficher-le-plan-de-ville-au.md) | ☑ | Sonnet | sans | Afficher le plan de ville, au fil des découvertes |
+| [V3.2-163](163-marcher-dans-les-rues-de-la-ville.md) | ☐ | Opus | sans | Marcher dans les rues de la ville, d'un tronçon à l'autre |

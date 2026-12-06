@@ -1,0 +1,28 @@
+# ☐ V3.2-163 — Marcher dans les rues de la ville, d'un tronçon à l'autre · `M` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../BACKLOG_V3.2.md)
+
+**Objectif.** Le plan de ville existe (V3.2-130 à 132), et ses rues sont déjà découpées en espaces d'au plus 40 m (`espacesDesRues`, V3.2-131). Pourtant, la scène solo ne s'en sert pas : quand le personnage est dans la ville et pas dans un lieu, il n'a ni position dans une rue, ni plan de rue, ni chemin vers le lieu où il va. Une fois ce ticket fait, sortir d'un lieu le pose sur le tronçon de rue devant sa porte, et l'on va d'un lieu à l'autre en suivant les rues du plan. Demande de l'auteur du 6 décembre, fil « Coder les plans d'espace » (ADR 0132 §10 : « les rues de B deviennent des morceaux de ce plan »).
+
+**À faire.**
+- **Noyau pur** (`src/core/worldgen/ville/`) :
+  - le graphe des tronçons : deux tronçons sont voisins s'ils se touchent, et la place touche les rues qui y arrivent ;
+  - le chemin le plus court entre deux tronçons, avec sa longueur en mètres, pour le temps de marche ;
+  - le plan d'un tronçon (`drawSpacePlan`, gabarit `rue`, ou `place` pour la place), sa longueur prise sur le tronçon. Les sorties vont vers les tronçons voisins et vers les portes des lieux connus qui y donnent (`rueDevant`).
+- **Scène solo** :
+  - un identifiant d'espace de rue (`rue-<rue>-<tronçon>`, `place`) vaut comme pièce quand la scène est sur la ville elle-même ;
+  - sortir d'un lieu pose le personnage sur sa rue ;
+  - aller vers un lieu connu de la même ville suit le chemin et avance l'heure selon sa longueur ;
+  - les positions sur le plan (V3.2-125) et l'onglet Plan marchent dans un tronçon comme dans une pièce.
+- **Récit** : le contexte de narration reçoit le tronçon où l'on est, les lieux connus qui y donnent et les rues voisines, dans la clôture `plan-de-la-piece` (règle 10, V3.2-128).
+- **Carte** : l'onglet Ville (V3.2-132) marque le tronçon où l'on est, et une rue parcourue devient connue. Il faut choisir où la mémoriser (une découverte, ou un champ de l'état de scène) en vérifiant `docs/SCHEMA.md` ; s'il faut une migration, montrer le SQL à l'auteur avant d'écrire.
+- Règles 5, 8 et 16 ; ADR 0132, 0117.
+
+**Sous-tâches Haiku** : rien.
+
+**Critères d'acceptation**
+- [ ] Sortir d'un lieu pose le personnage sur le tronçon devant sa porte ; l'onglet Plan montre ce tronçon.
+- [ ] Aller d'un lieu connu à un autre suit les rues du plan, et l'heure avance du temps de marche.
+- [ ] Une rue parcourue apparaît ensuite dans l'onglet Ville ; une rue jamais parcourue ni devant un lieu connu n'est jamais envoyée.
+
+**Dépend de.** V3.2-131, V3.2-132.
