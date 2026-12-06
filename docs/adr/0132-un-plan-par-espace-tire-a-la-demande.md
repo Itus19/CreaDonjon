@@ -55,3 +55,5 @@ Le moteur sait déjà la moitié du travail : des positions en mètres sans case
 3. les quartiers et les bâtiments (`wards/`, `Cutter`) (`M`) ;
 4. le raccord à Azgaar : population vers nombre de quartiers, drapeaux imposés, temple vers cathédrale, bidonville, graine dérivée, mètres, côte simple pour un port, et la notice dans `NOTICE.md` (`S`).
 Puis V3.2-131 et 132 inchangés. Le code porté vit dans `src/core/worldgen/ville/`, avec l'en-tête de licence GPL-3.0 et l'attribution à Watabou dans chaque fichier repris.
+
+**Décision de l'auteur (6 décembre) : porter.** Les parties 1 à 3 sont faites (V3.2-159 la géométrie, V3.2-160 le modèle et les quartiers, réunis dans une même PR) ; la partie 4 reste V3.2-130.
