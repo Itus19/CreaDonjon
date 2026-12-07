@@ -1,0 +1,253 @@
+import type { AbstractWorld } from "../../world";
+import type { HistoryEvent } from "../simulate";
+import { familleOf, idOf, sujetsDe, type Famille, type SimEvent } from "./journal";
+
+/**
+ * V3.2-193 — le tamis : ce que la frise raconte, siècle par siècle.
+ *
+ * Une fonction pure du journal (lignes directrices de Fable, spec §7.1) :
+ * elle ne tire aucun dé et ne lit pas l'état, seulement le journal et ce que
+ * la carte dit du présent. À journal égal, frise égale. Quatre passes,
+ * chacune dans l'ordre importance décroissante, puis identifiant :
+ *
+ * 1. les incontournables : naissance et mort de chaque État, guerres de la
+ *    carte, fondation des capitales, faits du règlement final (V3.2-192) ;
+ * 2. la couverture par siècle : `plafond / (2 × siècles)` places chacun,
+ *    partagées d'abord entre ses familles, et au moins son meilleur événement ;
+ * 3. la couverture par sujet : trois entrées par État, présent ou disparu ;
+ *    une par cité de la carte au-delà de sa fondation ; chaque désertion ;
+ * 4. le reste du plafond par importance.
+ *
+ * Hors incontournables et meilleur événement d'un siècle, aucune famille
+ * (§12.10) ne dépasse 30 % du plafond.
+ */
+
+/** Ce que le tamis sait de la carte : les bornes de l'histoire, les États et les cités du présent. */
+export interface MondeDuTamis {
+  startYear: number;
+  presentYear: number;
+  etatsDeLaCarte: readonly string[];
+  /** Les villes de la carte qui ne sont pas des bourgs (zone `ville` ou `capitale`). */
+  citesDeLaCarte: readonly string[];
+}
+
+export function mondeDuTamis(world: AbstractWorld, startYear: number): MondeDuTamis {
+  return {
+    startYear,
+    presentYear: world.presentYear,
+    etatsDeLaCarte: world.states.map((s) => s.id),
+    citesDeLaCarte: world.sites.filter((s) => s.settlement.zone !== "bourg").map((s) => s.id),
+  };
+}
+
+/** La part d'une famille (§12.10) dans la frise, au plus. */
+export const PART_MAX_FAMILLE = 0.3;
+
+/**
+ * Le plafond par défaut. La cible était 1 500 entrées ; mesurée sur Anteau,
+ * la frise pesait alors 435 Ko, au-dessus des 400 Ko permis, d'où 1 300
+ * (environ 380 Ko, docs/QUOTAS.md).
+ */
+export const PLAFOND_PAR_DEFAUT = 1_300;
+
+/** Le nombre d'entrées que la couverture par sujet garantit à chaque État. */
+const ENTREES_PAR_ETAT = 3;
+
+function incontournable(event: SimEvent): boolean {
+  if (event.cause?.kind === "reglement") return true;
+  switch (event.kind) {
+    case "state_birth":
+    case "state_fall":
+      return true;
+    case "war":
+      return event.imposed;
+    case "founding":
+      return event.isStateFounding;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Les indices du journal que la frise garde, dans l'ordre du journal. Les
+ * incontournables passent même au-delà du plafond ; les autres passes s'y
+ * arrêtent.
+ */
+export function sift(journal: readonly SimEvent[], monde: MondeDuTamis, plafond: number): number[] {
+  const max = Math.max(0, Math.floor(plafond));
+  const ids = journal.map(idOf);
+  const ordre = journal.map((_, i) => i).sort((a, b) => journal[b].importance - journal[a].importance || (ids[a] < ids[b] ? -1 : ids[a] > ids[b] ? 1 : a - b));
+  const garde = new Uint8Array(journal.length);
+  const parFamille = new Map<Famille, number>();
+  let total = 0;
+  const prendre = (i: number) => {
+    garde[i] = 1;
+    total += 1;
+    const f = familleOf(journal[i]);
+    parFamille.set(f, (parFamille.get(f) ?? 0) + 1);
+  };
+
+  // 1. Les incontournables.
+  for (const i of ordre) if (incontournable(journal[i])) prendre(i);
+
+  // 2. La couverture par siècle. Écart aux lignes directrices : les places d'un siècle se partagent d'abord à parts
+  // égales entre les familles qu'il contient (la règle de §12.10, siècle par siècle), puis le reste va aux plus
+  // importants. Sans ce partage, les fins de règne et les fondations, qui pèsent peu, disparaissaient de la frise
+  // d'un monde ancien (2 fins de règne sur 1 094 à 2 000 ans sur Anteau), ce que le ticket veut justement corriger.
+  const partMax = Math.floor(PART_MAX_FAMILLE * max);
+  const sousLaPart = (i: number) => (parFamille.get(familleOf(journal[i])) ?? 0) < partMax;
+  const siecles = Math.max(1, Math.ceil((monde.presentYear - monde.startYear) / 100));
+  const siecleDe = (i: number) => Math.min(siecles - 1, Math.max(0, Math.floor((journal[i].year - monde.startYear) / 100)));
+  const parSiecle = Math.floor(max / (2 * siecles));
+  const duSiecle: number[][] = Array.from({ length: siecles }, () => []);
+  for (const i of ordre) duSiecle[siecleDe(i)].push(i);
+  for (const liste of duSiecle) {
+    let compte = liste.reduce((n, i) => n + garde[i], 0);
+    // Un siècle sans rien d'important garde quand même son meilleur événement.
+    if (compte === 0 && liste.length > 0) {
+      prendre(liste[0]);
+      compte = 1;
+    }
+    const familles = new Map<Famille, number>();
+    for (const i of liste) familles.set(familleOf(journal[i]), (familles.get(familleOf(journal[i])) ?? 0) + garde[i]);
+    const part = Math.floor(parSiecle / Math.max(1, familles.size));
+    for (const i of liste) {
+      if (compte >= parSiecle || total >= max) break;
+      const f = familleOf(journal[i]);
+      if (garde[i] || (familles.get(f) ?? 0) >= part || !sousLaPart(i)) continue;
+      prendre(i);
+      familles.set(f, (familles.get(f) ?? 0) + 1);
+      compte += 1;
+    }
+    for (const i of liste) {
+      if (compte >= parSiecle || total >= max) break;
+      if (garde[i] || !sousLaPart(i)) continue;
+      prendre(i);
+      compte += 1;
+    }
+  }
+
+  // 3. La couverture par sujet.
+  const etatsVus = new Set(monde.etatsDeLaCarte);
+  const parEtat = new Map<string, number[]>();
+  const parVille = new Map<string, number[]>();
+  for (const i of ordre) {
+    const { etats, villes } = sujetsDe(journal[i]);
+    for (const e of new Set(etats)) {
+      etatsVus.add(e);
+      const l = parEtat.get(e);
+      if (l) l.push(i);
+      else parEtat.set(e, [i]);
+    }
+    // La fondation d'une cité ne la couvre pas : il lui faut une entrée de plus.
+    if (journal[i].kind === "founding") continue;
+    for (const v of new Set(villes)) {
+      const l = parVille.get(v);
+      if (l) l.push(i);
+      else parVille.set(v, [i]);
+    }
+  }
+  const couvrir = (liste: readonly number[] | undefined, voulu: number) => {
+    if (liste === undefined) return;
+    let deja = liste.reduce((n, i) => n + garde[i], 0);
+    for (const i of liste) {
+      if (deja >= voulu || total >= max) return;
+      if (garde[i] || !sousLaPart(i)) continue;
+      prendre(i);
+      deja += 1;
+    }
+  };
+  for (const e of [...etatsVus].sort()) couvrir(parEtat.get(e), ENTREES_PAR_ETAT);
+  for (const v of monde.citesDeLaCarte) couvrir(parVille.get(v), 1);
+  for (const i of ordre) {
+    if (total >= max) break;
+    if (!garde[i] && journal[i].kind === "ruin" && sousLaPart(i)) prendre(i);
+  }
+
+  // 4. Le reste, par importance, aucune famille au-delà de 30 % du plafond.
+  for (const i of ordre) {
+    if (total >= max) break;
+    if (garde[i] || !sousLaPart(i)) continue;
+    prendre(i);
+  }
+
+  const out: number[] = [];
+  garde.forEach((g, i) => {
+    if (g) out.push(i);
+  });
+  return out;
+}
+
+const NOMBRES = ["", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
+
+/** « trois ans », « 14 ans ». */
+function ans(n: number): string {
+  return `${n <= 10 ? NOMBRES[n] : String(n)} an${n > 1 ? "s" : ""}`;
+}
+
+/** La durée d'un événement, en années comptées (une sécheresse de 120 à 122 dure trois ans). */
+function annees(event: HistoryEvent, presentYear: number): number {
+  return "endYear" in event ? Math.max(1, (event.endYear ?? presentYear) - event.year + 1) : 1;
+}
+
+/** Une cause écartée, résumée en quelques mots : « après trois ans de sécheresse ». */
+function resumeDeCause(cause: SimEvent, presentYear: number): string {
+  const n = annees(cause, presentYear);
+  switch (cause.kind) {
+    case "drought":
+      return n > 1 ? `après ${ans(n)} de sécheresse` : "après une sécheresse";
+    case "famine":
+      return n > 1 ? `après ${ans(n)} de famine` : "après une famine";
+    case "epidemic":
+      return "après une épidémie";
+    case "eruption":
+      return "après une éruption";
+    case "flood":
+      return "après une crue";
+    case "storm":
+      return "après une tempête";
+    case "earthquake":
+      return "après un séisme";
+    case "locusts":
+      return "après une nuée de sauterelles";
+    case "climate_era":
+      return cause.tone === "froid" ? "au cœur d'un âge froid" : "au cœur d'un âge doux";
+    case "war":
+      return n > 1 ? `pendant une guerre de ${ans(n)}` : "pendant une guerre";
+    case "war_end":
+      return `en souvenir de la paix de ${cause.year}`;
+    case "town_taken":
+      return `depuis la perte d'une ville en ${cause.year}`;
+    case "founding":
+    case "refounding":
+      return "essaimée d'une ville plus ancienne";
+    case "economic_era":
+      return cause.tone === "crise" ? "après une crise" : "au sortir d'un âge d'or";
+    default:
+      return `à la suite des événements de ${cause.year}`;
+  }
+}
+
+/**
+ * Les causes suivent : quand un événement gardé a une cause directe
+ * (`because`) que la frise n'a pas gardée, la cause est résumée en quelques
+ * mots pour le texte de l'entrée, plutôt qu'ajoutée. Clé : l'identifiant de
+ * l'événement (`idOf`).
+ */
+export function notesDeCause(journal: readonly SimEvent[], gardes: readonly number[], presentYear: number): Record<string, string> {
+  const garde = new Set(gardes);
+  const indiceDe = new Map<string, number>();
+  journal.forEach((e, i) => {
+    const id = idOf(e);
+    if (!indiceDe.has(id)) indiceDe.set(id, i);
+  });
+  const notes: Record<string, string> = {};
+  for (const i of gardes) {
+    const cause = journal[i].cause;
+    if (cause === undefined || !("because" in cause)) continue;
+    const ecartee = cause.because.map((id) => indiceDe.get(id)).find((k): k is number => k !== undefined && !garde.has(k));
+    if (ecartee === undefined) continue;
+    notes[idOf(journal[i])] = resumeDeCause(journal[ecartee], presentYear);
+  }
+  return notes;
+}

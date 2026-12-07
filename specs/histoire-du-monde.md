@@ -313,3 +313,5 @@ Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sou
 ### 12.10 Le plafond, en attendant le tamis
 
 Tant que le tamis de V3.2-193 n'existe pas, le plafond de `simulateHistory` garde par importance : un genre nouveau et fréquent en chasse d'autres. Sur Anteau à 300 ans, le brouillon de V3.2-187 ne laissait que 9 fondations sur 681 dans la chronique. Règle provisoire : **chaque famille** (climat et récoltes ; catastrophes ; population ; économie ; politique et guerres ; fondations ; règnes) a droit à une part égale du plafond, remplie par importance ; les places qu'une famille n'utilise pas vont aux autres. V3.2-193 remplace cette règle par la couverture par siècle.
+
+*Fait (V3.2-193)* : le tamis (`sim/tamis.ts`) remplace ce plafond. Il garde la règle des parts égales à l'intérieur de chaque siècle, puis plafonne chaque famille à 30 % de la frise.

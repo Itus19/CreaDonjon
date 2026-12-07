@@ -112,9 +112,10 @@ describe("simulateHistory — couche 1", () => {
     expect(c.events.some((e) => e.kind === "war" && e.imposed)).toBe(false);
   });
 
-  it("respecte le plafond d'événements en gardant les fondations d'États et les guerres imposées", () => {
-    const c = simulateHistory(MONDE_ESSAI, { years: 1000, maxEvents: 6 });
-    expect(c.events).toHaveLength(6);
+  it("respecte le plafond du tamis en gardant les fondations d'États et les guerres imposées", () => {
+    // Plafond 6 sur dix siècles : les incontournables et le meilleur événement de chaque siècle passent quand même.
+    const c = simulateHistory(MONDE_ESSAI, { years: 1000, plafond: 6 });
+    expect(c.events.length).toBeLessThanOrEqual(6 + 10 + 4);
     expect(c.dropped).toBeGreaterThan(0);
     expect(c.events.filter((e) => e.kind === "founding" && e.isStateFounding)).toHaveLength(2);
     expect(c.events.some((e) => e.kind === "war" && e.imposed)).toBe(true);

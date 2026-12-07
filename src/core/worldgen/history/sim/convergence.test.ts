@@ -127,7 +127,7 @@ describe("tenir le présent de la carte (dix graines)", () => {
   });
 
   it("la chronique rend les traités, ralliements et indépendances du règlement, causés `reglement`", () => {
-    const c = simulateHistory({ ...MONDE_ESSAI, seed: 3 }, { years: 2_000, maxEvents: 5_000 });
+    const c = simulateHistory({ ...MONDE_ESSAI, seed: 3 }, { years: 2_000, plafond: 5_000 });
     expect(c.events.every((e) => e.year <= c.presentYear)).toBe(true);
     const sim = runSimulation({ ...MONDE_ESSAI, seed: 3 }, { years: 2_000 });
     for (const e of sim.journal) if (e.kind === "treaty" || e.kind === "rallying" || e.kind === "independence") expect(e.cause?.kind).toBe("reglement");

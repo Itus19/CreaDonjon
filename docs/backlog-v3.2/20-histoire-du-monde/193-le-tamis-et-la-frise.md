@@ -52,3 +52,5 @@ Cible : moins de 150 Ko pour Anteau à 2 000 ans, mesuré et noté. L'instantan�
 **Dépend de.** V3.2-192.
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+*PR 1 sur 3 (7 décembre)* : l'importance par chiffres (`importanceOf(event, contexte)`, lue à l'écriture) ; le tamis pur `sift` (`sim/tamis.ts`) en quatre passes ; les notes de cause (`Chronicle.notes`, en tête du texte de l'entrée) ; `maxEvents` remplacé par `plafond`. Écarts : les places d'un siècle se partagent d'abord entre ses familles (sinon 2 fins de règne sur 1 094 à 2 000 ans) ; la limite de 30 % par famille vaut pour les passes 2 à 4 ; plafond 1 300 au lieu de 1 500, car 1 500 pesait 435 Ko (mesures dans `docs/QUOTAS.md`). Restent : les nouveaux genres de frise (esquisses d'abord), puis le résumé compact et `siftGrudges`.

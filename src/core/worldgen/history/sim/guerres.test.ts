@@ -123,7 +123,7 @@ describe("les guerres jouées (graines fixes)", () => {
   it("les lignées lisent les vrais vaincus : une usurpation « après une guerre perdue » suit une paix où l'État a perdu", () => {
     let vues = 0;
     for (const seed of GRAINES) {
-      const c = simulateHistory({ ...MONDE_ESSAI, seed }, { years: 600, maxEvents: 5_000 });
+      const c = simulateHistory({ ...MONDE_ESSAI, seed }, { years: 600, plafond: 5_000 });
       for (const e of c.lineages.events) {
         if (e.kind !== "usurpation" || e.afterWarYear === null) continue;
         vues += 1;
