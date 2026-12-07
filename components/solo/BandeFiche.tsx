@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Bouclier, JaugeCirculaire } from "@/components/solo/FicheJouableEnTete";
+import { CinqJauges } from "@/components/solo/FicheJouableEnTete";
 import type { JaugesBande } from "@/lib/ui/solo";
 
 /**
@@ -32,37 +32,13 @@ export default function BandeFiche({ jauges, variante }: { jauges: JaugesBande |
   );
 
   if (variante === "colonne") {
-    const kg = (v: number) => v.toLocaleString(locale);
     return (
       <div
         role="group"
         aria-label={t("bandeTitre")}
         className="flex h-full flex-col items-center gap-3 overflow-y-auto rounded-lg border border-edge bg-panel px-1 py-3 text-center"
       >
-        <Bouclier valeur={jauges.ac} />
-        <JaugeCirculaire libelle={t("bandePv")} valeur={pv} pct={jauges.pctPv} titre={t("bandePvTitre", { pv: jauges.hpCurrent, max: jauges.hpMax })} />
-        {/* Comme dans le bandeau de la fiche : sous la jauge le niveau ATTEINT, dedans la marche vers le suivant. */}
-        <JaugeCirculaire
-          libelle={t("bandeNiveauCourt", { niveau: jauges.level })}
-          valeur={jauges.xpDansNiveau.toLocaleString(locale)}
-          pct={jauges.pctXp}
-          titre={t("bandeXpTitre", { xp: jauges.xpDansNiveau.toLocaleString(locale), plafond: jauges.xpVersSuivant.toLocaleString(locale), niveau: jauges.level + 1 })}
-        />
-        <JaugeCirculaire
-          libelle={t("bandeCharge")}
-          valeur={kg(Math.round(jauges.chargeKg))}
-          pct={jauges.pctCharge}
-          ton={jauges.encombre ? "danger" : "accent"}
-          titre={t(jauges.encombre ? "bandeChargeTitreEncombre" : "bandeChargeTitre", { porte: kg(jauges.chargeKg), capacite: kg(jauges.capaciteKg) })}
-        />
-        {/* L'épuisement monte quand ça va mal : son anneau se remplit en ton d'alerte. */}
-        <JaugeCirculaire
-          libelle={t("bandeEpuisement")}
-          valeur={`${jauges.exhaustion}/6`}
-          pct={jauges.pctEpuisement}
-          ton="danger"
-          titre={t("bandeEpuisementTitre", { niveau: jauges.exhaustion })}
-        />
+        <CinqJauges jauges={jauges} />
       </div>
     );
   }

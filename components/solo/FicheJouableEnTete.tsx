@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { JaugesBande } from "@/lib/ui/solo";
 import type { Ability, DerivedSheet, Skill } from "@/src/core/rules/sheet";
 import { SKILL_ABILITIES } from "@/src/core/rules/sheet";
 import { SKILL_LABELS_FR } from "@/src/i18n/fr";
@@ -109,34 +111,80 @@ export function Bouclier({ valeur }: { valeur: number }) {
 }
 
 /**
+ * V3.2-216 — Les cinq jauges de la fiche (CA, PV, niveau, charge, épuisement),
+ * en fragment : la bande repliée les empile, l'en-tête de la fiche ouverte les
+ * met en rangée. Une seule définition, donc la même forme, la même lecture et
+ * la Charge dans les deux états.
+ */
+export function CinqJauges({ jauges }: { jauges: JaugesBande }) {
+  const t = useTranslations("solo");
+  const locale = useLocale();
+  const kg = (v: number) => v.toLocaleString(locale);
+  const pv = `${jauges.hpCurrent}/${jauges.hpMax}`;
+  return (
+    <>
+      <Bouclier valeur={jauges.ac} />
+      <JaugeCirculaire libelle={t("bandePv")} valeur={pv} pct={jauges.pctPv} titre={t("bandePvTitre", { pv: jauges.hpCurrent, max: jauges.hpMax })} />
+      {/* Comme dans le bandeau de la fiche : sous la jauge le niveau ATTEINT, dedans la marche vers le suivant. */}
+      <JaugeCirculaire
+        libelle={t("bandeNiveauCourt", { niveau: jauges.level })}
+        valeur={jauges.xpDansNiveau.toLocaleString(locale)}
+        pct={jauges.pctXp}
+        titre={t("bandeXpTitre", { xp: jauges.xpDansNiveau.toLocaleString(locale), plafond: jauges.xpVersSuivant.toLocaleString(locale), niveau: jauges.level + 1 })}
+      />
+      <JaugeCirculaire
+        libelle={t("bandeCharge")}
+        valeur={kg(Math.round(jauges.chargeKg))}
+        pct={jauges.pctCharge}
+        ton={jauges.encombre ? "danger" : "accent"}
+        titre={t(jauges.encombre ? "bandeChargeTitreEncombre" : "bandeChargeTitre", { porte: kg(jauges.chargeKg), capacite: kg(jauges.capaciteKg) })}
+      />
+      {/* L'épuisement monte quand ça va mal : son anneau se remplit en ton d'alerte. */}
+      <JaugeCirculaire
+        libelle={t("bandeEpuisement")}
+        valeur={`${jauges.exhaustion}/6`}
+        pct={jauges.pctEpuisement}
+        ton="danger"
+        titre={t("bandeEpuisementTitre", { niveau: jauges.exhaustion })}
+      />
+    </>
+  );
+}
+
+
+/**
  * Vitesse, bonus de maîtrise, inspiration : des CONSTANTES de la fiche, pas
  * des compteurs qui bougent en jouant — jamais une jauge de plus, qui leur
  * promettrait un mouvement qu'elles n'ont pas.
  */
 function TroisFaits({ vitesse, maitrise, inspiration }: { vitesse: string; maitrise: string; inspiration: number }) {
   return (
-    <div className="grid grid-cols-[auto_auto] items-center gap-x-1.5 pt-0.5 text-xs">
-      <span className="text-ink-muted">VIT</span>
-      <span className="text-ink">{vitesse}</span>
-      <span className="text-ink-muted">MAÎT</span>
-      <span className="text-ink">{maitrise}</span>
-      <span className="text-ink-muted">INSP</span>
-      <span className={inspiration > 0 ? "text-accent" : "text-ink-muted"}>{inspiration > 0 ? "✦".repeat(inspiration) : "—"}</span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-edge pt-1 text-xs">
+      <span>
+        <span className="text-ink-muted">VIT</span> <span className="text-ink">{vitesse}</span>
+      </span>
+      <span>
+        <span className="text-ink-muted">MAÎT</span> <span className="text-ink">{maitrise}</span>
+      </span>
+      <span>
+        <span className="text-ink-muted">INSP</span>{" "}
+        <span className={inspiration > 0 ? "text-accent" : "text-ink-muted"}>{inspiration > 0 ? "✦".repeat(inspiration) : "—"}</span>
+      </span>
     </div>
   );
 }
 
+/**
+ * V3.2-216 — Le haut de la fiche ouverte est un bandeau cadré, le même cadre
+ * (bordure, coins, fond) que la bande de la fiche repliée : le nom, les états,
+ * l'identité, puis les cinq jauges en rangée, la Charge comprise. Le bandeau
+ * reste en haut, seul le contenu des onglets défile dessous.
+ */
 export default function FicheJouableEnTete({
   name,
   identityLine,
   conditions,
-  ac,
-  hpCurrent,
-  hpMax,
-  level,
-  xpCurrent,
-  xpCeiling,
-  exhaustion,
+  jauges,
   speed,
   proficiencyBonus,
   inspiration,
@@ -144,25 +192,13 @@ export default function FicheJouableEnTete({
   name: string;
   identityLine: string;
   conditions: string[];
-  ac: number;
-  hpCurrent: number;
-  hpMax: number;
-  level: number;
-  xpCurrent: number;
-  xpCeiling: number;
-  /** 0-6 : la borne de `zRuntimeState` (le niveau 6 est la mort), jamais un maximum inventé. */
-  exhaustion: number;
+  jauges: JaugesBande;
   speed: string;
   proficiencyBonus: string;
   inspiration: number;
 }) {
-  const pctPv = hpMax > 0 ? Math.round((hpCurrent / hpMax) * 100) : 0;
-  const pctXp = xpCeiling > 0 ? Math.round((xpCurrent / xpCeiling) * 100) : 0;
-  // 6, jamais un maximum invente : `zRuntimeState` borne l'epuisement a `.min(0).max(6)`.
-  const pctEpuisement = Math.round((exhaustion / 6) * 100);
-
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex shrink-0 flex-col gap-1 rounded-lg border border-edge bg-panel-raised px-3 py-2">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="font-chrome text-base font-medium text-ink">{name}</span>
         {conditions.map((etat) => (
@@ -173,23 +209,11 @@ export default function FicheJouableEnTete({
       </div>
       <span className="text-xs text-ink-muted">{identityLine}</span>
 
-      {/* Tout l'état chiffré sur UNE rangée, espacée régulièrement
-          (`justify-between`) — les largeurs diffèrent, les intervalles non.
-          Aucune ligne de légende dessous : c'est là qu'est la place gagnée. */}
-      <div className="flex items-start justify-between gap-1">
-        <Bouclier valeur={ac} />
-        <JaugeCirculaire libelle="PV" valeur={`${hpCurrent}/${hpMax}`} pct={pctPv} titre={`${hpCurrent} points de vie sur ${hpMax}`} />
-        {/* Sous la jauge, le niveau ATTEINT ; dedans, la marche vers le suivant — jamais le mot "XP". Le seuil vit dans l'infobulle. */}
-        <JaugeCirculaire
-          libelle={`Niv. ${level}`}
-          valeur={xpCurrent.toLocaleString("fr-FR")}
-          pct={pctXp}
-          titre={`${xpCurrent.toLocaleString("fr-FR")} / ${xpCeiling.toLocaleString("fr-FR")} XP vers le niveau ${level + 1}`}
-        />
-        {/* L'épuisement monte quand ça va mal : son anneau se remplit à l'envers des deux autres, d'où le ton d'alerte. */}
-        <JaugeCirculaire libelle="Épuis." valeur={`${exhaustion}/6`} pct={pctEpuisement} ton="danger" titre={`Épuisement ${exhaustion} sur 6`} />
-        <TroisFaits vitesse={speed} maitrise={proficiencyBonus} inspiration={inspiration} />
+      {/* Les cinq jauges sur UNE rangée, espacée régulièrement (`justify-between`) : les largeurs diffèrent, les intervalles non. */}
+      <div className="flex items-start justify-between gap-1 py-1">
+        <CinqJauges jauges={jauges} />
       </div>
+      <TroisFaits vitesse={speed} maitrise={proficiencyBonus} inspiration={inspiration} />
     </div>
   );
 }
