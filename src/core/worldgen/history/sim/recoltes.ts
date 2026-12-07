@@ -26,6 +26,7 @@ const TERME_FROID = E.TERME_FROID;
 const TERME_SECHERESSE = E.TERME_SECHERESSE;
 const TERME_PLUIES = E.TERME_PLUIES;
 const TERME_ERUPTION = E.TERME_ERUPTION;
+const TERME_SAUTERELLES = E.TERME_SAUTERELLES;
 const tirage = Co.tirage;
 const precipitationOf = Cl.precipitationOf;
 
@@ -62,6 +63,7 @@ export function pertesDe(T: number, P: number, riviere: boolean, dT: number, dP:
     0.04 * (1 + aridite) * Math.max(0, dT - 1) + 1.2 * (1 + 1.5 * aridite) * (riviere ? 0.5 : 1) * Math.max(0, -dP);
   out[TERME_PLUIES] = 0.5 * (1 + humidite) * Math.max(0, dP - 0.25);
   out[TERME_ERUPTION] = 0;
+  out[TERME_SAUTERELLES] = 0;
   return out[TERME_FROID] + out[TERME_SECHERESSE] + out[TERME_PLUIES];
 }
 
@@ -179,8 +181,8 @@ export function travailRecoltes(monde: MondeSim): TravailRecoltes {
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
-const CAUSES: readonly Exclude<Cause["kind"], "voisinage">[] = ["froid", "secheresse", "pluies", "eruption"];
-const TERME_DE_PREFIXE: Readonly<Record<string, number>> = { climate_era: TERME_FROID, drought: TERME_SECHERESSE, eruption: TERME_ERUPTION };
+const CAUSES = ["froid", "secheresse", "pluies", "eruption", "sauterelles"] as const;
+const TERME_DE_PREFIXE: Readonly<Record<string, number>> = { climate_era: TERME_FROID, drought: TERME_SECHERESSE, eruption: TERME_ERUPTION, locusts: TERME_SAUTERELLES };
 
 function ajouterCause(liste: string[], id: string): void {
   if (!liste.includes(id)) liste.push(id);
@@ -202,6 +204,9 @@ function causesDeLaVille(state: WorldSimState, monde: MondeSim, i: number, year:
   const annee = rec.volcanAnnee[i];
   if (perte[i * TERMES + TERME_ERUPTION] > 0 && annee !== null && rec.volcanSource[i] >= 0) {
     ajouterCause(liste, eventId("eruption", annee, monde.volcans[rec.volcanSource[i]].id));
+  }
+  if (perte[i * TERMES + TERME_SAUTERELLES] > 0 && state.catastrophes.malusRecolte[i] < 1) {
+    ajouterCause(liste, eventId("locusts", year, monde.regionIds[r]));
   }
   // Un âge froid qui a déjà duré assez pour s'écrire : on peut le citer.
   if (perte[i * TERMES + TERME_FROID] > 0 && c.ereTon === "froid" && c.ereDebut !== null && year - c.ereDebut >= Cl.ERE_DUREE_MIN) {
@@ -261,7 +266,13 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
   for (let i = 0; i < n; i++) {
     if (!fondee[i]) continue;
     const r = monde.region[i];
-    const indice = recolteDe(monde.T[i], monde.P[i], monde.riviere[i] === 1, c.global + c.regionTemp[r], precipitationOf(c, r), travail.habituelle[i], tirage(graine, i, 0), rec.volcan[i] > 0, termes);
+    let indice = recolteDe(monde.T[i], monde.P[i], monde.riviere[i] === 1, c.global + c.regionTemp[r], precipitationOf(c, r), travail.habituelle[i], tirage(graine, i, 0), rec.volcan[i] > 0, termes);
+    // V3.2-188 — ce que les catastrophes de l'année (les sauterelles) laissent de la récolte.
+    const malus = state.catastrophes.malusRecolte[i];
+    if (malus < 1) {
+      termes[TERME_SAUTERELLES] = indice * (1 - malus);
+      indice *= malus;
+    }
     for (let k = 0; k < TERMES; k++) rec.perte[i * TERMES + k] = PERTE_MEMOIRE * rec.perte[i * TERMES + k] + termes[k];
     if (rec.volcan[i] > 0) rec.volcan[i] -= 1;
     rec.indice[i] = indice;

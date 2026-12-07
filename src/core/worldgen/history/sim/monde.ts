@@ -55,6 +55,14 @@ export interface MondeSim {
   volcans: readonly { id: string; name: string; villes: readonly number[] }[];
   /** Les villes reliées à chaque ville, par indice croissant. */
   voisins: readonly (readonly number[])[];
+  /** V3.2-188 — la distance de chaque lien de `voisins` (km), et 1 si c'est un lien de mer. */
+  voisinsKm: readonly (readonly number[])[];
+  voisinsMer: readonly (readonly number[])[];
+  /** V3.2-188 — altitude (m), côte, port, et menace d'un volcan (dans son rayon), par ville. */
+  altitude: Float64Array;
+  cotiere: Uint8Array;
+  port: Uint8Array;
+  menaceVolcan: Uint8Array;
   /** Ce que mange chaque ville en un an (bouches-années) ; la population de la carte tant que V3.2-189 ne la fait pas bouger. */
   besoin: Float64Array;
   /** Ce que la ville récolte une année normale (bouches-années). */
@@ -77,6 +85,9 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const P = new Float64Array(n);
   const riviere = new Uint8Array(n);
   const besoin = new Float64Array(n);
+  const altitude = new Float64Array(n);
+  const cotiere = new Uint8Array(n);
+  const port = new Uint8Array(n);
   const capacite = new Float64Array(n);
   const regionOfSite: string[] = [];
   siteIds.forEach((id, i) => {
@@ -86,6 +97,9 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     T[i] = site.settlement.climate?.mean_temp_c ?? repli.T;
     P[i] = site.settlement.climate?.precipitation ?? repli.P;
     riviere[i] = site.river ? 1 : 0;
+    altitude[i] = site.settlement.climate?.elevation_m ?? 0;
+    port[i] = site.settlement.townFeatures?.port ? 1 : 0;
+    cotiere[i] = site.settlement.climate?.coastal || port[i] ? 1 : 0;
     const population = Math.max(1, site.settlement.population);
     besoin[i] = population;
     capacite[i] = CAPACITE_PAR_HABITANT * population;
@@ -102,19 +116,27 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     regionVilles[r].push(i);
   });
 
-  const voisins: number[][] = siteIds.map(() => []);
+  // Les liens de chaque ville, triés par indice de la voisine : [voisine, km, mer].
+  const liens: Array<Array<[number, number, number]>> = siteIds.map(() => []);
   for (const link of world.links) {
     const a = indice.get(link.a);
     const b = indice.get(link.b);
     if (a === undefined || b === undefined || a === b) continue;
-    voisins[a].push(b);
-    voisins[b].push(a);
+    const mer = link.kind === "sea" ? 1 : 0;
+    liens[a].push([b, link.distanceKm, mer]);
+    liens[b].push([a, link.distanceKm, mer]);
   }
-  for (const list of voisins) list.sort((x, y) => x - y);
+  for (const list of liens) list.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const voisins = liens.map((l) => l.map((x) => x[0]));
+  const voisinsKm = liens.map((l) => l.map((x) => x[1]));
+  const voisinsMer = liens.map((l) => l.map((x) => x[2]));
 
   const volcans = [...(world.volcanoes ?? [])]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((v) => ({ id: v.id, name: v.name, villes: v.siteIds.flatMap((id) => (indice.has(id) ? [indice.get(id) ?? 0] : [])) }));
+
+  const menaceVolcan = new Uint8Array(n);
+  for (const v of volcans) for (const i of v.villes) menaceVolcan[i] = 1;
 
   return {
     siteIds,
@@ -127,6 +149,12 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     regionSeule: regionIds.map((id) => !provinces.has(id)),
     volcans,
     voisins,
+    voisinsKm,
+    voisinsMer,
+    altitude,
+    cotiere,
+    port,
+    menaceVolcan,
     besoin,
     capacite,
   };

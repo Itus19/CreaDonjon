@@ -125,6 +125,42 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.severity >= 0.5 ? "notable" : "detail",
       };
     }
+    if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
+      const nom = { flood: "Crue", earthquake: "Séisme", locusts: "Sauterelles", storm: "Tempête" }[event.kind];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `${nom} ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: event.deathShare >= 0.05 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "fire") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `Incendie à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: "",
+        visibility,
+        scope: event.wealthLoss >= 0.3 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "epidemic") {
+      const autres = event.siteCount - event.siteIds.length;
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "disaster",
+        title: `Épidémie partie de ${siteName.get(event.originSiteId) ?? event.originSiteId}`,
+        summary: `Elle touche ${listNames(villes.slice(0, 5))}${villes.length > 5 || autres > 0 ? ` et ${event.siteCount - Math.min(5, villes.length)} autres villes` : ""}.`,
+        visibility,
+        scope: event.siteCount >= 10 ? "major" : "notable",
+      };
+    }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);
     return {
       id: `history:ruler_death:${event.stateId}:${event.rulerOrdinal}`,
