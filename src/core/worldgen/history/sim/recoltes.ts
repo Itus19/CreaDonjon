@@ -153,9 +153,12 @@ export function bilanAlimentaire(
   fondee: ArrayLike<number>,
   manque: number[],
   commerce?: Commerce,
+  rattrapees?: ArrayLike<number>,
 ): void {
   const n = stock.length;
-  for (let i = 0; i < n; i++) if (fondee[i]) stock[i] = consommer(stock[i] + recolte[i], besoin[i], 1);
+  // V3.2-201 : une ville rattrapée jusqu'à l'automne a déjà récolté et mangé jusque-là ; il lui reste l'hiver (ou rien).
+  const reste = (i: number) => (rattrapees === undefined || rattrapees[i] < 3 ? 1 : (4 - rattrapees[i]) / 4);
+  for (let i = 0; i < n; i++) if (fondee[i]) stock[i] = rattrapees === undefined || rattrapees[i] < 3 ? consommer(stock[i] + recolte[i], besoin[i], 1) : consommer(stock[i], besoin[i], reste(i));
   for (let i = 0; i < n; i++) {
     if (!fondee[i] || stock[i] >= 0) continue;
     if (commerce) secourirParLeCommerce(i, stock, voisins[i], besoin, fondee, commerce);
@@ -163,7 +166,8 @@ export function bilanAlimentaire(
   }
   for (let i = 0; i < n; i++) {
     if (!fondee[i]) continue;
-    manque[i] = stock[i] < 0 ? Math.min(1, -stock[i] / besoin[i]) : 0;
+    // Le manque d'une ville rattrapée est celui de son automne : l'hiver ne le refait pas.
+    if (rattrapees === undefined || rattrapees[i] < 3) manque[i] = stock[i] < 0 ? Math.min(1, -stock[i] / besoin[i]) : 0;
     stock[i] = Math.min(STOCK_MAX * besoin[i], Math.max(0, stock[i]));
   }
 }
@@ -290,11 +294,14 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
   const { fondee, recolte, termes } = travail;
   const n = monde.siteIds.length;
   for (let i = 0; i < n; i++) fondee[i] = state.sites[i].founded ? 1 : 0;
+  // V3.2-201 : les saisons déjà rattrapées de chaque ville (aucune tant que personne n'est arrivé nulle part).
+  const rattrapees = state.rattrapage ? Array.from({ length: n }, (_, i) => E.saisonsFaites(state, i, year)) : undefined;
+  const recoltee = (i: number) => rattrapees !== undefined && rattrapees[i] >= 3;
 
   // 1. Les éruptions de l'année pèsent sur les récoltes des villes proches, de un à trois ans.
   for (const v of c.eruptionsDeLAnnee) {
     for (const i of monde.volcans[v].villes) {
-      if (!fondee[i]) continue;
+      if (!fondee[i] || recoltee(i)) continue;
       rec.volcan[i] = 1 + Math.floor(3 * tirage(graine, i, 1));
       rec.volcanAnnee[i] = year;
       rec.volcanSource[i] = v;
@@ -304,6 +311,10 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
   // 2. La récolte de chaque ville, à l'automne.
   for (let i = 0; i < n; i++) {
     if (!fondee[i]) continue;
+    if (recoltee(i)) {
+      recolte[i] = 0;
+      continue;
+    }
     const r = monde.region[i];
     let indice = recolteDe(monde.T[i], monde.P[i], monde.riviere[i] === 1, c.global + c.regionTemp[r], precipitationOf(c, r), travail.habituelle[i], tirage(graine, i, 0), rec.volcan[i] > 0, termes);
     // V3.2-188 — ce que les catastrophes de l'année (les sauterelles) laissent de la récolte.
@@ -319,11 +330,16 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
   }
 
   // 3. Manger, secourir, borner les greniers.
-  bilanAlimentaire(rec.stock, recolte, state.population.pop, monde.voisins, fondee, rec.manque, commerce);
+  bilanAlimentaire(rec.stock, recolte, state.population.pop, monde.voisins, fondee, rec.manque, commerce, rattrapees);
 
   // 4. Les famines : celle de chaque ville, et celle de sa région, qui s'écrira à sa fin.
   for (let i = 0; i < n; i++) {
     if (!fondee[i]) continue;
+    // V3.2-201 : la famine d'une ville rattrapée s'est décidée à son automne ; sa région la compte encore.
+    if (recoltee(i)) {
+      if (rec.famineDebut[i] !== null) rec.regionFamineAnnee[monde.region[i]] = year;
+      continue;
+    }
     if (rec.manque[i] <= SEUIL_FAMINE) {
       rec.famineDebut[i] = null;
       rec.famineForce[i] = 0;
@@ -347,4 +363,59 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
 /** À la fin de la simulation : les famines encore en cours s'écrivent, sans fin. */
 export function finishRecoltes(state: WorldSimState, monde: MondeSim, emit: Emit): void {
   for (let r = 0; r < monde.regionIds.length; r++) ecrireFamine(state, monde, r, null, emit);
+}
+
+/**
+ * V3.2-201 (spec §12.7) — une saison de nourriture pour la seule ville `i`,
+ * avec les tirages du pas annuel : à l'automne, la récolte (éruption de
+ * l'année comprise), les trois saisons mangées depuis le printemps et la
+ * famine qui commence ou dure (la région la compte) ; l'hiver, la dernière
+ * saison mangée. Au printemps et en été, rien : la nourriture se compte à
+ * l'automne. Sans secours des voisines : le rattrapage ne touche à aucune
+ * autre ville. Rend vrai si une famine commence.
+ */
+export function recolteDeLaSaison(state: WorldSimState, year: number, saison: number, i: number, graine: number, monde: MondeSim, travail: TravailRecoltes): boolean {
+  const c = state.climat;
+  const rec = state.recoltes;
+  const besoin = state.population.pop[i];
+  if (saison === 3) {
+    rec.stock[i] = Math.min(STOCK_MAX * besoin, Math.max(0, consommer(rec.stock[i], besoin, 0.25)));
+    return false;
+  }
+  if (saison !== 2) return false;
+  for (const v of c.eruptionsDeLAnnee) {
+    if (!monde.volcans[v].villes.includes(i)) continue;
+    rec.volcan[i] = 1 + Math.floor(3 * tirage(graine, i, 1));
+    rec.volcanAnnee[i] = year;
+    rec.volcanSource[i] = v;
+  }
+  const r = monde.region[i];
+  const termes = travail.termes;
+  let indice = recolteDe(monde.T[i], monde.P[i], monde.riviere[i] === 1, c.global + c.regionTemp[r], precipitationOf(c, r), travail.habituelle[i], tirage(graine, i, 0), rec.volcan[i] > 0, termes);
+  const malus = state.catastrophes.malusRecolte[i];
+  if (malus < 1) {
+    termes[TERME_SAUTERELLES] = indice * (1 - malus);
+    indice *= malus;
+  }
+  for (let k = 0; k < TERMES; k++) rec.perte[i * TERMES + k] = PERTE_MEMOIRE * rec.perte[i * TERMES + k] + termes[k];
+  if (rec.volcan[i] > 0) rec.volcan[i] -= 1;
+  rec.indice[i] = indice;
+  const stock = consommer(rec.stock[i] + monde.capacite[i] * indice, besoin, 0.75);
+  rec.manque[i] = stock < 0 ? Math.min(1, -stock / besoin) : 0;
+  rec.stock[i] = Math.min(STOCK_MAX * besoin, Math.max(0, stock));
+  if (rec.manque[i] <= SEUIL_FAMINE) {
+    rec.famineDebut[i] = null;
+    rec.famineForce[i] = 0;
+    return false;
+  }
+  const commence = rec.famineDebut[i] === null;
+  if (commence) rec.famineDebut[i] = year;
+  rec.famineForce[i] = Math.max(rec.famineForce[i], rec.manque[i]);
+  if (rec.regionFamineDebut[r] === null) rec.regionFamineDebut[r] = year;
+  rec.regionFamineAnnee[r] = year;
+  rec.regionFamineForce[r] = Math.max(rec.regionFamineForce[r], rec.manque[i]);
+  if (!rec.regionFamineVilles[r].includes(i)) rec.regionFamineVilles[r].push(i);
+  for (let k = 0; k < TERMES; k++) rec.regionFamineCause[r * TERMES + k] += rec.perte[i * TERMES + k];
+  causesDeLaVille(state, monde, i, year, rec.regionFamineBecause[r]);
+  return commence;
 }

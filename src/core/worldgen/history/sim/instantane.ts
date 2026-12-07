@@ -7,7 +7,7 @@ import type { WorldSimState } from "./etat";
  * présent (`avancerDUnAn`). Il sérialise `WorldSimState` tel quel, en JSON,
  * avec trois allègements :
  * - les nombres non entiers gardent trois chiffres utiles (trois décimales
- *   sous 1) ; les entiers (années, compteurs) restent exacts ;
+ *   sous 1, l'entier le plus proche dès 100) ; les entiers restent exacts ;
  * - les mémoires qui ne servent qu'au récit d'avant le présent, et que le
  *   résumé garde déjà (V3.2-193), repartent courtes : fléaux de chaque ville
  *   vidés, maîtres et capitales réduits au dernier, villes au sommet d'un
@@ -42,15 +42,23 @@ export const zSimSnapshot = z.object({
       politique: z.record(z.string(), z.unknown()),
       guerres: z.record(z.string(), z.unknown()),
       fleaux: z.array(z.array(z.unknown())),
+      /** V3.2-201 — absent tant qu'aucune ville n'a été rattrapée. */
+      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
     })
     .strict(),
 });
 export type SimSnapshot = z.infer<typeof zSimSnapshot>;
 
-/** Trois chiffres utiles, ou trois décimales sous 1 ; un entier ne bouge pas. */
+/**
+ * Trois chiffres utiles, ou trois décimales sous 1 ; un entier ne bouge pas.
+ * V3.2-201 : à partir de 100, l'entier le plus proche (une population, des
+ * greniers) : trois chiffres utiles effaçaient la croissance d'une saison
+ * (6 215 âmes relues 6 200).
+ */
 export function arrondi3(v: number): number {
   if (Number.isInteger(v) || !Number.isFinite(v)) return v;
   if (Math.abs(v) < 1) return Math.round(v * 1000) / 1000 || 0;
+  if (Math.abs(v) >= 100) return Math.round(v);
   return Number(v.toPrecision(3));
 }
 

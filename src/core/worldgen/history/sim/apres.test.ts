@@ -55,7 +55,7 @@ describe("l'instantané (V3.2-196)", () => {
   });
 
   it("arrondit à trois chiffres utiles, sans toucher aux entiers", () => {
-    expect([arrondi3(0.123456), arrondi3(12345.678), arrondi3(1999), arrondi3(-0.0004)]).toEqual([0.123, 12300, 1999, 0]);
+    expect([arrondi3(0.123456), arrondi3(12.3456), arrondi3(12345.678), arrondi3(1999), arrondi3(-0.0004)]).toEqual([0.123, 12.3, 12346, 1999, 0]);
   });
 });
 
