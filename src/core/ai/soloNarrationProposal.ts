@@ -9,6 +9,7 @@ import { zTemoignagePropose } from "../worldgen/testimony";
 import { FACADE_CHOIX } from "../psyche/attitudeFacade";
 import { RELATIONSHIP_AXIS_KEYS } from "../psyche/keys";
 import { OBSERVATION_KINDS } from "../rules/observations";
+import { AMPLEURS_DU_GESTE, RESSENTIS_PAR_TOUR, SENS_DU_GESTE } from "../psyche/ressentiDuGeste";
 
 /** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
 export interface SoloNarrationQuestIds {
@@ -99,6 +100,24 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
        * citée par son repère. Le moteur juge le repère contre sa fiche (`jugerAveu`) ; une forme fausse est ignorée.
        */
       npc_confide: z.object({ npc_id: z.string().min(1), ref: z.string().trim().min(1).max(80) }).optional().catch(undefined),
+      /**
+       * V3.2-157 — ce qu'un geste du personnage, vu par un présent, change à ce qu'il ressent envers lui :
+       * un axe, un sens, une ampleur nommée, la cause en une phrase. Jamais un nombre : le moteur le pose
+       * (`jugerRessentis`). Une forme fausse est ignorée : la narration reste bonne, rien ne bouge.
+       */
+      npc_feelings: z
+        .array(
+          z.object({
+            npc_id: z.string().min(1),
+            axis: z.enum(RELATIONSHIP_AXIS_KEYS),
+            toward: z.enum(SENS_DU_GESTE),
+            weight: z.enum(AMPLEURS_DU_GESTE),
+            cause: z.string().trim().min(1).max(160),
+          })
+        )
+        .max(RESSENTIS_PAR_TOUR)
+        .optional()
+        .catch(undefined),
       observations: z
         .array(z.object({ npc_id: z.string().min(1), kind: z.enum(OBSERVATION_KINDS), text: z.string().trim().min(1).max(200) }))
         .max(3)
@@ -178,6 +197,9 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       }
       if (value.npc_confide && !npcIdSet.has(value.npc_confide.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_confide", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
+      }
+      for (const [i, f] of (value.npc_feelings ?? []).entries()) {
+        if (!npcIdSet.has(f.npc_id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_feelings", i, "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
       for (const [i, o] of (value.observations ?? []).entries()) {
         if (!npcIdSet.has(o.npc_id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["observations", i, "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
@@ -314,6 +336,23 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
                 ref: { type: "string", description: "Le repere exact donne entre crochets dans secrets-du-mj (ex: aspiration:asp-1, limit:0)" },
               },
               required: ["npc_id", "ref"],
+            },
+            npc_feelings: {
+              type: "array",
+              maxItems: RESSENTIS_PAR_TOUR,
+              description:
+                "Optionnel : ce que fait le personnage joue, sous les yeux d'un PNJ present, change ce que ce PNJ ressent envers lui (rendre une bourse, insulter, menacer, aider, mentir effrontement). Un axe, un sens, une ampleur ; le moteur pose le chiffre. Jamais pour un simple echange poli.",
+              items: {
+                type: "object",
+                properties: {
+                  npc_id: { type: "string", enum: npcIds, description: "Le PNJ qui a vu le geste" },
+                  axis: { type: "string", enum: [...RELATIONSHIP_AXIS_KEYS], description: "trust_distrust : confiance ; friendship_hostility : amitie ; respect_contempt : respect ; fear_assurance : crainte ; debt_independence : se sentir redevable ; interest_indifference : interet ; attraction_repulsion : attirance" },
+                  toward: { type: "string", enum: [...SENS_DU_GESTE], description: "more : davantage de ce que nomme l'axe (plus de confiance, plus de crainte) ; less : moins" },
+                  weight: { type: "string", enum: [...AMPLEURS_DU_GESTE], description: "broutille : une remarque, une plaisanterie ; notable : un service, une insulte ; marquant : sauver une vie, voler une grosse somme, une menace armee" },
+                  cause: { type: "string", description: "Le geste du personnage en une phrase courte, tutoiement, du point de vue du PNJ (ex: \"Tu lui as rendu sa bourse.\")" },
+                },
+                required: ["npc_id", "axis", "toward", "weight", "cause"],
+              },
             },
             observations: {
               type: "array",
