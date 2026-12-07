@@ -45,17 +45,20 @@ export default async function QuestionnairePage({ params, searchParams }: { para
 
   const suiteFinale = lireSuite(suite);
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-6">
-      <QuestionnairePsyche
-        worldSlug={worldSlug}
-        entityId={entity.id}
-        entityName={entity.name}
-        dilemmas={drawDilemmas(serverRng.nextInt(0x7fffffff))}
-        questionsIntimes={drawIntimacyQuestions(serverRng.nextInt(0x7fffffff), { desire: sexualite })}
-        sexualite={sexualite}
-        suite={suiteFinale}
-        passerHref={destinationApresQuestionnaire(worldSlug, entity.slug, suiteFinale)}
-      />
+    // Cette route est directement sous AppShell (`overflow-hidden`, ADR 0025) : elle porte son propre défilement.
+    <div className="h-full min-h-0 w-full overflow-y-auto">
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-6">
+        <QuestionnairePsyche
+          worldSlug={worldSlug}
+          entityId={entity.id}
+          entityName={entity.name}
+          dilemmas={drawDilemmas(serverRng.nextInt(0x7fffffff))}
+          questionsIntimes={drawIntimacyQuestions(serverRng.nextInt(0x7fffffff), { desire: sexualite })}
+          sexualite={sexualite}
+          suite={suiteFinale}
+          passerHref={destinationApresQuestionnaire(worldSlug, entity.slug, suiteFinale)}
+        />
+      </div>
     </div>
   );
 }
