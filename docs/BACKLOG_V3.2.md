@@ -97,7 +97,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`08-fiche-pnj/`](backlog-v3.2/08-fiche-pnj/00-contexte.md) | La fiche allégée des PNJ, les indices, les jets des PNJ (V3.2-46 à 52, 54, ADR 0118) |
 | [`09-ecran-de-jeu/`](backlog-v3.2/09-ecran-de-jeu/00-contexte.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne, date, combat, fin de partie, petits correctifs (V3.2-55 à 78, 99, 103, ADR 0120) |
 | [`10-correctifs-moteur/`](backlog-v3.2/10-correctifs-moteur/00-contexte.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
-| [`11-debut-de-partie/`](backlog-v3.2/11-debut-de-partie/00-contexte.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106, 174, 183, 184, 202) |
+| [`11-debut-de-partie/`](backlog-v3.2/11-debut-de-partie/00-contexte.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106, 174, 183, 184, 202, 210) |
 | [`12-quetes-et-sorts/`](backlog-v3.2/12-quetes-et-sorts/00-contexte.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98, 116 à 119) |
 | [`13-intrigues/`](backlog-v3.2/13-intrigues/00-contexte.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121, 144 à 146) |
 | [`14-plans-d-espace/`](backlog-v3.2/14-plans-d-espace/00-contexte.md) | Les plans d'espace : le plan d'une pièce tiré à graine fixe, positions, fouille, combat, plan de ville (V3.2-122 à 132, ADR 0132) |
@@ -111,6 +111,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-210](backlog-v3.2/11-debut-de-partie/210-presenter-l-historique-et-l-espece-a-la-creation.md) | ☐ | Sonnet | sans | Présenter chaque historique et chaque espèce par son paragraphe, à la création |
 | [V3.2-209](backlog-v3.2/18-animations-interface/209-un-curseur-dessine-par-nos-jetons.md) | ☑ | Sonnet | sans | Un curseur dessiné par nos jetons, à la piste qui se remplit |
 | [V3.2-208](backlog-v3.2/18-animations-interface/208-le-champ-de-fichier-se-lit-comme-un-bouton.md) | ☑ | Sonnet | sans | Le champ « Choisir un fichier » se lit comme un bouton |
 | [V3.2-207](backlog-v3.2/18-animations-interface/207-un-contour-ambre-au-survol-partout.md) | ☑ | Sonnet | sans | Un contour ambre au survol, sur tout ce qui se clique |
