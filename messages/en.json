@@ -4045,14 +4045,44 @@
     },
     "matures": {
       "titre": "Mature content",
-      "aide": "All off by default. Off, the AI gets no instruction about it; on, it may narrate it.",
-      "intimes": "Intimate scenes",
-      "intimesAide": "Always between adult characters only.",
-      "styleIntime": "The wanted style, sent only when intimate scenes are on",
-      "violence": "Graphic violence",
-      "violenceAide": "Wounds, blood and deaths described plainly.",
-      "durs": "Dark themes",
-      "dursAide": "Torture, abuse, cruelty shown rather than avoided, never gratuitous."
+      "aide": "All off by default. Off, the AI gets no instruction about it. On, you pick the tone, and you can refine it in a few words.",
+      "ton": "Tone",
+      "tons": {
+        "modest": "Modest",
+        "romantic": "Romantic",
+        "raw": "Raw"
+      },
+      "precisions": "Your refinements, added to the tone (optional)",
+      "intime": {
+        "titre": "Intimate scenes",
+        "aide": "Always between adult characters only.",
+        "exemple": "For example: long dialogues, slowness, humour between the characters.",
+        "tons": {
+          "modest": "The scene builds, then fades to black before the act.",
+          "romantic": "Sensual and literary: told through suggestion and sensations, no crude words.",
+          "raw": "Explicit and detailed, no ellipsis or fade to black, plain vocabulary."
+        }
+      },
+      "violence": {
+        "titre": "Violence",
+        "aide": "Off, fights stay sober.",
+        "exemple": "For example: dwell on fear and exhaustion rather than blood.",
+        "tons": {
+          "modest": "Blows land, but the camera looks away at impact.",
+          "romantic": "Epic violence: named wounds, blood, without dwelling on gore.",
+          "raw": "Unflinching: wounds, broken bones, blood, agony, nothing off-screen."
+        }
+      },
+      "durs": {
+        "titre": "Dark themes",
+        "aide": "Torture, abuse, cruelty, never gratuitous.",
+        "exemple": "For example: nothing involving animals.",
+        "tons": {
+          "modest": "Off-screen: hinted at, or found afterwards through their traces.",
+          "romantic": "Shown with restraint, through reactions rather than detail.",
+          "raw": "Shown head-on, without looking away, aftermath included."
+        }
+      }
     },
     "recit": {
       "titre": "Narration",

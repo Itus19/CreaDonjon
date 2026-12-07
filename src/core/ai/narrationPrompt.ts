@@ -1,4 +1,4 @@
-import type { RecitPersonne, RecitSettings } from "../campaigns/recit";
+import type { MatureTone, RecitPersonne, RecitSettings } from "../campaigns/recit";
 
 /**
  * La consigne système de la narration solo : celle d'un MJ, pas d'un greffier.
@@ -14,6 +14,8 @@ import type { RecitPersonne, RecitSettings } from "../campaigns/recit";
  * 3. Le réglage « Récit » de la partie (`recit.ts`) : la personne du récit,
  *    le registre, et les contenus matures (scènes intimes, violence crue,
  *    thèmes durs), coupés par défaut et alors jamais mentionnés (V3.2-91).
+ *    Allumé, chacun entre avec la consigne de son ton (pudique, romancé, cru,
+ *    V3.2-174), puis les précisions que la table a écrites.
  *
  * Fonction pure : la même partie donne toujours la même consigne, ce qui la
  * rend testable sans modèle.
@@ -34,9 +36,68 @@ const LIMITE_INTIME =
 const LIMITE_DURS =
   "Limite absolue : la souffrance montrée n'est jamais complaisante ni érotisée, et aucun enfant n'en est la victime décrite.";
 
+/**
+ * V3.2-174 — Une consigne par contenu et par ton. Les trois tons vont de la
+ * suggestion au détail sans ellipse ; « cru » demande explicitement de ne pas
+ * adoucir, parce que les modèles locaux ont tendance à le faire d'eux-mêmes.
+ * Les limites absolues ci-dessus s'ajoutent quel que soit le ton.
+ */
+const CONSIGNES_MATURES: Record<"intime" | "violence" | "durs", { titre: string; permis: string; ton: Record<MatureTone, string> }> = {
+  intime: {
+    titre: "LES SCÈNES INTIMES",
+    permis: "Elles sont permises dans cette partie, quand l'histoire et les personnages y mènent. Le consentement d'un PNJ suit sa fiche et ce qu'il ressent : un PNJ qui ne veut pas refuse.",
+    ton: {
+      modest:
+        "Ton pudique : la scène s'installe (regards, gestes, tension, premier baiser), puis une ellipse ou un fondu au noir avant l'acte. " +
+        "Tu reprends après, sur l'atmosphère et ce qui a changé entre les personnages.",
+      romantic:
+        "Ton romancé : sensuel et littéraire. La scène est racontée, désir et corps compris, mais par la suggestion, les sensations et les émotions plutôt que par un vocabulaire anatomique. " +
+        "Pas d'ellipse imposée, pas de mot cru.",
+      raw:
+        "Ton cru : explicite et détaillé, sans ellipse ni fondu au noir. La scène est racontée en entier, au rythme des personnages, du premier geste à l'après : " +
+        "corps, gestes, sensations, sons, odeurs et dialogues, avec un vocabulaire direct et adulte, sans euphémisme. " +
+        "Le désir, les maladresses et les émotions comptent autant que les gestes. N'adoucis pas, ne résume pas, ne moralise pas ; si la scène dure, elle peut s'étendre sur plusieurs tours.",
+    },
+  },
+  violence: {
+    titre: "LA VIOLENCE",
+    permis: "Elle est montrée dans cette partie quand la scène le demande, jamais comme un spectacle gratuit.",
+    ton: {
+      modest:
+        "Ton pudique : les coups portent et les blessures comptent, mais le regard se détourne au moment de l'impact. " +
+        "Tu montres le choc, la douleur et les conséquences, jamais la plaie en détail.",
+      romantic:
+        "Ton romancé : une violence d'épopée. Des combats vifs et lisibles, des blessures nommées, du sang quand il y en a, sans t'attarder sur le gore : " +
+        "le geste, le danger et la tension priment sur l'anatomie.",
+      raw:
+        "Ton cru : sans détour et détaillée. Chaque coup a un poids physique : plaies, os brisés, sang, bruits, odeurs, la douleur, la peur, l'agonie quand il y en a, les corps après. " +
+        "Rien n'est adouci ni laissé hors champ. La violence est sale et rapide, et elle laisse des traces qui durent.",
+    },
+  },
+  durs: {
+    titre: "LES THÈMES DURS",
+    permis: "Torture, maltraitance et cruauté existent dans cette partie et peuvent toucher l'histoire quand elle y mène.",
+    ton: {
+      modest:
+        "Ton pudique : ces actes restent hors champ. Ils sont évoqués, sous-entendus, ou découverts après coup par leurs traces et leurs conséquences.",
+      romantic:
+        "Ton romancé : ils peuvent être mis en scène avec retenue. La scène montre ce qui se passe et ce que cela coûte aux personnages, par les réactions et les émotions plutôt que par le détail des sévices.",
+      raw:
+        "Ton cru : ils sont mis en scène frontalement quand l'histoire y mène. Ce qui est fait, comment, et ce que vivent victimes et bourreaux, sans détourner le regard ni adoucir ; " +
+        "le poids psychologique et les séquelles sont montrés avec la même honnêteté.",
+    },
+  },
+};
+
+/** La section d'un contenu allumé : ce qui est permis, la consigne du ton, la limite, puis les précisions de la table. */
+function sectionMature(contenu: keyof typeof CONSIGNES_MATURES, ton: MatureTone, style: string, limite?: string): string[] {
+  const c = CONSIGNES_MATURES[contenu];
+  const precisions = style.trim();
+  return [c.titre, c.permis, c.ton[ton], ...(limite ? [limite] : []), ...(precisions ? ["Les précisions de la table :", precisions] : []), ""];
+}
+
 export function soloSystemPrompt(recit: RecitSettings, toolName: string): string {
   const registre = recit.registre.trim();
-  const style = recit.style_intime.trim();
   return [
     "Tu es le MJ d'une partie de jeu de rôle solo. Ton travail : faire vivre la scène et faire avancer l'histoire. " +
       "Le moteur du jeu, lui, décide de tout ce qui se compte (dés, dégâts, heure, argent) : ses faits te sont donnés, tu ne les recalcules jamais et tu ne les contredis jamais.",
@@ -76,14 +137,10 @@ export function soloSystemPrompt(recit: RecitSettings, toolName: string): string
     "- Ne cite un PNJ présent que s'il fait quelque chose qui compte. Ne décris jamais des PNJ qui « restent immobiles » ou « observent sans bouger ».",
     "- N'utilise que les identifiants de PNJ fournis, n'en invente jamais. Un personnage incident, absent de la liste, qui doit agir MAINTENANT : demande-le via new_character avec seulement son rôle (jamais un nom ni un trait, le moteur les tire).",
     "",
-    // V3.2-91 / 105 : un contenu mature coupé n'est jamais mentionné ; allumé, sa section entre.
-    ...(recit.scenes_intimes
-      ? ["LES SCÈNES INTIMES", "Elles sont permises dans cette partie, quand l'histoire et les personnages y mènent.", LIMITE_INTIME, ...(style ? ["Le style voulu par la table :", style] : []), ""]
-      : []),
-    ...(recit.violence_crue
-      ? ["LA VIOLENCE CRUE", "Elle est permise dans cette partie : blessures, sang et morts se décrivent sans détour quand la scène le demande, sans en faire un spectacle gratuit.", ""]
-      : []),
-    ...(recit.themes_durs ? ["LES THÈMES DURS", "Torture, maltraitance et cruauté peuvent être mises en scène dans cette partie quand l'histoire y mène.", LIMITE_DURS, ""] : []),
+    // V3.2-91 / 105 / 174 : un contenu mature coupé n'est jamais mentionné ; allumé, sa section entre avec son ton.
+    ...(recit.scenes_intimes ? sectionMature("intime", recit.ton_intime, recit.style_intime, LIMITE_INTIME) : []),
+    ...(recit.violence_crue ? sectionMature("violence", recit.ton_violence, recit.style_violence) : []),
+    ...(recit.themes_durs ? sectionMature("durs", recit.ton_durs, recit.style_durs, LIMITE_DURS) : []),
     "CE QUE TU PROPOSES AU MOTEUR (il valide, il peut refuser)",
     "- move_to : si ta narration emmène le personnage, à sa demande, dans un des lieux-accessibles (la cuisine, la rue, sa chambre), propose ce lieu, avec les PNJ présents qui le suivent. Décris le trajet et l'arrivée.",
     "- walk_street : dans la rue, si ta narration emmène le personnage, à sa demande, sur une rue voisine que piece-actuelle donne avec son id, propose-la, avec les PNJ présents qui le suivent. Jamais une rue absente.",

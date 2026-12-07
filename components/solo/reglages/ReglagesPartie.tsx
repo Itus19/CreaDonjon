@@ -3,7 +3,16 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Interrupteur from "@/components/rules/Interrupteur";
-import { RECIT_PERSONNES, REGISTRE_MAX, STYLE_INTIME_MAX, type RecitPersonne } from "@/src/core/campaigns/recit";
+import {
+  MATURE_CONTENTS,
+  MATURE_TONES,
+  RECIT_PERSONNES,
+  REGISTRE_MAX,
+  STYLE_MATURE_MAX,
+  type MatureContent,
+  type RecitPersonne,
+  type RecitSettings,
+} from "@/src/core/campaigns/recit";
 import { DESTINIES, INTRIGUE_DENSITIES } from "@/src/core/intrigues/settings";
 import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
 
@@ -43,7 +52,6 @@ export default function ReglagesPartie({
   const t = useTranslations("partie");
   const { recit } = valeurs;
   const [registre, setRegistre] = useState(recit.registre);
-  const [styleIntime, setStyleIntime] = useState(recit.style_intime);
   const libelles: Record<RecitPersonne, string> = { tu: t("recit.tu"), vous: t("recit.vous"), il: t("recit.il") };
 
   return (
@@ -52,40 +60,9 @@ export default function ReglagesPartie({
       {lectureSeule && <Section titre={t("monde.titre")}>{lectureSeule}</Section>}
 
       <Section titre={t("matures.titre")} aide={t("matures.aide")}>
-        <Interrupteur
-          actif={recit.scenes_intimes}
-          disabled={occupe}
-          onChange={() => onChange({ recit: { scenes_intimes: !recit.scenes_intimes } })}
-          titre={t("matures.intimes")}
-          aide={t("matures.intimesAide")}
-        />
-        {recit.scenes_intimes && (
-          <label className="flex flex-col gap-1 pl-1">
-            <span className="text-xs text-ink-muted">{t("matures.styleIntime")}</span>
-            <textarea
-              value={styleIntime}
-              maxLength={STYLE_INTIME_MAX}
-              rows={3}
-              onChange={(e) => setStyleIntime(e.target.value)}
-              onBlur={() => styleIntime !== recit.style_intime && onChange({ recit: { style_intime: styleIntime } })}
-              className="rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none"
-            />
-          </label>
-        )}
-        <Interrupteur
-          actif={recit.violence_crue}
-          disabled={occupe}
-          onChange={() => onChange({ recit: { violence_crue: !recit.violence_crue } })}
-          titre={t("matures.violence")}
-          aide={t("matures.violenceAide")}
-        />
-        <Interrupteur
-          actif={recit.themes_durs}
-          disabled={occupe}
-          onChange={() => onChange({ recit: { themes_durs: !recit.themes_durs } })}
-          titre={t("matures.durs")}
-          aide={t("matures.dursAide")}
-        />
+        {(Object.keys(MATURE_CONTENTS) as MatureContent[]).map((contenu) => (
+          <ContenuMature key={contenu} contenu={contenu} recit={recit} occupe={occupe} onChange={onChange} />
+        ))}
       </Section>
 
       <Section titre={t("recit.titre")}>
@@ -160,6 +137,64 @@ export default function ReglagesPartie({
           onChange={(d) => onChange({ solo_destiny: d })}
         />
       </Section>
+    </div>
+  );
+}
+
+/**
+ * V3.2-174 — Un contenu mature : l'interrupteur, puis, allumé, son ton
+ * (pudique, romancé, cru) et le champ libre qui l'affine. Le ton s'enregistre
+ * au geste, le texte en quittant le champ.
+ */
+function ContenuMature({
+  contenu,
+  recit,
+  occupe,
+  onChange,
+}: {
+  contenu: MatureContent;
+  recit: RecitSettings;
+  occupe: boolean;
+  onChange: (patch: CampaignTableSettingsPatch) => void;
+}) {
+  const t = useTranslations("partie.matures");
+  const champs = MATURE_CONTENTS[contenu];
+  const actif = recit[champs.actif];
+  const ton = recit[champs.ton];
+  const [style, setStyle] = useState(recit[champs.style]);
+  return (
+    <div className="flex flex-col gap-2">
+      <Interrupteur
+        actif={actif}
+        disabled={occupe}
+        onChange={() => onChange({ recit: { [champs.actif]: !actif } })}
+        titre={t(`${contenu}.titre`)}
+        aide={t(`${contenu}.aide`)}
+      />
+      {actif && (
+        <div className="flex flex-col gap-2 pl-1">
+          <Choix
+            libelle={t("ton")}
+            options={MATURE_TONES.map((v) => ({ valeur: v, texte: t(`tons.${v}`) }))}
+            actuelle={ton}
+            aide={t(`${contenu}.tons.${ton}`)}
+            occupe={occupe}
+            onChange={(v) => onChange({ recit: { [champs.ton]: v } })}
+          />
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-ink-muted">{t("precisions")}</span>
+            <textarea
+              value={style}
+              maxLength={STYLE_MATURE_MAX}
+              rows={3}
+              placeholder={t(`${contenu}.exemple`)}
+              onChange={(e) => setStyle(e.target.value)}
+              onBlur={() => style !== recit[champs.style] && onChange({ recit: { [champs.style]: style } })}
+              className="rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none placeholder:text-ink-muted"
+            />
+          </label>
+        </div>
+      )}
     </div>
   );
 }
