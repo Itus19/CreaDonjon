@@ -140,7 +140,7 @@ function OngletPresents({
   const router = useRouter();
   const [ancrageEnCours, setAncrageEnCours] = useState<string | null>(null);
   // V3.2-60 : dans le volet de jeu, une carte ouvre le volet de cette personne.
-  const { voletDeJeu, ouvrirPersonne } = useSoloContexte();
+  const { voletDeJeu, ouvrirPersonne, relireFil } = useSoloContexte();
   const Carte = voletDeJeu ? "button" : "div";
 
   // `ColonneMonde` reçoit sa scène du composant serveur (`page.tsx`), pas
@@ -155,7 +155,11 @@ function OngletPresents({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ campaignId, worldSlug }),
       });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        router.refresh();
+        // V3.2-245 : garder une esquisse l'annonce au fil (« Ajouté au wiki ») ; le fil ne sonde plus, il se relit.
+        relireFil();
+      }
     } finally {
       setAncrageEnCours(null);
     }

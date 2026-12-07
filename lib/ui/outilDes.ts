@@ -192,6 +192,8 @@ export interface PreReglage {
   inspiration?: number;
   /** Appelé après une relance payée (la fiche se recharge). */
   apresRelance?: () => void;
+  /** V3.2-245 : appelé après un jet de la fiche enregistré par sa route (le fil solo se relit, il ne sonde plus). */
+  apresJet?: () => void;
   /**
    * V3.1-36 : un jet qui n'a pas de route de jet à lui (le tour solo). « Lancer »
    * l'appelle à la place d'une route : le serveur lance et encaisse, la fonction
@@ -224,6 +226,7 @@ export interface ApercuFiche {
   modifier: number;
   inspiration?: number;
   apresRelance?: () => void;
+  apresJet?: () => void;
 }
 
 export function preReglageDepuisFiche(action: ActionFiche, advantage: AdvantageState, apercu: ApercuFiche): PreReglage {
@@ -235,6 +238,7 @@ export function preReglageDepuisFiche(action: ActionFiche, advantage: AdvantageS
     action,
     inspiration: apercu.inspiration,
     apresRelance: apercu.apresRelance,
+    apresJet: apercu.apresJet,
   };
 }
 

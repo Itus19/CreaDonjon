@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AdvantagePair } from "@/src/core/dice/diceTool";
 import {
   ajouterDe,
@@ -141,6 +141,16 @@ describe("actions de la fiche", () => {
     const action = { kind: "skill", entityId: "e", skill: "stealth" } as const;
     const p = preReglageDepuisFiche(action, "advantage", { label: "Discrétion — test", modifier: 5, inspiration: 1 });
     expect(p).toMatchObject({ label: "Discrétion — test", dice: { d20: 1 }, modifier: 5, advantage: "advantage", action, inspiration: 1 });
+  });
+
+  it("V3.2-245 : garde de quoi prévenir la fiche et le fil solo après le jet et après une relance", () => {
+    const apresJet = vi.fn();
+    const apresRelance = vi.fn();
+    const p = preReglageDepuisFiche({ kind: "skill", entityId: "e", skill: "stealth" }, "normal", { label: "x", modifier: 0, apresJet, apresRelance });
+    p.apresJet?.();
+    p.apresRelance?.();
+    expect(apresJet).toHaveBeenCalledTimes(1);
+    expect(apresRelance).toHaveBeenCalledTimes(1);
   });
 
   it("convertit l'action en test à relancer, sauf l'initiative", () => {
