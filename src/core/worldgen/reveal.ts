@@ -1,4 +1,5 @@
 import type { AbstractWorld } from "./world";
+import type { HistorySummary } from "../schemas/blocks/historySummary";
 
 /**
  * G-7b — les villes à faire naître autour d'un lieu (choix de l'auteur,
@@ -90,4 +91,47 @@ export function lieuxNommes(texte: string, lieux: readonly LieuDeLaCarte[]): Lie
     const nom = sansAccents(l.name.trim()).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return nom !== "" && new RegExp(`(?<![\\p{L}\\p{N}])${nom}(?![\\p{L}\\p{N}])`, "u").test(t);
   });
+}
+
+/**
+ * V3.2-194 — les ruines à portée d'une ville, sans page encore, les plus
+ * proches d'abord, au plus `max`. Une ruine hors carte est placée par sa
+ * ville de la carte la plus proche et la distance qui l'en sépare
+ * (`HistorySummary.ruins`) ; elle est à portée quand la route jusqu'à cette
+ * ville, plus ce chemin, tient dans le rayon.
+ */
+export function ruinesAPortee(
+  world: AbstractWorld,
+  history: HistorySummary,
+  fromSiteId: string,
+  options: { radiusKm: number; placed: ReadonlySet<string>; max: number }
+): string[] {
+  const proches = new Map(sitesWithinKm(world, fromSiteId, options.radiusKm).map((s) => [s.siteId, s.km]));
+  return history.ruins
+    .flatMap(([siteId, , pres]) => {
+      if (options.placed.has(siteId)) return [];
+      const [ancre, km] = pres ?? [siteId, 0];
+      const route = proches.get(ancre);
+      return route !== undefined && route + km <= options.radiusKm ? [{ siteId, km: route + km }] : [];
+    })
+    .sort((x, y) => x.km - y.km || x.siteId.localeCompare(y.siteId))
+    .slice(0, options.max)
+    .map((r) => r.siteId);
+}
+
+/**
+ * V3.2-194 — les royaumes disparus qu'une ruine nomme : son dernier maître,
+ * quand c'est un État mort qui n'est pas sur la carte. Une ruine qui naît
+ * fait naître avec elle le royaume dont elle garde le souvenir.
+ */
+export function royaumesNommesParLesRuines(world: AbstractWorld, history: HistorySummary, ruinIds: readonly string[]): string[] {
+  const deLaCarte = new Set(world.states.map((s) => s.id));
+  const morts = new Set(history.states.filter((e) => e[3] !== null).map((e) => e[0]));
+  const ids = new Set(ruinIds);
+  const out: string[] = [];
+  for (const [siteId, , , , , , maitre] of history.ruins) {
+    if (!ids.has(siteId) || maitre === null || deLaCarte.has(maitre) || !morts.has(maitre) || out.includes(maitre)) continue;
+    out.push(maitre);
+  }
+  return out;
 }

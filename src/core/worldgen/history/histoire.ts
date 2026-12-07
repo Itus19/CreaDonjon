@@ -47,6 +47,11 @@ function citeDans(entry: TimelineEntry, id: string): boolean {
   return entry.id.split(/[:+>]/).includes(id);
 }
 
+/** V3.2-194 — les entrées de la frise du monde qui citent un État ou une ville : la frise propre d'un royaume disparu. */
+export function entreesQuiCitent(frise: readonly TimelineEntry[], id: string): TimelineEntry[] {
+  return frise.filter((e) => citeDans(e, id));
+}
+
 export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: readonly TimelineEntry[], world: AbstractWorld): LigneHistoire[] {
   const nomsEtats = new Map(resume.states.map((e) => [e[0], e[1]]));
   for (const s of world.states) if (!nomsEtats.has(s.id)) nomsEtats.set(s.id, s.name);
