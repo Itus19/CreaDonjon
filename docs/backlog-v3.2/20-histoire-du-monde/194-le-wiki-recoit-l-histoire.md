@@ -27,9 +27,11 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Sous-tâches Haiku** : Planche du catalogue si la section « Histoire » ajoute un élément d'interface (esquisses d'abord).
 
 **Critères d'acceptation**
-- [ ] La page d'une ville prise pendant l'histoire liste ses maîtres successifs dans une section réservée au MJ, absente de la vue publique (test de visibilité).
+- [x] La page d'une ville prise pendant l'histoire liste ses maîtres successifs dans une section réservée au MJ, absente de la vue publique (test de visibilité).
 - [ ] Une ruine proche du personnage naît à son passage (test d'intégration sobre, compte de test existant).
 
 **Dépend de.** V3.2-193.
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+*PR 1 sur 3 (7 décembre)* : `histoireDe(sujet, résumé, frise, monde)` (`src/core/worldgen/history/histoire.ts`) rend la liste datée d'une ville ou d'un État. Les titres de la frise passent d'abord, puis le résumé comble les trous ; une section a au plus 60 lignes. `blocHistoire` l'écrit en bloc `text` titré « Histoire », dont chaque paragraphe et le bloc lui-même sont réservés au MJ. Aucun élément d'interface nouveau, donc pas d'esquisse : c'est le bloc texte existant. La section s'écrit à l'import, pour les pages d'États et de villes notables, et à la découverte d'une ville (`creerLesPagesDesVilles`). Test d'intégration `histoireWikiRls` : le MJ lit la section, la personne qui joue ne la reçoit pas.

@@ -5,6 +5,8 @@ import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/co
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { sitesToReveal } from "@/src/core/worldgen/reveal";
+import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
+import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
@@ -80,9 +82,32 @@ export async function creerLesPagesDesVilles(
     freshWorld: false,
   });
 
-  await insertImportedBlocks(
-    supabase,
-    sites.map((s, k) => ({
+  // V3.2-194 : la page naît avec sa section « Histoire » (réservée au MJ), tirée du résumé et de la frise du monde.
+  let histoires: Parameters<typeof insertImportedBlocks>[1] = [];
+  if (map.history) {
+    const resume = map.history;
+    const [frise] = await listBlocksByTypeForEntities(supabase, [timeline.id], "timeline");
+    const parsed = frise ? zTimelineBlockData.safeParse(frise.data) : null;
+    const entries = parsed?.success ? parsed.data.entries : [];
+    histoires = sites.flatMap((s, k) => {
+      const lignes = histoireDe({ kind: "ville", siteId: s.id }, resume, entries, map.world);
+      return lignes.length === 0
+        ? []
+        : [{
+            entityId: created[k].id,
+            blockType: "text",
+            display: defaultBlockDisplay("text", TITRE_HISTOIRE) as unknown as Json,
+            data: blocHistoire(lignes) as unknown as Json,
+            displayOrder: 5,
+            visibilityLevel: "gm",
+            createdBy: params.userId,
+          }];
+    });
+  }
+
+  // Une seule écriture pour les blocs Ville et Histoire des pages nées.
+  await insertImportedBlocks(supabase, [
+    ...sites.map((s, k) => ({
       entityId: created[k].id,
       blockType: "settlement",
       display: defaultBlockDisplay("settlement", "Ville") as unknown as Json,
@@ -90,8 +115,9 @@ export async function creerLesPagesDesVilles(
       displayOrder: 0,
       visibilityLevel: "gm",
       createdBy: params.userId,
-    }))
-  );
+    })),
+    ...histoires,
+  ]);
 
   const factionOf = new Map(map.factions.map((f) => [f.stateId, f.entity.id]));
   await insertImportedRelations(
