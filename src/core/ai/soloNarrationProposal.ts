@@ -105,6 +105,8 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       npc_confide: z.object({ npc_id: z.string().min(1), ref: z.string().trim().min(1).max(80) }).optional().catch(undefined),
       /** V3.2-169 — un présent raconte au personnage ce qu'on dit de lui ; le moteur vérifie qu'il l'a vraiment entendu (V3.2-168). */
       pc_hears_rumour: z.object({ npc_id: z.string().min(1) }).optional().catch(undefined),
+      /** V3.2-170 — le surnom que la foule donne au personnage, et la nature de l'acte qui le justifie ; le moteur le juge (`jugerSurnomPropose`). */
+      pc_title: z.object({ title: z.string().trim().min(3).max(60), deed_kind: z.enum(DEED_KINDS) }).optional().catch(undefined),
       /**
        * V3.2-157 — ce qu'un geste du personnage, vu par un présent, change à ce qu'il ressent envers lui :
        * un axe, un sens, une ampleur nommée, la cause en une phrase. Jamais un nombre : le moteur le pose
@@ -485,6 +487,16 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
           ...(npcIds.length > 0 ? { victim_id: { type: "string", enum: npcIds, description: "Optionnel : le PNJ present qui l'a subi ou en a beneficie" } } : {}),
         },
         required: ["kind"],
+      },
+      pc_title: {
+        type: "object",
+        description:
+          "Optionnel et rare : seulement quand la-rue dit que la ville peut lui donner un surnom. Le surnom que la foule donne au personnage joue (ex: \"le Boucher du Gue\"), tire de ce qu'on raconte de lui. Le moteur decide s'il est retenu.",
+        properties: {
+          title: { type: "string", description: "Le surnom, court, sans chiffre" },
+          deed_kind: { type: "string", enum: [...DEED_KINDS], description: "La nature de l'acte qui le justifie" },
+        },
+        required: ["title", "deed_kind"],
       },
       ...(npcIds.length > 0
         ? {

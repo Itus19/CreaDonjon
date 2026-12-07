@@ -1500,7 +1500,22 @@
       "fermerVolet": "Close the panel",
       "voletAria": "Consultation panel",
       "combat": "Combat",
-      "combatEnCours": "Combat under way"
+      "combatEnCours": "Combat under way",
+      "reputation": "Your reputation"
+    },
+    "reputation": {
+      "chargement": "Loading…",
+      "erreur": "Your reputation cannot be shown.",
+      "vide": "You have not heard anything said about you yet.",
+      "rumeursAria": "What they say about you in {ville}",
+      "surnom": "They call you “{surnom}”",
+      "bande": {
+        "inconnu": "Nobody talks about you",
+        "on_en_parle": "People talk about you",
+        "connu": "You are known",
+        "celebre": "You are famous",
+        "legendaire": "You are a legend"
+      }
     },
     "meteo": {
       "dehors": "Outside: {condition}",
@@ -1688,7 +1703,8 @@
       "carte": "Map",
       "plan": "Room plan",
       "notes": "Notes",
-      "combat": "Combat"
+      "combat": "Combat",
+      "reputation": "Your reputation"
     },
     "barre": {
       "jeu": "Game",

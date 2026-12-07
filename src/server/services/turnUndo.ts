@@ -2,6 +2,7 @@ import "server-only";
 import { defaireFacade } from "@/src/server/services/attitudeFacade";
 import { defaireRessenti, estUnRessenti } from "@/src/server/services/ressentiDuGeste";
 import { deletePcDeedsBySourceEvents } from "@/src/server/repos/pcDeeds";
+import { deletePcTitlesBySourceEvents } from "@/src/server/repos/pcTitles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { lastUndoableTurn, type JournalEvent } from "@/src/core/rules/turnUndo";
@@ -132,6 +133,8 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   ]);
   // V3.2-167 : la rumeur d'un haut fait effacé s'oublie aussi.
   const knowledge = savoirsDuTour + (await deleteNpcKnowledgeByFacets(supabase, { campaignId: params.campaignId, facets: deedIds.map(facetteDeRumeur) }));
+  // V3.2-170 : un surnom donné pendant le tour s'efface (celui d'un haut fait effacé part avec lui, en cascade).
+  await deletePcTitlesBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds });
   const deeds = deedIds.length;
   const marks = await restorePcConcealments(supabase, {
     payloads: lignes.filter((l) => tour.eventIds.includes(l.id) && l.kind === "rule_application").map((l) => l.payload),

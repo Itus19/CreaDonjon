@@ -2347,6 +2347,42 @@ export type Database = {
           },
         ]
       }
+      pc_titles: {
+        Row: {
+          campaign_id: string
+          city_entity_id: string
+          created_at: string
+          deed_id: string
+          id: string
+          proposal_id: string | null
+          source_event_id: string | null
+          subject_entity_id: string
+          title: string
+        }
+        Insert: {
+          campaign_id: string
+          city_entity_id: string
+          created_at?: string
+          deed_id: string
+          id?: string
+          proposal_id?: string | null
+          source_event_id?: string | null
+          subject_entity_id: string
+          title: string
+        }
+        Update: {
+          campaign_id?: string
+          city_entity_id?: string
+          created_at?: string
+          deed_id?: string
+          id?: string
+          proposal_id?: string | null
+          source_event_id?: string | null
+          subject_entity_id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       personality_events: {
         Row: {
           created_at: string
