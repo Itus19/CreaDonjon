@@ -1,5 +1,6 @@
 import { ORACLE_FACT_PREFIX, ORACLE_INSTRUCTION } from "../rules/oracle";
 import { ROAD_INSTRUCTION } from "../voyage/recit";
+import { ragContextPart } from "../rag/chunks";
 import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly as fenceUntrustedData } from "./promptSafety";
 
 /**
@@ -119,6 +120,12 @@ export interface TurnContextPlayer {
 
 export interface TurnContextInput {
   locationName: string;
+  /**
+   * V3.2-261 (ADR 0143) — les passages du wiki que la recherche a trouvés pour
+   * cette action, déjà filtrés pour le joueur (`searchWikiPassages`), dans
+   * l'ordre de pertinence. Bornés ici à `WIKI_PASSAGES_MAX_CHARS`.
+   */
+  wikiPassages?: string[];
   /**
    * Le personnage joué, que la narration tutoie. Sans lui, le modèle lit son
    * nom dans les faits et le raconte à la troisième personne, comme un PNJ
@@ -330,6 +337,17 @@ export function questLine(quest: TurnContextQuest): string {
   return `- ${quest.title} : ${quest.openObjectives.join(" ; ")}`;
 }
 
+/** V3.2-261 — environ 400 jetons : de quoi rappeler trois à cinq passages sans noyer la scène. */
+export const WIKI_PASSAGES_MAX_CHARS = 1500;
+
+export const WIKI_PASSAGES_INSTRUCTION =
+  "Consigne : wiki-pertinent rappelle ce que le personnage sait déjà du monde, en lien avec son action. Reste cohérent avec ces passages, ne les contredis pas et ne les récite pas.";
+
+function wikiPart(passages: string[] | undefined): string | null {
+  const part = passages && passages.length > 0 ? ragContextPart(passages, WIKI_PASSAGES_MAX_CHARS, fenceUntrustedData) : null;
+  return part ? `${part}\n\n${WIKI_PASSAGES_INSTRUCTION}` : null;
+}
+
 /**
  * Assemble le contexte d'un tour solo, prêt à poser en message `user`
  * derrière `AiProvider` (`src/server/ai/soloNarration.ts`, V3-B2).
@@ -346,6 +364,7 @@ export function buildTurnContext(input: TurnContextInput): string {
     // V3.2-231 : la route, calculée par le moteur ; elle porte des noms de la carte, donc encadrée. Sa consigne, hors balise.
     input.road ? `${fenceUntrustedData("en-route", input.road)}\n\n${ROAD_INSTRUCTION}` : null,
     input.locationDescription ? fenceUntrustedData("description-du-lieu", input.locationDescription) : null,
+    wikiPart(input.wikiPassages),
     input.player
       ? fenceUntrustedData(
           "personnage-joue",

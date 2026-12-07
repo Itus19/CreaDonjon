@@ -41,6 +41,8 @@ import { findEventByFromEvent, getSessionEventById, insertSessionEvent, nextEven
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { resolveProviderForUser } from "./resolveProvider";
+import { indexWorldStep } from "./wikiSearch";
+import { after } from "next/server";
 import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 import { AiProviderError, type AiProvider } from "./provider";
 import { AiRateLimitError, runAiCompletion } from "./callAi";
@@ -80,6 +82,10 @@ const NARRATION_MAX_TOKENS = 2048;
  * vocabulaire se lisent déjà comme une redite, en français comme ailleurs.
  */
 const SIMILARITY_THRESHOLD = 0.6;
+
+/** V3.2-266 : le fait établi d'un second essai quand aucun figurant n'a pu être tiré. */
+const AUCUN_FIGURANT =
+  "Personne de nouveau n'entre dans la scène : ne décris aucune personne absente de la liste des PNJ présents, pas même une silhouette, et ne demande pas new_character.";
 
 /**
  * Narration solo — la consigne vit dans `src/core/ai/narrationPrompt.ts`
@@ -359,9 +365,9 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   if (first.newCharacterRequest) {
     // V3-C2 — jamais le modele qui invente un nom : le generateur tire une
     // esquisse (dés réels, journalisée), et SEULEMENT ALORS un second essai
-    // raconte avec l'identite reellement tiree. Un tirage impossible (aucun
-    // outil MJ dans ce monde, par exemple) laisse `first` tel quel — le
-    // personnage incident reste alors hors scene plutot que de bloquer le tour.
+    // raconte avec l'identite reellement tiree. Sans outil MJ dans ce monde,
+    // le tirage de secours prend le relais (V3.2-266) ; un tirage vraiment
+    // impossible fait raconter le tour sans personne de nouveau (plus bas).
     const drawn = await drawSketchForScene(supabase, {
       campaignId: params.campaignId,
       worldId: params.worldId,
@@ -389,6 +395,33 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         chosenAbsents = retry.absents;
         chosenSteps = retry.questSteps;
         chosenIntrigues = retry.intrigueTokens;
+      }
+    } else {
+      // V3.2-266 : aucun figurant n'a pu entrer (plus de scène, droit refusé). Le premier essai a pu
+      // décrire quelqu'un que rien ne porte : on ne le garde pas tel quel. Un second essai, avec un
+      // fait établi qui interdit toute nouvelle personne ; s'il échoue aussi, le premier reste
+      // (une narration vaut mieux qu'un tour sans narration), mais l'échec est journalisé.
+      console.warn(`Aucun figurant tiré pour « ${first.newCharacterRequest.role} » : ${drawn.reason}`);
+      const silent = await buildSoloTurnContext(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        playerEntityId: params.playerEntityId,
+        viewer: params.viewer,
+        sessionId: params.sessionId,
+        playerAction: params.playerAction,
+        fromEventId: params.fromEventId,
+        facts: [...params.facts, AUCUN_FIGURANT],
+        changes: params.changes,
+        hints: params.hints,
+        playerHpMax: params.playerHpMax ?? null,
+      });
+      const second = await attemptNarration(supabase, provider, systemPrompt, silent.text, silent.npcIds, silent.knownEntityIds, silent.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: silent.offerableQuestIds, questStepIds: silent.questSteps.map((e) => e.token), intrigueIds: silent.intrigueTokens.map((t) => t.token), schedulePlaceIds: silent.schedulePlaceIds, absentIds: silent.absents.map((a) => a.id), streetIds: silent.streetIds });
+      if (second.ok && !second.newCharacterRequest) {
+        chosen = second;
+        chosenNpcs = silent.npcs;
+        chosenAbsents = silent.absents;
+        chosenSteps = silent.questSteps;
+        chosenIntrigues = silent.intrigueTokens;
       }
     }
   } else if (addressedNpcId && addressedIsQuestion && first.npcReaction?.npcId !== addressedNpcId) {
@@ -988,6 +1021,29 @@ export function detailSansNarration(erreur: unknown): string | undefined {
   return erreur instanceof AiProviderError ? erreur.detail : undefined;
 }
 
+/**
+ * V3.2-261 (ADR 0143) — un pas d'indexation du wiki, APRÈS la réponse : le
+ * tour s'affiche sans l'attendre, et le modèle local encode un petit lot
+ * pendant que la personne lit. Sans modèle d'embedding déclaré, une lecture
+ * des fournisseurs et rien d'autre. Hors d'une requête (script, test), `after`
+ * refuse : le pas part alors sans attendre, avec le même journal d'erreur.
+ */
+function indexerApresLaReponse(supabase: TypedClient, params: { worldId: string; userId: string; campaignId: string }): void {
+  const pas = async () => {
+    try {
+      await indexWorldStep(supabase, { worldId: params.worldId, userId: params.userId, campaignId: params.campaignId });
+    } catch (erreur) {
+      console.error("Indexation du wiki impossible après le tour", params.worldId, erreur);
+    }
+  };
+  try {
+    after(pas);
+  } catch (horsRequete) {
+    console.warn("Indexation du wiki lancée hors requête", horsRequete instanceof Error ? horsRequete.message : horsRequete);
+    void pas();
+  }
+}
+
 export type NarrationDuTour =
   | { ok: true; text: string; npcReaction: { npcId: string; text: string } | null; time: GameTime | null; scene: SceneView | null }
   | { ok: false; raison: RaisonSansNarration; detail?: string };
@@ -1017,6 +1073,7 @@ export async function narrerTourSoloSansFaillir(
       getOrOpenSessionForCampaign(supabase, params.campaignId),
     ]);
     const narrated = await narrateSoloTurn(supabase, provider, { ...params, viewer, sessionId });
+    indexerApresLaReponse(supabase, params);
     return narrated.ok && narrated.narration
       ? { ok: true, text: narrated.narration, npcReaction: narrated.npcReaction ?? null, time: narrated.time ?? null, scene: narrated.scene ?? null }
       : { ok: false, raison: "inutilisable" };

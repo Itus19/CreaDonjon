@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (70 Ko, 12 sections)
+## Ecrans.dc.html (78 Ko, 13 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -25,6 +25,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `compteur` | Compteur ▲▼ | components/shared/Stepper.tsx | 3 |
 | `des` | Outil de dés unique | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 10 |
 | `barres` | Barres de progression | CharacterSheetHeader.tsx · InventoryPanel.tsx | 2 |
+| `frise-du-calcul` | Frise du calcul de l'histoire | components/shared/FriseDuCalcul.tsx | 8 |
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
@@ -160,7 +161,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `accueil-lecteur` | Accueil du lecteur (téléphone) | components/shell/AccueilLecteur.tsx · components/shell/ListeRecents.tsx (liste et SectionRecemment) | 9 |
 | `editeur-plein-ecran` | Éditeur plein écran (téléphone) | components/blocks/EditeurPleinEcran.tsx · EditEntityForm.tsx (crayon « Modifier la fiche ») | 16 |
 
-## WikiVisuel.dc.html (139 Ko, 17 sections)
+## WikiVisuel.dc.html (140 Ko, 17 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|

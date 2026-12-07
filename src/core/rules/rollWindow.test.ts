@@ -437,3 +437,54 @@ describe("Sens tactique — ajouter 1d10 à un test raté, la ressource rendue s
     expect(zActivationBlockData.safeParse({ activations: [auClic] }).success).toBe(false);
   });
 });
+
+describe("V3.2-269 — le d20 au plancher : « un naturel au plus N compte comme N » (Savoir-faire)", () => {
+  const SAVOIR_FAIRE = activation({
+    id: "reliable-talent",
+    cost: { action: "none", resources: [] },
+    trigger: { on: "roll", roll: "check", subject: "self", when: "natural", natural_at_most: 9, proficient: true, automatic: true },
+    roll_operations: [{ op: "floor_natural", value: 10 }],
+  });
+  const test = (p: Partial<PendingRoll> = {}): PendingRoll => ({ ...attaque(), roller: "lia", kind: "check", target: null, ac: null, dc: 15, natural: 7, total: 12, proficient: true, ...p });
+
+  it("un 7 naturel devient 10 ; un 11 n'est pas touché", () => {
+    expect(eligibles(test(), [candidat("lia", SAVOIR_FAIRE)]).automatic.map((e) => e.ruleKey)).toEqual(["reliable-talent"]);
+    const r = applyRollOperations(test(), [{ actorId: "lia", operations: SAVOIR_FAIRE.roll_operations!, numbers: {} }], des());
+    expect(r.roll.natural).toBe(10);
+    expect(r.roll.total).toBe(15);
+    expect(outcomeOf(r.roll)).toBe("success");
+    expect(eligibles(test({ natural: 11, total: 16 }), [candidat("lia", SAVOIR_FAIRE)]).automatic).toEqual([]);
+    expect(eligibles(test({ natural: 9, total: 14 }), [candidat("lia", SAVOIR_FAIRE)]).automatic).toHaveLength(1);
+  });
+
+  it("seulement un test qui emploie une maîtrise : ni un test sans maîtrise, ni une sauvegarde, ni une attaque", () => {
+    expect(eligibles(test({ proficient: false }), [candidat("lia", SAVOIR_FAIRE)]).automatic).toEqual([]);
+    expect(eligibles(test({ proficient: undefined }), [candidat("lia", SAVOIR_FAIRE)]).automatic).toEqual([]);
+    expect(eligibles(test({ kind: "save" }), [candidat("lia", SAVOIR_FAIRE)]).automatic).toEqual([]);
+  });
+
+  it("le plancher ne baisse jamais un dé : appliqué après Chance qui a relancé le 1 en 15, il laisse 15", () => {
+    const r = applyRollOperations(test({ natural: 1, total: 6 }), [{ actorId: "lia", operations: CHANCE.roll_operations!, numbers: {} }, { actorId: "lia", operations: SAVOIR_FAIRE.roll_operations!, numbers: {} }], des(14));
+    expect(r.roll.natural).toBe(15);
+    expect(r.roll.total).toBe(20);
+  });
+
+  it("Chance et Savoir-faire sur un 1 : le plancher passe en dernier, quel que soit l'ordre des règles", () => {
+    const r = eligibles(test({ natural: 1, total: 6 }), [candidat("lia", SAVOIR_FAIRE), candidat("lia", CHANCE)]);
+    expect(r.automatic.map((e) => e.ruleKey)).toEqual(["luck", "reliable-talent"]);
+  });
+
+  it("le plancher change l'issue d'un test raté, et le moteur le sait", () => {
+    expect(wouldChangeOutcome(test(), SAVOIR_FAIRE.roll_operations!, {})).toBe(true);
+    expect(wouldChangeOutcome(test({ dc: 20 }), SAVOIR_FAIRE.roll_operations!, {})).toBe(false);
+  });
+
+  it("le schéma : le seuil et la valeur exacte ne se cumulent pas ; « maîtrise » ne se dit que d'un test ; le plancher pas sur des dégâts", () => {
+    const bloc = (a: object) => zActivationBlockData.safeParse({ activations: [{ ...SAVOIR_FAIRE, ...a }], durable_effects: [] });
+    expect(bloc({}).success).toBe(true);
+    expect(bloc({ trigger: { ...SAVOIR_FAIRE.trigger, natural: 9 } }).success).toBe(false);
+    expect(bloc({ trigger: { on: "roll", roll: "check", subject: "self", when: "rolled", natural_at_most: 9 } }).success).toBe(false);
+    expect(bloc({ trigger: { on: "roll", roll: "save", subject: "self", when: "natural", natural_at_most: 9, proficient: true } }).success).toBe(false);
+    expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "self", when: "rolled" }, [{ op: "floor_natural", value: 10 }])).toHaveLength(1);
+  });
+});

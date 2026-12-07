@@ -131,9 +131,10 @@ export const REFUGIES_ANS = 10;
  * température et la sécheresse en cours. Lu dans l'état final et le journal,
  * sans dé. Seules les villes touchées y entrent, pour peser peu.
  */
-export function presentDeLaSimulation(sim: Simulation): NonNullable<HistorySummary["present"]> {
+export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | "journal">, presentYear?: number): NonNullable<HistorySummary["present"]> {
   const { state, monde, journal } = sim;
-  const present = state.presentYear;
+  // V3.2-196 : après le présent, le « présent » est l'année où en est le monde.
+  const present = presentYear ?? state.presentYear;
   const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
   const n = monde.siteIds.length;
 

@@ -2,7 +2,7 @@ import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
 import { toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
-import { runSimulation } from "./sim/pas";
+import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
@@ -202,7 +202,12 @@ function presentClimate(series: readonly number[]): Chronicle["climate"] {
 }
 
 export function simulateHistory(world: AbstractWorld, options: HistoryOptions): Chronicle {
-  const sim = runSimulation(world, { years: options.years, instantane: options.instantane === true });
+  return aLaFin(simulateHistoryParSiecles(world, options));
+}
+
+/** V3.2-197 — la même histoire, rendue siècle par siècle (Web Worker, ou fil principal par tranches). */
+export function* simulateHistoryParSiecles(world: AbstractWorld, options: HistoryOptions): Generator<AvancementDuCalcul, Chronicle> {
+  const sim = yield* runSimulationParSiecles(world, { years: options.years, instantane: options.instantane === true });
   const presentYear = world.presentYear;
 
   const climate = presentClimate(sim.state.climat.series);

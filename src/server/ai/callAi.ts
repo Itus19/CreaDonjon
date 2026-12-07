@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { AiProvider, CompletionRequest, CompletionResult } from "./provider";
 import { checkAiRateLimit } from "./rateLimit";
 import { mesurer } from "@/lib/mesure/chrono";
-import { insertAiUsageLog, type AiUsagePurpose } from "@/src/server/repos/aiUsage";
+import { PURPOSES_HORS_LIMITE, insertAiUsageLog, type AiUsagePurpose } from "@/src/server/repos/aiUsage";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -94,8 +94,11 @@ export async function runAiEmbedding(
   texts: string[],
   limit?: number
 ): Promise<number[][]> {
-  const decision = await checkAiRateLimit(supabase, context.userId, limit);
-  if (!decision.allowed) throw new AiRateLimitError(decision.retryAfterMs ?? 0);
+  // V3.2-261 : un but hors limite (`embed`) ne lit pas la fenêtre ; il reste journalisé.
+  if (!PURPOSES_HORS_LIMITE.includes(context.purpose)) {
+    const decision = await checkAiRateLimit(supabase, context.userId, limit);
+    if (!decision.allowed) throw new AiRateLimitError(decision.retryAfterMs ?? 0);
+  }
 
   return withAiUsageLogging(
     supabase,

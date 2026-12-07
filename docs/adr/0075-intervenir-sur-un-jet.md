@@ -41,6 +41,7 @@ trigger: {
 }
 ```
 
+- V3.2-269 : avec `when: "natural"`, `natural_at_most` remplace `natural` (un d20 de cette valeur ou moins ; jamais les deux), et `proficient: true` restreint un déclencheur de test aux tests qui emploient une maîtrise (Savoir-faire). Parmi les réactions automatiques, un plancher (`floor_natural`) s'applique en dernier : Chance relance le 1, le plancher vaut pour le dé gardé.
 - `rolled` : le dé est connu, l'issue pas encore (Mots cinglants, Inspiration bardique). `hit` et `failed` : l'issue est connue, rien n'est appliqué (Bouclier, Esquive instinctive, Indomptable, Coup de chance).
 - Le coût reste celui de l'activation (`cost.action: "reaction"`, ressources). Ses `effects` s'appliquent comme au clic. Bouclier pose ainsi son effet de +5 CA jusqu'au début du prochain tour, quand il deviendra un sort jouable (136).
 
@@ -51,6 +52,7 @@ trigger: {
 | `add_die { count, faces, sign }` | ajoute ou retire un dé (formules permises, ADR 0074) | Inspiration bardique, Mots cinglants, Vaillance |
 | `reroll { bonus? }` | relance le d20 ; le nouveau résultat s'impose | Chance, Indomptable (+ niveau de guerrier) |
 | `set_natural { value }` | le d20 devient cette valeur | Coup de chance |
+| `floor_natural { value }` | le d20 compte au moins cette valeur, jamais plus bas (V3.2-269) | Savoir-faire (10) |
 | `ac_bonus { value }` | la CA de la cible, contre ce jet seulement | Bouclier, Cuirasse réactive |
 | `damage_multiplier { factor }` | les dégâts de ce jet | Esquive instinctive (½) |
 | `add_damage { formula, type? }` | dégâts en plus sur une touche | Attaque sournoise |

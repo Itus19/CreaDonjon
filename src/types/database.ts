@@ -3663,6 +3663,18 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      match_chunks: {
+        Args: { p_limit?: number; p_model: string; p_query: string; p_world_id: string }
+        Returns: {
+          content: string
+          distance: number
+          id: string
+          source_id: string
+          source_kind: string
+          visibility_level: string
+          visibility_scope_id: string | null
+        }[]
+      }
       list_deleted_entities: {
         Args: { p_world_id: string }
         Returns: {

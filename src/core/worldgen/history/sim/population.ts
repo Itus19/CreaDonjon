@@ -1,5 +1,5 @@
 import * as Co from "./couches";
-import { retenirFleau, type PopulationSim, type WorldSimState } from "./etat";
+import { retenirFleau, saisonsFaites, type PopulationSim, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import { CAPACITE_PAR_HABITANT, type MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
@@ -120,6 +120,28 @@ export function delaiDeCroissance(population: number): number {
  */
 export function plafondDe(capacite: number, recolteLissee: number): number {
   return (capacite / CAPACITE_PAR_HABITANT) * recolteLissee;
+}
+
+/** Le plafond de la ville `i` (V3.2-190 : l'ouverture au commerce, 1 sans l'économie, l'abaisse d'un quart au plus). */
+export function plafondDeLaVille(state: WorldSimState, monde: MondeSim, i: number): number {
+  return plafondDe(monde.capacite[i], state.population.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i]));
+}
+
+/**
+ * V3.2-201 (spec §12.7) — une saison de vie pour la seule ville `i` : elle
+ * croît d'un quart d'année, perd les morts de ses fléaux de la saison
+ * (`morts`) et un quart des morts de sa famine en cours. Le lissage de la
+ * récolte, les migrations, les fondations et les ruines restent au pas annuel.
+ */
+export function vivreUneSaison(state: WorldSimState, year: number, i: number, monde: MondeSim, morts: number): void {
+  const p = state.population;
+  const rec = state.recoltes;
+  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25);
+  const debut = rec.famineDebut[i];
+  const faim = debut === null ? 0 : 1 - Math.pow(1 - mortsDeFamine(year - debut + 1, rec.famineForce[i]), 0.25);
+  pop *= (1 - morts) * (1 - faim);
+  if (faim > 0.0125 || morts > 0) p.dernierFleau[i] = faim >= morts ? "famine" : (state.fleaux[i][0]?.[1] ?? "catastrophe");
+  p.pop[i] = pop;
 }
 
 /** La croissance d'une ville en `dt` année, vers son plafond (pure). */
@@ -563,17 +585,20 @@ export function stepPopulation(
     p.recolteLissee[i] =
       (1 - LISSAGE) * p.recolteLissee[i] + LISSAGE * rec.indice[i];
     const avant = p.pop[i];
+    // V3.2-201 : une ville rattrapée de `k` saisons ne vit que le reste de l'année (ses morts d'avant sont déjà ôtées).
+    const faites = state.rattrapage ? saisonsFaites(state, i, year) : 0;
+    const dt = faites === 0 ? 1 : (4 - faites) / 4;
     let pop = croitre(
       avant,
-      // V3.2-190 : l'ouverture au commerce de la ville (1 sans l'économie) abaisse le plafond d'un quart au plus.
-      plafondDe(monde.capacite[i], p.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i])),
-      1,
+      plafondDeLaVille(state, monde, i),
+      dt,
     );
     const debutFamine = rec.famineDebut[i];
-    const faim =
+    const faimDeLAnnee =
       debutFamine === null
         ? 0
         : mortsDeFamine(year - debutFamine + 1, rec.famineForce[i]);
+    const faim = faites === 0 ? faimDeLAnnee : 1 - Math.pow(1 - faimDeLAnnee, dt);
     const catastrophe = cat.mortsDeLAnnee[i];
     pop *= (1 - catastrophe) * (1 - faim);
     if (faim > 0 || catastrophe > 0) {

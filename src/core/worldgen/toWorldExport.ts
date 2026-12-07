@@ -9,7 +9,8 @@ import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
 import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
 import { presentDe, presentPourLaVille } from "./history/present";
-import type { SettlementShare } from "../schemas/blocks/settlement";
+import type { SettlementBlockData, SettlementShare } from "../schemas/blocks/settlement";
+import type { SettlementClimate } from "../weather/climate";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 
 /**
@@ -158,4 +159,35 @@ export function partsDePeuples(peuples: ReadonlyArray<readonly [string, number]>
 export function villeAuPresent(site: AbstractWorld["sites"][number], resume: HistorySummary | undefined) {
   const present = presentDe(site.id, resume, site.regionId);
   return { ...site.settlement, siteId: site.id, ...(present ? { history_present: presentPourLaVille(present) } : {}) };
+}
+
+/**
+ * V3.2-196 — le climat d'une ville après des années simulées : l'écart de
+ * température et la sécheresse du présent nouveau remplacent ceux d'avant.
+ * Rend `undefined` quand il ne reste rien.
+ */
+export function climatApres(climat: SettlementClimate | undefined, resume: HistorySummary | undefined, siteId: string, regionId?: string): SettlementClimate | undefined {
+  const present = presentDe(siteId, resume, regionId);
+  const reste: SettlementClimate = { ...(climat ?? {}) };
+  delete reste.anomaly_c;
+  delete reste.drought;
+  if (present && present.ecartClimatC !== 0) reste.anomaly_c = Math.max(-10, Math.min(10, present.ecartClimatC));
+  if (present?.secheresse) reste.drought = true;
+  return Object.keys(reste).length > 0 ? reste : undefined;
+}
+
+/**
+ * V3.2-196 — le bloc Ville d'une page déjà née, après des années simulées :
+ * la population du monde à jour, le présent de l'histoire et son climat. Le
+ * reste de la page (ce que le MJ y a écrit) ne bouge pas.
+ */
+export function villeApresLesAnnees(ville: SettlementBlockData, site: AbstractWorld["sites"][number], resume: HistorySummary | undefined): SettlementBlockData {
+  const present = presentDe(site.id, resume, site.regionId);
+  const suite: SettlementBlockData = { ...ville, population: site.settlement.population };
+  delete suite.history_present;
+  if (present) suite.history_present = presentPourLaVille(present);
+  const climat = climatApres(ville.climate, resume, site.id, site.regionId);
+  delete suite.climate;
+  if (climat) suite.climate = climat;
+  return suite;
 }

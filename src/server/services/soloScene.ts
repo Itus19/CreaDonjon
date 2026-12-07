@@ -1,4 +1,5 @@
 import "server-only";
+import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
 import { resumeDuVoyage } from "@/src/core/voyage/recit";
 import { marcherEnVille } from "@/src/server/services/ruesDeLaScene";
 import { faireConnaitreLesFiguresPubliques } from "@/src/server/services/testimony";
@@ -283,6 +284,12 @@ export async function setScene(
       scene = await faireConnaitreLesFiguresPubliques(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
     } catch (e) {
       console.error("Personnalités publiques non connues à l'arrivée", e);
+    }
+    // V3.2-201 — et la ville rattrape les saisons vécues loin du personnage ; ce qui a changé depuis sa dernière visite se raconte.
+    try {
+      scene = await rattraperLaVilleDeLaScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, userId: params.callerId, scene });
+    } catch (e) {
+      console.error("Rattrapage de la ville à l'arrivée interrompu", e);
     }
     // V3.2-168 — et sa réputation l'y précède parfois.
     if (params.pcEntityId) {

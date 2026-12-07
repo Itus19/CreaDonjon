@@ -316,6 +316,28 @@ export interface WorldSimState {
   guerres: GuerresSim;
   /** V3.2-188 — les huit fléaux les plus graves de chaque ville (indice). */
   fleaux: Fleau[][];
+  /** V3.2-201 — le rattrapage à la saison des villes où le personnage arrive ; absent tant qu'aucune ville n'a été rattrapée. */
+  rattrapage?: RattrapageSim;
+}
+
+/**
+ * V3.2-201 (spec §8, §12.7) — ce que le rattrapage à la saison laisse au pas
+ * annuel. Par ville : la dernière saison faite, en saisons absolues
+ * (`année × 4 + saison + 1`, la saison comptée de 0, le printemps, à 3,
+ * l'hiver) ; 0 : jamais rattrapée. Les fléaux ponctuels déjà frappés cette
+ * année, `[genre, ville, part]`, que le pas annuel range dans l'événement de
+ * leur région sans les rejouer, puis oublie.
+ */
+export interface RattrapageSim {
+  faitJusqua: number[];
+  frappes: Array<[string, number, number]>;
+}
+
+/** Les saisons de l'année `year` déjà faites par le rattrapage pour la ville `i` (0 à 4). */
+export function saisonsFaites(state: WorldSimState, i: number, year: number): number {
+  const r = state.rattrapage;
+  if (r === undefined) return 0;
+  return Math.min(4, Math.max(0, (r.faitJusqua[i] ?? 0) - year * 4));
 }
 
 /** Les greniers de départ : une demi-année de besoin. */
