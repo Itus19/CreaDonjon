@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { zNouvellePartie, type NouvellePartieInput } from "@/lib/solo/nouvellePartie";
+import { calendrierDeLaPartie, zNouvellePartie, type NouvellePartieInput } from "@/lib/solo/nouvellePartie";
 import { isSuperadmin } from "@/src/server/services/account";
-import { createWorldWithCampaign } from "@/src/server/services/worlds";
+import { createWorldWithCampaign, updateCalendar } from "@/src/server/services/worlds";
 import { startSoloGameWorld } from "@/src/server/services/worldExport";
 import { writeTableSettings } from "@/src/server/services/tableSettings";
 import { getWorldOwnerId } from "@/src/server/repos/worlds";
@@ -30,9 +30,11 @@ export async function lancerPartieSoloAction(input: NouvellePartieInput): Promis
   if (!(await isSuperadmin(supabase, user.id))) return { error: "Le mode solo est réservé au superadmin." };
 
   const donnees = parsed.data;
-  let cree: { world: { slug: string }; campaign: { id: string } };
+  let cree: { world: { id: string; slug: string }; campaign: { id: string } };
   if (donnees.source === "vierge") {
     cree = await createWorldWithCampaign(supabase, { ownerId: user.id, name: donnees.name, rulesetId: donnees.rulesetId, mode: "solo", worldSeed: donnees.worldSeed });
+    // V3.2-184 : le calendrier choisi et sa date du jour (sans elle, ni âge ni saison ni date d'ouverture).
+    await updateCalendar(supabase, cree.world.id, calendrierDeLaPartie(donnees.temps, donnees.worldSeed));
   } else {
     // Seul un monde à soi se copie : celui d'un autre emporterait ses secrets de MJ dans un monde dont on serait MJ.
     if ((await getWorldOwnerId(supabase, donnees.sourceWorldId)) !== user.id) return { error: "Seul un de tes mondes peut servir de départ." };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CALENDAR } from "./defaultCalendar";
+import { REPUBLICAN_CALENDAR } from "./defaultCalendar";
 import { ageAt, birthYearFromAge } from "./age";
 import type { GameDate } from "./types";
 
@@ -8,8 +8,8 @@ function day(year: number, month: number | null, d: number | null): GameDate {
 }
 
 // Mois dans l'ordre du calendrier par defaut : Germinal = 7, Messidor = 10.
-const GERMINAL = DEFAULT_CALENDAR.months.findIndex((m) => m.name === "Germinal") + 1;
-const MESSIDOR = DEFAULT_CALENDAR.months.findIndex((m) => m.name === "Messidor") + 1;
+const GERMINAL = REPUBLICAN_CALENDAR.months.findIndex((m) => m.name === "Germinal") + 1;
+const MESSIDOR = REPUBLICAN_CALENDAR.months.findIndex((m) => m.name === "Messidor") + 1;
 
 describe("ageAt", () => {
   it("anniversaire pas encore passe cette annee : un an de moins", () => {

@@ -17,10 +17,8 @@ import type { DeathSaves } from "@/src/core/rules/deathSaves";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
 import type { EtatMourant } from "@/lib/ui/etatMourant";
 import { useWorldCalendarContext } from "@/components/shared/WorldCalendarProvider";
-import { birthYearFromAge } from "@/src/core/calendar/age";
-import { ageWithDeath } from "@/src/core/genealogy/lifeDates";
+import { ageAffiche, patchAge, patchAnneeNaissance, patchJourMois, type PatchNaissance } from "@/lib/ui/naissance";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
-import type { GameDate } from "@/src/core/calendar/types";
 
 /** `StatBadge` vit dans `RangeeChiffree.tsx` (V3.1-34) ; réexporté ici pour ses importeurs (assistant de création). */
 export { StatBadge } from "./RangeeChiffree";
@@ -83,10 +81,6 @@ export function AgeInput({
   );
 }
 
-function birthDate(year: number, month: number | null, day: number | null): GameDate {
-  return { year, month, day, precision: month === null ? "year" : day === null ? "month" : "day", end: null, label: null };
-}
-
 /** Champs Prénom et Nom (V3.1-48) : le nom de l'entité est recomposé « Prénom Nom » côté serveur à l'enregistrement du bloc. */
 export function NameFields({
   character,
@@ -124,11 +118,14 @@ export function NameFields({
 }
 
 /**
- * Naissance au calendrier du monde (V3.1-48, ADR 0063) : âge, jour et mois.
+ * Naissance au calendrier du monde (V3.1-48, ADR 0063) : âge, année, jour et mois.
  * L'âge affiché est DÉRIVÉ (`ageAt`) de la naissance et de la date du jour
- * du monde, jamais stocké (règle 16). Saisir l'âge ou le jour/mois écrit
- * `birth` (année par `birthYearFromAge`) et retire l'ancien champ `age`.
- * Sans date du jour réglée, l'âge reste « — » et l'année se saisit à la main.
+ * du monde, jamais stocké (règle 16). Les deux champs restent cohérents
+ * (V3.2-183) : saisir l'âge écrit l'année de naissance (`birthYearFromAge`),
+ * saisir l'année recalcule l'âge. Sans date du jour réglée, rien ne permet
+ * de passer de l'un à l'autre : l'âge saisi se garde dans l'ancien champ
+ * `age` (lu par `ageFromCharacter` tant qu'aucune naissance ne le remplace),
+ * et l'année se saisit à part.
  */
 export function BirthFields({
   character,
@@ -146,31 +143,18 @@ export function BirthFields({
   const calendar = useWorldCalendarContext();
   const today = calendar.currentDate;
   const birth = character.birth;
-  // V3.1-74 : l'âge s'arrête à la mort.
-  const age = birth ? ageWithDeath(birth, today, character.death) : character.age;
+  const age = ageAffiche(character, today);
   const monthOptions = [
     { value: "", label: "—" },
     ...calendar.months.map((m, i) => ({ value: String(i + 1), label: m.name })),
   ];
 
-  function writeBirth(year: number, month: number | null, day: number | null) {
-    patchCharacter({ birth: birthDate(year, month, day), age: undefined });
+  function appliquer(patch: PatchNaissance | null) {
+    if (patch) patchCharacter(patch);
   }
-
-  function onAgeChange(next: number | undefined) {
-    if (next === undefined) return patchCharacter({ birth: undefined, age: undefined });
-    if (!today) return;
-    const month = birth?.month ?? 1;
-    const day = birth?.day ?? 1;
-    writeBirth(birthYearFromAge(next, month, day, today), month, day);
-  }
-
-  function onMonthDayChange(month: number | null, day: number | null) {
-    if (!birth) return;
-    const dayKept = month === null ? null : day;
-    if (today && age !== undefined) writeBirth(birthYearFromAge(age, month, dayKept, today), month, dayKept);
-    else writeBirth(birth.year, month, dayKept);
-  }
+  const onAgeChange = (next: number | undefined) => appliquer(patchAge(character, next, today));
+  const onYearChange = (raw: string) => appliquer(patchAnneeNaissance(character, raw, today));
+  const onMonthDayChange = (month: number | null, day: number | null) => appliquer(patchJourMois(character, month, day, today));
 
   const maxDay = calendar.months[(birth?.month ?? 1) - 1]?.days ?? 31;
   const bornPrefix = character.gender === "feminine" ? "Née" : character.gender === "masculine" ? "Né" : "Naissance :";
@@ -189,29 +173,19 @@ export function BirthFields({
       <div className="flex flex-wrap items-start gap-3">
         <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-ink-muted">
           Âge
-          {today ? (
-            <AgeInput age={age} onChange={onAgeChange} className={className} formulaire={formulaire} />
-          ) : (
-            <input value="—" readOnly aria-label="Âge" title="L'âge attend la date du jour du monde (Calendrier)" className={`rounded-md border border-edge bg-transparent px-2 ${pad} text-sm text-ink-muted outline-none ${className ?? ""}`} />
-          )}
+          <AgeInput age={age} onChange={onAgeChange} className={className} formulaire={formulaire} />
         </label>
-        {!today && (
-          <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-ink-muted">
-            Année de naissance
-            <input
-              type="number"
-              step={1}
-              value={birth?.year ?? ""}
-              onChange={(e) => {
-                const raw = e.target.value.trim();
-                if (raw === "") return patchCharacter({ birth: undefined });
-                const n = Number(raw);
-                if (Number.isInteger(n)) writeBirth(n, birth?.month ?? null, birth?.day ?? null);
-              }}
-              className={`rounded-md border border-edge bg-transparent px-2 ${pad} text-sm text-ink outline-none ${className ?? ""}`}
-            />
-          </label>
-        )}
+        <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-ink-muted">
+          Année de naissance
+          <input
+            type="number"
+            step={1}
+            value={birth?.year ?? ""}
+            onChange={(e) => onYearChange(e.target.value)}
+            aria-label="Année de naissance"
+            className={`rounded-md border border-edge bg-transparent px-2 ${pad} text-sm text-ink outline-none ${className ?? ""}`}
+          />
+        </label>
         <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-ink-muted">
           Jour
           <input
@@ -241,6 +215,7 @@ export function BirthFields({
         </label>
       </div>
       {summary && <p className="text-xs text-ink-muted">{summary}</p>}
+      {!today && <p className="text-xs text-ink-muted">Sans date du jour du monde (Calendrier), l&apos;âge et l&apos;année de naissance se saisissent séparément.</p>}
     </div>
   );
 }
