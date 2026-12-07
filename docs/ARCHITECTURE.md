@@ -164,6 +164,7 @@ Pour chacun, le point d'entrée dans le code et l'ADR qui l'explique.
 | une adresse que l'interface appelle | `app/api/<chemin>/route.ts`, entrée validée par un schéma de `lib/<domaine>/schemas.ts` |
 | un écran ou un élément d'interface | `components/<domaine>/`, après la charte et le catalogue ; libellés dans `messages/` ; ses données suivent les règles de câblage de [`CABLAGE.md`](CABLAGE.md) (chargées avec la page, une fois par écran) |
 | une nouvelle colonne ou table | une **nouvelle** migration dans `supabase/migrations/`, puis `SCHEMA.md` et les types régénérés |
+| un long calcul du noyau dans le navigateur (V3.2-197) | un générateur rendu par tranches dans `src/core/`, mené par un Web Worker de `lib/<domaine>/*.worker.ts` (`new Worker(new URL("./x.worker.ts", import.meta.url))`, que Turbopack compile), avec un repli par tranches dans la page : exemple `lib/histoire/` |
 | un appel d'IA | `src/server/ai/`, par `runAiCompletion` |
 | une règle de jeu (sort, don, sous-classe…) | **pas dans le code** : en base, ou dans `data/personnel/` (ignoré par Git) |
 

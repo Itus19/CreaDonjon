@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/shared/Dropdown";
+import FriseDuCalcul from "@/components/shared/FriseDuCalcul";
+import { useCalculDeLHistoire } from "@/lib/histoire/useCalculDeLHistoire";
 
 /**
  * Import de monde depuis un fichier JSON exporte (V2-G1, dernier point) :
@@ -24,6 +26,8 @@ export default function ImportWorldForm({ canUseSoloMode }: { canUseSoloMode: bo
   const [error, setError] = useState<string | null>(null);
   const [azgaarSummary, setAzgaarSummary] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // V3.2-197 : l'histoire de la carte se calcule dans un Web Worker ; la frise se dessine siècle par siècle.
+  const histoire = useCalculDeLHistoire();
   const modeOptions = canUseSoloMode
     ? [
         { value: "campaign", label: "Campagne (MJ humain)" },
@@ -51,9 +55,10 @@ export default function ImportWorldForm({ canUseSoloMode }: { canUseSoloMode: bo
     if (estUneCarteAzgaar(json)) {
       setPending(true);
       try {
-        // Chargé à la demande : le simulateur n'alourdit pas l'accueil.
-        const { azgaarFileToWorldExportAvecInstantane } = await import("@/src/core/worldgen/azgaar/toWorldExport");
-        const { data, summary } = await azgaarFileToWorldExportAvecInstantane(json);
+        // Le simulateur tourne dans un Web Worker : l'accueil reste réactif et ne charge pas le noyau.
+        const calcule = await histoire.lancer({ json });
+        if (!calcule) return;
+        const { data, summary } = calcule;
         setParsedData(data);
         setAzgaarSummary(
           `Carte Azgaar « ${summary.name} » : ${summary.states} États, ${summary.notables} villes notables créées tout de suite, ${summary.sites - summary.notables} autres gardées pour la découverte, ${summary.events} événements d'histoire jusqu'en ${summary.presentYear}.`
@@ -74,6 +79,7 @@ export default function ImportWorldForm({ canUseSoloMode }: { canUseSoloMode: bo
   }
 
   function handleCancel() {
+    histoire.annuler();
     setFileName(null);
     setParsedData(null);
     setAzgaarSummary(null);
@@ -138,6 +144,11 @@ export default function ImportWorldForm({ canUseSoloMode }: { canUseSoloMode: bo
             ×
           </button>
         </>
+      )}
+      {histoire.enCours && (
+        <div className="w-full">
+          <FriseDuCalcul avancements={histoire.avancements} onAnnuler={handleCancel} compact />
+        </div>
       )}
       {azgaarSummary && <p className="w-full text-sm text-ink-muted">{azgaarSummary}</p>}
       {error && <p className="w-full text-sm text-danger">{error}</p>}

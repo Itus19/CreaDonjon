@@ -1,4 +1,4 @@
-# ☐ V3.2-197 — La simulation tourne dans un Web Worker, avec une barre d'avancement · `S` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-197 — La simulation tourne dans un Web Worker, avec une barre d'avancement · `S` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -30,3 +30,5 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Dépend de.** V3.2-186, V3.2-184.
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+*Fait le 7 décembre.* Le noyau rend la simulation siècle par siècle (`runSimulationParSiecles`, `simulateHistoryParSiecles`, `azgaarFileToWorldExportParSiecles`, générateurs ; les fonctions d'avant les mènent au bout avec `aLaFin`, même résultat). `history/calculEnFond.ts` : le protocole (`messageDAvancement` : siècle, sur combien, comptes par famille ; `zMessageDuCalcul`, `zDemandeDeCalcul`) et `menerLeCalcul`, appelé par le worker (`lib/histoire/histoire.worker.ts`) et par le repli sans worker (une pause d'un tour de boucle entre deux siècles). `lib/histoire/calculerLHistoire.ts` lance l'un ou l'autre, `annuler` termine le worker ; `useCalculDeLHistoire` annule en quittant l'écran ; changer l'âge du monde annule aussi. La barre : esquisse C choisie par l'auteur, la frise qui se dessine (`components/shared/FriseDuCalcul.tsx`, catalogue « Écrans » `#frise-du-calcul`), à l'écran « Nouvelle partie » et, compacte, à l'import. Tests : `calculEnFond.test.ts` (5), `calculerLHistoire.test.ts` (3), `friseDuCalcul.test.ts` (3). Turbopack compile bien le worker (`turbopack-worker-*.js` au build). Les deux critères « à l'écran » attendent la vérification de l'auteur (fin de `docs/BACKLOG_V4.md`). Écart : la lecture d'une carte à l'écran « Nouvelle partie » (le résumé, avant de choisir l'âge) simule encore l'âge minimal dans la page.
