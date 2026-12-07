@@ -165,7 +165,7 @@ sequenceDiagram
 
 ## 4. Un tour de jeu solo
 
-`POST /api/solo/tour`, du texte saisi jusqu'au récit. **Une seule requête HTTP porte tout** : le navigateur attend la fin de la dernière étape.
+`POST /api/solo/tour`, du texte saisi jusqu'au récit. **Une seule requête HTTP, en deux temps** (ADR 0146, V3.2-273) : le résultat du tour part dès que le moteur a fini, le récit suit dans la même réponse.
 
 ```mermaid
 sequenceDiagram
@@ -194,6 +194,8 @@ sequenceDiagram
         M->>DB: écriture de la scène
         R->>M: après le tour, en série : esquisses nommées, fiches des PNJ présents,<br/>quêtes (réponse, négociation, abandon, échecs), indices, CA révélée,<br/>dissimulation, ce que les PNJ observent et entendent, découvertes
         Note over R,DB: une quinzaine d'étapes l'une après l'autre,<br/>la scène relue jusqu'à 4 fois
+        R-->>N: 200, 1re ligne : le tour (faits, changements, heure)
+        N->>R: GET /fil (le résultat s'affiche, les trois points restent)
         R->>M: narrateSoloTurn
         M->>DB: contexte du tour (borné par l'audience), réglages « Récit »
         M->>IA: appel 2 : la narration (solo_turn)
@@ -202,15 +204,15 @@ sequenceDiagram
             M->>IA: appel 3 : seconde tentative
         end
         M->>DB: événement de récit, ai_usage_log
-        R-->>N: 200 : résultat du tour
+        R-->>N: 2e ligne : le récit (ou la raison de son absence)
     end
-    N->>R: GET /fil et GET /sheet (relecture après le geste)
+    N->>R: GET /fil et GET /sheet (relecture après le récit)
 ```
 
 À retenir :
 
 - **Le moteur décide avant que l'IA parle** (règle 8) : l'ordre est sain. Le problème est la longueur de la chaîne, pas sa direction.
-- **Jusqu'à trois appels d'IA en série** dans une même requête, chacun avec un délai de 45 s (`DELAI_PAR_DEFAUT_MS`), sans diffusion progressive : l'écran ne montre rien tant que le récit n'est pas complet. Aucune route ne déclare `maxDuration` : la durée permise est celle par défaut de Vercel.
+- **Jusqu'à trois appels d'IA en série** dans une même requête, chacun avec un délai de 45 s (`DELAI_PAR_DEFAUT_MS`). Depuis V3.2-273 (ADR 0146), le résultat mécanique s'affiche **avant** la narration : seule la seconde ligne attend le modèle. Le récit lui-même n'est pas diffusé mot à mot (sortie structurée validée par Zod, règle 9). Les routes qui attendent un modèle déclarent `maxDuration = 300`. Même forme pour `POST .../encaisser` (dé annoncé à la main) ; le jet de la fiche passe toujours par `narrer: false` puis `.../raconter`.
 - **Les étapes d'après-tour sont en série**, alors que plusieurs sont indépendantes les unes des autres.
 - **Mesuré (V3.2-246, `historique/cablage-mesures.md` §8)**, sans IA : un tour libre fait 10 s et 131 requêtes. **Le contexte du personnage y est calculé deux fois** (`executeIntent` 47 requêtes, puis `applyResolvedTurn` 29), soit 76 requêtes et près de 5 s ; un repos long le refait une troisième fois (+49), et la pose d'un jet coûte 77 requêtes à elle seule. Les dix étapes d'après-tour pèsent 2,4 s (150 à 400 ms chacune). La scène relue « jusqu'à quatre fois » pèse peu : ces relectures ne partent que si quelque chose a changé.
 
@@ -237,6 +239,6 @@ Classés du plus rentable au plus engageant. « Constat » = ce que le code mont
 | G3 | **`/fil` relit toute la partie** (réglé par V3.2-244) | `listSessionEvents` n'a ni borne ni curseur : chaque tick transporte tout le fil, qui grandit à chaque tour (sortie réseau Supabase, 5 Go par mois). | Fait : `?apres=` repart du début du tour qui contient le dernier `seq` connu (`buildFilApres`) ; annuler un tour, répondre à une offre, raconter l'ouverture et revenir de la mort relisent tout. |
 | G4 | **`/sheet` recalcule tout** (réglé par V3.2-245 pour le sondage) | Chaque tick refait l'assemblage du ruleset et la fiche dérivée : c'est le temps CPU Vercel (4 h par mois). | Fait par G2 : `/sheet` ne part plus qu'après un geste. Chaque lecture recalcule encore tout : 45 requêtes, 2,9 s (mesuré par V3.2-246). |
 | G5 | **L'ouverture du solo est une longue série** | Mesuré (V3.2-246) : 24 vagues côté page, ≈ 60 en tout ; le ruleset et la fiche assemblés **trois fois** (page 47 requêtes, `/sheet` 45, `resolved-ruleset` 30), soit 61 % des ≈ 196 requêtes d'une ouverture. Le fil (4) pèse peu. | Mesurer (`CABLAGE.md` §2), puis : lectures de tête ensemble, fiche et fil initiaux portés par la page (C1), contexte du personnage calculé une fois. |
-| G6 | **Le tour est une seule longue requête** | Mesuré (V3.2-246), sans IA : 10 s et 131 requêtes pour un tour libre, dont le contexte du personnage calculé deux fois (76 requêtes) ; étapes d'après-tour 2,4 s en série ; la scène relue pèse peu. Jusqu'à trois appels d'IA à 45 s, rien d'affiché avant la fin. | D'abord chronométrer chaque étape ; ensuite regrouper les étapes indépendantes, et répondre en deux temps (le résultat mécanique tout de suite, le récit ensuite). Le second point change le contrat de la route : ADR. |
+| G6 | **Le tour est une seule longue requête** | Mesuré (V3.2-246), sans IA : 10 s et 131 requêtes pour un tour libre, dont le contexte du personnage calculé deux fois (76 requêtes) ; étapes d'après-tour 2,4 s en série ; la scène relue pèse peu. Jusqu'à trois appels d'IA à 45 s ; le résultat s'affiche désormais avant le récit (V3.2-273, ADR 0146). | Chronométré (V3.2-246) ; réponse en deux temps faite (V3.2-273, ADR 0146) ; reste à regrouper les étapes indépendantes (V3.2-276). |
 | G7 | **Deux vérifications de session par appel** | `proxy.ts` puis la route. Choix de sécurité écrit (C7). | Ne pas y toucher ; c'est une raison de plus de réduire le nombre d'appels. |
 | G8 | **Les déploiements d'aperçu** | Chaque poussée sur une branche construit un aperçu Vercel (100 par jour, un à la fois) ; plusieurs fils Claude poussent en parallèle. | Ne construire que `master`, ou ignorer les branches `claude/*` (réglage Vercel, à vérifier dans sa documentation). |

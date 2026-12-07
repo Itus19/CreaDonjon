@@ -12,6 +12,10 @@ import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { AiRateLimitError } from "@/src/server/ai/callAi";
 
+// V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
+// la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).
+export const maxDuration = 300;
+
 /**
  * Assistance redactionnelle (V1-F3) : propose du texte pour un bloc `text`
  * existant. N'ecrit jamais le bloc directement — chaque proposition devient

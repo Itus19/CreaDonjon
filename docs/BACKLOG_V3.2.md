@@ -123,7 +123,7 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-244](backlog-v3.2/23-flux-et-quotas/244-le-fil-ne-relit-que-le-nouveau.md) | ☑ | Sonnet | sans | Le fil ne relit que ce qui est nouveau |
 | [V3.2-245](backlog-v3.2/23-flux-et-quotas/245-le-solo-relit-apres-un-geste-sans-sonder.md) | ☑ | Opus | sans | Le solo relit après un geste, il ne sonde plus |
 | [V3.2-246](backlog-v3.2/23-flux-et-quotas/246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☑ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
-| [V3.2-273](backlog-v3.2/23-flux-et-quotas/273-le-resultat-avant-le-recit.md) | ☐ | Opus | **avec** | Le résultat du tour s'affiche avant le récit |
+| [V3.2-273](backlog-v3.2/23-flux-et-quotas/273-le-resultat-avant-le-recit.md) | ☑ | Opus | **avec** | Le résultat du tour s'affiche avant le récit |
 | [V3.2-274](backlog-v3.2/23-flux-et-quotas/274-le-contexte-du-personnage-une-seule-fois.md) | ☐ | Opus | sans | Un geste ne recalcule la fiche qu'une fois |
 | [V3.2-275](backlog-v3.2/23-flux-et-quotas/275-l-ouverture-porte-la-fiche.md) | ☐ | Sonnet | sans | L'écran solo s'ouvre avec la fiche déjà remplie |
 | [V3.2-276](backlog-v3.2/23-flux-et-quotas/276-l-apres-tour-en-parallele.md) | ☐ | Sonnet | sans | Les suites d'un tour partent ensemble |
