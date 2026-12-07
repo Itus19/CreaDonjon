@@ -49,6 +49,24 @@ export const zSettlementTownFeatures = z.object({
 });
 export type SettlementTownFeatures = z.infer<typeof zSettlementTownFeatures>;
 
+/**
+ * V3.2-195 — ce que l'histoire simulée laisse à la ville au présent, recopié
+ * de `presentDe` à l'import (comme la richesse) : la stabilité de son État,
+ * la famine et l'épidémie récentes ou en cours, les réfugiés arrivés depuis
+ * dix ans, la guerre que mène son État. Chaque fléau garde l'identifiant de
+ * l'événement de l'histoire (`source`), pour les rumeurs. Absent d'une ville
+ * sans histoire : le régime, les événements et les rumeurs sont ceux d'avant.
+ */
+const zSource = z.string().min(1).max(400);
+export const zSettlementHistoryPresent = z.object({
+  stability: z.number().min(0).max(1).nullable(),
+  famine: z.object({ since: z.number().int(), end: z.number().int().nullable(), force: z.number().min(0).max(1), source: zSource }).nullable(),
+  epidemic: z.object({ since: z.number().int(), end: z.number().int().nullable(), source: zSource }).nullable(),
+  refugees: z.number().int().nonnegative(),
+  war: zSource.nullable(),
+});
+export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
+
 export const zSettlementBlockData = z.object({
   __v: z.literal(1),
   seed: z.number().int().min(0).max(0xffffffff),
@@ -67,5 +85,7 @@ export const zSettlementBlockData = z.object({
    * depuis Azgaar (bloc `generated_world`). Absent pour une ville écrite à la main.
    */
   siteId: z.string().trim().min(1).max(64).optional(),
+  /** V3.2-195 : le présent laissé par l'histoire. Facultatif, donc sans changement de version. */
+  history_present: zSettlementHistoryPresent.optional(),
 });
 export type SettlementBlockData = z.infer<typeof zSettlementBlockData>;
