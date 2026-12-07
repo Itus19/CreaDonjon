@@ -30,7 +30,7 @@ import FicheJouableSac from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
 import { jaugesBande } from "@/lib/ui/solo";
-import { sonderSiVisible } from "@/lib/ui/sondageVisible";
+import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
@@ -96,7 +96,7 @@ export default function FicheJouableSolo({
   entityId,
   campaignId,
   entityName,
-  sonder = true,
+  relireAuRetourOnglet = true,
   survie = null,
 }: {
   worldSlug: string;
@@ -107,9 +107,9 @@ export default function FicheJouableSolo({
   /**
    * ADR 0103 : le jeu à distance n'a pas de demande en cours à suivre (ses
    * demandes de jet vivent dans le fil, en temps réel) ; il lit la fiche une
-   * fois, sans sonder (QUOTAS Q2). Le solo garde son sondage.
+   * fois (QUOTAS Q2). Le solo la relit aussi au retour sur l'onglet (V3.2-245).
    */
-  sonder?: boolean;
+  relireAuRetourOnglet?: boolean;
   /** V3.2-106 — la faim et la soif en mots ; `null` : la survie est coupée, rien ne s'affiche. */
   survie?: { faim: JaugeFaim; soif: JaugeSoif } | null;
 }) {
@@ -125,7 +125,7 @@ export default function FicheJouableSolo({
   const worldCalendar = useWorldCalendarContext();
   const { rollAbility, rollSkill, rollSave } = useDiceRoll();
   // V3.1-36 : repliée (ordinateur), la fiche devient une bande de jauges ; sur téléphone, le Jeu relit les mêmes jauges.
-  const { replie, publier, definirDemande, inscrireRecharge } = useSoloContexte();
+  const { replie, publier, definirDemande, inscrireRecharge, relireFil } = useSoloContexte();
 
   useEffect(() => {
     let cancelled = false;
@@ -148,31 +148,39 @@ export default function FicheJouableSolo({
   }
 
   /**
+   * V3.2-245 — après un geste de CETTE fiche qui passe par le serveur (un jet,
+   * une attaque, un sort, une ressource) : elle se relit, et le fil aussi, car
+   * le jet s'y inscrit (colonne voisine). Avant, le fil l'apprenait par son
+   * sondage de 4 s.
+   */
+  function apresGesteFiche() {
+    void reloadRemote();
+    relireFil();
+  }
+
+  /**
    * V3-B5 Phase 2 — constaté en vérification en direct (24 septembre) : un
    * seul chargement au montage laissait cette colonne ignorer toute demande
-   * posée APRÈS coup par `IntentBar` — la colonne voisine, pas cette même
-   * fiche. Comme les deux colonnes sont deux arbres React indépendants sans
-   * canal live entre eux, ce n'est pas un cas bord : c'est le déroulé normal
-   * (les deux colonnes sont ouvertes en même temps, par construction de
-   * l'écran). Un sondage léger referme l'écart sans construire un canal
-   * Realtime dédié — le coût est celui d'un GET déjà bon marché, répété.
+   * posée APRÈS coup par `IntentBar`, la colonne voisine. Un sondage de 4 s
+   * refermait l'écart ; V3.2-245 l'a retiré : le Jeu demande la recharge après
+   * chacun de ses gestes (`rechargerFiche`, plus bas), et revenir sur l'onglet
+   * relit une fois (un geste fait ailleurs, QUOTAS Q2).
    */
   useEffect(() => {
     let cancelled = false;
-    async function poll() {
+    async function lire() {
       const res = await fetch(`/api/entities/${entityId}/sheet?campaignId=${campaignId}`);
       if (!cancelled && res.ok) setRemote(await res.json());
     }
-    poll();
-    // Onglet caché : aucun appel ; au retour, une relecture (QUOTAS Q2).
-    const arreter = sonder ? sonderSiVisible(() => void poll(), 4000) : null;
+    void lire();
+    const arreter = relireAuRetourOnglet ? relireAuRetour(() => void lire()) : null;
     return () => {
       cancelled = true;
       arreter?.();
     };
-  }, [entityId, campaignId, sonder]);
+  }, [entityId, campaignId, relireAuRetourOnglet]);
 
-  // Le Jeu ne sonde plus `/sheet` : il lit la demande en cours que CE sondage publie, et demande une recharge après un geste.
+  // Le Jeu ne lit pas `/sheet` : il lit la demande en cours que CETTE fiche publie, et demande une recharge après un geste.
   useEffect(() => {
     if (remote) definirDemande(remote.runtimeState.state.pending_request ?? null);
   }, [remote, definirDemande]);
@@ -343,6 +351,8 @@ export default function FicheJouableSolo({
         body: JSON.stringify(body),
       });
       if (!res.ok) return null;
+      // V3.2-245 : le geste a pu changer l'état de jeu (munitions, emplacement) et s'inscrit au fil (jet, dégâts, sort).
+      apresGesteFiche();
       if (res.status === 204) return {} as T;
       return (await res.json()) as T;
     } finally {
@@ -366,7 +376,10 @@ export default function FicheJouableSolo({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ entityId, campaignId, worldSlug }),
       });
-      if (res.ok) await reloadRemote();
+      if (res.ok) {
+        relireFil();
+        await reloadRemote();
+      }
     } finally {
       setBusy(false);
     }
@@ -404,14 +417,11 @@ export default function FicheJouableSolo({
 
   async function cast(spellKey: string, slotLevel: number) {
     const critical = pendingCrit[spellCritKey(spellKey)] ?? false;
-    const result = await postAction("cast-spell", { campaignId, spellKey, slotLevel, critical });
-    if (!result) return;
-    reloadRemote();
+    await postAction("cast-spell", { campaignId, spellKey, slotLevel, critical });
   }
 
   async function changeResource(trackerId: string, delta: number) {
     await postAction("resource", { campaignId, trackerId, delta });
-    reloadRemote();
   }
 
   if (replie) return <BandeFiche jauges={jauges} variante="colonne" />;
@@ -490,7 +500,8 @@ export default function FicheJouableSolo({
                 label: `Test de ${ABILITY_NAMES[ability]}`,
                 modifier: sheet.abilities[ability].mod,
                 inspiration,
-                apresRelance: reloadRemote,
+                apresRelance: apresGesteFiche,
+                apresJet: apresGesteFiche,
               })
         }
         onRollSave={(ability) =>
@@ -500,7 +511,8 @@ export default function FicheJouableSolo({
                 label: `Sauvegarde de ${ABILITY_NAMES[ability]}`,
                 modifier: sheet.savingThrows[ability].mod,
                 inspiration,
-                apresRelance: reloadRemote,
+                apresRelance: apresGesteFiche,
+                apresJet: apresGesteFiche,
               })
         }
         onRollSkill={(skill) =>
@@ -510,7 +522,8 @@ export default function FicheJouableSolo({
                 label: `${SKILL_LABELS_FR[skill]} — test`,
                 modifier: sheet.skills[skill].mod,
                 inspiration,
-                apresRelance: reloadRemote,
+                apresRelance: apresGesteFiche,
+                apresJet: apresGesteFiche,
               })
         }
       />

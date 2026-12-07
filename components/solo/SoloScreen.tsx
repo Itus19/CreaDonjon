@@ -20,7 +20,7 @@ import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
 import { recollerFil } from "@/lib/solo/recollerFil";
-import { sonderSiVisible } from "@/lib/ui/sondageVisible";
+import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 
 /**
  * V3-B2 — Les deux moitiés de l'écran solo : la scène, puis le tour.
@@ -37,12 +37,15 @@ import { sonderSiVisible } from "@/lib/ui/sondageVisible";
  * **V3-D4 Phase 2 — `pending` n'est pas possédé par `IntentBar`.** Une
  * demande peut être honorée depuis la fiche (colonne voisine, V3-B5 Phase 2)
  * sans que `IntentBar` en soit jamais informé autrement. Elle vit dans
- * `SoloContexte` : la fiche, qui sonde déjà `/sheet`, la publie ; ce
- * composant ne sonde plus que le fil et les conséquences. Il sondait aussi
- * `/sheet` pour la seule demande, soit deux fois la même route toutes les
- * 4 s (docs/QUOTAS.md).
+ * `SoloContexte` : la fiche, qui lit `/sheet`, la publie.
+ *
+ * **V3.2-245 — plus aucun sondage.** En solo, rien ne change sans un geste de
+ * la personne qui joue. Le fil se lit à l'ouverture, après chaque geste de
+ * cette colonne (`apresGeste`), quand la fiche ou le Monde le demandent
+ * (`relireFil`, après un jet ou une esquisse gardée), quand un bandeau de la
+ * coquille signale un geste (réaction, sauvegarde : `SoloShell`), et au retour
+ * sur l'onglet. L'inventaire des gestes est dans le ticket V3.2-245.
  */
-const POLL_MS = 4000;
 
 /** V3.1-223 — le libellé de l'état du fournisseur d'IA, sous la barre d'intention. */
 const LIBELLE_ETAT_IA = {
@@ -128,9 +131,9 @@ export default function SoloScreen({
 }) {
   const router = useRouter();
   const t = useTranslations("solo");
-  // V3.2-120 : un objet stable entre deux sondages du fil, pour que les liens ne se recalculent qu'à un nouvel index.
+  // V3.2-120 : un objet stable entre deux lectures du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, sceneOuverte, basculerScene } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, sceneOuverte, basculerScene } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
@@ -166,12 +169,6 @@ export default function SoloScreen({
   const filRef = useRef<FilItem[] | null>(null);
 
   /**
-   * Rafraîchit le fil, qui change aussi sans passer par cette colonne (un
-   * jet résolu depuis la fiche). V3.2-27 : les conséquences ne sont plus
-   * sondées ici ; l'onglet « Changements » les lit lui-même, seulement
-   * quand il est ouvert (docs/QUOTAS.md).
-   */
-  /**
    * V3.2-244 : lit le fil ; avec `complet` faux et un fil déjà affiché, seulement
    * sa fin (`?apres=` le dernier `seq` connu), recollée à ce qu'on montre : le
    * serveur rend les éléments de `seq >= depuis` (début du dernier tour), ils
@@ -190,6 +187,7 @@ export default function SoloScreen({
     filRef.current = items;
     setFilItems(items);
     definirCombat(body.combatId ?? null, items.at(-1)?.seq ?? null);
+    definirRepereFil(items.at(-1)?.seq ?? null);
     return items;
   }
 
@@ -313,7 +311,7 @@ export default function SoloScreen({
     }
   }
 
-  // À terre ou non, relu de la fiche qui sonde déjà l'état de jeu : la barre suit sans recharger la page.
+  // À terre ou non, relu de la fiche, qui lit l'état de jeu après chaque geste : la barre suit sans recharger la page.
   const aTerre = jauges ? jauges.aTerre : data.aTerre;
   const mort = jauges ? jauges.mort : data.mort;
   const donneesBarre = useMemo(() => (aTerre === data.aTerre && mort === data.mort ? data : { ...data, aTerre, mort }), [data, aTerre, mort]);
@@ -325,7 +323,7 @@ export default function SoloScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rechargerFiche]);
 
-  /** Après un geste de cette colonne : le fil, les conséquences, ET la fiche (PV, demande) sans attendre son prochain tick. */
+  /** Après un geste de cette colonne : le fil ET la fiche (PV, demande). Le seul moment, avec l'ouverture, où l'écran relit (V3.2-245). */
   function apresGeste(complet = false) {
     rechargerFiche();
     return reloadCenter(complet);
@@ -334,14 +332,17 @@ export default function SoloScreen({
   useEffect(() => {
     let cancelled = false;
     filRef.current = null; // un autre jeu : on repart d'un fil entier
-    async function poll() {
+    async function relire() {
       if (!cancelled) await reloadCenter();
     }
-    poll();
-    // Onglet caché : aucun appel ; au retour, une relecture (QUOTAS Q2).
-    const arreter = sonderSiVisible(poll, POLL_MS);
+    void relire();
+    // V3.2-245 : aucun sondage. La fiche et le Monde demandent la relecture après leurs gestes ;
+    // revenir sur l'onglet relit une fois (un geste fait ailleurs, QUOTAS Q2).
+    inscrireRelectureFil(() => void relire());
+    const arreter = relireAuRetour(() => void relire());
     return () => {
       cancelled = true;
+      inscrireRelectureFil(null);
       arreter();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
