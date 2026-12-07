@@ -588,7 +588,9 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
     if (!w.imposee) for (const cle of w.cles) prolonger(state, cle, w.debut, year);
     const [a, b] = w.chefs;
     const annees = year - w.debut + 1;
-    const paix = w.imposee
+    // V3.2-196 : après le présent, une guerre de la carte qui durait encore finit comme les autres (spec §8).
+    const tenue = w.imposee && (w.finImposee !== null || year < state.presentYear);
+    const paix = tenue
       ? w.finImposee !== null && year >= w.finImposee
       : demandeLaPaix(w.lassitude[0], state.states[a].stabilite, state.economie.tresor[a], annees) ||
         demandeLaPaix(w.lassitude[1], state.states[b].stabilite, state.economie.tresor[b], annees);

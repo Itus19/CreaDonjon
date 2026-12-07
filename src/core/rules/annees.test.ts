@@ -195,4 +195,8 @@ describe("faitsDeLAbsence, guerres et villes", () => {
     expect(faits.join(" ")).not.toContain("Berton");
     expect(faits).toContain("2 enfants sont nés dans des familles connues du monde.");
   });
+  it("raconte une guerre toujours en cours au retour (V3.2-196)", () => {
+    const faits = faitsDeLAbsence({ mois: 24, successions: [], morts: 0, guerres: [{ nom: "Guerre entre Grania et Vriia", debut: 1003, fin: null, vainqueurs: null }] });
+    expect(faits).toContain("Guerre entre Grania et Vriia, depuis 1003, toujours en cours.");
+  });
 });

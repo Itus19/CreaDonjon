@@ -8,6 +8,9 @@ import type { AbstractWorld } from "./world";
 import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
 import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
+import { presentDe, presentPourLaVille } from "./history/present";
+import type { SettlementShare } from "../schemas/blocks/settlement";
+import type { HistorySummary } from "../schemas/blocks/historySummary";
 
 /**
  * G-7b (ADR 0109) — un monde abstrait mis au format d'export de monde
@@ -30,9 +33,22 @@ import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
 export function worldToExport(source: AbstractWorld, options: { name: string; chronicle: Chronicle | null; geometry?: MapGeometryBlockData | null }): WorldExport {
   // V3.2-190 : la richesse du présent de chaque ville est celle que l'histoire a faite, pas celle de sa seule taille.
   const wealth = options.chronicle?.wealth ?? {};
+  const resume = options.chronicle?.summary;
   const world: AbstractWorld = {
     ...source,
-    sites: source.sites.map((s) => (wealth[s.id] && wealth[s.id] !== s.settlement.wealth ? { ...s, settlement: { ...s.settlement, wealth: wealth[s.id] } } : s)),
+    sites: source.sites.map((s) => {
+      const riche = wealth[s.id] && wealth[s.id] !== s.settlement.wealth ? wealth[s.id] : null;
+      // V3.2-195 : une ville sans peuples déclarés prend ceux que l'histoire lui a laissés ; les occupants les tirent (`materializeOccupants`).
+      const present = presentDe(s.id, resume, s.regionId);
+      const peuples = s.settlement.peoples.length === 0 ? partsDePeuples(present?.peuples ?? []) : [];
+      // V3.2-195 : le climat du présent (siècle froid ou doux, sécheresse) part dans le climat de la ville, que la météo lit sans relire l'histoire.
+      const climat = present && (present.ecartClimatC !== 0 || present.secheresse) ? { ...s.settlement.climate, anomaly_c: present.ecartClimatC, ...(present.secheresse ? { drought: true } : {}) } : null;
+      if (!riche && peuples.length === 0 && !climat) return s;
+      return {
+        ...s,
+        settlement: { ...s.settlement, ...(riche ? { wealth: riche } : {}), ...(peuples.length > 0 ? { peoples: peuples } : {}), ...(climat ? { climate: climat } : {}) },
+      };
+    }),
   };
   const name = options.name.trim();
   if (name.length === 0) throw new RangeError("Le nom du monde est requis.");
@@ -53,7 +69,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     entityRef: siteRef(s.id),
     blockType: "settlement" as const,
     display: defaultBlockDisplay("settlement", "Ville"),
-    data: { ...s.settlement, siteId: s.id },
+    data: villeAuPresent(s, resume),
     displayOrder: 0,
     visibilityLevel: "gm" as const,
   }));
@@ -122,4 +138,24 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     relations,
     mechanicalRevisions: [],
   };
+}
+
+/** Les parts de peuples du présent (0 à 1) en parts pour mille du bloc `settlement`, la plus grosse d'abord, trente-deux au plus. */
+export function partsDePeuples(peuples: ReadonlyArray<readonly [string, number]>): SettlementShare[] {
+  return [...peuples]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 32)
+    .map(([key, part]) => ({ key, share: Math.max(1, Math.min(1000, Math.round(part * 1000))) }));
+}
+
+/**
+ * V3.2-195 (PR 2) — le bloc Ville d'une page de ville de la carte : la ville
+ * du monde, son `siteId`, et le présent de l'histoire (stabilité, fléaux,
+ * réfugiés, guerre) que le régime, les événements et les rumeurs lisent.
+ * Posé sur la page seulement, pas dans le monde gardé, pour ne pas alourdir
+ * le bloc `generated_world` de chaque ville de la carte.
+ */
+export function villeAuPresent(site: AbstractWorld["sites"][number], resume: HistorySummary | undefined) {
+  const present = presentDe(site.id, resume, site.regionId);
+  return { ...site.settlement, siteId: site.id, ...(present ? { history_present: presentPourLaVille(present) } : {}) };
 }

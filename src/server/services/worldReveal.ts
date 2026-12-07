@@ -7,6 +7,7 @@ import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { royaumesNommesParLesRuines, sitesToReveal } from "@/src/core/worldgen/reveal";
 import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetHistoire } from "@/src/core/worldgen/history/histoire";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
+import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
 import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
@@ -141,7 +142,7 @@ export async function creerLesPagesDesVilles(
       entityId: pageDeVille(k).id,
       blockType: "settlement",
       display: defaultBlockDisplay("settlement", "Ville") as unknown as Json,
-      data: { ...s.settlement, siteId: s.id } as unknown as Json,
+      data: villeAuPresent(s, map.history) as unknown as Json,
       displayOrder: 0,
       visibilityLevel: "gm",
       createdBy: params.userId,

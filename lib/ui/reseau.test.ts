@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RelationsGraph, RelationsGraphNode } from "@/src/core/relationsGraph/buildRelationsGraph";
+import type { NatureLien } from "@/src/core/relationsGraph/natureDuLien";
 import {
-  filtresParGenre,
-  groupeDe,
+  filtresParNature,
   idsVisibles,
   lienVisible,
   liensDeCarte,
@@ -57,38 +57,40 @@ describe("voisinage", () => {
   });
 });
 
-describe("filtres par genre", () => {
-  it("compte chaque genre, hors fiche du centre, et range 'autres' à la fin", () => {
-    expect(filtresParGenre(graph.nodes)).toEqual([
-      { groupe: "location", n: 1 },
-      { groupe: "faction", n: 1 },
-      { groupe: "item", n: 1 },
-      { groupe: "autre", n: 1 },
+// a : amitiés, b : allégeances, c (deux sauts) : amitiés, d (deux sauts) : amitiés
+const natures = new Map<string, NatureLien>([
+  ["a", "amities"],
+  ["b", "allegeances"],
+  ["c", "amities"],
+  ["d", "amities"],
+]);
+
+describe("pastilles par nature", () => {
+  it("compte chaque nature, hors fiche du centre, dans l'ordre des natures", () => {
+    expect(filtresParNature(graph.nodes, natures)).toEqual([
+      { nature: "amities", n: 3 },
+      { nature: "allegeances", n: 1 },
     ]);
   });
-  it("ne propose pas un genre absent", () => {
-    expect(filtresParGenre([noeud("c", "character", 0)])).toEqual([]);
-  });
-  it("les genres hors charte vont dans 'autres'", () => {
-    expect(groupeDe("creature")).toBe("autre");
-    expect(groupeDe("quest")).toBe("autre");
-    expect(groupeDe("faction")).toBe("faction");
+  it("ne propose pas une nature absente", () => {
+    expect(filtresParNature([noeud("c", "character", 0)], new Map())).toEqual([]);
   });
 });
 
 describe("la fiche du centre n'est jamais masquée", () => {
-  it("même si son genre est masqué", () => {
-    const visibles = idsVisibles(graph.nodes, new Set(["character", "location"]));
+  it("même si on masque une nature", () => {
+    const visibles = idsVisibles(graph.nodes, natures, new Set<NatureLien>(["amities"]));
     expect(visibles.has("centre")).toBe(true);
     expect(visibles.has("a")).toBe(false);
+    expect(visibles.has("c")).toBe(false);
     expect(visibles.has("b")).toBe(true);
   });
-  it("masquer tous les genres laisse le centre", () => {
-    const visibles = idsVisibles(graph.nodes, new Set(["character", "location", "faction", "item", "autre"]));
+  it("masquer toutes les natures laisse le centre", () => {
+    const visibles = idsVisibles(graph.nodes, natures, new Set<NatureLien>(["amities", "allegeances"]));
     expect([...visibles]).toEqual(["centre"]);
   });
   it("un lien dont un bout est masqué disparaît", () => {
-    const visibles = idsVisibles(graph.nodes, new Set(["location"]));
+    const visibles = idsVisibles(graph.nodes, natures, new Set<NatureLien>(["amities"]));
     expect(lienVisible(graph.edges[0], visibles)).toBe(false);
     expect(lienVisible(graph.edges[1], visibles)).toBe(true);
   });

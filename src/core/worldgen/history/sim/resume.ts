@@ -1,6 +1,7 @@
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
+import { idOf } from "./journal";
 
 /**
  * V3.2-193 (spec §7.2, lignes directrices) — le résumé compact de l'histoire,
@@ -113,5 +114,75 @@ export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate
   });
   const grudges: HistorySummary["grudges"] = [...parCle.values()].map(([a, b, v, poids, source]) => [a, b, v, arrondi2(poids), source]);
 
-  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, grudges };
+  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, grudges, present: presentDeLaSimulation(sim) };
+}
+
+/** Une famine finie depuis moins de tant d'années pèse encore sur les prix (V3.2-195). */
+export const FAMINE_RECENTE_ANS = 2;
+/** Une épidémie finie depuis moins de tant d'années se raconte encore. */
+export const EPIDEMIE_RECENTE_ANS = 5;
+/** Les réfugiés comptent s'ils sont arrivés depuis moins de tant d'années. */
+export const REFUGIES_ANS = 10;
+
+/**
+ * V3.2-195 (spec §7.5) — le présent que le jeu lit : par ville de la carte
+ * frappée récemment, sa famine, son épidémie et ses réfugiés ; par État
+ * vivant, sa stabilité et sa guerre en cours ; par région, l'écart de
+ * température et la sécheresse en cours. Lu dans l'état final et le journal,
+ * sans dé. Seules les villes touchées y entrent, pour peser peu.
+ */
+export function presentDeLaSimulation(sim: Simulation): NonNullable<HistorySummary["present"]> {
+  const { state, monde, journal } = sim;
+  const present = state.presentYear;
+  const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const n = monde.siteIds.length;
+
+  const famine: Array<[number, number | null, number, string] | null> = new Array(n).fill(null);
+  const refugies = new Array<number>(n).fill(0);
+  const epidemies = journal.filter((e) => e.kind === "epidemic");
+  const guerreDe = new Map<string, string>();
+  for (const e of journal) {
+    if (e.kind === "famine" && (e.endYear === null || e.endYear >= present - FAMINE_RECENTE_ANS)) {
+      for (const id of e.siteIds) {
+        const i = indice.get(id);
+        if (i !== undefined && (famine[i] === null || (famine[i]?.[0] ?? 0) <= e.year)) famine[i] = [e.year, e.endYear, arrondi2(Math.min(1, e.severity)), idOf(e)];
+      }
+    } else if (e.kind === "exodus" && e.year >= present - REFUGIES_ANS && e.toSiteIds.length > 0) {
+      const part = e.people / e.toSiteIds.length;
+      for (const id of e.toSiteIds) {
+        const i = indice.get(id);
+        if (i !== undefined) refugies[i] += part;
+      }
+    } else if (e.kind === "war" && (e.endYear === null || e.endYear >= present - 1)) {
+      for (const id of [...e.attackers, ...e.defenders]) guerreDe.set(id, idOf(e));
+    }
+  }
+
+  const towns: NonNullable<HistorySummary["present"]>["towns"] = [];
+  monde.siteIds.forEach((siteId, i) => {
+    if (!state.sites[i].founded) return;
+    const jusqua = state.catastrophes.maladeJusqua[i];
+    let epidemie: [number, number | null, string] | null = null;
+    if (jusqua !== null && jusqua >= present - EPIDEMIE_RECENTE_ANS) {
+      // L'épidémie dont la durée couvre la dernière année de maladie ; celle qui nomme la ville d'abord.
+      const couvre = epidemies.filter((e) => e.year <= jusqua && (e.endYear ?? present) >= jusqua);
+      const source = couvre.find((e) => e.siteIds.includes(siteId) || e.originSiteId === siteId) ?? couvre[0];
+      if (source) epidemie = [source.year, jusqua >= present - 1 ? null : jusqua, idOf(source)];
+    }
+    const arrives = Math.round(refugies[i]);
+    if (famine[i] === null && epidemie === null && arrives === 0) return;
+    towns.push([siteId, famine[i], epidemie, arrives]);
+  });
+
+  const states: NonNullable<HistorySummary["present"]>["states"] = state.states
+    .filter((s) => s.founded && s.mort === null)
+    .map((s) => [s.id, arrondi2(Math.max(0, Math.min(1, s.stabilite))), guerreDe.get(s.id) ?? null]);
+
+  const regions: NonNullable<HistorySummary["present"]>["regions"] = monde.regionIds.map((id, r) => [
+    id,
+    arrondi2(state.climat.regionTemp[r] ?? 0),
+    (state.climat.secheresseReste[r] ?? 0) > 0 ? 1 : 0,
+  ]);
+
+  return { towns, states, regions };
 }

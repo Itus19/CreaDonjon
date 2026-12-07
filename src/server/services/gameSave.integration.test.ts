@@ -217,8 +217,40 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
       const ailleurs = avancer(ici, "Ailleurs.");
       await ok(admin.from("session_events").insert({ session_id: ids.seance, seq: 60, kind: "narration", actor: "ai", payload: { text: "Ici." } }), "événement ici");
       const iciApres = await exporter();
-      expect(await importGameSave(client(), { userId: owner.id, raw: ailleurs })).toMatchObject({ status: "divergentes" });
+      const verdict = await importGameSave(client(), { userId: owner.id, raw: ailleurs });
+      expect(verdict).toMatchObject({ status: "divergentes", fichier: { turn: ailleurs.header.turn }, ici: { turn: iciApres.header.turn } });
+      // V3.2-240 : l'écran dit les deux dates ; celle d'ici est le dernier événement de la partie.
+      expect((verdict as { ici: { date: string | null } }).ici.date).not.toBeNull();
       expect(sansDate(await exporter())).toEqual(sansDate(iciApres));
+    });
+
+    it("garder le fichier (V3.2-240) : le choix de la personne l'emporte sur la divergence", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      const ici = await exporter();
+      const ailleurs = avancer(ici, "Choisi.");
+      await ok(admin.from("session_events").insert({ session_id: ids.seance, seq: 70, kind: "narration", actor: "ai", payload: { text: "Perdu." } }), "événement ici");
+      expect(await importGameSave(client(), { userId: owner.id, raw: ailleurs })).toMatchObject({ status: "divergentes" });
+      expect(await importGameSave(client(), { userId: owner.id, raw: ailleurs, choice: "fichier" })).toMatchObject({ status: "reprise" });
+      const relu = await exporter();
+      expect(relu.header.head).toBe(ailleurs.header.head);
+      expect(relu.tables.session_events.some((e) => (e.payload as { text?: string }).text === "Perdu.")).toBe(false);
+    });
+
+    it("garder les deux (V3.2-240) : le fichier devient une seconde partie, l'originale ne bouge pas", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      const ici = await exporter();
+      const ailleurs = avancer(ici, "Copiée.");
+      const resultat = await importGameSave(client(), { userId: owner.id, raw: ailleurs, choice: "copie" });
+      expect(resultat.status).toBe("copie");
+      expect(resultat.gameId).not.toBe(ids.game);
+      const neuve = await exportGameSave(client(), { gameId: resultat.gameId, userId: owner.id });
+      try {
+        expect(neuve.save.header.gameName).toMatch(/\(copie du /);
+        expect(neuve.save.tables.entities.length).toBe(ailleurs.tables.entities.length);
+        expect(sansDate(await exporter())).toEqual(sansDate(ici));
+      } finally {
+        await admin.from("worlds").delete().eq("id", neuve.save.header.worldId);
+      }
     });
 
     it("un fichier plus récent remplace la partie", async (ctx) => {

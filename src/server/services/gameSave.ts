@@ -1,11 +1,13 @@
 import "server-only";
 import { hostname } from "node:os";
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import {
   GAME_SAVE_FORMAT_VERSION,
   compareSaves,
+  copySaveAsNewGame,
   emptySaveTables,
   journalOrder,
   missingEntityReferences,
@@ -139,15 +141,37 @@ export function gameSaveFilename(save: GameSave): string {
   return `${nom}-tour-${save.header.turn}-${save.header.savedAt.slice(0, 10)}.sauvegarde.json`;
 }
 
+/** Où en est une version, pour que l'écran dise les deux côtés : le tour, et la date de son dernier événement (`null` : aucun tour joué). */
+export interface SaveVersionInfo {
+  turn: number;
+  date: string | null;
+}
+
+/** Le verdict d'une comparaison : rien n'a changé, et l'écran sait quoi dire des deux côtés. */
+export interface ImportVerdict {
+  gameId: string;
+  fichier: SaveVersionInfo;
+  ici: SaveVersionInfo;
+}
+
 export type ImportGameSaveResult =
   /** La partie de ce fichier est maintenant celle de cette base. */
   | { status: "reprise"; gameId: string }
+  /** V3.2-240, « garder les deux » : le fichier est devenu une seconde partie ; `gameId` est la nouvelle. */
+  | { status: "copie"; gameId: string; worldSlug: string }
   /** La partie de cette base est déjà à cette version : rien n'a changé. */
-  | { status: "identiques"; gameId: string }
+  | ({ status: "identiques" } & ImportVerdict)
   /** La partie de cette base est plus avancée que le fichier : rien n'a changé. */
-  | { status: "plus_ancienne"; gameId: string }
+  | ({ status: "plus_ancienne" } & ImportVerdict)
   /** Les deux ont avancé chacune de leur côté : rien n'a changé, l'écran demande (V3.2-240). */
-  | { status: "divergentes"; gameId: string };
+  | ({ status: "divergentes" } & ImportVerdict);
+
+/**
+ * Ce que la personne a décidé quand le verdict était « divergentes » :
+ * `fichier` remplace la partie d'ici par celle du fichier, `copie` garde les
+ * deux (le fichier devient une partie à part). Sans choix, on compare.
+ */
+export type ImportGameSaveChoice = "fichier" | "copie";
 
 /**
  * V3.2-239 (ADR 0140) — reprendre une partie solo depuis un fichier.
@@ -164,14 +188,16 @@ export type ImportGameSaveResult =
  * journal, rulesets, règles d'origine), puis une seule écriture (la
  * fonction), quelle que soit la taille de la partie.
  */
-export async function importGameSave(supabase: TypedClient, params: { userId: string; raw: unknown }): Promise<ImportGameSaveResult> {
+export async function importGameSave(
+  supabase: TypedClient,
+  params: { userId: string; raw: unknown; choice?: ImportGameSaveChoice }
+): Promise<ImportGameSaveResult> {
   let save: GameSave;
   try {
     save = readGameSave(params.raw);
   } catch (error) {
     throw new GameSaveRefusal(error instanceof Error ? error.message : "Sauvegarde illisible.", 400);
   }
-  const { gameId, worldId } = save.header;
   if (save.tables.campaigns[0]!.mode !== "solo") {
     throw new GameSaveRefusal("Seule une partie solo se reprend depuis un fichier.", 400);
   }
@@ -194,8 +220,13 @@ export async function importGameSave(supabase: TypedClient, params: { userId: st
     throw new GameSaveRefusal(`La sauvegarde cite des fiches qu'elle ne contient pas (${fautes.join(", ")}) : rien n'a été repris.`, 400);
   }
 
+  // « Garder les deux » : une partie neuve, avec ses propres identifiants ; plus rien à comparer.
+  const copie = params.choice === "copie";
+  if (copie) save = copySaveAsNewGame(save, randomUUID);
+  const { gameId, worldId } = save.header;
+
   // La partie existe-t-elle déjà ici ? « Refusé » avant tout le reste si elle est à quelqu'un d'autre.
-  const existante = await getCampaignById(supabase, gameId);
+  const existante = copie ? null : await getCampaignById(supabase, gameId);
   if (existante) {
     const proprietaire = await getWorldOwnerId(supabase, existante.world_id);
     if (proprietaire !== params.userId || existante.world_id !== worldId) {
@@ -205,9 +236,18 @@ export async function importGameSave(supabase: TypedClient, params: { userId: st
     const eventIds = journalOrder(journal.sessions, journal.events);
     const ici = { gameId, turn: journal.events.filter((e) => e.kind === "player_action").length, head: eventIds.at(-1) ?? null, basedOn: null, eventIds };
     const verdict = compareSaves(saveVersion(save), ici);
-    if (verdict === "identiques") return { status: "identiques", gameId };
-    if (verdict === "b_plus_recente") return { status: "plus_ancienne", gameId };
-    if (verdict === "divergentes") return { status: "divergentes", gameId };
+    // « Garder le fichier » : la personne a vu les deux versions et choisit celle du fichier, quel que soit le verdict.
+    if (params.choice !== "fichier" && verdict !== "a_plus_recente") {
+      const dates = journal.events.map((e) => e.created_at).filter((d): d is string => typeof d === "string");
+      const rapport: ImportVerdict = {
+        gameId,
+        fichier: { turn: save.header.turn, date: save.header.savedAt },
+        ici: { turn: ici.turn, date: dates.length > 0 ? dates.reduce((a, b) => (a > b ? a : b)) : null },
+      };
+      if (verdict === "identiques") return { status: "identiques", ...rapport };
+      if (verdict === "b_plus_recente") return { status: "plus_ancienne", ...rapport };
+      return { status: "divergentes", ...rapport };
+    }
   }
 
   // Les rulesets nommés : le même ici, ou la base officielle du même système ; sinon la partie serait injouable.
@@ -242,5 +282,6 @@ export async function importGameSave(supabase: TypedClient, params: { userId: st
     if (erreur.code === "22023") throw new GameSaveRefusal(erreur.message, 400);
     throw new Error(`Reprise de la partie : ${erreur.message}`);
   }
+  if (copie) return { status: "copie", gameId, worldSlug: String(tables.worlds[0]!.slug) };
   return { status: "reprise", gameId };
 }

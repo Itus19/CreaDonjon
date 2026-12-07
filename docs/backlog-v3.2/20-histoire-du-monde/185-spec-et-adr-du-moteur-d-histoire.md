@@ -1,4 +1,4 @@
-# ☐ V3.2-185 — Concevoir le moteur d'histoire : spec et ADR · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-185 — Concevoir le moteur d'histoire : spec et ADR · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -14,9 +14,11 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] La spec et l'ADR existent ; l'index des ADR cite l'ADR 0137.
-- [ ] L'auteur a tranché H1, H2 et H3 ; la spec et les tickets suivent ses choix.
+- [x] La spec et l'ADR existent ; l'index des ADR cite l'ADR 0137.
+- [x] L'auteur a tranché H1, H2 et H3 ; la spec et les tickets suivent ses choix.
 
 **Dépend de.** rien.
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+Fait le 7 décembre : `specs/histoire-du-monde.md` et ADR 0137 (acceptée, choix H1 à H3 de l'auteur), cités dans l'index des ADR. Livré avec PR #178 ; les tickets 186 à 199 restent ouverts.

@@ -14,7 +14,8 @@ import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepIn
 import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil";
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { finirLesJournees, reposRetireEpuisement, type SurvieEtat } from "@/src/core/rules/survival";
+import { consommer, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
@@ -56,6 +57,7 @@ import { getSessionEventById } from "@/src/server/repos/sessions";
 import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { repondreAuRacket } from "@/src/server/services/racket";
+import { apportDeCueillette, cueilletteEcrite, ddDeCueillette, MINUTES_DE_CUEILLETTE, phraseDeCueillette } from "@/src/core/voyage/cueillette";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { setScene } from "@/src/server/services/soloScene";
@@ -453,6 +455,8 @@ async function applyResolvedTurn(
   let embuscade = false;
   let faitsDeLaNuit: string[] = [];
   let racketEnAttente = false;
+  // V3.2-233 : ce que la cueillette a rapporté ce tour, et sa phrase.
+  let cueillette: { apport: Apport | null; fait: string } | null = null;
   let faitsDuRacket: string[] = [];
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
@@ -523,7 +527,16 @@ async function applyResolvedTurn(
       }
       // V3.2-219 : le temps d'incantation d'un sort (une minute, une heure, dix de plus en rituel) avance l'horloge.
       const minutesDuSort = (record.detail.spell as { minutes?: number } | undefined)?.minutes ?? null;
-      const minutes = route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesDuSort ?? minutesForTurn(scene)));
+      // V3.2-233 — à la halte, chercher de quoi manger : une heure, Survie contre le DD de cueillette du terrain, dés du serveur.
+      if (!route && !sommeil && !pause && minutesEcrites === null && scene.voyage && !scene.activeCombatId && cueilletteEcrite(params.text)) {
+        const dd = ddDeCueillette(scene.voyage);
+        if (dd !== null) {
+          const total = jetDeCompetenceDuServeur(ctx.sheet.skills)("survival", "normal");
+          const apport = total >= dd ? apportDeCueillette(serverRng.nextInt(6) + 1, serverRng.nextInt(6) + 1, ctx.sheet.abilities.wis.mod) : null;
+          cueillette = { apport, fait: phraseDeCueillette({ total, dd, apport }) };
+        }
+      }
+      const minutes = route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? (cueillette ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -541,8 +554,13 @@ async function applyResolvedTurn(
         });
         repas = avant.repas;
         survie = avant;
+        if (cueillette?.apport) {
+          survie = { ...avant, etat: consommer(avant.etat, cueillette.apport) };
+          repas = { eauL: repas.eauL + cueillette.apport.eauL, nourritureKg: repas.nourritureKg + cueillette.apport.nourritureKg };
+        }
       } else {
         repas = repasEcrit(params.text, achat);
+        if (cueillette?.apport) repas = { eauL: (repas?.eauL ?? 0) + cueillette.apport.eauL, nourritureKg: (repas?.nourritureKg ?? 0) + cueillette.apport.nourritureKg };
         // Coupée, la survie ne garde rien : rallumée plus tard, elle repart du jour même, sans rattraper les jours éteints.
         if (scene.survival?.[params.entityId]) {
           const autres = { ...scene.survival };
@@ -873,7 +891,7 @@ async function applyResolvedTurn(
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
   marque("nuit, épuisement, survie et repos");
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },

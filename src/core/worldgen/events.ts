@@ -1,5 +1,5 @@
 import { SeededRng } from "../dice/rng";
-import type { SettlementZone } from "../schemas/blocks/settlement";
+import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
 import type { OccupantPlaceType } from "./occupants";
 import type { RegimeAggregate, RegimeValues } from "./regime";
 import { deriveSeed } from "./seed";
@@ -96,6 +96,8 @@ export const EVENT_TYPES: readonly EventType[] = [
   { key: "mort_notable", label: "Mort d'un notable", scale: "week", place: "street", base: 0.02, sensitivity: {}, phrase: "Un notable de la ville est mort ; sa succession fait jaser.", effects: { stability: -4 }, reach: "region" },
   { key: "disette", label: "Disette", scale: "week", place: "market", base: 0.01, sensitivity: { prosperity: -2.5 }, phrase: "Le pain manque ; les prix du grain flambent.", effects: { prosperity: -12, stability: -8, crime: 6 }, reach: "loin" },
   { key: "complot_decouvert", label: "Complot découvert", scale: "week", place: "barracks", base: 0.01, sensitivity: { legitimacy: -1.5, grip: 1 }, phrase: "On dit qu'un complot contre le pouvoir a été déjoué.", effects: { grip: 8, legitimacy: -5 }, reach: "loin" },
+  // V3.2-195 : n'arrive que dans une ville où l'histoire a laissé des réfugiés (`facteurDuPresent`).
+  { key: "refugies", label: "Réfugiés", scale: "week", place: "street", base: 0.05, sensitivity: {}, phrase: "Des familles de réfugiés campent aux portes de la ville, avec ce qu'elles ont pu emporter.", effects: { cohesion: -3, prosperity: -2 }, reach: "region" },
   { key: "greve", label: "Grève", scale: "week", place: "workshop", base: 0.02, sensitivity: { prosperity: -1.5, cohesion: -1 }, phrase: "Les ateliers d'une guilde ont cessé le travail.", effects: { prosperity: -6, cohesion: -4 } },
 ];
 
@@ -116,6 +118,28 @@ export interface EventCity {
   seed: number;
   population: number;
   zone: SettlementZone;
+  /** V3.2-195 : le présent laissé par l'histoire (bloc Ville) ; absent, rien ne change. */
+  present?: SettlementHistoryPresent;
+}
+
+/** La ville des événements d'un bloc Ville. */
+export function villeDEvenements(settlement: SettlementBlockData): EventCity {
+  return { seed: settlement.seed, population: settlement.population, zone: settlement.zone, ...(settlement.history_present ? { present: settlement.history_present } : {}) };
+}
+
+/**
+ * V3.2-195 (spec §7.5) — ce que le présent de l'histoire fait à la fréquence
+ * d'un événement de la semaine : une famine en cours multiplie la disette
+ * par 1 + 4 × force, une épidémie en cours l'épidémie par 5, et les réfugiés
+ * n'arrivent que là où l'histoire en a laissé (un de plus par tranche de
+ * cent, dix au plus). Sans présent, 1 partout, sauf les réfugiés : 0.
+ */
+export function facteurDuPresent(key: string, present: SettlementHistoryPresent | undefined): number {
+  if (key === "refugies") return present && present.refugees > 0 ? Math.min(10, present.refugees / 100) : 0;
+  if (!present) return 1;
+  if (key === "disette" && present.famine?.end === null) return 1 + 4 * present.famine.force;
+  if (key === "epidemie" && present.epidemic?.end === null) return 5;
+  return 1;
 }
 
 export interface CityEvent {
@@ -255,7 +279,7 @@ export function eventsOfWeek(city: EventCity, regime: RegimeValues, week: number
   for (const type of EVENT_TYPES) {
     if (type.scale !== "week") continue;
     // V3.2-35 : au-delà d'un an d'absence, on tire par mois (`span` = 4 semaines d'un coup).
-    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span;
+    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present);
     out.push(...draw(city, regime, type, lambda, week * 7, 12, span === 1 ? "w" : `w${span}`));
   }
   return out;

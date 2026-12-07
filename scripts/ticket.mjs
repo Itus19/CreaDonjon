@@ -1,7 +1,7 @@
 /**
  * V3.2-149 — affiche UN ticket du backlog, et rien d'autre.
  *
- * Usage : `npm run ticket -- V3.2-147` (ou V3.1-225, V3-A4).
+ * Usage : `npm run ticket -- V3.2-147` (ou V4-5, V3.1-225, V3-A4).
  *
  * Pourquoi : lire tout un fichier de partie (V3.1, V3) pour un seul ticket coûte
  * jusqu'à ~12 000 jetons (docs/audit/2026-12-05-consommation-tokens.md).
@@ -12,10 +12,10 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const DOSSIERS = ["docs/backlog-v3.2", "docs/backlog-v3.1", "docs/backlog-v3"];
+const DOSSIERS = ["docs/backlog-v4", "docs/backlog-v3.2", "docs/backlog-v3.1", "docs/backlog-v3"];
 
 const numero = process.argv[2];
-if (!numero || !/^V3(\.\d)?-[A-Z]?\d+$/.test(numero)) {
+if (!numero || !/^(V3(\.\d)?-[A-Z]?\d+|V4-\d+)$/.test(numero)) {
   console.error("Usage : npm run ticket -- V3.2-147");
   process.exit(1);
 }

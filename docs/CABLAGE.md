@@ -102,19 +102,20 @@ Chaque appel refait la session, le monde et la chaîne de rulesets : d'où `rule
 | Motif | Plafond au 11 octobre | Au 12 octobre | Au 17 octobre | Au 18 octobre | Au 24 octobre |
 |---|---|---|---|---|---|
 | Fichiers qui chargent après affichage (`useEffect` et `fetch(` dans le même fichier) | 59 | 59 | **60** | **59** | **57** |
-| `router.refresh()` | 37 | **14** | 14 | 14 | 14 |
+| `router.refresh()` | 37 | **14** | 14 | 14 | 14 (15 le 7 déc., V3.2-240) |
 | `window.location.reload()` | 2 | 2 | 2 | 2 | 2 |
 
 Le 24 octobre (57) : l'outil Initiative (V3.1-38) ne charge plus rien lui-même, ses appels vivent dans `lib/ui/initiativeApi.ts` ; il se relit sur le signal temps réel de `combats`. Le plafond est à 57 dans le test ; la cellule du 18 octobre (59) ne tenait pas compte des retraits de V3.1-80 et 87.
 
 Depuis le 12 octobre, le cliquet ne compte plus les lignes de commentaire : 17 des 37 `router.refresh()` n'étaient que des mentions dans des explications.
 
-**Les 14 `router.refresh()` qui restent, et pourquoi** (C5 : tout l'écran dépend du changement) :
+**Les 15 `router.refresh()` qui restent, et pourquoi** (C5 : tout l'écran dépend du changement) :
 - **Fiche d'entité** (`EditEntityForm`, 3) : après l'assistant de création (tous les blocs changent), après un changement de l'en-tête (nom et type dans l'arborescence et le titre de fenêtre ; bloc `map` créé par le serveur pour une carte), après le choix PJ/PNJ. *Le 12 octobre : quitter un champ sans l'avoir modifié n'écrit plus rien et ne recharge plus rien ; passer en PJ ou PNJ recharge une fois au lieu de deux.* Depuis ADR 0056, chacun relance aussi le calcul de la fiche : à cibler en premier si l'édition de l'en-tête paraît lente.
 - **Ruleset du monde** (`RulesetSelector`, 4) : changer de ruleset ou importer des règles change tout ce qui s'affiche.
 - **Règle maison modifiée** (`RuleEntryView`, 1) : la page de la règle est rendue par le serveur.
 - **Restauration d'une version** (`EntityHistoryPanel`, 1) : toute la fiche change.
 - **Mots de passe** (`InvitePasswordGate`, `SharePasswordGate`, 2) : le cookie posé ouvre la page, que le serveur doit rendre à nouveau.
+- **Reprise d'une partie depuis un fichier** (`PanneauSauvegarde`, 1, V3.2-240, 7 décembre) : la partie reprise ou copiée change la liste « En solo » de l'accueil, sa carte et le volet ; rendus par le serveur. Seulement après une reprise réussie, jamais après un refus ni un simple enregistrement.
 - **Liens de partage** (`PublicationPanel`, 1), **scène et croquis du mode solo** (`SoloScreen`, `ColonneMonde`, 2) : rendus par le serveur.
 
 *Retirés le 12 octobre* : les cinq formulaires de règle maison et la suppression d'une règle enchaînaient `router.push` et `router.refresh()`. La page d'arrivée est dynamique : la navigation la demande déjà fraîche au serveur. La suppression vide aussi la liste latérale des règles, gardée dans un cache du navigateur que `router.refresh()` ne touchait pas : la règle supprimée y restait affichée.

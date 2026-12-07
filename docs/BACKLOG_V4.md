@@ -1,0 +1,98 @@
+# Backlog V4 — L'app sur le poste
+
+**Version :** 1.0 — 7 décembre 2026
+**Ouvert à la demande de l'auteur** (fil « Préparer la sauvegarde de partie solo ») : transformer l'app en un programme installé sur l'ordinateur du MJ est « une version à part entière ». Ce backlog réunit donc tous les tickets de ce changement, sortis du backlog V3.2 où ils étaient nés le même jour.
+
+**Le nom.** « V4 » désigne ici **l'app sur le poste**. Deux documents plus anciens emploient le même mot pour autre chose, et gardent leur sens propre : `docs/PDD.md` (« V4, Collaboration et immersion ») et `specs/generation-du-monde.md` (« V4 Simulation », dont les tickets vivent dans le backlog V3.2). Quand on dit « un ticket V4 », c'est un ticket de ce fichier.
+
+**Avant tout ticket V4, lis `specs/app-sur-le-poste.md`** : les sections 2, 3 et 9, puis la consigne de ton ticket en section 8. Fable coordonne la V4 (ordre, lignes directrices, relecture des PR contre la grille de la section 9).
+
+## La cible
+
+Un exécutable installe l'app sur l'ordinateur du MJ, l'ouvre dans sa propre fenêtre et vérifie les mises à jour. En ligne ne restent que la base de données et le portail des joueurs, avec le wiki ; les joueurs restent dans leur navigateur. L'app se télécharge depuis le portail. À terme, le solo et la préparation marchent hors ligne, avec une base sur le poste.
+
+Décisions : ADR 0140 (la sauvegarde de partie en un fichier, la plus récente gagne), ADR 0141 (le wiki de la table hors ligne, comparaison bloc par bloc et arbitrage), ADR 0142 (l'app s'installe sur le poste ; Electron). Étude : https://claude.ai/artifact/Xk6yez7wCFux8j5fsmte8e
+
+Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 240), déjà en grande partie codée, dont la V4 se sert.
+
+## Ordre recommandé
+
+**Décision de l'auteur (7 décembre au soir) : on finit d'abord les tickets ouverts des backlogs précédents.** De la V4, seul **V4-2** part maintenant. V4-3, V4-4, V4-5 et la suite attendent que le travail ouvert de la V3.2 soit terminé : le passage au poste touche la connexion et la façon dont l'app parle à la base, autant le faire sur une app stable. L'essai V4-8, déjà commencé, peut se conclure sans attendre.
+
+1. **V4-2** tout de suite : Vercel ne déploie plus que la version publiée (la limite de 100 déploiements par jour a été atteinte le 7 décembre).
+2. **L'installateur relié à la base en ligne** (« solution B ») : V4-3, V4-4, V4-5, puis V4-6 et V4-7.
+3. **Chiffrer la base sur le poste** : V4-8 (essai Docker, à conclure) et V4-9 (essai sans Docker), qui décident de la suite.
+4. **La base sur le poste** (« solution C ») : V4-10, V4-11, V4-12 chez l'auteur avec Docker ; les tickets de la base embarquée s'écriront d'après V4-9. Puis V4-13, l'échange des sauvegardes.
+5. **V4-14**, le wiki de la table hors ligne, en dernier.
+
+## Où trouver un ticket
+
+| Dossier | Contenu |
+|---|---|
+| [`01-le-poste-et-l-installateur/`](backlog-v4/01-le-poste-et-l-installateur/00-contexte.md) | L'app installée : sans secret du serveur, l'installateur, les mises à jour, le téléchargement, Vercel sans aperçus (V4-1 à 7) |
+| [`02-la-base-sur-le-poste/`](backlog-v4/02-la-base-sur-le-poste/00-contexte.md) | Le hors ligne : les essais, une base neuve qui se monte, le lanceur avec Docker, l'échange des sauvegardes (V4-8 à 13) |
+| [`03-le-wiki-hors-ligne/`](backlog-v4/03-le-wiki-hors-ligne/00-contexte.md) | Le wiki de la table hors ligne, avec arbitrage (V4-14) |
+
+Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
+
+## Tickets
+
+| Ticket | État | Claude | IA du jeu | Titre | Ancien numéro |
+|---|---|---|---|---|---|
+| [V4-1](backlog-v4/01-le-poste-et-l-installateur/01-concevoir-l-installateur.md) | ☑ | Fable | sans | Concevoir l'app installée sur le poste du MJ : ADR et tickets | V3.2-253 |
+| [V4-2](backlog-v4/01-le-poste-et-l-installateur/02-vercel-ne-deploie-que-la-version-publiee.md) | ☑ | Sonnet | sans | Vercel ne déploie plus que la version publiée | V3.2-257 |
+| [V4-3](backlog-v4/01-le-poste-et-l-installateur/03-l-ia-locale-en-mode-production-local.md) | ☐ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine | V3.2-249 |
+| [V4-4](backlog-v4/01-le-poste-et-l-installateur/04-le-poste-tourne-sans-secret-du-serveur.md) | ☐ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur | V3.2-254 |
+| [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☐ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
+| [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
+| [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
+| [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☐ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
+| [V4-9](backlog-v4/02-la-base-sur-le-poste/09-essayer-la-base-sans-docker.md) | ☐ | Opus | sans | Essayer la base sur le poste sans Docker, pour chiffrer la suite | V3.2-258 |
+| [V4-10](backlog-v4/02-la-base-sur-le-poste/10-une-base-neuve-se-monte-sans-retouche.md) | ☐ | Opus | sans | Une base neuve se monte sans retouche : deux migrations portent le même numéro | V3.2-247 |
+| [V4-11](backlog-v4/02-la-base-sur-le-poste/11-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☐ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve | V3.2-248 |
+| [V4-12](backlog-v4/02-la-base-sur-le-poste/12-le-lanceur-local-complet.md) | ☐ | Sonnet | sans | Un double-clic lance le jeu en local : base, app et fenêtre de jeu | V3.2-250 |
+| [V4-13](backlog-v4/02-la-base-sur-le-poste/13-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V3.2-242 |
+| [V4-14](backlog-v4/03-le-wiki-hors-ligne/14-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets | V3.2-252 |
+
+---
+
+## Vérifications de l'auteur (mises de côté)
+
+**Fermé pour le moment** (demande de l'auteur, 7 décembre) : ces vérifications sont mises de côté et gardées ici pour reprise. Elles viennent du backlog V3.2, « À vérifier par l'auteur ».
+
+*Remise à jour du 29 novembre, d'après le code et les PR fusionnées (jusqu'à #101).* Ces tickets sont codés et testés ; il reste un geste que seul l'auteur peut faire.
+
+**Migrations et test contre la vraie base** (à faire en premier : sans elles, les écrans concernés s'affichent sans indices ni savoir des PNJ) :
+- V3.2-49 : `20261127150000_indices_decouverts.sql`.
+- V3.2-80 : `20261128100000_savoir_des_pnj.sql`.
+- V3.2-87 : `20261128120000_indices_a_table.sql`.
+- V3.2-32 : `20261129170000_agenda_de_la_vie.sql`, puis `npx vitest run src/server/repos/lifeAgendaRls.integration.test.ts`.
+- V3.2-85 : `npx vitest run src/server/repos/indicesEtSavoirRls.integration.test.ts`, une fois les trois migrations appliquées.
+- V3.2-166 : `20261207100000_hauts_faits.sql` (sans elle, les hauts faits ne s'écrivent pas : le tour le dit dans les journaux du serveur et continue).
+- V3.2-170 : `20261207200000_surnoms.sql` (sans elle, ni ligne de la rue ni surnom : le tour le dit dans les journaux du serveur et continue).
+- V3.2-239 : migration `20261208090000_reprendre_une_partie.sql` appliquée le 7 décembre, tests de la vraie base passés ; reste à la main : enregistrer une partie, la reprendre, jouer le tour suivant.
+- V3.2-202 : `20261207230000_ruleset_actif_des_mondes_importes.sql` (sans elle, un monde importé avant le correctif, Anteau compris, n'a toujours aucune espèce à choisir) ; puis, à l'écran, une création de personnage dans Anteau liste les espèces et affiche « 4 à faire » tant que rien n'est choisi.
+
+**Avec le modèle local (LM Studio)** : V3.2-231 (un tour de route sans imprévu : la narration raconte la journée en accéléré et finit à la halte, sans arrivée, durée ni incident inventés), V3.2-64 (parler à un PNJ sans façon de parler au wiki : une note « Façon de parler » apparaît dans Changements ; son humeur vue s'affiche sous son nom dans le volet ; une arme qu'il n'a pas, nommée par le récit, n'entre pas dans sa fiche), V3.2-15 (poser au MJ une façade « amical » sur un PNJ qui hait le personnage : l'anneau du rail dit « amical », la narration le montre aimable, avec au plus un indice), V3.2-32 (un PNJ qui annonce « demain à l'aube, au marché » n'est plus au comptoir le lendemain), V3.2-38 (demander à l'aubergiste où trouver le noble ou un artisan : sa page naît avec « Selon … », puis aller voir ; et en arrivant dans une ville, le noble et le prêtre sont dans le wiki, de nom), V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue), V3.2-154 (se lier avec un PNJ jusqu'à ce qu'il confie une aspiration cachée : elle apparaît dans son volet), V3.2-157 (rendre sa bourse à un PNJ, puis l'insulter devant un autre : chacun a sa cause dans « Ce qui a changé son attitude » ; un revirement net s'annonce dans le fil ; « Annuler ce tour » fait disparaître la cause), V3.2-128 (dix tours dans une auberge : la narration ne cite aucune porte absente du plan ; elle place les gens là où l'onglet Plan les montre ; un objet qu'elle pose, une bougie, apparaît sur le plan), V3.2-158 (après une mort, « Laisser passer des années », dix ans, quelqu'un de neuf : l'ouverture dit d'abord le temps passé et les changements de règne, sans en inventer d'autres), V3.2-174 (un combat en ton cru, puis le même en ton pudique : la différence de détail se voit), V3.2-137 (« Récit » avec scènes intimes, un personnage adulte « habitude » de la nudité devant une personne nue : la narration la décrit sans s'y arrêter ; « surprise » : elle se trouble ; scènes intimes coupées : rien ne change).
+
+**En jouant ou à l'écran** :
+- Les animations : V3.2-177 (« Agrandir » une carte sur une fiche : elle grandit depuis sa place et y revient, deux cartes sur la même fiche), 179 (un portrait qui charge sort de la brume), 180 (ouvrir une fenêtre de la carte par-dessus la carte sur une machine modeste : pas de saccade).
+- L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 60 à 63 (le volet d'une personne : la psyché découverte après un jet de Perspicacité, « comment tu le sais » au survol ; portrait, état visible, « Envers toi » en barres ; la fiche découverte, CA estimée puis exacte après une attaque, en tête pendant un combat), 67 (le combat dans le rail : entrée rouge et pulsée, contour, pastille du bandeau, volet Combat et déroulé des combats passés), 68 (attaquer un présent : la pastille « Initiative » d'abord, la carte de l'ordre, un PNJ plus rapide frappe avant l'attaque, pastilles d'économie d'action dans le volet ; reste de 66 : changer d'avis avant l'initiative retire le combat, attaquer juste après une Discrétion réussie surprend tout le monde), 72 (page wiki d'un PJ).
+- La narration : V3.2-17, 18, 19, 24, 100, 120 (les liens vers les fiches, sur de vrais récits).
+- Les flux : V3.2-245 (un tour libre, un tour avec jet lancé depuis la fiche, un tour de combat : la fiche, le fil et la demande de jet suivent sans recharger ; puis l'écran laissé ouvert une minute sans y toucher, aucun appel dans l'onglet Réseau).
+- Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
+- La vie du monde : V3.2-37 (l'archétype de vie sous le radar d'une fiche « aubergiste », puis changé à la main) ; V3.2-34 (relire le catalogue des événements dans `src/core/worldgen/events.ts`, puis passer une soirée dans une taverne) ; V3.2-39 (flâner au marché d'une ville agitée avec un personnage peu attentif : la bourse s'allège sans un mot, et le manque se dit une fois, au plus tard quelques heures après ou au premier achat) ; V3.2-35 (revenir dans une ville après quelques semaines : ses grands événements récents se disent à l'arrivée, et une émeute d'une grande ville finit par arriver ailleurs comme rumeur).
+- Le combat : V3.2-66 ; 127 (le combat sur le plan : l'abri du mobilier et des créatures, les détours, l'onglet Plan pendant un combat et le mouvement du round) ; V3.2-161, 162 et 147 (affronter un mage du SRD avec un allié à ses côtés : sa Boule de feu vous prend tous les deux : il lance « un sort », sa fiche dit « sait lancer des sorts » ; un jet d'Arcanes réussi le nomme, et les tours suivants disent « Boule de feu » ; il faut que la fiche allégée garde l'action « Spellcasting » du SRD, en anglais) ; V3.2-164 (sur le plan, un mage dont un garde allié est collé au personnage préfère un sort à une cible à sa Boule de feu ; avec le trait « Sculpter les sorts » sur sa fiche, le récit dit qu'il épargne son garde).
+- Le début de partie : V3.2-91 (avec la carte Anteau), 93 ; V3.2-174 (allumer la violence, choisir « Cru », écrire une précision, rouvrir le volet « Réglages » en cours de partie : tout est resté).
+- La réputation : V3.2-166 à 169 (tuer quelqu'un devant témoins, revenir deux jours plus tard : un aubergiste en a entendu parler et le dit ; arriver dans la ville voisine ; ouvrir « Ta réputation » dans le rail) ; V3.2-170 (devenir célèbre dans une ville, entendre la foule te donner un surnom, le revoir dans le volet).
+- La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt) et « Recommencer à neuf » (l'écran « Nouvelle partie » s'ouvre avec le monde d'origine déjà choisi).
+- Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
+- La carte du monde : V3.2-142 (réimporter Anteau, ouvrir la carte entière sur la fiche de la frise et sur un vrai téléphone ; en partie, l'onglet Carte ne montre que les villes découvertes) ; V3.2-143 (le groupe sur sa ville, la nuit et la météo du moment sur la carte).
+- Le plan de ville : V3.2-132 (dans une ville, l'onglet Carte s'ouvre sur « Ville » : muraille, place, lieux découverts et rues devant eux, le lieu où l'on est en accent ; lisibilité en thème clair et sombre, sur un bourg et une capitale).
+- Flâner : V3.2-171 (dans la rue, « je descends la rue vers le sud » puis « je vais voir la place » : le plan change de tronçon, l'heure avance, les rues entrent dans l'onglet Ville ; une auberge croisée devient connue de nom ; toucher la sortie vers une rue voisine dans l'onglet Plan ; avec LM Studio, dix tours de promenade sans rue ni lieu absents du plan).
+- Marcher dans les rues : V3.2-163 (dans une ville, sortir de l'auberge : l'onglet Plan montre une rue, avec la porte de l'auberge derrière soi, et l'onglet Ville la marque à l'accent ; puis aller au temple : l'heure avance de quelques minutes, et les rues suivies restent dans l'onglet Ville).
+- Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
+
+---
+
+**Hors V3.2, dans V3.1 (toujours ☐)** : V3.1-223 (un tour sans narration : la mention à l'écran), V3.1-12 (« Voir comme » : vérifier le chemin superadmin), V3.1-17 (le catalogue : une vérification en direct).

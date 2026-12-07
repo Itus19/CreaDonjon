@@ -174,12 +174,12 @@ export async function listJournalForGame(
   for (let debut = 0; ; debut += PAGE) {
     const { data, error } = await supabase
       .from("session_events")
-      .select("id, session_id, seq, kind, sessions!session_id!inner(campaign_id)")
+      .select("id, session_id, seq, kind, created_at, sessions!session_id!inner(campaign_id)")
       .eq("sessions.campaign_id", gameId)
       .order("id")
       .range(debut, debut + PAGE - 1);
     if (error) throw new Error(error.message);
-    events.push(...data.map((e) => ({ id: e.id, session_id: e.session_id, seq: e.seq, kind: e.kind })));
+    events.push(...data.map((e) => ({ id: e.id, session_id: e.session_id, seq: e.seq, kind: e.kind, created_at: e.created_at })));
     if (data.length < PAGE) break;
   }
   return { sessions, events };

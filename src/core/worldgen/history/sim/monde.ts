@@ -159,8 +159,10 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     port[i] = site?.settlement.townFeatures?.port ? 1 : 0;
     cotiere[i] = climate?.coastal || port[i] ? 1 : 0;
     horsCarte[i] = site ? 0 : 1;
-    popCarte[i] = site ? site.settlement.population : 0;
-    capacite[i] = site ? CAPACITE_PAR_HABITANT * Math.max(1, site.settlement.population) : CAPACITE_HORS_CARTE[biome];
+    // V3.2-196 : la population de la carte, même quand une absence a changé celle de la ville.
+    const habitants = site ? (site.mapPopulation ?? site.settlement.population) : 0;
+    popCarte[i] = habitants;
+    capacite[i] = site ? CAPACITE_PAR_HABITANT * Math.max(1, habitants) : CAPACITE_HORS_CARTE[biome];
     const cultureId = site?.cultureId ?? libre?.cultureId ?? null;
     peuple[i] = cultureId === null ? peupleIds.length : (peupleIndice.get(cultureId) ?? peupleIds.length);
     regionOfSite.push(site?.regionId ?? libre?.regionId ?? id);

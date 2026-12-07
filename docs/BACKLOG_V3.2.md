@@ -49,40 +49,9 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 ---
 
-## À vérifier par l'auteur
+## Vérifications de l'auteur
 
-*Remise à jour du 29 novembre, d'après le code et les PR fusionnées (jusqu'à #101).* Ces tickets sont codés et testés ; il reste un geste que seul l'auteur peut faire.
-
-**Migrations et test contre la vraie base** (à faire en premier : sans elles, les écrans concernés s'affichent sans indices ni savoir des PNJ) :
-- V3.2-49 : `20261127150000_indices_decouverts.sql`.
-- V3.2-80 : `20261128100000_savoir_des_pnj.sql`.
-- V3.2-87 : `20261128120000_indices_a_table.sql`.
-- V3.2-32 : `20261129170000_agenda_de_la_vie.sql`, puis `npx vitest run src/server/repos/lifeAgendaRls.integration.test.ts`.
-- V3.2-85 : `npx vitest run src/server/repos/indicesEtSavoirRls.integration.test.ts`, une fois les trois migrations appliquées.
-- V3.2-166 : `20261207100000_hauts_faits.sql` (sans elle, les hauts faits ne s'écrivent pas : le tour le dit dans les journaux du serveur et continue).
-- V3.2-170 : `20261207200000_surnoms.sql` (sans elle, ni ligne de la rue ni surnom : le tour le dit dans les journaux du serveur et continue).
-- V3.2-239 : migration `20261208090000_reprendre_une_partie.sql` appliquée le 7 décembre, tests de la vraie base passés ; reste à la main : enregistrer une partie, la reprendre, jouer le tour suivant.
-- V3.2-202 : `20261207230000_ruleset_actif_des_mondes_importes.sql` (sans elle, un monde importé avant le correctif, Anteau compris, n'a toujours aucune espèce à choisir) ; puis, à l'écran, une création de personnage dans Anteau liste les espèces et affiche « 4 à faire » tant que rien n'est choisi.
-
-**Avec le modèle local (LM Studio)** : V3.2-64 (parler à un PNJ sans façon de parler au wiki : une note « Façon de parler » apparaît dans Changements ; son humeur vue s'affiche sous son nom dans le volet ; une arme qu'il n'a pas, nommée par le récit, n'entre pas dans sa fiche), V3.2-15 (poser au MJ une façade « amical » sur un PNJ qui hait le personnage : l'anneau du rail dit « amical », la narration le montre aimable, avec au plus un indice), V3.2-32 (un PNJ qui annonce « demain à l'aube, au marché » n'est plus au comptoir le lendemain), V3.2-38 (demander à l'aubergiste où trouver le noble ou un artisan : sa page naît avec « Selon … », puis aller voir ; et en arrivant dans une ville, le noble et le prêtre sont dans le wiki, de nom), V3.2-102 (dix tours sans « narration inutilisable »), V3.2-23 et V3.2-101 (rejouer le corpus du classement, `AI_EVAL_CLASSEMENT=1`), V3.2-111 (l'habillage d'une intrigue), V3.2-154 (se lier avec un PNJ jusqu'à ce qu'il confie une aspiration cachée : elle apparaît dans son volet), V3.2-157 (rendre sa bourse à un PNJ, puis l'insulter devant un autre : chacun a sa cause dans « Ce qui a changé son attitude » ; un revirement net s'annonce dans le fil ; « Annuler ce tour » fait disparaître la cause), V3.2-128 (dix tours dans une auberge : la narration ne cite aucune porte absente du plan ; elle place les gens là où l'onglet Plan les montre ; un objet qu'elle pose, une bougie, apparaît sur le plan), V3.2-158 (après une mort, « Laisser passer des années », dix ans, quelqu'un de neuf : l'ouverture dit d'abord le temps passé et les changements de règne, sans en inventer d'autres), V3.2-174 (un combat en ton cru, puis le même en ton pudique : la différence de détail se voit), V3.2-137 (« Récit » avec scènes intimes, un personnage adulte « habitude » de la nudité devant une personne nue : la narration la décrit sans s'y arrêter ; « surprise » : elle se trouble ; scènes intimes coupées : rien ne change).
-
-**En jouant ou à l'écran** :
-- Les animations : V3.2-177 (« Agrandir » une carte sur une fiche : elle grandit depuis sa place et y revient, deux cartes sur la même fiche), 179 (un portrait qui charge sort de la brume), 180 (ouvrir une fenêtre de la carte par-dessus la carte sur une machine modeste : pas de saccade).
-- L'écran de jeu : V3.2-1 (le fil sur un vrai téléphone), 7, 12, 14, 16 (colonnes), 55 à 58 (rail et volet), 60 à 63 (le volet d'une personne : la psyché découverte après un jet de Perspicacité, « comment tu le sais » au survol ; portrait, état visible, « Envers toi » en barres ; la fiche découverte, CA estimée puis exacte après une attaque, en tête pendant un combat), 67 (le combat dans le rail : entrée rouge et pulsée, contour, pastille du bandeau, volet Combat et déroulé des combats passés), 68 (attaquer un présent : la pastille « Initiative » d'abord, la carte de l'ordre, un PNJ plus rapide frappe avant l'attaque, pastilles d'économie d'action dans le volet ; reste de 66 : changer d'avis avant l'initiative retire le combat, attaquer juste après une Discrétion réussie surprend tout le monde), 72 (page wiki d'un PJ).
-- La narration : V3.2-17, 18, 19, 24, 100, 120 (les liens vers les fiches, sur de vrais récits).
-- Les flux : V3.2-245 (un tour libre, un tour avec jet lancé depuis la fiche, un tour de combat : la fiche, le fil et la demande de jet suivent sans recharger ; puis l'écran laissé ouvert une minute sans y toucher, aucun appel dans l'onglet Réseau).
-- Les PNJ : V3.2-46, 47, 48, 52, 54, 81 à 84, 86.
-- La vie du monde : V3.2-37 (l'archétype de vie sous le radar d'une fiche « aubergiste », puis changé à la main) ; V3.2-34 (relire le catalogue des événements dans `src/core/worldgen/events.ts`, puis passer une soirée dans une taverne) ; V3.2-39 (flâner au marché d'une ville agitée avec un personnage peu attentif : la bourse s'allège sans un mot, et le manque se dit une fois, au plus tard quelques heures après ou au premier achat) ; V3.2-35 (revenir dans une ville après quelques semaines : ses grands événements récents se disent à l'arrivée, et une émeute d'une grande ville finit par arriver ailleurs comme rumeur).
-- Le combat : V3.2-66 ; 127 (le combat sur le plan : l'abri du mobilier et des créatures, les détours, l'onglet Plan pendant un combat et le mouvement du round) ; V3.2-161, 162 et 147 (affronter un mage du SRD avec un allié à ses côtés : sa Boule de feu vous prend tous les deux : il lance « un sort », sa fiche dit « sait lancer des sorts » ; un jet d'Arcanes réussi le nomme, et les tours suivants disent « Boule de feu » ; il faut que la fiche allégée garde l'action « Spellcasting » du SRD, en anglais) ; V3.2-164 (sur le plan, un mage dont un garde allié est collé au personnage préfère un sort à une cible à sa Boule de feu ; avec le trait « Sculpter les sorts » sur sa fiche, le récit dit qu'il épargne son garde).
-- Le début de partie : V3.2-91 (avec la carte Anteau), 93 ; V3.2-174 (allumer la violence, choisir « Cru », écrire une précision, rouvrir le volet « Réglages » en cours de partie : tout est resté).
-- La réputation : V3.2-166 à 169 (tuer quelqu'un devant témoins, revenir deux jours plus tard : un aubergiste en a entendu parler et le dit ; arriver dans la ville voisine ; ouvrir « Ta réputation » dans le rail) ; V3.2-170 (devenir célèbre dans une ville, entendre la foule te donner un surnom, le revoir dans le volet).
-- La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt) et « Recommencer à neuf » (l'écran « Nouvelle partie » s'ouvre avec le monde d'origine déjà choisi).
-- Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
-- La carte du monde : V3.2-142 (réimporter Anteau, ouvrir la carte entière sur la fiche de la frise et sur un vrai téléphone ; en partie, l'onglet Carte ne montre que les villes découvertes) ; V3.2-143 (le groupe sur sa ville, la nuit et la météo du moment sur la carte).
-- Le plan de ville : V3.2-132 (dans une ville, l'onglet Carte s'ouvre sur « Ville » : muraille, place, lieux découverts et rues devant eux, le lieu où l'on est en accent ; lisibilité en thème clair et sombre, sur un bourg et une capitale).
-- Flâner : V3.2-171 (dans la rue, « je descends la rue vers le sud » puis « je vais voir la place » : le plan change de tronçon, l'heure avance, les rues entrent dans l'onglet Ville ; une auberge croisée devient connue de nom ; toucher la sortie vers une rue voisine dans l'onglet Plan ; avec LM Studio, dix tours de promenade sans rue ni lieu absents du plan).
-- Marcher dans les rues : V3.2-163 (dans une ville, sortir de l'auberge : l'onglet Plan montre une rue, avec la porte de l'auberge derrière soi, et l'onglet Ville la marque à l'accent ; puis aller au temple : l'heure avance de quelques minutes, et les rues suivies restent dans l'onglet Ville).
-- Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
+Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 décembre).
 
 ---
 
@@ -108,22 +77,36 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`16-outillage-claude/`](backlog-v3.2/16-outillage-claude/00-contexte.md) | L'outillage de Claude : dépenser moins de jetons (V3.2-148 à 153, audit du 5 décembre) |
 | [`17-reputation/`](backlog-v3.2/17-reputation/00-contexte.md) | La réputation du personnage : hauts faits, rumeurs de ville et de faction, jugement, surnom (V3.2-165 à 170) |
 | [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180, 207 à 209) |
+| [`19-wiki-visuel/`](backlog-v3.2/19-wiki-visuel/00-contexte.md) | L'aspect du wiki : le réseau d'une fiche en constellation (V3.2-181) |
 | [`20-histoire-du-monde/`](backlog-v3.2/20-histoire-du-monde/00-contexte.md) | L'histoire du monde simulée : climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers la carte, figures (V3.2-185 à 201) |
 | [`21-voyages/`](backlog-v3.2/21-voyages/00-contexte.md) | Les voyages : partir pour un lieu, chemin et durée, imprévus de la route, nuits dehors, sommeil interrompu, la mer (V3.2-223 à 235, ADR 0139) |
-| [`22-sauvegarde-de-partie/`](backlog-v3.2/22-sauvegarde-de-partie/00-contexte.md) | La sauvegarde de partie : une partie dans un fichier, la reprendre, l'essai de la base locale, la plus récente gagne (V3.2-236 à 242, ADR 0140) |
+| [`22-sauvegarde-de-partie/`](backlog-v3.2/22-sauvegarde-de-partie/00-contexte.md) | La sauvegarde de partie en un fichier : le format, enregistrer, reprendre, l'écran (V3.2-236 à 240, ADR 0140). La suite (app installée, base sur le poste, hors ligne) est au **backlog V4** : [`BACKLOG_V4.md`](BACKLOG_V4.md), où sont passés les anciens V3.2-241, 242 et 247 à 258 |
 | [`23-flux-et-quotas/`](backlog-v3.2/23-flux-et-quotas/00-contexte.md) | Les flux et les quotas : sondages du solo, fil borné, mesure de l'ouverture et du tour (V3.2-243 à 246, `docs/FLUX.md`) |
+| [`24-restes-des-backlogs-v3/`](backlog-v3.2/24-restes-des-backlogs-v3/00-contexte.md) | Les restes des backlogs V3 et V3.1 encore codables : résumé de scène, RAG, journal, reprise, tests, migrations, figurants, questions, inconnus, d20, conversion (V3.2-259 à 271) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-259](backlog-v3.2/24-restes-des-backlogs-v3/259-concevoir-le-resume-de-scene.md) | ☐ | Opus | **avec** | Concevoir le résumé de scène : ADR après trois séances jouées |
+| [V3.2-260](backlog-v3.2/24-restes-des-backlogs-v3/260-adr-sur-la-dimension-d-embedding.md) | ☐ | Opus | sans | Figer la dimension d'embedding : ADR avant toute indexation |
+| [V3.2-261](backlog-v3.2/24-restes-des-backlogs-v3/261-rag-sur-le-wiki.md) | ☐ | Opus | **avec** | RAG sur le wiki : indexer, chercher, encadrer ce qui entre dans le prompt |
+| [V3.2-262](backlog-v3.2/24-restes-des-backlogs-v3/262-le-journal-de-personnage.md) | ☐ | Opus | **avec** | Le carnet du personnage : ce qu'il a appris, promis, refusé |
+| [V3.2-263](backlog-v3.2/24-restes-des-backlogs-v3/263-rappel-la-derniere-fois.md) | ☐ | Sonnet | **avec** | Reprendre une partie : un rappel « la dernière fois » |
+| [V3.2-264](backlog-v3.2/24-restes-des-backlogs-v3/264-un-test-saute-se-voit.md) | ☐ | Opus | sans | Un test sauté se voit à la fin de la suite |
+| [V3.2-265](backlog-v3.2/24-restes-des-backlogs-v3/265-le-registre-des-migrations-dit-la-verite.md) | ☐ | Opus | sans | Le registre des migrations dit la vérité |
+| [V3.2-266](backlog-v3.2/24-restes-des-backlogs-v3/266-le-solo-fait-apparaitre-un-figurant.md) | ☐ | Opus | **avec** | Le solo fait apparaître un figurant, ou se tait |
+| [V3.2-267](backlog-v3.2/24-restes-des-backlogs-v3/267-une-question-dans-la-fiction.md) | ☐ | Sonnet | sans | Une question dans la fiction n'est pas une question au MJ |
+| [V3.2-268](backlog-v3.2/24-restes-des-backlogs-v3/268-les-presents-montrent-les-inconnus.md) | ☐ | Opus | sans | « Présents » montre les inconnus, avec ce qu'on en voit |
+| [V3.2-269](backlog-v3.2/24-restes-des-backlogs-v3/269-le-d20-au-plancher.md) | ☐ | Opus | sans | Le d20 au plancher : « un naturel au plus N compte comme N » |
+| [V3.2-270](backlog-v3.2/24-restes-des-backlogs-v3/270-la-conversion-assistee.md) | ☐ | Opus | **avec** | La conversion assistée : du texte aux briques |
+| [V3.2-271](backlog-v3.2/24-restes-des-backlogs-v3/271-sous-classes-des-quatre-joueuses.md) | ☐ | Haiku | sans | Vérifier les sous-classes des quatre joueuses actives |
 | [V3.2-236](backlog-v3.2/22-sauvegarde-de-partie/236-concevoir-la-sauvegarde-de-partie.md) | ☑ | Fable | sans | Concevoir la sauvegarde de partie : étude, ADR et tickets |
+| [V3.2-181](backlog-v3.2/19-wiki-visuel/181-le-reseau-en-constellation-de-verre.md) | ◐ | Sonnet | sans | Le réseau d'une fiche en constellation de verre, qu'on peut réarranger |
 | [V3.2-237](backlog-v3.2/22-sauvegarde-de-partie/237-le-format-du-fichier-de-sauvegarde.md) | ☑ | Opus | sans | Le format du fichier de sauvegarde |
 | [V3.2-238](backlog-v3.2/22-sauvegarde-de-partie/238-enregistrer-une-partie-dans-un-fichier.md) | ☑ | Opus | sans | Enregistrer une partie dans un fichier |
 | [V3.2-239](backlog-v3.2/22-sauvegarde-de-partie/239-reprendre-une-partie-depuis-un-fichier.md) | ☑ | Opus | sans | Reprendre une partie depuis un fichier |
-| [V3.2-240](backlog-v3.2/22-sauvegarde-de-partie/240-l-ecran-des-sauvegardes.md) | ☐ | Sonnet | sans | L'écran des sauvegardes : enregistrer, reprendre |
-| [V3.2-241](backlog-v3.2/22-sauvegarde-de-partie/241-essayer-la-base-locale-avec-l-ia-locale.md) | ☐ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée |
-| [V3.2-242](backlog-v3.2/22-sauvegarde-de-partie/242-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne |
+| [V3.2-240](backlog-v3.2/22-sauvegarde-de-partie/240-l-ecran-des-sauvegardes.md) | ☑ | Sonnet | sans | L'écran des sauvegardes : enregistrer, reprendre |
 | [V3.2-223](backlog-v3.2/21-voyages/223-concevoir-le-voyage.md) | ☑ | Opus | sans | Concevoir le voyage entre deux lieux : ADR et tickets |
 | [V3.2-224](backlog-v3.2/21-voyages/224-l-itineraire-et-la-duree.md) | ☑ | Opus | sans | Le chemin et la durée d'un voyage, calculés par le moteur |
 | [V3.2-225](backlog-v3.2/21-voyages/225-partir-pour-un-lieu.md) | ☑ | Opus | sans | « Je pars pour le village » met le personnage en route |
@@ -132,9 +115,8 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-228](backlog-v3.2/21-voyages/228-la-nuit-sur-la-route.md) | ☑ | Opus | sans | La nuit sur la route : relais ou campement, météo du pays traversé |
 | [V3.2-229](backlog-v3.2/21-voyages/229-un-sommeil-interrompu.md) | ☑ | Opus | sans | Un bruit, une attaque : le sommeil peut être interrompu |
 | [V3.2-230](backlog-v3.2/21-voyages/230-le-voyage-a-l-ecran.md) | ☑ | Sonnet | sans | Le voyage à l'écran : où l'on en est sur la route |
-| [V3.2-231](backlog-v3.2/21-voyages/231-raconter-le-voyage.md) | ☐ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-232](backlog-v3.2/21-voyages/232-traverser-par-la-mer.md) | ☑ | Opus | sans | Traverser par la mer : un passage payé, des jours en mer |
-| [V3.2-233](backlog-v3.2/21-voyages/233-chercher-de-quoi-manger-en-route.md) | ☐ | Opus | sans | Chercher de quoi manger en route : la cueillette et la chasse |
+| [V3.2-233](backlog-v3.2/21-voyages/233-chercher-de-quoi-manger-en-route.md) | ☑ | Opus | sans | Chercher de quoi manger en route : la cueillette et la chasse |
 | [V3.2-234](backlog-v3.2/21-voyages/234-des-brigands-cruels-ou-rançonneurs.md) | ☑ | Opus | sans | Des brigands cruels ou rançonneurs : attaquer ou exiger la bourse |
 | [V3.2-235](backlog-v3.2/21-voyages/235-changer-de-plan-en-route.md) | ☑ | Opus | sans | Changer de plan en route : demi-tour, nouveau cap, autre moyen, autre allure |
 | [V3.2-243](backlog-v3.2/23-flux-et-quotas/243-les-sondages-du-solo-s-arretent-onglet-cache.md) | ☑ | Sonnet | sans | Un onglet solo oublié ne consomme plus rien |
@@ -175,6 +157,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-231](backlog-v3.2/21-voyages/231-raconter-le-voyage.md) | ☑ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-1](backlog-v3.2/01-ecran-du-solo/001-qui-parle-et-quand-les-bulles.md) | ☑ | — | sans | Qui parle, et quand : les bulles du fil |
 | [V3.2-2](backlog-v3.2/01-ecran-du-solo/002-le-contour-de-que-fais-tu.md) | ☑ | — | sans | Le contour de « Que fais-tu ? » |
 | [V3.2-3](backlog-v3.2/01-ecran-du-solo/003-on-ne-sait-pas-si-c.md) | ☑ | — | sans | On ne sait pas si c'est parti, ni si l'IA répond |
@@ -345,7 +328,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-174](backlog-v3.2/11-debut-de-partie/174-un-ton-preregle-pour-chaque-contenu.md) | ☑ | Opus | **avec** | Un ton préréglé pour chaque contenu mature |
 | [V3.2-183](backlog-v3.2/11-debut-de-partie/183-saisir-l-age-a-la-creation.md) | ☑ | Opus | sans | Saisir l'âge à la création, et l'année de naissance suit |
 | [V3.2-184](backlog-v3.2/11-debut-de-partie/184-choisir-le-calendrier-et-l-age-du-monde.md) | ☑ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |
-| [V3.2-185](backlog-v3.2/20-histoire-du-monde/185-spec-et-adr-du-moteur-d-histoire.md) | ☐ | Opus | sans | Concevoir le moteur d'histoire : spec et ADR |
+| [V3.2-185](backlog-v3.2/20-histoire-du-monde/185-spec-et-adr-du-moteur-d-histoire.md) | ☑ | Opus | sans | Concevoir le moteur d'histoire : spec et ADR |
 | [V3.2-186](backlog-v3.2/20-histoire-du-monde/186-le-pas-annuel-et-l-etat-du-monde.md) | ☑ | Opus | sans | Le noyau : l'état du monde simulé, le pas annuel et le journal |
 | [V3.2-187](backlog-v3.2/20-histoire-du-monde/187-le-climat-et-les-recoltes.md) | ☑ | Opus | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
 | [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☑ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
@@ -355,7 +338,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-192](backlog-v3.2/20-histoire-du-monde/192-tenir-le-present-de-la-carte.md) | ☑ | Opus | sans | Tenir le présent de la carte : convergence et règlement final |
 | [V3.2-193](backlog-v3.2/20-histoire-du-monde/193-le-tamis-et-la-frise.md) | ☑ | Opus | sans | Le tamis et la frise : ce qu'on raconte, siècle par siècle |
 | [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☑ | Opus | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |
-| [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☐ | Opus | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
+| [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☑ | Opus | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
 | [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☐ | Opus | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
 | [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☐ | Opus | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
 | [V3.2-198](backlog-v3.2/20-histoire-du-monde/198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Opus | sans | La frise filtrée par genre, et la carte à une date |

@@ -1,0 +1,144 @@
+# Lignes directrices — L'app sur le poste (V4)
+
+**Version :** 1.0 — 7 décembre 2026 · rédigées par Fable, qui coordonne la V4 à la demande de l'auteur.
+**Décisions :** ADR 0140 (sauvegarde de partie), 0141 (wiki hors ligne), 0142 (l'app sur le poste, Electron). **Tickets :** `docs/BACKLOG_V4.md`.
+
+**Quand le lire.** Avant tout ticket V4 : les sections 2, 3 et 9 toujours, puis la consigne de ton ticket en section 8. Ce document dit le *comment* commun ; le ticket dit le *quoi*. S'ils se contredisent, arrête-toi et demande.
+
+---
+
+## 1. La cible
+
+```
+   Poste du MJ (Windows)                         En ligne
+ ┌──────────────────────────────┐        ┌───────────────────────────┐
+ │ Fenêtre de jeu (Electron)    │        │ Portail (la même app,     │
+ │   └ affiche http://127.0.0.1 │        │ sur Vercel) : joueurs,    │
+ │ Serveur de l'app (Next,      │        │ wiki, liens de partage,   │
+ │   mode production)           │──────▶ │ comptes                   │
+ │ IA : LM Studio ou distante   │  base  ├───────────────────────────┤
+ │ (plus tard) base du poste    │        │ Base (Supabase)           │
+ └──────────────────────────────┘        └───────────────────────────┘
+        ▲ mises à jour : versions publiées sur GitHub
+```
+
+Étape B (d'abord) : le poste parle à la base en ligne. Étape C (ensuite) : une base sur le poste pour le solo et la préparation, hors ligne, avec échange des sauvegardes (ADR 0140) puis du wiki (ADR 0141).
+
+## 2. Vocabulaire
+
+| Terme | Sens |
+|---|---|
+| **poste** | L'app installée sur l'ordinateur d'une personne qui mène une table ou joue en solo. Fenêtre, serveur local, et plus tard base locale |
+| **portail** | La même app déployée sur Vercel, pour les personnes qui jouent dans leur navigateur |
+| **base en ligne** | Le projet Supabase de l'auteur. Source de vérité de la table |
+| **base du poste** | Une base sur la machine (étape C). Source de vérité des parties solo de ce poste |
+| **version publiée** | Une étiquette de version sur `master`, avec son installateur déposé sur GitHub |
+| **mode poste** | L'app sait qu'elle tourne sur un poste (variable d'environnement serveur) et se comporte en conséquence |
+
+## 3. Les principes qui ne se négocient pas
+
+- **P1. Une seule base de code.** Le poste et le portail sont la même app. Une différence de comportement passe par le mode poste, jamais par une copie de fichier. Aucun moteur dupliqué côté fenêtre ; `src/core` ignore Electron (règle 19).
+- **P2. Aucun secret du serveur sur un poste.** Voir la section 4. Un secret trouvé dans un paquet d'installation est un incident : on fait tourner la clé.
+- **P3. Le poste n'ouvre rien que le navigateur n'ouvre déjà.** Toute personne connectée peut déjà parler à la base avec la clé publique et sa session ; la barrière réelle est la RLS (règle 3). Un ticket V4 ne doit donc jamais compter sur « le serveur de l'app fera le filtrage » pour protéger une donnée d'une personne qui possède le poste. S'il découvre une protection qui ne vit que dans le serveur de l'app, il le signale.
+- **P4. Le portail ne change pas de comportement.** Chaque PR V4 dit comment elle l'a vérifié.
+- **P5. La fenêtre n'est pas un navigateur.** Elle n'affiche que l'app locale. Un lien externe s'ouvre dans le navigateur de la personne. Pas d'accès à Node depuis la page.
+- **P6. Le serveur local n'écoute que la machine** (`127.0.0.1`), sur un port libre choisi au démarrage.
+- **P7. Production seulement.** Un poste ne lance jamais le mode développement. Les mesures du 7 décembre le justifient : 0,26 Go et 0,3 s par page en production, 1,37 Go et jusqu'à 53 s à la première page en développement.
+- **P8. Le poste ne modifie jamais le schéma de la base en ligne.** Les migrations y restent appliquées à la main par l'auteur (règle 14). Un poste plus récent que la base le dit clairement.
+- **P9. Une dépendance se demande** (`docs/SECURITE.md` §6) : nom, licence, taille, et pourquoi le faire à la main serait pire. Electron est accepté ; rien d'autre ne l'est d'avance.
+
+## 4. Les secrets, un par un
+
+| Variable | À quoi elle sert aujourd'hui | Sur un poste |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Adresse et clé publique de la base | **Présentes.** Elles sont publiques par nature |
+| `SUPABASE_SERVICE_ROLE_KEY` | Trois fichiers seulement : `publicShare.ts` (liens de partage), `accountAuth.ts` (création de compte, mots de passe), `accountProvisioning.ts` (rattacher un compte à une invitation) | **Absente.** Ces trois fonctions restent au portail. Le poste y renvoie (ouvrir le portail dans le navigateur) ou le lui demande ; il ne les réimplémente pas |
+| `AI_SECRETS_KEY` | Chiffre en base les clés de fournisseur d'IA de chaque compte | **Absente.** Les clés d'IA d'un poste vivent sur la machine (V4-4 propose comment, l'auteur choisit). Un fournisseur local sans clé doit marcher sans rien |
+| `ENGINE_SIGNING_KEY` | Signe les changements que le moteur écrit pour un joueur qui cible un adversaire | **Absente.** Les joueurs passent par le portail, qui signe. Sans clé, la personne qui mène écrit directement (`docs/CLE-MOTEUR.md`) : V4-4 vérifie que le solo et la table menée depuis un poste n'en ont pas besoin |
+| `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `AI_LOCAL_*` | Fournisseurs d'IA de l'environnement | **Absentes du paquet.** Sur un poste, le fournisseur est celui que la personne règle elle-même |
+| `MANUAL_TEST_PASSWORD`, `PERF_LOG` | Tests et mesures | **Absentes** |
+
+Vérification obligatoire de V4-5 : chercher dans le paquet construit les préfixes de ces valeurs et les noms de variables ; le résultat va dans le compte rendu.
+
+## 5. La forme du poste
+
+- **Un dossier à part** pour l'enrobage (proposition : `poste/`), avec son propre `package.json` si cela évite de mêler ses dépendances à celles de l'app. Rien hors de ce dossier n'importe Electron.
+- **Le processus principal** : verrou d'instance unique ; choisit un port libre ; lance le serveur de l'app construit (sortie autonome de Next à étudier, `output: "standalone"`, sans casser le déploiement Vercel) ; attend qu'il réponde ; ouvre la fenêtre ; arrête le serveur à la fermeture, y compris si la fenêtre plante.
+- **La fenêtre** : isolation du contexte activée, intégration de Node désactivée, bac à sable activé, navigation bornée à l'adresse locale, ouverture de nouvelles fenêtres refusée (lien externe confié au système).
+- **Les modules natifs** : `sharp` embarque des binaires par plateforme. La note de `next.config.ts` ne traite que Linux pour Vercel ; le paquet Windows doit contenir les siens. À tester en téléversant une image depuis le poste.
+- **Les réglages du poste** (fournisseur d'IA, dernière vérification de mise à jour) vivent dans le dossier de données de l'application de la personne, jamais dans le dossier d'installation.
+- **Un écran de démarrage** dit l'étape en cours ; une panne dit en une phrase ce qui manque (pas d'Internet, base injoignable, base plus ancienne que l'app, port indisponible).
+- **Un journal** local, court, sans secret ni contenu de partie, pour diagnostiquer un démarrage raté.
+
+## 6. Objectifs de performance
+
+Mesurés sur la Surface de l'auteur (15,8 Go, i5-1145G7), LM Studio allumé. Ce sont des cibles : V4-5 les mesure, et un écart se dit, il ne se cache pas.
+
+| Mesure | Cible |
+|---|---|
+| Du double-clic à l'écran de connexion (démarrage à froid) | 10 s au plus |
+| Mémoire du serveur de l'app au repos | 0,4 Go au plus (mesuré : 0,26 Go) |
+| Mémoire de la fenêtre, une partie solo ouverte | 0,5 Go au plus |
+| Première ouverture d'une page | 2 s au plus (hors appel d'IA) |
+| Taille de l'installateur | 250 Mo au plus |
+| Vérification de mise à jour | ne retarde jamais le démarrage ; abandon après 3 s sans réponse |
+| Fenêtre réduite ou cachée | aucun appel périodique (V3.2-243 à 245) |
+| Fermeture | aucun processus de l'app après 5 s |
+
+Le temps d'un tour solo dépend surtout de l'IA et de la base en ligne : il se mesure par V3.2-246, pas ici.
+
+## 7. Versions et mises à jour
+
+- Une version publiée est une étiquette `vX.Y.Z` posée sur `master` par l'auteur, ou à sa demande. Une fusion ordinaire ne publie rien.
+- Une action GitHub construit l'installateur sur une machine Windows et le dépose dans les « Releases » du dépôt (public). Elle n'utilise que le jeton fourni par GitHub.
+- Le poste compare sa version à la dernière publiée, propose, télécharge, vérifie l'intégrité, installe au redémarrage. Jamais de mise à jour forcée au milieu d'une partie.
+- **L'app et la base doivent s'entendre.** Le poste doit savoir si la base en ligne a reçu les migrations qu'il attend. La façon de le savoir n'existe pas encore : si elle demande une fonction ou une table, c'est un changement de schéma, donc arrêt et demande, avec le SQL complet.
+- L'exécutable n'est pas signé (un certificat est payant). La doc explique l'avertissement de Windows à l'installation.
+
+## 8. Ordre, dépendances et consignes par ticket
+
+```
+V4-2 ──────────────────────────────▶ (tout de suite, seul)
+V4-3 ─┐
+V4-4 ─┴─▶ V4-5 ─▶ V4-6 ─▶ V4-7
+                └─▶ V4-9 ─▶ (tickets de la base embarquée, à écrire)
+V4-8 (à conclure) ─▶ V4-10 ─▶ V4-11 ─▶ V4-12 ─▶ V4-13 ─▶ V4-14
+```
+
+**Calendrier (décision de l'auteur, 7 décembre) :** seul V4-2 part maintenant ; le reste de la V4 attend la fin des tickets ouverts de la V3.2. Le moment venu, V4-3 et l'inventaire de V4-4 peuvent avancer en même temps. Un seul fil à la fois touche à `src/server/ai/resolveProvider.ts` (V4-3 puis V4-4).
+
+| Ticket | Modèle | Consigne propre |
+|---|---|---|
+| V4-2 Vercel sans aperçus | Sonnet | Relire la documentation Vercel du jour avant d'écrire. Ne rien régler dans le tableau de bord à la place de l'auteur |
+| V4-3 IA locale en production | Opus | La variable est lue côté serveur seulement et vaut « non » par défaut. Le test de refus sans variable est le critère principal. Ne pas élargir : seules les adresses privées de fournisseur d'IA sont concernées |
+| V4-4 Poste sans secret | Opus | **Inventaire et plan soumis à l'auteur avant tout code.** C'est le ticket qui porte P2 et P3. Deux choix à lui présenter : où vivent les clés d'IA d'un poste ; comment se fait la connexion depuis un poste. Met à jour `docs/ARCHITECTURE.md` et `docs/SECURITE.md` |
+| V4-5 Installateur | Opus | Nommer l'outil d'empaquetage avant de l'ajouter (P9). Suivre la section 5 point par point. Rendre le tableau de la section 6 rempli. La vérification finale se fait sur la Surface de l'auteur : dire ce qu'il doit faire, en trois gestes au plus |
+| V4-6 Mises à jour | Opus | Suivre la section 7. Tester le cas sans Internet et le cas « base plus ancienne » |
+| V4-7 Téléchargement | Sonnet | Esquisses d'abord, choix de l'auteur avant de coder. Le portail n'héberge pas le fichier |
+| V4-8 Essai Docker | Fable (ce fil) | Reste : dix tours joués par l'auteur, puis la conclusion |
+| V4-9 Essai sans Docker | Opus | Aucun code livré, aucune dépendance ajoutée. Rend une estimation par voie et une recommandation |
+| V4-10 à V4-13 | Opus, Sonnet pour le script | Attendent V4-9, sauf demande de l'auteur. V4-10 touche à la règle 14 : arrêt et demande |
+| V4-14 Wiki hors ligne | Fable | Spécification et tickets, quand V4-12 et V4-13 sont en place |
+
+## 9. Grille de relecture d'une PR V4
+
+Chaque PR V4 répond à ces questions dans sa description. Fable relit contre cette grille.
+
+1. Quel ticket, et quels critères d'acceptation sont vérifiés, par quel test ou quel geste ?
+2. Le portail se comporte-t-il comme avant ? Comment l'as-tu vérifié ?
+3. Un secret de la section 4 est-il lu sur un chemin que le poste exécute ? (Réponse attendue : non.)
+4. Une protection repose-t-elle sur le serveur de l'app seul, face à la personne qui possède le poste ? (P3)
+5. Une dépendance a-t-elle été ajoutée ? Laquelle, quelle licence, quelle taille, acceptée où ?
+6. Les mesures de la section 6 concernées, avant et après.
+7. Le schéma a-t-il changé ? Si oui, le SQL complet est dans la description et `docs/SCHEMA.md` est à jour.
+8. `docs/ARCHITECTURE.md`, `docs/LANCER-EN-LOCAL.md` et `docs/QUOTAS.md` sont-ils à jour si une frontière ou une consommation change ?
+9. `npm run typecheck && npm run lint && npm run test` passent, la suite complète une seule fois avant de pousser.
+
+## 10. Ce que la V4 ne fait pas
+
+- Pas de version macOS ou Linux pour l'instant.
+- Pas de signature de l'exécutable.
+- Pas de second client ni de moteur dans la fenêtre.
+- Pas de base embarquée avant le résultat de V4-9.
+- Pas de migration automatique de la base en ligne par un poste.
+- Pas de fusion de sauvegardes de partie (ADR 0140) ; le wiki de la table suit l'ADR 0141, en dernier.

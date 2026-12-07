@@ -1,10 +1,10 @@
-# ☐ V3.2-242 — Au lancement et à la fermeture, la sauvegarde la plus récente gagne · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-13 — Au lancement et à la fermeture, la sauvegarde la plus récente gagne · `L` · sans modèle IA · Modèle conseillé : Opus
 
-Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
+Thème : [02-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-242
 
 **Objectif.** Une fois le ticket fait, l'app lancée sur la machine joue contre sa base locale et n'échange avec l'app en ligne qu'un fichier par partie : au lancement elle prend la sauvegarde en ligne si elle est plus récente, à la fermeture et à intervalles elle dépose la sienne.
 
-**À attendre avant de commencer.** Le résultat de V3.2-241 et l'accord de l'auteur. Si la machine ne tient pas la base locale, ce ticket se réécrit.
+**À attendre avant de commencer.** Le résultat de V4-8 et l'accord de l'auteur. Si la machine ne tient pas la base locale, ce ticket se réécrit.
 
 **À faire.**
 - Le dépôt des sauvegardes en ligne, par l'interface de stockage (règle 24), avec les dernières versions gardées pour chaque partie. S'il faut une table ou un compartiment de stockage nouveau : arrête-toi, montre le SQL complet et demande.
@@ -22,6 +22,6 @@ Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 - [ ] Deux versions divergentes ne sont jamais fusionnées ni écrasées sans question.
 - [ ] Le dépôt garde au moins les trois dernières versions d'une partie.
 
-**Dépend de.** V3.2-239, V3.2-240, V3.2-241.
+**Dépend de.** V3.2-239, V3.2-240, V4-8.
 
 **Ce qui a été fait** (à remplir à la clôture).

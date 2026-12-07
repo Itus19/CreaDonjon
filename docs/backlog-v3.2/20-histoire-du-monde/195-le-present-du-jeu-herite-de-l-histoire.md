@@ -1,4 +1,4 @@
-# ☐ V3.2-195 — Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-195 — Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -27,10 +27,14 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Une ville en famine au présent a des prix de nourriture plus hauts (test).
-- [ ] Les occupants tirés dans une ville mêlée suivent ses parts de peuples (test).
-- [ ] Un monde sorti d'un siècle froid a des températures plus basses à saison égale (test).
+- [x] Une ville en famine au présent a des prix de nourriture plus hauts (test).
+- [x] Les occupants tirés dans une ville mêlée suivent ses parts de peuples (test).
+- [x] Un monde sorti d'un siècle froid a des températures plus basses à saison égale (test).
 
 **Dépend de.** V3.2-193.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, en deux PR).
+
+*PR 1 sur 2 (7 décembre)* : le résumé garde le présent (`present` : par ville touchée, sa famine, son épidémie et ses réfugiés depuis dix ans, chacun avec l'événement source ; par État vivant, sa stabilité et sa guerre en cours ; par région, l'écart de température et la sécheresse). `presentDe(ville, résumé, région)` (`src/core/worldgen/history/present.ts`) est la seule porte d'entrée et rend `null` sans histoire. Branchés : les prix (`multiplicateursDePrix`, au tirage de la carte d'un lieu d'une ville de la carte), les peuples (recopiés dans le bloc Ville à l'import, `materializeOccupants` les tire déjà) et la météo (`anomaly_c` et `drought` dans le climat de la ville, lus par `climateOf`). Écarts : la carte ne dit pas d'où vient un plat, donc la guerre renchérit les boissons et « le reste » ; une sécheresse garde 60 % de l'humidité ; une ville qui déclare déjà ses peuples les garde. Reste pour la PR 2 : événements de ville et de semaine, rumeurs et réfugiés.
+
+*PR 2 sur 2 (7 décembre)* : le bloc Ville d'une page de ville de la carte garde le présent (`history_present` : stabilité de l'État, famine, épidémie, réfugiés, guerre, chaque fléau avec l'événement source), posé par `villeAuPresent` à l'import et à la découverte, pas dans le monde gardé (le bloc `generated_world` ne grossit pas). Le régime de départ en hérite (`initialRegime` : chaque dixième de stabilité d'État au-dessus ou au-dessous de 0,6 vaut 10 points ; une famine fait tomber la prospérité et monter le crime ; une épidémie, une guerre, des réfugiés tendent la ville). Les événements de la semaine aussi (`facteurDuPresent` : disette × (1 + 4 × force) pendant une famine, épidémie × 5 pendant une épidémie, et un événement « Réfugiés » qui n'arrive que là où l'histoire en a laissé). Les rumeurs (`rumeursDeLHistoire`) : une par événement de l'histoire, racontée par la ville la plus proche, avec sa source ; une famine ou une épidémie voyage à trois sauts au plus ; une guerre arrive en clair à trois sauts, déformée jusqu'à six, plus du tout au-delà. Sans présent d'histoire, régime, événements et rumeurs sont ceux d'avant (tests). Écarts : le présent pèse sur l'équilibre du régime (il durera jusqu'au prochain pas de V3.2-196) plutôt qu'en choc qui fond ; les rumeurs ne nomment pas les camps d'une guerre (le bloc Ville n'en garde que l'événement).

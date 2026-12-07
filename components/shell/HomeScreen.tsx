@@ -11,6 +11,7 @@ import InviteLinkPanel from "./InviteLinkPanel";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import AccueilHaut from "./AccueilHaut";
 import NouveauMonde from "./NouveauMonde";
+import PanneauSauvegarde from "@/components/solo/PanneauSauvegarde";
 import { formaterSeance, monPersonnage, ongletsMondes, premierOnglet, repartirMondes, type OngletMondes } from "@/lib/ui/accueil";
 import { useMatchMedia, WINDOWS_MOBILE_QUERY } from "./useMatchMedia";
 
@@ -45,9 +46,9 @@ function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-type DetailTab = "personnage" | "journal" | "joueurs" | "acces" | "reglages";
+type DetailTab = "personnage" | "sauvegarde" | "journal" | "joueurs" | "acces" | "reglages";
 
-const DETAIL_TAB_LABELS: Record<Exclude<DetailTab, "personnage">, string> = {
+const DETAIL_TAB_LABELS: Record<Exclude<DetailTab, "personnage" | "sauvegarde">, string> = {
   journal: "Journal",
   joueurs: "Joueurs",
   acces: "Accès",
@@ -126,6 +127,8 @@ function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorl
     "journal",
     "joueurs",
     ...(world.campaignId ? (["acces"] as const) : []),
+    // V3.2-240 : enregistrer et reprendre une partie solo dans un fichier. Seul le propriétaire (le joueur, en solo) la possède.
+    ...(estSolo && world.campaignId && world.ownerId === currentUserId ? (["sauvegarde"] as const) : []),
     "reglages",
   ];
 
@@ -182,7 +185,7 @@ function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorl
             value={tab}
             onChange={setTab}
             aria-label="Sections du monde"
-            items={tabs.map((v) => ({ value: v, label: v === "personnage" ? t("ongletPersonnage") : DETAIL_TAB_LABELS[v] }))}
+            items={tabs.map((v) => ({ value: v, label: v === "personnage" ? t("ongletPersonnage") : v === "sauvegarde" ? t("ongletSauvegarde") : DETAIL_TAB_LABELS[v] }))}
           />
 
           {/* Seul le panneau defile : Rejoindre reste toujours visible,
@@ -252,6 +255,8 @@ function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorl
                 `campaignId` : aucune route serveur ajoutee pour cet onglet,
                 il tape le GET `/api/campaigns/[id]/invites` deja en place. */}
             {tab === "acces" && world.campaignId && <InviteLinkPanel campaignId={world.campaignId} />}
+
+            {tab === "sauvegarde" && world.campaignId && <PanneauSauvegarde campaignId={world.campaignId} />}
 
             {tab === "reglages" && (
               <WorldCardActions

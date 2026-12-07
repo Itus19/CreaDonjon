@@ -35,6 +35,12 @@ export const zWorldSite = z.object({
   river: z.boolean().optional(),
   /** V3.2-190 — ce que la terre de la ville produit (1 = une terre ordinaire), d'après les biens de la carte ; absent, la table par biome du noyau. */
   productivity: z.number().min(0).max(5).optional(),
+  /**
+   * V3.2-196 — la population que la carte donnait au présent, gardée quand
+   * une absence a changé `settlement.population` : la capacité de la ville
+   * dans la simulation (`indexerMonde`) se calcule toujours sur elle.
+   */
+  mapPopulation: z.number().int().min(0).max(10_000_000).optional(),
 });
 export type WorldSite = z.infer<typeof zWorldSite>;
 

@@ -17,7 +17,10 @@ import { GameSaveRefusal, exportGameSave, gameSaveFilename, importGameSave } fro
  * service ; la partie n'est remplacée que si le fichier est plus récent, et
  * seulement par la personne qui la possède (vérifié par le service, puis par
  * la RLS de chaque écriture de `import_game_save`). Rend le verdict :
- * `reprise`, `identiques`, `plus_ancienne` ou `divergentes`.
+ * `reprise`, `identiques`, `plus_ancienne` ou `divergentes` (ces trois-là
+ * avec le tour et la date des deux côtés). V3.2-240 : `choice` tranche une
+ * divergence — `fichier` remplace la partie d'ici, `copie` garde les deux
+ * (le fichier devient une partie à part, verdict `copie`).
  */
 
 const zCampaignId = z.string().uuid();
@@ -42,7 +45,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-const zImport = z.object({ save: z.unknown() }).strict();
+const zImport = z.object({ save: z.unknown(), choice: z.enum(["fichier", "copie"]).optional() }).strict();
 
 export async function POST(request: NextRequest) {
   const parsed = zImport.safeParse(await request.json().catch(() => null));
@@ -55,7 +58,7 @@ export async function POST(request: NextRequest) {
   if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
 
   try {
-    const result = await importGameSave(supabase, { userId: user.id, raw: parsed.data.save });
+    const result = await importGameSave(supabase, { userId: user.id, raw: parsed.data.save, choice: parsed.data.choice });
     return NextResponse.json(result, { status: 200 });
   } catch (error) {
     if (error instanceof GameSaveRefusal) return NextResponse.json({ error: error.message }, { status: error.status });
