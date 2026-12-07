@@ -1,4 +1,5 @@
 import "server-only";
+import { fenetreSurAttaqueDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -77,6 +78,11 @@ export async function jouerTourDesPnj(
     locale?: Locale;
     /** V3.2-68 : au premier round, seuls ceux qui précèdent le personnage dans l'ordre jouent, et le round ne change pas. */
     avantLePjSeulement?: boolean;
+    /**
+     * V3.2-221 : la reprise après la fenêtre de réaction. Ceux qui avaient déjà joué sont passés ; le coup en
+     * attente (`scene.npcEnPause`) est tranché par `touche` ; `bonusCaPj` (Bouclier) vaut pour le reste du tour.
+     */
+    reprise?: { pnjParticipantId: string; touche: boolean; bonusCaPj: number };
   }
 ): Promise<string[]> {
   const scene = await getSceneState(supabase, params.campaignId);
@@ -84,12 +90,15 @@ export async function jouerTourDesPnj(
   const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
   if (!combat || combat.status !== "running") return [];
 
+  // V3.2-221 : à la reprise, on saute ceux qui ont déjà joué, jusqu'au PNJ dont le coup attendait la réaction.
+  const enAttente = params.reprise && scene.npcEnPause?.combatId === combat.id && scene.npcEnPause.pnjParticipantId === params.reprise.pnjParticipantId ? scene.npcEnPause : null;
+  const avantLePjSeulement = params.avantLePjSeulement ?? enAttente?.avantLePj ?? false;
   const ordre = orderParticipants(lignes);
   const rangPj = ordre.findIndex((p) => p.entity_id === params.pcEntityId);
   if (rangPj < 0) return [];
   const pj = ordre[rangPj]!;
   // Ceux qui suivent le personnage dans l'ordre, puis ceux d'avant : un tour de table, jusqu'à lui.
-  const suite = params.avantLePjSeulement ? ordre.slice(0, rangPj) : [...ordre.slice(rangPj + 1), ...ordre.slice(0, rangPj)];
+  const suite = avantLePjSeulement ? ordre.slice(0, rangPj) : [...ordre.slice(rangPj + 1), ...ordre.slice(0, rangPj)];
 
   const entites = suite.map((p) => p.entity_id).filter((id): id is string => id !== null);
   const fiches = new Map<string, ReturnType<typeof npcAttacks>>();
@@ -168,8 +177,23 @@ export async function jouerTourDesPnj(
   const maitreDuFamilier = new Map(Object.entries(scene.familiers ?? {}).flatMap(([maitre, f]) => (f.absent ? [] : [[f.entityId, maitre] as const])));
   let aideRecue = scene.aideRecue ?? [];
   let aideChangee = false;
+  let aSauter = enAttente !== null;
+  const bonusCaPj = params.reprise?.bonusCaPj ?? 0;
+  let pause: NonNullable<typeof scene.npcEnPause> | null = null;
 
   for (const pnj of suite) {
+    if (aSauter && enAttente) {
+      if (pnj.id !== enAttente.pnjParticipantId) continue;
+      aSauter = false;
+      const touche = params.reprise!.touche;
+      faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
+      if (touche && enAttente.degats > 0) {
+        effets.push({ action: "deal_damage", who: `participant:${pj.id}`, amount: enAttente.degats });
+        pv.set(pj.id, Math.max(0, (pv.get(pj.id) ?? 0) - enAttente.degats));
+        coupsSurPj.push(enAttente.degats);
+      }
+      continue;
+    }
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
     if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
@@ -385,10 +409,35 @@ export async function jouerTourDesPnj(
       bonusAbri = bonus;
     }
 
-    const ca = cible.ac === null ? null : cible.ac + bonusAbri;
+    const ca = cible.ac === null ? null : cible.ac + bonusAbri + (cible.id === pj.id ? bonusCaPj : 0);
     const jet = resoudreAttaquePnj(action.attack, ca, serverRng);
     const types = [...new Set(action.attack.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
+    // V3.2-221 : le personnage touché peut réagir (Bouclier) ; le tour s'arrête et lui demande, avant tout dégât.
+    if (cible.id === pj.id && jet.touche && ca !== null && pj.entity_id) {
+      const phrase = `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu}`;
+      const fenetre = await fenetreSurAttaqueDePnj(supabase, {
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        locale: params.locale ?? "fr",
+        pcEntityId: pj.entity_id,
+        pnjParticipantId: pnj.id,
+        label: `${pnj.label} attaque ${cible.label} : ${jet.total}`,
+        natural: jet.naturel,
+        total: jet.total,
+        ac: ca,
+        critRange: 20,
+      });
+      if (fenetre.kind === "window") {
+        pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: jet.naturel, total: jet.total, degats: jet.degats, critique: jet.critique, ca, phrase, types };
+        faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel}), le coup porte… ${cible.label} peut réagir.`);
+        break;
+      }
+      if (!fenetre.touche) {
+        faits.push(`${phrase} — raté (réaction).`);
+        continue;
+      }
+    }
     const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
     faits.push(
       `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
@@ -415,9 +464,9 @@ export async function jouerTourDesPnj(
   const gagne = lignes.some((p) => p.is_ally !== pj.is_ally) && lignes.filter((p) => p.is_ally !== pj.is_ally).every((p) => !auCombat(p));
   // Ou bien le personnage est à terre et personne ne se bat plus de son côté.
   const perdu = !gagne && (pv.get(pj.id) ?? 0) <= 0 && lignes.filter((p) => p.is_ally === pj.is_ally && p.id !== pj.id).every((p) => !auCombat(p));
-  const fini = gagne || perdu;
-  if (gagne) faits.push("Le combat est terminé.");
-  if (perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
+  const fini = pause === null && (gagne || perdu);
+  if (fini && gagne) faits.push("Le combat est terminé.");
+  if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
   if (faits.length === 0) return [];
 
   // Les PV : le même cœur que la table, qui écrit la ligne du participant et l'état de jeu du personnage.
@@ -441,13 +490,13 @@ export async function jouerTourDesPnj(
   }
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).
-  faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0) })));
+  if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0) })));
 
   const inventairesAvant: { entity_id: string; inventory: unknown }[] = [];
   let capture: { gardeEntityId: string; gardeLabel: string; pjEntityId: string; pjLabel: string } | null = null;
   // ADR 0123, après les dégâts (un achevé ne doit pas les annuler) : ce que les vainqueurs font de lui, selon leur but.
   // Un personnage déjà mort n'a plus rien à craindre.
-  if (perdu && pj.entity_id && !(etatPj && etatPj.death_saves.fail >= 3)) {
+  if (fini && perdu && pj.entity_id && !(etatPj && etatPj.death_saves.fail >= 3)) {
     const vainqueurs = lignes.filter((p) => p.is_ally !== pj.is_ally && auCombat(p) && p.entity_id && esprits.has(p.entity_id));
     const { sort, par } = sortDuVaincu(vainqueurs.map((p) => esprits.get(p.entity_id!)!));
     if (par !== null) {
@@ -465,12 +514,14 @@ export async function jouerTourDesPnj(
   }
   // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
   for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
-  if (!params.avantLePjSeulement) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers) {
+  // V3.2-221 : en pause, le round n'est pas fini ; la reprise le finira.
+  if (!avantLePjSeulement && pause === null) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
+  const pauseChangee = pause !== null || scene.npcEnPause !== undefined;
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
-      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined };
+      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined, npcEnPause: pause ?? undefined };
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });
@@ -495,7 +546,7 @@ export async function jouerTourDesPnj(
       combat_id: combat.id,
       ...(fini ? { combat_fini: true } : {}),
       // V3.2-68 : ceux qui jouent avant le personnage au premier round : ce tour ne ferme pas de round.
-      ...(params.avantLePjSeulement ? { avant_le_pj: true } : {}),
+      ...(avantLePjSeulement ? { avant_le_pj: true } : {}),
       changes_text: [...faits, ...changes],
       hints_text: [],
       ignored_text: [],

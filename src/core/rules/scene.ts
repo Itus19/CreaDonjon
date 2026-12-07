@@ -178,6 +178,13 @@ export interface SceneState {
   /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
   aideRecue?: string[];
   /**
+   * V3.2-221 — le tour des PNJ arrêté sur une attaque qui touche le
+   * personnage, le temps qu'il réponde à la fenêtre de réaction : le PNJ, son
+   * jet déjà lancé et la phrase du coup. La reprise le reprend sans relancer
+   * de dé. Facultative.
+   */
+  npcEnPause?: { combatId: string; pnjParticipantId: string; avantLePj?: boolean; naturel: number; total: number; degats: number; critique: boolean; ca: number; phrase: string; types: string };
+  /**
    * V3.2-213 — un sort de détection tenu par concentration (Détection de la
    * magie), par entité : le sort et l'heure où il cesse. Tant qu'il tient, le
    * moteur redit à chaque tour ce qui rayonne autour du personnage. Facultative
@@ -326,6 +333,20 @@ export const zSceneState = z.object({
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   preparationOuverte: z.array(z.string().min(1)).max(20).optional(),
   aideRecue: z.array(z.string().min(1)).max(20).optional(),
+  npcEnPause: z
+    .object({
+      combatId: z.string().min(1),
+      pnjParticipantId: z.string().min(1),
+      avantLePj: z.boolean().optional(),
+      naturel: z.number().int(),
+      total: z.number().int(),
+      degats: z.number().int().min(0),
+      critique: z.boolean(),
+      ca: z.number().int(),
+      phrase: z.string().max(400),
+      types: z.string().max(120),
+    })
+    .optional(),
   familiers: z
     .record(z.string(), z.object({ entityId: z.string().min(1), forme: z.string().min(1).max(40), absent: z.boolean().optional() }))
     .optional(),

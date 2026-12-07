@@ -3,12 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
-import type { PendingRoll, PendingRollKind } from "@/src/core/rules/rollWindow";
+import { outcomeOf, type PendingRoll, type PendingRollKind } from "@/src/core/rules/rollWindow";
 import { weaponDiceForRoll } from "@/src/core/rules/action";
 import { rollBonus } from "@/src/core/rules/sheet";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import type { TriggerZone } from "@/src/core/rules/triggers";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { getCampaignById } from "@/src/server/repos/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
@@ -152,4 +153,64 @@ export async function soloRollWindow(
   if (result.kind === "window") return { kind: "window", windowId: result.windowId };
   if (result.automatic.length === 0) return sansReaction;
   return { kind: "continue", natural: result.roll.natural, total: result.roll.total, names: nomsDesReactions(pool, result.automatic) };
+}
+
+/**
+ * V3.2-221 — un PNJ touche le personnage pendant le tour des PNJ : le tour
+ * s'arrête si une réaction peut changer le coup (Bouclier : +5 à la CA,
+ * décision de l'auteur, 7 décembre : on demande, on ne lance pas d'office).
+ * La fenêtre est celle des jets du personnage (ADR 0075) ; sa reprise
+ * rejoue la suite du tour des PNJ (`rollWindowResume.ts`, origine
+ * `solo_npc_turn`).
+ *
+ * Coût : seulement quand un PNJ touche le personnage ; alors le réservoir du
+ * personnage (combat, effets, fiche, sorts de réaction) ; une écriture si une
+ * fenêtre s'ouvre.
+ */
+export async function fenetreSurAttaqueDePnj(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    locale: Locale;
+    pcEntityId: string;
+    pnjParticipantId: string;
+    label: string;
+    natural: number;
+    total: number;
+    ac: number;
+    critRange: number;
+  },
+): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; touche: boolean }> {
+  const [scene, campagne] = await Promise.all([getSceneState(supabase, params.campaignId), getCampaignById(supabase, params.campaignId)]);
+  if (!campagne) return { kind: "continue", touche: true };
+  const zones: Record<string, TriggerZone> = Object.fromEntries((scene?.present ?? []).map((p) => [p.entityId, p.zone]));
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: campagne.world_id, userId: params.callerId });
+  const { pool, combat } = await selfReactorPool(supabase, { campaignId: params.campaignId, entityId: params.pcEntityId, userId: params.callerId, callerIsGm, zones, locale: params.locale });
+  if (pool.candidates.length === 0) return { kind: "continue", touche: true };
+  const roll: PendingRoll = {
+    kind: "attack",
+    roller: `participant:${params.pnjParticipantId}`,
+    target: params.pcEntityId,
+    natural: params.natural,
+    total: params.total,
+    critRange: params.critRange,
+    ac: params.ac,
+    dc: null,
+    acBonus: 0,
+    damage: null,
+  };
+  const result = await interveneOnRoll(supabase, {
+    callerIsGm,
+    campaignId: params.campaignId,
+    combat,
+    roll,
+    pool,
+    label: params.label,
+    resume: { pcEntityId: params.pcEntityId, campaignId: params.campaignId, pnjParticipantId: params.pnjParticipantId },
+    origin: "solo_npc_turn",
+    locale: params.locale,
+  });
+  if (result.kind === "window") return { kind: "window", windowId: result.windowId };
+  return { kind: "continue", touche: outcomeOf(result.roll) !== "miss" };
 }

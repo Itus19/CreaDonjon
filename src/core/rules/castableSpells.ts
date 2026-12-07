@@ -45,11 +45,21 @@ export function slotCastMode(p: {
 }): { ok: true; ritual: boolean } | { ok: false; reason: SlotCastRefusal } {
   if (p.wantsRitual && (p.spellLevel <= 0 || !p.ritualTag)) return { ok: false, reason: "not_a_ritual" };
   if (p.spellLevel <= 0) return { ok: true, ritual: false };
-  const connu = p.spellcasting?.known.find((k) => k.ref.kind === "rule" && k.ref.key === p.key);
-  const auGrimoire = connu?.origin === "spellbook";
-  const prepare = !auGrimoire || (p.spellcasting?.prepared.length ?? 0) === 0 || (p.spellcasting?.prepared.includes(p.key) ?? false);
+  const auGrimoire = p.spellcasting?.known.find((k) => k.ref.kind === "rule" && k.ref.key === p.key)?.origin === "spellbook";
+  const prepare = lancableParEmplacement(p.spellcasting, p.key);
   if (p.wantsRitual) return prepare || (p.ritualAdept && auGrimoire) ? { ok: true, ritual: true } : { ok: false, reason: "not_prepared" };
   return prepare ? { ok: true, ritual: false } : { ok: false, reason: "not_prepared" };
+}
+
+/**
+ * V3.2-219 — le sort part-il par emplacement sans autre condition ? Oui,
+ * sauf un sort du grimoire qui n'est pas préparé (une fiche sans liste de
+ * préparés, écrite avant ce ticket, part comme avant). Sert aussi aux sorts
+ * de réaction (Bouclier, `rollWindows.ts`).
+ */
+export function lancableParEmplacement(spellcasting: { known: readonly { ref: BlockReference; origin: string }[]; prepared: readonly string[] } | undefined, key: string): boolean {
+  const auGrimoire = spellcasting?.known.find((k) => k.ref.kind === "rule" && k.ref.key === key)?.origin === "spellbook";
+  return !auGrimoire || (spellcasting?.prepared.length ?? 0) === 0 || (spellcasting?.prepared.includes(key) ?? false);
 }
 
 /** V3.2-219 — le temps d'incantation en minutes de jeu (une action : 0), dix de plus pour un rituel. */

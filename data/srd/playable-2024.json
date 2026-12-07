@@ -1690,11 +1690,6 @@
     "coverage": {
       "gaps": [
         {
-          "text": "Jusqu’au début de votre tour suivant, vous recevez un bonus de +5 à la CA",
-          "missing": "La durée « jusqu'au début de votre tour suivant » n'existe pas encore : l'effet dure un round.",
-          "brick": "duration"
-        },
-        {
           "text": "ou que le sort projectile magique vous cible",
           "missing": "Le déclenchement par Projectile magique et l'immunité à ses dégâts attendent les restrictions de ciblage (V3.1-138).",
           "brick": "target_filter"

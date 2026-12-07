@@ -3,7 +3,9 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { applyRollOperations, recordUse, stillFailed } from "@/src/core/rules/rollWindow";
+import { applyRollOperations, outcomeOf, recordUse, stillFailed } from "@/src/core/rules/rollWindow";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { targetedRollSchema } from "@/lib/combats/schemas";
@@ -40,7 +42,9 @@ export type ResumedRoll =
   | { origin: "save_request"; result: AnswerSaveRequestResult }
   | { origin: "sheet_check"; result: CheckRollResult }
   /** V3.1-216 : le tour solo, repris avec le jet modifié — le tour entier est joué (effets, budget, scène, journal). */
-  | { origin: "solo_turn"; entityId: string; result: EncashedTurn };
+  | { origin: "solo_turn"; entityId: string; result: EncashedTurn }
+  /** V3.2-221 : la suite du tour des PNJ, après la réaction du personnage à un coup (Bouclier). */
+  | { origin: "solo_npc_turn"; result: { faits: string[] } };
 
 export type RollWindowAnswerResult =
   | { ok: true; closed: boolean; resumed: ResumedRoll | null }
@@ -55,6 +59,7 @@ const zResumeTargeted = z.object({
   damageType: z.string().nullable().optional(),
 });
 const zResumeSave = z.object({ requestId: z.string().uuid(), input: answerSaveRequestSchema });
+const zResumeSoloPnj = z.object({ pcEntityId: z.string().uuid(), campaignId: z.string().uuid(), pnjParticipantId: z.string().uuid() });
 const zResumeSolo = z.object({ entityId: z.string().uuid(), campaignId: z.string().uuid(), origin: z.enum(["volet", "a_la_main", "fiche"]) });
 const zResumeCheck = z.object({
   replay: z.discriminatedUnion("fn", [
@@ -166,6 +171,20 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   if (state.origin === "save_request") {
     const r = zResumeSave.parse(state.resume);
     return { origin: "save_request", result: await answerSaveRequest(supabase, { campaignId: params.campaignId, requestId: r.requestId, callerId: params.callerId, locale: params.locale, input: r.input, preset }) };
+  }
+  if (state.origin === "solo_npc_turn") {
+    const r = zResumeSoloPnj.parse(state.resume);
+    // Le coup tranché par le jet modifié (Bouclier : +5 à la CA), puis le reste du tour des PNJ.
+    const scene = await getSceneState(supabase, params.campaignId);
+    if (scene?.npcEnPause?.pnjParticipantId !== r.pnjParticipantId) return { origin: "solo_npc_turn", result: { faits: ["Le tour des adversaires a déjà repris."] } };
+    const faits = await jouerTourDesPnj(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      pcEntityId: r.pcEntityId,
+      locale: params.locale,
+      reprise: { pnjParticipantId: r.pnjParticipantId, touche: outcomeOf(roll) !== "miss", bonusCaPj: roll.acBonus },
+    });
+    return { origin: "solo_npc_turn", result: { faits } };
   }
   if (state.origin === "solo_turn") {
     const r = zResumeSolo.parse(state.resume);
