@@ -39,4 +39,4 @@ V3.2-122 et 123 d'abord (noyau pur, testable en millisecondes). Puis 124 (ce qui
 | [V3.2-131](131-raccorder-les-lieux-du-wiki-au.md) | ☑ | Opus | sans | Raccorder les lieux du wiki au plan de ville |
 | [V3.2-132](132-afficher-le-plan-de-ville-au.md) | ☑ | Sonnet | sans | Afficher le plan de ville, au fil des découvertes |
 | [V3.2-163](163-marcher-dans-les-rues-de-la-ville.md) | ☑ | Opus | sans | Marcher dans les rues de la ville, d'un tronçon à l'autre |
-| [V3.2-171](171-flaner-dans-les-rues-sans-but.md) | ☐ | Opus | **avec** | Flâner dans les rues, d'un tronçon à l'autre, sans but |
+| [V3.2-171](171-flaner-dans-les-rues-sans-but.md) | ☑ | Opus | **avec** | Flâner dans les rues, d'un tronçon à l'autre, sans but |

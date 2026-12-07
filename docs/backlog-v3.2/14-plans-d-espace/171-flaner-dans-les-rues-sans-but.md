@@ -1,4 +1,4 @@
-# ☐ V3.2-171 — Flâner dans les rues, d'un tronçon à l'autre, sans but · `M` · **avec modèle IA** · Modèle conseillé : Opus
+# ☑ V3.2-171 — Flâner dans les rues, d'un tronçon à l'autre, sans but · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
 Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../../BACKLOG_V3.2.md)
 
@@ -25,11 +25,36 @@ Thème : [14-plans-d-espace](00-contexte.md) · Index : [`BACKLOG_V3.2.md`](../.
 **Sous-tâches Haiku** : planche « Plan de la pièce » du catalogue si le toucher d'une sortie change l'écran.
 
 **Critères d'acceptation**
-- [ ] « Je descends la rue vers le sud » fait passer le personnage sur le tronçon voisin au sud. L'onglet Plan le montre entré par le côté du tronçon quitté, et l'heure avance.
-- [ ] « Je vais voir la place » suit les rues jusqu'à la place, et chaque tronçon parcouru apparaît dans l'onglet Ville.
-- [ ] Une direction sans rue est refusée ; le personnage ne bouge pas et le récit le dit.
-- [ ] Toucher une sortie vers un tronçon voisin dans l'onglet Plan fait la même chose qu'écrire la phrase.
-- [ ] En passant devant une auberge inconnue, elle devient connue de nom et le récit peut la citer. Une maison sans enseigne n'est jamais nommée.
+- [x] « Je descends la rue vers le sud » fait passer le personnage sur le tronçon voisin au sud. L'onglet Plan le montre entré par le côté du tronçon quitté, et l'heure avance.
+- [x] « Je vais voir la place » suit les rues jusqu'à la place, et chaque tronçon parcouru apparaît dans l'onglet Ville.
+- [x] Une direction sans rue est refusée ; le personnage ne bouge pas et le récit le dit.
+- [x] Toucher une sortie vers un tronçon voisin dans l'onglet Plan fait la même chose qu'écrire la phrase.
+- [x] En passant devant une auberge inconnue, elle devient connue de nom et le récit peut la citer. Une maison sans enseigne n'est jamais nommée.
 - [ ] Dix tours de promenade avec LM Studio : le récit ne cite aucune rue ni aucun lieu absents du plan.
 
 **Dépend de.** V3.2-163.
+
+**Ce qui a été fait** (7 décembre).
+- Noyau : `src/core/worldgen/ville/flanerie.ts`.
+  - `lireFlanerie` lit un verbe de marche, puis une direction précédée de « vers le », « au », « à l' »… (« la rue est calme » n'est pas l'est), ou la place, la porte de la ville, « je continue ». La direction l'emporte sur « je continue ». Les mots sont dans `FLANERIE_FR`.
+  - `flanerVers` choisit le voisin le plus proche du vent, à un huitième de tour près. La place et la porte suivent le plus court chemin ; la suite de la rue est `rue-<s>-<k±1>` dans le sens de la marche. Refus possibles : `pas_de_rue`, `pas_de_place`, `deja_la`.
+  - `enseignesRemarquees` : un lieu dont le genre est connu (`placeTypeOf`) et qui n'est pas encore découvert. `sortieTouchee` : un toucher à moins de 1,5 m d'une sortie vers une rue voisine.
+  - Le récit reçoit l'identifiant de chaque rue voisine dans `piece-actuelle`.
+- Service : `flanerDansLaScene` (`ruesDeLaScene.ts`).
+  - Le tronçon change, l'heure avance, les tronçons sont retenus et les places oubliées.
+  - Ceux de `suivent` changent de rue ; les autres présents et les esquisses restent derrière. Les enseignes passent `mentioned`.
+  - La phrase dite au récit : « Le personnage marche N minutes par les rues… », ou le refus.
+- Branchements :
+  - `turnLoop` lit la phrase avant de poser les positions. Suivent ceux qui sont au contact, en zone `engaged`.
+  - `walk_street` dans le schéma de narration : son énumération vient de `streetIds`, rendu par `turnContext`. `flanerApresLaNarration` l'applique, après l'horloge et seulement sans `move_to`.
+  - `deplacerSurLePlan` : toucher une sortie vers une rue voisine fait flâner.
+- Tests :
+  - noyau : `flanerie.test.ts` ;
+  - service : `ruesDeLaScene.test.ts` (tronçon, heure, refus, suiveurs, enseignes) ;
+  - schéma : `soloNarrationProposal.test.ts` ;
+  - `npm run test:unit` est vert.
+- Écarts :
+  - la découverte d'une enseigne n'est pas liée au tour, comme celles de `setScene` : « Annuler ce tour » défait la marche, mais pas le nom appris ;
+  - un toucher dans l'onglet Plan ne relit pas l'heure du rail avant le tour suivant.
+- Reste à vérifier par l'auteur : le dernier critère (dix tours avec LM Studio), et la flânerie à l'écran.
+
