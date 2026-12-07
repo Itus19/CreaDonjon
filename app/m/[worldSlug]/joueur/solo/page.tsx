@@ -21,6 +21,7 @@ import SoloShell from "@/components/solo/SoloShell";
 import BandeMonde from "@/components/solo/BandeMonde";
 import RondsPresents from "@/components/solo/RondsPresents";
 import type { Locale } from "@/src/i18n/request";
+import { chronometre } from "@/lib/mesure/chrono";
 
 /**
  * L'ecran solo — **V3-D1 : la coquille a trois colonnes**, qui remplace le
@@ -41,6 +42,8 @@ import type { Locale } from "@/src/i18n/request";
  */
 export default async function JoueurSoloPage({ params }: { params: Promise<{ worldSlug: string }> }) {
   const { worldSlug } = await params;
+  // V3.2-246 : une ligne de mesure par étape de l'ouverture sous CREADONJON_MESURE=1, rien sinon.
+  const marque = chronometre("ouverture");
   const supabase = await createClient();
   const world = await getWorldBySlug(supabase, worldSlug);
   if (!world) notFound();
@@ -52,6 +55,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   const entityId = campaign ? await getClaimedCharacterEntityId(supabase, { campaignId: campaign.id, userId: user.id }) : null;
 
   // V3.2-88, V3.2-206 : une partie solo sans personnage reprend au choix du personnage (créer le sien, ou un tiré au sort).
+  marque("monde, compte, partie et personnage");
   if (campaign?.mode === "solo" && !entityId) redirect(`/m/${worldSlug}/joueur`);
 
   if (!campaign || !entityId) {
@@ -72,6 +76,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
     world: { id: world.id, slug: world.slug },
     locale,
   });
+  marque("barre d'intention (contexte du personnage)");
 
   if (!data) {
     return (
@@ -97,6 +102,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
     // V3.2-20 : les réglages de la partie (DD et issue des jets), une lecture légère dans la même vague.
     getCampaignTableSettingsRaw(supabase, campaign.id),
   ]);
+  marque("lecteur, scène, wiki, quêtes, règles, réglages");
   // V3.2-105 : les réglages de la partie, déjà lus dans la vague ci-dessus, pour le volet « Réglages ».
   const reglagesPartie = parseTableSettings(reglages);
   // V3.2-93 : une partie solo pas encore ouverte reprend à la scène d'ouverture, jamais sur un écran sans lieu.

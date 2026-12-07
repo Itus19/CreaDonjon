@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { AiProvider, CompletionRequest, CompletionResult } from "./provider";
 import { checkAiRateLimit } from "./rateLimit";
+import { mesurer } from "@/lib/mesure/chrono";
 import { PURPOSES_HORS_LIMITE, insertAiUsageLog, type AiUsagePurpose } from "@/src/server/repos/aiUsage";
 
 type TypedClient = SupabaseClient<Database>;
@@ -80,7 +81,8 @@ export async function runAiCompletion(
       outputTokens: result?.outputTokens ?? 0,
       cachedTokens: result?.cachedTokens ?? 0,
     }),
-    () => provider.complete(request)
+    // V3.2-246 : la durée de l'appel seul, sous CREADONJON_MESURE=1 (la ligne ne porte que le motif de l'appel).
+    () => mesurer("ia", context.purpose, () => provider.complete(request))
   );
 }
 
@@ -103,6 +105,6 @@ export async function runAiEmbedding(
     provider,
     context,
     () => ({ inputTokens: 0, outputTokens: 0, cachedTokens: 0 }),
-    () => provider.embed(texts)
+    () => mesurer("ia", context.purpose, () => provider.embed(texts))
   );
 }

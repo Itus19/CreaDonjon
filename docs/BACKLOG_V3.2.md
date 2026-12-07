@@ -45,7 +45,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 15. **La réputation** (`17-reputation/`, demande du 6 décembre) : V3.2-165 (spec et ADR, après le choix de l'auteur), puis 166 (hauts faits), 167 (la rumeur en ville), 168 (le PNJ qui en a entendu parler), puis 169 (l'écran) et 170 (surnom, la rue).
 16. **Les animations de l'interface** (`18-animations-interface/`, demande du 7 décembre) : esquisses d'abord, puis V3.2-175 (survol des boutons) et 176 (pulse au clic), qui touchent tous les écrans ; 180 (fond flouté) ; 177 (carte qui s'agrandit) ; 178 (icônes) et 179 (images révélées).
 17. **L'histoire du monde simulée** (`20-histoire-du-monde/`, demande du 7 décembre) : V3.2-185 (spec et ADR, après les choix de l'auteur), puis 186 (le noyau), 187 à 191 (climat, catastrophes, population, économie, politique), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki, présent du jeu), 196 (après le présent), 201 (le rattrapage à l'arrivée), 197 et 198 (écrans, esquisses d'abord), 199 plus tard, 200 (les figures).
-18. **Les flux et les quotas** (`23-flux-et-quotas/`, demande du 7 décembre, carte `docs/FLUX.md`) : V3.2-243 (les sondages s'arrêtent onglet caché), 244 (le fil ne relit que le nouveau), 245 (plus de sondage en solo), puis 246 (mesurer l'ouverture et le tour avant de les corriger).
+18. **Les flux et les quotas** (`23-flux-et-quotas/`, demande du 7 décembre, carte `docs/FLUX.md`) : V3.2-243 (les sondages s'arrêtent onglet caché), 244 (le fil ne relit que le nouveau), 245 (plus de sondage en solo), puis 246 (mesurer l'ouverture et le tour avant de les corriger) ; d'après ses chiffres, 272 à 276 (un seul appel d'IA, le résultat avant le récit, la fiche calculée une fois, l'ouverture porte la fiche, l'après-tour en parallèle).
 
 ---
 
@@ -81,7 +81,7 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [`20-histoire-du-monde/`](backlog-v3.2/20-histoire-du-monde/00-contexte.md) | L'histoire du monde simulée : climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers la carte, figures (V3.2-185 à 201) |
 | [`21-voyages/`](backlog-v3.2/21-voyages/00-contexte.md) | Les voyages : partir pour un lieu, chemin et durée, imprévus de la route, nuits dehors, sommeil interrompu, la mer (V3.2-223 à 235, ADR 0139) |
 | [`22-sauvegarde-de-partie/`](backlog-v3.2/22-sauvegarde-de-partie/00-contexte.md) | La sauvegarde de partie en un fichier : le format, enregistrer, reprendre, l'écran (V3.2-236 à 240, ADR 0140). La suite (app installée, base sur le poste, hors ligne) est au **backlog V4** : [`BACKLOG_V4.md`](BACKLOG_V4.md), où sont passés les anciens V3.2-241, 242 et 247 à 258 |
-| [`23-flux-et-quotas/`](backlog-v3.2/23-flux-et-quotas/00-contexte.md) | Les flux et les quotas : sondages du solo, fil borné, mesure de l'ouverture et du tour (V3.2-243 à 246, `docs/FLUX.md`) |
+| [`23-flux-et-quotas/`](backlog-v3.2/23-flux-et-quotas/00-contexte.md) | Les flux et les quotas : sondages du solo, fil borné, mesure de l'ouverture et du tour, puis ses corrections (V3.2-243 à 246, 272 à 276, `docs/FLUX.md`) |
 | [`24-restes-des-backlogs-v3/`](backlog-v3.2/24-restes-des-backlogs-v3/00-contexte.md) | Les restes des backlogs V3 et V3.1 encore codables : résumé de scène, RAG, journal, reprise, tests, migrations, figurants, questions, inconnus, d20, conversion (V3.2-259 à 271) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
@@ -122,7 +122,12 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-243](backlog-v3.2/23-flux-et-quotas/243-les-sondages-du-solo-s-arretent-onglet-cache.md) | ☑ | Sonnet | sans | Un onglet solo oublié ne consomme plus rien |
 | [V3.2-244](backlog-v3.2/23-flux-et-quotas/244-le-fil-ne-relit-que-le-nouveau.md) | ☑ | Sonnet | sans | Le fil ne relit que ce qui est nouveau |
 | [V3.2-245](backlog-v3.2/23-flux-et-quotas/245-le-solo-relit-apres-un-geste-sans-sonder.md) | ☑ | Opus | sans | Le solo relit après un geste, il ne sonde plus |
-| [V3.2-246](backlog-v3.2/23-flux-et-quotas/246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☐ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
+| [V3.2-246](backlog-v3.2/23-flux-et-quotas/246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☑ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
+| [V3.2-272](backlog-v3.2/23-flux-et-quotas/272-un-seul-appel-d-ia-par-tour.md) | ☐ | Opus | **avec** | Un tour ne fait plus attendre deux fois le modèle |
+| [V3.2-273](backlog-v3.2/23-flux-et-quotas/273-le-resultat-avant-le-recit.md) | ☐ | Opus | **avec** | Le résultat du tour s'affiche avant le récit |
+| [V3.2-274](backlog-v3.2/23-flux-et-quotas/274-le-contexte-du-personnage-une-seule-fois.md) | ☐ | Opus | sans | Un geste ne recalcule la fiche qu'une fois |
+| [V3.2-275](backlog-v3.2/23-flux-et-quotas/275-l-ouverture-porte-la-fiche.md) | ☐ | Sonnet | sans | L'écran solo s'ouvre avec la fiche déjà remplie |
+| [V3.2-276](backlog-v3.2/23-flux-et-quotas/276-l-apres-tour-en-parallele.md) | ☐ | Sonnet | sans | Les suites d'un tour partent ensemble |
 | [V3.2-215](backlog-v3.2/09-ecran-de-jeu/215-la-saison-une-seule-fois-dans-le-bandeau.md) | ☑ | Sonnet | sans | La saison une seule fois dans le bandeau |
 | [V3.2-214](backlog-v3.2/09-ecran-de-jeu/214-la-carte-scene-ne-double-plus-le-bandeau.md) | ☑ | Sonnet | sans | La carte « Scène » ne double plus le bandeau |
 | [V3.2-213](backlog-v3.2/11-debut-de-partie/213-un-texte-d-ouverture-meme-sans-ia.md) | ☑ | Opus | **avec** | Un texte qui raconte le début de l'histoire, même quand l'IA se tait |

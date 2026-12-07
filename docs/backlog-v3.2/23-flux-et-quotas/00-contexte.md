@@ -20,6 +20,8 @@ Demande de l'auteur (7 décembre, fil « Cartographier les flux de l'application
 
 V3.2-243 (petit, gain immédiat), 244, puis 245 qui retire les sondages ; 246 mesure, et ses chiffres décident des tickets suivants (ouverture, tour).
 
+Après la mesure (7 décembre, `historique/cablage-mesures.md` §8, l'auteur a retenu les cinq) : 272 (un seul appel d'IA par tour, ADR), 274 (la fiche calculée une fois), puis 273 (le résultat avant le récit, ADR), 275 (l'ouverture porte la fiche), 276 (l'après-tour en parallèle). Les lectures de tête de l'ouverture (17 requêtes) ne valent pas de ticket.
+
 ## Tickets de ce thème
 
 | Ticket | État | Claude | IA du jeu | Titre |
@@ -27,4 +29,9 @@ V3.2-243 (petit, gain immédiat), 244, puis 245 qui retire les sondages ; 246 me
 | [V3.2-243](243-les-sondages-du-solo-s-arretent-onglet-cache.md) | ☑ | Sonnet | sans | Un onglet solo oublié ne consomme plus rien |
 | [V3.2-244](244-le-fil-ne-relit-que-le-nouveau.md) | ☑ | Sonnet | sans | Le fil ne relit que ce qui est nouveau |
 | [V3.2-245](245-le-solo-relit-apres-un-geste-sans-sonder.md) | ☑ | Opus | sans | Le solo relit après un geste, il ne sonde plus |
-| [V3.2-246](246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☐ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
+| [V3.2-246](246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☑ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
+| [V3.2-272](272-un-seul-appel-d-ia-par-tour.md) | ☐ | Opus | **avec** | Un tour ne fait plus attendre deux fois le modèle |
+| [V3.2-273](273-le-resultat-avant-le-recit.md) | ☐ | Opus | **avec** | Le résultat du tour s'affiche avant le récit |
+| [V3.2-274](274-le-contexte-du-personnage-une-seule-fois.md) | ☐ | Opus | sans | Un geste ne recalcule la fiche qu'une fois |
+| [V3.2-275](275-l-ouverture-porte-la-fiche.md) | ☐ | Sonnet | sans | L'écran solo s'ouvre avec la fiche déjà remplie |
+| [V3.2-276](276-l-apres-tour-en-parallele.md) | ☐ | Sonnet | sans | Les suites d'un tour partent ensemble |

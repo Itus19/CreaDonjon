@@ -159,3 +159,66 @@ Dans l'ordre des gains mesurés, une correction par commit, sans changer aucun c
 6. **Les `router.refresh()`** remplacés un par un par des mises à jour ciblées (C5). *Fait le 12 octobre : 20 appels réels → 14, les restants justifiés au §6.*
 7. **La coquille refaite** (V3.1-20 à 36), mesurée le 18 octobre (§3) : fiche de `/joueur` avec la page (C1, ADR 0056), PJ de la Table ensemble (C3), cartes de l'accueil général en parallèle (C3). *Fait le 18 octobre.* Reste, jugé hors du chemin critique : la liste des règles demandée par la Table pour ses états.
 
+
+### 8. L'ouverture du solo et le tour, étape par étape (V3.2-246, 7 décembre)
+
+Mesuré avant toute correction, après V3.2-245 (plus aucun sondage). Mode développement, serveur dans le cloud (conteneur Claude), base Supabase hébergée : **≈ 140 ms par aller-retour**, ce qui gonfle les temps ; on compare surtout les **nombres**. Partie « test claude » (copie d'Anteau), Elisawen, guerrière gnome de niveau 1, dans une rue de Chipletown. Outils : `lib/mesure/chrono.ts` (une ligne par étape), `scripts/analyse-mesure.ts`, pilote `MESURE_ECRANS=solo`.
+
+**L'ouverture de `/joueur/solo`** (chauffe puis 3 passages).
+
+| Mesure | Passage 1 | Passage 2 | Passage 3 |
+|---|---|---|---|
+| Premier octet (TTFB) | 1,2 s | 1,7 s | 1,3 s |
+| Page côté serveur | 5,1 s | 8,8 s | 7,8 s |
+| Écran stable | 12,8 s | 28,5 s | 14,5 s |
+| Requêtes à la base (dont middleware), en tout | 261 (13) | 261 (13) | 261 (13) |
+| Vagues | 60 | 59 | 57 |
+| Chargements après affichage (mode strict : doublés) | 12 | 12 | 12 |
+
+La page elle-même (94 requêtes, 24 vagues) :
+
+| Étape de la page | Requêtes | Temps |
+|---|---|---|
+| Monde, compte, partie, personnage | 17 | 0,5 à 0,7 s |
+| **Barre d'intention (contexte du personnage)** | **47** | **2,7 à 3,0 s** |
+| Lecteur, scène, wiki, quêtes, règles non jouables, réglages | 30 | 1,8 à 5,1 s |
+
+Les chargements après affichage, chacun appelé seul (une fois ; le mode strict de React les double en développement) :
+
+| Route | Requêtes | Vagues | Temps |
+|---|---|---|---|
+| **`GET /api/entities/:id/sheet`** | **45** | 15 | **2,9 s** |
+| **`POST /api/worlds/:monde/resolved-ruleset`** | **30** | 13 | **2,4 s** |
+| `POST …/rule-entry-blocks` | 8 | 7 | 1,2 s |
+| `POST …/reference-chips` | 6 | 6 | 1,1 s |
+| `GET …/blocks` | 6 | 4 | 0,7 s |
+| `GET /api/campaigns/:id/fil` | 4 | 3 | 0,6 s |
+| `GET /api/compte/ia` | 3 | 3 | 0,6 s |
+
+En production (sans double montage), une ouverture ferait environ **196 requêtes**, dont **≈ 120 (61 %) assemblent le même ruleset et la même fiche trois fois** : la page (47), `/sheet` (45), `resolved-ruleset` (30). Les lectures de tête, elles, sont légères (17).
+
+**Cinq tours types, sans IA** (le cloud ne joint pas LM Studio : le classement et la narration échouent tout de suite, la part de l'IA est donc nulle ici et se mesure en local, ci-dessous).
+
+| Tour | Temps | Requêtes | Vagues | Ce qui pèse |
+|---|---|---|---|---|
+| Libre sans jet (« je regarde autour de moi ») | 10,4 s | 131 | 62 | `executeIntent` 3,3 s / 47 req. ; contexte du personnage refait par l'application 1,6 s / 29 ; dix étapes d'après-tour 2,4 s ; contexte de narration 1,0 s / 22 |
+| Déplacement (« je marche vers le nord », rues) | 10,9 s | 135 | 66 | les mêmes ; vie du monde 1,2 s / 7 |
+| Avec jet (Perception) : pose | 7,1 s | 86 | 39 | **pose de la demande 5,7 s / 77 req.** |
+| Avec jet : encaissement | 9,3 s | 124 | 57 | résolution 7,4 s / 88, dont contexte du personnage 1,5 s / 34 ; contexte de narration 1,0 s / 22 |
+| Sommeil (8 h, repos long) | 13,5 s | 180 | 88 | **repos long 3,9 s / 49 req.** (la fiche recalculée une troisième fois) |
+| Combat | — | — | — | pas de cible dans la rue : mesuré en local |
+
+Dans un tour libre, **le contexte du personnage (ruleset assemblé, fiche dérivée) est calculé deux fois** (`executeIntent`, puis `applyResolvedTurn`) : 76 des 131 requêtes et 4,8 des 10,4 s. Une troisième fois pour un repos, une fois de plus à la pose d'un jet. Les dix étapes d'après-tour coûtent chacune 150 à 400 ms, en série, pour 2 à 3 requêtes chacune. Ce que `FLUX.md` craignait (la scène relue jusqu'à quatre fois) pèse peu ici : ces relectures ne partent que si quelque chose a changé.
+
+**En local, avec le modèle (LM Studio)**, relevé par l'essai de jeu local du même soir (fil « Planifier l'installateur et le jeu local », dix tours, base Supabase locale sous Docker, mode développement, gemma-4-e4b, contexte 8192, partie vierge ; chronométré de bout en bout, sans le journal par étape) :
+
+| Tour | Temps | Ce qui pèse |
+|---|---|---|
+| Libre, déplacement, sommeil | ≈ 100 s | **deux délais d'IA de 45 s enchaînés** (classement `solo_classify`, puis narration `solo_turn`), tous deux dépassés : le tour finit en repli, sans récit |
+| Menant à un jet | ≈ 49 s, puis 1 à 3 s pour le jet | le classement seul (45 s dépassés) |
+| Attaque | 1,8 s | aucun appel d'IA avant le récit |
+| Hors IA, moteur et base locale | 1 à 3 s | — |
+
+Cause relevée sur la machine : la mémoire. Le serveur de LM Studio ne gardait que 3,1 des 6,3 Go du modèle ; 40 jetons demandés en direct prennent 12 à 19 s à 8192 de contexte, 47 s à 32 768, et 37 de ces 40 jetons partent en « réflexion ». **Avec un modèle local sur cette machine, l'IA fait plus de 90 % de la durée d'un tour**, et la base (avec la base en ligne, 10 s depuis le cloud) le reste.
+
+**Ce que la mesure contredit dans la lecture de `FLUX.md`** : les lectures de tête de l'ouverture sont légères (17 requêtes) et ne valent pas un ticket ; la scène relue jusqu'à quatre fois pèse peu ; le vrai poids est le contexte du personnage, calculé deux à trois fois par geste, et, avec un modèle local, les deux appels d'IA en série.
