@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { richesseDeLaTaille } from "../history/sim/economie";
 import { BIOMES } from "../biomes";
 import { deriveSeed } from "../seed";
 import type { SettlementTownFeatures, SettlementWealth, SettlementZone } from "../../schemas/blocks/settlement";
@@ -74,6 +75,8 @@ const zAzgaarState = z.object({
 const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.number().int().min(0).optional() });
 
 /** V3.2-189 — une base de noms d'Azgaar : des noms de lieux réels, séparés par des virgules. */
+const zAzgaarGood = z.object({ value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional() });
+
 const zAzgaarNameBase = z.object({ name: z.string(), b: z.string() });
 
 const zAzgaarRoute = z.object({
@@ -121,6 +124,8 @@ export const zAzgaarExport = z.object({
     events: z.array(zAzgaarEvent).default([]),
     provinces: z.array(z.union([z.literal(0), zAzgaarProvince])).optional(),
     markers: z.array(zAzgaarMarker).optional(),
+    /** V3.2-190 — les biens ; seuls leur valeur et leur rendement par biome (indice d'Azgaar) entrent dans le monde. */
+    goods: z.array(zAzgaarGood).optional(),
   }),
 });
 export type AzgaarExport = z.infer<typeof zAzgaarExport>;
@@ -150,11 +155,27 @@ function zoneOf(capital: boolean, group: string | undefined, population: number)
   return population >= 2_000 ? "ville" : "bourg";
 }
 
-/** La richesse, faute de mieux d'après la population : Azgaar ne donne pas de richesse par ville. */
+/**
+ * La richesse, faute de mieux d'après la population : le repli d'un monde
+ * sans histoire ; la simulation (V3.2-190) la remplace par celle qu'elle a vécue.
+ */
 function wealthOf(population: number): SettlementWealth {
-  if (population >= 20_000) return "reputee";
-  if (population >= 2_000) return "correcte";
-  return "modeste";
+  return richesseDeLaTaille(population);
+}
+
+/**
+ * V3.2-190 — la productivité de la terre, par biome d'Azgaar : la somme des
+ * rendements de ses biens (valeur × rendement), rapportée à celle de la terre
+ * médiane des villes, bornée à [0,3 ; 2]. `undefined` sans biens.
+ */
+function productivitesOf(map: AzgaarExport, burgBiomes: readonly number[]): ((biome: number) => number) | undefined {
+  const goods = map.pack.goods?.filter((g) => g.biomeOutput !== undefined) ?? [];
+  if (goods.length === 0 || burgBiomes.length === 0) return undefined;
+  const brut = (biome: number) => goods.reduce((sum, g) => sum + g.value * (g.biomeOutput?.[String(biome)] ?? 0), 0);
+  const tries = burgBiomes.map(brut).sort((a, b) => a - b);
+  const mediane = tries[Math.floor(tries.length / 2)];
+  if (!(mediane > 0)) return undefined;
+  return (biome) => Math.round(100 * Math.min(2, Math.max(0.3, brut(biome) / mediane))) / 100;
 }
 
 /** Les traits de la ville que donne Azgaar ; `undefined` si l'export n'en a aucun (ancienne version). */
@@ -293,6 +314,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const provinceIds = new Map(provinces.map((p) => [p.i, `p-${p.i}`]));
 
   const burgs = pack.burgs.filter((b): b is z.infer<typeof zAzgaarBurg> => b !== 0 && b.i !== 0 && !b.removed);
+  const productivite = productivitesOf(map, burgs.map((b) => pack.cells[b.cell]?.biome ?? -1));
   const sites: WorldSite[] = burgs.map((b) => {
     const population = Math.round(b.population * settings.populationRate);
     const biome = BIOMES[pack.cells[b.cell]?.biome ?? -1] ?? "grassland";
@@ -308,6 +330,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
       notable: b.capital === 1 || b.group === "city",
       ...(regionId ? { regionId } : {}),
       ...(cell?.r !== undefined ? { river: cell.r > 0 } : {}),
+      ...(productivite && cell ? { productivity: productivite(cell.biome) } : {}),
       settlement: {
         __v: 1,
         seed: deriveSeed(seed, "burg", b.i),
@@ -369,7 +392,10 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
     return [{ type: "war" as const, id: `e-${e.i}`, name: e.name ?? "Guerre", startYear, endYear: yearOf(e.end), attackers, defenders }];
   });
 
-  const freeSites = freeSitesOf(map, burgs, seed, cultureId, provinceIds);
+  const freeSites = freeSitesOf(map, burgs, seed, cultureId, provinceIds).map((f) => {
+    const cell = pack.cells[Number(f.id.slice(2))];
+    return productivite && cell ? { ...f, productivity: productivite(cell.biome) } : f;
+  });
   const regionsUsed = new Set([...sites, ...freeSites].flatMap((s) => (s.regionId ? [s.regionId] : [])));
   const regions = provinces.filter((p) => regionsUsed.has(`p-${p.i}`)).map((p) => ({ id: `p-${p.i}`, name: p.name }));
   const volcanoes = (pack.markers ?? [])

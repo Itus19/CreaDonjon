@@ -2,6 +2,8 @@ import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
 import { plafonnerParFamille, toHistoryEvent } from "./sim/journal";
 import { runSimulation } from "./sim/pas";
+import { richessesDuPresent } from "./sim/economie";
+import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
 /**
  * Le simulateur d'histoire, couche 1 (specs/generation-du-monde.md §9,
@@ -67,7 +69,9 @@ export type HistoryEvent =
   /** V3.2-189 — une ville désertée (moins de cent âmes) : sa raison (`reason`), l'État qui la tenait, sa fondation. */
   | { kind: "ruin"; year: number; siteId: string; stateId: string | null; reason: string; foundedYear: number | null }
   /** V3.2-189 — un exode : des gens quittent une région pour une même cause, l'année dite ; `people` : combien. */
-  | { kind: "exodus"; year: number; regionId: string; reason: string; people: number; toSiteIds: string[] };
+  | { kind: "exodus"; year: number; regionId: string; reason: string; people: number; toSiteIds: string[] }
+  /** V3.2-190 — un âge d'or ou une crise d'un État, écrit à sa fin ; `endYear` `null` : il dure encore au présent. */
+  | { kind: "economic_era"; year: number; endYear: number | null; stateId: string; tone: "age_d_or" | "crise" };
 
 export interface Chronicle {
   startYear: number;
@@ -79,6 +83,8 @@ export interface Chronicle {
   lineages: Lineages;
   /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
   climate: { globalAnomalyC: number; centuryTrendC: number };
+  /** V3.2-190 — la richesse du présent de chaque ville de la carte, telle que l'histoire l'a faite (bloc `settlement`, `wealth`). */
+  wealth: Record<string, SettlementWealth>;
 }
 
 export interface HistoryOptions {
@@ -106,7 +112,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   exodus: 12,
   ruin: 13,
   war: 14,
-  ruler_death: 15,
+  economic_era: 15,
+  ruler_death: 16,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
@@ -134,5 +141,6 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
     dropped: sim.journal.length - kept.length,
     lineages: simulateLineages(world, { presentYear, events: kept }),
     climate: presentClimate(sim.state.climat.series),
+    wealth: richessesDuPresent(sim.state, sim.monde),
   };
 }

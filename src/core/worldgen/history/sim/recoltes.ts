@@ -152,15 +152,54 @@ export function bilanAlimentaire(
   voisins: readonly (readonly number[])[],
   fondee: ArrayLike<number>,
   manque: number[],
+  commerce?: Commerce,
 ): void {
   const n = stock.length;
   for (let i = 0; i < n; i++) if (fondee[i]) stock[i] = consommer(stock[i] + recolte[i], besoin[i], 1);
-  for (let i = 0; i < n; i++) if (fondee[i] && stock[i] < 0) secourir(i, stock, voisins[i], besoin, fondee);
+  for (let i = 0; i < n; i++) {
+    if (!fondee[i] || stock[i] >= 0) continue;
+    if (commerce) secourirParLeCommerce(i, stock, voisins[i], besoin, fondee, commerce);
+    else secourir(i, stock, voisins[i], besoin, fondee);
+  }
   for (let i = 0; i < n; i++) {
     if (!fondee[i]) continue;
     manque[i] = stock[i] < 0 ? Math.min(1, -stock[i] / besoin[i]) : 0;
     stock[i] = Math.min(STOCK_MAX * besoin[i], Math.max(0, stock[i]));
   }
+}
+
+/** V3.2-190 — le commerce de l'année, à plat (`economie.ts`) : les liens de la ville `i` vont de `debut[i]` à `debut[i + 1]`. */
+export interface Commerce {
+  debut: Int32Array;
+  volume: Float64Array;
+}
+
+/**
+ * V3.2-190 — remplace `secourir` quand l'économie tourne : le surplus des
+ * villes reliées ne vient que par un lien ouvert, au prorata de son volume.
+ * Une ville assiégée ou sous embargo n'est plus secourue.
+ */
+export function secourirParLeCommerce(i: number, stock: number[], voisins: readonly number[], besoin: ArrayLike<number>, fondee: ArrayLike<number>, commerce: Commerce): void {
+  const d = commerce.debut[i];
+  let total = 0;
+  for (let v = 0; v < voisins.length; v++) {
+    const j = voisins[v];
+    if (fondee[j] && stock[j] > VOISINE_GARDE * besoin[j]) total += commerce.volume[d + v];
+  }
+  if (total <= 0) return;
+  const manque = -stock[i];
+  let recu = 0;
+  for (let v = 0; v < voisins.length; v++) {
+    const j = voisins[v];
+    const volume = commerce.volume[d + v];
+    if (!fondee[j] || volume <= 0) continue;
+    const surplus = stock[j] - VOISINE_GARDE * besoin[j];
+    if (surplus <= 0) continue;
+    const don = Math.min(surplus * VOISINE_PART, (manque * volume) / total);
+    stock[j] -= don;
+    recu += don;
+  }
+  stock[i] += recu;
 }
 
 /** Ce que la couche garde entre deux appels sans le mettre dans l'état : des tableaux de travail, réutilisés. */
@@ -245,7 +284,7 @@ function ecrireFamine(state: WorldSimState, monde: MondeSim, r: number, fin: num
   for (let k = 0; k < TERMES; k++) rec.regionFamineCause[r * TERMES + k] = 0;
 }
 
-export function stepRecoltes(state: WorldSimState, year: number, graine: number, monde: MondeSim, travail: TravailRecoltes, emit: Emit): void {
+export function stepRecoltes(state: WorldSimState, year: number, graine: number, monde: MondeSim, travail: TravailRecoltes, emit: Emit, commerce?: Commerce): void {
   const c = state.climat;
   const rec = state.recoltes;
   const { fondee, recolte, termes } = travail;
@@ -280,7 +319,7 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
   }
 
   // 3. Manger, secourir, borner les greniers.
-  bilanAlimentaire(rec.stock, recolte, state.population.pop, monde.voisins, fondee, rec.manque);
+  bilanAlimentaire(rec.stock, recolte, state.population.pop, monde.voisins, fondee, rec.manque, commerce);
 
   // 4. Les famines : celle de chaque ville, et celle de sa région, qui s'écrira à sa fin.
   for (let i = 0; i < n; i++) {

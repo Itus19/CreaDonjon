@@ -26,7 +26,13 @@ import { chronicleToTimelineEntries } from "./history/timeline";
  * dépend d'aucune carte précise : il lit le monde abstrait, que l'import
  * Azgaar remplit ou qu'on écrit à la main.
  */
-export function worldToExport(world: AbstractWorld, options: { name: string; chronicle: Chronicle | null; geometry?: MapGeometryBlockData | null }): WorldExport {
+export function worldToExport(source: AbstractWorld, options: { name: string; chronicle: Chronicle | null; geometry?: MapGeometryBlockData | null }): WorldExport {
+  // V3.2-190 : la richesse du présent de chaque ville est celle que l'histoire a faite, pas celle de sa seule taille.
+  const wealth = options.chronicle?.wealth ?? {};
+  const world: AbstractWorld = {
+    ...source,
+    sites: source.sites.map((s) => (wealth[s.id] && wealth[s.id] !== s.settlement.wealth ? { ...s, settlement: { ...s.settlement, wealth: wealth[s.id] } } : s)),
+  };
   const name = options.name.trim();
   if (name.length === 0) throw new RangeError("Le nom du monde est requis.");
 

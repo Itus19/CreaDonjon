@@ -81,6 +81,13 @@ const LISSAGE = 0.2;
  * fondée par une mère d'un autre peuple n'aurait plus trace du sien.
  */
 const PART_DU_PAYS = 0.1;
+/**
+ * V3.2-190 — le poids de l'ouverture au commerce dans le plafond : une ville
+ * coupée de tous ses liens perd un quart de son plafond. Écart aux lignes
+ * directrices (`plafond × ouverture`) : une ville dont le seul lien est fermé
+ * par la guerre aurait un plafond nul.
+ */
+const POIDS_DU_COMMERCE = 0.25;
 /** Morts de famine : 2 % la première année, jusqu'à 15 % la quatrième. */
 const FAMINE_MORTS_MIN = 0.02;
 const FAMINE_MORTS_MAX = 0.15;
@@ -545,7 +552,8 @@ export function stepPopulation(
     const avant = p.pop[i];
     let pop = croitre(
       avant,
-      plafondDe(monde.capacite[i], p.recolteLissee[i]),
+      // V3.2-190 : l'ouverture au commerce de la ville (1 sans l'économie) abaisse le plafond d'un quart au plus.
+      plafondDe(monde.capacite[i], p.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i])),
       1,
     );
     const debutFamine = rec.famineDebut[i];

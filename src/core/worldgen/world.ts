@@ -32,6 +32,8 @@ export const zWorldSite = z.object({
   regionId: zId.optional(),
   /** V3.2-187 — la ville est au bord d'un fleuve (crues, V3.2-188). */
   river: z.boolean().optional(),
+  /** V3.2-190 — ce que la terre de la ville produit (1 = une terre ordinaire), d'après les biens de la carte ; absent, la table par biome du noyau. */
+  productivity: z.number().min(0).max(5).optional(),
 });
 export type WorldSite = z.infer<typeof zWorldSite>;
 
@@ -81,6 +83,7 @@ export const zWorldFreeSite = z.object({
   regionId: zId.optional(),
   river: z.boolean().optional(),
   climate: zSettlementBlockData.shape.climate,
+  productivity: z.number().min(0).max(5).optional(),
   link: z.object({ siteId: zId, distanceKm: z.number().positive().max(100_000) }),
 });
 export type WorldFreeSite = z.infer<typeof zWorldFreeSite>;
