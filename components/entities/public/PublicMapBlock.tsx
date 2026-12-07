@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import MapCanvas, { type CommandesCarte, type MapPinMarkerData, type MapRegionShapeData } from "@/components/entities/map/MapCanvas";
 import CarteListe, { DispositionCarte } from "@/components/entities/map/CarteListe";
+import { useAgrandissement } from "@/components/shared/useAgrandissement";
 import { elementsDepuis, rangerParCouches, type ElementCarte } from "@/lib/ui/carte";
 import type { MapBlockData } from "@/src/core/schemas/blocks/map";
 import type { AssetRow } from "@/src/server/repos/assets";
@@ -50,7 +51,8 @@ export default function PublicMapBlock({
   // (fondu, `MapCanvas`) — donc une seule metadonnee necessaire ici, celle
   // du plein format (`assetId`), jamais celle de la vignette.
   const [asset, setAsset] = useState<AssetRow | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  // V3.2-177 : la carte grandit depuis sa place, et y revient.
+  const { ouvert: expanded, ouvrir, fermer, styleBloc, styleVue } = useAgrandissement();
 
   // Ajuste pendant le rendu plutot que dans un effet (react.dev,
   // "Adjusting state when a prop changes").
@@ -105,10 +107,10 @@ export default function PublicMapBlock({
 
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" onClick={() => setExpanded(true)} className="w-fit rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel">
+      <button type="button" onClick={ouvrir} className="w-fit rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel">
         Agrandir
       </button>
-      <div className="@container/bloc">
+      <div className="@container/bloc" style={styleBloc}>
         <DispositionCarte
           carte={
             <MapCanvas
@@ -139,10 +141,10 @@ export default function PublicMapBlock({
         />
       </div>
       {expanded && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-scrim p-6" onClick={() => setExpanded(false)}>
-          <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border border-edge-strong bg-panel p-3" onClick={(e) => e.stopPropagation()}>
+        <div className="voile-floute fixed inset-0 z-50 flex flex-col bg-scrim p-6" onClick={fermer}>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border border-edge-strong bg-panel p-3" style={styleVue} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-end">
-              <button type="button" onClick={() => setExpanded(false)} className="rounded-full border border-edge px-2 py-1 text-xs text-ink-muted hover:text-ink">
+              <button type="button" onClick={fermer} className="rounded-full border border-edge px-2 py-1 text-xs text-ink-muted hover:text-ink">
                 ✕
               </button>
             </div>

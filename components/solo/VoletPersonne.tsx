@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { revelerImage } from "@/components/shared/revelerImage";
 import type { WoundState } from "@/src/core/rules/combatPlayerView";
 
 import { AvatarPresent, libellePerception } from "@/components/solo/RondsPresents";
@@ -46,6 +47,7 @@ function GrandAnneau({ id, nom, perception, esquisse, portrait }: { id: string |
         // Le cercle intérieur de l'anneau : r = 14 sur 44, soit 74 px sur 116.
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={revelerImage}
           src={`/api/entities/${id}/portrait`}
           alt=""
           loading="lazy"

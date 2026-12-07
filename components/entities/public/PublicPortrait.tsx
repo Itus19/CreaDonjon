@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { revelerImage } from "@/components/shared/revelerImage";
 import type { EntityPortraitLayout } from "@/src/server/repos/entityPortraits";
 
 /** Meme reference que l'editeur (components/entities/PortraitUpload.tsx) : la taille du wiki s'aligne sur celle de la fiche par defaut. */
@@ -26,6 +27,8 @@ export default function PublicPortrait({ entityId, layout }: { entityId: string;
 
   const checkAlreadyFailed = useCallback((img: HTMLImageElement | null) => {
     if (img?.complete && img.naturalWidth === 0) setHasPortrait(false);
+    // V3.2-179 : le portrait sort de la brume une fois charge.
+    return revelerImage(img);
   }, []);
 
   if (!hasPortrait) return null;

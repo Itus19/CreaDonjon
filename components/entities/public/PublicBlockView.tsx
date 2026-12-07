@@ -1,4 +1,5 @@
 import { createElement, Fragment, type CSSProperties } from "react";
+import ImageRevelee from "@/components/shared/ImageRevelee";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { AnchoredImage, AnchorFlow } from "@/src/core/images/blockAnchor";
@@ -449,8 +450,7 @@ export function PublicImageBlock({ data, flow }: { data: ImageBlockData; flow?: 
       {data.parallaxPct > 0 ? (
         <ParallaxImage src={data.url} alt={data.caption} intensityPct={data.parallaxPct} />
       ) : (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={data.url} alt={data.caption} loading="lazy" decoding="async" className="w-full rounded-md object-cover" />
+        <ImageRevelee src={data.url} alt={data.caption} loading="lazy" decoding="async" className="w-full rounded-md object-cover" />
       )}
       {data.caption && <figcaption className="text-xs italic text-ink-muted">{data.caption}</figcaption>}
     </figure>
@@ -482,8 +482,7 @@ export function PublicInlineImage({ data }: { data: ImageBlockData }) {
       {data.parallaxPct > 0 ? (
         <ParallaxImage src={data.url} alt={data.caption} intensityPct={data.parallaxPct} inline />
       ) : (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={data.url} alt={data.caption} loading="lazy" decoding="async" className="block w-full rounded-md object-cover" />
+        <ImageRevelee src={data.url} alt={data.caption} loading="lazy" decoding="async" className="block w-full rounded-md object-cover" />
       )}
       {data.caption && <span className="block text-xs italic text-ink-muted">{data.caption}</span>}
     </span>
