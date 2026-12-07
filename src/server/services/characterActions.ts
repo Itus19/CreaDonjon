@@ -639,6 +639,8 @@ export async function castSpell(
      * de route : seul le service des activations le passe.
      */
     free?: boolean;
+    /** V3.2-213 : le type de dégâts choisi au lancer (Orbe chromatique), quand la fiche en laisse le choix. */
+    damageType?: string;
   }
 ): Promise<CastSpellOutcome | { error: ActionErrorReason | "no_slot_available" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -687,7 +689,7 @@ export async function castSpell(
         ? resolveScaledFormulaText(scalingBlock.data as unknown as ScalingBlockData, params.slotLevel, effectsData, baseFormula)
         : formatFormulaNode(baseFormula);
       // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
-      const damageType = effectsData?.effects[0]?.damage_type;
+      const damageType = params.damageType ?? effectsData?.effects[0]?.damage_type;
       const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}) });
       // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
       const spellMod = ctx.sheet.spellcasting ? ctx.sheet.abilities[ctx.sheet.spellcasting.ability].mod : 0;

@@ -17,7 +17,9 @@ import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/
 import { eventsForAttack } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
-import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
+import { detectionHolds, detectionUntil, magicAurasFact } from "@/src/core/rules/spellCastChoices";
 import {
   executeIntent,
   resolveIntentRequest,
@@ -311,7 +313,8 @@ async function applyResolvedTurn(
     : undefined;
   const targetId = (record.detail.intent as { target_id?: string | null } | undefined)?.target_id ?? null;
   const ac = record.detail.ac as number | null | undefined;
-  const damage = record.detail.damage as { total: number } | null | undefined;
+  // V3.2-213 : un sort dit le type de ses dégâts (`damage_type`) ; la cible y oppose ses défenses.
+  const damage = record.detail.damage as { total: number; damage_type?: string } | null | undefined;
 
   // Les degats d'un coup porte sont le premier effet du tour, et le plus
   // simple : ils ne viennent d'aucun declencheur, ils viennent du coup.
@@ -332,7 +335,7 @@ async function applyResolvedTurn(
   };
   const cleCible = targetId === null ? null : enLigne(targetId);
   if (damage && cleCible) {
-    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total });
+    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}) });
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
@@ -576,6 +579,15 @@ async function applyResolvedTurn(
         console.error("Positions dans le plan non mises à jour", e);
       }
     }
+    // V3.2-213 — Détection de la magie, tenue par concentration : posée au lancer, redite à chaque tour tant qu'elle dure.
+    try {
+      const tenue = await detectionDuTour(supabase, { scene, record, ctx, campaignId: params.campaignId, entityId: params.entityId });
+      scene = tenue.scene;
+      if (tenue.fait) faitsDuPlan = [...faitsDuPlan, tenue.fait];
+    } catch (e) {
+      // Le tour passe d'abord : la détection se redira au prochain.
+      console.error("Détection de la magie non relue", e);
+    }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
   }
 
@@ -619,4 +631,34 @@ async function applyResolvedTurn(
     narration: null,
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
   };
+}
+
+/**
+ * V3.2-213 — « Pour toute la durée, vous percevez la présence des effets
+ * magiques dans un rayon de 9 m. » Le tour qui lance le sort l'inscrit dans la
+ * scène avec son heure de fin ; chaque tour suivant redit les auras de la pièce
+ * où se tient le personnage, tant que l'heure n'est pas passée et que sa
+ * concentration porte encore sur ce sort. Coût : aucune lecture sans détection
+ * en cours ; sinon l'état de jeu et les lectures de `aurasMagiquesAPortee`.
+ */
+async function detectionDuTour(
+  supabase: TypedClient,
+  p: { scene: SceneState; record: { detail: Record<string, unknown> }; ctx: CharacterActionContext; campaignId: string; entityId: string }
+): Promise<{ scene: SceneState; fait: string | null }> {
+  const lancee = p.record.detail.detect as { rounds?: number | null } | undefined;
+  const sort = p.record.detail.spell as { key?: string } | undefined;
+  const autres = { ...(p.scene.detection ?? {}) };
+  delete autres[p.entityId];
+  if (lancee && sort?.key) {
+    const until = detectionUntil(p.scene.time, lancee.rounds ?? 100);
+    return { scene: { ...p.scene, detection: { ...autres, [p.entityId]: { spellKey: sort.key, until } } }, fait: null };
+  }
+  const tenue = p.scene.detection?.[p.entityId];
+  if (!tenue) return { scene: p.scene, fait: null };
+  const sans = { ...p.scene, detection: Object.keys(autres).length > 0 ? autres : undefined };
+  if (!detectionHolds(tenue.until, p.scene.time)) return { scene: sans, fait: `Détection de la magie prend fin : ${p.ctx.entityName} ne perçoit plus la magie.` };
+  const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
+  if (etat.concentration?.spell_key !== tenue.spellKey) return { scene: sans, fait: null };
+  const auras = await aurasMagiquesAPortee(supabase, { campaignId: p.campaignId, rulesetId: p.ctx.rulesetId, casterEntityId: p.entityId, casterName: p.ctx.entityName, scene: p.scene });
+  return { scene: p.scene, fait: magicAurasFact(p.ctx.entityName, auras) };
 }

@@ -30,8 +30,8 @@ vi.mock("@/src/server/repos/blocks", () => ({
 vi.mock("@/src/server/repos/combats", () => ({
   listCombatsForCampaign: async () => (combatEnCours ? [combatEnCours] : []),
   listCombatParticipants: async () => [
-    { id: "g1", entity_id: "gob-1" },
-    { id: "g2", entity_id: "gob-2" },
+    { id: "g1", entity_id: "gob-1", ac: 13 },
+    { id: "g2", entity_id: "gob-2", ac: 13 },
   ],
 }));
 vi.mock("@/src/server/repos/activeEffects", () => ({
@@ -41,7 +41,19 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
   },
 }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [] }));
-vi.mock("@/src/server/services/rules", () => ({ resolveEntryBlocksInRulesetBatch: async () => new Map() }));
+/** V3.2-213 : le premier effet de chaque sort, tel que sa fiche résolue le porte. */
+const premiersEffets = new Map<string, Record<string, unknown>>();
+/** V3.2-213 : les traces de dégâts successives (jet du sort, puis de chaque rebond). */
+let tracesDegats: { text: string; value: number }[][] = [];
+const typesDegats: (string | undefined)[] = [];
+vi.mock("@/src/server/services/rules", () => ({
+  resolveEntryBlocksInRulesetBatch: async () => new Map(),
+  resolveEntryBlocksInRuleset: async (_s: unknown, _r: string, key: string) =>
+    premiersEffets.has(key) ? { blocksByType: new Map([["effects", { effects: [{ id: "e1", ...premiersEffets.get(key) }] }]]) } : null,
+}));
+vi.mock("@/src/server/services/spellDetection", () => ({
+  aurasMagiquesAPortee: async () => [{ bearer: "Le marchand", kind: "item" }],
+}));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveRuleNames: async () => new Map() }));
 vi.mock("@/src/server/services/participantSave", () => ({ targetSaveBonus: async () => ({ bonus: 0, hint: null, dice: [] }) }));
 vi.mock("@/src/server/services/soloCombatOpening", () => ({
@@ -57,9 +69,10 @@ vi.mock("@/src/server/services/characterActions", () => ({
     appels.push("rollSpellAttack");
     return { attack: { ...attaque, expression: "1d20 + {mod}", trace: [{ text: "d20", value: attaque.total - 5 }] }, recorded: true };
   },
-  castSpell: async (_s: unknown, p: { slotLevel: number; rollDamage?: boolean }) => {
-    appels.push(`castSpell:${p.slotLevel}:${p.rollDamage === false ? "sans-degats" : "degats"}`);
-    return { slotLevelConsumed: p.slotLevel, remainingSlots: 1, damage: p.rollDamage === false || !degats ? undefined : { ...degats, expression: "1d10", trace: [] }, concentration };
+  castSpell: async (_s: unknown, p: { slotLevel: number; rollDamage?: boolean; free?: boolean; damageType?: string }) => {
+    appels.push(`castSpell:${p.slotLevel}:${p.rollDamage === false ? "sans-degats" : "degats"}${p.free ? ":gratuit" : ""}`);
+    typesDegats.push(p.damageType);
+    return { slotLevelConsumed: p.slotLevel, remainingSlots: 1, damage: p.rollDamage === false || !degats ? undefined : { ...degats, expression: "1d10", trace: tracesDegats.shift() ?? [] }, concentration };
   },
   readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half" }, hasFormula: true, target: { immune_conditions_block: ["prone"] }, repeatSave: true }),
 }));
@@ -71,7 +84,7 @@ const ctx = {
   entityId: "pj",
   entityName: "Ysolde",
   rulesetId: "rs",
-  spellcastingData: { __v: 1, sources: [], known: ["fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
+  spellcastingData: { __v: 1, sources: [], known: ["fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
   sheet: { grantedSpells: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
 } as unknown as CharacterActionContext;
 
@@ -84,13 +97,17 @@ const SORTS: SpellOption[] = [
   { key: "magic-missile", label: "Projectile magique", level: 1, genre: "damage", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
   { key: "hold-person", label: "Immobilisation de personne", level: 1, genre: "save", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 10 },
   { key: "alarm", label: "Alarme", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "long", area: null, durationRounds: null },
+  { key: "chromatic-orb", label: "Orbe chromatique", level: 1, genre: "attack", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
+  { key: "false-life", label: "Simulacre de vie", level: 1, genre: "temp_hp", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
+  { key: "detect-magic", label: "Détection de la magie", level: 1, genre: "detect", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 100 },
+  { key: "elementalism", label: "Élémentalisme", level: 0, genre: "described", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
 ];
 const gobelin: IntentTargetDetail = { id: "participant:g1", label: "Gobelin", ac: 13, hpCurrent: 7, source: "combat" };
 const gobelin2: IntentTargetDetail = { id: "participant:g2", label: "Gobelin 2", ac: 13, hpCurrent: 7, source: "combat" };
 const mabelle: IntentTargetDetail = { id: "entity:mabelle", label: "Mabelle", ac: null, hpCurrent: null, source: "scene" };
 
-function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel = 1, targets?: IntentTargetDetail[]) {
-  return castSoloSpell(supabase, { ctx, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId, slotLevel, advantage: "normal" }, target, ...(targets ? { targets } : {}) });
+function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel = 1, targets?: IntentTargetDetail[], text?: string) {
+  return castSoloSpell(supabase, { ctx, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId, slotLevel, advantage: "normal" }, target, ...(targets ? { targets } : {}), ...(text ? { text } : {}) });
 }
 
 beforeEach(() => {
@@ -103,6 +120,11 @@ beforeEach(() => {
   combatEnCours = null;
   effetsPoses.length = 0;
   abri = null;
+  tracesDegats = [];
+  typesDegats.length = 0;
+  premiersEffets.clear();
+  premiersEffets.set("chromatic-orb", { attack: { range: "ranged" }, damage_type_choice: ["acid", "fire", "lightning", "cold", "poison", "thunder"], leap: { on: "matching_dice", range_m: 9 } });
+  premiersEffets.set("elementalism", { described: { fr: "Appel d’air : une brise." } });
 });
 
 describe("un sort refusé ne coûte rien", () => {
@@ -272,5 +294,63 @@ describe("l'abri du plan (V3.2-127)", () => {
     if ("error" in r) throw new Error(r.error);
     expect(r.detail.save).toEqual({ ability: "dex", dc: 13, passed: true });
     expect(r.facts.join(" ")).toContain("sauvegarde réussie (abri : +5)");
+  });
+});
+
+describe("V3.2-213 — les sorts du magicien de niveau 1", () => {
+  it("Orbe chromatique : l'énergie nommée par le joueur part avec les dégâts", async () => {
+    const r = await lancer("chromatic-orb", gobelin, 1, undefined, "je lance un orbe chromatique de feu sur le gobelin");
+    if ("error" in r) throw new Error(r.error);
+    expect(typesDegats[0]).toBe("fire");
+    expect(r.detail.damage).toMatchObject({ total: 7, damage_type: "fire" });
+    expect(r.facts[0]).toBe("Orbe chromatique : énergie feu.");
+  });
+
+  it("Orbe chromatique : sans énergie nommée, le moteur choisit et le dit", async () => {
+    const r = await lancer("chromatic-orb", gobelin, 1, undefined, "orbe chromatique sur le gobelin");
+    if ("error" in r) throw new Error(r.error);
+    expect(r.facts[0]).toContain("choisie par le moteur");
+  });
+
+  it("Orbe chromatique : deux d8 identiques, l'orbe rebondit vers un autre adversaire, sans emplacement de plus", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 1 };
+    tracesDegats = [[{ text: "3d8 (4, 4, 2) = 10", value: 10 }], [{ text: "3d8 (1, 2, 3) = 6", value: 6 }]];
+    const r = await lancer("chromatic-orb", gobelin, 1, undefined, "orbe de froid");
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["rollSpellAttack", "castSpell:1:degats", "rollSpellAttack", "castSpell:1:degats:gratuit"]);
+    expect(r.effects).toEqual([{ action: "deal_damage", who: "participant:g2", amount: 7, damage_type: "cold" }]);
+    expect(r.facts.some((f) => f.startsWith("Deux dés identiques : Orbe chromatique rebondit vers"))).toBe(true);
+  });
+
+  it("Orbe chromatique : pas de rebond sans dés identiques", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 1 };
+    tracesDegats = [[{ text: "3d8 (1, 4, 2) = 7", value: 7 }]];
+    const r = await lancer("chromatic-orb", gobelin);
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["rollSpellAttack", "castSpell:1:degats"]);
+  });
+
+  it("Simulacre de vie : des PV temporaires pour le lanceur, pas des soins", async () => {
+    const r = await lancer("false-life", null);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toEqual([{ action: "temp_hp", who: "pj", amount: 7 }]);
+    expect(r.facts[0]).toBe("Ysolde lance Simulacre de vie : 7 points de vie temporaires.");
+  });
+
+  it("Détection de la magie : le moteur dit ce qui rayonne, sans nommer l'objet, et la durée part avec le tour", async () => {
+    const r = await lancer("detect-magic", null);
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["castSpell:1:sans-degats"]);
+    expect(r.facts).toContain("Détection de la magie : Ysolde perçoit une faible aura autour de Le marchand (un objet magique). Le nom des objets reste inconnu.");
+    expect(r.detail.detect).toEqual({ auras: 1, rounds: 100 });
+  });
+
+  it("Élémentalisme : un effet décrit, joué sans être « laissé au récit »", async () => {
+    const r = await lancer("elementalism", null, 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["castSpell:0:sans-degats"]);
+    expect(r.detail.described_effect).toBe(true);
+    expect(r.facts.some((f) => f.includes("laissé au récit"))).toBe(false);
+    expect(r.facts[1]).toContain("Appel d’air : une brise.");
   });
 });

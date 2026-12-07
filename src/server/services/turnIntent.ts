@@ -781,6 +781,7 @@ export async function executeIntent(
       target,
       // V3.2-97 : seuls les présents que le serveur connaît ; une liste inventée ne vise personne.
       targets: (choice.targetIds ?? []).flatMap((id) => data.targetDetails.filter((t) => t.id === id)),
+      text: params.text,
     });
     if ("error" in cast) return cast;
     const payload = { intent, facts: cast.facts, ...cast.detail };

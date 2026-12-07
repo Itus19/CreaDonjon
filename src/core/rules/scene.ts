@@ -165,6 +165,13 @@ export interface SceneState {
    */
   lastLongRestEnd?: Record<string, GameTime>;
   /**
+   * V3.2-213 — un sort de détection tenu par concentration (Détection de la
+   * magie), par entité : le sort et l'heure où il cesse. Tant qu'il tient, le
+   * moteur redit à chaque tour ce qui rayonne autour du personnage. Facultative
+   * et sans changer `__v`.
+   */
+  detection?: Record<string, { spellKey: string; until: GameTime }>;
+  /**
    * V3.2-109 — la dernière semaine de jeu rattrapée pour les intrigues de
    * chaque ville (`src/core/intrigues/catchUp.ts`), par identifiant de ville.
    * Facultative et sans changer `__v`. Un tour annulé la remet en arrière :
@@ -304,6 +311,7 @@ export const zSceneState = z.object({
     .max(40)
     .optional(),
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
+  detection: z.record(z.string(), z.object({ spellKey: z.string().min(1), until: zGameTime })).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
   publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),

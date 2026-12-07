@@ -27,6 +27,11 @@ import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { serverRng } from "@/src/server/services/rng";
+import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
+import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
+import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
+import { defensesFromStatBlock } from "@/src/core/rules/turn";
+import type { EffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 
 type TypedClient = SupabaseClient<Database>;
@@ -246,6 +251,8 @@ export async function castSoloSpell(
     target: IntentTargetDetail | null;
     /** V3.2-97 : tous les présents visés, `target` en tête ; seule une zone en touche plus d'un. */
     targets?: readonly IntentTargetDetail[];
+    /** V3.2-213 : la phrase du joueur, où il nomme un choix du sort (« orbe chromatique de feu »). */
+    text?: string;
   }
 ): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
   const { ctx, choice } = params;
@@ -259,6 +266,8 @@ export async function castSoloSpell(
   if (spellNeedsTarget(spell.genre) && !params.target) return { error: "spell_needs_target" };
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
+  // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
+  const premierEffet = spell.genre === "attack" || spell.genre === "described" ? await firstEffectOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
   const saveDc = granted?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
@@ -324,11 +333,16 @@ export async function castSoloSpell(
 
   let cast: Awaited<ReturnType<typeof castSpell>>;
   if (spell.genre === "attack") {
+    // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
+    const choix = premierEffet?.damage_type_choice;
+    const energie = choix && target ? chooseDamageType(choix, params.text ?? "", await knownDefensesOf(supabase, target)) : null;
+    const typeDegats = energie?.type ?? premierEffet?.damage_type?.toLowerCase();
+    if (energie) facts.push(`${spell.label} : énergie ${DAMAGE_TYPE_FR[energie.type] ?? energie.type}${energie.by === "engine" ? " (choisie par le moteur, faute d'énergie nommée)" : ""}.`);
     const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale });
     if ("error" in rolled) return { error: spellError(rolled.error) };
     const attack = rolled.attack;
     const verdict = attackVerdict(attack, ac);
-    cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit" });
+    cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit", ...(energie ? { damageType: energie.type } : {}) });
     if ("error" in cast) return { error: spellError(cast.error) };
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
@@ -341,7 +355,27 @@ export async function castSoloSpell(
     detail.verdict = verdict;
     if (verdict === "hit" && cast.damage) {
       facts.push(`Dégâts sur ${target?.label ?? "la cible"} : ${cast.damage.total}.`);
-      detail.damage = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace };
+      // V3.2-213 : le type part avec les dégâts — résistances et immunités de la cible s'appliquent (`adjustDamage`).
+      detail.damage = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace, ...(typeDegats ? { damage_type: typeDegats } : {}) };
+      if (premierEffet?.leap && target) {
+        const rebonds = await leapSpell(supabase, {
+          ctx,
+          spell,
+          slotLevel,
+          campaignId: params.campaignId,
+          castBase,
+          advantage: choice.advantage,
+          firstDamageTrace: cast.damage.trace,
+          firstTarget: target,
+          named: cibles.slice(1),
+          extraNamed: (params.targets ?? []).filter((t) => t.id !== target.id),
+          damageType: typeDegats,
+          rangeM: premierEffet.leap.range_m,
+        });
+        facts.push(...rebonds.facts);
+        effects.push(...rebonds.effects);
+        if (rebonds.detail.length > 0) detail.leaps = rebonds.detail;
+      }
     }
   } else if (spell.genre === "save" && target && saveAbility && saveDc !== undefined) {
     cast = await castSpell(supabase, { ...castBase, critical: false });
@@ -394,6 +428,30 @@ export async function castSoloSpell(
     const amount = cast.damage?.total ?? 0;
     facts.push(`${who} lance ${spell.label}${sur} : ${amount} dégâts, sans jet d'attaque ni sauvegarde.`);
     if (cast.damage) detail.damage = { expression: cast.damage.expression, total: amount, trace: cast.damage.trace };
+  } else if (spell.genre === "temp_hp") {
+    // V3.2-213 : Simulacre de vie — des PV temporaires pour le lanceur, qui ne s'additionnent pas (on garde le plus grand).
+    cast = await castSpell(supabase, { ...castBase, critical: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    const amount = cast.damage?.total ?? 0;
+    facts.push(`${who} lance ${spell.label} : ${amount} points de vie temporaires.`);
+    if (amount > 0) effects.push({ action: "temp_hp", who: ctx.entityId, amount });
+    detail.temp_hp = { total: amount };
+  } else if (spell.genre === "detect") {
+    // V3.2-213 : Détection de la magie — le moteur dit ce qui rayonne, le récit le raconte.
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label}.`);
+    const auras = params.campaignId ? await aurasMagiquesAPortee(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, casterEntityId: ctx.entityId, casterName: who }) : [];
+    facts.push(magicAurasFact(who, auras));
+    // La durée part avec le tour : la boucle tient le sort ouvert dans la scène et redit les auras tant qu'il dure.
+    detail.detect = { auras: auras.length, rounds: spell.durationRounds };
+  } else if (spell.genre === "described") {
+    // V3.2-213 : aucune conséquence mécanique ; le récit reçoit ce que le sort permet, mot pour mot, et ne va pas au-delà.
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label}${sur}.`);
+    if (premierEffet?.described) facts.push(`Ce que ${spell.label} permet (aucun effet de règle, à raconter selon la phrase du joueur, sans rien y ajouter) : ${premierEffet.described.fr}`);
+    detail.described_effect = true;
   } else {
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
@@ -409,4 +467,117 @@ export async function castSoloSpell(
     facts.push(`${who} se concentre sur ${spell.label}.`);
   }
   return { facts, detail, effects, runtimeBefore };
+}
+
+const DAMAGE_TYPE_FR: Record<string, string> = {
+  acid: "acide",
+  cold: "froid",
+  fire: "feu",
+  lightning: "foudre",
+  poison: "poison",
+  thunder: "tonnerre",
+  force: "force",
+  necrotic: "nécrotique",
+  radiant: "radiant",
+  psychic: "psychique",
+};
+
+/** V3.2-213 — le premier effet du sort résolu (surcharges de la variante comprises), là où vivent ses briques. */
+async function firstEffectOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<EffectsBlockData["effects"][number] | null> {
+  const resolved = await resolveEntryBlocksInRuleset(supabase, rulesetId, spellKey);
+  const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
+  return effets.success ? (effets.data.effects[0] ?? null) : null;
+}
+
+/** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */
+async function knownDefensesOf(supabase: TypedClient, target: IntentTargetDetail): Promise<KnownDefenses | null> {
+  if (!target.id.startsWith("entity:")) return null;
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [target.id.slice("entity:".length)], "statblock");
+  const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+  return fiche?.success && fiche.data.defenses ? defensesFromStatBlock(fiche.data.defenses) : null;
+}
+
+/**
+ * V3.2-213 — le rebond de l'Orbe chromatique : « si vous obtenez le même nombre
+ * sur au moins deux des d8, l'orbe rebondit vers une autre cible de votre choix
+ * dans un rayon de 9 m de la cible ». Nouveau jet d'attaque, nouveaux dégâts,
+ * aucun emplacement de plus ; au plus autant de rebonds que le niveau de
+ * l'emplacement, jamais deux fois la même créature. Les cibles nommées par le
+ * joueur d'abord, sinon les adversaires du combat en cours ; hors combat,
+ * seulement les nommées. Les dégâts d'un rebond partent comme ceux d'une zone :
+ * un effet par cible, avec leur type.
+ */
+async function leapSpell(
+  supabase: TypedClient,
+  p: {
+    ctx: CharacterActionContext;
+    spell: SpellOption;
+    slotLevel: number;
+    campaignId: string | null;
+    castBase: { entityId: string; campaignId: string | null; spellKey: string; slotLevel: number; actorUserId: string; locale: Locale };
+    advantage: AdvantageState;
+    firstDamageTrace: readonly { text: string; value: number }[];
+    firstTarget: IntentTargetDetail;
+    named: readonly IntentTargetDetail[];
+    extraNamed: readonly IntentTargetDetail[];
+    damageType: string | undefined;
+    rangeM: number;
+  }
+): Promise<{ facts: string[]; effects: ResolvedEffect[]; detail: Record<string, unknown>[] }> {
+  const facts: string[] = [];
+  const effects: ResolvedEffect[] = [];
+  const detail: Record<string, unknown>[] = [];
+  if (!matchingDice(p.firstDamageTrace, 8)) return { facts, effects, detail };
+
+  const running = p.campaignId ? ((await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running") ?? null) : null;
+  const lignes = running ? await listCombatParticipants(supabase, running.id) : [];
+  const pj = lignes.find((l) => l.entity_id === p.ctx.entityId) ?? null;
+  const cleDe = (l: (typeof lignes)[number]) => `participant:${l.id}`;
+  const ligneDe = (id: string) => lignes.find((l) => cleDe(l) === id || (l.entity_id !== null && id === `entity:${l.entity_id}`)) ?? null;
+  const posDe = (id: string) => {
+    const l = ligneDe(id);
+    return l && typeof l.pos_x === "number" && typeof l.pos_y === "number" ? { x: l.pos_x, y: l.pos_y } : null;
+  };
+  const enCandidat = (t: { id: string; label: string }): LeapCandidate => ({ id: ligneDe(t.id) ? cleDe(ligneDe(t.id)!) : t.id, label: t.label, pos: posDe(t.id) });
+  const adversaires = lignes
+    .filter((l) => l.id !== pj?.id && (pj === null || l.is_ally !== pj.is_ally) && (l.hp_current ?? 1) > 0 && !l.hidden_from_players)
+    .map((l) => ({ id: cleDe(l), label: l.label, pos: typeof l.pos_x === "number" && typeof l.pos_y === "number" ? { x: l.pos_x, y: l.pos_y } : null }));
+  const nommes = [...p.named, ...p.extraNamed].map(enCandidat);
+
+  let depuis = enCandidat(p.firstTarget);
+  const deja = new Set<string>([depuis.id, p.firstTarget.id]);
+  let rebondsRestants = Math.max(1, p.slotLevel);
+  let trace = p.firstDamageTrace;
+  while (rebondsRestants > 0 && matchingDice(trace, 8)) {
+    const suivante = nextLeapTarget({ from: depuis, named: nommes, candidates: adversaires, already: deja, rangeM: p.rangeM });
+    if (!suivante) {
+      facts.push(`Deux dés identiques : ${p.spell.label} pourrait rebondir, mais aucune autre cible n'est à ${p.rangeM} m.`);
+      break;
+    }
+    rebondsRestants -= 1;
+    deja.add(suivante.id);
+    const ligne = ligneDe(suivante.id);
+    const ac = ligne?.ac ?? null;
+    const jet = await rollSpellAttack(supabase, { entityId: p.ctx.entityId, campaignId: p.campaignId, spellKey: p.spell.key, advantage: p.advantage, locale: p.castBase.locale });
+    if ("error" in jet) break;
+    const verdict = attackVerdict(jet.attack, ac);
+    facts.push(
+      `Deux dés identiques : ${p.spell.label} rebondit vers ${suivante.label} : ${jet.attack.total} (dé : ${jet.attack.trace[0]?.value ?? jet.attack.total})` +
+        (ac === null ? "" : ` contre CA ${ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
+        "."
+    );
+    if (verdict !== "hit") {
+      detail.push({ target_id: suivante.id, verdict });
+      break;
+    }
+    // Les dégâts du rebond : aucun emplacement (`free`), la montée en puissance de l'emplacement dépensé.
+    const degats = await castSpell(supabase, { ...p.castBase, free: true, critical: jet.attack.isCritical, ...(p.damageType ? { damageType: p.damageType } : {}) });
+    if ("error" in degats || !degats.damage) break;
+    facts.push(`Dégâts sur ${suivante.label} : ${degats.damage.total}.`);
+    effects.push({ action: "deal_damage", who: suivante.id, amount: degats.damage.total, ...(p.damageType ? { damage_type: p.damageType } : {}) });
+    detail.push({ target_id: suivante.id, verdict, damage: degats.damage.total });
+    depuis = suivante;
+    trace = degats.damage.trace;
+  }
+  return { facts, effects, detail };
 }
