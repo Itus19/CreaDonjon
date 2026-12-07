@@ -2,7 +2,7 @@
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
-**Objectif.** Option 2 (si l'auteur la choisit). Après le présent, `guerresApres.ts` refait une petite simulation à part, et en cours de partie le monde ne vit plus à l'échelle des années.
+**Objectif.** Option 2, choisie par l'auteur le 7 décembre. Après le présent, `guerresApres.ts` refait une petite simulation à part, et en cours de partie le monde ne vit plus à l'échelle des années.
 
 Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · ADR 0137.
 
