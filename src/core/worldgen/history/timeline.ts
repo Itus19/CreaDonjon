@@ -28,6 +28,15 @@ function de(name: string): string {
   return /^[aeiouyàâäéèêëîïôöùûü]/i.test(n) ? `d'${n}` : `de ${n}`;
 }
 
+/** « à » devant un nom d'État (« au Royaume de… », « à la Marche de… », « à l'Empire de… »). */
+function a(name: string): string {
+  const n = name.trim();
+  if (/^Royaume /.test(n)) return `au ${n}`;
+  if (/^(Cité|Marche) /.test(n)) return `à la ${n}`;
+  if (/^Empire /.test(n)) return `à l'${n}`;
+  return `à ${n}`;
+}
+
 function ordinal(n: number): string {
   return n === 1 ? "1er" : `${n}e`;
 }
@@ -260,9 +269,67 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: "disaster",
         title: `Chute ${de(nameOf(event.stateId))}`,
-        summary: event.reason === "conquete" ? "Ses dernières villes sont conquises." : event.reason === "effondrement" ? "Le royaume se défait : ses provinces vont chacune leur chemin." : event.reason === "annexion" ? "Vassal depuis des générations, il est rattaché à son suzerain." : "",
+        summary: event.reason === "conquete" ? "Ses dernières villes sont conquises." : event.reason === "effondrement" ? "Le royaume se défait : ses provinces vont chacune leur chemin." : event.reason === "annexion" ? "Vassal depuis des générations, il est rattaché à son suzerain." : event.reason === "reglement" ? "Ses dernières villes se partagent entre ses voisins." : "",
         visibility,
         scope: "major",
+      };
+    }
+    if (event.kind === "treaty") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const motifs: Record<string, string> = {
+        paix: "à la paix",
+        mariage: "en dot d'un mariage",
+        arbitrage: "après un arbitrage",
+        rachat: "contre rachat",
+        heritage: "par héritage",
+        vassalite: "",
+        partage: "à sa chute",
+      };
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "oath",
+        title:
+          villes.length === 0
+            ? `Traité entre ${nameOf(event.fromStateId)} et ${nameOf(event.toStateId)} : fin de la vassalité`
+            : `Traité : ${nameOf(event.fromStateId)} cède ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""} ${motifs[event.motive] ?? ""}`.trim(),
+        summary: villes.length > 0 ? `${villes.length > 1 ? "Les villes passent" : "La ville passe"} ${a(nameOf(event.toStateId))}.` : "",
+        visibility,
+        scope: villes.length > 1 ? "major" : "notable",
+      };
+    }
+    if (event.kind === "uprising") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "betrayal",
+        title: `Soulèvement contre ${nameOf(event.fromStateId)} : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""}`,
+        summary: `${villes.length > 1 ? "Elles rejoignent" : "Elle rejoint"} ${nameOf(event.toStateId)}.`,
+        visibility,
+        scope: villes.length > 2 ? "major" : "notable",
+      };
+    }
+    if (event.kind === "rallying") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "oath",
+        title: `${siteName.get(event.siteId) ?? event.siteId} se donne ${a(nameOf(event.toStateId))}`,
+        summary: "",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "independence") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "custom",
+        title: `Indépendance de ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `La ville quitte ${nameOf(event.fromStateId)}.`,
+        visibility,
+        scope: "notable",
       };
     }
     if (event.kind === "economic_era") {

@@ -1,4 +1,4 @@
-# ☐ V3.2-192 — Tenir le présent de la carte : convergence et règlement final · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-192 — Tenir le présent de la carte : convergence et règlement final · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -52,10 +52,17 @@ Chaque événement du règlement porte la cause `reglement` et, quand il y en a 
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Pour dix graines, l'état final a exactement les États, les maîtres de villes et les capitales de la carte (test).
-- [ ] La population finale de chaque ville est celle de la carte (test).
-- [ ] Chaque changement de maître du règlement final est un événement daté dans le journal (test).
+- [x] Pour dix graines, l'état final a exactement les États, les maîtres de villes et les capitales de la carte (test).
+- [x] La population finale de chaque ville est celle de la carte (test).
+- [x] Chaque changement de maître du règlement final est un événement daté dans le journal (test).
 
 **Dépend de.** V3.2-191.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre).
+- `sim/convergence.ts`, couche `convergence` passée en dernier, graine `history:convergence`. `fenetreDeConvergence` : début `max(30, 15 %)` ans avant le présent, phase stricte sur la seconde moitié, règlement sur `min(10, F / 3)` ans. `ecartAuPresent` (pure) et `ecartDeLEtat` (tests, aperçu).
+- Penchants : populations tirées vers la carte (justes à la dernière année), peuples de la carte (+3 %/an de l'écart, premiers au dernier pas), villes de la carte (re)fondées dès le début de la fenêtre, villes hors carte vidées par l'exode puis désertées à l'entrée du règlement, États de la carte absents nés dans le premier tiers (sécession des villes que la carte leur donne, ou proclamation ; deux ans avant une guerre de la carte qui les nomme), cible de stabilité des États hors carte −0,02 par an, guerres (chance × `1 + 2 × gain`, issue orientée de 0,15 au plus, siège d'abord d'une ville due au preneur), à leur chute les villes vont à leur maître de la carte.
+- Phase stricte (`changementPermis` dans `changerDeMaitre`) : une ville ne change de maître que pour aller à celui de la carte ; seules les sécessions qui font naître un État de la carte ; aucune ville de la carte désertée ; les États hors carte ne déclarent plus de guerre ; pas d'annexion dans la fenêtre.
+- Règlement final, par événements datés causés `reglement` : `treaty` (motifs paix, mariage, arbitrage, rachat, héritage, jamais deux fois de suite pour une paire ; `partage` à la chute d'un État hors carte ; fin de vassalité), `rallying`, `independence`, `state_fall` (`reglement`), `capital_moved`, paix blanche des guerres ouvertes l'avant-dernière année au plus tard. Frise : entrées pour chacun.
+- Écarts : **soulèvements** (`uprising`) dans la fenêtre, absents des lignes directrices : les villes tenues par un État et dues à un autre État vivant se soulèvent (`0,03 × (2 − stabilité)` par an et par groupe, réussite selon les forces) ; sans eux, un empire qui déborde la carte (380 villes sur Anteau) laissait 30 à 40 % des changements de maître au règlement. La naissance d'un État absent tombe à une année tirée dans le premier tiers, et non à l'année la moins stable de son tenant. Les relations ne glissent pas vers la diplomatie de la carte : l'import ne la lit pas encore. Un État de la carte ne meurt plus d'une conquête (sans villes, il attend que la convergence les lui rende).
+- Anteau : écart vide au présent sur toutes les graines essayées ; le règlement porte 0 à 2 % des changements de maître à 2 000 ans, 8 à 19 % à 300 ans (au plus 20). Convergence 24 ms ; politique, guerres et convergence 279 ms (budget 400) ; 1 044 ms en tout.
+- Reste ouvert : à 300 ans, les 25 États du passé du plan (V3.2-191) doivent tous tomber avant le présent, d'où 28 royaumes disparus pour une cible de 0 à 3 : la cible ou le plan des États du passé est à revoir (Fable). Les villes hors carte se vident lentement et beaucoup sont désertées à l'entrée du règlement (la capacité −8 %/an n'est pas codée : le rythme de V3.2-189 est gardé).

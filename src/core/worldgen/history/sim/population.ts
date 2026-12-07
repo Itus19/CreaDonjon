@@ -317,6 +317,16 @@ export function planPopulation(
 export interface TravailPopulation {
   migrations: TravailMigrations;
   convergence: number;
+  /**
+   * V3.2-192 — quand la couche convergence est active : le début de la phase
+   * stricte (aucune ville de la carte n'est plus désertée) et du règlement
+   * final (les villes hors carte encore vivantes se vident d'un coup) ;
+   * `Infinity` sinon. `refonder` : les villes de la carte manquantes sont
+   * (re)fondées dès le début de la fenêtre.
+   */
+  stricte: number;
+  reglement: number;
+  refonder: boolean;
   /** La capitale de chaque État de la carte (indice de ville → indices d'États dont elle est la capitale). */
   capitaleDe: Map<number, number[]>;
   /** Les villes d'où peuvent venir les colons de chaque ville : à moins de `PORTEE_COLONS` km par la route. */
@@ -465,6 +475,9 @@ export function travailPopulation(
     ),
     capitaleDe,
     proches,
+    stricte: Infinity,
+    reglement: Infinity,
+    refonder: false,
   };
 }
 
@@ -577,8 +590,8 @@ export function stepPopulation(
   // 2. Partir et arriver (deux passes : l'ordre des villes ne compte pas).
   migrer(state, year, monde, travail.migrations, emit);
 
-  // 2 bis. Dans la fenêtre de convergence, les villes hors carte se vident vers leur voisine la plus proche :
-  // au présent, toutes sont des ruines. Une ébauche de V3.2-192, qui l'affinera (causes, rythme).
+  // 2 bis. Dans la fenêtre de convergence, les villes hors carte se vident vers leur voisine la plus proche
+  // (cause : l'exode) ; au présent, toutes sont des ruines (V3.2-192).
   if (year >= travail.convergence) {
     const reste = state.presentYear - year;
     for (let i = 0; i < n; i++) {
@@ -591,9 +604,10 @@ export function stepPopulation(
           Math.log(p.pop[i] / (0.9 * SEUIL_DE_RUINE)) / reste,
         ),
       );
-      const partis = part * p.pop[i];
+      // V3.2-192 : à l'entrée du règlement final, les derniers partent tous.
+      const partis = (year >= travail.reglement ? 1 : part) * p.pop[i];
       p.pop[i] -= partis;
-      p.dernierFleau[i] = "declin";
+      p.dernierFleau[i] = "exode";
       if (vers < 0) continue;
       const K = p.nbParts;
       const total = p.pop[vers] + partis;
@@ -613,17 +627,26 @@ export function stepPopulation(
     let cause: "pression" | "limite" = "pression";
     if (ruinee !== null) {
       // Une ville de la carte désertée peut être refondée vingt ans après ; une ville hors carte, jamais.
-      if (monde.horsCarte[i] || year - ruinee < DELAI_DE_REFONDATION) continue;
+      // V3.2-192 : dans la fenêtre de convergence, une ville de la carte désertée est refondée sans attendre.
+      if (monde.horsCarte[i]) continue;
+      const forcee = travail.refonder && year >= travail.convergence;
+      if (!forcee && year - ruinee < DELAI_DE_REFONDATION) continue;
       mere = mereSousPression(state, monde, travail.proches, i);
-      if (mere < 0) continue;
+      if (mere < 0 && forcee) {
+        mere = voisinePlusProche(state, monde, i);
+        cause = "limite";
+      } else if (mere < 0) continue;
     } else {
       const ouverture = p.ouverture[i];
       const limite = p.limite[i];
-      if (ouverture === null || year < ouverture) continue;
+      const due = travail.refonder && !monde.horsCarte[i] && year >= travail.convergence;
+      if (!due && (ouverture === null || year < ouverture)) continue;
       if (monde.horsCarte[i] && year >= travail.convergence) continue;
       mere = mereSousPression(state, monde, travail.proches, i);
       if (mere < 0) {
-        if (limite === null || year < limite) continue;
+        // V3.2-192 : dans la fenêtre de convergence, une ville de la carte pas encore fondée l'est sans attendre.
+        const forcee = travail.refonder && !monde.horsCarte[i] && year >= travail.convergence;
+        if (!forcee && (limite === null || year < limite)) continue;
         mere = voisinePlusProche(state, monde, i);
         cause = "limite";
       }
@@ -634,6 +657,11 @@ export function stepPopulation(
   // 4. Déserter : sous cent âmes, les derniers rejoignent la voisine fondée la plus proche.
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded || p.pop[i] >= SEUIL_DE_RUINE) continue;
+    // V3.2-192 : en phase stricte, aucune ville de la carte n'est désertée (elle garde cent âmes).
+    if (!monde.horsCarte[i] && year >= travail.stricte) {
+      p.pop[i] = SEUIL_DE_RUINE;
+      continue;
+    }
     const vers = voisinePlusProche(state, monde, i);
     if (vers >= 0) {
       const K = p.nbParts;

@@ -3,6 +3,7 @@ import { COUCHES, graineDeLAnnee, rngOf, type Couche } from "./couches";
 import { initialState, type WorldSimState } from "./etat";
 import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from "./guerres";
 import { stepRevoltes, travailRevoltes, type TravailRevoltes } from "./revoltes";
+import { stepConvergence, travailConvergence, type TravailConvergence } from "./convergence";
 import type { HistoryEvent } from "../simulate";
 import { importanceOf, type Cause, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
@@ -60,6 +61,7 @@ interface Context {
   travailPolitique: TravailPolitique;
   travailGuerres: TravailGuerres;
   travailRevoltes: TravailRevoltes;
+  travailConvergence: TravailConvergence;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -106,7 +108,11 @@ const population: Step = (state, year, { monde, travailPopulation: travail, emit
 const politique: Step = (state, year, { world, monde, travailPolitique: travail, emit }) =>
   stepPolitique(state, year, monde, travail, emit, graineDeLAnnee(world.seed, "politique", year));
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres };
+// V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.
+const convergence: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailConvergence, emit }) =>
+  stepConvergence(state, year, graineDeLAnnee(world.seed, "convergence", year), monde, travailPolitique, travailGuerres, travailConvergence, emit);
+
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -136,12 +142,23 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     travailPolitique: travailPolitique(state, monde),
     travailGuerres: travailGuerres(world, state, monde),
     travailRevoltes: travailRevoltes(monde),
+    travailConvergence: travailConvergence(world, state),
     avecEconomie: actives.has("economie"),
     avecRecoltes: actives.has("recoltes"),
     emit: (event, cause) => {
       journal.push(cause === undefined ? { ...event, importance: importanceOf(event) } : { ...event, importance: importanceOf(event), cause });
     },
   };
+
+  // V3.2-192 : la fenêtre de convergence, que les couches population, politique et guerres lisent quand la couche est active.
+  if (actives.has("convergence")) {
+    const tc = ctx.travailConvergence;
+    ctx.travailPolitique.convergence = tc.debut;
+    ctx.travailPolitique.stricte = tc.stricte;
+    ctx.travailPopulation.stricte = tc.stricte;
+    ctx.travailPopulation.reglement = tc.reglement;
+    ctx.travailPopulation.refonder = true;
+  }
 
   const startYear = state.startYear;
   for (let year = startYear; year < state.presentYear; year++) {
