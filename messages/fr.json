@@ -4175,6 +4175,13 @@
       "faim": "Faim et soif",
       "faimAide": "Règles du SRD : manger et boire chaque jour, sinon l'épuisement monte."
     },
+    "magie": {
+      "titre": "Magie",
+      "composantes": "Composantes coûteuses",
+      "composantesCoupees": "Coupées : on lance un sort sans posséder l'objet chiffré qu'il demande (un diamant de 50 po, un encens…).",
+      "composantesActives": "Allumées : un sort qui demande un objet chiffré l'exige dans l'inventaire, et le retire quand le sort le consume.",
+      "toujours": "Toujours vérifié : une main libre pour les gestes, une bouche libre pour les paroles (pas Bâillonné, pas de Silence)."
+    },
     "nouvelle": {
       "titre": "Nouvelle partie",
       "intro": "Tout a une valeur par défaut : tu peux lancer tout de suite, et tout se change ensuite en cours de partie, sauf la graine et le monde de départ.",

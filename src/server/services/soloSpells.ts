@@ -20,7 +20,10 @@ import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableE
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
-import { castSpell, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { castSpell, itemLabel, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { composanteCouteuse, estFocalisation, mainsOccupees, refusComposantes, tenuEnMain, trouverComposante, type ObjetTenu } from "@/src/core/rules/composantes";
+import { readTableSettings } from "@/src/server/services/tableSettings";
+import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
@@ -100,6 +103,8 @@ export async function loadSpellBook(
       durationRounds: spellDurationRounds(casting.data.duration),
       ritual: casting.data.ritual,
       castingTime: casting.data.casting_time,
+      components: casting.data.components,
+      ...(casting.data.material ? { material: casting.data.material } : {}),
     });
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
@@ -113,7 +118,17 @@ export function spellIntentActions(spells: readonly SpellOption[]): IntentAction
 
 /** Les refus propres à un sort : ils ne sortent que du chemin `cast_spell`, jamais d'un encaissement. */
 /** V3.2-127 : `total_cover`, la cible d'un sort d'attaque est entièrement à l'abri du mobilier. */
-export type SpellRefusal = SpellCastRefusal | SlotCastRefusal | "spell_needs_target" | "no_save_data" | "spell_too_long_for_combat" | "total_cover";
+/** V3.2-222 : `hands_not_free`, `mouth_not_free` (toujours vérifiés) ; `costly_component_missing` (réglage « Composantes coûteuses »). */
+export type SpellRefusal =
+  | SpellCastRefusal
+  | SlotCastRefusal
+  | "spell_needs_target"
+  | "no_save_data"
+  | "spell_too_long_for_combat"
+  | "total_cover"
+  | "hands_not_free"
+  | "mouth_not_free"
+  | "costly_component_missing";
 export type SpellErrorReason = SpellRefusal | "not_a_spellcaster" | "not_found";
 
 export interface CastSoloSpellResult {
@@ -297,6 +312,18 @@ export async function castSoloSpell(
   if ((spell.cost === "long" || rituel) && running) return { error: "spell_too_long_for_combat" };
 
   const runtimeBefore = params.campaignId ? ((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state ?? null) : null;
+
+  // V3.2-222 : les composantes, avant tout dé. Mains et bouche libres toujours ; l'objet coûteux seulement si la partie l'exige.
+  const composantes = spell.components ?? [];
+  const refus = refusComposantes({
+    composantes,
+    mainsOccupees: mainsOccupees(objetsTenus(ctx), composantes.includes("M")),
+    etats: [...etatsDe(runtimeBefore), ...ctx.activeEffects.flatMap((e) => e.conditions)],
+    mageDeGuerre: ctx.sheet.features.some((f) => f.key === WAR_CASTER),
+  });
+  if (refus) return { error: refus === "mains" ? "hands_not_free" : "mouth_not_free" };
+  const aConsumer = await composanteExigee(supabase, ctx, params.campaignId, composantes.includes("M") ? spell.material : undefined);
+  if (aConsumer === "manquante") return { error: "costly_component_missing" };
 
   const facts: string[] = [];
   const effects: ResolvedEffect[] = [];
@@ -498,7 +525,81 @@ export async function castSoloSpell(
     if (cast.concentration.broken) facts.push(`La concentration de ${who} sur ${cast.concentration.broken.label} est rompue.`);
     facts.push(`${who} se concentre sur ${spell.label}.`);
   }
+  if (aConsumer) facts.push(await consumerComposante(supabase, ctx, aConsumer.itemId, spell.label));
   return { facts, detail, effects, runtimeBefore };
+}
+
+/** V3.2-222 — le don Mage de guerre : les gestes d'un sort se font armes ou bouclier en main. */
+const WAR_CASTER = "war-caster";
+
+/** V3.2-222 — ce que le lanceur tient en main : armes (deux mains selon la propriété ou l'emplacement), bouclier, focalisation, le reste. */
+function objetsTenus(ctx: CharacterActionContext): ObjetTenu[] {
+  return (ctx.inventoryData?.items ?? []).filter(tenuEnMain).map((item) => {
+    const cle = "ref" in item && item.ref.kind === "rule" ? item.ref.key : null;
+    const arme = cle ? ctx.weaponByKey[cle] : null;
+    if (cle === "shield") return { bouclier: true };
+    if (arme) return { arme: { deuxMains: arme.properties.includes("two-handed") || item.slot === "two_hands" } };
+    return estFocalisation(`${cle ?? ""} ${itemLabel(item, ctx.ruleNameByKey)}`) ? { focalisation: true } : {};
+  });
+}
+
+/** Les états du personnage dans son état de jeu (Bâillonné, sous Silence…). */
+function etatsDe(state: Json | null): string[] {
+  const conditions = state !== null && typeof state === "object" && !Array.isArray(state) ? state.conditions : undefined;
+  return Array.isArray(conditions) ? conditions.filter((c): c is string => typeof c === "string") : [];
+}
+
+/** Le prix unitaire d'un objet de règle en pièces d'or, s'il est connu (sinon on ne juge pas sa valeur). */
+function prixEnPo(ctx: CharacterActionContext, cle: string | null): number | null {
+  const cout = cle ? ctx.costByKey[cle] : null;
+  if (!cout) return null;
+  const taux: Record<string, number> = { cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 };
+  const t = taux[cout.unit.toLowerCase()];
+  return t === undefined ? null : cout.quantity * t;
+}
+
+/**
+ * V3.2-222 — la composante coûteuse, si le réglage de la partie l'exige :
+ * `null` (rien à vérifier, ou présente et gardée), `{ itemId }` (présente, et
+ * le sort la consume), `"manquante"` (refus). Le réglage n'est lu que pour un
+ * sort qui a une telle composante.
+ */
+async function composanteExigee(
+  supabase: TypedClient,
+  ctx: CharacterActionContext,
+  campaignId: string | null,
+  material: string | undefined
+): Promise<{ itemId: string } | "manquante" | null> {
+  const couteuse = composanteCouteuse(material);
+  if (!couteuse || !campaignId) return null;
+  const reglages = await readTableSettings(supabase, campaignId);
+  if (reglages === "not_found" || !reglages.solo_costly_components) return null;
+  const objets = (ctx.inventoryData?.items ?? []).map((item) => {
+    const cle = "ref" in item && item.ref.kind === "rule" ? item.ref.key : null;
+    return { id: item.id, nom: `${cle ?? ""} ${itemLabel(item, ctx.ruleNameByKey)}`, qty: item.qty, valeurPo: prixEnPo(ctx, cle) };
+  });
+  const trouve = trouverComposante(couteuse, objets);
+  if (!trouve) return "manquante";
+  return couteuse.consumee ? { itemId: trouve.id } : null;
+}
+
+/** V3.2-222 — le sort a consumé sa composante : un exemplaire de moins dans le sac (contrôle de version, comme un consommable). */
+async function consumerComposante(supabase: TypedClient, ctx: CharacterActionContext, itemId: string, sort: string): Promise<string> {
+  const row = ctx.inventoryBlockRow;
+  const data = ctx.inventoryData;
+  const objet = data?.items.find((i) => i.id === itemId);
+  if (!row || !data || !objet) throw new Error(`V3.2-222 : composante ${itemId} introuvable au moment de la retirer`);
+  const reste = objet.qty - 1;
+  const items = reste > 0 ? data.items.map((i) => (i.id === itemId ? { ...i, qty: reste } : i)) : data.items.filter((i) => i.id !== itemId);
+  await updateBlockWithVersionCheck(supabase, {
+    id: row.id,
+    expectedVersion: row.version,
+    display: row.display,
+    data: { ...data, items } as unknown as Json,
+    visibilityLevel: row.visibility_level,
+    visibilityScopeId: row.visibility_scope_id,
+  });
+  return `${sort} consume ${itemLabel(objet, ctx.ruleNameByKey)} : retiré du sac.`;
 }
 
 /** V3.2-219 : l'aptitude Savoir rituel du magicien — un rituel du grimoire part sans être préparé. */

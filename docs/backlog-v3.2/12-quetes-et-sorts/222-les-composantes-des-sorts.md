@@ -1,4 +1,4 @@
-# ☐ V3.2-222 — Les composantes des sorts : mains et bouche libres toujours, composantes coûteuses en option · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet)
+# ☑ V3.2-222 — Les composantes des sorts : mains et bouche libres toujours, composantes coûteuses en option · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet)
 
 Thème : [12-quetes-et-sorts](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -12,8 +12,14 @@ Thème : [12-quetes-et-sorts](00-contexte.md) · Index : [BACKLOG_V3.2.md](../..
 - L'encens de 10 po d'Appel de familier passe par la même option.
 
 **Critères d'acceptation**
-- [ ] Tests du noyau : mains libres selon ce que tient le personnage, bouche libre selon ses états, objet coûteux trouvé et retiré quand l'option est allumée, ignoré quand elle est coupée.
-- [ ] En solo, option coupée, le magicien lance l'Orbe chromatique sans diamant ; Bâillonné, il ne lance aucun sort à composante V.
-- [ ] Option allumée, sans diamant au sac, l'Orbe est refusé avec la raison.
+- [x] Tests du noyau : mains libres selon ce que tient le personnage, bouche libre selon ses états, objet coûteux trouvé et retiré quand l'option est allumée, ignoré quand elle est coupée.
+- [x] En solo, option coupée, le magicien lance l'Orbe chromatique sans diamant ; Bâillonné, il ne lance aucun sort à composante V.
+- [x] Option allumée, sans diamant au sac, l'Orbe est refusé avec la raison.
+
+**Ce qui a été fait (7 décembre, PR #194).**
+- Noyau `src/core/rules/composantes.ts` : mains prises (armes, arme à deux mains par propriété ou emplacement `two_hands`, bouclier, tout autre objet tenu ; une focalisation laisse sa main libre pour un sort à composante M), bouche fermée (Bâillonné, Silence), composante coûteuse lue dans le texte SRD (prix, « consumes », mots anglais et français), objet du sac qui en tient lieu (nom, et valeur suffisante quand le prix est connu).
+- Réglage `solo_costly_components` (`tableSettings.ts`), coupé par défaut, réglable au départ et en jeu ; section « Magie » de `ReglagesPartie.tsx` (esquisse B) avec le rappel fixe.
+- `castSoloSpell` : refus `hands_not_free`, `mouth_not_free`, `costly_component_missing` avant tout dé ; le réglage n'est lu que pour un sort à composante coûteuse ; la composante consumée quitte le sac (contrôle de version), avec un fait au récit. Les composantes voyagent dans `SpellOption` (`components`, `material`).
+- Limites : « Annuler ce tour » ne rend pas une composante consumée (il ne restaure que l'état de jeu) ; les sorts des PNJ ne vérifient pas leurs composantes ; le don Mage de guerre est reconnu par sa clé `war-caster`, absente du SRD.
 
 **Dépend de.** Rien (V3.2-217 a rendu l'Orbe jouable).

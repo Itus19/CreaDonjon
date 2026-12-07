@@ -4175,6 +4175,13 @@
       "faim": "Hunger and thirst",
       "faimAide": "SRD rules: eat and drink every day, or exhaustion rises."
     },
+    "magie": {
+      "titre": "Magic",
+      "composantes": "Costly components",
+      "composantesCoupees": "Off: spells are cast without owning the priced item they call for (a 50 gp diamond, incense…).",
+      "composantesActives": "On: a spell calling for a priced item requires it in the inventory, and removes it when the spell consumes it.",
+      "toujours": "Always checked: a free hand for gestures, a free mouth for words (not Gagged, no Silence)."
+    },
     "nouvelle": {
       "titre": "New game",
       "intro": "Everything has a default: you can start right away, and everything can change mid-game, except the seed and the starting world.",

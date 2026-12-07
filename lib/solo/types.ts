@@ -57,6 +57,9 @@ export interface SpellOption {
   /** V3.2-219 : l'étiquette Rituel, et le temps d'incantation tel que la fiche l'écrit (« 1 hour »). Absents : pas un rituel, une action. */
   ritual?: boolean;
   castingTime?: string;
+  /** V3.2-222 : ses composantes (V, S, M) et le texte SRD de la composante matérielle. Absentes : aucune vérifiée. */
+  components?: ("V" | "S" | "M")[];
+  material?: string;
 }
 
 export interface IntentBarData {

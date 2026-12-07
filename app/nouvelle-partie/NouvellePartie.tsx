@@ -67,6 +67,7 @@ export default function NouvellePartie({
     solo_show_outcome: patch.solo_show_outcome ?? DEFAULT_TABLE_SETTINGS.solo_show_outcome,
     solo_permadeath: patch.solo_permadeath ?? DEFAULT_TABLE_SETTINGS.solo_permadeath,
     solo_hunger_thirst: patch.solo_hunger_thirst ?? DEFAULT_TABLE_SETTINGS.solo_hunger_thirst,
+    solo_costly_components: patch.solo_costly_components ?? DEFAULT_TABLE_SETTINGS.solo_costly_components,
     solo_intrigue_density: patch.solo_intrigue_density ?? DEFAULT_TABLE_SETTINGS.solo_intrigue_density,
     solo_destiny: patch.solo_destiny ?? DEFAULT_TABLE_SETTINGS.solo_destiny,
   };

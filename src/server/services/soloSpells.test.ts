@@ -24,7 +24,15 @@ const effetsPoses: { bearer: unknown; duration: unknown; payload: { concentratio
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/runtimeState", () => ({ getRuntimeState: async () => ({ state: { spell_slots_used: {} } }) }));
+/** V3.2-222 : le réglage « Composantes coûteuses » de la partie, et l'inventaire réécrit quand une composante est consumée. */
+let composantesCouteuses = false;
+const inventairesEcrits: { items: { id: string; qty: number }[] }[] = [];
+vi.mock("@/src/server/services/tableSettings", () => ({ readTableSettings: async () => ({ solo_costly_components: composantesCouteuses }) }));
 vi.mock("@/src/server/repos/blocks", () => ({
+  updateBlockWithVersionCheck: async (_s: unknown, p: { data: { items: { id: string; qty: number }[] } }) => {
+    inventairesEcrits.push(p.data);
+    return {};
+  },
   listBlocksByTypeForEntities: async () => [{ data: { __v: 1, size: "M", creature_type: "humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 } } }],
 }));
 vi.mock("@/src/server/repos/combats", () => ({
@@ -74,6 +82,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
     typesDegats.push(p.damageType);
     return { slotLevelConsumed: p.slotLevel, remainingSlots: 1, damage: p.rollDamage === false || !degats ? undefined : { ...degats, expression: "1d10", trace: tracesDegats.shift() ?? [] }, concentration };
   },
+  itemLabel: (item: { label?: string; ref?: { key: string } }) => item.label ?? item.ref?.key ?? "?",
   readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half" }, hasFormula: true, target: { immune_conditions_block: ["prone"] }, repeatSave: true }),
 }));
 
@@ -86,6 +95,10 @@ const ctx = {
   rulesetId: "rs",
   spellcastingData: { __v: 1, sources: [], known: ["fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
   sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
+  activeEffects: [],
+  weaponByKey: {},
+  ruleNameByKey: {},
+  costByKey: {},
 } as unknown as CharacterActionContext;
 
 const unEmplacement = [{ level: 1, remaining: 1, pool: "slots" as const }];
@@ -125,6 +138,8 @@ beforeEach(() => {
   typesDegats.length = 0;
   premiersEffets.clear();
   premiersEffets.set("chromatic-orb", { attack: { range: "ranged" }, damage_type_choice: ["acid", "fire", "lightning", "cold", "poison", "thunder"], leap: { on: "matching_dice", range_m: 9 } });
+  composantesCouteuses = false;
+  inventairesEcrits.length = 0;
   premiersEffets.set("elementalism", { described: { fr: "Appel d’air : une brise." } });
 });
 
@@ -386,5 +401,54 @@ describe("V3.2-219 — le grimoire, les sorts préparés et les rituels", () => 
   it("pas de rituel en combat : dix minutes ne tiennent pas dans un round", async () => {
     combatEnCours = { id: "combat-1", status: "running", round: 1 };
     expect(await jouer("detect-magic", "Détection de la magie en rituel")).toEqual({ error: "spell_too_long_for_combat" });
+  });
+});
+
+describe("les composantes du sort (V3.2-222)", () => {
+  const orbe: SpellOption = { ...SORTS.find((x) => x.key === "chromatic-orb")!, components: ["V", "S", "M"], material: "a diamond worth 50+ GP" };
+  const appel: SpellOption = { key: "find-familiar", label: "Appel de familier", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null, components: ["V", "S", "M"], material: "burning incense worth 10+ GP, which the spell consumes" };
+  const inline = (id: string, label: string, extra: Record<string, unknown> = {}) => ({ id, label, qty: 1, ...extra });
+  function avec(items: unknown[], extra: Record<string, unknown> = {}) {
+    const c = {
+      ...ctx,
+      spellcastingData: { ...ctx.spellcastingData!, known: [...ctx.spellcastingData!.known, { ref: { kind: "rule", key: "find-familiar" }, origin: "spellbook" }], prepared: [] },
+      inventoryBlockRow: { id: "inv", version: 3, display: {}, visibility_level: "public", visibility_scope_id: null },
+      inventoryData: { __v: 1, items, containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } },
+      ...extra,
+    } as unknown as CharacterActionContext;
+    return (sort: SpellOption, target: IntentTargetDetail | null) =>
+      castSoloSpell(supabase, { ctx: c, spells: [sort], campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: sort.key, slotLevel: 1, advantage: "normal" }, target });
+  }
+
+  it("réglage coupé : l'Orbe part sans diamant", async () => {
+    const r = await avec([])(orbe, gobelin);
+    expect("error" in r).toBe(false);
+  });
+
+  it("réglage allumé : sans diamant, refus avant tout dé ; avec, il part et le diamant reste", async () => {
+    composantesCouteuses = true;
+    expect(await avec([])(orbe, gobelin)).toEqual({ error: "costly_component_missing" });
+    expect(appels).toEqual([]);
+    const r = await avec([inline("d", "Diamant")])(orbe, gobelin);
+    expect("error" in r).toBe(false);
+    expect(inventairesEcrits).toEqual([]);
+  });
+
+  it("réglage allumé : l'encens consumé d'Appel de familier quitte le sac", async () => {
+    composantesCouteuses = true;
+    const r = await avec([inline("e", "Encens", { qty: 2 })])(appel, null);
+    if ("error" in r) throw new Error(r.error);
+    expect(inventairesEcrits[0]?.items).toEqual([{ id: "e", label: "Encens", qty: 1 }]);
+    expect(r.facts.at(-1)).toBe("Appel de familier consume Encens : retiré du sac.");
+  });
+
+  it("toujours : bâillonné, aucun sort à composante V ; deux mains prises, aucun geste (sauf focalisation pour un sort à M)", async () => {
+    expect(await avec([], { activeEffects: [{ conditions: ["gagged"] }] })(orbe, gobelin)).toEqual({ error: "mouth_not_free" });
+    const deuxMains = [inline("a", "Épée", { equipped: true, slot: "main_hand" }), inline("b", "Torche", { equipped: true, slot: "off_hand" })];
+    const sansM: SpellOption = { ...orbe, components: ["V", "S"] };
+    expect(await avec(deuxMains)(sansM, gobelin)).toEqual({ error: "hands_not_free" });
+    const focale = [inline("a", "Épée", { equipped: true, slot: "main_hand" }), inline("b", "Baguette", { equipped: true, slot: "off_hand" })];
+    expect("error" in (await avec(focale)(orbe, gobelin))).toBe(false);
+    expect(await avec(focale)(sansM, gobelin)).toEqual({ error: "hands_not_free" });
   });
 });

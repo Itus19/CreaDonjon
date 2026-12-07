@@ -29,7 +29,7 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 | [V3.2-219](219-le-grimoire-du-magicien-et-les-rituels.md) | ☑ | Opus | sans | Le grimoire du magicien, les sorts préparés et les rituels |
 | [V3.2-220](220-le-familier-compagnon-complet.md) | ☑ | Opus | sans | Le familier, compagnon complet (Appel de familier) |
 | [V3.2-221](221-les-reactions-pendant-le-tour-des-pnj.md) | ☑ | Opus | sans | Les réactions du personnage pendant le tour des PNJ (Bouclier) |
-| [V3.2-222](222-les-composantes-des-sorts.md) | ☐ | Opus | sans | Les composantes des sorts : mains et bouche libres toujours, composantes coûteuses en option de partie |
+| [V3.2-222](222-les-composantes-des-sorts.md) | ☑ | Opus | sans | Les composantes des sorts : mains et bouche libres toujours, composantes coûteuses en option de partie |
 
 ## Les règles du magicien (7 décembre)
 
