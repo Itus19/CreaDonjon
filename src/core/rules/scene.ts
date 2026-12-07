@@ -3,6 +3,7 @@ import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
 import { budgetForTurn, zActionBudget, type ActionBudget } from "./actionBudget";
 import { computeSortKey, dateFromSortKey, yearLength } from "../calendar/sortKey";
 import type { CalendarConfig, GameDate } from "../calendar/types";
+import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
@@ -13,6 +14,7 @@ import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zVoyage, type Voyage } from "../voyage/etat";
+import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
 
 /**
  * V3-A4 — L'etat de scene (specs/moteur-de-jeu.md §6).
@@ -221,6 +223,10 @@ export interface SceneState {
    * nouvelles à raconter. Facultative et sans changer `__v`.
    */
   life?: SceneLife;
+  /** V3.2-201 — la dernière visite de chaque ville où le personnage est passé (par site), pour dire ce qui a changé au retour. */
+  visitesDesVilles?: Record<string, VisiteDeVille>;
+  /** V3.2-201 — ce que seul le MJ sait de ce qui a changé dans la ville depuis la dernière visite (ADR 0117), tant qu'on y reste. */
+  retourEnVille?: { cityId: string; nom: string; secret: string };
   /**
    * ADR 0122 — le but et le moral de chaque PNJ du combat en cours, par
    * entité, fixés à l'ouverture (`espritDeCombat`). Dans la scène pour
@@ -368,6 +374,11 @@ export const zSceneState = z.object({
   publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),
   redThread: zStoredRedThread.optional(),
   life: zSceneLife.optional(),
+  visitesDesVilles: z
+    .record(z.string().min(1), zVisiteDeVille)
+    .refine((v) => Object.keys(v).length <= VISITES_GARDEES)
+    .optional(),
+  retourEnVille: z.object({ cityId: z.string().min(1), nom: z.string().min(1).max(120), secret: z.string().min(1).max(1000) }).optional(),
   combatMinds: z
     .object({
       combatId: z.string().min(1),
@@ -636,4 +647,25 @@ export function anneeDuJourDeJeu(jour: number, calendar: CalendarConfig): number
   const base = calendar.currentDate?.year;
   if (base === undefined || base === null) return null;
   return base + Math.floor((jour - 1) / (yearLength(calendar) || 365));
+}
+
+/**
+ * V3.2-201 — l'année et la saison de la simulation d'un jour de jeu, pour le
+ * rattrapage d'une ville : 0 printemps, 1 été, 2 automne, 3 hiver, la saison
+ * de la météo (specs/meteo.md §4) lue au calendrier. L'hiver du début de
+ * l'année du calendrier compte comme le printemps qui vient (0 : rien de
+ * l'année n'est encore vécu) ; celui de la fin, comme l'hiver de l'année.
+ * Sans date au jour près, le quart de l'année. `null` si le calendrier n'a
+ * pas d'année.
+ */
+export function saisonDeLaSimulation(jour: number, calendar: CalendarConfig): { annee: number; saison: number } | null {
+  const annee = anneeDuJourDeJeu(jour, calendar);
+  if (annee === null) return null;
+  const date = sceneCalendarDate(jour, calendar);
+  const longueur = yearLength(calendar) || 365;
+  if (!date || calendar.months.length === 0) return { annee, saison: Math.min(3, Math.floor((4 * ((jour - 1) % longueur)) / longueur)) };
+  const avant = calendar.months.slice(0, (date.month ?? 1) - 1).reduce((n, m) => n + m.days, 0) + (date.day ?? 1);
+  const saison = seasonOfDate(date, calendar);
+  if (saison === "winter") return { annee, saison: avant <= longueur / 2 ? 0 : 3 };
+  return { annee, saison: saison === "spring" ? 0 : saison === "summer" ? 1 : 2 };
 }

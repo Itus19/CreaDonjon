@@ -70,8 +70,11 @@ export interface AiUsageWindowStats {
  * dans la limite de débit. Le classement « faut-il un jet ? » est court, ne
  * produit aucun texte, et doublerait sinon le coût de chaque tour libre. Il
  * reste journalisé comme les autres (règle 13).
+ *
+ * V3.2-261 : l'embedding non plus (une question par tour, un lot du wiki
+ * après) ; `runAiEmbedding` ne lit même pas la fenêtre pour lui.
  */
-export const PURPOSES_HORS_LIMITE: readonly AiUsagePurpose[] = ["solo_classify"];
+export const PURPOSES_HORS_LIMITE: readonly AiUsagePurpose[] = ["solo_classify", "embed"];
 
 export async function getAiUsageWindowStats(
   supabase: TypedClient,

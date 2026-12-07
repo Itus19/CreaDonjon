@@ -1,5 +1,6 @@
 import type { WorldExport } from "../../schemas/worldExport";
-import { simulateHistory } from "../history/simulate";
+import { simulateHistoryParSiecles } from "../history/simulate";
+import { aLaFin, type AvancementDuCalcul } from "../history/sim/pas";
 import { worldToExport } from "../toWorldExport";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
 import { azgaarToMapGeometry } from "./geometry";
@@ -45,11 +46,18 @@ export function historyYears(presentYear: number, anchorStartYears: readonly num
  * La graine vient de la carte, donc la même carte donne le même monde.
  * V3.2-184 : `years`, l'âge du monde choisi sur l'écran « Nouvelle partie ».
  */
-export function azgaarFileToWorldExport(json: unknown, options: { years?: number; instantane?: boolean } = {}): { data: WorldExport; summary: AzgaarWorldSummary; instantane?: SimSnapshot } {
+export type ExportDeCarte = { data: WorldExport; summary: AzgaarWorldSummary; instantane?: SimSnapshot };
+
+export function azgaarFileToWorldExport(json: unknown, options: { years?: number; instantane?: boolean } = {}): ExportDeCarte {
+  return aLaFin(azgaarFileToWorldExportParSiecles(json, options));
+}
+
+/** V3.2-197 — le même import, rendu siècle par siècle pendant la simulation de l'histoire (Web Worker, ou fil principal par tranches). */
+export function* azgaarFileToWorldExportParSiecles(json: unknown, options: { years?: number; instantane?: boolean } = {}): Generator<AvancementDuCalcul, ExportDeCarte> {
   const parsed = zAzgaarExport.safeParse(json);
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
   const world = azgaarToAbstractWorld(parsed.data);
-  const chronicle = simulateHistory(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
+  const chronicle = yield* simulateHistoryParSiecles(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
   const data = worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, world) });
   // V3.2-184 : la carte connaît son année présente ; le monde la prend pour « aujourd'hui » (l'âge des personnages s'y calcule).
@@ -69,7 +77,11 @@ export function azgaarFileToWorldExport(json: unknown, options: { years?: number
  * la seule compression (`CompressionStream`) ; tourne dans le navigateur.
  */
 export async function azgaarFileToWorldExportAvecInstantane(json: unknown, options: { years?: number } = {}): Promise<{ data: WorldExport; summary: AzgaarWorldSummary }> {
-  const { data, summary, instantane } = azgaarFileToWorldExport(json, { ...options, instantane: true });
+  return avecLInstantaneGarde(azgaarFileToWorldExport(json, { ...options, instantane: true }));
+}
+
+/** L'instantané compressé posé dans le bloc `generated_world` (V3.2-196) ; partagé avec le calcul en Web Worker (V3.2-197). */
+export async function avecLInstantaneGarde({ data, summary, instantane }: ExportDeCarte): Promise<{ data: WorldExport; summary: AzgaarWorldSummary }> {
   if (!instantane) return { data, summary };
   const simulation = await compresserInstantane(instantane);
   const blocks = data.blocks.map((b) => (b.blockType === "generated_world" ? { ...b, data: { ...(b.data as Record<string, unknown>), simulation } } : b));

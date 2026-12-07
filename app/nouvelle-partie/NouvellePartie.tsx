@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Dropdown from "@/components/shared/Dropdown";
+import FriseDuCalcul from "@/components/shared/FriseDuCalcul";
+import { useCalculDeLHistoire } from "@/lib/histoire/useCalculDeLHistoire";
 import ReglagesPartie, { Section, type ValeursReglagesPartie } from "@/components/solo/reglages/ReglagesPartie";
 import { DEFAULT_TABLE_SETTINGS, type CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
 import { mergeRecit } from "@/src/core/campaigns/recit";
@@ -61,6 +63,8 @@ export default function NouvellePartie({
   const [patch, setPatch] = useState<CampaignTableSettingsPatch>({});
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  // V3.2-197 : l'histoire de la carte se calcule dans un Web Worker ; la frise se dessine siècle par siècle.
+  const histoire = useCalculDeLHistoire();
 
   const valeurs: ValeursReglagesPartie = {
     recit: mergeRecit(DEFAULT_TABLE_SETTINGS.recit, patch.recit),
@@ -111,8 +115,10 @@ export default function NouvellePartie({
     setErreur(null);
     try {
       if (source === "carte" && carte) {
-        const { azgaarFileToWorldExportAvecInstantane } = await import("@/src/core/worldgen/azgaar/toWorldExport");
-        const { data } = await azgaarFileToWorldExportAvecInstantane(carte.json, { years: ageMonde });
+        const calcule = await histoire.lancer({ json: carte.json, years: ageMonde });
+        // Annulé : rien n'est écrit, l'écran reste tel quel.
+        if (!calcule) return;
+        const { data } = calcule;
         // La carte passe par la route d'import (trop lourde pour une action serveur), puis le calendrier et les réglages par leurs routes.
         const res = await fetch("/api/worlds/import", {
           method: "POST",
@@ -233,7 +239,11 @@ export default function NouvellePartie({
               graine={graineValable ? graineNombre : null}
               anneeCarte={carte?.presentYear ?? null}
               ageMonde={ageMonde}
-              onAgeMonde={setAgeMonde}
+              onAgeMonde={(age) => {
+                // V3.2-197 : un autre âge du monde arrête le calcul en cours (rien n'est écrit).
+                histoire.annuler();
+                setAgeMonde(age);
+              }}
               ageMinimum={carte?.minYears ?? null}
               ageBornes={{ min: WORLD_AGE_MIN, max: WORLD_AGE_MAX }}
             />
@@ -254,6 +264,7 @@ export default function NouvellePartie({
       >
         {occupe ? t("nouvelle.lancement") : t("nouvelle.lancer")}
       </button>
+      {histoire.enCours && <FriseDuCalcul avancements={histoire.avancements} onAnnuler={histoire.annuler} />}
     </div>
   );
 }

@@ -129,7 +129,36 @@ function ancres(year: number, { world, emit }: Context, startYear: number): void
   }
 }
 
+/**
+ * V3.2-197 — où en est la simulation, à la fin de chaque siècle : l'année qui
+ * vient de finir, les bornes, et le nombre d'événements du journal par genre
+ * depuis le début. Le noyau ne sait pas qui l'écoute (un Web Worker, ou le fil
+ * principal par tranches).
+ */
+export interface AvancementDuCalcul {
+  annee: number;
+  debut: number;
+  fin: number;
+  parGenre: Record<string, number>;
+}
+
+/** Les années entre deux avancements. */
+export const ANNEES_PAR_TRANCHE = 100;
+
+/** Mène un calcul par tranches jusqu'au bout, sans rien écouter. */
+export function aLaFin<R>(calcul: Generator<AvancementDuCalcul, R>): R {
+  for (;;) {
+    const pas = calcul.next();
+    if (pas.done) return pas.value;
+  }
+}
+
 export function runSimulation(world: AbstractWorld, options: SimulationOptions): Simulation {
+  return aLaFin(runSimulationParSiecles(world, options));
+}
+
+/** La même simulation, rendue siècle par siècle (V3.2-197) : même résultat que `runSimulation`. */
+export function* runSimulationParSiecles(world: AbstractWorld, options: SimulationOptions): Generator<AvancementDuCalcul, Simulation> {
   const { years } = options;
   if (!Number.isInteger(years) || years < 10 || years > 2_000) {
     throw new RangeError("La durée simulée doit être un entier de 10 à 2 000 ans");
@@ -152,9 +181,15 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   }
 
   const startYear = state.startYear;
+  const parGenre: Record<string, number> = {};
+  let comptes = 0;
   for (let year = startYear; year < state.presentYear; year++) {
     unAn(state, year, ctx, actives, startYear, options.chrono);
     options.onYear?.(state, year);
+    if ((year - startYear + 1) % ANNEES_PAR_TRANCHE === 0 || year === state.presentYear - 1) {
+      for (; comptes < journal.length; comptes++) parGenre[journal[comptes]!.kind] = (parGenre[journal[comptes]!.kind] ?? 0) + 1;
+      yield { annee: year, debut: startYear, fin: state.presentYear, parGenre: { ...parGenre } };
+    }
   }
   // V3.2-196 : l'instantané du présent, avant que les fins d'histoire n'écrivent ce qui dure encore.
   const instantane = options.instantane ? structuredClone(state) : undefined;

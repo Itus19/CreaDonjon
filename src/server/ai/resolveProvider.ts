@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { verifierUrlFournisseur } from "@/src/core/ai/providerUrl";
 import { choixEffectif } from "@/src/core/ai/providerChoice";
+import { choixEmbedding } from "@/src/core/ai/embeddingChoice";
 import { listAiProvidersWithChoice } from "@/src/server/repos/aiProviders";
 import { OpenAiCompatibleProvider } from "./adapters/openAiCompatible";
 import { dechiffrerSecret } from "./secrets";
@@ -67,5 +68,38 @@ export async function resolveProviderForUser(supabase: TypedClient, userId: stri
   // n'appelle pas « sans clé », ce qui donnerait un 401 incompréhensible.
   if (ligne.secret !== null && cle === undefined) return null;
 
+  return new OpenAiCompatibleProvider({ baseUrl: ligne.base_url, model: effectif.model, apiKey: cle });
+}
+
+/**
+ * V3.2-261 (ADR 0143 §4) — le fournisseur qui encode le wiki : le modèle
+ * d'embedding reconnu dans les modèles déclarés du compte (`choixEmbedding`),
+ * sinon `AI_LOCAL_EMBED_MODEL` sur l'adresse de l'environnement, sinon aucun
+ * (la recherche retombe sur le plein texte). Mêmes revérifications que pour
+ * le récit. Coût : une lecture, la même que `resolveProviderForUser`.
+ */
+export async function resolveEmbeddingProviderForUser(supabase: TypedClient, userId: string | null): Promise<AiProvider | null> {
+  const depuisEnvEmbedding = (): AiProvider | null => {
+    const baseUrl = process.env.AI_LOCAL_BASE_URL;
+    const model = process.env.AI_LOCAL_EMBED_MODEL;
+    if (!baseUrl || !model) return null;
+    return new OpenAiCompatibleProvider({ baseUrl, model, apiKey: process.env.AI_LOCAL_API_KEY });
+  };
+  if (!userId) return depuisEnvEmbedding();
+
+  const { providers, choice } = await listAiProvidersWithChoice(supabase, userId);
+  const choixRecit = choixEffectif(
+    providers.map((p) => ({ id: p.id, models: p.models, updatedAt: p.updated_at })),
+    choice ? { providerId: choice.provider_id, model: choice.model } : null,
+  );
+  const effectif = choixEmbedding(
+    providers.map((p) => ({ id: p.id, models: p.models, updatedAt: p.updated_at })),
+    choixRecit,
+  );
+  const ligne = effectif ? providers.find((p) => p.id === effectif.providerId) : undefined;
+  if (!effectif || !ligne) return depuisEnvEmbedding();
+  if (!verifierUrlFournisseur(ligne.base_url, { adressesPriveesAutorisees: adressesPriveesAutorisees() }).ok) return null;
+  const cle = ligne.secret === null ? undefined : (dechiffrerSecret(ligne.secret) ?? undefined);
+  if (ligne.secret !== null && cle === undefined) return null;
   return new OpenAiCompatibleProvider({ baseUrl: ligne.base_url, model: effectif.model, apiKey: cle });
 }

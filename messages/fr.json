@@ -4269,5 +4269,17 @@
       "enregistre": "Enregistré",
       "erreur": "Ce réglage n'a pas pu être enregistré."
     }
+  },
+  "calculHistoire": {
+    "aria": "Avancement de l'histoire du monde",
+    "debut": "Le monde naît…",
+    "siecle": "Siècle {siecle} sur {sur}, an {annee}",
+    "fini": "Histoire écrite : {sur} siècles",
+    "annuler": "Annuler",
+    "fondations": "fondations",
+    "guerres": "guerres",
+    "chutes": "chutes",
+    "fleaux": "fléaux",
+    "caseSiecle": "Siècle {siecle} : {fondations} fondations, {guerres} guerres, {chutes} chutes, {fleaux} fléaux"
   }
 }

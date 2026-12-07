@@ -115,6 +115,48 @@ export function appliquerLeWiki(state: WorldSimState, wiki: WikiDesVilles): void
   }
 }
 
+/** Le monde tel que la simulation de la partie le voit : sa graine mêlée à celle de la partie (0 : celle du monde). */
+export function mondeDeLaPartieDe(world: AbstractWorld, graineDePartie: number): AbstractWorld {
+  return { ...world, seed: seedForGame(graineDePartie, world.seed) };
+}
+
+/**
+ * Les entrées de frise d'événements de la simulation d'après le présent, une
+ * par événement (identifiant stable), chacune publique si le personnage a pu
+ * l'apprendre, réservée au MJ sinon. Partagé par l'absence et le rattrapage
+ * d'une ville (V3.2-201).
+ */
+export function entreesDesEvenements(p: {
+  racontes: readonly SimEvent[];
+  world: AbstractWorld;
+  debut: number;
+  jusquA: number;
+  notes?: Chronicle["notes"];
+  autresEtats?: ReadonlyArray<{ id: string; name: string }>;
+  ici: IciDuPersonnage;
+}): TimelineEntry[] {
+  const chronique: Chronicle = {
+    startYear: p.debut,
+    presentYear: p.jusquA,
+    events: [],
+    dropped: 0,
+    ...(p.notes ? { notes: p.notes } : {}),
+    lineages: { houses: [], rulers: [], events: [] },
+    climate: { globalAnomalyC: 0, centuryTrendC: 0 },
+    wealth: {},
+    pastStates: (p.autresEtats ?? []).map((s) => ({ ...s, cultureId: null, capitalSiteId: "", foundedYear: null, endYear: null, endCause: null, capitals: [], peakYear: null, peakSiteIds: [] })),
+  };
+  const vus = new Set<string>();
+  const entrees: TimelineEntry[] = [];
+  for (const e of p.racontes) {
+    const [entree] = chronicleToTimelineEntries({ ...chronique, events: [toHistoryEvent(e)] }, p.world);
+    if (!entree || vus.has(entree.id)) continue;
+    vus.add(entree.id);
+    entrees.push({ ...entree, visibility: { level: visibiliteApres(e, p.ici), scopeId: null } });
+  }
+  return entrees;
+}
+
 export function vivreLAbsence(p: {
   world: AbstractWorld;
   instantane: SimSnapshot;
@@ -131,7 +173,7 @@ export function vivreLAbsence(p: {
   const maitresAuDepart = depart.sites.map((_, i) => maitreDe(depart, i));
   const annees = Math.max(0, p.jusquA - depart.year);
   const debut = depart.year;
-  const mondeDeLaPartie: AbstractWorld = { ...p.world, seed: seedForGame(p.graineDePartie, p.world.seed) };
+  const mondeDeLaPartie = mondeDeLaPartieDe(p.world, p.graineDePartie);
   const { state, events } = avancerDesAnnees(depart, mondeDeLaPartie, annees);
 
   const etatsDeLaCarte = new Set(p.world.states.map((s) => s.id));
@@ -170,25 +212,7 @@ export function vivreLAbsence(p: {
   const gardes = sift(journal, tamis, Math.max(FRISE_MIN, annees * FRISE_PAR_AN));
   const notes = notesDeCause(journal, gardes, p.jusquA);
   const racontes = [...gardes.map((i) => journal[i]!), ...finsDeLaCarte, ...enCours].sort((a, b) => a.year - b.year);
-  const chronique: Chronicle = {
-    startYear: debut,
-    presentYear: p.jusquA,
-    events: [],
-    dropped: 0,
-    notes,
-    lineages: { houses: [], rulers: [], events: [] },
-    climate: { globalAnomalyC: 0, centuryTrendC: 0 },
-    wealth: {},
-    pastStates: autresEtats.map((s) => ({ ...s, cultureId: null, capitalSiteId: "", foundedYear: null, endYear: null, endCause: null, capitals: [], peakYear: null, peakSiteIds: [] })),
-  };
-  const vus = new Set<string>();
-  const entrees: TimelineEntry[] = [];
-  for (const e of racontes) {
-    const [entree] = chronicleToTimelineEntries({ ...chronique, events: [toHistoryEvent(e)] }, p.world);
-    if (!entree || vus.has(entree.id)) continue;
-    vus.add(entree.id);
-    entrees.push({ ...entree, visibility: { level: visibiliteApres(e, p.ici), scopeId: null } });
-  }
+  const entrees = entreesDesEvenements({ racontes, world: p.world, debut, jusquA: p.jusquA, notes, autresEtats, ici: p.ici });
 
   // Les guerres racontées : finies (avec leur vainqueur) ou en cours.
   const finDe = (debutGuerre: number, attaquant: string) => events.find((e): e is Extract<SimEvent, { kind: "war_end" }> => e.kind === "war_end" && e.warYear === debutGuerre && e.attackers[0] === attaquant);

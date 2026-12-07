@@ -89,8 +89,8 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V3.2-259](backlog-v3.2/24-restes-des-backlogs-v3/259-concevoir-le-resume-de-scene.md) | ☐ | Opus | **avec** | Concevoir le résumé de scène : ADR après trois séances jouées |
-| [V3.2-260](backlog-v3.2/24-restes-des-backlogs-v3/260-adr-sur-la-dimension-d-embedding.md) | ☐ | Opus | sans | Figer la dimension d'embedding : ADR avant toute indexation |
-| [V3.2-261](backlog-v3.2/24-restes-des-backlogs-v3/261-rag-sur-le-wiki.md) | ☐ | Opus | **avec** | RAG sur le wiki : indexer, chercher, encadrer ce qui entre dans le prompt |
+| [V3.2-260](backlog-v3.2/24-restes-des-backlogs-v3/260-adr-sur-la-dimension-d-embedding.md) | ☑ | Opus | sans | Figer la dimension d'embedding : ADR avant toute indexation |
+| [V3.2-261](backlog-v3.2/24-restes-des-backlogs-v3/261-rag-sur-le-wiki.md) | ☑ | Opus | **avec** | RAG sur le wiki : indexer, chercher, encadrer ce qui entre dans le prompt |
 | [V3.2-262](backlog-v3.2/24-restes-des-backlogs-v3/262-le-journal-de-personnage.md) | ☐ | Opus | **avec** | Le carnet du personnage : ce qu'il a appris, promis, refusé |
 | [V3.2-263](backlog-v3.2/24-restes-des-backlogs-v3/263-rappel-la-derniere-fois.md) | ☐ | Sonnet | **avec** | Reprendre une partie : un rappel « la dernière fois » |
 | [V3.2-264](backlog-v3.2/24-restes-des-backlogs-v3/264-un-test-saute-se-voit.md) | ☐ | Opus | sans | Un test sauté se voit à la fin de la suite |
@@ -340,11 +340,11 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☑ | Opus | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |
 | [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☑ | Opus | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
 | [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☑ | Opus | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
-| [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☐ | Opus | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
+| [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☑ | Opus | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
 | [V3.2-198](backlog-v3.2/20-histoire-du-monde/198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Opus | sans | La frise filtrée par genre, et la carte à une date |
 | [V3.2-199](backlog-v3.2/20-histoire-du-monde/199-religions-legendes-et-artefacts.md) | ☐ | Opus | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
 | [V3.2-200](backlog-v3.2/20-histoire-du-monde/200-les-figures-de-l-histoire.md) | ☐ | Opus | sans | Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros |
-| [V3.2-201](backlog-v3.2/20-histoire-du-monde/201-le-rattrapage-a-l-arrivee-dans-une-ville.md) | ☐ | Opus | sans | Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation |
+| [V3.2-201](backlog-v3.2/20-histoire-du-monde/201-le-rattrapage-a-l-arrivee-dans-une-ville.md) | ☑ | Opus | sans | Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation |
 | [V3.2-202](backlog-v3.2/11-debut-de-partie/202-choisir-son-espece-dans-un-monde-importe.md) | ☑ | Opus | sans | Choisir son espèce dans un monde importé, et des étapes cochées seulement quand elles sont faites |
 | [V3.2-205](backlog-v3.2/11-debut-de-partie/205-une-barre-laterale-propre-au-solo.md) | ☑ | Sonnet | sans | Hors du jeu, une partie solo sans barre latérale : un parcours en étapes |
 | [V3.2-206](backlog-v3.2/11-debut-de-partie/206-des-personnages-tires-au-sort-un-par-classe.md) | ☑ | Opus | sans | Des personnages tirés au sort, un par classe, à côté de « Nouveau personnage » |
