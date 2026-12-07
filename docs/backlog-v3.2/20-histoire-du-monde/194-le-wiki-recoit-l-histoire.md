@@ -1,4 +1,4 @@
-# ☐ V3.2-194 — Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V3.2-194 — Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

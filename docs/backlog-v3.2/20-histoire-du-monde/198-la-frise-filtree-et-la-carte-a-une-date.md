@@ -1,4 +1,4 @@
-# ☐ V3.2-198 — La frise filtrée par genre, et la carte à une date · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ☐ V3.2-198 — La frise filtrée par genre, et la carte à une date · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

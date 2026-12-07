@@ -1,4 +1,4 @@
-# ☐ V3.2-189 — La population et les migrations : croissance, réfugiés, peuples mêlés, ruines · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V3.2-189 — La population et les migrations : croissance, réfugiés, peuples mêlés, ruines · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

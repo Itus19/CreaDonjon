@@ -1,4 +1,4 @@
-# ☐ V3.2-197 — La simulation tourne dans un Web Worker, avec une barre d'avancement · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☐ V3.2-197 — La simulation tourne dans un Web Worker, avec une barre d'avancement · `S` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

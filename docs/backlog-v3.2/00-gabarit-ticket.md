@@ -1,4 +1,4 @@
-# ☐ V3.2-NNN — Titre court, dit du point de vue de la personne qui joue · `S|M|L` · sans modèle IA | **avec modèle IA** · Modèle conseillé : Opus | Sonnet
+# ☐ V3.2-NNN — Titre court, dit du point de vue de la personne qui joue · `S|M|L` · sans modèle IA | **avec modèle IA** · Modèle conseillé : Fable | Opus | Sonnet | Haiku
 
 Thème : `[NN-theme](00-contexte.md)` · Index : `[BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)` (à recopier tel quel, sans les accents graves)
 

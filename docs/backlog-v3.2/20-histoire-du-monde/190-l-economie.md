@@ -1,4 +1,4 @@
-# ☐ V3.2-190 — L'économie : production, commerce par les routes, trésors, âges d'or et crises · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V3.2-190 — L'économie : production, commerce par les routes, trésors, âges d'or et crises · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
