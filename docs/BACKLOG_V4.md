@@ -5,6 +5,8 @@
 
 **Le nom.** « V4 » désigne ici **l'app sur le poste**. Deux documents plus anciens emploient le même mot pour autre chose, et gardent leur sens propre : `docs/PDD.md` (« V4, Collaboration et immersion ») et `specs/generation-du-monde.md` (« V4 Simulation », dont les tickets vivent dans le backlog V3.2). Quand on dit « un ticket V4 », c'est un ticket de ce fichier.
 
+**Avant tout ticket V4, lis `specs/app-sur-le-poste.md`** : les sections 2, 3 et 9, puis la consigne de ton ticket en section 8. Fable coordonne la V4 (ordre, lignes directrices, relecture des PR contre la grille de la section 9).
+
 ## La cible
 
 Un exécutable installe l'app sur l'ordinateur du MJ, l'ouvre dans sa propre fenêtre et vérifie les mises à jour. En ligne ne restent que la base de données et le portail des joueurs, avec le wiki ; les joueurs restent dans leur navigateur. L'app se télécharge depuis le portail. À terme, le solo et la préparation marchent hors ligne, avec une base sur le poste.
