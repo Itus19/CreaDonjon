@@ -1,21 +1,25 @@
-# ☐ V3.2-251 — Un exécutable avec son icône, qui démarre et arrête tout proprement · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V3.2-251 — Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
-**Objectif.** Le script de V3.2-250 suffit pour jouer. Un exécutable apporte une icône, un écran de démarrage qui dit où on en est, et un arrêt propre de l'app et de la base quand on ferme la fenêtre. À faire en dernier, quand le lancement et l'échange des sauvegardes (V3.2-242) sont stables.
+**Objectif.** Aujourd'hui, jouer chez soi demande Git, Node et un script. Une fois le ticket fait, un seul fichier installe l'app sur un PC Windows, pose une icône, et ouvre le jeu dans sa propre fenêtre, relié à la base en ligne. Réécrit le 7 décembre après le choix de l'auteur (ADR 0142) : ce n'est plus un simple lanceur de fin de parcours, c'est la première pièce.
 
 **À faire.**
-- **Arrête-toi et demande avant d'ajouter la dépendance** (`docs/SECURITE.md` §6), avec un ADR. Recommandation de l'étude : Tauri (licences MIT et Apache 2.0, exécutable d'une dizaine de Mo, moteur d'affichage d'Edge déjà présent dans Windows, mais du Rust dans le dépôt) plutôt qu'Electron (MIT, JavaScript, 150 à 200 Mo, son propre navigateur, plus de mémoire).
-- L'exécutable est un lanceur : il démarre les mêmes pièces que V3.2-250 et affiche l'app. Il n'embarque ni la base ni un second moteur de jeu (ADR 0140, point 1). Docker reste nécessaire.
-- Mises à jour : le lanceur s'appuie sur le dépôt de la machine (`git pull`), il n'est pas refabriqué à chaque changement de l'app.
+- **Arrête-toi tant que l'auteur n'a pas dit oui à la dépendance** (ADR 0142, point 4 ; `docs/SECURITE.md` §6) : dis laquelle, sa licence, sa taille, et pourquoi le faire à la main serait pire. Recommandation : Electron et son outil d'empaquetage.
+- L'exécutable embarque Node et l'app construite, démarre le serveur de l'app sur un port libre de la machine (écoute sur `127.0.0.1` seulement) et l'affiche. Fermer la fenêtre arrête tout.
+- Il ne contient que l'adresse de la base et sa clé publique (V3.2-254). Aucun secret, aucun fichier `.env` de développement.
+- Un écran de démarrage dit où on en est ; une erreur (pas d'Internet, base injoignable, base plus ancienne que l'app) s'affiche en une phrase.
+- Le code de l'enrobage vit dans un dossier à part ; `src/core` n'en dépend pas (règle 19). `docs/ARCHITECTURE.md` et `docs/LANCER-EN-LOCAL.md` mis à jour.
+- Mesurer la mémoire de la fenêtre et du serveur, à comparer au tableau de V3.2-241.
 
-**Sous-tâches Haiku** : rien.
+**Sous-tâches Haiku** : lancer les vérifications et résumer.
 
 **Critères d'acceptation**
-- [ ] L'ADR de dépendance est accepté par l'auteur avant tout code.
-- [ ] Ouvrir l'exécutable mène au jeu ; le fermer arrête l'app et la base locale.
-- [ ] La fenêtre de jeu ne prend pas plus de mémoire que la fenêtre Edge de V3.2-250 (mesure).
+- [ ] Sur un Windows sans Git ni Node, l'installateur mène à l'écran de connexion.
+- [ ] Un tour solo se joue avec LM Studio depuis l'app installée.
+- [ ] Fermer la fenêtre ne laisse aucun processus de l'app.
+- [ ] L'exécutable ne contient aucun secret (vérification par recherche dans le paquet).
 
-**Dépend de.** V3.2-250, V3.2-242.
+**Dépend de.** V3.2-249, V3.2-254, et l'accord de l'auteur sur la dépendance.
 
 **Ce qui a été fait** (à remplir à la clôture).

@@ -135,3 +135,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0139](0139-le-voyage-entre-deux-lieux.md) | Le voyage entre deux lieux : une route qui avance jusqu'au soir ou à l'imprévu | acceptée |
 | [0140](0140-la-sauvegarde-de-partie-en-un-fichier.md) | La sauvegarde de partie en un fichier : la même app en local, la plus récente gagne | acceptée |
 | [0141](0141-le-wiki-de-la-table-hors-ligne.md) | Le wiki de la table hors ligne : comparer bloc par bloc, arbitrer les vrais conflits | acceptée sur le principe |
+| [0142](0142-l-app-s-installe-sur-le-poste-du-mj.md) | L'app s'installe sur le poste du MJ ; en ligne, la base et le portail des joueurs | acceptée (enrobage à confirmer) |

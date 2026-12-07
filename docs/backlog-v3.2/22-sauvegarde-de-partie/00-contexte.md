@@ -27,7 +27,8 @@ L'export de monde ne porte pas l'état de la partie : la campagne et ses réglag
 - **L'ordre** : la sauvegarde en un fichier d'abord, puis un essai du Supabase local avec LM Studio allumé, avant de s'engager plus loin.
 - **Le conflit de versions** : la sauvegarde la plus récente gagne.
 - **Le format visé** (soir du 7 décembre) : le solo et la préparation sur la machine, la table en ligne comme aujourd'hui, les joueurs gardant tous leurs accès. Modifier le wiki de la table hors ligne est une option rare mais voulue : comparaison bloc par bloc et arbitrage (ADR 0141), en dernier.
-- **L'ordre** : le fichier de sauvegarde (237 à 240), le lanceur local (247 à 250), l'échange des sauvegardes solo (242), puis l'exécutable (251) et le wiki hors ligne (252).
+- **La cible** (7 décembre, 19 h 30, ADR 0142) : l'app s'installe sur le poste du MJ par un exécutable qui se met à jour ; en ligne ne restent que la base et le portail des joueurs. L'auteur a choisi « la solution B pour préparer la solution C » : l'installateur relié à la base en ligne d'abord, la base embarquée (hors ligne pour tout le monde) ensuite.
+- **L'ordre** : couper les aperçus Vercel (257) ; l'IA locale en production (249) ; le poste sans secret (254) ; l'installateur (251) ; les mises à jour (255) et le téléchargement (256) ; l'essai de la base sans Docker (258), qui décide de la suite. Le fichier de sauvegarde (237 à 240) continue. Le hors ligne par Docker chez l'auteur (247, 248, 250), l'échange des sauvegardes (242) et le wiki hors ligne (252) attendent le résultat de 258, sauf demande de l'auteur.
 
 ## Tickets de ce thème
 
@@ -44,5 +45,11 @@ L'export de monde ne porte pas l'état de la partie : la campagne et ses réglag
 | [V3.2-248](248-commerce-et-train-de-vie-sur-une-base-neuve.md) | Le commerce et le train de vie s'écrivent aussi sur une base neuve |
 | [V3.2-249](249-l-ia-locale-en-mode-production-local.md) | L'IA locale acceptée quand l'app tourne en production sur la machine |
 | [V3.2-250](250-le-lanceur-local-complet.md) | Un double-clic lance le jeu en local : base, app et fenêtre de jeu |
-| [V3.2-251](251-un-executable-de-lancement.md) | Un exécutable avec son icône, qui démarre et arrête tout proprement |
+| [V3.2-251](251-un-executable-de-lancement.md) | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre |
 | [V3.2-252](252-concevoir-le-wiki-de-la-table-hors-ligne.md) | Concevoir le wiki de la table hors ligne : spécification et tickets |
+| [V3.2-253](253-concevoir-l-installateur.md) | Concevoir l'app installée sur le poste du MJ : ADR et tickets |
+| [V3.2-254](254-le-poste-tourne-sans-secret-du-serveur.md) | L'app tourne sur un poste sans aucun secret du serveur |
+| [V3.2-255](255-le-lanceur-se-met-a-jour.md) | L'app installée vérifie les mises à jour et les installe |
+| [V3.2-256](256-telecharger-l-app-depuis-le-portail.md) | Télécharger l'app depuis le portail |
+| [V3.2-257](257-vercel-ne-deploie-que-la-version-publiee.md) | Vercel ne déploie plus que la version publiée |
+| [V3.2-258](258-essayer-la-base-sans-docker.md) | Essayer la base sur le poste sans Docker, pour chiffrer la suite |

@@ -110,7 +110,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180, 207 à 209) |
 | [`20-histoire-du-monde/`](backlog-v3.2/20-histoire-du-monde/00-contexte.md) | L'histoire du monde simulée : climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers la carte, figures (V3.2-185 à 201) |
 | [`21-voyages/`](backlog-v3.2/21-voyages/00-contexte.md) | Les voyages : partir pour un lieu, chemin et durée, imprévus de la route, nuits dehors, sommeil interrompu, la mer (V3.2-223 à 235, ADR 0139) |
-| [`22-sauvegarde-de-partie/`](backlog-v3.2/22-sauvegarde-de-partie/00-contexte.md) | La sauvegarde de partie : une partie dans un fichier, la reprendre, l'essai de la base locale, la plus récente gagne, le lanceur local, le wiki de la table hors ligne (V3.2-236 à 242, 247 à 252, ADR 0140 et 0141) |
+| [`22-sauvegarde-de-partie/`](backlog-v3.2/22-sauvegarde-de-partie/00-contexte.md) | La sauvegarde de partie : une partie dans un fichier, la reprendre, l'essai de la base locale, la plus récente gagne, le lanceur local, le wiki de la table hors ligne (V3.2-236 à 242, 247 à 258, ADR 0140 à 0142) ; l'app installée sur le poste du MJ |
 | [`23-flux-et-quotas/`](backlog-v3.2/23-flux-et-quotas/00-contexte.md) | Les flux et les quotas : sondages du solo, fil borné, mesure de l'ouverture et du tour (V3.2-243 à 246, `docs/FLUX.md`) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
@@ -128,8 +128,14 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-248](backlog-v3.2/22-sauvegarde-de-partie/248-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☐ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve |
 | [V3.2-249](backlog-v3.2/22-sauvegarde-de-partie/249-l-ia-locale-en-mode-production-local.md) | ☐ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine |
 | [V3.2-250](backlog-v3.2/22-sauvegarde-de-partie/250-le-lanceur-local-complet.md) | ☐ | Sonnet | sans | Un double-clic lance le jeu en local : base, app et fenêtre de jeu |
-| [V3.2-251](backlog-v3.2/22-sauvegarde-de-partie/251-un-executable-de-lancement.md) | ☐ | Opus | sans | Un exécutable avec son icône, qui démarre et arrête tout proprement |
+| [V3.2-251](backlog-v3.2/22-sauvegarde-de-partie/251-un-executable-de-lancement.md) | ☐ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre |
 | [V3.2-252](backlog-v3.2/22-sauvegarde-de-partie/252-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets |
+| [V3.2-253](backlog-v3.2/22-sauvegarde-de-partie/253-concevoir-l-installateur.md) | ☑ | Fable | sans | Concevoir l'app installée sur le poste du MJ : ADR et tickets |
+| [V3.2-254](backlog-v3.2/22-sauvegarde-de-partie/254-le-poste-tourne-sans-secret-du-serveur.md) | ☐ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur |
+| [V3.2-255](backlog-v3.2/22-sauvegarde-de-partie/255-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe |
+| [V3.2-256](backlog-v3.2/22-sauvegarde-de-partie/256-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail |
+| [V3.2-257](backlog-v3.2/22-sauvegarde-de-partie/257-vercel-ne-deploie-que-la-version-publiee.md) | ☐ | Sonnet | sans | Vercel ne déploie plus que la version publiée |
+| [V3.2-258](backlog-v3.2/22-sauvegarde-de-partie/258-essayer-la-base-sans-docker.md) | ☐ | Opus | sans | Essayer la base sur le poste sans Docker, pour chiffrer la suite |
 | [V3.2-223](backlog-v3.2/21-voyages/223-concevoir-le-voyage.md) | ☑ | Opus | sans | Concevoir le voyage entre deux lieux : ADR et tickets |
 | [V3.2-224](backlog-v3.2/21-voyages/224-l-itineraire-et-la-duree.md) | ☑ | Opus | sans | Le chemin et la durée d'un voyage, calculés par le moteur |
 | [V3.2-225](backlog-v3.2/21-voyages/225-partir-pour-un-lieu.md) | ☑ | Opus | sans | « Je pars pour le village » met le personnage en route |
