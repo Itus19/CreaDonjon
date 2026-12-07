@@ -2872,7 +2872,8 @@
       "erreur": "Could not reach the local AI provider.",
       "erreurBudget": "Too many proposals requested, try again in a few minutes.",
       "rejetee": "Proposal rejected.",
-      "rejeteeBudget": "Proposal rejected (per-turn proposal limit reached)."
+      "rejeteeBudget": "Proposal rejected (per-turn proposal limit reached).",
+      "rejeteeInvention": "Proposal rejected: it cites a year or a name missing from the history ({inventes})."
     },
     "psyche": {
       "archetype": {

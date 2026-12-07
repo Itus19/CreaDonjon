@@ -2873,7 +2873,8 @@
       "erreur": "Impossible de contacter le fournisseur IA local.",
       "erreurBudget": "Trop de propositions demandées, réessaie dans quelques minutes.",
       "rejetee": "Proposition rejetée.",
-      "rejeteeBudget": "Proposition rejetée (limite de propositions par tour atteinte)."
+      "rejeteeBudget": "Proposition rejetée (limite de propositions par tour atteinte).",
+      "rejeteeInvention": "Proposition rejetée : elle cite une année ou un nom absent de l'histoire ({inventes})."
     },
     "psyche": {
       "archetype": {

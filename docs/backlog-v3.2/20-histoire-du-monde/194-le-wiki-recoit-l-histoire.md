@@ -1,4 +1,4 @@
-# ☐ V3.2-194 — Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-194 — Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -32,8 +32,10 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 
 **Dépend de.** V3.2-193.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, en trois PR).
 
 *PR 1 sur 3 (7 décembre)* : `histoireDe(sujet, résumé, frise, monde)` (`src/core/worldgen/history/histoire.ts`) rend la liste datée d'une ville ou d'un État. Les titres de la frise passent d'abord, puis le résumé comble les trous ; une section a au plus 60 lignes. `blocHistoire` l'écrit en bloc `text` titré « Histoire », dont chaque paragraphe et le bloc lui-même sont réservés au MJ. Aucun élément d'interface nouveau, donc pas d'esquisse : c'est le bloc texte existant. La section s'écrit à l'import, pour les pages d'États et de villes notables, et à la découverte d'une ville (`creerLesPagesDesVilles`). Test d'intégration `histoireWikiRls` : le MJ lit la section, la personne qui joue ne la reçoit pas.
 
 *PR 2 sur 3 (7 décembre)* : les ruines naissent à l'arrivée dans une ville de la carte (`faireNaitreAlentour`), dix au plus, quand elles sont à une journée de marche (`ruinesAPortee` : la route jusqu'à la ville de la carte la plus proche, plus la distance de la ruine). Chacune fait naître le royaume disparu qui la tenait en dernier (`royaumesNommesParLesRuines`) : page de faction masquée, « Histoire » et frise réservées au MJ, la ruine rattachée à lui. La carte retient `ruinPages` et `fallenStates` : rien ne renaît. Écart : le PNJ ou le livre qui nomme un royaume n'est pas branché (il faut un texte validé du récit) ; la ruine est pour l'instant le seul chemin. Test d'intégration `ruinesWikiRls`.
+
+*PR 3 sur 3 (7 décembre)* : la prose par l'IA passe par l'assistance rédactionnelle existante (V1-F3), sans élément d'interface nouveau. Sur un bloc titré « Histoire », la route `writing-assist` appelle `proposeHistoireProse` : le prompt reçoit la liste datée du bloc entre balises de donnée (règle 10), avec la consigne de ne rien ajouter, puis la consigne du MJ. `verifierProseHistoire` (`src/core/ai/histoireProse.ts`) refuse une prose qui cite un nombre ou un nom absent de la liste (casse et accents ignorés ; en tête de phrase, un mot d'ouverture courant passe). Une prose refusée s'écrit `rejected` avec ce qu'elle invente, et l'encart le dit. Une prose acceptée s'ajoute à la fin de la section, réservée au MJ. Coût : un appel d'IA par demande du MJ (`assist_writing`), une ligne `ai_proposals` ; aucun chargement nouveau.
