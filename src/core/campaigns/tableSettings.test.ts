@@ -19,6 +19,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       solo_destiny: "notable",
       world_seed: 0,
       source_world_id: null,
+      save_base: null,
     });
     expect(DEFAULT_TABLE_SETTINGS.player_can_edit.hp).toBe(true);
   });
@@ -228,5 +229,21 @@ describe("le monde source d'une partie (V3.2-89, ADR 0126)", () => {
   it("ne passe jamais par le schéma d'écriture, ni ne bouge au passage d'un autre réglage", () => {
     expect(zCampaignTableSettings.safeParse({ source_world_id: source }).success).toBe(false);
     expect(mergeTableSettings(parseTableSettings({ source_world_id: source }), { players_level: false }).source_world_id).toBe(source);
+  });
+});
+
+describe("la version dont part la partie (V3.2-239, ADR 0140)", () => {
+  const base = { turn: 12, head: "3f2b6c1e-9a4d-4e8b-8c1a-2b3c4d5e6f70" };
+  it("se lit ; absente ou illisible, elle vaut null", () => {
+    expect(parseTableSettings({ save_base: base }).save_base).toEqual(base);
+    expect(parseTableSettings({ save_base: { turn: 0, head: null } }).save_base).toEqual({ turn: 0, head: null });
+    expect(parseTableSettings({}).save_base).toBeNull();
+    expect(parseTableSettings({ save_base: { turn: -1, head: null } }).save_base).toBeNull();
+    expect(parseTableSettings({ save_base: { turn: 3, head: "x" } }).save_base).toBeNull();
+  });
+
+  it("ne passe jamais par le schéma d'écriture, ni ne bouge au passage d'un autre réglage", () => {
+    expect(zCampaignTableSettings.safeParse({ save_base: base }).success).toBe(false);
+    expect(mergeTableSettings(parseTableSettings({ save_base: base }), { players_level: false }).save_base).toEqual(base);
   });
 });
