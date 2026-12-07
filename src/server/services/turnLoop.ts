@@ -47,6 +47,9 @@ import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigu
 import { getSessionEventById } from "@/src/server/repos/sessions";
 import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
+import { repondreAuRacket } from "@/src/server/services/racket";
+import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
+import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { releverLesCoups } from "@/src/server/services/hautsFaits";
@@ -428,6 +431,8 @@ async function applyResolvedTurn(
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
   let faitsDeLaNuit: string[] = [];
+  let racketEnAttente = false;
+  let faitsDuRacket: string[] = [];
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
@@ -445,8 +450,10 @@ async function applyResolvedTurn(
       // connaissant l'heure. Jamais en combat, qui a son propre temps.
       // V3.2-225 — « je pars pour Ostral », « je reprends la route » : le moteur fait avancer le voyage.
       // Le tour dure alors le temps de route, et ni la durée écrite ni le sommeil ne s'en mêlent.
+      // V3.2-234 — des brigands attendent une réponse : la route ne repart pas tant qu'on ne leur a pas répondu.
+      racketEnAttente = scene.voyage?.racket !== undefined;
       try {
-        route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills) });
+        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills) });
       } catch (e) {
         // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
         console.error("Voyage non calculé", e);
@@ -655,8 +662,10 @@ async function applyResolvedTurn(
     }
     // V3.2-227 — une rencontre hostile prend corps sur la route : une bête attaque d'emblée ;
     // des brigands se montrent et exigent la bourse (le combat s'ouvre si l'on refuse, attaque ou veut passer).
+    // V3.2-234 — des brigands : leur cruauté et leur détermination, tirées à graine fixe, décident entre attaque et racket.
     if (route?.rencontre) {
       try {
+        const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
         const surgie = await faireSurgirLaRencontre(supabase, {
           worldId: ctx.worldId,
           campaignId: params.campaignId,
@@ -666,13 +675,33 @@ async function applyResolvedTurn(
           ...route.rencontre,
           pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
           perceptionPassive: ctx.sheet.passives.perception.value,
-          attaque: route.rencontre.genre === "bete",
+          attaque: humeur === null || premierGeste(humeur) === "attaque",
         });
         route = { ...route, faits: [...route.faits, ...surgie.faits] };
         embuscade = surgie.combat;
+        if (humeur && !surgie.combat && surgie.creatures.length > 0) {
+          const lue = await getSceneState(supabase, params.campaignId);
+          if (lue?.voyage) {
+            await putSceneState(supabase, { campaignId: params.campaignId, state: { ...lue, voyage: { ...lue.voyage, racket: { ...humeur, creatures: surgie.creatures, noms: surgie.noms } } }, updatedBy: params.callerId });
+            route = { ...route, faits: [...route.faits, `Le chef de la bande exige ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
+          }
+        }
       } catch (e) {
         console.error("Rencontre de la route non matérialisée", e);
       }
+    }
+  }
+
+  // V3.2-234 — la réponse aux brigands qui exigeaient la bourse, une fois la scène du tour écrite.
+  if (racketEnAttente && scene) {
+    try {
+      const issue = await repondreAuRacket(supabase, { scene, text: params.text, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills) });
+      if (issue) {
+        faitsDuRacket = issue.faits;
+        embuscade = issue.combat;
+      }
+    } catch (e) {
+      console.error("Réponse aux brigands non appliquée", e);
     }
   }
 
@@ -743,7 +772,7 @@ async function applyResolvedTurn(
   if (sommeil?.repos === "applique" && !nuit && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
-  const extra = [...(route?.faits ?? []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },

@@ -56,6 +56,15 @@ export const zVoyage = z.object({
   regime: z.record(z.string(), z.number()).nullable().optional(),
   /** V3.2-226 — l'imprévu qui a arrêté la route au dernier tour, le temps qu'on le joue. */
   imprevu: z.object({ key: z.string().min(1).max(64), genre: z.string().min(1).max(32), seed: z.number().int() }).optional(),
+  /** V3.2-234 — des brigands exigent la bourse : leur humeur et qui ils sont, jusqu'à la réponse du joueur. */
+  racket: z
+    .object({
+      cruaute: z.number().int().min(0).max(100),
+      determination: z.number().int().min(0).max(100),
+      creatures: z.array(z.string().uuid()).max(16),
+      noms: z.array(z.string().min(1).max(120)).max(16),
+    })
+    .optional(),
   /** Pourquoi la route s'est arrêtée au dernier tour. */
   arret: z.enum(["soir", "nuit", "imprevu", "depart"]).nullable(),
 });

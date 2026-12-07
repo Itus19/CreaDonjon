@@ -33,6 +33,7 @@ Rythme (A), imprévus (A), moyens (B) : marche, monture, charrette et mer dès l
 8. **L'arrivée** passe par `setScene` sur la destination : découverte, lieux alentour (V3.2-155), réputation qui précède (V3.2-168), rattrapage de la ville (V3.2-201 quand il existera).
 9. **Un monde sans carte**, ou une destination hors du réseau de liens : le voyage ne se calcule pas ; le moteur le dit et demande la durée au joueur, qui l'écrit (« trois jours de marche »).
 10. **L'IA raconte** le tronçon d'après les faits du tour (paysage du biome, météo, halte, imprévu), et peut proposer des détails de décor qui deviennent des esquisses ; jamais une durée, une distance, un imprévu ou une arrivée.
+11. **Les brigands** (choix de l'auteur, 7 décembre : « cela dépend de leur cruauté et de leur détermination ») : chaque bande tire à graine fixe une cruauté et une détermination, infléchies par le régime. Une bande cruelle attaque d'emblée ; les autres exigent une part de la bourse. Payer la fait partir ; refuser ou passer mène au combat devant une bande déterminée, et à une Intimidation contre un DD devant une bande hésitante (V3.2-234).
 
 ## Conséquences
 

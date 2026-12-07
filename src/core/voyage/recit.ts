@@ -23,6 +23,8 @@ export function ligneDeRoute(voyage: Voyage): string {
     const type = typeImprevu(voyage.imprevu.key);
     if (type) lignes.push(`La route s'est arrêtée sur un imprévu : ${type.phrase}`);
   }
+  // V3.2-234 — le moteur attend la réponse du joueur ; la narration ne la donne pas à sa place.
+  if (voyage.racket) lignes.push(`${voyage.racket.noms.join(", ")} exigent la bourse et attendent une réponse : payer, refuser ou se battre. Ne décide pas pour le personnage.`);
   return lignes.join("\n");
 }
 

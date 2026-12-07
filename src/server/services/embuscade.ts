@@ -33,13 +33,14 @@ const LOIN_M = 18;
 
 export interface RencontreSurgie {
   faits: string[];
-  /** Les créatures entrées dans la scène. */
+  /** Les créatures entrées dans la scène, et leurs noms. */
   creatures: string[];
+  noms: string[];
   /** Un combat s'est ouvert : seuls ceux plus rapides que le personnage jouent avant lui. */
   combat: boolean;
 }
 
-const RIEN: RencontreSurgie = { faits: [], creatures: [], combat: false };
+const RIEN: RencontreSurgie = { faits: [], creatures: [], noms: [], combat: false };
 
 /**
  * V3.2-227 (ADR 0139) — Une rencontre hostile de la route prend corps : des
@@ -127,7 +128,7 @@ export async function faireSurgirLaRencontre(
 
   const noms = presentes.map((c) => c.label);
   const faits = [`Surgissent, à ${metres} m : ${noms.join(", ")}.`];
-  if (!p.attaque) return { faits, creatures: pages.map((x) => x.id), combat: false };
+  if (!p.attaque) return { faits, creatures: pages.map((x) => x.id), noms, combat: false };
 
   // La surprise : la meilleure Discrétion du groupe contre la Perception passive du personnage.
   const discretion = Math.max(
@@ -139,28 +140,40 @@ export async function faireSurgirLaRencontre(
   );
   const surpris = discretion > p.perceptionPassive;
 
+  const ouvert = await ouvrirLeCombat(supabase, { campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: pages.map((x) => x.id), noms, but: p.genre === "brigands" ? "piller" : "vaincre", surpris });
+  return { faits: [...faits, ...ouvert.faits], creatures: pages.map((x) => x.id), noms, combat: ouvert.combat };
+}
+
+/**
+ * V3.2-234 — Le combat contre des créatures déjà dans la scène : initiatives
+ * lancées par le serveur (désavantage au personnage surpris), but de combat
+ * fixé (ADR 0122). Rien si un combat tourne déjà.
+ */
+export async function ouvrirLeCombat(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; pcEntityId: string; locale: Locale; creatures: string[]; noms: string[]; but: EspritDeCombat["but"]; surpris: boolean }
+): Promise<{ faits: string[]; combat: boolean }> {
+  if (p.creatures.length === 0) return { faits: [], combat: false };
   const combats = await listCombatsForCampaign(supabase, p.campaignId);
-  if (combats.some((c) => c.status === "running")) return { faits, creatures: pages.map((x) => x.id), combat: false };
+  if (combats.some((c) => c.status === "running")) return { faits: [], combat: false };
   const sessionId = await getOrOpenSessionForCampaign(supabase, p.campaignId);
   const combat = await insertCombat(supabase, { campaignId: p.campaignId, sessionId, name: null });
-  for (const [id, allie] of [[p.pcEntityId, true] as const, ...pages.map((x) => [x.id, false] as const)]) {
+  for (const [id, allie] of [[p.pcEntityId, true] as const, ...p.creatures.map((x) => [x, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: p.campaignId, locale: p.locale, isAlly: allie });
     if (!ligne) continue;
     const init = await initiativeForParticipant(supabase, ligne, p.campaignId, p.locale);
-    const avantage = id === p.pcEntityId && surpris ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
+    const avantage = id === p.pcEntityId && p.surpris ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
     await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage) });
   }
-  const but = p.genre === "brigands" ? "piller" : "vaincre";
-  const esprits: Record<string, EspritDeCombat> = Object.fromEntries(pages.map((x) => [x.id, { but, protege: null, mod: 0, etat: "combat", testes: [] } satisfies EspritDeCombat]));
+  const esprits: Record<string, EspritDeCombat> = Object.fromEntries(p.creatures.map((x) => [x, { but: p.but, protege: null, mod: 0, etat: "combat", testes: [] } satisfies EspritDeCombat]));
   await setCombatStatus(supabase, { combatId: combat.id, status: "running", actorUserId: p.callerId });
   const avant = await getSceneState(supabase, p.campaignId);
   if (avant) {
     await putSceneState(supabase, {
       campaignId: p.campaignId,
-      state: { ...avant, activeCombatId: combat.id, combatMinds: { combatId: combat.id, agresseurId: pages[0]!.id, cibleId: p.pcEntityId, esprits } },
+      state: { ...avant, activeCombatId: combat.id, combatMinds: { combatId: combat.id, agresseurId: p.creatures[0]!, cibleId: p.pcEntityId, esprits } },
       updatedBy: p.callerId,
     });
   }
-  faits.push(`Le combat commence : ${noms.join(", ")} contre le personnage.${surpris ? " Pris par surprise : le personnage." : ""}`);
-  return { faits, creatures: pages.map((x) => x.id), combat: true };
+  return { faits: [`Le combat commence : ${p.noms.join(", ")} contre le personnage.${p.surpris ? " Pris par surprise : le personnage." : ""}`], combat: true };
 }
