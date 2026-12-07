@@ -125,6 +125,8 @@ Ce sont de vraies bifurcations. Y répondre trop tôt figerait des choix sans in
 
 **Local seul, ou local d'abord avec synchronisation ?** C'est la question qui commande toutes les autres. Une application purement locale simplifie énormément — la RLS devient presque décorative, les liens de partage n'ont plus de serveur pour les servir. Mais vos campagnes multi-joueurs et le compagnon PJ supposent un serveur quelque part. L'hypothèse la plus probable : **local pour le travail solo et la préparation, hébergé pour jouer à plusieurs**, avec les mêmes données et un mécanisme de synchronisation. C'est aussi la plus exigeante.
 
+> **Tranché le 7 décembre 2026 (ADR 0140)** pour le solo : la même app lancée en local, une partie dans un fichier de sauvegarde échangé avec l'app en ligne, la plus récente gagne. La base locale (Supabase local) se décide après l'essai de V3.2-241.
+
 **Quelle base en local ?** Postgres embarqué, Postgres installé par l'utilisateur, ou une variante WASM du type PGlite — dont la prise en charge de `pgvector` et des fonctions `security definer` est à vérifier avant d'en dépendre. Le point de vigilance : vos politiques RLS et vos fonctions `security definer` sont du Postgres authentique. Une base qui ne les gère pas obligerait à remonter toute l'autorisation dans la couche service.
 
 **Quel enrobage ?** Tauri, Electron, ou simplement un serveur local lancé par l'utilisateur. Le troisième est le moins impressionnant et de loin le moins coûteux.
