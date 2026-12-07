@@ -9,7 +9,7 @@ import { useTranslations } from "next-intl";
  */
 type Bande = "inconnu" | "on_en_parle" | "connu" | "celebre" | "legendaire";
 type TaReputation = {
-  villes: { cityId: string; nom: string; bande: Bande; rumeurs: { deedId: string; version: string }[] }[];
+  villes: { cityId: string; nom: string; bande: Bande; rumeurs: { deedId: string; version: string }[]; surnom?: string }[];
 };
 
 type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; donnees: TaReputation };
@@ -54,6 +54,8 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
         <section key={v.cityId} className="flex flex-col gap-2 rounded-xl border border-edge bg-panel p-3" aria-label={t("rumeursAria", { ville: v.nom })}>
           <h3 className="text-sm font-semibold text-ink">{v.nom}</h3>
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t(`bande.${v.bande}`)}</p>
+          {/* V3.2-170 : le surnom que la ville lui donne, une fois entendu. */}
+          {v.surnom && <p className="text-sm italic text-ink">{t("surnom", { surnom: v.surnom })}</p>}
           {v.rumeurs.length > 0 && (
             <ul className="flex flex-col gap-1.5 text-sm text-ink-soft">
               {v.rumeurs.map((r) => (

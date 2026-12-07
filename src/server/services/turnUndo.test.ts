@@ -51,6 +51,7 @@ vi.mock("@/src/server/repos/npcKnowledge", () => ({
     return p.facets.length;
   },
 }));
+vi.mock("@/src/server/repos/pcTitles", () => ({ deletePcTitlesBySourceEvents: async () => 0 }));
 vi.mock("@/src/server/repos/pcDeeds", () => ({
   deletePcDeedsBySourceEvents: async (_s: unknown, p: { eventIds: readonly string[] }) => {
     suppressions.push({ table: "pc_deeds", eventIds: p.eventIds });
