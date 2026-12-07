@@ -152,7 +152,7 @@ sequenceDiagram
         Note over P,DB: refait les vagues 5 et 6 (même contexte de personnage)
     and
         N->>P: GET /api/campaigns/:id/fil
-        Note over P,DB: session et scène, puis TOUS les événements de la session
+        Note over P,DB: session et scène, puis TOUS les événements de la session (à l'ouverture ; ensuite `?apres=` ne relit que le dernier tour, V3.2-244)
     and
         N->>P: GET /api/compte/ia
     end
@@ -217,7 +217,7 @@ Ce qui consomme sans geste de la personne. C'est ici que se jouent les quotas (`
 
 | Écran | Mécanisme | Quoi | Rythme | S'arrête onglet caché ? |
 |---|---|---|---|---|
-| Solo | sondage (`SoloScreen`) | `GET /fil` : session, scène, **tous** les événements de la session | 4 s | oui (V3.2-243) |
+| Solo | sondage (`SoloScreen`) | `GET /fil?apres=` : session, scène, événements du dernier tour seulement (V3.2-244) | 4 s | oui (V3.2-243) |
 | Solo | sondage (`FicheJouableSolo`) | `GET /sheet` : contexte du personnage recalculé (ruleset, fiche dérivée) | 4 s | oui (V3.2-243) |
 | Solo, onglet Changements ouvert | sondage (`OngletChangements`) | `GET /consequences` | 8 s | oui (V3.2-243) |
 | Jeu à distance | temps réel (`useTableADistance`) | un canal par écran, relecture du fil regroupée sur 300 ms | au signal | oui |
@@ -233,7 +233,7 @@ Classés du plus rentable au plus engageant. « Constat » = ce que le code mont
 |---|---|---|---|
 | G1 | **Les sondages du solo ne s'arrêtent jamais** | Aucun des trois `setInterval` de `components/solo/` ne regarde `document.visibilityState`, contrairement à la règle Q2 de `QUOTAS.md` (le jeu à distance, lui, le fait). | Suspendre les trois sondages quand l'onglet est caché, relire une fois au retour. |
 | G2 | **Le solo sonde alors que rien ne change sans la personne** | En solo, tout changement vient d'un geste de la personne qui joue, et chaque geste relit déjà la fiche et le fil (`apresGeste`). Le sondage date de l'époque où les deux colonnes ne se parlaient pas ; `SoloContexte` les relie depuis. | Retirer les sondages du solo et s'en tenir à la relecture après geste (à vérifier : le tour des PNJ et les jets suspendus). |
-| G3 | **`/fil` relit toute la partie** | `listSessionEvents` n'a ni borne ni curseur : chaque tick transporte tout le fil, qui grandit à chaque tour (sortie réseau Supabase, 5 Go par mois). | Ne demander que les événements après le dernier `seq` connu. |
+| G3 | **`/fil` relit toute la partie** (réglé par V3.2-244) | `listSessionEvents` n'a ni borne ni curseur : chaque tick transporte tout le fil, qui grandit à chaque tour (sortie réseau Supabase, 5 Go par mois). | Fait : `?apres=` repart du début du tour qui contient le dernier `seq` connu (`buildFilApres`) ; annuler un tour, répondre à une offre, raconter l'ouverture et revenir de la mort relisent tout. |
 | G4 | **`/sheet` recalcule tout** | Chaque tick refait l'assemblage du ruleset et la fiche dérivée : c'est le temps CPU Vercel (4 h par mois). | Réglé par G2 ; sinon, une lecture légère du seul état de jeu pour le sondage. |
 | G5 | **L'ouverture du solo est une longue série** | Une douzaine de vagues côté page, puis le contexte du personnage calculé une seconde fois par `/sheet`, et le fil chargé après affichage. En local, chaque vague traverse Internet jusqu'à la base. | Mesurer (`CABLAGE.md` §2), puis : lectures de tête ensemble, fiche et fil initiaux portés par la page (C1), contexte du personnage calculé une fois. |
 | G6 | **Le tour est une seule longue requête** | Étapes d'après-tour en série, scène relue jusqu'à quatre fois, jusqu'à trois appels d'IA à 45 s, rien d'affiché avant la fin. | D'abord chronométrer chaque étape ; ensuite regrouper les étapes indépendantes, et répondre en deux temps (le résultat mécanique tout de suite, le récit ensuite). Le second point change le contrat de la route : ADR. |

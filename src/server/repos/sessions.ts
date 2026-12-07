@@ -79,6 +79,42 @@ export async function listSessionEvents(supabase: TypedClient, sessionId: string
 }
 
 /**
+ * V3.2-244 — Le fil d'une session à partir de `depuis` (inclus) : la relecture du
+ * fil ne transporte que la fin de la partie, pas toute la session. À côté de
+ * `listSessionEvents`, qu'on ne change pas pour ses autres appelants.
+ */
+export async function listSessionEventsDepuis(supabase: TypedClient, sessionId: string, depuis: number): Promise<SessionEventRow[]> {
+  const { data, error } = await supabase
+    .from("session_events")
+    .select(EVENT_WITH_GM_DETAILS)
+    .eq("session_id", sessionId)
+    .gte("seq", depuis)
+    .order("seq", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data as unknown as EventWithGmDetails[]).map(mergeGmDetails);
+}
+
+/**
+ * V3.2-244 — Le `seq` du dernier début de tour de la personne (action ou jet) à
+ * `seq` ≤ `avantOuA` ; `null` s'il n'y en a pas. Même définition d'un début de
+ * tour que `summarizeTurns` (`src/core/rules/turnSummary.ts`) : la relecture
+ * part d'un début de tour pour que la ligne du tour se recalcule entière.
+ */
+export async function debutDeTourJusqua(supabase: TypedClient, sessionId: string, avantOuA: number): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("session_events")
+    .select("seq")
+    .eq("session_id", sessionId)
+    .eq("actor", "player")
+    .in("kind", ["player_action", "roll"])
+    .lte("seq", avantOuA)
+    .order("seq", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return data[0]?.seq ?? null;
+}
+
+/**
  * V3-B4 — Les `limit` evenements les plus recents d'UN type, plus recent
  * en tete. Filtre et borne cote requete plutot que de relire
  * `listSessionEvents` (tout le fil) et filtrer en memoire — une session
