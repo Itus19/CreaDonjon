@@ -118,7 +118,7 @@ describe.skipIf(!hasSupabaseCreds || !hasAiEnv)("narrateSoloTurn / reconstructTu
   });
 
   it("reconstruit playerAction/facts/changes depuis le journal, sans rejouer le tour", async (ctx) => {
-    if (!aiReachable) ctx.skip();
+    if (!aiReachable) ctx.skip(`fournisseur d'IA configuré mais injoignable (${process.env.AI_LOCAL_BASE_URL})`);
     const reconstructed = await reconstructTurnForNarration(playerClient, sessionId, fromEventId);
 
     expect(reconstructed.ok).toBe(true);
@@ -129,7 +129,7 @@ describe.skipIf(!hasSupabaseCreds || !hasAiEnv)("narrateSoloTurn / reconstructTu
   });
 
   it("« raconter autrement » ecrit une SECONDE narration, liee au MEME from_event, jamais un nouveau jet", async (ctx) => {
-    if (!aiReachable) ctx.skip();
+    if (!aiReachable) ctx.skip(`fournisseur d'IA configuré mais injoignable (${process.env.AI_LOCAL_BASE_URL})`);
     const provider = getOpenAiCompatibleProviderFromEnv();
     const viewer: Viewer = { kind: "user", userId: playerUserId, worldRole: null, campaignRoles: { [campaignId]: "player" } };
     const reconstructed = await reconstructTurnForNarration(playerClient, sessionId, fromEventId);

@@ -185,7 +185,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     });
 
     it("exporter, reprendre dans une base où la partie n'est plus, réexporter : le même fichier, hors date", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const avant = await exporter();
       await ok(admin.from("worlds").delete().eq("id", ids.world), "suppression du monde");
       expect(await importGameSave(client(), { userId: owner.id, raw: JSON.parse(JSON.stringify(avant)) })).toEqual({ status: "reprise", gameId: ids.game });
@@ -195,7 +195,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     });
 
     it("un fichier plus ancien que la partie en base ne change rien", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const ancien = await exporter();
       await ok(
         admin.from("session_events").insert({ session_id: ids.seance, seq: 50, kind: "narration", actor: "ai", payload: { text: "Plus tard." } }),
@@ -207,12 +207,12 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     });
 
     it("le même état : rien à faire", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       expect(await importGameSave(client(), { userId: owner.id, raw: await exporter() })).toMatchObject({ status: "identiques" });
     });
 
     it("deux versions qui ont avancé chacune de leur côté : rien ne change, l'app demandera", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const ici = await exporter();
       const ailleurs = avancer(ici, "Ailleurs.");
       await ok(admin.from("session_events").insert({ session_id: ids.seance, seq: 60, kind: "narration", actor: "ai", payload: { text: "Ici." } }), "événement ici");
@@ -225,7 +225,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     });
 
     it("garder le fichier (V3.2-240) : le choix de la personne l'emporte sur la divergence", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const ici = await exporter();
       const ailleurs = avancer(ici, "Choisi.");
       await ok(admin.from("session_events").insert({ session_id: ids.seance, seq: 70, kind: "narration", actor: "ai", payload: { text: "Perdu." } }), "événement ici");
@@ -237,7 +237,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     });
 
     it("garder les deux (V3.2-240) : le fichier devient une seconde partie, l'originale ne bouge pas", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const ici = await exporter();
       const ailleurs = avancer(ici, "Copiée.");
       const resultat = await importGameSave(client(), { userId: owner.id, raw: ailleurs, choice: "copie" });
@@ -254,7 +254,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     });
 
     it("un fichier plus récent remplace la partie", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const plusLoin = avancer(await exporter(), "Je pars vers le nord.");
       expect(await importGameSave(client(), { userId: owner.id, raw: plusLoin })).toMatchObject({ status: "reprise" });
       const relu = await exporter();
@@ -263,7 +263,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     });
 
     it("un fichier refusé au milieu ne laisse aucune trace", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const ici = await exporter();
       const casse = avancer(ici, "Encore.");
       // Une ligne tardive dans l'ordre d'écriture que la base refuse : l'état d'une scène ne peut pas être nul.
@@ -273,7 +273,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     });
 
     it("un autre compte ne reprend pas la partie de quelqu'un d'autre", async (ctx) => {
-      if (!fonctionPresente) ctx.skip();
+      if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const plusLoin = avancer(await exporter(), "Intrusion.");
       await expect(importGameSave(outsider.client as SupabaseClient<Database>, { userId: outsider.id, raw: plusLoin })).rejects.toMatchObject({ status: 403 });
     });
