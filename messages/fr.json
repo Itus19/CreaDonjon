@@ -1509,6 +1509,7 @@
       "erreur": "Ta réputation ne peut pas s'afficher.",
       "vide": "Tu n'as encore rien entendu dire de toi.",
       "rumeursAria": "Ce qu'on dit de toi à {ville}",
+      "surnom": "On t'appelle « {surnom} »",
       "bande": {
         "inconnu": "On ne parle pas de toi",
         "on_en_parle": "On parle de toi",

@@ -43,6 +43,7 @@ import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
 import { filterSegments, genericPlayerViewer, isAdminViewer } from "@/src/core/visibility";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks } from "@/src/core/rules/concealedMarks";
+import { ceQueLaVilleDit } from "@/src/server/services/reputation";
 import { premierParagraphe } from "@/src/core/entities/premierePhrase";
 import { paragraphesDe, secretsEntre } from "@/src/core/ai/secretsMj";
 import { confidencesPossibles, texteDesConfidences } from "@/src/core/psyche/aveux";
@@ -952,7 +953,16 @@ export async function buildSoloTurnContext(
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
   const survie = scene?.survival?.[params.playerEntityId];
-  const joueur = player && survie && scene ? { ...player, state: [player.state, phraseSurvie(jaugesDeSurvie(survie, scene.time.hour))].filter(Boolean).join(" ; ") } : player;
+  const joueurSurvie = player && survie && scene ? { ...player, state: [player.state, phraseSurvie(jaugesDeSurvie(survie, scene.time.hour))].filter(Boolean).join(" ; ") } : player;
+  // V3.2-170 : ce que la rue montre de lui dans cette ville, et si elle peut lui donner un surnom. Best-effort : sans elle, le tour continue.
+  const rueDit =
+    joueurSurvie && scene
+      ? await ceQueLaVilleDit(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: params.playerEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour }).catch((erreur: unknown) => {
+          console.error("Ce que la rue dit du personnage, non lu", erreur);
+          return null;
+        })
+      : null;
+  const joueur = joueurSurvie && rueDit ? { ...joueurSurvie, standing: rueDit.phrase, ...(rueDit.peutSurnommer ? { nicknameOffer: true } : {}) } : joueurSurvie;
 
   const input: TurnContextInput = {
     locationName: locationEntity?.name ?? "Hors scène",

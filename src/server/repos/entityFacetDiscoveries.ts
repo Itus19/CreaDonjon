@@ -121,15 +121,17 @@ export async function listFacetSources(
 
 /**
  * V3.2-169 — Ce que le personnage a entendu dire de lui : les facettes
- * `rumour:<id>` de la partie (sur les villes), les siennes ou communes.
+ * `rumour:<id>` et `title:<id>` (V3.2-170) de la partie, sur les villes,
+ * les siennes ou communes.
  */
-export async function listRumourFacetDiscoveries(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; facet: string }[]> {
+export async function listReputationFacetDiscoveries(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; facet: string }[]> {
   if (!UUID.test(params.userId)) throw new Error("Identifiant de personne invalide");
   const { data, error } = await supabase
     .from("entity_facet_discoveries")
     .select("entity_id, facet")
     .eq("campaign_id", params.campaignId)
-    .like("facet", "rumour:%")
+    // Opérateur `match` de PostgREST (expression régulière `~`) : les deux préfixes en un filtre.
+    .filter("facet", "match", "^(rumour|title):")
     .or(`user_id.is.null,user_id.eq.${params.userId}`);
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => ({ entityId: r.entity_id, facet: r.facet }));

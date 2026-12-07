@@ -42,9 +42,25 @@ vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({
   insertFacetDiscoveries: async (_s: unknown, rows: (typeof facettesEcrites)[number][]) => {
     facettesEcrites.push(...rows);
   },
-  listRumourFacetDiscoveries: async () => facettesSues,
+  listReputationFacetDiscoveries: async () => facettesSues,
 }));
 vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async () => joueur }));
+let titres: { id: string; cityEntityId: string; title: string; deedId: string }[] = [];
+const titresEcrits: Record<string, unknown>[] = [];
+const propositions: { kind: string; status: string; validationErrors?: unknown }[] = [];
+vi.mock("@/src/server/repos/pcTitles", () => ({
+  listPcTitles: async () => titres,
+  insertPcTitle: async (_s: unknown, row: Record<string, unknown>) => {
+    titresEcrits.push(row);
+    return "titre-1";
+  },
+}));
+vi.mock("@/src/server/repos/aiProposals", () => ({
+  insertAiProposal: async (_s: unknown, p: (typeof propositions)[number]) => {
+    propositions.push(p);
+    return { id: "prop-1" };
+  },
+}));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
 vi.mock("@/src/server/repos/relations", () => ({
   listPartOfRelationsForWorld: async () => EDGES,
@@ -84,7 +100,7 @@ vi.mock("@/src/core/reputation/rencontre", async (importOriginal) => {
   };
 });
 
-const { entendreParlerDuPersonnage, laReputationQuiPrecede, lireTaReputation, raconterSaReputation } = await import("./reputation");
+const { ceQueLaVilleDit, entendreParlerDuPersonnage, laReputationQuiPrecede, lireTaReputation, proposerSurnom, raconterSaReputation } = await import("./reputation");
 const supabase = {} as SupabaseClient<Database>;
 
 function meurtre(): Record<string, unknown> {
@@ -126,6 +142,9 @@ beforeEach(() => {
   facettesSues = [];
   facettesEcrites.length = 0;
   joueur = { entityId: PJ, worldId: "w" };
+  titres = [];
+  titresEcrits.length = 0;
+  propositions.length = 0;
 });
 
 describe("entendreParlerDuPersonnage — V3.2-168", () => {
@@ -231,5 +250,49 @@ describe("lireTaReputation — V3.2-169", () => {
   it("la partie d'un autre : refusée", async () => {
     joueur = { refus: "interdit" };
     expect(await lireTaReputation(supabase, { campaignId: "c", userId: "u" })).toEqual({ refus: "interdit" });
+  });
+});
+
+describe("ceQueLaVilleDit — V3.2-170", () => {
+  const appel = (hour: number) => ceQueLaVilleDit(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, locationId: "taverne", hour });
+
+  it("un meurtre que toute la ville raconte : la rue s'écarte, et elle peut lui donner un surnom", async () => {
+    expect(await appel(24 * 4)).toMatchObject({ phrase: expect.stringMatching(/s'écarte|interrompent/), peutSurnommer: expect.any(Boolean) });
+  });
+
+  it("le surnom retenu entre dans la ligne, et la ville n'en propose pas un second", async () => {
+    titres = [{ id: "t1", cityEntityId: "ville", title: "le Boucher du Gué", deedId: "d1" }];
+    expect(await appel(24 * 4)).toMatchObject({ phrase: expect.stringContaining("« le Boucher du Gué »"), peutSurnommer: false });
+  });
+
+  it("une ville qui ne sait rien du personnage : ni réaction, ni surnom", async () => {
+    deeds = [];
+    expect(await appel(24 * 4)).toBeNull();
+  });
+});
+
+describe("proposerSurnom — V3.2-170 (règle 9)", () => {
+  const appel = (title: string, deedKind: "meurtre" | "sauvetage") =>
+    proposerSurnom(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", sessionEventId: "tour-7" }, { title, deedKind });
+
+  it("justifié par le meurtre qu'on raconte : retenu pour la ville, lié au tour, entendu aussitôt", async () => {
+    scene = sceneA("taverne", 4, [PJ]);
+    expect(await appel("le Boucher du Gué", "meurtre")).toEqual({ ok: true });
+    expect(titresEcrits).toMatchObject([{ cityEntityId: "ville", title: "le Boucher du Gué", deedId: "d1", sourceEventId: "tour-7", proposalId: "prop-1" }]);
+    expect(propositions).toMatchObject([{ kind: "set_title", status: "applied" }]);
+    expect(facettesEcrites).toEqual([{ campaignId: "c", entityId: "ville", facet: "title:titre-1", userId: "u", sourceEventId: "tour-7" }]);
+  });
+
+  it("un surnom sans haut fait connu qui le justifie est refusé et consigné", async () => {
+    scene = sceneA("taverne", 4, [PJ]);
+    expect(await appel("le Sauveur", "sauvetage")).toEqual({ ok: false, raison: "sans_haut_fait" });
+    expect(titresEcrits).toEqual([]);
+    expect(propositions).toMatchObject([{ kind: "set_title", status: "rejected" }]);
+  });
+
+  it("une ville qui a déjà donné un surnom n'en donne pas un second", async () => {
+    scene = sceneA("taverne", 4, [PJ]);
+    titres = [{ id: "t1", cityEntityId: "ville", title: "le Boucher du Gué", deedId: "d1" }];
+    expect(await appel("la Lame", "meurtre")).toEqual({ ok: false, raison: "deja" });
   });
 });
