@@ -59,4 +59,9 @@ describe("recapitulerSautes", () => {
     const lignes = recapitulerSautes(sautes, () => ["NEXT_PUBLIC_SUPABASE_URL"]);
     expect(lignes[2]).toBe("    NEXT_PUBLIC_SUPABASE_URL : 8 tests dans 8 fichiers (a, b, c, d, e, f et 2 autres)");
   });
+
+  it("un test non lancé parce que le montage a échoué n'est ni un saut ni un « .skip » oublié", () => {
+    const lignes = recapitulerSautes([{ fichier: "src/server/services/aiProposals.integration.test.ts", mode: "skip", montageEchoue: true }], aucune);
+    expect(lignes).toEqual(["1 test non lancé, le montage du bloc a échoué (voir FAIL plus haut) : aiProposals."]);
+  });
 });

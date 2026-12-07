@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { parseEnv } from "node:util";
-import type { Reporter, TestModule } from "vitest/node";
+import type { Reporter, TestCase, TestModule } from "vitest/node";
 import { recapitulerSautes, variablesManquantes, type TestSaute } from "./recapitulatif";
 
 /**
@@ -35,6 +35,14 @@ function environnementDesTests(racine: string): Record<string, string | undefine
   return env;
 }
 
+/** Vrai quand un bloc qui contient ce test a levé une erreur à son montage. */
+function montageEchoue(test: TestCase): boolean {
+  for (let parent = test.parent; parent.type === "suite"; parent = parent.parent) {
+    if (parent.errors().length > 0) return true;
+  }
+  return test.parent.type === "module" && test.parent.errors().length > 0;
+}
+
 export default class RapporteurSautes implements Reporter {
   onTestRunEnd(testModules: ReadonlyArray<TestModule>): void {
     const racine = process.cwd();
@@ -46,6 +54,7 @@ export default class RapporteurSautes implements Reporter {
           fichier: relative(racine, fichierDeTest.moduleId),
           mode: test.options.mode === "todo" ? "todo" : "skip",
           note: resultat.state === "skipped" ? resultat.note : undefined,
+          montageEchoue: montageEchoue(test),
         });
       }
     }
@@ -65,7 +74,7 @@ export default class RapporteurSautes implements Reporter {
     if (lignes.length === 0) return;
     console.log(`\n${lignes.join("\n")}\n`);
 
-    if (env.TESTS_SANS_SAUT === "1" && sautes.some((s) => s.mode !== "todo")) {
+    if (env.TESTS_SANS_SAUT === "1" && sautes.some((s) => s.mode !== "todo" && !s.montageEchoue)) {
       console.error("TESTS_SANS_SAUT=1 : un test sauté fait échouer la suite.");
       process.exitCode = 1;
     }

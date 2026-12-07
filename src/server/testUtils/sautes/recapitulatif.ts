@@ -15,6 +15,11 @@
  *    « rien n'est configuré » (`describe.skipIf(!hasCreds)`).
  * 3. Aucune des deux : un saut sans raison connue, typiquement un `.skip`
  *    oublié. C'est le plus suspect, il est donc nommé à part.
+ *
+ * Un test que Vitest marque « sauté » parce que le montage de son bloc a
+ * échoué (`beforeAll` qui lève) n'est pas un saut : le fichier est déjà en
+ * échec. Il est compté à part, pour ne pas passer pour un `.skip` oublié
+ * (constaté à la première suite complète : `aiProposals`, 6 tests).
  */
 
 /** Un test sauté, tel que le rapporteur le décrit. */
@@ -25,6 +30,8 @@ export type TestSaute = {
   mode: "skip" | "todo";
   /** La note de `ctx.skip(note)`, s'il y en a une. */
   note?: string;
+  /** Vrai quand un bloc parent a échoué à son montage (`beforeAll`). */
+  montageEchoue?: boolean;
 };
 
 /** Combien de noms de fichiers on cite par groupe avant de résumer. */
@@ -79,7 +86,8 @@ export function recapitulerSautes(sautes: readonly TestSaute[], manquantesDe: (f
   if (sautes.length === 0) return [];
 
   const todo = sautes.filter((s) => s.mode === "todo");
-  const sautesVrais = sautes.filter((s) => s.mode !== "todo");
+  const nonLances = sautes.filter((s) => s.mode !== "todo" && s.montageEchoue);
+  const sautesVrais = sautes.filter((s) => s.mode !== "todo" && !s.montageEchoue);
   const avecNote = sautesVrais.filter((s) => s.note);
   const sansNote = sautesVrais.filter((s) => !s.note);
   const nonConfigures: (TestSaute & { manquantes: string })[] = [];
@@ -115,6 +123,10 @@ export function recapitulerSautes(sautes: readonly TestSaute[], manquantesDe: (f
     for (const [fichier, groupe] of grouper(inexpliques, (s) => s.fichier)) {
       lignes.push(`    ${fichier} : ${pluriel(groupe.length, "test")}`);
     }
+  }
+
+  if (nonLances.length > 0) {
+    lignes.push(`${pluriel(nonLances.length, "test")} non lancé${nonLances.length > 1 ? "s" : ""}, le montage du bloc a échoué (voir FAIL plus haut) : ${listeFichiers(nonLances.map((s) => s.fichier))}.`);
   }
 
   if (todo.length > 0) {
