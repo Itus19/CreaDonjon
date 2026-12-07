@@ -20,7 +20,7 @@ Demande de l'auteur (7 décembre, fil « Cartographier les flux de l'application
 
 V3.2-243 (petit, gain immédiat), 244, puis 245 qui retire les sondages ; 246 mesure, et ses chiffres décident des tickets suivants (ouverture, tour).
 
-Après la mesure (7 décembre, `historique/cablage-mesures.md` §8, l'auteur a retenu les cinq) : 272 (un seul appel d'IA par tour, ADR), 274 (la fiche calculée une fois), puis 273 (le résultat avant le récit, ADR), 275 (l'ouverture porte la fiche), 276 (l'après-tour en parallèle). Les lectures de tête de l'ouverture (17 requêtes) ne valent pas de ticket.
+Après la mesure (7 décembre, `historique/cablage-mesures.md` §8, l'auteur a retenu les cinq) : 272 (un seul appel d'IA par tour, ADR), 274 (la fiche calculée une fois), puis 273 (le résultat avant le récit, ADR), 275 (l'ouverture porte la fiche), 276 (l'après-tour en parallèle). Les lectures de tête de l'ouverture (17 requêtes) ne valent pas de ticket. 277 suit 272 : le DD palier « moyen » par défaut devient celui de la chose visée et de la scène (choix de l'auteur, 7 décembre).
 
 ## Tickets de ce thème
 
@@ -35,3 +35,4 @@ Après la mesure (7 décembre, `historique/cablage-mesures.md` §8, l'auteur a r
 | [V3.2-274](274-le-contexte-du-personnage-une-seule-fois.md) | ☐ | Opus | sans | Un geste ne recalcule la fiche qu'une fois |
 | [V3.2-275](275-l-ouverture-porte-la-fiche.md) | ☐ | Sonnet | sans | L'écran solo s'ouvre avec la fiche déjà remplie |
 | [V3.2-276](276-l-apres-tour-en-parallele.md) | ☐ | Sonnet | sans | Les suites d'un tour partent ensemble |
+| [V3.2-277](277-le-dd-vient-de-la-chose-et-de-la-scene.md) | ☐ | Opus | sans | Le DD d'un jet vient de ce qu'on vise et de la scène, pas d'un 15 par défaut |

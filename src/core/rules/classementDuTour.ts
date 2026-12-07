@@ -1,0 +1,35 @@
+import type { CheckTier } from "./checkDifficulty";
+import { lectureSure, type IntentCatalog } from "./intent";
+import { sommeilDemande } from "./sleepRest";
+
+/**
+ * V3.2-272 (ADR 0145) — faut-il demander au modèle de classer ce tour ?
+ *
+ * L'ADR 0113 le demandait à chaque tour libre ; avec un modèle local, cet
+ * appel coûtait jusqu'à 45 s avant même la narration. Désormais le lexique
+ * tranche ce dont il est sûr, et le modèle ne voit que les phrases ambiguës.
+ * Module pur : aucune lecture, aucun appel.
+ */
+
+/** Le palier d'un test que le lexique a lu seul : le DD courant de D&D 2024 (15). */
+export const PALIER_SANS_MODELE: CheckTier = "moyen";
+
+export type ChoixAClasser =
+  | { kind: "free" }
+  | { kind: "skill_check" | "ability_check" | "saving_throw"; actionId: string };
+
+export type DecisionClassement =
+  /** La phrase est ambiguë : le modèle classe, comme l'ADR 0113. */
+  | { kind: "modele" }
+  /** Un sommeil : le moteur applique déjà le repos long, aucun jet. */
+  | { kind: "sommeil" }
+  /** Le test que la barre envoie est celui que la phrase désigne sans doute : le moteur pose le palier. */
+  | { kind: "test"; tier: CheckTier };
+
+export function decideClassement(p: { text: string; choice: ChoixAClasser; catalog: IntentCatalog }): DecisionClassement {
+  if (p.choice.kind === "free") return sommeilDemande(p.text) ? { kind: "sommeil" } : { kind: "modele" };
+  const lue = lectureSure(p.text, p.catalog);
+  // Le test envoyé doit être celui de la phrase : un choix venu d'ailleurs (barre changée sans être marquée corrigée) repasse par le modèle.
+  if (lue && lue.kind === p.choice.kind && lue.id === p.choice.actionId) return { kind: "test", tier: PALIER_SANS_MODELE };
+  return { kind: "modele" };
+}

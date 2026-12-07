@@ -27,6 +27,13 @@ export interface CompletionRequest {
    * même dans `toolCalls`, l'appelant ne voit aucune différence.
    */
   structuredOutput?: boolean;
+  /**
+   * V3.2-272 (ADR 0145) — demander une réponse sans « réflexion » (`<think>`)
+   * au modèle qui en a une : un classement ou un récit n'en ont pas besoin,
+   * et un modèle local y passait l'essentiel de son délai. Un fournisseur qui
+   * ne sait pas l'éteindre l'ignore.
+   */
+  disableThinking?: boolean;
 }
 
 export interface AiToolCall {

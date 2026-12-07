@@ -149,3 +149,54 @@ describe("OpenAiCompatibleProvider — sortie contrainte par schéma", () => {
     expect(corps(f).tools).toBeDefined();
   });
 });
+
+/**
+ * V3.2-272 (ADR 0145) — un classement ou un récit demandent une réponse sans
+ * « réflexion » : en local seulement, et sans jamais perdre l'appel si le
+ * serveur refuse ces champs.
+ */
+describe("OpenAiCompatibleProvider — réponse sans réflexion", () => {
+  const corps = (f: ReturnType<typeof vi.fn>, i = 0) => JSON.parse((f.mock.calls[i]![1] as RequestInit).body as string) as Record<string, unknown>;
+  const ok = () => new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), { status: 200 });
+  const demande = { messages: [{ role: "user" as const, content: "a" }], disableThinking: true };
+
+  it("local : la requête demande une réponse sans réflexion", async () => {
+    const f = vi.fn(async () => ok());
+    vi.stubGlobal("fetch", f);
+    await new OpenAiCompatibleProvider({ baseUrl: "http://localhost:1234/v1", model: "m" }).complete(demande);
+    expect(corps(f).chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(corps(f).reasoning_effort).toBe("none");
+  });
+
+  it("sans la demande, rien ne change", async () => {
+    const f = vi.fn(async () => ok());
+    vi.stubGlobal("fetch", f);
+    await new OpenAiCompatibleProvider({ baseUrl: "http://localhost:1234/v1", model: "m" }).complete({ messages: demande.messages });
+    expect(corps(f).chat_template_kwargs).toBeUndefined();
+    expect(corps(f).reasoning_effort).toBeUndefined();
+  });
+
+  it("distant : aucun de ces champs, qu'un fournisseur distant refuserait", async () => {
+    const f = vi.fn(async () => ok());
+    vi.stubGlobal("fetch", f);
+    await new OpenAiCompatibleProvider({ baseUrl: "https://api.exemple.com/v1", model: "m" }).complete(demande);
+    expect(corps(f).chat_template_kwargs).toBeUndefined();
+    expect(corps(f).reasoning_effort).toBeUndefined();
+  });
+
+  it("un serveur qui les refuse (400) : l'appel repart sans eux, et les appels suivants aussi", async () => {
+    const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(new Response("unknown field reasoning_effort", { status: 400 }))
+      .mockResolvedValueOnce(ok())
+      .mockResolvedValueOnce(ok());
+    vi.stubGlobal("fetch", f);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const p = new OpenAiCompatibleProvider({ baseUrl: "http://localhost:1234/v1", model: "m" });
+    const r = await p.complete(demande);
+    expect(r.text).toBe("ok");
+    expect(corps(f, 1).chat_template_kwargs).toBeUndefined();
+    await p.complete(demande);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(corps(f, 2).reasoning_effort).toBeUndefined();
+  });
+});

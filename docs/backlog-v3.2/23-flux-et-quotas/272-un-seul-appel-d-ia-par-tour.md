@@ -1,4 +1,4 @@
-# ☐ V3.2-272 — Un tour ne fait plus attendre deux fois le modèle · `M` · **avec modèle IA** · Modèle conseillé : Opus
+# ☑ V3.2-272 — Un tour ne fait plus attendre deux fois le modèle · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
 Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -10,11 +10,15 @@ Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../
 - Garder la règle 8 (le moteur choisit la compétence et le DD) et la règle 13 (`ai_usage_log` à chaque appel).
 
 **Critères d'acceptation**
-- [ ] Une phrase claire (« je fouille la pièce », « je dors huit heures ») ne déclenche aucun appel `solo_classify` (test).
-- [ ] Une phrase ambiguë le déclenche toujours (test).
-- [ ] La requête envoyée au modèle demande une réponse sans réflexion quand l'adaptateur le permet (test de l'adaptateur).
-- [ ] Mesure rejouée (`CREADONJON_MESURE=1`) sur les cinq tours types : le nombre d'appels d'IA par tour est consigné avant/après.
+- [x] Une phrase claire (« je fouille la pièce », « je dors huit heures ») ne déclenche aucun appel `solo_classify` (test).
+- [x] Une phrase ambiguë le déclenche toujours (test).
+- [x] La requête envoyée au modèle demande une réponse sans réflexion quand l'adaptateur le permet (test de l'adaptateur).
+- [ ] Mesure rejouée (au bloc « Vérifications de l'auteur » du backlog V4 : le cloud ne joint pas LM Studio ; décompte d'après le code ci-dessous) (`CREADONJON_MESURE=1`) sur les cinq tours types : le nombre d'appels d'IA par tour est consigné avant/après.
 
 **Dépend de.** Rien. ADR à écrire d'abord.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, ADR 0145).
+- `src/core/rules/classementDuTour.ts` (`decideClassement`) et `lectureSure` (`src/core/rules/intent.ts`) : un test que la phrase désigne sans doute (verbe qui désigne sa compétence, seul verbe d'action hors hypothèse ; ou « jet de… » en toutes lettres) prend le palier « moyen » (DD 15) sans modèle, réussite automatique gardée ; un sommeil (`sommeilDemande`) ne se classe pas ; tout le reste part au modèle comme avant. Les tests de la fiche sortent de `turnIntent.ts` vers `src/i18n/testsDeLaFiche.ts`, pour relire la phrase sans relire la fiche.
+- `CompletionRequest.disableThinking` : l'adaptateur compatible OpenAI envoie, en local seulement, `chat_template_kwargs.enable_thinking = false` et `reasoning_effort = "none"` ; un 400 ou 422 fait reprendre l'appel sans eux, et le serveur ne les reçoit plus. Classement (borné à 256 jetons) et narration le demandent.
+- Appels d'IA par tour type, avant → après : libre sans jet (« je regarde autour de moi ») 2 → 2, réflexion coupée ; déplacement 2 → 2, réflexion coupée ; jet lu par le lexique (« je scrute la rue ») 1 → 0 avant la pastille ; sommeil 2 → 1 ; attaque 0 → 0.
+- Le DD fin, d'après la chose visée et la scène, est une demande de l'auteur à part (fil du ticket).
