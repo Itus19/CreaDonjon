@@ -26,8 +26,8 @@ Demande de l'auteur (7 décembre, fil « Voyager entre deux lieux en solo ») : 
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-223](223-concevoir-le-voyage.md) | ☐ | Opus | sans | Concevoir le voyage entre deux lieux : ADR et tickets |
-| [V3.2-224](224-l-itineraire-et-la-duree.md) | ☐ | Opus | sans | Le chemin et la durée d'un voyage, calculés par le moteur |
+| [V3.2-223](223-concevoir-le-voyage.md) | ☑ | Opus | sans | Concevoir le voyage entre deux lieux : ADR et tickets |
+| [V3.2-224](224-l-itineraire-et-la-duree.md) | ☑ | Opus | sans | Le chemin et la durée d'un voyage, calculés par le moteur |
 | [V3.2-225](225-partir-pour-un-lieu.md) | ☐ | Opus | sans | « Je pars pour le village » met le personnage en route |
 | [V3.2-226](226-les-imprevus-de-la-route.md) | ☐ | Opus | sans | Des imprévus sur la route, tirés par le moteur |
 | [V3.2-227](227-betes-et-monstres-de-la-route.md) | ☐ | Opus | sans | Bêtes et monstres de la route, à la mesure du personnage |

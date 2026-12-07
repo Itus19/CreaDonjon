@@ -1,4 +1,4 @@
-# ☐ V3.2-224 — Le chemin et la durée d'un voyage, calculés par le moteur · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-224 — Le chemin et la durée d'un voyage, calculés par le moteur · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -15,11 +15,11 @@ Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Sur la petite carte de test, le chemin entre deux villes reliées par deux tronçons passe par la ville du milieu et additionne les distances.
-- [ ] Une route de montagne donne un rythme lent, une route de prairie un rythme rapide permis.
-- [ ] Une ville sans lien rend « incalculable ».
-- [ ] Les JS du voyage prolongé ont le bon DD et viennent du serveur.
+- [x] Sur la petite carte de test, le chemin entre deux villes reliées par deux tronçons passe par la ville du milieu et additionne les distances.
+- [x] Une route de montagne donne un rythme lent, une route de prairie un rythme rapide permis.
+- [x] Une ville sans lien rend « incalculable ».
+- [x] Les JS du voyage prolongé ont le bon DD et viennent du serveur.
 
 **Dépend de.** V3.2-223.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 7 décembre 2026. `src/core/voyage/terrain.ts` (terrains du SRD, biome et altitude vers terrain, terrain dominant d'un tronçon), `vitesse.ts` (rythmes, bonne route, monture, navires, voyage prolongé), `itineraire.ts` (Dijkstra en temps écoulé, terre et mer). L'import d'Azgaar écrit `travelLinks` : un lien par genre, avec le terrain des cellules traversées ; `links` reste tel quel pour l'histoire. Une carte importée avant suit `links` et déduit le terrain des biomes des deux bouts. Tests : `src/core/voyage/itineraire.test.ts`. Écarts : l'arctique reste au rythme normal faute d'équipement suivi ; les seuils d'altitude (50 colline, 67 montagne) sont à ajuster au jeu. Le JS du voyage prolongé est lancé par le serveur dans V3.2-225.

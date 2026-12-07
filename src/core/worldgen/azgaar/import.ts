@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BIOMES } from "../biomes";
+import { dominantTerrain, terrainOfCell, type TravelTerrain } from "../../voyage/terrain";
 import { deriveSeed } from "../seed";
 import type { SettlementTownFeatures, SettlementWealth, SettlementZone } from "../../schemas/blocks/settlement";
 import type { SettlementClimate } from "../../weather/climate";
@@ -332,18 +333,23 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   for (const site of sites) if (site.stateId !== null && !keptStates.has(site.stateId)) site.stateId = null;
 
   // Les routes : deux villes qui se suivent sur un tracé sont reliées ; la distance suit le tracé.
+  // V3.2-224 : les liens du voyage gardent chaque genre à part, avec le terrain dominant des cellules traversées.
   const links = new Map<string, WorldLink>();
+  const travelLinks = new Map<string, WorldLink>();
   for (const route of pack.routes) {
     const kind = LINK_KIND[route.group];
     if (!kind) continue;
     let previous: string | null = null;
     let travelled = 0;
+    let terrains: TravelTerrain[] = [];
     route.points.forEach((point, index) => {
       if (index > 0) {
         const before = route.points[index - 1];
         travelled += Math.hypot(point[0] - before[0], point[1] - before[1]);
       }
-      const burg = pack.cells[point[2]]?.burg ?? 0;
+      const cell = pack.cells[point[2]];
+      if (cell && kind !== "sea") terrains.push(terrainOfCell(BIOMES[cell.biome] ?? "grassland", cell.h));
+      const burg = cell?.burg ?? 0;
       const here = burg !== 0 && siteIds.has(`b-${burg}`) ? `b-${burg}` : null;
       if (here === null) return;
       if (previous !== null && previous !== here) {
@@ -352,9 +358,14 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
         const key = `${a}|${b}`;
         const known = links.get(key);
         if (distanceKm > 0 && (!known || distanceKm < known.distanceKm)) links.set(key, { a, b, distanceKm, kind });
+        const terrain = dominantTerrain(terrains);
+        const travelKey = `${key}|${kind}`;
+        const knownTravel = travelLinks.get(travelKey);
+        if (distanceKm > 0 && (!knownTravel || distanceKm < knownTravel.distanceKm)) travelLinks.set(travelKey, { a, b, distanceKm, kind, ...(terrain ? { terrain } : {}) });
       }
       previous = here;
       travelled = 0;
+      terrains = cell && kind !== "sea" ? [terrainOfCell(BIOMES[cell.biome] ?? "grassland", cell.h)] : [];
     });
   }
 
@@ -397,6 +408,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
     states,
     sites,
     links: [...links.values()].sort((x, y) => x.a.localeCompare(y.a) || x.b.localeCompare(y.b)),
+    travelLinks: [...travelLinks.values()].sort((x, y) => x.a.localeCompare(y.a) || x.b.localeCompare(y.b) || x.kind.localeCompare(y.kind)),
     anchors,
   };
 }
