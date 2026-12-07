@@ -36,6 +36,7 @@ export default function VoletReglages({ campaignId, initial, lecture }: { campai
       solo_hunger_thirst: patch.solo_hunger_thirst ?? valeurs.solo_hunger_thirst,
       solo_intrigue_density: patch.solo_intrigue_density ?? valeurs.solo_intrigue_density,
       solo_destiny: patch.solo_destiny ?? valeurs.solo_destiny,
+      solo_road_danger: patch.solo_road_danger ?? valeurs.solo_road_danger,
     });
     setOccupe(true);
     const echec = await enregistrerReglagesTable(campaignId, patch, t("volet.erreur"));

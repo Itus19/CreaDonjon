@@ -129,6 +129,8 @@ export interface SceneView {
    */
   weather: SceneWeatherView | null;
   inCombat: boolean;
+  /** V3.2-230 — le voyage en cours, résumé par le serveur (`resumeDuVoyage`) ; absent hors voyage. */
+  voyage?: { destinationName: string; kmRestants: number; joursRestants: number; moyen: "pied" | "monture" | "charrette" };
   /** V3.2-67 : le combat en cours, pour le volet Combat du rail. `null` ou absent : aucun. */
   combatId?: string | null;
   /**

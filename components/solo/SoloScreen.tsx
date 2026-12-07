@@ -8,6 +8,7 @@ import BandeFiche from "@/components/solo/BandeFiche";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import ScenePanel from "@/components/solo/ScenePanel";
 import IntentBar from "@/components/solo/IntentBar";
+import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
 import PastilleJet from "@/components/solo/PastilleJet";
@@ -133,6 +134,8 @@ export default function SoloScreen({
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
   const [feuilleConsequences, setFeuilleConsequences] = useState(false);
   const [sceneView, setSceneView] = useState(scene);
+  // V3.2-230 : la phrase d'une réponse rapide de la ligne de voyage, jouée par la barre comme une action libre.
+  const [texteAEnvoyer, setTexteAEnvoyer] = useState<{ id: number; texte: string } | null>(null);
   const [filItems, setFilItems] = useState<FilItem[] | null>(null);
   // V3.2-14 : le PNJ qui a parlé au dernier tour (sa réplique la plus récente), pour le halo de la bande du Monde.
   const interlocuteur = useMemo(() => {
@@ -459,7 +462,14 @@ export default function SoloScreen({
           recouvre jamais, elle n'a donc pas besoin d'un fond (il dessinait une
           bande sombre au-dessus du cadre de saisie). */}
       <div className="sticky bottom-0 shrink-0 pb-1 pt-1">
+        {/* V3.2-230 : pendant un voyage, où l'on en est et trois réponses rapides. */}
+        <LigneDeVoyage
+          voyage={sceneView?.voyage}
+          occupe={tourEnCours || pending !== null}
+          onEnvoyer={(texte) => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
+        />
         <IntentBar
+          texteAEnvoyer={texteAEnvoyer}
           worldSlug={worldSlug}
           campaignId={campaignId}
           entityId={entityId}

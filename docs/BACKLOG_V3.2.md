@@ -119,7 +119,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-227](backlog-v3.2/21-voyages/227-betes-et-monstres-de-la-route.md) | ☑ | Opus | sans | Bêtes et monstres de la route, à la mesure du personnage |
 | [V3.2-228](backlog-v3.2/21-voyages/228-la-nuit-sur-la-route.md) | ☑ | Opus | sans | La nuit sur la route : relais ou campement, météo du pays traversé |
 | [V3.2-229](backlog-v3.2/21-voyages/229-un-sommeil-interrompu.md) | ☑ | Opus | sans | Un bruit, une attaque : le sommeil peut être interrompu |
-| [V3.2-230](backlog-v3.2/21-voyages/230-le-voyage-a-l-ecran.md) | ☐ | Sonnet | sans | Le voyage à l'écran : où l'on en est sur la route |
+| [V3.2-230](backlog-v3.2/21-voyages/230-le-voyage-a-l-ecran.md) | ☑ | Sonnet | sans | Le voyage à l'écran : où l'on en est sur la route |
 | [V3.2-231](backlog-v3.2/21-voyages/231-raconter-le-voyage.md) | ☐ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-232](backlog-v3.2/21-voyages/232-traverser-par-la-mer.md) | ☑ | Opus | sans | Traverser par la mer : un passage payé, des jours en mer |
 | [V3.2-233](backlog-v3.2/21-voyages/233-chercher-de-quoi-manger-en-route.md) | ☐ | Opus | sans | Chercher de quoi manger en route : la cueillette et la chasse |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ligneDeRoute, ROAD_INSTRUCTION } from "./recit";
+import { ligneDeRoute, resumeDuVoyage, ROAD_INSTRUCTION } from "./recit";
 import type { Voyage } from "./route";
 
 const voyage = (v: Partial<Voyage> = {}): Voyage => ({
@@ -34,5 +34,12 @@ describe("V3.2-231 — la route dite à la narration", () => {
 
   it("la consigne interdit d'inventer arrivée, durée ou incident", () => {
     expect(ROAD_INSTRUCTION).toContain("N'annonce jamais une arrivée, une durée");
+  });
+});
+
+describe("V3.2-230 — le résumé pour l'écran", () => {
+  it("km restants et jours : la marche à 8 h par jour, la mer jour et nuit", () => {
+    // 21,6 km de route à 4,8 km/h (4,5 h) + 40 km de mer à 3,2 km/h (12,5 h) : 0,56 + 0,52 jour, soit 2 jours entamés.
+    expect(resumeDuVoyage(voyage())).toEqual({ destinationName: "Ostral", kmRestants: 62, joursRestants: 2, moyen: "pied" });
   });
 });

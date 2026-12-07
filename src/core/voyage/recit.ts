@@ -34,3 +34,28 @@ export const ROAD_INSTRUCTION =
   "S'il y a un imprévu, termine sur lui sans le résoudre. S'il y a une halte, termine à la halte. " +
   "N'annonce jamais une arrivée, une durée, une distance ni un incident que le moteur n'a pas donnés : ils viennent de lui seul. " +
   "Un détail de décor qui mérite de rester (un calvaire, une borne, un arbre foudroyé) va dans world_note sur le lieu, aspect recit.";
+
+/**
+ * V3.2-230 — Ce que l'écran montre du voyage : destination, km restants,
+ * jours estimés (8 heures de marche par jour, la mer jour et nuit), moyen.
+ * Calculé par le serveur ; l'écran ne fait que l'afficher.
+ */
+export interface ResumeDuVoyage {
+  destinationName: string;
+  kmRestants: number;
+  joursRestants: number;
+  moyen: Voyage["moyen"];
+}
+
+export function resumeDuVoyage(voyage: Voyage): ResumeDuVoyage {
+  let heuresDeMarche = 0;
+  let heuresDeMer = 0;
+  voyage.troncons.forEach((t, k) => {
+    if (k < voyage.index) return;
+    const km = k === voyage.index ? t.km - voyage.kmFaits : t.km;
+    if (t.kind === "sea") heuresDeMer += km / t.kmh;
+    else heuresDeMarche += km / t.kmh;
+  });
+  const jours = heuresDeMarche / 8 + heuresDeMer / 24;
+  return { destinationName: voyage.destinationName, kmRestants: Math.max(0, Math.round(kmRestants(voyage))), joursRestants: Math.max(1, Math.ceil(jours)), moyen: voyage.moyen };
+}

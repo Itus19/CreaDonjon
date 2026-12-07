@@ -1,4 +1,5 @@
 import "server-only";
+import { resumeDuVoyage } from "@/src/core/voyage/recit";
 import { marcherEnVille } from "@/src/server/services/ruesDeLaScene";
 import { faireConnaitreLesFiguresPubliques } from "@/src/server/services/testimony";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -135,6 +136,7 @@ export async function loadSceneView(
       : null;
 
   return {
+    ...(scene.voyage ? { voyage: resumeDuVoyage(scene.voyage) } : {}),
     locationId: scene.locationId,
     locationName: location?.name ?? "Lieu inconnu",
     locationSlug: location?.slug ?? null,
