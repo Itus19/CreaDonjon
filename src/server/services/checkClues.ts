@@ -3,7 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/src/types/database";
 import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
-import { facetsRevealedByCheck, type RevealCheck } from "@/src/core/rules/facetReveal";
+import { DEFAULT_CONCEAL_DC, facetsRevealedByCheck, type RevealCheck } from "@/src/core/rules/facetReveal";
+import { conditionsShift } from "@/src/core/rules/fineDc";
+import { zDcDetail } from "@/src/core/schemas/runtimeState";
 import { playerViewOfInventory, playerViewOfStatblock } from "@/src/core/rules/facets";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -39,7 +41,7 @@ const zCheckTurn = z.object({
     action_id: z.string(),
     target_id: z.string().nullable().optional(),
   }),
-  check: z.object({ total: z.number(), dc: z.number().nullable(), verdict: z.enum(["success", "fail"]).nullable() }),
+  check: z.object({ total: z.number(), dc: z.number().nullable(), verdict: z.enum(["success", "fail"]).nullable(), dc_detail: zDcDetail.optional() }),
 });
 
 const zSearchTurn = z.object({
@@ -75,6 +77,85 @@ async function nomDe(supabase: TypedClient, entityId: string): Promise<string> {
 }
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
+/**
+ * La fiche qu'un jet regarde (V3.2-50, V3.2-109, V3.2-116) : celle de la cible
+ * (`entity:<id>`, ou l'entité d'un participant de ce combat) ; sans cible, le
+ * seul autre présent de la pièce, ou le lieu lui-même s'il n'y a personne.
+ * V3.2-277 : partagée par la révélation et le DD fin d'une fouille, pour que
+ * les deux regardent la même chose.
+ */
+async function cibleDuJet(
+  supabase: TypedClient,
+  params: { campaignId: string; actorEntityId: string; targetId: string | null }
+): Promise<{ entityId: string; lieuFouille: SceneState | null } | null> {
+  // V3.2-126 : la scène, quand on fouille le lieu lui-même (ses indices ont une place dans la pièce).
+  let lieuFouille: SceneState | null = null;
+  let entityId: string | null = params.targetId?.startsWith("entity:")
+    ? params.targetId.slice("entity:".length)
+    : params.targetId?.startsWith("participant:")
+      ? await entityOfParticipant(supabase, params.targetId.slice("participant:".length), params.campaignId)
+      : null;
+  if (!entityId && !params.targetId) {
+    const scene = await getSceneState(supabase, params.campaignId);
+    const here = scene ? [...new Set(presentsIci(scene).map((p) => p.entityId))].filter((id) => id !== params.actorEntityId) : [];
+    if (here.length === 1) entityId = here[0]!;
+    // V3.2-109 : personne d'autre dans la pièce, on fouille le lieu lui-même (les indices d'une intrigue y sont posés).
+    // V3.2-116 : le lieu seul, jamais ceux qui le contiennent : un indice ne se dévoile qu'à portée des sens.
+    else if (here.length === 0 && scene?.locationId) {
+      entityId = scene.locationId;
+      lieuFouille = scene;
+    }
+  }
+  if (!entityId || entityId === params.actorEntityId) return null;
+  return { entityId, lieuFouille };
+}
+
+/** Les signes dissimulés des blocs texte d'une fiche ; dans un lieu fouillé, seulement ceux à portée (V3.2-126). */
+function marquesAPortee(
+  blocks: readonly { block_type: string; data: unknown; display_order: number }[],
+  lieuFouille: SceneState | null,
+  p: { actorEntityId: string; text: string }
+): { marks: ReturnType<typeof concealedMarks>; repereDe: Map<string, string | null> } {
+  let marks = blocks.filter((b) => b.block_type === "text").flatMap((b) => {
+    const lu = zTextBlockData.safeParse(b.data);
+    return lu.success ? concealedMarks(lu.data.segments) : [];
+  });
+  const repereDe = new Map<string, string | null>();
+  if (lieuFouille) {
+    const lu = planDepuisBlocs(blocks, lieuFouille);
+    const scope = readSearchScope(p.text, motsDeLaPiece(lieuFouille));
+    const aPortee = indicesAPortee(lu, lieuFouille, { pcId: p.actorEntityId, scope });
+    if (aPortee !== null) {
+      for (const a of aPortee) repereDe.set(a.id, a.landmark);
+      marks = marks.filter((m) => repereDe.has(m.id));
+    }
+  }
+  return { marks, repereDe };
+}
+
+/**
+ * V3.2-277 (ADR 0147 §2) — Le DD d'une fouille : le plus petit DD parmi les
+ * choses cachées que la révélation regardera (objets cachés, `conceal_dc` ;
+ * signes dissimulés à portée), ou `null` s'il n'y a rien. Même cible et même
+ * portée que `revealCluesFromCheck`. Coût : la scène au plus, une lecture des
+ * blocs de la cible.
+ */
+export async function ddDesChosesCachees(
+  supabase: TypedClient,
+  params: { campaignId: string; actorEntityId: string; targetId: string | null; text: string }
+): Promise<number | null> {
+  const cible = await cibleDuJet(supabase, params);
+  if (!cible) return null;
+  const types = cible.lieuFouille ? ["inventory", "text", ...BLOCS_DU_PLAN] : ["inventory", "text"];
+  const blocks = await listBlocksByTypesForEntities(supabase, [cible.entityId], types);
+  const gearRow = blocks.find((b) => b.block_type === "inventory");
+  const gear = gearRow ? zInventoryBlockData.safeParse(gearRow.data) : null;
+  const objets = gear?.success ? gear.data.items.filter((i) => i.concealed === true).map((i) => i.conceal_dc ?? DEFAULT_CONCEAL_DC) : [];
+  const { marks } = marquesAPortee(blocks, cible.lieuFouille, { actorEntityId: params.actorEntityId, text: params.text });
+  const dds = [...objets, ...marks.map((m) => m.dc)];
+  return dds.length > 0 ? Math.min(...dds) : null;
+}
 
 /**
  * V3.2-50 (ADR 0118 §5) — Après un jet réussi qui vise un PNJ (« j'observe
@@ -121,25 +202,9 @@ export async function revealCluesFromCheck(
   if (!kind) return none;
   if (!(await isWorldAdmin(supabase, { worldId: params.world.id, userId: params.callerId }))) return none;
 
-  // V3.2-126 : la scène, quand on fouille le lieu lui-même (ses indices ont une place dans la pièce).
-  let lieuFouille: SceneState | null = null;
-  let entityId: string | null = intent.target_id?.startsWith("entity:")
-    ? intent.target_id.slice("entity:".length)
-    : intent.target_id?.startsWith("participant:")
-      ? await entityOfParticipant(supabase, intent.target_id.slice("participant:".length), params.campaignId)
-      : null;
-  if (!entityId && !intent.target_id) {
-    const scene = await getSceneState(supabase, params.campaignId);
-    const here = scene ? [...new Set(presentsIci(scene).map((p) => p.entityId))].filter((id) => id !== params.actorEntityId) : [];
-    if (here.length === 1) entityId = here[0]!;
-    // V3.2-109 : personne d'autre dans la pièce, on fouille le lieu lui-même (les indices d'une intrigue y sont posés).
-    // V3.2-116 : le lieu seul, jamais ceux qui le contiennent : un indice ne se dévoile qu'à portée des sens.
-    else if (here.length === 0 && scene?.locationId) {
-      entityId = scene.locationId;
-      lieuFouille = scene;
-    }
-  }
-  if (!entityId || entityId === params.actorEntityId) return none;
+  const cible = await cibleDuJet(supabase, { campaignId: params.campaignId, actorEntityId: params.actorEntityId, targetId: intent.target_id ?? null });
+  if (!cible) return none;
+  const { entityId, lieuFouille } = cible;
 
   // V3.2-147 : un jet d'Arcanes sur un PNJ qu'on a vu lancer un sort le nomme, lié au tour (« Annuler ce tour » le retire).
   // Le DD a été fixé par le moteur à la proposition du jet, d'après le niveau du sort (`sortAReconnaitreChez`).
@@ -170,22 +235,9 @@ export async function revealCluesFromCheck(
   const sheetData = sheet?.success ? sheet.data : null;
   const gearData = gear?.success ? gear.data : null;
   // V3.2-81 : ses signes distinctifs dissimulés (un tatouage sous la manche), dans ses blocs texte.
-  let marks = blocks.filter((b) => b.block_type === "text").flatMap((b) => {
-    const lu = zTextBlockData.safeParse(b.data);
-    return lu.success ? concealedMarks(lu.data.segments) : [];
-  });
   // V3.2-126 : dans le lieu, seule la zone fouillée compte (« ici », environ 3 m, ou toute la pièce) ;
   // un indice ailleurs dans la pièce, ou dans une autre pièce, n'est jamais trouvé, quel que soit le jet.
-  const repereDe = new Map<string, string | null>();
-  if (lieuFouille) {
-    const lu = planDepuisBlocs(blocks, lieuFouille);
-    const scope = readSearchScope(params.text ?? "", motsDeLaPiece(lieuFouille));
-    const aPortee = indicesAPortee(lu, lieuFouille, { pcId: params.actorEntityId, scope });
-    if (aPortee !== null) {
-      for (const a of aPortee) repereDe.set(a.id, a.landmark);
-      marks = marks.filter((m) => repereDe.has(m.id));
-    }
-  }
+  const { marks, repereDe } = marquesAPortee(blocks, lieuFouille, { actorEntityId: params.actorEntityId, text: params.text ?? "" });
   const persRow = blocks.find((b) => b.block_type === "personality");
   const visionRow = blocks.find((b) => b.block_type === "worldview");
   const pers = persRow ? zPersonalityBlockData.safeParse(persRow.data) : null;
@@ -205,11 +257,14 @@ export async function revealCluesFromCheck(
   if (check.verdict === "fail") return nothingFound();
 
   const known = knownByEntity.get(entityId) ?? new Set<string>();
+  // V3.2-277 (ADR 0147 §2) : les conditions de la scène (pénombre, hâte…) pèsent sur chaque chose cachée comme sur
+  // le DD du jet ; on les retire du total pour le comparer au DD propre de chaque chose. La marge ne change pas.
+  const decalage = check.dc_detail ? conditionsShift(check.dc_detail) : 0;
   const facets = [
     ...facetsRevealedByCheck({
       check: kind,
-      total: check.total,
-      dc: check.dc,
+      total: check.total - decalage,
+      dc: check.dc - decalage,
       npc: { sheet: sheetData ? { actions: sheetData.actions.length, traits: sheetData.traits.length } : null, gear: gearData, marks },
       known,
     }),

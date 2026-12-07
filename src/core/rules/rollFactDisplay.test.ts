@@ -8,6 +8,11 @@ describe("le fait d'un jet sans DD ni issue (V3.2-20)", () => {
     );
     expect(factSansIssue("Edran — Sauvegarde de Dextérité : 8 (dé : 6) contre DD 13 — échec.")).toBe("Edran — Sauvegarde de Dextérité : 8 (dé : 6).");
   });
+  it("retire aussi le détail du DD fin (V3.2-277)", () => {
+    expect(factSansIssue("Edran — Escamotage — test de Dextérité : 19 (dé : 12) contre DD 20 (serrure de bonne facture 20, pluie dehors +2, outils de voleur −2) — échec.")).toBe(
+      "Edran — Escamotage — test de Dextérité : 19 (dé : 12)."
+    );
+  });
   it("retire la CA et « touché » ou « raté » d'une attaque, mais garde le critique, qui se lit sur le dé", () => {
     expect(factSansIssue("Edran — Attaque — Épée longue sur Gobelin : 17 (dé : 12) contre CA 15 — touché.")).toBe("Edran — Attaque — Épée longue sur Gobelin : 17 (dé : 12).");
     expect(factSansIssue("Edran attaque Gobelin avec Épée longue : 25 (dé : 20) contre CA 15 — touché — critique.")).toBe("Edran attaque Gobelin avec Épée longue : 25 (dé : 20) — critique.");

@@ -32,6 +32,10 @@ const STRICT_PATH = [
   "src/server/services/turnIntent.ts",
   "src/server/services/turnLoop.ts",
   "components/solo/IntentBar.tsx",
+  // V3.2-277 (ADR 0147) : le DD fin se calcule sur ce chemin, sans aucun appel d'IA.
+  "src/core/rules/fineDc.ts",
+  "src/server/services/fineDc.ts",
+  "src/server/services/checkClues.ts",
 ];
 
 /**
