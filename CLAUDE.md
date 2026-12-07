@@ -149,6 +149,8 @@ L'auteur lance la session principale avec **Opus**, qui orchestre. **Autorisatio
 
 - **Opus garde** la conception, les ADR, la sécurité, la RLS, les migrations, le noyau du moteur, l'IA, et les tickets marqués « Opus » ; il en **délègue l'écran** à `dev-sonnet` et les **vérifications** à `aide-haiku`. Il relit **chaque diff** délégué avant de commiter.
 - **`dev-sonnet`** code un ticket marqué « Sonnet » d'après sa spécification, une fois le plan annoncé. **`aide-haiku`** fait les gestes mécaniques (« Sous-tâches Haiku » de chaque ticket) et rend des résumés de dix lignes. Aucun ne commite.
+- **Fable** rédige la documentation et les lignes directrices (specs, ADR, consignes par couche), jamais le code ; un ticket qui en dépend le dit dans son titre (« lignes directrices : Fable »). **Opus** code les moteurs et la logique délicate, **Sonnet** les écrans et les petits correctifs, **Haiku** les gestes mécaniques (cocher le backlog, renuméroter, lancer les vérifications).
+- **Fils d'un projet Claude** : chaque fil se lance sur le modèle de son ticket (Sonnet pour un écran ou un petit correctif, Opus pour un moteur ou une logique délicate), pas sur le modèle par défaut.
 - **Ne pas déléguer** ce qui tient en quelques lignes, ni ce qui exige le contexte déjà chargé.
 - **Avant toute délégation, charge le skill `deleguer`** : tri, modèle de brief, relecture, journal des coûts (`docs/DELEGATIONS.md`).
 
