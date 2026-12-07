@@ -983,9 +983,11 @@ export async function buildSoloTurnContext(
   // V3.2-112 : le rôle des présents dans les intrigues actives, et les intrigues que le personnage a touchées. Une lecture par tour, en scène seulement.
   const intrigueStates = scene ? await lireLesIntrigues(supabase, params.worldId) : [];
   const intrigues = intrigueSecrets(intrigueStates, presents.npcs);
+  // V3.2-268 (ADR 0144) : le vrai nom d'une esquisse inconnue, en secret du MJ, comme celui d'une fiche voilée.
+  const secretsDesEsquisses = (scene ? esquissesIci(scene) : []).flatMap((s) => (s.trueName ? [{ name: s.name, text: vraiNomSecret(s.trueName) }] : []));
   // V3.2-201 : ce qui a changé dans la ville depuis la dernière visite, chiffres et causes lointaines, que seul le MJ sait.
   const retour = scene?.retourEnVille && scene.life?.cityId === scene.retourEnVille.cityId && scene.life.locationId === scene.locationId ? [{ name: scene.retourEnVille.nom, text: scene.retourEnVille.secret }] : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...savoirs, ...budgets, ...intrigues, ...retour];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour];
   const npcs = [...realNpcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);

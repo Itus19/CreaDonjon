@@ -16,7 +16,7 @@ import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { buildSoloTurnContext } from "@/src/server/services/turnContext";
 import { drawPriceListForScene } from "@/src/server/services/priceListDraw";
 import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
-import { drawSketchForScene, recordSketchSpeechAndMaybeAnchor } from "@/src/server/services/sceneSketches";
+import { drawSketchForScene, recordSketchSpeechAndMaybeAnchor, revelerEsquissesNommees } from "@/src/server/services/sceneSketches";
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
 import { proposerFacade } from "@/src/server/services/attitudeFacade";
 import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
@@ -509,6 +509,13 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       console.error("Révélation d'un vrai nom impossible", erreur);
     }
+  }
+
+  // V3.2-268 (ADR 0144) — et le vrai nom d'une esquisse inconnue : elle le prend. Best-effort aussi.
+  try {
+    await revelerEsquissesNommees(supabase, { campaignId: params.campaignId, callerId: params.userId, texte: [chosen.narration ?? "", chosen.npcReaction?.text ?? ""].join("\n") });
+  } catch (erreur) {
+    console.error("Révélation du nom d'une esquisse impossible", erreur);
   }
 
   if (chosen.worldNote) {

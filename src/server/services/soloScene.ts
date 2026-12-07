@@ -36,6 +36,14 @@ import { faireVivreLesIntrigues } from "@/src/server/services/intrigues";
 import { laReputationQuiPrecede } from "@/src/server/services/reputation";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { SceneView } from "@/lib/solo/types";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { getCampaignTableSettingsRaw, listClaimedCharacterEntityIds } from "@/src/server/repos/campaigns";
+import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
+import { setTableName } from "@/src/server/services/nomPourLaTable";
+import { esquisseInconnue, presentsAVoiler, titreVu } from "@/src/core/rules/inconnus";
+import { APPEARANCE_LABEL, HIDDEN_LABEL, blockLabel } from "@/src/core/ai/npcPortrait";
+import { zTextBlockData } from "@/src/core/schemas/blocks/text";
+import { excerptFromSegments } from "@/src/core/richtext/excerpt";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -102,7 +110,7 @@ export async function loadSceneView(
   // V3.2-61 : et les blocs Relation des présents, pour « T'appelle » (une lecture groupée, seulement en solo).
   // V3.2-60 : les portraits et la dernière ligne de combat de chacun (blessure, conditions), deux lectures groupées de plus en solo.
   const solo = Boolean(params.perceivedBy) && presentIds.length > 0;
-  const [entities, attitudes, relationBlocks, portraits, lignesDeCombat] = await Promise.all([
+  const [entities, attitudes, relationBlocks, portraits, lignesDeCombat, voiles] = await Promise.all([
     listEntitiesByIds(supabase, ids),
     params.perceivedBy
       ? listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: presentIds, targetEntityId: params.perceivedBy })
@@ -110,7 +118,10 @@ export async function loadSceneView(
     solo ? listBlocksByTypeForEntities(supabase, presentIds, "relationship") : Promise.resolve([]),
     solo ? listEntityIdsWithPortrait(supabase, presentIds) : Promise.resolve(new Set<string>()),
     solo ? listLatestCombatLinesForEntities(supabase, { campaignId: params.campaignId, entityIds: presentIds }) : Promise.resolve(new Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[] }>()),
+    // V3.2-268 : qui porte un nom pour la table (une lecture groupée de plus, en solo) ; le vrai nom lu ne sort pas d'ici (règle 5).
+    solo ? listTrueNamesForEntities(supabase, presentIds) : Promise.resolve([]),
   ]);
+  const inconnus = new Set(voiles.map((v) => v.entityId));
   const byId = new Map(entities.map((e) => [e.id, e]));
   // ADR 0111 : la facade l'emporte axe par axe ; sans elle, le percu est le ressenti.
   const perceptionById = new Map(attitudes.map((a) => [a.source_entity_id, perceptionPercue(axesDepuisJson(a.axes), axesDepuisJson(a.shown_axes))]));
@@ -165,10 +176,11 @@ export async function loadSceneView(
             hasPortrait: portraits.has(p.entityId),
             // Sans combat passé : indemne, sans condition. Les PV ne sortent jamais d'ici (règle 5), seul le mot.
             etat: etatVisible(lignesDeCombat.get(p.entityId) ?? { hpCurrent: null, hpMax: null, conditions: [] }),
+            inconnu: inconnus.has(p.entityId),
           }
         : {}),
     })),
-    sketches: esquissesIci(scene).map((s) => ({ id: s.id, name: s.name, trait: s.trait, zone: s.zone, disposition: s.disposition })),
+    sketches: esquissesIci(scene).map((s) => ({ id: s.id, name: s.name, trait: s.trait, zone: s.zone, disposition: s.disposition, inconnu: esquisseInconnue(s) })),
   };
 }
 
@@ -335,8 +347,78 @@ export async function discoverWhoIsHere(supabase: TypedClient, params: { campaig
   if (ici.length === 0) return 0;
   const connus = await listDiscoveredEntityIds(supabase, params.campaignId, params.callerId);
   const nouveaux = ici.filter((id) => !connus.has(id));
+  // V3.2-268 : avant de les marquer vus, ceux dont le personnage ignore le nom prennent un titre.
+  if (nouveaux.length > 0) await voilerLesInconnus(supabase, { ...params, scene, decouverts: connus });
   for (const entityId of nouveaux) {
     await discoverEntity(supabase, { campaignId: params.campaignId, userId: params.callerId, entityId, level: "known" });
   }
   return nouveaux.length;
+}
+
+/**
+ * V3.2-268 (ADR 0144 §2) — Les présents du wiki que le personnage voit pour la
+ * première fois, sans rien savoir d'eux (pas même par ouï-dire), prennent un
+ * nom pour la table : ce qu'on voit d'eux (`titreVu`). Le vrai nom part en
+ * secret du MJ (ADR 0105), et la narration qui le dit le rend (V3.2-45).
+ *
+ * Seulement dans une partie qui a son propre monde (ADR 0126) : un monde
+ * partagé avec une table humaine n'est jamais renommé. Appelé au début du tour
+ * (avant que le modèle ne voie les noms) et quand le moteur marque qui est là.
+ *
+ * Coût : rien sans présent nouveau ; sinon les réglages, les fiches, les vrais
+ * noms et les fiches revendiquées (quatre lectures groupées), puis les blocs
+ * texte et une écriture par personne voilée, une seule fois.
+ */
+export async function voilerLesInconnus(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; scene?: SceneState; decouverts?: ReadonlySet<string> }
+): Promise<string[]> {
+  const scene = params.scene ?? (await getSceneState(supabase, params.campaignId));
+  if (!scene) return [];
+  const ici = presentsIci(scene).map((p) => p.entityId);
+  if (ici.length === 0) return [];
+  const decouverts = params.decouverts ?? (await listDiscoveredEntityIds(supabase, params.campaignId, params.callerId));
+  const candidats = ici.filter((id) => !decouverts.has(id));
+  if (candidats.length === 0) return [];
+
+  const reglages = parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId));
+  if (reglages.world_seed === 0 && reglages.source_world_id === null) return [];
+
+  const [entites, vraisNoms, revendiques] = await Promise.all([
+    listEntitiesByIds(supabase, candidats),
+    listTrueNamesForEntities(supabase, candidats),
+    listClaimedCharacterEntityIds(supabase, params.campaignId),
+  ]);
+  const aVoiler = presentsAVoiler(candidats, {
+    kinds: new Map(entites.map((e) => [e.id, e.entity_kind])),
+    decouverts,
+    voiles: new Set(vraisNoms.map((v) => v.entityId)),
+    revendiques: new Set(revendiques),
+  });
+  if (aVoiler.length === 0) return [];
+
+  const blocs = filtrerBlocsVisibles(await listBlocksByTypeForEntities(supabase, aVoiler, "text"), genericPlayerViewer(params.campaignId));
+  const voiles: string[] = [];
+  for (const id of aVoiler) {
+    const entite = entites.find((e) => e.id === id);
+    if (!entite) continue;
+    const titre = titreVu(ceQuOnVoit(blocs.filter((b) => b.entity_id === id)), [entite.name, ...entite.aliases]);
+    const r = await setTableName(supabase, { entityId: id, userId: params.callerId, expectedVersion: entite.version, tableName: titre });
+    if (r.ok) voiles.push(id);
+    else console.warn(`Inconnu non voilé (${r.reason}) pour ${id}`);
+  }
+  return voiles;
+}
+
+/** Ce qu'on voit d'une fiche : son bloc « Apparence » d'abord, sinon son premier texte ; jamais « Ce qui ne se voit pas », ni un paragraphe dissimulé. */
+function ceQuOnVoit(blocs: readonly { display: unknown; data: unknown }[]): string | undefined {
+  const textes = blocs.filter((b) => blockLabel(b) !== HIDDEN_LABEL);
+  const ordre = [...textes.filter((b) => blockLabel(b) === APPEARANCE_LABEL), ...textes.filter((b) => blockLabel(b) !== APPEARANCE_LABEL)];
+  for (const b of ordre) {
+    const lu = zTextBlockData.safeParse(b.data);
+    if (!lu.success) continue;
+    const extrait = excerptFromSegments(lu.data.segments.filter((s) => !s.concealed && (s.visibility.level === "public" || s.visibility.level === "players")));
+    if (extrait) return extrait;
+  }
+  return undefined;
 }

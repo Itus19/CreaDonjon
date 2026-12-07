@@ -74,6 +74,11 @@ export interface SceneSketch {
   locationId: string;
   /** V3.2-28 — sa pièce dans le lieu, même sens que `ScenePresence.room`. */
   room?: string | null;
+  /**
+   * V3.2-268 (ADR 0144) — le nom tiré, secret tant que le récit ne l'a pas dit ;
+   * `name` porte alors le titre vu. Jamais envoyé à l'écran (règle 5).
+   */
+  trueName?: string;
 }
 
 /** V3.2-11 — une ligne de l'ardoise (`tab.ts`) : ce qui est dû, où, et à qui. */
@@ -302,6 +307,7 @@ const zSceneSketch = z.object({
   timesSpoken: z.number().int().nonnegative(),
   locationId: z.string().min(1),
   room: z.string().min(1).max(80).nullable().optional(),
+  trueName: z.string().min(1).max(160).optional(),
 });
 
 export const zSceneState = z.object({

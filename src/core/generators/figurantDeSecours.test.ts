@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { figurantDeSecours, TRAITS_DE_SECOURS } from "./figurantDeSecours";
+import { DETAILS_DE_SECOURS, figurantDeSecours, TRAITS_DE_SECOURS } from "./figurantDeSecours";
 
 describe("figurantDeSecours (V3.2-266)", () => {
   it("rend un nom et un trait non vides", () => {
@@ -22,6 +22,12 @@ describe("figurantDeSecours (V3.2-266)", () => {
     const [age, ...reste] = f.trait.split(", ");
     expect(["jeune", "d'âge mûr", "âgé·e"]).toContain(age);
     expect(TRAITS_DE_SECOURS).toContain(reste.join(", "));
+  });
+
+  it("V3.2-268 — le titre va avec le détail tiré", () => {
+    const f = figurantDeSecours(5);
+    const detail = DETAILS_DE_SECOURS.find((d) => f.trait.endsWith(d.trait));
+    expect(f.titre).toBe(detail?.titre);
   });
 
   it("le nom commence par une majuscule et n'a pas de virgule (la tête avant la virgule sert à l'ancrage)", () => {

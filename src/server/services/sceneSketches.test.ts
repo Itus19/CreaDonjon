@@ -118,7 +118,9 @@ describe("drawSketchForScene", () => {
   it("tire un nom et un trait, jamais inventes par l'appelant", async () => {
     const result = await drawSketchForScene(supabase, base);
     if (!result.ok || result.anchored) throw new Error("tirage attendu, sans ancrage");
-    expect(result.sketch.name).toBe("Grelin");
+    // V3.2-268 (ADR 0144) : le titre vu à l'écran, le nom tiré gardé en secret.
+    expect(result.sketch.name).toBe("Une cicatrice au menton");
+    expect(result.sketch.trueName).toBe("Grelin");
     expect(result.sketch.trait).toBe("une cicatrice au menton");
     expect(result.sketch.locationId).toBe("ancre-rouillee");
     expect(scene!.sketches).toHaveLength(1);
@@ -142,17 +144,23 @@ describe("drawSketchForScene", () => {
     generateResult = { error: "no_generators" };
     const result = await drawSketchForScene(supabase, base);
     if (!result.ok || result.anchored) throw new Error("esquisse de secours attendue");
-    expect(result.sketch).toMatchObject(figurantDeSecours(777));
+    const f = figurantDeSecours(777);
+    expect(result.sketch).toMatchObject({ name: f.titre, trueName: f.name, trait: f.trait });
     expect(scene!.sketches).toHaveLength(1);
     expect(inserted).toHaveLength(1);
     expect(inserted[0].payload).toMatchObject({ source: "sketch", fallback: "no_generators", fallback_seed: 777 });
+  });
+
+  it("V3.2-268 — la note du fil dit le titre, jamais le vrai nom", async () => {
+    await drawSketchForScene(supabase, base);
+    expect(inserted[0].payload.note).not.toContain("Grelin");
   });
 
   it("V3.2-266 — des tables vides (aucun nom tiré) passent aussi au secours", async () => {
     generateResult = { sections: [] };
     const result = await drawSketchForScene(supabase, base);
     if (!result.ok || result.anchored) throw new Error("esquisse de secours attendue");
-    expect(result.sketch.name).toBe(figurantDeSecours(777).name);
+    expect(result.sketch.trueName).toBe(figurantDeSecours(777).name);
     expect(inserted[0].payload.fallback).toBe("nom manquant au tirage");
   });
 
@@ -185,6 +193,16 @@ describe("drawSketchForScene", () => {
 });
 
 describe("promoteSketch", () => {
+  it("V3.2-268 — une esquisse inconnue s'ancre sous son titre, son vrai nom en secret", async () => {
+    isAdmin = true;
+    trueNames.length = 0;
+    scene = addSketch(scene!, { id: "sk-2", name: "La personne à la cicatrice", trueName: "Grelin", trait: "cicatrice", zone: "near", timesSpoken: 0, locationId: "ancre-rouillee" });
+    const result = await promoteSketch(supabase, { ...base, sketchId: "sk-2" });
+    if (!result.ok) throw new Error("promotion attendue");
+    expect(promoteCalls.at(-1)?.name).toBe("La personne à la cicatrice");
+    expect(trueNames).toEqual([{ entityId: "entity-grelin", trueName: "Grelin" }]);
+  });
+
   it("cree une entite, retire l'esquisse, l'ajoute aux presents reels", async () => {
     scene = addSketch(scene!, { id: "sk-1", name: "Grelin", trait: "cicatrice", zone: "near", disposition: "mefiant", timesSpoken: 2, locationId: "ancre-rouillee" });
     const result = await promoteSketch(supabase, { ...base, sketchId: "sk-1" });

@@ -56,6 +56,7 @@ interface Rond {
   zone: Zone;
   perception: PerceptionPercue | null;
   esquisse: boolean;
+  inconnu: boolean;
 }
 
 function initiales(nom: string): string {
@@ -94,12 +95,13 @@ function Arc({ r, part, couleur, epaisseur, pointilles }: { r: number; part: num
   );
 }
 
-export function AvatarPresent({ nom, perception, esquisse, taille = 32 }: { nom: string; perception: PerceptionPercue | null; esquisse: boolean; taille?: number }) {
+export function AvatarPresent({ nom, perception, esquisse, inconnu = false, taille = 32 }: { nom: string; perception: PerceptionPercue | null; esquisse: boolean; inconnu?: boolean; taille?: number }) {
   return (
     <svg viewBox="0 0 44 44" width={taille} height={taille} aria-hidden="true" className="block shrink-0">
       <circle cx="22" cy="22" r="14" className="fill-panel-raised" />
-      <text x="22" y="26" textAnchor="middle" fontSize="11" fontWeight="600" className="fill-ink">
-        {initiales(nom)}
+      {/* V3.2-268 (ADR 0144) : un inconnu porte un « ? » ; ses initiales seraient celles de ce qu'on voit, pas d'un nom. */}
+      <text x="22" y="26" textAnchor="middle" fontSize={inconnu ? 13 : 11} fontWeight="600" className={inconnu ? "fill-ink-muted" : "fill-ink"}>
+        {inconnu ? "?" : initiales(nom)}
       </text>
       {/* La piste : pleine et discrète pour une fiche, en pointillés pour une esquisse sans fiche. */}
       <circle cx="22" cy="22" r="17" fill="none" className="stroke-edge" strokeWidth={2.6} strokeDasharray={esquisse ? "2.6 2.2" : undefined} />
@@ -111,6 +113,18 @@ export function AvatarPresent({ nom, perception, esquisse, taille = 32 }: { nom:
         </>
       )}
     </svg>
+  );
+}
+
+/** V3.2-268 (ADR 0144, esquisse B) : le titre vu d'un inconnu, en italique, suivi de sa petite étiquette. */
+export function NomVu({ nom, inconnu, className = "" }: { nom: string; inconnu: boolean; className?: string }) {
+  const t = useTranslations("solo.bandeMonde");
+  if (!inconnu) return <span className={className}>{nom}</span>;
+  return (
+    <span className={className}>
+      <span className="italic text-ink-soft">{nom}</span>
+      <span className="ml-1.5 inline-block rounded-full border border-edge px-1.5 align-middle text-xs not-italic leading-4 text-ink-muted">{t("inconnu")}</span>
+    </span>
   );
 }
 
@@ -127,8 +141,8 @@ export default function RondsPresents({ present, sketches }: { present: SceneVie
   const { deplierMonde, interlocuteur } = useSoloContexte();
 
   const ronds: Rond[] = [
-    ...present.map((p) => ({ id: p.entityId, nom: p.name, zone: p.zone, perception: p.perception ?? null, esquisse: false })),
-    ...sketches.map((s) => ({ id: s.id, nom: s.name, zone: s.zone, perception: null, esquisse: true })),
+    ...present.map((p) => ({ id: p.entityId, nom: p.name, zone: p.zone, perception: p.perception ?? null, esquisse: false, inconnu: p.inconnu === true })),
+    ...sketches.map((s) => ({ id: s.id, nom: s.name, zone: s.zone, perception: null, esquisse: true, inconnu: s.inconnu })),
   ];
 
   // Un changement de deux crans ou plus pulse une fois (specs/psyche-pnj.md §5). La perception
@@ -158,7 +172,7 @@ export default function RondsPresents({ present, sketches }: { present: SceneVie
         const separateur = i > 0 && ronds.some((r) => ORDRE_ZONES.indexOf(r.zone) < i);
         return groupe.map((r, j) => {
           const perception = libellePerception(r.perception);
-          const libelle = [r.nom, perception, ZONE_LABELS[r.zone], r.esquisse ? t("sansFiche") : null].filter(Boolean).join(" · ");
+          const libelle = [r.nom, r.inconnu ? t("inconnu") : null, perception, ZONE_LABELS[r.zone], r.esquisse ? t("sansFiche") : null].filter(Boolean).join(" · ");
           const parle = interlocuteur !== null && cle(interlocuteur) === cle(r.nom);
           return (
             <li key={r.id} className={`flex flex-col items-center ${separateur && j === 0 ? "border-t border-edge pt-2" : ""}`}>
@@ -171,7 +185,7 @@ export default function RondsPresents({ present, sketches }: { present: SceneVie
                   parle ? "bg-accent/15 ring-2 ring-accent/30" : ""
                 } ${pulses.has(r.id) ? "motion-safe:animate-[pulse_1s_ease-in-out_1]" : ""}`}
               >
-                <AvatarPresent nom={r.nom} perception={r.perception} esquisse={r.esquisse} />
+                <AvatarPresent nom={r.nom} perception={r.perception} esquisse={r.esquisse} inconnu={r.inconnu} />
               </button>
             </li>
           );
