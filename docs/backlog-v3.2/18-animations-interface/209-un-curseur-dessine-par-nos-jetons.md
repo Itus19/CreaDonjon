@@ -1,4 +1,4 @@
-# ☑ V3.2-204 — Un curseur dessiné par nos jetons, à la piste qui se remplit · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-209 — Un curseur dessiné par nos jetons, à la piste qui se remplit · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

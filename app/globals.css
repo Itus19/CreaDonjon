@@ -522,7 +522,7 @@ body {
   }
 }
 
-/* V3.2-175 puis V3.2-202 — au survol, un contour ambre (variante B choisie par
+/* V3.2-175 puis V3.2-207 — au survol, un contour ambre (variante B choisie par
    l'auteur le 7 décembre, à la place du relief) : autour des boutons en pilule
    (les recettes de la charte §3) et des cartes cliquables (bouton ou lien en
    `rounded-lg`/`rounded-xl`, comme les cartes de monde de l'accueil), et une
@@ -648,7 +648,7 @@ img[data-revele="fait"] {
   }
 }
 
-/* V3.2-203 — le champ de fichier du navigateur se lit comme un bouton : son
+/* V3.2-208 — le champ de fichier du navigateur se lit comme un bouton : son
    bouton prend la forme du bouton secondaire de la charte (§3), le nom du
    fichier choisi s'affiche à côté. Variante A choisie par l'auteur. */
 /* En couche `base` : une classe posée sur le champ (taille, opacité) garde la main. */
@@ -686,7 +686,7 @@ input[type="file"]:disabled::file-selector-button {
   opacity: 0.5;
 }
 
-/* V3.2-204 — le curseur (`<input type="range">`) dessiné par nos jetons et non
+/* V3.2-209 — le curseur (`<input type="range">`) dessiné par nos jetons et non
    plus par le navigateur : piste qui se remplit d'ambre jusqu'à la pastille
    (`--rempli`, tenu à jour par `RemplissageCurseurs.tsx`), pastille ronde ambre
    cerclée du fond, halo au survol, anneau au clavier. Variante B choisie par
