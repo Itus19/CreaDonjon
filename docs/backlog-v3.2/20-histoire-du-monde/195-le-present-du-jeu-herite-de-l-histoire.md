@@ -27,10 +27,12 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Une ville en famine au présent a des prix de nourriture plus hauts (test).
-- [ ] Les occupants tirés dans une ville mêlée suivent ses parts de peuples (test).
-- [ ] Un monde sorti d'un siècle froid a des températures plus basses à saison égale (test).
+- [x] Une ville en famine au présent a des prix de nourriture plus hauts (test).
+- [x] Les occupants tirés dans une ville mêlée suivent ses parts de peuples (test).
+- [x] Un monde sorti d'un siècle froid a des températures plus basses à saison égale (test).
 
 **Dépend de.** V3.2-193.
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+*PR 1 sur 2 (7 décembre)* : le résumé garde le présent (`present` : par ville touchée, sa famine, son épidémie et ses réfugiés depuis dix ans, chacun avec l'événement source ; par État vivant, sa stabilité et sa guerre en cours ; par région, l'écart de température et la sécheresse). `presentDe(ville, résumé, région)` (`src/core/worldgen/history/present.ts`) est la seule porte d'entrée et rend `null` sans histoire. Branchés : les prix (`multiplicateursDePrix`, au tirage de la carte d'un lieu d'une ville de la carte), les peuples (recopiés dans le bloc Ville à l'import, `materializeOccupants` les tire déjà) et la météo (`anomaly_c` et `drought` dans le climat de la ville, lus par `climateOf`). Écarts : la carte ne dit pas d'où vient un plat, donc la guerre renchérit les boissons et « le reste » ; une sécheresse garde 60 % de l'humidité ; une ville qui déclare déjà ses peuples les garde. Reste pour la PR 2 : événements de ville et de semaine, rumeurs et réfugiés.
