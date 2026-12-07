@@ -46,7 +46,7 @@ Il n'y a **pas de second délai de grâce** si l'on déborde à nouveau.
 | Transfert rapide (navigateur ← Vercel) | 100 Go | Pages, scripts, réponses JSON |
 | Transfert d'origine | 10 Go | Les réponses qui ne viennent pas du cache |
 | Optimisation d'images | 5 000 transformations | Aucune : nous n'utilisons pas `next/image` |
-| Déploiements | 100 par jour, un à la fois | Chaque poussée sur `master`, chaque branche avec aperçu |
+| Déploiements | 100 par jour, un à la fois | Seul `master` se déploie (`vercel.json`, `git.deploymentEnabled`) : une fusion = un déploiement. Plus d'aperçu par branche ni par demande de fusion ; on vérifie en local (`npm run dev`) ou sur le poste. Le 7 décembre, les aperçus avaient épuisé les 100 du jour |
 | Durée de construction | 45 min par déploiement | `npm run build` |
 | Journaux | gardés 1 heure | Un incident se diagnostique vite, ou pas du tout |
 | Usage | **personnel, non commercial** | Aucune publicité, aucun paiement, aucun don détourné en vente |
