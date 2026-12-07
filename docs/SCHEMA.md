@@ -41,6 +41,17 @@ Rien ici ne concerne l'interface. Aucune page, aucun composant ne doit être éc
 
 ---
 
+### 0.3 Appliquer une migration : le registre suit (V3.2-265)
+
+L'auteur applique les migrations **à la main**, dans l'éditeur SQL de Supabase. La CLI n'en sait rien : `supabase_migrations.schema_migrations`, le registre qu'elle lit, ne retient que ce qu'elle a passé elle-même. Le 18 novembre, onze migrations appliquées à la main y manquaient, et `supabase db push` les aurait rejouées.
+
+**Décision : on garde le registre aligné**, plutôt que de l'abandonner. `supabase db push`, `supabase db reset` et la base embarquée de l'app sur le poste (V4) s'y fient.
+
+1. **Chaque migration montrée à l'auteur finit par son inscription**, dans le même bloc SQL, après le script : `insert into supabase_migrations.schema_migrations (version, name) values ('AAAAMMJJHHMMSS', 'nom') on conflict (version) do nothing;`. Cette ligne n'est **jamais** dans le fichier de migration : la CLI inscrit elle-même ce qu'elle passe, et une base neuve (`supabase db reset`) ne doit rien voir deux fois. `npm run migrations:registre -- inscrire AAAAMMJJHHMMSS` l'imprime.
+2. **Vérifier l'écart** : `npm run migrations:registre` imprime une requête à coller dans l'éditeur. Elle rend chaque version « absente du registre » (appliquée à la main, ou jamais appliquée) et « absente du dépôt » (fichier renommé ou supprimé). Rien ne doit sortir.
+3. **Rattraper un écart** : pour chaque version absente du registre, vérifier en base que ses objets existent (table, colonne, fonction). Appliquée : l'inscrire (étape 1). Jamais appliquée : appliquer le script, puis l'inscrire.
+4. **Un numéro par fichier.** Le registre ne retient que le numéro : deux fichiers au même numéro, l'un passe pour appliqué, l'autre jamais, et `supabase db reset` échoue. `migrationsNumerotees.test.ts` le vérifie, et le script refuse de tourner. `20261108120000_player_save_requests` est devenu `20261108120001_player_save_requests` (même contenu ; la règle 14 interdit de modifier un script appliqué, pas de corriger un nom que le registre n'a jamais retenu). L'ordre d'exécution est inchangé.
+
 ## 1. Conventions générales
 
 1. **Clés primaires** : `uuid` généré par `gen_random_uuid()`. Jamais de `serial` exposé publiquement.
@@ -1040,7 +1051,7 @@ create table entity_active_effects (
 create index active_effects_entity_idx on entity_active_effects (entity_id, campaign_id);
 ```
 
-**Sorts à sauvegarde d'une joueuse (V3.1-200, ADR 0099, migration `20261108120000_player_save_requests`).** `apply_engine_change` gagne le genre `save_request` : `id` (la nouvelle demande), `request` = `{ combat_id, target_id, label, ability, dc, effect, origin_roll_id }`, fermé. La fonction insère dans `save_requests` à la place de la joueuse (la RLS d'insertion reste MJ) : la cible doit être un participant d'un combat de la campagne nommée ; `target_entity_id` et `target_user_id` sont déduits de la ligne de combat et de `campaign_characters`, `author_user_id` est l'appelant.
+**Sorts à sauvegarde d'une joueuse (V3.1-200, ADR 0099, migration `20261108120001_player_save_requests`, d'abord numérotée `20261108120000` comme `combat_positions`, renommée par V3.2-265).** `apply_engine_change` gagne le genre `save_request` : `id` (la nouvelle demande), `request` = `{ combat_id, target_id, label, ability, dc, effect, origin_roll_id }`, fermé. La fonction insère dans `save_requests` à la place de la joueuse (la RLS d'insertion reste MJ) : la cible doit être un participant d'un combat de la campagne nommée ; `target_entity_id` et `target_user_id` sont déduits de la ligne de combat et de `campaign_characters`, `author_user_id` est l'appelant.
 
 **Règles jouables (V3.1-130, ADR 0060 §3 et 0073, migration `20261103130000_active_effects_feature_and_instances`).** `source_kind` accepte `feature` (un effet posé par une règle) ; `payload jsonb` (objet) reçoit la description validée par Zod (`zStoredEffectPayload` : effet, activation, source, états, fins, concentration, jeton, round de pose) ; `duration` le temps restant (`zStoredEffectDuration` : rounds restants, fin de tour, jusqu'au repos) ; `modifiers` les modificateurs **déclarés**, recalculés par `characterSheet()` en couche 7. Le porteur est **une entité** (`entity_id`, un PJ, en combat ou non) **ou une instance de combat** (`combat_participant_id`, supprimée avec elle) — exactement l'un des deux (`num_nonnulls = 1`). Droits : une ligne d'entité suit `app.can_edit_entity` ; une ligne d'instance se lit et s'écrit par l'administrateur du monde seulement (politique `entity_active_effects_participant`, l'instance doit être d'un combat de la même campagne). Au nom d'un joueur : `apply_engine_change` gagne `effect_add` (`bearer` `participant` ou `entity`, `effect` = `{ label, source_key, modifiers, duration, payload }`) et `effect_remove` ; `engine_read_combat_effects` rend au moteur les effets du combat et des fiches de la campagne, sur une demande signée (même forme qu'`engine_read_combat`). L'expiration (bascule de tour, dégâts subis, concentration rompue, repos) est décidée par le noyau (`expireEffects`) et appliquée par `effectExpiry.ts` ; un effet retiré emporte ses états et se journalise.
 

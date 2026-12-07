@@ -10,6 +10,7 @@ import { negocierRecompense } from "@/src/server/services/soloQuests";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import type { Locale } from "@/src/i18n/request";
 import type { EncashedTurnOutcome, FenetreReactionResponse } from "@/lib/solo/types";
+import { chronometre } from "@/lib/mesure/chrono";
 
 const bodySchema = z.object({
   entityId: z.string().uuid(),
@@ -66,6 +67,8 @@ const REASON_MESSAGE = {
 } as const;
 
 export async function POST(request: NextRequest) {
+  // V3.2-246 : une ligne de mesure par étape sous CREADONJON_MESURE=1, rien sinon.
+  const marque = chronometre("encaisser");
   const body = await request.json().catch(() => null);
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
@@ -86,6 +89,7 @@ export async function POST(request: NextRequest) {
   }
 
   const locale = (await getLocale()) as Locale;
+  marque("authentification et monde");
   const outcome = await playEncashedTurn(supabase, {
     entityId: parsed.data.entityId,
     campaignId: parsed.data.campaignId,
@@ -94,6 +98,7 @@ export async function POST(request: NextRequest) {
     natural: parsed.data.natural,
     origin: parsed.data.origin,
   });
+  marque("playEncashedTurn");
 
   if ("error" in outcome) {
     return NextResponse.json({ error: REASON_MESSAGE[outcome.error] }, { status: REASON_STATUS[outcome.error] });
@@ -137,6 +142,7 @@ export async function POST(request: NextRequest) {
   // La narration : TOUJOURS apres, TOUJOURS best-effort — meme raison et
   // meme forme qu'en `POST /api/solo/tour` (specs/cible-locale-et-ia.md
   // §4 : aucune fonction essentielle ne depend du succes d'un appel).
+  marque("négociation");
   if (result.record.eventId) {
     const narre = await narrerTourSoloSansFaillir(supabase, {
       worldId: world.id,
@@ -162,5 +168,6 @@ export async function POST(request: NextRequest) {
   }
   }
 
+  marque("narration (contexte et IA)");
   return NextResponse.json(result, { status: 200 });
 }

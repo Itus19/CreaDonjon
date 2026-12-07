@@ -88,7 +88,7 @@ describe.skipIf(!hasSupabaseCreds || !hasAiEnv)("askSoloGm (integration, base et
   });
 
   it("répond, journalise en `note`, et ne touche ni scene_states ni entity_runtime_state", async (ctx) => {
-    if (!aiReachable) ctx.skip();
+    if (!aiReachable) ctx.skip(`fournisseur d'IA configuré mais injoignable (${process.env.AI_LOCAL_BASE_URL})`);
     const provider = getOpenAiCompatibleProviderFromEnv();
     const viewer: Viewer = { kind: "user", userId: playerUserId, worldRole: null, campaignRoles: { [campaignId]: "player" } };
 

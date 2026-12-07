@@ -31,7 +31,7 @@ describe.skipIf(!hasEnv)("OpenAiCompatibleProvider (integration, serveur local r
   });
 
   it("propose une structure d'arme via un vrai appel d'outil", async (ctx) => {
-    if (!reachable) ctx.skip();
+    if (!reachable) ctx.skip(`fournisseur d'IA configuré mais injoignable (${process.env.AI_LOCAL_BASE_URL})`);
     const provider = getOpenAiCompatibleProviderFromEnv();
 
     const result = await provider.complete({

@@ -1,7 +1,7 @@
 # 0099 — Les sorts à sauvegarde d'une joueuse
 
 **Date :** 2026-11-09
-**Statut :** acceptée (V3.1-200) ; migration `20261108120000_player_save_requests` appliquée et vérifiée le 9 nov.
+**Statut :** acceptée (V3.1-200) ; migration `20261108120000_player_save_requests` appliquée et vérifiée le 9 nov. ; fichier renommé `20261108120001_player_save_requests` le 7 décembre (V3.2-265, numéro en double), contenu inchangé.
 
 ## Contexte
 
