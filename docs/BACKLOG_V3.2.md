@@ -44,6 +44,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 14. **L'outillage de Claude** (`16-outillage-claude/`, audit du 5 décembre) : V3.2-149 (lire une section) puis 150 (déléguer à nouveau), qui font l'essentiel du gain ; 151 (règle et histoire séparées, index) ; 152 (`CLAUDE.md` allégé, après 149 et 151) ; 153 (planches, sur choix de l'auteur).
 15. **La réputation** (`17-reputation/`, demande du 6 décembre) : V3.2-165 (spec et ADR, après le choix de l'auteur), puis 166 (hauts faits), 167 (la rumeur en ville), 168 (le PNJ qui en a entendu parler), puis 169 (l'écran) et 170 (surnom, la rue).
 16. **Les animations de l'interface** (`18-animations-interface/`, demande du 7 décembre) : esquisses d'abord, puis V3.2-175 (survol des boutons) et 176 (pulse au clic), qui touchent tous les écrans ; 180 (fond flouté) ; 177 (carte qui s'agrandit) ; 178 (icônes) et 179 (images révélées).
+17. **L'histoire du monde simulée** (`20-histoire-du-monde/`, demande du 7 décembre) : V3.2-185 (spec et ADR, après les choix de l'auteur), puis 186 (le noyau), 187 à 191 (climat, catastrophes, population, économie, politique), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki, présent du jeu), 196 (après le présent), 197 et 198 (écrans, esquisses d'abord), 199 plus tard.
 
 ---
 
@@ -103,6 +104,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`16-outillage-claude/`](backlog-v3.2/16-outillage-claude/00-contexte.md) | L'outillage de Claude : dépenser moins de jetons (V3.2-148 à 153, audit du 5 décembre) |
 | [`17-reputation/`](backlog-v3.2/17-reputation/00-contexte.md) | La réputation du personnage : hauts faits, rumeurs de ville et de faction, jugement, surnom (V3.2-165 à 170) |
 | [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180) |
+| [`20-histoire-du-monde/`](backlog-v3.2/20-histoire-du-monde/00-contexte.md) | L'histoire du monde simulée : climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers la carte (V3.2-185 à 199) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
 
@@ -300,3 +302,18 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-169](backlog-v3.2/17-reputation/169-ta-reputation-a-l-ecran.md) | ☑ | Sonnet | sans | Ta réputation à l'écran, telle que tu la connais |
 | [V3.2-170](backlog-v3.2/17-reputation/170-un-surnom-et-la-rue-qui-reagit.md) | ☑ | Opus | **avec** | Un surnom, et la rue qui réagit à ton passage |
 | [V3.2-174](backlog-v3.2/11-debut-de-partie/174-un-ton-preregle-pour-chaque-contenu.md) | ☑ | Opus | **avec** | Un ton préréglé pour chaque contenu mature |
+| [V3.2-185](backlog-v3.2/20-histoire-du-monde/185-spec-et-adr-du-moteur-d-histoire.md) | ☐ | Opus | sans | Concevoir le moteur d'histoire : spec et ADR |
+| [V3.2-186](backlog-v3.2/20-histoire-du-monde/186-le-pas-annuel-et-l-etat-du-monde.md) | ☐ | Opus | sans | Le noyau : l'état du monde simulé, le pas annuel et le journal |
+| [V3.2-187](backlog-v3.2/20-histoire-du-monde/187-le-climat-et-les-recoltes.md) | ☐ | Opus | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
+| [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☐ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
+| [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☐ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
+| [V3.2-190](backlog-v3.2/20-histoire-du-monde/190-l-economie.md) | ☐ | Opus | sans | L'économie : production, commerce par les routes, trésors, âges d'or et crises |
+| [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☐ | Opus | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |
+| [V3.2-192](backlog-v3.2/20-histoire-du-monde/192-tenir-le-present-de-la-carte.md) | ☐ | Opus | sans | Tenir le présent de la carte : convergence et règlement final |
+| [V3.2-193](backlog-v3.2/20-histoire-du-monde/193-le-tamis-et-la-frise.md) | ☐ | Opus | sans | Le tamis et la frise : ce qu'on raconte, siècle par siècle |
+| [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☐ | Opus | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |
+| [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☐ | Opus | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
+| [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☐ | Opus | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
+| [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☐ | Sonnet | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
+| [V3.2-198](backlog-v3.2/20-histoire-du-monde/198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Sonnet | sans | La frise filtrée par genre, et la carte à une date |
+| [V3.2-199](backlog-v3.2/20-histoire-du-monde/199-religions-legendes-et-artefacts.md) | ☐ | Opus | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
