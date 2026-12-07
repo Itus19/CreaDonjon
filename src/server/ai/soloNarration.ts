@@ -40,6 +40,8 @@ import { findEventByFromEvent, getSessionEventById, insertSessionEvent, nextEven
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { resolveProviderForUser } from "./resolveProvider";
+import { indexWorldStep } from "./wikiSearch";
+import { after } from "next/server";
 import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 import { AiProviderError, type AiProvider } from "./provider";
 import { AiRateLimitError, runAiCompletion } from "./callAi";
@@ -982,6 +984,29 @@ export function detailSansNarration(erreur: unknown): string | undefined {
   return erreur instanceof AiProviderError ? erreur.detail : undefined;
 }
 
+/**
+ * V3.2-261 (ADR 0143) — un pas d'indexation du wiki, APRÈS la réponse : le
+ * tour s'affiche sans l'attendre, et le modèle local encode un petit lot
+ * pendant que la personne lit. Sans modèle d'embedding déclaré, une lecture
+ * des fournisseurs et rien d'autre. Hors d'une requête (script, test), `after`
+ * refuse : le pas part alors sans attendre, avec le même journal d'erreur.
+ */
+function indexerApresLaReponse(supabase: TypedClient, params: { worldId: string; userId: string; campaignId: string }): void {
+  const pas = async () => {
+    try {
+      await indexWorldStep(supabase, { worldId: params.worldId, userId: params.userId, campaignId: params.campaignId });
+    } catch (erreur) {
+      console.error("Indexation du wiki impossible après le tour", params.worldId, erreur);
+    }
+  };
+  try {
+    after(pas);
+  } catch (horsRequete) {
+    console.warn("Indexation du wiki lancée hors requête", horsRequete instanceof Error ? horsRequete.message : horsRequete);
+    void pas();
+  }
+}
+
 export type NarrationDuTour =
   | { ok: true; text: string; npcReaction: { npcId: string; text: string } | null; time: GameTime | null; scene: SceneView | null }
   | { ok: false; raison: RaisonSansNarration; detail?: string };
@@ -1011,6 +1036,7 @@ export async function narrerTourSoloSansFaillir(
       getOrOpenSessionForCampaign(supabase, params.campaignId),
     ]);
     const narrated = await narrateSoloTurn(supabase, provider, { ...params, viewer, sessionId });
+    indexerApresLaReponse(supabase, params);
     return narrated.ok && narrated.narration
       ? { ok: true, text: narrated.narration, npcReaction: narrated.npcReaction ?? null, time: narrated.time ?? null, scene: narrated.scene ?? null }
       : { ok: false, raison: "inutilisable" };

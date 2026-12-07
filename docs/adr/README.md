@@ -136,4 +136,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0140](0140-la-sauvegarde-de-partie-en-un-fichier.md) | La sauvegarde de partie en un fichier : la même app en local, la plus récente gagne | acceptée |
 | [0141](0141-le-wiki-de-la-table-hors-ligne.md) | Le wiki de la table hors ligne : comparer bloc par bloc, arbitrer les vrais conflits | acceptée sur le principe |
 | [0142](0142-l-app-s-installe-sur-le-poste-du-mj.md) | L'app s'installe sur le poste du MJ ; en ligne, la base et le portail des joueurs | acceptée |
-| [0143](0143-la-dimension-des-embeddings.md) | La dimension des embeddings : 1024, un modèle par monde, repli plein texte | proposée |
+| [0143](0143-la-dimension-des-embeddings.md) | La dimension des embeddings : 1024, bge-m3 en local, un modèle par monde | acceptée |
