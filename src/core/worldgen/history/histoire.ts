@@ -1,0 +1,135 @@
+import type { HistorySummary } from "../../schemas/blocks/historySummary";
+import { etatDuResume, villeDuResume } from "../../schemas/blocks/historySummary";
+import type { TextBlockData } from "../../schemas/blocks/text";
+import type { TimelineEntry } from "../../schemas/blocks/timeline";
+import type { AbstractWorld } from "../world";
+
+/**
+ * V3.2-194 (spec §7.3, lignes directrices) — la section « Histoire » d'une
+ * page de ville ou d'État : une liste datée, construite depuis le résumé
+ * compact (V3.2-193) et la frise déjà tamisée, par une fonction pure. Rien ne
+ * se recalcule depuis le journal. La section s'écrit une fois, à la naissance
+ * de la page, en bloc `text` titré « Histoire » dont chaque paragraphe est
+ * réservé au MJ (règle 5) : la personne qui joue ne la reçoit jamais.
+ */
+
+export type SujetHistoire = { kind: "ville"; siteId: string } | { kind: "etat"; stateId: string };
+
+export interface LigneHistoire {
+  year: number;
+  text: string;
+}
+
+/** Au plus tant de lignes : une section se lit d'un coup d'œil. */
+export const LIGNES_MAX = 60;
+
+const FLEAUX: Record<string, string> = {
+  epidemic: "Épidémie",
+  famine: "Famine",
+  flood: "Crue",
+  storm: "Tempête",
+  earthquake: "Séisme",
+  fire: "Incendie",
+  locusts: "Sauterelles",
+  eruption: "Éruption",
+};
+
+const CHUTES: Record<string, string> = {
+  conquete: "Chute : ses dernières villes sont conquises.",
+  effondrement: "Chute : le royaume se défait.",
+  annexion: "Chute : il est rattaché à son suzerain.",
+  reglement: "Chute : ses villes se partagent entre ses voisins.",
+};
+
+/** Les identifiants qu'une entrée de frise de l'histoire cite (`history:war:120:s-1+s-2` cite `s-1` et `s-2`). */
+function citeDans(entry: TimelineEntry, id: string): boolean {
+  if (!entry.id.startsWith("history:")) return false;
+  return entry.id.split(/[:+>]/).includes(id);
+}
+
+export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: readonly TimelineEntry[], world: AbstractWorld): LigneHistoire[] {
+  const nomsEtats = new Map(resume.states.map((e) => [e[0], e[1]]));
+  for (const s of world.states) if (!nomsEtats.has(s.id)) nomsEtats.set(s.id, s.name);
+  const nomsVilles = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
+  const etat = (id: string | null) => (id === null ? null : (nomsEtats.get(id) ?? id));
+  const ville = (id: string) => nomsVilles.get(id) ?? id;
+
+  const lignes: LigneHistoire[] = [];
+  const annees = new Set<number>();
+  const id = sujet.kind === "ville" ? sujet.siteId : sujet.stateId;
+  // La frise d'abord : ses titres disent comment (un siège, un traité) ; le résumé comble ce qu'elle n'a pas gardé.
+  const deLaFrise = frise.filter((e) => citeDans(e, id) && !e.id.startsWith("history:founding:") && !e.id.startsWith("history:house:"));
+  for (const e of deLaFrise) {
+    lignes.push({ year: e.date.year, text: e.title });
+    annees.add(e.date.year);
+  }
+
+  if (sujet.kind === "ville") {
+    const v = resume.towns.map(villeDuResume).find((t) => t.siteId === sujet.siteId);
+    if (v) {
+      if (v.foundedYear !== null) {
+        const premier = etat(v.masters[0]?.[1] ?? null);
+        lignes.push({ year: v.foundedYear, text: premier ? `Fondation, sous ${premier}.` : "Fondation." });
+      }
+      v.masters.forEach(([annee, maitre], k) => {
+        if (k === 0 || annees.has(annee)) return;
+        const nom = etat(maitre);
+        lignes.push({ year: annee, text: nom ? `Passe à ${nom}.` : "Devient une ville libre." });
+      });
+      if (v.peakYear !== null && v.peakPopulation > 0) lignes.push({ year: v.peakYear, text: `Sa population culmine : ${v.peakPopulation.toLocaleString("fr-FR")} âmes.` });
+      for (const f of v.scourges) {
+        const nom = FLEAUX[f.kind];
+        if (nom && !annees.has(f.year)) lignes.push({ year: f.year, text: `${nom}.` });
+      }
+      if (v.ruinedYear !== null) lignes.push({ year: v.ruinedYear, text: "La ville est désertée." });
+      if (v.refoundedYear !== null) lignes.push({ year: v.refoundedYear, text: "La ville est refondée." });
+    }
+  } else {
+    const e = resume.states.map(etatDuResume).find((s) => s.stateId === sujet.stateId);
+    if (e) {
+      const capitale = e.capitals[0];
+      if (e.bornYear !== null) lignes.push({ year: e.bornYear, text: capitale ? `Naissance, capitale ${ville(capitale[1])}.` : "Naissance." });
+      e.capitals.forEach(([annee, site], k) => {
+        if (k > 0 && !annees.has(annee)) lignes.push({ year: annee, text: `La capitale passe à ${ville(site)}.` });
+      });
+      if (e.peakYear !== null && e.peakTowns > 0) lignes.push({ year: e.peakYear, text: `Plus grande étendue : ${e.peakTowns} villes.` });
+      if (e.endYear !== null && !annees.has(e.endYear)) lignes.push({ year: e.endYear, text: CHUTES[e.endCause ?? ""] ?? "Chute." });
+    }
+  }
+
+  // Une ligne par fait : même année, même texte, une fois.
+  const vus = new Set<string>();
+  const uniques = lignes
+    .filter((l) => {
+      const cle = `${l.year}|${l.text}`;
+      if (vus.has(cle)) return false;
+      vus.add(cle);
+      return true;
+    })
+    .sort((a, b) => a.year - b.year);
+  if (uniques.length <= LIGNES_MAX) return uniques;
+  // Trop long : les fins de règne partent d'abord, puis les plus anciennes lignes.
+  const sansRegnes = uniques.filter((l) => !/^Fin du .* règne/.test(l.text));
+  return sansRegnes.slice(-LIGNES_MAX);
+}
+
+/** Le titre du bloc de la section : celui qu'un humain donnerait (le type `text` ne présuppose pas de rôle). */
+export const TITRE_HISTOIRE = "Histoire";
+
+/** La section en bloc `text` : un paragraphe par ligne, chacun réservé au MJ, l'année en gras. */
+export function blocHistoire(lignes: readonly LigneHistoire[]): TextBlockData {
+  return {
+    __v: 1,
+    dropCap: false,
+    segments: lignes.map((l, k) => ({
+      id: `histoire-${k + 1}`,
+      blockType: "paragraph" as const,
+      visibility: { level: "gm" as const, scopeId: null },
+      align: "left" as const,
+      content: [
+        { t: "text" as const, v: `An ${l.year}`, marks: ["bold" as const] },
+        { t: "text" as const, v: ` : ${l.text}` },
+      ],
+    })),
+  };
+}
