@@ -944,7 +944,7 @@ export async function buildSoloTurnContext(
   // V3.2-112 : le rôle des présents dans les intrigues actives, et les intrigues que le personnage a touchées. Une lecture par tour, en scène seulement.
   const intrigueStates = scene ? await lireLesIntrigues(supabase, params.worldId) : [];
   const intrigues = intrigueSecrets(intrigueStates, presents.npcs);
-  // V3.2-268 (ADR 0143) : le vrai nom d'une esquisse inconnue, en secret du MJ, comme celui d'une fiche voilée.
+  // V3.2-268 (ADR 0144) : le vrai nom d'une esquisse inconnue, en secret du MJ, comme celui d'une fiche voilée.
   const secretsDesEsquisses = (scene ? esquissesIci(scene) : []).flatMap((s) => (s.trueName ? [{ name: s.name, text: vraiNomSecret(s.trueName) }] : []));
   const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues];
   const npcs = [...realNpcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];

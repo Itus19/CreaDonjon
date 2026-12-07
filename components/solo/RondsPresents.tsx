@@ -99,7 +99,7 @@ export function AvatarPresent({ nom, perception, esquisse, inconnu = false, tail
   return (
     <svg viewBox="0 0 44 44" width={taille} height={taille} aria-hidden="true" className="block shrink-0">
       <circle cx="22" cy="22" r="14" className="fill-panel-raised" />
-      {/* V3.2-268 (ADR 0143) : un inconnu porte un « ? » ; ses initiales seraient celles de ce qu'on voit, pas d'un nom. */}
+      {/* V3.2-268 (ADR 0144) : un inconnu porte un « ? » ; ses initiales seraient celles de ce qu'on voit, pas d'un nom. */}
       <text x="22" y="26" textAnchor="middle" fontSize={inconnu ? 13 : 11} fontWeight="600" className={inconnu ? "fill-ink-muted" : "fill-ink"}>
         {inconnu ? "?" : initiales(nom)}
       </text>
@@ -116,7 +116,7 @@ export function AvatarPresent({ nom, perception, esquisse, inconnu = false, tail
   );
 }
 
-/** V3.2-268 (ADR 0143, esquisse B) : le titre vu d'un inconnu, en italique, suivi de sa petite étiquette. */
+/** V3.2-268 (ADR 0144, esquisse B) : le titre vu d'un inconnu, en italique, suivi de sa petite étiquette. */
 export function NomVu({ nom, inconnu, className = "" }: { nom: string; inconnu: boolean; className?: string }) {
   const t = useTranslations("solo.bandeMonde");
   if (!inconnu) return <span className={className}>{nom}</span>;

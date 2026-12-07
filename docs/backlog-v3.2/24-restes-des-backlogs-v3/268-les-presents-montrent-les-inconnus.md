@@ -12,7 +12,7 @@ Thème : `[24-restes-des-backlogs-v3](00-contexte.md)` · Index : `[BACKLOG_V3.2
 
 **Critères d'acceptation**
 - [x] Dépend de V3.2-266 : tant qu'aucun figurant n'est tiré, il n'y a rien à lister (fusionné, PR #229).
-- [x] ADR écrit ([0143](../../adr/0143-les-inconnus-de-la-scene.md)) : figurants et personnes du wiki, esquisse B (choix de l'auteur, 7 décembre).
+- [x] ADR écrit ([0144](../../adr/0144-les-inconnus-de-la-scene.md)) : figurants et personnes du wiki, esquisse B (choix de l'auteur, 7 décembre).
 - [x] Un présent inconnu apparaît sous ce qu'on en voit, avec l'étiquette « inconnu·e », sans que son vrai nom quitte le serveur.
 
 **Dépend de.** V3.2-266.

@@ -73,7 +73,7 @@ export interface SceneSketch {
   /** V3.2-28 — sa pièce dans le lieu, même sens que `ScenePresence.room`. */
   room?: string | null;
   /**
-   * V3.2-268 (ADR 0143) — le nom tiré, secret tant que le récit ne l'a pas dit ;
+   * V3.2-268 (ADR 0144) — le nom tiré, secret tant que le récit ne l'a pas dit ;
    * `name` porte alors le titre vu. Jamais envoyé à l'écran (règle 5).
    */
   trueName?: string;

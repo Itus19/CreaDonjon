@@ -1,4 +1,4 @@
-# 0143 — Les inconnus de la scène
+# 0144 — Les inconnus de la scène
 
 **Date :** 2026-12-07
 **Statut :** acceptée (V3.2-268, choix de l'auteur le 7 décembre : « figurants et personnes du wiki », esquisse B)

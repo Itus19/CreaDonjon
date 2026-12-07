@@ -503,7 +503,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
-  // V3.2-268 (ADR 0143) — et le vrai nom d'une esquisse inconnue : elle le prend. Best-effort aussi.
+  // V3.2-268 (ADR 0144) — et le vrai nom d'une esquisse inconnue : elle le prend. Best-effort aussi.
   try {
     await revelerEsquissesNommees(supabase, { campaignId: params.campaignId, callerId: params.userId, texte: [chosen.narration ?? "", chosen.npcReaction?.text ?? ""].join("\n") });
   } catch (erreur) {

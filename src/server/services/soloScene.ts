@@ -349,7 +349,7 @@ export async function discoverWhoIsHere(supabase: TypedClient, params: { campaig
 }
 
 /**
- * V3.2-268 (ADR 0143 §2) — Les présents du wiki que le personnage voit pour la
+ * V3.2-268 (ADR 0144 §2) — Les présents du wiki que le personnage voit pour la
  * première fois, sans rien savoir d'eux (pas même par ouï-dire), prennent un
  * nom pour la table : ce qu'on voit d'eux (`titreVu`). Le vrai nom part en
  * secret du MJ (ADR 0105), et la narration qui le dit le rend (V3.2-45).

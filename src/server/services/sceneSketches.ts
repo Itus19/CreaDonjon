@@ -84,7 +84,7 @@ export async function drawSketchForScene(
     return { ok: true, anchored: true, entity: promoted.entity };
   }
 
-  // V3.2-268 (ADR 0143) : l'esquisse entre sous ce qu'on voit d'elle ; le nom tiré reste secret jusqu'à ce que le récit le dise.
+  // V3.2-268 (ADR 0144) : l'esquisse entre sous ce qu'on voit d'elle ; le nom tiré reste secret jusqu'à ce que le récit le dise.
   const sketch: SceneSketch = { id: crypto.randomUUID(), name: titre, trueName: name, trait, zone: "near", timesSpoken: 0, locationId: scene.locationId };
   await putSceneState(supabase, { campaignId: params.campaignId, state: addSketch(scene, sketch), updatedBy: params.callerId });
   // V3-C3 — pas de proposition ici : rien n'est ecrit sur une entite tant
@@ -126,7 +126,7 @@ async function tirerNomEtTrait(
 }
 
 /**
- * V3.2-268 (ADR 0143) — Le récit a dit le vrai nom d'une esquisse inconnue :
+ * V3.2-268 (ADR 0144) — Le récit a dit le vrai nom d'une esquisse inconnue :
  * elle le prend, à l'écran comme pour le modèle. Une lecture de la scène, une
  * écriture seulement si un nom est appris. Rend les noms appris.
  */

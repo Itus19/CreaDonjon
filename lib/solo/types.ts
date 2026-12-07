@@ -165,7 +165,7 @@ export interface SceneView {
     hasPortrait?: boolean;
     /** V3.2-60 : l'état qu'on voit, blessure en mot et conditions ; jamais les PV. Absent hors du solo. */
     etat?: EtatVisible;
-    /** V3.2-268 (ADR 0143) : le personnage ignore son nom ; `name` est ce qu'on voit de lui. Absent hors du solo. */
+    /** V3.2-268 (ADR 0144) : le personnage ignore son nom ; `name` est ce qu'on voit de lui. Absent hors du solo. */
     inconnu?: boolean;
   }[];
   /** V3-C2 — les personnages incidents de la scene : un nom et un trait tires au generateur, jamais une fiche. */
@@ -175,7 +175,7 @@ export interface SceneView {
     trait: string;
     zone: "engaged" | "near" | "far";
     disposition?: string;
-    /** V3.2-268 (ADR 0143) : le personnage ignore son nom ; `name` est son titre. Le vrai nom ne quitte jamais le serveur. */
+    /** V3.2-268 (ADR 0144) : le personnage ignore son nom ; `name` est son titre. Le vrai nom ne quitte jamais le serveur. */
     inconnu: boolean;
   }[];
 }

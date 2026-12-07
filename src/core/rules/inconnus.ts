@@ -3,7 +3,7 @@ import { graineCalculee } from "./sceneLife";
 import { textNamesSketch, type SceneSketch, type SceneState } from "./scene";
 
 /**
- * V3.2-268 (ADR 0143) — Les inconnus de la scène : ceux que le personnage voit
+ * V3.2-268 (ADR 0144) — Les inconnus de la scène : ceux que le personnage voit
  * sans savoir leur nom. Un titre dit ce qu'on voit (esquisse B choisie par
  * l'auteur), le vrai nom reste secret jusqu'à ce que le récit le dise.
  *
@@ -55,7 +55,7 @@ export function revelerEsquissesDites(scene: SceneState, texte: string): { scene
 }
 
 /**
- * Les présents du wiki à voiler (ADR 0143 §2) : de type `character`, jamais
+ * Les présents du wiki à voiler (ADR 0144 §2) : de type `character`, jamais
  * découverts (même « mentionnés »), sans nom pour la table déjà posé, et pas
  * un personnage revendiqué par une personne qui joue.
  */

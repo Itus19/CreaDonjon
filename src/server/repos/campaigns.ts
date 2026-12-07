@@ -309,7 +309,7 @@ export async function listPartyEntityIdsForWorld(supabase: TypedClient, worldId:
   return data.flatMap((r) => (r.party_entity_id ? [r.party_entity_id] : []));
 }
 
-/** V3.2-268 — les fiches revendiquées dans une partie : jamais voilées en « inconnu·e » (ADR 0143). */
+/** V3.2-268 — les fiches revendiquées dans une partie : jamais voilées en « inconnu·e » (ADR 0144). */
 export async function listClaimedCharacterEntityIds(supabase: TypedClient, campaignId: string): Promise<string[]> {
   const { data, error } = await supabase.from("campaign_characters").select("entity_id").eq("campaign_id", campaignId);
   if (error) throw new Error(error.message);

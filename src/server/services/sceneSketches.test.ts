@@ -118,7 +118,7 @@ describe("drawSketchForScene", () => {
   it("tire un nom et un trait, jamais inventes par l'appelant", async () => {
     const result = await drawSketchForScene(supabase, base);
     if (!result.ok || result.anchored) throw new Error("tirage attendu, sans ancrage");
-    // V3.2-268 (ADR 0143) : le titre vu à l'écran, le nom tiré gardé en secret.
+    // V3.2-268 (ADR 0144) : le titre vu à l'écran, le nom tiré gardé en secret.
     expect(result.sketch.name).toBe("Une cicatrice au menton");
     expect(result.sketch.trueName).toBe("Grelin");
     expect(result.sketch.trait).toBe("une cicatrice au menton");

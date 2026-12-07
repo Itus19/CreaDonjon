@@ -22,7 +22,7 @@ const AGES = ["jeune", "d'âge mûr", "âgé·e"] as const;
 /**
  * Des détails qu'on voit au premier regard, sans rien dire du métier ni des
  * intentions, chacun avec le titre qu'on donne à quelqu'un dont on ignore le
- * nom (V3.2-268, ADR 0143 : esquisse B).
+ * nom (V3.2-268, ADR 0144 : esquisse B).
  */
 export const DETAILS_DE_SECOURS: readonly { trait: string; titre: string }[] = [
   { trait: "une cicatrice pâle au menton", titre: "La personne à la cicatrice" },
