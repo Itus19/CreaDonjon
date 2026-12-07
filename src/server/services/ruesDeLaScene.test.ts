@@ -27,19 +27,30 @@ const entites = [
   { id: "temple", name: "Temple de l'Aube", created_at: "2026-01-04" },
 ];
 
+const decouvertes = new Set<string>();
+const ecrites: string[] = [];
+vi.mock("@/src/server/repos/relations", () => ({ listPartOfRelationsForWorld: async () => edges }));
+vi.mock("@/src/server/services/discoveries", () => ({
+  listDiscoveredEntityIds: async () => decouvertes,
+  discoverEntity: async (_s: unknown, p: { entityId: string; level: string }) => {
+    ecrites.push(`${p.entityId}:${p.level}`);
+  },
+}));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null, putSceneState: async () => undefined }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => entites.filter((e) => ids.includes(e.id)) }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async (_s: unknown, ids: string[]) => (ids.includes("ville") ? [{ entity_id: "ville", block_type: "settlement", data: settlement }] : []),
   listBlocksByTypeForEntities: async () => [],
 }));
 
-const { marcherEnVille } = await import("./ruesDeLaScene");
+const { marcherEnVille, flanerDansLaScene } = await import("./ruesDeLaScene");
 const supabase = {} as SupabaseClient<Database>;
 
 // Le même tirage que le service : la ville se retire de sa graine.
 const plan = planDeVille(settlement);
 const graphe = grapheDesRues(plan);
 const batiments = batimentsDesLieux(plan, [{ id: "auberge", type: null }, { id: "temple", type: null }], 42);
+// Les infobox sont vides dans ce test : le genre vient du nom (« Auberge du Chaudron » : une auberge ; « Temple de l'Aube » : un temple).
 const porte = (id: string) => porteDuLieu(plan, graphe, batiments.get(id)!).id;
 
 async function aller(scene: SceneState, vers: string): Promise<SceneState> {
@@ -86,5 +97,70 @@ describe("marcherEnVille", () => {
     const loin = await aller(dehors, "royaume");
     expect(loin.street).toBeUndefined();
     expect(loin.streetsWalked).toEqual(dehors.streetsWalked);
+  });
+});
+
+describe("flanerDansLaScene (V3.2-171)", () => {
+  const flaner = (scene: SceneState, cible: Parameters<typeof flanerDansLaScene>[1]["cible"], suivent: string[] = ["pj"]) =>
+    flanerDansLaScene(supabase, { scene, cible, worldId: "monde", campaignId: "c", userId: "u", suivent });
+
+  it("vers une rue voisine : le tronçon change, l'heure avance, le tronçon est retenu, les places sont oubliées", async () => {
+    const dehors = { ...(await aller(emptyScene("auberge"), "ville")), positions: { locationId: "ville", room: null, at: { pj: { x: 1, y: 1 } } } };
+    const voisin = dehors.street!.neighbours[0]!;
+    const r = await flaner(dehors, { kind: "troncon", id: voisin.id });
+    expect(r.bouge).toBe(true);
+    expect(r.scene.street?.piece).toBe(voisin.id);
+    expect(r.scene.street?.from).toBe(dehors.street!.piece);
+    expect(r.scene.streetsWalked?.ville).toContain(voisin.id);
+    expect(r.scene.positions).toBeUndefined();
+    const avant = dehors.time.hour * 60 + dehors.time.minute;
+    expect(r.scene.time.hour * 60 + r.scene.time.minute).toBeGreaterThan(avant);
+    expect(r.fait).toMatch(/^Le personnage marche \d+ minutes? par les rues/);
+  });
+
+  it("une rue absente est refusée : rien ne bouge, et le récit le dit", async () => {
+    const dehors = await aller(emptyScene("auberge"), "ville");
+    const r = await flaner(dehors, { kind: "troncon", id: "rue-999-0" });
+    expect(r.bouge).toBe(false);
+    expect(r.scene).toBe(dehors);
+    expect(r.fait).toContain("il n'y en a pas");
+  });
+
+  it("ceux qui suivent changent de rue avec lui ; les autres présents et les esquisses restent derrière", async () => {
+    const dehors = await aller(emptyScene("auberge"), "ville");
+    const avecDuMonde: SceneState = {
+      ...dehors,
+      present: [
+        { entityId: "garde", zone: "engaged" },
+        { entityId: "passant", zone: "near" },
+      ],
+      sketches: [{ id: "s1", name: "Un mendiant", trait: "maigre", zone: "near", timesSpoken: 0, locationId: "ville" }],
+    };
+    const r = await flaner(avecDuMonde, { kind: "troncon", id: dehors.street!.neighbours[0]!.id }, ["pj", "garde"]);
+    expect(r.scene.present.map((p) => p.entityId)).toEqual(["garde"]);
+    expect(r.scene.sketches).toEqual([]);
+  });
+
+  it("hors de la rue, ou en combat, rien", async () => {
+    const dedans = await aller(await aller(emptyScene("auberge"), "ville"), "temple");
+    expect((await flaner(dedans, { kind: "place" })).bouge).toBe(false);
+    const dehors = await aller(emptyScene("auberge"), "ville");
+    expect((await flaner({ ...dehors, activeCombatId: "x" }, { kind: "place" })).bouge).toBe(false);
+  });
+
+  it("en passant devant un lieu à enseigne inconnu, il devient connu de nom ; un lieu déjà connu n'est pas réécrit", async () => {
+    ecrites.length = 0;
+    const devantLeTemple = porte("temple");
+    const depart = await aller(emptyScene("temple"), "ville");
+    // On s'éloigne d'un tronçon puis on revient devant le temple.
+    const loin = await flaner(depart, { kind: "troncon", id: depart.street!.neighbours[0]!.id });
+    const retour = await flaner(loin.scene, { kind: "troncon", id: devantLeTemple });
+    expect(retour.scene.street?.piece).toBe(devantLeTemple);
+    expect(ecrites).toContain("temple:mentioned");
+    expect(retour.fait).toContain("Temple de l'Aube");
+    decouvertes.add("temple");
+    ecrites.length = 0;
+    await flaner(loin.scene, { kind: "troncon", id: devantLeTemple });
+    expect(ecrites).not.toContain("temple:mentioned");
   });
 });

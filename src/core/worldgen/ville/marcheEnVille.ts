@@ -142,7 +142,8 @@ export function rueDuRecit(
     const nom = p.nomsConnus.get(d);
     return nom ? [nom] : [];
   });
-  const voisins = rue.neighbours.map((n) => (n.template === "place" ? `la place, vers le ${n.direction}` : `la rue continue vers le ${n.direction}`));
+  // V3.2-171 : l'identifiant de chaque rue voisine, pour que le récit puisse y emmener le personnage (`walk_street`).
+  const voisins = rue.neighbours.map((n) => `${n.template === "place" ? `la place, vers le ${n.direction}` : `la rue continue vers le ${n.direction}`} (id : ${n.id})`);
   const phrases = [
     rue.template === "place" ? "Une place ouverte, au cœur de la ville." : `Un tronçon de rue d'environ ${Math.round(rue.length)} m.`,
     portes.length > 0 ? `Y donnent : ${portes.join(", ")}.` : null,

@@ -71,6 +71,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
 - La carte du monde : V3.2-142 (réimporter Anteau, ouvrir la carte entière sur la fiche de la frise et sur un vrai téléphone ; en partie, l'onglet Carte ne montre que les villes découvertes) ; V3.2-143 (le groupe sur sa ville, la nuit et la météo du moment sur la carte).
 - Le plan de ville : V3.2-132 (dans une ville, l'onglet Carte s'ouvre sur « Ville » : muraille, place, lieux découverts et rues devant eux, le lieu où l'on est en accent ; lisibilité en thème clair et sombre, sur un bourg et une capitale).
+- Flâner : V3.2-171 (dans la rue, « je descends la rue vers le sud » puis « je vais voir la place » : le plan change de tronçon, l'heure avance, les rues entrent dans l'onglet Ville ; une auberge croisée devient connue de nom ; toucher la sortie vers une rue voisine dans l'onglet Plan ; avec LM Studio, dix tours de promenade sans rue ni lieu absents du plan).
 - Marcher dans les rues : V3.2-163 (dans une ville, sortir de l'auberge : l'onglet Plan montre une rue, avec la porte de l'auberge derrière soi, et l'onglet Ville la marque à l'accent ; puis aller au temple : l'heure avance de quelques minutes, et les rues suivies restent dans l'onglet Ville).
 - Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
 
@@ -104,7 +105,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 |---|---|---|---|---|
 | [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☑ | Opus | **avec** | Laisser passer des années avant de reprendre |
 | [V3.2-155](backlog-v3.2/11-debut-de-partie/155-les-lieux-alentour-naissent-pendant.md) | ☐ | Opus | sans | Les lieux alentour naissent pendant la partie |
-| [V3.2-171](backlog-v3.2/14-plans-d-espace/171-flaner-dans-les-rues-sans-but.md) | ☐ | Opus | **avec** | Flâner dans les rues, d'un tronçon à l'autre, sans but |
 | [V3.2-169](backlog-v3.2/17-reputation/169-ta-reputation-a-l-ecran.md) | ☐ | Sonnet | sans | Ta réputation à l'écran, telle que tu la connais |
 | [V3.2-170](backlog-v3.2/17-reputation/170-un-surnom-et-la-rue-qui-reagit.md) | ☐ | Opus | **avec** | Un surnom, et la rue qui réagit à ton passage |
 
@@ -283,6 +283,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-163](backlog-v3.2/14-plans-d-espace/163-marcher-dans-les-rues-de-la-ville.md) | ☑ | Opus | sans | Marcher dans les rues de la ville, d'un tronçon à l'autre |
 | [V3.2-164](backlog-v3.2/09-ecran-de-jeu/164-les-allies-dans-un-sort-de-zone.md) | ☑ | Opus | sans | Un PNJ compte ses alliés avant un sort de zone, et l'évocateur les épargne |
 | [V3.2-157](backlog-v3.2/09-ecran-de-jeu/157-ce-que-le-personnage-fait-devant.md) | ☑ | Opus | **avec** | Ce que le personnage fait devant un PNJ change ce qu'il ressent |
+| [V3.2-171](backlog-v3.2/14-plans-d-espace/171-flaner-dans-les-rues-sans-but.md) | ☑ | Opus | **avec** | Flâner dans les rues, d'un tronçon à l'autre, sans but |
 | [V3.2-165](backlog-v3.2/17-reputation/165-spec-et-adr-de-la-reputation.md) | ☑ | Opus | sans | Concevoir la réputation : spec et ADR |
 | [V3.2-166](backlog-v3.2/17-reputation/166-les-hauts-faits-et-leurs-temoins.md) | ☑ | Opus | **avec** | Les hauts faits du personnage et leurs témoins |
 | [V3.2-167](backlog-v3.2/17-reputation/167-ce-qui-se-dit-en-ville.md) | ☑ | Opus | sans | Ce qui se dit en ville : la rumeur grandit, se déforme et voyage |

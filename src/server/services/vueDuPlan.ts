@@ -1,4 +1,7 @@
 import "server-only";
+import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
+import { sortieTouchee } from "@/src/core/worldgen/ville/flanerie";
+import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -63,6 +66,7 @@ export type VueDuPlanResult =
 type LignesDuCombat = Awaited<ReturnType<typeof listCombatParticipants>>;
 
 interface Contexte {
+  worldId: string;
   scene: SceneState;
   pcId: string;
   lu: PlanDuLieu;
@@ -90,11 +94,11 @@ async function lireLeContexte(
   // V3.2-127 : en combat, les places sont celles des lignes du combat, figées dans la scène depuis l'ouverture.
   if (sceneLue.activeCombatId) {
     const rows = await listCombatParticipants(supabase, sceneLue.activeCombatId);
-    return { ok: true, ctx: { scene: sceneLue, pcId, lu, entry: "", combat: { id: sceneLue.activeCombatId, rows } } };
+    return { ok: true, ctx: { worldId: campaign.world_id, scene: sceneLue, pcId, lu, entry: "", combat: { id: sceneLue.activeCombatId, rows } } };
   }
   // Avant le premier tour dans cette pièce, personne n'est encore posé : on pose sans écrire.
   const tenu = positionsAJour(sceneLue, lu, pcId);
-  return { ok: true, ctx: { scene: tenu.scene, pcId, lu, entry: tenu.entry, combat: null } };
+  return { ok: true, ctx: { worldId: campaign.world_id, scene: tenu.scene, pcId, lu, entry: tenu.entry, combat: null } };
 }
 
 type Fiche = Awaited<ReturnType<typeof resolveCharacterActionContext>>;
@@ -163,6 +167,24 @@ export async function deplacerSurLePlan(
   if (!r.ok) return r;
   const { scene, pcId, lu, entry } = r.ctx;
   if (r.ctx.combat) return deplacerEnCombatAuToucher(supabase, { ...params, ctx: r.ctx, combat: r.ctx.combat });
+  // V3.2-171 — dans la rue, toucher la sortie vers une rue voisine y fait flâner, comme la phrase du joueur.
+  const rue = rueDuPlanCourant(scene);
+  const versRue = rue ? sortieTouchee(lu.plan, params.target, rue.neighbours.map((n) => n.id)) : null;
+  if (versRue) {
+    const pas = await flanerDansLaScene(supabase, {
+      scene,
+      cible: { kind: "troncon", id: versRue },
+      worldId: r.ctx.worldId,
+      campaignId: params.campaignId,
+      userId: params.userId,
+      suivent: [pcId, ...presentsIci(scene).filter((p) => p.zone === "engaged").map((p) => p.entityId)],
+    });
+    if (!pas.bouge) return { ok: false, reason: "no_place" };
+    await putSceneState(supabase, { campaignId: params.campaignId, state: pas.scene, updatedBy: params.userId });
+    const relu = await lireLeContexte(supabase, params);
+    if (!relu.ok) return relu;
+    return { ok: true, view: await vueDepuis(supabase, params.campaignId, relu.ctx) };
+  }
   const moved = scene.positions ? goTo(lu.plan, scene.positions.at, pcId, params.target) : null;
   if (!moved) return { ok: false, reason: "no_place" };
   const next = poserLePj(scene, lu, { pcId, entry, point: moved.point });

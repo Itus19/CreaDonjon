@@ -759,6 +759,8 @@ export interface SoloTurnContext {
   addressedNpcId: string | null;
   /** V3.2-19 — les ids des lieux accessibles : ce qui borne l'enum `location_id` de `move_to`. */
   moveTargetIds: string[];
+  /** V3.2-171 — dans la rue, les tronçons voisins : ce qui borne l'enum `street_id` de `walk_street`. */
+  streetIds: string[];
   /** V3.2-19 — les mêmes avec leur nom : le contrôle d'une pièce inventée refuse le nom d'un lieu voisin. */
   moveTargets: { id: string; name: string }[];
   /** V3.2-32 — les lieux où un présent peut se donner rendez-vous : le lieu courant et les lieux accessibles. Borne `schedule`. */
@@ -978,7 +980,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates), absents };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, streetIds: rue ? rue.neighbours.map((n) => n.id) : [], schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates), absents };
 }
 
 /**

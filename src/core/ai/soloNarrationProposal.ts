@@ -23,6 +23,8 @@ export interface SoloNarrationQuestIds {
   schedulePlaceIds?: string[];
   /** V3.2-38 — les absents de la ville dont un présent peut parler (repère du tour) : ce qui borne `testimony`. */
   absentIds?: string[];
+  /** V3.2-171 — dans la rue, les tronçons voisins du tronçon courant : ce qui borne `walk_street`. */
+  streetIds?: string[];
 }
 
 /**
@@ -138,6 +140,8 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       elapsed: z.object({ kind: z.enum(ELAPSED_CHOICES) }).optional().catch(undefined),
       /** V3.2-19 — un déplacement PROPOSÉ vers un lieu voisin fourni ; `with` : les PNJ présents qui suivent. Le moteur l'applique comme le panneau de scène. */
       move_to: z.object({ location_id: z.string().min(1), with: z.array(z.string().min(1)).max(10).optional() }).optional(),
+      /** V3.2-171 — dans la rue, une flânerie PROPOSÉE vers un tronçon voisin fourni ; `with` : les PNJ présents qui suivent. Le moteur l'applique comme la phrase du joueur. */
+      walk_street: z.object({ street_id: z.string().min(1), with: z.array(z.string().min(1)).max(10).optional() }).optional().catch(undefined),
       /** V3.2-19 — entrer dans une pièce du lieu, connue ou nouvelle ; le moteur contrôle le nom (`validerNouvellePiece`) avant de l'accepter. */
       enter_room: z.object({ name: z.string().trim().min(1).max(80), description: z.string().trim().max(600).optional() }).optional(),
       /** V3.2-19 — ressortir de la pièce, dans le lieu lui-même. */
@@ -233,6 +237,14 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       }
       for (const id of value.room_with ?? []) {
         if (!npcIdSet.has(id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["room_with"], message: "PNJ absent de la piece — jamais invente" });
+      }
+      if (value.walk_street) {
+        if (!(quests.streetIds ?? []).includes(value.walk_street.street_id)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["walk_street", "street_id"], message: "rue hors des rues voisines — jamais inventee" });
+        }
+        for (const id of value.walk_street.with ?? []) {
+          if (!npcIdSet.has(id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["walk_street", "with"], message: "PNJ absent de la scene — jamais invente" });
+        }
       }
       if (value.move_to) {
         if (!moveTargetIdSet.has(value.move_to.location_id)) {
@@ -409,6 +421,20 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
                 },
               },
               required: ["entity_id", "text"],
+            },
+          }
+        : {}),
+      ...((quests.streetIds ?? []).length > 0
+        ? {
+            walk_street: {
+              type: "object",
+              description:
+                "Optionnel : dans la rue, ta narration emmene le personnage, a sa demande, sur une rue voisine (son id est dans piece-actuelle). Le moteur le deplace et fait passer le temps de marche. Les PNJ presents qui le suivent vont dans with.",
+              properties: {
+                street_id: { type: "string", enum: quests.streetIds, description: "Identifiant EXACT d'une rue voisine, jamais invente" },
+                ...(npcIds.length > 0 ? { with: { type: "array", items: { type: "string", enum: npcIds }, description: "Les PNJ presents qui suivent le personnage" } } : {}),
+              },
+              required: ["street_id"],
             },
           }
         : {}),

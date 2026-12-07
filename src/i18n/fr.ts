@@ -230,6 +230,19 @@ export const APPROACH_VERBS_FR: string[] = [
   "je me rends",
 ];
 
+/** V3.2-171 — les mots de la flânerie dans les rues (`lireFlanerie`) : un verbe de marche, puis un but. */
+export const FLANERIE_FR = {
+  verbes: [
+    "je descends", "je descend", "je remonte", "je longe", "je prends la rue", "je prends", "je marche", "je flane",
+    "je me promene", "je vais", "je me dirige", "je rejoins", "je traverse", "je file", "je pars", "je m'eloigne",
+    "descendre", "remonter", "longer", "marcher", "flaner", "aller",
+  ],
+  continuer: ["je continue", "je poursuis", "tout droit", "continuer"],
+  place: ["la place"],
+  porte: ["la porte de la ville", "les portes de la ville", "la sortie de la ville", "hors de la ville"],
+  prepositions: ["vers le", "vers l'", "au", "a l'", "en direction du", "en direction de l'", "cote", "plein"],
+} as const;
+
 export const TRADE_VERBS_FR: TradeVerb[] = [
   {
     direction: "buy",
