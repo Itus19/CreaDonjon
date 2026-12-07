@@ -335,16 +335,41 @@ export function interpretIntent(rawText: string, catalog: IntentCatalog): Intent
 }
 
 /**
- * V3-D4 — « Le moteur devine une question, et le montre. » Un point
- * d'interrogation en fin de phrase, ou une tournure interrogative FERMEE
- * en tête (`markers`, `src/i18n/fr.ts`) — jamais une heuristique plus
- * maligne. Purement indicatif : l'écran garde les DEUX boutons cliquables
- * quoi que cette fonction réponde, jamais un reroutage silencieux.
+ * V3-D4 — « Le moteur devine une question, et le montre. » Une tournure
+ * interrogative FERMEE en tête (`markers`, `src/i18n/fr.ts`), ou un point
+ * d'interrogation en fin de phrase — jamais une heuristique plus maligne.
+ * Purement indicatif : l'écran garde les DEUX boutons cliquables quoi que
+ * cette fonction réponde, jamais un reroutage silencieux.
+ *
+ * V3.2-267 — **Le « ? » seul ne décide de rien.** Une question posée DANS la
+ * fiction (« Je dis : "y a-t-il un responsable ?" », « je demande à Mabelle
+ * si… », ou une réplique entre guillemets) s'adresse au monde, pas au MJ :
+ * c'est une action de jeu. On la reconnaît avant tout le reste, par une
+ * parole rapportée (`speechStarters` : verbes de parole à la première
+ * personne) ou une réplique ouverte par un guillemet, sauf si elle est
+ * adressée au MJ (« je demande au MJ si… »), qui reste hors fiction.
  */
-export function looksLikeQuestion(rawText: string, markers: readonly string[]): boolean {
+export function looksLikeQuestion(
+  rawText: string,
+  markers: readonly string[],
+  speechStarters: readonly string[] = [],
+): boolean {
   const text = rawText.trim();
   if (text.length === 0) return false;
-  if (text.endsWith("?")) return true;
   const lower = text.toLowerCase();
+  if (!isAddressedToGm(lower) && isSpokenInFiction(lower, speechStarters)) return false;
+  if (text.endsWith("?")) return true;
   return markers.some((marker) => lower.startsWith(marker));
+}
+
+const OPENING_QUOTES = ['"', "«", "“", "”"];
+
+/** « au MJ », « au maître du jeu », « au meneur » : la parole sort de la fiction. */
+function isAddressedToGm(lower: string): boolean {
+  return /\b(?:au|à)\s+(?:mj|ma[iî]tre\s+du\s+jeu|meneu[rs]e?|mj)\b/.test(lower);
+}
+
+function isSpokenInFiction(lower: string, speechStarters: readonly string[]): boolean {
+  if (OPENING_QUOTES.some((quote) => lower.startsWith(quote))) return true;
+  return speechStarters.some((starter) => lower.startsWith(starter));
 }

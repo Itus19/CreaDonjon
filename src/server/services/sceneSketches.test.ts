@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { emptyScene, addSketch, type SceneState } from "@/src/core/rules/scene";
+import { figurantDeSecours } from "@/src/core/generators/figurantDeSecours";
 
 /**
  * V3-C2 — Même méthode que `sceneGeneration.test.ts` (V3-C1) : le vrai
@@ -55,6 +56,8 @@ vi.mock("@/src/server/repos/aiProposals", () => ({
 }));
 vi.mock("@/src/server/services/discoveries", () => ({ discoverEntity: async () => {} }));
 vi.mock("@/src/server/services/sceneGeneration", () => ({ generateForScene: async () => generateResult }));
+// V3.2-266 : la graine du tirage de secours, fixe pour le test.
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 777 } }));
 vi.mock("@/src/server/services/promotion", () => ({
   promoteToEntity: async (_s: unknown, params: { name: string; entityKind: string; blocks: { label: string; text: string }[] }) => {
     promoteCalls.push(params);
@@ -135,10 +138,28 @@ describe("drawSketchForScene", () => {
     expect(proposalsInserted).toHaveLength(0);
   });
 
-  it("le tirage echoue (aucun outil MJ) : aucune esquisse, rien journalise", async () => {
+  it("V3.2-266 — sans outil MJ (partie solo neuve) : le tirage de secours donne une vraie esquisse, journalisée avec sa graine", async () => {
     generateResult = { error: "no_generators" };
     const result = await drawSketchForScene(supabase, base);
-    expect(result).toEqual({ ok: false, reason: "no_generators" });
+    if (!result.ok || result.anchored) throw new Error("esquisse de secours attendue");
+    expect(result.sketch).toMatchObject(figurantDeSecours(777));
+    expect(scene!.sketches).toHaveLength(1);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0].payload).toMatchObject({ source: "sketch", fallback: "no_generators", fallback_seed: 777 });
+  });
+
+  it("V3.2-266 — des tables vides (aucun nom tiré) passent aussi au secours", async () => {
+    generateResult = { sections: [] };
+    const result = await drawSketchForScene(supabase, base);
+    if (!result.ok || result.anchored) throw new Error("esquisse de secours attendue");
+    expect(result.sketch.name).toBe(figurantDeSecours(777).name);
+    expect(inserted[0].payload.fallback).toBe("nom manquant au tirage");
+  });
+
+  it("sans scène : aucun tirage, rien journalisé", async () => {
+    scene = null;
+    const result = await drawSketchForScene(supabase, base);
+    expect(result).toEqual({ ok: false, reason: "no_scene" });
     expect(inserted).toHaveLength(0);
   });
 
@@ -250,6 +271,13 @@ describe("ancrer une personne calculée (V3.2-45)", () => {
     expect(fiche?.archetype).toBeDefined();
     // V3.2-48 : son équipement aussi, à la richesse de la ville du lieu.
     expect(npcGears.at(-1)?.entityId).toBe("e-aubergiste");
+  });
+
+  it("V3.2-266 — sans générateur, le vrai nom vient du tirage de secours", async () => {
+    generateResult = { error: "no_generators" };
+    const aubergiste = await aubergeAvecVie();
+    await promoteSketch(supabase, { ...base, sketchId: aubergiste.id });
+    expect(trueNames).toEqual([{ entityId: "e-aubergiste", trueName: figurantDeSecours(777).name }]);
   });
 
   it("sans droit de MJ, pas de vrai nom : la fiche garde son libellé", async () => {

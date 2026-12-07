@@ -237,6 +237,29 @@ describe("looksLikeQuestion — V3-D4, le moteur devine une question", () => {
     expect(looksLikeQuestion("je peux monter sur le muret ?", [])).toBe(true);
   });
 
+  describe("V3.2-267 — une question DANS la fiction n'est pas une question au MJ", () => {
+    const parole = ["je dis", "je demande", "j'interroge"];
+
+    it("une parole rapportée, même avec « ? », met « Jouer » devant", () => {
+      expect(looksLikeQuestion('Je dis : "y a-t-il un responsable ?"', markers, parole)).toBe(false);
+      expect(looksLikeQuestion("je demande à Mabelle si le dortoir est libre ?", markers, parole)).toBe(false);
+    });
+
+    it("une réplique ouverte par un guillemet est jouée", () => {
+      expect(looksLikeQuestion("« Où est le responsable ? »", markers, parole)).toBe(false);
+      expect(looksLikeQuestion('"Combien pour la chambre ?"', markers, parole)).toBe(false);
+    });
+
+    it("la même phrase adressée au MJ garde « MJ » devant", () => {
+      expect(looksLikeQuestion("je demande au MJ si je peux escalader ?", markers, parole)).toBe(true);
+    });
+
+    it("une question hors fiction garde « MJ » devant", () => {
+      expect(looksLikeQuestion("est-ce que je peux escalader ce mur ?", markers, parole)).toBe(true);
+      expect(looksLikeQuestion("que sais-je de cette auberge ?", markers, parole)).toBe(true);
+    });
+  });
+
   it("une tournure de la liste en tete de phrase suffit, sans point d'interrogation", () => {
     expect(looksLikeQuestion("combien de PV me reste-t-il", markers)).toBe(true);
     expect(looksLikeQuestion("Est-ce que le gobelin est encore vivant", markers)).toBe(true);
