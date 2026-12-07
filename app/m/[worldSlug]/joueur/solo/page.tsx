@@ -52,8 +52,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   const campaign = campaigns[0] ?? null;
   const entityId = campaign ? await getClaimedCharacterEntityId(supabase, { campaignId: campaign.id, userId: user.id }) : null;
 
-  // V3.2-88 : une partie solo sans personnage reprend à la création, sans détour par l'onglet Personnage.
-  if (campaign?.mode === "solo" && !entityId) redirect(`/m/${worldSlug}/joueur/nouveau-personnage`);
+  // V3.2-88, V3.2-206 : une partie solo sans personnage reprend au choix du personnage (créer le sien, ou un tiré au sort).
+  if (campaign?.mode === "solo" && !entityId) redirect(`/m/${worldSlug}/joueur`);
 
   if (!campaign || !entityId) {
     return (

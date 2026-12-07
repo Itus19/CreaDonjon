@@ -3,10 +3,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
-import type { AbilityScores } from "@/src/core/schemas/blocks/abilities";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
-import type { ClassProgressionBlockData, CustomTableBlockData, SpellcastingProgressionBlockData } from "@/src/core/schemas/rule-blocks";
-import type { Ability } from "@/src/core/rules/sheet";
+import type { CustomTableBlockData } from "@/src/core/schemas/rule-blocks";
 import { parseCustomTableFields, parseSpellClasses, parseSpellLevel, type CustomTableRow } from "@/src/core/rules/srdMapping";
 import { useWorldRuleEntries } from "../useWorldRuleEntries";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "../useRuleEntryBlocks";
@@ -14,6 +12,7 @@ import SelecteurSorts, { type CandidatSort } from "../characterCreator/Selecteur
 import FicheSort from "../characterCreator/FicheSort";
 import { zSubclassSpellcastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { subclassSpellBudget } from "@/src/core/rules/subclassSpellcasting";
+import { budgetDeSortsDeClasse, type ClassSpellBudget } from "@/src/core/rules/budgetSorts";
 
 function findBlock<T>(blocks: RuleEntryBlockData[] | undefined, blockType: string): T | null {
   const found = blocks?.find((b) => b.blockType === blockType);
@@ -23,80 +22,6 @@ function findBlock<T>(blocks: RuleEntryBlockData[] | undefined, blockType: strin
 /** `null` pour une reference d'entite — un sort connu n'en a jamais, mais le type de `known[].ref` reste l'union `BlockReference`. */
 function ruleKeyOf(ref: SpellcastingBlockData["known"][number]["ref"]): string | null {
   return ref.kind === "rule" ? ref.key : null;
-}
-
-interface ClassSpellBudget {
-  classKey: string;
-  className: string;
-  /** V3.1-211 : la liste de sorts où choisir — celle de la classe, ou celle que déclare sa sous-classe (Arnaqueur arcanique : Magicien). */
-  spellList: string;
-  ability: string;
-  cantripsAllowed: number;
-  spellsAllowed: number;
-  maxSpellLevel: number;
-}
-
-const ABILITY_KEYS = new Set(["str", "dex", "con", "int", "wis", "cha"]);
-
-function isAbility(value: string): value is Ability {
-  return ABILITY_KEYS.has(value);
-}
-
-/**
- * Budget de sorts d'une classe a un niveau donne, lu directement dans son
- * `class_progression` (colonnes `spellcasting_cantrips_known`/
- * `spellcasting_prepared_spells`/`spellcasting_spells_known`/
- * `spellcasting_spell_slots_level_N` — noms exacts poses par
- * `scripts/ingest-srd.ts`, verifies contre le Magicien 2024). `null` si la
- * classe n'a pas de progression d'incantation a ce niveau (classe non
- * incantatrice, ou incantation qui commence plus tard).
- *
- * Bug reel corrige ici (retour utilisateur, V2-G1) : ni
- * `spellcasting_prepared_spells` ni `spellcasting_spells_known` n'existent
- * pour un lanceur "preparant" (Magicien, Clerc, Druide...) — le SRD ne
- * tabule jamais ce nombre par niveau, il depend du modificateur de
- * caracteristique du personnage, pas seulement de son niveau de classe.
- * Sans repli, l'etape Sorts n'affichait alors QUE les sorts mineurs pour
- * ces classes, jamais les sorts de niveau 1+. Repli : modificateur +
- * niveau de classe, minimum 1 — formule officielle (PHB/SRD), la meme pour
- * les cinq classes concernees.
- */
-function computeBudget(
-  classKey: string,
-  className: string,
-  level: number,
-  abilityScores: AbilityScores,
-  blocks: RuleEntryBlockData[] | undefined
-): ClassSpellBudget | null {
-  const progression = findBlock<ClassProgressionBlockData>(blocks, "class_progression");
-  const spellInfo = findBlock<SpellcastingProgressionBlockData>(blocks, "spellcasting_progression");
-  if (!progression || !spellInfo) return null;
-  const row = progression.rows.find((r) => r.level === level);
-  if (!row) return null;
-
-  const cantripsAllowed = typeof row.spellcasting_cantrips_known === "number" ? row.spellcasting_cantrips_known : 0;
-
-  let maxSpellLevel = 0;
-  for (let n = 1; n <= 9; n++) {
-    const value = row[`spellcasting_spell_slots_level_${n}`];
-    if (typeof value === "number" && value > 0) maxSpellLevel = n;
-  }
-
-  let spellsAllowed: number;
-  if (typeof row.spellcasting_prepared_spells === "number") {
-    spellsAllowed = row.spellcasting_prepared_spells;
-  } else if (typeof row.spellcasting_spells_known === "number") {
-    spellsAllowed = row.spellcasting_spells_known;
-  } else if (maxSpellLevel > 0 && isAbility(spellInfo.ability)) {
-    const score = abilityScores[spellInfo.ability];
-    spellsAllowed = Math.max(1, Math.floor((score - 10) / 2) + level);
-  } else {
-    spellsAllowed = 0;
-  }
-
-  if (cantripsAllowed === 0 && spellsAllowed === 0) return null;
-
-  return { classKey, className, spellList: classKey, ability: spellInfo.ability, cantripsAllowed, spellsAllowed, maxSpellLevel };
 }
 
 /**
@@ -170,7 +95,7 @@ export default function SpellSelectionStep({
       const key = (c.class as { kind: "rule"; key: string }).key;
       const name = entries.find((e) => e.key === key)?.name ?? key;
       const sousClasse = c.subclass?.kind === "rule" ? c.subclass.key : null;
-      return computeBudget(key, name, c.level, character.abilities.base, blocksByKey[key]) ?? (sousClasse ? computeSubclassBudget(key, name, c.level, blocksByKey[sousClasse]) : null);
+      return budgetDeSortsDeClasse(key, name, c.level, character.abilities.base, blocksByKey[key]) ?? (sousClasse ? computeSubclassBudget(key, name, c.level, blocksByKey[sousClasse]) : null);
     })
     .filter((b): b is ClassSpellBudget => b !== null);
 

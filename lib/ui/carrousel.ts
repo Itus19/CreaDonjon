@@ -35,9 +35,9 @@ export function decalage(index: number, courant: number, total: number): number 
 
 export type RolePosition = "centre" | "voisine" | "masquee";
 
-export function rolePosition(d: number): RolePosition {
+export function rolePosition(d: number, portee = 1): RolePosition {
   if (d === 0) return "centre";
-  return Math.abs(d) === 1 ? "voisine" : "masquee";
+  return Math.abs(d) <= portee ? "voisine" : "masquee";
 }
 
 /** Le prénom : le premier mot du nom. */

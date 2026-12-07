@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
-import { resolveCampaignId, hasHumanGm } from "@/src/server/services/campaigns";
+import { resolveCampaignId, hasHumanGm, listCampaigns } from "@/src/server/services/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { countUnansweredRequests, getNextSession } from "@/src/server/services/scheduling";
 import PlayerShell from "@/components/shell/PlayerShell";
@@ -42,7 +42,7 @@ export default async function JoueurLayout({
   // V3.1-190 : le nombre de demandes qui attendent ma réponse (la pastille),
   // dans la même vague — quatre lectures légères quel que soit le nombre de
   // demandes (`countUnansweredRequests`).
-  const [humanGm, nextSession, demandesEnAttente, devoir, estAdmin, reglages] = await Promise.all([
+  const [humanGm, nextSession, demandesEnAttente, devoir, estAdmin, reglages, campagnes] = await Promise.all([
     campaignId ? hasHumanGm(supabase, campaignId) : Promise.resolve(false),
     campaignId ? getNextSession(supabase, campaignId) : Promise.resolve(null),
     campaignId ? countUnansweredRequests(supabase, campaignId, user.id) : Promise.resolve(0),
@@ -51,11 +51,14 @@ export default async function JoueurLayout({
     isWorldAdmin(supabase, { worldId: world.id, userId: user.id }),
     // ADR 0103 : la façon de jouer décide si l'onglet du jeu à distance s'affiche ; une lecture légère, même vague.
     campaignId ? getCampaignTableSettingsRaw(supabase, campaignId) : Promise.resolve(undefined),
+    // V3.2-205 : une partie solo a sa propre coquille hors du jeu. `listCampaigns` est mis en cache par requête (les pages la relisent).
+    listCampaigns(supabase, world.id),
   ]);
+  const solo = campagnes.find((c) => c.id === campaignId)?.mode === "solo";
   const prochaineSession = campaignId ? { date: nextSession?.scheduled_date ?? null, demandesEnAttente } : null;
 
   return (
-    <PlayerShell worldSlug={worldSlug} worldName={world.name} hasHumanGm={humanGm} jeuADistance={reglages !== undefined && showsRemotePlay(parseTableSettings(reglages))} estAdminDuMonde={estAdmin} prochaineSession={prochaineSession} devoir={devoir}>
+    <PlayerShell worldSlug={worldSlug} worldName={world.name} hasHumanGm={humanGm} solo={solo} jeuADistance={reglages !== undefined && showsRemotePlay(parseTableSettings(reglages))} estAdminDuMonde={estAdmin} prochaineSession={prochaineSession} devoir={devoir}>
       {children}
     </PlayerShell>
   );

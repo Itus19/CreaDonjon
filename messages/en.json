@@ -3,6 +3,13 @@
     "enCoursDEcriture": "being written",
     "atelier": "Workshop",
     "mesMondes": "My worlds",
+    "mesParties": "My games",
+    "retourPartie": "Back to the game",
+    "etapesPartie": "Game steps",
+    "etapeReglages": "Game settings",
+    "etapePersonnage": "Character",
+    "etapeOuverture": "Opening",
+    "etapeFaite": "done",
     "monde": "World",
     "regles": "Rules",
     "mj": "GM",
@@ -1792,7 +1799,13 @@
     "assistantNote": "Character creator — {prenom} becomes yours when you confirm the sheet. Cancelling claims nothing.",
     "ficheACreerTitre": "Your character",
     "ficheACreerIntro": "Your GM gave you this character. It still needs its character sheet.",
-    "creerFiche": "Create {prenom}'s sheet"
+    "creerFiche": "Create {prenom}'s sheet",
+    "introSolo": "{monde} · create your own, or play one of the characters drawn for this game, one per class.",
+    "tireNiveau": "{classe} 1",
+    "tireBadge": "drawn",
+    "retirer": "Draw again",
+    "retirageEnCours": "Drawing…",
+    "creationEnCours": "Creating…"
   },
   "administration": {
     "titre": "Administration",

@@ -130,7 +130,7 @@ export default function NouvellePartie({
           const r = await fetch(`/api/campaigns/${corps.campaign.id}/table-settings`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
           if (!r.ok) console.error("Réglages de la nouvelle partie non écrits", r.status);
         }
-        router.push(`/m/${corps.world.slug}/joueur/nouveau-personnage`);
+        router.push(`/m/${corps.world.slug}/joueur`);
         return;
       }
       const commun = { name: nom.trim(), worldSeed: graineNombre, reglages: patch };
