@@ -22,6 +22,10 @@ export const zGeneratedWorldBlockData = z
     factions: z.array(z.object({ stateId: z.string().min(1), entity: zEntityRef })).default([]),
     /** V3.2-225 — les pages des routes déjà parcourues, par lien (`a|b|genre`) : une route n'en reçoit jamais deux. */
     roads: z.array(z.object({ key: z.string().min(1).max(200), entity: zEntityRef })).max(40_000).optional(),
+    /** V3.2-194 — les ruines déjà nées en page (par leur emplacement) : une ruine n'en reçoit jamais deux. */
+    ruinPages: z.array(z.object({ siteId: z.string().min(1).max(120), entity: zEntityRef })).max(5_000).optional(),
+    /** V3.2-194 — les royaumes disparus déjà nés en page : un royaume n'en reçoit jamais deux. */
+    fallenStates: z.array(z.object({ stateId: z.string().min(1).max(120), entity: zEntityRef })).max(2_000).optional(),
     /** V3.2-193 — le résumé compact de l'histoire simulée (spec §7.2) ; absent pour un monde créé avant. */
     history: zHistorySummary.optional(),
   })
