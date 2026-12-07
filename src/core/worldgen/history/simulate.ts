@@ -95,8 +95,21 @@ export type HistoryEvent =
   | { kind: "town_taken"; year: number; siteId: string; fromStateId: string; toStateId: string }
   /** V3.2-191 — un État qui a perdu sa capitale s'installe dans sa plus grande ville. */
   | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string }
-  /** V3.2-191 — un État disparaît (`reason` : `conquete`, `effondrement`, `annexion`). */
-  | { kind: "state_fall"; year: number; stateId: string; reason: string };
+  /** V3.2-191 — un État disparaît (`reason` : `conquete`, `effondrement`, `annexion`, `reglement`). */
+  | { kind: "state_fall"; year: number; stateId: string; reason: string }
+  /**
+   * V3.2-192 — le règlement final : une cession de villes entre deux États
+   * (`motive` : `paix`, `mariage`, `arbitrage`, `rachat`, `heritage`,
+   * `partage` à la chute d'un État hors carte, ou `vassalite` quand le traité
+   * ne fait que finir une vassalité).
+   */
+  | { kind: "treaty"; year: number; fromStateId: string; toStateId: string; siteIds: string[]; motive: string }
+  /** V3.2-192 — dans la fenêtre de convergence, des villes se soulèvent contre leur maître pour rejoindre l'État que la carte leur donne. */
+  | { kind: "uprising"; year: number; fromStateId: string; toStateId: string; siteIds: string[] }
+  /** V3.2-192 — une ville libre se donne à un État. */
+  | { kind: "rallying"; year: number; siteId: string; toStateId: string }
+  /** V3.2-192 — une ville quitte son État et devient libre. */
+  | { kind: "independence"; year: number; siteId: string; fromStateId: string };
 
 export interface Chronicle {
   startYear: number;
@@ -159,8 +172,12 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   capital_moved: 17,
   state_fall: 18,
   state_birth: 19,
-  economic_era: 20,
-  ruler_death: 21,
+  treaty: 20,
+  rallying: 21,
+  independence: 22,
+  uprising: 23,
+  economic_era: 24,
+  ruler_death: 25,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

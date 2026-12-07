@@ -33,6 +33,8 @@ const RELATION_GUERRE = -1;
 const RELATION_PAIX = -0.5;
 const RELATION_ENNEMI_COMMUN = 0.02;
 const RELATION_COMMERCE = 0.01;
+/** V3.2-192 — la cible de stabilité d'un État hors carte perd 0,02 par an de fenêtre. */
+const CONVERGENCE_MALUS = 0.02;
 /** Une ville libre se rallie à un État voisin avec la chance de 2 % par an. */
 const RALLIEMENT = 0.02;
 /** Sous 0,15, la stabilité est au plus bas (dix ans de suite : l'effondrement, troisième partie). */
@@ -184,6 +186,13 @@ export interface TravailPolitique {
   autres: Float64Array;
   loin: Int32Array;
   paires: Map<string, [number, number]>;
+  /**
+   * V3.2-192 — la fenêtre de convergence (`Infinity` quand la couche est
+   * coupée) : son début, et le début de la phase stricte, où une ville ne
+   * change plus de maître que pour aller à son maître de la carte.
+   */
+  convergence: number;
+  stricte: number;
 }
 
 export function travailPolitique(state: WorldSimState, monde: MondeSim): TravailPolitique {
@@ -214,16 +223,32 @@ export function travailPolitique(state: WorldSimState, monde: MondeSim): Travail
     autres: new Float64Array(S),
     loin: new Int32Array(S),
     paires,
+    convergence: Infinity,
+    stricte: Infinity,
   };
 }
 
-/** Donne la ville `i` à l'État `e` (−1 : libre), et l'inscrit dans sa mémoire. */
-export function changerDeMaitre(state: WorldSimState, i: number, e: number, year: number, t: TravailPolitique): void {
+/**
+ * V3.2-192 — en phase stricte, une ville vivante ne change de maître que pour
+ * aller à son maître de la carte (ou devenir libre si celui-ci n'existe pas) :
+ * le nombre de villes mal tenues ne peut que baisser.
+ */
+export function changementPermis(state: WorldSimState, i: number, e: number, t: TravailPolitique): boolean {
+  if (state.year < t.stricte || !state.sites[i].founded) return true;
+  const carte = t.etatDeLaCarte[i];
+  if (e === carte) return true;
+  return e === -1 && (carte < 0 || !state.states[carte].founded);
+}
+
+/** Donne la ville `i` à l'État `e` (−1 : libre), et l'inscrit dans sa mémoire ; rend `false` si la phase stricte l'interdit. */
+export function changerDeMaitre(state: WorldSimState, i: number, e: number, year: number, t: TravailPolitique): boolean {
   const pol = state.politique;
-  if (pol.maitre[i] === e) return;
+  if (pol.maitre[i] === e) return true;
+  if (!changementPermis(state, i, e, t)) return false;
   pol.maitre[i] = e;
   pol.maitres[i].push([year, e]);
   t.carteChangee = true;
+  return true;
 }
 
 /** La cible de la stabilité et le terme négatif le plus lourd (pur). */
@@ -394,7 +419,7 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
     pol.fondeeVue[i] = p.fondeeEn[i];
     const k = t.etatDeLaCarte[i];
     let e = k >= 0 && state.states[k].founded ? k : -1;
-    if (e < 0) {
+    if (e < 0 && year < t.convergence) {
       let km = Infinity;
       const voisins = monde.voisins[i];
       for (let v = 0; v < voisins.length; v++) {
@@ -476,7 +501,9 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
       loin: t.loin[e] / t.villes[e],
       usurpation: false,
     });
-    etat.stabilite = Math.min(1, Math.max(0, etat.stabilite + STABILITE_PAS * (cible - etat.stabilite)));
+    // V3.2-192 : dans la fenêtre de convergence, la cible d'un État hors carte baisse de 0,02 par an (cumulé).
+    const malus = etat.passe && year >= t.convergence ? CONVERGENCE_MALUS * (year - t.convergence + 1) : 0;
+    etat.stabilite = Math.min(1, Math.max(0, etat.stabilite + STABILITE_PAS * (Math.max(0, cible - malus) - etat.stabilite)));
     etat.causeStabilite = cause;
     pol.basDepuis[e] = etat.stabilite < STABILITE_BASSE ? pol.basDepuis[e] + 1 : 0;
     if (t.villes[e] > etat.etendueMax) {

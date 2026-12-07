@@ -21,7 +21,9 @@ export type Cause =
   /** V3.2-190 — un âge d'or (la paix, le commerce) ou une crise (la guerre, la famine, le commerce perdu). */
   | { kind: "paix" | "commerce"; because: string[] }
   /** V3.2-191 — une guerre déclarée : le facteur le plus lourd ; pour une rancune, les paix qui l'ont fait naître. */
-  | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] };
+  | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] }
+  /** V3.2-192 — un fait du règlement final ; `because` : la rancune ou la guerre qui le rend plausible. */
+  | { kind: "reglement"; because: string[] };
 
 /**
  * V3.2-187 (spec §12.5) — l'identifiant stable d'un événement,
@@ -45,7 +47,12 @@ export function idOf(event: HistoryEvent): string {
     case "war_end":
       return eventId(event.kind, event.year, [...event.attackers, ...event.defenders].join("+"));
     case "town_taken":
+    case "rallying":
+    case "independence":
       return eventId(event.kind, event.year, event.siteId);
+    case "treaty":
+    case "uprising":
+      return eventId(event.kind, event.year, `${event.fromStateId}>${event.toStateId}:${event.siteIds[0] ?? ""}`);
     case "capital_moved":
     case "state_fall":
       return eventId(event.kind, event.year, event.stateId);
@@ -101,6 +108,10 @@ export function familleOf(event: HistoryEvent): Famille {
     case "town_taken":
     case "capital_moved":
     case "state_fall":
+    case "treaty":
+    case "rallying":
+    case "independence":
+    case "uprising":
       return "politique";
     case "founding":
     case "refounding":
@@ -183,6 +194,12 @@ export function importanceOf(event: HistoryEvent): number {
       return 6;
     case "state_fall":
       return 9;
+    case "treaty":
+    case "uprising":
+      return 4 + Math.min(2, event.siteIds.length / 2);
+    case "rallying":
+    case "independence":
+      return 3;
     case "eruption":
       return 6;
     case "drought":

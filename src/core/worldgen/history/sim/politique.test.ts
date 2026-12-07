@@ -78,7 +78,7 @@ describe("qui existe au départ", () => {
 
   it("la chronique nomme les États du passé", () => {
     const chronique = simulateHistory(CHAINE, { years: 300 });
-    expect(chronique.pastStates).toEqual([expect.objectContaining({ id: "x-1700-o", name: expect.stringMatching(/^(Marche|Royaume) d'Orvande$/), cultureId: null, capitalSiteId: "o", foundedYear: 1700, endYear: null })]);
+    expect(chronique.pastStates).toEqual([expect.objectContaining({ id: "x-1700-o", name: expect.stringMatching(/^(Marche|Royaume) d'Orvande$/), cultureId: null, capitalSiteId: "o", foundedYear: 1700, endYear: expect.any(Number) })]);
   });
 });
 
