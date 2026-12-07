@@ -16,6 +16,8 @@ import { listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { rueDuPlanCourant, rueDuRecit, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
 import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest, type TurnContextOfferableQuest } from "@/src/core/ai/turnContext";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
+import { listDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
+import { searchWikiPassages } from "@/src/server/ai/wikiSearch";
 import { buildGmQuestionContext } from "@/src/core/ai/gmQuestionContext";
 import { relationshipAxisLabel } from "@/src/core/psyche/bands";
 import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
@@ -865,6 +867,41 @@ async function resolveAbsents(supabase: TypedClient, params: { worldId: string; 
   });
 }
 
+/**
+ * V3.2-261 (ADR 0143) — ce que le wiki dit de lié à l'action, tel que le
+ * JOUEUR le sait : lecteur joueur (`lecteursDuTour`), fiches qu'il connaît
+ * (découvertes `known` ou `detailed` ; un nom seulement entendu ne livre pas
+ * sa page), sans le lieu, le personnage ni les présents déjà dans le contexte.
+ * Best-effort : une recherche qui échoue laisse le tour sans passages.
+ * Coût : sans modèle d'embedding déclaré, la lecture des fournisseurs seule ;
+ * sinon aussi un appel d'embedding (journalisé), la recherche, les blocs
+ * trouvés et les découvertes.
+ */
+async function passagesDuWikiPourLeTour(
+  supabase: TypedClient,
+  params: { worldId: string; campaignId: string; userId: string; viewer: Viewer; playerAction: string; locationName: string; exclude: string[] },
+): Promise<string[]> {
+  try {
+    const connues = async () => {
+      const decouvertes = await listDiscoveriesForUser(supabase, params.campaignId, params.userId);
+      return new Set([...decouvertes].filter(([, niveau]) => niveau !== "mentioned").map(([id]) => id));
+    };
+    return await searchWikiPassages(supabase, {
+      worldId: params.worldId,
+      campaignId: params.campaignId,
+      userId: params.userId,
+      viewer: lecteursDuTour(params.viewer, params.campaignId).joueur,
+      query: [params.locationName, params.playerAction].filter(Boolean).join(" — "),
+      knownEntityIds: connues,
+      excludeEntityIds: new Set(params.exclude),
+      limit: 5,
+    });
+  } catch (erreur) {
+    console.error("Recherche dans le wiki impossible, tour sans passages", params.worldId, erreur);
+    return [];
+  }
+}
+
 export async function buildSoloTurnContext(
   supabase: TypedClient,
   params: {
@@ -923,6 +960,8 @@ export async function buildSoloTurnContext(
     resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }),
     weatherP,
   ]);
+  // V3.2-261 (ADR 0143) : les passages du wiki liés à l'action, pour le joueur seul (règle 11), en parallèle du reste.
+  const wikiPassagesP = scene && params.viewer.kind === "user" ? passagesDuWikiPourLeTour(supabase, { ...params, userId: params.viewer.userId, locationName: locationEntity?.name ?? "", exclude: [scene.locationId, params.playerEntityId, ...presents.npcs.map((n) => n.id)] }) : Promise.resolve([] as string[]);
   // V3.2-155 : un lieu de la carte proche que l'action nomme naît depuis la carte au lieu d'être inventé.
   // V3.2-225 (ADR 0139) : il n'est plus un lieu où la narration emmène d'un pas ; on n'y va qu'en voyageant.
   if (scene && params.viewer.kind === "user") {
@@ -998,6 +1037,7 @@ export async function buildSoloTurnContext(
     elsewhere,
     secrets,
     absents: absents.map((a) => ({ id: a.id, label: a.label })),
+    wikiPassages: await wikiPassagesP,
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];

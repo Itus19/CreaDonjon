@@ -1,7 +1,7 @@
 import { ROAD_INSTRUCTION } from "../voyage/recit";
 import { describe, expect, it } from "vitest";
 import { ORACLE_INSTRUCTION } from "../rules/oracle";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAN_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PC_INTIMACY_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAN_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PC_INTIMACY_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, WIKI_PASSAGES_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -443,5 +443,24 @@ describe("npcLine — V3.2-64", () => {
       "[déjà remarqué, fait établi : humeur : méfiant ; porte en vue : Dague]"
     );
     expect(npcLine({ id: "npc-1", name: "Bram", attitudeLabel: null, zone: "near" })).not.toContain("remarqué");
+  });
+});
+
+describe("buildTurnContext — passages du wiki (V3.2-261)", () => {
+  it("n'ajoute rien sans passage", () => {
+    expect(buildTurnContext(input({ wikiPassages: [] }))).not.toContain("wiki-pertinent");
+  });
+
+  it("encadre les passages comme de la donnée, avec leur consigne hors balise", () => {
+    const text = buildTurnContext(input({ wikiPassages: ["La Main Silencieuse : une guilde de voleurs."] }));
+    expect(text).toContain('<donnee source="wiki-pertinent">\n- La Main Silencieuse : une guilde de voleurs.\n</donnee>');
+    expect(text).toContain(WIKI_PASSAGES_INSTRUCTION);
+  });
+
+  it("borne les passages au budget", () => {
+    const long = "x".repeat(WIKI_PASSAGES_MAX_CHARS);
+    const text = buildTurnContext(input({ wikiPassages: ["court", long] }));
+    expect(text).toContain("- court");
+    expect(text).not.toContain(long);
   });
 });

@@ -36,7 +36,7 @@ interface OpenAiChatCompletionResponse {
 }
 
 interface OpenAiEmbeddingResponse {
-  data: Array<{ embedding: number[] }>;
+  data: Array<{ embedding: number[]; index?: number }>;
 }
 
 function parseToolArguments(raw: string): unknown {
@@ -232,8 +232,13 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   async embed(texts: string[]): Promise<number[][]> {
-    const data = (await this.post("/embeddings", { model: this.model, input: texts })) as OpenAiEmbeddingResponse;
-    return data.data.map((d) => d.embedding);
+    // ADR 0143 §2 : aux modèles qui savent réduire leur sortie (OpenAI
+    // `text-embedding-3-*`, Gemini), on demande la dimension du schéma. Les
+    // autres ne reçoivent pas ce champ, que certains refusent.
+    const reduit = /^(text-embedding-3|gemini-embedding)/i.test(this.model);
+    const data = (await this.post("/embeddings", { model: this.model, input: texts, ...(reduit ? { dimensions: this.embedDim } : {}) })) as OpenAiEmbeddingResponse;
+    // L'ordre de la réponse suit `index` quand le serveur le donne.
+    return [...data.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map((d) => d.embedding);
   }
 }
 

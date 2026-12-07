@@ -143,6 +143,13 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **L'écran du compte** : une lecture à l'ouverture de la page, aucun sondage.
 - **Aucun appel de vérification** : l'application ne teste jamais le fournisseur « pour voir ». Son état se lit du dernier tour joué (V3.2-3).
 
+### Ce que consomme le RAG sur le wiki (V3.2-261, ADR 0143)
+
+- **Sans modèle d'embedding déclaré** : une lecture de plus par tour (les fournisseurs du compte, pour constater qu'il n'y en a pas), deux avec le pas d'indexation. Rien d'autre.
+- **Avec un modèle d'embedding** : par tour, un appel d'embedding (journalisé, hors limite de débit, sans lecture de la fenêtre), la recherche (`match_chunks`), une lecture des blocs trouvés et une des découvertes. Après la réponse : deux lectures de synchronisation quand rien n'a changé, une lecture de la file, et quand elle a du travail un appel d'embedding, une écriture des vecteurs (un upsert) et une suppression dans la file. Compter une dizaine de requêtes par tour.
+- **La première indexation** d'un monde lit toutes ses fiches et ses blocs texte, par pages de mille, puis encode seize chunks par tour. Chaque partie solo copie son monde : son index se refait dans la partie.
+- **La place** : un chunk pèse ≈ 4 ko de vecteur et ≈ 1 ko de texte ; un monde comme Anteau (76 blocs) ≈ quelques centaines de chunks, soit de l'ordre du mégaoctet par partie avec l'index.
+
 ### Ce que consomme un monde par partie (V3.2-89, V3.2-90, ADR 0126)
 
 - **La taille d'une copie**, *mesurée le 28 novembre* sur le JSON des lignes copiées (fiches, blocs, relations, révisions), avant compression de Postgres : la carte **Anteau** importée (G-7b : 84 fiches, 76 blocs, 74 relations) pèse **≈ 370 ko**, dont 208 ko pour le bloc réservé au MJ qui garde toute la carte et 120 ko pour la chronique ; **Faerûn** (68 fiches, 148 blocs) ≈ 260 ko ; le **Banc d'essai** (150 fiches) ≈ 210 ko. Avec les index, compter ≈ 0,5 Mo par partie : les 500 Mo de la base tiennent quelques centaines de parties à côté du SRD. Les images du wiki sont copiées aussi (ADR 0058) : une carte ≈ 0,7 Mo de stockage par partie.

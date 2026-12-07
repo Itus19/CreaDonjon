@@ -1253,6 +1253,14 @@ create table embedding_queue (
 - **Jamais d'appel d'embedding dans la transaction d'écriture.** Trigger vers `embedding_queue`, job qui la vide.
 - **`content_hash`** évite de re-facturer un texte inchangé.
 
+**Ce qui est codé (V3.2-261, ADR 0143, migration `20261208120000_rag_du_wiki`).**
+- **Dimension 1024, modèle de référence `bge-m3`** (local, multilingue). Un vecteur d'une autre taille est refusé. La recherche ne compare qu'avec les vecteurs du modèle qui encode la question (`embedding_model`).
+- **Ce qui est indexé** : les paragraphes des blocs `text`, regroupés par voisins de même visibilité (≈ 1 200 caractères au plus), préfixés du nom de la fiche (`src/core/rag/chunks.ts`). `source_kind = 'narrative_segment'`, `source_id` = **le bloc**. Jamais un paragraphe dissimulé (ADR 0122) ni `private`, ni une fiche du cahier ou système. `entity_summary` n'est plus produit (le résumé a quitté `entities`).
+- **La visibilité d'un chunk est celle commune au bloc et au paragraphe** (`visibiliteCommune`) : un paragraphe public d'un bloc MJ donne un chunk `gm`. Quand aucun niveau ne dit l'intersection (paragraphe `campaign` dans un bloc `gm`), le passage n'est pas indexé. La recherche revérifie en plus le bloc vivant et le lecteur (`keepVisibleChunks`).
+- **Écriture réservée aux administrateurs du monde** (`app.is_world_admin` sur insert, update, delete de `chunks` et `embedding_queue`) : une joueuse ne glisse pas de passage dans l'index. Lecture inchangée.
+- **La file** : le déclencheur `chunks_enqueue_embedding` (`after insert`, `security invoker`) met chaque chunk sans vecteur dans `embedding_queue`. Un pas d'indexation (`indexWorldStep`, après chaque tour solo, par `after`) synchronise l'index avec le wiki (repère : le dernier chunk écrit) puis encode seize chunks ; un échec compte un essai (cinq au plus).
+- **`public.match_chunks(p_world_id, p_query vector(1024), p_model, p_limit)`**, `security invoker` : les plus proches d'un monde, distance exacte sans l'index HNSW (partagé entre tous les mondes copiés, il filtrerait mal par monde), 64 au plus.
+
 ---
 
 ## 18. Fichiers et partage
