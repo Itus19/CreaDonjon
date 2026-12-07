@@ -292,4 +292,4 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-170](backlog-v3.2/17-reputation/170-un-surnom-et-la-rue-qui-reagit.md) | ☑ | Opus | **avec** | Un surnom, et la rue qui réagit à ton passage |
 | [V3.2-174](backlog-v3.2/11-debut-de-partie/174-un-ton-preregle-pour-chaque-contenu.md) | ☑ | Opus | **avec** | Un ton préréglé pour chaque contenu mature |
 | [V3.2-183](backlog-v3.2/11-debut-de-partie/183-saisir-l-age-a-la-creation.md) | ☑ | Opus | sans | Saisir l'âge à la création, et l'année de naissance suit |
-| [V3.2-184](backlog-v3.2/11-debut-de-partie/184-choisir-le-calendrier-et-l-age-du-monde.md) | ☐ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |
+| [V3.2-184](backlog-v3.2/11-debut-de-partie/184-choisir-le-calendrier-et-l-age-du-monde.md) | ☑ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |

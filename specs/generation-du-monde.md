@@ -137,7 +137,7 @@ L'image SVG de la même carte (900 ko) se pose telle quelle dans le bloc carte :
 
 ### 8.2 Créer un monde depuis une carte (G-7b)
 
-Sur l'accueil, le bouton **Importer** reconnaît une carte d'Azgaar (export JSON « Complet ») et la convertit **dans le navigateur** (`azgaarFileToWorldExport`, `src/core/worldgen/azgaar/toWorldExport.ts`) : lecture (§8.0), histoire sur 300 ans ou assez pour couvrir la plus vieille guerre de la carte, puis le format d'export de monde (`worldToExport`, `src/core/worldgen/toWorldExport.ts`). La route d'import existante crée ensuite un **nouveau** monde ; elle ne touche jamais une partie en cours.
+Sur l'accueil, le bouton **Importer** reconnaît une carte d'Azgaar (export JSON « Complet ») et la convertit **dans le navigateur** (`azgaarFileToWorldExport`, `src/core/worldgen/azgaar/toWorldExport.ts`) : lecture (§8.0), histoire sur l'âge du monde choisi (V3.2-184, ADR 0138 : 300 à 2 000 ans, 300 depuis l'accueil) ou assez pour couvrir la plus vieille guerre de la carte, date du jour à l'année présente de la carte, puis le format d'export de monde (`worldToExport`, `src/core/worldgen/toWorldExport.ts`). La route d'import existante crée ensuite un **nouveau** monde ; elle ne touche jamais une partie en cours.
 
 Les villes naissent **à la découverte** (choix de l'auteur, 26 novembre 2026) :
 

@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (59 Ko, 11 sections)
+## Ecrans.dc.html (65 Ko, 11 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -28,10 +28,10 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
-| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/reglages/ReglagesPartie.tsx | 7 |
+| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/reglages/ReglagesPartie.tsx | 13 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 
-## Fiche.dc.html (148 Ko, 21 sections)
+## Fiche.dc.html (149 Ko, 21 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `nom-de-regle` | Nom de règle | components/blocks/NomDeRegle.tsx · components/shared/FeuilleDuBas.tsx | 5 |
 | `commande-e` | Jauge à commandes (CommandeE) | components/shared/CommandeE.tsx (CommandeE · CommandeESquelette) · CharacterSheetHeader.tsx (InspirationBadge) | 17 |
 | `jet-monstre` | Bouton de jet de monstre | components/rules/MonsterRollButton.tsx | 2 |
-| `identite` | Identité : prénom, nom, naissance | CharacterSheetHeader.tsx (NameFields · BirthFields) | 5 |
+| `identite` | Identité : prénom, nom, naissance | CharacterSheetHeader.tsx (NameFields · BirthFields) | 6 |
 | `actions-jouables` | Onglet Actions — règles jouables (V3.1-131) | components/blocks/ActivationsPanel.tsx · lib/ui/activationFiche.ts | 6 |
 | `actions-modifiees` | Actions modifiées : budget du tour, action bonus, sorts (V3.1-166) | components/shell/combat/CombatJoueur.tsx · components/blocks/ActivationsPanel.tsx | 5 |
 | `valeurs-calculees` | Valeurs calculées : dés de bonus, sens, vitesses, maîtrises accordées (V3.1-157) | TuileCaracteristique.tsx · RangeeChiffree.tsx · ActionsTab.tsx · MasteriesTab.tsx · PlayableCharacterSheet.tsx · lib/ui/valeursCalculees.ts · lib/ui/modificateursFiche.ts | 6 |
@@ -109,7 +109,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (127 Ko, 21 sections)
+## Solo.dc.html (130 Ko, 21 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -132,7 +132,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ligne-du-tour` | Ligne du tour et onglet « Changements » | components/solo/Fil.tsx (TurnSummaryRow) · AnnulerTour.tsx · OngletChangements.tsx · V3.2-27, ADR 0114 | 4 |
 | `carte-quete` | Carte d'une quête proposée | components/solo/CarteQuete.tsx · Fil.tsx · V3.2-94, ADR 0128 | 3 |
 | `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · components/carte/PlanDeVille.tsx · lib/carte/dessinCarte.ts · V3.2-142, V3.2-132, V3.2-163, ADR 0133 | 4 |
-| `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, V3.2-171, ADR 0133 | 2 |
+| `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, ADR 0133 | 2 |
 | `solo-telephone` | Solo sur téléphone | PlayerShell.tsx · SoloScreen.tsx · QuetesTelephone.tsx | 4 |
 
 ## Surfaces.dc.html (56 Ko, 9 sections)

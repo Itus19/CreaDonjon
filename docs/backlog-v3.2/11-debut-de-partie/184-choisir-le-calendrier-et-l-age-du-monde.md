@@ -1,4 +1,4 @@
-# ☐ V3.2-184 — Choisir le calendrier et l'âge du monde avant de jouer · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-184 — Choisir le calendrier et l'âge du monde avant de jouer · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -13,10 +13,16 @@ Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../..
 **Sous-tâches Haiku** : planche « Nouvelle partie » du catalogue.
 
 **Critères d'acceptation**
-- [ ] Un monde neuf a les mois et jours de la semaine usuels ; le républicain reste au choix.
-- [ ] Un monde importé d'Azgaar a une date du jour à son année présente ; l'âge d'un personnage s'y calcule.
-- [ ] L'âge du monde choisi à l'import change la durée de la chronique simulée (test du noyau).
+- [x] Un monde neuf a les mois et jours de la semaine usuels ; le républicain reste au choix.
+- [x] Un monde importé d'Azgaar a une date du jour à son année présente ; l'âge d'un personnage s'y calcule.
+- [x] L'âge du monde choisi à l'import change la durée de la chronique simulée (test du noyau).
+- [x] La date de départ se choisit au hasard, dans une saison ou précise ; la même graine redonne la même date.
+- [ ] À l'écran : lancer une partie depuis la carte Anteau avec 1 200 ans et « Une saison : été » ; l'outil Calendrier montre un jour d'été de l'an 355, et l'âge se saisit à la création du personnage.
 
 **Dépend de.** V3.2-183.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 7 décembre 2026, fil « Régler l'âge, le calendrier et l'âge du monde », ADR 0138. L'auteur a choisi l'esquisse A (https://claude.ai/artifact/2fMWhvYBiKBS3fxpgEkUUn) avec un curseur de 300 à 2 000 ans et trois façons de choisir la date de départ.
+- Noyau : `src/core/calendar/defaultCalendar.ts` (grégorien par défaut, `REPUBLICAN_CALENDAR` gardé), `src/core/calendar/startDate.ts` (date de départ et saison, tests `startDate.test.ts`), `src/core/worldgen/azgaar/toWorldExport.ts` (`years`, `minYears`, date du jour de l'import), `bornes.ts`.
+- Serveur et écran : `lib/solo/nouvellePartie.ts` (`zTempsDeLaPartie`, `calendrierDeLaPartie`), `app/nouvelle-partie/actions.ts` (monde vierge), `app/nouvelle-partie/NouvellePartie.tsx` (carte : conversion au lancement avec l'âge choisi, puis calendrier par la route du calendrier), `components/solo/nouvellePartie/SectionTemps.tsx`. Planche « Nouvelle partie » du catalogue.
+- Les tests du calendrier qui supposaient le républicain par défaut l'utilisent désormais nommément (`REPUBLICAN_CALENDAR`) : ils testent la même chose.
+- Écarts : la saison se lit dans l'hémisphère nord. Le plafond de 500 événements stockés reste ; le moteur d'histoire plus profond (économie, migrations, climat, catastrophes) est suivi dans le fil « Simuler l'histoire du monde en profondeur ».

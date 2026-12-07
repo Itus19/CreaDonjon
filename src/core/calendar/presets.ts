@@ -1,4 +1,4 @@
-import { DEFAULT_CALENDAR } from "./defaultCalendar";
+import { GREGORIAN_CALENDAR, REPUBLICAN_CALENDAR } from "./defaultCalendar";
 import type { CalendarConfig } from "./types";
 
 /**
@@ -17,23 +17,11 @@ export type CalendarShape = Pick<CalendarConfig, "months" | "weekdays" | "weekda
 export const CALENDAR_PRESET_KEYS = ["gregorian", "republican"] as const;
 export type CalendarPresetKey = (typeof CALENDAR_PRESET_KEYS)[number];
 
-const GREGORIAN_MONTHS: [string, number][] = [
-  ["Janvier", 31], ["Février", 28], ["Mars", 31], ["Avril", 30], ["Mai", 31], ["Juin", 30],
-  ["Juillet", 31], ["Août", 31], ["Septembre", 30], ["Octobre", 31], ["Novembre", 30], ["Décembre", 31],
-];
+function shape(c: CalendarConfig): CalendarShape {
+  return { months: c.months, weekdays: c.weekdays, weekdayEpoch: c.weekdayEpoch, coldestMonth: c.coldestMonth };
+}
 
 export const CALENDAR_PRESETS: Record<CalendarPresetKey, CalendarShape> = {
-  // Sans année bissextile : le calendrier du monde n'en connaît pas.
-  gregorian: {
-    months: GREGORIAN_MONTHS.map(([name, days]) => ({ name, days })),
-    weekdays: ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"].map((name) => ({ name })),
-    weekdayEpoch: 0,
-    coldestMonth: 1,
-  },
-  republican: {
-    months: DEFAULT_CALENDAR.months,
-    weekdays: DEFAULT_CALENDAR.weekdays,
-    weekdayEpoch: DEFAULT_CALENDAR.weekdayEpoch,
-    coldestMonth: DEFAULT_CALENDAR.coldestMonth,
-  },
+  gregorian: shape(GREGORIAN_CALENDAR),
+  republican: shape(REPUBLICAN_CALENDAR),
 };
