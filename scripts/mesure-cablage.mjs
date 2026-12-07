@@ -31,8 +31,9 @@ const comptes = soloSeul ? {} : {
   a: "tag-banc-essai-a@creadonjon.tag",
 };
 const motsDePasse = {};
-if (process.env.MESURE_SOLO_EMAIL && process.env.MESURE_SOLO_MONDE) {
-  comptes.solo = process.env.MESURE_SOLO_EMAIL;
+// MESURE_SOLO_ETAT : un etat de connexion Playwright deja ouvert (storageState), a la place du mot de passe.
+if ((process.env.MESURE_SOLO_EMAIL || process.env.MESURE_SOLO_ETAT) && process.env.MESURE_SOLO_MONDE) {
+  comptes.solo = process.env.MESURE_SOLO_EMAIL ?? "etat";
   motsDePasse.solo = process.env.MESURE_SOLO_MOT_DE_PASSE;
 }
 const toutesLesPages = [
@@ -63,6 +64,10 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
 const contextes = {};
 for (const [cle, email] of Object.entries(comptes)) {
+  if (cle === "solo" && process.env.MESURE_SOLO_ETAT) {
+    contextes[cle] = await browser.newContext({ storageState: process.env.MESURE_SOLO_ETAT });
+    continue;
+  }
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   // Premier passage : le mode developpement compile la page, bien au-dela de 30 s.

@@ -597,6 +597,7 @@ export async function POST(request: NextRequest) {
       // L'appel a echoue : le tour reste valide sans narration, jamais une
       // erreur renvoyee au joueur pour ca — seulement sa raison (V3.1-223).
       console.error("Narration du tour impossible", erreur);
+      marque("narration (échec)");
       result.sansNarration = raisonSansNarration(erreur);
       result.sansNarrationDetail = detailSansNarration(erreur);
     }
