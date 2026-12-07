@@ -59,3 +59,4 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 | [V3.2-161](161-un-pnj-lance-un-sort.md) | ☑ | Opus | sans | Un PNJ lance un sort de sa fiche en combat |
 | [V3.2-162](162-le-sort-de-zone-d-un-pnj.md) | ☑ | Opus | sans | Le sort de zone d'un PNJ touche tous ceux qui s'y trouvent |
 | [V3.2-164](164-les-allies-dans-un-sort-de-zone.md) | ☑ | Opus | sans | Un PNJ compte ses alliés avant un sort de zone, et l'évocateur les épargne |
+| [V3.2-216](216-le-volet-personnage-ouvert-garde-son-cadre.md) | ☑ | Sonnet | sans | Le volet personnage ouvert garde son cadre et sa jauge de charge |
