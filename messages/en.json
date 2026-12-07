@@ -3644,8 +3644,6 @@
     "choixDisparu": "This choice no longer exists",
     "choixDisparuNote": "It depended on a species, class or background that changed.",
     "revenirEtape": "Back to the step",
-    "nomAffiche": "Display name (if the first name is empty)",
-    "nomPlaceholder": "Name…",
     "choixOuverts": "{n, plural, one {# choice is still open} other {# choices are still open}} — you can still create; the sheet will remind you.",
     "illegal": "Illegal character — can still be created:",
     "nomRequis": "Give the character a name first",
