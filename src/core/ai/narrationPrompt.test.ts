@@ -39,8 +39,8 @@ describe("soloSystemPrompt — la consigne du MJ, réglée par la partie", () =>
   });
 
   it("V3.2-91 : violence crue allumée, sa section entre ; coupée, rien", () => {
-    expect(soloSystemPrompt({ ...DEFAULT_RECIT, violence_crue: true }, "t")).toContain("LA VIOLENCE CRUE");
-    expect(soloSystemPrompt({ ...DEFAULT_RECIT, violence_crue: false }, "t")).not.toContain("VIOLENCE CRUE");
+    expect(soloSystemPrompt({ ...DEFAULT_RECIT, violence_crue: true }, "t")).toContain("LA VIOLENCE\n");
+    expect(soloSystemPrompt({ ...DEFAULT_RECIT, violence_crue: false }, "t")).not.toContain("LA VIOLENCE");
   });
 
   it("V3.2-91 : thèmes durs allumés, leur section entre avec la limite qu'aucun réglage ne lève", () => {
@@ -48,6 +48,36 @@ describe("soloSystemPrompt — la consigne du MJ, réglée par la partie", () =>
     expect(prompt).toContain("LES THÈMES DURS");
     expect(prompt).toContain("jamais complaisante");
     expect(soloSystemPrompt(DEFAULT_RECIT, "t")).not.toContain("THÈMES DURS");
+  });
+
+  it("V3.2-174 : chaque ton choisit sa consigne, et un seul ton entre par contenu", () => {
+    const intime = (ton: "modest" | "romantic" | "raw") => soloSystemPrompt({ ...DEFAULT_RECIT, scenes_intimes: true, ton_intime: ton }, "t");
+    expect(intime("modest")).toContain("Ton pudique");
+    expect(intime("modest")).toContain("fondu au noir avant l'acte");
+    expect(intime("romantic")).toContain("Ton romancé");
+    expect(intime("raw")).toContain("Ton cru");
+    expect(intime("raw")).toContain("sans ellipse ni fondu au noir");
+    expect(intime("raw")).not.toContain("Ton romancé");
+    expect(intime("raw")).toContain("que des personnages adultes");
+    expect(soloSystemPrompt({ ...DEFAULT_RECIT, violence_crue: true, ton_violence: "raw" }, "t")).toContain("os brisés");
+    expect(soloSystemPrompt({ ...DEFAULT_RECIT, themes_durs: true, ton_durs: "modest" }, "t")).toContain("restent hors champ");
+  });
+
+  it("V3.2-174 : les précisions de la table suivent le ton, pour chacun des trois contenus", () => {
+    const prompt = soloSystemPrompt(
+      { ...DEFAULT_RECIT, violence_crue: true, style_violence: "Comme dans un film de Peckinpah.", themes_durs: true, style_durs: "Jamais d'animaux." },
+      "t",
+    );
+    expect(prompt).toContain("Comme dans un film de Peckinpah.");
+    expect(prompt).toContain("Jamais d'animaux.");
+    expect(prompt.indexOf("Ton romancé")).toBeLessThan(prompt.indexOf("Comme dans un film de Peckinpah."));
+  });
+
+  it("V3.2-174 : un contenu coupé n'envoie ni son ton ni ses précisions", () => {
+    const prompt = soloSystemPrompt({ ...DEFAULT_RECIT, ton_violence: "raw", style_violence: "Peckinpah", ton_durs: "raw", style_durs: "x-durs" }, "t");
+    expect(prompt).not.toContain("Ton cru");
+    expect(prompt).not.toContain("Peckinpah");
+    expect(prompt).not.toContain("x-durs");
   });
 
   it("le temps ne saute que sur décision du joueur, et l'IA ne prend jamais la main du personnage", () => {

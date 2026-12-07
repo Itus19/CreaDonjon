@@ -8,6 +8,12 @@ import { z } from "zod";
  * `campaigns.table_settings.recit` (jsonb, aucune migration) et ne voyage
  * que jusqu'à la consigne du modèle : le moteur n'en lit rien.
  *
+ * V3.2-174 — Chaque contenu mature a un ton préréglé (`MATURE_TONES` :
+ * pudique, romancé, cru) qui choisit une consigne écrite d'avance
+ * (`narrationPrompt.ts`), et un champ libre pour l'affiner. Les identifiants
+ * des tons sont en anglais (règle 15) ; les clés gardent le français du
+ * réglage, comme leurs voisines.
+ *
  * Le registre est une consigne de la personne qui possède la partie, pas un
  * contenu du wiki : il entre dans la consigne système, sans balise de données
  * (règle 10, qui vise le contenu du monde).
@@ -19,6 +25,23 @@ export type RecitPersonne = (typeof RECIT_PERSONNES)[number];
 /** Bornes de colonne : de quoi écrire une page de consignes, pas un roman. */
 export const REGISTRE_MAX = 2000;
 export const STYLE_INTIME_MAX = 4000;
+/** V3.2-174 — la même borne pour les précisions de chaque contenu mature. */
+export const STYLE_MATURE_MAX = STYLE_INTIME_MAX;
+
+/** V3.2-174 — le ton d'un contenu mature : pudique, romancé ou cru. */
+export const MATURE_TONES = ["modest", "romantic", "raw"] as const;
+export type MatureTone = (typeof MATURE_TONES)[number];
+/** Le ton d'un contenu qu'on allume sans rien choisir : le milieu. */
+export const DEFAULT_MATURE_TONE: MatureTone = "romantic";
+const zMatureTone = z.enum(MATURE_TONES);
+
+/** V3.2-174 — les trois contenus matures, avec le nom de leurs trois champs. */
+export const MATURE_CONTENTS = {
+  intime: { actif: "scenes_intimes", ton: "ton_intime", style: "style_intime" },
+  violence: { actif: "violence_crue", ton: "ton_violence", style: "style_violence" },
+  durs: { actif: "themes_durs", ton: "ton_durs", style: "style_durs" },
+} as const;
+export type MatureContent = keyof typeof MATURE_CONTENTS;
 
 export interface RecitSettings {
   personne: RecitPersonne;
@@ -26,11 +49,18 @@ export interface RecitSettings {
   registre: string;
   /** Coupé par défaut. Allumé, `style_intime` rejoint la consigne. */
   scenes_intimes: boolean;
+  /** V3.2-174 — le ton préréglé des scènes intimes. */
+  ton_intime: MatureTone;
+  /** Les précisions de la table, ajoutées au ton. */
   style_intime: string;
-  /** V3.2-91 — violence décrite sans détour (blessures, gore). Coupée par défaut. */
+  /** V3.2-91 — la violence montrée (blessures, sang). Coupée par défaut. */
   violence_crue: boolean;
+  ton_violence: MatureTone;
+  style_violence: string;
   /** V3.2-91 — thèmes durs (torture, maltraitance, cruauté) mis en scène plutôt qu'évités. Coupés par défaut. */
   themes_durs: boolean;
+  ton_durs: MatureTone;
+  style_durs: string;
 }
 
 /** Le registre écrit par l'auteur le 26 novembre 2026, valeur de départ de toute partie. */
@@ -44,9 +74,14 @@ export const DEFAULT_RECIT: RecitSettings = {
   personne: "tu",
   registre: REGISTRE_PAR_DEFAUT,
   scenes_intimes: false,
+  ton_intime: DEFAULT_MATURE_TONE,
   style_intime: "",
   violence_crue: false,
+  ton_violence: DEFAULT_MATURE_TONE,
+  style_violence: "",
   themes_durs: false,
+  ton_durs: DEFAULT_MATURE_TONE,
+  style_durs: "",
 };
 
 /** Schéma d'ÉCRITURE : partiel, strict, borné. Un texte vide est permis (le registre retombe alors sur rien). */
@@ -55,14 +90,26 @@ export const zRecitPatch = z
     personne: z.enum(RECIT_PERSONNES).optional(),
     registre: z.string().max(REGISTRE_MAX).optional(),
     scenes_intimes: z.boolean().optional(),
-    style_intime: z.string().max(STYLE_INTIME_MAX).optional(),
+    ton_intime: zMatureTone.optional(),
+    style_intime: z.string().max(STYLE_MATURE_MAX).optional(),
     violence_crue: z.boolean().optional(),
+    ton_violence: zMatureTone.optional(),
+    style_violence: z.string().max(STYLE_MATURE_MAX).optional(),
     themes_durs: z.boolean().optional(),
+    ton_durs: zMatureTone.optional(),
+    style_durs: z.string().max(STYLE_MATURE_MAX).optional(),
   })
   .strict();
 export type RecitPatch = z.infer<typeof zRecitPatch>;
 
-/** LECTURE : champ par champ, une valeur illisible retombe sur le défaut (scènes intimes coupées). */
+const lireTon = (v: unknown): MatureTone => zMatureTone.safeParse(v).data ?? DEFAULT_MATURE_TONE;
+const lireStyle = (v: unknown): string => (typeof v === "string" ? v.slice(0, STYLE_MATURE_MAX) : "");
+
+/**
+ * LECTURE : champ par champ, une valeur illisible retombe sur le défaut
+ * (contenus coupés, ton romancé). Une partie d'avant V3.2-174 n'a pas de ton :
+ * elle lit « romancé », et son style des scènes intimes est gardé.
+ */
 export function parseRecit(raw: unknown): RecitSettings {
   const source = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const personne = z.enum(RECIT_PERSONNES).safeParse(source.personne);
@@ -70,9 +117,14 @@ export function parseRecit(raw: unknown): RecitSettings {
     personne: personne.success ? personne.data : DEFAULT_RECIT.personne,
     registre: typeof source.registre === "string" ? source.registre.slice(0, REGISTRE_MAX) : DEFAULT_RECIT.registre,
     scenes_intimes: source.scenes_intimes === true,
-    style_intime: typeof source.style_intime === "string" ? source.style_intime.slice(0, STYLE_INTIME_MAX) : DEFAULT_RECIT.style_intime,
+    ton_intime: lireTon(source.ton_intime),
+    style_intime: lireStyle(source.style_intime),
     violence_crue: source.violence_crue === true,
+    ton_violence: lireTon(source.ton_violence),
+    style_violence: lireStyle(source.style_violence),
     themes_durs: source.themes_durs === true,
+    ton_durs: lireTon(source.ton_durs),
+    style_durs: lireStyle(source.style_durs),
   };
 }
 
@@ -82,8 +134,13 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
     personne: patch.personne ?? current.personne,
     registre: patch.registre ?? current.registre,
     scenes_intimes: patch.scenes_intimes ?? current.scenes_intimes,
+    ton_intime: patch.ton_intime ?? current.ton_intime,
     style_intime: patch.style_intime ?? current.style_intime,
     violence_crue: patch.violence_crue ?? current.violence_crue,
+    ton_violence: patch.ton_violence ?? current.ton_violence,
+    style_violence: patch.style_violence ?? current.style_violence,
     themes_durs: patch.themes_durs ?? current.themes_durs,
+    ton_durs: patch.ton_durs ?? current.ton_durs,
+    style_durs: patch.style_durs ?? current.style_durs,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RECIT, REGISTRE_MAX, mergeRecit, parseRecit, zRecitPatch } from "./recit";
+import { DEFAULT_RECIT, REGISTRE_MAX, STYLE_MATURE_MAX, mergeRecit, parseRecit, zRecitPatch } from "./recit";
 
 describe("réglage « Récit » (V3.2-5)", () => {
   it("une colonne vide donne le défaut : « tu », registre de l'auteur, scènes intimes coupées", () => {
@@ -28,6 +28,25 @@ describe("réglage « Récit » (V3.2-5)", () => {
     expect(parseRecit({ violence_crue: true }).violence_crue).toBe(true);
     expect(mergeRecit(DEFAULT_RECIT, { themes_durs: true }).themes_durs).toBe(true);
     expect(zRecitPatch.safeParse({ violence_crue: true, themes_durs: false }).success).toBe(true);
+  });
+
+  it("V3.2-174 : chaque contenu mature part en ton romancé, et un ton illisible y retombe", () => {
+    expect([DEFAULT_RECIT.ton_intime, DEFAULT_RECIT.ton_violence, DEFAULT_RECIT.ton_durs]).toEqual(["romantic", "romantic", "romantic"]);
+    expect(parseRecit({ ton_intime: "explicite", ton_violence: 3 }).ton_intime).toBe("romantic");
+    expect(parseRecit({ ton_durs: "raw", style_durs: "Sans détour." })).toEqual({ ...DEFAULT_RECIT, ton_durs: "raw", style_durs: "Sans détour." });
+  });
+
+  it("V3.2-174 : une partie d'avant les tons garde son style des scènes intimes", () => {
+    const ancienne = parseRecit({ scenes_intimes: true, style_intime: "Précis." });
+    expect(ancienne.ton_intime).toBe("romantic");
+    expect(ancienne.style_intime).toBe("Précis.");
+  });
+
+  it("V3.2-174 : le schéma d'écriture accepte les trois tons et refuse le reste", () => {
+    expect(zRecitPatch.safeParse({ ton_intime: "raw", ton_violence: "modest", ton_durs: "romantic" }).success).toBe(true);
+    expect(zRecitPatch.safeParse({ ton_intime: "cru" }).success).toBe(false);
+    expect(zRecitPatch.safeParse({ style_violence: "x".repeat(STYLE_MATURE_MAX + 1) }).success).toBe(false);
+    expect(mergeRecit(DEFAULT_RECIT, { ton_violence: "raw" }).ton_violence).toBe("raw");
   });
 
   it("fusionne champ par champ", () => {

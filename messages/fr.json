@@ -4046,14 +4046,44 @@
     },
     "matures": {
       "titre": "Les contenus matures",
-      "aide": "Tous coupés par défaut. Coupé, l'IA n'en reçoit aucune consigne ; allumé, elle peut les raconter.",
-      "intimes": "Scènes intimes",
-      "intimesAide": "Toujours entre personnages adultes seulement.",
-      "styleIntime": "Le style voulu, envoyé seulement quand les scènes intimes sont allumées",
-      "violence": "Violence crue",
-      "violenceAide": "Blessures, sang et morts décrits sans détour.",
-      "durs": "Thèmes durs",
-      "dursAide": "Torture, maltraitance, cruauté mises en scène plutôt qu'évitées, jamais complaisantes."
+      "aide": "Tous coupés par défaut. Coupé, l'IA n'en reçoit aucune consigne. Allumé, tu choisis le ton, et tu peux l'affiner en quelques mots.",
+      "ton": "Le ton",
+      "tons": {
+        "modest": "Pudique",
+        "romantic": "Romancé",
+        "raw": "Cru"
+      },
+      "precisions": "Tes précisions, ajoutées au ton (facultatif)",
+      "intime": {
+        "titre": "Scènes intimes",
+        "aide": "Toujours entre personnages adultes seulement.",
+        "exemple": "Par exemple : de longs dialogues, de la lenteur, de l'humour entre les personnages.",
+        "tons": {
+          "modest": "La scène s'installe, puis un fondu au noir avant l'acte.",
+          "romantic": "Sensuel et littéraire : racontée par la suggestion et les sensations, sans mot cru.",
+          "raw": "Explicite et détaillé, sans ellipse ni fondu au noir, avec un vocabulaire direct."
+        }
+      },
+      "violence": {
+        "titre": "Violence",
+        "aide": "Coupée, les combats restent sobres.",
+        "exemple": "Par exemple : insister sur la peur et l'épuisement plutôt que sur le sang.",
+        "tons": {
+          "modest": "Les coups portent, mais le regard se détourne au moment de l'impact.",
+          "romantic": "Une violence d'épopée : blessures nommées, sang, sans s'attarder sur le gore.",
+          "raw": "Sans détour : plaies, os brisés, sang, agonie, rien n'est laissé hors champ."
+        }
+      },
+      "durs": {
+        "titre": "Thèmes durs",
+        "aide": "Torture, maltraitance, cruauté, jamais complaisantes.",
+        "exemple": "Par exemple : rien qui touche aux animaux.",
+        "tons": {
+          "modest": "Hors champ : évoqués, ou découverts après coup par leurs traces.",
+          "romantic": "Mis en scène avec retenue, par les réactions plus que par le détail.",
+          "raw": "Mis en scène frontalement, sans détourner le regard, séquelles comprises."
+        }
+      }
     },
     "recit": {
       "titre": "Le récit",
