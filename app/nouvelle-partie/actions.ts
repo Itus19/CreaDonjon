@@ -48,5 +48,6 @@ export async function lancerPartieSoloAction(input: NouvellePartieInput): Promis
   }
 
   revalidatePath("/");
-  redirect(`/m/${cree.world.slug}/joueur/nouveau-personnage`);
+  // V3.2-206 : le choix du personnage d'abord, avec les personnages tirés au sort.
+  redirect(`/m/${cree.world.slug}/joueur`);
 }

@@ -9,6 +9,7 @@ import { CREATURE_TYPE_LABELS_FR, SIZE_LABELS_FR } from "@/src/i18n/fr";
 import type { SousEtape } from "@/lib/ui/cheminCreation";
 import { useWorldRuleEntries } from "../useWorldRuleEntries";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "../useRuleEntryBlocks";
+import { textePresentation } from "@/lib/ui/presentationFiche";
 import FicheSelection, { type LigneFiche } from "../characterCreator/FicheSelection";
 import { premierePhrase } from "@/lib/ui/texteRegle";
 
@@ -124,6 +125,7 @@ export default function SpeciesStep({
         worldSlug={worldSlug}
         titre={entry.name}
         resume={[info?.statsLine, info?.lifespan].filter(Boolean).join(" · ") || null}
+        presentation={textePresentation(blocksByKey[key])}
         lignes={info?.traits ?? []}
         naissent={avecNaissances ? sousEtapes : []}
         onAller={onAller}

@@ -3,6 +3,13 @@
     "enCoursDEcriture": "en cours d'écriture",
     "atelier": "Atelier",
     "mesMondes": "Mes mondes",
+    "mesParties": "Mes parties",
+    "retourPartie": "Retour à la partie",
+    "etapesPartie": "Étapes de la partie",
+    "etapeReglages": "Réglages de la partie",
+    "etapePersonnage": "Personnage",
+    "etapeOuverture": "Ouverture",
+    "etapeFaite": "fait",
     "monde": "Monde",
     "regles": "Règles",
     "mj": "MJ",
@@ -1793,7 +1800,13 @@
     "assistantNote": "Assistant de création — {prenom} sera à toi quand tu valideras sa fiche. Annuler ne réclame rien.",
     "ficheACreerTitre": "Ton personnage",
     "ficheACreerIntro": "Le MJ t'a confié ce personnage. Il lui manque encore sa fiche.",
-    "creerFiche": "Créer la fiche de {prenom}"
+    "creerFiche": "Créer la fiche de {prenom}",
+    "introSolo": "{monde} · crée le tien, ou joue un des personnages tirés au sort pour cette partie, un par classe.",
+    "tireNiveau": "{classe} 1",
+    "tireBadge": "tiré au sort",
+    "retirer": "Retirer au sort",
+    "retirageEnCours": "Tirage…",
+    "creationEnCours": "Création…"
   },
   "administration": {
     "titre": "Administration",
@@ -2991,21 +3004,22 @@
           "echelleHaut": "10 : terriblement"
         },
         "sauterIntimite": "Passer la partie intime",
-        "apercuIntro": "Voici ce que le questionnaire écrira sur la fiche.",
         "temperament": "Tempérament",
         "convictions": "Convictions",
         "aspirations": "Aspirations",
         "rienDeMarque": "rien de marqué",
         "ecrase": "Appliquer remplace les pôles, les aspirations et les centres d'intérêt actuels de la fiche.",
         "appliquer": "Appliquer à la fiche",
+        "appliquerEtContinuer": "Appliquer et continuer",
+        "appliquerEtOuvrir": "Appliquer et ouvrir la fiche",
         "recommencer": "Recommencer",
         "attente": "Enregistrement…",
         "passer": "Passer le questionnaire",
         "bouton": "Faire le questionnaire"
       },
       "synthese": {
-        "titre": "{nom} en un coup d'œil",
-        "intro": "Le caractère et la psyché de la fiche, rassemblés après le questionnaire.",
+        "titre": "Voici {nom}, d'après le questionnaire",
+        "intro": "Voici ce que le questionnaire écrira sur la fiche : rien n'est enregistré avant « Appliquer ».",
         "caractere": "Caractère",
         "pronoms": "pronoms : {pronoms}",
         "prioritaires": "Prioritaires : {poles}",
@@ -3020,9 +3034,7 @@
         "nuditePersoAise": "À l'aise nu·e",
         "nuditeVueSurprise": "Surprise face à la nudité",
         "nuditeVueHabitude": "Habitude de la nudité",
-        "corriger": "Tout se corrige à la main sur la fiche.",
-        "continuer": "Continuer",
-        "ouvrirFiche": "Ouvrir la fiche"
+        "corriger": "Tout se corrige à la main sur la fiche."
       }
     },
     "chronologie": {

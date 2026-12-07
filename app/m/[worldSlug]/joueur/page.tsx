@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { listCampaigns } from "@/src/server/services/campaigns";
@@ -14,6 +14,7 @@ import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSh
 import CombatJoueur from "@/components/shell/combat/CombatJoueur";
 import { VUE_AUCUN_COMBAT, type VueCombatJoueur } from "@/lib/ui/combatJoueur";
 import ChooseCharacterScreen from "./ChooseCharacterScreen";
+import { listerPersonnagesTires } from "@/src/server/services/personnagesTires";
 
 /**
  * Onglet Personnage (V2-M7b suite, retour utilisateur 31 août) : premier
@@ -53,13 +54,20 @@ export default async function JoueurPersonnagePage({
     // jamais imposé à la création du compte.
     // V3.1-100 : le serveur dit quoi montrer et sur quelle carte s'ouvrir.
     // V3.1-82 : le carrousel reçoit des cartes complètes (portrait, phrase, identité).
-    const { cartes, startOn } = await listCartesPersonnage(supabase, {
-      campaignId: campaign.id,
-      rulesetId: campaign.rulesetId,
-      worldId: world.id,
-      userId: user.id,
-      locale: (await getLocale()) as Locale,
-    });
+    const locale = (await getLocale()) as Locale;
+    // V3.2-206 : en partie solo, un personnage tiré au sort par classe, dans la même vague (docs/CABLAGE.md C1).
+    const [{ cartes, startOn }, tires] = await Promise.all([
+      listCartesPersonnage(supabase, {
+        campaignId: campaign.id,
+        rulesetId: campaign.rulesetId,
+        worldId: world.id,
+        userId: user.id,
+        locale,
+      }),
+      campaign.mode === "solo"
+        ? listerPersonnagesTires(supabase, { worldId: world.id, worldSlug, campaignId: campaign.id, locale })
+        : Promise.resolve([]),
+    ]);
     return (
       <ChooseCharacterScreen
         worldSlug={worldSlug}
@@ -67,9 +75,13 @@ export default async function JoueurPersonnagePage({
         campaignName={campaign.name}
         cartes={cartes}
         startOn={startOn}
+        tires={tires}
       />
     );
   }
+
+  // V3.2-205 : en partie solo, l'onglet Personnage n'est que le choix du départ ; un personnage joué mène à la partie (sa fiche est dans le volet du jeu).
+  if (campaign.mode === "solo") redirect(`/m/${worldSlug}/joueur/solo`);
 
   // Nom/version necessaires seulement pour amorcer l'assistant de creation
   // (retour utilisateur : "si le PJ reclame n'a pas de fiche de personnage")

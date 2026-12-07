@@ -4,7 +4,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 
 **Lire une section, jamais une planche entière** : `npm run catalogue:section -- <Planche> <identifiant>` l'affiche seule, avec ses numéros de ligne ; on la modifie ensuite à ces lignes.
 
-## Controles.dc.html (51 Ko, 6 sections)
+## Controles.dc.html (52 Ko, 6 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -15,13 +15,13 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (65 Ko, 11 sections)
+## Ecrans.dc.html (69 Ko, 12 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
 | `grille` | Grille de disponibilités (cases) | AvailabilityGrid.tsx | 4 |
 | `curseur` | Curseur de plage horaire | components/shell/scheduling/TimeRangeSlider.tsx | 2 |
-| `curseur-natif` | Curseur natif (range) | PersonnalisationPanel.tsx · PersonalityPoleSliders.tsx · MusicBlockEditor.tsx · ImageBlockEditor.tsx | 1 |
+| `curseur-natif` | Curseur natif (range) | PersonnalisationPanel.tsx · PersonalityPoleSliders.tsx · MusicBlockEditor.tsx · ImageBlockEditor.tsx | 2 |
 | `compteur` | Compteur ▲▼ | components/shared/Stepper.tsx | 3 |
 | `des` | Outil de dés unique | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 10 |
 | `barres` | Barres de progression | CharacterSheetHeader.tsx · InventoryPanel.tsx | 2 |
@@ -30,6 +30,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
 | `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/reglages/ReglagesPartie.tsx | 13 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
+| `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
 ## Fiche.dc.html (149 Ko, 21 sections)
 
