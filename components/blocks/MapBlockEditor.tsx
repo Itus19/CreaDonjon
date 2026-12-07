@@ -1,5 +1,6 @@
 "use client";
 
+import { useAgrandissement } from "@/components/shared/useAgrandissement";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import MapCanvas, { type CommandesCarte, type MapPinMarkerData } from "@/components/entities/map/MapCanvas";
@@ -65,7 +66,9 @@ export default function MapBlockEditor({
   // V3.1-78 : état d'affichage, jamais enregistré. Le serveur rend alors la carte
   // telle qu'il l'envoie à un joueur (`?vue=joueurs`, `mapViewer.ts`).
   const [vueJoueurs, setVueJoueurs] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  // V3.2-177 : la carte grandit depuis sa place, et y revient. Échap reste aux
+  // fenêtres de l'éditeur ouvertes dans la vue agrandie (punaise, zone, couches).
+  const { ouvert: expanded, ouvrir, fermer, styleBloc, styleVue } = useAgrandissement({ echap: false });
   const [asset, setAsset] = useState<AssetRow | null>(null);
   // `undefined` = pas encore resolu, distinct de `null` = confirme
   // indisponible (retour utilisateur : un flash "Carte référencée non
@@ -324,7 +327,7 @@ export default function MapBlockEditor({
             titreSource={source}
             actions={
               source === undefined && !vueJoueurs
-                ? { onAjouterPunaise: () => setExpanded(true), onAjouterZone: () => setExpanded(true), onAjouterCouche: ajouterCouche }
+                ? { onAjouterPunaise: ouvrir, onAjouterZone: ouvrir, onAjouterCouche: ajouterCouche }
                 : undefined
             }
           />
@@ -343,11 +346,12 @@ export default function MapBlockEditor({
         </div>
       )}
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setExpanded(true)} className="rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel">
+        <button type="button" onClick={ouvrir} className="rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel">
           {data.mode === "ref" ? t("agrandirRef") : assetId ? t("agrandirOwn") : t("televerser")}
         </button>
       </div>
 
+      <div style={styleBloc}>
       {data.mode === "own" && assetId && thumbnailAssetId && asset && carteEtListe(assetId, thumbnailAssetId, asset, data.defaultView)}
 
       {data.mode === "ref" &&
@@ -360,10 +364,11 @@ export default function MapBlockEditor({
         ) : (
           <p className="text-sm italic text-ink-muted">{t("chargement")}</p>
         ))}
+      </div>
 
       {expanded && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-scrim p-6" onClick={() => setExpanded(false)}>
-          <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border border-edge-strong bg-panel p-3" onClick={(e) => e.stopPropagation()}>
+        <div className="voile-floute fixed inset-0 z-50 flex flex-col bg-scrim p-6" onClick={fermer}>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border border-edge-strong bg-panel p-3" style={styleVue} onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-ink">{t("titre")}</span>
@@ -375,7 +380,7 @@ export default function MapBlockEditor({
                   </button>
                 )}
               </div>
-              <button type="button" aria-label={t("fermer")} onClick={() => setExpanded(false)} className="rounded-full border border-edge px-2 py-1 text-xs text-ink-muted hover:text-ink">
+              <button type="button" aria-label={t("fermer")} onClick={fermer} className="rounded-full border border-edge px-2 py-1 text-xs text-ink-muted hover:text-ink">
                 ✕
               </button>
             </div>

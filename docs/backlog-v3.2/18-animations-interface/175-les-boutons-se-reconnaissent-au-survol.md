@@ -1,4 +1,4 @@
-# ☐ V3.2-175 — Les boutons se reconnaissent au survol · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-175 — Les boutons se reconnaissent au survol · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -13,11 +13,14 @@ Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 **Sous-tâches Haiku** : planche du catalogue d'après le code écrit.
 
 **Critères d'acceptation**
-- [ ] Au survol, un bouton principal, secondaire, fantôme et destructeur change de façon visible en thème clair et en thème sombre, pas seulement de couleur.
-- [ ] Le curseur passe en main sur un bouton actif, et pas sur un bouton désactivé.
-- [ ] Au clavier, l'anneau de focus reste visible sur chaque recette.
-- [ ] Avec « réduire les animations », le changement est instantané.
+- [x] Au survol, un bouton principal, secondaire, fantôme et destructeur change de façon visible en thème clair et en thème sombre, pas seulement de couleur.
+- [x] Le curseur passe en main sur un bouton actif, et pas sur un bouton désactivé.
+- [x] Au clavier, l'anneau de focus reste visible sur chaque recette.
+- [x] Avec « réduire les animations », le changement est instantané.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, fil « Améliorer les animations de l'interface », variantes choisies sur esquisses : https://claude.ai/artifact/TX77Nrc94S5mnYbKapb9G7).
+- `app/globals.css` : en couche `base`, curseur en main sur tout bouton actif (Tailwind 4 ne le met plus) et interdit sur un bouton désactivé ; en couche `components`, la variante « relief » choisie par l'auteur sur esquisses (B) : au survol, toute pilule active (`button`, `a`, `[role=button]` en `rounded-full`) prend une ombre portée, sans déplacement. Le changement de fond de chaque recette reste le sien.
+- Vérifié dans l'app (page de connexion, navigateur sans tête) : ombre au survol en sombre et en clair, curseur en main. L'anneau du clavier (`:focus-visible`, hors couche) n'est pas touché.
+- Charte §4 et planche « Contrôles », section `boutons`.

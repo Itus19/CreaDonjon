@@ -1,4 +1,4 @@
-# ☐ V3.2-177 — La carte s'agrandit sur place au lieu de sauter à un autre écran · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-177 — La carte s'agrandit sur place au lieu de sauter à un autre écran · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -18,4 +18,7 @@ Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, fil « Améliorer les animations de l'interface », variantes choisies sur esquisses : https://claude.ai/artifact/TX77Nrc94S5mnYbKapb9G7).
+- `components/shared/useAgrandissement.ts` : l'API View Transitions (`document.startViewTransition` et `flushSync`), le nom de transition tiré de `useId`, porté par le bloc replié (`styleBloc`) ou par la vue agrandie (`styleVue`), jamais les deux. Repli instantané sans l'API ou avec les animations réduites. Échap referme, sauf dans l'éditeur (`echap: false`) dont les fenêtres de punaise, de zone et de couches gardent Échap pour elles.
+- Appliqué à `MapBlockEditor` et `PublicMapBlock` ; durée 240 ms dans `app/globals.css`.
+- **Écart** : non vu sur une vraie fiche (il faut un compte connecté) ; à vérifier par l'auteur.

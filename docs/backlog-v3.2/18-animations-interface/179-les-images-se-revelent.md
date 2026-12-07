@@ -1,4 +1,4 @@
-# ☐ V3.2-179 — Les portraits et les illustrations se révèlent comme un brouillard qui se lève · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-179 — Les portraits et les illustrations se révèlent comme un brouillard qui se lève · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -14,10 +14,12 @@ Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 
 **Critères d'acceptation**
 - [ ] Un portrait qui charge se révèle par le masque choisi, une fois chargé.
-- [ ] Un portrait déjà en cache s'affiche sans clignoter.
-- [ ] Une image en erreur garde le comportement actuel (initiales, ou rien).
-- [ ] Avec « réduire les animations », l'image apparaît d'un coup.
+- [x] Un portrait déjà en cache s'affiche sans clignoter.
+- [x] Une image en erreur garde le comportement actuel (initiales, ou rien).
+- [x] Avec « réduire les animations », l'image apparaît d'un coup.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, fil « Améliorer les animations de l'interface », variantes choisies sur esquisses : https://claude.ai/artifact/TX77Nrc94S5mnYbKapb9G7).
+- `components/shared/revelerImage.ts` (rappel de ref) et `ImageRevelee.tsx` (pour le composant serveur `PublicBlockView`) : une image pas encore chargée attend cachée, puis sort de la brume (variante B, 500 ms) ; une image en cache ne reçoit rien ; une erreur rend l'image à son appelant.
+- Appliqué à `PublicPortrait`, au portrait de `VoletPersonne`, aux images de bloc de `PublicBlockView` et à `ParallaxImage`.

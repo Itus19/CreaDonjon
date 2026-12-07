@@ -50,7 +50,7 @@ export default function MapLayersPanel({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim p-6" onClick={onClose}>
+    <div className="voile-floute fixed inset-0 z-[60] flex items-center justify-center bg-scrim p-6" onClick={onClose}>
       <div className="flex w-full max-w-md flex-col gap-3 rounded-lg border border-edge-strong bg-panel p-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold text-ink">Couches</span>

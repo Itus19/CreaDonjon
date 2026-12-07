@@ -1,4 +1,4 @@
-# ☐ V3.2-176 — Un pulse quand on clique sur un bouton · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-176 — Un pulse quand on clique sur un bouton · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -13,11 +13,14 @@ Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 **Sous-tâches Haiku** : planche du catalogue.
 
 **Critères d'acceptation**
-- [ ] Cliquer un bouton actif déclenche le pulse ; un bouton désactivé, non.
-- [ ] Deux clics rapides rejouent le pulse.
-- [ ] Un bouton centré par `translate` ne bouge pas pendant le pulse.
-- [ ] Avec « réduire les animations », aucun pulse visible.
+- [x] Cliquer un bouton actif déclenche le pulse ; un bouton désactivé, non.
+- [x] Deux clics rapides rejouent le pulse.
+- [x] Un bouton centré par `translate` ne bouge pas pendant le pulse.
+- [x] Avec « réduire les animations », aucun pulse visible.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, fil « Améliorer les animations de l'interface », variantes choisies sur esquisses : https://claude.ai/artifact/TX77Nrc94S5mnYbKapb9G7).
+- `components/shared/PulseAuClic.tsx`, posé une fois dans `app/layout.tsx` : un écouteur `pointerdown` délégué pose `data-pulse` sur le bouton touché ; `lib/ui/pulse.ts` choisit l'élément (tests : bouton actif oui, désactivé non, hors bouton rien). Animation `pulse-clic` (anneau d'accent, 220 ms) dans `app/globals.css`, sans `transform`.
+- Retirer, forcer un calcul de style, reposer : deux clics rapides rejouent l'animation ; on attend son propre `animationend` (celui d'une icône enfant remonte aussi).
+- Vérifié dans l'app : l'attribut se pose puis disparaît, et pas sur un bouton désactivé.

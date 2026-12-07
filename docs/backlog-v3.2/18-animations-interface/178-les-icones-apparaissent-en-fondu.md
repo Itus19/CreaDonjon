@@ -1,4 +1,4 @@
-# ☐ V3.2-178 — Les icônes apparaissent en fondu quand un menu ou un volet s'ouvre · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-178 — Les icônes apparaissent en fondu quand un menu ou un volet s'ouvre · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -12,10 +12,13 @@ Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 **Sous-tâches Haiku** : planche du catalogue.
 
 **Critères d'acceptation**
-- [ ] Ouvrir un menu à icônes joue le fondu ; le survoler ne floute rien.
-- [ ] Naviguer d'une page à l'autre ne rejoue pas l'animation sur le rail.
-- [ ] Avec « réduire les animations », les icônes apparaissent nettes tout de suite.
+- [x] Ouvrir un menu à icônes joue le fondu ; le survoler ne floute rien.
+- [x] Naviguer d'une page à l'autre ne rejoue pas l'animation sur le rail.
+- [x] Avec « réduire les animations », les icônes apparaissent nettes tout de suite.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, fil « Améliorer les animations de l'interface », variantes choisies sur esquisses : https://claude.ai/artifact/TX77Nrc94S5mnYbKapb9G7).
+- `app/globals.css` : les `svg aria-hidden` d'un `[role="menu"]` (menu flottant du rail, `ActionsMenu`, `AddRuleMenu`) ou d'un conteneur `.apparition-icones` passent du flou (4 px) au net en 200 ms, en cascade de 35 ms par élément (variante B choisie par l'auteur). Joué au montage seulement.
+- `.apparition-icones` posé sur le contenu de la feuille du bas (`FeuilleDuBas`) et sur les volets de lecture et d'une personne du solo (`SoloShell`). Pas sur le rail, qui se remonte à chaque navigation.
+- Vérifié dans l'app : animation et délais calculés sur un menu injecté.

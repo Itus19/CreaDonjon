@@ -25,9 +25,9 @@ Demande de l'auteur (7 décembre, fil « Améliorer les animations de l'interfac
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-175](175-les-boutons-se-reconnaissent-au-survol.md) | ☐ | Sonnet | sans | Les boutons se reconnaissent au survol |
-| [V3.2-176](176-un-pulse-quand-on-clique.md) | ☐ | Sonnet | sans | Un pulse quand on clique sur un bouton |
-| [V3.2-177](177-la-carte-s-agrandit-sur-place.md) | ☐ | Opus | sans | La carte s'agrandit sur place au lieu de sauter à un autre écran |
-| [V3.2-178](178-les-icones-apparaissent-en-fondu.md) | ☐ | Sonnet | sans | Les icônes apparaissent en fondu quand un menu ou un volet s'ouvre |
-| [V3.2-179](179-les-images-se-revelent.md) | ☐ | Sonnet | sans | Les portraits et les illustrations se révèlent comme un brouillard qui se lève |
-| [V3.2-180](180-un-fond-floute-derriere-les-fenetres.md) | ☐ | Sonnet | sans | Un fond légèrement flouté derrière les fenêtres |
+| [V3.2-175](175-les-boutons-se-reconnaissent-au-survol.md) | ☑ | Sonnet | sans | Les boutons se reconnaissent au survol |
+| [V3.2-176](176-un-pulse-quand-on-clique.md) | ☑ | Sonnet | sans | Un pulse quand on clique sur un bouton |
+| [V3.2-177](177-la-carte-s-agrandit-sur-place.md) | ☑ | Opus | sans | La carte s'agrandit sur place au lieu de sauter à un autre écran |
+| [V3.2-178](178-les-icones-apparaissent-en-fondu.md) | ☑ | Sonnet | sans | Les icônes apparaissent en fondu quand un menu ou un volet s'ouvre |
+| [V3.2-179](179-les-images-se-revelent.md) | ☑ | Sonnet | sans | Les portraits et les illustrations se révèlent comme un brouillard qui se lève |
+| [V3.2-180](180-un-fond-floute-derriere-les-fenetres.md) | ☑ | Sonnet | sans | Un fond légèrement flouté derrière les fenêtres |

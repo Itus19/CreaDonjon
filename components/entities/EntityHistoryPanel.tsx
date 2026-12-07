@@ -136,7 +136,7 @@ export default function EntityHistoryPanel({ entityId }: { entityId: string }) {
       {open &&
         createPortal(
           <div
-            className="fixed inset-0 z-[1000] flex items-center justify-center bg-scrim p-4"
+            className="voile-floute fixed inset-0 z-[1000] flex items-center justify-center bg-scrim p-4"
             onClick={() => setOpen(false)}
           >
             <div

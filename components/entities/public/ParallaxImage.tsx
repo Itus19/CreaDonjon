@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, type CSSProperties } from "react";
+import { revelerImage } from "@/components/shared/revelerImage";
 import { parallaxProgress, parallaxShiftPx, parallaxTravelPx } from "@/src/core/images/parallax";
 
 /**
@@ -73,6 +74,11 @@ export default function ParallaxImage({
 }) {
   const cadreRef = useRef<HTMLDivElement & HTMLSpanElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  // V3.2-179 : l'image d'en-tete sort de la brume une fois chargee.
+  const refImage = useCallback((image: HTMLImageElement | null) => {
+    imageRef.current = image;
+    return revelerImage(image);
+  }, []);
 
   useEffect(() => {
     // Mouvement reduit : on ne s'abonne meme pas. Le style CSS de secours
@@ -104,7 +110,7 @@ export default function ParallaxImage({
     <Cadre ref={cadreRef} className={`parallax-frame relative ${inline ? "block" : ""} w-full overflow-hidden rounded-md`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        ref={imageRef}
+        ref={refImage}
         src={src}
         alt={alt}
         loading="lazy"

@@ -116,7 +116,7 @@ export default function FeuilleAssigner({ etroit, ...contenu }: PropsFeuilleAssi
     );
   }
   return createPortal(
-    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-scrim" onClick={contenu.onFermer} role="dialog" aria-modal="true" aria-label="Assigner le devoir">
+    <div className="voile-floute fixed inset-0 z-[1100] flex items-center justify-center bg-scrim" onClick={contenu.onFermer} role="dialog" aria-modal="true" aria-label="Assigner le devoir">
       <div ref={panelRef} tabIndex={-1} onClick={(e) => e.stopPropagation()} className={`${VERRE} w-full max-w-md border-edge-strong p-5 shadow-2xl outline-none`}>
         <Contenu {...contenu} />
       </div>

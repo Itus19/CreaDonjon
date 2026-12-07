@@ -359,12 +359,12 @@ export default function SoloShell({
                   </button>
                 </div>
                 {lecture && (
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                  <div className="apparition-icones min-h-0 flex-1 overflow-y-auto p-4">
                     <VoletLecture worldSlug={worldSlug} cible={lecture} />
                   </div>
                 )}
                 {!lecture && personneOuverte && (
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                  <div className="apparition-icones min-h-0 flex-1 overflow-y-auto p-4">
                     <VoletPersonne worldSlug={worldSlug} personne={personne} esquisse={esquisse} enCombat={combatActif !== null} />
                   </div>
                 )}

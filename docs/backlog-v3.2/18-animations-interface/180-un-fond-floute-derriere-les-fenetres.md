@@ -1,4 +1,4 @@
-# ☐ V3.2-180 — Un fond légèrement flouté derrière les fenêtres · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-180 — Un fond légèrement flouté derrière les fenêtres · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -12,10 +12,13 @@ Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 **Sous-tâches Haiku** : planche « Surfaces et retours » du catalogue.
 
 **Critères d'acceptation**
-- [ ] Ouvrir une confirmation floute légèrement l'écran derrière, en clair comme en sombre.
+- [x] Ouvrir une confirmation floute légèrement l'écran derrière, en clair comme en sombre.
 - [ ] Ouvrir une fenêtre de la carte par-dessus la carte ne fait pas saccader le déplacement de la fenêtre ou du pointeur.
-- [ ] Avec « réduire la transparence », le voile reste sans flou.
+- [x] Avec « réduire la transparence », le voile reste sans flou.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, fil « Améliorer les animations de l'interface », variantes choisies sur esquisses : https://claude.ai/artifact/TX77Nrc94S5mnYbKapb9G7).
+- Classe `voile-floute` dans `app/globals.css` : flou de 4 px (choix de l'auteur), fondu d'entrée de 180 ms, sans flou sous `prefers-reduced-transparency`. Posée sur `ConfirmDialog`, `CommandPalette`, `InvitationInitiative`, `FeuilleAssigner`, `EntityHistoryPanel`, les trois fenêtres de la carte et les deux cartes agrandies.
+- La feuille du bas n'en a pas : son voile reste monté, transparent, et le flou s'y calculerait pour rien.
+- Vérifié dans l'app : flou de 4 px appliqué. La fluidité par-dessus la carte reste à vérifier par l'auteur sur sa machine.
