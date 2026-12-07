@@ -27,17 +27,25 @@ function rendre(): string {
     createElement(NextIntlClientProvider, {
       locale: "fr",
       messages,
-      children: createElement(RelationsGraphCanvas, { graph, hrefBase: "/m/w/f", edgeColor: () => "var(--edge)" }),
+      children: createElement(RelationsGraphCanvas, { graph, hrefBase: "/m/w/f" }),
     }),
   );
 }
 
 describe("Réseau : rendu", () => {
-  it("montre un filtre par genre avec son nombre, sans compter la fiche du centre", () => {
+  it("montre une pastille par nature avec son nombre, sans compter la fiche du centre", () => {
     const html = rendre();
-    expect(html).toContain("Lieux · 2");
-    expect(html).toContain("Factions · 1");
-    expect(html).not.toContain("Personnes ·");
+    // « originaire_de » est inconnu : « Autres » ; member_of : « Allégeances ».
+    expect(html).toContain("Allégeances · 1");
+    expect(html).toContain("Autres · 2");
+    expect(html).not.toContain("Famille ·");
+  });
+  it("écrit une étiquette de groupe et les chiffres du réseau", () => {
+    const html = rendre();
+    expect(html).toContain("3 liens directs");
+    expect(html).toContain("2 groupes");
+    expect(html).not.toContain("secret");
+    expect(html).not.toContain("Replacer");
   });
   it("écrit les noms sous les vignettes, avec 'Trouver…' et sans 'Tout montrer' tant que rien n'est filtré", () => {
     const html = rendre();

@@ -119,7 +119,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V3.2-236](backlog-v3.2/22-sauvegarde-de-partie/236-concevoir-la-sauvegarde-de-partie.md) | ☑ | Fable | sans | Concevoir la sauvegarde de partie : étude, ADR et tickets |
-| [V3.2-181](backlog-v3.2/19-wiki-visuel/181-le-reseau-en-constellation-de-verre.md) | ☐ | Sonnet | sans | Le réseau d'une fiche en constellation de verre, qu'on peut réarranger |
+| [V3.2-181](backlog-v3.2/19-wiki-visuel/181-le-reseau-en-constellation-de-verre.md) | ◐ | Sonnet | sans | Le réseau d'une fiche en constellation de verre, qu'on peut réarranger |
 | [V3.2-237](backlog-v3.2/22-sauvegarde-de-partie/237-le-format-du-fichier-de-sauvegarde.md) | ☑ | Opus | sans | Le format du fichier de sauvegarde |
 | [V3.2-238](backlog-v3.2/22-sauvegarde-de-partie/238-enregistrer-une-partie-dans-un-fichier.md) | ☑ | Opus | sans | Enregistrer une partie dans un fichier |
 | [V3.2-239](backlog-v3.2/22-sauvegarde-de-partie/239-reprendre-une-partie-depuis-un-fichier.md) | ☑ | Opus | sans | Reprendre une partie depuis un fichier |
