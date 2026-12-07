@@ -224,6 +224,8 @@ export interface TurnOutcome {
   time: { day: number; hour: number; minute: number } | null;
   /** V3.2-19 — la scène après un déplacement proposé par la narration et appliqué par le moteur ; absente sinon. */
   scene?: SceneView;
+  /** V3.2-227 — la route a ouvert un combat ce tour (une embuscade) : au premier round, seuls ceux plus rapides que le personnage jouent avant lui. */
+  embuscade?: true;
   /** V3.2-100 — les PV max du personnage, déjà calculés par le tour : la narration dit son état sans recalculer la fiche. */
   actorHpMax?: number;
   /**

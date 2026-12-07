@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { emptyScene, type SceneState } from "@/src/core/rules/scene";
+
+/** V3.2-227 — la base est simulée ; on vérifie ce qui naît, ce qui entre dans la scène, et le combat. */
+const base = {
+  scene: emptyScene("route") as SceneState,
+  pages: [] as string[],
+  blocs: 0,
+  participants: [] as { id: string; isAlly: boolean; initiative?: number }[],
+  advantages: [] as string[],
+  combatOuvert: false,
+};
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
+vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => ({ rulesetId: "rs" }) }));
+vi.mock("@/src/server/services/encounters", () => ({
+  getEncounterBudgetTableForRuleset: async () => ({ rows: [{ level: 1, low: 50, moderate: 75, high: 100 }], isFallback: false }),
+}));
+vi.mock("@/src/server/services/rules", () => ({
+  getRuleEntryForWorld: async (_s: unknown, _w: string, key: string) => ({
+    blocks: [
+      {
+        blockType: "stat_block",
+        data: { size: "medium", creature_type: "beast", alignment: "unaligned", armor_class: 13, hit_points: 11, hit_dice: "2d8+2", speed: { walk: 40 }, abilities: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 }, challenge_rating: 0.25, key },
+      },
+    ],
+  }),
+}));
+vi.mock("@/src/core/rules/srdMapping", () => ({
+  statblockFromMonsterBlocks: () => ({ __v: 1, abilities: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 }, skills: { stealth: 4 } }),
+}));
+vi.mock("@/src/server/services/entities", () => ({
+  createImportedEntities: async (_s: unknown, p: { items: { name: string }[] }) => {
+    base.pages.push(...p.items.map((i) => i.name));
+    return p.items.map((i) => ({ id: `id-${i.name}`, slug: i.name, name: i.name }));
+  },
+}));
+vi.mock("@/src/server/repos/worldExport", () => ({
+  insertImportedBlocks: async (_s: unknown, rows: unknown[]) => {
+    base.blocs += rows.length;
+  },
+}));
+vi.mock("@/src/server/repos/sceneStates", () => ({
+  getSceneState: async () => base.scene,
+  putSceneState: async (_s: unknown, p: { state: SceneState }) => {
+    base.scene = p.state;
+  },
+}));
+vi.mock("@/src/server/services/discoveries", () => ({ discoverEntity: async () => undefined }));
+vi.mock("@/src/server/repos/combats", () => ({
+  listCombatsForCampaign: async () => [],
+  insertCombat: async () => ({ id: "combat" }),
+  updateCombatParticipant: async (_s: unknown, id: string, patch: { initiative: number }) => {
+    const p = base.participants.find((x) => x.id === id);
+    if (p) p.initiative = patch.initiative;
+  },
+}));
+vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "session" }));
+vi.mock("@/src/server/services/combats", () => ({
+  addEntityParticipant: async (_s: unknown, p: { entityId: string; isAlly: boolean }) => {
+    base.participants.push({ id: p.entityId, isAlly: p.isAlly });
+    return { id: p.entityId };
+  },
+  initiativeForParticipant: async () => ({ mod: 2, advantage: "normal" }),
+  setCombatStatus: async () => {
+    base.combatOuvert = true;
+  },
+}));
+
+const { faireSurgirLaRencontre } = await import("./embuscade");
+const supabase = {} as SupabaseClient<Database>;
+const params = (perceptionPassive: number, attaque = true) => ({
+  worldId: "w",
+  campaignId: "c",
+  callerId: "u",
+  pcEntityId: "pj",
+  locale: "fr" as const,
+  genre: "bete" as const,
+  terrain: "forest" as const,
+  danger: "normal" as const,
+  seed: 12,
+  pcLevel: 1,
+  perceptionPassive,
+  attaque,
+});
+
+beforeEach(() => {
+  base.scene = emptyScene("route");
+  base.pages = [];
+  base.blocs = 0;
+  base.participants = [];
+  base.combatOuvert = false;
+});
+
+describe("faireSurgirLaRencontre (V3.2-227)", () => {
+  it("fait naître les créatures avec leur fiche, les met dans la scène et ouvre le combat contre le personnage", async () => {
+    const r = await faireSurgirLaRencontre(supabase, params(10));
+    expect(base.pages.length).toBeGreaterThan(0);
+    expect(base.blocs).toBe(base.pages.length);
+    expect(base.scene.present.map((p) => p.entityId)).toEqual(r.creatures);
+    expect(r.combat).toBe(true);
+    expect(base.combatOuvert).toBe(true);
+    expect(base.participants[0]).toMatchObject({ id: "pj", isAlly: true });
+    expect(base.participants.slice(1).every((p) => !p.isAlly && p.initiative !== undefined)).toBe(true);
+    expect(base.scene.activeCombatId).toBe("combat");
+    expect(Object.values(base.scene.combatMinds?.esprits ?? {}).every((e) => e.but === "vaincre")).toBe(true);
+  });
+
+  it("une Perception passive très haute n'est jamais surprise", async () => {
+    const r = await faireSurgirLaRencontre(supabase, params(40));
+    expect(r.faits.some((f) => f.includes("Pris par surprise"))).toBe(false);
+  });
+
+  it("une Perception passive très basse l'est toujours", async () => {
+    const r = await faireSurgirLaRencontre(supabase, params(0));
+    expect(r.faits.some((f) => f.includes("Pris par surprise"))).toBe(true);
+  });
+
+  it("sans attaque, elles sont là, sans combat", async () => {
+    const r = await faireSurgirLaRencontre(supabase, params(10, false));
+    expect(r.combat).toBe(false);
+    expect(base.combatOuvert).toBe(false);
+    expect(base.scene.present.length).toBeGreaterThan(0);
+  });
+});

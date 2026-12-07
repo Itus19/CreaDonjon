@@ -9,6 +9,7 @@ import { phraseDepart, phraseProlongee, phrasesDuPas, RAISON_FR } from "@/src/co
 import { avancerLaRoute, ouvrirVoyage, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { Skill } from "@/src/core/rules/sheet";
+import type { TravelTerrain } from "@/src/core/voyage/terrain";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { lieuxNommes } from "@/src/core/worldgen/reveal";
@@ -47,6 +48,8 @@ export interface TourDeRoute {
   lieu: string | null;
   /** Niveaux d'épuisement gagnés par la marche forcée. */
   epuisement: number;
+  /** V3.2-227 — une rencontre hostile a arrêté la route : qui surgit, à faire prendre corps après le changement de lieu. */
+  rencontre?: { genre: "bete" | "brigands"; terrain: TravelTerrain; seed: number; danger: RoadDanger };
 }
 
 const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [fait], lieu: null, epuisement: 0 });
@@ -135,6 +138,11 @@ export async function preparerLaRoute(
     if (jet) faits.push(jet.trim());
     pas.voyage = { ...pas.voyage, imprevu: { key: tireArret.key, genre: tireArret.genre, seed: tireArret.seed } };
   }
+  const tronconDeLArret = pas.voyage.troncons[pas.voyage.index];
+  const rencontre: TourDeRoute["rencontre"] =
+    pas.arret === "imprevu" && tireArret && tireArret.genre === "hostile" && tronconDeLArret?.terrain
+      ? { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
+      : undefined;
   let epuisement = 0;
   for (const { heure, dd } of pas.heuresProlongees) {
     const total = p.jetDeConstitution();
@@ -161,7 +169,7 @@ export async function preparerLaRoute(
 
   const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, troncon: pas.voyage.troncons[pas.voyage.index], noms });
   const troncons = pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t));
-  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement };
+  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}) };
 }
 
 /**

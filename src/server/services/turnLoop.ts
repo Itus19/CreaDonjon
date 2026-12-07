@@ -44,6 +44,7 @@ import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/t
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { getSessionEventById } from "@/src/server/repos/sessions";
 import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
+import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { releverLesCoups } from "@/src/server/services/hautsFaits";
@@ -142,7 +143,8 @@ export async function playTurn(
     record
   );
   // ADR 0121 (V3.2-73) : en combat, une action sans jet (« je recule ») est aussi un tour ; les PNJ jouent ensuite.
-  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale });
+  // V3.2-227 : après une embuscade, seuls ceux plus rapides que le personnage jouent avant lui (règles 2024).
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(turn.embuscade ? { avantLePjSeulement: true } : {}) });
   return pnj.length > 0 ? { ...turn, changes: [...turn.changes, ...pnj] } : turn;
 }
 
@@ -412,6 +414,8 @@ async function applyResolvedTurn(
   let sommeil: ReturnType<typeof decideLongRest> = null;
   // V3.2-225 (ADR 0139) : un départ ou une reprise de route écrits par le joueur.
   let route: TourDeRoute | null = null;
+  // V3.2-227 : la route a ouvert un combat ce tour.
+  let embuscade = false;
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
@@ -605,6 +609,27 @@ async function applyResolvedTurn(
         console.error("Voyage : la scène n'a pas changé de lieu", e);
       }
     }
+    // V3.2-227 — une rencontre hostile prend corps sur la route : une bête attaque d'emblée ;
+    // des brigands se montrent et exigent la bourse (le combat s'ouvre si l'on refuse, attaque ou veut passer).
+    if (route?.rencontre) {
+      try {
+        const surgie = await faireSurgirLaRencontre(supabase, {
+          worldId: ctx.worldId,
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+          pcEntityId: params.entityId,
+          locale: params.locale,
+          ...route.rencontre,
+          pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+          perceptionPassive: ctx.sheet.passives.perception.value,
+          attaque: route.rencontre.genre === "bete",
+        });
+        route = { ...route, faits: [...route.faits, ...surgie.faits] };
+        embuscade = surgie.combat;
+      } catch (e) {
+        console.error("Rencontre de la route non matérialisée", e);
+      }
+    }
   }
 
   // V3.2-225 — la marche forcée fatigue : un niveau d'épuisement par JS raté.
@@ -659,5 +684,6 @@ async function applyResolvedTurn(
     // l'appelant (app/api/solo/tour/route.ts), apres coup, jamais ici.
     narration: null,
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
+    ...(embuscade ? { embuscade: true as const } : {}),
   };
 }
