@@ -1,4 +1,4 @@
-# ☐ V3.2-225 — « Je pars pour le village » met le personnage en route · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-225 — « Je pars pour le village » met le personnage en route · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -14,12 +14,12 @@ Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] « Je pars pour Hornver » depuis une auberge pose la scène sur la page de la route, horloge avancée des heures marchées.
-- [ ] Sans imprévu, deux tours (le jour puis le lendemain) suffisent pour un trajet d'un jour et demi ; l'arrivée découvre la ville et fait naître ses alentours.
-- [ ] Une réplique (« je pars demain » entre guillemets) ne fait partir personne.
-- [ ] Un lieu de la carte à 60 km ne s'atteint plus en une heure.
-- [ ] Marcher au-delà de 8 heures fait lancer au serveur les JS de Constitution du voyage prolongé.
+- [x] « Je pars pour Hornver » depuis une auberge pose la scène sur la page de la route, horloge avancée des heures marchées.
+- [x] Sans imprévu, deux tours (le jour puis le lendemain) suffisent pour un trajet d'un jour et demi ; l'arrivée découvre la ville et fait naître ses alentours.
+- [x] Une réplique (« je pars demain » entre guillemets) ne fait partir personne.
+- [x] Un lieu de la carte à 60 km ne s'atteint plus en une heure.
+- [x] Marcher au-delà de 8 heures fait lancer au serveur les JS de Constitution du voyage prolongé.
 
 **Dépend de.** V3.2-224.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 7 décembre 2026, PR 196. `src/core/voyage/depart.ts` (départ, reprise, marche forcée, rythme, moyen, mer, hors paroles), `etat.ts` (`scene.voyage`), `route.ts` (`ouvrirVoyage`, `avancerLaRoute` : 8 h de marche, arrêt à la nuit, marche forcée plafonnée à 24 h avec un JS par heure en trop, mer jour et nuit, villes traversées, crochet d'imprévu pour V3.2-226), `phrases.ts` (faits du tour). Serveur : `src/server/services/voyage.ts` (`preparerLaRoute` : carte de la frise, destination nommée dans tout le monde de la carte, origine d'après le bloc Ville du lieu, page de la route née masquée et retenue dans `generated_world.roads`, ville d'arrivée née au besoin) ; `turnLoop` prend le temps de route à la place de la durée habituelle (pas de vol, pas de sommeil, pas de flânerie ce tour), applique l'épuisement, puis `setScene` sur la route ou la ville d'arrivée ; `turnContext` ne propose plus de lieu de la carte à `move_to`, et aucun lieu pendant un voyage. Tests : `src/core/voyage/route.test.ts`, `src/server/services/voyage.test.ts`. Écarts : le personnage part seul (les compagnons suivront avec V3.2-231) ; la mer ne se prend que si le texte la demande, en attendant le passage payé de V3.2-232.

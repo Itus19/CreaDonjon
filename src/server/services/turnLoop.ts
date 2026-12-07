@@ -43,6 +43,8 @@ import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { getSessionEventById } from "@/src/server/repos/sessions";
+import { preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
+import { setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { releverLesCoups } from "@/src/server/services/hautsFaits";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -408,6 +410,8 @@ async function applyResolvedTurn(
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
+  // V3.2-225 (ADR 0139) : un départ ou une reprise de route écrits par le joueur.
+  let route: TourDeRoute | null = null;
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
@@ -423,12 +427,21 @@ async function applyResolvedTurn(
       // heures de travail ») fait avancer l'horloge d'autant, AVANT la
       // narration : le fait part dans `changes`, l'IA raconte l'ellipse en
       // connaissant l'heure. Jamais en combat, qui a son propre temps.
-      const explicite = scene.activeCombatId ? null : dureeExplicite(params.text);
+      // V3.2-225 — « je pars pour Ostral », « je reprends la route » : le moteur fait avancer le voyage.
+      // Le tour dure alors le temps de route, et ni la durée écrite ni le sommeil ne s'en mêlent.
+      try {
+        route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod) });
+      } catch (e) {
+        // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
+        console.error("Voyage non calculé", e);
+      }
+      const enRoute = route !== null && route.minutes !== null;
+      const explicite = scene.activeCombatId || enRoute ? null : dureeExplicite(params.text);
       const minutesEcrites = explicite ? minutesExplicites(explicite, scene.time) : null;
       // Le repos long quand le joueur écrit que son personnage dort : le
       // moteur décide (8 h, hors combat, 16 h depuis le précédent), seul.
       sommeil = decideLongRest({
-        sommeil: sommeilDemande(params.text),
+        sommeil: !enRoute && sommeilDemande(params.text),
         minutesEcrites,
         enCombat: scene.activeCombatId !== null,
         maintenant: scene.time,
@@ -449,7 +462,7 @@ async function applyResolvedTurn(
           }
         }
       }
-      const minutes = sommeil ? sommeil.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene));
+      const minutes = route?.minutes ?? (sommeil ? sommeil.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -486,7 +499,7 @@ async function applyResolvedTurn(
           scene,
           depuis: heureAvant,
           perceptionPassive: ctx.sheet.passives.perception.value,
-          volsPossibles: !sommeil,
+          volsPossibles: !sommeil && !enRoute,
           bourseUtilisee: typeof record.detail.trade === "object" && record.detail.trade !== null,
           entityId: params.entityId,
           campaignId: params.campaignId,
@@ -515,6 +528,11 @@ async function applyResolvedTurn(
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
       }
       if ((explicite || sommeil) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
+      if (enRoute && route) {
+        const suite: typeof scene = { ...scene, voyage: route.voyage };
+        if (!route.voyage) delete suite.voyage;
+        scene = suite;
+      }
       if (sommeil?.repos === "applique") scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
     }
     // V3.1-216 — la reaction se paie ici, et pas avant : `startTurn` vient de
@@ -528,7 +546,8 @@ async function applyResolvedTurn(
     }
     // V3.2-171 — dans la rue, une phrase de flânerie (« je descends la rue vers le sud ») change de tronçon avant
     // de poser les positions : le récit reçoit déjà la rue d'arrivée. Ceux qui marchent au contact suivent.
-    const flanerie = params.choiceKind !== null && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
+    const surLaRoute = route !== null && route.minutes !== null;
+    const flanerie = params.choiceKind !== null && !surLaRoute && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
     if (flanerie) {
       try {
         const pas = await flanerDansLaScene(supabase, {
@@ -549,7 +568,7 @@ async function applyResolvedTurn(
     }
     // V3.2-125 — les positions dans le plan de la pièce, et un déplacement écrit (« je m'approche du comptoir »).
     // Une chaîne résolue (`choiceKind: null`) poursuit un tour déjà placé : rien à refaire.
-    if (params.choiceKind !== null) {
+    if (params.choiceKind !== null && !surLaRoute) {
       try {
         const place = await placerDansLePlan(supabase, scene, {
           pcId: params.entityId,
@@ -577,6 +596,28 @@ async function applyResolvedTurn(
       }
     }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
+    // V3.2-225 — la scène quitte le lieu : la page de la route, ou la ville d'arrivée (découverte, alentours, réputation).
+    if (route?.lieu && route.lieu !== scene.locationId) {
+      try {
+        const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
+        scene = await setScene(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, locationId: route.lieu, present: [params.entityId], callerId: params.callerId, sessionId, pcEntityId: params.entityId });
+      } catch (e) {
+        console.error("Voyage : la scène n'a pas changé de lieu", e);
+      }
+    }
+  }
+
+  // V3.2-225 — la marche forcée fatigue : un niveau d'épuisement par JS raté.
+  if (route && route.epuisement > 0) {
+    const avant = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { exhaustion: Math.min(6, avant.exhaustion + route.epuisement) },
+      note: "Marche forcée",
+      actor: "system",
+      actorUserId: params.callerId,
+    });
   }
 
   // V3.2-106 : l'Épuisement des journées passées, avant le repos qui en retire un.
@@ -603,7 +644,7 @@ async function applyResolvedTurn(
   if (sommeil?.repos === "applique" && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
-  const extra = [elapsedChange, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), elapsedChange, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },

@@ -917,14 +917,15 @@ export async function buildSoloTurnContext(
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))
       : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
-    scene ? resolveMoveTargets(supabase, params.worldId, scene.locationId, params.viewer) : Promise.resolve([]),
+    // V3.2-225 : sur la route, la narration n'emmène nulle part ; seul le voyage avance (ADR 0139).
+    scene && !scene.voyage ? resolveMoveTargets(supabase, params.worldId, scene.locationId, params.viewer) : Promise.resolve([]),
     resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }),
     weatherP,
   ]);
-  // V3.2-155 : un lieu de la carte proche que l'action nomme est un lieu où aller ; sans page, il naît depuis la carte.
+  // V3.2-155 : un lieu de la carte proche que l'action nomme naît depuis la carte au lieu d'être inventé.
+  // V3.2-225 (ADR 0139) : il n'est plus un lieu où la narration emmène d'un pas ; on n'y va qu'en voyageant.
   if (scene && params.viewer.kind === "user") {
-    const nommes = await lieuxDeLaCarteNommes(supabase, { worldId: params.worldId, userId: params.viewer.userId, campaignId: params.campaignId, scene, playerAction: params.playerAction });
-    for (const lieu of nommes) if (lieu.id !== scene.locationId && !moveTargets.some((m) => m.id === lieu.id)) moveTargets.push(lieu);
+    await lieuxDeLaCarteNommes(supabase, { worldId: params.worldId, userId: params.viewer.userId, campaignId: params.campaignId, scene, playerAction: params.playerAction });
   }
   const recentNarrations = history.narrations;
   const locationDescription = locationPage.description;

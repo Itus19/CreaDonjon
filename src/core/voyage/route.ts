@@ -1,0 +1,147 @@
+import { advanceTime, lightingAt, DAY_MINUTES, type GameTime } from "../rules/scene";
+import type { Itineraire } from "./itineraire";
+import type { Pace } from "./terrain";
+import type { TronconDeVoyage, Voyage } from "./etat";
+export { zTronconDeVoyage, zVoyage, type TronconDeVoyage, type Voyage } from "./etat";
+import { HEURES_DE_MARCHE, kmParHeure, kmParHeureEnMer, extendedTravelDc, type Moyen } from "./vitesse";
+
+/**
+ * V3.2-225 (ADR 0139) — Le voyage en cours, gardé dans la scène
+ * (`scene.voyage`, JSON de `scene_states`, aucune migration), et le pas de
+ * route : un tour fait avancer le voyage heure par heure jusqu'au soir, à la
+ * nuit, au premier imprévu ou à l'arrivée. Fonctions pures.
+ */
+
+export type ArretDeRoute = "soir" | "nuit" | "imprevu" | "arrivee";
+
+const enMinutes = (t: GameTime) => t.day * DAY_MINUTES + t.hour * 60 + t.minute;
+
+/** Le voyage qui commence, d'après un itinéraire calculé (V3.2-224). */
+export function ouvrirVoyage(p: {
+  itineraire: Extract<Itineraire, { ok: true }>;
+  originSiteId: string;
+  destinationName: string;
+  names: ReadonlyMap<string, string>;
+  moyen: Moyen;
+}): Voyage {
+  const troncons = p.itineraire.troncons.map((t) => {
+    const kmh = t.kind === "sea" ? kmParHeureEnMer() : kmParHeure(t.rythme ?? "normal") * (p.moyen === "monture" ? (HEURES_DE_MARCHE + 1) / HEURES_DE_MARCHE : 1);
+    return { from: t.from, to: t.to, toName: p.names.get(t.to) ?? t.to, kind: t.kind, km: t.km, terrain: t.terrain, rythme: t.rythme, kmh };
+  });
+  const last = troncons[troncons.length - 1];
+  return {
+    originSiteId: p.originSiteId,
+    destinationSiteId: last.to,
+    destinationName: p.destinationName,
+    moyen: p.moyen,
+    troncons,
+    index: 0,
+    kmFaits: 0,
+    minutesCeJour: 0,
+    derniereMarche: null,
+    arret: "depart",
+  };
+}
+
+export interface PasDeRoute {
+  voyage: Voyage;
+  /** Minutes passées en route ce tour. */
+  minutes: number;
+  arret: ArretDeRoute;
+  /** Les villes traversées en chemin (ni le départ, ni l'arrivée). */
+  traversees: string[];
+  /** Les heures de marche au-delà de 8 (9, 10…) qui demandent un JS de Constitution, avec leur DD. */
+  heuresProlongees: { heure: number; dd: number }[];
+  /** L'heure de l'arrêt. */
+  fin: GameTime;
+}
+
+export interface OptionsDuPas {
+  /** Marche forcée : passer les 8 heures et marcher de nuit. */
+  forcer: boolean;
+  /**
+   * V3.2-226 — un imprévu tombe-t-il à la fin de cette heure de route ? Rend
+   * vrai pour arrêter. Absent : aucun imprévu.
+   */
+  imprevu?: (fin: GameTime, troncon: TronconDeVoyage, index: number) => boolean;
+  /** Plafond d'un tour : une semaine (une traversée en mer se fait d'un trait, au port ou à l'imprévu). */
+  maxMinutes?: number;
+}
+
+/**
+ * Un pas de route. Sur terre, la journée de marche dure 8 heures et
+ * s'arrête à la nuit ; la marche forcée passe outre (chaque heure en trop
+ * demande un JS de Constitution, lancé par le serveur). En mer, le navire
+ * vogue jour et nuit : seul un imprévu ou le port arrête le pas.
+ */
+export function avancerLaRoute(voyage: Voyage, maintenant: GameTime, options: OptionsDuPas): PasDeRoute {
+  const max = options.maxMinutes ?? 7 * DAY_MINUTES;
+  let v: Voyage = { ...voyage };
+  if (v.derniereMarche && enMinutes(maintenant) - enMinutes(v.derniereMarche) >= HEURES_DE_MARCHE * 60) v = { ...v, minutesCeJour: 0 };
+  let time = maintenant;
+  let minutes = 0;
+  const traversees: string[] = [];
+  const heuresProlongees: { heure: number; dd: number }[] = [];
+  let arret: ArretDeRoute | null = null;
+
+  while (arret === null) {
+    const t = v.troncons[v.index];
+    const enMer = t.kind === "sea";
+    // Même forcée, une marche s'arrête après une journée entière sans repos.
+    if (!enMer && options.forcer && v.minutesCeJour >= DAY_MINUTES) {
+      arret = "soir";
+      break;
+    }
+    if (!enMer && !options.forcer) {
+      if (v.minutesCeJour >= HEURES_DE_MARCHE * 60) {
+        arret = "soir";
+        break;
+      }
+      if (lightingAt(time) === "dark") {
+        arret = "nuit";
+        break;
+      }
+    }
+    if (minutes >= max) {
+      arret = "soir";
+      break;
+    }
+    const resteKm = t.km - v.kmFaits;
+    const pourFinir = Math.max(1, Math.ceil((resteKm / t.kmh) * 60));
+    // Une heure au plus, et jamais au-delà de la 8e heure de marche sans marche forcée.
+    const avantSoir = enMer || options.forcer ? 60 : HEURES_DE_MARCHE * 60 - v.minutesCeJour;
+    const pas = Math.min(60, pourFinir, avantSoir, max - minutes);
+    time = advanceTime(time, pas);
+    minutes += pas;
+    const avant = v.minutesCeJour;
+    if (!enMer) v = { ...v, minutesCeJour: v.minutesCeJour + pas, derniereMarche: time };
+    // Chaque heure de marche entamée au-delà de la 8e, une fois.
+    for (let h = Math.floor(avant / 60) + 1; h * 60 <= v.minutesCeJour; h++) {
+      const dd = extendedTravelDc(h);
+      if (dd !== null) heuresProlongees.push({ heure: h, dd });
+    }
+    if (pas === pourFinir) {
+      if (v.index === v.troncons.length - 1) {
+        v = { ...v, kmFaits: t.km };
+        arret = "arrivee";
+        break;
+      }
+      traversees.push(t.to);
+      v = { ...v, index: v.index + 1, kmFaits: 0 };
+    } else {
+      v = { ...v, kmFaits: Math.min(t.km, v.kmFaits + (t.kmh * pas) / 60) };
+    }
+    if (options.imprevu?.(time, v.troncons[v.index], v.index)) arret = "imprevu";
+  }
+
+  return { voyage: { ...v, arret: arret === "arrivee" ? null : arret }, minutes, arret, traversees, heuresProlongees, fin: time };
+}
+
+/** Ce qui reste à faire, en km. */
+export function kmRestants(voyage: Voyage): number {
+  return voyage.troncons.slice(voyage.index).reduce((n, t) => n + t.km, 0) - voyage.kmFaits;
+}
+
+export function rythmeDuVoyage(voyage: Voyage): Pace | null {
+  return voyage.troncons[voyage.index]?.rythme ?? null;
+}

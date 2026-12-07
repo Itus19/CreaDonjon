@@ -1,0 +1,47 @@
+import { z } from "zod";
+// Les genres de `WORLD_LINK_KINDS` (worldgen/world.ts), recopiés pour ne pas tirer le monde dans la scène.
+const WORLD_LINK_KINDS = ["road", "trail", "sea"] as const;
+import { PACES, TRAVEL_TERRAINS } from "./terrain";
+
+/**
+ * V3.2-225 (ADR 0139) — Le voyage en cours, tel que la scène le garde
+ * (`scene.voyage`, JSON de `scene_states`, aucune migration). À part du pas
+ * de route (`route.ts`) pour que `rules/scene.ts` l'importe sans boucle.
+ */
+
+const zGameTimeLocal = z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) });
+
+export const zTronconDeVoyage = z.object({
+  from: z.string().min(1).max(64),
+  to: z.string().min(1).max(64),
+  toName: z.string().min(1).max(120),
+  kind: z.enum(WORLD_LINK_KINDS),
+  km: z.number().positive(),
+  terrain: z.enum(TRAVEL_TERRAINS).nullable(),
+  rythme: z.enum(PACES).nullable(),
+  /** Vitesse tenue, en km/h (monture comprise) : figée au départ. */
+  kmh: z.number().positive(),
+  /** La page de la route, une fois née (V3.2-225). */
+  roadEntityId: z.string().min(1).optional(),
+});
+export type TronconDeVoyage = z.infer<typeof zTronconDeVoyage>;
+
+export const zVoyage = z.object({
+  originSiteId: z.string().min(1).max(64),
+  destinationSiteId: z.string().min(1).max(64),
+  destinationName: z.string().min(1).max(120),
+  moyen: z.enum(["pied", "monture", "charrette"]),
+  troncons: z.array(zTronconDeVoyage).min(1).max(200),
+  /** Le tronçon en cours. */
+  index: z.number().int().nonnegative(),
+  /** Km faits sur le tronçon en cours. */
+  kmFaits: z.number().nonnegative(),
+  /** Minutes de marche de la journée en cours (8 heures, puis voyage prolongé). */
+  minutesCeJour: z.number().int().nonnegative(),
+  /** La dernière minute de marche : un arrêt de 8 heures ou plus remet la journée à zéro. */
+  derniereMarche: zGameTimeLocal.nullable(),
+  /** Pourquoi la route s'est arrêtée au dernier tour. */
+  arret: z.enum(["soir", "nuit", "imprevu", "depart"]).nullable(),
+});
+export type Voyage = z.infer<typeof zVoyage>;
+
