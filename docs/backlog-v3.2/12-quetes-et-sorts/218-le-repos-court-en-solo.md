@@ -1,4 +1,4 @@
-# ☐ V3.2-218 — Le repos court en solo, et Restauration magique · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-218 — Le repos court en solo, et Restauration magique · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [12-quetes-et-sorts](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -10,7 +10,9 @@ Thème : [12-quetes-et-sorts](00-contexte.md) · Index : [BACKLOG_V3.2.md](../..
 - Bloc `playable-2024.json` pour la règle, et une brique d'effet « rendre des emplacements » si elle manque.
 
 **Critères d'acceptation**
-- [ ] Tests du noyau : la phrase du repos court, le choix des emplacements rendus.
-- [ ] Un repos court en solo recharge le Second souffle et applique Restauration magique une fois par repos long.
+- [x] Tests du noyau : la phrase du repos court, sa durée, les dés de vie dépensés, le choix des emplacements rendus.
+- [ ] À jouer, après `npm run ingest:srd` : un repos court en solo recharge le Second souffle et applique Restauration magique une fois par repos long.
 
 **Dépend de.** Rien.
+
+**Ce qui a été fait.** 7 décembre 2026, avec V3.2-217. `src/core/rules/shortRest.ts` (phrase, durée, dés de vie, emplacements de Restauration magique, phrase du fil) ; `turnLoop.ts` décide le repos court quand le sommeil n'est pas demandé, fait passer l'heure, puis applique `takeShortRest` (nouveaux paramètres `advanceClock`, `arcaneRecovery`) ; `data/srd/playable-2024.json` déclare la ressource `arcane-recovery` (une par repos long). Les dés de vie : ceux que le joueur nomme (« en dépensant 1 dé de vie », « sans dé de vie »), sinon autant que la blessure en absorbe en moyenne. À la table, le bouton « Repos court » ne l'applique pas : la personne qui joue garde son choix. Aucune brique « rendre des emplacements » : la règle est jouée en code par le moteur du repos, sa ressource la limite.

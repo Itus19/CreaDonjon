@@ -25,7 +25,7 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 | [V3.2-118](118-la-duree-d-un-sort-se.md) | ☑ | Opus | sans | La durée d'un sort se décompte en combat |
 | [V3.2-119](119-annuler-ce-tour-retire-l-etat.md) | ☑ | Opus | sans | « Annuler ce tour » retire l'état posé sur un adversaire |
 | [V3.2-217](217-les-sorts-du-magicien-de-niveau-1.md) | ☑ | Opus | sans | Les sorts du magicien de niveau 1 se jouent : Orbe chromatique, Simulacre de vie, Détection de la magie, Élémentalisme, Réparation |
-| [V3.2-218](218-le-repos-court-en-solo.md) | ☐ | Opus | sans | Le repos court en solo, et Restauration magique |
+| [V3.2-218](218-le-repos-court-en-solo.md) | ☑ | Opus | sans | Le repos court en solo, et Restauration magique |
 | [V3.2-219](219-le-grimoire-du-magicien-et-les-rituels.md) | ☐ | Opus | sans | Le grimoire du magicien, les sorts préparés et les rituels |
 | [V3.2-220](220-le-familier-compagnon-complet.md) | ☐ | Opus | sans | Le familier, compagnon complet (Appel de familier) |
 | [V3.2-221](221-les-reactions-pendant-le-tour-des-pnj.md) | ☐ | Opus | sans | Les réactions du personnage pendant le tour des PNJ (Bouclier) |

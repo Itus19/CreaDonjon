@@ -9,7 +9,8 @@ import type { Locale } from "@/src/i18n/request";
 import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
 import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
 import { decideLongRest, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
-import { takeLongRest } from "@/src/server/services/characterActions";
+import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
+import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
 import { finirLesJournees, reposRetireEpuisement, type SurvieEtat } from "@/src/core/rules/survival";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
@@ -411,6 +412,8 @@ async function applyResolvedTurn(
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
+  // V3.2-218 : le repos court du récit, décidé avec la même horloge.
+  let pause: ReturnType<typeof decideShortRest> = null;
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
@@ -437,9 +440,11 @@ async function applyResolvedTurn(
         maintenant: scene.time,
         dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null,
       });
+      // V3.2-218 — le repos court quand le joueur écrit que son personnage se repose (le sommeil reste un repos long).
+      if (!sommeil) pause = decideShortRest({ demande: reposCourtDemande(params.text), minutesEcrites, enCombat: scene.activeCombatId !== null });
       // V3.2-126 — fouiller toute la pièce prend un temps qui croît avec sa surface ; « ici », une minute.
       let minutesDeFouille: number | null = null;
-      if (!sommeil && minutesEcrites === null && !scene.activeCombatId && estUneFouille(record.detail)) {
+      if (!sommeil && !pause && minutesEcrites === null && !scene.activeCombatId && estUneFouille(record.detail)) {
         if (readSearchScope(params.text, motsDeLaPiece(scene)) === "room") {
           try {
             planDuTour = await planDeLaPiece(supabase, scene);
@@ -452,7 +457,7 @@ async function applyResolvedTurn(
           }
         }
       }
-      const minutes = sommeil ? sommeil.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene));
+      const minutes = sommeil ? sommeil.minutes : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -517,7 +522,7 @@ async function applyResolvedTurn(
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
       }
-      if ((explicite || sommeil) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
+      if ((explicite || sommeil || pause) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
       if (sommeil?.repos === "applique") scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
     }
     // V3.1-216 — la reaction se paie ici, et pas avant : `startTurn` vient de
@@ -610,6 +615,31 @@ async function applyResolvedTurn(
     if ("error" in repos) {
       console.error("Repos long du récit non appliqué", repos.error);
       reposChange = "Le repos long n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos long ».";
+    }
+  }
+  // V3.2-218 — le repos court lui-même : celui du bouton de la fiche, l'heure déjà passée ci-dessus, et
+  // Restauration magique d'office. Les dés de vie : ceux que le joueur nomme, sinon ce que la blessure absorbe.
+  if (pause?.repos === "trop_court") reposChange = phraseReposCourt("trop_court", null);
+  if (pause?.repos === "applique") {
+    try {
+      const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+      const des = hitDiceForShortRest({
+        missing: Math.max(0, ctx.sheet.hitPoints.max - etat.hp.current),
+        available: { ...ctx.hitDiceTotals, ...etat.hit_dice },
+        conMod: ctx.sheet.abilities.con.mod,
+        texte: params.text,
+      });
+      const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: des, actorUserId: params.callerId, locale: params.locale, advanceClock: false, arcaneRecovery: true });
+      if ("error" in repos) {
+        console.error("Repos court du récit non appliqué", repos.error);
+        reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
+      } else {
+        const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
+        reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` Restauration magique : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}`;
+      }
+    } catch (e) {
+      console.error("Repos court du récit interrompu", e);
+      reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
     }
   }
   if (sommeil?.repos === "applique" && survie && !reposRetireEpuisement(survie.etat)) {

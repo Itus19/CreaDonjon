@@ -4230,5 +4230,25 @@
       ],
       "durable_effects": []
     }
+  },
+  "wizard-arcane-recovery": {
+    "_regle": "Restauration magique : au repos court, des emplacements depenses rendus, niveaux cumules au plus la moitie du niveau de Magicien (arrondie au superieur), aucun du 6e niveau ou plus ; une fois par repos long. V3.2-218 : le solo l'applique d'office au repos court (shortRest.ts, arcaneRecoverySlots).",
+    "resources": {
+      "resources": [
+        {
+          "key": "arcane-recovery",
+          "label": {
+            "fr": "Restauration magique",
+            "en": "Arcane Recovery"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer"
+        }
+      ]
+    }
   }
 }
