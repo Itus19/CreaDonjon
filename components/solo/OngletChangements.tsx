@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { sonderSiVisible } from "@/lib/ui/sondageVisible";
 
 /**
  * V3.2-27 (ADR 0114) — L'onglet « Changements » du Monde : ce que le monde a
@@ -180,10 +181,11 @@ export default function OngletChangements({ campaignId }: { campaignId: string }
       }
     }
     void lire();
-    const intervalle = setInterval(() => void lire(), SONDAGE_MS);
+    // Onglet caché : aucun appel ; au retour, une relecture (QUOTAS Q2).
+    const arreter = sonderSiVisible(() => void lire(), SONDAGE_MS);
     return () => {
       annule = true;
-      clearInterval(intervalle);
+      arreter();
     };
   }, [campaignId, tic]);
 
