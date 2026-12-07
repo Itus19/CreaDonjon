@@ -5,6 +5,7 @@ import { rngOf } from "./couches";
 import { stepClimat } from "./climat";
 import { initialState, type WorldSimState } from "./etat";
 import { indexerMonde } from "./monde";
+import { planPopulation } from "./population";
 import { runSimulation } from "./pas";
 
 const VOLCANIQUE: AbstractWorld = { ...MONDE_ESSAI, volcanoes: [{ id: "m-1", name: "Mont Gris", siteIds: ["v-hornver"] }] };
@@ -48,7 +49,8 @@ describe("la couche climat (V3.2-187)", () => {
   it("le premier siècle n'est pas toujours neutre : l'écart lent part de sa loi d'équilibre", () => {
     const departs = [1, 2, 3, 4, 5, 6].map((seed) => {
       const world = { ...MONDE_ESSAI, seed };
-      return initialState(world, 300, indexerMonde(world)).climat.lent;
+      const monde = indexerMonde(world);
+      return initialState(world, 300, monde, planPopulation(world, monde, 300)).climat.lent;
     });
     expect(Math.max(...departs.map(Math.abs))).toBeGreaterThan(0.2);
   });
@@ -85,7 +87,7 @@ describe("la couche climat (V3.2-187)", () => {
 
   it("le climat se tire d'avance : une année déjà tirée ne l'est pas deux fois", () => {
     const monde = indexerMonde(MONDE_ESSAI);
-    const state = initialState(MONDE_ESSAI, 300, monde);
+    const state = initialState(MONDE_ESSAI, 300, monde, planPopulation(MONDE_ESSAI, monde, 300));
     const year = state.startYear;
     stepClimat(state, year, rngOf(MONDE_ESSAI.seed, "climat", year), monde, () => {});
     const apres = structuredClone(state.climat);
@@ -94,10 +96,9 @@ describe("la couche climat (V3.2-187)", () => {
     expect(state.climat.annee).toBe(year);
   });
 
-  it("le climat ne change aucun tirage des fondations, des règnes ni des guerres", () => {
-    const avec = runSimulation(MONDE_ESSAI, { years: 800 }).journal.filter((e) => ["founding", "war", "ruler_death"].includes(e.kind));
-    const sans = runSimulation(MONDE_ESSAI, { years: 800, couches: ["fondations", "regnes", "guerres"] }).journal;
-    expect(sans).toEqual(avec);
+  it("les autres couches ne changent aucun tirage du climat", () => {
+    const serie = (couches?: Parameters<typeof runSimulation>[1]["couches"]) => runSimulation(MONDE_ESSAI, { years: 800, ...(couches ? { couches } : {}) }).state.climat.series;
+    expect(serie(["climat"])).toEqual(serie());
   });
 
   it("l'état du climat et des récoltes se sérialise tel quel", () => {

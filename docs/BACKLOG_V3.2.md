@@ -315,7 +315,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-186](backlog-v3.2/20-histoire-du-monde/186-le-pas-annuel-et-l-etat-du-monde.md) | ☑ | Opus | sans | Le noyau : l'état du monde simulé, le pas annuel et le journal |
 | [V3.2-187](backlog-v3.2/20-histoire-du-monde/187-le-climat-et-les-recoltes.md) | ☑ | Opus | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
 | [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☑ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
-| [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☐ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
+| [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☑ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
 | [V3.2-190](backlog-v3.2/20-histoire-du-monde/190-l-economie.md) | ☐ | Opus | sans | L'économie : production, commerce par les routes, trésors, âges d'or et crises |
 | [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☐ | Opus | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |
 | [V3.2-192](backlog-v3.2/20-histoire-du-monde/192-tenir-le-present-de-la-carte.md) | ☐ | Opus | sans | Tenir le présent de la carte : convergence et règlement final |

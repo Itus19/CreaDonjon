@@ -127,3 +127,40 @@ describe("zAzgaarExport", () => {
     expect(() => azgaarToAbstractWorld(zAzgaarExport.parse(vieille))).toThrow(/version/);
   });
 });
+
+describe("azgaarToAbstractWorld — les emplacements libres (V3.2-189)", () => {
+  // La cellule 2 est habitée, sans ville, à 72 km de Gué-Salé (18 unités × 4 km) ; la cellule 5, trop près de Hornver.
+  const carte = () => {
+    const base = petiteCarteClimat();
+    const cells = base.pack.cells.map((cell, i) =>
+      i === 2 ? { ...cell, p: [25, 30] as [number, number], pop: 3, culture: 1 } : i === 5 ? { ...cell, burg: 0, p: [12, 12] as [number, number], pop: 9, culture: 1 } : cell,
+    );
+    return {
+      ...base,
+      nameBases: [{ name: "Granois", b: "Hornver,Mirval,Combe" }],
+      pack: { ...base.pack, cells, cultures: base.pack.cultures.map((c) => (c.i === 1 ? { ...c, base: 0 } : c)) },
+    };
+  };
+  const world = azgaarToAbstractWorld(zAzgaarExport.parse(carte()));
+
+  it("prend une cellule habitée sans ville, loin des autres, environ une pour trois villes", () => {
+    expect(() => zAbstractWorld.parse(world)).not.toThrow();
+    expect(world.freeSites?.map((f) => f.id)).toEqual(["h-2"]);
+  });
+
+  it("la relie à la ville la plus proche, distance réelle, et la nomme d'après la base de noms de son peuple", () => {
+    const libre = world.freeSites?.[0];
+    expect(libre).toMatchObject({ cultureId: "c-1", link: { siteId: "b-3", distanceKm: 72 }, regionId: "p-1" });
+    expect(["Mirval", "Combe"]).toContain(libre?.name);
+  });
+
+  it("sans base de noms, assemble un nom des villes de la carte", () => {
+    const sans = azgaarToAbstractWorld(zAzgaarExport.parse({ ...carte(), nameBases: undefined }));
+    expect(sans.freeSites?.[0].name.length).toBeGreaterThan(1);
+    expect(["Hornver", "Ostral", "Gué-Salé"]).not.toContain(sans.freeSites?.[0].name);
+  });
+
+  it("une carte sans positions de cellules n'a pas d'emplacements libres", () => {
+    expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).freeSites ?? []).toEqual([]);
+  });
+});

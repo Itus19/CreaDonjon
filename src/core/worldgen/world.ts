@@ -68,6 +68,23 @@ export const zWorldVolcano = z.object({
 });
 export type WorldVolcano = z.infer<typeof zWorldVolcano>;
 
+/**
+ * V3.2-189 — un emplacement habitable sans ville au présent, où des colons
+ * peuvent fonder une ville que la carte ne connaît pas (elle sera en ruine au
+ * présent, V3.2-192). Relié à la ville de la carte la plus proche.
+ */
+export const zWorldFreeSite = z.object({
+  id: zId,
+  name: z.string().trim().min(1).max(120),
+  cultureId: zId.nullable(),
+  biome: zSettlementBlockData.shape.biome,
+  regionId: zId.optional(),
+  river: z.boolean().optional(),
+  climate: zSettlementBlockData.shape.climate,
+  link: z.object({ siteId: zId, distanceKm: z.number().positive().max(100_000) }),
+});
+export type WorldFreeSite = z.infer<typeof zWorldFreeSite>;
+
 /** Une guerre que le présent impose (les `pack.events` d'Azgaar) ; `endYear` absent = toujours en cours. */
 export const zWorldWarAnchor = z.object({
   type: z.literal("war"),
@@ -95,6 +112,8 @@ export const zAbstractWorld = z
     /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */
     regions: z.array(zWorldRegion).max(2_000).optional(),
     volcanoes: z.array(zWorldVolcano).max(500).optional(),
+    /** V3.2-189 — facultatif : sans lui, pas de villes hors carte. */
+    freeSites: z.array(zWorldFreeSite).max(2_000).optional(),
   })
   .superRefine((world, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -129,6 +148,12 @@ export const zAbstractWorld = z
     }
     for (const volcano of world.volcanoes ?? []) {
       for (const s of volcano.siteIds) if (!sites.has(s)) fail(`Le volcan ${volcano.id} menace une ville inconnue`);
+    }
+    unique([...world.sites.map((s) => s.id), ...(world.freeSites ?? []).map((f) => f.id)], "villes ou emplacements libres");
+    for (const free of world.freeSites ?? []) {
+      if (!sites.has(free.link.siteId)) fail(`L'emplacement ${free.id} est relié à une ville inconnue`);
+      if (free.regionId !== undefined && !regions.has(free.regionId)) fail(`L'emplacement ${free.id} est dans une région inconnue`);
+      if (free.cultureId !== null && !cultures.has(free.cultureId)) fail(`L'emplacement ${free.id} a un peuple inconnu`);
     }
     for (const anchor of world.anchors) {
       if (anchor.startYear > world.presentYear) fail(`La guerre ${anchor.id} commence après le présent`);
