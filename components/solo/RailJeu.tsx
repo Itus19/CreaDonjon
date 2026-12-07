@@ -114,7 +114,7 @@ function ContenuRailJeu({
           <ul aria-label={t("railJeu.presentsAria")} className="flex w-full flex-col gap-0.5">
             {visibles.map((r, i) => {
               const perception = libellePerception(r.perception);
-              const libelle = [r.nom, perception, ZONE_LABELS[r.zone], r.esquisse ? t("bandeMonde.sansFiche") : null].filter(Boolean).join(" · ");
+              const libelle = [r.nom, r.inconnu ? t("bandeMonde.inconnu") : null, perception, ZONE_LABELS[r.zone], r.esquisse ? t("bandeMonde.sansFiche") : null].filter(Boolean).join(" · ");
               const nouvelleZone = i > 0 && visibles[i - 1].zone !== r.zone;
               const parle = interlocuteur !== null && interlocuteur.toLowerCase() === r.nom.toLowerCase();
               return (
@@ -128,7 +128,7 @@ function ContenuRailJeu({
                       r.zone === "far" ? "opacity-60 hover:opacity-100" : ""
                     } ${parle ? "bg-accent/10" : ""}`}
                   >
-                    <AvatarPresent nom={r.nom} perception={r.perception} esquisse={r.esquisse} taille={32} />
+                    <AvatarPresent nom={r.nom} perception={r.perception} esquisse={r.esquisse} inconnu={r.inconnu} taille={32} />
                     {!replie && (
                       <span className="flex min-w-0 flex-col leading-tight">
                         <span className="truncate text-[12.5px] text-ink">{r.nom}</span>

@@ -1749,6 +1749,7 @@
     "bandeMonde": {
       "presentsAria": "Les personnes présentes",
       "sansFiche": "sans fiche",
+      "inconnu": "inconnu·e",
       "zones": {
         "engaged": "au contact",
         "near": "proche",

@@ -12,7 +12,7 @@ import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import PlayerRulesSidebar from "@/components/rules/PlayerRulesSidebar";
 import { ZONE_LABELS } from "@/components/solo/ScenePanel";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
-import { AvatarPresent, libellePerception } from "@/components/solo/RondsPresents";
+import { AvatarPresent, NomVu, libellePerception } from "@/components/solo/RondsPresents";
 import OngletChangements from "@/components/solo/OngletChangements";
 import VoletCombat from "@/components/solo/VoletCombat";
 import VoletReputation from "@/components/solo/VoletReputation";
@@ -177,9 +177,9 @@ function OngletPresents({
           {...(voletDeJeu ? { type: "button" as const, onClick: () => ouvrirPersonne(p.entityId) } : {})}
           className={`flex w-full items-center gap-2 rounded-md border border-edge p-2 text-left ${voletDeJeu ? "transition-colors hover:bg-panel-sunken" : ""}`}
         >
-          <AvatarPresent nom={p.name} perception={p.perception ?? null} esquisse={false} />
+          <AvatarPresent nom={p.name} perception={p.perception ?? null} esquisse={false} inconnu={p.inconnu === true} />
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-sm text-ink">{p.name}</span>
+            <NomVu nom={p.name} inconnu={p.inconnu === true} className="text-sm text-ink" />
             <span className="text-xs text-ink-muted">
               {libellePerception(p.perception ?? null) ?? p.disposition ?? ""}
               {(p.perception || p.disposition) && " · "}
@@ -191,8 +191,8 @@ function OngletPresents({
       {sketches.map((s) => (
         <div key={s.id} className="flex flex-col gap-1 rounded-md border border-dashed border-edge p-2">
           <span className="flex items-center gap-2 text-sm text-ink">
-            <AvatarPresent nom={s.name} perception={null} esquisse />
-            {s.name}
+            <AvatarPresent nom={s.name} perception={null} esquisse inconnu={s.inconnu} />
+            <NomVu nom={s.name} inconnu={s.inconnu} />
           </span>
           <span className="text-xs text-ink-muted">
             {s.trait} · {ZONE_LABELS[s.zone]}

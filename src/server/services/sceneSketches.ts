@@ -19,6 +19,7 @@ import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
 import { figurantDeSecours } from "@/src/core/generators/figurantDeSecours";
+import { revelerEsquissesDites, titreVu } from "@/src/core/rules/inconnus";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -57,35 +58,39 @@ export async function drawSketchForScene(
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return { ok: false, reason: "no_scene" };
 
-  const { name, trait, secours } = await tirerNomEtTrait(supabase, params);
+  const { name, trait, titre, secours } = await tirerNomEtTrait(supabase, params);
 
   const priorAppearances = await listSketchAppearancesByName(supabase, params.sessionId, name);
   if (priorAppearances.some((a) => a.locationId !== scene.locationId)) {
+    // V3.2-268 : ancrée sous son titre (nom pour la table), le vrai nom en secret du MJ.
     const promoted = await promoteToEntity(supabase, {
       worldId: params.worldId,
       createdBy: params.callerId,
-      name,
+      name: titre,
       entityKind: "character",
       visibilityLevel: "public",
       visibilityScopeId: null,
       blocks: [{ label: "Description", text: trait }],
     });
     if (!promoted.ok) return { ok: false, reason: "forbidden" };
+    await garderLeVraiNom(supabase, { worldId: params.worldId, callerId: params.callerId, entityId: promoted.entity.id, trueName: name });
     await putSceneState(supabase, { campaignId: params.campaignId, state: enterScene(scene, { entityId: promoted.entity.id, zone: "near" }), updatedBy: params.callerId });
-    const eventId = await journalSketchNote(supabase, params.sessionId, params.callerId, `${name} revient — ancré dans le monde dès sa deuxième apparition`, {
+    const eventId = await journalSketchNote(supabase, params.sessionId, params.callerId, `${titre} revient — ancré dans le monde dès sa deuxième apparition`, {
       source: "anchor",
       entity_id: promoted.entity.id,
       name,
     });
-    await recordAnchorProposal(supabase, { worldId: params.worldId, campaignId: params.campaignId, sessionEventId: eventId, entity: promoted.entity, name, trait, callerId: params.callerId });
+    await recordAnchorProposal(supabase, { worldId: params.worldId, campaignId: params.campaignId, sessionEventId: eventId, entity: promoted.entity, name: titre, trait, callerId: params.callerId });
     return { ok: true, anchored: true, entity: promoted.entity };
   }
 
-  const sketch: SceneSketch = { id: crypto.randomUUID(), name, trait, zone: "near", timesSpoken: 0, locationId: scene.locationId };
+  // V3.2-268 (ADR 0143) : l'esquisse entre sous ce qu'on voit d'elle ; le nom tiré reste secret jusqu'à ce que le récit le dise.
+  const sketch: SceneSketch = { id: crypto.randomUUID(), name: titre, trueName: name, trait, zone: "near", timesSpoken: 0, locationId: scene.locationId };
   await putSceneState(supabase, { campaignId: params.campaignId, state: addSketch(scene, sketch), updatedBy: params.callerId });
   // V3-C3 — pas de proposition ici : rien n'est ecrit sur une entite tant
   // que l'esquisse n'est pas ancree (aucun `target_entity_id` a porter).
-  await journalSketchNote(supabase, params.sessionId, params.callerId, `${name} entre dans la scène`, {
+  // Le fil ne montre que la note (titre) ; `name` (vrai nom) sert à reconnaître une deuxième apparition.
+  await journalSketchNote(supabase, params.sessionId, params.callerId, `${titre} entre dans la scène`, {
     source: "sketch",
     sketch_id: sketch.id,
     name,
@@ -107,16 +112,36 @@ export async function drawSketchForScene(
 async function tirerNomEtTrait(
   supabase: TypedClient,
   params: { campaignId: string; worldId: string; callerId: string }
-): Promise<{ name: string; trait: string; secours: { reason: string; seed: number } | null }> {
+): Promise<{ name: string; trait: string; titre: string; secours: { reason: string; seed: number } | null }> {
   const drawn = await generateForScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, toolKey: PNJ_TOOL_KEY, callerId: params.callerId });
   const name = "error" in drawn ? undefined : drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim();
   if (!("error" in drawn) && name) {
-    return { name, trait: drawn.sections.find((s) => s.key === TRAIT_SECTION_KEY)?.text.trim() || "aucun trait notable", secours: null };
+    const trait = drawn.sections.find((s) => s.key === TRAIT_SECTION_KEY)?.text.trim() || "aucun trait notable";
+    return { name, trait, titre: titreVu(trait, [name]), secours: null };
   }
   const reason = "error" in drawn ? drawn.error : "nom manquant au tirage";
   const seed = serverRng.nextInt(2 ** 32);
   console.warn(`Générateur PNJ indisponible (${reason}) : tirage de secours, graine ${seed}`);
   return { ...figurantDeSecours(seed), secours: { reason, seed } };
+}
+
+/**
+ * V3.2-268 (ADR 0143) — Le récit a dit le vrai nom d'une esquisse inconnue :
+ * elle le prend, à l'écran comme pour le modèle. Une lecture de la scène, une
+ * écriture seulement si un nom est appris. Rend les noms appris.
+ */
+export async function revelerEsquissesNommees(supabase: TypedClient, params: { campaignId: string; callerId: string; texte: string }): Promise<string[]> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene || !scene.sketches.some((s) => s.trueName)) return [];
+  const { scene: apres, reveles } = revelerEsquissesDites(scene, params.texte);
+  if (reveles.length > 0) await putSceneState(supabase, { campaignId: params.campaignId, state: apres, updatedBy: params.callerId });
+  return reveles;
+}
+
+/** V3.2-268 : le vrai nom d'une fiche ancrée sous son titre part dans `entity_true_names` (ADR 0105), MJ seul. */
+async function garderLeVraiNom(supabase: TypedClient, params: { worldId: string; callerId: string; entityId: string; trueName: string }): Promise<void> {
+  if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return;
+  await upsertTrueName(supabase, { entityId: params.entityId, worldId: params.worldId, secret: { trueName: params.trueName, trueAliases: [] } });
 }
 
 /** Ancre une esquisse — clic « garder cette fiche », ou l'un des seuils automatiques (parole, nom donné). Toujours le MÊME mécanisme (`promoteToEntity`), jamais un second. */
@@ -146,6 +171,9 @@ export async function promoteSketch(
   if (seed !== null) {
     await nommerPersonneCalculee(supabase, { ...params, scene, entityId: promoted.entity.id, seed });
     withEntity = ancrerPersonneCalculee(withEntity, { sketchId: sketch.id, entityId: promoted.entity.id });
+  } else if (sketch.trueName) {
+    // V3.2-268 : une esquisse inconnue s'ancre sous son titre, son vrai nom en secret.
+    await garderLeVraiNom(supabase, { worldId: params.worldId, callerId: params.callerId, entityId: promoted.entity.id, trueName: sketch.trueName });
   }
   // V3.2-47 : la fiche allégée, d'après l'archétype de vie (personne calculée) ou, à défaut, un Roturier.
   // Une esquisse du générateur n'a pas de graine de ville : la sienne se dérive de son identifiant,

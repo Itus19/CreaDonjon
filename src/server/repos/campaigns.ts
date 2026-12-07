@@ -309,6 +309,13 @@ export async function listPartyEntityIdsForWorld(supabase: TypedClient, worldId:
   return data.flatMap((r) => (r.party_entity_id ? [r.party_entity_id] : []));
 }
 
+/** V3.2-268 — les fiches revendiquées dans une partie : jamais voilées en « inconnu·e » (ADR 0143). */
+export async function listClaimedCharacterEntityIds(supabase: TypedClient, campaignId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("campaign_characters").select("entity_id").eq("campaign_id", campaignId);
+  if (error) throw new Error(error.message);
+  return data.map((r) => r.entity_id);
+}
+
 /** V2-M4 (Lot M) : vers quelle fiche rediriger un joueur qui vient de se connecter (premiere reclamation ou reouverture du meme lien) — l'inverse de `isOwnCampaignCharacter` (qui verifie UNE entite precise), ici on cherche LAQUELLE. `null` si aucune (MJ, ou joueur sans personnage revendique). */
 export async function getClaimedCharacterEntityId(
   supabase: TypedClient,
