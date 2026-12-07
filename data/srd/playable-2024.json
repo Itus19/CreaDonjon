@@ -1188,6 +1188,45 @@
       "durable_effects": []
     }
   },
+  "rogue-reliable-talent": {
+    "_regle": "Savoir-faire (Roublard 7) : un test qui emploie une maîtrise de compétence ou d'outil traite un d20 de 9 ou moins comme un 10. Automatique : le plancher ne se refuse pas. V3.2-269.",
+    "activation": {
+      "activations": [
+        {
+          "id": "reliable-talent",
+          "label": {
+            "fr": "Savoir-faire",
+            "en": "Reliable Talent"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "check",
+            "subject": "self",
+            "when": "natural",
+            "natural_at_most": 9,
+            "proficient": true,
+            "automatic": true
+          },
+          "roll_operations": [
+            {
+              "op": "floor_natural",
+              "value": 10
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
   "luck": {
     "_regle": "Chance (halfelin) : un 1 naturel sur un Test d20 se relance, et le nouveau jet s'impose. Automatique. V3.1-163.",
     "activation": {

@@ -590,7 +590,7 @@ Mesurer la couverture de tout ce qui entre en jeu (sorts, aptitudes, espèces, d
 
 *Lacunes revues le 17 novembre.* **Frappe malicieuse** : le Poison devient un effet qui dure 1 minute, Empoisonné, JS de Constitution réitéré à la fin de chaque tour (`repeat_save`, ADR 0098) ; sa lacune disparaît. **Affinité élémentaire** : la Résistance et les dégâts étaient déjà déclarés sur la sous-classe (V3.1-171) ; la lacune disparaît, et le calcul de couverture reconnaît désormais une aptitude jouée par le bloc `subclass_features` de sa sous-classe (`featureDeclaredBySubclass`, partagé par le rapport, la vue du MJ et l'état de la fiche de la règle) : 7 aptitudes de plus comptent comme jouables (40 au lieu de 33). **Inspiration bardique** : la lacune reste vraie, son texte est précisé — un jeton n'accorde une réaction qu'à partir des aptitudes de la fiche du porteur ; l'allié qui reçoit le dé du barde ne se la voit pas proposer (l'ADR 0078 disait l'inverse, corrigé).
 
-### ☐ V3.1-221 — Le d20 au plancher : « un naturel au plus N compte comme N » · `S` · sans modèle IA — **prêt (Opus)**
+### ☑ V3.1-221 — Le d20 au plancher : « un naturel au plus N compte comme N » · `S` · sans modèle IA — **prêt (Opus)**
 
 **Modèle conseillé : Opus** — vocabulaire du noyau, puis données officielles et réimport.
 **Relevé le 18 novembre**, en fermant V3.1-179 (jouabilité du Champion).

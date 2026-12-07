@@ -109,12 +109,19 @@ export const zRollTrigger = z
     when: z.enum(REACTION_MOMENTS),
     /** Avec `when: "natural"` seulement : la valeur du d20 (Chance : 1). */
     natural: z.number().int().min(1).max(20).optional(),
+    /** V3.2-269 : avec `when: "natural"`, à la place de `natural` — un d20 au plus égal à ce seuil (Savoir-faire : 9). */
+    natural_at_most: z.number().int().min(1).max(19).optional(),
+    /** V3.2-269 : seulement un test qui emploie une maîtrise de compétence ou d'outil (Savoir-faire). */
+    proficient: z.literal(true).optional(),
     range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
     /** Sans fenêtre : s'applique d'office (Chance). */
     automatic: z.boolean().optional(),
   })
   .superRefine((t, ctx) => {
-    if ((t.when === "natural") !== (t.natural !== undefined)) ctx.addIssue({ code: "custom", message: "« natural » va avec le moment « natural », et seulement avec lui." });
+    const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
+    if (t.when === "natural" ? valeurs !== 1 : valeurs !== 0)
+      ctx.addIssue({ code: "custom", message: "Le moment « natural » prend une valeur exacte ou un seuil (« au plus »), jamais les deux ; un autre moment n'en prend aucun." });
+    if (t.proficient && t.roll !== "check") ctx.addIssue({ code: "custom", message: "« avec une maîtrise » ne se dit que d'un test." });
     if (t.when === "hit" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« touché » ne se dit que d'une attaque." });
     if (t.when === "critical" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« coup critique » ne se dit que d'une attaque." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
@@ -143,6 +150,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("add_die"), count: zFormulaNode, faces: zFormulaNode, sign: z.union([z.literal(1), z.literal(-1)]) }),
   z.object({ op: z.literal("reroll"), bonus: zFormulaNode.optional() }),
   z.object({ op: z.literal("set_natural"), value: z.number().int().min(1).max(20) }),
+  /** V3.2-269 : le d20 compte au moins `value` ; un dé plus haut reste tel quel (Savoir-faire : 10). */
+  z.object({ op: z.literal("floor_natural"), value: z.number().int().min(2).max(20) }),
   z.object({ op: z.literal("ac_bonus"), value: zFormulaNode }),
   z.object({ op: z.literal("damage_multiplier"), factor: z.number().positive() }),
   z.object({ op: z.literal("add_damage"), formula: zFormulaNode, damage_type: z.string().min(1).optional() }),
@@ -160,6 +169,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   add_die: REACTION_ROLLS,
   reroll: ["attack", "save", "check", "d20"],
   set_natural: ["attack", "save", "check", "d20"],
+  floor_natural: ["attack", "save", "check", "d20"],
   ac_bonus: ["attack"],
   damage_multiplier: ["damage"],
   add_damage: ["damage"],

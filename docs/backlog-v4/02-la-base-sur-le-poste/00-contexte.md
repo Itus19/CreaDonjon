@@ -1,6 +1,6 @@
 # Backlog V4 — 2. La base sur le poste
 
-Jouer hors ligne et ne plus consommer la base en ligne en solo demande une base sur la machine. Chez l'auteur, Docker la fait tourner (essai V4-8, concluant sur la mémoire) ; pour d'autres MJ il faudra l'embarquer dans l'installateur, et V4-9 dit à quel prix. L'échange des sauvegardes de partie avec la base en ligne (ADR 0140) vient ensuite.
+Jouer hors ligne et ne plus consommer la base en ligne en solo demande une base sur la machine. Chez l'auteur, Docker la fait tourner, mais l'essai V4-8 a montré qu'il ne laisse pas assez de mémoire à l'IA locale sur 16 Go ; pour d'autres MJ il faudra l'embarquer dans l'installateur, et V4-9 dit à quel prix. L'échange des sauvegardes de partie avec la base en ligne (ADR 0140) vient ensuite.
 
 Étude d'origine : https://claude.ai/artifact/Xk6yez7wCFux8j5fsmte8e
 
@@ -15,7 +15,7 @@ Jouer hors ligne et ne plus consommer la base en ligne en solo demande une base 
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V4-8](08-essayer-la-base-locale-avec-l-ia-locale.md) | ☐ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée |
+| [V4-8](08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée |
 | [V4-9](09-essayer-la-base-sans-docker.md) | ☐ | Opus | sans | Essayer la base sur le poste sans Docker, pour chiffrer la suite |
 | [V4-10](10-une-base-neuve-se-monte-sans-retouche.md) | ☐ | Opus | sans | Une base neuve se monte sans retouche : deux migrations portent le même numéro |
 | [V4-11](11-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☐ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve |

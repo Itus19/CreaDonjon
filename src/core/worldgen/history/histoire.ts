@@ -138,3 +138,40 @@ export function blocHistoire(lignes: readonly LigneHistoire[]): TextBlockData {
     })),
   };
 }
+
+/**
+ * V3.2-196 — après le présent : les lignes nouvelles de la section d'une
+ * page déjà née, tirées des entrées de frise d'une absence ou d'une année de
+ * jeu qui citent sa ville ou son État.
+ */
+export function lignesDesEntrees(entrees: readonly TimelineEntry[], id: string): LigneHistoire[] {
+  return entrees
+    .filter((e) => citeDans(e, id) && !e.id.startsWith("history:founding:") && !e.id.startsWith("history:house:"))
+    .map((e) => ({ year: e.date.year, text: e.title }))
+    .sort((a, b) => a.year - b.year);
+}
+
+function texteDuSegment(segment: TextBlockData["segments"][number]): string {
+  const contenu = (segment as { content?: unknown }).content;
+  return Array.isArray(contenu) ? contenu.map((c) => (typeof (c as { v?: unknown }).v === "string" ? (c as { v: string }).v : "")).join("") : "";
+}
+
+/**
+ * Ajoute des lignes à la fin d'une section « Histoire » (réservées au MJ, comme
+ * les autres) ; une ligne déjà écrite (même année, même texte) ne revient pas.
+ * Rend `null` s'il n'y a rien à ajouter.
+ */
+export function ajouterAuBlocHistoire(data: TextBlockData, lignes: readonly LigneHistoire[]): TextBlockData | null {
+  const deja = new Set(data.segments.map(texteDuSegment));
+  const ids = new Set(data.segments.map((s) => s.id));
+  const nouvelles = blocHistoire(lignes).segments.filter((s) => !deja.has(texteDuSegment(s)));
+  if (nouvelles.length === 0) return null;
+  let k = data.segments.length;
+  const renumerotees = nouvelles.map((s) => {
+    let id = `histoire-${++k}`;
+    while (ids.has(id)) id = `histoire-${++k}`;
+    ids.add(id);
+    return { ...s, id };
+  });
+  return { ...data, segments: [...data.segments, ...renumerotees] };
+}
