@@ -93,7 +93,7 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-261](backlog-v3.2/24-restes-des-backlogs-v3/261-rag-sur-le-wiki.md) | ☑ | Opus | **avec** | RAG sur le wiki : indexer, chercher, encadrer ce qui entre dans le prompt |
 | [V3.2-262](backlog-v3.2/24-restes-des-backlogs-v3/262-le-journal-de-personnage.md) | ☐ | Opus | **avec** | Le carnet du personnage : ce qu'il a appris, promis, refusé |
 | [V3.2-263](backlog-v3.2/24-restes-des-backlogs-v3/263-rappel-la-derniere-fois.md) | ☐ | Sonnet | **avec** | Reprendre une partie : un rappel « la dernière fois » |
-| [V3.2-264](backlog-v3.2/24-restes-des-backlogs-v3/264-un-test-saute-se-voit.md) | ☐ | Opus | sans | Un test sauté se voit à la fin de la suite |
+| [V3.2-264](backlog-v3.2/24-restes-des-backlogs-v3/264-un-test-saute-se-voit.md) | ☑ | Opus | sans | Un test sauté se voit à la fin de la suite |
 | [V3.2-265](backlog-v3.2/24-restes-des-backlogs-v3/265-le-registre-des-migrations-dit-la-verite.md) | ☐ | Opus | sans | Le registre des migrations dit la vérité |
 | [V3.2-266](backlog-v3.2/24-restes-des-backlogs-v3/266-le-solo-fait-apparaitre-un-figurant.md) | ☑ | Opus | **avec** | Le solo fait apparaître un figurant, ou se tait |
 | [V3.2-267](backlog-v3.2/24-restes-des-backlogs-v3/267-une-question-dans-la-fiction.md) | ☑ | Sonnet | sans | Une question dans la fiction n'est pas une question au MJ |

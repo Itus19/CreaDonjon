@@ -72,6 +72,10 @@ export default defineConfig({
     // `test:core` (src/core, pur, ~1s) n'en souffre pas a cette echelle.
     fileParallelism: false,
     setupFiles: ["./vitest.setup.ts"],
+    // V3.2-264 : apres le bilan, le recapitulatif des tests sautes (ce qui
+    // n'a pas ete verifie, et pourquoi). Un test saute ne verifie rien ; sans
+    // ce rapporteur, il ne laissait qu'un « N skipped » que personne ne lit.
+    reporters: ["default", "./src/server/testUtils/sautes/rapporteur.ts"],
     coverage: {
       provider: "v8",
       include: ["src/core/**/*.ts"],

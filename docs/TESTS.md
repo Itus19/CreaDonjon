@@ -16,6 +16,19 @@ Seule exception : quand c'est la **création de compte elle-même** qu'on teste 
 
 Avant de dire qu'un ticket est fini : `npm run typecheck && npm run lint && npm run test`. Un test d'intégration sauté n'est pas un test passé : le compte rendu le signale.
 
+### 1 bis. Ce qui a été sauté se lit en fin de suite (V3.2-264)
+
+Un test sauté ne vérifie rien. Après le bilan de Vitest, le rapporteur `src/server/testUtils/sautes/rapporteur.ts` affiche ce qui n'a pas été vérifié, rangé par raison :
+
+- **Configuré, mais la condition manquait au moment du test** : la note de `ctx.skip("…")`. C'est le cas « la variable est posée mais le service ne répond pas » (fournisseur d'IA injoignable, fonction absente de la base).
+- **Rien de configuré, variable absente** : les variables `process.env.X` que le fichier lit et qui manquent (`describe.skipIf(!hasCreds)`).
+- **Sauté sans raison connue** : ni note ni variable absente, typiquement un `.skip` oublié. Le chemin du fichier est donné.
+- Les `todo` sont comptés à part.
+
+Un test qui se saute **pendant** son exécution passe une note : `ctx.skip("fournisseur d'IA configuré mais injoignable (…)")`, jamais `ctx.skip()` muet.
+
+**Décision : en local, un saut n'échoue pas** (une suite ne rougit pas parce qu'un modèle n'est pas lancé). Avec `TESTS_SANS_SAUT=1`, le moindre saut hors `todo` fait échouer la suite : c'est ce que posera une intégration continue, où tout doit être configuré. Le dépôt n'en a pas aujourd'hui.
+
 ## 2. Les tests d'intégration : un groupe fixe de 8 comptes
 
 Ils passent tous par `getReusableTestAccount(role)` (`src/server/testUtils/reusableTestAccounts.ts`) : huit comptes `test-pool-…@creadonjon.local` (owner, gm, editor, player, playerB, playerC, outsider, viewer), créés une fois, réutilisés partout.
