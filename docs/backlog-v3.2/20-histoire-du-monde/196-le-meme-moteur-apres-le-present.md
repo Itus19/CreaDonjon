@@ -1,4 +1,4 @@
-# ☐ V3.2-196 — Le même moteur après le présent : pendant l'absence et à chaque année de jeu · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V3.2-196 — Le même moteur après le présent : pendant l'absence et à chaque année de jeu · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

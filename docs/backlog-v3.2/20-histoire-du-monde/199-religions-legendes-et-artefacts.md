@@ -1,4 +1,4 @@
-# ☐ V3.2-199 — Couche 4 : religions qui se répandent, légendes, artefacts · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V3.2-199 — Couche 4 : religions qui se répandent, légendes, artefacts · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
