@@ -46,7 +46,7 @@ export async function listerHeritiers(supabase: TypedClient, params: { campaignI
  */
 export async function recevoirHeritage(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; userId: string; defuntId: string; heritierId: string; lien: LienDHeritage | null }
+  params: { worldId: string; campaignId: string; userId: string; defuntId: string; heritierId: string; lien: LienDHeritage | null; /** V3.2-158 : les mois passés depuis la mort ; les sentiments s'estompent d'autant. */ mois?: number }
 ): Promise<string[]> {
   const defunt = await getEntityById(supabase, params.defuntId);
   const nom = defunt?.name ?? "le défunt";
@@ -74,9 +74,9 @@ export async function recevoirHeritage(
   const avis = await listAllAttitudesTowardTarget(supabase, { campaignId: params.campaignId, targetEntityId: params.defuntId });
   for (const a of avis) {
     if (a.source_entity_id === params.heritierId) continue;
-    const deltas = axesHerites((a.axes ?? {}) as Record<string, unknown>);
+    const deltas = axesHerites((a.axes ?? {}) as Record<string, unknown>, params.mois ?? 0);
     if (Object.keys(deltas).length === 0) continue;
-    const r = await addAttitudeEvent(supabase, { sourceEntityId: a.source_entity_id, targetEntityId: params.heritierId, summary: `Pense de l'héritage de ${nom} la moitié de ce qu'il ou elle pensait du défunt.`, deltas, occurredAtIngame: null, origin: "system" });
+    const r = await addAttitudeEvent(supabase, { sourceEntityId: a.source_entity_id, targetEntityId: params.heritierId, summary: `Pense de l'héritage de ${nom} la moitié de ce qu'il ou elle pensait du défunt${params.mois ? ", estompée par les années" : ""}.`, deltas, occurredAtIngame: null, origin: "system" });
     if (!r.ok) console.error("Héritage : sentiment non transmis", a.source_entity_id, r.reason);
   }
 

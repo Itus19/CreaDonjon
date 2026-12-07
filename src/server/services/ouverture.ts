@@ -68,13 +68,14 @@ export async function ouvrirLaPartie(
   const posee = await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: ouverture.lieu.id, present: [], callerId: params.userId });
   // Après une mort, le monde ne remonte pas le temps : on arrive le lendemain, à l'heure de l'accroche.
   const minutes = existante ? minutesJusquAuLendemain(existante.time, ouverture.heure) : ((ouverture.heure - HEURE_DE_SCENE_NEUVE + 24) % 24) * 60;
-  const { releve: _marque, heritage, ...sansMarque } = posee;
+  const { releve: _marque, heritage, absence, ...sansMarque } = posee;
   void _marque;
   if (minutes > 0 || existante) await putSceneState(supabase, { campaignId: params.campaignId, state: advanceSceneTime(sansMarque, minutes), updatedBy: params.userId });
 
-  const faits = [...faitsDOuverture(ouverture)];
+  // V3.2-158 : des années ont passé depuis la mort ; le moteur les a fait vivre, la narration les raconte d'abord.
+  const faits = [...(absence?.faits ?? []), ...faitsDOuverture(ouverture)];
   // ADR 0130 (2c) : l'héritier ou l'héritière reçoit ce qui reste au défunt avant d'entrer en jeu ; la narration le sait.
-  if (heritage) faits.push(...(await recevoirHeritage(supabase, { worldId: params.worldId, campaignId: params.campaignId, userId: params.userId, defuntId: heritage.defuntId, heritierId: params.playerEntityId, lien: heritage.lien })));
+  if (heritage) faits.push(...(await recevoirHeritage(supabase, { worldId: params.worldId, campaignId: params.campaignId, userId: params.userId, defuntId: heritage.defuntId, heritierId: params.playerEntityId, lien: heritage.lien, mois: absence?.mois ?? 0 })));
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   const evenement = await insertSessionEvent(supabase, {
     sessionId,
@@ -99,7 +100,9 @@ export async function ouvrirLaPartie(
     playerEntityId: params.playerEntityId,
     userId: params.userId,
     fromEventId: evenement.id,
-    playerAction: "Ouverture de la partie : raconte la première scène, au lieu, à l'heure et d'après l'accroche ci-dessus, puis laisse la main au personnage.",
+    playerAction: absence
+      ? "Ouverture de la partie : dis d'abord, en quelques phrases, le temps passé et ce qui a changé d'après les faits ci-dessus (rien d'autre), puis raconte la première scène, au lieu, à l'heure et d'après l'accroche, et laisse la main au personnage."
+      : "Ouverture de la partie : raconte la première scène, au lieu, à l'heure et d'après l'accroche ci-dessus, puis laisse la main au personnage.",
     facts: faits,
     changes: [],
     hints: [],

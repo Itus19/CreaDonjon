@@ -211,3 +211,19 @@ export async function listNotablePagesForCity(supabase: TypedClient, worldId: st
   }
   return out;
 }
+
+/** V3.2-158 — les relations d'un type dont la source est l'une de ces fiches (une ville prise change de `part_of`). */
+export async function listRelationsOfTypeFromSources(
+  supabase: TypedClient,
+  params: { worldId: string; relationType: string; sourceIds: string[] }
+): Promise<{ id: string; source_entity_id: string; target_entity_id: string; visibility_level: string }[]> {
+  if (params.sourceIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("relations")
+    .select("id, source_entity_id, target_entity_id, visibility_level")
+    .eq("world_id", params.worldId)
+    .eq("relation_type", params.relationType)
+    .in("source_entity_id", params.sourceIds);
+  if (error) throw new Error(error.message);
+  return data;
+}

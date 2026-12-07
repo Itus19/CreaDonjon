@@ -67,3 +67,15 @@ export async function deleteRuntimeState(supabase: TypedClient, params: { entity
   if (error) throw new Error(error.message);
 }
 
+
+/**
+ * V3.2-158 — l'état de plusieurs entités dans une campagne, en une requête
+ * (les années qui passent lisent qui est déjà mort). Une entité sans ligne
+ * n'apparaît pas : son état est celui par défaut.
+ */
+export async function listRuntimeStatesForCampaign(supabase: TypedClient, params: { campaignId: string; entityIds: string[] }): Promise<RuntimeStateRow[]> {
+  if (params.entityIds.length === 0) return [];
+  const { data, error } = await supabase.from("entity_runtime_state").select(RUNTIME_STATE_COLUMNS).eq("campaign_id", params.campaignId).in("entity_id", params.entityIds);
+  if (error) throw new Error(error.message);
+  return data;
+}

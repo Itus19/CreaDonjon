@@ -78,8 +78,19 @@ const HOUSE_END = ["el", "n", "ec", "ard", "mont", "ier", "ane", "ot", "in", "as
 
 const pick = <T>(rng: SeededRng, items: readonly T[]): T => items[rng.nextInt(items.length)]!;
 
-function givenName(rng: SeededRng): string {
+/** Un prénom de souverain ; exporté pour les règnes d'après le présent (`apres.ts`, V3.2-158). */
+export function givenName(rng: SeededRng): string {
   return composeFragmentName(pick(rng, GIVEN_START), rng.nextInt(4) === 0 ? pick(rng, GIVEN_MID) : null, pick(rng, GIVEN_END));
+}
+
+/** Un nom de maison ; mêmes tirages que la naissance d'une maison, exporté pour `apres.ts` (V3.2-158). */
+export function houseName(rng: SeededRng): string {
+  return composeFragmentName(pick(rng, HOUSE_START), null, pick(rng, HOUSE_END));
+}
+
+/** L'identifiant d'une maison d'après son nom : « Orsel » donne `orsel`. */
+export function houseIdOf(name: string): string {
+  return name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-");
 }
 
 /** Le vainqueur d'une guerre finie : tiré à sa propre graine, le même à chaque lecture. */
@@ -98,10 +109,10 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
   const neighbors = stateNeighbors(world);
 
   const newHouse = (stateId: string, year: number): House => {
-    let name = composeFragmentName(pick(rng, HOUSE_START), null, pick(rng, HOUSE_END));
+    let name = houseName(rng);
     for (let n = 2; takenNames.has(name.toLowerCase()); n++) name = `${name.replace(/ \d+$/, "")} ${n}`;
     takenNames.add(name.toLowerCase());
-    const house = { id: name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-"), name, stateId, foundedYear: year };
+    const house = { id: houseIdOf(name), name, stateId, foundedYear: year };
     houses.push(house);
     return house;
   };
