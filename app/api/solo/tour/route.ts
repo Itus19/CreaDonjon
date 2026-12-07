@@ -32,6 +32,8 @@ import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScen
 import { abandonnerQueteParLaPhrase, aUneOffreEnAttente, constaterLesEchecs, ddPourNegocier, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
 import { abandonDansLaPhrase, reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
+import { decideClassement } from "@/src/core/rules/classementDuTour";
+import { CATALOGUE_DES_TESTS_FR } from "@/src/i18n/testsDeLaFiche";
 import type { PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { chronometre } from "@/lib/mesure/chrono";
 
@@ -265,11 +267,20 @@ export async function POST(request: NextRequest) {
     // raconte ni ne chiffre rien ; sans réponse utilisable, la lecture du
     // lexique (V3.2-21) reste. Un choix corrigé à la main, une attaque ou un
     // DD saisi ne lui sont pas soumis : le joueur a déjà décidé.
-    const p = await fournisseur();
-    if (p) {
-      const contexte = await readClassifyContext(supabase, { entityId: parsed.data.entityId, campaignId });
-      const detection = await classifySoloAction(supabase, p, { userId: user.id, campaignId, text: parsed.data.text, ...contexte });
-      if (detection) choice = choiceFromDetection(choice, detection);
+    // V3.2-272 (ADR 0145) : le lexique tranche d'abord ce dont il est sûr ;
+    // seule une phrase ambiguë part au modèle. Un sommeil n'a pas de jet (le
+    // moteur applique le repos long) ; un test que la phrase désigne sans
+    // doute prend le palier moyen, et la réussite automatique reste.
+    const decision = decideClassement({ text: parsed.data.text, choice, catalog: CATALOGUE_DES_TESTS_FR });
+    if (decision.kind === "test" && choice.kind !== "free") {
+      choice = { ...choice, tier: decision.tier };
+    } else if (decision.kind === "modele") {
+      const p = await fournisseur();
+      if (p) {
+        const contexte = await readClassifyContext(supabase, { entityId: parsed.data.entityId, campaignId });
+        const detection = await classifySoloAction(supabase, p, { userId: user.id, campaignId, text: parsed.data.text, ...contexte });
+        if (detection) choice = choiceFromDetection(choice, detection);
+      }
     }
   }
 

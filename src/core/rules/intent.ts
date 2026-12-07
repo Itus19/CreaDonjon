@@ -373,3 +373,38 @@ function isSpokenInFiction(lower: string, speechStarters: readonly string[]): bo
   if (OPENING_QUOTES.some((quote) => lower.startsWith(quote))) return true;
   return speechStarters.some((starter) => lower.startsWith(starter));
 }
+
+/**
+ * V3.2-272 (ADR 0145) — la lecture dont le lexique est SÛR, sans modèle.
+ *
+ * Un test est sûr quand la phrase le désigne sans doute possible :
+ * - un verbe qui désigne SA compétence (« fouiller », Investigation), hors
+ *   hypothèse, et aucun autre verbe d'action hors hypothèse qui en désigne
+ *   un autre (« je fouille et je mens » : deux tests possibles, ambigu) ;
+ * - ou, sans verbe, une demande en toutes lettres (« jet d'Histoire ») ou le
+ *   nom du test pour toute la phrase (« Persuasion ? ») : la personne qui
+ *   joue a choisi.
+ *
+ * `null` dans tous les autres cas : aucune lecture, un verbe qui ne dit que
+ * la famille, une attaque, un sort. C'est alors au modèle de classer.
+ */
+export function lectureSure(rawText: string, catalog: IntentCatalog): { kind: MechanicalIntentKind; id: string } | null {
+  const text = rawText.trim();
+  const proposal = interpretIntent(text, catalog);
+  if (proposal.kind !== "mechanical") return null;
+  if (proposal.actionKind === "weapon_attack" || proposal.actionKind === "cast_spell") return null;
+  const lue = { kind: proposal.actionKind, id: proposal.action.id };
+  if (proposal.matched.verb === null) return lue;
+
+  // Tous les verbes hors hypothèse : chacun doit désigner ce même test.
+  const markerStarts = hypothesisStarts(text, catalog);
+  const verbs = indexedVerbs(catalog.verbs);
+  const byId = new Map(verbs.map((v) => [v.id, v]));
+  const lus = detectEntityReferences(text, linkable(verbs)).filter((reference) => !isUnderHypothesis(text, markerStarts, reference.start));
+  if (lus.length === 0) return null;
+  for (const reference of lus) {
+    const verbe = reference.candidates.map((c) => byId.get(c.entityId)).find((v) => v !== undefined);
+    if (!verbe || verbe.kind !== lue.kind || verbe.actionId !== lue.id) return null;
+  }
+  return lue;
+}

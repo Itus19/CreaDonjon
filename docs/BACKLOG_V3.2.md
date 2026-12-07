@@ -123,7 +123,6 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-244](backlog-v3.2/23-flux-et-quotas/244-le-fil-ne-relit-que-le-nouveau.md) | ☑ | Sonnet | sans | Le fil ne relit que ce qui est nouveau |
 | [V3.2-245](backlog-v3.2/23-flux-et-quotas/245-le-solo-relit-apres-un-geste-sans-sonder.md) | ☑ | Opus | sans | Le solo relit après un geste, il ne sonde plus |
 | [V3.2-246](backlog-v3.2/23-flux-et-quotas/246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☑ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
-| [V3.2-272](backlog-v3.2/23-flux-et-quotas/272-un-seul-appel-d-ia-par-tour.md) | ☐ | Opus | **avec** | Un tour ne fait plus attendre deux fois le modèle |
 | [V3.2-273](backlog-v3.2/23-flux-et-quotas/273-le-resultat-avant-le-recit.md) | ☐ | Opus | **avec** | Le résultat du tour s'affiche avant le récit |
 | [V3.2-274](backlog-v3.2/23-flux-et-quotas/274-le-contexte-du-personnage-une-seule-fois.md) | ☐ | Opus | sans | Un geste ne recalcule la fiche qu'une fois |
 | [V3.2-275](backlog-v3.2/23-flux-et-quotas/275-l-ouverture-porte-la-fiche.md) | ☐ | Sonnet | sans | L'écran solo s'ouvre avec la fiche déjà remplie |
@@ -359,3 +358,4 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-220](backlog-v3.2/12-quetes-et-sorts/220-le-familier-compagnon-complet.md) | ☑ | Opus | sans | Le familier, compagnon complet (Appel de familier) |
 | [V3.2-221](backlog-v3.2/12-quetes-et-sorts/221-les-reactions-pendant-le-tour-des-pnj.md) | ☑ | Opus | sans | Les réactions du personnage pendant le tour des PNJ (Bouclier) |
 | [V3.2-222](backlog-v3.2/12-quetes-et-sorts/222-les-composantes-des-sorts.md) | ☑ | Opus | sans | Les composantes des sorts : mains et bouche libres toujours, composantes coûteuses en option de partie |
+| [V3.2-272](backlog-v3.2/23-flux-et-quotas/272-un-seul-appel-d-ia-par-tour.md) | ☑ | Opus | **avec** | Un tour ne fait plus attendre deux fois le modèle |

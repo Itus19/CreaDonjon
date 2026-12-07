@@ -91,6 +91,8 @@ export class OpenAiCompatibleProvider implements AiProvider {
   private readonly apiKey: string | undefined;
   private readonly timeoutMs: number;
   private readonly isLocal: boolean;
+  /** V3.2-272 : ce serveur a refusé les champs qui éteignent la réflexion (400, 422) ; on ne les renvoie plus. */
+  private refuseSansReflexion = false;
 
   constructor(config: OpenAiCompatibleConfig) {
     this.model = config.model;
@@ -179,14 +181,42 @@ export class OpenAiCompatibleProvider implements AiProvider {
     };
     if (request.maxOutputTokens !== undefined) body.max_tokens = request.maxOutputTokens;
     if (request.temperature !== undefined) body.temperature = request.temperature;
+    // V3.2-272 (ADR 0145) — éteindre la réflexion, en local seulement : un
+    // fournisseur distant refuserait ces champs inconnus. `chat_template_kwargs`
+    // est lu par llama.cpp, vLLM et les gabarits Qwen, Gemma ; `reasoning_effort`
+    // par Ollama. LM Studio les ignore selon le modèle (ADR 0145, conséquences).
+    if (request.disableThinking && this.isLocal && !this.refuseSansReflexion) {
+      body.chat_template_kwargs = { enable_thinking: false };
+      body.reasoning_effort = "none";
+    }
     return body;
+  }
+
+  /**
+   * Une complétion. Un serveur qui refuse les champs sans réflexion (400, 422)
+   * est rappelé une fois sans eux, et ne les reçoit plus ensuite : le jeu ne
+   * perd jamais un tour pour ça.
+   */
+  private async chat(body: Record<string, unknown>): Promise<OpenAiChatCompletionResponse> {
+    try {
+      return (await this.post("/chat/completions", body)) as OpenAiChatCompletionResponse;
+    } catch (erreur) {
+      const refus = erreur instanceof AiProviderError && (erreur.status === 400 || erreur.status === 422);
+      if (!refus || !("chat_template_kwargs" in body)) throw erreur;
+      console.error(`Fournisseur IA (${this.model}) : champs sans réflexion refusés, appel repris sans eux`, erreur.message);
+      this.refuseSansReflexion = true;
+      const sansEux = { ...body };
+      delete sansEux.chat_template_kwargs;
+      delete sansEux.reasoning_effort;
+      return (await this.post("/chat/completions", sansEux)) as OpenAiChatCompletionResponse;
+    }
   }
 
   /** La réponse contrainte par le schéma de l'outil (`response_format: json_schema`), rendue comme un appel de cet outil. */
   private async completeStructured(request: CompletionRequest, outil: AiToolDefinition): Promise<CompletionResult> {
     const body = this.baseBody(request);
     body.response_format = { type: "json_schema", json_schema: { name: outil.name, strict: true, schema: outil.inputSchema } };
-    const data = (await this.post("/chat/completions", body)) as OpenAiChatCompletionResponse;
+    const data = await this.chat(body);
     const contenu = data.choices?.[0]?.message?.content ?? "";
     const input = parseStructuredContent(contenu);
     return {
@@ -215,7 +245,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
       body.tool_choice = "auto";
     }
 
-    const data = (await this.post("/chat/completions", body)) as OpenAiChatCompletionResponse;
+    const data = await this.chat(body);
     const message = data.choices?.[0]?.message;
     const toolCalls: AiToolCall[] = (message?.tool_calls ?? []).map((tc) => ({
       name: tc.function.name,

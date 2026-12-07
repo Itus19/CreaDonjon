@@ -212,6 +212,8 @@ async function attemptNarration(
       structuredOutput: true,
       temperature: NARRATION_TEMPERATURE,
       maxOutputTokens: NARRATION_MAX_TOKENS,
+      // V3.2-272 (ADR 0145) : un récit n'a pas besoin de « réflexion », qui mangeait le délai d'un modèle local.
+      disableThinking: true,
     }
   );
 
