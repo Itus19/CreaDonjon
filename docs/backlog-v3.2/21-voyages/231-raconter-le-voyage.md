@@ -1,4 +1,4 @@
-# ☐ V3.2-231 — La narration raconte le chemin sans rien en décider · `S` · **avec modèle IA** · Modèle conseillé : Opus
+# ☑ V3.2-231 — La narration raconte le chemin sans rien en décider · `S` · **avec modèle IA** · Modèle conseillé : Opus
 
 Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -12,7 +12,7 @@ Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Avec le modèle local, un tour de route sans imprévu raconte la journée et finit à la halte.
+- [ ] Avec le modèle local, un tour de route sans imprévu raconte la journée et finit à la halte. *Suivi en fin de V4, dans « Vérifications de l'auteur ».*
 - [x] Le schéma de sortie n'a aucun champ de durée ou de destination libre.
 
 **Dépend de.** V3.2-225, V3.2-226.
