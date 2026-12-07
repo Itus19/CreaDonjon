@@ -23,7 +23,7 @@ describe("worldToExport", () => {
     const hornver = lieux.find((e) => e.name === "Hornver");
     const bloc = exp.blocks.find((b) => b.entityRef === hornver?.ref && b.blockType === "settlement");
     const site = MONDE_ESSAI.sites.find((s) => s.name === "Hornver");
-    expect(bloc).toMatchObject({ visibilityLevel: "gm", data: { ...site?.settlement, wealth: chronicle.wealth["v-hornver"], siteId: "v-hornver" }, display: { label: "Ville", layout: "key_values" } });
+    expect(bloc).toMatchObject({ visibilityLevel: "gm", data: { ...site?.settlement, wealth: chronicle.wealth["v-hornver"], peoples: [{ key: "c-grane", share: 1000 }], siteId: "v-hornver" }, display: { label: "Ville", layout: "key_values" } });
   });
 
   it("V3.2-190 — la richesse du présent d'une ville est celle que l'histoire a faite", () => {

@@ -34,4 +34,13 @@ describe("le résumé compact de l'histoire (V3.2-193)", () => {
     const data = zGeneratedWorldBlockData.parse(bloc.data);
     expect(data.history).toEqual(resume);
   });
+
+  it("garde le présent (V3.2-195) : villes de la carte touchées, États vivants, toutes les régions", () => {
+    const present = resume.present!;
+    const vivants = new Set(resume.states.map(etatDuResume).filter((e) => e.endYear === null).map((e) => e.stateId));
+    for (const [, famine, epidemie, refugies] of present.towns) expect(famine !== null || epidemie !== null || refugies > 0).toBe(true);
+    for (const [id] of present.states) expect(vivants.has(id)).toBe(true);
+    for (const [, famine] of present.towns) if (famine) expect(famine[1] === null || famine[1] >= resume.presentYear - 2).toBe(true);
+    expect(present.regions.length).toBeGreaterThan(0);
+  });
 });

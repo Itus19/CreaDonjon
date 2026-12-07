@@ -75,6 +75,29 @@ export const zResumeRuine = z.tuple([
 /** Une rancune d'État au présent (V3.2-191) : `[qui la garde, contre qui, la ville en cause ou null, poids, l'événement qui l'a fait naître]`. */
 export const zResumeRancune = z.tuple([zId, zId, zId.nullable(), z.number().nonnegative(), z.string().max(200)]);
 
+/**
+ * V3.2-195 (spec §7.5) — le présent d'une ville que l'histoire a frappée
+ * récemment : `[ville, famine ([début, fin ou null si elle dure, force de 0
+ * à 1, événement]) ou null, épidémie ([début, fin ou null, événement]) ou
+ * null, réfugiés arrivés depuis dix ans]`. Une ville épargnée n'y est pas.
+ */
+const zFleauPresent = z.tuple([zAnnee, zAnnee.nullable(), z.number().min(0).max(1), z.string().max(200)]);
+const zEpidemiePresente = z.tuple([zAnnee, zAnnee.nullable(), z.string().max(200)]);
+export const zPresentVille = z.tuple([zId, zFleauPresent.nullable(), zEpidemiePresente.nullable(), z.number().int().nonnegative()]);
+
+/** V3.2-195 — un État vivant au présent : `[État, stabilité de 0 à 1, la guerre qu'il mène (événement) ou null]`. */
+export const zPresentEtat = z.tuple([zId, z.number().min(0).max(1), z.string().max(400).nullable()]);
+
+/** V3.2-195 — une région au présent : `[région, écart de température de l'année en °C, sécheresse en cours (0 ou 1)]`. */
+export const zPresentRegion = z.tuple([zId, z.number(), z.union([z.literal(0), z.literal(1)])]);
+
+export const zHistoryPresent = z.object({
+  towns: z.array(zPresentVille).max(5_000),
+  states: z.array(zPresentEtat).max(2_000),
+  regions: z.array(zPresentRegion).max(5_000),
+});
+export type HistoryPresent = z.infer<typeof zHistoryPresent>;
+
 export const zHistorySummary = z.object({
   __v: z.literal(1),
   startYear: zAnnee,
@@ -84,6 +107,8 @@ export const zHistorySummary = z.object({
   states: z.array(zResumeEtat).max(2_000),
   ruins: z.array(zResumeRuine).max(5_000),
   grudges: z.array(zResumeRancune).max(5_000),
+  /** V3.2-195 — absent d'un résumé écrit avant ce ticket : le jeu garde alors son comportement d'avant. */
+  present: zHistoryPresent.optional(),
 });
 export type HistorySummary = z.infer<typeof zHistorySummary>;
 export type ResumeVille = z.infer<typeof zResumeVille>;
