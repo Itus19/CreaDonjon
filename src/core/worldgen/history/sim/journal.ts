@@ -289,3 +289,20 @@ export function summarizeByCentury(journal: readonly SimEvent[], startYear: numb
   }
   return out;
 }
+
+/** V3.2-196 — dès cette importance (une guerre, un avènement, une chute), un événement d'après le présent se sait partout. */
+export const IMPORTANCE_PUBLIQUE = 8;
+
+/**
+ * V3.2-196 (spec §8, lignes directrices) — qui sait un événement d'après le
+ * présent : public si le personnage peut l'avoir appris (il touche l'État où
+ * il se trouve, une ville qu'il connaît à moins de trois liens, ou il pèse
+ * `IMPORTANCE_PUBLIQUE` et plus), réservé au MJ sinon. Un événement public
+ * arrive au récit comme une nouvelle, pas comme un fait su à l'instant.
+ */
+export function visibiliteApres(event: SimEvent, ici: { etat: string | null; villesConnuesProches: ReadonlySet<string> }): "public" | "gm" {
+  if (event.importance >= IMPORTANCE_PUBLIQUE) return "public";
+  const { etats, villes } = sujetsDe(event);
+  if (ici.etat !== null && etats.includes(ici.etat)) return "public";
+  return villes.some((v) => ici.villesConnuesProches.has(v)) ? "public" : "gm";
+}
