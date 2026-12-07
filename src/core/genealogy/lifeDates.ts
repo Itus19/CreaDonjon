@@ -34,7 +34,7 @@ export function ageWithDeath(birth: GameDate | undefined, today: GameDate | null
  * V3.2-137 — l'âge d'une fiche pour les garde-fous du récit (sexualité,
  * orientation, intimité réservées aux adultes) : l'âge dérivé de la naissance
  * à la date du jour du monde (règle 16), sinon l'ancien champ `age` (fiches
- * d'avant V3.1-48, ou âge saisi sans date du jour réglée, V3.2-181). Sans
+ * d'avant V3.1-48, ou âge saisi sans date du jour réglée, V3.2-183). Sans
  * l'un ni l'autre : `null`, et le garde-fou se ferme.
  */
 export function ageFromCharacter(data: unknown, today: GameDate | null): number | null {

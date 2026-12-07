@@ -121,7 +121,7 @@ export function NameFields({
  * Naissance au calendrier du monde (V3.1-48, ADR 0063) : âge, année, jour et mois.
  * L'âge affiché est DÉRIVÉ (`ageAt`) de la naissance et de la date du jour
  * du monde, jamais stocké (règle 16). Les deux champs restent cohérents
- * (V3.2-181) : saisir l'âge écrit l'année de naissance (`birthYearFromAge`),
+ * (V3.2-183) : saisir l'âge écrit l'année de naissance (`birthYearFromAge`),
  * saisir l'année recalcule l'âge. Sans date du jour réglée, rien ne permet
  * de passer de l'un à l'autre : l'âge saisi se garde dans l'ancien champ
  * `age` (lu par `ageFromCharacter` tant qu'aucune naissance ne le remplace),

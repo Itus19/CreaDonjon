@@ -4,7 +4,7 @@ import { birthYearFromAge } from "@/src/core/calendar/age";
 import { ageWithDeath } from "@/src/core/genealogy/lifeDates";
 
 /**
- * Âge et naissance d'une fiche à la saisie (V3.1-48, ADR 0063, V3.2-181) :
+ * Âge et naissance d'une fiche à la saisie (V3.1-48, ADR 0063, V3.2-183) :
  * logique pure des champs « Âge », « Année de naissance », « Jour » et
  * « Mois » de `BirthFields`. Chaque fonction rend le morceau de bloc à
  * écrire (`patchCharacter`), ou `null` quand la saisie ne s'écrit pas.

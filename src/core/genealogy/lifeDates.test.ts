@@ -46,7 +46,7 @@ describe("V3.2-137 — l'âge d'une fiche, pour les garde-fous du récit", () =>
     expect(ageFromCharacter({ birth: date(1400, 3, 1), death: date(1410, 1, 1) }, date(1425, 5, 1))).toBe(9);
   });
 
-  it("V3.2-181 — une naissance datable l'emporte sur l'ancien champ, qui reste le repli", async () => {
+  it("V3.2-183 — une naissance datable l'emporte sur l'ancien champ, qui reste le repli", async () => {
     const { ageFromCharacter } = await import("./lifeDates");
     expect(ageFromCharacter({ age: 30, birth: date(1400, 3, 1) }, date(1425, 5, 1))).toBe(25);
     expect(ageFromCharacter({ age: 30, birth: date(1400, 3, 1) }, null)).toBe(30);

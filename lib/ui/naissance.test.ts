@@ -13,7 +13,7 @@ function an(year: number): GameDate {
 const fiche = (champs: Partial<CharacterBlockData>) => champs as CharacterBlockData;
 const AUJOURDHUI = jour(1492, 5, 10);
 
-describe("V3.2-181 — l'âge écrit l'année de naissance, et inversement", () => {
+describe("V3.2-183 — l'âge écrit l'année de naissance, et inversement", () => {
   it("saisir l'âge écrit l'année d'après la date du jour, sans inventer de jour ni de mois", () => {
     expect(patchAge(fiche({}), 25, AUJOURDHUI)).toEqual({ birth: an(1467), age: undefined });
   });
@@ -43,7 +43,7 @@ describe("V3.2-181 — l'âge écrit l'année de naissance, et inversement", () 
   });
 });
 
-describe("V3.2-181 — sans date du jour réglée", () => {
+describe("V3.2-183 — sans date du jour réglée", () => {
   it("l'âge saisi se garde dans l'ancien champ, et s'affiche", () => {
     expect(patchAge(fiche({}), 30, null)).toEqual({ age: 30 });
     expect(ageAffiche(fiche({ age: 30 }), null)).toBe(30);

@@ -32,5 +32,5 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 | [V3.2-106](106-la-faim-et-la-soif.md) | ☑ | Opus | sans | La faim et la soif |
 | [V3.2-155](155-les-lieux-alentour-naissent-pendant.md) | ☑ | Opus | sans | Les lieux alentour naissent pendant la partie |
 | [V3.2-174](174-un-ton-preregle-pour-chaque-contenu.md) | ☑ | Opus | **avec** | Un ton préréglé pour chaque contenu mature |
-| [V3.2-181](181-saisir-l-age-a-la-creation.md) | ☑ | Opus | sans | Saisir l'âge à la création, et l'année de naissance suit |
-| [V3.2-182](182-choisir-le-calendrier-et-l-age-du-monde.md) | ☐ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |
+| [V3.2-183](183-saisir-l-age-a-la-creation.md) | ☑ | Opus | sans | Saisir l'âge à la création, et l'année de naissance suit |
+| [V3.2-184](184-choisir-le-calendrier-et-l-age-du-monde.md) | ☐ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |

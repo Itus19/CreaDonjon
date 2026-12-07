@@ -1,4 +1,4 @@
-# ☐ V3.2-182 — Choisir le calendrier et l'âge du monde avant de jouer · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V3.2-184 — Choisir le calendrier et l'âge du monde avant de jouer · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -17,6 +17,6 @@ Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../..
 - [ ] Un monde importé d'Azgaar a une date du jour à son année présente ; l'âge d'un personnage s'y calcule.
 - [ ] L'âge du monde choisi à l'import change la durée de la chronique simulée (test du noyau).
 
-**Dépend de.** V3.2-181.
+**Dépend de.** V3.2-183.
 
 **Ce qui a été fait** (à remplir à la clôture).

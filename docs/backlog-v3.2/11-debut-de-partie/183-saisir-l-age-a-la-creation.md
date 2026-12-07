@@ -1,4 +1,4 @@
-# ☑ V3.2-181 — Saisir l'âge à la création, et l'année de naissance suit · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-183 — Saisir l'âge à la création, et l'année de naissance suit · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -21,4 +21,4 @@ Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../..
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait.** 7 décembre 2026, fil « Corriger l'âge à la création de personnage ». Fichiers ci-dessus ; les trois premiers critères sont vérifiés par les tests cités. Le monde Anteau, importé d'Azgaar, n'a pas de date du jour : l'import ne la règle pas, alors que la carte connaît son année présente. C'est repris par V3.2-182, avec le choix du calendrier.
+**Ce qui a été fait.** 7 décembre 2026, fil « Corriger l'âge à la création de personnage ». Fichiers ci-dessus ; les trois premiers critères sont vérifiés par les tests cités. Le monde Anteau, importé d'Azgaar, n'a pas de date du jour : l'import ne la règle pas, alors que la carte connaît son année présente. C'est repris par V3.2-184, avec le choix du calendrier.
