@@ -19,6 +19,14 @@ export function importanceOf(event: HistoryEvent): number {
       return event.imposed ? 10 : 5 + Math.min(3, ((event.endYear ?? event.year) - event.year) / 2);
     case "ruler_death":
       return 1;
+    case "cold_era":
+      return 7;
+    case "eruption":
+      return 6;
+    case "drought":
+      return 2 + Math.min(3, (event.endYear - event.year) / 2);
+    case "famine":
+      return 2 + 4 * event.severity + Math.min(2, event.siteIds.length / 5);
   }
 }
 

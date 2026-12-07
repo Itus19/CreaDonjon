@@ -34,7 +34,15 @@ export type HistoryEvent =
       name: string | null;
       imposed: boolean;
     }
-  | { kind: "ruler_death"; year: number; stateId: string; rulerOrdinal: number };
+  | { kind: "ruler_death"; year: number; stateId: string; rulerOrdinal: number }
+  /** V3.2-187 — un volcan de la carte entre en éruption ; `siteIds` : les villes fondées qui en souffrent. */
+  | { kind: "eruption"; year: number; volcanoId: string; name: string; siteIds: string[] }
+  /** V3.2-187 — une sécheresse frappe une région (une province, ou une ville seule). */
+  | { kind: "drought"; year: number; endYear: number; regionId: string; siteIds: string[] }
+  /** V3.2-187 — un âge froid ; `endYear` `null` : il dure encore au présent. */
+  | { kind: "cold_era"; year: number; endYear: number | null }
+  /** V3.2-187 — une famine dans une région ; `severity` de 0 à 1, le manque de la ville la plus touchée. */
+  | { kind: "famine"; year: number; regionId: string; siteIds: string[]; severity: number };
 
 export interface Chronicle {
   startYear: number;
@@ -44,6 +52,8 @@ export interface Chronicle {
   dropped: number;
   /** V3.2-146 — couches 2 et 3 : les maisons, les souverains nommés, les usurpations et les exils. */
   lineages: Lineages;
+  /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
+  climate: { globalAnomalyC: number; centuryTrendC: number };
 }
 
 export interface HistoryOptions {
@@ -55,7 +65,14 @@ export interface HistoryOptions {
 
 const DEFAULT_MAX_EVENTS = 500;
 
-const KIND_ORDER: Record<HistoryEvent["kind"], number> = { founding: 0, war: 1, ruler_death: 2 };
+const KIND_ORDER: Record<HistoryEvent["kind"], number> = { cold_era: 0, eruption: 1, drought: 2, famine: 3, founding: 4, war: 5, ruler_death: 6 };
+
+function presentClimate(series: readonly number[]): Chronicle["climate"] {
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const last = series[series.length - 1] ?? 0;
+  const before = series[Math.max(0, series.length - 101)] ?? last;
+  return { globalAnomalyC: round(last), centuryTrendC: round(last - before) };
+}
 
 export function simulateHistory(world: AbstractWorld, options: HistoryOptions): Chronicle {
   const sim = runSimulation(world, { years: options.years });
@@ -76,5 +93,6 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
     events: kept,
     dropped: sim.journal.length - kept.length,
     lineages: simulateLineages(world, { presentYear, events: kept }),
+    climate: presentClimate(sim.state.climat.series),
   };
 }
