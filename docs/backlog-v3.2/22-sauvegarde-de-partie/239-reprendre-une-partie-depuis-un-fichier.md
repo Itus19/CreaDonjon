@@ -17,7 +17,7 @@ Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 - [x] Exporter puis importer dans une base vide, puis exporter de nouveau, donne deux fichiers identiques hors date (test d'intégration).
 - [x] Importer un fichier plus ancien que la partie en base ne change rien.
 - [x] Un fichier invalide au milieu ne laisse aucune ligne (test).
-- [ ] Après l'import, le tour suivant (à vérifier par l'auteur, une fois la migration appliquée) se joue normalement (vérification à la main, `docs/TESTS.md`).
+- [ ] Après l'import, le tour suivant (à vérifier par l'auteur, à l'écran) se joue normalement (vérification à la main, `docs/TESTS.md`).
 
 **Dépend de.** V3.2-237, V3.2-238.
 
@@ -30,4 +30,4 @@ Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 - **Liste de contrôle `SECURITE.md` §2** : corps validé par Zod (enveloppe, puis le fichier entier par son schéma) ; session exigée ; propriétaire vérifié côté serveur, puis par la fonction (monde existant à un autre compte : refus) et par la RLS de chaque écriture ; un identifiant du fichier déjà pris par des données invisibles (la partie d'un autre) fait échouer la transaction et répond 403 ; aucun identifiant de compte du fichier n'est cru (tous recalés, et la fonction exige que le monde soit à l'appelant) ; fonction `security invoker` avec `search_path` fixé, exécutable par `authenticated` seulement.
 - **Essayée sur une base Postgres 16 locale** (les 185 migrations appliquées, RLS active, appel sous le rôle `authenticated`) : réécrire la partie en place puis réexporter donne des lignes identiques ; même chose dans une base où la partie n'existe plus ; un fichier qui casse à la 37ᵉ table laisse la partie intacte ; un autre compte est refusé.
 - **Coût** : quatre à six lectures, puis une seule écriture, quelle que soit la taille de la partie.
-- Tests d'intégration ajoutés au même fichier (aller-retour identique hors date, fichier plus ancien, identique, divergent, plus récent, refusé au milieu, autre compte) : **sautés tant que la migration n'est pas appliquée** sur la base en ligne ; à relancer ensuite : `npx vitest run src/server/services/gameSave.integration.test.ts`.
+- Tests d'intégration ajoutés au même fichier (aller-retour identique hors date, fichier plus ancien, identique, divergent, plus récent, refusé au milieu, autre compte) : migration appliquée par l'auteur le 7 décembre, puis **11 tests sur 11 passés** sur la vraie base (`npx vitest run src/server/services/gameSave.integration.test.ts`).
