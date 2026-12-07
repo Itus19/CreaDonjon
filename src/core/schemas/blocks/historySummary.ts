@@ -98,6 +98,28 @@ export const zHistoryPresent = z.object({
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 
+/**
+ * V3.2-200 — une figure de l'histoire : nom (son identifiant, `figure:` + son
+ * premier événement, se recalcule), genre (0 f, 1 m, 2 neutre), rôle (rang dans
+ * `ROLES_DU_RESUME`), peuple, maison (identifiant, nom), État, ville,
+ * naissance, mort (`null` : vivante au présent), événements (`idOf`), importance.
+ */
+export const ROLES_DU_RESUME = ["general", "chef", "fondateur", "heros", "guide"] as const;
+export const zResumeFigure = z.tuple([
+  z.string().min(1).max(200),
+  z.number().int().min(0).max(2),
+  z.number().int().min(0).max(ROLES_DU_RESUME.length - 1),
+  zId.nullable(),
+  z.tuple([z.string().min(1).max(120), z.string().min(1).max(120)]).nullable(),
+  zId.nullable(),
+  zId.nullable(),
+  zAnnee,
+  zAnnee.nullable(),
+  z.array(z.string().min(1).max(200)).min(1).max(2),
+  z.number().nonnegative(),
+]);
+export type ResumeFigure = z.infer<typeof zResumeFigure>;
+
 export const zHistorySummary = z.object({
   __v: z.literal(1),
   startYear: zAnnee,
@@ -109,6 +131,8 @@ export const zHistorySummary = z.object({
   grudges: z.array(zResumeRancune).max(5_000),
   /** V3.2-195 — absent d'un résumé écrit avant ce ticket : le jeu garde alors son comportement d'avant. */
   present: zHistoryPresent.optional(),
+  /** V3.2-200 — les figures de l'histoire ; absent d'un résumé écrit avant ce ticket. */
+  figures: z.array(zResumeFigure).max(1_000).optional(),
 });
 export type HistorySummary = z.infer<typeof zHistorySummary>;
 export type ResumeVille = z.infer<typeof zResumeVille>;
@@ -126,4 +150,24 @@ export function villeDuResume(v: ResumeVille) {
 export function etatDuResume(e: ResumeEtat) {
   const [stateId, name, bornYear, endYear, endCause, capitals, peak, peakSiteIds] = e;
   return { stateId, name, bornYear, endYear, endCause, capitals, peakYear: peak[0], peakTowns: peak[1], peakSiteIds };
+}
+
+/** V3.2-200 — une figure du résumé, par ses noms. */
+export function figureDuResume(f: ResumeFigure) {
+  const [name, genre, role, cultureId, house, stateId, siteId, birthYear, deathYear, events, importance] = f;
+  return {
+    id: `figure:${events[0]}`,
+    name,
+    genre: (["f", "m", "n"] as const)[genre] ?? "n",
+    role: ROLES_DU_RESUME[role] ?? "heros",
+    cultureId,
+    houseId: house?.[0] ?? null,
+    houseName: house?.[1] ?? null,
+    stateId,
+    siteId,
+    birthYear,
+    deathYear,
+    events,
+    importance,
+  };
 }

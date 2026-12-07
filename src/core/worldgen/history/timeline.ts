@@ -3,6 +3,7 @@ import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline
 import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
 import { idOf } from "./sim/journal";
+import type { RoleDeFigure } from "./figures";
 
 /**
  * La chronique en entrées de frise (ADR 0048) : ce qui sera écrit sur la
@@ -357,11 +358,21 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
 
   // V3.2-193 — la cause écartée par le tamis, résumée en tête du texte de l'entrée.
   const notes = chronicle.notes ?? {};
+  // V3.2-200 — chaque entrée nomme les figures nées de son événement (ou qui l'ont repris dans leur carrière).
+  const figuresDe = new Map<string, string[]>();
+  for (const f of chronicle.figures ?? []) {
+    for (const id of f.events) {
+      const evenement = id.split(":").slice(0, 3).join(":");
+      const vaincu = id.split(":").length > 3;
+      figuresDe.set(evenement, [...(figuresDe.get(evenement) ?? []), phraseDeFigure(f.role, f.name, vaincu)]);
+    }
+  }
   const toEntryAvecNote = (event: HistoryEvent): TimelineEntry => {
     const entry = toEntry(event);
     const note = notes[idOf(event)];
-    if (note === undefined) return entry;
-    return { ...entry, summary: [`${capitalize(note)}.`, entry.summary].filter((t) => t !== "").join(" ") };
+    const nommees = figuresDe.get(idOf(event)) ?? [];
+    if (note === undefined && nommees.length === 0) return entry;
+    return { ...entry, summary: [note === undefined ? "" : `${capitalize(note)}.`, entry.summary, ...nommees].filter((t) => t !== "").join(" ") };
   };
 
   // V3.2-146 — couches 2 et 3 : les maisons, les usurpations, les exils.
@@ -401,6 +412,22 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
   );
   // Le même ordre que la chronique : par année, les maisons et leurs drames à leur place.
   return [...chronicle.events.map(toEntryAvecNote), ...houseEntries, ...lineageEntries].sort((a, b) => a.date.year - b.date.year);
+}
+
+/** V3.2-200 — la phrase qui nomme une figure dans l'entrée de son événement, en tournure épicène. */
+export function phraseDeFigure(role: RoleDeFigure, name: string, vaincu = false): string {
+  switch (role) {
+    case "general":
+      return vaincu ? `En face, l'armée vaincue suivait ${name}.` : `L'armée victorieuse suivait ${name}.`;
+    case "chef":
+      return `À sa tête : ${name}.`;
+    case "fondateur":
+      return `Œuvre de ${name}.`;
+    case "heros":
+      return `${name} s'y illustre.`;
+    case "guide":
+      return `Les gens partis suivaient ${name}.`;
+  }
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
