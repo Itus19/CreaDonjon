@@ -255,6 +255,25 @@ describe("observations — V3.2-64", () => {
   });
 });
 
+describe("V3.2-171 — walk_street, une flânerie vers une rue voisine fournie", () => {
+  const rues = { streetIds: ["rue-2-0", "place"] };
+  it("accepte une rue voisine fournie, avec ceux qui suivent", () => {
+    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "place", with: ["mabelle"] } }).success).toBe(true);
+  });
+
+  it("refuse une rue inventée ou un PNJ absent", () => {
+    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "rue-9-9" } }).success).toBe(false);
+    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "place", with: ["inconnu"] } }).success).toBe(false);
+  });
+
+  it("hors de la rue, l'outil n'offre pas walk_street ; dans la rue, son enum est fermé", () => {
+    const sans = soloNarrationToolSchema([], [], [], {}) as unknown as { properties: Record<string, unknown> };
+    expect(sans.properties.walk_street).toBeUndefined();
+    const avec = soloNarrationToolSchema([], [], [], rues) as unknown as { properties: Record<string, { properties: { street_id: { enum: string[] } } }> };
+    expect(avec.properties.walk_street!.properties.street_id.enum).toEqual(["rue-2-0", "place"]);
+  });
+});
+
 describe("npc_feelings — V3.2-157", () => {
   const ressenti = { npc_id: "npc-1", axis: "trust_distrust", toward: "more", weight: "notable", cause: "Tu lui as rendu sa bourse." };
 
