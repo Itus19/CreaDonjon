@@ -99,10 +99,10 @@ export async function listPcDeeds(supabase: TypedClient, params: { campaignId: s
   }));
 }
 
-/** « Annuler ce tour » : les hauts faits nés de ces événements s'effacent. Rend le nombre de lignes retirées. */
-export async function deletePcDeedsBySourceEvents(supabase: TypedClient, params: { campaignId: string; eventIds: readonly string[] }): Promise<number> {
-  if (params.eventIds.length === 0) return 0;
+/** « Annuler ce tour » : les hauts faits nés de ces événements s'effacent. Rend leurs identifiants, pour que les rumeurs qu'ils ont fait naître s'oublient aussi (V3.2-167). */
+export async function deletePcDeedsBySourceEvents(supabase: TypedClient, params: { campaignId: string; eventIds: readonly string[] }): Promise<string[]> {
+  if (params.eventIds.length === 0) return [];
   const { data, error } = await supabase.from("pc_deeds").delete().eq("campaign_id", params.campaignId).in("source_event_id", [...params.eventIds]).select("id");
   if (error) throw new Error(error.message);
-  return (data ?? []).length;
+  return (data ?? []).map((d) => d.id);
 }

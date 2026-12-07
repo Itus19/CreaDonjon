@@ -84,7 +84,7 @@ export async function moveSceneAfterNarration(
   const suivent = new Set([params.playerEntityId, ...params.followers]);
   // V3.2-28 : seuls ceux de la même pièce peuvent suivre.
   const present = presentsIci(scene).map((p) => p.entityId).filter((id) => suivent.has(id));
-  await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId });
+  await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId, pcEntityId: params.playerEntityId });
   return true;
 }
 

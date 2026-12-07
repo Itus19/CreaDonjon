@@ -105,8 +105,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☑ | Opus | **avec** | Laisser passer des années avant de reprendre |
 | [V3.2-155](backlog-v3.2/11-debut-de-partie/155-les-lieux-alentour-naissent-pendant.md) | ☐ | Opus | sans | Les lieux alentour naissent pendant la partie |
 | [V3.2-171](backlog-v3.2/14-plans-d-espace/171-flaner-dans-les-rues-sans-but.md) | ☐ | Opus | **avec** | Flâner dans les rues, d'un tronçon à l'autre, sans but |
-| [V3.2-167](backlog-v3.2/17-reputation/167-ce-qui-se-dit-en-ville.md) | ☐ | Opus | sans | Ce qui se dit en ville : la rumeur grandit, se déforme et voyage |
-| [V3.2-168](backlog-v3.2/17-reputation/168-un-pnj-a-peut-etre-entendu-parler.md) | ☐ | Opus | sans | Un PNJ rencontré a peut-être entendu parler de toi |
 | [V3.2-169](backlog-v3.2/17-reputation/169-ta-reputation-a-l-ecran.md) | ☐ | Sonnet | sans | Ta réputation à l'écran, telle que tu la connais |
 | [V3.2-170](backlog-v3.2/17-reputation/170-un-surnom-et-la-rue-qui-reagit.md) | ☐ | Opus | **avec** | Un surnom, et la rue qui réagit à ton passage |
 
@@ -287,3 +285,5 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-157](backlog-v3.2/09-ecran-de-jeu/157-ce-que-le-personnage-fait-devant.md) | ☑ | Opus | **avec** | Ce que le personnage fait devant un PNJ change ce qu'il ressent |
 | [V3.2-165](backlog-v3.2/17-reputation/165-spec-et-adr-de-la-reputation.md) | ☑ | Opus | sans | Concevoir la réputation : spec et ADR |
 | [V3.2-166](backlog-v3.2/17-reputation/166-les-hauts-faits-et-leurs-temoins.md) | ☑ | Opus | **avec** | Les hauts faits du personnage et leurs témoins |
+| [V3.2-167](backlog-v3.2/17-reputation/167-ce-qui-se-dit-en-ville.md) | ☑ | Opus | sans | Ce qui se dit en ville : la rumeur grandit, se déforme et voyage |
+| [V3.2-168](backlog-v3.2/17-reputation/168-un-pnj-a-peut-etre-entendu-parler.md) | ☑ | Opus | sans | Un PNJ rencontré a peut-être entendu parler de toi |

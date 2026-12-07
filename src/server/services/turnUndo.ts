@@ -15,7 +15,8 @@ import { listAiProposalsBySessionEventIds, updateAiProposalStatus } from "@/src/
 import { softDeleteEntity } from "@/src/server/repos/entities";
 import { deleteDiscoveriesBySourceEvents } from "@/src/server/repos/entityDiscoveries";
 import { deleteFacetDiscoveriesBySourceEvents } from "@/src/server/repos/entityFacetDiscoveries";
-import { deleteNpcKnowledgeBySourceEvents } from "@/src/server/repos/npcKnowledge";
+import { deleteNpcKnowledgeByFacets, deleteNpcKnowledgeBySourceEvents } from "@/src/server/repos/npcKnowledge";
+import { facetteDeRumeur } from "@/src/core/reputation/rumeur";
 import { deleteAgendaByProposal } from "@/src/server/repos/lifeAgenda";
 import { restorePcConcealments } from "@/src/server/services/pcConcealment";
 import { deleteFeatureEffectsCreatedSince, deleteParticipantFeatureEffectsCreatedSince } from "@/src/server/repos/activeEffects";
@@ -124,11 +125,14 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   const discoveries = await deleteDiscoveriesBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds });
   // V3.2-83 : les indices révélés et ce que les PNJ ont appris, nés des événements du tour ; un signe caché revient.
   // V3.2-166 : et les hauts faits du tour (leurs témoins l'oublient par la ligne d'avant).
-  const [facets, knowledge, deeds] = await Promise.all([
+  const [facets, savoirsDuTour, deedIds] = await Promise.all([
     deleteFacetDiscoveriesBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds }),
     deleteNpcKnowledgeBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds }),
     deletePcDeedsBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds }),
   ]);
+  // V3.2-167 : la rumeur d'un haut fait effacé s'oublie aussi.
+  const knowledge = savoirsDuTour + (await deleteNpcKnowledgeByFacets(supabase, { campaignId: params.campaignId, facets: deedIds.map(facetteDeRumeur) }));
+  const deeds = deedIds.length;
   const marks = await restorePcConcealments(supabase, {
     payloads: lignes.filter((l) => tour.eventIds.includes(l.id) && l.kind === "rule_application").map((l) => l.payload),
     callerId: params.callerId,
