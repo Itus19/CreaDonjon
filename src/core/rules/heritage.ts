@@ -1,4 +1,5 @@
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
+import { estomper } from "@/src/core/rules/annees";
 import { RELATIONSHIP_AXIS_KEYS, type RelationshipAxisKey } from "@/src/core/psyche/keys";
 
 /**
@@ -12,13 +13,17 @@ import { RELATIONSHIP_AXIS_KEYS, type RelationshipAxisKey } from "@/src/core/psy
 export const LIENS_D_HERITAGE = ["enfant", "fratrie", "apprenti"] as const;
 export type LienDHeritage = (typeof LIENS_D_HERITAGE)[number];
 
-/** La moitié de chaque sentiment envers le défunt, arrondie vers zéro ; un axe inconnu ou nul ne passe pas. */
-export function axesHerites(axes: Readonly<Record<string, unknown>>): Partial<Record<RelationshipAxisKey, number>> {
+/**
+ * La moitié de chaque sentiment envers le défunt, arrondie vers zéro ; un axe
+ * inconnu ou nul ne passe pas. V3.2-158 : après une absence de `mois` mois,
+ * cette moitié s'estompe encore (de moitié tous les dix ans, `estomper`).
+ */
+export function axesHerites(axes: Readonly<Record<string, unknown>>, mois = 0): Partial<Record<RelationshipAxisKey, number>> {
   const herites: Partial<Record<RelationshipAxisKey, number>> = {};
   for (const cle of RELATIONSHIP_AXIS_KEYS) {
     const valeur = axes[cle];
     if (typeof valeur !== "number") continue;
-    const moitie = Math.trunc(valeur / 2);
+    const moitie = estomper(Math.trunc(valeur / 2), mois);
     if (moitie !== 0) herites[cle] = moitie;
   }
   return herites;

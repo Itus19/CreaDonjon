@@ -7,11 +7,20 @@ import { useLocale, useTranslations } from "next-intl";
 import { Histogramme } from "@/components/shell/StatsJoueur";
 import { formatCpFr } from "@/src/i18n/fr";
 import type { FinDePartie } from "@/src/server/services/soloFin";
+import type { DureeDAbsence } from "@/src/core/rules/annees";
 
 type Mort = Extract<FinDePartie, { status: "mort" }>;
 
 /** La question de chaque confirmation en place. */
-const QUESTION = { revenir: "revenirQuestion", nouveau: "nouveauQuestion", compagnon: "compagnonQuestion", heritier: "heritierQuestion" } as const;
+const QUESTION = { revenir: "revenirQuestion", nouveau: "nouveauQuestion", compagnon: "compagnonQuestion", heritier: "heritierQuestion", annees: "anneesQuestion" } as const;
+/** V3.2-158 : les durées d'absence proposées (en mois, la liste fermée du serveur) et leur libellé. */
+const DUREES = [
+  [6, "duree6"],
+  [12, "duree12"],
+  [36, "duree36"],
+  [120, "duree120"],
+  [300, "duree300"],
+] as const satisfies readonly (readonly [DureeDAbsence, string])[];
 /** 2c : les trois liens d'un héritier à créer, et leur libellé. */
 const LIENS_A_CREER = [
   ["enfant", "heritierCreerEnfant"],
@@ -42,7 +51,9 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
   const [erreur, setErreur] = useState<string | null>(null);
   const [epilogue, setEpilogue] = useState<{ etat: "attente" | "ok" | "absent"; texte: string }>({ etat: "attente", texte: "" });
   // La suite qu'on confirme en place : revenir avant le coup fatal, ou laisser la main (ADR 0130).
-  const [confirmer, setConfirmer] = useState<"revenir" | "nouveau" | "compagnon" | "heritier" | null>(null);
+  const [confirmer, setConfirmer] = useState<"revenir" | "nouveau" | "compagnon" | "heritier" | "annees" | null>(null);
+  /** V3.2-158 : la durée choisie avant de dire qui reprend ; `null` tant qu'elle ne l'est pas. */
+  const [mois, setMois] = useState<DureeDAbsence | null>(null);
   const [occupe, setOccupe] = useState(false);
   const titreRef = useRef<HTMLHeadingElement>(null);
   const dansLeNavigateur = useSyncExternalStore(
@@ -115,12 +126,13 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
    * ou un héritier (2c : un parent du wiki ou une personne à créer, puis l'ouverture qui lui remet l'héritage).
    */
   async function laisserLaMain(
-    qui: { mode: "nouveau" } | { mode: "compagnon"; entityId: string } | { mode: "heritier"; entityId: string } | { mode: "heritier"; lien: "enfant" | "fratrie" | "apprenti" }
+    qui: { mode: "nouveau" } | { mode: "compagnon"; entityId: string } | { mode: "heritier"; entityId: string } | { mode: "heritier"; lien: "enfant" | "fratrie" | "apprenti" },
+    absence?: DureeDAbsence
   ) {
     setOccupe(true);
     setErreur(null);
     try {
-      const res = await fetch(`/api/campaigns/${campaignId}/solo/releve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(qui) });
+      const res = await fetch(`/api/campaigns/${campaignId}/solo/releve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(absence ? { ...qui, mois: absence } : qui) });
       const corps = (await res.json().catch(() => null)) as { suite?: string; error?: string } | null;
       if (!res.ok || !corps?.suite) {
         setErreur(corps?.error ?? t("erreurNouveau"));
@@ -239,8 +251,33 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
             </h2>
             {confirmer ? (
               <div className="flex min-h-[68px] flex-wrap items-center gap-3 rounded-lg border border-accent bg-panel px-4 py-3">
-                <span className="text-[15px]">{t(QUESTION[confirmer])}</span>
-                {confirmer === "compagnon" ? (
+                <span className="text-[15px]">{confirmer === "annees" && mois ? t("anneesQui", { duree: t(DUREES.find(([d]) => d === mois)![1]).toLowerCase() }) : t(QUESTION[confirmer])}</span>
+                {confirmer === "annees" ? (
+                  // V3.2-158 : d'abord la durée, puis qui reprend (quelqu'un de neuf ou un héritier ; un compagnon reprend sur-le-champ, jamais des années après).
+                  mois === null ? (
+                    DUREES.map(([d, cle]) => (
+                      <button key={d} type="button" disabled={occupe} onClick={() => setMois(d)} className={BOUTON_SECOND}>
+                        {t(cle)}
+                      </button>
+                    ))
+                  ) : (
+                    <>
+                      <button type="button" disabled={occupe} onClick={() => void laisserLaMain({ mode: "nouveau" }, mois)} className={BOUTON_CONFIRMER}>
+                        {t("anneesNouveau")}
+                      </button>
+                      {fin.heritiers.map((h) => (
+                        <button key={h.id} type="button" disabled={occupe} onClick={() => void laisserLaMain({ mode: "heritier", entityId: h.id }, mois)} className={BOUTON_SECOND}>
+                          {h.nom} <span className="font-normal opacity-80">({t(LIEN_LIBELLE[h.lien])})</span>
+                        </button>
+                      ))}
+                      {LIENS_A_CREER.map(([lien, cle]) => (
+                        <button key={lien} type="button" disabled={occupe} onClick={() => void laisserLaMain({ mode: "heritier", lien }, mois)} className={BOUTON_SECOND}>
+                          {t(cle)}
+                        </button>
+                      ))}
+                    </>
+                  )
+                ) : confirmer === "compagnon" ? (
                   // 2b : un bouton par compagnon possible ; le serveur revérifie le choix contre la scène.
                   fin.compagnons.map((c) => (
                     <button key={c.id} type="button" disabled={occupe} onClick={() => void laisserLaMain({ mode: "compagnon", entityId: c.id })} className={BOUTON_CONFIRMER}>
@@ -266,7 +303,15 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
                     {confirmer === "revenir" ? t("revenirConfirmer") : t("nouveauConfirmer")}
                   </button>
                 )}
-                <button type="button" disabled={occupe} onClick={() => setConfirmer(null)} className="min-h-11 rounded-full border border-edge bg-panel-raised px-5 text-sm shadow-md hover:border-ink-muted disabled:opacity-50">
+                <button
+                  type="button"
+                  disabled={occupe}
+                  onClick={() => {
+                    setConfirmer(null);
+                    setMois(null);
+                  }}
+                  className="min-h-11 rounded-full border border-edge bg-panel-raised px-5 text-sm shadow-md hover:border-ink-muted disabled:opacity-50"
+                >
                   {t("garder")}
                 </button>
               </div>
@@ -285,7 +330,7 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
                 ) : (
                   <Suite icone="compagnon" nom={t("compagnon")} detail={t("compagnonPersonne")} bientot={t("compagnonAucun")} />
                 )}
-                <Suite icone="annees" nom={t("annees")} detail={t("anneesDetail")} bientot={t("plusTard")} />
+                <Suite icone="annees" nom={t("annees")} detail={t("anneesDetail")} onClick={() => setConfirmer("annees")} />
                 {/* V3.2-78 (point 8) : une partie neuve, copiée à nouveau du monde d'origine quand il y en a un (ADR 0126) ; celle-ci reste telle quelle. */}
                 <Suite
                   icone="neuf"

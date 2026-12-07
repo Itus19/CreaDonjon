@@ -138,6 +138,11 @@ export interface SceneState {
    */
   heritage?: { defuntId: string; lien: LienDHeritage | null };
   /**
+   * V3.2-158 (ADR 0135) — des années ont passé entre la mort et la relève :
+   * leur durée et les faits que l'ouverture raconte, puis retire.
+   */
+  absence?: { mois: number; faits: string[] };
+  /**
    * V3.2-19 — la pièce où se trouve le personnage, dans le lieu courant.
    * `anchored` : elle vient du bloc « Pièces » de la page du lieu ; sinon
    * c'est une esquisse (`roomSketches`). Facultative et sans changer `__v`,
@@ -321,6 +326,7 @@ export const zSceneState = z.object({
   streetsWalked: zTronconsParcourus.optional(),
   releve: z.literal(true).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
+  absence: z.object({ mois: z.number().int().min(1).max(1200), faits: z.array(z.string().min(1).max(400)).max(20) }).optional(),
 });
 
 export function emptyScene(locationId: string, time: GameTime = { day: 1, hour: 8, minute: 0 }): SceneState {

@@ -14,7 +14,7 @@ vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: as
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => etat.scene,
   putSceneState: async (_s: unknown, p: { state: SceneState }) => {
-    faits.push(`scene:${p.state.releve ? "releve" : "?"}:${p.state.present.length}${p.state.heritage ? `:herite:${p.state.heritage.defuntId}:${p.state.heritage.lien}` : ""}`);
+    faits.push(`scene:${p.state.releve ? "releve" : "?"}:${p.state.present.length}${p.state.heritage ? `:herite:${p.state.heritage.defuntId}:${p.state.heritage.lien}` : ""}${p.state.absence ? `:jour:${p.state.time.day}` : ""}`);
   },
 }));
 vi.mock("@/src/server/services/combats", () => ({
@@ -60,6 +60,13 @@ vi.mock("@/src/server/repos/campaigns", () => ({
   },
   upsertCampaignCharacter: async (_s: unknown, p: { entityId: string; userId: string | null }) => {
     faits.push(`ouvert:${p.entityId}:${p.userId}`);
+  },
+}));
+
+vi.mock("@/src/server/services/soloAnnees", () => ({
+  laisserPasserLesAnnees: async (_s: unknown, p: { mois: number; scene: SceneState; epargnes: string[]; defuntId: string }) => {
+    faits.push(`annees:${p.mois}:${p.defuntId}:${p.epargnes.join(",")}`);
+    return { ...p.scene, time: { ...p.scene.time, day: p.scene.time.day + 360 }, absence: { mois: p.mois, faits: [] } };
   },
 }));
 
@@ -120,5 +127,25 @@ describe("passerLaMain (ADR 0130)", () => {
   it("2c : une personne qui n'est pas parente du défunt est refusée, sans rien écrire", async () => {
     expect(await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "heritier", entityId: "pnj" } })).toEqual({ refus: "pas_heritier" });
     expect(faits).toEqual([]);
+  });
+
+  it("V3.2-158 : des années passent après la mort, puis la relève repart à la date nouvelle ; l'héritier choisi y survit", async () => {
+    const r = await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "heritier", entityId: "fille" }, mois: 12 });
+    expect(r).toEqual({ ok: true, suite: "/m/anteau/joueur/nouveau-personnage?pj=fille" });
+    expect(faits).toEqual([
+      "combat:cb",
+      "page:b1:A trouvé la mort le jour 4, à La Halte.",
+      "annees:12:pj:fille",
+      "scene:releve:0:herite:pj:null:jour:364",
+      "fin-session:sess",
+      "oubli",
+      "ouvert:fille:null",
+      "lache:pj",
+    ]);
+  });
+
+  it("V3.2-158 : sans durée, aucune année ne passe", async () => {
+    await passerLaMain(supabase, { campaignId: "c", userId: "u", qui: { mode: "nouveau" } });
+    expect(faits.some((f) => f.startsWith("annees:"))).toBe(false);
   });
 });

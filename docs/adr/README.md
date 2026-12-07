@@ -128,3 +128,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0132](0132-un-plan-par-espace-tire-a-la-demande.md) | Un plan en mètres pour chaque espace, tiré à la demande | proposée |
 | [0133](0133-le-rendu-hybride-des-cartes.md) | Le rendu hybride des cartes : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère | accepté |
 | [0134](0134-consignes-chargees-a-la-demande.md) | Les consignes de Claude se chargent à la demande | acceptée |
+| [0135](0135-le-monde-vit-pendant-l-absence.md) | Le monde vit pendant l'absence : des années entre la mort et la relève | acceptée |
