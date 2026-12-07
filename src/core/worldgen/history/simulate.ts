@@ -5,6 +5,7 @@ import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tami
 import { runSimulation } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
+import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
@@ -132,6 +133,8 @@ export interface Chronicle {
   climate: { globalAnomalyC: number; centuryTrendC: number };
   /** V3.2-193 — le résumé compact de l'histoire (spec §7.2), gardé dans le bloc `generated_world`. */
   summary?: HistorySummary;
+  /** V3.2-196 — l'instantané de l'état au présent, si demandé (`HistoryOptions.instantane`). */
+  instantane?: SimSnapshot;
   /** V3.2-190 — la richesse du présent de chaque ville de la carte, telle que l'histoire l'a faite (bloc `settlement`, `wealth`). */
   wealth: Record<string, SettlementWealth>;
   /**
@@ -158,6 +161,8 @@ export interface HistoryOptions {
   years: number;
   /** V3.2-193 — le plafond du tamis (1 500 par défaut) : chaque partie copie sa frise (docs/QUOTAS.md, ADR 0126). */
   plafond?: number;
+  /** V3.2-196 — rendre aussi l'instantané de l'état au présent (`Chronicle.instantane`), pour que l'histoire continue après. */
+  instantane?: boolean;
 }
 
 const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
@@ -197,7 +202,7 @@ function presentClimate(series: readonly number[]): Chronicle["climate"] {
 }
 
 export function simulateHistory(world: AbstractWorld, options: HistoryOptions): Chronicle {
-  const sim = runSimulation(world, { years: options.years });
+  const sim = runSimulation(world, { years: options.years, instantane: options.instantane === true });
   const presentYear = world.presentYear;
 
   const climate = presentClimate(sim.state.climat.series);
@@ -232,5 +237,6 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
         peakYear: s.etendueMaxAnnee,
         peakSiteIds: [...s.etendueMaxVilles],
       })),
+    ...(sim.instantane ? { instantane: versInstantane(sim.instantane) } : {}),
   };
 }

@@ -149,7 +149,8 @@ export interface SuccessionRacontee {
 export interface GuerreRacontee {
   nom: string;
   debut: number;
-  fin: number;
+  /** `null` : toujours en cours au retour (V3.2-196). */
+  fin: number | null;
   vainqueurs: string | null;
 }
 
@@ -182,7 +183,7 @@ export function faitsDeLAbsence(p: {
   const duree = libelleDeDuree(p.mois);
   const faits = [`${duree.charAt(0).toUpperCase()}${duree.slice(1)} ${p.mois === 12 ? "a" : "ont"} passé depuis la mort du personnage précédent.`];
   for (const g of p.guerres ?? []) {
-    const annees = g.fin === g.debut ? `en ${g.debut}` : `de ${g.debut} à ${g.fin}`;
+    const annees = g.fin === null ? `depuis ${g.debut}, toujours en cours` : g.fin === g.debut ? `en ${g.debut}` : `de ${g.debut} à ${g.fin}`;
     faits.push(`${g.nom}, ${annees}${g.vainqueurs ? ` : victoire de ${g.vainqueurs}` : ""}.`);
   }
   for (const c of p.conquetes ?? []) faits.push(`En ${c.year}, ${c.vers} a pris ${c.ville} à ${c.de}.`);

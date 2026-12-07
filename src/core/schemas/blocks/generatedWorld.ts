@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zAbstractWorld } from "../../worldgen/world";
 import { zHistorySummary } from "./historySummary";
+import { zInstantaneGarde } from "../../worldgen/history/sim/instantane";
 
 /** Une fiche du wiki, par la même forme que `zBlockReference` : l'import d'un monde la recale (`remapEntityIds`). */
 const zEntityRef = z.object({ kind: z.literal("entity"), id: z.string().min(1) });
@@ -28,6 +29,12 @@ export const zGeneratedWorldBlockData = z
     fallenStates: z.array(z.object({ stateId: z.string().min(1).max(120), entity: zEntityRef })).max(2_000).optional(),
     /** V3.2-193 — le résumé compact de l'histoire simulée (spec §7.2) ; absent pour un monde créé avant. */
     history: zHistorySummary.optional(),
+    /**
+     * V3.2-196 — l'état de la simulation à sa dernière année (compressé) :
+     * l'histoire continue de là après le présent (absences, années de jeu).
+     * Absent pour un monde créé avant : ses absences ne font passer que les règnes.
+     */
+    simulation: zInstantaneGarde.optional(),
   })
   .superRefine((data, ctx) => {
     const sites = new Set(data.world.sites.map((s) => s.id));

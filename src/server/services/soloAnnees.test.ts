@@ -6,11 +6,15 @@ import { yearLength } from "@/src/core/calendar/sortKey";
 import { emptyScene } from "@/src/core/rules/scene";
 import { houseTitle } from "@/src/core/worldgen/history/timeline";
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
+import { simulateHistory } from "@/src/core/worldgen/history/simulate";
+import { compresserInstantane, type InstantaneGarde } from "@/src/core/worldgen/history/sim/instantane";
 
 /** V3.2-158 — La base est simulée : on vérifie ce que les années écrivent, et où. */
 
 const ecrits: string[] = [];
-const monde = { frise: true, graine: 7, world: MONDE_ESSAI as unknown };
+/** V3.2-196 : l'état de la simulation au présent, gardé compressé dans le monde généré. */
+const simulation: InstantaneGarde = await compresserInstantane(simulateHistory(MONDE_ESSAI, { years: 300, instantane: true }).instantane!);
+const monde = { frise: true, graine: 7, world: MONDE_ESSAI as unknown, simulation: simulation as InstantaneGarde | undefined };
 const an = (year: number) => ({ year, month: null, day: null, precision: "year", end: null, label: null });
 
 vi.mock("server-only", () => ({}));
@@ -30,7 +34,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
       ? ids.filter((id) => id === "page-berton").map((id) => ({ id: "ville-berton", entity_id: id, version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: MONDE_ESSAI.sites.find((x) => x.id === "v-berton")!.settlement }))
       : ids.filter((id) => ["vieux", "jeune", "jeune2"].includes(id)).map((id) => ({ id: `fiche-${id}`, entity_id: id, version: 1, display: {}, visibility_level: "public", visibility_scope_id: null, data: { age: id === "vieux" ? 400 : 20, ...(id === "jeune" ? { family_name: "Brandt" } : {}) } })),
   listBlocksByTypesForEntities: async () => [
-    { id: "gen", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: monde.world, places: [{ siteId: "v-berton", entity: { kind: "entity", id: "page-berton" } }], factions: [] } },
+    { id: "gen", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: monde.world, places: [{ siteId: "v-berton", entity: { kind: "entity", id: "page-berton" } }], factions: [], ...(monde.simulation ? { simulation: monde.simulation } : {}) } },
     { id: "bloc-frise", block_type: "timeline", version: 3, display: {}, visibility_level: "public", visibility_scope_id: null, data: { __v: 1, entries: [
       { id: "history:house:orsel:s-grania", date: an(200), kind: "founding", title: houseTitle("Orsel"), summary: "", visibility: { level: "gm", scopeId: null } },
       { id: "history:house:dren:s-vriia", date: an(210), kind: "founding", title: houseTitle("Dren"), summary: "", visibility: { level: "gm", scopeId: null } },
@@ -46,7 +50,7 @@ vi.mock("@/src/server/services/runtimeState", () => ({
 }));
 vi.mock("@/src/server/services/blocks", () => ({
   updateBlockContent: async (_s: unknown, p: { id: string; data: { entries?: { id: string }[] } }) => {
-    ecrits.push(p.id === "bloc-frise" ? `frise:${(p.data.entries ?? []).filter((e) => e.id.startsWith("apres:")).length}` : p.id === "gen" ? "monde-genere" : `fiche:${p.id}`);
+    ecrits.push(p.id === "bloc-frise" ? `frise:${(p.data.entries ?? []).filter((e) => !e.id.startsWith("history:house:")).length}` : p.id === "gen" ? "monde-genere" : `fiche:${p.id}`);
     return { ok: true };
   },
   createBlockWithData: async () => ({ ok: true }),
@@ -82,6 +86,7 @@ beforeEach(() => {
   ecrits.length = 0;
   monde.frise = true;
   monde.graine = 7;
+  monde.simulation = simulation;
 });
 
 describe("laisserPasserLesAnnees (V3.2-158)", () => {
@@ -130,6 +135,13 @@ describe("laisserPasserLesAnnees (V3.2-158)", () => {
     const enfant = `enfant-${naissance.slice("naissance:w:".length)}`;
     expect(ecrits).toContain(`lien:parent_of:jeune:${enfant}`);
     expect(ecrits).toContain(`lien:parent_of:jeune2:${enfant}`);
+  });
+
+  it("un monde créé avant (sans état de simulation) ne fait passer que les règnes : le monde généré n'est pas touché", async () => {
+    monde.simulation = undefined;
+    await laisserPasserLesAnnees(supabase, { campaignId: "c", worldId: "w", userId: "u", defuntId: "defunt", mois: 300, scene, epargnes: [] });
+    expect(ecrits).not.toContain("monde-genere");
+    expect(ecrits).not.toContain("fiche:ville-berton");
   });
 
   it("un monde fait à la main n'a pas de règnes : la frise n'est pas touchée", async () => {
