@@ -32,7 +32,7 @@ Demande de l'auteur (7 décembre, fil « Voyager entre deux lieux en solo ») : 
 | [V3.2-226](226-les-imprevus-de-la-route.md) | ☑ | Opus | sans | Des imprévus sur la route, tirés par le moteur |
 | [V3.2-227](227-betes-et-monstres-de-la-route.md) | ☑ | Opus | sans | Bêtes et monstres de la route, à la mesure du personnage |
 | [V3.2-228](228-la-nuit-sur-la-route.md) | ☑ | Opus | sans | La nuit sur la route : relais ou campement, météo du pays traversé |
-| [V3.2-229](229-un-sommeil-interrompu.md) | ☐ | Opus | sans | Un bruit, une attaque : le sommeil peut être interrompu |
+| [V3.2-229](229-un-sommeil-interrompu.md) | ☑ | Opus | sans | Un bruit, une attaque : le sommeil peut être interrompu |
 | [V3.2-230](230-le-voyage-a-l-ecran.md) | ☐ | Sonnet | sans | Le voyage à l'écran : où l'on en est sur la route |
 | [V3.2-231](231-raconter-le-voyage.md) | ☐ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-232](232-traverser-par-la-mer.md) | ☐ | Opus | sans | Traverser par la mer : un passage payé, des jours en mer |

@@ -1,4 +1,4 @@
-# ☐ V3.2-229 — Un bruit, une attaque : le sommeil peut être interrompu · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-229 — Un bruit, une attaque : le sommeil peut être interrompu · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -13,11 +13,15 @@ Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Un sommeil coupé à la 3e heure donne un repos court, pas un repos long.
-- [ ] Repris aussitôt, il finit avec une heure de plus et vaut un repos long.
-- [ ] À graine égale, la même nuit est coupée à la même heure.
-- [ ] Le réglage `danger_routes` vaut aussi pour les nuits dehors ; en ville, c'est le régime qui règle.
+- [x] Un sommeil coupé à la 3e heure donne un repos court, pas un repos long.
+- [x] Repris aussitôt, il finit avec une heure de plus et vaut un repos long.
+- [x] À graine égale, la même nuit est coupée à la même heure.
+- [x] Le réglage `danger_routes` vaut aussi pour les nuits dehors ; en ville, c'est le régime qui règle.
 
 **Dépend de.** V3.2-218 (repos court en solo), V3.2-226.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+- `src/core/rules/sleepInterrupt.ts` (pur, testé) : `premierReveil` parcourt la nuit heure par heure, s'arrête au premier événement que la Perception passive perçoit (ou à l'attaque, qui réveille toujours, surpris) ; `valeurReposCourt` (≥ 1 h dormie) ; `minutesPourReprendre` (8 h + 1 h par interruption). `decideLongRest` accepte une durée requise.
+- Route : `imprevuALHeure(..., dort: true)` ne tire que les imprévus hostiles et le nouveau `bruit_nocturne` (fausse alerte, DD 10), avec `danger_routes`. Ville : les événements de nuit de `events.ts` réglés par le régime, perçus ou non (`src/server/services/sommeil.ts`).
+- `turnLoop` : le sommeil s'arrête à l'heure du réveil, `scene.sommeilCoupe` garde heures dormies et interruptions ; « je me rendors » reprend avec l'heure de plus. Une bête ou des brigands la nuit ouvrent le combat, le personnage surpris.
+- Écart : le repos court appliqué ne dépense aucun dé de vie (`takeShortRest` sans dés) ; le choix des dés viendra avec V3.2-218 (PR #194).

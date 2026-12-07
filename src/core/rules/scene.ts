@@ -227,6 +227,8 @@ export interface SceneState {
   streetsWalked?: Record<string, string[]>;
   /** V3.2-225 (ADR 0139) — le voyage en cours, quand le personnage est sur la route. */
   voyage?: Voyage;
+  /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
+  sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
 }
 
 export interface SceneCombatMinds {
@@ -336,6 +338,7 @@ export const zSceneState = z.object({
   street: zRueDeLaScene.optional(),
   streetsWalked: zTronconsParcourus.optional(),
   voyage: zVoyage.optional(),
+  sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   releve: z.literal(true).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
   absence: z.object({ mois: z.number().int().min(1).max(1200), faits: z.array(z.string().min(1).max(400)).max(20) }).optional(),

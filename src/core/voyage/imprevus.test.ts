@@ -55,4 +55,13 @@ describe("imprévus de la route (V3.2-226)", () => {
   it("chaque type a une phrase et un genre", () => {
     for (const t of TYPES_IMPREVUS) expect(t.phrase.length).toBeGreaterThan(10);
   });
+
+  it("pendant le sommeil, seuls les hostiles et les bruits de la nuit ; en marchant, jamais les bruits de la nuit", () => {
+    for (let day = 0; day < 3000; day++) {
+      const nuit = imprevuALHeure({ worldSeed: 2, lieu: colTrouble, danger: "perilous", day, hour: 2, dort: true });
+      if (nuit) expect(["hostile", "alerte"]).toContain(nuit.genre);
+      const jour = imprevuALHeure({ worldSeed: 2, lieu: colTrouble, danger: "perilous", day, hour: 12 });
+      if (jour) expect(jour.genre).not.toBe("alerte");
+    }
+  });
 });

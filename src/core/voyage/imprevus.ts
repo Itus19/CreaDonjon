@@ -22,7 +22,7 @@ export const DEFAULT_ROAD_DANGER: RoadDanger = "normal";
 export const DANGER_FACTOR: Record<RoadDanger, number> = { calm: 0.4, normal: 1, perilous: 2.2 };
 
 /** Arrête la route (on joue le moment) ou la retarde seulement (le moteur règle, la marche continue). */
-export type GenreImprevu = "rencontre" | "hostile" | "decouverte" | "obstacle" | "intemperie" | "egarement";
+export type GenreImprevu = "rencontre" | "hostile" | "decouverte" | "obstacle" | "intemperie" | "egarement" | "alerte";
 
 export interface TypeImprevu {
   key: string;
@@ -42,6 +42,10 @@ export interface TypeImprevu {
   retard?: readonly [number, number];
   /** Le jet que le moteur demande (ADR 0113) et d'où vient le DD. */
   jet?: { competence: Skill; dd: "navigation" | "search" | number };
+  /** V3.2-229 — n'arrive que pendant le sommeil (un bruit dans la nuit). */
+  sommeil?: true;
+  /** V3.2-229 — DD de Perception passive pour qu'il réveille le personnage endormi. */
+  reveil?: number;
 }
 
 export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
@@ -58,6 +62,7 @@ export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
   { key: "gue_en_crue", genre: "obstacle", base: 0.06, terrains: ["forest", "swamp", "grassland", "coastal"], sensitivity: {}, phrase: "Le gué est en crue : il faut remonter la rivière pour passer.", retard: [1, 4] },
   { key: "pont_emporte", genre: "obstacle", base: 0.03, liens: { road: 1, trail: 0.5 }, sensitivity: { prosperity: -0.8 }, phrase: "Le pont a été emporté : un long détour s'impose.", retard: [2, 5] },
   { key: "intemperie", genre: "intemperie", base: 0.1, sensitivity: {}, phrase: "Une averse violente oblige à s'abriter un moment.", retard: [1, 2] },
+  { key: "bruit_nocturne", genre: "alerte", base: 0.4, sommeil: true, reveil: 10, sensitivity: {}, phrase: "Un bruit dans la nuit, tout près du campement : une branche qui craque." },
   { key: "egarement", genre: "egarement", base: 0.3, liens: { road: 0, trail: 1 }, sensitivity: {}, phrase: "Le sentier se perd ; il faut retrouver son chemin.", jet: { competence: "survival", dd: "navigation" } },
 ];
 
@@ -104,7 +109,12 @@ export function facteurEloignement(km: number): number {
 function actifA(type: TypeImprevu, hour: number): boolean {
   if (!type.heures) return true;
   const [from, to] = type.heures;
-  return hour >= from && hour < to;
+  return from < to ? hour >= from && hour < to : hour >= from || hour < to;
+}
+
+/** V3.2-229 — pendant le sommeil, seuls les hostiles et les bruits de la nuit ; en marchant, jamais les bruits de la nuit. */
+function possible(type: TypeImprevu, dort: boolean): boolean {
+  return dort ? type.genre === "hostile" || type.sommeil === true : type.sommeil !== true;
 }
 
 /** Le taux horaire d'un type sur ce lieu de route. */
@@ -118,9 +128,9 @@ export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDa
  * L'imprévu de l'heure qui finit à `hour` du jour `day`, ou `null`. Au plus
  * un par heure : le premier du catalogue qui tombe.
  */
-export function imprevuALHeure(p: { worldSeed: number; lieu: LieuDeRoute; danger: RoadDanger; day: number; hour: number }): ImprevuTire | null {
+export function imprevuALHeure(p: { worldSeed: number; lieu: LieuDeRoute; danger: RoadDanger; day: number; hour: number; dort?: boolean }): ImprevuTire | null {
   for (const type of TYPES_IMPREVUS) {
-    if (!actifA(type, p.hour)) continue;
+    if (!possible(type, p.dort === true) || !actifA(type, p.hour)) continue;
     const lambda = tauxHoraire(type, p.lieu, p.danger);
     if (lambda <= 0) continue;
     const seed = deriveSeed(p.worldSeed, "route", p.lieu.cle, p.day, p.hour, type.key);
@@ -140,6 +150,7 @@ export function imprevuALHeure(p: { worldSeed: number; lieu: LieuDeRoute; danger
 
 /** Un imprévu arrête-t-il la route ? Les obstacles, l'intempérie et l'égarement la retardent seulement. */
 export function arreteLaRoute(genre: GenreImprevu): boolean {
+  // Une alerte n'arrive que pendant le sommeil : elle ne touche pas la marche.
   return genre === "rencontre" || genre === "hostile" || genre === "decouverte";
 }
 

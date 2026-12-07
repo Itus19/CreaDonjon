@@ -190,7 +190,7 @@ export function rafraichirLaVie(scene: SceneState, depuis?: { day: number; hour:
 const HEURES_VUES_MAX = 2;
 
 /** La ville du lieu, pour les événements. */
-function villeDe(life: SceneLife): EventCity {
+export function villeDe(life: SceneLife): EventCity {
   return { seed: life.settlement.seed, population: life.settlement.population, zone: life.settlement.zone };
 }
 

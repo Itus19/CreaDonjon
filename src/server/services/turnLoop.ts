@@ -8,8 +8,10 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
 import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
-import { decideLongRest, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
-import { takeLongRest } from "@/src/server/services/characterActions";
+import { decideLongRest, LONG_REST_MIN_MINUTES, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
+import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepInterrupt";
+import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil";
+import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { finirLesJournees, reposRetireEpuisement, type SurvieEtat } from "@/src/core/rules/survival";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
@@ -49,6 +51,9 @@ import { setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { releverLesCoups } from "@/src/server/services/hautsFaits";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+
+/** V3.2-229 — l'heure de jeu en minutes, pour comparer deux instants. */
+const enMinutesDeJeu = (t: { day: number; hour: number; minute: number }) => t.day * 1440 + t.hour * 60 + t.minute;
 
 /** V3.2-228 — la pièce de la halte sur la route. */
 const CAMPEMENT = "Campement";
@@ -415,10 +420,14 @@ async function applyResolvedTurn(
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
+  // V3.2-229 : la nuit coupée, et le repos long repris.
+  let nuit: NuitDuSommeil | null = null;
+  let reprise: { dormies: number; interruptions: number } | null = null;
   // V3.2-225 (ADR 0139) : un départ ou une reprise de route écrits par le joueur.
   let route: TourDeRoute | null = null;
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
+  let faitsDeLaNuit: string[] = [];
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
@@ -447,13 +456,26 @@ async function applyResolvedTurn(
       const minutesEcrites = explicite ? minutesExplicites(explicite, scene.time) : null;
       // Le repos long quand le joueur écrit que son personnage dort : le
       // moteur décide (8 h, hors combat, 16 h depuis le précédent), seul.
+      // V3.2-229 — un repos long coupé, repris dans l'heure : ce qui reste à dormir, plus une heure par interruption.
+      const coupe = scene.sommeilCoupe?.[params.entityId];
+      reprise = coupe && enMinutesDeJeu(scene.time) - enMinutesDeJeu(coupe.fin) <= 60 ? coupe : null;
       sommeil = decideLongRest({
         sommeil: !enRoute && sommeilDemande(params.text),
         minutesEcrites,
         enCombat: scene.activeCombatId !== null,
         maintenant: scene.time,
         dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null,
+        ...(reprise ? { requis: minutesPourReprendre({ dormies: reprise.dormies, interruptions: reprise.interruptions, requis: LONG_REST_MIN_MINUTES }) } : {}),
       });
+      // V3.2-229 — la nuit peut être coupée : un bruit, une attaque. Le moteur tire, heure par heure.
+      if (sommeil && sommeil.minutes >= 60) {
+        try {
+          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value });
+        } catch (e) {
+          // Le tour passe d'abord : sans tirage, la nuit va à son terme.
+          console.error("Nuit non tirée", e);
+        }
+      }
       // V3.2-126 — fouiller toute la pièce prend un temps qui croît avec sa surface ; « ici », une minute.
       let minutesDeFouille: number | null = null;
       if (!sommeil && minutesEcrites === null && !scene.activeCombatId && estUneFouille(record.detail)) {
@@ -469,7 +491,7 @@ async function applyResolvedTurn(
           }
         }
       }
-      const minutes = route?.minutes ?? (sommeil ? sommeil.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene)));
+      const minutes = route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -479,7 +501,7 @@ async function applyResolvedTurn(
           jour: scene.time.day,
           texte: params.text,
           achat,
-          dort: sommeil?.repos === "applique",
+          dort: sommeil?.repos === "applique" && !nuit,
           entityId: params.entityId,
           campaignId: params.campaignId,
           callerId: params.callerId,
@@ -540,7 +562,16 @@ async function applyResolvedTurn(
         if (!route.voyage) delete suite.voyage;
         scene = suite;
       }
-      if (sommeil?.repos === "applique") scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
+      if (sommeil?.repos === "applique" && !nuit) scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
+      // V3.2-229 — ce qui a été dormi se garde, pour reprendre le repos long ; une nuit complète l'efface.
+      if (sommeil && nuit) {
+        const dormies = (reprise?.dormies ?? 0) + nuit.minutesDormies;
+        scene = { ...scene, sommeilCoupe: { ...(scene.sommeilCoupe ?? {}), [params.entityId]: { dormies, interruptions: (reprise?.interruptions ?? 0) + 1, fin: scene.time } } };
+      } else if (sommeil && scene.sommeilCoupe?.[params.entityId]) {
+        const autres = { ...scene.sommeilCoupe };
+        delete autres[params.entityId];
+        scene = { ...scene, sommeilCoupe: Object.keys(autres).length > 0 ? autres : undefined };
+      }
     }
     // V3.1-216 — la reaction se paie ici, et pas avant : `startTurn` vient de
     // remettre le budget a neuf, une depense posee plus tot aurait disparu.
@@ -645,6 +676,27 @@ async function applyResolvedTurn(
     }
   }
 
+  // V3.2-229 — une attaque dans la nuit : les créatures prennent corps et attaquent le personnage réveillé en sursaut.
+  if (nuit?.rencontre) {
+    try {
+      const surgie = await faireSurgirLaRencontre(supabase, {
+        worldId: ctx.worldId,
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        pcEntityId: params.entityId,
+        locale: params.locale,
+        ...nuit.rencontre,
+        pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+        perceptionPassive: ctx.sheet.passives.perception.value,
+        attaque: true,
+      });
+      faitsDeLaNuit = surgie.faits;
+      embuscade = surgie.combat;
+    } catch (e) {
+      console.error("Attaque de la nuit non matérialisée", e);
+    }
+  }
+
   // V3.2-225 — la marche forcée fatigue : un niveau d'épuisement par JS raté.
   if (route && route.epuisement > 0) {
     const avant = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
@@ -664,7 +716,16 @@ async function applyResolvedTurn(
   // Le repos lui-même : exactement celui du bouton de la fiche, sans avancer
   // l'horloge une seconde fois (elle vient d'avancer ci-dessus).
   let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos) : null;
-  if (sommeil?.repos === "applique") {
+  // V3.2-229 — une nuit coupée : jamais un repos long ; un repos court si l'on a dormi une heure (règles 2024).
+  if (sommeil && nuit) {
+    const heures = Math.floor(nuit.minutesDormies / 60);
+    const court = valeurReposCourt(nuit.minutesDormies);
+    reposChange = `${nuit.evenement.phrase} Le personnage se réveille après ${heures} h de sommeil : ${court ? "les bénéfices d'un repos court, pas d'un repos long" : "pas même un repos court"}. Se rendormir aussitôt reprend le repos long, avec une heure de plus.`;
+    if (court) {
+      const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: {}, actorUserId: params.callerId, locale: params.locale });
+      if ("error" in repos) console.error("Repos court d'une nuit coupée non appliqué", repos.error);
+    }
+  } else if (sommeil?.repos === "applique") {
     const retireEpuisement = survie ? reposRetireEpuisement(survie.etat) : true;
     const repos = await takeLongRest(supabase, {
       entityId: params.entityId,
@@ -679,10 +740,10 @@ async function applyResolvedTurn(
       reposChange = "Le repos long n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos long ».";
     }
   }
-  if (sommeil?.repos === "applique" && survie && !reposRetireEpuisement(survie.etat)) {
+  if (sommeil?.repos === "applique" && !nuit && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
-  const extra = [...(route?.faits ?? []), elapsedChange, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },

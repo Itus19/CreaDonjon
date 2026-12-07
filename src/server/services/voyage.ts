@@ -133,7 +133,7 @@ export async function preparerLaRoute(
     return { retardMinutes: retard * 60 };
   };
 
-  const pas = avancerLaRoute({ ...voyage, imprevu: undefined }, scene.time, { forcer, imprevu });
+  const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu });
   faits.push(...faitsImprevus, ...phrasesDuPas(pas, noms));
   const tireArret = arrete as ImprevuTire | null;
   if (pas.arret === "imprevu" && tireArret) {
