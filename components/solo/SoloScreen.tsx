@@ -127,7 +127,7 @@ export default function SoloScreen({
   const t = useTranslations("solo");
   // V3.2-120 : un objet stable entre deux sondages du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, definirInterlocuteur, definirHeure, deplierMonde, definirCombat } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, sceneOuverte, basculerScene } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
@@ -369,7 +369,7 @@ export default function SoloScreen({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div className="relative flex h-full min-h-0 flex-col gap-4">
       {/* Téléphone (V3.1-36) : la bande de jauges en ligne, et ✦ qui ouvre l'onglet « Changements » en feuille du bas (V3.2-27 : « Annuler ce tour » vit désormais au bout du dernier tour, dans le fil). */}
       <div className="flex shrink-0 items-stretch gap-2 md:hidden">
         <BandeFiche jauges={jauges} variante="ligne" />
@@ -383,15 +383,26 @@ export default function SoloScreen({
           <span aria-hidden="true">✦</span>
         </button>
       </div>
+      {/* V3.2-214 : le changement de scène à la main, en bulle sous le bouton « Scène » du bandeau ; plus de carte qui répète le bandeau en tête du fil. */}
+      {sceneView !== null && sceneOuverte && (
+        <div className="absolute right-0 top-0 z-20 w-full max-w-md shadow-lg">
+          <ScenePanel
+            campaignId={campaignId}
+            scene={sceneView}
+            locations={locations}
+            candidates={candidates}
+            onChanged={(next) => {
+              apresChangementDeScene(next);
+              basculerScene(false);
+            }}
+            onClose={() => basculerScene(false)}
+          />
+        </div>
+      )}
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
-        <ScenePanel
-          campaignId={campaignId}
-          scene={sceneView}
-          locations={locations}
-          candidates={candidates}
-          onChanged={apresChangementDeScene}
-        />
-        <div className="mt-4">
+        {/* Sans scène posée, le panneau reste en tête : sans elle, le temps n'avance pas. */}
+        {sceneView === null && <ScenePanel campaignId={campaignId} scene={null} locations={locations} candidates={candidates} onChanged={apresChangementDeScene} />}
+        <div className={sceneView === null ? "mt-4" : ""}>
           <Fil
             items={filItems}
             montrerIssue={montrerIssue}

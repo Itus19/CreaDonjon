@@ -112,7 +112,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V3.2-215](backlog-v3.2/09-ecran-de-jeu/215-la-saison-une-seule-fois-dans-le-bandeau.md) | ☑ | Sonnet | sans | La saison une seule fois dans le bandeau |
-| [V3.2-214](backlog-v3.2/09-ecran-de-jeu/214-la-carte-scene-ne-double-plus-le-bandeau.md) | ☐ | Sonnet | sans | La carte « Scène » ne double plus le bandeau |
+| [V3.2-214](backlog-v3.2/09-ecran-de-jeu/214-la-carte-scene-ne-double-plus-le-bandeau.md) | ☑ | Sonnet | sans | La carte « Scène » ne double plus le bandeau |
 | [V3.2-213](backlog-v3.2/11-debut-de-partie/213-un-texte-d-ouverture-meme-sans-ia.md) | ☑ | Opus | **avec** | Un texte qui raconte le début de l'histoire, même quand l'IA se tait |
 | [V3.2-211](backlog-v3.2/11-debut-de-partie/211-faire-defiler-le-questionnaire-de-psyche.md) | ☑ | Sonnet | sans | Faire défiler le questionnaire de psyché et sa synthèse |
 | [V3.2-210](backlog-v3.2/11-debut-de-partie/210-presenter-l-historique-et-l-espece-a-la-creation.md) | ☑ | Sonnet | sans | Présenter chaque historique et chaque espèce par son paragraphe, à la création |

@@ -34,6 +34,8 @@ import type { JaugesBande } from "@/lib/ui/solo";
  *   barre d'intention pose l'heure ici (`definirHeure`), le bandeau la relit
  *   (`HeureScene`). `null` : aucun tour depuis l'ouverture, l'heure de la
  *   page fait foi.
+ * - V3.2-214 — `sceneOuverte` : le bouton « Scène » du bandeau (rendu par la
+ *   page serveur) ouvre le changement de scène, que le Jeu affiche.
  */
 export type OngletMonde = "wiki" | "quetes" | "presents" | "regles" | "changements" | "carte" | "plan" | "notes" | "reglages" | "combat" | "reputation";
 
@@ -61,6 +63,9 @@ interface SoloContexteValeur {
   /** V3.2-67 : le dernier élément du fil pendant un combat, pour relire le volet Combat quand un tour s'y ajoute. */
   repereCombat: number | null;
   definirCombat: (combatId: string | null, repere: number | null) => void;
+  /** V3.2-214 : le changement de scène à la main (outil du MJ), ouvert par le bouton du bandeau, montré par le Jeu. */
+  sceneOuverte: boolean;
+  basculerScene: (ouverte?: boolean) => void;
 }
 
 const SoloContexte = createContext<SoloContexteValeur>({
@@ -83,6 +88,8 @@ const SoloContexte = createContext<SoloContexteValeur>({
   combatActif: null,
   repereCombat: null,
   definirCombat: () => {},
+  sceneOuverte: false,
+  basculerScene: () => {},
 });
 
 export const SoloContexteProvider = SoloContexte.Provider;
