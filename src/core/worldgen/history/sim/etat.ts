@@ -2,6 +2,7 @@ import type { AbstractWorld } from "../../world";
 import { gauss, rngOf } from "./couches";
 import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
+import type { PlanPolitique } from "./politique";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -171,19 +172,49 @@ export function retenirFleau(memoire: Fleau[], fleau: Fleau): void {
 
 export interface StateSim {
   id: string;
+  /** V3.2-191 — le nom (celui de la carte, ou tiré de sa capitale pour un État du passé). */
+  name: string;
+  cultureId: string | null;
+  /** La capitale du moment. */
   capitalSiteId: string;
-  /** L'État existe : sa capitale est fondée (V3.2-189). */
+  /** L'État existe (vivant) : né et pas encore tombé. */
   founded: boolean;
   /** Numéro du règne en cours (1 pour le premier). */
   reignOrdinal: number;
   /** Année où le règne en cours finit ; `null` tant qu'elle n'est pas tirée. */
   reignEnd: number | null;
-  /**
-   * V3.2-190 — la stabilité, 0 à 1. Pour l'instant, seul un trésor vide la
-   * fait baisser (lignes directrices de V3.2-190) ; V3.2-191 écrit le reste
-   * (guerres, règnes, révoltes, retour à l'équilibre).
-   */
+  /** V3.2-190, V3.2-191 — la stabilité, 0 à 1 (spec §5.6). */
   stabilite: number;
+  /** V3.2-191 — le terme qui pèse le plus sur la stabilité (la cause d'une révolte ou d'une chute), `null` s'il n'y en a pas. */
+  causeStabilite: string | null;
+  /** V3.2-191 — un État du passé : absent de la carte, né des villes libres du départ. */
+  passe: boolean;
+  naissance: number | null;
+  mort: number | null;
+  causeDeMort: string | null;
+  /** Les capitales successives, `[année, ville]`. */
+  capitales: Array<[number, string]>;
+  /** La plus grande étendue (villes tenues) et son année. */
+  etendueMax: number;
+  etendueMaxAnnee: number | null;
+}
+
+/**
+ * V3.2-191 (spec §5.6) — la politique. Par ville : son maître (indice dans
+ * `states`, −1 : libre) et la mémoire de ses maîtres (`[année, État]`). Par
+ * paire d'États : la relation, −1 à 1 (`relation[a][b]`, symétrique). Par
+ * État : la dernière année de guerre, les années de trésor négatif de suite,
+ * l'année de naissance prévue d'un État de la carte qui n'est pas ancien.
+ */
+export interface PolitiqueSim {
+  maitre: number[];
+  maitres: Array<Array<[number, number]>>;
+  /** L'année de fondation de la ville que la couche a vue (une ville fondée ou refondée reçoit un maître). */
+  fondeeVue: (number | null)[];
+  relation: number[][];
+  derniereGuerre: (number | null)[];
+  detteDepuis: number[];
+  naissancePrevue: (number | null)[];
 }
 
 /**
@@ -227,6 +258,7 @@ export interface WorldSimState {
   catastrophes: CatastrophesSim;
   population: PopulationSim;
   economie: EconomieSim;
+  politique: PolitiqueSim;
   /** V3.2-188 — les huit fléaux les plus graves de chaque ville (indice). */
   fleaux: Fleau[][];
 }
@@ -254,19 +286,30 @@ export function overlaps(state: WorldSimState, key: string, from: number, to: nu
  * qui existe au départ y est déjà fondée, et l'État dont elle est la
  * capitale aussi.
  */
-export function initialState(world: AbstractWorld, years: number, monde: MondeSim, population: PopulationSim): WorldSimState {
+export function initialState(world: AbstractWorld, years: number, monde: MondeSim, population: PopulationSim, plan: PlanPolitique): WorldSimState {
   const presentYear = world.presentYear;
   const startYear = presentYear - years;
   const imposed = world.anchors.filter((a) => a.startYear >= startYear);
-  const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
-  const states: StateSim[] = world.states.map((s) => ({
-    id: s.id,
-    capitalSiteId: s.capitalSiteId,
-    founded: population.fondeeEn[indice.get(s.capitalSiteId) ?? -1] != null,
+  const etat = (def: { id: string; name: string; cultureId: string | null; capitalSiteId: string }, vivant: boolean, passe: boolean): StateSim => ({
+    ...def,
+    founded: vivant,
     reignOrdinal: 1,
     reignEnd: null,
     stabilite: 1,
-  }));
+    causeStabilite: null,
+    passe,
+    naissance: vivant ? startYear : null,
+    mort: null,
+    causeDeMort: null,
+    capitales: vivant ? [[startYear, def.capitalSiteId]] : [],
+    etendueMax: 0,
+    etendueMaxAnnee: null,
+  });
+  const states: StateSim[] = [
+    ...world.states.map((s, e) => etat(s, plan.ancien[e], false)),
+    ...plan.passes.map((p) => etat(p, true, true)),
+  ];
+  const S = states.length;
 
   const siteById = new Map(world.sites.map((s) => [s.id, s]));
   const state: WorldSimState = {
@@ -285,6 +328,15 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
     catastrophes: catastrophesDeDepart(monde),
     population,
     economie: economieDeDepart(monde, states.length),
+    politique: {
+      maitre: [...plan.maitre],
+      maitres: plan.maitre.map((e) => (e >= 0 ? [[startYear, e] as [number, number]] : [])),
+      fondeeVue: [...population.fondeeEn],
+      relation: Array.from({ length: S }, () => new Array<number>(S).fill(0)),
+      derniereGuerre: new Array<number | null>(S).fill(null),
+      detteDepuis: new Array<number>(S).fill(0),
+      naissancePrevue: [...plan.naissancePrevue, ...plan.passes.map(() => null)],
+    },
     fleaux: monde.siteIds.map(() => []),
   };
   for (const war of imposed) {

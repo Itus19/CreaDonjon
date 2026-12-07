@@ -34,7 +34,7 @@ function deuxVilles({ lien, guerre }: { lien: boolean; guerre: boolean }): Abstr
 }
 
 /** Sans la couche des guerres inventées : seules comptent les guerres imposées. */
-const SANS_GUERRES: readonly Couche[] = ["climat", "catastrophes", "recoltes", "population", "economie", "regnes"];
+const SANS_GUERRES: readonly Couche[] = ["climat", "catastrophes", "recoltes", "population", "economie", "politique", "regnes"];
 
 const richesseEn = (world: AbstractWorld, annee: number, ville: number) => {
   let r = 0;
@@ -86,12 +86,11 @@ describe("le commerce", () => {
 });
 
 describe("le trésor", () => {
-  it("la paix l'emplit, la guerre et les crises le vident, sous zéro la stabilité baisse", () => {
-    expect(evoluerTresor(0, 1, false, 0)).toEqual({ tresor: 0.4, stabilite: 1 });
-    expect(evoluerTresor(10, 1, false, 0).tresor).toBe(10);
-    expect(evoluerTresor(0, 1, true, 1).tresor).toBeCloseTo(-0.5);
-    expect(evoluerTresor(-1, 0.5, true, 0)).toEqual({ tresor: -1.3, stabilite: 0.47 });
-    expect(evoluerTresor(-2, 0.01, true, 2)).toEqual({ tresor: -2, stabilite: 0 });
+  it("la paix l'emplit, la guerre et les crises le vident, borné à [−2, 10]", () => {
+    expect(evoluerTresor(0, false, 0)).toBeCloseTo(0.4);
+    expect(evoluerTresor(10, false, 0)).toBe(10);
+    expect(evoluerTresor(0, true, 1)).toBeCloseTo(-0.5);
+    expect(evoluerTresor(-2, true, 2)).toBe(-2);
   });
 
   it("une longue guerre vide le trésor, et le trésor vide fait baisser la stabilité", () => {
@@ -100,7 +99,7 @@ describe("le trésor", () => {
     expect(tresor).toBeLessThan(0);
     expect(sim.state.states[0].stabilite).toBeLessThan(0.5);
     const paix = runSimulation(deuxVilles({ lien: true, guerre: false }), { years: 300, couches: SANS_GUERRES });
-    expect(paix.state.states[0].stabilite).toBe(1);
+    expect(paix.state.states[0].stabilite).toBeGreaterThan(0.7);
   });
 });
 

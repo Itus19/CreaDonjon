@@ -20,7 +20,12 @@ import { idOf } from "./sim/journal";
  * et « de Hornver » reste correct là où « d'Hornver » sonne faux.
  */
 function de(name: string): string {
-  return /^[aeiouyàâäéèêëîïôöùûü]/i.test(name.trim()) ? `d'${name.trim()}` : `de ${name.trim()}`;
+  const n = name.trim();
+  // V3.2-191 — les États du passé portent un titre : « du Royaume de… », « de la Marche de… », « de l'Empire de… ».
+  if (/^(Royaume) /.test(n)) return `du ${n}`;
+  if (/^(Cité|Marche) /.test(n)) return `de la ${n}`;
+  if (/^Empire /.test(n)) return `de l'${n}`;
+  return /^[aeiouyàâäéèêëîïôöùûü]/i.test(n) ? `d'${n}` : `de ${n}`;
 }
 
 function ordinal(n: number): string {
@@ -45,7 +50,7 @@ function yearDate(year: number, endYear: number | null = null): GameDate {
 export function chronicleToTimelineEntries(chronicle: Chronicle, world: AbstractWorld): TimelineEntry[] {
   const siteName = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
   const site = new Map(world.sites.map((s) => [s.id, s]));
-  const stateName = new Map(world.states.map((s) => [s.id, s.name]));
+  const stateName = new Map([...world.states, ...(chronicle.pastStates ?? [])].map((s) => [s.id, s.name]));
   const nameOf = (id: string) => stateName.get(id) ?? id;
   const visibility: TimelineEntry["visibility"] = { level: "gm", scopeId: null };
   const regionName = new Map((world.regions ?? []).map((r) => [r.id, r.name]));
@@ -192,6 +197,17 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "",
         visibility,
         scope: event.people >= 5_000 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "state_birth") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "custom",
+        title: `Naissance ${de(nameOf(event.stateId))} à ${siteName.get(event.capitalSiteId) ?? event.capitalSiteId}`,
+        summary: event.fromStateId ? `La ville se détache ${de(nameOf(event.fromStateId))}.` : "",
+        visibility,
+        scope: "major",
       };
     }
     if (event.kind === "economic_era") {

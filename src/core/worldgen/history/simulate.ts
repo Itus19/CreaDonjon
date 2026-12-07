@@ -71,7 +71,9 @@ export type HistoryEvent =
   /** V3.2-189 — un exode : des gens quittent une région pour une même cause, l'année dite ; `people` : combien. */
   | { kind: "exodus"; year: number; regionId: string; reason: string; people: number; toSiteIds: string[] }
   /** V3.2-190 — un âge d'or ou une crise d'un État, écrit à sa fin ; `endYear` `null` : il dure encore au présent. */
-  | { kind: "economic_era"; year: number; endYear: number | null; stateId: string; tone: "age_d_or" | "crise" };
+  | { kind: "economic_era"; year: number; endYear: number | null; stateId: string; tone: "age_d_or" | "crise" }
+  /** V3.2-191 — un État naît en cours d'histoire dans une ville qui existait déjà (`fromStateId` : l'État qui la tenait, ou personne). */
+  | { kind: "state_birth"; year: number; stateId: string; capitalSiteId: string; fromStateId: string | null };
 
 export interface Chronicle {
   startYear: number;
@@ -85,6 +87,8 @@ export interface Chronicle {
   climate: { globalAnomalyC: number; centuryTrendC: number };
   /** V3.2-190 — la richesse du présent de chaque ville de la carte, telle que l'histoire l'a faite (bloc `settlement`, `wealth`). */
   wealth: Record<string, SettlementWealth>;
+  /** V3.2-191 — les États du passé (absents de la carte), pour nommer ce qui les cite. */
+  pastStates: Array<{ id: string; name: string; cultureId: string | null; capitalSiteId: string; foundedYear: number | null; endYear: number | null }>;
 }
 
 export interface HistoryOptions {
@@ -112,8 +116,9 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   exodus: 12,
   ruin: 13,
   war: 14,
-  economic_era: 15,
-  ruler_death: 16,
+  state_birth: 15,
+  economic_era: 16,
+  ruler_death: 17,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
@@ -142,5 +147,8 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
     lineages: simulateLineages(world, { presentYear, events: kept }),
     climate: presentClimate(sim.state.climat.series),
     wealth: richessesDuPresent(sim.state, sim.monde),
+    pastStates: sim.state.states
+      .filter((s) => s.passe)
+      .map((s) => ({ id: s.id, name: s.name, cultureId: s.cultureId, capitalSiteId: s.capitales[0]?.[1] ?? s.capitalSiteId, foundedYear: s.naissance, endYear: s.mort })),
   };
 }

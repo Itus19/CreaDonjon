@@ -6,6 +6,7 @@ import { importanceOf, type Cause, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
 import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
 import { indexerMonde, type MondeSim } from "./monde";
+import { planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
@@ -60,6 +61,7 @@ interface Context {
   travailCatastrophes: TravailCatastrophes;
   travailPopulation: TravailPopulation;
   travailEconomie: TravailEconomie;
+  travailPolitique: TravailPolitique;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -119,7 +121,9 @@ const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: tr
 
 const population: Step = (state, year, { monde, travailPopulation: travail, emit }) => stepPopulation(state, year, monde, travail, emit);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, regnes, guerres };
+const politique: Step = (state, year, { monde, travailPolitique: travail, emit }) => stepPolitique(state, year, monde, travail, emit);
+
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -136,7 +140,8 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   }
   const actives = new Set(options.couches ?? COUCHES);
   const monde = indexerMonde(world);
-  const state = initialState(world, years, monde, planPopulation(world, monde, years));
+  const plan = planPopulation(world, monde, years);
+  const state = initialState(world, years, monde, plan, planPolitique(world, monde, years, plan));
   const journal: SimEvent[] = [];
   const neighbors = stateNeighbors(world);
   const ctx: Context = {
@@ -146,6 +151,7 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     travailCatastrophes: travailCatastrophes(monde),
     travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts)),
     travailEconomie: travailEconomie(state, monde),
+    travailPolitique: travailPolitique(state, monde),
     avecEconomie: actives.has("economie"),
     avecRecoltes: actives.has("recoltes"),
     pairs: [...new Set([...neighbors].flatMap(([a, set]) => [...set].map((b) => pairKey(a, b))))].sort(),

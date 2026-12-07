@@ -33,6 +33,8 @@ const popParAnnee: number[] = [];
 const vivantesParAnnee: number[] = [];
 const richesseParAnnee: number[] = [];
 const tresorParAnnee: number[] = [];
+const etatsParAnnee: number[] = [];
+const stabiliteParAnnee: number[] = [];
 const t0 = performance.now();
 const sim = runSimulation(world, {
   years,
@@ -56,6 +58,10 @@ const sim = runSimulation(world, {
     richesseParAnnee.push(riche / Math.max(1, pop));
     const etats = state.states.map((s, e) => (s.founded ? state.economie.tresor[e] : null)).filter((t): t is number => t !== null);
     tresorParAnnee.push(etats.reduce((a, b) => a + b, 0) / Math.max(1, etats.length));
+    // V3.2-191 — les États vivants et leur stabilité moyenne.
+    const vivants = state.states.filter((s) => s.founded);
+    etatsParAnnee.push(vivants.length);
+    stabiliteParAnnee.push(vivants.reduce((a, s) => a + s.stabilite, 0) / Math.max(1, vivants.length));
   },
 });
 const ms = Math.round(performance.now() - t0);
@@ -86,6 +92,17 @@ for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYe
     `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(Math.round(popParAnnee[fin] ?? 0)).padStart(10)}  ${String(vivantesParAnnee[fin] ?? 0).padStart(15)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.refounding ?? 0).padStart(12)}  ${String(k.ruin ?? 0).padStart(6)}  ${String(k.exodus ?? 0).padStart(6)}`,
   );
 }
+
+console.log("\n  Siècle          États vivants  Stabilité  Naissances");
+for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
+  const fin = Math.min(etatsParAnnee.length - 1, row.to - sim.startYear);
+  const de = row.from - sim.startYear;
+  const tranche = stabiliteParAnnee.slice(de, fin + 1);
+  console.log(
+    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(etatsParAnnee[fin] ?? 0).padStart(13)}  ${(tranche.reduce((a, b) => a + b, 0) / Math.max(1, tranche.length)).toFixed(2).padStart(9)}  ${String(row.byKind.state_birth ?? 0).padStart(10)}`,
+  );
+}
+console.log(`États du passé : ${sim.state.states.filter((s) => s.passe).map((s) => s.name).join(", ") || "aucun"} ; États de la carte anciens : ${sim.state.states.filter((s) => !s.passe && s.naissance === sim.startYear).length} sur ${world.states.length}`);
 
 console.log("\n  Siècle          Richesse  Trésor  Âges d'or  Crises");
 for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
