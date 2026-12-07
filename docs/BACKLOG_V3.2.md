@@ -123,7 +123,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-237](backlog-v3.2/22-sauvegarde-de-partie/237-le-format-du-fichier-de-sauvegarde.md) | ☑ | Opus | sans | Le format du fichier de sauvegarde |
 | [V3.2-238](backlog-v3.2/22-sauvegarde-de-partie/238-enregistrer-une-partie-dans-un-fichier.md) | ☑ | Opus | sans | Enregistrer une partie dans un fichier |
 | [V3.2-239](backlog-v3.2/22-sauvegarde-de-partie/239-reprendre-une-partie-depuis-un-fichier.md) | ☑ | Opus | sans | Reprendre une partie depuis un fichier |
-| [V3.2-240](backlog-v3.2/22-sauvegarde-de-partie/240-l-ecran-des-sauvegardes.md) | ☐ | Sonnet | sans | L'écran des sauvegardes : enregistrer, reprendre |
+| [V3.2-240](backlog-v3.2/22-sauvegarde-de-partie/240-l-ecran-des-sauvegardes.md) | ☑ | Sonnet | sans | L'écran des sauvegardes : enregistrer, reprendre |
 | [V3.2-223](backlog-v3.2/21-voyages/223-concevoir-le-voyage.md) | ☑ | Opus | sans | Concevoir le voyage entre deux lieux : ADR et tickets |
 | [V3.2-224](backlog-v3.2/21-voyages/224-l-itineraire-et-la-duree.md) | ☑ | Opus | sans | Le chemin et la durée d'un voyage, calculés par le moteur |
 | [V3.2-225](backlog-v3.2/21-voyages/225-partir-pour-un-lieu.md) | ☑ | Opus | sans | « Je pars pour le village » met le personnage en route |

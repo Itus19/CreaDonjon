@@ -260,3 +260,60 @@ export function missingEntityReferences(save: GameSave): string[] {
   }
   return [...fautes].sort();
 }
+
+const UUID_DANS_TEXTE = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
+
+function remplaceIdentifiants(valeur: JsonValue, nouveaux: ReadonlyMap<string, string>): JsonValue {
+  if (typeof valeur === "string") return valeur.replace(UUID_DANS_TEXTE, (id) => nouveaux.get(id.toLowerCase()) ?? id);
+  if (Array.isArray(valeur)) return valeur.map((v) => remplaceIdentifiants(v, nouveaux));
+  if (valeur !== null && typeof valeur === "object") {
+    return Object.fromEntries(Object.entries(valeur).map(([cle, v]) => [cle, remplaceIdentifiants(v, nouveaux)]));
+  }
+  return valeur;
+}
+
+/**
+ * V3.2-240 (ADR 0140) — « garder les deux » : la sauvegarde devient une
+ * seconde partie, à part. Chaque identifiant de ligne du fichier (colonne
+ * `id`) est remplacé par un neuf, partout où il est cité — colonnes, listes,
+ * et jusque dans le contenu des blocs. Sont laissés tels quels les
+ * identifiants qui ne sont pas ceux d'une ligne du fichier : comptes,
+ * rulesets, règles d'origine. Le monde et la partie reçoivent un nom et un
+ * `slug` qui disent la copie, car `(owner_id, slug)` est unique.
+ *
+ * Pure : `nouvelId` est fourni par l'appelant, ce qui rend le test exact.
+ * La copie n'a pas d'ancêtre : `basedOn` redevient `null`.
+ */
+export function copySaveAsNewGame(save: GameSave, nouvelId: () => string): GameSave {
+  const nouveaux = new Map<string, string>();
+  for (const def of GAME_SAVE_TABLES) {
+    for (const ligne of save.tables[def.name]) {
+      const id = ligne.id;
+      if (typeof id === "string" && !nouveaux.has(id.toLowerCase())) nouveaux.set(id.toLowerCase(), nouvelId());
+    }
+  }
+  const tables = emptySaveTables();
+  for (const def of GAME_SAVE_TABLES) {
+    tables[def.name] = save.tables[def.name].map((ligne) => remplaceIdentifiants(ligne, nouveaux) as SaveRow);
+  }
+  const date = save.header.savedAt.slice(0, 10);
+  const nouveauMondeId = nouveaux.get(save.header.worldId.toLowerCase())!;
+  const nouvellePartieId = nouveaux.get(save.header.gameId.toLowerCase())!;
+  const monde = tables.worlds[0]!;
+  monde.name = `${String(monde.name)} (copie du ${date})`;
+  monde.slug = `${String(monde.slug)}-copie-${nouveauMondeId.slice(0, 8)}`;
+  const partie = tables.campaigns[0]!;
+  const nomDeLaPartie = `${save.header.gameName} (copie du ${date})`;
+  partie.name = nomDeLaPartie;
+  return {
+    header: {
+      ...save.header,
+      gameId: nouvellePartieId,
+      worldId: nouveauMondeId,
+      gameName: nomDeLaPartie,
+      head: save.header.head === null ? null : (nouveaux.get(save.header.head.toLowerCase()) ?? save.header.head),
+      basedOn: null,
+    },
+    tables,
+  };
+}

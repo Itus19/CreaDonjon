@@ -1,4 +1,4 @@
-# ☐ V3.2-240 — L'écran des sauvegardes : enregistrer, reprendre · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-240 — L'écran des sauvegardes : enregistrer, reprendre · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -13,10 +13,16 @@ Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 **Sous-tâches Haiku** : planche du catalogue, libellés.
 
 **Critères d'acceptation**
-- [ ] Enregistrer puis reprendre une partie se fait à l'écran, sans rechargement manuel.
-- [ ] Un fichier refusé affiche la raison en une phrase.
-- [ ] Le cas de divergence propose les trois issues.
+- [x] Enregistrer puis reprendre une partie se fait à l'écran, sans rechargement manuel.
+- [x] Un fichier refusé affiche la raison en une phrase.
+- [x] Le cas de divergence propose les trois issues.
 
 **Dépend de.** V3.2-238, V3.2-239.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, esquisse A choisie par l'auteur : un onglet « Sauvegarde » dans le volet du monde).
+- `components/solo/PanneauSauvegarde.tsx`, onglet de `HomeScreen` pour un monde solo dont on est propriétaire : « Enregistrer dans un fichier » (avertissement du jet en attente avant l'enregistrement), « Reprendre depuis un fichier » (zone de dépôt ou choix du fichier), retours en une phrase (fichier illisible, trop gros pour l'app en ligne, plus ancien, identique, repris).
+- Fenêtre de divergence : les deux tours, les deux dates, trois issues (garder la partie d'ici, garder le fichier, garder les deux).
+- **Complément serveur** (le verdict ne portait ni tours ni dates, ni issues) : `importGameSave` rend `fichier` et `ici` (tour et date) avec les trois verdicts qui ne changent rien ; `choice: "fichier"` remplace malgré la divergence ; `choice: "copie"` passe par `copySaveAsNewGame` (`src/core/saves/gameSave.ts`), qui renumérote chaque ligne du fichier, jusque dans le contenu des blocs, et donne au monde et à la partie un nom et un `slug` « copie du… ». La copie n'a pas d'ancêtre.
+- Aucune migration. Aucun chargement au montage (C1) ; `router.refresh()` après une reprise seulement (C5, la liste de l'accueil en dépend).
+- Libellés `sauvegarde` dans `messages/fr.json` et `en.json` ; planche « Onglet Sauvegarde d'une partie solo » dans `Solo.dc.html`.
+- **Limite connue** : « Reprendre » vit dans l'onglet d'une partie existante ; reprendre un fichier dans une base qui n'a pas encore la partie demande une porte au niveau de la colonne « En solo » (à ticketer si l'usage le réclame, V3.2-242).
