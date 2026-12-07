@@ -43,6 +43,8 @@ export const zSimSnapshot = z.object({
       guerres: z.record(z.string(), z.unknown()),
       fleaux: z.array(z.array(z.unknown())),
       /** V3.2-201 — absent tant qu'aucune ville n'a été rattrapée. */
+      /** V3.2-199 — absentes d'une carte sans religions, et d'un instantané écrit avant. */
+      religions: z.record(z.string(), z.unknown()).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
     })
     .strict(),

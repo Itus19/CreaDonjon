@@ -29,4 +29,7 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 
 **Dépend de.** V3.2-191.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+- *Première partie (religions, 7 décembre)* : import des religions d'Azgaar (`world.religions`, `religionId` des villes et des emplacements libres, d'après la cellule) ; couche `religions` (`sim/religions.ts`) entre les guerres et la convergence : parts par ville, religion d'État (celle de la capitale), migrants qui emportent leur religion (`melangerReligions`, `accueillirReligion`, `coloniserReligion`, appelées là où les peuples se mêlent), glissement vers la religion du maître (1 %, 3 % sous une stabilité de 0,3), prosélytisme des religions organisées (0,5 %), schismes (guerre de plus de cinq ans entre deux États de même foi : 1 % par an ; effondrement : 30 %), « Rite de » + capitale ; convergence : la religion de la carte repasse devant, les branches se fondent dans leur mère au dernier pas. Événements `state_religion` et `schism` dans la frise. Instantané : `religions`.
+- Mesures sur Anteau : au présent, aucune ville de la carte n'a une autre religion première que la sienne ; 0 à 1 schisme ; à mi-parcours, deux religions organisées tiennent la plupart des villes (le prosélytisme fait boule de neige, à revoir par Fable si l'auteur veut plus de diversité dans le passé).
+- Écarts : glissement et prosélytisme tous les cinq ans, cinq années d'un coup (comme l'assimilation des peuples), pour tenir la couche sous 110 ms à 2 000 ans ; les entrées de frise des religions prennent le genre « Autre » (`custom`) : un genre propre demanderait une esquisse ; une religion de la carte ne naît pas d'un schisme (elles existent toutes dès le départ).

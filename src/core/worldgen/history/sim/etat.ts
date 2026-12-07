@@ -3,6 +3,7 @@ import { gauss, rngOf } from "./couches";
 import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
 import type { PlanPolitique } from "./politique";
+import type { ReligionsSim } from "./religions";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -318,6 +319,8 @@ export interface WorldSimState {
   fleaux: Fleau[][];
   /** V3.2-201 — le rattrapage à la saison des villes où le personnage arrive ; absent tant qu'aucune ville n'a été rattrapée. */
   rattrapage?: RattrapageSim;
+  /** V3.2-199 — les religions ; absentes quand la carte n'en a pas (ou pour un instantané écrit avant). */
+  religions?: ReligionsSim;
 }
 
 /**

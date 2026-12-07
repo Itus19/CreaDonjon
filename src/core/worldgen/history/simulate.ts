@@ -114,7 +114,11 @@ export type HistoryEvent =
   /** V3.2-192 — une ville libre se donne à un État. */
   | { kind: "rallying"; year: number; siteId: string; toStateId: string }
   /** V3.2-192 — une ville quitte son État et devient libre. */
-  | { kind: "independence"; year: number; siteId: string; fromStateId: string };
+  | { kind: "independence"; year: number; siteId: string; fromStateId: string }
+  /** V3.2-199 — la religion d'un État (celle de sa capitale) change. */
+  | { kind: "state_religion"; year: number; stateId: string; religionId: string; religionName: string; fromReligionId: string; fromReligionName: string }
+  /** V3.2-199 — un schisme : une branche (« Rite de … ») naît de sa religion mère et prend les villes d'un État (les vingt premières dans `siteIds`). */
+  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] };
 
 export interface Chronicle {
   startYear: number;
@@ -195,6 +199,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   uprising: 23,
   economic_era: 24,
   ruler_death: 25,
+  state_religion: 26,
+  schism: 27,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

@@ -2,6 +2,7 @@ import { etatsEnGuerre, type WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
+import { accueillirReligion, appliquerArriveesReligion, type TravailReligions } from "./religions";
 
 /**
  * V3.2-189 (spec §5.4) — Les migrations, dans la couche population. La
@@ -114,11 +115,14 @@ export interface TravailMigrations {
   difficile: Uint8Array;
   /** L'attrait de chaque voisine de la ville en cours (brouillon). */
   poids: Float64Array;
+  /** V3.2-199 — les religions arrivées avec les migrants (absentes sans religions). */
+  religions?: TravailReligions;
 }
 
 export function travailMigrations(
   monde: MondeSim,
   nbParts: number,
+  religions?: TravailReligions,
 ): TravailMigrations {
   const n = monde.siteIds.length;
   const cles = monde.regionIds.length * CAUSES_DE_DEPART.length;
@@ -132,6 +136,7 @@ export function travailMigrations(
     exodes: false,
     difficile: new Uint8Array(n),
     poids: new Float64Array(Math.max(1, ...monde.voisins.map((v) => v.length))),
+    ...(religions ? { religions } : {}),
   };
 }
 
@@ -216,6 +221,7 @@ export function migrer(
       arrivees[j] += venus;
       for (let k = 0; k < K; k++)
         partsArrivees[j * K + k] += p.parts[i * K + k] * venus;
+      accueillirReligion(state, travail.religions, j, i, venus);
       const fuyards = (fuite * poids[v]) / total;
       if (
         cle >= 0 &&
@@ -238,6 +244,7 @@ export function migrer(
         (p.parts[j * K + k] * p.pop[j] + partsArrivees[j * K + k]) / total;
       partsArrivees[j * K + k] = 0;
     }
+    appliquerArriveesReligion(state, travail.religions, j, p.pop[j], venus);
     p.pop[j] = total;
     arrivees[j] = 0;
   }
