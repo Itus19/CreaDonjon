@@ -8,7 +8,7 @@ L'auteur veut une histoire du monde vraiment simulée sur l'âge choisi (300 à 
 
 ## Options
 
-- **Passé libre, présent tenu (A).** Pas annuel avec des causes ; dans les derniers 15 % de la durée, le hasard est orienté vers le présent de la carte, puis un règlement explicite et daté fait le reste. Recommandée.
+- **Passé libre, présent tenu (A).** Pas annuel avec des causes ; dans les derniers 15 % de la durée, le hasard est orienté vers le présent de la carte, puis un règlement explicite et daté fait le reste. **Choisie par l'auteur le 7 décembre.**
 - **Monde libre (B).** Même pas annuel, sans convergence ; la simulation redessine les États sur le relief d'Azgaar.
 - **À rebours (C).** On part du présent et on remonte : le présent est garanti, mais les causes se lisent mal et rien n'est partagé avec l'après-présent.
 

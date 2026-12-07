@@ -2,14 +2,13 @@
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
-**Objectif.** Option A (si l'auteur la choisit) : le passé est libre, mais la simulation doit aboutir exactement aux États, aux villes et aux populations de la carte, chaque écart ayant une cause écrite.
+**Objectif.** Option A, choisie par l'auteur le 7 décembre : le passé est libre, mais la simulation doit aboutir exactement aux États, aux villes et aux populations de la carte, chaque écart ayant une cause écrite.
 
 Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · ADR 0137.
 
 **À faire.**
 - `sim/convergence.ts` : dans les derniers 15 % de la durée (30 ans au moins), issues de guerre orientées, États du présent nés par sécession ou colonie, États absents du présent poussés vers la chute, populations tirées vers celles de la carte, guerres de la carte imposées (spec §6).
 - Règlement final : traités, ralliements, indépendances datés dans les dernières années, pour ce qui reste.
-- Si l'auteur choisit B : à la place, l'import réécrit les États des cellules d'Azgaar d'après la simulation.
 
 **Sous-tâches Haiku** : rien
 
