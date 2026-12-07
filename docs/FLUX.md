@@ -148,8 +148,7 @@ sequenceDiagram
     par Au montage, depuis le navigateur
         N->>P: GET /api/entities/:id/blocks
     and
-        N->>P: GET /api/entities/:id/sheet
-        Note over P,DB: refait les vagues 5 et 6 (même contexte de personnage)
+        Note over N,P: /sheet et /resolved-ruleset ne partent plus (V3.2-275) :<br/>la page les porte en promesse, calculés d'après le contexte déjà fait
     and
         N->>P: GET /api/campaigns/:id/fil
         Note over P,DB: session et scène, puis TOUS les événements de la session (à l'ouverture ; ensuite `?apres=` ne relit que le dernier tour, V3.2-244)
@@ -158,6 +157,8 @@ sequenceDiagram
     end
     P-->>N: la fiche et le fil se remplissent
 ```
+
+**Depuis V3.2-275**, la fiche dérivée et le ruleset résolu partent avec la page (promesse non attendue, `chargerFicheAvecPage`, ADR 0056), calculés d'après le contexte du personnage que la page a déjà fait pour la barre d'intention : le navigateur n'appelle plus `/sheet` ni `resolved-ruleset` à l'ouverture. Seules les relectures après un geste restent. (Le schéma ci-dessus garde la forme d'avant, pour la lecture des mesures.)
 
 À retenir : une douzaine de vagues en série côté page, sans compter les layouts, puis quatre appels au montage dont deux refont un travail déjà fait par la page (le contexte du personnage) ou que la page pourrait porter (le fil). C'est la forme que `CABLAGE.md` appelle « chargement après affichage » (C1).
 

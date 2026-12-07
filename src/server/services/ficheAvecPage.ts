@@ -10,7 +10,7 @@ import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import type { DerivedSheet } from "@/src/core/rules/sheet";
 import { rulesetSelectionFromBlocks, selectionBody, selectionHasAnything, selectionKey } from "@/lib/resolvedRuleset/selection";
-import { getOrInitializeRuntimeState, resolveCharacterActionContext, type RuntimeStateView } from "@/src/server/services/characterActions";
+import { getOrInitializeRuntimeState, resolveCharacterActionContext, type CharacterActionContext, type RuntimeStateView } from "@/src/server/services/characterActions";
 import { buildResolvedRulesetView } from "@/src/server/services/resolvedRuleset";
 import { canUserEditEntityById } from "@/src/server/services/permissions";
 import { loadSheetControls } from "@/src/server/services/sheetActionAccess";
@@ -49,12 +49,14 @@ export async function chargerFicheAvecPage(
     character: CharacterBlockData;
     inventory: InventoryBlockData | undefined;
     spellcasting: SpellcastingBlockData | undefined;
+    /** V3.2-275 : la fiche déjà calculée par la page (le solo la donne aussi à la barre d'intention) ; jamais recalculée ici. */
+    ctx?: CharacterActionContext;
   }
 ): Promise<FicheAvecPage> {
   const selection = rulesetSelectionFromBlocks(params.character, params.inventory, params.spellcasting);
 
   const remotePromise = (async (): Promise<FicheAvecPage["remote"]> => {
-    const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId ?? null, params.locale);
+    const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId ?? null, params.locale));
     if (!ctx) return null;
     const [canEdit, controls] = await Promise.all([
       canUserEditEntityById(supabase, { entityId: params.entityId, userId: params.userId }),
