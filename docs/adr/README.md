@@ -133,3 +133,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0138](0138-le-temps-d-une-partie-se-choisit-au-depart.md) | Le temps d'une partie se choisit au départ : calendrier, date et âge du monde | acceptée |
 | [0137](0137-un-moteur-d-histoire-a-couches.md) | Un moteur d'histoire à couches, pas à pas annuel : passé libre, présent tenu | acceptée |
 | [0139](0139-le-voyage-entre-deux-lieux.md) | Le voyage entre deux lieux : une route qui avance jusqu'au soir ou à l'imprévu | acceptée |
+| [0140](0140-la-sauvegarde-de-partie-en-un-fichier.md) | La sauvegarde de partie en un fichier : la même app en local, la plus récente gagne | acceptée |
