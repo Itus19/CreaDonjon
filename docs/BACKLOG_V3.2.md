@@ -128,7 +128,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-234](backlog-v3.2/21-voyages/234-des-brigands-cruels-ou-rançonneurs.md) | ☑ | Opus | sans | Des brigands cruels ou rançonneurs : attaquer ou exiger la bourse |
 | [V3.2-235](backlog-v3.2/21-voyages/235-changer-de-plan-en-route.md) | ☑ | Opus | sans | Changer de plan en route : demi-tour, nouveau cap, autre moyen, autre allure |
 | [V3.2-243](backlog-v3.2/23-flux-et-quotas/243-les-sondages-du-solo-s-arretent-onglet-cache.md) | ☑ | Sonnet | sans | Un onglet solo oublié ne consomme plus rien |
-| [V3.2-244](backlog-v3.2/23-flux-et-quotas/244-le-fil-ne-relit-que-le-nouveau.md) | ☐ | Sonnet | sans | Le fil ne relit que ce qui est nouveau |
+| [V3.2-244](backlog-v3.2/23-flux-et-quotas/244-le-fil-ne-relit-que-le-nouveau.md) | ☑ | Sonnet | sans | Le fil ne relit que ce qui est nouveau |
 | [V3.2-245](backlog-v3.2/23-flux-et-quotas/245-le-solo-relit-apres-un-geste-sans-sonder.md) | ☐ | Opus | sans | Le solo relit après un geste, il ne sonde plus |
 | [V3.2-246](backlog-v3.2/23-flux-et-quotas/246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☐ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
 | [V3.2-215](backlog-v3.2/09-ecran-de-jeu/215-la-saison-une-seule-fois-dans-le-bandeau.md) | ☑ | Sonnet | sans | La saison une seule fois dans le bandeau |
