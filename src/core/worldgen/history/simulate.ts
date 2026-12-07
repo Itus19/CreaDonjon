@@ -1,6 +1,6 @@
 import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
-import { toHistoryEvent } from "./sim/journal";
+import { plafonnerParFamille, toHistoryEvent } from "./sim/journal";
 import { runSimulation } from "./sim/pas";
 
 /**
@@ -34,7 +34,15 @@ export type HistoryEvent =
       name: string | null;
       imposed: boolean;
     }
-  | { kind: "ruler_death"; year: number; stateId: string; rulerOrdinal: number };
+  | { kind: "ruler_death"; year: number; stateId: string; rulerOrdinal: number }
+  /** V3.2-187 — un volcan de la carte entre en éruption ; `siteIds` : les villes fondées qui en souffrent, la plus proche d'abord. */
+  | { kind: "eruption"; year: number; volcanoId: string; name: string; siteIds: string[] }
+  /** V3.2-187 — une sécheresse frappe une région (une province) ; `endYear` `null` : elle dure encore au présent. */
+  | { kind: "drought"; year: number; endYear: number | null; regionId: string; siteIds: string[] }
+  /** V3.2-187 — un âge froid ou doux d'au moins trente ans ; `endYear` `null` : il dure encore au présent. */
+  | { kind: "climate_era"; year: number; endYear: number | null; tone: "froid" | "doux" }
+  /** V3.2-187 — une famine dans une région ; `severity` de 0 à 1, le pire manque d'une de ses villes ; `endYear` `null` : elle dure encore. */
+  | { kind: "famine"; year: number; endYear: number | null; regionId: string; siteIds: string[]; severity: number };
 
 export interface Chronicle {
   startYear: number;
@@ -44,6 +52,8 @@ export interface Chronicle {
   dropped: number;
   /** V3.2-146 — couches 2 et 3 : les maisons, les souverains nommés, les usurpations et les exils. */
   lineages: Lineages;
+  /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
+  climate: { globalAnomalyC: number; centuryTrendC: number };
 }
 
 export interface HistoryOptions {
@@ -55,18 +65,23 @@ export interface HistoryOptions {
 
 const DEFAULT_MAX_EVENTS = 500;
 
-const KIND_ORDER: Record<HistoryEvent["kind"], number> = { founding: 0, war: 1, ruler_death: 2 };
+const KIND_ORDER: Record<HistoryEvent["kind"], number> = { climate_era: 0, eruption: 1, drought: 2, famine: 3, founding: 4, war: 5, ruler_death: 6 };
+
+function presentClimate(series: readonly number[]): Chronicle["climate"] {
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const last = series[series.length - 1] ?? 0;
+  const before = series[Math.max(0, series.length - 101)] ?? last;
+  return { globalAnomalyC: round(last), centuryTrendC: round(last - before) };
+}
 
 export function simulateHistory(world: AbstractWorld, options: HistoryOptions): Chronicle {
   const sim = runSimulation(world, { years: options.years });
   const presentYear = world.presentYear;
 
-  // Le plafond (les plus importants d'abord), puis l'ordre chronologique.
+  // Le plafond (une part par famille, remplie par importance), puis l'ordre chronologique.
   const maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
-  const kept = sim.journal
-    .map((event, index) => ({ event, index }))
-    .sort((x, y) => y.event.importance - x.event.importance || x.index - y.index)
-    .slice(0, maxEvents)
+  const kept = plafonnerParFamille(sim.journal, maxEvents)
+    .map((index) => ({ event: sim.journal[index], index }))
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
     .map((x) => toHistoryEvent(x.event));
 
@@ -76,5 +91,6 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
     events: kept,
     dropped: sim.journal.length - kept.length,
     lineages: simulateLineages(world, { presentYear, events: kept }),
+    climate: presentClimate(sim.state.climat.series),
   };
 }

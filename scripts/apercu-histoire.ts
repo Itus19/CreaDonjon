@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaar/import";
 import { MONDE_ESSAI } from "../src/core/worldgen/history/mondeEssai";
 import { summarizeByCentury } from "../src/core/worldgen/history/sim/journal";
+import { COUCHES, type Couche } from "../src/core/worldgen/history/sim/couches";
 import { runSimulation } from "../src/core/worldgen/history/sim/pas";
 import { simulateHistory } from "../src/core/worldgen/history/simulate";
 import { chronicleToTimelineEntries } from "../src/core/worldgen/history/timeline";
@@ -26,19 +27,55 @@ const years = yearsArg === undefined ? 300 : Number(yearsArg);
 if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error("La graine doit être un entier de 0 à 2^32 - 1.");
 
 const world = { ...base, seed };
+let villesAnnees = 0;
+const ecartParAnnee: number[] = [];
 const t0 = performance.now();
-const sim = runSimulation(world, { years });
+const sim = runSimulation(world, {
+  years,
+  onYear: (state) => {
+    for (const site of state.sites) if (site.founded) villesAnnees += 1;
+    ecartParAnnee.push(state.climat.global);
+  },
+});
 const ms = Math.round(performance.now() - t0);
 
-console.log(`${world.sites.length} villes, ${world.states.length} États, ${years} ans (graine ${seed}) : ${sim.journal.length} événements en ${ms} ms.\n`);
-console.log("  Siècle          Total  Fondations  Guerres  Fins de règne");
+// Le temps par couche : la simulation sans elle, retranchée (V3.2-187).
+const chrono = (couches: readonly Couche[]) => {
+  const t = performance.now();
+  runSimulation(world, { years, couches });
+  return performance.now() - t;
+};
+const noyau = chrono(["fondations", "regnes", "guerres"]);
+const avecClimat = chrono(["climat", "fondations", "regnes", "guerres"]);
+const tout = chrono(COUCHES);
+
+console.log(`${world.sites.length} villes, ${world.states.length} États, ${years} ans (graine ${seed}) : ${sim.journal.length} événements en ${ms} ms.`);
+console.log(`Temps : noyau ${Math.round(noyau)} ms, climat ${Math.round(avecClimat - noyau)} ms, récoltes ${Math.round(tout - avecClimat)} ms.\n`);
+console.log("  Siècle          Total  Fondations  Guerres  Fins de règne  Écart °C  Sécheresses  Famines  Éruptions");
 for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
   const k = row.byKind;
-  console.log(`  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(row.total).padStart(5)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.war ?? 0).padStart(7)}  ${String(k.ruler_death ?? 0).padStart(13)}`);
+  const tranche = ecartParAnnee.slice(row.from - sim.startYear, row.to - sim.startYear + 1);
+  const ecart = tranche.reduce((a, b) => a + b, 0) / Math.max(1, tranche.length);
+  console.log(
+    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(row.total).padStart(5)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.war ?? 0).padStart(7)}  ${String(k.ruler_death ?? 0).padStart(13)}  ${ecart.toFixed(2).padStart(8)}  ${String(k.drought ?? 0).padStart(11)}  ${String(k.famine ?? 0).padStart(7)}  ${String(k.eruption ?? 0).padStart(9)}`,
+  );
 }
 
+// Les cibles de réglage (spec §12.8).
+const famines = sim.journal.filter((e) => e.kind === "famine");
+const villesAffamees = famines.reduce((n, e) => n + (e.kind === "famine" ? e.siteIds.length : 0), 0);
+const longues = famines.filter((e) => e.kind === "famine" && (e.endYear ?? world.presentYear) > e.year).length;
+const eres = sim.journal.filter((e) => e.kind === "climate_era");
+const volcans = world.volcanoes?.length ?? 0;
+console.log(`\nFamines vécues par une ville, par siècle : ${((villesAffamees * 100) / Math.max(1, villesAnnees)).toFixed(2)} (cible 0,5 à 2)`);
+console.log(`Part des famines de plus d'un an : ${Math.round((100 * longues) / Math.max(1, famines.length))} % (cible 30 à 50 %)`);
+console.log(`Âges froids ou doux : ${eres.length} — ${eres.map((e) => (e.kind === "climate_era" ? `${e.tone} ${e.year}-${e.endYear ?? "…"}` : "")).join(", ") || "aucun"}`);
+console.log(`Éruptions par volcan : ${volcans === 0 ? "pas de volcan" : (sim.journal.filter((e) => e.kind === "eruption").length / volcans).toFixed(1)}`);
+const chronique = simulateHistory(world, { years });
+console.log(`Chronique plafonnée : ${chronique.events.length} événements, dont ${chronique.events.filter((e) => e.kind === "founding").length} fondations.`);
+
 if (mapArg === undefined) {
-  const chronicle = simulateHistory(world, { years });
+  const chronicle = chronique;
   const entries = chronicleToTimelineEntries(chronicle, world);
   console.log(`\nChronique de ${chronicle.startYear} à ${chronicle.presentYear} : ${entries.length} entrées de frise, ${chronicle.dropped} écartées par le plafond.\n`);
   for (const entry of entries) {

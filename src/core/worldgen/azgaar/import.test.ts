@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
 import { zAbstractWorld } from "../world";
 import { simulateHistory } from "../history/simulate";
-import { petiteCarte } from "./petiteCarte";
+import { petiteCarte, petiteCarteClimat } from "./petiteCarte";
 
 describe("azgaarToAbstractWorld", () => {
   const world = azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte()));
@@ -67,6 +67,49 @@ describe("azgaarToAbstractWorld", () => {
     const chronicle = simulateHistory(world, { years: 300 });
     expect(chronicle.presentYear).toBe(355);
     expect(chronicle.events.some((e) => e.kind === "war" && e.imposed && e.endYear === null)).toBe(true);
+  });
+});
+
+describe("azgaarToAbstractWorld — le climat de la carte (V3.2-187)", () => {
+  const world = azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarteClimat()));
+  const site = (name: string) => world.sites.find((s) => s.name === name);
+
+  it("rend un monde abstrait valide", () => {
+    expect(() => zAbstractWorld.parse(world)).not.toThrow();
+  });
+
+  it("pose sur chaque ville la température, les précipitations, la latitude, l'altitude et la côte de sa cellule", () => {
+    expect(site("Hornver")?.settlement.climate).toEqual({ mean_temp_c: 9, precipitation: 60, latitude: 48, elevation_m: 400, coastal: true });
+    expect(site("Ostral")?.settlement.climate).toEqual({ mean_temp_c: 12, precipitation: 20, latitude: 48, elevation_m: 16, coastal: false });
+  });
+
+  it("dit quelles villes sont sur un fleuve", () => {
+    expect(site("Hornver")?.river).toBe(true);
+    expect(site("Ostral")?.river).toBe(false);
+  });
+
+  it("range les villes par province, et laisse sans région une ville hors province", () => {
+    expect(world.regions).toEqual([
+      { id: "p-1", name: "Skipsia" },
+      { id: "p-2", name: "Vrimarche" },
+    ]);
+    expect(site("Hornver")?.regionId).toBe("p-1");
+    expect(site("Ostral")?.regionId).toBe("p-2");
+    expect(site("Gué-Salé")?.regionId).toBeUndefined();
+  });
+
+  it("garde les volcans et les villes à moins de 150 km, la plus proche d'abord", () => {
+    expect(world.volcanoes).toEqual([{ id: "m-0", name: "Mont Boburyme", siteIds: ["b-1", "b-2"] }]);
+    const carte = petiteCarteClimat();
+    const loin = azgaarToAbstractWorld(zAzgaarExport.parse({ ...carte, pack: { ...carte.pack, markers: [{ i: 0, type: "volcanoes", name: "Mont Bas", x: 38, y: 18 }] } }));
+    expect(loin.volcanoes?.[0].siteIds).toEqual(["b-2", "b-3", "b-1"]);
+  });
+
+  it("une carte sans climat donne un monde sans climat", () => {
+    const sans = azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte()));
+    expect(sans.sites.every((s) => s.settlement.climate === undefined && s.regionId === undefined)).toBe(true);
+    expect(sans.regions).toBeUndefined();
+    expect(sans.volcanoes).toBeUndefined();
   });
 });
 
