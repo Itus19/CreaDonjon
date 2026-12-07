@@ -28,6 +28,7 @@ import FicheJouableSac from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
 import { jaugesBande } from "@/lib/ui/solo";
+import { sonderSiVisible } from "@/lib/ui/sondageVisible";
 import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
@@ -161,10 +162,11 @@ export default function FicheJouableSolo({
       if (!cancelled && res.ok) setRemote(await res.json());
     }
     poll();
-    const interval = sonder ? setInterval(poll, 4000) : null;
+    // Onglet caché : aucun appel ; au retour, une relecture (QUOTAS Q2).
+    const arreter = sonder ? sonderSiVisible(() => void poll(), 4000) : null;
     return () => {
       cancelled = true;
-      if (interval) clearInterval(interval);
+      arreter?.();
     };
   }, [entityId, campaignId, sonder]);
 
