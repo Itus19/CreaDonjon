@@ -61,6 +61,7 @@ export default function PlayerShell({
   worldSlug,
   worldName,
   hasHumanGm,
+  solo = false,
   jeuADistance = false,
   estAdminDuMonde,
   prochaineSession,
@@ -71,6 +72,13 @@ export default function PlayerShell({
   worldName: string;
   /** V3.1-11 : masque l'onglet Solo — ce mode (V3, IA locale) n'a de sens que sans MJ humain sur ce monde. */
   hasHumanGm: boolean;
+  /**
+   * V3.2-205 (esquisse C) : la campagne est une partie solo. Hors du jeu
+   * (choix du personnage, création, ouverture, pages de consultation), ni
+   * rail ni barre flottante : un bandeau « Mes parties » et les étapes de la
+   * partie. En jeu, le rail de jeu ne change pas.
+   */
+  solo?: boolean;
   /** ADR 0103 : la campagne se joue à distance (« À distance » ou « Les deux ») — l'onglet du jeu à distance s'affiche. */
   jeuADistance?: boolean;
   /** V3.1-222 : l'appelant administre ce monde (propriétaire ou éditeur) — il garde une porte vers l'atelier. */
@@ -94,6 +102,14 @@ export default function PlayerShell({
   // ADR 0120 (V3.2-55) : sur la page solo, le rail devient le rail de jeu ; la page remplit cet emplacement par un portail (`RailJeu`).
   const [emplacementJeu, setEmplacementJeu] = useState<HTMLElement | null>(null);
   const railDeJeu = pathname.startsWith(`${base}/solo`);
+
+  if (solo && !railDeJeu) {
+    return (
+      <CoquilleSoloHorsJeu base={base} pathname={pathname}>
+        {children}
+      </CoquilleSoloHorsJeu>
+    );
+  }
 
   const destinations: Destination[] = [
     { href: base, label: "Personnage", icon: "user", match: (p) => p === base },
@@ -322,6 +338,67 @@ export default function PlayerShell({
         <FournisseurEmplacementRailJeu value={railDeJeu ? emplacementJeu : null}>{children}</FournisseurEmplacementRailJeu>
       </div>
       <BarreFlottante entrees={surSolo ? entreesSolo : entreesBarre} libelle={t("barreJoueur")} />
+    </div>
+  );
+}
+
+/**
+ * V3.2-205 (esquisse C) — La partie solo hors du jeu : un parcours, pas une
+ * application. En haut, « Mes parties » à gauche ; au centre, les étapes
+ * (Réglages de la partie, faits à la création, puis Personnage, puis
+ * Ouverture) sur les écrans du départ, ou « Retour à la partie » sur une page
+ * de consultation (wiki, règles, notes, fiche), qu'on atteint d'ordinaire
+ * depuis le volet du jeu. Pas de barre flottante au téléphone non plus.
+ */
+function CoquilleSoloHorsJeu({ base, pathname, children }: { base: string; pathname: string; children: React.ReactNode }) {
+  const t = useTranslations("shell");
+  const etapeCourante = pathname === base || pathname.startsWith(`${base}/nouveau-personnage`) ? 1 : pathname.startsWith(`${base}/ouverture`) ? 2 : null;
+  const etapes = [t("etapeReglages"), t("etapePersonnage"), t("etapeOuverture")];
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-3 md:px-6 md:pt-4">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 justify-self-start rounded-full px-2.5 py-1.5 font-chrome text-sm text-ink-soft transition-colors hover:bg-panel-raised hover:text-ink"
+        >
+          <span aria-hidden>‹</span>
+          {t("mesParties")}
+        </Link>
+        {etapeCourante !== null ? (
+          <ol aria-label={t("etapesPartie")} className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs md:text-sm">
+            {etapes.map((libelle, i) => (
+              <li key={libelle} className="flex items-center gap-2">
+                {i > 0 && (
+                  <span aria-hidden className="text-ink-muted">
+                    ›
+                  </span>
+                )}
+                <span
+                  aria-current={i === etapeCourante ? "step" : undefined}
+                  className={i === etapeCourante ? "font-semibold text-ink" : i < etapeCourante ? "text-ink-soft" : "text-ink-muted"}
+                >
+                  {i < etapeCourante && (
+                    <span aria-hidden className="mr-1 text-accent">
+                      ✓
+                    </span>
+                  )}
+                  {libelle}
+                  {i < etapeCourante && <span className="sr-only"> ({t("etapeFaite")})</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <Link
+            href={`${base}/solo`}
+            className="rounded-full border border-edge bg-panel px-3 py-1.5 text-sm text-ink backdrop-blur-[var(--blur)] transition-colors hover:bg-panel-raised"
+          >
+            {t("retourPartie")}
+          </Link>
+        )}
+        <span aria-hidden />
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">{children}</div>
     </div>
   );
 }

@@ -137,7 +137,7 @@ L'image SVG de la même carte (900 ko) se pose telle quelle dans le bloc carte :
 
 ### 8.2 Créer un monde depuis une carte (G-7b)
 
-Sur l'accueil, le bouton **Importer** reconnaît une carte d'Azgaar (export JSON « Complet ») et la convertit **dans le navigateur** (`azgaarFileToWorldExport`, `src/core/worldgen/azgaar/toWorldExport.ts`) : lecture (§8.0), histoire sur 300 ans ou assez pour couvrir la plus vieille guerre de la carte, puis le format d'export de monde (`worldToExport`, `src/core/worldgen/toWorldExport.ts`). La route d'import existante crée ensuite un **nouveau** monde ; elle ne touche jamais une partie en cours.
+Sur l'accueil, le bouton **Importer** reconnaît une carte d'Azgaar (export JSON « Complet ») et la convertit **dans le navigateur** (`azgaarFileToWorldExport`, `src/core/worldgen/azgaar/toWorldExport.ts`) : lecture (§8.0), histoire sur l'âge du monde choisi (V3.2-184, ADR 0138 : 300 à 2 000 ans, 300 depuis l'accueil) ou assez pour couvrir la plus vieille guerre de la carte, date du jour à l'année présente de la carte, puis le format d'export de monde (`worldToExport`, `src/core/worldgen/toWorldExport.ts`). La route d'import existante crée ensuite un **nouveau** monde ; elle ne touche jamais une partie en cours.
 
 Les villes naissent **à la découverte** (choix de l'auteur, 26 novembre 2026) :
 
@@ -189,6 +189,10 @@ Chaque couche se termine par une chronique qu'on lit dans la frise du monde avan
 - **Les exils** : la maison déchue part dans la capitale d'un État voisin, sinon dans une autre ville de l'État ; sa lignée y vit encore au présent.
 - **Dans la frise** (réservé au MJ) : la fondation de chaque maison (`history:house:<maison>:<État>`, titre « Fondation de la maison X »), les fins de règne nommées, les usurpations (`history:usurpation:<année>:<État>:<usurpatrice>:<déchue>`, genre « trahison ») et les exils (`history:exile:<année>:<maison>:<ville>`). Le tamis des intrigues relit ces identifiants (V3.2-115).
 - Pas encore : les figures autres que les souverains (généraux, prétendants), les mariages entre maisons, l'explication après coup par l'IA, et l'écriture des souverains en pages du wiki.
+
+### 9.2 quater La suite : un vrai moteur d'histoire
+
+Le moteur à couches qui remplace la couche 1 (climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers le présent) est décrit dans `specs/histoire-du-monde.md` (ADR 0137, V3.2-185 à 199).
 
 ### 9.3 Où elle tourne
 

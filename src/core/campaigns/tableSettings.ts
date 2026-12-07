@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zPlayStyle, type PlayStyle } from "../remote/feed";
 import { GAME_SEED_NONE, isGameSeed } from "../worldgen/gameSeed";
+import { DEFAULT_ROAD_DANGER, ROAD_DANGERS, type RoadDanger } from "../voyage/imprevus";
 import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY, DESTINIES, INTRIGUE_DENSITIES, type Destiny, type IntrigueDensity } from "../intrigues/settings";
 import { DEFAULT_RECIT, mergeRecit, parseRecit, zRecitPatch, type RecitSettings } from "./recit";
 
@@ -55,10 +56,19 @@ export interface CampaignTableSettings {
   solo_permadeath: boolean;
   /** V3.2-106 — la faim et la soif comptent (règles SRD). Coupées par défaut. */
   solo_hunger_thirst: boolean;
+  /**
+   * V3.2-222 — les composantes coûteuses comptent : un sort qui demande un
+   * objet chiffré (« un diamant de 50 po ») exige cet objet dans l'inventaire,
+   * et le retire s'il est consumé. Coupé par défaut (décision de l'auteur,
+   * 7 décembre). Mains et bouche libres sont toujours vérifiées.
+   */
+  solo_costly_components: boolean;
   /** V3.2-113 — combien d'intrigues tournent dans chaque ville (specs/intrigues.md §7). Ordinaire par défaut. */
   solo_intrigue_density: IntrigueDensity;
   /** V3.2-113 — à quel point le monde tourne autour du personnage ; ne touche jamais aux dés. Remarquable par défaut. */
   solo_destiny: Destiny;
+  /** V3.2-226 (ADR 0139) — la fréquence des imprévus sur la route et des nuits dehors ; le monde donne le taux, ce réglage le multiplie. Normal par défaut. */
+  solo_road_danger: RoadDanger;
   /**
    * V3.2-90 — la graine du monde de cette partie (`src/core/worldgen/gameSeed.ts`).
    * `0` : aucune (une partie d'avant ce ticket, ou une campagne de table), et
@@ -74,6 +84,13 @@ export interface CampaignTableSettings {
    * partie. Absente du schéma d'écriture, comme la graine.
    */
   source_world_id: string | null;
+  /**
+   * V3.2-239 (ADR 0140) — la version de la dernière sauvegarde reprise dans
+   * cette base : l'en-tête des sauvegardes suivantes la porte comme « version
+   * dont elle part ». `null` : partie née ici. Écrite par l'import seul,
+   * absente du schéma d'écriture, comme la graine.
+   */
+  save_base: { turn: number; head: string | null } | null;
 }
 
 /** Decides par l'auteur le 4 octobre : etats et inspiration au MJ, le reste a la joueuse. */
@@ -87,10 +104,13 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   solo_show_outcome: false,
   solo_permadeath: false,
   solo_hunger_thirst: false,
+  solo_costly_components: false,
+  solo_road_danger: DEFAULT_ROAD_DANGER,
   solo_intrigue_density: DEFAULT_INTRIGUE_DENSITY,
   solo_destiny: DEFAULT_DESTINY,
   world_seed: GAME_SEED_NONE,
   source_world_id: null,
+  save_base: null,
 };
 
 /** Une campagne compte quelques PJ : la borne protège seulement la colonne d'une écriture démesurée. */
@@ -115,8 +135,11 @@ export const zCampaignTableSettings = z
     solo_permadeath: z.boolean().optional(),
     /** V3.2-106 : la faim et la soif, réglables en cours de partie. */
     solo_hunger_thirst: z.boolean().optional(),
+    /** V3.2-222 : les composantes coûteuses, réglables en cours de partie. */
+    solo_costly_components: z.boolean().optional(),
     /** V3.2-113 : densité d'intrigues et destinée, réglables en cours de partie ; valent pour l'avenir. */
     solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).optional(),
+    solo_road_danger: z.enum(ROAD_DANGERS).optional(),
     solo_destiny: z.enum(DESTINIES).optional(),
   })
   .strict();
@@ -144,12 +167,17 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     recit: parseRecit(source.recit),
     solo_permadeath: source.solo_permadeath === true,
     solo_hunger_thirst: source.solo_hunger_thirst === true,
+    solo_costly_components: source.solo_costly_components === true,
     solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).safeParse(source.solo_intrigue_density).data ?? DEFAULT_INTRIGUE_DENSITY,
+    solo_road_danger: z.enum(ROAD_DANGERS).safeParse(source.solo_road_danger).data ?? DEFAULT_ROAD_DANGER,
     solo_destiny: z.enum(DESTINIES).safeParse(source.solo_destiny).data ?? DEFAULT_DESTINY,
     world_seed: isGameSeed(source.world_seed) ? source.world_seed : GAME_SEED_NONE,
     source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
+    save_base: zSaveBase.safeParse(source.save_base).data ?? null,
   };
 }
+
+const zSaveBase = z.object({ turn: z.number().int().min(0), head: z.string().uuid().nullable() }).strict();
 
 function lireReserve(valeur: unknown): string[] {
   if (!Array.isArray(valeur)) return [];
@@ -176,10 +204,13 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     recit: mergeRecit(current.recit, patch.recit),
     solo_permadeath: patch.solo_permadeath ?? current.solo_permadeath,
     solo_hunger_thirst: patch.solo_hunger_thirst ?? current.solo_hunger_thirst,
+    solo_costly_components: patch.solo_costly_components ?? current.solo_costly_components,
     solo_intrigue_density: patch.solo_intrigue_density ?? current.solo_intrigue_density,
+    solo_road_danger: patch.solo_road_danger ?? current.solo_road_danger,
     solo_destiny: patch.solo_destiny ?? current.solo_destiny,
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,
+    save_base: current.save_base,
   };
 }
 

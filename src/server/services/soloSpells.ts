@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
-import { canCastSpell } from "@/src/core/rules/castableSpells";
+import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellAreaFromRaw, spellDurationRounds, spellGenre, spellNeedsTarget, type SpellCastRefusal } from "@/src/core/rules/spellCast";
 import { attackVerdict, damageAfterSave } from "@/src/core/rules/targeting";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
@@ -20,13 +20,22 @@ import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableE
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
-import { castSpell, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { castSpell, itemLabel, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { composanteCouteuse, estFocalisation, mainsOccupees, refusComposantes, tenuEnMain, trouverComposante, type ObjetTenu } from "@/src/core/rules/composantes";
+import { readTableSettings } from "@/src/server/services/tableSettings";
+import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { serverRng } from "@/src/server/services/rng";
+import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
+import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
+import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
+import { defensesFromStatBlock } from "@/src/core/rules/turn";
+import type { EffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 
 type TypedClient = SupabaseClient<Database>;
@@ -93,6 +102,10 @@ export async function loadSpellBook(
       cost: castingCost(casting.data.casting_time),
       area: spellAreaFromRaw(raw.success ? raw.data : undefined),
       durationRounds: spellDurationRounds(casting.data.duration),
+      ritual: casting.data.ritual,
+      castingTime: casting.data.casting_time,
+      components: casting.data.components,
+      ...(casting.data.material ? { material: casting.data.material } : {}),
     });
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
@@ -106,7 +119,17 @@ export function spellIntentActions(spells: readonly SpellOption[]): IntentAction
 
 /** Les refus propres à un sort : ils ne sortent que du chemin `cast_spell`, jamais d'un encaissement. */
 /** V3.2-127 : `total_cover`, la cible d'un sort d'attaque est entièrement à l'abri du mobilier. */
-export type SpellRefusal = SpellCastRefusal | "spell_needs_target" | "no_save_data" | "spell_too_long_for_combat" | "total_cover";
+/** V3.2-222 : `hands_not_free`, `mouth_not_free` (toujours vérifiés) ; `costly_component_missing` (réglage « Composantes coûteuses »). */
+export type SpellRefusal =
+  | SpellCastRefusal
+  | SlotCastRefusal
+  | "spell_needs_target"
+  | "no_save_data"
+  | "spell_too_long_for_combat"
+  | "total_cover"
+  | "hands_not_free"
+  | "mouth_not_free"
+  | "costly_component_missing";
 export type SpellErrorReason = SpellRefusal | "not_a_spellcaster" | "not_found";
 
 export interface CastSoloSpellResult {
@@ -115,6 +138,8 @@ export interface CastSoloSpellResult {
   effects: ResolvedEffect[];
   /** L'état de jeu AVANT l'emplacement dépensé : « Annuler ce tour » le rend (V3-F2). */
   runtimeBefore: Json | null;
+  /** V3.2-222 : le sac AVANT qu'une composante consumée en sorte ; absent, le sort n'y a pas touché. « Annuler ce tour » le rend. */
+  inventoryBefore?: InventoryBlockData | null;
 }
 
 /** Le bonus de sauvegarde de la cible : sa fiche allégée (PNJ), sinon la fiche ou le bloc de stats du participant. Le chiffre ne quitte jamais le serveur. */
@@ -246,19 +271,39 @@ export async function castSoloSpell(
     target: IntentTargetDetail | null;
     /** V3.2-97 : tous les présents visés, `target` en tête ; seule une zone en touche plus d'un. */
     targets?: readonly IntentTargetDetail[];
+    /** V3.2-213 : la phrase du joueur, où il nomme un choix du sort (« orbe chromatique de feu »). */
+    text?: string;
   }
 ): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
   const { ctx, choice } = params;
   const who = ctx.entityName;
   const spell = params.spells.find((s) => s.key === choice.actionId);
   const castable = spell !== undefined && canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId);
-  const slotLevel = spell && spell.level === 0 ? 0 : choice.slotLevel;
-  const check = checkSpellCast({ castable, spellLevel: spell?.level ?? 0, slotLevel, available: spell?.slots ?? [] });
-  if (!check.ok) return { error: check.reason };
-  if (!spell) return { error: "spell_not_known" };
+  if (!spell || !castable) return { error: "spell_not_known" };
+  // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
+  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key);
+  const mode = granted0
+    ? ({ ok: true, ritual: false } as const)
+    : slotCastMode({
+        spellcasting: ctx.spellcastingData,
+        key: spell.key,
+        spellLevel: spell.level,
+        ritualTag: spell.ritual === true,
+        ritualAdept: ctx.sheet.features.some((f) => f.key === RITUAL_ADEPT),
+        wantsRitual: ritualRequested(params.text ?? ""),
+      });
+  if (!mode.ok) return { error: mode.reason };
+  const rituel = mode.ritual;
+  const slotLevel = spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
+  if (!rituel) {
+    const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
+    if (!check.ok) return { error: check.reason };
+  }
   if (spellNeedsTarget(spell.genre) && !params.target) return { error: "spell_needs_target" };
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
+  // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
+  const premierEffet = spell.genre === "attack" || spell.genre === "described" ? await firstEffectOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
   const saveDc = granted?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
@@ -267,9 +312,21 @@ export async function castSoloSpell(
   if (spell.genre === "attack" && !ctx.sheet.spellcasting) return { error: "not_a_spellcaster" };
   // V3.2-97 : une minute d'incantation ne tient pas dans un round de six secondes.
   const running = params.campaignId ? ((await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running") ?? null) : null;
-  if (spell.cost === "long" && running) return { error: "spell_too_long_for_combat" };
+  if ((spell.cost === "long" || rituel) && running) return { error: "spell_too_long_for_combat" };
 
   const runtimeBefore = params.campaignId ? ((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state ?? null) : null;
+
+  // V3.2-222 : les composantes, avant tout dé. Mains et bouche libres toujours ; l'objet coûteux seulement si la partie l'exige.
+  const composantes = spell.components ?? [];
+  const refus = refusComposantes({
+    composantes,
+    mainsOccupees: mainsOccupees(objetsTenus(ctx), composantes.includes("M")),
+    etats: [...etatsDe(runtimeBefore), ...ctx.activeEffects.flatMap((e) => e.conditions)],
+    mageDeGuerre: ctx.sheet.features.some((f) => f.key === WAR_CASTER),
+  });
+  if (refus) return { error: refus === "mains" ? "hands_not_free" : "mouth_not_free" };
+  const aConsumer = await composanteExigee(supabase, ctx, params.campaignId, composantes.includes("M") ? spell.material : undefined);
+  if (aConsumer === "manquante") return { error: "costly_component_missing" };
 
   const facts: string[] = [];
   const effects: ResolvedEffect[] = [];
@@ -316,19 +373,38 @@ export async function castSoloSpell(
   const ac = acBase === null ? null : acBase + bonusAbri;
   const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
 
-  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale };
+  // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
+  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale, ...(rituel ? { free: true } : {}) };
+  const minutes = castingMinutes(spell.castingTime ?? "", rituel);
+  if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {
-    spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre, cost: spell.cost, ...(spell.area ? { area: spell.area } : {}) },
+    spell: {
+      key: spell.key,
+      label: spell.label,
+      level: spell.level,
+      slot_level: slotLevel,
+      genre: spell.genre,
+      cost: spell.cost,
+      ...(spell.area ? { area: spell.area } : {}),
+      // V3.2-219 : le temps d'incantation fait avancer l'horloge (une minute pour Réparation, une heure pour Appel de familier).
+      ...(minutes > 0 ? { minutes } : {}),
+      ...(rituel ? { ritual: true } : {}),
+    },
     ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}),
   };
 
   let cast: Awaited<ReturnType<typeof castSpell>>;
   if (spell.genre === "attack") {
+    // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
+    const choix = premierEffet?.damage_type_choice;
+    const energie = choix && target ? chooseDamageType(choix, params.text ?? "", await knownDefensesOf(supabase, target)) : null;
+    const typeDegats = energie?.type ?? premierEffet?.damage_type?.toLowerCase();
+    if (energie) facts.push(`${spell.label} : énergie ${DAMAGE_TYPE_FR[energie.type] ?? energie.type}${energie.by === "engine" ? " (choisie par le moteur, faute d'énergie nommée)" : ""}.`);
     const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale });
     if ("error" in rolled) return { error: spellError(rolled.error) };
     const attack = rolled.attack;
     const verdict = attackVerdict(attack, ac);
-    cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit" });
+    cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit", ...(energie ? { damageType: energie.type } : {}) });
     if ("error" in cast) return { error: spellError(cast.error) };
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
@@ -341,7 +417,27 @@ export async function castSoloSpell(
     detail.verdict = verdict;
     if (verdict === "hit" && cast.damage) {
       facts.push(`Dégâts sur ${target?.label ?? "la cible"} : ${cast.damage.total}.`);
-      detail.damage = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace };
+      // V3.2-213 : le type part avec les dégâts — résistances et immunités de la cible s'appliquent (`adjustDamage`).
+      detail.damage = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace, ...(typeDegats ? { damage_type: typeDegats } : {}) };
+      if (premierEffet?.leap && target) {
+        const rebonds = await leapSpell(supabase, {
+          ctx,
+          spell,
+          slotLevel,
+          campaignId: params.campaignId,
+          castBase,
+          advantage: choice.advantage,
+          firstDamageTrace: cast.damage.trace,
+          firstTarget: target,
+          named: cibles.slice(1),
+          extraNamed: (params.targets ?? []).filter((t) => t.id !== target.id),
+          damageType: typeDegats,
+          rangeM: premierEffet.leap.range_m,
+        });
+        facts.push(...rebonds.facts);
+        effects.push(...rebonds.effects);
+        if (rebonds.detail.length > 0) detail.leaps = rebonds.detail;
+      }
     }
   } else if (spell.genre === "save" && target && saveAbility && saveDc !== undefined) {
     cast = await castSpell(supabase, { ...castBase, critical: false });
@@ -394,6 +490,30 @@ export async function castSoloSpell(
     const amount = cast.damage?.total ?? 0;
     facts.push(`${who} lance ${spell.label}${sur} : ${amount} dégâts, sans jet d'attaque ni sauvegarde.`);
     if (cast.damage) detail.damage = { expression: cast.damage.expression, total: amount, trace: cast.damage.trace };
+  } else if (spell.genre === "temp_hp") {
+    // V3.2-213 : Simulacre de vie — des PV temporaires pour le lanceur, qui ne s'additionnent pas (on garde le plus grand).
+    cast = await castSpell(supabase, { ...castBase, critical: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    const amount = cast.damage?.total ?? 0;
+    facts.push(`${who} lance ${spell.label} : ${amount} points de vie temporaires.`);
+    if (amount > 0) effects.push({ action: "temp_hp", who: ctx.entityId, amount });
+    detail.temp_hp = { total: amount };
+  } else if (spell.genre === "detect") {
+    // V3.2-213 : Détection de la magie — le moteur dit ce qui rayonne, le récit le raconte.
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label}.`);
+    const auras = params.campaignId ? await aurasMagiquesAPortee(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, casterEntityId: ctx.entityId, casterName: who }) : [];
+    facts.push(magicAurasFact(who, auras));
+    // La durée part avec le tour : la boucle tient le sort ouvert dans la scène et redit les auras tant qu'il dure.
+    detail.detect = { auras: auras.length, rounds: spell.durationRounds };
+  } else if (spell.genre === "described") {
+    // V3.2-213 : aucune conséquence mécanique ; le récit reçoit ce que le sort permet, mot pour mot, et ne va pas au-delà.
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label}${sur}.`);
+    if (premierEffet?.described) facts.push(`Ce que ${spell.label} permet (aucun effet de règle, à raconter selon la phrase du joueur, sans rien y ajouter) : ${premierEffet.described.fr}`);
+    detail.described_effect = true;
   } else {
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
@@ -403,10 +523,204 @@ export async function castSoloSpell(
     detail.narrative_effect = true;
   }
 
-  if (slotLevel > 0) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
+  if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
   if (cast.concentration) {
     if (cast.concentration.broken) facts.push(`La concentration de ${who} sur ${cast.concentration.broken.label} est rompue.`);
     facts.push(`${who} se concentre sur ${spell.label}.`);
   }
-  return { facts, detail, effects, runtimeBefore };
+  if (aConsumer) facts.push(await consumerComposante(supabase, ctx, aConsumer.itemId, spell.label));
+  return { facts, detail, effects, runtimeBefore, ...(aConsumer ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
+}
+
+/** V3.2-222 — le don Mage de guerre : les gestes d'un sort se font armes ou bouclier en main. */
+const WAR_CASTER = "war-caster";
+
+/** V3.2-222 — ce que le lanceur tient en main : armes (deux mains selon la propriété ou l'emplacement), bouclier, focalisation, le reste. */
+function objetsTenus(ctx: CharacterActionContext): ObjetTenu[] {
+  return (ctx.inventoryData?.items ?? []).filter(tenuEnMain).map((item) => {
+    const cle = "ref" in item && item.ref.kind === "rule" ? item.ref.key : null;
+    const arme = cle ? ctx.weaponByKey[cle] : null;
+    if (cle === "shield") return { bouclier: true };
+    if (arme) return { arme: { deuxMains: arme.properties.includes("two-handed") || item.slot === "two_hands" } };
+    return estFocalisation(`${cle ?? ""} ${itemLabel(item, ctx.ruleNameByKey)}`) ? { focalisation: true } : {};
+  });
+}
+
+/** Les états du personnage dans son état de jeu (Bâillonné, sous Silence…). */
+function etatsDe(state: Json | null): string[] {
+  const conditions = state !== null && typeof state === "object" && !Array.isArray(state) ? state.conditions : undefined;
+  return Array.isArray(conditions) ? conditions.filter((c): c is string => typeof c === "string") : [];
+}
+
+/** Le prix unitaire d'un objet de règle en pièces d'or, s'il est connu (sinon on ne juge pas sa valeur). */
+function prixEnPo(ctx: CharacterActionContext, cle: string | null): number | null {
+  const cout = cle ? ctx.costByKey[cle] : null;
+  if (!cout) return null;
+  const taux: Record<string, number> = { cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 };
+  const t = taux[cout.unit.toLowerCase()];
+  return t === undefined ? null : cout.quantity * t;
+}
+
+/**
+ * V3.2-222 — la composante coûteuse, si le réglage de la partie l'exige :
+ * `null` (rien à vérifier, ou présente et gardée), `{ itemId }` (présente, et
+ * le sort la consume), `"manquante"` (refus). Le réglage n'est lu que pour un
+ * sort qui a une telle composante.
+ */
+async function composanteExigee(
+  supabase: TypedClient,
+  ctx: CharacterActionContext,
+  campaignId: string | null,
+  material: string | undefined
+): Promise<{ itemId: string } | "manquante" | null> {
+  const couteuse = composanteCouteuse(material);
+  if (!couteuse || !campaignId) return null;
+  const reglages = await readTableSettings(supabase, campaignId);
+  if (reglages === "not_found" || !reglages.solo_costly_components) return null;
+  const objets = (ctx.inventoryData?.items ?? []).map((item) => {
+    const cle = "ref" in item && item.ref.kind === "rule" ? item.ref.key : null;
+    return { id: item.id, nom: `${cle ?? ""} ${itemLabel(item, ctx.ruleNameByKey)}`, qty: item.qty, valeurPo: prixEnPo(ctx, cle) };
+  });
+  const trouve = trouverComposante(couteuse, objets);
+  if (!trouve) return "manquante";
+  return couteuse.consumee ? { itemId: trouve.id } : null;
+}
+
+/** V3.2-222 — le sort a consumé sa composante : un exemplaire de moins dans le sac (contrôle de version, comme un consommable). */
+async function consumerComposante(supabase: TypedClient, ctx: CharacterActionContext, itemId: string, sort: string): Promise<string> {
+  const row = ctx.inventoryBlockRow;
+  const data = ctx.inventoryData;
+  const objet = data?.items.find((i) => i.id === itemId);
+  if (!row || !data || !objet) throw new Error(`V3.2-222 : composante ${itemId} introuvable au moment de la retirer`);
+  const reste = objet.qty - 1;
+  const items = reste > 0 ? data.items.map((i) => (i.id === itemId ? { ...i, qty: reste } : i)) : data.items.filter((i) => i.id !== itemId);
+  const ecrit = await updateBlockWithVersionCheck(supabase, {
+    id: row.id,
+    expectedVersion: row.version,
+    display: row.display,
+    data: { ...data, items } as unknown as Json,
+    visibilityLevel: row.visibility_level,
+    visibilityScopeId: row.visibility_scope_id,
+  });
+  if (!ecrit) {
+    console.error("V3.2-222 : l'inventaire a changé entre-temps, la composante consumée n'est pas retirée", ctx.entityId, itemId);
+    return `${sort} consume ${itemLabel(objet, ctx.ruleNameByKey)}, mais le sac a changé entre-temps : retire-le à la main.`;
+  }
+  return `${sort} consume ${itemLabel(objet, ctx.ruleNameByKey)} : retiré du sac.`;
+}
+
+/** V3.2-219 : l'aptitude Savoir rituel du magicien — un rituel du grimoire part sans être préparé. */
+const RITUAL_ADEPT = "wizard-ritual-adept";
+
+const DAMAGE_TYPE_FR: Record<string, string> = {
+  acid: "acide",
+  cold: "froid",
+  fire: "feu",
+  lightning: "foudre",
+  poison: "poison",
+  thunder: "tonnerre",
+  force: "force",
+  necrotic: "nécrotique",
+  radiant: "radiant",
+  psychic: "psychique",
+};
+
+/** V3.2-213 — le premier effet du sort résolu (surcharges de la variante comprises), là où vivent ses briques. */
+async function firstEffectOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<EffectsBlockData["effects"][number] | null> {
+  const resolved = await resolveEntryBlocksInRuleset(supabase, rulesetId, spellKey);
+  const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
+  return effets.success ? (effets.data.effects[0] ?? null) : null;
+}
+
+/** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */
+async function knownDefensesOf(supabase: TypedClient, target: IntentTargetDetail): Promise<KnownDefenses | null> {
+  if (!target.id.startsWith("entity:")) return null;
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [target.id.slice("entity:".length)], "statblock");
+  const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+  return fiche?.success && fiche.data.defenses ? defensesFromStatBlock(fiche.data.defenses) : null;
+}
+
+/**
+ * V3.2-213 — le rebond de l'Orbe chromatique : « si vous obtenez le même nombre
+ * sur au moins deux des d8, l'orbe rebondit vers une autre cible de votre choix
+ * dans un rayon de 9 m de la cible ». Nouveau jet d'attaque, nouveaux dégâts,
+ * aucun emplacement de plus ; au plus autant de rebonds que le niveau de
+ * l'emplacement, jamais deux fois la même créature. Les cibles nommées par le
+ * joueur d'abord, sinon les adversaires du combat en cours ; hors combat,
+ * seulement les nommées. Les dégâts d'un rebond partent comme ceux d'une zone :
+ * un effet par cible, avec leur type.
+ */
+async function leapSpell(
+  supabase: TypedClient,
+  p: {
+    ctx: CharacterActionContext;
+    spell: SpellOption;
+    slotLevel: number;
+    campaignId: string | null;
+    castBase: { entityId: string; campaignId: string | null; spellKey: string; slotLevel: number; actorUserId: string; locale: Locale };
+    advantage: AdvantageState;
+    firstDamageTrace: readonly { text: string; value: number }[];
+    firstTarget: IntentTargetDetail;
+    named: readonly IntentTargetDetail[];
+    extraNamed: readonly IntentTargetDetail[];
+    damageType: string | undefined;
+    rangeM: number;
+  }
+): Promise<{ facts: string[]; effects: ResolvedEffect[]; detail: Record<string, unknown>[] }> {
+  const facts: string[] = [];
+  const effects: ResolvedEffect[] = [];
+  const detail: Record<string, unknown>[] = [];
+  if (!matchingDice(p.firstDamageTrace, 8)) return { facts, effects, detail };
+
+  const running = p.campaignId ? ((await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running") ?? null) : null;
+  const lignes = running ? await listCombatParticipants(supabase, running.id) : [];
+  const pj = lignes.find((l) => l.entity_id === p.ctx.entityId) ?? null;
+  const cleDe = (l: (typeof lignes)[number]) => `participant:${l.id}`;
+  const ligneDe = (id: string) => lignes.find((l) => cleDe(l) === id || (l.entity_id !== null && id === `entity:${l.entity_id}`)) ?? null;
+  const posDe = (id: string) => {
+    const l = ligneDe(id);
+    return l && typeof l.pos_x === "number" && typeof l.pos_y === "number" ? { x: l.pos_x, y: l.pos_y } : null;
+  };
+  const enCandidat = (t: { id: string; label: string }): LeapCandidate => ({ id: ligneDe(t.id) ? cleDe(ligneDe(t.id)!) : t.id, label: t.label, pos: posDe(t.id) });
+  const adversaires = lignes
+    .filter((l) => l.id !== pj?.id && (pj === null || l.is_ally !== pj.is_ally) && (l.hp_current ?? 1) > 0 && !l.hidden_from_players)
+    .map((l) => ({ id: cleDe(l), label: l.label, pos: typeof l.pos_x === "number" && typeof l.pos_y === "number" ? { x: l.pos_x, y: l.pos_y } : null }));
+  const nommes = [...p.named, ...p.extraNamed].map(enCandidat);
+
+  let depuis = enCandidat(p.firstTarget);
+  const deja = new Set<string>([depuis.id, p.firstTarget.id]);
+  let rebondsRestants = Math.max(1, p.slotLevel);
+  let trace = p.firstDamageTrace;
+  while (rebondsRestants > 0 && matchingDice(trace, 8)) {
+    const suivante = nextLeapTarget({ from: depuis, named: nommes, candidates: adversaires, already: deja, rangeM: p.rangeM });
+    if (!suivante) {
+      facts.push(`Deux dés identiques : ${p.spell.label} pourrait rebondir, mais aucune autre cible n'est à ${p.rangeM} m.`);
+      break;
+    }
+    rebondsRestants -= 1;
+    deja.add(suivante.id);
+    const ligne = ligneDe(suivante.id);
+    const ac = ligne?.ac ?? null;
+    const jet = await rollSpellAttack(supabase, { entityId: p.ctx.entityId, campaignId: p.campaignId, spellKey: p.spell.key, advantage: p.advantage, locale: p.castBase.locale });
+    if ("error" in jet) break;
+    const verdict = attackVerdict(jet.attack, ac);
+    facts.push(
+      `Deux dés identiques : ${p.spell.label} rebondit vers ${suivante.label} : ${jet.attack.total} (dé : ${jet.attack.trace[0]?.value ?? jet.attack.total})` +
+        (ac === null ? "" : ` contre CA ${ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
+        "."
+    );
+    if (verdict !== "hit") {
+      detail.push({ target_id: suivante.id, verdict });
+      break;
+    }
+    // Les dégâts du rebond : aucun emplacement (`free`), la montée en puissance de l'emplacement dépensé.
+    const degats = await castSpell(supabase, { ...p.castBase, free: true, critical: jet.attack.isCritical, ...(p.damageType ? { damageType: p.damageType } : {}) });
+    if ("error" in degats || !degats.damage) break;
+    facts.push(`Dégâts sur ${suivante.label} : ${degats.damage.total}.`);
+    effects.push({ action: "deal_damage", who: suivante.id, amount: degats.damage.total, ...(p.damageType ? { damage_type: p.damageType } : {}) });
+    detail.push({ target_id: suivante.id, verdict, damage: degats.damage.total });
+    depuis = suivante;
+    trace = degats.damage.trace;
+  }
+  return { facts, effects, detail };
 }

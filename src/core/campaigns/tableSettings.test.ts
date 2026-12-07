@@ -14,10 +14,13 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       recit: DEFAULT_RECIT,
       solo_permadeath: false,
       solo_hunger_thirst: false,
+      solo_costly_components: false,
       solo_intrigue_density: "ordinary",
+      solo_road_danger: "normal",
       solo_destiny: "notable",
       world_seed: 0,
       source_world_id: null,
+      save_base: null,
     });
     expect(DEFAULT_TABLE_SETTINGS.player_can_edit.hp).toBe(true);
   });
@@ -181,10 +184,24 @@ describe("la mort et la survie du solo (V3.2-91, 105, 106)", () => {
   });
 });
 
+describe("les composantes coûteuses (V3.2-222)", () => {
+  it("coupées par défaut, une valeur illisible ne les allume pas ; se règlent en cours de partie", () => {
+    expect(parseTableSettings({}).solo_costly_components).toBe(false);
+    expect(parseTableSettings({ solo_costly_components: "oui" }).solo_costly_components).toBe(false);
+    expect(zCampaignTableSettings.safeParse({ solo_costly_components: true }).success).toBe(true);
+    const s = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { solo_costly_components: true });
+    expect(s.solo_costly_components).toBe(true);
+    expect(mergeTableSettings(s, { inspiration_max: 2 }).solo_costly_components).toBe(true);
+  });
+});
+
 describe("densité d'intrigues et destinée (V3.2-113)", () => {
   it("par défaut ordinaire et remarquable ; une valeur inconnue retombe sur le défaut", () => {
     const s = parseTableSettings({ solo_intrigue_density: "folle", solo_destiny: 3 });
     expect(s.solo_intrigue_density).toBe("ordinary");
+    // V3.2-226 : un réglage des routes inconnu retombe sur « normal ».
+    expect(parseTableSettings({ solo_road_danger: "mortel" }).solo_road_danger).toBe("normal");
+    expect(parseTableSettings({ solo_road_danger: "perilous" }).solo_road_danger).toBe("perilous");
     expect(s.solo_destiny).toBe("notable");
     expect(parseTableSettings({ solo_intrigue_density: "calm", solo_destiny: "chosen" })).toMatchObject({ solo_intrigue_density: "calm", solo_destiny: "chosen" });
   });
@@ -224,5 +241,21 @@ describe("le monde source d'une partie (V3.2-89, ADR 0126)", () => {
   it("ne passe jamais par le schéma d'écriture, ni ne bouge au passage d'un autre réglage", () => {
     expect(zCampaignTableSettings.safeParse({ source_world_id: source }).success).toBe(false);
     expect(mergeTableSettings(parseTableSettings({ source_world_id: source }), { players_level: false }).source_world_id).toBe(source);
+  });
+});
+
+describe("la version dont part la partie (V3.2-239, ADR 0140)", () => {
+  const base = { turn: 12, head: "3f2b6c1e-9a4d-4e8b-8c1a-2b3c4d5e6f70" };
+  it("se lit ; absente ou illisible, elle vaut null", () => {
+    expect(parseTableSettings({ save_base: base }).save_base).toEqual(base);
+    expect(parseTableSettings({ save_base: { turn: 0, head: null } }).save_base).toEqual({ turn: 0, head: null });
+    expect(parseTableSettings({}).save_base).toBeNull();
+    expect(parseTableSettings({ save_base: { turn: -1, head: null } }).save_base).toBeNull();
+    expect(parseTableSettings({ save_base: { turn: 3, head: "x" } }).save_base).toBeNull();
+  });
+
+  it("ne passe jamais par le schéma d'écriture, ni ne bouge au passage d'un autre réglage", () => {
+    expect(zCampaignTableSettings.safeParse({ save_base: base }).success).toBe(false);
+    expect(mergeTableSettings(parseTableSettings({ save_base: base }), { players_level: false }).save_base).toEqual(base);
   });
 });

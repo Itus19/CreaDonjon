@@ -16,6 +16,8 @@ import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { drawTableSlotsFromGeneratorBlock, findGeneratorBlockIdByKey } from "@/src/server/services/generators";
 import { infoboxEntriesByPlace, placeChain } from "@/src/server/services/sceneGeneration";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
+import { appliquerLePresentAuxPrix, multiplicateursDePrix, presentDe } from "@/src/core/worldgen/history/present";
+import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -70,7 +72,8 @@ export async function drawPriceListForLocation(
   if (!menuBlockId) return { error: "no_menu" };
 
   const edges = await listPartOfRelationsForWorld(supabase, params.worldId);
-  const places = await infoboxEntriesByPlace(supabase, placeChain(params.locationId, edges));
+  const chain = placeChain(params.locationId, edges);
+  const places = await infoboxEntriesByPlace(supabase, chain);
 
   const seed = seedFromId(params.locationId);
   const rng = new SeededRng(seed);
@@ -90,7 +93,27 @@ export async function drawPriceListForLocation(
   const tier = wealth ? lodgingTierForWealth(wealth) : null;
   const lodging = tier ? await lodgingPrice(supabase, params.worldId, tier, params.locale) : null;
 
-  return { data: buildPriceList({ wealth, seed, lodging, menuSlots }) };
+  const carte = buildPriceList({ wealth, seed, lodging, menuSlots });
+  // V3.2-195 : la ville de la carte qui porte le lieu, au présent de l'histoire (famine, guerre).
+  const facteurs = multiplicateursDePrix(await presentDuLieu(supabase, params.worldId, chain));
+  return { data: { ...carte, offers: appliquerLePresentAuxPrix(carte.offers, facteurs) } };
+}
+
+/**
+ * V3.2-195 — le présent de la ville de la carte qui contient le lieu
+ * (`presentDe`), ou `null` : monde sans carte ou sans histoire, lieu hors
+ * d'une ville de la carte, carte illisible pour l'appelant (bloc du MJ). Les
+ * prix restent alors ceux d'avant. Coût : deux lectures (la frise et sa
+ * carte), au tirage de la carte seulement.
+ */
+async function presentDuLieu(supabase: TypedClient, worldId: string, chain: readonly string[]) {
+  const lue = await lireLaCarte(supabase, worldId);
+  if (!lue?.map.history) return null;
+  const parEntite = new Map(lue.map.places.map((p) => [p.entity.id, p.siteId]));
+  const siteId = chain.map((id) => parEntite.get(id)).find((id) => id !== undefined);
+  if (!siteId) return null;
+  const site = lue.map.world.sites.find((x) => x.id === siteId);
+  return presentDe(siteId, lue.map.history, site?.regionId);
 }
 
 /**

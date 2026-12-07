@@ -133,7 +133,7 @@ export default function InvitationInitiative({
   }, [phase, decompte, onTermine]);
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4 print:hidden">
+    <div className="voile-floute fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4 print:hidden">
       <div
         role="dialog"
         aria-modal="true"

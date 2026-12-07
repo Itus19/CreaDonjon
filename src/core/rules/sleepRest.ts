@@ -64,10 +64,13 @@ export function decideLongRest(input: {
   maintenant: GameTime;
   /** La FIN du dernier repos long, ou `null`. */
   dernierRepos: GameTime | null;
+  /** V3.2-229 — un repos long repris après une interruption : ce qu'il reste à dormir (8 heures sinon). */
+  requis?: number;
 }): { minutes: number; repos: IssueRepos } | null {
   if (!input.sommeil || input.enCombat) return null;
-  const minutes = input.minutesEcrites ?? LONG_REST_MIN_MINUTES;
-  if (minutes < LONG_REST_MIN_MINUTES) return { minutes, repos: "trop_court" };
+  const requis = input.requis ?? LONG_REST_MIN_MINUTES;
+  const minutes = input.minutesEcrites ?? requis;
+  if (minutes < requis) return { minutes, repos: "trop_court" };
   if (input.dernierRepos && enMinutes(input.maintenant) - enMinutes(input.dernierRepos) < LONG_REST_COOLDOWN_MINUTES) return { minutes, repos: "trop_tot" };
   return { minutes, repos: "applique" };
 }

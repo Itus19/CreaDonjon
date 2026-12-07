@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zSettlementBlockData } from "../schemas/blocks/settlement";
+import { TRAVEL_TERRAINS } from "../voyage/terrain";
 
 /**
  * Le monde abstrait (specs/generation-du-monde.md §9.1) : ce que le
@@ -28,6 +29,12 @@ export const zWorldSite = z.object({
    * capitales et les cités.
    */
   notable: z.boolean().default(false),
+  /** V3.2-187 — la région (une province d'Azgaar) qui partage les caprices du climat ; absente, la ville est sa propre région. */
+  regionId: zId.optional(),
+  /** V3.2-187 — la ville est au bord d'un fleuve (crues, V3.2-188). */
+  river: z.boolean().optional(),
+  /** V3.2-190 — ce que la terre de la ville produit (1 = une terre ordinaire), d'après les biens de la carte ; absent, la table par biome du noyau. */
+  productivity: z.number().min(0).max(5).optional(),
 });
 export type WorldSite = z.infer<typeof zWorldSite>;
 
@@ -39,6 +46,8 @@ export const zWorldLink = z.object({
   b: zId,
   distanceKm: z.number().positive().max(100_000),
   kind: z.enum(WORLD_LINK_KINDS),
+  /** V3.2-224 — le terrain dominant du tracé (SRD « Travel Terrain ») ; absent, il se déduit des biomes des deux bouts. */
+  terrain: z.enum(TRAVEL_TERRAINS).optional(),
 });
 export type WorldLink = z.infer<typeof zWorldLink>;
 
@@ -52,6 +61,35 @@ export const zWorldState = z.object({
   capitalSiteId: zId,
 });
 export type WorldState = z.infer<typeof zWorldState>;
+
+/** V3.2-187 — une région du climat (une province d'Azgaar). */
+export const zWorldRegion = z.object({ id: zId, name: z.string().trim().min(1).max(120) });
+
+/** V3.2-187 — un volcan de la carte et les villes assez proches pour souffrir de son éruption. */
+export const zWorldVolcano = z.object({
+  id: zId,
+  name: z.string().trim().min(1).max(200),
+  siteIds: z.array(zId).max(200),
+});
+export type WorldVolcano = z.infer<typeof zWorldVolcano>;
+
+/**
+ * V3.2-189 — un emplacement habitable sans ville au présent, où des colons
+ * peuvent fonder une ville que la carte ne connaît pas (elle sera en ruine au
+ * présent, V3.2-192). Relié à la ville de la carte la plus proche.
+ */
+export const zWorldFreeSite = z.object({
+  id: zId,
+  name: z.string().trim().min(1).max(120),
+  cultureId: zId.nullable(),
+  biome: zSettlementBlockData.shape.biome,
+  regionId: zId.optional(),
+  river: z.boolean().optional(),
+  climate: zSettlementBlockData.shape.climate,
+  productivity: z.number().min(0).max(5).optional(),
+  link: z.object({ siteId: zId, distanceKm: z.number().positive().max(100_000) }),
+});
+export type WorldFreeSite = z.infer<typeof zWorldFreeSite>;
 
 /** Une guerre que le présent impose (les `pack.events` d'Azgaar) ; `endYear` absent = toujours en cours. */
 export const zWorldWarAnchor = z.object({
@@ -77,6 +115,18 @@ export const zAbstractWorld = z
     sites: z.array(zWorldSite).min(1).max(5_000),
     links: z.array(zWorldLink).max(20_000),
     anchors: z.array(zWorldWarAnchor).max(500).default([]),
+    /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */
+    regions: z.array(zWorldRegion).max(2_000).optional(),
+    volcanoes: z.array(zWorldVolcano).max(500).optional(),
+    /** V3.2-189 — facultatif : sans lui, pas de villes hors carte. */
+    freeSites: z.array(zWorldFreeSite).max(2_000).optional(),
+    /**
+     * V3.2-224 — les liens du voyage : un par genre (route, sentier, mer) entre
+     * deux villes, avec le terrain. `links`, lui, ne garde que le plus court
+     * des genres et sert l'histoire, qu'on ne change pas. Absent (carte
+     * importée avant), le voyage suit `links`.
+     */
+    travelLinks: z.array(zWorldLink).max(40_000).optional(),
   })
   .superRefine((world, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -103,6 +153,20 @@ export const zAbstractWorld = z
     for (const state of world.states) {
       if (sites.get(state.capitalSiteId)?.stateId !== state.id) fail(`La capitale de ${state.id} n'est pas une de ses villes`);
       if (state.cultureId !== null && !cultures.has(state.cultureId)) fail(`L'État ${state.id} a un peuple inconnu`);
+    }
+    const regions = new Set((world.regions ?? []).map((r) => r.id));
+    unique((world.regions ?? []).map((r) => r.id), "régions");
+    for (const site of world.sites) {
+      if (site.regionId !== undefined && !regions.has(site.regionId)) fail(`La ville ${site.id} est dans une région inconnue`);
+    }
+    for (const volcano of world.volcanoes ?? []) {
+      for (const s of volcano.siteIds) if (!sites.has(s)) fail(`Le volcan ${volcano.id} menace une ville inconnue`);
+    }
+    unique([...world.sites.map((s) => s.id), ...(world.freeSites ?? []).map((f) => f.id)], "villes ou emplacements libres");
+    for (const free of world.freeSites ?? []) {
+      if (!sites.has(free.link.siteId)) fail(`L'emplacement ${free.id} est relié à une ville inconnue`);
+      if (free.regionId !== undefined && !regions.has(free.regionId)) fail(`L'emplacement ${free.id} est dans une région inconnue`);
+      if (free.cultureId !== null && !cultures.has(free.cultureId)) fail(`L'emplacement ${free.id} a un peuple inconnu`);
     }
     for (const anchor of world.anchors) {
       if (anchor.startYear > world.presentYear) fail(`La guerre ${anchor.id} commence après le présent`);

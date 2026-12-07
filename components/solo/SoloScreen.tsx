@@ -8,6 +8,7 @@ import BandeFiche from "@/components/solo/BandeFiche";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import ScenePanel from "@/components/solo/ScenePanel";
 import IntentBar from "@/components/solo/IntentBar";
+import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
 import PastilleJet from "@/components/solo/PastilleJet";
@@ -18,6 +19,8 @@ import type { EncashedTurnOutcome, FilItem, IntentBarData, PendingTurnResponse, 
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
+import { recollerFil } from "@/lib/solo/recollerFil";
+import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 
 /**
  * V3-B2 — Les deux moitiés de l'écran solo : la scène, puis le tour.
@@ -34,12 +37,15 @@ import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaRepons
  * **V3-D4 Phase 2 — `pending` n'est pas possédé par `IntentBar`.** Une
  * demande peut être honorée depuis la fiche (colonne voisine, V3-B5 Phase 2)
  * sans que `IntentBar` en soit jamais informé autrement. Elle vit dans
- * `SoloContexte` : la fiche, qui sonde déjà `/sheet`, la publie ; ce
- * composant ne sonde plus que le fil et les conséquences. Il sondait aussi
- * `/sheet` pour la seule demande, soit deux fois la même route toutes les
- * 4 s (docs/QUOTAS.md).
+ * `SoloContexte` : la fiche, qui lit `/sheet`, la publie.
+ *
+ * **V3.2-245 — plus aucun sondage.** En solo, rien ne change sans un geste de
+ * la personne qui joue. Le fil se lit à l'ouverture, après chaque geste de
+ * cette colonne (`apresGeste`), quand la fiche ou le Monde le demandent
+ * (`relireFil`, après un jet ou une esquisse gardée), quand un bandeau de la
+ * coquille signale un geste (réaction, sauvegarde : `SoloShell`), et au retour
+ * sur l'onglet. L'inventaire des gestes est dans le ticket V3.2-245.
  */
-const POLL_MS = 4000;
 
 /** V3.1-223 — le libellé de l'état du fournisseur d'IA, sous la barre d'intention. */
 const LIBELLE_ETAT_IA = {
@@ -78,6 +84,7 @@ const COULEUR_ETAT_IA = {
 function summarizeForAnnounce(item: FilItem): string {
   switch (item.kind) {
     case "narration":
+    case "opening":
       return item.text;
     case "player_action":
       return item.text;
@@ -124,14 +131,16 @@ export default function SoloScreen({
 }) {
   const router = useRouter();
   const t = useTranslations("solo");
-  // V3.2-120 : un objet stable entre deux sondages du fil, pour que les liens ne se recalculent qu'à un nouvel index.
+  // V3.2-120 : un objet stable entre deux lectures du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, definirInterlocuteur, definirHeure, deplierMonde, definirCombat } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, sceneOuverte, basculerScene } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
   const [feuilleConsequences, setFeuilleConsequences] = useState(false);
   const [sceneView, setSceneView] = useState(scene);
+  // V3.2-230 : la phrase d'une réponse rapide de la ligne de voyage, jouée par la barre comme une action libre.
+  const [texteAEnvoyer, setTexteAEnvoyer] = useState<{ id: number; texte: string } | null>(null);
   const [filItems, setFilItems] = useState<FilItem[] | null>(null);
   // V3.2-14 : le PNJ qui a parlé au dernier tour (sa réplique la plus récente), pour le halo de la bande du Monde.
   const interlocuteur = useMemo(() => {
@@ -156,25 +165,41 @@ export default function SoloScreen({
   const scrollRef = useRef<HTMLDivElement>(null);
   const autoScrollRef = useRef(true);
   const lastSeqRef = useRef<number | null>(null);
+  /** V3.2-244 : le fil montré, lu sans attendre un rendu, pour demander seulement la suite. */
+  const filRef = useRef<FilItem[] | null>(null);
 
   /**
-   * Rafraîchit le fil, qui change aussi sans passer par cette colonne (un
-   * jet résolu depuis la fiche). V3.2-27 : les conséquences ne sont plus
-   * sondées ici ; l'onglet « Changements » les lit lui-même, seulement
-   * quand il est ouvert (docs/QUOTAS.md).
+   * V3.2-244 : lit le fil ; avec `complet` faux et un fil déjà affiché, seulement
+   * sa fin (`?apres=` le dernier `seq` connu), recollée à ce qu'on montre : le
+   * serveur rend les éléments de `seq >= depuis` (début du dernier tour), ils
+   * remplacent les nôtres de même plage. `complet` vrai : tout le fil, pour les
+   * gestes qui changent un élément plus ancien (annuler un tour, répondre à une
+   * offre de quête, raconter l'ouverture, revenir de la mort). Rend le fil lu,
+   * ou `null` si la lecture échoue.
    */
-  async function reloadCenter() {
-    const filRes = await fetch(`/api/campaigns/${campaignId}/fil`);
-    if (!filRes.ok) return;
-    const body = (await filRes.json()) as { items: FilItem[]; combatId?: string | null };
-    definirCombat(body.combatId ?? null, body.items.at(-1)?.seq ?? null);
+  async function lireFil(complet: boolean): Promise<FilItem[] | null> {
+    const connus = filRef.current;
+    const apres = !complet && connus && connus.length > 0 ? connus[connus.length - 1]!.seq : null;
+    const res = await fetch(`/api/campaigns/${campaignId}/fil${apres === null ? "" : `?apres=${apres}`}`);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null };
+    const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
+    filRef.current = items;
+    setFilItems(items);
+    definirCombat(body.combatId ?? null, items.at(-1)?.seq ?? null);
+    definirRepereFil(items.at(-1)?.seq ?? null);
+    return items;
+  }
+
+  async function reloadCenter(complet = false) {
+    const items = await lireFil(complet);
+    if (!items) return;
     // La ligne du tour (V3.2-27) n'est pas annoncée : le récit qu'elle suit l'est.
-    const newest = body.items.findLast((i) => i.kind !== "turn_summary");
+    const newest = items.findLast((i) => i.kind !== "turn_summary");
     if (newest && newest.seq !== lastSeqRef.current) {
       lastSeqRef.current = newest.seq;
       setAnnounce(summarizeForAnnounce(newest));
     }
-    setFilItems(body.items);
   }
 
   /** V3.2-27 : l'onglet « Changements » — dans la colonne Monde sur ordinateur, en feuille du bas sur téléphone. */
@@ -194,11 +219,9 @@ export default function SoloScreen({
   function suivreEnvoi(texte: string, genre: "tour" | "mj") {
     const avant = lastSeqRef.current ?? -1;
     return async () => {
-      const res = await fetch(`/api/campaigns/${campaignId}/fil`);
-      if (!res.ok) return false;
-      const body = (await res.json()) as { items: FilItem[] };
-      setFilItems(body.items);
-      return body.items.some(
+      const items = await lireFil(false);
+      if (!items) return false;
+      return items.some(
         (i) =>
           i.seq > avant &&
           (genre === "tour" ? i.kind === "player_action" && i.text.trim() === texte : i.kind === "note" && i.question.trim() === texte)
@@ -236,6 +259,18 @@ export default function SoloScreen({
     if (recit.time) definirHeure(recit.time);
     if (recit.scene) apresChangementDeScene(recit.scene);
     await apresGeste();
+  }
+
+  /** V3.2-213 : l'ouverture que l'IA n'a pas racontée au départ, redemandée depuis le fil. */
+  async function raconterOuverture(eventId: string) {
+    setTourEnCours(true);
+    const recit = await raconterTour(eventId, { entityId, campaignId, worldSlug });
+    setTourEnCours(false);
+    setNarrationEtat(recit.narration !== null ? "repond" : (recit.sansNarration ?? "echec"));
+    setNarrationDetail(recit.narration !== null ? undefined : recit.sansNarrationDetail);
+    if (recit.time) definirHeure(recit.time);
+    if (recit.scene) apresChangementDeScene(recit.scene);
+    await apresGeste(true); // l'ouverture, plus ancienne que le dernier tour, passe à « racontée »
   }
 
   /** V3.2-24 : « Changer » a posé une autre demande, ou « Sans jet » a joué le tour (récit compris). */
@@ -276,7 +311,7 @@ export default function SoloScreen({
     }
   }
 
-  // À terre ou non, relu de la fiche qui sonde déjà l'état de jeu : la barre suit sans recharger la page.
+  // À terre ou non, relu de la fiche, qui lit l'état de jeu après chaque geste : la barre suit sans recharger la page.
   const aTerre = jauges ? jauges.aTerre : data.aTerre;
   const mort = jauges ? jauges.mort : data.mort;
   const donneesBarre = useMemo(() => (aTerre === data.aTerre && mort === data.mort ? data : { ...data, aTerre, mort }), [data, aTerre, mort]);
@@ -284,26 +319,31 @@ export default function SoloScreen({
   /** ADR 0124 : la mort annulée, la fiche et le fil se relisent, comme après « Annuler ce tour » dans le fil. */
   const apresRetourDeLaMort = useCallback(() => {
     rechargerFiche();
-    void reloadCenter();
+    void reloadCenter(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rechargerFiche]);
 
-  /** Après un geste de cette colonne : le fil, les conséquences, ET la fiche (PV, demande) sans attendre son prochain tick. */
-  function apresGeste() {
+  /** Après un geste de cette colonne : le fil ET la fiche (PV, demande). Le seul moment, avec l'ouverture, où l'écran relit (V3.2-245). */
+  function apresGeste(complet = false) {
     rechargerFiche();
-    return reloadCenter();
+    return reloadCenter(complet);
   }
 
   useEffect(() => {
     let cancelled = false;
-    async function poll() {
+    filRef.current = null; // un autre jeu : on repart d'un fil entier
+    async function relire() {
       if (!cancelled) await reloadCenter();
     }
-    poll();
-    const interval = setInterval(poll, POLL_MS);
+    void relire();
+    // V3.2-245 : aucun sondage. La fiche et le Monde demandent la relecture après leurs gestes ;
+    // revenir sur l'onglet relit une fois (un geste fait ailleurs, QUOTAS Q2).
+    inscrireRelectureFil(() => void relire());
+    const arreter = relireAuRetour(() => void relire());
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      inscrireRelectureFil(null);
+      arreter();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, entityId]);
@@ -356,7 +396,7 @@ export default function SoloScreen({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div className="relative flex h-full min-h-0 flex-col gap-4">
       {/* Téléphone (V3.1-36) : la bande de jauges en ligne, et ✦ qui ouvre l'onglet « Changements » en feuille du bas (V3.2-27 : « Annuler ce tour » vit désormais au bout du dernier tour, dans le fil). */}
       <div className="flex shrink-0 items-stretch gap-2 md:hidden">
         <BandeFiche jauges={jauges} variante="ligne" />
@@ -370,27 +410,39 @@ export default function SoloScreen({
           <span aria-hidden="true">✦</span>
         </button>
       </div>
+      {/* V3.2-214 : le changement de scène à la main, en bulle sous le bouton « Scène » du bandeau ; plus de carte qui répète le bandeau en tête du fil. */}
+      {sceneView !== null && sceneOuverte && (
+        <div className="absolute right-0 top-0 z-20 w-full max-w-md shadow-lg">
+          <ScenePanel
+            campaignId={campaignId}
+            scene={sceneView}
+            locations={locations}
+            candidates={candidates}
+            onChanged={(next) => {
+              apresChangementDeScene(next);
+              basculerScene(false);
+            }}
+            onClose={() => basculerScene(false)}
+          />
+        </div>
+      )}
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
-        <ScenePanel
-          campaignId={campaignId}
-          scene={sceneView}
-          locations={locations}
-          candidates={candidates}
-          onChanged={apresChangementDeScene}
-        />
-        <div className="mt-4">
+        {/* Sans scène posée, le panneau reste en tête : sans elle, le temps n'avance pas. */}
+        {sceneView === null && <ScenePanel campaignId={campaignId} scene={null} locations={locations} candidates={candidates} onChanged={apresChangementDeScene} />}
+        <div className={sceneView === null ? "mt-4" : ""}>
           <Fil
             items={filItems}
             montrerIssue={montrerIssue}
             liens={liensDuRecit}
             annulation={annulable}
-            onAnnule={() => void apresGeste()}
+            onAnnule={() => void apresGeste(true)}
             onVoirChangements={voirChangements}
             reponseQuete={campaignId ? { worldSlug, campaignId, entityId } : null}
             onQueteRepondue={(scene) => {
-              void apresGeste();
+              void apresGeste(true);
               if (scene) apresChangementDeScene(scene);
             }}
+            raconterOuverture={raconterOuverture}
           />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque). */}
@@ -434,7 +486,14 @@ export default function SoloScreen({
           recouvre jamais, elle n'a donc pas besoin d'un fond (il dessinait une
           bande sombre au-dessus du cadre de saisie). */}
       <div className="sticky bottom-0 shrink-0 pb-1 pt-1">
+        {/* V3.2-230 : pendant un voyage, où l'on en est et trois réponses rapides. */}
+        <LigneDeVoyage
+          voyage={sceneView?.voyage}
+          occupe={tourEnCours || pending !== null}
+          onEnvoyer={(texte) => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
+        />
         <IntentBar
+          texteAEnvoyer={texteAEnvoyer}
           worldSlug={worldSlug}
           campaignId={campaignId}
           entityId={entityId}

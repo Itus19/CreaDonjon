@@ -30,7 +30,7 @@ L'auteur apprend à coder sur ce projet. Explique tes choix. Ne livre pas de cod
 
 | Fichier | Contenu | Quand le lire |
 |---|---|---|
-| `docs/BACKLOG_V3.2.md`, `docs/BACKLOG_V3.1.md`, `docs/BACKLOG_V3.md` | **Backlogs actifs**, par ordre de priorité : V3.2 (le solo à l'usage), V3.1 (rugosités, « verre minéral »), V3 (le mode solo, lots A à F, R, Z). Chacun est un **index** (état, modèle Claude, IA du jeu) ; les tickets vivent dans `docs/backlog-v3*/`, un fichier par ticket pour le V3.2 (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Chaque ticket dit son modèle conseillé, et s'il faut un **modèle d'IA** joignable. V1, V2 et V2.1 sont clos | Au début de chaque tâche : **le ticket seul**, `npm run ticket -- V3.2-147` |
+| `docs/BACKLOG_V4.md`, `docs/BACKLOG_V3.2.md`, `docs/BACKLOG_V3.1.md`, `docs/BACKLOG_V3.md` | **Backlogs actifs** : V4 (l'app installée sur le poste du MJ, `docs/backlog-v4/`, ADR 0140 à 0142), puis par ordre de priorité V3.2 (le solo à l'usage), V3.1 (rugosités, « verre minéral »), V3 (le mode solo, lots A à F, R, Z). Chacun est un **index** (état, modèle Claude, IA du jeu) ; les tickets vivent dans `docs/backlog-v3*/`, un fichier par ticket pour le V3.2 (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Chaque ticket dit son modèle conseillé, et s'il faut un **modèle d'IA** joignable. V1, V2 et V2.1 sont clos | Au début de chaque tâche : **le ticket seul**, `npm run ticket -- V3.2-147` ; pour un ticket V4, lis d'abord `specs/app-sur-le-poste.md` (§2, §3, §9 et la consigne du ticket) |
 | `docs/ARCHITECTURE.md` | La carte du code : couches, règles d'import, trajet d'une requête, barrières de sécurité, « où mettre du code nouveau » | En début de session si le code est inconnu ; **mis à jour par tout ticket qui déplace une frontière** |
 | `docs/SCHEMA.md` | Schéma de données, SQL, RLS, formules | Avant toute migration ou requête : **les sections des tables touchées** (sommaire au §0) |
 | `docs/adr/README.md` | Index des décisions d'architecture, une ligne chacune | Avant de « corriger » quelque chose qui semble étrange : cherche dans l'index, puis ouvre l'ADR |
@@ -149,6 +149,8 @@ L'auteur lance la session principale avec **Opus**, qui orchestre. **Autorisatio
 
 - **Opus garde** la conception, les ADR, la sécurité, la RLS, les migrations, le noyau du moteur, l'IA, et les tickets marqués « Opus » ; il en **délègue l'écran** à `dev-sonnet` et les **vérifications** à `aide-haiku`. Il relit **chaque diff** délégué avant de commiter.
 - **`dev-sonnet`** code un ticket marqué « Sonnet » d'après sa spécification, une fois le plan annoncé. **`aide-haiku`** fait les gestes mécaniques (« Sous-tâches Haiku » de chaque ticket) et rend des résumés de dix lignes. Aucun ne commite.
+- **Fable** rédige la documentation et les lignes directrices (specs, ADR, consignes par couche), jamais le code ; un ticket qui en dépend le dit dans son titre (« lignes directrices : Fable »). **Opus** code les moteurs et la logique délicate, **Sonnet** les écrans et les petits correctifs, **Haiku** les gestes mécaniques (cocher le backlog, renuméroter, lancer les vérifications).
+- **Fils d'un projet Claude** : chaque fil se lance sur le modèle de son ticket (Sonnet pour un écran ou un petit correctif, Opus pour un moteur ou une logique délicate), pas sur le modèle par défaut.
 - **Ne pas déléguer** ce qui tient en quelques lignes, ni ce qui exige le contexte déjà chargé.
 - **Avant toute délégation, charge le skill `deleguer`** : tri, modèle de brief, relecture, journal des coûts (`docs/DELEGATIONS.md`).
 

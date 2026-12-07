@@ -3,6 +3,13 @@
     "enCoursDEcriture": "being written",
     "atelier": "Workshop",
     "mesMondes": "My worlds",
+    "mesParties": "My games",
+    "retourPartie": "Back to the game",
+    "etapesPartie": "Game steps",
+    "etapeReglages": "Game settings",
+    "etapePersonnage": "Character",
+    "etapeOuverture": "Opening",
+    "etapeFaite": "done",
     "monde": "World",
     "regles": "Rules",
     "mj": "GM",
@@ -1405,6 +1412,15 @@
     "echec": "error — {message}"
   },
   "solo": {
+    "voyage": {
+      "aria": "Journey in progress",
+      "vers": "To {destination} · {km} km · ~{jours, plural, one {# day} other {# days}} · {moyen}",
+      "moyens": { "pied": "on foot", "monture": "on horseback", "charrette": "by cart" },
+      "reprendre": "Back on the road",
+      "dormir": "Sleep until dawn",
+      "forcer": "Forced march",
+      "phrases": { "reprendre": "je reprends la route", "dormir": "je dors jusqu'à l'aube", "forcer": "je force la marche" }
+    },
     "fin": {
       "etiquette": "Game over",
       "titre": "{nom} is no more.",
@@ -1792,7 +1808,13 @@
     "assistantNote": "Character creator — {prenom} becomes yours when you confirm the sheet. Cancelling claims nothing.",
     "ficheACreerTitre": "Your character",
     "ficheACreerIntro": "Your GM gave you this character. It still needs its character sheet.",
-    "creerFiche": "Create {prenom}'s sheet"
+    "creerFiche": "Create {prenom}'s sheet",
+    "introSolo": "{monde} · create your own, or play one of the characters drawn for this game, one per class.",
+    "tireNiveau": "{classe} 1",
+    "tireBadge": "drawn",
+    "retirer": "Draw again",
+    "retirageEnCours": "Drawing…",
+    "creationEnCours": "Creating…"
   },
   "administration": {
     "titre": "Administration",
@@ -2850,7 +2872,8 @@
       "erreur": "Could not reach the local AI provider.",
       "erreurBudget": "Too many proposals requested, try again in a few minutes.",
       "rejetee": "Proposal rejected.",
-      "rejeteeBudget": "Proposal rejected (per-turn proposal limit reached)."
+      "rejeteeBudget": "Proposal rejected (per-turn proposal limit reached).",
+      "rejeteeInvention": "Proposal rejected: it cites a year or a name missing from the history ({inventes})."
     },
     "psyche": {
       "archetype": {
@@ -3037,7 +3060,18 @@
         "betrayal": "Betrayal",
         "trauma": "Trauma",
         "disaster": "Disaster",
-        "custom": "Other"
+        "custom": "Other",
+        "epidemic": "Epidemic",
+        "famine": "Famine",
+        "migration": "Migration",
+        "economy": "Economy",
+        "revolt": "Revolt",
+        "secession": "Secession",
+        "fall": "Fall",
+        "town_taken": "Town taken",
+        "ruin": "Ruined town",
+        "treaty": "Treaty",
+        "climate": "Climate"
       },
       "axe": "Timeline axis",
       "axeAide": "Tap the axis to add an event at that date; drag for a period. The golden line: today in the game.",
@@ -3644,8 +3678,6 @@
     "choixDisparu": "This choice no longer exists",
     "choixDisparuNote": "It depended on a species, class or background that changed.",
     "revenirEtape": "Back to the step",
-    "nomAffiche": "Display name (if the first name is empty)",
-    "nomPlaceholder": "Name…",
     "choixOuverts": "{n, plural, one {# choice is still open} other {# choices are still open}} — you can still create; the sheet will remind you.",
     "illegal": "Illegal character — can still be created:",
     "nomRequis": "Give the character a name first",
@@ -3686,6 +3718,16 @@
       "categorie": "Category: {nom}"
     },
     "magie": {
+      "verrouille": "Locked until the next long rest",
+      "bandeau": "Long rest finished: choose your {budget} prepared spells. The stars freeze at your next action.",
+      "compteur": "Prepared {prepares}/{budget}",
+      "depasse": "You cannot prepare more than {budget} spells.",
+      "erreur": "The preparation could not be saved.",
+      "remplacerTitre": "Swap a cantrip",
+      "remplacerUneFois": "Once per long rest: pick the cantrip to drop, then the wizard cantrip that replaces it.",
+      "remplacerAction": "Swap",
+      "remplacerAnnuler": "Cancel",
+      "remplacerFait": "Cantrip swapped.",
       "accordes": "Granted spells",
       "toujoursPrepare": "always prepared",
       "source": "Source: {source}"
@@ -3717,6 +3759,13 @@
       "aucuneClasse": "None of the chosen classes casts spells at this level.",
       "sortsMineurs": "Cantrips",
       "sortsPrepares": "Prepared spells ({classe}, max level {max})",
+      "grimoireCompteurs": "Spellbook {grimoire}/{tailleGrimoire} · Prepared {prepares}/{budgetPrepares}",
+      "grimoireAide": "▤ writes the spell in your spellbook; ★ prepares it. Only spellbook spells can be prepared.",
+      "grimoirePlein": "spellbook full",
+      "marqueGrimoire": "In the spellbook",
+      "marquePrepare": "Prepared",
+      "prepareSeulementInscrit": "Write the spell in your spellbook first",
+      "rituel": "Ritual",
       "dejaPrisPar": "Already taken by {source}",
       "parClasse": "your class"
     },
@@ -4043,6 +4092,32 @@
       "copier": "Copy",
       "copie": "Copied"
     },
+    "temps": {
+      "titre": "Time",
+      "calendrier": "Calendar",
+      "gregorian": "Usual",
+      "gregorianExemple": "Monday, December, winter",
+      "republican": "French Republican",
+      "republicanExemple": "Primidi, Frimaire, winter",
+      "parDefaut": "default",
+      "depart": "Starting date",
+      "modes": { "random": "Random", "season": "A season", "exact": "An exact date" },
+      "saisons": { "winter": "Winter", "spring": "Spring", "summer": "Summer", "autumn": "Autumn" },
+      "saisonsApercu": { "winter": "in winter", "spring": "in spring", "summer": "in summer", "autumn": "in autumn" },
+      "jour": "Day",
+      "mois": "Month",
+      "annee": "Year",
+      "anneeCarte": "The year is the map's ({annee}): its history stops there.",
+      "anneeCarteAttente": "The year will be the map's, once read.",
+      "apercu": "The game starts on {date}, {saison}.",
+      "apercuHasard": "The day comes from the seed: same seed, same date.",
+      "age": "World age: {ans} years of history",
+      "ageAide": "How long the simulation lets the world live before the game. The longer, the more reigns, wars and old towns.",
+      "ageMin": "{ans} years",
+      "ageMax": "{ans} years",
+      "ageCouvre": "The map's wars go back far: history will last at least {ans} years.",
+      "copie": "This world keeps its calendar, current date and history. Change them from the Calendar tool."
+    },
     "matures": {
       "titre": "Mature content",
       "aide": "All off by default. Off, the AI gets no instruction about it. On, you pick the tone, and you can refine it in a few words.",
@@ -4119,7 +4194,17 @@
       "mortRevenir": "Off: when the character dies, you can go back before the fatal blow.",
       "mortDefinitive": "On: the character's death ends the game, no going back.",
       "faim": "Hunger and thirst",
-      "faimAide": "SRD rules: eat and drink every day, or exhaustion rises."
+      "faimAide": "SRD rules: eat and drink every day, or exhaustion rises.",
+      "routes": "Road events",
+      "routesAide": "The world sets each road's danger; this setting multiplies it. Also applies to nights outdoors.",
+      "routesNiveaux": { "calm": "Peaceful", "normal": "Normal", "perilous": "Perilous" }
+    },
+    "magie": {
+      "titre": "Magic",
+      "composantes": "Costly components",
+      "composantesCoupees": "Off: spells are cast without owning the priced item they call for (a 50 gp diamond, incense…).",
+      "composantesActives": "On: a spell calling for a priced item requires it in the inventory, and removes it when the spell consumes it.",
+      "toujours": "Always checked: a free hand for gestures, a free mouth for words (not Gagged, no Silence)."
     },
     "nouvelle": {
       "titre": "New game",

@@ -269,7 +269,11 @@ export default function TextBlockEditor({
 
               {assistance.rejetees.map((p) => (
                 <p key={p.id} className="text-xs italic text-ink-muted">
-                  {p.validationErrors?.reason === "budget_exceeded" ? t("rejeteeBudget") : t("rejetee")}
+                  {p.validationErrors?.reason === "budget_exceeded"
+                    ? t("rejeteeBudget")
+                    : p.validationErrors?.reason === "invented_fact"
+                      ? t("rejeteeInvention", { inventes: [...(p.validationErrors.annees ?? []), ...(p.validationErrors.noms ?? [])].join(", ") })
+                      : t("rejetee")}
                 </p>
               ))}
             </div>

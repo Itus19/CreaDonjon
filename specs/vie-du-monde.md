@@ -180,7 +180,7 @@ Deux agrégats de plus viennent de ces lectures : la **criminalité** (la place 
 
 Un catalogue fermé, écrit comme des données. Chaque type dit : son échelle (`hour` ou `week`), le lieu où il se produit (type de lieu), qui il touche (archétypes, attaches), son poids selon les agrégats, sa visibilité selon l'emprise, et ses effets.
 
-Exemples : à l'heure, une rixe, un vol à la tire, une arrestation, une dispute de couple, un marchand qui arrive, un ivrogne expulsé, un prêche de rue. À la semaine, une émeute, un incendie, une épidémie, une foire, une exécution publique, un mariage notable, une mort notable, une disette, un complot découvert.
+Exemples : à l'heure, une rixe, un vol à la tire, une arrestation, une dispute de couple, un marchand qui arrive, un ivrogne expulsé, un prêche de rue. À la semaine, une émeute, un incendie, une épidémie, une foire, une exécution publique, un mariage notable, une mort notable, une disette, un complot découvert, et (V3.2-195) des réfugiés, seulement là où l'histoire simulée en a laissé.
 
 ### 7.2 La fréquence
 

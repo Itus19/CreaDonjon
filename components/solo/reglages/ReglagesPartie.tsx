@@ -14,12 +14,13 @@ import {
   type RecitSettings,
 } from "@/src/core/campaigns/recit";
 import { DESTINIES, INTRIGUE_DENSITIES } from "@/src/core/intrigues/settings";
+import { ROAD_DANGERS } from "@/src/core/voyage/imprevus";
 import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
 
 /** Ce que l'écran règle : tout ce qui se change aussi en cours de partie (V3.2-105). */
 export type ValeursReglagesPartie = Pick<
   CampaignTableSettings,
-  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_intrigue_density" | "solo_destiny"
+  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger"
 >;
 
 /**
@@ -116,6 +117,27 @@ export default function ReglagesPartie({
           titre={t("jeu.faim")}
           aide={t("jeu.faimAide")}
         />
+        {/* V3.2-230 (ADR 0139) — le monde donne le danger de chaque route, ce réglage le multiplie. */}
+        <Choix
+          libelle={t("jeu.routes")}
+          options={ROAD_DANGERS.map((d) => ({ valeur: d, texte: t(`jeu.routesNiveaux.${d}`) }))}
+          actuelle={valeurs.solo_road_danger}
+          aide={t("jeu.routesAide")}
+          occupe={occupe}
+          onChange={(d) => onChange({ solo_road_danger: d })}
+        />
+      </Section>
+
+      {/* V3.2-222 (esquisse B) — la magie à part : l'interrupteur des composantes coûteuses, et le rappel de ce qui est toujours vérifié. */}
+      <Section titre={t("magie.titre")}>
+        <Interrupteur
+          actif={valeurs.solo_costly_components}
+          disabled={occupe}
+          onChange={() => onChange({ solo_costly_components: !valeurs.solo_costly_components })}
+          titre={t("magie.composantes")}
+          aide={valeurs.solo_costly_components ? t("magie.composantesActives") : t("magie.composantesCoupees")}
+        />
+        <p className="text-xs text-ink-muted">{t("magie.toujours")}</p>
       </Section>
 
       {/* V3.2-113 — densité d'intrigues et destinée : valent dès la semaine suivante, sans supprimer d'intrigue en cours. */}

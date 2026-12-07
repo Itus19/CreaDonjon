@@ -39,11 +39,17 @@ describe("l'âge s'arrête à la mort (V3.1-74)", () => {
 });
 
 describe("V3.2-137 — l'âge d'une fiche, pour les garde-fous du récit", () => {
-  it("l'ancien champ age d'abord, sinon la naissance à la date du jour", async () => {
+  it("la naissance à la date du jour, sinon l'ancien champ age", async () => {
     const { ageFromCharacter } = await import("./lifeDates");
     expect(ageFromCharacter({ age: 30 }, null)).toBe(30);
     expect(ageFromCharacter({ birth: date(1400, 3, 1) }, date(1425, 5, 1))).toBe(25);
     expect(ageFromCharacter({ birth: date(1400, 3, 1), death: date(1410, 1, 1) }, date(1425, 5, 1))).toBe(9);
+  });
+
+  it("V3.2-183 — une naissance datable l'emporte sur l'ancien champ, qui reste le repli", async () => {
+    const { ageFromCharacter } = await import("./lifeDates");
+    expect(ageFromCharacter({ age: 30, birth: date(1400, 3, 1) }, date(1425, 5, 1))).toBe(25);
+    expect(ageFromCharacter({ age: 30, birth: date(1400, 3, 1) }, null)).toBe(30);
   });
 
   it("sans date du jour ni âge, rien n'est inventé", async () => {

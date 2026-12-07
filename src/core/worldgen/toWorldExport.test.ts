@@ -23,7 +23,22 @@ describe("worldToExport", () => {
     const hornver = lieux.find((e) => e.name === "Hornver");
     const bloc = exp.blocks.find((b) => b.entityRef === hornver?.ref && b.blockType === "settlement");
     const site = MONDE_ESSAI.sites.find((s) => s.name === "Hornver");
-    expect(bloc).toMatchObject({ visibilityLevel: "gm", data: { ...site?.settlement, siteId: "v-hornver" }, display: { label: "Ville", layout: "key_values" } });
+    expect(bloc).toMatchObject({ visibilityLevel: "gm", data: { ...site?.settlement, wealth: chronicle.wealth["v-hornver"], peoples: [{ key: "c-grane", share: 1000 }], siteId: "v-hornver" }, display: { label: "Ville", layout: "key_values" } });
+  });
+
+  it("V3.2-190 — la richesse du présent d'une ville est celle que l'histoire a faite", () => {
+    const sansHistoire = worldToExport(MONDE_ESSAI, { name: "Essai", chronicle: null });
+    const richesse = (e: typeof exp, nom: string) => {
+      const ref = e.entities.find((x) => x.name === nom)?.ref;
+      const bloc = e.blocks.find((b) => b.entityRef === ref && b.blockType === "settlement");
+      const data: unknown = bloc?.data;
+      return typeof data === "object" && data !== null && "wealth" in data ? data.wealth : undefined;
+    };
+    for (const nom of ["Berton", "Hornver", "Ostral"]) {
+      const id = MONDE_ESSAI.sites.find((s) => s.name === nom)?.id ?? "";
+      expect(richesse(exp, nom), nom).toBe(chronicle.wealth[id]);
+      expect(richesse(sansHistoire, nom), nom).toBe(MONDE_ESSAI.sites.find((s) => s.id === id)?.settlement.wealth);
+    }
   });
 
   it("crée une faction par État et range chaque ville sous le sien", () => {

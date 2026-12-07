@@ -6,6 +6,7 @@ import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import { grudgeNotables, siftGrudges } from "@/src/core/intrigues/sifting";
+import { zHistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue, type ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
@@ -42,7 +43,7 @@ import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
-import { eventPhrase, type CityEvent } from "@/src/core/worldgen/events";
+import { eventPhrase, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
 import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
@@ -198,7 +199,7 @@ export async function faireVivreLesIntrigues(
   const regimeParsed = city.regime ? zRegimeBlockData.safeParse(city.regime.data) : null;
   // V3.2-35 — d'abord les événements de la semaine passés loin du personnage (ou la semaine qui vient de passer) : leurs effets sur le régime pèsent sur ce qui suit.
   const semaines = rattraperLaVille({
-    city: { seed: settlement.seed, population: settlement.population, zone: settlement.zone },
+    city: villeDEvenements(settlement),
     settlement,
     regime: regimeParsed?.success ? regimeParsed.data : null,
     lastWeek,
@@ -313,16 +314,20 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
  * ville tirée d'une carte (son `settlement.siteId`) peut en avoir : les
  * entrées de la chronique citent les villes de la carte.
  *
- * Coût : les blocs `timeline` du monde, à chaque rattrapage d'une ville tirée d'une carte.
+ * Coût : les blocs `timeline` du monde et son bloc `generated_world` (deux
+ * lectures en parallèle), à chaque rattrapage d'une ville tirée d'une carte.
  */
 async function rancunesDeLaVille(supabase: TypedClient, p: { worldId: string; cityId: string; siteId: string | undefined }): Promise<ReturnType<typeof grudgeNotables>> {
   if (!p.siteId) return { people: [], relations: [] };
-  const rows = await listBlocksOfTypeForWorld(supabase, p.worldId, "timeline");
+  const [rows, generes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "timeline"), listBlocksOfTypeForWorld(supabase, p.worldId, "generated_world")]);
   const entries = rows.flatMap((r) => {
     const parsed = zTimelineBlockData.safeParse(r.data);
     return parsed.success ? parsed.data.entries : [];
   });
-  return grudgeNotables(siftGrudges(entries), { cityId: p.cityId, siteId: p.siteId });
+  // V3.2-193 : le résumé de l'histoire simulée, quand le monde en a un (rancunes d'États, royaumes disparus, villes perdues).
+  const brut = generes[0]?.data;
+  const resume = typeof brut === "object" && brut !== null && "history" in brut ? zHistorySummary.safeParse(brut.history) : null;
+  return grudgeNotables(siftGrudges(entries, resume?.success ? resume.data : null), { cityId: p.cityId, siteId: p.siteId });
 }
 
 function avecRancunes<T extends ReturnType<typeof grudgeNotables>>(base: T, rancunes: ReturnType<typeof grudgeNotables>): T {

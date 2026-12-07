@@ -73,8 +73,19 @@ const JOUEES_EN_CODE = new RegExp(`^(${CLASSES_SRD.join("|")})-(weapon-mastery|s
  * Une lacune déclarée sur la fiche l'emporte toujours (la règle reste partielle).
  */
 export function playedByEngineCode(key: string): boolean {
-  return JOUEES_EN_CODE.test(key);
+  return JOUEES_EN_CODE.test(key) || APTITUDES_JOUEES_EN_CODE.includes(key);
 }
+
+/**
+ * V3.2-219 — des aptitudes nommées que le moteur joue en code :
+ * - **Savoir rituel** (`wizard-ritual-adept`) : un rituel du grimoire part sans
+ *   être préparé ni dépenser d'emplacement (`slotCastMode`, `castSoloSpell`).
+ * - **Incantation du magicien** (`wizard-spellcasting`) : grimoire, sorts
+ *   préparés seuls lancés par emplacement, changement au repos long.
+ * - **Appel de familier** (`find-familiar`, V3.2-220) : page du wiki, suit le
+ *   personnage, Aider en combat, disparaît à 0 PV, éclaireur (`soloFamilier.ts`).
+ */
+const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar"];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
   feature: "feature",

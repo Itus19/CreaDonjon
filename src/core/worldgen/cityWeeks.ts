@@ -1,6 +1,6 @@
-import type { SettlementBlockData } from "../schemas/blocks/settlement";
+import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { applyRegimeEffect, initialRegime, regimeAt, type RegimeAggregate, type RegimeBlockData } from "./regime";
-import { eventTypeOf, eventsOfWeek, type CityEvent, type EventCity } from "./events";
+import { eventTypeOf, eventsOfWeek, villeDEvenements, type CityEvent, type EventCity } from "./events";
 
 /**
  * V3.2-35 — Le rattrapage d'une ville et les nouvelles qui voyagent
@@ -140,6 +140,57 @@ export interface Rumeur {
   /** La semaine où elle arrive ici. */
   week: number;
   phrase: string;
+  /** V3.2-195 : l'événement de l'histoire dont elle parle (son identifiant), pour une rumeur née du présent de l'histoire. */
+  source?: string;
+}
+
+/** Au-delà de trois sauts, une guerre n'arrive que déformée ; au-delà de six, plus du tout (ADR 0104 §3 : la ville ne sait que ce qui lui parvient). */
+const GUERRE_DEFORMEE_SAUTS = 6;
+
+/** La phrase d'une rumeur du présent de l'histoire, ou `null` si elle ne vient pas jusqu'ici. */
+function phraseDeLHistoire(genre: "famine" | "epidemie" | "guerre", ville: string, sauts: number | null, h: SettlementHistoryPresent): string | null {
+  const proche = sauts !== null && sauts <= 3;
+  if (genre === "guerre") {
+    if (proche) return `On dit que ${ville} est en guerre ; les routes de ce côté ne sont plus sûres.`;
+    return sauts !== null && sauts <= GUERRE_DEFORMEE_SAUTS ? "Des voyageurs parlent d'une guerre lointaine, sans savoir dire où." : null;
+  }
+  if (!proche) return null;
+  if (genre === "famine") return h.famine?.end === null ? `On dit que la famine ronge ${ville} depuis l'an ${h.famine.since}.` : `On dit que ${ville} se relève à peine d'une famine.`;
+  return h.epidemic?.end === null ? `Une fièvre frappe ${ville}, dit-on ; on évite d'y aller.` : `${ville} sort d'une épidémie, raconte-t-on.`;
+}
+
+/**
+ * V3.2-195 (spec §7.5) — la famine, l'épidémie et la guerre que l'histoire
+ * laisse aux autres villes arrivent ici en rumeurs, une par événement de
+ * l'histoire (la ville la plus proche le raconte), avec leur source. Elles
+ * arrivent la semaine du délai de la distance, puis restent dans l'air : la
+ * scène ne garde qu'une fois chaque nouvelle (identifiant stable). Une ville
+ * sans présent d'histoire n'en fait naître aucune.
+ */
+export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; toWeek: number }): Rumeur[] {
+  const meilleure = new Map<string, { sauts: number; rumeur: Rumeur }>();
+  for (const src of params.sources) {
+    const h = src.settlement.history_present;
+    if (!h || src.cityId === params.hereId) continue;
+    const sauts = distanceEnSauts(params.hereId, src.cityId, params.edges);
+    const delai = delaiDeRumeur(sauts);
+    if (params.toWeek < delai) continue;
+    const sujets: Array<["famine" | "epidemie" | "guerre", string | null]> = [
+      ["famine", h.famine?.source ?? null],
+      ["epidemie", h.epidemic?.source ?? null],
+      ["guerre", h.war],
+    ];
+    for (const [genre, source] of sujets) {
+      if (!source) continue;
+      const phrase = phraseDeLHistoire(genre, src.name, sauts, h);
+      if (!phrase) continue;
+      const d = sauts ?? Number.MAX_SAFE_INTEGER;
+      const deja = meilleure.get(source);
+      if (deja && deja.sauts <= d) continue;
+      meilleure.set(source, { sauts: d, rumeur: { id: `rumeur-${source}`, cityId: src.cityId, week: params.toWeek, phrase, source } });
+    }
+  }
+  return [...meilleure.values()].map((m) => m.rumeur);
 }
 
 /**
@@ -157,7 +208,7 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
     if (src.cityId === params.hereId) continue;
     const sauts = distanceEnSauts(params.hereId, src.cityId, params.edges);
     const delai = delaiDeRumeur(sauts);
-    const city: EventCity = { seed: src.settlement.seed, population: src.settlement.population, zone: src.settlement.zone };
+    const city: EventCity = villeDEvenements(src.settlement);
     const base = src.regime ?? initialRegime(src.settlement);
     for (let arrivee = from + 1; arrivee <= params.toWeek; arrivee++) {
       const w = arrivee - delai;
@@ -168,5 +219,5 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
       }
     }
   }
-  return out;
+  return [...out, ...rumeursDeLHistoire({ sources: params.sources, hereId: params.hereId, edges: params.edges, toWeek: params.toWeek })];
 }

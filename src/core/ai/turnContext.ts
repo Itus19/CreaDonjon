@@ -1,4 +1,5 @@
 import { ORACLE_FACT_PREFIX, ORACLE_INSTRUCTION } from "../rules/oracle";
+import { ROAD_INSTRUCTION } from "../voyage/recit";
 import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly as fenceUntrustedData } from "./promptSafety";
 
 /**
@@ -180,6 +181,12 @@ export interface TurnContextInput {
    */
   weather: string | null;
   /**
+   * V3.2-231 (ADR 0139) — où en est le voyage (`ligneDeRoute`) : calculé par
+   * le moteur, mais porteur de noms de la carte, donc encadré ; sa consigne
+   * suit hors balise. Absent hors voyage.
+   */
+  road?: string;
+  /**
    * Les dernières actions du joueur AVANT ce tour, de la plus ancienne à la
    * plus récente : le fil de la scène, pour que le modèle sache où elle va.
    * Texte du joueur, comme `playerAction` : jamais encadré.
@@ -336,6 +343,8 @@ export function buildTurnContext(input: TurnContextInput): string {
     fenceUntrustedData("lieu", locationText),
     // ME-5 : un fait calculé par le moteur, hors balise ; la consigne générale de V3.2-41 suit.
     input.weather ? `Météo (calculée par le moteur, ne la change pas) :\n${input.weather}\n\n${WEATHER_INSTRUCTION}` : null,
+    // V3.2-231 : la route, calculée par le moteur ; elle porte des noms de la carte, donc encadrée. Sa consigne, hors balise.
+    input.road ? `${fenceUntrustedData("en-route", input.road)}\n\n${ROAD_INSTRUCTION}` : null,
     input.locationDescription ? fenceUntrustedData("description-du-lieu", input.locationDescription) : null,
     input.player
       ? fenceUntrustedData(

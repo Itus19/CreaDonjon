@@ -1,0 +1,700 @@
+import * as Co from "./couches";
+import { retenirFleau, type PopulationSim, type WorldSimState } from "./etat";
+import { eventId, type Cause } from "./journal";
+import { CAPACITE_PAR_HABITANT, type MondeSim } from "./monde";
+import type { AbstractWorld } from "../../world";
+import type { HistoryEvent } from "../simulate";
+import { migrer, type TravailMigrations } from "./migrations";
+
+/**
+ * V3.2-189 (specs/histoire-du-monde.md §5.4, lignes directrices du ticket) —
+ * La couche population : croissance et morts, puis migrations
+ * (`migrations.ts`), puis fondations et ruines. C'est la seule couche qui
+ * retire des gens : elle applique les morts des catastrophes (V3.2-188) et
+ * de la famine (V3.2-187).
+ *
+ * Les villes naissent par des colons venus d'une ville reliée assez peuplée
+ * (la ville mère), sinon à leur date limite ; une ville met au moins
+ * `ln(pop / 150) / 0,03` ans à atteindre la taille que la carte lui donne.
+ */
+
+const tirage = Co.tirage;
+
+/** Une ville croît au plus de 3 % par an (l'arrivée de colons) et au moins de 0,5 % (une ville mûre). */
+const CROISSANCE_MIN = 0.005;
+const CROISSANCE_COLONIE = 0.025;
+/** Une ville met au moins `ln(pop / COLONS) / CROISSANCE_MAX` ans à atteindre sa taille. */
+const CROISSANCE_MAX = CROISSANCE_MIN + CROISSANCE_COLONIE;
+/** Une colonie naît avec 150 colons. */
+export const COLONS = 150;
+/**
+ * Une ville mère dépasse 60 % de sa capacité, comptée au plus à 600 âmes :
+ * toute ville de plus de 360 âmes envoie des colons. Écart aux lignes
+ * directrices (60 % de la capacité seule) : une colonie mettait cent ans à
+ * devenir mère à son tour, et le front de colonisation n'avançait pas (sur
+ * Anteau à 2 000 ans, 570 villes fondées à leur date limite le dernier siècle).
+ */
+const PRESSION = 0.6;
+const PRESSION_CAPACITE_MAX = 600;
+/**
+ * Les colons viennent des villes à moins de 200 km par la route (et toujours
+ * d'une voisine directe), pas seulement des voisines : ils traversent les
+ * emplacements encore vides. Ajout aux lignes directrices, pour la même raison.
+ */
+export const PORTEE_COLONS = 200;
+/** Une mère du peuple de la ville compte triple : les colons vont d'abord là où vit leur peuple. */
+const MEME_PEUPLE = 3;
+/**
+ * La date d'ouverture : `début + u⁶ × (limite − début)`, tôt le plus souvent.
+ * Tirée uniformément, une ville encore fermée au milieu d'une chaîne bloquait
+ * toutes celles d'après jusqu'à sa date limite.
+ */
+const OUVERTURE_EXPOSANT = 6;
+/** Sous cent âmes, la ville est désertée ; on peut la refonder vingt ans après. */
+export const SEUIL_DE_RUINE = 100;
+const DELAI_DE_REFONDATION = 20;
+/**
+ * Un emplacement libre sert avec une chance de `âge / 2 000 ans` : un monde
+ * court a vu peu de villes naître et mourir (cible §12.8 : 3 à 8 % de ruines
+ * à 300 ans, 20 à 40 % à 2 000).
+ */
+const AGE_DES_RUINES = 2000;
+/** Dans la fenêtre de convergence, une ville hors carte perd au moins 5 % par an. */
+const DECLIN_MIN = 0.05;
+/**
+ * Une ville existe au départ quand son délai de croissance dépasse 45 % de
+ * l'âge du monde. Écart aux lignes directrices (qui disaient « dépasse l'âge
+ * du monde ») : avec la formule du délai, un monde de 300 ans commencerait
+ * vide, alors qu'elles veulent ses villes de plus de 10 000 âmes au départ
+ * (10 000 âmes demandent 140 ans). À 45 %, ce sont les villes de plus de
+ * 8 600 âmes à 300 ans, et aucune à 2 000 ans.
+ */
+const EXISTE_AU_DEPART = 0.45;
+/** Une ville qui existe au départ a 30 à 80 % de sa capacité. */
+const DEPART_MIN = 0.3;
+const DEPART_ETENDUE = 0.5;
+/** Le lissage de la récolte qui règle le plafond de croissance. */
+const LISSAGE = 0.2;
+/**
+ * La part des gens du pays dans une colonie. Écart aux lignes directrices
+ * (la colonie prenait les seules parts de sa mère) : une ville de la carte
+ * fondée par une mère d'un autre peuple n'aurait plus trace du sien.
+ */
+const PART_DU_PAYS = 0.1;
+/**
+ * V3.2-190 — le poids de l'ouverture au commerce dans le plafond : une ville
+ * coupée de tous ses liens perd un quart de son plafond. Écart aux lignes
+ * directrices (`plafond × ouverture`) : une ville dont le seul lien est fermé
+ * par la guerre aurait un plafond nul.
+ */
+const POIDS_DU_COMMERCE = 0.25;
+/** Morts de famine : 2 % la première année, jusqu'à 15 % la quatrième. */
+const FAMINE_MORTS_MIN = 0.02;
+const FAMINE_MORTS_MAX = 0.15;
+
+type Emit = (event: HistoryEvent, cause?: Cause) => void;
+
+/** La fenêtre de convergence (spec §6) : les 15 derniers pour cent de la durée, au moins 30 ans. */
+export function debutDeLaConvergence(
+  presentYear: number,
+  years: number,
+): number {
+  return presentYear - Math.max(30, Math.ceil(0.15 * years));
+}
+
+/** Le temps qu'il faut au moins à une ville pour atteindre `population` âmes. */
+export function delaiDeCroissance(population: number): number {
+  return population > COLONS
+    ? Math.log(population / COLONS) / CROISSANCE_MAX
+    : 0;
+}
+
+/**
+ * Le plafond de la croissance : ce que la ville nourrit une année ordinaire,
+ * moins la marge des greniers. Écart aux lignes directrices (qui donnaient
+ * `capacité × récolte lissée`) : une ville collée à sa capacité n'a plus de
+ * surplus et connaît la famine à la moindre mauvaise année (3 famines par
+ * ville et par siècle sur Anteau) ; une ville de la carte tend ainsi vers sa
+ * population de la carte, et la convergence (V3.2-192) n'a presque rien à
+ * forcer.
+ */
+export function plafondDe(capacite: number, recolteLissee: number): number {
+  return (capacite / CAPACITE_PAR_HABITANT) * recolteLissee;
+}
+
+/** La croissance d'une ville en `dt` année, vers son plafond (pure). */
+export function croitre(pop: number, plafond: number, dt: number): number {
+  if (pop >= plafond || plafond <= 0) return pop;
+  const reste = 1 - pop / plafond;
+  return pop + pop * (CROISSANCE_MIN + CROISSANCE_COLONIE * reste * reste) * dt;
+}
+
+/** La part qui meurt de faim cette année, selon la durée de la famine (années, 1 la première) et sa force (0 à 1). */
+export function mortsDeFamine(duree: number, force: number): number {
+  const part =
+    FAMINE_MORTS_MIN +
+    (FAMINE_MORTS_MAX - FAMINE_MORTS_MIN) *
+      Math.min(1, Math.max(0, duree - 1) / 3);
+  return part * Math.min(1, 0.5 + force);
+}
+
+/**
+ * Le plan des fondations et l'état de départ de la population. Les villes
+ * qui mettent plus que l'âge du monde à grandir existent au départ, ainsi
+ * qu'une graine par groupe de villes reliées (la plus peuplée) : sans ville
+ * mère, rien ne naîtrait. Les autres ont une date limite, telle que chacune
+ * ait une voisine reliée fondée avant elle, et une date d'ouverture tirée
+ * avant. Les emplacements hors carte s'ouvrent avant la convergence et n'ont
+ * pas de date limite.
+ */
+export function planPopulation(
+  world: AbstractWorld,
+  monde: MondeSim,
+  years: number,
+): PopulationSim {
+  const n = monde.siteIds.length;
+  const present = world.presentYear;
+  const start = present - years;
+  const convergence = debutDeLaConvergence(present, years);
+  const graine = Co.graineDeLAnnee(world.seed, "population", start - 1);
+  const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
+
+  // La date limite que demande la croissance, et celle que demande une guerre imposée (l'État doit exister avant).
+  const voulue = new Array<number>(n).fill(Infinity);
+  for (let i = 0; i < n; i++)
+    if (!monde.horsCarte[i])
+      voulue[i] = present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i]));
+  for (const war of world.anchors) {
+    if (war.startYear < start) continue;
+    for (const s of world.states) {
+      if (!war.attackers.includes(s.id) && !war.defenders.includes(s.id))
+        continue;
+      const c = indice.get(s.capitalSiteId);
+      if (c !== undefined) voulue[c] = Math.min(voulue[c], war.startYear - 1);
+    }
+  }
+  const graines = new Uint8Array(n);
+  for (let i = 0; i < n; i++)
+    if (
+      !monde.horsCarte[i] &&
+      (voulue[i] < start ||
+        delaiDeCroissance(monde.popCarte[i]) > EXISTE_AU_DEPART * years)
+    )
+      graines[i] = 1;
+
+  // Une graine par groupe de villes reliées qui n'en a pas : sa ville la plus peuplée.
+  const groupe = new Int32Array(n).fill(-1);
+  let groupes = 0;
+  for (let i = 0; i < n; i++) {
+    if (groupe[i] >= 0 || monde.horsCarte[i]) continue;
+    const file = [i];
+    groupe[i] = groupes;
+    let aGraine = false;
+    let plusGrande = i;
+    for (let k = 0; k < file.length; k++) {
+      const a = file[k];
+      if (graines[a]) aGraine = true;
+      if (!monde.horsCarte[a] && monde.popCarte[a] > monde.popCarte[plusGrande])
+        plusGrande = a;
+      for (const b of monde.voisins[a]) {
+        if (groupe[b] >= 0 || monde.horsCarte[b]) continue;
+        groupe[b] = groupes;
+        file.push(b);
+      }
+    }
+    if (!aGraine) graines[plusGrande] = 1;
+    groupes += 1;
+  }
+
+  // Les dates limites effectives : chaque ville a une voisine fondée avant elle, en partant des graines.
+  const limite = new Array<number | null>(n).fill(null);
+  for (;;) {
+    const effective = new Array<number>(n).fill(Infinity);
+    const faite = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!graines[i]) continue;
+      effective[i] = start - 1;
+      faite[i] = 1;
+    }
+    for (;;) {
+      let choisie = -1;
+      let parent = Infinity;
+      for (let i = 0; i < n; i++) {
+        if (faite[i] || monde.horsCarte[i]) continue;
+        let p = Infinity;
+        for (const b of monde.voisins[i])
+          if (faite[b]) p = Math.min(p, effective[b]);
+        if (p === Infinity) continue;
+        if (
+          choisie < 0 ||
+          voulue[i] < voulue[choisie] ||
+          (voulue[i] === voulue[choisie] && i < choisie)
+        ) {
+          choisie = i;
+          parent = p;
+        }
+      }
+      if (choisie < 0) break;
+      effective[choisie] = Math.min(
+        present - 1,
+        Math.max(voulue[choisie], parent + 1),
+      );
+      faite[choisie] = 1;
+    }
+    // Une capitale qui doit précéder une guerre imposée et que la chaîne des colonies fait naître trop tard devient une graine.
+    let changee = false;
+    for (let i = 0; i < n; i++) {
+      if (
+        graines[i] ||
+        monde.horsCarte[i] ||
+        effective[i] <= voulue[i] ||
+        voulue[i] >=
+          present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i]))
+      )
+        continue;
+      graines[i] = 1;
+      changee = true;
+    }
+    if (!changee) {
+      for (let i = 0; i < n; i++)
+        limite[i] =
+          graines[i] || monde.horsCarte[i] || effective[i] === Infinity
+            ? null
+            : effective[i];
+      break;
+    }
+  }
+
+  const nbParts = monde.peupleIds.length + 1;
+  const pop = new Array<number>(n).fill(0);
+  const parts = new Array<number>(n * nbParts).fill(0);
+  const fondeeEn = new Array<number | null>(n).fill(null);
+  const ouverture = new Array<number | null>(n).fill(null);
+  for (let i = 0; i < n; i++) {
+    parts[i * nbParts + monde.peuple[i]] = 1;
+    if (graines[i]) {
+      pop[i] =
+        (DEPART_MIN + DEPART_ETENDUE * tirage(graine, i, 0)) *
+        monde.capacite[i];
+      fondeeEn[i] = start;
+      continue;
+    }
+    if (monde.horsCarte[i]) {
+      // Un emplacement libre ne sert qu'avec une chance qui croît avec l'âge du monde, ouvert au hasard avant la convergence.
+      const sert = tirage(graine, i, 2) < Math.min(1, years / AGE_DES_RUINES);
+      ouverture[i] =
+        sert && convergence > start
+          ? start + Math.floor(tirage(graine, i, 1) * (convergence - start))
+          : null;
+      continue;
+    }
+    const fin = limite[i] ?? start;
+    ouverture[i] =
+      fin <= start
+        ? start
+        : start +
+          Math.floor(
+            Math.pow(tirage(graine, i, 1), OUVERTURE_EXPOSANT) * (fin - start),
+          );
+  }
+  return {
+    pop,
+    nbParts,
+    parts,
+    fondeeEn,
+    ruinee: new Array<number | null>(n).fill(null),
+    causeDeRuine: new Array<string | null>(n).fill(null),
+    dernierFleau: new Array<string | null>(n).fill(null),
+    popMax: [...pop],
+    popMaxAnnee: fondeeEn.map((y) => y),
+    ouverture,
+    limite,
+    recolteLissee: new Array<number>(n).fill(1),
+  };
+}
+
+/** Ce que la couche garde entre deux années sans le mettre dans l'état. */
+export interface TravailPopulation {
+  migrations: TravailMigrations;
+  convergence: number;
+  /**
+   * V3.2-192 — quand la couche convergence est active : le début de la phase
+   * stricte (aucune ville de la carte n'est plus désertée) et du règlement
+   * final (les villes hors carte encore vivantes se vident d'un coup) ;
+   * `Infinity` sinon. `refonder` : les villes de la carte manquantes sont
+   * (re)fondées dès le début de la fenêtre.
+   */
+  stricte: number;
+  reglement: number;
+  refonder: boolean;
+  /** La capitale de chaque État de la carte (indice de ville → indices d'États dont elle est la capitale). */
+  capitaleDe: Map<number, number[]>;
+  /** Les villes d'où peuvent venir les colons de chaque ville : à moins de `PORTEE_COLONS` km par la route. */
+  proches: readonly Int32Array[];
+}
+
+/**
+ * Les villes à moins de `portee` km de chaque ville par les liens (Dijkstra
+ * borné, une fois au départ). Un lien de mer compte 300 km.
+ */
+export function prochesDe(monde: MondeSim, portee: number): Int32Array[] {
+  const n = monde.siteIds.length;
+  const dist = new Float64Array(n).fill(Infinity);
+  const out: Int32Array[] = [];
+  for (let s = 0; s < n; s++) {
+    const vus: number[] = [s];
+    dist[s] = 0;
+    const file: number[] = [s];
+    while (file.length > 0) {
+      let k = 0;
+      for (let q = 1; q < file.length; q++)
+        if (dist[file[q]] < dist[file[k]]) k = q;
+      const a = file[k];
+      file[k] = file[file.length - 1];
+      file.pop();
+      const voisins = monde.voisins[a];
+      for (let v = 0; v < voisins.length; v++) {
+        const b = voisins[v];
+        const lien = monde.voisinsMer[a][v] ? 300 : monde.voisinsKm[a][v];
+        // Une voisine directe est toujours à portée, même au bout d'un long lien.
+        const d = a === s ? Math.min(lien, portee) : dist[a] + lien;
+        if (d > portee || d >= dist[b]) continue;
+        if (dist[b] === Infinity) vus.push(b);
+        dist[b] = d;
+        file.push(b);
+      }
+    }
+    const proches = vus
+      .filter((j) => j !== s && dist[j] <= portee)
+      .sort((x, y) => dist[x] - dist[y] || x - y);
+    out.push(Int32Array.from(proches));
+    for (const j of vus) dist[j] = Infinity;
+  }
+  return out;
+}
+
+/**
+ * Fonde (ou refonde) la ville `i` avec des colons de sa mère (−1 : sans
+ * mère). La fondation d'une capitale dont l'État n'existe pas encore est la
+ * naissance de cet État.
+ */
+function fonder(
+  state: WorldSimState,
+  year: number,
+  monde: MondeSim,
+  i: number,
+  mere: number,
+  cause: "pression" | "limite",
+  capitaleDe: ReadonlyMap<number, number[]>,
+  emit: Emit,
+): void {
+  const p = state.population;
+  const K = p.nbParts;
+  // Toujours 150 colons ; une petite mère n'en donne que ce qu'elle peut sans se vider, le reste vient de plus loin.
+  const colons = COLONS;
+  if (mere >= 0) {
+    p.pop[mere] -= Math.min(
+      COLONS,
+      Math.max(0, p.pop[mere] - 2 * SEUIL_DE_RUINE),
+    );
+    // Les colons portent les peuples de leur mère et s'établissent parmi les gens du pays (le peuple de la cellule).
+    for (let k = 0; k < K; k++)
+      p.parts[i * K + k] =
+        (1 - PART_DU_PAYS) * p.parts[mere * K + k] +
+        (k === monde.peuple[i] ? PART_DU_PAYS : 0);
+  } else {
+    for (let k = 0; k < K; k++)
+      p.parts[i * K + k] = k === monde.peuple[i] ? 1 : 0;
+  }
+  const refondation = p.ruinee[i] !== null;
+  p.pop[i] = colons;
+  p.fondeeEn[i] = year;
+  p.ruinee[i] = null;
+  p.causeDeRuine[i] = null;
+  p.recolteLissee[i] = 1;
+  state.recoltes.stock[i] = 0.5 * colons;
+  state.recoltes.famineDebut[i] = null;
+  state.recoltes.famineForce[i] = 0;
+  state.sites[i].founded = true;
+  const site = state.sites[i];
+  const meres =
+    mere >= 0 && state.population.fondeeEn[mere] !== null
+      ? [
+          eventId(
+            "founding",
+            state.population.fondeeEn[mere] ?? year,
+            monde.siteIds[mere],
+          ),
+        ]
+      : [];
+  if (refondation) {
+    emit(
+      { kind: "refounding", year, siteId: site.id, stateId: site.stateId },
+      { kind: cause, because: meres },
+    );
+    return;
+  }
+  let naissance = false;
+  for (const e of capitaleDe.get(i) ?? []) {
+    // V3.2-191 : un État tombé ne renaît pas de la refondation de sa capitale.
+    if (state.states[e].founded || state.states[e].mort !== null) continue;
+    state.states[e].founded = true;
+    naissance = true;
+  }
+  emit(
+    {
+      kind: "founding",
+      year,
+      siteId: site.id,
+      stateId: site.stateId,
+      isStateFounding: naissance,
+    },
+    { kind: cause, because: meres },
+  );
+}
+
+export function travailPopulation(
+  world: AbstractWorld,
+  state: WorldSimState,
+  monde: MondeSim,
+  migrations: TravailMigrations,
+): TravailPopulation {
+  const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const capitaleDe = new Map<number, number[]>();
+  state.states.forEach((s, e) => {
+    const c = indice.get(s.capitalSiteId);
+    if (c === undefined) return;
+    capitaleDe.set(c, [...(capitaleDe.get(c) ?? []), e]);
+  });
+  const proches = prochesDe(monde, PORTEE_COLONS);
+  return {
+    migrations,
+    convergence: debutDeLaConvergence(
+      world.presentYear,
+      world.presentYear - state.startYear,
+    ),
+    capitaleDe,
+    proches,
+    stricte: Infinity,
+    reglement: Infinity,
+    refonder: false,
+  };
+}
+
+/** La mère d'une colonie : la ville fondée à portée la plus pressée (au-delà de `PRESSION`), son peuple d'abord, sinon −1. */
+function mereSousPression(
+  state: WorldSimState,
+  monde: MondeSim,
+  proches: readonly Int32Array[],
+  i: number,
+): number {
+  let mere = -1;
+  let meilleure = 0;
+  const peuple = monde.peuple[i];
+  const liste = proches[i];
+  for (let q = 0; q < liste.length; q++) {
+    const j = liste[q];
+    if (!state.sites[j].founded) continue;
+    const pression =
+      state.population.pop[j] /
+      Math.min(PRESSION_CAPACITE_MAX, monde.capacite[j]);
+    if (pression <= PRESSION) continue;
+    // Les colons vont d'abord là où vit leur peuple.
+    const score =
+      monde.peuple[j] === peuple ? pression * MEME_PEUPLE : pression;
+    if (score > meilleure) {
+      meilleure = score;
+      mere = j;
+    }
+  }
+  return mere;
+}
+
+/** La voisine reliée fondée la plus proche, sinon −1. */
+function voisinePlusProche(
+  state: WorldSimState,
+  monde: MondeSim,
+  i: number,
+): number {
+  let proche = -1;
+  let km = Infinity;
+  const voisins = monde.voisins[i];
+  for (let v = 0; v < voisins.length; v++) {
+    const j = voisins[v];
+    if (!state.sites[j].founded || monde.voisinsKm[i][v] >= km) continue;
+    km = monde.voisinsKm[i][v];
+    proche = j;
+  }
+  return proche;
+}
+
+export function stepPopulation(
+  state: WorldSimState,
+  year: number,
+  monde: MondeSim,
+  travail: TravailPopulation,
+  emit: Emit,
+): void {
+  const p = state.population;
+  const rec = state.recoltes;
+  const cat = state.catastrophes;
+  const n = monde.siteIds.length;
+
+  // 0. La première année : les villes qui existent au départ s'inscrivent, et les États dont elles sont la capitale.
+  if (year === state.startYear) {
+    for (let i = 0; i < n; i++) {
+      if (p.fondeeEn[i] !== state.startYear) continue;
+      const site = state.sites[i];
+      // V3.2-191 : seul un État ancien (ou du passé) naît au départ ; le plan politique l'a déjà fait vivre.
+      const naissance = (travail.capitaleDe.get(i) ?? []).some((e) => state.states[e].founded);
+      emit({
+        kind: "founding",
+        year,
+        siteId: site.id,
+        stateId: site.stateId,
+        isStateFounding: naissance,
+      });
+    }
+  }
+
+  // 1. Croître, puis mourir : des catastrophes de l'année et de la famine.
+  for (let i = 0; i < n; i++) {
+    if (!state.sites[i].founded) continue;
+    p.recolteLissee[i] =
+      (1 - LISSAGE) * p.recolteLissee[i] + LISSAGE * rec.indice[i];
+    const avant = p.pop[i];
+    let pop = croitre(
+      avant,
+      // V3.2-190 : l'ouverture au commerce de la ville (1 sans l'économie) abaisse le plafond d'un quart au plus.
+      plafondDe(monde.capacite[i], p.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i])),
+      1,
+    );
+    const debutFamine = rec.famineDebut[i];
+    const faim =
+      debutFamine === null
+        ? 0
+        : mortsDeFamine(year - debutFamine + 1, rec.famineForce[i]);
+    const catastrophe = cat.mortsDeLAnnee[i];
+    pop *= (1 - catastrophe) * (1 - faim);
+    if (faim > 0 || catastrophe > 0) {
+      const fleaux = state.fleaux[i];
+      let genre = "catastrophe";
+      for (let f = 0; f < fleaux.length; f++)
+        if (fleaux[f][0] === year) genre = fleaux[f][1];
+      p.dernierFleau[i] = faim >= catastrophe ? "famine" : genre;
+      if (faim > 0.05) retenirFleau(state.fleaux[i], [year, "famine", faim]);
+    }
+    p.pop[i] = pop;
+  }
+
+  // 2. Partir et arriver (deux passes : l'ordre des villes ne compte pas).
+  migrer(state, year, monde, travail.migrations, emit);
+
+  // 2 bis. Dans la fenêtre de convergence, les villes hors carte se vident vers leur voisine la plus proche
+  // (cause : l'exode) ; au présent, toutes sont des ruines (V3.2-192).
+  if (year >= travail.convergence) {
+    const reste = state.presentYear - year;
+    for (let i = 0; i < n; i++) {
+      if (!monde.horsCarte[i] || !state.sites[i].founded) continue;
+      const vers = voisinePlusProche(state, monde, i);
+      const part = Math.min(
+        1,
+        Math.max(
+          DECLIN_MIN,
+          Math.log(p.pop[i] / (0.9 * SEUIL_DE_RUINE)) / reste,
+        ),
+      );
+      // V3.2-192 : à l'entrée du règlement final, les derniers partent tous.
+      const partis = (year >= travail.reglement ? 1 : part) * p.pop[i];
+      p.pop[i] -= partis;
+      p.dernierFleau[i] = "exode";
+      if (vers < 0) continue;
+      const K = p.nbParts;
+      const total = p.pop[vers] + partis;
+      for (let k = 0; k < K; k++)
+        p.parts[vers * K + k] =
+          (p.parts[vers * K + k] * p.pop[vers] + p.parts[i * K + k] * partis) /
+          total;
+      p.pop[vers] = total;
+    }
+  }
+
+  // 3. Fonder : la pression d'une ville mère après la date d'ouverture, ou la date limite.
+  for (let i = 0; i < n; i++) {
+    if (state.sites[i].founded) continue;
+    const ruinee = p.ruinee[i];
+    let mere = -1;
+    let cause: "pression" | "limite" = "pression";
+    if (ruinee !== null) {
+      // Une ville de la carte désertée peut être refondée vingt ans après ; une ville hors carte, jamais.
+      // V3.2-192 : dans la fenêtre de convergence, une ville de la carte désertée est refondée sans attendre.
+      if (monde.horsCarte[i]) continue;
+      const forcee = travail.refonder && year >= travail.convergence;
+      if (!forcee && year - ruinee < DELAI_DE_REFONDATION) continue;
+      mere = mereSousPression(state, monde, travail.proches, i);
+      if (mere < 0 && forcee) {
+        mere = voisinePlusProche(state, monde, i);
+        cause = "limite";
+      } else if (mere < 0) continue;
+    } else {
+      const ouverture = p.ouverture[i];
+      const limite = p.limite[i];
+      const due = travail.refonder && !monde.horsCarte[i] && year >= travail.convergence;
+      if (!due && (ouverture === null || year < ouverture)) continue;
+      if (monde.horsCarte[i] && year >= travail.convergence) continue;
+      mere = mereSousPression(state, monde, travail.proches, i);
+      if (mere < 0) {
+        // V3.2-192 : dans la fenêtre de convergence, une ville de la carte pas encore fondée l'est sans attendre.
+        const forcee = travail.refonder && !monde.horsCarte[i] && year >= travail.convergence;
+        if (!forcee && (limite === null || year < limite)) continue;
+        mere = voisinePlusProche(state, monde, i);
+        cause = "limite";
+      }
+    }
+    fonder(state, year, monde, i, mere, cause, travail.capitaleDe, emit);
+  }
+
+  // 4. Déserter : sous cent âmes, les derniers rejoignent la voisine fondée la plus proche.
+  for (let i = 0; i < n; i++) {
+    if (!state.sites[i].founded || p.pop[i] >= SEUIL_DE_RUINE) continue;
+    // V3.2-192 : en phase stricte, aucune ville de la carte n'est désertée (elle garde cent âmes).
+    if (!monde.horsCarte[i] && year >= travail.stricte) {
+      p.pop[i] = SEUIL_DE_RUINE;
+      continue;
+    }
+    const vers = voisinePlusProche(state, monde, i);
+    if (vers >= 0) {
+      const K = p.nbParts;
+      const total = p.pop[vers] + p.pop[i];
+      for (let k = 0; k < K; k++)
+        p.parts[vers * K + k] =
+          (p.parts[vers * K + k] * p.pop[vers] +
+            p.parts[i * K + k] * p.pop[i]) /
+          Math.max(1, total);
+      p.pop[vers] = total;
+    }
+    const site = state.sites[i];
+    const cause = p.dernierFleau[i] ?? "declin";
+    emit({
+      kind: "ruin",
+      year,
+      siteId: site.id,
+      stateId: site.stateId,
+      reason: cause,
+      foundedYear: p.fondeeEn[i],
+    });
+    p.pop[i] = 0;
+    p.ruinee[i] = year;
+    p.causeDeRuine[i] = cause;
+    site.founded = false;
+    retenirFleau(state.fleaux[i], [year, "ruin", 1]);
+  }
+
+  // 5. La mémoire : la population la plus haute et son année.
+  for (let i = 0; i < n; i++) {
+    if (state.sites[i].founded && p.pop[i] > p.popMax[i]) {
+      p.popMax[i] = p.pop[i];
+      p.popMaxAnnee[i] = year;
+    }
+  }
+}

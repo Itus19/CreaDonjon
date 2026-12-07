@@ -13,6 +13,7 @@ import {
   positionAujourdhui,
   positionnerEntrees,
   segmentsEres,
+  signeGenre,
   teinteGenre,
   type TeinteGenre,
 } from "@/lib/ui/axeBande";
@@ -161,11 +162,14 @@ export default function AxeBande({
               title={entry.title}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => onSelectEntry(p.id)}
-              className={`absolute top-[39px] h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel transition-shadow ${POINT_PAR_TEINTE[teinteGenre(entry.kind)]} ${
+              className={`absolute top-[39px] grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-panel text-xs font-bold leading-none text-panel-sunken transition-shadow ${POINT_PAR_TEINTE[teinteGenre(entry.kind)]} ${
                 choisie ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-edge-strong"
               }`}
               style={{ left: `${p.gauche}%` }}
-            />
+            >
+              {/* V3.2-193 (esquisse C) : le signe du genre, lisible sans la couleur. */}
+              <span aria-hidden>{signeGenre(entry.kind)}</span>
+            </button>
           );
         })}
 

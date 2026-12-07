@@ -8,8 +8,11 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
 import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
-import { decideLongRest, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
-import { takeLongRest } from "@/src/server/services/characterActions";
+import { decideLongRest, LONG_REST_MIN_MINUTES, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
+import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepInterrupt";
+import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil";
+import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
+import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
 import { finirLesJournees, reposRetireEpuisement, type SurvieEtat } from "@/src/core/rules/survival";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
@@ -17,7 +20,9 @@ import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/
 import { eventsForAttack } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
-import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
+import { detectionHolds, detectionUntil, magicAurasFact } from "@/src/core/rules/spellCastChoices";
 import {
   executeIntent,
   resolveIntentRequest,
@@ -34,6 +39,10 @@ import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/rep
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { hasSpellbook, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
+import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
+import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
@@ -43,9 +52,21 @@ import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { getSessionEventById } from "@/src/server/repos/sessions";
+import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
+import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
+import { repondreAuRacket } from "@/src/server/services/racket";
+import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
+import type { RegimeValues } from "@/src/core/worldgen/regime";
+import { setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { releverLesCoups } from "@/src/server/services/hautsFaits";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+
+/** V3.2-229 — l'heure de jeu en minutes, pour comparer deux instants. */
+const enMinutesDeJeu = (t: { day: number; hour: number; minute: number }) => t.day * 1440 + t.hour * 60 + t.minute;
+
+/** V3.2-228 — la pièce de la halte sur la route. */
+const CAMPEMENT = "Campement";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -140,7 +161,8 @@ export async function playTurn(
     record
   );
   // ADR 0121 (V3.2-73) : en combat, une action sans jet (« je recule ») est aussi un tour ; les PNJ jouent ensuite.
-  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale });
+  // V3.2-227 : après une embuscade, seuls ceux plus rapides que le personnage jouent avant lui (règles 2024).
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(turn.embuscade ? { avantLePjSeulement: true } : {}) });
   return pnj.length > 0 ? { ...turn, changes: [...turn.changes, ...pnj] } : turn;
 }
 
@@ -311,7 +333,8 @@ async function applyResolvedTurn(
     : undefined;
   const targetId = (record.detail.intent as { target_id?: string | null } | undefined)?.target_id ?? null;
   const ac = record.detail.ac as number | null | undefined;
-  const damage = record.detail.damage as { total: number } | null | undefined;
+  // V3.2-213 : un sort dit le type de ses dégâts (`damage_type`) ; la cible y oppose ses défenses.
+  const damage = record.detail.damage as { total: number; damage_type?: string } | null | undefined;
 
   // Les degats d'un coup porte sont le premier effet du tour, et le plus
   // simple : ils ne viennent d'aucun declencheur, ils viennent du coup.
@@ -332,7 +355,7 @@ async function applyResolvedTurn(
   };
   const cleCible = targetId === null ? null : enLigne(targetId);
   if (damage && cleCible) {
-    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total });
+    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}) });
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
@@ -408,6 +431,18 @@ async function applyResolvedTurn(
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
+  // V3.2-218 : le repos court du récit, décidé avec la même horloge.
+  let pause: ReturnType<typeof decideShortRest> = null;
+  // V3.2-229 : la nuit coupée, et le repos long repris.
+  let nuit: NuitDuSommeil | null = null;
+  let reprise: { dormies: number; interruptions: number } | null = null;
+  // V3.2-225 (ADR 0139) : un départ ou une reprise de route écrits par le joueur.
+  let route: TourDeRoute | null = null;
+  // V3.2-227 : la route a ouvert un combat ce tour.
+  let embuscade = false;
+  let faitsDeLaNuit: string[] = [];
+  let racketEnAttente = false;
+  let faitsDuRacket: string[] = [];
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
@@ -423,20 +458,46 @@ async function applyResolvedTurn(
       // heures de travail ») fait avancer l'horloge d'autant, AVANT la
       // narration : le fait part dans `changes`, l'IA raconte l'ellipse en
       // connaissant l'heure. Jamais en combat, qui a son propre temps.
-      const explicite = scene.activeCombatId ? null : dureeExplicite(params.text);
+      // V3.2-225 — « je pars pour Ostral », « je reprends la route » : le moteur fait avancer le voyage.
+      // Le tour dure alors le temps de route, et ni la durée écrite ni le sommeil ne s'en mêlent.
+      // V3.2-234 — des brigands attendent une réponse : la route ne repart pas tant qu'on ne leur a pas répondu.
+      racketEnAttente = scene.voyage?.racket !== undefined;
+      try {
+        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills) });
+      } catch (e) {
+        // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
+        console.error("Voyage non calculé", e);
+      }
+      const enRoute = route !== null && route.minutes !== null;
+      const explicite = scene.activeCombatId || enRoute ? null : dureeExplicite(params.text);
       const minutesEcrites = explicite ? minutesExplicites(explicite, scene.time) : null;
       // Le repos long quand le joueur écrit que son personnage dort : le
       // moteur décide (8 h, hors combat, 16 h depuis le précédent), seul.
+      // V3.2-229 — un repos long coupé, repris dans l'heure : ce qui reste à dormir, plus une heure par interruption.
+      const coupe = scene.sommeilCoupe?.[params.entityId];
+      reprise = coupe && enMinutesDeJeu(scene.time) - enMinutesDeJeu(coupe.fin) <= 60 ? coupe : null;
       sommeil = decideLongRest({
-        sommeil: sommeilDemande(params.text),
+        sommeil: !enRoute && sommeilDemande(params.text),
         minutesEcrites,
         enCombat: scene.activeCombatId !== null,
         maintenant: scene.time,
         dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null,
+        ...(reprise ? { requis: minutesPourReprendre({ dormies: reprise.dormies, interruptions: reprise.interruptions, requis: LONG_REST_MIN_MINUTES }) } : {}),
       });
+      // V3.2-218 — le repos court quand le joueur écrit que son personnage se repose (le sommeil reste un repos long).
+      if (!sommeil) pause = decideShortRest({ demande: reposCourtDemande(params.text), minutesEcrites, enCombat: scene.activeCombatId !== null });
+      // V3.2-229 — la nuit peut être coupée : un bruit, une attaque. Le moteur tire, heure par heure.
+      if (sommeil && sommeil.minutes >= 60) {
+        try {
+          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value });
+        } catch (e) {
+          // Le tour passe d'abord : sans tirage, la nuit va à son terme.
+          console.error("Nuit non tirée", e);
+        }
+      }
       // V3.2-126 — fouiller toute la pièce prend un temps qui croît avec sa surface ; « ici », une minute.
       let minutesDeFouille: number | null = null;
-      if (!sommeil && minutesEcrites === null && !scene.activeCombatId && estUneFouille(record.detail)) {
+      if (!sommeil && !pause && minutesEcrites === null && !scene.activeCombatId && estUneFouille(record.detail)) {
         if (readSearchScope(params.text, motsDeLaPiece(scene)) === "room") {
           try {
             planDuTour = await planDeLaPiece(supabase, scene);
@@ -449,7 +510,9 @@ async function applyResolvedTurn(
           }
         }
       }
-      const minutes = sommeil ? sommeil.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene));
+      // V3.2-219 : le temps d'incantation d'un sort (une minute, une heure, dix de plus en rituel) avance l'horloge.
+      const minutesDuSort = (record.detail.spell as { minutes?: number } | undefined)?.minutes ?? null;
+      const minutes = route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesDuSort ?? minutesForTurn(scene)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -459,7 +522,7 @@ async function applyResolvedTurn(
           jour: scene.time.day,
           texte: params.text,
           achat,
-          dort: sommeil?.repos === "applique",
+          dort: sommeil?.repos === "applique" && !nuit,
           entityId: params.entityId,
           campaignId: params.campaignId,
           callerId: params.callerId,
@@ -486,7 +549,7 @@ async function applyResolvedTurn(
           scene,
           depuis: heureAvant,
           perceptionPassive: ctx.sheet.passives.perception.value,
-          volsPossibles: !sommeil,
+          volsPossibles: !sommeil && !enRoute,
           bourseUtilisee: typeof record.detail.trade === "object" && record.detail.trade !== null,
           entityId: params.entityId,
           campaignId: params.campaignId,
@@ -514,8 +577,24 @@ async function applyResolvedTurn(
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
       }
-      if ((explicite || sommeil) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
-      if (sommeil?.repos === "applique") scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
+      if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
+      if (enRoute && route) {
+        const suite: typeof scene = { ...scene, voyage: route.voyage };
+        if (!route.voyage) delete suite.voyage;
+        scene = suite;
+      }
+      // V3.2-235 — un changement de moyen ou d'allure sans reprise de la route : il se retient, l'horloge suit son cours.
+      if (route && route.minutes === null && route.voyage && scene.voyage) scene = { ...scene, voyage: route.voyage };
+      if (sommeil?.repos === "applique" && !nuit) scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
+      // V3.2-229 — ce qui a été dormi se garde, pour reprendre le repos long ; une nuit complète l'efface.
+      if (sommeil && nuit) {
+        const dormies = (reprise?.dormies ?? 0) + nuit.minutesDormies;
+        scene = { ...scene, sommeilCoupe: { ...(scene.sommeilCoupe ?? {}), [params.entityId]: { dormies, interruptions: (reprise?.interruptions ?? 0) + 1, fin: scene.time } } };
+      } else if (sommeil && scene.sommeilCoupe?.[params.entityId]) {
+        const autres = { ...scene.sommeilCoupe };
+        delete autres[params.entityId];
+        scene = { ...scene, sommeilCoupe: Object.keys(autres).length > 0 ? autres : undefined };
+      }
     }
     // V3.1-216 — la reaction se paie ici, et pas avant : `startTurn` vient de
     // remettre le budget a neuf, une depense posee plus tot aurait disparu.
@@ -528,7 +607,8 @@ async function applyResolvedTurn(
     }
     // V3.2-171 — dans la rue, une phrase de flânerie (« je descends la rue vers le sud ») change de tronçon avant
     // de poser les positions : le récit reçoit déjà la rue d'arrivée. Ceux qui marchent au contact suivent.
-    const flanerie = params.choiceKind !== null && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
+    const surLaRoute = route !== null && route.minutes !== null;
+    const flanerie = params.choiceKind !== null && !surLaRoute && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
     if (flanerie) {
       try {
         const pas = await flanerDansLaScene(supabase, {
@@ -549,7 +629,7 @@ async function applyResolvedTurn(
     }
     // V3.2-125 — les positions dans le plan de la pièce, et un déplacement écrit (« je m'approche du comptoir »).
     // Une chaîne résolue (`choiceKind: null`) poursuit un tour déjà placé : rien à refaire.
-    if (params.choiceKind !== null) {
+    if (params.choiceKind !== null && !surLaRoute) {
       try {
         const place = await placerDansLePlan(supabase, scene, {
           pcId: params.entityId,
@@ -576,7 +656,147 @@ async function applyResolvedTurn(
         console.error("Positions dans le plan non mises à jour", e);
       }
     }
+    // V3.2-213 — Détection de la magie, tenue par concentration : posée au lancer, redite à chaque tour tant qu'elle dure.
+    try {
+      const tenue = await detectionDuTour(supabase, { scene, record, ctx, campaignId: params.campaignId, entityId: params.entityId });
+      scene = tenue.scene;
+      if (tenue.fait) faitsDuPlan = [...faitsDuPlan, tenue.fait];
+    } catch (e) {
+      // Le tour passe d'abord : la détection se redira au prochain.
+      console.error("Détection de la magie non relue", e);
+    }
+    // V3.2-220 — l'aide du familier sert à une attaque, puis tombe.
+    if ((params.choiceKind === "weapon_attack" || params.choiceKind === "cast_spell") && scene.aideRecue?.includes(params.entityId)) {
+      const restent = scene.aideRecue.filter((id) => id !== params.entityId);
+      scene = { ...scene, aideRecue: restent.length > 0 ? restent : undefined };
+    }
+    // V3.2-220 — Appel de familier : le familier apparaît (ou reparaît) ; sinon, une phrase d'éclaireur l'envoie voir une pièce voisine.
+    if (params.choiceKind !== null) {
+      try {
+        const sortLance = (record.detail.spell as { key?: string } | undefined)?.key;
+        if (sortLance === APPEL_DE_FAMILIER) {
+          const appel = await appelerFamilier(supabase, { worldId: ctx.worldId, callerId: params.callerId, scene, pc: { id: params.entityId, nom: ctx.entityName }, texte: params.text });
+          if ("erreur" in appel) faitsDuPlan = [...faitsDuPlan, appel.erreur];
+          else {
+            scene = appel.scene;
+            faitsDuPlan = [...faitsDuPlan, appel.fait];
+          }
+        } else if (!scene.activeCombatId) {
+          const vu = await eclairerParLeFamilier(supabase, { scene, pcId: params.entityId, texte: params.text });
+          if (vu) faitsDuPlan = [...faitsDuPlan, vu];
+        }
+      } catch (e) {
+        // Le tour passe d'abord ; le familier se rappellera au prochain lancer.
+        console.error("Familier non appelé", e);
+      }
+    }
+    // V3.2-219 — la préparation des sorts : ouverte par le repos long de ce tour, refermée par l'action suivante.
+    if (params.choiceKind !== null) {
+      try {
+        const prep = await preparationDuTour(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, dort: sommeil?.repos === "applique", grimoire: hasSpellbook(ctx.spellcastingData) });
+        scene = prep;
+      } catch (e) {
+        // Le tour passe d'abord : la préparation se refermera au prochain.
+        console.error("Préparation des sorts non refermée", e);
+      }
+    }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
+    // V3.2-225 — la scène quitte le lieu : la page de la route, ou la ville d'arrivée (découverte, alentours, réputation).
+    if (route?.lieu && route.lieu !== scene.locationId) {
+      try {
+        const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
+        scene = await setScene(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, locationId: route.lieu, present: [params.entityId], callerId: params.callerId, sessionId, pcEntityId: params.entityId });
+      } catch (e) {
+        console.error("Voyage : la scène n'a pas changé de lieu", e);
+      }
+    }
+    // V3.2-228 — à la halte, la scène est au campement ; repartir le quitte (la page de la route n'a pas de pièces).
+    if (route && route.minutes !== null && scene) {
+      const campement = { locationId: scene.locationId, name: CAMPEMENT, description: "Un feu de camp au bord du chemin.", anchored: false };
+      const avant = scene.room ?? null;
+      const apres = route.halte ? campement : avant?.name === CAMPEMENT ? null : avant;
+      if (apres !== avant) {
+        scene = { ...scene, room: apres };
+        await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
+      }
+    }
+    // V3.2-227 — une rencontre hostile prend corps sur la route : une bête attaque d'emblée ;
+    // des brigands se montrent et exigent la bourse (le combat s'ouvre si l'on refuse, attaque ou veut passer).
+    // V3.2-234 — des brigands : leur cruauté et leur détermination, tirées à graine fixe, décident entre attaque et racket.
+    if (route?.rencontre) {
+      try {
+        const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
+        const surgie = await faireSurgirLaRencontre(supabase, {
+          worldId: ctx.worldId,
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+          pcEntityId: params.entityId,
+          locale: params.locale,
+          ...route.rencontre,
+          pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+          perceptionPassive: ctx.sheet.passives.perception.value,
+          attaque: humeur === null || premierGeste(humeur) === "attaque",
+        });
+        route = { ...route, faits: [...route.faits, ...surgie.faits] };
+        embuscade = surgie.combat;
+        if (humeur && !surgie.combat && surgie.creatures.length > 0) {
+          const lue = await getSceneState(supabase, params.campaignId);
+          if (lue?.voyage) {
+            await putSceneState(supabase, { campaignId: params.campaignId, state: { ...lue, voyage: { ...lue.voyage, racket: { ...humeur, creatures: surgie.creatures, noms: surgie.noms } } }, updatedBy: params.callerId });
+            route = { ...route, faits: [...route.faits, `Le chef de la bande exige ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
+          }
+        }
+      } catch (e) {
+        console.error("Rencontre de la route non matérialisée", e);
+      }
+    }
+  }
+
+  // V3.2-234 — la réponse aux brigands qui exigeaient la bourse, une fois la scène du tour écrite.
+  if (racketEnAttente && scene) {
+    try {
+      const issue = await repondreAuRacket(supabase, { scene, text: params.text, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills) });
+      if (issue) {
+        faitsDuRacket = issue.faits;
+        embuscade = issue.combat;
+      }
+    } catch (e) {
+      console.error("Réponse aux brigands non appliquée", e);
+    }
+  }
+
+  // V3.2-229 — une attaque dans la nuit : les créatures prennent corps et attaquent le personnage réveillé en sursaut.
+  if (nuit?.rencontre) {
+    try {
+      const surgie = await faireSurgirLaRencontre(supabase, {
+        worldId: ctx.worldId,
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        pcEntityId: params.entityId,
+        locale: params.locale,
+        ...nuit.rencontre,
+        pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+        perceptionPassive: ctx.sheet.passives.perception.value,
+        attaque: true,
+      });
+      faitsDeLaNuit = surgie.faits;
+      embuscade = surgie.combat;
+    } catch (e) {
+      console.error("Attaque de la nuit non matérialisée", e);
+    }
+  }
+
+  // V3.2-225 — la marche forcée fatigue : un niveau d'épuisement par JS raté.
+  if (route && route.epuisement > 0) {
+    const avant = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { exhaustion: Math.min(6, avant.exhaustion + route.epuisement) },
+      note: "Marche forcée",
+      actor: "system",
+      actorUserId: params.callerId,
+    });
   }
 
   // V3.2-106 : l'Épuisement des journées passées, avant le repos qui en retire un.
@@ -585,7 +805,17 @@ async function applyResolvedTurn(
   // Le repos lui-même : exactement celui du bouton de la fiche, sans avancer
   // l'horloge une seconde fois (elle vient d'avancer ci-dessus).
   let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos) : null;
-  if (sommeil?.repos === "applique") {
+  // V3.2-229 — une nuit coupée : jamais un repos long ; un repos court si l'on a dormi une heure (règles 2024).
+  if (sommeil && nuit) {
+    const heures = Math.floor(nuit.minutesDormies / 60);
+    const court = valeurReposCourt(nuit.minutesDormies);
+    reposChange = `${nuit.evenement.phrase} Le personnage se réveille après ${heures} h de sommeil : ${court ? "les bénéfices d'un repos court, pas d'un repos long" : "pas même un repos court"}. Se rendormir aussitôt reprend le repos long, avec une heure de plus.`;
+    if (court) {
+      // V3.2-218 : Restauration magique d'office, comme tout repos court du récit.
+      const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: {}, actorUserId: params.callerId, locale: params.locale, arcaneRecovery: true });
+      if ("error" in repos) console.error("Repos court d'une nuit coupée non appliqué", repos.error);
+    }
+  } else if (sommeil?.repos === "applique") {
     const retireEpuisement = survie ? reposRetireEpuisement(survie.etat) : true;
     const repos = await takeLongRest(supabase, {
       entityId: params.entityId,
@@ -598,12 +828,39 @@ async function applyResolvedTurn(
     if ("error" in repos) {
       console.error("Repos long du récit non appliqué", repos.error);
       reposChange = "Le repos long n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos long ».";
+    } else if (hasSpellbook(ctx.spellcastingData)) {
+      reposChange = `${reposChange ?? ""} Tu peux changer tes sorts préparés dans l'onglet Magie, jusqu'à ta prochaine action.`.trim();
     }
   }
-  if (sommeil?.repos === "applique" && survie && !reposRetireEpuisement(survie.etat)) {
+  // V3.2-218 — le repos court lui-même : celui du bouton de la fiche, l'heure déjà passée ci-dessus, et
+  // Restauration magique d'office. Les dés de vie : ceux que le joueur nomme, sinon ce que la blessure absorbe.
+  if (pause?.repos === "trop_court") reposChange = phraseReposCourt("trop_court", null);
+  if (pause?.repos === "applique") {
+    try {
+      const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+      const des = hitDiceForShortRest({
+        missing: Math.max(0, ctx.sheet.hitPoints.max - etat.hp.current),
+        available: { ...ctx.hitDiceTotals, ...etat.hit_dice },
+        conMod: ctx.sheet.abilities.con.mod,
+        texte: params.text,
+      });
+      const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: des, actorUserId: params.callerId, locale: params.locale, advanceClock: false, arcaneRecovery: true });
+      if ("error" in repos) {
+        console.error("Repos court du récit non appliqué", repos.error);
+        reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
+      } else {
+        const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
+        reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` Restauration magique : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}`;
+      }
+    } catch (e) {
+      console.error("Repos court du récit interrompu", e);
+      reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
+    }
+  }
+  if (sommeil?.repos === "applique" && !nuit && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
-  const extra = [elapsedChange, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
@@ -618,5 +875,65 @@ async function applyResolvedTurn(
     // l'appelant (app/api/solo/tour/route.ts), apres coup, jamais ici.
     narration: null,
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
+    ...(embuscade ? { embuscade: true as const } : {}),
   };
+}
+
+/**
+ * V3.2-219 — esquisse A du grimoire : au réveil, les étoiles du grimoire se
+ * rouvrent jusqu'à l'action suivante. Le repos long met la clé dans les choix
+ * rouverts (`takeLongRest`) ; ici, le tour du repos inscrit le magicien dans la
+ * scène, et le tour suivant retire la clé. Coût : aucune lecture hors de ce
+ * tour suivant ; alors une lecture et une écriture de l'état de jeu.
+ */
+async function preparationDuTour(
+  supabase: TypedClient,
+  p: { scene: SceneState; entityId: string; campaignId: string; dort: boolean; grimoire: boolean }
+): Promise<SceneState> {
+  const ouverts = p.scene.preparationOuverte ?? [];
+  const autres = ouverts.filter((id) => id !== p.entityId);
+  if (p.dort && p.grimoire) return { ...p.scene, preparationOuverte: [...autres, p.entityId] };
+  if (!ouverts.includes(p.entityId)) return p.scene;
+  const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
+  if (etat.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY)) {
+    await applyRuntimeStateChange(supabase, {
+      entityId: p.entityId,
+      campaignId: p.campaignId,
+      patch: { choices_to_refresh: withoutRefresh(etat.choices_to_refresh, PREPARED_SPELLS_REFRESH_KEY) },
+      note: "Sorts préparés : la liste est arrêtée",
+      sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
+      actor: "system",
+    });
+  }
+  return { ...p.scene, preparationOuverte: autres.length > 0 ? autres : undefined };
+}
+
+/**
+ * V3.2-213 — « Pour toute la durée, vous percevez la présence des effets
+ * magiques dans un rayon de 9 m. » Le tour qui lance le sort l'inscrit dans la
+ * scène avec son heure de fin ; chaque tour suivant redit les auras de la pièce
+ * où se tient le personnage, tant que l'heure n'est pas passée et que sa
+ * concentration porte encore sur ce sort. Coût : aucune lecture sans détection
+ * en cours ; sinon l'état de jeu et les lectures de `aurasMagiquesAPortee`.
+ */
+async function detectionDuTour(
+  supabase: TypedClient,
+  p: { scene: SceneState; record: { detail: Record<string, unknown> }; ctx: CharacterActionContext; campaignId: string; entityId: string }
+): Promise<{ scene: SceneState; fait: string | null }> {
+  const lancee = p.record.detail.detect as { rounds?: number | null } | undefined;
+  const sort = p.record.detail.spell as { key?: string } | undefined;
+  const autres = { ...(p.scene.detection ?? {}) };
+  delete autres[p.entityId];
+  if (lancee && sort?.key) {
+    const until = detectionUntil(p.scene.time, lancee.rounds ?? 100);
+    return { scene: { ...p.scene, detection: { ...autres, [p.entityId]: { spellKey: sort.key, until } } }, fait: null };
+  }
+  const tenue = p.scene.detection?.[p.entityId];
+  if (!tenue) return { scene: p.scene, fait: null };
+  const sans = { ...p.scene, detection: Object.keys(autres).length > 0 ? autres : undefined };
+  if (!detectionHolds(tenue.until, p.scene.time)) return { scene: sans, fait: `Détection de la magie prend fin : ${p.ctx.entityName} ne perçoit plus la magie.` };
+  const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
+  if (etat.concentration?.spell_key !== tenue.spellKey) return { scene: sans, fait: null };
+  const auras = await aurasMagiquesAPortee(supabase, { campaignId: p.campaignId, rulesetId: p.ctx.rulesetId, casterEntityId: p.entityId, casterName: p.ctx.entityName, scene: p.scene });
+  return { scene: p.scene, fait: magicAurasFact(p.ctx.entityName, auras) };
 }

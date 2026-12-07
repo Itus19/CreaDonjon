@@ -34,6 +34,7 @@ export default function FicheSelection({
   worldSlug,
   titre,
   resume,
+  presentation,
   lignes,
   naissent,
   onAller,
@@ -42,6 +43,8 @@ export default function FicheSelection({
   titre: string;
   /** Une ligne de repères (type, taille, vitesse). */
   resume?: string | null;
+  /** V3.2-210 : le paragraphe de présentation (jeu de rôle), sous le titre ; rien s'il est absent. */
+  presentation?: string | null;
   lignes: readonly LigneFiche[];
   naissent: readonly SousEtape[];
   onAller: (position: string) => void;
@@ -78,6 +81,8 @@ export default function FicheSelection({
         </div>
         {resume && <p className="text-xs text-ink-muted">{resume}</p>}
       </header>
+
+      {presentation && <p className="whitespace-pre-line text-sm leading-relaxed text-ink-soft">{presentation}</p>}
 
       {lignes.length > 0 && (
         <ul className="flex flex-col gap-0.5">

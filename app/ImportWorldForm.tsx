@@ -101,7 +101,7 @@ export default function ImportWorldForm({ canUseSoloMode }: { canUseSoloMode: bo
       return;
     }
     const { world } = await res.json();
-    router.push(mode === "solo" ? `/m/${world.slug}/joueur/nouveau-personnage` : `/m/${world.slug}`);
+    router.push(mode === "solo" ? `/m/${world.slug}/joueur` : `/m/${world.slug}`);
   }
 
   const fileChosen = parsedData !== null;

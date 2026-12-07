@@ -16,6 +16,9 @@ describe("incantationDuPnj — V3.2-161", () => {
     expect(lu?.caracteristique).toBe("int");
     expect(lu?.dd).toBe(14);
     expect(lu?.bonusAttaque).toBeNull();
+    // V3.2-222 : « requires no Material components » dispense de composante matérielle.
+    expect(lu?.sansMateriel).toBeUndefined();
+    expect(incantationDuPnj([{ name: "Spellcasting", text: "The priest casts one of the following spells, requiring no Material components and using Wisdom as the spellcasting ability (spell save DC 13): 1/Day: Command" }])?.sansMateriel).toBe(true);
     expect(lu?.sorts).toEqual([
       { key: "detect-magic", nom: "Detect Magic", usages: null, niveauLance: null },
       { key: "light", nom: "Light", usages: null, niveauLance: null },

@@ -1,0 +1,44 @@
+{
+  "_lisezmoi": [
+    "V3.2-213 (ADR 0059) — Les briques des sorts du SRD 2024 que le JSON source ne decrit pas, ecrites a la main.",
+    "Fusionnees a l'import (ingest-srd.ts, mergeSpellEffects) : `effect` REMPLACE le premier effet du bloc `effects`,",
+    "`scaling` (niveau d'emplacement -> formule) remplace la montee en puissance. Propre au SRD 2024 (dnd_srd_52).",
+    "Les formules sont du texte que le parser ferme lit (ADR 0004). Le texte `described` cite le SRD francais 5.2.1, mot pour mot.",
+    "Suivi par Git parce que le SRD est sous CC-BY-4.0 (voir NOTICE.md). Un sort saisi mais introuvable arrete l'import."
+  ],
+  "chromatic-orb": {
+    "_regle": "Orbe chromatique : attaque de sort a distance, 3d8 d'une energie au choix (acide, feu, foudre, froid, poison, tonnerre) ; deux d8 identiques : rebond vers une autre cible a 9 m, autant de fois que le niveau de l'emplacement ; +1d8 par niveau au-dela du 1er.",
+    "effect": {
+      "attack": { "range": "ranged" },
+      "formula": "3d8",
+      "damage_type_choice": ["acid", "fire", "lightning", "cold", "poison", "thunder"],
+      "leap": { "on": "matching_dice", "range_m": 9 }
+    },
+    "scaling": { "1": "3d8", "2": "4d8", "3": "5d8", "4": "6d8", "5": "7d8", "6": "8d8", "7": "9d8", "8": "10d8", "9": "11d8" }
+  },
+  "false-life": {
+    "_regle": "Simulacre de vie : vous recevez 2d4 + 4 points de vie temporaires ; 5 de plus par niveau d'emplacement au-dela du 1er.",
+    "effect": { "formula": "2d4 + 4", "grant": "temp_hp" },
+    "scaling": { "1": "2d4 + 4", "2": "2d4 + 9", "3": "2d4 + 14", "4": "2d4 + 19", "5": "2d4 + 24", "6": "2d4 + 29", "7": "2d4 + 34", "8": "2d4 + 39", "9": "2d4 + 44" }
+  },
+  "detect-magic": {
+    "_regle": "Detection de la magie : concentration, 10 minutes ; perception des effets magiques a 9 m, aura des creatures et objets porteurs de magie, ecole d'un sort ; bloque par les murs.",
+    "effect": { "detect": { "what": "magic", "range_m": 9 } }
+  },
+  "elementalism": {
+    "_regle": "Elementalisme : sort mineur, un effet elementaire a 9 m, sans consequence mecanique.",
+    "effect": {
+      "described": {
+        "fr": "Un seul de ces effets, à 9 m au plus. Appel d’air : une brise qui fait ondoyer les vêtements, soulève la poussière, fait bruisser les feuilles et ferme les portes et volets ouverts d’un cube de 1,50 m (pas ceux qu’on tient ouverts). Appel d’eau : des embruns frais qui humectent créatures et objets d’un cube de 1,50 m, ou 20 cl d’eau claire dans un récipient ouvert ou sur une surface, qui s’évaporent au bout de 1 minute. Appel de feu : un nuage de fumée parfumée, colorée et ardente mais inoffensive dans un cube de 1,50 m, teinte et odeur au choix ; les flammèches allument bougies, torches et lampes de la zone ; l’odeur persiste 1 minute. Appel de terre : un linceul de poussière ou de sable sur les surfaces d’une zone de 1,50 m de côté, ou un mot unique tracé dans la terre ou le sable, de votre écriture. Façonnage élémentaire : de la terre, du sable, des flammes, de la fumée, de la brume ou de l’eau tenant dans un cube de 30 cm prennent grossièrement une forme pendant 1 heure."
+      }
+    }
+  },
+  "mending": {
+    "_regle": "Reparation : sort mineur, 1 minute, repare une degradation de 30 cm au plus sur l'objet touche ; ne rend pas sa magie a un objet magique.",
+    "effect": {
+      "described": {
+        "fr": "Répare une dégradation (déchirure ou bris) de 30 cm au plus dans toute dimension sur l’objet touché — un maillon de chaîne brisé, une clef en deux morceaux, une cape déchirée, une outre percée — sans qu’il en reste trace. Répare la structure d’un objet magique sans lui rendre sa magie. Plus grande qu’une trentaine de centimètres, la dégradation reste."
+      }
+    }
+  }
+}

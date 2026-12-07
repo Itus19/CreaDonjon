@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
 import { zAbstractWorld } from "../world";
 import { simulateHistory } from "../history/simulate";
-import { petiteCarte } from "./petiteCarte";
+import { petiteCarte, petiteCarteClimat } from "./petiteCarte";
 
 describe("azgaarToAbstractWorld", () => {
   const world = azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte()));
@@ -70,6 +70,49 @@ describe("azgaarToAbstractWorld", () => {
   });
 });
 
+describe("azgaarToAbstractWorld — le climat de la carte (V3.2-187)", () => {
+  const world = azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarteClimat()));
+  const site = (name: string) => world.sites.find((s) => s.name === name);
+
+  it("rend un monde abstrait valide", () => {
+    expect(() => zAbstractWorld.parse(world)).not.toThrow();
+  });
+
+  it("pose sur chaque ville la température, les précipitations, la latitude, l'altitude et la côte de sa cellule", () => {
+    expect(site("Hornver")?.settlement.climate).toEqual({ mean_temp_c: 9, precipitation: 60, latitude: 48, elevation_m: 400, coastal: true });
+    expect(site("Ostral")?.settlement.climate).toEqual({ mean_temp_c: 12, precipitation: 20, latitude: 48, elevation_m: 16, coastal: false });
+  });
+
+  it("dit quelles villes sont sur un fleuve", () => {
+    expect(site("Hornver")?.river).toBe(true);
+    expect(site("Ostral")?.river).toBe(false);
+  });
+
+  it("range les villes par province, et laisse sans région une ville hors province", () => {
+    expect(world.regions).toEqual([
+      { id: "p-1", name: "Skipsia" },
+      { id: "p-2", name: "Vrimarche" },
+    ]);
+    expect(site("Hornver")?.regionId).toBe("p-1");
+    expect(site("Ostral")?.regionId).toBe("p-2");
+    expect(site("Gué-Salé")?.regionId).toBeUndefined();
+  });
+
+  it("garde les volcans et les villes à moins de 150 km, la plus proche d'abord", () => {
+    expect(world.volcanoes).toEqual([{ id: "m-0", name: "Mont Boburyme", siteIds: ["b-1", "b-2"] }]);
+    const carte = petiteCarteClimat();
+    const loin = azgaarToAbstractWorld(zAzgaarExport.parse({ ...carte, pack: { ...carte.pack, markers: [{ i: 0, type: "volcanoes", name: "Mont Bas", x: 38, y: 18 }] } }));
+    expect(loin.volcanoes?.[0].siteIds).toEqual(["b-2", "b-3", "b-1"]);
+  });
+
+  it("une carte sans climat donne un monde sans climat", () => {
+    const sans = azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte()));
+    expect(sans.sites.every((s) => s.settlement.climate === undefined && s.regionId === undefined)).toBe(true);
+    expect(sans.regions).toBeUndefined();
+    expect(sans.volcanoes).toBeUndefined();
+  });
+});
+
 describe("zAzgaarExport", () => {
   it("refuse un fichier qui n'est pas un export complet d'Azgaar", () => {
     expect(() => zAzgaarExport.parse({ info: { version: "1.159.0" } })).toThrow();
@@ -82,5 +125,59 @@ describe("zAzgaarExport", () => {
     const vieille = petiteCarte();
     vieille.info.version = "1.89.0";
     expect(() => azgaarToAbstractWorld(zAzgaarExport.parse(vieille))).toThrow(/version/);
+  });
+});
+
+describe("azgaarToAbstractWorld — les emplacements libres (V3.2-189)", () => {
+  // La cellule 2 est habitée, sans ville, à 72 km de Gué-Salé (18 unités × 4 km) ; la cellule 5, trop près de Hornver.
+  const carte = () => {
+    const base = petiteCarteClimat();
+    const cells = base.pack.cells.map((cell, i) =>
+      i === 2 ? { ...cell, p: [25, 30] as [number, number], pop: 3, culture: 1 } : i === 5 ? { ...cell, burg: 0, p: [12, 12] as [number, number], pop: 9, culture: 1 } : cell,
+    );
+    return {
+      ...base,
+      nameBases: [{ name: "Granois", b: "Hornver,Mirval,Combe" }],
+      pack: { ...base.pack, cells, cultures: base.pack.cultures.map((c) => (c.i === 1 ? { ...c, base: 0 } : c)) },
+    };
+  };
+  const world = azgaarToAbstractWorld(zAzgaarExport.parse(carte()));
+
+  it("prend une cellule habitée sans ville, loin des autres, environ une pour trois villes", () => {
+    expect(() => zAbstractWorld.parse(world)).not.toThrow();
+    expect(world.freeSites?.map((f) => f.id)).toEqual(["h-2"]);
+  });
+
+  it("la relie à la ville la plus proche, distance réelle, et la nomme d'après la base de noms de son peuple", () => {
+    const libre = world.freeSites?.[0];
+    expect(libre).toMatchObject({ cultureId: "c-1", link: { siteId: "b-3", distanceKm: 72 }, regionId: "p-1" });
+    expect(["Mirval", "Combe"]).toContain(libre?.name);
+  });
+
+  it("sans base de noms, assemble un nom des villes de la carte", () => {
+    const sans = azgaarToAbstractWorld(zAzgaarExport.parse({ ...carte(), nameBases: undefined }));
+    expect(sans.freeSites?.[0].name.length).toBeGreaterThan(1);
+    expect(["Hornver", "Ostral", "Gué-Salé"]).not.toContain(sans.freeSites?.[0].name);
+  });
+
+  it("une carte sans positions de cellules n'a pas d'emplacements libres", () => {
+    expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).freeSites ?? []).toEqual([]);
+  });
+});
+
+describe("azgaarToAbstractWorld — la productivité des terres (V3.2-190)", () => {
+  it("rapporte le rendement des biens du biome de chaque ville à celui de la ville médiane, borné à [0,3 ; 2]", () => {
+    const carte = petiteCarte();
+    const world = azgaarToAbstractWorld(zAzgaarExport.parse({ ...carte, pack: { ...carte.pack, goods: [{ value: 2, biomeOutput: { "6": 1, "4": 0.5 } }, { value: 1 }] } }));
+    expect(() => zAbstractWorld.parse(world)).not.toThrow();
+    expect(world.sites.map((s) => [s.name, s.productivity])).toEqual([
+      ["Hornver", 2],
+      ["Ostral", 1],
+      ["Gué-Salé", 0.3],
+    ]);
+  });
+
+  it("sans biens, pas de productivité : le noyau prend sa table par biome", () => {
+    expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).sites.every((s) => s.productivity === undefined)).toBe(true);
   });
 });

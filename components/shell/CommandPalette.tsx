@@ -169,7 +169,7 @@ export default function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-scrim pt-[15vh]"
+      className="voile-floute fixed inset-0 z-[100] flex items-start justify-center bg-scrim pt-[15vh]"
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"

@@ -3634,6 +3634,10 @@ export type Database = {
         Args: { p_base_system: string; p_name: string }
         Returns: string
       }
+      import_game_save: {
+        Args: { p_game_id: string; p_tables: Json; p_world_id: string }
+        Returns: undefined
+      }
       insert_entity_revision: {
         Args: {
           p_change_note: string

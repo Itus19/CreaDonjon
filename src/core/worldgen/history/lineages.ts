@@ -93,11 +93,9 @@ export function houseIdOf(name: string): string {
   return name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-");
 }
 
-/** Le vainqueur d'une guerre finie : tiré à sa propre graine, le même à chaque lecture. */
-export function warLosers(world: AbstractWorld, war: Extract<HistoryEvent, { kind: "war" }>): string[] {
-  if (war.endYear === null) return [];
-  const rng = new SeededRng(deriveSeed(world.seed, "history", "issue", String(war.year), [...war.attackers, ...war.defenders].join("+")));
-  return rng.nextInt(2) === 0 ? war.attackers : war.defenders;
+/** V3.2-191 — les vaincus d'une paix, tels que la simulation les a joués (personne après une paix blanche). */
+export function warLosers(peace: Extract<HistoryEvent, { kind: "war_end" }>): string[] {
+  return peace.winner === "attackers" ? peace.defenders : peace.winner === "defenders" ? peace.attackers : [];
 }
 
 export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }): Lineages {
@@ -127,7 +125,7 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
   };
 
   const foundings = new Map(chronicle.events.flatMap((e) => (e.kind === "founding" && e.isStateFounding && e.stateId ? [[e.stateId, e.year] as const] : [])));
-  const wars = chronicle.events.filter((e): e is Extract<HistoryEvent, { kind: "war" }> => e.kind === "war");
+  const paix = chronicle.events.filter((e): e is Extract<HistoryEvent, { kind: "war_end" }> => e.kind === "war_end");
 
   for (const state of [...world.states].sort((a, b) => a.id.localeCompare(b.id))) {
     const founded = foundings.get(state.id);
@@ -141,13 +139,13 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
     const reigns = [...deaths.map((d) => ({ ordinal: d.rulerOrdinal, end: d.year as number | null })), { ordinal: (deaths.at(-1)?.rulerOrdinal ?? 0) + 1, end: null }];
     for (const [i, reign] of reigns.entries()) {
       if (i > 0) {
-        const defeat = wars
-          .filter((w) => w.endYear !== null && w.endYear <= start && w.endYear >= start - DEFEAT_WINDOW && warLosers(world, w).includes(state.id))
-          .sort((a, b) => (b.endYear ?? 0) - (a.endYear ?? 0))[0];
+        const defeat = paix
+          .filter((w) => w.year <= start && w.year >= start - DEFEAT_WINDOW && warLosers(w).includes(state.id))
+          .sort((a, b) => b.year - a.year)[0];
         if (rng.nextInt(defeat ? USURPATION_ODDS_AFTER_DEFEAT : USURPATION_ODDS) === 0) {
           const deposed = house;
           house = newHouse(state.id, start);
-          events.push({ kind: "usurpation", year: start, stateId: state.id, usurperHouseId: house.id, deposedHouseId: deposed.id, afterWarYear: defeat?.endYear ?? null });
+          events.push({ kind: "usurpation", year: start, stateId: state.id, usurperHouseId: house.id, deposedHouseId: deposed.id, afterWarYear: defeat?.year ?? null });
           const site = exileSite(state.id);
           if (site) events.push({ kind: "exile", year: start, houseId: deposed.id, fromStateId: state.id, siteId: site });
         }

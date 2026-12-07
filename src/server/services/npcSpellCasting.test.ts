@@ -90,3 +90,27 @@ describe("resoudreSortDePnj — V3.2-162, une zone", () => {
   });
 });
 
+
+describe("resoudreSortDePnj — V3.2-221, un sort qui touche d'office", () => {
+  const projectile: Mecanique = {
+    ...bouleDeFeu,
+    key: "magic-missile",
+    nom: "Projectile magique",
+    niveau: 1,
+    genre: "damage",
+    sauvegarde: null,
+    typeDegats: "force",
+    effets: { effects: [{ id: "e1", damage_type: "force", formula: { op: "add", args: [{ op: "dice", count: 3, faces: 4 }, { op: "num", value: 3 }] } }] },
+    scaling: undefined,
+    zone: null,
+  };
+
+  it("se joue (il n'attend ni DD ni bonus d'attaque) et inflige ses dégâts sans jet", () => {
+    const sansDd: IncantationPnj = { ...mage, dd: null, sorts: [{ key: "magic-missile", nom: "Magic Missile", usages: 3, niveauLance: null }] };
+    expect(sortsJouables(sansDd, new Map([["magic-missile", projectile]]), {})).toEqual([{ key: "magic-missile", usages: 3, utilises: 0, moyenne: 10.5, impose: false }]);
+    des = [4, 4, 4];
+    const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [{ id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 0 }], incantation: sansDd, mecanique: projectile, niveauLance: null, nomVu: "Projectile magique", modIncantation: 3 });
+    expect(lance.degats).toEqual(new Map([["pj", 15]]));
+    expect(lance.faits[0]).toBe("Le mage lance Projectile magique sur Ysolde : le sort touche d'office. Dégâts : 15 de force.");
+  });
+});

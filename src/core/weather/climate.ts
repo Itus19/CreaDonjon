@@ -29,6 +29,14 @@ export const zSettlementClimate = z.object({
   latitude: z.number().min(-90).max(90).optional(),
   elevation_m: z.number().min(-500).max(9000).optional(),
   coastal: z.boolean().optional(),
+  /**
+   * V3.2-195 — l'écart de température que l'histoire laisse au présent
+   * (global plus celui de la région, en °C), et la sécheresse qui dure : des
+   * faits de l'histoire simulée, posés à l'import comme la richesse. Absents
+   * d'un monde sans histoire.
+   */
+  anomaly_c: z.number().min(-10).max(10).optional(),
+  drought: z.boolean().optional(),
 });
 export type SettlementClimate = z.infer<typeof zSettlementClimate>;
 
@@ -61,6 +69,8 @@ export const DEFAULT_WORLD_CLIMATE: WorldClimateDefault = { biome: "temperate_de
 
 /** Refroidissement avec l'altitude, °C par mètre (gradient moyen de l'atmosphère). */
 const LAPSE_RATE = 0.0065;
+/** V3.2-195 — une sécheresse en cours garde cette part de l'humidité : moins de nuages, moins de pluie. */
+export const DROUGHT_HUMIDITY = 0.6;
 /** La mer adoucit les saisons. */
 const COASTAL_DAMPING = 0.6;
 
@@ -81,8 +91,9 @@ export function climateOf(
   const latitude = imported.latitude ?? fallback.latitude;
   const coastal = imported.coastal ?? false;
 
-  const meanTempC = imported.mean_temp_c ?? normal.meanTempC - LAPSE_RATE * Math.max(0, imported.elevation_m ?? 0);
-  const humidity = imported.precipitation ?? normal.humidity;
+  // V3.2-195 : l'écart du présent s'ajoute à la normale ; une sécheresse en cours assèche l'air, donc la pluie.
+  const meanTempC = (imported.mean_temp_c ?? normal.meanTempC - LAPSE_RATE * Math.max(0, imported.elevation_m ?? 0)) + (imported.anomaly_c ?? 0);
+  const humidity = (imported.precipitation ?? normal.humidity) * (imported.drought ? DROUGHT_HUMIDITY : 1);
 
   // Avec une latitude importée, l'amplitude suit la distance à l'équateur ;
   // sinon, celle du biome fait foi (il dit déjà « continental » ou « tropical »).

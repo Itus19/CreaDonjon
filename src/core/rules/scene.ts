@@ -12,6 +12,7 @@ import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from ".
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
+import { zVoyage, type Voyage } from "../voyage/etat";
 
 /**
  * V3-A4 — L'etat de scene (specs/moteur-de-jeu.md §6).
@@ -165,6 +166,33 @@ export interface SceneState {
    */
   lastLongRestEnd?: Record<string, GameTime>;
   /**
+   * V3.2-219 — les magiciens dont la préparation des sorts est ouverte depuis
+   * leur repos long : l'action suivante la referme. Facultative.
+   */
+  preparationOuverte?: string[];
+  /**
+   * V3.2-220 — le familier de chaque personnage (Appel de familier) : sa page
+   * du wiki, sa forme, et s'il a disparu (0 PV ; un nouvel appel le
+   * rappelle). Facultative.
+   */
+  familiers?: Record<string, { entityId: string; forme: string; absent?: boolean }>;
+  /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
+  aideRecue?: string[];
+  /**
+   * V3.2-221 — le tour des PNJ arrêté sur une attaque qui touche le
+   * personnage, le temps qu'il réponde à la fenêtre de réaction : le PNJ, son
+   * jet déjà lancé et la phrase du coup. La reprise le reprend sans relancer
+   * de dé. Facultative.
+   */
+  npcEnPause?: { combatId: string; pnjParticipantId: string; avantLePj?: boolean; naturel: number; total: number; degats: number; critique: boolean; ca: number; phrase: string; types: string; parBouclier?: boolean };
+  /**
+   * V3.2-213 — un sort de détection tenu par concentration (Détection de la
+   * magie), par entité : le sort et l'heure où il cesse. Tant qu'il tient, le
+   * moteur redit à chaque tour ce qui rayonne autour du personnage. Facultative
+   * et sans changer `__v`.
+   */
+  detection?: Record<string, { spellKey: string; until: GameTime }>;
+  /**
    * V3.2-109 — la dernière semaine de jeu rattrapée pour les intrigues de
    * chaque ville (`src/core/intrigues/catchUp.ts`), par identifiant de ville.
    * Facultative et sans changer `__v`. Un tour annulé la remet en arrière :
@@ -224,6 +252,10 @@ export interface SceneState {
   street?: RueDeLaScene;
   /** V3.2-163 — les tronçons parcourus, par ville : l'onglet Ville les montre. */
   streetsWalked?: Record<string, string[]>;
+  /** V3.2-225 (ADR 0139) — le voyage en cours, quand le personnage est sur la route. */
+  voyage?: Voyage;
+  /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
+  sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
 }
 
 export interface SceneCombatMinds {
@@ -304,6 +336,27 @@ export const zSceneState = z.object({
     .max(40)
     .optional(),
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
+  preparationOuverte: z.array(z.string().min(1)).max(20).optional(),
+  aideRecue: z.array(z.string().min(1)).max(20).optional(),
+  npcEnPause: z
+    .object({
+      combatId: z.string().min(1),
+      pnjParticipantId: z.string().min(1),
+      avantLePj: z.boolean().optional(),
+      naturel: z.number().int(),
+      total: z.number().int(),
+      degats: z.number().int().min(0),
+      critique: z.boolean(),
+      ca: z.number().int(),
+      phrase: z.string().max(400),
+      types: z.string().max(120),
+      parBouclier: z.boolean().optional(),
+    })
+    .optional(),
+  familiers: z
+    .record(z.string(), z.object({ entityId: z.string().min(1), forme: z.string().min(1).max(40), absent: z.boolean().optional() }))
+    .optional(),
+  detection: z.record(z.string(), z.object({ spellKey: z.string().min(1), until: zGameTime })).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
   publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),
@@ -332,6 +385,8 @@ export const zSceneState = z.object({
   positions: zScenePositions.optional(),
   street: zRueDeLaScene.optional(),
   streetsWalked: zTronconsParcourus.optional(),
+  voyage: zVoyage.optional(),
+  sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   releve: z.literal(true).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
   absence: z.object({ mois: z.number().int().min(1).max(1200), faits: z.array(z.string().min(1).max(400)).max(20) }).optional(),

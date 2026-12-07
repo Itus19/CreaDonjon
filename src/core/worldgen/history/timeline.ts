@@ -2,6 +2,7 @@ import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
+import { idOf } from "./sim/journal";
 
 /**
  * La chronique en entrées de frise (ADR 0048) : ce qui sera écrit sur la
@@ -19,7 +20,21 @@ import type { Chronicle, HistoryEvent } from "./simulate";
  * et « de Hornver » reste correct là où « d'Hornver » sonne faux.
  */
 function de(name: string): string {
-  return /^[aeiouyàâäéèêëîïôöùûü]/i.test(name.trim()) ? `d'${name.trim()}` : `de ${name.trim()}`;
+  const n = name.trim();
+  // V3.2-191 — les États du passé portent un titre : « du Royaume de… », « de la Marche de… », « de l'Empire de… ».
+  if (/^(Royaume) /.test(n)) return `du ${n}`;
+  if (/^(Cité|Marche) /.test(n)) return `de la ${n}`;
+  if (/^Empire /.test(n)) return `de l'${n}`;
+  return /^[aeiouyàâäéèêëîïôöùûü]/i.test(n) ? `d'${n}` : `de ${n}`;
+}
+
+/** « à » devant un nom d'État (« au Royaume de… », « à la Marche de… », « à l'Empire de… »). */
+function a(name: string): string {
+  const n = name.trim();
+  if (/^Royaume /.test(n)) return `au ${n}`;
+  if (/^(Cité|Marche) /.test(n)) return `à la ${n}`;
+  if (/^Empire /.test(n)) return `à l'${n}`;
+  return `à ${n}`;
 }
 
 function ordinal(n: number): string {
@@ -42,11 +57,19 @@ function yearDate(year: number, endYear: number | null = null): GameDate {
 }
 
 export function chronicleToTimelineEntries(chronicle: Chronicle, world: AbstractWorld): TimelineEntry[] {
-  const siteName = new Map(world.sites.map((s) => [s.id, s.name]));
+  const siteName = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
   const site = new Map(world.sites.map((s) => [s.id, s]));
-  const stateName = new Map(world.states.map((s) => [s.id, s.name]));
+  const stateName = new Map([...world.states, ...(chronicle.pastStates ?? [])].map((s) => [s.id, s.name]));
   const nameOf = (id: string) => stateName.get(id) ?? id;
   const visibility: TimelineEntry["visibility"] = { level: "gm", scopeId: null };
+  const regionName = new Map((world.regions ?? []).map((r) => [r.id, r.name]));
+  /** « en Skipsia » pour une province, « à Hornver » (et « et alentour ») pour une ville seule ou sans province. */
+  const regionLabel = (regionId: string, siteIds: readonly string[]) => {
+    const province = regionName.get(regionId);
+    if (province) return `en ${province}`;
+    const first = siteName.get(siteIds[0] ?? regionId) ?? regionId;
+    return siteIds.length > 1 ? `à ${first} et alentour` : `à ${first}`;
+  };
 
   const toEntry = (event: HistoryEvent): TimelineEntry => {
     if (event.kind === "founding") {
@@ -70,6 +93,256 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "major",
       };
     }
+    if (event.kind === "eruption") {
+      const where = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `Éruption : ${event.name}`,
+        summary: where.length > 0 ? `Les récoltes de ${listNames(where.slice(0, 5))}${where.length > 5 ? " et d'autres villes" : ""} sont perdues ; le monde a froid les années suivantes.` : "Le monde a froid les années suivantes.",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "drought") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "disaster",
+        title: `Sécheresse ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: "detail",
+      };
+    }
+    if (event.kind === "climate_era") {
+      const age = event.tone === "froid" ? "Un âge froid" : "Un âge doux";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "climate",
+        title: event.endYear === null ? `${age}, qui dure encore` : age,
+        summary: "",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "famine") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "famine",
+        title: `Famine ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: event.severity >= 0.5 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
+      const nom = { flood: "Crue", earthquake: "Séisme", locusts: "Sauterelles", storm: "Tempête" }[event.kind];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `${nom} ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: event.deathShare >= 0.05 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "fire") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `Incendie à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: "",
+        visibility,
+        scope: event.wealthLoss >= 0.3 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "epidemic") {
+      const autres = event.siteCount - event.siteIds.length;
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "epidemic",
+        title: `Épidémie partie de ${siteName.get(event.originSiteId) ?? event.originSiteId}`,
+        summary: `Elle touche ${listNames(villes.slice(0, 5))}${villes.length > 5 || autres > 0 ? ` et ${event.siteCount - Math.min(5, villes.length)} autres villes` : ""}.`,
+        visibility,
+        scope: event.siteCount >= 10 ? "major" : "notable",
+      };
+    }
+    if (event.kind === "refounding") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "founding",
+        title: `Refondation de ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: "",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "ruin") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "ruin",
+        title: `${siteName.get(event.siteId) ?? event.siteId} est désertée`,
+        summary: "",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "exodus") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "migration",
+        title: `Exode ${regionLabel(event.regionId, event.toSiteIds)}`,
+        summary: "",
+        visibility,
+        scope: event.people >= 5_000 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "state_birth") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: event.fromStateId ? "secession" : "custom",
+        title: `Naissance ${de(nameOf(event.stateId))} à ${siteName.get(event.capitalSiteId) ?? event.capitalSiteId}`,
+        summary: event.fromStateId ? `La ville se détache ${de(nameOf(event.fromStateId))}.` : "",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "war_end") {
+      const vainqueurs = event.winner === "attackers" ? event.attackers : event.winner === "defenders" ? event.defenders : [];
+      const vaincus = event.winner === "attackers" ? event.defenders : event.winner === "defenders" ? event.attackers : [];
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const clauses = [
+        villes.length > 0 ? `${listNames(vaincus.slice(0, 1).map(nameOf))} cède ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""}.` : "",
+        event.tribute ? "Un tribut est versé." : "",
+        event.vassal ? `${listNames(vaincus.slice(0, 1).map(nameOf))} devient vassal ${de(nameOf(vainqueurs[0] ?? ""))}.` : "",
+      ].filter((c) => c !== "");
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "treaty",
+        title:
+          vainqueurs.length === 0
+            ? `Paix blanche entre ${listNames(event.attackers.map(nameOf))} et ${listNames(event.defenders.map(nameOf))}`
+            : `Paix : victoire ${de(listNames(vainqueurs.map(nameOf)))} sur ${listNames(vaincus.map(nameOf))}`,
+        summary: clauses.join(" "),
+        visibility,
+        scope: event.siteIds.length > 0 || event.vassal ? "major" : "notable",
+      };
+    }
+    if (event.kind === "town_taken") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "town_taken",
+        title: `Siège de ${siteName.get(event.siteId) ?? event.siteId}, prise ${de(nameOf(event.toStateId))}`,
+        summary: `La ville est enlevée ${de(nameOf(event.fromStateId))}.`,
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "capital_moved") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "custom",
+        title: `La capitale ${de(nameOf(event.stateId))} passe à ${siteName.get(event.toSiteId) ?? event.toSiteId}`,
+        summary: `${siteName.get(event.fromSiteId) ?? event.fromSiteId} est perdue.`,
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "state_fall") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "fall",
+        title: `Chute ${de(nameOf(event.stateId))}`,
+        summary: event.reason === "conquete" ? "Ses dernières villes sont conquises." : event.reason === "effondrement" ? "Le royaume se défait : ses provinces vont chacune leur chemin." : event.reason === "annexion" ? "Vassal depuis des générations, il est rattaché à son suzerain." : event.reason === "reglement" ? "Ses dernières villes se partagent entre ses voisins." : "",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "treaty") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const motifs: Record<string, string> = {
+        paix: "à la paix",
+        mariage: "en dot d'un mariage",
+        arbitrage: "après un arbitrage",
+        rachat: "contre rachat",
+        heritage: "par héritage",
+        vassalite: "",
+        partage: "à sa chute",
+      };
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "treaty",
+        title:
+          villes.length === 0
+            ? `Traité entre ${nameOf(event.fromStateId)} et ${nameOf(event.toStateId)} : fin de la vassalité`
+            : `Traité : ${nameOf(event.fromStateId)} cède ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""} ${motifs[event.motive] ?? ""}`.trim(),
+        summary: villes.length > 0 ? `${villes.length > 1 ? "Les villes passent" : "La ville passe"} ${a(nameOf(event.toStateId))}.` : "",
+        visibility,
+        scope: villes.length > 1 ? "major" : "notable",
+      };
+    }
+    if (event.kind === "uprising") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "revolt",
+        title: `Soulèvement contre ${nameOf(event.fromStateId)} : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""}`,
+        summary: `${villes.length > 1 ? "Elles rejoignent" : "Elle rejoint"} ${nameOf(event.toStateId)}.`,
+        visibility,
+        scope: villes.length > 2 ? "major" : "notable",
+      };
+    }
+    if (event.kind === "rallying") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "treaty",
+        title: `${siteName.get(event.siteId) ?? event.siteId} se donne ${a(nameOf(event.toStateId))}`,
+        summary: "",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "independence") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "secession",
+        title: `Indépendance de ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `La ville quitte ${nameOf(event.fromStateId)}.`,
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "economic_era") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "economy",
+        title: event.tone === "age_d_or" ? `Âge d'or ${de(nameOf(event.stateId))}` : `Crise ${de(nameOf(event.stateId))}`,
+        summary: "",
+        visibility,
+        scope: (event.endYear ?? chronicle.presentYear) - event.year >= 30 ? "major" : "notable",
+      };
+    }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);
     return {
       id: `history:ruler_death:${event.stateId}:${event.rulerOrdinal}`,
@@ -82,9 +355,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
     };
   };
 
+  // V3.2-193 — la cause écartée par le tamis, résumée en tête du texte de l'entrée.
+  const notes = chronicle.notes ?? {};
+  const toEntryAvecNote = (event: HistoryEvent): TimelineEntry => {
+    const entry = toEntry(event);
+    const note = notes[idOf(event)];
+    if (note === undefined) return entry;
+    return { ...entry, summary: [`${capitalize(note)}.`, entry.summary].filter((t) => t !== "").join(" ") };
+  };
+
   // V3.2-146 — couches 2 et 3 : les maisons, les usurpations, les exils.
   const lineages = chronicle.lineages;
-  if (!lineages) return chronicle.events.map(toEntry);
+  if (!lineages) return chronicle.events.map(toEntryAvecNote);
   const houseName = new Map(lineages.houses.map((h) => [h.id, h.name]));
   const houseOf = (id: string) => `la maison ${houseName.get(id) ?? id}`;
   const houseEntries: TimelineEntry[] = lineages.houses.map((h) => ({
@@ -118,7 +400,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         },
   );
   // Le même ordre que la chronique : par année, les maisons et leurs drames à leur place.
-  return [...chronicle.events.map(toEntry), ...houseEntries, ...lineageEntries].sort((a, b) => a.date.year - b.date.year);
+  return [...chronicle.events.map(toEntryAvecNote), ...houseEntries, ...lineageEntries].sort((a, b) => a.date.year - b.date.year);
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

@@ -1,0 +1,267 @@
+import type { AbstractWorld } from "../../world";
+import { COUCHES, graineDeLAnnee, rngOf, type Couche } from "./couches";
+import { initialState, type WorldSimState } from "./etat";
+import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from "./guerres";
+import { stepRevoltes, travailRevoltes, type TravailRevoltes } from "./revoltes";
+import { stepConvergence, travailConvergence, type TravailConvergence } from "./convergence";
+import type { HistoryEvent } from "../simulate";
+import { importanceOf, type Cause, type ContexteImportance, type SimEvent } from "./journal";
+import { finishClimat, stepClimat } from "./climat";
+import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
+import { indexerMonde, type MondeSim } from "./monde";
+import { planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
+import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
+import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
+import { travailMigrations } from "./migrations";
+import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
+
+/**
+ * V3.2-186 (ADR 0137, spec §5) — Le pas annuel. Chaque année, les couches
+ * passent dans l'ordre de `COUCHES`, chacune avec son propre générateur
+ * (`rngOf`) ; les guerres imposées par la carte tombent à leur date, quelles
+ * que soient les couches actives.
+ *
+ * Pur et déterministe : même monde, même durée, mêmes couches, même journal.
+ */
+
+/** Un règne dure de 5 à 40 ans. */
+const REIGN_MIN = 5;
+const REIGN_SPREAD = 36;
+
+export interface SimulationOptions {
+  /** Durée simulée, de 10 à 2 000 ans. */
+  years: number;
+  /** Couches actives (toutes par défaut) ; pour les tests et l'aperçu. */
+  couches?: readonly Couche[];
+  /** Appelé à la fin de chaque année simulée ; pour les tests et l'aperçu. */
+  onYear?: (state: WorldSimState, year: number) => void;
+  /** V3.2-189 — si fourni, reçoit le temps passé dans chaque couche (ms) ; pour l'aperçu. */
+  chrono?: Partial<Record<Couche, number>>;
+  /** V3.2-196 — garder une copie de l'état au présent (`instantane`), pour la suite de l'histoire. */
+  instantane?: boolean;
+  /** V3.2-196 (tests) — continuer tant d'années au-delà du présent, convergence coupée, avant d'écrire ce qui dure encore. */
+  anneesApres?: number;
+}
+
+export interface Simulation {
+  startYear: number;
+  /** Nombre d'années simulées. */
+  stepped: number;
+  state: WorldSimState;
+  /** Tout ce qui s'est passé, dans l'ordre où le moteur l'a vécu, sans plafond. */
+  journal: SimEvent[];
+  /** Le monde indexé de la simulation (V3.2-190 : la richesse du présent s'y lit par ville). */
+  monde: MondeSim;
+  /** V3.2-196 — l'état au présent, si demandé (`instantane`), et la longueur du journal à ce moment. */
+  instantane?: WorldSimState;
+  journalAuPresent?: number;
+}
+
+interface Context {
+  world: AbstractWorld;
+  /** V3.2-187 — le monde indexé (villes, régions, volcans, voisinages), calculé une fois. */
+  monde: MondeSim;
+  travail: TravailRecoltes;
+  travailCatastrophes: TravailCatastrophes;
+  travailPopulation: TravailPopulation;
+  travailEconomie: TravailEconomie;
+  travailPolitique: TravailPolitique;
+  travailGuerres: TravailGuerres;
+  travailRevoltes: TravailRevoltes;
+  travailConvergence: TravailConvergence;
+  avecEconomie: boolean;
+  avecRecoltes: boolean;
+  emit: (event: HistoryEvent, cause?: Cause) => void;
+}
+
+type Step = (state: WorldSimState, year: number, ctx: Context) => void;
+
+const regnes: Step = (state, year, { world, emit }) => {
+  const rng = rngOf(world.seed, "regnes", year);
+  for (const s of state.states) {
+    if (!s.founded) continue;
+    if (s.reignEnd === year) {
+      emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal });
+      s.reignOrdinal += 1;
+      s.reignEnd = null;
+    }
+    if (s.reignEnd === null) s.reignEnd = year + REIGN_MIN + rng.nextInt(REIGN_SPREAD);
+  }
+};
+
+// V3.2-191 : les guerres se déclarent, se jouent année par année et finissent par une paix qui a des effets.
+// V3.2-191 (troisième partie) : puis les révoltes, les sécessions et les effondrements, avec la même graine.
+const guerres: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailRevoltes, emit }) => {
+  const graine = graineDeLAnnee(world.seed, "guerres", year);
+  stepGuerres(state, year, graine, monde, travailPolitique, travailGuerres, emit);
+  stepRevoltes(state, year, graine, monde, travailPolitique, travailGuerres, travailRevoltes, emit);
+};
+
+const climat: Step = (state, year, { world, monde, emit }) => stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
+
+const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, avecEconomie, emit }) => {
+  // V3.2-190 : avec l'économie, la nourriture ne voyage que par les liens ouverts, au prorata de leur volume.
+  if (avecEconomie) calculerCommerce(state, year, monde, travailEconomie);
+  stepRecoltes(state, year, graineDeLAnnee(world.seed, "recoltes", year), monde, travail, emit, avecEconomie ? travailEconomie : undefined);
+};
+
+const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emit }) => stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes);
+
+const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
+  stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
+
+const population: Step = (state, year, { monde, travailPopulation: travail, emit }) => stepPopulation(state, year, monde, travail, emit);
+
+const politique: Step = (state, year, { world, monde, travailPolitique: travail, emit }) =>
+  stepPolitique(state, year, monde, travail, emit, graineDeLAnnee(world.seed, "politique", year));
+
+// V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.
+const convergence: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailConvergence, emit }) =>
+  stepConvergence(state, year, graineDeLAnnee(world.seed, "convergence", year), monde, travailPolitique, travailGuerres, travailConvergence, emit);
+
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, convergence };
+
+/** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
+function ancres(year: number, { world, emit }: Context, startYear: number): void {
+  for (const war of world.anchors) {
+    if (war.startYear !== year || war.startYear < startYear) continue;
+    emit({ kind: "war", year, endYear: war.endYear, attackers: [...war.attackers], defenders: [...war.defenders], name: war.name, imposed: true });
+  }
+}
+
+export function runSimulation(world: AbstractWorld, options: SimulationOptions): Simulation {
+  const { years } = options;
+  if (!Number.isInteger(years) || years < 10 || years > 2_000) {
+    throw new RangeError("La durée simulée doit être un entier de 10 à 2 000 ans");
+  }
+  const actives = new Set(options.couches ?? COUCHES);
+  const monde = indexerMonde(world);
+  const plan = planPopulation(world, monde, years);
+  const state = initialState(world, years, monde, plan, planPolitique(world, monde, years, plan));
+  const journal: SimEvent[] = [];
+  const ctx = contexte(world, monde, state, journal, actives);
+
+  // V3.2-192 : la fenêtre de convergence, que les couches population, politique et guerres lisent quand la couche est active.
+  if (actives.has("convergence")) {
+    const tc = ctx.travailConvergence;
+    ctx.travailPolitique.convergence = tc.debut;
+    ctx.travailPolitique.stricte = tc.stricte;
+    ctx.travailPopulation.stricte = tc.stricte;
+    ctx.travailPopulation.reglement = tc.reglement;
+    ctx.travailPopulation.refonder = true;
+  }
+
+  const startYear = state.startYear;
+  for (let year = startYear; year < state.presentYear; year++) {
+    unAn(state, year, ctx, actives, startYear, options.chrono);
+    options.onYear?.(state, year);
+  }
+  // V3.2-196 : l'instantané du présent, avant que les fins d'histoire n'écrivent ce qui dure encore.
+  const instantane = options.instantane ? structuredClone(state) : undefined;
+  const journalAuPresent = journal.length;
+  // V3.2-196 (tests) : l'histoire qui continue au-delà du présent, convergence coupée, avec le même contexte.
+  if (options.anneesApres) {
+    sansConvergence(ctx);
+    actives.delete("convergence");
+    for (let k = 0; k < options.anneesApres; k++) {
+      unAn(state, state.presentYear + k, ctx, actives, startYear);
+      options.onYear?.(state, state.presentYear + k);
+    }
+  }
+  if (actives.has("climat")) finishClimat(state, monde, ctx.emit);
+  if (actives.has("catastrophes")) finishCatastrophes(state, monde, ctx.emit);
+  if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
+  if (actives.has("economie")) finishEconomie(state, ctx.emit);
+  if (actives.has("guerres")) finishGuerres(state, ctx.emit);
+  return { startYear, stepped: state.presentYear - startYear, state, journal, monde, ...(instantane ? { instantane, journalAuPresent } : {}) };
+}
+
+/** Le contexte d'une simulation : le monde indexé, les tableaux de travail des couches (recalculés depuis l'état) et l'écriture au journal. */
+function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, journal: SimEvent[], actives: ReadonlySet<Couche>): Context {
+  // V3.2-193 — ce que l'importance lit de l'état à l'écriture : populations, capitales du moment, cités et États de la carte.
+  const indiceDe = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const cites = new Set(world.sites.filter((s) => s.settlement.zone !== "bourg").map((s) => s.id));
+  const etatsDeLaCarte = new Set(world.states.map((s) => s.id));
+  const contexteImportance: ContexteImportance = {
+    presentYear: state.presentYear,
+    population: (id) => state.population.pop[indiceDe.get(id) ?? -1] ?? 0,
+    estCapitale: (id) => state.states.some((s) => s.founded && s.capitalSiteId === id),
+    estCite: (id) => cites.has(id),
+    etatDeLaCarte: (id) => etatsDeLaCarte.has(id),
+  };
+  return {
+    world,
+    monde,
+    travail: travailRecoltes(monde),
+    travailCatastrophes: travailCatastrophes(monde),
+    travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts)),
+    travailEconomie: travailEconomie(state, monde),
+    travailPolitique: travailPolitique(state, monde),
+    travailGuerres: travailGuerres(world, state, monde),
+    travailRevoltes: travailRevoltes(monde),
+    travailConvergence: travailConvergence(world, state),
+    avecEconomie: actives.has("economie"),
+    avecRecoltes: actives.has("recoltes"),
+    emit: (event, cause) => {
+      const importance = importanceOf(event, contexteImportance);
+      journal.push(cause === undefined ? { ...event, importance } : { ...event, importance, cause });
+    },
+  };
+}
+
+/** Après le présent (V3.2-196, spec §8) : plus de fenêtre de convergence, le présent n'est plus fixé. */
+function sansConvergence(ctx: Context): void {
+  ctx.travailPolitique.convergence = Infinity;
+  ctx.travailPolitique.stricte = Infinity;
+  ctx.travailPopulation.convergence = Infinity;
+  ctx.travailPopulation.stricte = Infinity;
+  ctx.travailPopulation.reglement = Infinity;
+  ctx.travailPopulation.refonder = false;
+}
+
+/** Une année : les guerres de la carte à leur date, puis chaque couche active dans l'ordre. */
+function unAn(state: WorldSimState, year: number, ctx: Context, actives: ReadonlySet<Couche>, startYear: number, chrono?: Partial<Record<Couche, number>>): void {
+  ancres(year, ctx, startYear);
+  for (const couche of COUCHES) {
+    if (!actives.has(couche)) continue;
+    if (chrono === undefined) {
+      STEPS[couche](state, year, ctx);
+      continue;
+    }
+    const t = performance.now();
+    STEPS[couche](state, year, ctx);
+    chrono[couche] = (chrono[couche] ?? 0) + performance.now() - t;
+  }
+  state.year = year + 1;
+}
+
+/** Les couches après le présent : toutes, sauf la convergence. */
+const COUCHES_APRES: ReadonlySet<Couche> = new Set(COUCHES.filter((c) => c !== "convergence"));
+
+/**
+ * V3.2-196 (spec §8, lignes directrices) — un an de plus pour le monde, après
+ * le présent : le même pas que l'histoire, convergence coupée, depuis un
+ * instantané de l'état. L'instantané reçu n'est pas modifié ; le nouveau est
+ * rendu avec les événements de l'année. Une absence de dix ans l'appelle dix
+ * fois. Les tableaux de travail des couches se recalculent depuis l'état.
+ */
+export function avancerDUnAn(instantane: WorldSimState, world: AbstractWorld, year: number): { state: WorldSimState; events: SimEvent[] } {
+  if (year !== instantane.year) throw new RangeError(`L'instantané attend l'année ${instantane.year}, pas ${year}`);
+  return avancerDesAnnees(instantane, world, 1);
+}
+
+/**
+ * Plusieurs années d'affilée (une absence) : le même pas, un contexte
+ * construit une seule fois. La mise en route (copie de l'état, index du
+ * monde, tableaux de travail) coûte bien plus qu'une année.
+ */
+export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld, nombre: number): { state: WorldSimState; events: SimEvent[] } {
+  if (!Number.isInteger(nombre) || nombre < 0) throw new RangeError("Le nombre d'années doit être un entier positif");
+  const state = structuredClone(instantane);
+  const events: SimEvent[] = [];
+  if (nombre === 0) return { state, events };
+  const ctx = contexte(world, indexerMonde(world), state, events, COUCHES_APRES);
+  sansConvergence(ctx);
+  for (let k = 0; k < nombre; k++) unAn(state, state.year, ctx, COUCHES_APRES, state.startYear);
+  return { state, events };
+}

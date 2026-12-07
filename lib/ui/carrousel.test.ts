@@ -46,6 +46,9 @@ describe("decalage et voisines", () => {
     expect(rolePosition(-1)).toBe("voisine");
     expect(rolePosition(2)).toBe("masquee");
     expect(rolePosition(-3)).toBe("masquee");
+    // V3.2-206 : sans barre latérale, le carrousel du solo montre deux voisines de chaque côté.
+    expect(rolePosition(2, 2)).toBe("voisine");
+    expect(rolePosition(-3, 2)).toBe("masquee");
   });
 });
 

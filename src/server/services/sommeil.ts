@@ -1,0 +1,77 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { GameTime, SceneState } from "@/src/core/rules/scene";
+import { regimeDeLaVie, villeDe } from "@/src/core/rules/sceneLife";
+import { premierReveil, type EvenementDeNuit, type NuitCoupee } from "@/src/core/rules/sleepInterrupt";
+import { eventPhrase, eventsAt, perceivedBy } from "@/src/core/worldgen/events";
+import { imprevuALHeure, typeImprevu, type RoadDanger } from "@/src/core/voyage/imprevus";
+import type { RegimeValues } from "@/src/core/worldgen/regime";
+import type { TravelTerrain } from "@/src/core/voyage/terrain";
+import { readTableSettings } from "@/src/server/services/tableSettings";
+
+type TypedClient = SupabaseClient<Database>;
+
+/** Un bruit de la ville la nuit réveille à DD 10 ; une affaire étouffée, à DD 15. */
+const REVEIL_VILLE = 10;
+const REVEIL_ETOUFFE = 15;
+
+export interface NuitDuSommeil extends NuitCoupee {
+  /** V3.2-227 — une rencontre hostile de la route, à faire prendre corps. */
+  rencontre?: { genre: "bete" | "brigands"; terrain: TravelTerrain; seed: number; danger: RoadDanger };
+}
+
+/**
+ * V3.2-229 (ADR 0139) — La nuit du personnage qui dort : en ville, les
+ * événements de son lieu (une rixe dans la salle commune) ; sur la route, les
+ * bêtes, les brigands et les bruits de la nuit, au réglage des routes. Le
+ * premier qui le réveille arrête le sommeil. `null` : il dort tout son soûl.
+ *
+ * Coût (docs/QUOTAS.md) : sur la route, une lecture des réglages de la
+ * partie ; en ville, rien (la vie du lieu est déjà dans la scène).
+ */
+export async function nuitDuSommeil(
+  supabase: TypedClient,
+  p: { scene: SceneState; minutes: number; campaignId: string; perceptionPassive: number }
+): Promise<NuitDuSommeil | null> {
+  const { scene } = p;
+  const voyage = scene.voyage;
+  const troncon = voyage?.troncons[voyage.index];
+  if (voyage && troncon && troncon.kind !== "sea" && troncon.terrain) {
+    const reglages = await readTableSettings(supabase, p.campaignId);
+    const danger: RoadDanger = reglages === "not_found" ? "normal" : reglages.solo_road_danger;
+    const graine = voyage.graine ?? (reglages === "not_found" ? 0 : reglages.world_seed);
+    const terrain = troncon.terrain;
+    const cle = `${troncon.from < troncon.to ? troncon.from : troncon.to}|${troncon.from < troncon.to ? troncon.to : troncon.from}|${troncon.kind}`;
+    const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null };
+    let rencontre: NuitDuSommeil["rencontre"];
+    const tirer = (fin: GameTime): EvenementDeNuit | null => {
+      const tire = imprevuALHeure({ worldSeed: graine, lieu, danger, day: fin.day, hour: fin.hour, dort: true });
+      const type = tire ? typeImprevu(tire.key) : null;
+      if (!tire || !type) return null;
+      if (tire.genre === "hostile") {
+        rencontre = { genre: tire.key === "brigands" ? "brigands" : "bete", terrain, seed: tire.seed, danger };
+        return { phrase: `Dans la nuit, ${type.phrase.charAt(0).toLowerCase()}${type.phrase.slice(1)}`, reveil: null };
+      }
+      return { phrase: type.phrase, reveil: type.reveil ?? REVEIL_VILLE };
+    };
+    const nuit = premierReveil({ debut: scene.time, minutes: p.minutes, perceptionPassive: p.perceptionPassive, tirer });
+    // `rencontre` n'est gardée que si c'est elle qui a réveillé (un tirage d'une heure plus tôt a pu dormir).
+    return nuit ? { ...nuit, ...(nuit.evenement.reveil === null && rencontre ? { rencontre } : {}) } : null;
+  }
+
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  if (!life) return null;
+  const ville = villeDe(life);
+  const regime = regimeDeLaVie(life);
+  const ici = { placeType: life.placeType, placeKey: life.locationId };
+  return premierReveil({
+    debut: scene.time,
+    minutes: p.minutes,
+    perceptionPassive: p.perceptionPassive,
+    tirer: (fin) => {
+      const ev = eventsAt(ville, regime, fin.day, fin.hour).find((e) => perceivedBy(e, ici, ville));
+      return ev ? { phrase: eventPhrase(ev), reveil: ev.visibility === "stifled" ? REVEIL_ETOUFFE : REVEIL_VILLE } : null;
+    },
+  });
+}

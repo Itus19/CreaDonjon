@@ -1229,7 +1229,7 @@ export async function getRuleEntryForWorld(
     ? coverageSummary(blocks.map((b) => ({ blockType: b.blockType, data: b.data })))
     : null;
   // Une aptitude que le moteur joue en code (maîtrise des armes, choix de la sous-classe) : même verdict que le rapport.
-  if (coverage?.state === "unevaluated" && resolved.entry_type === "feature" && playedByEngineCode(entryKey)) coverage = { ...coverage, state: "playable" };
+  if (coverage?.state === "unevaluated" && (resolved.entry_type === "feature" || resolved.entry_type === "spell") && playedByEngineCode(entryKey)) coverage = { ...coverage, state: "playable" };
   // V3.1-139 : une aptitude de sous-classe jouée par le bloc de sa sous-classe (Affinité élémentaire) n'est pas
   // « non évaluée ». Une résolution de plus, seulement pour une aptitude de sous-classe sans brique ni lacune.
   const sousClasse = coverage?.state === "unevaluated" && resolved.entry_type === "feature" ? subclassIndexOf(entry?.source_raw) : undefined;

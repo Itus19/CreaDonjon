@@ -1,8 +1,10 @@
 import "server-only";
+import { suiveursAvecFamilier } from "@/src/core/rules/familier";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { advanceSceneTime, type GameTime } from "@/src/core/rules/scene";
 import { marquerDites } from "@/src/core/rules/sceneLife";
+import { departEcrit, marcheForcee, repriseEcrite } from "@/src/core/voyage/depart";
 import { compterMots, dureeExplicite, minutesDeParole, minutesProposees, type ElapsedProposal } from "@/src/core/rules/elapsed";
 import { contientParole } from "@/src/core/ai/npcAddressed";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -47,7 +49,9 @@ export async function advanceSceneAfterNarration(
   const ecrireSiDites = async () => {
     if (scene !== lue) await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
   };
-  if (dureeExplicite(params.playerAction) || scene.activeCombatId) {
+  // V3.2-231 — un tour de route : le moteur a déjà compté le chemin, la narration n'ajoute pas de temps.
+  const tourDeRoute = scene.voyage !== undefined && (departEcrit(params.playerAction) || repriseEcrite(params.playerAction) || marcheForcee(params.playerAction));
+  if (dureeExplicite(params.playerAction) || scene.activeCombatId || tourDeRoute) {
     await ecrireSiDites();
     return null;
   }
@@ -81,7 +85,8 @@ export async function moveSceneAfterNarration(
 ): Promise<boolean> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene || scene.activeCombatId || scene.locationId === params.locationId) return false;
-  const suivent = new Set([params.playerEntityId, ...params.followers]);
+  // V3.2-220 : le familier suit son maître, sauf parti en éclaireur.
+  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId])]);
   // V3.2-28 : seuls ceux de la même pièce peuvent suivre.
   const present = presentsIci(scene).map((p) => p.entityId).filter((id) => suivent.has(id));
   await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId, pcEntityId: params.playerEntityId });
@@ -132,7 +137,11 @@ export async function applyRoomAfterNarration(
   let next = decision.scene;
   // V3.2-28 : changer de pièce, c'est quitter ceux qui restent.
   if (decision.changed) {
-    next = changerDePiece(next, { avant: pieceCourante(scene), apres: pieceCourante(next), suivent: [params.playerEntityId, ...params.followers] });
+    next = changerDePiece(next, {
+      avant: pieceCourante(scene),
+      apres: pieceCourante(next),
+      suivent: [params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId])],
+    });
   }
   if (decision.anchor && (await ancrerPiece(supabase, { ...params, locationId: scene.locationId, piece: decision.anchor }))) {
     next = pieceAncree(next, decision.anchor.name);

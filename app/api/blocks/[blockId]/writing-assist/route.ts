@@ -4,6 +4,11 @@ import { writingAssistSchema } from "@/lib/blocks/schemas";
 import { getBlockById } from "@/src/server/repos/blocks";
 import { getEntityById } from "@/src/server/repos/entities";
 import { proposeTextForBlock } from "@/src/server/ai/writingAssist";
+import { proposeHistoireProse } from "@/src/server/ai/histoireProse";
+import { blockLabel } from "@/src/core/ai/npcPortrait";
+import { lignesDuBlocHistoire } from "@/src/core/ai/histoireProse";
+import { TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
+import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { AiRateLimitError } from "@/src/server/ai/callAi";
 
@@ -48,11 +53,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "Aucun fournisseur d'IA : déclare le tien dans ton compte." }, { status: 503 });
   }
 
+  // V3.2-194 (PR 3) : la section « Histoire » se récrit en prose depuis sa
+  // propre liste datée, et la prose qui invente une date ou un nom est refusée.
+  // Le bloc n'est lisible que du MJ (RLS), donc seul le MJ arrive ici.
+  const histoire = blockLabel(block) === TITRE_HISTOIRE ? zTextBlockData.safeParse(block.data) : null;
+
   try {
+    const context = { worldId: entity.world_id, entityId: entity.id, userId: user.id };
+    if (histoire?.success) {
+      const lignes = lignesDuBlocHistoire(histoire.data);
+      return NextResponse.json(await proposeHistoireProse(supabase, provider, context, blockId, lignes, parsed.data.instruction), { status: 200 });
+    }
     const proposals = await proposeTextForBlock(
       supabase,
       provider,
-      { worldId: entity.world_id, entityId: entity.id, userId: user.id },
+      context,
       blockId,
       parsed.data.instruction
     );

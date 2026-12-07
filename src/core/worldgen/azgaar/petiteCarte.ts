@@ -75,3 +75,36 @@ export function petiteCarteDessinable() {
     },
   };
 }
+
+/**
+ * V3.2-187 — la même petite carte, avec son climat : température et
+ * précipitations des cellules de la grille, altitude, côte, fleuve, provinces
+ * et un volcan. Hornver est côtière et sur un fleuve, en altitude (h 38).
+ */
+export function petiteCarteClimat() {
+  const carte = petiteCarte();
+  //            g   h   t   r  province
+  const extra = [
+    { g: 0, h: 5, t: -1, r: 0, province: 0 },
+    { g: 1, h: 38, t: 1, r: 3, province: 1 },
+    { g: 2, h: 30, t: 2, r: 0, province: 1 },
+    { g: 3, h: 22, t: 2, r: 0, province: 2 },
+    { g: 4, h: 20, t: 1, r: 0, province: 0 },
+    { g: 5, h: 50, t: 3, r: 0, province: 1 },
+  ];
+  return {
+    ...carte,
+    settings: { ...carte.settings, heightExponent: 2 },
+    mapCoordinates: { latN: 50, latS: 30, latT: 20 },
+    grid: { cells: [{ temp: 14, prec: 10 }, { temp: 9, prec: 12 }, { temp: 8, prec: 6 }, { temp: 12, prec: 4 }, { temp: 15, prec: 30 }, { temp: 2, prec: 8 }] },
+    pack: {
+      ...carte.pack,
+      cells: carte.pack.cells.map((cell, i) => ({ ...cell, ...extra[i] })),
+      provinces: [0, { i: 1, name: "Skipsia" }, { i: 2, name: "Vrimarche", removed: false }],
+      markers: [
+        { i: 0, type: "volcanoes", name: "Mont Boburyme", x: 12, y: 14, cell: 5 },
+        { i: 1, type: "hot-springs", name: "Sources chaudes", x: 40, y: 40, cell: 4 },
+      ],
+    },
+  };
+}

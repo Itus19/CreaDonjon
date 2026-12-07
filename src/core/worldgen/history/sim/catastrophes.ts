@@ -1,0 +1,344 @@
+import type { SeededRng } from "../../../dice/rng";
+import * as Co from "./couches";
+import * as Cl from "./climat";
+import { etatsEnGuerre, pairKey, overlaps, retenirFleau, type EpidemieSim, type WorldSimState } from "./etat";
+import { eventId, type Cause } from "./journal";
+import type { MondeSim } from "./monde";
+import type { HistoryEvent } from "../simulate";
+
+/**
+ * V3.2-188 (specs/histoire-du-monde.md §5.3, lignes directrices du ticket) —
+ * La couche catastrophes, qui passe après le climat et avant les récoltes
+ * (§12.1). Chaque fléau a sa condition, hors de laquelle il ne tombe jamais,
+ * sa chance et ses effets chiffrés. Les effets vont dans des champs que les
+ * autres couches lisent (`mortsDeLAnnee`, `perteRichesse`, `malusRecolte`,
+ * port et murailles) ; seuls les greniers emportés par une crue sont retirés
+ * ici. Une ville n'est jamais ruinée ici : V3.2-189 la déclare désertée quand
+ * sa population tombe.
+ *
+ * L'épidémie voyage par les liens, d'année en année : saine, malade (un ou
+ * deux ans), immunisée (quinze ans). Elle s'écrit une fois, quand plus
+ * aucune ville n'est malade.
+ */
+
+const tirage = Co.tirage;
+const precipitationOf = Cl.precipitationOf;
+
+/**
+ * La saison de chaque fléau (§12.7) : le rattrapage à la saison (V3.2-201)
+ * ne tirera que ceux de la saison qu'il traverse. Le pas annuel les tire tous.
+ */
+export const SAISON = { flood: "printemps", earthquake: "toute", fire: "ete", locusts: "ete", storm: "automne", epidemic: "toute" } as const;
+
+/** Une chance annuelle `p` ramenée à `dt` année (§12.7). */
+export function chanceSur(p: number, dt: number): number {
+  return 1 - Math.pow(1 - p, dt);
+}
+
+/** Crue : une ville sur un fleuve, une année où la pluie de sa région dépasse +25 %. */
+const CRUE_PLUIE = 0.25;
+const CRUE_CHANCE = 0.3;
+const CRUE_RESERVES = 0.7;
+/** Séisme : une région sur 300 par an ; il frappe ses villes de plus de 800 m ou menacées par un volcan. */
+const SEISME_CHANCES = 300;
+const SEISME_ALTITUDE = 800;
+const SEISME_MURAILLES = 10;
+const SEISME_RICHESSE = 0.2;
+/** Incendie : une ville de plus de 8 000 âmes, en sécheresse ou sous −20 % de pluie, une année sur 60. */
+const INCENDIE_POPULATION = 8_000;
+const INCENDIE_PLUIE = -0.2;
+const INCENDIE_CHANCE = 1 / 60;
+/** Sauterelles : une région sur 25, l'année qui suit une année pluvieuse ; seules ses villes chaudes et sèches perdent la récolte. */
+const SAUTERELLES_CHANCES = 25;
+const SAUTERELLES_PLUIE_AVANT = 0.15;
+const SAUTERELLES_T = 18;
+const SAUTERELLES_P = 45;
+const SAUTERELLES_RECOLTE = 0.3;
+/** Tempête : une ville côtière, une année sur 80 ; le port reste abîmé trois ans. */
+const TEMPETE_CHANCE = 1 / 80;
+const TEMPETE_PORT = 3;
+/** Éruption : les 1 à 3 villes fondées les plus proches perdent 30 à 90 % de leur population. */
+const ERUPTION_VILLES = 3;
+/** Épidémie : née dans une ville de plus de 5 000 âmes ; malade un ou deux ans, immunisée quinze. */
+const EPIDEMIE_POPULATION = 5_000;
+export const EPIDEMIE_IMMUNITE = 15;
+/** La chance de naissance d'une épidémie, par an et par grande ville, avant densité, famine et guerre (réglée à l'aperçu). */
+const EPIDEMIE_NAISSANCE = 1 / 3000;
+/** La contagion d'une ville à une voisine reliée, avant taille et distance. */
+const CONTAGION_BASE = 5;
+/** Un lien de mer compte pour 300 km. */
+const EPIDEMIE_MER_KM = 300;
+/** Une épidémie nomme ses vingt plus grandes villes. */
+const EPIDEMIE_NOMMEES = 20;
+
+/** Les rangs des tirages par ville (`tirage(graine, ville, rang)`) : un par fléau et par effet, pour ne rien décaler. */
+const RANG = { crue: 0, crueMorts: 1, incendie: 2, incendieRichesse: 3, incendieMorts: 4, tempete: 5, tempeteMorts: 6, seismeMorts: 7, naissance: 8, virulence: 9, duree: 10, contagion: 100 } as const;
+
+type Emit = (event: HistoryEvent, cause?: Cause) => void;
+
+/** Les conditions de chaque fléau, pures : un test « jamais hors condition » les vise. */
+export const conditions = {
+  crue: (riviere: boolean, pluieDeLaRegion: number) => riviere && pluieDeLaRegion > CRUE_PLUIE,
+  seisme: (altitude: number, menaceVolcan: boolean) => altitude > SEISME_ALTITUDE || menaceVolcan,
+  incendie: (population: number, secheresse: boolean, pluieDeLaRegion: number) => population > INCENDIE_POPULATION && (secheresse || pluieDeLaRegion < INCENDIE_PLUIE),
+  sauterelles: (T: number, P: number, pluieAnneePassee: number) => T >= SAUTERELLES_T && P <= SAUTERELLES_P && pluieAnneePassee > SAUTERELLES_PLUIE_AVANT,
+  tempete: (cotiere: boolean) => cotiere,
+  epidemie: (population: number) => population > EPIDEMIE_POPULATION,
+};
+
+/** La chance qu'une ville malade contamine une voisine reliée, saine (lignes directrices). */
+export function chanceDeContagion(popI: number, popJ: number, km: number, enGuerre: boolean): number {
+  const taille = Math.min(1, Math.max(0.05, Math.sqrt(popI * popJ) / 10_000));
+  return Math.min(0.95, (CONTAGION_BASE * taille) / (1 + km / 100) / (enGuerre ? 3 : 1));
+}
+
+/** Ce que la couche garde entre deux années sans le mettre dans l'état : des tableaux de travail. */
+export interface TravailCatastrophes {
+  fondee: Uint8Array;
+  infecteeCetteAnnee: Uint8Array;
+  /** Par région : les villes frappées cette année par le fléau en cours de traitement. */
+  parRegion: number[][];
+  parRegionMorts: Float64Array;
+  /** Les États en guerre cette année. */
+  enGuerre: Set<string>;
+}
+
+export function travailCatastrophes(monde: MondeSim): TravailCatastrophes {
+  const n = monde.siteIds.length;
+  return { fondee: new Uint8Array(n), infecteeCetteAnnee: new Uint8Array(n), parRegion: monde.regionIds.map(() => []), parRegionMorts: new Float64Array(monde.regionIds.length), enGuerre: new Set() };
+}
+
+function tuer(state: WorldSimState, i: number, part: number): void {
+  const m = state.catastrophes.mortsDeLAnnee;
+  m[i] = 1 - (1 - m[i]) * (1 - part);
+}
+
+function perdreRichesse(state: WorldSimState, i: number, part: number): void {
+  const r = state.catastrophes.perteRichesse;
+  r[i] = 1 - (1 - r[i]) * (1 - part);
+}
+
+/** Écrit, par région et dans l'ordre des régions, les villes frappées d'un même fléau cette année. */
+function ecrireParRegion(kind: "flood" | "earthquake" | "locusts" | "storm", year: number, monde: MondeSim, travail: TravailCatastrophes, emit: Emit, cause?: Cause): void {
+  for (let r = 0; r < monde.regionIds.length; r++) {
+    const villes = travail.parRegion[r];
+    if (villes.length === 0) continue;
+    emit(
+      { kind, year, regionId: monde.regionIds[r], siteIds: villes.map((i) => monde.siteIds[i]).sort(), deathShare: Math.round(travail.parRegionMorts[r] * 1000) / 1000 },
+      cause,
+    );
+    villes.length = 0;
+    travail.parRegionMorts[r] = 0;
+  }
+}
+
+function frapper(travail: TravailCatastrophes, monde: MondeSim, i: number, morts: number): void {
+  const r = monde.region[i];
+  travail.parRegion[r].push(i);
+  travail.parRegionMorts[r] = Math.max(travail.parRegionMorts[r], morts);
+}
+
+function enGuerre(state: WorldSimState, a: string | null, b: string | null, year: number): boolean {
+  return a !== null && b !== null && a !== b && overlaps(state, pairKey(a, b), year, year);
+}
+
+function ecrireEpidemie(state: WorldSimState, monde: MondeSim, e: EpidemieSim, fin: number | null, emit: Emit): void {
+  const grandes = [...e.villes].sort((a, b) => state.population.pop[b] - state.population.pop[a] || a - b).slice(0, EPIDEMIE_NOMMEES);
+  emit(
+    {
+      kind: "epidemic",
+      year: e.debut,
+      endYear: fin,
+      originSiteId: monde.siteIds[e.origine],
+      siteIds: grandes.map((i) => monde.siteIds[i]),
+      siteCount: e.villes.length,
+      deaths: Math.round(e.morts),
+    },
+    { kind: e.cause, because: [] },
+  );
+}
+
+export function stepCatastrophes(state: WorldSimState, year: number, rng: SeededRng, graine: number, monde: MondeSim, travail: TravailCatastrophes, emit: Emit): void {
+  const c = state.climat;
+  const k = state.catastrophes;
+  const rec = state.recoltes;
+  const { fondee } = travail;
+  const n = monde.siteIds.length;
+  for (let i = 0; i < n; i++) {
+    fondee[i] = state.sites[i].founded ? 1 : 0;
+    k.mortsDeLAnnee[i] = 0;
+    k.perteRichesse[i] = 0;
+    k.malusRecolte[i] = 1;
+    travail.infecteeCetteAnnee[i] = 0;
+  }
+
+  // 1. Les éruptions tirées par le climat : les villes les plus proches sont dévastées.
+  for (const v of c.eruptionsDeLAnnee) {
+    let frappees = 0;
+    const combien = 1 + rng.nextInt(ERUPTION_VILLES);
+    for (const i of monde.volcans[v].villes) {
+      if (frappees >= combien) break;
+      if (!fondee[i]) continue;
+      const morts = 0.3 + 0.6 * Co.uniform(rng);
+      tuer(state, i, morts);
+      retenirFleau(state.fleaux[i], [year, "eruption", morts]);
+      frappees += 1;
+    }
+  }
+
+  // 2. Les crues, au printemps : les villes d'un fleuve, une année très pluvieuse.
+  for (let i = 0; i < n; i++) {
+    if (!fondee[i] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i]))) continue;
+    if (tirage(graine, i, RANG.crue) >= chanceSur(CRUE_CHANCE, 1)) continue;
+    const morts = 0.01 + 0.04 * tirage(graine, i, RANG.crueMorts);
+    tuer(state, i, morts);
+    rec.stock[i] *= CRUE_RESERVES;
+    retenirFleau(state.fleaux[i], [year, "flood", morts]);
+    frapper(travail, monde, i, morts);
+  }
+  ecrireParRegion("flood", year, monde, travail, emit, { kind: "pluie", because: [] });
+
+  // 3. Les séismes, tirés par région.
+  for (let r = 0; r < monde.regionIds.length; r++) {
+    if (rng.nextInt(SEISME_CHANCES) !== 0) continue;
+    for (const i of monde.regionVilles[r]) {
+      if (!fondee[i] || !conditions.seisme(monde.altitude[i], monde.menaceVolcan[i] === 1)) continue;
+      const morts = 0.02 + 0.08 * tirage(graine, i, RANG.seismeMorts);
+      tuer(state, i, morts);
+      perdreRichesse(state, i, SEISME_RICHESSE);
+      k.muraillesAbattuesJusqua[i] = year + SEISME_MURAILLES - 1;
+      retenirFleau(state.fleaux[i], [year, "earthquake", morts]);
+      frapper(travail, monde, i, morts);
+    }
+  }
+  ecrireParRegion("earthquake", year, monde, travail, emit);
+
+  // 4. Les incendies, l'été : les grandes villes, quand il fait sec.
+  for (let i = 0; i < n; i++) {
+    const r = monde.region[i];
+    const secheresse = c.secheresseReste[r] > 0;
+    if (!fondee[i] || !conditions.incendie(state.population.pop[i], secheresse, precipitationOf(c, r))) continue;
+    if (tirage(graine, i, RANG.incendie) >= chanceSur(INCENDIE_CHANCE, 1)) continue;
+    const richesse = 0.15 + 0.25 * tirage(graine, i, RANG.incendieRichesse);
+    const morts = 0.02 * tirage(graine, i, RANG.incendieMorts);
+    tuer(state, i, morts);
+    perdreRichesse(state, i, richesse);
+    retenirFleau(state.fleaux[i], [year, "fire", richesse]);
+    const debut = c.secheresseDebut[r];
+    const because = secheresse && debut !== null && !monde.regionSeule[r] ? [eventId("drought", debut, monde.regionIds[r])] : [];
+    emit({ kind: "fire", year, siteId: monde.siteIds[i], deathShare: Math.round(morts * 1000) / 1000, wealthLoss: Math.round(richesse * 100) / 100 }, { kind: "secheresse", part: 1, because });
+  }
+
+  // 5. Les sauterelles, l'été, tirées par région, l'année qui suit une année pluvieuse.
+  for (let r = 0; r < monde.regionIds.length; r++) {
+    if (rng.nextInt(SAUTERELLES_CHANCES) !== 0) continue;
+    for (const i of monde.regionVilles[r]) {
+      if (!fondee[i] || !conditions.sauterelles(monde.T[i], monde.P[i], k.precPrecedente[r])) continue;
+      k.malusRecolte[i] = SAUTERELLES_RECOLTE;
+      retenirFleau(state.fleaux[i], [year, "locusts", 1 - SAUTERELLES_RECOLTE]);
+      frapper(travail, monde, i, 0);
+    }
+  }
+  ecrireParRegion("locusts", year, monde, travail, emit);
+
+  // 6. Les tempêtes, à l'automne ou l'hiver : les villes côtières.
+  for (let i = 0; i < n; i++) {
+    if (!fondee[i] || !conditions.tempete(monde.cotiere[i] === 1)) continue;
+    if (tirage(graine, i, RANG.tempete) >= chanceSur(TEMPETE_CHANCE, 1)) continue;
+    const morts = 0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts);
+    tuer(state, i, morts);
+    if (monde.port[i]) k.portAbimeJusqua[i] = year + TEMPETE_PORT - 1;
+    retenirFleau(state.fleaux[i], [year, "storm", morts]);
+    frapper(travail, monde, i, morts);
+  }
+  ecrireParRegion("storm", year, monde, travail, emit);
+
+  // 7. L'épidémie : les malades guérissent, la maladie voyage, une autre peut naître.
+  stepEpidemies(state, year, graine, monde, travail, emit);
+
+  for (let r = 0; r < monde.regionIds.length; r++) k.precPrecedente[r] = precipitationOf(c, r);
+}
+
+function infecter(state: WorldSimState, year: number, graine: number, monde: MondeSim, travail: TravailCatastrophes, i: number, e: number): void {
+  const k = state.catastrophes;
+  const epidemie = k.epidemies[e];
+  if (!epidemie) return;
+  k.maladeJusqua[i] = year + (tirage(graine, i, RANG.duree) < 0.5 ? 0 : 1);
+  k.epidemieDe[i] = e;
+  travail.infecteeCetteAnnee[i] = 1;
+  epidemie.villes.push(i);
+  epidemie.malades += 1;
+  epidemie.morts += state.population.pop[i] * epidemie.virulence;
+  tuer(state, i, epidemie.virulence);
+  retenirFleau(state.fleaux[i], [epidemie.debut, "epidemic", epidemie.virulence]);
+}
+
+function stepEpidemies(state: WorldSimState, year: number, graine: number, monde: MondeSim, travail: TravailCatastrophes, emit: Emit): void {
+  const k = state.catastrophes;
+  const { fondee } = travail;
+  const n = monde.siteIds.length;
+
+  // Voyager : une ville malade l'an passé (ou encore malade) contamine ses voisines reliées, saines et non immunisées.
+  for (let i = 0; i < n; i++) {
+    const jusqua = k.maladeJusqua[i];
+    if (jusqua === null || travail.infecteeCetteAnnee[i]) continue;
+    const voisins = monde.voisins[i];
+    for (let v = 0; v < voisins.length; v++) {
+      const j = voisins[v];
+      if (!fondee[j] || k.maladeJusqua[j] !== null || (k.immuniseJusqua[j] ?? -Infinity) >= year) continue;
+      const km = monde.voisinsMer[i][v] ? EPIDEMIE_MER_KM : monde.voisinsKm[i][v];
+      const guerre = enGuerre(state, state.sites[i].stateId, state.sites[j].stateId, year);
+      if (tirage(graine, j, RANG.contagion + i) < chanceDeContagion(state.population.pop[i], state.population.pop[j], km, guerre)) infecter(state, year, graine, monde, travail, j, k.epidemieDe[i]);
+    }
+  }
+
+  // Guérir : un malade dont la maladie a fini l'an passé est immunisé quinze ans.
+  for (let i = 0; i < n; i++) {
+    const jusqua = k.maladeJusqua[i];
+    if (jusqua === null || jusqua >= year) continue;
+    k.maladeJusqua[i] = null;
+    k.immuniseJusqua[i] = jusqua + EPIDEMIE_IMMUNITE;
+    const epidemie = k.epidemies[k.epidemieDe[i]];
+    if (epidemie) epidemie.malades -= 1;
+    k.epidemieDe[i] = -1;
+  }
+
+  // Naître : dans une grande ville dense, plus souvent en famine ou en guerre.
+  etatsEnGuerre(state, year, travail.enGuerre);
+  for (let i = 0; i < n; i++) {
+    if (!fondee[i] || !conditions.epidemie(state.population.pop[i]) || k.maladeJusqua[i] !== null || (k.immuniseJusqua[i] ?? -Infinity) >= year) continue;
+    const densite = state.population.pop[i] / monde.capacite[i];
+    const famine = state.recoltes.famineDebut[i] !== null ? 2 : 0;
+    const stateId = state.sites[i].stateId;
+    const guerre = stateId !== null && travail.enGuerre.has(stateId) ? 1 : 0;
+    if (tirage(graine, i, RANG.naissance) >= EPIDEMIE_NAISSANCE * densite * (1 + famine) * (1 + guerre)) continue;
+    const cause = famine > 0 ? "famine" : guerre > 0 ? "guerre" : "densite";
+    k.epidemies.push({ origine: i, debut: year, virulence: 0.1 + 0.3 * tirage(graine, i, RANG.virulence), villes: [], malades: 0, morts: 0, cause });
+    infecter(state, year, graine, monde, travail, i, k.epidemies.length - 1);
+  }
+
+  // Finir : une épidémie sans malade s'écrit.
+  ecrireEpidemiesFinies(state, year, monde, emit);
+}
+
+function ecrireEpidemiesFinies(state: WorldSimState, year: number, monde: MondeSim, emit: Emit): void {
+  const k = state.catastrophes;
+  let vivantes = 0;
+  for (const epidemie of k.epidemies) {
+    if (epidemie.villes.length === 0) continue;
+    if (epidemie.malades > 0) {
+      vivantes += 1;
+      continue;
+    }
+    // Les dernières villes ont guéri au début de l'année : la maladie a couru jusqu'à l'an passé.
+    ecrireEpidemie(state, monde, epidemie, year - 1, emit);
+    epidemie.villes = [];
+  }
+  // Plus rien ne court : on repart d'une liste vide (aucune ville ne renvoie plus à ces indices).
+  if (vivantes === 0 && k.epidemies.length > 0) k.epidemies.length = 0;
+}
+
+/** À la fin de la simulation : les épidémies qui courent encore s'écrivent, sans fin. */
+export function finishCatastrophes(state: WorldSimState, monde: MondeSim, emit: Emit): void {
+  for (const e of state.catastrophes.epidemies) if (e.villes.length > 0) ecrireEpidemie(state, monde, e, null, emit);
+}

@@ -1,8 +1,12 @@
 import { z } from "zod";
+import { richesseDeLaTaille } from "../history/sim/economie";
 import { BIOMES } from "../biomes";
+import { dominantTerrain, terrainOfCell, type TravelTerrain } from "../../voyage/terrain";
 import { deriveSeed } from "../seed";
 import type { SettlementTownFeatures, SettlementWealth, SettlementZone } from "../../schemas/blocks/settlement";
-import type { AbstractWorld, WorldLink, WorldSite, WorldState, WorldWarAnchor } from "../world";
+import type { SettlementClimate } from "../../weather/climate";
+import type { AbstractWorld, WorldFreeSite, WorldLink, WorldSite, WorldState, WorldWarAnchor } from "../world";
+import { composeFragmentName } from "../../generators/nameFragments";
 
 /**
  * La lecture d'un export « Complet » d'Azgaar's Fantasy Map Generator (MIT)
@@ -19,7 +23,26 @@ import type { AbstractWorld, WorldLink, WorldSite, WorldState, WorldWarAnchor } 
 
 const MIN_VERSION: readonly [number, number] = [1, 100];
 
-const zAzgaarCell = z.object({ biome: z.number().int().min(0), burg: z.number().int().min(0) });
+const zAzgaarCell = z.object({
+  biome: z.number().int().min(0),
+  burg: z.number().int().min(0),
+  /** V3.2-187 — la cellule de la grille (température, précipitations), l'altitude (20 = niveau de la mer), la distance à la côte (1 = côte), le fleuve, la province. */
+  g: z.number().int().min(0).optional(),
+  h: z.number().min(0).max(100).optional(),
+  t: z.number().int().optional(),
+  r: z.number().int().min(0).optional(),
+  province: z.number().int().min(0).optional(),
+  /** V3.2-189 — position, population (milliers, échelle d'Azgaar) et peuple de la cellule : pour les emplacements libres. */
+  p: z.tuple([z.number(), z.number()]).optional(),
+  pop: z.number().min(0).optional(),
+  culture: z.number().int().min(0).optional(),
+});
+
+const zAzgaarGridCell = z.object({ temp: z.number().optional(), prec: z.number().optional() });
+
+const zAzgaarProvince = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional() });
+
+const zAzgaarMarker = z.object({ i: z.number().int(), type: z.string(), name: z.string().optional(), x: z.number(), y: z.number() });
 
 const zAzgaarBurg = z.object({
   i: z.number().int(),
@@ -50,7 +73,12 @@ const zAzgaarState = z.object({
   removed: z.boolean().optional(),
 });
 
-const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional() });
+const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.number().int().min(0).optional() });
+
+/** V3.2-189 — une base de noms d'Azgaar : des noms de lieux réels, séparés par des virgules. */
+const zAzgaarGood = z.object({ value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional() });
+
+const zAzgaarNameBase = z.object({ name: z.string(), b: z.string() });
 
 const zAzgaarRoute = z.object({
   group: z.string(),
@@ -69,10 +97,20 @@ const zAzgaarEvent = z.object({
 });
 
 export const zAzgaarExport = z.object({
-  info: z.object({ version: z.string(), seed: z.union([z.string(), z.number()]), mapName: z.string().optional() }),
+  info: z.object({
+    version: z.string(),
+    seed: z.union([z.string(), z.number()]),
+    mapName: z.string().optional(),
+    height: z.number().positive().optional(),
+  }),
+  /** V3.2-187 — latitude du bord nord et étendue nord-sud, en degrés. */
+  mapCoordinates: z.object({ latN: z.number(), latT: z.number() }).optional(),
+  grid: z.object({ cells: z.array(zAzgaarGridCell) }).optional(),
+  nameBases: z.array(zAzgaarNameBase).optional(),
   settings: z.object({
     populationRate: z.number().positive(),
     distanceScale: z.number().positive(),
+    heightExponent: z.union([z.number(), z.string()]).optional(),
     options: z
       .object({ map: z.object({ lore: z.object({ calendar: z.object({ year: z.number().int() }).optional() }).nullish() }).optional() })
       .optional(),
@@ -85,6 +123,10 @@ export const zAzgaarExport = z.object({
     states: z.array(zAzgaarState),
     routes: z.array(zAzgaarRoute).default([]),
     events: z.array(zAzgaarEvent).default([]),
+    provinces: z.array(z.union([z.literal(0), zAzgaarProvince])).optional(),
+    markers: z.array(zAzgaarMarker).optional(),
+    /** V3.2-190 — les biens ; seuls leur valeur et leur rendement par biome (indice d'Azgaar) entrent dans le monde. */
+    goods: z.array(zAzgaarGood).optional(),
   }),
 });
 export type AzgaarExport = z.infer<typeof zAzgaarExport>;
@@ -114,11 +156,27 @@ function zoneOf(capital: boolean, group: string | undefined, population: number)
   return population >= 2_000 ? "ville" : "bourg";
 }
 
-/** La richesse, faute de mieux d'après la population : Azgaar ne donne pas de richesse par ville. */
+/**
+ * La richesse, faute de mieux d'après la population : le repli d'un monde
+ * sans histoire ; la simulation (V3.2-190) la remplace par celle qu'elle a vécue.
+ */
 function wealthOf(population: number): SettlementWealth {
-  if (population >= 20_000) return "reputee";
-  if (population >= 2_000) return "correcte";
-  return "modeste";
+  return richesseDeLaTaille(population);
+}
+
+/**
+ * V3.2-190 — la productivité de la terre, par biome d'Azgaar : la somme des
+ * rendements de ses biens (valeur × rendement), rapportée à celle de la terre
+ * médiane des villes, bornée à [0,3 ; 2]. `undefined` sans biens.
+ */
+function productivitesOf(map: AzgaarExport, burgBiomes: readonly number[]): ((biome: number) => number) | undefined {
+  const goods = map.pack.goods?.filter((g) => g.biomeOutput !== undefined) ?? [];
+  if (goods.length === 0 || burgBiomes.length === 0) return undefined;
+  const brut = (biome: number) => goods.reduce((sum, g) => sum + g.value * (g.biomeOutput?.[String(biome)] ?? 0), 0);
+  const tries = burgBiomes.map(brut).sort((a, b) => a - b);
+  const mediane = tries[Math.floor(tries.length / 2)];
+  if (!(mediane > 0)) return undefined;
+  return (biome) => Math.round(100 * Math.min(2, Math.max(0.3, brut(biome) / mediane))) / 100;
 }
 
 /** Les traits de la ville que donne Azgaar ; `undefined` si l'export n'en a aucun (ancienne version). */
@@ -134,6 +192,104 @@ function townFeaturesOf(b: z.infer<typeof zAzgaarBurg>): SettlementTownFeatures 
   };
   const known = Object.fromEntries(Object.entries(features).filter(([, v]) => v !== undefined));
   return Object.keys(known).length === 0 ? undefined : known;
+}
+
+/** Un volcan menace les villes à moins de tant de kilomètres. */
+const VOLCANO_REACH_KM = 150;
+
+/**
+ * V3.2-187 — le climat de la cellule d'une ville, tel que la carte le donne
+ * (specs/meteo.md §3, ME-7) : faits de la carte, rien de calculé ensuite.
+ * `undefined` quand la carte n'a pas de grille (export ancien ou réduit).
+ */
+function climateOf(map: AzgaarExport, b: { cell: number; y: number }): SettlementClimate | undefined {
+  const cell = map.pack.cells[b.cell];
+  const grid = cell?.g === undefined ? undefined : map.grid?.cells[cell.g];
+  if (!cell || !grid) return undefined;
+  const climate: SettlementClimate = {};
+  if (grid.temp !== undefined) climate.mean_temp_c = Math.max(-60, Math.min(60, grid.temp));
+  // Azgaar compte les précipitations par centaines de millimètres : 20 (2 000 mm) et plus, c'est la forêt pluvieuse.
+  if (grid.prec !== undefined) climate.precipitation = Math.max(0, Math.min(100, Math.round(grid.prec * 5)));
+  const coords = map.mapCoordinates;
+  if (coords && map.info.height) climate.latitude = Math.round((coords.latN - (b.y / map.info.height) * coords.latT) * 10) / 10;
+  if (cell.h !== undefined) {
+    const exponent = Number(map.settings.heightExponent ?? 2);
+    climate.elevation_m = cell.h < 20 ? 0 : Math.min(9000, Math.round(Math.pow(cell.h - 18, Number.isFinite(exponent) ? exponent : 2)));
+  }
+  if (cell.t !== undefined) climate.coastal = cell.t === 1;
+  return Object.keys(climate).length === 0 ? undefined : climate;
+}
+
+/** V3.2-189 — un emplacement libre par trois villes, à 40 km au moins de toute ville et de tout autre emplacement. */
+const FREE_SITE_SHARE = 3;
+const FREE_SITE_SPACING_KM = 40;
+
+/**
+ * V3.2-189 — les emplacements libres : les cellules habitables sans ville, les
+ * plus peuplées d'abord, loin les unes des autres ; chacune reliée à la ville
+ * la plus proche et nommée d'après la base de noms du peuple de sa cellule
+ * (tirage à graine fixe), à défaut par l'assemblage de deux noms de la carte.
+ */
+function freeSitesOf(
+  map: AzgaarExport,
+  burgs: readonly z.infer<typeof zAzgaarBurg>[],
+  seed: number,
+  cultureId: (i: number | undefined) => string | null,
+  provinceIds: ReadonlyMap<number, string>,
+): WorldFreeSite[] {
+  const { pack, settings } = map;
+  const target = Math.floor(burgs.length / FREE_SITE_SHARE);
+  if (target === 0 || burgs.length === 0) return [];
+  const candidates = pack.cells
+    .map((cell, index) => ({ cell, index }))
+    .filter(({ cell }) => cell.p !== undefined && (cell.h ?? 0) >= 20 && cell.burg === 0 && (cell.pop ?? 0) > 0 && BIOMES[cell.biome] !== "marine" && BIOMES[cell.biome] !== "glacier")
+    .sort((a, b) => (b.cell.pop ?? 0) - (a.cell.pop ?? 0) || a.index - b.index);
+  const spacing = FREE_SITE_SPACING_KM / settings.distanceScale;
+  const taken: Array<[number, number]> = burgs.map((b) => [b.x, b.y]);
+  const used = new Set(burgs.map((b) => b.name));
+  const out: WorldFreeSite[] = [];
+  for (const { cell, index } of candidates) {
+    if (out.length >= target) break;
+    const [x, y] = cell.p ?? [0, 0];
+    if (taken.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < spacing)) continue;
+    taken.push([x, y]);
+    let nearest = burgs[0];
+    let best = Infinity;
+    for (const b of burgs) {
+      const d = Math.hypot(b.x - x, b.y - y);
+      if (d < best) [best, nearest] = [d, b];
+    }
+    const name = freeSiteName(map, cell.culture, index, seed, used, burgs);
+    used.add(name);
+    const climate = climateOf(map, { cell: index, y });
+    const regionId = cell.province ? provinceIds.get(cell.province) : undefined;
+    out.push({
+      id: `h-${index}`,
+      name,
+      cultureId: cultureId(cell.culture),
+      biome: BIOMES[cell.biome] ?? "grassland",
+      ...(regionId ? { regionId } : {}),
+      ...(cell.r !== undefined ? { river: cell.r > 0 } : {}),
+      ...(climate ? { climate } : {}),
+      link: { siteId: `b-${nearest.i}`, distanceKm: Math.max(1, Math.round(best * settings.distanceScale)) },
+    });
+  }
+  return out;
+}
+
+function freeSiteName(map: AzgaarExport, culture: number | undefined, cellIndex: number, seed: number, used: ReadonlySet<string>, burgs: readonly z.infer<typeof zAzgaarBurg>[]): string {
+  const base = map.pack.cultures.find((c) => c.i === culture)?.base;
+  const names = base === undefined ? [] : (map.nameBases?.[base]?.b ?? "").split(",").map((n) => n.trim()).filter((n) => n.length > 1 && n.length <= 120);
+  const pick = deriveSeed(seed, "free-site-name", cellIndex);
+  for (let k = 0; k < names.length; k++) {
+    const name = names[(pick + k) % names.length];
+    if (!used.has(name)) return name;
+  }
+  // À défaut : le début d'un nom de la carte et la fin d'un autre.
+  const a = burgs[pick % burgs.length].name;
+  const b = burgs[deriveSeed(pick, "fin") % burgs.length].name;
+  const assembled = composeFragmentName(a.slice(0, Math.max(2, Math.ceil(a.length / 2))), null, b.slice(Math.floor(b.length / 2)).toLowerCase());
+  return used.has(assembled) ? `${assembled} ${cellIndex}` : assembled;
 }
 
 function yearOf(raw: string | number | undefined): number | null {
@@ -155,17 +311,27 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const stateIds = new Set(liveStates.map((s) => `s-${s.i}`));
   const stateId = (i: number) => (stateIds.has(`s-${i}`) ? `s-${i}` : null);
 
+  const provinces = (pack.provinces ?? []).filter((p): p is z.infer<typeof zAzgaarProvince> => p !== 0 && p.i !== 0 && !p.removed);
+  const provinceIds = new Map(provinces.map((p) => [p.i, `p-${p.i}`]));
+
   const burgs = pack.burgs.filter((b): b is z.infer<typeof zAzgaarBurg> => b !== 0 && b.i !== 0 && !b.removed);
+  const productivite = productivitesOf(map, burgs.map((b) => pack.cells[b.cell]?.biome ?? -1));
   const sites: WorldSite[] = burgs.map((b) => {
     const population = Math.round(b.population * settings.populationRate);
     const biome = BIOMES[pack.cells[b.cell]?.biome ?? -1] ?? "grassland";
     const townFeatures = townFeaturesOf(b);
+    const climate = climateOf(map, b);
+    const cell = pack.cells[b.cell];
+    const regionId = cell?.province ? provinceIds.get(cell.province) : undefined;
     return {
       id: `b-${b.i}`,
       name: b.name,
       stateId: stateId(b.state),
       cultureId: cultureId(b.culture),
       notable: b.capital === 1 || b.group === "city",
+      ...(regionId ? { regionId } : {}),
+      ...(cell?.r !== undefined ? { river: cell.r > 0 } : {}),
+      ...(productivite && cell ? { productivity: productivite(cell.biome) } : {}),
       settlement: {
         __v: 1,
         seed: deriveSeed(seed, "burg", b.i),
@@ -174,6 +340,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
         wealth: wealthOf(population),
         biome,
         ...(townFeatures ? { townFeatures } : {}),
+        ...(climate ? { climate } : {}),
         peoples: [],
         trades: [],
       },
@@ -189,18 +356,23 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   for (const site of sites) if (site.stateId !== null && !keptStates.has(site.stateId)) site.stateId = null;
 
   // Les routes : deux villes qui se suivent sur un tracé sont reliées ; la distance suit le tracé.
+  // V3.2-224 : les liens du voyage gardent chaque genre à part, avec le terrain dominant des cellules traversées.
   const links = new Map<string, WorldLink>();
+  const travelLinks = new Map<string, WorldLink>();
   for (const route of pack.routes) {
     const kind = LINK_KIND[route.group];
     if (!kind) continue;
     let previous: string | null = null;
     let travelled = 0;
+    let terrains: TravelTerrain[] = [];
     route.points.forEach((point, index) => {
       if (index > 0) {
         const before = route.points[index - 1];
         travelled += Math.hypot(point[0] - before[0], point[1] - before[1]);
       }
-      const burg = pack.cells[point[2]]?.burg ?? 0;
+      const cell = pack.cells[point[2]];
+      if (cell && kind !== "sea") terrains.push(terrainOfCell(BIOMES[cell.biome] ?? "grassland", cell.h));
+      const burg = cell?.burg ?? 0;
       const here = burg !== 0 && siteIds.has(`b-${burg}`) ? `b-${burg}` : null;
       if (here === null) return;
       if (previous !== null && previous !== here) {
@@ -209,9 +381,14 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
         const key = `${a}|${b}`;
         const known = links.get(key);
         if (distanceKm > 0 && (!known || distanceKm < known.distanceKm)) links.set(key, { a, b, distanceKm, kind });
+        const terrain = dominantTerrain(terrains);
+        const travelKey = `${key}|${kind}`;
+        const knownTravel = travelLinks.get(travelKey);
+        if (distanceKm > 0 && (!knownTravel || distanceKm < knownTravel.distanceKm)) travelLinks.set(travelKey, { a, b, distanceKm, kind, ...(terrain ? { terrain } : {}) });
       }
       previous = here;
       travelled = 0;
+      terrains = cell && kind !== "sea" ? [terrainOfCell(BIOMES[cell.biome] ?? "grassland", cell.h)] : [];
     });
   }
 
@@ -226,14 +403,38 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
     return [{ type: "war" as const, id: `e-${e.i}`, name: e.name ?? "Guerre", startYear, endYear: yearOf(e.end), attackers, defenders }];
   });
 
+  const freeSites = freeSitesOf(map, burgs, seed, cultureId, provinceIds).map((f) => {
+    const cell = pack.cells[Number(f.id.slice(2))];
+    return productivite && cell ? { ...f, productivity: productivite(cell.biome) } : f;
+  });
+  const regionsUsed = new Set([...sites, ...freeSites].flatMap((s) => (s.regionId ? [s.regionId] : [])));
+  const regions = provinces.filter((p) => regionsUsed.has(`p-${p.i}`)).map((p) => ({ id: `p-${p.i}`, name: p.name }));
+  const volcanoes = (pack.markers ?? [])
+    .filter((m) => m.type === "volcanoes")
+    .map((m) => ({
+      id: `m-${m.i}`,
+      name: m.name?.trim() || "Volcan",
+      // La plus proche d'abord : V3.2-188 ruine les premières, et la limite de 200 garde les plus menacées.
+      siteIds: burgs
+        .map((b) => ({ id: `b-${b.i}`, km: Math.hypot(b.x - m.x, b.y - m.y) * settings.distanceScale }))
+        .filter((b) => b.km <= VOLCANO_REACH_KM)
+        .sort((a, b) => a.km - b.km || a.id.localeCompare(b.id))
+        .slice(0, 200)
+        .map((b) => b.id),
+    }));
+
   return {
     __v: 1,
     seed,
+    ...(pack.provinces ? { regions } : {}),
+    ...(pack.markers ? { volcanoes } : {}),
+    ...(freeSites.length > 0 ? { freeSites } : {}),
     presentYear,
     cultures,
     states,
     sites,
     links: [...links.values()].sort((x, y) => x.a.localeCompare(y.a) || x.b.localeCompare(y.b)),
+    travelLinks: [...travelLinks.values()].sort((x, y) => x.a.localeCompare(y.a) || x.b.localeCompare(y.b) || x.kind.localeCompare(y.kind)),
     anchors,
   };
 }

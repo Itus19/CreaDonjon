@@ -4,7 +4,10 @@ import type { Database, Json } from "@/src/types/database";
 import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
-import { sitesToReveal } from "@/src/core/worldgen/reveal";
+import { royaumesNommesParLesRuines, sitesToReveal } from "@/src/core/worldgen/reveal";
+import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetHistoire } from "@/src/core/worldgen/history/histoire";
+import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
+import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
 import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
@@ -61,57 +64,126 @@ export async function revealPlacesAround(
  * (G-7b, puis V3.2-155 pour le moteur). L'appelant a vérifié les droits et lu
  * la carte. Chaque ville reçoit sa page masquée, son bloc Ville réservé au MJ
  * (mêmes agrégats, même graine) et son rattachement à son État.
+ *
+ * V3.2-194 — avec `ruinIds`, les ruines à portée naissent aussi : page de
+ * lieu masquée, section « Histoire » réservée au MJ. Chacune fait naître le
+ * royaume disparu dont elle garde le souvenir (page de faction masquée,
+ * « Histoire » et frise réservées au MJ), rattaché à elle. La personne qui
+ * joue n'apprend que le nom et l'emplacement ; l'histoire se dévoile par le
+ * récit. Une ruine ou un royaume déjà nés ne renaissent pas. Les pages des
+ * villes viennent en tête de `created`, dans l'ordre de `siteIds`.
  */
 export async function creerLesPagesDesVilles(
   supabase: TypedClient,
-  params: { worldId: string; userId: string; timelineId: string; block: BlockRow; map: GeneratedWorldBlockData; siteIds: readonly string[] }
+  params: { worldId: string; userId: string; timelineId: string; block: BlockRow; map: GeneratedWorldBlockData; siteIds: readonly string[]; ruinIds?: readonly string[] }
 ): Promise<RevealResult> {
   const { map, block } = params;
   const timeline = { id: params.timelineId };
-  const siteIds = params.siteIds;
-  if (siteIds.length === 0) return { ok: true, created: [] };
+  const resume = map.history;
 
   const siteById = new Map(map.world.sites.map((s) => [s.id, s]));
-  const sites = siteIds.map((id) => siteById.get(id)).filter((s) => s !== undefined);
+  const sites = params.siteIds.map((id) => siteById.get(id)).filter((s) => s !== undefined);
+  // Les ruines et les royaumes qu'elles nomment, sans ceux qui ont déjà leur page.
+  const ruinesNees = new Set((map.ruinPages ?? []).map((r) => r.siteId));
+  const ruines = resume ? resume.ruins.filter((r) => (params.ruinIds ?? []).includes(r[0]) && !ruinesNees.has(r[0])) : [];
+  const royaumesNes = new Map((map.fallenStates ?? []).map((f) => [f.stateId, f.entity.id]));
+  const royaumes = resume
+    ? royaumesNommesParLesRuines(map.world, resume, ruines.map((r) => r[0]))
+        .filter((id) => !royaumesNes.has(id))
+        .flatMap((id) => {
+          const e = resume.states.find((x) => x[0] === id);
+          return e ? [{ stateId: id, name: e[1] }] : [];
+        })
+    : [];
+  if (sites.length === 0 && ruines.length === 0) return { ok: true, created: [] };
+
   const created = await createImportedEntities(supabase, {
     worldId: params.worldId,
     createdBy: params.userId,
-    items: sites.map((s) => ({ entityKind: "location", name: s.name, aliases: [] })),
+    items: [
+      ...sites.map((s) => ({ entityKind: "location", name: s.name, aliases: [] })),
+      ...ruines.map((r) => ({ entityKind: "location", name: r[1], aliases: [] })),
+      ...royaumes.map((k) => ({ entityKind: "faction", name: k.name, aliases: [] })),
+    ],
     freshWorld: false,
   });
+  const pageDeVille = (k: number) => created[k];
+  const pageDeRuine = (k: number) => created[sites.length + k];
+  const pageDeRoyaume = (k: number) => created[sites.length + ruines.length + k];
 
-  await insertImportedBlocks(
-    supabase,
-    sites.map((s, k) => ({
-      entityId: created[k].id,
+  // V3.2-194 : chaque page naît avec sa section « Histoire » (réservée au MJ), tirée du résumé et de la frise du monde.
+  type Bloc = Parameters<typeof insertImportedBlocks>[1][number];
+  const blocsHistoire: Bloc[] = [];
+  if (resume) {
+    const [frise] = await listBlocksByTypeForEntities(supabase, [timeline.id], "timeline");
+    const parsed = frise ? zTimelineBlockData.safeParse(frise.data) : null;
+    const entries = parsed?.success ? parsed.data.entries : [];
+    const histoire = (entityId: string, sujet: SujetHistoire): Bloc[] => {
+      const lignes = histoireDe(sujet, resume, entries, map.world);
+      return lignes.length === 0
+        ? []
+        : [{ entityId, blockType: "text", display: defaultBlockDisplay("text", TITRE_HISTOIRE) as unknown as Json, data: blocHistoire(lignes) as unknown as Json, displayOrder: 5, visibilityLevel: "gm", createdBy: params.userId }];
+    };
+    sites.forEach((s, k) => blocsHistoire.push(...histoire(pageDeVille(k).id, { kind: "ville", siteId: s.id })));
+    ruines.forEach((r, k) => blocsHistoire.push(...histoire(pageDeRuine(k).id, { kind: "ville", siteId: r[0] })));
+    royaumes.forEach((roy, k) => {
+      const entityId = pageDeRoyaume(k).id;
+      blocsHistoire.push(...histoire(entityId, { kind: "etat", stateId: roy.stateId }));
+      const sienne = entreesQuiCitent(entries, roy.stateId);
+      if (sienne.length > 0) {
+        blocsHistoire.push({ entityId, blockType: "timeline", display: defaultBlockDisplay("timeline", "Chronologie") as unknown as Json, data: { __v: 1, entries: sienne, groupBy: "none" } as unknown as Json, displayOrder: 6, visibilityLevel: "gm", createdBy: params.userId });
+      }
+    });
+  }
+
+  // Une seule écriture pour tous les blocs des pages nées.
+  await insertImportedBlocks(supabase, [
+    ...sites.map((s, k) => ({
+      entityId: pageDeVille(k).id,
       blockType: "settlement",
       display: defaultBlockDisplay("settlement", "Ville") as unknown as Json,
-      data: { ...s.settlement, siteId: s.id } as unknown as Json,
+      data: villeAuPresent(s, map.history) as unknown as Json,
       displayOrder: 0,
       visibilityLevel: "gm",
       createdBy: params.userId,
-    }))
-  );
+    })),
+    ...blocsHistoire,
+  ]);
 
   const factionOf = new Map(map.factions.map((f) => [f.stateId, f.entity.id]));
-  await insertImportedRelations(
-    supabase,
-    sites.flatMap((s, k) => {
+  royaumes.forEach((roy, k) => royaumesNes.set(roy.stateId, pageDeRoyaume(k).id));
+  await insertImportedRelations(supabase, [
+    ...sites.flatMap((s, k) => {
       const factionId = s.stateId === null ? undefined : factionOf.get(s.stateId);
       return factionId
-        ? [{ worldId: params.worldId, sourceEntityId: created[k].id, targetEntityId: factionId, relationType: "part_of", visibilityLevel: "gm", createdBy: params.userId }]
+        ? [{ worldId: params.worldId, sourceEntityId: pageDeVille(k).id, targetEntityId: factionId, relationType: "part_of", visibilityLevel: "gm", createdBy: params.userId }]
         : [];
-    })
-  );
+    }),
+    // Une ruine se rattache, pour le MJ, au royaume disparu qui la tenait en dernier.
+    ...ruines.flatMap((r, k) => {
+      const royaume = r[6] === null ? undefined : (royaumesNes.get(r[6]) ?? factionOf.get(r[6]));
+      return royaume ? [{ worldId: params.worldId, sourceEntityId: pageDeRuine(k).id, targetEntityId: royaume, relationType: "part_of", visibilityLevel: "gm", createdBy: params.userId }] : [];
+    }),
+  ]);
 
   // Les pages existent : la carte doit le retenir. Si un autre geste l'a
   // modifiée entre-temps, on relit et on ajoute à sa version, deux fois au plus.
-  const newPlaces = sites.map((s, k) => ({ siteId: s.id, entity: { kind: "entity" as const, id: created[k].id } }));
+  const ref = (id: string) => ({ kind: "entity" as const, id });
+  const newPlaces = sites.map((s, k) => ({ siteId: s.id, entity: ref(pageDeVille(k).id) }));
+  const newRuins = ruines.map((r, k) => ({ siteId: r[0], entity: ref(pageDeRuine(k).id) }));
+  const newFallen = royaumes.map((roy, k) => ({ stateId: roy.stateId, entity: ref(pageDeRoyaume(k).id) }));
   let current = block;
   for (let attempt = 0; attempt < 3; attempt++) {
     const base = attempt === 0 ? map : zGeneratedWorldBlockData.parse(current.data);
     const known = new Set(base.places.map((p) => p.siteId));
-    const next: GeneratedWorldBlockData = { ...base, places: [...base.places, ...newPlaces.filter((p) => !known.has(p.siteId))] };
+    const knownRuins = new Set((base.ruinPages ?? []).map((p) => p.siteId));
+    const knownFallen = new Set((base.fallenStates ?? []).map((p) => p.stateId));
+    const next: GeneratedWorldBlockData = {
+      ...base,
+      places: [...base.places, ...newPlaces.filter((p) => !known.has(p.siteId))],
+      ...(newRuins.length > 0 ? { ruinPages: [...(base.ruinPages ?? []), ...newRuins.filter((p) => !knownRuins.has(p.siteId))] } : {}),
+      ...(newFallen.length > 0 ? { fallenStates: [...(base.fallenStates ?? []), ...newFallen.filter((p) => !knownFallen.has(p.stateId))] } : {}),
+    };
     const saved = await updateBlockContent(supabase, {
       id: current.id,
       expectedVersion: current.version,

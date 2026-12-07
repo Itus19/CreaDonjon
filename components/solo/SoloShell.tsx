@@ -14,6 +14,7 @@ import type { GameTime } from "@/src/core/rules/scene";
 import { useMatchMedia } from "@/components/shell/useMatchMedia";
 import type { PendingRequest } from "@/lib/solo/types";
 import { jaugesEgales, memeDemande, vueDepuisAdresse, type JaugesBande } from "@/lib/ui/solo";
+import { ecouterGestes } from "@/lib/ui/signalGeste";
 
 /**
  * V3-D1 — La coquille a trois colonnes de l'ecran solo.
@@ -235,7 +236,7 @@ export default function SoloShell({
     setLecture(cible);
     if (gaucheRepliee) basculerGauche();
   }
-  // La demande en cours : une seule source, la fiche (son sondage) et la barre d'intention (sa réponse), jamais un second sondage.
+  // La demande en cours : une seule source, la fiche (sa lecture de `/sheet`) et la barre d'intention (sa réponse), jamais un second sondage.
   const [demande, setDemande] = useState<PendingRequest | null>(null);
   const definirDemande = useCallback((suivante: PendingRequest | null) => setDemande((precedente) => (memeDemande(precedente, suivante) ? precedente : suivante)), []);
   const rechargeRef = useRef<(() => void) | null>(null);
@@ -243,6 +244,22 @@ export default function SoloShell({
     rechargeRef.current = recharger;
   }, []);
   const rechargerFiche = useCallback(() => rechargeRef.current?.(), []);
+  // V3.2-245 : le Jeu s'inscrit pour relire le fil après un geste de la fiche ou du Monde ; un repère pour les onglets qui suivent les tours.
+  const relectureFilRef = useRef<(() => void) | null>(null);
+  const inscrireRelectureFil = useCallback((relire: (() => void) | null) => {
+    relectureFilRef.current = relire;
+  }, []);
+  const relireFil = useCallback(() => relectureFilRef.current?.(), []);
+  const [repereFil, definirRepereFil] = useState<number | null>(null);
+  // V3.2-245 : un bandeau de la coquille (réaction, sauvegarde) a changé la partie ; il ne voit pas ce contexte, il le signale.
+  useEffect(
+    () =>
+      ecouterGestes(() => {
+        rechargerFiche();
+        relireFil();
+      }),
+    [rechargerFiche, relireFil]
+  );
   // V3.2-18 : l'heure rendue par le dernier tour, pour le bandeau (rendu une fois par la page serveur).
   const [heure, definirHeure] = useState<GameTime | null>(null);
   // V3.2-67 : le combat en cours, d'abord lu par la page serveur, puis par chaque relecture du fil.
@@ -257,9 +274,12 @@ export default function SoloShell({
     []
   );
   const combatActif = combat.id;
+  // V3.2-214 : le changement de scène à la main, ouvert depuis le bandeau.
+  const [sceneOuverte, setSceneOuverte] = useState(false);
+  const basculerScene = useCallback((ouverte?: boolean) => setSceneOuverte((v) => ouverte ?? !v), []);
   const contexte = useMemo(
-    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat }),
-    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat]
+    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, definirRepereFil, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat, sceneOuverte, basculerScene }),
+    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat, sceneOuverte, basculerScene]
   );
 
   /**
@@ -359,12 +379,12 @@ export default function SoloShell({
                   </button>
                 </div>
                 {lecture && (
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                  <div className="apparition-icones min-h-0 flex-1 overflow-y-auto p-4">
                     <VoletLecture worldSlug={worldSlug} cible={lecture} />
                   </div>
                 )}
                 {!lecture && personneOuverte && (
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                  <div className="apparition-icones min-h-0 flex-1 overflow-y-auto p-4">
                     <VoletPersonne worldSlug={worldSlug} personne={personne} esquisse={esquisse} enCombat={combatActif !== null} />
                   </div>
                 )}

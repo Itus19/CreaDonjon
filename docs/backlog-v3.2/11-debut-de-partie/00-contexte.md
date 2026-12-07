@@ -32,3 +32,9 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 | [V3.2-106](106-la-faim-et-la-soif.md) | ☑ | Opus | sans | La faim et la soif |
 | [V3.2-155](155-les-lieux-alentour-naissent-pendant.md) | ☑ | Opus | sans | Les lieux alentour naissent pendant la partie |
 | [V3.2-174](174-un-ton-preregle-pour-chaque-contenu.md) | ☑ | Opus | **avec** | Un ton préréglé pour chaque contenu mature |
+| [V3.2-183](183-saisir-l-age-a-la-creation.md) | ☑ | Opus | sans | Saisir l'âge à la création, et l'année de naissance suit |
+| [V3.2-184](184-choisir-le-calendrier-et-l-age-du-monde.md) | ☑ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |
+| [V3.2-202](202-choisir-son-espece-dans-un-monde-importe.md) | ☑ | Opus | sans | Choisir son espèce dans un monde importé, et des étapes cochées seulement quand elles sont faites |
+| [V3.2-211](211-faire-defiler-le-questionnaire-de-psyche.md) | ☑ | Sonnet | sans | Faire défiler le questionnaire de psyché et sa synthèse |
+| [V3.2-212](212-fusionner-apercu-et-synthese-du-questionnaire.md) | ☑ | Sonnet | sans | Fusionner l'aperçu et la synthèse du questionnaire de psyché |
+| [V3.2-213](213-un-texte-d-ouverture-meme-sans-ia.md) | ☑ | Opus | **avec** | Un texte qui raconte le début de l'histoire, même quand l'IA se tait |

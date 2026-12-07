@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RollWindowAction } from "@/lib/rollWindows/schemas";
+import { signalerGeste } from "@/lib/ui/signalGeste";
 
 /**
  * V3.1-161 (ADR 0075) — répondre à une fenêtre de réaction, « Continuer » (le
@@ -35,6 +36,8 @@ const zReprise = z.discriminatedUnion("origin", [
     origin: z.literal("solo_turn"),
     result: z.union([z.object({ record: z.object({ facts: z.array(z.string()) }), changes: z.array(z.string()) }), z.object({ record: z.undefined().optional() })]),
   }),
+  // V3.2-221 : la suite du tour des PNJ, après la réaction du personnage à un coup (Bouclier).
+  z.object({ origin: z.literal("solo_npc_turn"), result: z.object({ faits: z.array(z.string()) }) }),
   z.object({
     origin: z.literal("sheet_check"),
     result: z.object({ ok: z.literal(true), roll: z.object({ what: z.string(), total: z.number(), verdict: z.enum(["success", "fail"]).nullable() }) }),
@@ -54,6 +57,7 @@ function issueDe(resumed: unknown): IssueReprise | null | "illisible" {
   if (r.origin === "targeted") return { phrases: [...r.result.facts, ...r.result.changes], test: null };
   if (r.origin === "save_request") return { phrases: [...r.result.changes, ...r.result.hints], test: null };
   if (r.origin === "solo_turn") return { phrases: r.result.record ? [...r.result.record.facts, ...r.result.changes] : [], test: null };
+  if (r.origin === "solo_npc_turn") return { phrases: r.result.faits, test: null };
   return { phrases: [], test: r.result.roll };
 }
 
@@ -73,6 +77,8 @@ export async function agirSurFenetre(campaignId: string, windowId: string, actio
     if (!lue.success) return { ok: false, erreur: erreurReseau };
     const reprise = issueDe(lue.data.resumed);
     if (reprise === "illisible") return { ok: false, erreur: erreurReseau };
+    // V3.2-245 : la reprise a pu jouer le tour ou la suite du tour des PNJ ; l'écran solo, qui ne sonde plus, se relit.
+    signalerGeste();
     return { ok: true, reponse: { closed: lue.data.closed === true, reprise } };
   } catch (erreur: unknown) {
     console.error("Réponse à la fenêtre de réaction non envoyée", erreur);

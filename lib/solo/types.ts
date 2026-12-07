@@ -54,6 +54,12 @@ export interface SpellOption {
   area: SpellArea | null;
   /** V3.2-118 : sa durée en rounds (1 minute = 10), `null` pour un sort instantané ou sans durée chiffrée. */
   durationRounds: number | null;
+  /** V3.2-219 : l'étiquette Rituel, et le temps d'incantation tel que la fiche l'écrit (« 1 hour »). Absents : pas un rituel, une action. */
+  ritual?: boolean;
+  castingTime?: string;
+  /** V3.2-222 : ses composantes (V, S, M) et le texte SRD de la composante matérielle. Absentes : aucune vérifiée. */
+  components?: ("V" | "S" | "M")[];
+  material?: string;
 }
 
 export interface IntentBarData {
@@ -70,6 +76,8 @@ export interface IntentBarData {
   aTerre?: boolean;
   /** Mort (trois échecs) : en solo, la partie est terminée. */
   mort?: boolean;
+  /** V3.2-220 : le familier a pris l'action Aider ; la prochaine attaque du personnage a l'avantage. */
+  aideRecue?: boolean;
 }
 
 export interface TurnRecord {
@@ -129,6 +137,8 @@ export interface SceneView {
    */
   weather: SceneWeatherView | null;
   inCombat: boolean;
+  /** V3.2-230 — le voyage en cours, résumé par le serveur (`resumeDuVoyage`) ; absent hors voyage. */
+  voyage?: { destinationName: string; kmRestants: number; joursRestants: number; moyen: "pied" | "monture" | "charrette" };
   /** V3.2-67 : le combat en cours, pour le volet Combat du rail. `null` ou absent : aucun. */
   combatId?: string | null;
   /**
@@ -224,6 +234,8 @@ export interface TurnOutcome {
   time: { day: number; hour: number; minute: number } | null;
   /** V3.2-19 — la scène après un déplacement proposé par la narration et appliqué par le moteur ; absente sinon. */
   scene?: SceneView;
+  /** V3.2-227 — la route a ouvert un combat ce tour (une embuscade) : au premier round, seuls ceux plus rapides que le personnage jouent avant lui. */
+  embuscade?: true;
   /** V3.2-100 — les PV max du personnage, déjà calculés par le tour : la narration dit son état sans recalculer la fiche. */
   actorHpMax?: number;
   /**
@@ -312,6 +324,13 @@ export type FilItem =
       actionText: string | null;
     }
   | { id: string; seq: number; createdAt: string; kind: "rule_application"; changes: string[]; hints: string[]; ignored: string[] }
+  /**
+   * V3.2-213 — l'ouverture de la partie : la mise en contexte écrite par le
+   * moteur (`texteDOuverture`), toujours là ; `narrated` : l'IA l'a déjà
+   * racontée (sinon le fil propose de la redemander) ; `others` : les autres
+   * faits du premier tour (des années passées, un héritage).
+   */
+  | { id: string; seq: number; createdAt: string; kind: "opening"; text: string; narrated: boolean; others: string[] }
   | { id: string; seq: number; createdAt: string; kind: "world_update"; note: string }
   | { id: string; seq: number; createdAt: string; kind: "note"; question: string; answer: string }
   /**

@@ -53,6 +53,7 @@ import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
+import { ligneDeRoute } from "@/src/core/voyage/recit";
 import { sceneDateLabel } from "@/src/server/services/soloScene";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
 import { undoneEventIds } from "@/src/core/rules/turnUndo";
@@ -102,7 +103,7 @@ type TypedClient = SupabaseClient<Database>;
 const GENERAL_ATTITUDE_AXIS = "friendship_hostility" as const;
 
 /** `relationship` blocks du PERSONNAGE JOUÉ, indexés par cible — c'est SA perception qui compte pour `known_as`, jamais celle du PNJ. */
-async function knownAsByTarget(supabase: TypedClient, playerEntityId: string): Promise<Map<string, string>> {
+export async function knownAsByTarget(supabase: TypedClient, playerEntityId: string): Promise<Map<string, string>> {
   const blocks = await listBlocksForEntity(supabase, playerEntityId);
   const map = new Map<string, string>();
   for (const block of blocks) {
@@ -886,7 +887,7 @@ export async function buildSoloTurnContext(
 ): Promise<SoloTurnContext> {
   const scene = await getSceneState(supabase, params.campaignId);
   // ME-5 : de quoi calculer la météo de la scène (calendrier, climat, pièces). V3.2-137 : sa date sert aussi à l'âge des présents.
-  const weatherP = scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId }) : Promise.resolve(null);
+  const weatherP = scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : Promise.resolve(null);
   // L'échec de la lecture remonte par `Promise.all` plus bas ; ici, il ne fait que retirer l'âge tiré de la naissance (sans rejet orphelin).
   const today = weatherP.then(
     (ctx) => (scene && ctx ? sceneCalendarDate(scene.time.day, ctx.calendar) : null),
@@ -917,14 +918,15 @@ export async function buildSoloTurnContext(
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))
       : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
-    scene ? resolveMoveTargets(supabase, params.worldId, scene.locationId, params.viewer) : Promise.resolve([]),
+    // V3.2-225 : sur la route, la narration n'emmène nulle part ; seul le voyage avance (ADR 0139).
+    scene && !scene.voyage ? resolveMoveTargets(supabase, params.worldId, scene.locationId, params.viewer) : Promise.resolve([]),
     resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }),
     weatherP,
   ]);
-  // V3.2-155 : un lieu de la carte proche que l'action nomme est un lieu où aller ; sans page, il naît depuis la carte.
+  // V3.2-155 : un lieu de la carte proche que l'action nomme naît depuis la carte au lieu d'être inventé.
+  // V3.2-225 (ADR 0139) : il n'est plus un lieu où la narration emmène d'un pas ; on n'y va qu'en voyageant.
   if (scene && params.viewer.kind === "user") {
-    const nommes = await lieuxDeLaCarteNommes(supabase, { worldId: params.worldId, userId: params.viewer.userId, campaignId: params.campaignId, scene, playerAction: params.playerAction });
-    for (const lieu of nommes) if (lieu.id !== scene.locationId && !moveTargets.some((m) => m.id === lieu.id)) moveTargets.push(lieu);
+    await lieuxDeLaCarteNommes(supabase, { worldId: params.worldId, userId: params.viewer.userId, campaignId: params.campaignId, scene, playerAction: params.playerAction });
   }
   const recentNarrations = history.narrations;
   const locationDescription = locationPage.description;
@@ -983,6 +985,7 @@ export async function buildSoloTurnContext(
     // V3.2-59 : la date du monde, lue sur le calendrier déjà chargé pour la météo (aucune lecture de plus). La saison est dans la ligne météo.
     dateLabel: scene && weatherCtx ? sceneDateLabel(scene.time.day, weatherCtx.calendar) : null,
     weather: scene && weatherCtx ? describeWeatherForAi(weatherForScene(weatherCtx, scene.time, pieceCourante(scene))) : null,
+    ...(scene?.voyage ? { road: ligneDeRoute(scene.voyage) } : {}),
     recentPlayerActions: history.playerActions,
     addressedIsQuestion,
     moveTargets,

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CALENDAR } from "../calendar/defaultCalendar";
+import { REPUBLICAN_CALENDAR } from "../calendar/defaultCalendar";
 import type { CalendarConfig } from "../calendar/types";
 import { climateOf, DEFAULT_WORLD_CLIMATE } from "./climate";
 import { scenePhase, weatherForScene, type WeatherContext } from "./sceneWeather";
 
 const dated: CalendarConfig = {
-  ...DEFAULT_CALENDAR,
+  ...REPUBLICAN_CALENDAR,
   coldestMonth: undefined,
   currentDate: { year: 1200, month: 1, day: 16, precision: "day", end: null, label: null },
 };

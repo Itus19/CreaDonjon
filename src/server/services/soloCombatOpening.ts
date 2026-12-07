@@ -1,4 +1,5 @@
 import "server-only";
+import { rangerLesFamiliers } from "@/src/core/rules/familier";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -111,7 +112,7 @@ export async function ouvrirCombatSolo(
   });
 
   const graine = `${params.campaignId}:${scene.time.day}:${scene.time.hour}:${scene.time.minute}`;
-  const camps = campsDuCombat({
+  const campsBruts = campsDuCombat({
     agresseurId: params.actorEntityId,
     cibleId: params.targetEntityId,
     presents,
@@ -119,6 +120,11 @@ export async function ouvrirCombatSolo(
     juridictionGarde: scene.life !== null && scene.life !== undefined,
     graine,
   });
+  // V3.2-220 : le familier présent se range dans le camp de son maître.
+  const camps = rangerLesFamiliers(
+    campsBruts,
+    Object.entries(scene.familiers ?? {}).flatMap(([maitreId, f]) => (f.absent ? [] : [{ familierId: f.entityId, maitreId }])),
+  );
   // Reste de V3.2-66 : un agresseur caché (état Caché ou Invisible, ou une Discrétion réussie juste avant) surprend tout le camp d'en face.
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   const [etatAgresseur, journal] = await Promise.all([getEntityRuntimeState(supabase, params.actorEntityId, params.campaignId), listSessionEvents(supabase, sessionId)]);

@@ -1,7 +1,12 @@
-import { SeededRng } from "../../dice/rng";
-import { deriveSeed } from "../seed";
-import { stateNeighbors, type AbstractWorld } from "../world";
+import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
+import { toHistoryEvent } from "./sim/journal";
+import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
+import { runSimulation } from "./sim/pas";
+import { richessesDuPresent } from "./sim/economie";
+import { resumeDeLHistoire } from "./sim/resume";
+import type { HistorySummary } from "../../schemas/blocks/historySummary";
+import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
 /**
  * Le simulateur d'histoire, couche 1 (specs/generation-du-monde.md §9,
@@ -11,21 +16,26 @@ import { simulateLineages, type Lineages } from "./lineages";
  *
  * **Le présent est fixé.** La chronique aboutit au monde tel qu'il est :
  * chaque État existe à la fin, sa capitale est fondée avant ses autres
- * villes, les guerres imposées sont gardées telles quelles. Les guerres
- * inventées ne changent aucune frontière : les conquêtes viendront avec la
- * couche 3, qui saura les faire aboutir au présent.
+ * villes, les guerres imposées sont gardées telles quelles. Depuis
+ * V3.2-191, les guerres inventées se jouent et leur paix cède des villes ;
+ * la convergence vers la carte (V3.2-192) fera aboutir ces frontières au
+ * présent.
  *
- * Pur et déterministe : même monde, même durée, même chronique. Un seul
- * générateur, dont l'ordre des tirages est celui du code ci-dessous (États,
- * villes, règnes, guerres) : le changer change toutes les chroniques.
+ * Pur et déterministe : même monde, même durée, même chronique. Depuis
+ * V3.2-186 (ADR 0137), les années passent une à une dans le pas annuel
+ * (`sim/pas.ts`), avec une graine par couche et par année ; cette fonction
+ * passe le journal au tamis (V3.2-193) et appelle les couches 2 et 3.
  */
+
+/** V3.2-188 — une catastrophe d'une année dans une région ; un membre par genre, pour que TypeScript les distingue. */
+type RegionDisaster<K extends string> = { kind: K; year: number; regionId: string; siteIds: string[]; deathShare: number };
 
 export type HistoryEvent =
   | { kind: "founding"; year: number; siteId: string; stateId: string | null; isStateFounding: boolean }
   | {
       kind: "war";
       year: number;
-      /** `null` : toujours en cours au présent (seulement pour une guerre imposée). */
+      /** `null` : toujours en cours au présent. */
       endYear: number | null;
       attackers: string[];
       defenders: string[];
@@ -33,151 +43,194 @@ export type HistoryEvent =
       name: string | null;
       imposed: boolean;
     }
-  | { kind: "ruler_death"; year: number; stateId: string; rulerOrdinal: number };
+  | { kind: "ruler_death"; year: number; stateId: string; rulerOrdinal: number }
+  /** V3.2-187 — un volcan de la carte entre en éruption ; `siteIds` : les villes fondées qui en souffrent, la plus proche d'abord. */
+  | { kind: "eruption"; year: number; volcanoId: string; name: string; siteIds: string[] }
+  /** V3.2-187 — une sécheresse frappe une région (une province) ; `endYear` `null` : elle dure encore au présent. */
+  | { kind: "drought"; year: number; endYear: number | null; regionId: string; siteIds: string[] }
+  /** V3.2-187 — un âge froid ou doux d'au moins trente ans ; `endYear` `null` : il dure encore au présent. */
+  | { kind: "climate_era"; year: number; endYear: number | null; tone: "froid" | "doux" }
+  /** V3.2-187 — une famine dans une région ; `severity` de 0 à 1, le pire manque d'une de ses villes ; `endYear` `null` : elle dure encore. */
+  | { kind: "famine"; year: number; endYear: number | null; regionId: string; siteIds: string[]; severity: number }
+  /**
+   * V3.2-188 — les catastrophes d'une année dans une région (crue, séisme,
+   * sauterelles, tempête), ou d'une ville (incendie) ; `deathShare` : la pire
+   * part de morts d'une de ses villes (0 à 1).
+   */
+  | RegionDisaster<"flood">
+  | RegionDisaster<"earthquake">
+  | RegionDisaster<"locusts">
+  | RegionDisaster<"storm">
+  | { kind: "fire"; year: number; siteId: string; deathShare: number; wealthLoss: number }
+  /**
+   * V3.2-188 — une épidémie, écrite à sa fin ; `siteIds` : les vingt plus
+   * grandes villes touchées, `siteCount` : toutes ; `deaths` : les morts
+   * (personnes) ; `endYear` `null` : elle court encore au présent.
+   */
+  | { kind: "epidemic"; year: number; endYear: number | null; originSiteId: string; siteIds: string[]; siteCount: number; deaths: number }
+  /** V3.2-189 — une ville de la carte désertée puis refondée. */
+  | { kind: "refounding"; year: number; siteId: string; stateId: string | null }
+  /** V3.2-189 — une ville désertée (moins de cent âmes) : sa raison (`reason`), l'État qui la tenait, sa fondation. */
+  | { kind: "ruin"; year: number; siteId: string; stateId: string | null; reason: string; foundedYear: number | null }
+  /** V3.2-189 — un exode : des gens quittent une région pour une même cause, l'année dite ; `people` : combien. */
+  | { kind: "exodus"; year: number; regionId: string; reason: string; people: number; toSiteIds: string[] }
+  /** V3.2-190 — un âge d'or ou une crise d'un État, écrit à sa fin ; `endYear` `null` : il dure encore au présent. */
+  | { kind: "economic_era"; year: number; endYear: number | null; stateId: string; tone: "age_d_or" | "crise" }
+  /** V3.2-191 — un État naît en cours d'histoire dans une ville qui existait déjà (`fromStateId` : l'État qui la tenait, ou personne). */
+  | { kind: "state_birth"; year: number; stateId: string; capitalSiteId: string; fromStateId: string | null }
+  /**
+   * V3.2-191 — la paix d'une guerre commencée en `warYear` : le camp vainqueur
+   * (`null` : paix blanche), les villes cédées au vainqueur, le tribut, la
+   * vassalité du vaincu. Les lignées y lisent qui a perdu.
+   */
+  | {
+      kind: "war_end";
+      year: number;
+      warYear: number;
+      attackers: string[];
+      defenders: string[];
+      winner: "attackers" | "defenders" | null;
+      siteIds: string[];
+      tribute: boolean;
+      vassal: boolean;
+    }
+  /** V3.2-191 — une ville prise au siège (l'année du siège), gardée à la paix. */
+  | { kind: "town_taken"; year: number; siteId: string; fromStateId: string; toStateId: string }
+  /** V3.2-191 — un État qui a perdu sa capitale s'installe dans sa plus grande ville. */
+  | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string }
+  /** V3.2-191 — un État disparaît (`reason` : `conquete`, `effondrement`, `annexion`, `reglement`). */
+  | { kind: "state_fall"; year: number; stateId: string; reason: string }
+  /**
+   * V3.2-192 — le règlement final : une cession de villes entre deux États
+   * (`motive` : `paix`, `mariage`, `arbitrage`, `rachat`, `heritage`,
+   * `partage` à la chute d'un État hors carte, ou `vassalite` quand le traité
+   * ne fait que finir une vassalité).
+   */
+  | { kind: "treaty"; year: number; fromStateId: string; toStateId: string; siteIds: string[]; motive: string }
+  /** V3.2-192 — dans la fenêtre de convergence, des villes se soulèvent contre leur maître pour rejoindre l'État que la carte leur donne. */
+  | { kind: "uprising"; year: number; fromStateId: string; toStateId: string; siteIds: string[] }
+  /** V3.2-192 — une ville libre se donne à un État. */
+  | { kind: "rallying"; year: number; siteId: string; toStateId: string }
+  /** V3.2-192 — une ville quitte son État et devient libre. */
+  | { kind: "independence"; year: number; siteId: string; fromStateId: string };
 
 export interface Chronicle {
   startYear: number;
   presentYear: number;
   events: HistoryEvent[];
-  /** Événements écartés par le plafond. */
+  /** Événements écartés par le tamis. */
   dropped: number;
+  /**
+   * V3.2-193 — pour un événement gardé dont la cause directe a été écartée,
+   * cette cause en quelques mots (« après trois ans de sécheresse ») ; clé :
+   * l'identifiant de l'événement (`idOf`).
+   */
+  notes?: Record<string, string>;
   /** V3.2-146 — couches 2 et 3 : les maisons, les souverains nommés, les usurpations et les exils. */
   lineages: Lineages;
+  /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
+  climate: { globalAnomalyC: number; centuryTrendC: number };
+  /** V3.2-193 — le résumé compact de l'histoire (spec §7.2), gardé dans le bloc `generated_world`. */
+  summary?: HistorySummary;
+  /** V3.2-190 — la richesse du présent de chaque ville de la carte, telle que l'histoire l'a faite (bloc `settlement`, `wealth`). */
+  wealth: Record<string, SettlementWealth>;
+  /**
+   * V3.2-191 — les États absents de la carte (du passé, ou nés d'une
+   * sécession), pour nommer ce qui les cite. Un royaume disparu garde sa
+   * cause (`endCause`), ses capitales successives et ses villes à son sommet.
+   */
+  pastStates: Array<{
+    id: string;
+    name: string;
+    cultureId: string | null;
+    capitalSiteId: string;
+    foundedYear: number | null;
+    endYear: number | null;
+    endCause: string | null;
+    capitals: Array<{ year: number; siteId: string }>;
+    peakYear: number | null;
+    peakSiteIds: string[];
+  }>;
 }
 
 export interface HistoryOptions {
   /** Durée simulée, de 10 à 2 000 ans. */
   years: number;
-  /** Plafond d'événements gardés (500 par défaut) : la base est limitée (docs/QUOTAS.md). */
-  maxEvents?: number;
+  /** V3.2-193 — le plafond du tamis (1 500 par défaut) : chaque partie copie sa frise (docs/QUOTAS.md, ADR 0126). */
+  plafond?: number;
 }
 
-/** Les capitales naissent dans les premiers 15 % de la période. */
-const CAPITAL_WINDOW = 0.15;
-/** Un règne dure de 5 à 40 ans. */
-const REIGN_MIN = 5;
-const REIGN_SPREAD = 36;
-/** Chaque année, une paire d'États voisins en paix entre en guerre avec une chance sur 80. */
-const WAR_ODDS = 80;
-/** Une guerre inventée dure de 1 à 8 ans. */
-const WAR_SPREAD = 8;
-const DEFAULT_MAX_EVENTS = 500;
+const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
+  climate_era: 0,
+  eruption: 1,
+  earthquake: 2,
+  flood: 3,
+  storm: 4,
+  fire: 5,
+  locusts: 6,
+  drought: 7,
+  famine: 8,
+  epidemic: 9,
+  founding: 10,
+  refounding: 11,
+  exodus: 12,
+  ruin: 13,
+  war: 14,
+  town_taken: 15,
+  war_end: 16,
+  capital_moved: 17,
+  state_fall: 18,
+  state_birth: 19,
+  treaty: 20,
+  rallying: 21,
+  independence: 22,
+  uprising: 23,
+  economic_era: 24,
+  ruler_death: 25,
+};
 
-function pairKey(a: string, b: string): string {
-  return a < b ? `${a}|${b}` : `${b}|${a}`;
+function presentClimate(series: readonly number[]): Chronicle["climate"] {
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const last = series[series.length - 1] ?? 0;
+  const before = series[Math.max(0, series.length - 101)] ?? last;
+  return { globalAnomalyC: round(last), centuryTrendC: round(last - before) };
 }
-
-/** Plus un événement compte pour la toile de fond, plus il résiste au plafond. */
-function priority(event: HistoryEvent): number {
-  if (event.kind === "war") return event.imposed ? 0 : 2;
-  if (event.kind === "founding") return event.isStateFounding ? 0 : 3;
-  return 4;
-}
-
-const KIND_ORDER: Record<HistoryEvent["kind"], number> = { founding: 0, war: 1, ruler_death: 2 };
 
 export function simulateHistory(world: AbstractWorld, options: HistoryOptions): Chronicle {
-  const { years } = options;
-  if (!Number.isInteger(years) || years < 10 || years > 2_000) {
-    throw new RangeError("La durée simulée doit être un entier de 10 à 2 000 ans");
-  }
+  const sim = runSimulation(world, { years: options.years });
   const presentYear = world.presentYear;
-  const startYear = presentYear - years;
-  const rng = new SeededRng(deriveSeed(world.seed, "history", 1));
-  const events: HistoryEvent[] = [];
 
-  const imposedWars = world.anchors.filter((a) => a.startYear >= startYear);
-
-  // 1. Les États naissent avec leur capitale, tôt, et toujours avant leur première guerre imposée.
-  const stateFounded = new Map<string, number>();
-  for (const state of world.states) {
-    let year = startYear + rng.nextInt(Math.max(1, Math.floor(years * CAPITAL_WINDOW)));
-    for (const war of imposedWars) {
-      if (war.attackers.includes(state.id) || war.defenders.includes(state.id)) year = Math.min(year, war.startYear - 1);
-    }
-    year = Math.max(startYear, year);
-    stateFounded.set(state.id, year);
-    events.push({ kind: "founding", year, siteId: state.capitalSiteId, stateId: state.id, isStateFounding: true });
-  }
-
-  // 2. Les autres villes : les plus peuplées d'abord, toutes après leur capitale et avant le présent.
-  const capitals = new Set(world.states.map((s) => s.capitalSiteId));
-  const others = world.sites
-    .filter((s) => !capitals.has(s.id))
-    .sort((a, b) => b.settlement.population - a.settlement.population || a.id.localeCompare(b.id));
-  others.forEach((site, rank) => {
-    const earliest = site.stateId === null ? startYear : (stateFounded.get(site.stateId) ?? startYear) + 1;
-    const latest = presentYear - 1;
-    const span = Math.max(0, latest - earliest);
-    const base = earliest + Math.floor((span * 0.8 * rank) / Math.max(1, others.length));
-    const year = Math.min(latest, base + rng.nextInt(Math.floor(span * 0.2) + 1));
-    events.push({ kind: "founding", year: Math.max(earliest, year), siteId: site.id, stateId: site.stateId, isStateFounding: false });
-  });
-
-  // 3. Les règnes se suivent dans chaque État, de sa fondation au présent.
-  for (const state of world.states) {
-    let year = stateFounded.get(state.id) ?? startYear;
-    for (let ordinal = 1; ; ordinal++) {
-      year += REIGN_MIN + rng.nextInt(REIGN_SPREAD);
-      if (year >= presentYear) break;
-      events.push({ kind: "ruler_death", year, stateId: state.id, rulerOrdinal: ordinal });
-    }
-  }
-
-  // 4. Les guerres : d'abord celles que le présent impose, puis celles qu'on invente entre voisins.
-  const busy = new Map<string, Array<[number, number]>>();
-  const reserve = (a: string, b: string, from: number, to: number) => {
-    const key = pairKey(a, b);
-    busy.set(key, [...(busy.get(key) ?? []), [from, to]]);
-  };
-  for (const war of imposedWars) {
-    events.push({
-      kind: "war",
-      year: war.startYear,
-      endYear: war.endYear,
-      attackers: [...war.attackers],
-      defenders: [...war.defenders],
-      name: war.name,
-      imposed: true,
-    });
-    for (const a of war.attackers) for (const d of war.defenders) reserve(a, d, war.startYear, war.endYear ?? presentYear);
-  }
-
-  const neighbors = stateNeighbors(world);
-  const pairs = [...new Set([...neighbors].flatMap(([a, set]) => [...set].map((b) => pairKey(a, b))))].sort();
-  const overlaps = (key: string, from: number, to: number) =>
-    (busy.get(key) ?? []).some(([f, t]) => from <= t && to >= f);
-
-  for (let year = startYear; year < presentYear; year++) {
-    for (const key of pairs) {
-      const [a, b] = key.split("|");
-      if ((stateFounded.get(a) ?? Infinity) > year || (stateFounded.get(b) ?? Infinity) > year) continue;
-      if (overlaps(key, year, year)) continue;
-      if (rng.nextInt(WAR_ODDS) !== 0) continue;
-      const endYear = year + rng.nextInt(WAR_SPREAD);
-      const attackerFirst = rng.nextInt(2) === 0;
-      if (endYear >= presentYear || overlaps(key, year, endYear)) continue;
-      reserve(a, b, year, endYear);
-      events.push({
-        kind: "war",
-        year,
-        endYear,
-        attackers: [attackerFirst ? a : b],
-        defenders: [attackerFirst ? b : a],
-        name: null,
-        imposed: false,
-      });
-    }
-  }
-
-  // 5. Le plafond, puis l'ordre chronologique.
-  const maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
-  const indexed = events.map((event, index) => ({ event, index }));
-  const kept = [...indexed]
-    .sort((x, y) => priority(x.event) - priority(y.event) || x.index - y.index)
-    .slice(0, maxEvents)
+  const climate = presentClimate(sim.state.climat.series);
+  // Le tamis (V3.2-193), puis l'ordre chronologique.
+  const gardes = sift(sim.journal, mondeDuTamis(world, sim.startYear), options.plafond ?? PLAFOND_PAR_DEFAUT);
+  const kept = gardes
+    .map((index) => ({ event: sim.journal[index], index }))
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
-    .map((x) => x.event);
+    .map((x) => toHistoryEvent(x.event));
 
-  return { startYear, presentYear, events: kept, dropped: events.length - kept.length, lineages: simulateLineages(world, { presentYear, events: kept }) };
+  return {
+    startYear: sim.startYear,
+    presentYear,
+    events: kept,
+    dropped: sim.journal.length - kept.length,
+    notes: notesDeCause(sim.journal, gardes, presentYear),
+    lineages: simulateLineages(world, { presentYear, events: kept }),
+    climate,
+    summary: resumeDeLHistoire(sim, world, climate),
+    wealth: richessesDuPresent(sim.state, sim.monde),
+    pastStates: sim.state.states
+      .filter((s) => s.passe)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        cultureId: s.cultureId,
+        capitalSiteId: s.capitales[0]?.[1] ?? s.capitalSiteId,
+        foundedYear: s.naissance,
+        endYear: s.mort,
+        endCause: s.causeDeMort,
+        capitals: s.capitales.map(([year, siteId]) => ({ year, siteId })),
+        peakYear: s.etendueMaxAnnee,
+        peakSiteIds: [...s.etendueMaxVilles],
+      })),
+  };
 }

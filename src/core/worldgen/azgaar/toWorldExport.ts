@@ -3,6 +3,9 @@ import { simulateHistory } from "../history/simulate";
 import { worldToExport } from "../toWorldExport";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
 import { azgaarToMapGeometry } from "./geometry";
+import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "./bornes";
+import { GREGORIAN_CALENDAR } from "../../calendar/defaultCalendar";
+import type { CalendarConfig } from "../../calendar/types";
 
 /** Ce que l'écran d'import annonce avant de créer le monde. */
 export interface AzgaarWorldSummary {
@@ -13,17 +16,25 @@ export interface AzgaarWorldSummary {
   states: number;
   events: number;
   presentYear: number;
+  /** V3.2-184 — l'année où commence l'histoire simulée. */
+  startYear: number;
+  /** V3.2-184 — la durée la plus courte qui couvre la plus vieille guerre de la carte. */
+  minYears: number;
 }
 
-const DEFAULT_YEARS = 300;
-const MAX_YEARS = 2000;
+const DEFAULT_YEARS = WORLD_AGE_MIN;
+const MAX_YEARS = WORLD_AGE_MAX;
 /** Marge avant la plus vieille guerre d'Azgaar, pour que ses États aient le temps de naître. */
 const MARGIN_YEARS = 20;
 
-/** La durée simulée : 300 ans, ou assez pour couvrir la plus vieille guerre de la carte (la simulation écarte une ancre plus ancienne que son début). */
-export function historyYears(presentYear: number, anchorStartYears: readonly number[]): number {
+/**
+ * La durée simulée : l'âge du monde demandé (300 ans par défaut), ou assez
+ * pour couvrir la plus vieille guerre de la carte (la simulation écarte une
+ * ancre plus ancienne que son début), jamais plus de 2 000 ans.
+ */
+export function historyYears(presentYear: number, anchorStartYears: readonly number[], requested: number = DEFAULT_YEARS): number {
   const oldest = anchorStartYears.length === 0 ? presentYear : Math.min(...anchorStartYears);
-  return Math.min(MAX_YEARS, Math.max(DEFAULT_YEARS, presentYear - oldest + MARGIN_YEARS));
+  return Math.min(MAX_YEARS, Math.max(Math.round(requested), presentYear - oldest + MARGIN_YEARS));
 }
 
 /**
@@ -31,15 +42,20 @@ export function historyYears(presentYear: number, anchorStartYears: readonly num
  * lecture (§8.0), histoire couche 1 (§9.2 bis), puis format d'export de monde.
  * Pur : il tourne dans le navigateur (ADR 0109, G3), jamais dans une route.
  * La graine vient de la carte, donc la même carte donne le même monde.
+ * V3.2-184 : `years`, l'âge du monde choisi sur l'écran « Nouvelle partie ».
  */
-export function azgaarFileToWorldExport(json: unknown): { data: WorldExport; summary: AzgaarWorldSummary } {
+export function azgaarFileToWorldExport(json: unknown, options: { years?: number } = {}): { data: WorldExport; summary: AzgaarWorldSummary } {
   const parsed = zAzgaarExport.safeParse(json);
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
   const world = azgaarToAbstractWorld(parsed.data);
-  const chronicle = simulateHistory(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear)) });
+  const chronicle = simulateHistory(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), options.years) });
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
+  const data = worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, world) });
+  // V3.2-184 : la carte connaît son année présente ; le monde la prend pour « aujourd'hui » (l'âge des personnages s'y calcule).
+  // Le jour et le mois ne sont pas inventés ici : l'écran « Nouvelle partie » les règle ensuite selon le choix fait.
+  const calendar: CalendarConfig = { ...GREGORIAN_CALENDAR, currentDate: { year: world.presentYear, month: null, day: null, precision: "year", end: null, label: null } };
   return {
-    data: worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, world) }),
-    summary: { name, sites: world.sites.length, notables: world.sites.filter((s) => s.notable).length, states: world.states.length, events: chronicle.events.length, presentYear: world.presentYear },
+    data: { ...data, world: { ...data.world, calendar } },
+    summary: { name, sites: world.sites.length, notables: world.sites.filter((s) => s.notable).length, states: world.states.length, events: chronicle.events.length, presentYear: world.presentYear, startYear: chronicle.startYear, minYears: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), 0) },
   };
 }

@@ -156,6 +156,12 @@ const REASON_STATUS = {
   spell_needs_target: 400,
   no_save_data: 400,
   spell_too_long_for_combat: 400,
+  not_prepared: 400,
+  not_a_ritual: 400,
+  // V3.2-222 : les composantes du sort.
+  hands_not_free: 400,
+  mouth_not_free: 400,
+  costly_component_missing: 400,
 } as const;
 const REASON_MESSAGE = {
   not_found: "Fiche de personnage introuvable ou sans ruleset résolvable.",
@@ -177,6 +183,11 @@ const REASON_MESSAGE = {
   spell_needs_target: "Sur qui ? Choisis la cible du sort parmi les présents.",
   no_save_data: "Ce sort ne dit pas quelle sauvegarde il demande : il ne se joue pas encore.",
   spell_too_long_for_combat: "Ce sort demande une minute ou plus d'incantation : il ne se lance pas pendant un combat.",
+  not_prepared: "Ce sort est dans ton grimoire, mais pas parmi tes sorts préparés. Un rituel peut se lancer sans le préparer : écris « en rituel ».",
+  not_a_ritual: "Ce sort ne porte pas l'étiquette Rituel : il demande un emplacement.",
+  hands_not_free: "Il te faut une main libre pour les gestes du sort : tes deux mains sont prises.",
+  mouth_not_free: "Il te faut parler pour lancer ce sort, et ta bouche n'est pas libre.",
+  costly_component_missing: "Ce sort demande une composante coûteuse que tu n'as pas dans ton sac (réglage « Composantes coûteuses » allumé).",
 } as const;
 
 export async function POST(request: NextRequest) {

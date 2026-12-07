@@ -1,4 +1,5 @@
 import type { AnswerSaveRequestInput } from "@/lib/saveRequests/schemas";
+import { signalerGeste } from "@/lib/ui/signalGeste";
 
 /**
  * V3.1-112 — répondre à une sauvegarde demandée (`POST …/save-requests/[id]/answer`).
@@ -35,6 +36,8 @@ export async function repondreSauvegarde(
       const erreur = corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string" ? corps.error : erreurReseau;
       return { ok: false, erreur };
     }
+    // V3.2-245 : les PV ou le fil ont pu changer ; l'écran solo, qui ne sonde plus, se relit.
+    signalerGeste();
     return { ok: true, reponse: corps as ReponseSauvegarde };
   } catch (erreur: unknown) {
     console.error("Réponse à la sauvegarde non envoyée", erreur);

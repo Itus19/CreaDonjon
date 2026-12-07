@@ -105,7 +105,7 @@ const EMPTY_SPELLCASTING: SpellcastingBlockData = {
  * (l'URL de la fiche ne change jamais, le slug est independant du nom).
  * `initialName` vient du nom ACTUEL de la fiche (jamais du bloc `character`,
  * qui n'en porte aucun) — mentionne au MJ quel personnage il s'apprete a
- * ecraser, meme si le champ reste librement modifiable.
+ * ecraser ; un bloc sans prénom ni nom le reprend dans Prénom (V3.2-183).
  */
 export interface CharacterWizardEntityMode {
   entityId: string;
@@ -187,7 +187,6 @@ export default function CharacterCreatorWizard({
   // quand un choix disparaît (sa source a changé), on sait encore où revenir.
   const [position, setPosition] = useState<string>(montee ? "classe" : "ident");
   const [etapeCourante, setEtapeCourante] = useState<CleEtape>(montee ? "classe" : "ident");
-  const [name, setName] = useState(entityMode?.initialName ?? "");
   // V3.2-104 : l'étape Description n'existe qu'à la création d'une entité nouvelle (une fiche existante a déjà son bloc Texte).
   const avecDescription = !montee && !entityMode;
   const [description, setDescription] = useState<ParagrapheDescription[]>([]);
@@ -198,7 +197,10 @@ export default function CharacterCreatorWizard({
       const depart = montee.initial.character;
       return { ...depart, classes: depart.classes.map((c, i) => (i === 0 ? { ...c, level: c.level + 1 } : c)) };
     }
-    return entityMode?.initialCharacter ?? EMPTY_CHARACTER;
+    const depart = entityMode?.initialCharacter ?? EMPTY_CHARACTER;
+    // V3.2-183 : plus de champ « Nom affiché ». Une fiche dont le bloc n'a ni prénom ni nom reprend son nom actuel dans Prénom.
+    const sansNom = !composeCharacterName(depart.given_name, depart.family_name);
+    return entityMode && sansNom && entityMode.initialName.trim() ? { ...depart, given_name: entityMode.initialName.trim() } : depart;
   });
   const [inventory, setInventory] = useState<InventoryBlockData>(montee?.initial.inventory ?? entityMode?.initialInventory ?? EMPTY_INVENTORY);
   const [spellcasting, setSpellcasting] = useState<SpellcastingBlockData>(montee?.initial.spellcasting ?? entityMode?.initialSpellcasting ?? EMPTY_SPELLCASTING);
@@ -322,6 +324,14 @@ export default function CharacterCreatorWizard({
     ];
   });
 
+  // V3.2-202 : le choix principal de chaque étape, quand il manque encore (sans lui, une étape sans sous-étape passait pour faite).
+  const principalesAFaire: CleEtape[] = [
+    ...(!composeCharacterName(character.given_name, character.family_name) ? (["ident"] as const) : []),
+    ...(character.species?.kind !== "rule" || !character.species.key ? (["espece"] as const) : []),
+    ...(!character.classes.some((c) => c.class.kind === "rule" && c.class.key) ? (["classe"] as const) : []),
+    ...(character.background?.kind !== "rule" || !character.background.key ? (["histo"] as const) : []),
+  ];
+
   const cheminComplet = construireChemin({
     restants: remainingChoices,
     ouverts: openChoices,
@@ -335,6 +345,7 @@ export default function CharacterCreatorWizard({
     sousClasses,
     avecDescription,
     descriptionAFaire: descriptionManquante,
+    principalesAFaire,
     sorts: allEntries
       .filter((e) => e.entryType === "spell")
       .map((e) => {
@@ -467,7 +478,7 @@ export default function CharacterCreatorWizard({
   const choixRestants = chemin.aFaire - (descriptionManquante ? 1 : 0);
 
   // « Prénom Nom » prime sur le champ libre quand l'étape Identité est remplie (V3.1-48).
-  const finalName = composeCharacterName(character.given_name, character.family_name) || name.trim();
+  const finalName = composeCharacterName(character.given_name, character.family_name);
 
   // --- Montée de niveau (V3.1-51) -------------------------------------------------------------------------------
   const niveauAvantTotal = montee ? montee.initial.character.classes.reduce((n, c) => n + c.level, 0) : 0;
@@ -730,20 +741,7 @@ export default function CharacterCreatorWizard({
             />
           )}
 
-          {ici === "ident" && (
-            <>
-              <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-ink-muted">
-                {t("nomAffiche")}
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={t("nomPlaceholder")}
-                  className="w-full max-w-sm rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm normal-case tracking-normal text-ink outline-none"
-                />
-              </label>
-              <IdentityStep character={character} patchCharacter={patchCharacter} />
-            </>
-          )}
+          {ici === "ident" && <IdentityStep character={character} patchCharacter={patchCharacter} />}
 
           {ici === "descr" && <DescriptionStep paragraphes={description} onChange={setDescription} obligatoire={descriptionObligatoire} />}
 
@@ -904,6 +902,18 @@ export default function CharacterCreatorWizard({
                 <div className="flex flex-col gap-2 rounded-md border border-accent/50 bg-accent/10 px-3 py-2">
                   <p className="text-sm text-ink">{t("choixOuverts", { n: choixRestants })}</p>
                   <div className="flex flex-wrap gap-1.5">
+                    {/* V3.2-202 : une étape dont le choix principal manque (espèce, classe…) mène à elle-même. */}
+                    {!montee &&
+                      principalesAFaire.map((cle) => (
+                        <button
+                          key={cle}
+                          type="button"
+                          onClick={() => aller(cle)}
+                          className="rounded-full border border-accent px-3 py-1 text-xs text-accent transition-colors hover:bg-accent/10"
+                        >
+                          {t(`etapes.${cle}`)}
+                        </button>
+                      ))}
                     {chemin.etapes
                       .flatMap((e) => e.sous)
                       .filter((s) => !s.fait)

@@ -182,7 +182,7 @@ export default function FeuilleDuBas({
             {titre}
           </h2>
         </div>
-        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain ${titreVisible ? "" : "pt-3"}`}>{children}</div>
+        <div className={`apparition-icones min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain ${titreVisible ? "" : "pt-3"}`}>{children}</div>
       </div>
     </>,
     document.body

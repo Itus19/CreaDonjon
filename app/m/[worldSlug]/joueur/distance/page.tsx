@@ -73,7 +73,7 @@ export default async function JoueurDistancePage({ params }: { params: Promise<{
   ]);
 
   const fiche = entityId ? (
-    <FicheJouableSolo worldSlug={worldSlug} entityId={entityId} campaignId={campaign.id} entityName={noms.get(entityId) ?? ""} sonder={false} />
+    <FicheJouableSolo worldSlug={worldSlug} entityId={entityId} campaignId={campaign.id} entityName={noms.get(entityId) ?? ""} relireAuRetourOnglet={false} />
   ) : (
     <EmptyState title="Aucun personnage" description="Réclame une fiche depuis l'onglet Personnage pour l'avoir sous la main ici." />
   );

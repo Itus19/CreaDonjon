@@ -1,0 +1,228 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { emptyScene, type SceneState } from "@/src/core/rules/scene";
+import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
+import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+
+/**
+ * V3.2-225 — La base est simulée : la carte d'essai (Hornver –60– Berton
+ * –85– Pellemont –40– Ostral –70– Gué-Salé), où seule Hornver a sa page.
+ */
+const base = {
+  places: [{ siteId: "v-hornver", entity: { kind: "entity" as const, id: "page-hornver" } }] as GeneratedWorldBlockData["places"],
+  roads: [] as NonNullable<GeneratedWorldBlockData["roads"]>,
+  creees: [] as string[],
+  carte: true,
+  /** L'imprévu imposé à une heure donnée (le vrai tirage est testé dans le noyau). */
+  /** V3.2-232 — une traversée Hornver–Ostral (120 km) ajoutée à la carte, et la bourse du personnage en po. */
+  mer: false,
+  bourse: 0,
+  paye: [] as number[],
+  imprevuA: null as null | { hour: number; key: string; genre: string; jet?: { competence: string; dd: number }; retardHeures?: number },
+};
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/repos/entities", () => ({
+  listEntitiesByKinds: async () => (base.carte ? [{ id: "frise" }] : []),
+  getEntityById: async () => null,
+}));
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypeForEntities: async () => [
+    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads } },
+  ],
+}));
+vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
+vi.mock("@/src/server/services/entities", () => ({
+  createImportedEntities: async (_s: unknown, p: { items: { name: string }[] }) => {
+    base.creees.push(...p.items.map((i) => i.name));
+    return p.items.map((i) => ({ id: `page-${i.name}`, slug: i.name.toLowerCase(), name: i.name }));
+  },
+}));
+vi.mock("@/src/server/repos/worldExport", () => ({ insertImportedBlocks: async () => undefined, insertImportedRelations: async () => undefined }));
+vi.mock("@/src/server/services/blocks", () => ({
+  updateBlockContent: async (_s: unknown, p: { data: GeneratedWorldBlockData }) => {
+    base.places = p.data.places;
+    base.roads = p.data.roads ?? [];
+    return { ok: true };
+  },
+}));
+vi.mock("@/src/server/services/inventoryActions", () => ({
+  readInventorySnapshot: async () => ({ currency: { pp: 0, gp: base.bourse, ep: 0, sp: 0, cp: 0 } }),
+  changeCurrency: async (_s: unknown, q: { delta: { sp?: number } }) => {
+    base.paye.push(-(q.delta.sp ?? 0));
+    return { ok: true };
+  },
+}));
+vi.mock("@/src/server/services/currencySystem", () => ({ readCurrencySystemForEntity: async () => undefined }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ putSceneState: async () => undefined }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readTableSettings: async () => ({ solo_road_danger: "normal", world_seed: 7 }) }));
+vi.mock("@/src/core/voyage/imprevus", async (importOriginal) => {
+  const vrai = await importOriginal<typeof import("@/src/core/voyage/imprevus")>();
+  return {
+    ...vrai,
+    imprevuALHeure: (q: { day: number; hour: number }) => (base.imprevuA && base.imprevuA.hour === q.hour ? { ...base.imprevuA, seed: 42, day: q.day } : null),
+  };
+});
+
+const { preparerLaRoute } = await import("./voyage");
+const supabase = {} as SupabaseClient<Database>;
+
+function aHornver(): SceneState {
+  const site = MONDE_ESSAI.sites.find((s) => s.id === "v-hornver")!;
+  return {
+    ...emptyScene("auberge", { day: 2, hour: 8, minute: 0 }),
+    life: { locationId: "auberge", placeType: "inn", settlement: { ...site.settlement, siteId: "v-hornver" }, workers: [], agenda: [], regime: null, computed: [], news: [] } as unknown as SceneState["life"],
+  };
+}
+const p = (scene: SceneState, text: string, de = 20) => ({ scene, text, worldId: "w", userId: "u", campaignId: "c", pcEntityId: "pj", jetDeConstitution: () => de, jetDeCompetence: () => de });
+
+beforeEach(() => {
+  base.places = [{ siteId: "v-hornver", entity: { kind: "entity", id: "page-hornver" } }];
+  base.roads = [];
+  base.creees = [];
+  base.carte = true;
+  base.imprevuA = null;
+  base.mer = false;
+  base.bourse = 0;
+  base.paye = [];
+});
+
+describe("V3.2-232 — traverser par la mer", () => {
+  it("prend la mer quand elle est plus courte et fait payer le passage", async () => {
+    base.mer = true;
+    base.bourse = 20;
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "je pars pour Ostral"));
+    // Le navire vogue jour et nuit : 120 km à 2 milles à l'heure, l'arrivée dans le même tour.
+    expect(tour?.voyage).toBeUndefined();
+    expect(tour?.minutes).toBe(Math.ceil((120 / (2 * 1.609)) * 60));
+    expect(tour?.lieu).toBe("page-Ostral");
+    expect(base.paye).toEqual([75]); // 120 km = 74,6 milles, 1 pa le mille
+    expect(tour?.faits[0]).toContain("7 po 5 pa");
+  });
+
+  it("sans argent pour le passage, le moteur le dit et prend la route de terre", async () => {
+    base.mer = true;
+    base.bourse = 2;
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "je pars pour Ostral"));
+    expect(base.paye).toEqual([]);
+    expect(tour?.faits[0]).toBe("Le passage en mer coûte 7 po 5 pa : le personnage prend la route de terre.");
+    expect(tour?.voyage?.troncons[0].kind).toBe("road");
+  });
+
+  it("sans argent, une traversée demandée n'embarque pas", async () => {
+    base.mer = true;
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "je prends la mer pour Ostral"));
+    expect(tour?.minutes).toBeNull();
+    expect(tour?.faits).toEqual(["Le passage en mer coûte 7 po 5 pa : le personnage ne peut pas embarquer."]);
+  });
+
+  it("des pirates en mer arrêtent la traversée en rencontre de brigands", async () => {
+    base.mer = true;
+    base.bourse = 20;
+    base.imprevuA = { hour: 14, key: "pirates", genre: "hostile" };
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "je pars pour Ostral"));
+    expect(tour?.rencontre).toEqual({ genre: "brigands", terrain: "coastal", seed: 42, danger: "normal" });
+  });
+});
+
+describe("preparerLaRoute (V3.2-225)", () => {
+  it("ne fait rien sans départ écrit", async () => {
+    expect(await preparerLaRoute(supabase, p(aHornver(), "Je commande une bière."))).toBeNull();
+  });
+
+  it("« je pars pour Ostral » ouvre le voyage, marche jusqu'au soir et pose la scène sur la route", async () => {
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    expect(tour?.minutes).toBe(8 * 60);
+    expect(tour?.voyage?.destinationSiteId).toBe("v-ostral");
+    expect(tour?.voyage?.troncons.map((t) => t.to)).toEqual(["v-berton", "v-pellemont", "v-ostral"]);
+    expect(tour?.lieu).toBe("page-Route de Berton à Hornver");
+    expect(base.roads).toEqual([{ key: "v-berton|v-hornver|road", entity: { kind: "entity", id: "page-Route de Berton à Hornver" } }]);
+    expect(tour?.faits[0]).toMatch(/^Le personnage quitte Hornver pour Ostral : 185 km/);
+    expect(tour?.faits.some((f) => f.startsWith("Huit heures de marche"))).toBe(true);
+    // V3.2-228 : la halte, au campement, sous le ciel de la ville la plus proche.
+    expect(tour?.halte).toBe(true);
+    expect(tour?.faits).toContain("Le personnage établit un campement au bord du chemin.");
+    expect(tour?.voyage?.troncons[0]?.ciel?.from.biome).toBe(MONDE_ESSAI.sites.find((s) => s.id === "v-hornver")?.settlement.biome);
+  });
+
+  it("reprend la route le lendemain et arrive : la ville d'arrivée naît", async () => {
+    let scene = aHornver();
+    let tour = await preparerLaRoute(supabase, p(scene, "Je pars pour Ostral."));
+    for (let jour = 3; jour < 12 && tour?.voyage; jour++) {
+      scene = { ...scene, time: { day: jour, hour: 7, minute: 0 }, voyage: tour.voyage, locationId: tour.lieu ?? scene.locationId };
+      tour = await preparerLaRoute(supabase, p(scene, "Je reprends la route."));
+    }
+    expect(tour?.voyage).toBeUndefined();
+    expect(tour?.lieu).toBe("page-Ostral");
+    expect(tour?.faits).toContain("Arrivée à Ostral.");
+  });
+
+  it("une réplique ne fait partir personne, ni un lieu absent de la carte", async () => {
+    expect(await preparerLaRoute(supabase, p(aHornver(), "Je lui dis « je pars pour Ostral »."))).toBeNull();
+    expect(await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Atlantis."))).toBeNull();
+  });
+
+  it("un monde sans carte le dit, sans avancer l'horloge", async () => {
+    base.carte = false;
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    expect(tour?.minutes).toBeNull();
+    expect(tour?.faits[0]).toMatch(/pas de carte/);
+  });
+
+  it("la marche forcée lance un JS par heure en trop ; un échec fatigue", async () => {
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral et je force la marche.", 5));
+    expect(tour?.epuisement).toBeGreaterThan(0);
+    expect(tour?.faits.some((f) => f.startsWith("Marche forcée, 9e heure : JS de Constitution 5 contre DD 11, raté"))).toBe(true);
+  });
+
+  it("une rencontre arrête la route à son heure et reste dans le voyage le temps qu'on la joue", async () => {
+    base.imprevuA = { hour: 11, key: "patrouille", genre: "rencontre" };
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    expect(tour?.minutes).toBe(3 * 60);
+    expect(tour?.voyage?.imprevu).toEqual({ key: "patrouille", genre: "rencontre", seed: 42 });
+    expect(tour?.faits).toContain("Une patrouille armée arrête les voyageurs pour les questionner.");
+  });
+
+  it("un éboulement retarde sans arrêter ; un égarement raté coûte des heures", async () => {
+    base.imprevuA = { hour: 10, key: "eboulement", genre: "obstacle", retardHeures: 2 };
+    const ebou = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    expect(ebou?.minutes).toBe(8 * 60);
+    expect(ebou?.faits.some((f) => f.endsWith("2 h de retard."))).toBe(true);
+    base.imprevuA = { hour: 10, key: "egarement", genre: "egarement", jet: { competence: "survival", dd: 15 } };
+    const perdu = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral.", 3));
+    expect(perdu?.faits.some((f) => /Survie 3 contre DD 15, raté/.test(f))).toBe(true);
+  });
+});
+
+describe("V3.2-235 — changer de plan en route", () => {
+  async function auCampement() {
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    return { ...aHornver(), time: { day: 2, hour: 16, minute: 0 }, voyage: tour!.voyage } as SceneState;
+  }
+
+  it("demi-tour : retour vers Hornver, sur le même tronçon", async () => {
+    const scene = await auCampement();
+    const tour = await preparerLaRoute(supabase, p({ ...scene, time: { day: 3, hour: 8, minute: 0 } }, "Je fais demi-tour."));
+    expect(tour?.faits[0]).toMatch(/^Le personnage fait demi-tour vers Hornver : 39 km\./);
+    // Une journée de marche refait presque tout le chemin : Hornver est à portée au soir.
+    expect(tour?.voyage?.destinationSiteId).toBe("v-hornver");
+    expect(tour?.faits.some((f) => f.startsWith("Hornver est à 0 km") || f.startsWith("Hornver est à 1 km"))).toBe(true);
+  });
+
+  it("nouveau cap : Berton au lieu d'Ostral, en finissant le tronçon", async () => {
+    const scene = await auCampement();
+    const tour = await preparerLaRoute(supabase, p({ ...scene, time: { day: 3, hour: 8, minute: 0 } }, "Finalement je pars pour Berton."));
+    expect(tour?.faits[0]).toBe("Nouveau cap : Berton, à 21 km.");
+    expect(tour?.lieu).toBe("page-Berton");
+  });
+
+  it("monter à cheval sans reprendre la route : la vitesse change, la route n'avance pas", async () => {
+    const scene = await auCampement();
+    const tour = await preparerLaRoute(supabase, p(scene, "Je monte en selle, à cheval."));
+    expect(tour?.minutes).toBeNull();
+    expect(tour?.voyage?.moyen).toBe("monture");
+    expect(tour?.voyage?.troncons[0].kmh).toBeGreaterThan(scene.voyage!.troncons[0].kmh);
+    expect(tour?.faits[0]).toMatch(/^Le personnage continue à cheval, 5\.4 km\/h ; 146 km jusqu'à Ostral\.$/);
+  });
+});

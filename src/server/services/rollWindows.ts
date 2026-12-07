@@ -1,4 +1,5 @@
 import "server-only";
+import { lancableParEmplacement } from "@/src/core/rules/castableSpells";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -96,7 +97,7 @@ export type WindowChoice = z.infer<typeof zWindowChoice>;
 export const zRollWindowState = z.object({
   __v: z.literal(1),
   /** D'où vient le jet : la reprise rejoue ce chemin (jet ciblé, sauvegarde demandée, test ou sauvegarde de la fiche). */
-  origin: z.enum(["targeted", "save_request", "sheet_check", "solo_turn"]),
+  origin: z.enum(["targeted", "save_request", "sheet_check", "solo_turn", "solo_npc_turn"]),
   campaignId: z.string().uuid(),
   combatId: z.string().uuid().nullable(),
   stamp: z.string().nullable(),
@@ -417,7 +418,10 @@ export async function selfReactorPool(
 /** V3.1-165 : les sorts connus du personnage qui portent une activation à déclencheur (une lecture groupée). */
 async function reactionSpells(supabase: TypedClient, ctx: CharacterActionContext): Promise<{ key: string; activation: Activation }[]> {
   const blocs = await loadSpellActivations(supabase, ctx);
-  return Object.entries(blocs).flatMap(([key, b]) => b.activations.filter((a) => a.trigger?.on === "roll").map((activation) => ({ key, activation })));
+  // V3.2-219 : un sort du grimoire non préparé ne se lance pas en réaction.
+  return Object.entries(blocs)
+    .filter(([key]) => lancableParEmplacement(ctx.spellcastingData, key))
+    .flatMap(([key, b]) => b.activations.filter((a) => a.trigger?.on === "roll").map((activation) => ({ key, activation })));
 }
 
 /** Le plus petit emplacement libre d'au moins `base` (ordinaire, puis la réserve de pacte) ; `null` s'il n'y en a plus. */

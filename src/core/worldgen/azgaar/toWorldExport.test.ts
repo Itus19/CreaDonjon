@@ -40,6 +40,28 @@ describe("azgaarFileToWorldExport", () => {
   });
 });
 
+describe("V3.2-184 — l'âge du monde choisi", () => {
+  it("la durée demandée est celle que l'histoire simule, sans descendre sous la plus vieille guerre de la carte", () => {
+    expect(historyYears(354, [194], 1200)).toBe(1200);
+    expect(historyYears(354, [14], 300)).toBe(360);
+    expect(historyYears(354, [], 9000)).toBe(2000);
+  });
+
+  it("le monde importé a une date du jour : l'année présente de la carte, au calendrier usuel", () => {
+    const { data, summary } = azgaarFileToWorldExport(petiteCarte());
+    expect(data.world.calendar).toMatchObject({ currentDate: { year: summary.presentYear, precision: "year" } });
+    expect((data.world.calendar as { months: { name: string }[] }).months[11]?.name).toBe("Décembre");
+  });
+
+  it("une histoire plus longue commence plus tôt et compte plus de guerres", () => {
+    const court = azgaarFileToWorldExport(petiteCarte(), { years: 300 }).summary;
+    const long = azgaarFileToWorldExport(petiteCarte(), { years: 2000 }).summary;
+    expect(long.startYear).toBe(long.presentYear - 2000);
+    expect(court.startYear).toBe(court.presentYear - 300);
+    expect(long.events).toBeGreaterThan(court.events);
+  });
+});
+
 describe("historyYears", () => {
   it("simule 300 ans par défaut, et remonte assez loin pour garder la plus vieille guerre", () => {
     expect(historyYears(354, [])).toBe(300);

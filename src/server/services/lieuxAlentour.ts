@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
-import { ALENTOUR_KM, carteProche, lieuxNommes, sitesToReveal, type LieuDeLaCarte } from "@/src/core/worldgen/reveal";
+import { ALENTOUR_KM, carteProche, lieuxNommes, ruinesAPortee, sitesToReveal, type LieuDeLaCarte } from "@/src/core/worldgen/reveal";
 import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { putSceneState } from "@/src/server/repos/sceneStates";
@@ -13,8 +13,11 @@ import { REVEAL_MAX_PLACES, creerLesPagesDesVilles } from "@/src/server/services
 
 type TypedClient = SupabaseClient<Database>;
 
+/** V3.2-194 — au plus tant de ruines par arrivée : une poignée de pages (docs/QUOTAS.md). */
+const RUINES_MAX = 10;
+
 /** La carte gardée du monde (bloc `generated_world` de la frise), ou `null` pour un monde sans carte. Deux lectures. */
-async function lireLaCarte(supabase: TypedClient, worldId: string): Promise<{ timelineId: string; block: BlockRow; map: GeneratedWorldBlockData } | null> {
+export async function lireLaCarte(supabase: TypedClient, worldId: string): Promise<{ timelineId: string; block: BlockRow; map: GeneratedWorldBlockData } | null> {
   const [timeline] = await listEntitiesByKinds(supabase, worldId, [WORLD_TIMELINE_KIND]);
   if (!timeline) return null;
   const [block] = await listBlocksByTypeForEntities(supabase, [timeline.id], "generated_world");
@@ -39,7 +42,8 @@ async function lireLaCarte(supabase: TypedClient, worldId: string): Promise<{ ti
  * Un monde sans carte, ou une ville sans `siteId`, ne lit rien de plus.
  * Coût (docs/QUOTAS.md) : à l'arrivée dans une autre ville de la carte, deux
  * lectures (la frise et sa carte) et le droit de MJ ; la première fois, au
- * plus trente pages et leurs blocs ; ensuite rien.
+ * plus trente pages de villes, dix ruines et les royaumes qu'elles nomment,
+ * avec leurs blocs ; ensuite rien.
  */
 export async function faireNaitreAlentour(supabase: TypedClient, p: { worldId: string; userId: string; scene: SceneState }): Promise<SceneState> {
   const life = p.scene.life;
@@ -51,7 +55,10 @@ export async function faireNaitreAlentour(supabase: TypedClient, p: { worldId: s
 
   const placed = new Set(carte.map.places.map((pl) => pl.siteId));
   const siteIds = sitesToReveal(carte.map.world, siteId, { radiusKm: ALENTOUR_KM, placed, max: REVEAL_MAX_PLACES });
-  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, siteIds });
+  // V3.2-194 : les ruines à une journée de marche naissent aussi, avec le royaume disparu qu'elles nomment.
+  const ruinesPlacees = new Set((carte.map.ruinPages ?? []).map((r) => r.siteId));
+  const ruinIds = carte.map.history ? ruinesAPortee(carte.map.world, carte.map.history, siteId, { radiusKm: ALENTOUR_KM, placed: ruinesPlacees, max: RUINES_MAX }) : [];
+  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, siteIds, ruinIds });
   if (!nes.ok) {
     console.error("Lieux alentour : les pages n'ont pas pu naître", p.worldId, siteId, nes.reason);
     return p.scene;

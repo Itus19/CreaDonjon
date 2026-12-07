@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { relireAuRetour } from "@/lib/ui/relireAuRetour";
+import { useSoloContexte } from "@/components/solo/SoloContexte";
 
 /**
  * V3.2-27 (ADR 0114) — L'onglet « Changements » du Monde : ce que le monde a
@@ -15,7 +17,8 @@ import { useTranslations } from "next-intl";
  *
  * Il remplace le bandeau « N changements dans le monde » sous le fil, et lit
  * `/consequences` lui-même, seulement quand il est ouvert (docs/QUOTAS.md) :
- * à l'ouverture, toutes les 8 s ensuite, et après chaque geste.
+ * à l'ouverture, après chacun de ses gestes, quand le fil s'allonge (un tour
+ * joué, `repereFil`) et au retour sur l'onglet. Plus de sondage (V3.2-245).
  */
 
 export interface ConsequenceEntryView {
@@ -32,7 +35,6 @@ export interface ConsequencesData {
   tally: { entities: number; blocks: number; relations: number };
 }
 
-const SONDAGE_MS = 8000;
 const NOTE_MAX = 400;
 
 const BOUTON_PLEIN = "rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50";
@@ -164,9 +166,13 @@ export default function OngletChangements({ campaignId }: { campaignId: string }
   const t = useTranslations("solo.changements");
   const [data, setData] = useState<ConsequencesData | null>(null);
 
-  // Relire après un geste : `tic` change, l'effet relit tout de suite et repart pour 8 s.
+  // V3.2-245 : relire après un geste d'ici (`tic`) ou quand le fil s'allonge (`repereFil`) ; un geste d'ici peut aussi écrire au fil.
+  const { repereFil, relireFil } = useSoloContexte();
   const [tic, setTic] = useState(0);
-  const recharger = useCallback(() => setTic((n) => n + 1), []);
+  const recharger = useCallback(() => {
+    setTic((n) => n + 1);
+    relireFil();
+  }, [relireFil]);
 
   useEffect(() => {
     let annule = false;
@@ -175,17 +181,18 @@ export default function OngletChangements({ campaignId }: { campaignId: string }
         const res = await fetch(`/api/campaigns/${campaignId}/consequences`);
         if (res.ok && !annule) setData((await res.json()) as ConsequencesData);
       } catch (e) {
-        // Le prochain tic réessaie ; l'onglet garde ce qu'il montrait.
+        // Le prochain geste ou le retour sur l'onglet réessaie ; l'onglet garde ce qu'il montrait.
         console.error("Lecture des changements du monde en échec", e);
       }
     }
     void lire();
-    const intervalle = setInterval(() => void lire(), SONDAGE_MS);
+    // Aucun sondage : au retour sur l'onglet, une relecture (QUOTAS Q2).
+    const arreter = relireAuRetour(() => void lire());
     return () => {
       annule = true;
-      clearInterval(intervalle);
+      arreter();
     };
-  }, [campaignId, tic]);
+  }, [campaignId, tic, repereFil]);
 
   if (data === null) return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   const ligne = tallyLine(data.tally);

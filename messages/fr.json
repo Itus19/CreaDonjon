@@ -3,6 +3,13 @@
     "enCoursDEcriture": "en cours d'écriture",
     "atelier": "Atelier",
     "mesMondes": "Mes mondes",
+    "mesParties": "Mes parties",
+    "retourPartie": "Retour à la partie",
+    "etapesPartie": "Étapes de la partie",
+    "etapeReglages": "Réglages de la partie",
+    "etapePersonnage": "Personnage",
+    "etapeOuverture": "Ouverture",
+    "etapeFaite": "fait",
     "monde": "Monde",
     "regles": "Règles",
     "mj": "MJ",
@@ -1406,6 +1413,15 @@
     "echec": "erreur — {message}"
   },
   "solo": {
+    "voyage": {
+      "aria": "Voyage en cours",
+      "vers": "Vers {destination} · {km} km · ~{jours, plural, one {# jour} other {# jours}} · {moyen}",
+      "moyens": { "pied": "à pied", "monture": "à cheval", "charrette": "en charrette" },
+      "reprendre": "Reprendre la route",
+      "dormir": "Dormir jusqu’à l’aube",
+      "forcer": "Marche forcée",
+      "phrases": { "reprendre": "je reprends la route", "dormir": "je dors jusqu'à l'aube", "forcer": "je force la marche" }
+    },
     "fin": {
       "etiquette": "Fin de la partie",
       "titre": "{nom} n'est plus.",
@@ -1793,7 +1809,13 @@
     "assistantNote": "Assistant de création — {prenom} sera à toi quand tu valideras sa fiche. Annuler ne réclame rien.",
     "ficheACreerTitre": "Ton personnage",
     "ficheACreerIntro": "Le MJ t'a confié ce personnage. Il lui manque encore sa fiche.",
-    "creerFiche": "Créer la fiche de {prenom}"
+    "creerFiche": "Créer la fiche de {prenom}",
+    "introSolo": "{monde} · crée le tien, ou joue un des personnages tirés au sort pour cette partie, un par classe.",
+    "tireNiveau": "{classe} 1",
+    "tireBadge": "tiré au sort",
+    "retirer": "Retirer au sort",
+    "retirageEnCours": "Tirage…",
+    "creationEnCours": "Création…"
   },
   "administration": {
     "titre": "Administration",
@@ -2851,7 +2873,8 @@
       "erreur": "Impossible de contacter le fournisseur IA local.",
       "erreurBudget": "Trop de propositions demandées, réessaie dans quelques minutes.",
       "rejetee": "Proposition rejetée.",
-      "rejeteeBudget": "Proposition rejetée (limite de propositions par tour atteinte)."
+      "rejeteeBudget": "Proposition rejetée (limite de propositions par tour atteinte).",
+      "rejeteeInvention": "Proposition rejetée : elle cite une année ou un nom absent de l'histoire ({inventes})."
     },
     "psyche": {
       "archetype": {
@@ -2991,21 +3014,22 @@
           "echelleHaut": "10 : terriblement"
         },
         "sauterIntimite": "Passer la partie intime",
-        "apercuIntro": "Voici ce que le questionnaire écrira sur la fiche.",
         "temperament": "Tempérament",
         "convictions": "Convictions",
         "aspirations": "Aspirations",
         "rienDeMarque": "rien de marqué",
         "ecrase": "Appliquer remplace les pôles, les aspirations et les centres d'intérêt actuels de la fiche.",
         "appliquer": "Appliquer à la fiche",
+        "appliquerEtContinuer": "Appliquer et continuer",
+        "appliquerEtOuvrir": "Appliquer et ouvrir la fiche",
         "recommencer": "Recommencer",
         "attente": "Enregistrement…",
         "passer": "Passer le questionnaire",
         "bouton": "Faire le questionnaire"
       },
       "synthese": {
-        "titre": "{nom} en un coup d'œil",
-        "intro": "Le caractère et la psyché de la fiche, rassemblés après le questionnaire.",
+        "titre": "Voici {nom}, d'après le questionnaire",
+        "intro": "Voici ce que le questionnaire écrira sur la fiche : rien n'est enregistré avant « Appliquer ».",
         "caractere": "Caractère",
         "pronoms": "pronoms : {pronoms}",
         "prioritaires": "Prioritaires : {poles}",
@@ -3020,9 +3044,7 @@
         "nuditePersoAise": "À l'aise nu·e",
         "nuditeVueSurprise": "Surprise face à la nudité",
         "nuditeVueHabitude": "Habitude de la nudité",
-        "corriger": "Tout se corrige à la main sur la fiche.",
-        "continuer": "Continuer",
-        "ouvrirFiche": "Ouvrir la fiche"
+        "corriger": "Tout se corrige à la main sur la fiche."
       }
     },
     "chronologie": {
@@ -3038,7 +3060,18 @@
         "betrayal": "Trahison",
         "trauma": "Traumatisme",
         "disaster": "Catastrophe",
-        "custom": "Autre"
+        "custom": "Autre",
+        "epidemic": "Épidémie",
+        "famine": "Famine",
+        "migration": "Migration",
+        "economy": "Économie",
+        "revolt": "Révolte",
+        "secession": "Sécession",
+        "fall": "Chute",
+        "town_taken": "Ville prise",
+        "ruin": "Ville ruinée",
+        "treaty": "Traité",
+        "climate": "Climat"
       },
       "axe": "Axe du temps",
       "axeAide": "Toucher l'axe pour ajouter un événement à cette date ; glisser pour une période. Le trait doré : aujourd'hui en jeu.",
@@ -3645,8 +3678,6 @@
     "choixDisparu": "Ce choix n'existe plus",
     "choixDisparuNote": "Il dépendait d'une espèce, d'une classe ou d'un historique qui a changé.",
     "revenirEtape": "Revenir à l'étape",
-    "nomAffiche": "Nom affiché (si le prénom est vide)",
-    "nomPlaceholder": "Nom…",
     "choixOuverts": "{n, plural, one {# choix reste ouvert} other {# choix restent ouverts}} — créable quand même, la fiche le rappellera.",
     "illegal": "Personnage illégal — créable quand même :",
     "nomRequis": "Donnez un nom au personnage d'abord",
@@ -3687,6 +3718,16 @@
       "categorie": "Catégorie : {nom}"
     },
     "magie": {
+      "verrouille": "Verrouillé jusqu'au prochain repos long",
+      "bandeau": "Repos long terminé : choisis tes {budget} sorts préparés. Les étoiles se figent à ta prochaine action.",
+      "compteur": "Préparés {prepares}/{budget}",
+      "depasse": "Tu ne peux pas préparer plus de {budget} sorts.",
+      "erreur": "La préparation n'a pas pu être enregistrée.",
+      "remplacerTitre": "Remplacer un sort mineur",
+      "remplacerUneFois": "Une fois par repos long : choisis le sort mineur à laisser, puis celui de la liste du magicien qui le remplace.",
+      "remplacerAction": "Remplacer",
+      "remplacerAnnuler": "Annuler",
+      "remplacerFait": "Sort mineur remplacé.",
       "accordes": "Sorts accordés",
       "toujoursPrepare": "toujours préparé",
       "source": "Source : {source}"
@@ -3718,6 +3759,13 @@
       "aucuneClasse": "Aucune des classes choisies n'incante à ce niveau.",
       "sortsMineurs": "Sorts mineurs",
       "sortsPrepares": "Sorts préparés ({classe}, niveau max {max})",
+      "grimoireCompteurs": "Grimoire {grimoire}/{tailleGrimoire} · Préparés {prepares}/{budgetPrepares}",
+      "grimoireAide": "▤ inscrit le sort à ton grimoire ; ★ le prépare. Seuls les sorts inscrits se préparent.",
+      "grimoirePlein": "grimoire plein",
+      "marqueGrimoire": "Au grimoire",
+      "marquePrepare": "Préparé",
+      "prepareSeulementInscrit": "Inscris d'abord le sort au grimoire",
+      "rituel": "Rituel",
       "dejaPrisPar": "Déjà pris par {source}",
       "parClasse": "votre classe"
     },
@@ -4044,6 +4092,32 @@
       "copier": "Copier",
       "copie": "Copiée"
     },
+    "temps": {
+      "titre": "Le temps",
+      "calendrier": "Calendrier",
+      "gregorian": "Usuel",
+      "gregorianExemple": "lundi, décembre, hiver",
+      "republican": "Républicain",
+      "republicanExemple": "Primidi, Frimaire, hiver",
+      "parDefaut": "par défaut",
+      "depart": "Date de départ",
+      "modes": { "random": "Aléatoire", "season": "Une saison", "exact": "Une date précise" },
+      "saisons": { "winter": "Hiver", "spring": "Printemps", "summer": "Été", "autumn": "Automne" },
+      "saisonsApercu": { "winter": "en hiver", "spring": "au printemps", "summer": "en été", "autumn": "en automne" },
+      "jour": "Jour",
+      "mois": "Mois",
+      "annee": "Année",
+      "anneeCarte": "L'année est celle de la carte ({annee}) : son histoire s'arrête là.",
+      "anneeCarteAttente": "L'année sera celle de la carte, une fois lue.",
+      "apercu": "La partie commence le {date}, {saison}.",
+      "apercuHasard": "Le jour est tiré de la graine : même graine, même date.",
+      "age": "Âge du monde : {ans} ans d'histoire",
+      "ageAide": "La durée que la simulation fait vivre au monde avant la partie. Plus elle est longue, plus il y a de règnes, de guerres et de villes anciennes.",
+      "ageMin": "{ans} ans",
+      "ageMax": "{ans} ans",
+      "ageCouvre": "Les guerres de la carte remontent loin : l'histoire durera au moins {ans} ans.",
+      "copie": "Ce monde garde son calendrier, sa date du jour et son histoire. Ils se changent depuis l'outil Calendrier."
+    },
     "matures": {
       "titre": "Les contenus matures",
       "aide": "Tous coupés par défaut. Coupé, l'IA n'en reçoit aucune consigne. Allumé, tu choisis le ton, et tu peux l'affiner en quelques mots.",
@@ -4120,7 +4194,17 @@
       "mortRevenir": "Coupée : à la mort du personnage, on peut revenir avant le coup fatal.",
       "mortDefinitive": "Allumée : la mort du personnage termine la partie, sans retour.",
       "faim": "Faim et soif",
-      "faimAide": "Règles du SRD : manger et boire chaque jour, sinon l'épuisement monte."
+      "faimAide": "Règles du SRD : manger et boire chaque jour, sinon l'épuisement monte.",
+      "routes": "Imprévus sur la route",
+      "routesAide": "Le monde donne le danger de chaque route ; ce réglage le multiplie. Vaut aussi pour les nuits dehors.",
+      "routesNiveaux": { "calm": "Paisible", "normal": "Normal", "perilous": "Périlleux" }
+    },
+    "magie": {
+      "titre": "Magie",
+      "composantes": "Composantes coûteuses",
+      "composantesCoupees": "Coupées : on lance un sort sans posséder l'objet chiffré qu'il demande (un diamant de 50 po, un encens…).",
+      "composantesActives": "Allumées : un sort qui demande un objet chiffré l'exige dans l'inventaire, et le retire quand le sort le consume.",
+      "toujours": "Toujours vérifié : une main libre pour les gestes, une bouche libre pour les paroles (pas Bâillonné, pas de Silence)."
     },
     "nouvelle": {
       "titre": "Nouvelle partie",
