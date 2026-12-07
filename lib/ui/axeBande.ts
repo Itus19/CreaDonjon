@@ -192,3 +192,57 @@ const SIGNES: Record<TimelineEntryKind, string> = {
 export function signeGenre(kind: TimelineEntryKind): string {
   return SIGNES[kind];
 }
+
+/**
+ * V3.2-198 (esquisse C, choisie le 7 décembre) — les familles de la frise,
+ * que la légende sous l'axe montre et filtre : chaque genre en a une. Le
+ * signe et la teinte d'une famille sont ceux de son genre représentant.
+ * Filtrer n'est jamais cacher (règle 6) : les entrées sont déjà autorisées.
+ */
+export const FAMILLES_DE_FRISE = ["guerres", "catastrophes", "migrations", "economie", "politique", "climat", "fondations", "personnes"] as const;
+export type FamilleDeFrise = (typeof FAMILLES_DE_FRISE)[number];
+
+const FAMILLE: Record<TimelineEntryKind, FamilleDeFrise> = {
+  war: "guerres",
+  battle: "guerres",
+  town_taken: "guerres",
+  disaster: "catastrophes",
+  epidemic: "catastrophes",
+  migration: "migrations",
+  economy: "economie",
+  revolt: "politique",
+  secession: "politique",
+  fall: "politique",
+  treaty: "politique",
+  climate: "climat",
+  famine: "climat",
+  founding: "fondations",
+  ruin: "fondations",
+  discovery: "fondations",
+  birth: "personnes",
+  death: "personnes",
+  meeting: "personnes",
+  oath: "personnes",
+  betrayal: "personnes",
+  trauma: "personnes",
+  custom: "personnes",
+};
+
+const REPRESENTANT: Record<FamilleDeFrise, TimelineEntryKind> = {
+  guerres: "war",
+  catastrophes: "disaster",
+  migrations: "migration",
+  economie: "economy",
+  politique: "revolt",
+  climat: "climate",
+  fondations: "founding",
+  personnes: "death",
+};
+
+export function familleDuGenre(kind: TimelineEntryKind): FamilleDeFrise {
+  return FAMILLE[kind];
+}
+
+export function genreRepresentant(famille: FamilleDeFrise): TimelineEntryKind {
+  return REPRESENTANT[famille];
+}
