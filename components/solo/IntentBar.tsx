@@ -5,7 +5,7 @@ import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { interpretIntent, looksLikeQuestion, type IntentAction, type MechanicalIntentKind } from "@/src/core/rules/intent";
 import { z } from "zod";
-import { GM_QUESTION_MARKERS_FR, TRADE_LODGING_TERMS_FR, formatCpFr } from "@/src/i18n/fr";
+import { GM_QUESTION_MARKERS_FR, SPEECH_STARTERS_FR, TRADE_LODGING_TERMS_FR, formatCpFr } from "@/src/i18n/fr";
 import { interpretTrade, tradeOffersFromPriceList, type TradeDirection, type TradeOfferEntry, type TradeReading } from "@/src/core/rules/tradeIntent";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { AdvantageState } from "@/src/core/rules/action";
@@ -582,7 +582,7 @@ export default function IntentBar({
 
   // V3-D4 — « le moteur devine une question, et le montre » : purement
   // indicatif, les deux boutons restent cliquables quoi qu'il en soit.
-  const isQuestion = !pending && looksLikeQuestion(text, GM_QUESTION_MARKERS_FR);
+  const isQuestion = !pending && looksLikeQuestion(text, GM_QUESTION_MARKERS_FR, SPEECH_STARTERS_FR);
   const canAskMj = campaignId !== null;
 
   const label = pending ? "Jet demandé" : "Que fais-tu ?";

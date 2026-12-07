@@ -268,6 +268,31 @@ export function formatCpFr(cp: number): string {
 }
 
 /**
+ * V3.2-267 — Verbes de parole à la première personne, en TÊTE de phrase :
+ * ce qui suit est dit DANS la fiction, à quelqu'un du monde. Liste fermée,
+ * comme les marqueurs ci-dessous ; « au MJ » reste hors fiction (voir
+ * `looksLikeQuestion`).
+ */
+export const SPEECH_STARTERS_FR: string[] = [
+  "je dis",
+  "je demande",
+  "je lui demande",
+  "je leur demande",
+  "j'interroge",
+  "je questionne",
+  "je réponds",
+  "je crie",
+  "je lance",
+  "je murmure",
+  "je chuchote",
+  "j'appelle",
+  "j'interpelle",
+  "je lui dis",
+  "je leur dis",
+  "je lui pose la question",
+];
+
+/**
  * V3-D4 — Liste FERMEE de tournures interrogatives, meme discipline que
  * `INTENT_VERBS_FR` : « le moteur devine une question, jamais un
  * reroutage silencieux » — le bouton `MJ` passe seulement devant, `Jouer`
