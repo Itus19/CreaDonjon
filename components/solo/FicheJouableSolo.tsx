@@ -19,6 +19,8 @@ import { useReferenceChips, refIdentity } from "@/components/blocks/useReference
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import ActionsTab, { type PreparedSpellView } from "@/components/blocks/ActionsTab";
+import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
+import { PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import MagicTab, { type KnownSpellView } from "@/components/blocks/MagicTab";
 import TraitsTab from "@/components/blocks/TraitsTab";
 import MasteriesTab from "@/components/blocks/MasteriesTab";
@@ -28,6 +30,7 @@ import FicheJouableSac from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
 import { jaugesBande } from "@/lib/ui/solo";
+import { sonderSiVisible } from "@/lib/ui/sondageVisible";
 import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
@@ -161,10 +164,11 @@ export default function FicheJouableSolo({
       if (!cancelled && res.ok) setRemote(await res.json());
     }
     poll();
-    const interval = sonder ? setInterval(poll, 4000) : null;
+    // Onglet caché : aucun appel ; au retour, une relecture (QUOTAS Q2).
+    const arreter = sonder ? sonderSiVisible(() => void poll(), 4000) : null;
     return () => {
       cancelled = true;
-      if (interval) clearInterval(interval);
+      arreter?.();
     };
   }, [entityId, campaignId, sonder]);
 
@@ -304,6 +308,14 @@ export default function FicheJouableSolo({
     if (!spellcasting) return;
     const prepared = spellcasting.prepared.includes(key) ? spellcasting.prepared.filter((k) => k !== key) : [...spellcasting.prepared, key];
     saveCharDependent("spellcasting", spellcastingBlock, { ...spellcasting, prepared });
+  }
+
+  /** V3.2-219 — après une préparation du grimoire : l'état de jeu et le bloc `spellcasting` ont changé côté serveur. */
+  async function apresPreparation() {
+    await reloadRemote();
+    const bloc = await relireBlocIncantation(entityId);
+    // La version aussi : la prochaine sauvegarde du bloc se ferait sinon contre une version périmée.
+    if (bloc) setBlocks((prev) => (Array.isArray(prev) ? prev.map((b) => (b.id === bloc.id ? { ...b, data: bloc.data, version: bloc.version } : b)) : prev));
   }
 
   /** Bootstrap-si-absent (même motif que `ParticipantCharacterSheet.tsx`) : l'onglet Sac/Magie s'affiche toujours, même sans bloc encore créé. */
@@ -559,7 +571,21 @@ export default function FicheJouableSolo({
           )}
 
           {tab === "magie" && spellcasting && (
-            <MagicTab worldSlug={worldSlug} sortedKnownSpells={sortedKnownSpells} spellChips={spellChips} spellcasting={spellcasting} grantedSpells={sheet.grantedSpells} onTogglePrepared={togglePrepared} />
+            <MagicTab
+              worldSlug={worldSlug}
+              sortedKnownSpells={sortedKnownSpells}
+              spellChips={spellChips}
+              spellcasting={spellcasting}
+              grantedSpells={sheet.grantedSpells}
+              onTogglePrepared={togglePrepared}
+              preparation={{
+                entityId,
+                campaignId,
+                ouverte: (remote?.runtimeState.state.choices_to_refresh ?? []).includes(PREPARED_SPELLS_REFRESH_KEY),
+                character,
+                onApres: apresPreparation,
+              }}
+            />
           )}
 
           {tab === "traits" && <TraitsTab worldSlug={worldSlug} traits={traits} traitChips={traitChips} traitSourceLabel={traitSourceLabel} />}

@@ -54,6 +54,12 @@ export interface SpellOption {
   area: SpellArea | null;
   /** V3.2-118 : sa durée en rounds (1 minute = 10), `null` pour un sort instantané ou sans durée chiffrée. */
   durationRounds: number | null;
+  /** V3.2-219 : l'étiquette Rituel, et le temps d'incantation tel que la fiche l'écrit (« 1 hour »). Absents : pas un rituel, une action. */
+  ritual?: boolean;
+  castingTime?: string;
+  /** V3.2-222 : ses composantes (V, S, M) et le texte SRD de la composante matérielle. Absentes : aucune vérifiée. */
+  components?: ("V" | "S" | "M")[];
+  material?: string;
 }
 
 export interface IntentBarData {
@@ -70,6 +76,8 @@ export interface IntentBarData {
   aTerre?: boolean;
   /** Mort (trois échecs) : en solo, la partie est terminée. */
   mort?: boolean;
+  /** V3.2-220 : le familier a pris l'action Aider ; la prochaine attaque du personnage a l'avantage. */
+  aideRecue?: boolean;
 }
 
 export interface TurnRecord {

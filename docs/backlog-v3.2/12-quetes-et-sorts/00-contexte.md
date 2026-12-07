@@ -24,3 +24,13 @@ V3.2-96 (lancer un sort hors combat) puis V3.2-97 (en combat) : c'est du moteur,
 | [V3.2-117](117-les-sorts-de-soin-du-srd.md) | ☑ | Sonnet | sans | Les sorts de soin du SRD se jouent |
 | [V3.2-118](118-la-duree-d-un-sort-se.md) | ☑ | Opus | sans | La durée d'un sort se décompte en combat |
 | [V3.2-119](119-annuler-ce-tour-retire-l-etat.md) | ☑ | Opus | sans | « Annuler ce tour » retire l'état posé sur un adversaire |
+| [V3.2-217](217-les-sorts-du-magicien-de-niveau-1.md) | ☑ | Opus | sans | Les sorts du magicien de niveau 1 se jouent : Orbe chromatique, Simulacre de vie, Détection de la magie, Élémentalisme, Réparation |
+| [V3.2-218](218-le-repos-court-en-solo.md) | ☑ | Opus | sans | Le repos court en solo, et Restauration magique |
+| [V3.2-219](219-le-grimoire-du-magicien-et-les-rituels.md) | ☑ | Opus | sans | Le grimoire du magicien, les sorts préparés et les rituels |
+| [V3.2-220](220-le-familier-compagnon-complet.md) | ☑ | Opus | sans | Le familier, compagnon complet (Appel de familier) |
+| [V3.2-221](221-les-reactions-pendant-le-tour-des-pnj.md) | ☑ | Opus | sans | Les réactions du personnage pendant le tour des PNJ (Bouclier) |
+| [V3.2-222](222-les-composantes-des-sorts.md) | ☑ | Opus | sans | Les composantes des sorts : mains et bouche libres toujours, composantes coûteuses en option de partie |
+
+## Les règles du magicien (7 décembre)
+
+Un magicien haut-elfe de niveau 1 montrait dix règles « pas entièrement jouables ». V3.2-217 fait les cinq sorts ; V3.2-218 (repos court, Restauration magique), 219 (grimoire, rituels), 220 (familier) et 221 (réactions pendant le tour des PNJ, Bouclier) font le reste, dans cet ordre. V3.2-222 ajoute les composantes (mains et bouche libres toujours, composantes coûteuses en option de partie).

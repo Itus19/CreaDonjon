@@ -127,7 +127,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-233](backlog-v3.2/21-voyages/233-chercher-de-quoi-manger-en-route.md) | ☐ | Opus | sans | Chercher de quoi manger en route : la cueillette et la chasse |
 | [V3.2-234](backlog-v3.2/21-voyages/234-des-brigands-cruels-ou-rançonneurs.md) | ☑ | Opus | sans | Des brigands cruels ou rançonneurs : attaquer ou exiger la bourse |
 | [V3.2-235](backlog-v3.2/21-voyages/235-changer-de-plan-en-route.md) | ☑ | Opus | sans | Changer de plan en route : demi-tour, nouveau cap, autre moyen, autre allure |
-| [V3.2-243](backlog-v3.2/23-flux-et-quotas/243-les-sondages-du-solo-s-arretent-onglet-cache.md) | ☐ | Sonnet | sans | Un onglet solo oublié ne consomme plus rien |
+| [V3.2-243](backlog-v3.2/23-flux-et-quotas/243-les-sondages-du-solo-s-arretent-onglet-cache.md) | ☑ | Sonnet | sans | Un onglet solo oublié ne consomme plus rien |
 | [V3.2-244](backlog-v3.2/23-flux-et-quotas/244-le-fil-ne-relit-que-le-nouveau.md) | ☐ | Sonnet | sans | Le fil ne relit que ce qui est nouveau |
 | [V3.2-245](backlog-v3.2/23-flux-et-quotas/245-le-solo-relit-apres-un-geste-sans-sonder.md) | ☐ | Opus | sans | Le solo relit après un geste, il ne sonde plus |
 | [V3.2-246](backlog-v3.2/23-flux-et-quotas/246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☐ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
@@ -355,3 +355,9 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-202](backlog-v3.2/11-debut-de-partie/202-choisir-son-espece-dans-un-monde-importe.md) | ☑ | Opus | sans | Choisir son espèce dans un monde importé, et des étapes cochées seulement quand elles sont faites |
 | [V3.2-205](backlog-v3.2/11-debut-de-partie/205-une-barre-laterale-propre-au-solo.md) | ☑ | Sonnet | sans | Hors du jeu, une partie solo sans barre latérale : un parcours en étapes |
 | [V3.2-206](backlog-v3.2/11-debut-de-partie/206-des-personnages-tires-au-sort-un-par-classe.md) | ☑ | Opus | sans | Des personnages tirés au sort, un par classe, à côté de « Nouveau personnage » |
+| [V3.2-217](backlog-v3.2/12-quetes-et-sorts/217-les-sorts-du-magicien-de-niveau-1.md) | ☑ | Opus | sans | Les sorts du magicien de niveau 1 se jouent : Orbe chromatique, Simulacre de vie, Détection de la magie, Élémentalisme, Réparation |
+| [V3.2-218](backlog-v3.2/12-quetes-et-sorts/218-le-repos-court-en-solo.md) | ☑ | Opus | sans | Le repos court en solo, et Restauration magique |
+| [V3.2-219](backlog-v3.2/12-quetes-et-sorts/219-le-grimoire-du-magicien-et-les-rituels.md) | ☑ | Opus | sans | Le grimoire du magicien, les sorts préparés et les rituels |
+| [V3.2-220](backlog-v3.2/12-quetes-et-sorts/220-le-familier-compagnon-complet.md) | ☑ | Opus | sans | Le familier, compagnon complet (Appel de familier) |
+| [V3.2-221](backlog-v3.2/12-quetes-et-sorts/221-les-reactions-pendant-le-tour-des-pnj.md) | ☑ | Opus | sans | Les réactions du personnage pendant le tour des PNJ (Bouclier) |
+| [V3.2-222](backlog-v3.2/12-quetes-et-sorts/222-les-composantes-des-sorts.md) | ☑ | Opus | sans | Les composantes des sorts : mains et bouche libres toujours, composantes coûteuses en option de partie |

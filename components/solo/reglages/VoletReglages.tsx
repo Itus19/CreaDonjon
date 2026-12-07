@@ -34,6 +34,7 @@ export default function VoletReglages({ campaignId, initial, lecture }: { campai
       solo_show_outcome: patch.solo_show_outcome ?? valeurs.solo_show_outcome,
       solo_permadeath: patch.solo_permadeath ?? valeurs.solo_permadeath,
       solo_hunger_thirst: patch.solo_hunger_thirst ?? valeurs.solo_hunger_thirst,
+      solo_costly_components: patch.solo_costly_components ?? valeurs.solo_costly_components,
       solo_intrigue_density: patch.solo_intrigue_density ?? valeurs.solo_intrigue_density,
       solo_destiny: patch.solo_destiny ?? valeurs.solo_destiny,
       solo_road_danger: patch.solo_road_danger ?? valeurs.solo_road_danger,

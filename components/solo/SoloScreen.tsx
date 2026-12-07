@@ -19,6 +19,7 @@ import type { EncashedTurnOutcome, FilItem, IntentBarData, PendingTurnResponse, 
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
+import { sonderSiVisible } from "@/lib/ui/sondageVisible";
 
 /**
  * V3-B2 — Les deux moitiés de l'écran solo : la scène, puis le tour.
@@ -316,10 +317,11 @@ export default function SoloScreen({
       if (!cancelled) await reloadCenter();
     }
     poll();
-    const interval = setInterval(poll, POLL_MS);
+    // Onglet caché : aucun appel ; au retour, une relecture (QUOTAS Q2).
+    const arreter = sonderSiVisible(poll, POLL_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      arreter();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, entityId]);

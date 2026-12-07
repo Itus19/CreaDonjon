@@ -46,6 +46,9 @@ export interface MecaniqueSort {
   zone: ZoneDeSort | null;
   /** V3.2-164 — son école (« evocation »), pour Sculpter les sorts. */
   ecole?: string;
+  /** V3.2-222 — ses composantes (V, S, M) et le texte SRD de la composante matérielle. */
+  composantes?: ("V" | "S" | "M")[];
+  material?: string;
 }
 
 /** La formule de dégâts du sort au niveau où il est lancé ; `null` sans dégâts. */
@@ -95,6 +98,8 @@ export async function chargerSortsDesPnj(
       scaling: scaling.success ? scaling.data : undefined,
       zone: aire ? { ...aire, depuisSoi: /^self|^personnel/i.test(casting.data.range.trim()) } : null,
       ...(ecole ? { ecole } : {}),
+      composantes: casting.data.components,
+      ...(casting.data.material ? { material: casting.data.material } : {}),
     });
   }
   return out;
@@ -111,7 +116,8 @@ export function sortsJouables(
   return incantation.sorts.flatMap((s) => {
     const m = mecaniques.get(s.key);
     if (!m) return [];
-    const jouable = (m.genre === "save" && m.sauvegarde !== null && incantation.dd !== null) || (m.genre === "attack" && incantation.bonusAttaque !== null);
+    // V3.2-221 : un sort de dégâts sans jet (Projectile magique) se joue aussi : il touche d'office.
+    const jouable = (m.genre === "save" && m.sauvegarde !== null && incantation.dd !== null) || (m.genre === "attack" && incantation.bonusAttaque !== null) || m.genre === "damage";
     const formule = jouable ? formuleAuNiveau(m, s.niveauLance ?? m.niveau) : null;
     const { ennemis: touches, allies } = m.zone ? touchesPour(m, s.niveauLance ?? m.niveau) : { ennemis: 1, allies: 0 };
     return [
@@ -187,6 +193,12 @@ export function resoudreSortDePnj(p: {
       degats,
       niveau,
     };
+  }
+  // V3.2-221 : sans jet d'attaque ni sauvegarde, les dégâts portent d'office (Projectile magique).
+  if (m.genre === "damage") {
+    const total = lancer(false);
+    if (total > 0) degats.set(premiere.id, total);
+    return { faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : le sort touche d'office.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`], degats, niveau };
   }
   const sauvegarde = m.sauvegarde!;
   const dd = p.incantation.dd!;

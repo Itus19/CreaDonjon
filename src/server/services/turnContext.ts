@@ -103,7 +103,7 @@ type TypedClient = SupabaseClient<Database>;
 const GENERAL_ATTITUDE_AXIS = "friendship_hostility" as const;
 
 /** `relationship` blocks du PERSONNAGE JOUÉ, indexés par cible — c'est SA perception qui compte pour `known_as`, jamais celle du PNJ. */
-async function knownAsByTarget(supabase: TypedClient, playerEntityId: string): Promise<Map<string, string>> {
+export async function knownAsByTarget(supabase: TypedClient, playerEntityId: string): Promise<Map<string, string>> {
   const blocks = await listBlocksForEntity(supabase, playerEntityId);
   const map = new Map<string, string>();
   for (const block of blocks) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCastSpell } from "./castableSpells";
+import { canCastSpell, castingMinutes, ritualRequested, slotCastMode } from "./castableSpells";
 
 describe("un sort que le personnage peut lancer", () => {
   const known = [{ ref: { kind: "rule" as const, key: "vicious-mockery" } }];
@@ -16,5 +16,55 @@ describe("un sort que le personnage peut lancer", () => {
 
   it("ni connu ni accordé : refusé", () => {
     expect(canCastSpell(known, granted, "fireball")).toBe(false);
+  });
+});
+
+
+describe("V3.2-219 — le grimoire, les sorts préparés et les rituels", () => {
+  const livre = (cle: string) => ({ ref: { kind: "rule" as const, key: cle }, origin: "spellbook" });
+  const grimoire = { known: [livre("detect-magic"), livre("shield"), livre("sleep")], prepared: ["shield"] };
+
+  it("ritualRequested : « en rituel », « rituellement », « comme un rituel »", () => {
+    expect(ritualRequested("je lance Détection de la magie en rituel")).toBe(true);
+    expect(ritualRequested("je lance rituellement Appel de familier")).toBe(true);
+    expect(ritualRequested("détection de la magie comme un rituel")).toBe(true);
+    expect(ritualRequested("je lance Détection de la magie")).toBe(false);
+  });
+
+  it("un sort préparé part avec un emplacement", () => {
+    expect(slotCastMode({ spellcasting: grimoire, key: "shield", spellLevel: 1, ritualTag: false, ritualAdept: true, wantsRitual: false })).toEqual({ ok: true, ritual: false });
+  });
+
+  it("un sort du grimoire non préparé ne part pas avec un emplacement", () => {
+    expect(slotCastMode({ spellcasting: grimoire, key: "sleep", spellLevel: 1, ritualTag: false, ritualAdept: true, wantsRitual: false })).toEqual({ ok: false, reason: "not_prepared" });
+  });
+
+  it("Savoir rituel : un rituel du grimoire part sans être préparé", () => {
+    expect(slotCastMode({ spellcasting: grimoire, key: "detect-magic", spellLevel: 1, ritualTag: true, ritualAdept: true, wantsRitual: true })).toEqual({ ok: true, ritual: true });
+  });
+
+  it("sans Savoir rituel, un rituel doit être préparé", () => {
+    expect(slotCastMode({ spellcasting: grimoire, key: "detect-magic", spellLevel: 1, ritualTag: true, ritualAdept: false, wantsRitual: true })).toEqual({ ok: false, reason: "not_prepared" });
+    expect(slotCastMode({ spellcasting: { ...grimoire, prepared: ["detect-magic"] }, key: "detect-magic", spellLevel: 1, ritualTag: true, ritualAdept: false, wantsRitual: true })).toEqual({ ok: true, ritual: true });
+  });
+
+  it("un sort sans étiquette Rituel, ou un sort mineur, ne se lance pas en rituel", () => {
+    expect(slotCastMode({ spellcasting: grimoire, key: "shield", spellLevel: 1, ritualTag: false, ritualAdept: true, wantsRitual: true })).toEqual({ ok: false, reason: "not_a_ritual" });
+    expect(slotCastMode({ spellcasting: grimoire, key: "light", spellLevel: 0, ritualTag: false, ritualAdept: true, wantsRitual: true })).toEqual({ ok: false, reason: "not_a_ritual" });
+  });
+
+  it("un sort mineur, un sort hors grimoire (classe, don) ou une fiche sans préparés partent comme avant", () => {
+    expect(slotCastMode({ spellcasting: grimoire, key: "light", spellLevel: 0, ritualTag: false, ritualAdept: true, wantsRitual: false })).toEqual({ ok: true, ritual: false });
+    expect(slotCastMode({ spellcasting: { known: [{ ref: { kind: "rule", key: "bless" }, origin: "class" }], prepared: [] }, key: "bless", spellLevel: 1, ritualTag: false, ritualAdept: false, wantsRitual: false })).toEqual({ ok: true, ritual: false });
+    expect(slotCastMode({ spellcasting: { known: [livre("sleep")], prepared: [] }, key: "sleep", spellLevel: 1, ritualTag: false, ritualAdept: false, wantsRitual: false })).toEqual({ ok: true, ritual: false });
+    expect(slotCastMode({ spellcasting: undefined, key: "hex", spellLevel: 1, ritualTag: false, ritualAdept: false, wantsRitual: false })).toEqual({ ok: true, ritual: false });
+  });
+
+  it("castingMinutes : le temps d'incantation en minutes de jeu, dix de plus en rituel", () => {
+    expect(castingMinutes("1 action", false)).toBe(0);
+    expect(castingMinutes("Action", true)).toBe(10);
+    expect(castingMinutes("1 minute", false)).toBe(1);
+    expect(castingMinutes("1 hour", true)).toBe(70);
+    expect(castingMinutes("10 minutes", false)).toBe(10);
   });
 });

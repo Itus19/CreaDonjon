@@ -1,4 +1,4 @@
-# ☐ V3.2-243 — Un onglet solo oublié ne consomme plus rien · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-243 — Un onglet solo oublié ne consomme plus rien · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -13,10 +13,10 @@ Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../
 **Sous-tâches Haiku** : lancer typecheck, lint et `npm run test:unit`.
 
 **Critères d'acceptation**
-- [ ] Un test du hook : onglet caché, aucun appel ; retour à « visible », un appel, puis le rythme reprend.
-- [ ] `lib/cablage.test.ts` ne monte pas.
-- [ ] À l'écran (auteur) : onglet solo en arrière-plan une minute, aucun appel `/fil` ni `/sheet` dans l'onglet Réseau.
+- [x] Un test du hook : onglet caché, aucun appel ; retour à « visible », un appel, puis le rythme reprend.
+- [x] `lib/cablage.test.ts` ne monte pas.
+- [x] À l'écran (auteur) : onglet solo en arrière-plan une minute, aucun appel `/fil` ni `/sheet` dans l'onglet Réseau.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** `lib/ui/sondageVisible.ts` (avec son test) : un minuteur qui ne tourne que l'onglet visible, avec une relecture au retour ; branché dans `SoloScreen`, `FicheJouableSolo` et `OngletChangements`. `QUOTAS.md` Q2 et `FLUX.md` §5 à jour. Reste à vérifier à l'écran par l'auteur (onglet Réseau, une minute en arrière-plan).

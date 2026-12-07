@@ -4,6 +4,7 @@ import { resolveChoices, type OpenChoice, type ResolveChoicesInput, type SpellMe
 import { SRD_LANGUAGES } from "./srdMapping";
 import type { ClassSpellBudget } from "./budgetSorts";
 import type { SpellcastingBlockData } from "../schemas/blocks/spellcasting";
+import { SPELLBOOK_CLASSES, spellbookSize } from "./spellbook";
 
 /**
  * V3.2-206 — Les choix qu'un personnage tiré au sort laisse ouverts, remplis
@@ -122,6 +123,7 @@ export function tirerSortsDeClasse(
   dejaPris: ReadonlySet<string> = new Set()
 ): SpellcastingBlockData | undefined {
   const known: SpellcastingBlockData["known"] = [];
+  const prepared: string[] = [];
   const pris = new Set(dejaPris);
   for (const b of budgets) {
     const deLaListe = Object.entries(spells)
@@ -132,22 +134,30 @@ export function tirerSortsDeClasse(
       deLaListe.filter(([, m]) => m.level === 0).map(([k]) => k),
       b.cantripsAllowed
     );
+    // V3.2-219 : un magicien remplit son grimoire (6 sorts) et en prépare le budget de sa classe.
+    const grimoire = SPELLBOOK_CLASSES.has(b.classKey);
     const sorts = tirerSansRemise(
       rng,
       deLaListe.filter(([, m]) => m.level >= 1 && m.level <= b.maxSpellLevel).map(([k]) => k),
-      b.spellsAllowed
+      grimoire ? Math.max(b.spellsAllowed, spellbookSize(1)) : b.spellsAllowed
     );
-    for (const k of [...mineurs, ...sorts]) {
+    for (const k of mineurs) {
       pris.add(k);
       known.push({ ref: { kind: "rule", key: k }, origin: "class" });
+      prepared.push(k);
     }
+    sorts.forEach((k, i) => {
+      pris.add(k);
+      known.push({ ref: { kind: "rule", key: k }, origin: grimoire ? "spellbook" : "class" });
+      if (!grimoire || i < b.spellsAllowed) prepared.push(k);
+    });
   }
   if (known.length === 0) return undefined;
   return {
     __v: 1,
     sources: budgets.map((b) => ({ class: b.classKey, ability: b.ability as SpellcastingBlockData["sources"][number]["ability"] })),
     known,
-    prepared: known.map((k) => (k.ref.kind === "rule" ? k.ref.key : "")).filter(Boolean),
+    prepared,
     slot_override: null,
   };
 }

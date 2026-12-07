@@ -41,6 +41,8 @@ import { suiteApresSort } from "@/lib/ui/apresSort";
 import { TAB_LABELS, type Tab } from "./ongletsFiche";
 import ChoixRouverts from "./ChoixRouverts";
 import { relireBloc, repondreChoixRouvert } from "@/lib/ui/choixRouvertsApi";
+import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
+import { PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import { activeEffectsForSheet } from "@/src/core/rules/durableEffects";
 import { bonusAvecDes, complementDes, titreAvecDes } from "@/lib/ui/valeursCalculees";
 
@@ -389,6 +391,13 @@ export default function PlayableCharacterSheet({
     const bloc = await relireBloc(entityId, characterBlockId);
     if (bloc) onBlockRefreshed(bloc);
     return null;
+  }
+
+  /** V3.2-219 — après une préparation du grimoire : l'état de jeu et le bloc `spellcasting` ont changé côté serveur. */
+  async function apresPreparation() {
+    reloadRemote();
+    const bloc = await relireBlocIncantation(entityId);
+    if (bloc) onBlockRefreshed(bloc);
   }
 
   function exportJson() {
@@ -867,6 +876,17 @@ export default function PlayableCharacterSheet({
                 spellcasting={spellcasting}
                 grantedSpells={sheet.grantedSpells}
                 onTogglePrepared={togglePrepared}
+                preparation={
+                  apercu
+                    ? undefined
+                    : {
+                        entityId,
+                        campaignId,
+                        ouverte: (runtimeState?.choices_to_refresh ?? []).includes(PREPARED_SPELLS_REFRESH_KEY),
+                        character,
+                        onApres: apresPreparation,
+                      }
+                }
               />
             )}
 

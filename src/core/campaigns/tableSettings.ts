@@ -56,6 +56,13 @@ export interface CampaignTableSettings {
   solo_permadeath: boolean;
   /** V3.2-106 — la faim et la soif comptent (règles SRD). Coupées par défaut. */
   solo_hunger_thirst: boolean;
+  /**
+   * V3.2-222 — les composantes coûteuses comptent : un sort qui demande un
+   * objet chiffré (« un diamant de 50 po ») exige cet objet dans l'inventaire,
+   * et le retire s'il est consumé. Coupé par défaut (décision de l'auteur,
+   * 7 décembre). Mains et bouche libres sont toujours vérifiées.
+   */
+  solo_costly_components: boolean;
   /** V3.2-113 — combien d'intrigues tournent dans chaque ville (specs/intrigues.md §7). Ordinaire par défaut. */
   solo_intrigue_density: IntrigueDensity;
   /** V3.2-113 — à quel point le monde tourne autour du personnage ; ne touche jamais aux dés. Remarquable par défaut. */
@@ -90,6 +97,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   solo_show_outcome: false,
   solo_permadeath: false,
   solo_hunger_thirst: false,
+  solo_costly_components: false,
   solo_road_danger: DEFAULT_ROAD_DANGER,
   solo_intrigue_density: DEFAULT_INTRIGUE_DENSITY,
   solo_destiny: DEFAULT_DESTINY,
@@ -119,6 +127,8 @@ export const zCampaignTableSettings = z
     solo_permadeath: z.boolean().optional(),
     /** V3.2-106 : la faim et la soif, réglables en cours de partie. */
     solo_hunger_thirst: z.boolean().optional(),
+    /** V3.2-222 : les composantes coûteuses, réglables en cours de partie. */
+    solo_costly_components: z.boolean().optional(),
     /** V3.2-113 : densité d'intrigues et destinée, réglables en cours de partie ; valent pour l'avenir. */
     solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).optional(),
     solo_road_danger: z.enum(ROAD_DANGERS).optional(),
@@ -149,6 +159,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     recit: parseRecit(source.recit),
     solo_permadeath: source.solo_permadeath === true,
     solo_hunger_thirst: source.solo_hunger_thirst === true,
+    solo_costly_components: source.solo_costly_components === true,
     solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).safeParse(source.solo_intrigue_density).data ?? DEFAULT_INTRIGUE_DENSITY,
     solo_road_danger: z.enum(ROAD_DANGERS).safeParse(source.solo_road_danger).data ?? DEFAULT_ROAD_DANGER,
     solo_destiny: z.enum(DESTINIES).safeParse(source.solo_destiny).data ?? DEFAULT_DESTINY,
@@ -182,6 +193,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     recit: mergeRecit(current.recit, patch.recit),
     solo_permadeath: patch.solo_permadeath ?? current.solo_permadeath,
     solo_hunger_thirst: patch.solo_hunger_thirst ?? current.solo_hunger_thirst,
+    solo_costly_components: patch.solo_costly_components ?? current.solo_costly_components,
     solo_intrigue_density: patch.solo_intrigue_density ?? current.solo_intrigue_density,
     solo_road_danger: patch.solo_road_danger ?? current.solo_road_danger,
     solo_destiny: patch.solo_destiny ?? current.solo_destiny,

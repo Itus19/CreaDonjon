@@ -1,4 +1,5 @@
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
+import { combineAdvantage } from "@/src/core/rules/action";
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
@@ -368,6 +369,7 @@ export async function buildIntentBarData(
     spells,
     aTerre: etat !== null && isDying({ hp: etat.hp, deathSaves: etat.death_saves }),
     mort: etat !== null && etat.death_saves.fail >= 3,
+    ...(scene?.aideRecue?.includes(ctx.entityId) ? { aideRecue: true } : {}),
   };
 }
 
@@ -724,7 +726,12 @@ export async function executeIntent(
 
   // Sorti de `params` : le retrecissement d'une union discriminee ne
   // survit pas a une lecture par propriete dans une closure.
-  const choice = params.choice;
+  // V3.2-220 : l'action Aider du familier donne l'avantage à la prochaine attaque (arme ou sort).
+  const aide = data.aideRecue === true && (params.choice.kind === "weapon_attack" || params.choice.kind === "cast_spell");
+  const choice: IntentChoice =
+    aide && (params.choice.kind === "weapon_attack" || params.choice.kind === "cast_spell")
+      ? { ...params.choice, advantage: combineAdvantage(params.choice.advantage, "advantage") }
+      : params.choice;
   const target =
     choice.kind === "free" || choice.targetId === null
       ? null
@@ -781,6 +788,7 @@ export async function executeIntent(
       target,
       // V3.2-97 : seuls les présents que le serveur connaît ; une liste inventée ne vise personne.
       targets: (choice.targetIds ?? []).flatMap((id) => data.targetDetails.filter((t) => t.id === id)),
+      text: params.text,
     });
     if ("error" in cast) return cast;
     const payload = { intent, facts: cast.facts, ...cast.detail };
@@ -791,6 +799,8 @@ export async function executeIntent(
       kind: "roll",
       payload,
       runtimeBefore: cast.runtimeBefore,
+      // V3.2-222 : une composante consumée a déjà quitté le sac ; le relevé d'avant le sort permet de l'annuler.
+      ...(cast.inventoryBefore !== undefined ? { inventoryBefore: cast.inventoryBefore } : {}),
     });
     return { kind: "roll", facts: cast.facts, eventId, detail: payload, effects: cast.effects };
   }

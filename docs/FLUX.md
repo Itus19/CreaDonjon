@@ -217,13 +217,13 @@ Ce qui consomme sans geste de la personne. C'est ici que se jouent les quotas (`
 
 | Écran | Mécanisme | Quoi | Rythme | S'arrête onglet caché ? |
 |---|---|---|---|---|
-| Solo | sondage (`SoloScreen`) | `GET /fil` : session, scène, **tous** les événements de la session | 4 s | **non** |
-| Solo | sondage (`FicheJouableSolo`) | `GET /sheet` : contexte du personnage recalculé (ruleset, fiche dérivée) | 4 s | **non** |
-| Solo, onglet Changements ouvert | sondage (`OngletChangements`) | `GET /consequences` | 8 s | **non** |
+| Solo | sondage (`SoloScreen`) | `GET /fil` : session, scène, **tous** les événements de la session | 4 s | oui (V3.2-243) |
+| Solo | sondage (`FicheJouableSolo`) | `GET /sheet` : contexte du personnage recalculé (ruleset, fiche dérivée) | 4 s | oui (V3.2-243) |
+| Solo, onglet Changements ouvert | sondage (`OngletChangements`) | `GET /consequences` | 8 s | oui (V3.2-243) |
 | Jeu à distance | temps réel (`useTableADistance`) | un canal par écran, relecture du fil regroupée sur 300 ms | au signal | oui |
 | Monde (MJ et joueurs) | temps réel | chat, messages non lus, dés, combat, sauvegardes | au signal | sans objet |
 
-Un écran solo ouvert fait donc **30 appels par minute**, soit 1 800 par heure de jeu, et 43 200 par jour si l'onglet reste ouvert en arrière-plan. Le quota Vercel est de 1 000 000 d'appels par mois.
+Un écran solo ouvert et visible fait **30 appels par minute**, soit 1 800 par heure de jeu. Depuis V3.2-243, un onglet caché n'appelle plus rien (`lib/ui/sondageVisible.ts`), et revenir dessus relit une fois ; avant, un onglet oublié faisait 43 200 appels par jour. Le quota Vercel est de 1 000 000 d'appels par mois.
 
 ## 6. Les nœuds et les goulets
 
