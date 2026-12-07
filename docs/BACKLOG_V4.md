@@ -17,12 +17,12 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 
 ## Ordre recommandé
 
-**Décision de l'auteur (7 décembre au soir) : on finit d'abord les tickets ouverts des backlogs précédents.** De la V4, seul **V4-2** part maintenant. V4-3, V4-4, V4-5 et la suite attendent que le travail ouvert de la V3.2 soit terminé : le passage au poste touche la connexion et la façon dont l'app parle à la base, autant le faire sur une app stable. L'essai V4-8, déjà commencé, peut se conclure sans attendre.
+**Décision de l'auteur (7 décembre au soir) : on finit d'abord les tickets ouverts des backlogs précédents.** De la V4, seul **V4-2** part maintenant. V4-3, V4-4, V4-5 et la suite attendent que le travail ouvert de la V3.2 soit terminé : le passage au poste touche la connexion et la façon dont l'app parle à la base, autant le faire sur une app stable. L'essai V4-8 est conclu.
 
 1. **V4-2** tout de suite : Vercel ne déploie plus que la version publiée (la limite de 100 déploiements par jour a été atteinte le 7 décembre).
 2. **L'installateur relié à la base en ligne** (« solution B ») : V4-3, V4-4, V4-5, puis V4-6 et V4-7.
-3. **Chiffrer la base sur le poste** : V4-8 (essai Docker, à conclure) et V4-9 (essai sans Docker), qui décident de la suite.
-4. **La base sur le poste** (« solution C ») : V4-10, V4-11, V4-12 chez l'auteur avec Docker ; les tickets de la base embarquée s'écriront d'après V4-9. Puis V4-13, l'échange des sauvegardes.
+3. **Chiffrer la base sur le poste** : V4-8 est conclu (Docker marche, mais sur la Surface de 16 Go il ne laisse pas assez de mémoire à l'IA locale : elle s'est tue aux dix tours) ; V4-9 (essai sans Docker) décide de la suite.
+4. **La base sur le poste** (« solution C ») : V4-10 et V4-11 servent dans tous les cas ; V4-12 (le lanceur avec Docker) est à revoir d'après V4-8 et V4-9 ; les tickets de la base embarquée s'écriront d'après V4-9. Puis V4-13, l'échange des sauvegardes.
 5. **V4-14**, le wiki de la table hors ligne, en dernier.
 
 ## Où trouver un ticket
@@ -46,7 +46,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☐ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
 | [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
 | [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
-| [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☐ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
+| [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
 | [V4-9](backlog-v4/02-la-base-sur-le-poste/09-essayer-la-base-sans-docker.md) | ☐ | Opus | sans | Essayer la base sur le poste sans Docker, pour chiffrer la suite | V3.2-258 |
 | [V4-10](backlog-v4/02-la-base-sur-le-poste/10-une-base-neuve-se-monte-sans-retouche.md) | ☐ | Opus | sans | Une base neuve se monte sans retouche : deux migrations portent le même numéro | V3.2-247 |
 | [V4-11](backlog-v4/02-la-base-sur-le-poste/11-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☐ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve | V3.2-248 |
