@@ -1,21 +1,126 @@
 "use client";
 
-import { useMemo } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import { mapViewOf } from "@/src/core/worldgen/mapView";
+import { etatDuMondeEn } from "@/src/core/worldgen/history/carteADate";
+import { mapViewALaDate } from "@/src/core/worldgen/history/mapViewALaDate";
+import { couleurDEtat } from "@/lib/carte/dessinCarte";
 import CarteDuMonde from "@/components/carte/CarteDuMonde";
 
 /**
  * V3.2-142 — toute la carte, pour le MJ, sur la fiche de la frise. Les deux
  * blocs arrivent déjà avec la fiche, réservés au MJ par la RLS : aucune
  * requête de plus.
+ *
+ * V3.2-198 (esquisse A, choisie le 7 décembre) — la carte à une date : un
+ * curseur d'année sous la carte, « Lire » fait défiler les siècles, « Présent »
+ * revient à aujourd'hui. Les terres prennent le maître de l'époque de leur
+ * ville la plus proche (approximation voulue : la carte ne connaît que les
+ * frontières du présent), lu dans le résumé de l'histoire déjà chargé.
  */
+
+/** Les années entre deux images de « Lire », et le temps entre deux images. */
+const PAS_DE_LECTURE = 10;
+const IMAGE_MS = 160;
+/** Les royaumes tombés nommés sous la carte, les plus récents d'abord. */
+const TOMBES_MONTRES = 10;
+
 export default function CarteDuMondeMj({ geometry, generated }: { geometry: MapGeometryBlockData; generated: GeneratedWorldBlockData }) {
-  const view = useMemo(() => mapViewOf(geometry, generated.world, { kind: "all" }, new Map(generated.places.map((p) => [p.siteId, p.entity.id]))), [geometry, generated]);
+  const t = useTranslations("carteADate");
+  const histoire = generated.history;
+  const present = histoire?.presentYear ?? 0;
+  const debut = histoire?.startYear ?? present;
+  const [annee, setAnnee] = useState(present);
+  const [lecture, setLecture] = useState(false);
+  // Le dessin suit le curseur sans le freiner : le recalcul de la vue passe après la saisie.
+  const anneeDessinee = useDeferredValue(annee);
+
+  const base = useMemo(() => mapViewOf(geometry, generated.world, { kind: "all" }, new Map(generated.places.map((p) => [p.siteId, p.entity.id]))), [geometry, generated]);
+  const monde = useMemo(() => (histoire ? etatDuMondeEn(histoire, anneeDessinee) : null), [histoire, anneeDessinee]);
+  const view = useMemo(() => {
+    if (!histoire || !monde) return base;
+    // Au présent, les vraies frontières de la carte, teintées comme les autres années.
+    return anneeDessinee >= present ? { ...base, teintes: true } : mapViewALaDate(base, monde);
+  }, [base, histoire, monde, anneeDessinee, present]);
+
+  useEffect(() => {
+    if (!lecture) return;
+    const id = setInterval(() => {
+      setAnnee((a) => {
+        const suite = Math.min(present, a + PAS_DE_LECTURE);
+        if (suite >= present) setLecture(false);
+        return suite;
+      });
+    }, IMAGE_MS);
+    return () => clearInterval(id);
+  }, [lecture, present]);
+
+  const lire = () => {
+    if (lecture) return setLecture(false);
+    if (annee >= present) setAnnee(debut);
+    setLecture(true);
+  };
+
+  const tombes = monde ? [...monde.tombes].sort((a, b) => b.endYear - a.endYear).slice(0, TOMBES_MONTRES) : [];
+  const BOUTON = "min-h-8 rounded-full border border-edge px-3 py-1 text-xs font-medium text-ink-soft transition-colors hover:bg-panel-raised";
+
   return (
-    <div className="h-[28rem]">
-      <CarteDuMonde view={view} />
+    <div className="flex flex-col gap-2">
+      <div className="h-[28rem]">
+        <CarteDuMonde view={view} />
+      </div>
+      {histoire && monde && (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="range"
+              min={debut}
+              max={present}
+              step={1}
+              value={annee}
+              onChange={(e) => {
+                setLecture(false);
+                setAnnee(Number(e.target.value));
+              }}
+              aria-label={t("curseur")}
+              aria-valuetext={t("an", { annee })}
+              className="min-w-40 flex-1 accent-accent"
+            />
+            <span className="min-w-[7ch] font-mono text-sm text-ink">{t("an", { annee })}</span>
+            <button type="button" onClick={lire} className={BOUTON}>
+              {lecture ? t("pause") : t("lire")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLecture(false);
+                setAnnee(present);
+              }}
+              disabled={annee >= present}
+              className={`${BOUTON} disabled:opacity-50`}
+            >
+              {t("present")}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft">
+            {monde.etats.map((e) => (
+              <span key={e.stateId} className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: couleurDEtat(e.stateId) }} />
+                {e.name}
+              </span>
+            ))}
+            {tombes.map((e) => (
+              <span key={e.stateId} className="text-ink-muted line-through">
+                {t("tombe", { nom: e.name, annee: e.endYear })}
+              </span>
+            ))}
+          </div>
+          {annee < present && <p className="text-xs text-ink-muted">{t("approximation")}</p>}
+        </>
+      )}
     </div>
   );
 }

@@ -55,6 +55,10 @@ export interface MapView {
   coasts: { kind: "land" | "lake"; closed: boolean; vertices: number[] }[];
   sites: MapViewSite[];
   states: { id: string; name: string }[];
+  /** V3.2-198 — la carte à une date (MJ) : les villes de la carte en ruine cette année-là, dessinées en croix. */
+  ruines?: { name: string; x: number; y: number }[];
+  /** V3.2-198 — teinter les terres de chaque État (la carte à une date). */
+  teintes?: boolean;
 }
 
 /** Coupe une suite d'éléments en morceaux consécutifs gardés ; une boucle peut se refermer par-dessus son début. */

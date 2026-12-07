@@ -89,6 +89,19 @@ export interface CartePreparee {
   /** Le cadre de ce qui est connu, en unités de la carte. */
   cadre: { minX: number; minY: number; maxX: number; maxY: number };
   etats: { name: string; x: number; y: number }[];
+  /** V3.2-198 — les terres de chaque État, quand la vue demande des teintes (la carte à une date). */
+  teintes: { id: string; path: Path2D }[];
+}
+
+/**
+ * V3.2-198 — la couleur d'un État sur la carte à une date : une teinte tirée
+ * de son identifiant, stable d'une année à l'autre, même clarté pour tous.
+ * Une couleur d'image, comme celles du terrain ; la légende reprend la même.
+ */
+export function couleurDEtat(id: string): string {
+  let h = 0;
+  for (let k = 0; k < id.length; k++) h = (Math.imul(h, 31) + id.charCodeAt(k)) | 0;
+  return `hsl(${((h >>> 0) % 360 + 360) % 360} 55% 52%)`;
 }
 
 const u = (n: number) => n / COORD_SCALE;
@@ -235,7 +248,23 @@ export function preparerCarte(view: MapView): CartePreparee {
     return acc && acc.n >= 8 ? [{ name: s.name, x: acc.x / acc.n, y: acc.y / acc.n }] : [];
   });
 
-  return { view, terrain, decoupe, cotes, rivieres, routes, sentiers, routesMer, frontieres, connu, bordConnu, icones, paliers: new Map(), cadre, etats };
+  const teintes: CartePreparee["teintes"] = [];
+  if (view.teintes) {
+    const parEtat = new Map<string, Path2D>();
+    view.cells.state.forEach((s, c) => {
+      if (s === null) return;
+      const loop = view.cells.vertices[c];
+      if (!loop || loop.length < 3) return;
+      let path = parEtat.get(s);
+      if (!path) parEtat.set(s, (path = new Path2D()));
+      path.moveTo(vx(loop[0]!), vy(loop[0]!));
+      for (let k = 1; k < loop.length; k++) path.lineTo(vx(loop[k]!), vy(loop[k]!));
+      path.closePath();
+    });
+    for (const [id, path] of parEtat) teintes.push({ id, path });
+  }
+
+  return { view, terrain, decoupe, cotes, rivieres, routes, sentiers, routesMer, frontieres, connu, bordConnu, icones, paliers: new Map(), cadre, etats, teintes };
 }
 
 /**
@@ -349,6 +378,18 @@ export function dessinerCarte(
   ctx.lineWidth = 1.1 * px;
   ctx.stroke(carte.cotes);
 
+  // V3.2-198 : la carte à une date teinte les terres de chaque État, sous les frontières.
+  if (carte.teintes.length > 0) {
+    ctx.save();
+    if (carte.decoupe) ctx.clip(carte.decoupe, "evenodd");
+    ctx.globalAlpha = 0.32;
+    for (const t of carte.teintes) {
+      ctx.fillStyle = couleurDEtat(t.id);
+      ctx.fill(t.path);
+    }
+    ctx.restore();
+  }
+
   ctx.setLineDash([4 * px, 3 * px]);
   ctx.strokeStyle = COULEURS_CARTE.frontiere;
   ctx.lineWidth = 1.3 * px;
@@ -442,6 +483,22 @@ export function dessinerCarte(
       ctx.stroke();
     }
     pris.push({ x: sx, y: sy, w: r * 2, h: r * 2 });
+  }
+  // V3.2-198 : les villes de la carte en ruine à la date montrée, en croix.
+  if (scale >= 0.45) {
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = COULEURS_CARTE.encre;
+    for (const r of carte.view.ruines ?? []) {
+      const [sx, sy] = ecran(u(r.x), u(r.y));
+      if (sx < -30 || sy < -30 || sx > largeur + 30 || sy > hauteur + 30) continue;
+      ctx.beginPath();
+      ctx.moveTo(sx - 3.5, sy - 3.5);
+      ctx.lineTo(sx + 3.5, sy + 3.5);
+      ctx.moveTo(sx + 3.5, sy - 3.5);
+      ctx.lineTo(sx - 3.5, sy + 3.5);
+      ctx.stroke();
+      pris.push({ x: sx, y: sy, w: 8, h: 8 });
+    }
   }
   // Les États d'abord, pâles et espacés : ils passent sous les noms de villes sans les chasser.
   ctx.globalAlpha = 0.75;

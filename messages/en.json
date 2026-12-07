@@ -3496,6 +3496,17 @@
     }
   },
   "frise": {
+    "legende": "Event families: tap a family to show or hide it",
+    "familles": {
+      "guerres": "wars",
+      "catastrophes": "disasters",
+      "migrations": "migrations",
+      "economie": "economy",
+      "politique": "politics",
+      "climat": "climate and harvests",
+      "fondations": "foundings and ruins",
+      "personnes": "people"
+    },
     "titre": "Timeline",
     "frise": "World timeline",
     "aucun": "No event matches these filters.",
@@ -4280,5 +4291,14 @@
     "chutes": "falls",
     "fleaux": "plagues",
     "caseSiecle": "Century {siecle}: {fondations} foundings, {guerres} wars, {chutes} falls, {fleaux} plagues"
+  },
+  "carteADate": {
+    "curseur": "Map year",
+    "an": "year {annee}",
+    "lire": "Play",
+    "pause": "Pause",
+    "present": "Present",
+    "tombe": "{nom} (fell in {annee})",
+    "approximation": "Approximate borders: each land takes the ruler of its nearest town at that date. A cross marks a town in ruins."
   }
 }
