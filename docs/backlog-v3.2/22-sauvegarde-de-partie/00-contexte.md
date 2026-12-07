@@ -36,5 +36,7 @@ L'export de monde ne porte pas l'état de la partie : la campagne et ses réglag
 | [V3.2-238](238-enregistrer-une-partie-dans-un-fichier.md) | Enregistrer une partie dans un fichier |
 | [V3.2-239](239-reprendre-une-partie-depuis-un-fichier.md) | Reprendre une partie depuis un fichier |
 | [V3.2-240](240-l-ecran-des-sauvegardes.md) | L'écran des sauvegardes |
-| [V3.2-241](241-essayer-la-base-locale-avec-l-ia-locale.md) | Essayer la base locale avec l'IA locale allumée |
-| [V3.2-242](242-la-sauvegarde-la-plus-recente-gagne.md) | Au lancement et à la fermeture, la sauvegarde la plus récente gagne |
+
+## Suite dans la V4
+
+Tout ce qui concerne l'app installée sur le poste (installateur, base sur le poste, échange des sauvegardes, wiki hors ligne) est passé au backlog V4 le 7 décembre, à la demande de l'auteur : `docs/BACKLOG_V4.md`. Les anciens V3.2-241, 242 et 247 à 258 y ont un nouveau numéro (table de correspondance dans l'index V4).
