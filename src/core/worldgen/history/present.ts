@@ -2,6 +2,7 @@ import { villeDuResume, type HistorySummary } from "../../schemas/blocks/history
 import { PRICE_LIST_GROUPS, type OfferPrice, type PriceListGroup, type PriceListOffer } from "../../schemas/blocks/priceList";
 import { COIN_VALUE_CP, type CoinType } from "../../rules/currency";
 import { priceCp } from "../../rules/priceList";
+import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 
 /**
  * V3.2-195 (spec §7.5, lignes directrices) — la porte d'entrée du présent :
@@ -96,4 +97,15 @@ function multiplier(price: OfferPrice, facteur: number): OfferPrice {
 /** La carte d'un lieu au présent de l'histoire : chaque offre prend le multiplicateur de sa rubrique. */
 export function appliquerLePresentAuxPrix(offres: readonly PriceListOffer[], facteurs: Record<PriceListGroup, number>): PriceListOffer[] {
   return offres.map((o) => (facteurs[o.group] === 1 ? o : { ...o, price: multiplier(o.price, facteurs[o.group]) }));
+}
+
+/** Ce que le bloc Ville garde du présent (sans les peuples ni le climat, déjà recopiés à leur place). */
+export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPresent {
+  return {
+    stability: present.stabilite,
+    famine: present.famine ? { since: present.famine.depuis, end: present.famine.fin, force: present.famine.force, source: present.famine.source } : null,
+    epidemic: present.epidemie ? { since: present.epidemie.depuis, end: present.epidemie.fin, source: present.epidemie.source } : null,
+    refugees: present.refugies,
+    war: present.guerre,
+  };
 }

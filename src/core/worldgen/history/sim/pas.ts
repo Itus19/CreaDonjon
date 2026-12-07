@@ -37,6 +37,10 @@ export interface SimulationOptions {
   onYear?: (state: WorldSimState, year: number) => void;
   /** V3.2-189 — si fourni, reçoit le temps passé dans chaque couche (ms) ; pour l'aperçu. */
   chrono?: Partial<Record<Couche, number>>;
+  /** V3.2-196 — garder une copie de l'état au présent (`instantane`), pour la suite de l'histoire. */
+  instantane?: boolean;
+  /** V3.2-196 (tests) — continuer tant d'années au-delà du présent, convergence coupée, avant d'écrire ce qui dure encore. */
+  anneesApres?: number;
 }
 
 export interface Simulation {
@@ -48,6 +52,9 @@ export interface Simulation {
   journal: SimEvent[];
   /** Le monde indexé de la simulation (V3.2-190 : la richesse du présent s'y lit par ville). */
   monde: MondeSim;
+  /** V3.2-196 — l'état au présent, si demandé (`instantane`), et la longueur du journal à ce moment. */
+  instantane?: WorldSimState;
+  journalAuPresent?: number;
 }
 
 interface Context {
@@ -132,35 +139,7 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   const plan = planPopulation(world, monde, years);
   const state = initialState(world, years, monde, plan, planPolitique(world, monde, years, plan));
   const journal: SimEvent[] = [];
-  // V3.2-193 — ce que l'importance lit de l'état à l'écriture : populations, capitales du moment, cités et États de la carte.
-  const indiceDe = new Map(monde.siteIds.map((id, i) => [id, i]));
-  const cites = new Set(world.sites.filter((s) => s.settlement.zone !== "bourg").map((s) => s.id));
-  const etatsDeLaCarte = new Set(world.states.map((s) => s.id));
-  const contexte: ContexteImportance = {
-    presentYear: state.presentYear,
-    population: (id) => state.population.pop[indiceDe.get(id) ?? -1] ?? 0,
-    estCapitale: (id) => state.states.some((s) => s.founded && s.capitalSiteId === id),
-    estCite: (id) => cites.has(id),
-    etatDeLaCarte: (id) => etatsDeLaCarte.has(id),
-  };
-  const ctx: Context = {
-    world,
-    monde,
-    travail: travailRecoltes(monde),
-    travailCatastrophes: travailCatastrophes(monde),
-    travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts)),
-    travailEconomie: travailEconomie(state, monde),
-    travailPolitique: travailPolitique(state, monde),
-    travailGuerres: travailGuerres(world, state, monde),
-    travailRevoltes: travailRevoltes(monde),
-    travailConvergence: travailConvergence(world, state),
-    avecEconomie: actives.has("economie"),
-    avecRecoltes: actives.has("recoltes"),
-    emit: (event, cause) => {
-      const importance = importanceOf(event, contexte);
-      journal.push(cause === undefined ? { ...event, importance } : { ...event, importance, cause });
-    },
-  };
+  const ctx = contexte(world, monde, state, journal, actives);
 
   // V3.2-192 : la fenêtre de convergence, que les couches population, politique et guerres lisent quand la couche est active.
   if (actives.has("convergence")) {
@@ -174,25 +153,115 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
 
   const startYear = state.startYear;
   for (let year = startYear; year < state.presentYear; year++) {
-    ancres(year, ctx, startYear);
-    const chrono = options.chrono;
-    for (const couche of COUCHES) {
-      if (!actives.has(couche)) continue;
-      if (chrono === undefined) {
-        STEPS[couche](state, year, ctx);
-        continue;
-      }
-      const t = performance.now();
-      STEPS[couche](state, year, ctx);
-      chrono[couche] = (chrono[couche] ?? 0) + performance.now() - t;
-    }
-    state.year = year + 1;
+    unAn(state, year, ctx, actives, startYear, options.chrono);
     options.onYear?.(state, year);
+  }
+  // V3.2-196 : l'instantané du présent, avant que les fins d'histoire n'écrivent ce qui dure encore.
+  const instantane = options.instantane ? structuredClone(state) : undefined;
+  const journalAuPresent = journal.length;
+  // V3.2-196 (tests) : l'histoire qui continue au-delà du présent, convergence coupée, avec le même contexte.
+  if (options.anneesApres) {
+    sansConvergence(ctx);
+    actives.delete("convergence");
+    for (let k = 0; k < options.anneesApres; k++) {
+      unAn(state, state.presentYear + k, ctx, actives, startYear);
+      options.onYear?.(state, state.presentYear + k);
+    }
   }
   if (actives.has("climat")) finishClimat(state, monde, ctx.emit);
   if (actives.has("catastrophes")) finishCatastrophes(state, monde, ctx.emit);
   if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
   if (actives.has("economie")) finishEconomie(state, ctx.emit);
   if (actives.has("guerres")) finishGuerres(state, ctx.emit);
-  return { startYear, stepped: state.presentYear - startYear, state, journal, monde };
+  return { startYear, stepped: state.presentYear - startYear, state, journal, monde, ...(instantane ? { instantane, journalAuPresent } : {}) };
+}
+
+/** Le contexte d'une simulation : le monde indexé, les tableaux de travail des couches (recalculés depuis l'état) et l'écriture au journal. */
+function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, journal: SimEvent[], actives: ReadonlySet<Couche>): Context {
+  // V3.2-193 — ce que l'importance lit de l'état à l'écriture : populations, capitales du moment, cités et États de la carte.
+  const indiceDe = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const cites = new Set(world.sites.filter((s) => s.settlement.zone !== "bourg").map((s) => s.id));
+  const etatsDeLaCarte = new Set(world.states.map((s) => s.id));
+  const contexteImportance: ContexteImportance = {
+    presentYear: state.presentYear,
+    population: (id) => state.population.pop[indiceDe.get(id) ?? -1] ?? 0,
+    estCapitale: (id) => state.states.some((s) => s.founded && s.capitalSiteId === id),
+    estCite: (id) => cites.has(id),
+    etatDeLaCarte: (id) => etatsDeLaCarte.has(id),
+  };
+  return {
+    world,
+    monde,
+    travail: travailRecoltes(monde),
+    travailCatastrophes: travailCatastrophes(monde),
+    travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts)),
+    travailEconomie: travailEconomie(state, monde),
+    travailPolitique: travailPolitique(state, monde),
+    travailGuerres: travailGuerres(world, state, monde),
+    travailRevoltes: travailRevoltes(monde),
+    travailConvergence: travailConvergence(world, state),
+    avecEconomie: actives.has("economie"),
+    avecRecoltes: actives.has("recoltes"),
+    emit: (event, cause) => {
+      const importance = importanceOf(event, contexteImportance);
+      journal.push(cause === undefined ? { ...event, importance } : { ...event, importance, cause });
+    },
+  };
+}
+
+/** Après le présent (V3.2-196, spec §8) : plus de fenêtre de convergence, le présent n'est plus fixé. */
+function sansConvergence(ctx: Context): void {
+  ctx.travailPolitique.convergence = Infinity;
+  ctx.travailPolitique.stricte = Infinity;
+  ctx.travailPopulation.convergence = Infinity;
+  ctx.travailPopulation.stricte = Infinity;
+  ctx.travailPopulation.reglement = Infinity;
+  ctx.travailPopulation.refonder = false;
+}
+
+/** Une année : les guerres de la carte à leur date, puis chaque couche active dans l'ordre. */
+function unAn(state: WorldSimState, year: number, ctx: Context, actives: ReadonlySet<Couche>, startYear: number, chrono?: Partial<Record<Couche, number>>): void {
+  ancres(year, ctx, startYear);
+  for (const couche of COUCHES) {
+    if (!actives.has(couche)) continue;
+    if (chrono === undefined) {
+      STEPS[couche](state, year, ctx);
+      continue;
+    }
+    const t = performance.now();
+    STEPS[couche](state, year, ctx);
+    chrono[couche] = (chrono[couche] ?? 0) + performance.now() - t;
+  }
+  state.year = year + 1;
+}
+
+/** Les couches après le présent : toutes, sauf la convergence. */
+const COUCHES_APRES: ReadonlySet<Couche> = new Set(COUCHES.filter((c) => c !== "convergence"));
+
+/**
+ * V3.2-196 (spec §8, lignes directrices) — un an de plus pour le monde, après
+ * le présent : le même pas que l'histoire, convergence coupée, depuis un
+ * instantané de l'état. L'instantané reçu n'est pas modifié ; le nouveau est
+ * rendu avec les événements de l'année. Une absence de dix ans l'appelle dix
+ * fois. Les tableaux de travail des couches se recalculent depuis l'état.
+ */
+export function avancerDUnAn(instantane: WorldSimState, world: AbstractWorld, year: number): { state: WorldSimState; events: SimEvent[] } {
+  if (year !== instantane.year) throw new RangeError(`L'instantané attend l'année ${instantane.year}, pas ${year}`);
+  return avancerDesAnnees(instantane, world, 1);
+}
+
+/**
+ * Plusieurs années d'affilée (une absence) : le même pas, un contexte
+ * construit une seule fois. La mise en route (copie de l'état, index du
+ * monde, tableaux de travail) coûte bien plus qu'une année.
+ */
+export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld, nombre: number): { state: WorldSimState; events: SimEvent[] } {
+  if (!Number.isInteger(nombre) || nombre < 0) throw new RangeError("Le nombre d'années doit être un entier positif");
+  const state = structuredClone(instantane);
+  const events: SimEvent[] = [];
+  if (nombre === 0) return { state, events };
+  const ctx = contexte(world, indexerMonde(world), state, events, COUCHES_APRES);
+  sansConvergence(ctx);
+  for (let k = 0; k < nombre; k++) unAn(state, state.year, ctx, COUCHES_APRES, state.startYear);
+  return { state, events };
 }

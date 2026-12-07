@@ -29,10 +29,12 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Une absence de dix ans produit des catastrophes, des migrations et des guerres avec effets (test).
+- [x] Une absence de dix ans produit des catastrophes, des migrations et des guerres avec effets (test).
 - [ ] Franchir une année de jeu fait passer un an au monde, une seule fois (test).
-- [ ] Le pas d'un an tient en quelques millisecondes (mesure).
+- [x] Le pas d'un an tient en quelques millisecondes (mesure).
 
 **Dépend de.** V3.2-191.
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+*PR 1 sur 3 (7 décembre), le noyau* : `avancerDUnAn(instantané, monde, année)` et `avancerDesAnnees(instantané, monde, n)` (`sim/pas.ts`) rejouent le pas de l'histoire, convergence coupée, avec des tableaux de travail recalculés depuis l'état ; appliqué à l'état du présent, un an donne exactement ce que l'histoire aurait fait en continuant (test). `versInstantane` et `depuisInstantane` (`sim/instantane.ts`, `zSimSnapshot`) écrivent et relisent l'état. `visibiliteApres` (`sim/journal.ts`) dit qui sait un événement d'après le présent. Mesures dans `docs/QUOTAS.md` : le pas lui-même prend 1 à 5 ms par an sur Anteau, mais un appel coûte ≈ 27 ms avec la mise en route. Écarts : l'instantané fait ≈ 310 ko en clair, au-dessus de la cible de 200 ko, et sera gardé compressé (≈ 70 ko) ; il repart d'une mémoire des fléaux vide et ne garde que le dernier maître de chaque ville, la dernière capitale de chaque État et le dernier siècle du climat (le résumé garde le reste). Reste : PR 2, l'absence (remplace `guerresApres.ts` et la partie « villes » de `soloAnnees.ts`) et l'instantané gardé dans le monde ; PR 3, l'année de jeu qui passe une seule fois.

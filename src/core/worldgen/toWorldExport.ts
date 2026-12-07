@@ -8,8 +8,9 @@ import type { AbstractWorld } from "./world";
 import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
 import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
-import { presentDe } from "./history/present";
+import { presentDe, presentPourLaVille } from "./history/present";
 import type { SettlementShare } from "../schemas/blocks/settlement";
+import type { HistorySummary } from "../schemas/blocks/historySummary";
 
 /**
  * G-7b (ADR 0109) — un monde abstrait mis au format d'export de monde
@@ -68,7 +69,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     entityRef: siteRef(s.id),
     blockType: "settlement" as const,
     display: defaultBlockDisplay("settlement", "Ville"),
-    data: { ...s.settlement, siteId: s.id },
+    data: villeAuPresent(s, resume),
     displayOrder: 0,
     visibilityLevel: "gm" as const,
   }));
@@ -145,4 +146,16 @@ export function partsDePeuples(peuples: ReadonlyArray<readonly [string, number]>
     .sort((a, b) => b[1] - a[1])
     .slice(0, 32)
     .map(([key, part]) => ({ key, share: Math.max(1, Math.min(1000, Math.round(part * 1000))) }));
+}
+
+/**
+ * V3.2-195 (PR 2) — le bloc Ville d'une page de ville de la carte : la ville
+ * du monde, son `siteId`, et le présent de l'histoire (stabilité, fléaux,
+ * réfugiés, guerre) que le régime, les événements et les rumeurs lisent.
+ * Posé sur la page seulement, pas dans le monde gardé, pour ne pas alourdir
+ * le bloc `generated_world` de chaque ville de la carte.
+ */
+export function villeAuPresent(site: AbstractWorld["sites"][number], resume: HistorySummary | undefined) {
+  const present = presentDe(site.id, resume, site.regionId);
+  return { ...site.settlement, siteId: site.id, ...(present ? { history_present: presentPourLaVille(present) } : {}) };
 }
