@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BIOMES } from "../biomes";
 import { deriveSeed } from "../seed";
 import type { SettlementTownFeatures, SettlementWealth, SettlementZone } from "../../schemas/blocks/settlement";
+import type { SettlementClimate } from "../../weather/climate";
 import type { AbstractWorld, WorldLink, WorldSite, WorldState, WorldWarAnchor } from "../world";
 
 /**
@@ -19,7 +20,22 @@ import type { AbstractWorld, WorldLink, WorldSite, WorldState, WorldWarAnchor } 
 
 const MIN_VERSION: readonly [number, number] = [1, 100];
 
-const zAzgaarCell = z.object({ biome: z.number().int().min(0), burg: z.number().int().min(0) });
+const zAzgaarCell = z.object({
+  biome: z.number().int().min(0),
+  burg: z.number().int().min(0),
+  /** V3.2-187 — la cellule de la grille (température, précipitations), l'altitude (20 = niveau de la mer), la distance à la côte (1 = côte), le fleuve, la province. */
+  g: z.number().int().min(0).optional(),
+  h: z.number().min(0).max(100).optional(),
+  t: z.number().int().optional(),
+  r: z.number().int().min(0).optional(),
+  province: z.number().int().min(0).optional(),
+});
+
+const zAzgaarGridCell = z.object({ temp: z.number().optional(), prec: z.number().optional() });
+
+const zAzgaarProvince = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional() });
+
+const zAzgaarMarker = z.object({ i: z.number().int(), type: z.string(), name: z.string().optional(), x: z.number(), y: z.number() });
 
 const zAzgaarBurg = z.object({
   i: z.number().int(),
@@ -69,10 +85,19 @@ const zAzgaarEvent = z.object({
 });
 
 export const zAzgaarExport = z.object({
-  info: z.object({ version: z.string(), seed: z.union([z.string(), z.number()]), mapName: z.string().optional() }),
+  info: z.object({
+    version: z.string(),
+    seed: z.union([z.string(), z.number()]),
+    mapName: z.string().optional(),
+    height: z.number().positive().optional(),
+  }),
+  /** V3.2-187 — latitude du bord nord et étendue nord-sud, en degrés. */
+  mapCoordinates: z.object({ latN: z.number(), latT: z.number() }).optional(),
+  grid: z.object({ cells: z.array(zAzgaarGridCell) }).optional(),
   settings: z.object({
     populationRate: z.number().positive(),
     distanceScale: z.number().positive(),
+    heightExponent: z.union([z.number(), z.string()]).optional(),
     options: z
       .object({ map: z.object({ lore: z.object({ calendar: z.object({ year: z.number().int() }).optional() }).nullish() }).optional() })
       .optional(),
@@ -85,6 +110,8 @@ export const zAzgaarExport = z.object({
     states: z.array(zAzgaarState),
     routes: z.array(zAzgaarRoute).default([]),
     events: z.array(zAzgaarEvent).default([]),
+    provinces: z.array(z.union([z.literal(0), zAzgaarProvince])).optional(),
+    markers: z.array(zAzgaarMarker).optional(),
   }),
 });
 export type AzgaarExport = z.infer<typeof zAzgaarExport>;
@@ -136,6 +163,32 @@ function townFeaturesOf(b: z.infer<typeof zAzgaarBurg>): SettlementTownFeatures 
   return Object.keys(known).length === 0 ? undefined : known;
 }
 
+/** Un volcan menace les villes à moins de tant de kilomètres. */
+const VOLCANO_REACH_KM = 150;
+
+/**
+ * V3.2-187 — le climat de la cellule d'une ville, tel que la carte le donne
+ * (specs/meteo.md §3, ME-7) : faits de la carte, rien de calculé ensuite.
+ * `undefined` quand la carte n'a pas de grille (export ancien ou réduit).
+ */
+function climateOf(map: AzgaarExport, b: z.infer<typeof zAzgaarBurg>): SettlementClimate | undefined {
+  const cell = map.pack.cells[b.cell];
+  const grid = cell?.g === undefined ? undefined : map.grid?.cells[cell.g];
+  if (!cell || !grid) return undefined;
+  const climate: SettlementClimate = {};
+  if (grid.temp !== undefined) climate.mean_temp_c = Math.max(-60, Math.min(60, grid.temp));
+  // Azgaar compte les précipitations par centaines de millimètres : 20 (2 000 mm) et plus, c'est la forêt pluvieuse.
+  if (grid.prec !== undefined) climate.precipitation = Math.max(0, Math.min(100, Math.round(grid.prec * 5)));
+  const coords = map.mapCoordinates;
+  if (coords && map.info.height) climate.latitude = Math.round((coords.latN - (b.y / map.info.height) * coords.latT) * 10) / 10;
+  if (cell.h !== undefined) {
+    const exponent = Number(map.settings.heightExponent ?? 2);
+    climate.elevation_m = cell.h < 20 ? 0 : Math.min(9000, Math.round(Math.pow(cell.h - 18, Number.isFinite(exponent) ? exponent : 2)));
+  }
+  if (cell.t !== undefined) climate.coastal = cell.t === 1;
+  return Object.keys(climate).length === 0 ? undefined : climate;
+}
+
 function yearOf(raw: string | number | undefined): number | null {
   if (raw === undefined || raw === "") return null;
   const n = Number(raw);
@@ -155,17 +208,25 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const stateIds = new Set(liveStates.map((s) => `s-${s.i}`));
   const stateId = (i: number) => (stateIds.has(`s-${i}`) ? `s-${i}` : null);
 
+  const provinces = (pack.provinces ?? []).filter((p): p is z.infer<typeof zAzgaarProvince> => p !== 0 && p.i !== 0 && !p.removed);
+  const provinceIds = new Map(provinces.map((p) => [p.i, `p-${p.i}`]));
+
   const burgs = pack.burgs.filter((b): b is z.infer<typeof zAzgaarBurg> => b !== 0 && b.i !== 0 && !b.removed);
   const sites: WorldSite[] = burgs.map((b) => {
     const population = Math.round(b.population * settings.populationRate);
     const biome = BIOMES[pack.cells[b.cell]?.biome ?? -1] ?? "grassland";
     const townFeatures = townFeaturesOf(b);
+    const climate = climateOf(map, b);
+    const cell = pack.cells[b.cell];
+    const regionId = cell?.province ? provinceIds.get(cell.province) : undefined;
     return {
       id: `b-${b.i}`,
       name: b.name,
       stateId: stateId(b.state),
       cultureId: cultureId(b.culture),
       notable: b.capital === 1 || b.group === "city",
+      ...(regionId ? { regionId } : {}),
+      ...(cell?.r !== undefined ? { river: cell.r > 0 } : {}),
       settlement: {
         __v: 1,
         seed: deriveSeed(seed, "burg", b.i),
@@ -174,6 +235,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
         wealth: wealthOf(population),
         biome,
         ...(townFeatures ? { townFeatures } : {}),
+        ...(climate ? { climate } : {}),
         peoples: [],
         trades: [],
       },
@@ -226,9 +288,24 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
     return [{ type: "war" as const, id: `e-${e.i}`, name: e.name ?? "Guerre", startYear, endYear: yearOf(e.end), attackers, defenders }];
   });
 
+  const regionsUsed = new Set(sites.flatMap((s) => (s.regionId ? [s.regionId] : [])));
+  const regions = provinces.filter((p) => regionsUsed.has(`p-${p.i}`)).map((p) => ({ id: `p-${p.i}`, name: p.name }));
+  const volcanoes = (pack.markers ?? [])
+    .filter((m) => m.type === "volcanoes")
+    .map((m) => ({
+      id: `m-${m.i}`,
+      name: m.name?.trim() || "Volcan",
+      siteIds: burgs
+        .filter((b) => Math.hypot(b.x - m.x, b.y - m.y) * settings.distanceScale <= VOLCANO_REACH_KM)
+        .map((b) => `b-${b.i}`)
+        .slice(0, 200),
+    }));
+
   return {
     __v: 1,
     seed,
+    ...(pack.provinces ? { regions } : {}),
+    ...(pack.markers ? { volcanoes } : {}),
     presentYear,
     cultures,
     states,

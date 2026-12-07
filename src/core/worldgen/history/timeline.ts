@@ -47,6 +47,14 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
   const stateName = new Map(world.states.map((s) => [s.id, s.name]));
   const nameOf = (id: string) => stateName.get(id) ?? id;
   const visibility: TimelineEntry["visibility"] = { level: "gm", scopeId: null };
+  const regionName = new Map((world.regions ?? []).map((r) => [r.id, r.name]));
+  /** « en Skipsia » pour une province, « à Hornver » (et « et alentour ») pour une ville seule ou sans province. */
+  const regionLabel = (regionId: string, siteIds: readonly string[]) => {
+    const province = regionName.get(regionId);
+    if (province) return `en ${province}`;
+    const first = siteName.get(siteIds[0] ?? regionId) ?? regionId;
+    return siteIds.length > 1 ? `à ${first} et alentour` : `à ${first}`;
+  };
 
   const toEntry = (event: HistoryEvent): TimelineEntry => {
     if (event.kind === "founding") {
@@ -68,6 +76,51 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "",
         visibility,
         scope: "major",
+      };
+    }
+    if (event.kind === "eruption") {
+      const where = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:eruption:${event.year}:${event.volcanoId}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `Éruption : ${event.name}`,
+        summary: where.length > 0 ? `Les récoltes de ${listNames(where.slice(0, 5))}${where.length > 5 ? " et d'autres villes" : ""} sont perdues ; le monde a froid les années suivantes.` : "Le monde a froid les années suivantes.",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "drought") {
+      return {
+        id: `history:drought:${event.year}:${event.regionId}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "disaster",
+        title: `Sécheresse ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: "detail",
+      };
+    }
+    if (event.kind === "cold_era") {
+      return {
+        id: `history:cold_era:${event.year}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "disaster",
+        title: event.endYear === null ? "Un âge froid, qui dure encore" : "Un âge froid",
+        summary: "",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "famine") {
+      return {
+        id: `history:famine:${event.year}:${event.regionId}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `Famine ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: event.severity >= 0.5 ? "notable" : "detail",
       };
     }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);

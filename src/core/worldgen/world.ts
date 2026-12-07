@@ -28,6 +28,10 @@ export const zWorldSite = z.object({
    * capitales et les cités.
    */
   notable: z.boolean().default(false),
+  /** V3.2-187 — la région (une province d'Azgaar) qui partage les caprices du climat ; absente, la ville est sa propre région. */
+  regionId: zId.optional(),
+  /** V3.2-187 — la ville est au bord d'un fleuve (crues, V3.2-188). */
+  river: z.boolean().optional(),
 });
 export type WorldSite = z.infer<typeof zWorldSite>;
 
@@ -53,6 +57,17 @@ export const zWorldState = z.object({
 });
 export type WorldState = z.infer<typeof zWorldState>;
 
+/** V3.2-187 — une région du climat (une province d'Azgaar). */
+export const zWorldRegion = z.object({ id: zId, name: z.string().trim().min(1).max(120) });
+
+/** V3.2-187 — un volcan de la carte et les villes assez proches pour souffrir de son éruption. */
+export const zWorldVolcano = z.object({
+  id: zId,
+  name: z.string().trim().min(1).max(200),
+  siteIds: z.array(zId).max(200),
+});
+export type WorldVolcano = z.infer<typeof zWorldVolcano>;
+
 /** Une guerre que le présent impose (les `pack.events` d'Azgaar) ; `endYear` absent = toujours en cours. */
 export const zWorldWarAnchor = z.object({
   type: z.literal("war"),
@@ -77,6 +92,9 @@ export const zAbstractWorld = z
     sites: z.array(zWorldSite).min(1).max(5_000),
     links: z.array(zWorldLink).max(20_000),
     anchors: z.array(zWorldWarAnchor).max(500).default([]),
+    /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */
+    regions: z.array(zWorldRegion).max(2_000).optional(),
+    volcanoes: z.array(zWorldVolcano).max(500).optional(),
   })
   .superRefine((world, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -103,6 +121,14 @@ export const zAbstractWorld = z
     for (const state of world.states) {
       if (sites.get(state.capitalSiteId)?.stateId !== state.id) fail(`La capitale de ${state.id} n'est pas une de ses villes`);
       if (state.cultureId !== null && !cultures.has(state.cultureId)) fail(`L'État ${state.id} a un peuple inconnu`);
+    }
+    const regions = new Set((world.regions ?? []).map((r) => r.id));
+    unique((world.regions ?? []).map((r) => r.id), "régions");
+    for (const site of world.sites) {
+      if (site.regionId !== undefined && !regions.has(site.regionId)) fail(`La ville ${site.id} est dans une région inconnue`);
+    }
+    for (const volcano of world.volcanoes ?? []) {
+      for (const s of volcano.siteIds) if (!sites.has(s)) fail(`Le volcan ${volcano.id} menace une ville inconnue`);
     }
     for (const anchor of world.anchors) {
       if (anchor.startYear > world.presentYear) fail(`La guerre ${anchor.id} commence après le présent`);
