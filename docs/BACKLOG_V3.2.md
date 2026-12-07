@@ -43,6 +43,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 13. **Le rendu des cartes** (`15-rendu-des-cartes/`, ADR 0133) : après V3.2-122, 139 (lumière et vision sur le plan) puis 140 (le dessin du plan) ; pour la carte du monde, 141 (la géométrie gardée), 142 (la carte dessinée), 143 (ses calques).
 14. **L'outillage de Claude** (`16-outillage-claude/`, audit du 5 décembre) : V3.2-149 (lire une section) puis 150 (déléguer à nouveau), qui font l'essentiel du gain ; 151 (règle et histoire séparées, index) ; 152 (`CLAUDE.md` allégé, après 149 et 151) ; 153 (planches, sur choix de l'auteur).
 15. **La réputation** (`17-reputation/`, demande du 6 décembre) : V3.2-165 (spec et ADR, après le choix de l'auteur), puis 166 (hauts faits), 167 (la rumeur en ville), 168 (le PNJ qui en a entendu parler), puis 169 (l'écran) et 170 (surnom, la rue).
+16. **Les animations de l'interface** (`18-animations-interface/`, demande du 7 décembre) : esquisses d'abord, puis V3.2-175 (survol des boutons) et 176 (pulse au clic), qui touchent tous les écrans ; 180 (fond flouté) ; 177 (carte qui s'agrandit) ; 178 (icônes) et 179 (images révélées).
 
 ---
 
@@ -100,11 +101,18 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`15-rendu-des-cartes/`](backlog-v3.2/15-rendu-des-cartes/00-contexte.md) | Le rendu hybride : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère (V3.2-139 à 143) |
 | [`16-outillage-claude/`](backlog-v3.2/16-outillage-claude/00-contexte.md) | L'outillage de Claude : dépenser moins de jetons (V3.2-148 à 153, audit du 5 décembre) |
 | [`17-reputation/`](backlog-v3.2/17-reputation/00-contexte.md) | La réputation du personnage : hauts faits, rumeurs de ville et de faction, jugement, surnom (V3.2-165 à 170) |
+| [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-175](backlog-v3.2/18-animations-interface/175-les-boutons-se-reconnaissent-au-survol.md) | ☐ | Sonnet | sans | Les boutons se reconnaissent au survol |
+| [V3.2-176](backlog-v3.2/18-animations-interface/176-un-pulse-quand-on-clique.md) | ☐ | Sonnet | sans | Un pulse quand on clique sur un bouton |
+| [V3.2-177](backlog-v3.2/18-animations-interface/177-la-carte-s-agrandit-sur-place.md) | ☐ | Opus | sans | La carte s'agrandit sur place au lieu de sauter à un autre écran |
+| [V3.2-178](backlog-v3.2/18-animations-interface/178-les-icones-apparaissent-en-fondu.md) | ☐ | Sonnet | sans | Les icônes apparaissent en fondu quand un menu ou un volet s'ouvre |
+| [V3.2-179](backlog-v3.2/18-animations-interface/179-les-images-se-revelent.md) | ☐ | Sonnet | sans | Les portraits et les illustrations se révèlent comme un brouillard qui se lève |
+| [V3.2-180](backlog-v3.2/18-animations-interface/180-un-fond-floute-derriere-les-fenetres.md) | ☐ | Sonnet | sans | Un fond légèrement flouté derrière les fenêtres |
 | [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☑ | Opus | **avec** | Laisser passer des années avant de reprendre |
 | [V3.2-155](backlog-v3.2/11-debut-de-partie/155-les-lieux-alentour-naissent-pendant.md) | ☑ | Opus | sans | Les lieux alentour naissent pendant la partie |
 
