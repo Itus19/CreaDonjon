@@ -210,4 +210,15 @@ En production (sans double montage), une ouverture ferait environ **196 requête
 
 Dans un tour libre, **le contexte du personnage (ruleset assemblé, fiche dérivée) est calculé deux fois** (`executeIntent`, puis `applyResolvedTurn`) : 76 des 131 requêtes et 4,8 des 10,4 s. Une troisième fois pour un repos, une fois de plus à la pose d'un jet. Les dix étapes d'après-tour coûtent chacune 150 à 400 ms, en série, pour 2 à 3 requêtes chacune. Ce que `FLUX.md` craignait (la scène relue jusqu'à quatre fois) pèse peu ici : ces relectures ne partent que si quelque chose a changé.
 
-**En local, avec le modèle (LM Studio)** : à compléter (part de l'IA, classement et narration).
+**En local, avec le modèle (LM Studio)**, relevé par l'essai de jeu local du même soir (fil « Planifier l'installateur et le jeu local », dix tours, base Supabase locale sous Docker, mode développement, gemma-4-e4b, contexte 8192, partie vierge ; chronométré de bout en bout, sans le journal par étape) :
+
+| Tour | Temps | Ce qui pèse |
+|---|---|---|
+| Libre, déplacement, sommeil | ≈ 100 s | **deux délais d'IA de 45 s enchaînés** (classement `solo_classify`, puis narration `solo_turn`), tous deux dépassés : le tour finit en repli, sans récit |
+| Menant à un jet | ≈ 49 s, puis 1 à 3 s pour le jet | le classement seul (45 s dépassés) |
+| Attaque | 1,8 s | aucun appel d'IA avant le récit |
+| Hors IA, moteur et base locale | 1 à 3 s | — |
+
+Cause relevée sur la machine : la mémoire. Le serveur de LM Studio ne gardait que 3,1 des 6,3 Go du modèle ; 40 jetons demandés en direct prennent 12 à 19 s à 8192 de contexte, 47 s à 32 768, et 37 de ces 40 jetons partent en « réflexion ». **Avec un modèle local sur cette machine, l'IA fait plus de 90 % de la durée d'un tour**, et la base (avec la base en ligne, 10 s depuis le cloud) le reste.
+
+**Ce que la mesure contredit dans la lecture de `FLUX.md`** : les lectures de tête de l'ouverture sont légères (17 requêtes) et ne valent pas un ticket ; la scène relue jusqu'à quatre fois pèse peu ; le vrai poids est le contexte du personnage, calculé deux à trois fois par geste, et, avec un modèle local, les deux appels d'IA en série.
