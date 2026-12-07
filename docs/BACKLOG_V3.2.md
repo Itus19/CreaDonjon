@@ -321,3 +321,5 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-199](backlog-v3.2/20-histoire-du-monde/199-religions-legendes-et-artefacts.md) | ☐ | Opus | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
 | [V3.2-200](backlog-v3.2/20-histoire-du-monde/200-les-figures-de-l-histoire.md) | ☐ | Opus | sans | Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros |
 | [V3.2-201](backlog-v3.2/20-histoire-du-monde/201-le-rattrapage-a-l-arrivee-dans-une-ville.md) | ☐ | Opus | sans | Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation |
+| [V3.2-203](backlog-v3.2/11-debut-de-partie/203-une-barre-laterale-propre-au-solo.md) | ☐ | Sonnet | sans | Une barre latérale propre au solo, sans Chat ni Prochaine session |
+| [V3.2-204](backlog-v3.2/11-debut-de-partie/204-des-personnages-tires-au-sort-un-par-classe.md) | ☐ | Opus | sans | Des personnages tirés au sort, un par classe, à côté de « Nouveau personnage » |
