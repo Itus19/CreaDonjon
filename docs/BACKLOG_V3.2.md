@@ -339,7 +339,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-193](backlog-v3.2/20-histoire-du-monde/193-le-tamis-et-la-frise.md) | ☑ | Opus | sans | Le tamis et la frise : ce qu'on raconte, siècle par siècle |
 | [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☑ | Opus | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |
 | [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☑ | Opus | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
-| [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☐ | Opus | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
+| [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☑ | Opus | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
 | [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☐ | Opus | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
 | [V3.2-198](backlog-v3.2/20-histoire-du-monde/198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Opus | sans | La frise filtrée par genre, et la carte à une date |
 | [V3.2-199](backlog-v3.2/20-histoire-du-monde/199-religions-legendes-et-artefacts.md) | ☐ | Opus | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
