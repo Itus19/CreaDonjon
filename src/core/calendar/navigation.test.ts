@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CALENDAR } from "./defaultCalendar";
+import { REPUBLICAN_CALENDAR } from "./defaultCalendar";
 import type { CalendarConfig } from "./types";
 import { clampDayToCalendar, daysBetween, dayOfYearNumber, eraBand, monthGrid, shiftDate, yearInEra } from "./navigation";
 
@@ -8,9 +8,9 @@ import { clampDayToCalendar, daysBetween, dayOfYearNumber, eraBand, monthGrid, s
  * calculs de l'écran vivent ici ; le composant n'en fait aucun.
  */
 
-const CAL: CalendarConfig = { ...DEFAULT_CALENDAR, eras: [{ name: "Âge des Couronnes", startYear: 1000 }, { name: "Âge des Cendres", startYear: 1400 }] };
+const CAL: CalendarConfig = { ...REPUBLICAN_CALENDAR, eras: [{ name: "Âge des Couronnes", startYear: 1000 }, { name: "Âge des Cendres", startYear: 1400 }] };
 /** Deux mois inégaux, pour les débordements. */
-const COURT: CalendarConfig = { ...DEFAULT_CALENDAR, months: [{ name: "Un", days: 5 }, { name: "Deux", days: 7 }, { name: "Trois", days: 3 }] };
+const COURT: CalendarConfig = { ...REPUBLICAN_CALENDAR, months: [{ name: "Un", days: 5 }, { name: "Deux", days: 7 }, { name: "Trois", days: 3 }] };
 
 describe("shiftDate", () => {
   it("le lendemain du dernier jour de l'an est le 1er jour du 1er mois de l'an suivant", () => {
@@ -68,7 +68,7 @@ describe("eraBand", () => {
     expect(eraBand(desordre, 1492).segments.map((s) => s.name)).toEqual(["Âge des Couronnes", "Âge des Cendres"]);
   });
   it("sans ère, une frise vide", () => {
-    expect(eraBand(DEFAULT_CALENDAR, 10)).toEqual({ segments: [], current: null });
+    expect(eraBand(REPUBLICAN_CALENDAR, 10)).toEqual({ segments: [], current: null });
   });
 });
 

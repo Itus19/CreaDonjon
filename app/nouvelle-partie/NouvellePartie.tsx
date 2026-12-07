@@ -10,6 +10,9 @@ import { DEFAULT_TABLE_SETTINGS, type CampaignTableSettingsPatch } from "@/src/c
 import { mergeRecit } from "@/src/core/campaigns/recit";
 import { drawGameSeed, isGameSeed } from "@/src/core/worldgen/gameSeed";
 import { lancerPartieSoloAction } from "./actions";
+import SectionTemps from "@/components/solo/nouvellePartie/SectionTemps";
+import { calendrierDeLaPartie, type TempsDeLaPartie } from "@/lib/solo/nouvellePartie";
+import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "@/src/core/worldgen/azgaar/bornes";
 
 type Source = "vierge" | "monde" | "carte";
 
@@ -49,7 +52,10 @@ export default function NouvellePartie({
   const [source, setSource] = useState<Source>(mondeInitial ? "monde" : "vierge");
   const [rulesetId, setRulesetId] = useState(rulesets[0]?.id ?? "");
   const [mondeId, setMondeId] = useState(mondeInitial ?? mondes[0]?.id ?? "");
-  const [carte, setCarte] = useState<{ data: unknown; resume: string } | null>(null);
+  // V3.2-184 : le fichier lu est gardé, et converti au lancement avec l'âge du monde choisi.
+  const [carte, setCarte] = useState<{ json: unknown; resume: string; presentYear: number; minYears: number } | null>(null);
+  const [temps, setTemps] = useState<TempsDeLaPartie>({ calendrier: "gregorian", depart: { mode: "random" }, annee: 1 });
+  const [ageMonde, setAgeMonde] = useState(WORLD_AGE_MIN);
   const [lectureCarte, setLectureCarte] = useState(false);
   const [graine, setGraine] = useState(String(graineInitiale));
   const [patch, setPatch] = useState<CampaignTableSettingsPatch>({});
@@ -86,8 +92,8 @@ export default function NouvellePartie({
       }
       // Chargé à la demande : le convertisseur n'alourdit pas l'écran, et le fichier ne transite pas par une fonction Vercel.
       const { azgaarFileToWorldExport } = await import("@/src/core/worldgen/azgaar/toWorldExport");
-      const { data, summary } = azgaarFileToWorldExport(json);
-      setCarte({ data, resume: `« ${summary.name} », ${summary.notables} villes notables, ${summary.sites} lieux en tout` });
+      const { summary } = azgaarFileToWorldExport(json);
+      setCarte({ json, resume: `« ${summary.name} », ${summary.notables} villes notables, ${summary.sites} lieux en tout`, presentYear: summary.presentYear, minYears: summary.minYears });
       if (nom === t("monde.nomParDefaut")) setNom(summary.name);
     } catch (e) {
       console.error("Carte Azgaar illisible", e);
@@ -103,17 +109,23 @@ export default function NouvellePartie({
     setErreur(null);
     try {
       if (source === "carte" && carte) {
-        // La carte passe par la route d'import (trop lourde pour une action serveur), puis les réglages par leur route.
+        const { azgaarFileToWorldExport } = await import("@/src/core/worldgen/azgaar/toWorldExport");
+        const data = azgaarFileToWorldExport(carte.json, { years: ageMonde }).data;
+        // La carte passe par la route d'import (trop lourde pour une action serveur), puis le calendrier et les réglages par leurs routes.
         const res = await fetch("/api/worlds/import", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: "solo", data: { ...(carte.data as object), world: { ...((carte.data as { world?: object }).world ?? {}), name: nom.trim() } }, worldSeed: graineNombre }),
+          body: JSON.stringify({ mode: "solo", data: { ...data, world: { ...data.world, name: nom.trim() } }, worldSeed: graineNombre }),
         });
         const corps = (await res.json().catch(() => null)) as { error?: string; world?: { slug: string }; campaign?: { id: string } } | null;
         if (!res.ok || !corps?.world || !corps.campaign) {
           setErreur(corps?.error ?? t("nouvelle.erreur"));
           return;
         }
+        // V3.2-184 : le calendrier choisi, sa date du jour à l'année de la carte.
+        const calendrier = calendrierDeLaPartie({ ...temps, annee: carte.presentYear }, graineNombre);
+        const c = await fetch(`/api/worlds/${corps.world.slug}/calendar`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(calendrier) });
+        if (!c.ok) console.error("Calendrier de la nouvelle partie non écrit", c.status);
         if (Object.keys(patch).length > 0) {
           const r = await fetch(`/api/campaigns/${corps.campaign.id}/table-settings`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
           if (!r.ok) console.error("Réglages de la nouvelle partie non écrits", r.status);
@@ -122,7 +134,7 @@ export default function NouvellePartie({
         return;
       }
       const commun = { name: nom.trim(), worldSeed: graineNombre, reglages: patch };
-      const resultat = await lancerPartieSoloAction(source === "vierge" ? { ...commun, source, rulesetId } : { ...commun, source: "monde", sourceWorldId: mondeId });
+      const resultat = await lancerPartieSoloAction(source === "vierge" ? { ...commun, source, rulesetId, temps } : { ...commun, source: "monde", sourceWorldId: mondeId });
       if (resultat?.error) setErreur(resultat.error);
     } catch (e) {
       console.error("Lancement de la partie en échec", e);
@@ -205,7 +217,27 @@ export default function NouvellePartie({
         <h1 className="font-display text-2xl font-bold text-ink">{t("nouvelle.titre")}</h1>
         <p className="text-sm text-ink-soft">{t("nouvelle.intro")}</p>
       </div>
-      <ReglagesPartie valeurs={valeurs} onChange={changer} occupe={occupe} avant={sectionMonde} />
+      <ReglagesPartie
+        valeurs={valeurs}
+        onChange={changer}
+        occupe={occupe}
+        avant={
+          <>
+            {sectionMonde}
+            <SectionTemps
+              source={source}
+              temps={temps}
+              onChange={setTemps}
+              graine={graineValable ? graineNombre : null}
+              anneeCarte={carte?.presentYear ?? null}
+              ageMonde={ageMonde}
+              onAgeMonde={setAgeMonde}
+              ageMinimum={carte?.minYears ?? null}
+              ageBornes={{ min: WORLD_AGE_MIN, max: WORLD_AGE_MAX }}
+            />
+          </>
+        }
+      />
       {erreur && (
         <p role="alert" className="text-sm text-danger">
           {erreur}
