@@ -2,7 +2,6 @@ import "server-only";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
-import { presentsIci } from "@/src/core/rules/scenePresence";
 import { FLANERIE_FR } from "@/src/i18n/fr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
