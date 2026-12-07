@@ -63,6 +63,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     world,
     places: notables.map((s) => ({ siteId: s.id, entity: { kind: "entity", id: siteRef(s.id) } })),
     factions: world.states.map((s) => ({ stateId: s.id, entity: { kind: "entity", id: stateRef(s.id) } })),
+    ...(options.chronicle?.summary ? { history: options.chronicle.summary } : {}),
   };
   blocks.push({
     entityRef: timelineRef,

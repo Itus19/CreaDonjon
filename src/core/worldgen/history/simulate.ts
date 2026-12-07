@@ -4,6 +4,8 @@ import { toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import { runSimulation } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
+import { resumeDeLHistoire } from "./sim/resume";
+import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
 /**
@@ -128,6 +130,8 @@ export interface Chronicle {
   lineages: Lineages;
   /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
   climate: { globalAnomalyC: number; centuryTrendC: number };
+  /** V3.2-193 — le résumé compact de l'histoire (spec §7.2), gardé dans le bloc `generated_world`. */
+  summary?: HistorySummary;
   /** V3.2-190 — la richesse du présent de chaque ville de la carte, telle que l'histoire l'a faite (bloc `settlement`, `wealth`). */
   wealth: Record<string, SettlementWealth>;
   /**
@@ -196,6 +200,7 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
   const sim = runSimulation(world, { years: options.years });
   const presentYear = world.presentYear;
 
+  const climate = presentClimate(sim.state.climat.series);
   // Le tamis (V3.2-193), puis l'ordre chronologique.
   const gardes = sift(sim.journal, mondeDuTamis(world, sim.startYear), options.plafond ?? PLAFOND_PAR_DEFAUT);
   const kept = gardes
@@ -210,7 +215,8 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
     dropped: sim.journal.length - kept.length,
     notes: notesDeCause(sim.journal, gardes, presentYear),
     lineages: simulateLineages(world, { presentYear, events: kept }),
-    climate: presentClimate(sim.state.climat.series),
+    climate,
+    summary: resumeDeLHistoire(sim, world, climate),
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates: sim.state.states
       .filter((s) => s.passe)

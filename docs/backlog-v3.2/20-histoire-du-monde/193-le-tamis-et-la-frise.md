@@ -1,4 +1,4 @@
-# ☐ V3.2-193 — Le tamis et la frise : ce qu'on raconte, siècle par siècle · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-193 — Le tamis et la frise : ce qu'on raconte, siècle par siècle · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -45,9 +45,9 @@ Cible : moins de 150 Ko pour Anteau à 2 000 ans, mesuré et noté. L'instantan�
 **Sous-tâches Haiku** : Libellés des nouveaux genres dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Chaque siècle d'un monde de 2 000 ans a au moins une entrée de frise (test).
-- [ ] La taille de la frise et du résumé, pour Anteau à 2 000 ans, est mesurée et sous le plafond noté.
-- [ ] Même chronique réécrite : aucune entrée en double (identifiants stables, test).
+- [x] Chaque siècle d'un monde de 2 000 ans a au moins une entrée de frise (test).
+- [x] La taille de la frise et du résumé, pour Anteau à 2 000 ans, est mesurée et sous le plafond noté.
+- [x] Même chronique réécrite : aucune entrée en double (identifiants stables, test).
 
 **Dépend de.** V3.2-192.
 
@@ -55,4 +55,6 @@ Cible : moins de 150 Ko pour Anteau à 2 000 ans, mesuré et noté. L'instantan�
 
 *PR 1 sur 3 (7 décembre)* : l'importance par chiffres (`importanceOf(event, contexte)`, lue à l'écriture) ; le tamis pur `sift` (`sim/tamis.ts`) en quatre passes ; les notes de cause (`Chronicle.notes`, en tête du texte de l'entrée) ; `maxEvents` remplacé par `plafond`. Écarts : les places d'un siècle se partagent d'abord entre ses familles (sinon 2 fins de règne sur 1 094 à 2 000 ans) ; la limite de 30 % par famille vaut pour les passes 2 à 4 ; plafond 1 300 au lieu de 1 500, car 1 500 pesait 435 Ko (mesures dans `docs/QUOTAS.md`). 
 
-*PR 2 sur 3 (7 décembre)* : onze genres de frise nouveaux (`epidemic`, `famine`, `migration`, `economy`, `revolt`, `secession`, `fall`, `town_taken`, `ruin`, `treaty`, `climate`), libellés en français et en anglais. Gab a choisi l'esquisse C : chaque genre prend la teinte la plus proche parmi les cinq et un signe de texte (`signeGenre`), dessiné dans le point de l'axe et de la carte. Reste (PR 3) : le résumé compact et `siftGrudges`.
+*PR 2 sur 3 (7 décembre)* : onze genres de frise nouveaux (`epidemic`, `famine`, `migration`, `economy`, `revolt`, `secession`, `fall`, `town_taken`, `ruin`, `treaty`, `climate`), libellés en français et en anglais. Gab a choisi l'esquisse C : chaque genre prend la teinte la plus proche parmi les cinq et un signe de texte (`signeGenre`), dessiné dans le point de l'axe et de la carte. 
+
+*PR 3 sur 3 (7 décembre)* : le résumé compact (`zHistorySummary`, `sim/resume.ts`) dans `generated_world.history`. Il pèse ≈ 148 Ko pour Anteau à 2 000 ans ; fléaux à plat par rang de genre, peuples dès 5 %, rancunes regroupées par paire et par ville. `siftGrudges(entries, résumé)` relit aussi les rancunes d'États au présent, les royaumes disparus dont une maison survit (dans leur dernière capitale) et les villes perdues depuis moins de cent ans. Le service des intrigues lit le bloc `generated_world` en plus.

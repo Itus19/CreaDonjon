@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zAbstractWorld } from "../../worldgen/world";
+import { zHistorySummary } from "./historySummary";
 
 /** Une fiche du wiki, par la même forme que `zBlockReference` : l'import d'un monde la recale (`remapEntityIds`). */
 const zEntityRef = z.object({ kind: z.literal("entity"), id: z.string().min(1) });
@@ -21,6 +22,8 @@ export const zGeneratedWorldBlockData = z
     factions: z.array(z.object({ stateId: z.string().min(1), entity: zEntityRef })).default([]),
     /** V3.2-225 — les pages des routes déjà parcourues, par lien (`a|b|genre`) : une route n'en reçoit jamais deux. */
     roads: z.array(z.object({ key: z.string().min(1).max(200), entity: zEntityRef })).max(40_000).optional(),
+    /** V3.2-193 — le résumé compact de l'histoire simulée (spec §7.2) ; absent pour un monde créé avant. */
+    history: zHistorySummary.optional(),
   })
   .superRefine((data, ctx) => {
     const sites = new Set(data.world.sites.map((s) => s.id));
