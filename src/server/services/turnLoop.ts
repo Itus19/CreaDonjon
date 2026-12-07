@@ -1,4 +1,5 @@
 import "server-only";
+import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
@@ -150,9 +151,12 @@ export async function playTurn(
     choice: IntentChoice;
   }
 ): Promise<ServerTurnOutcome | { error: IntentErrorReason }> {
+  // V3.2-246 : une ligne de mesure par étape sous CREADONJON_MESURE=1, rien sinon.
+  const marque = chronometre("playTurn");
   // La mecanique, telle que B1 la resout — et telle qu'elle se journalise,
   // AVANT tout le reste.
   const record = await executeIntent(supabase, params);
+  marque("résolution (executeIntent)");
   if ("error" in record) return record;
 
   const turn = await applyResolvedTurn(
@@ -160,9 +164,11 @@ export async function playTurn(
     { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, choiceKind: params.choice.kind },
     record
   );
+  marque("application (applyResolvedTurn)");
   // ADR 0121 (V3.2-73) : en combat, une action sans jet (« je recule ») est aussi un tour ; les PNJ jouent ensuite.
   // V3.2-227 : après une embuscade, seuls ceux plus rapides que le personnage jouent avant lui (règles 2024).
   const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(turn.embuscade ? { avantLePjSeulement: true } : {}) });
+  marque("tour des PNJ");
   return pnj.length > 0 ? { ...turn, changes: [...turn.changes, ...pnj] } : turn;
 }
 
@@ -307,7 +313,10 @@ async function applyResolvedTurn(
   },
   record: ResolvedTurnRecord
 ): Promise<ServerTurnOutcome> {
+  // V3.2-246 : le détail de l'application, sous CREADONJON_MESURE=1 seulement.
+  const marque = chronometre("application");
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  marque("contexte du personnage");
   if (!ctx) throw new Error(`Entite introuvable pour appliquer un tour deja resolu : ${params.entityId}`);
 
   // 1. Le tour s'ouvre : budget neuf, et la depense de CETTE action — sauf
@@ -397,6 +406,7 @@ async function applyResolvedTurn(
     fromEventId: record.eventId,
     combatId,
   });
+  marque("déclencheurs et effets appliqués");
 
   // V3.2-166 (ADR 0136) — un coup du personnage qui met quelqu'un à terre devient un haut fait, que les présents ont vu.
   // Best-effort : le tour est déjà joué ; une ligne de plus lue seulement quand quelqu'un tombe.
@@ -424,6 +434,7 @@ async function applyResolvedTurn(
     }
   }
 
+  marque("haut fait");
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
   let faitsDuPlan: string[] = [];
@@ -765,6 +776,7 @@ async function applyResolvedTurn(
     }
   }
 
+  marque("vie du monde (horloge, route, sommeil, survie, vols, intrigues, rues, plan, scène)");
   // V3.2-229 — une attaque dans la nuit : les créatures prennent corps et attaquent le personnage réveillé en sursaut.
   if (nuit?.rencontre) {
     try {
@@ -860,6 +872,7 @@ async function applyResolvedTurn(
   if (sommeil?.repos === "applique" && !nuit && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
+  marque("nuit, épuisement, survie et repos");
   const extra = [...(route?.faits ?? []), ...faitsDuRacket, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   return {

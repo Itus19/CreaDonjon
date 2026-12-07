@@ -1,4 +1,5 @@
 import "server-only";
+import { chronometre } from "@/lib/mesure/chrono";
 import type { RendezVousPropose } from "@/src/core/worldgen/agenda";
 import { inscrireRendezVous } from "@/src/server/services/lifeAgenda";
 import { noterTemoignage } from "@/src/server/services/testimony";
@@ -315,7 +316,10 @@ async function tirerCarteSiDemandee(supabase: TypedClient, params: SoloNarration
 }
 
 export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvider, params: SoloNarrationParams): Promise<SoloNarrationOutcome> {
+  // V3.2-246 : la part du contexte et celle de l'appel, sous CREADONJON_MESURE=1 seulement.
+  const marque = chronometre("narration");
   await tirerCarteSiDemandee(supabase, params);
+  marque("carte du lieu");
   // V3.2-5 : le réglage « Récit » (une lecture de la ligne de campagne, en parallèle du contexte).
   const [firstContext, rawSettings] = await Promise.all([
     buildSoloTurnContext(supabase, {
@@ -337,7 +341,9 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
 
   const { text: context, npcIds, knownEntityIds, moveTargetIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
   const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id), streetIds: firstContext.streetIds };
+  marque("contexte de narration");
   const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
+  marque("première narration (IA et application)");
   if (!first.ok) return first;
 
   let chosen = first;

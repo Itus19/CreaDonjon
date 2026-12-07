@@ -33,6 +33,7 @@ import { abandonnerQueteParLaPhrase, aUneOffreEnAttente, constaterLesEchecs, ddP
 import { abandonDansLaPhrase, reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
 import type { PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
+import { chronometre } from "@/lib/mesure/chrono";
 
 const advantageField = z.enum(["normal", "advantage", "disadvantage"]);
 const dcField = z.number().int().min(1).max(50).nullable();
@@ -191,6 +192,8 @@ const REASON_MESSAGE = {
 } as const;
 
 export async function POST(request: NextRequest) {
+  // V3.2-246 : une ligne de mesure par étape sous CREADONJON_MESURE=1, rien sinon.
+  const marque = chronometre("tour");
   const body = await request.json().catch(() => null);
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
@@ -211,6 +214,7 @@ export async function POST(request: NextRequest) {
   }
 
   const locale = (await getLocale()) as Locale;
+  marque("authentification et monde");
   const received = parsed.data.choice;
   let choice: IntentChoice = received.kind === "free" ? (received.sansJet ? { kind: "free", sansJet: { raison: "joueur" } } : { kind: "free" }) : received;
 
@@ -238,6 +242,7 @@ export async function POST(request: NextRequest) {
   const competenceNegociation = !reponseQuete && !aTerre && campaignId && received.kind === "free" && !parsed.data.corrected ? negociationDansLaPhrase(parsed.data.text) : null;
   const ddNegociation =
     competenceNegociation && campaignId ? await ddPourNegocier(supabase, { worldId: world.id, campaignId, sessionId: await getOrOpenSessionForCampaign(supabase, campaignId) }) : null;
+  marque("avant le tour (à terre, quête, négociation)");
   if (aTerre) {
     choice = { kind: "free" };
   } else if (reponseQuete && campaignId) {
@@ -268,6 +273,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  marque("classement");
   const common = {
     entityId: parsed.data.entityId,
     callerId: user.id,
@@ -287,6 +293,7 @@ export async function POST(request: NextRequest) {
   // V3.2-96 : un sort non plus — le serveur lance tout, comme les boutons de la fiche.
   if (choice.kind !== "free" && choice.kind !== "trade" && choice.kind !== "cast_spell" && campaignId) {
     const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice });
+    marque("pose de la demande");
     if ("error" in outcome) {
       return NextResponse.json({ error: REASON_MESSAGE[outcome.error] }, { status: REASON_STATUS[outcome.error] });
     }
@@ -311,6 +318,7 @@ export async function POST(request: NextRequest) {
         return outcome;
       })();
 
+  marque("playTurn");
   if ("error" in result) {
     return NextResponse.json({ error: REASON_MESSAGE[result.error] }, { status: REASON_STATUS[result.error] });
   }
@@ -343,6 +351,7 @@ export async function POST(request: NextRequest) {
       // Ignoré volontairement : le tour ci-dessus est déjà acquis.
       console.error("Mémorisation de l'esquisse du tour impossible", erreur);
     }
+    marque("session et esquisses nommées");
 
     // V3.2-47 — rattrapage : les présents sans fiche allégée en reçoivent une
     // (Mabelle, ancrée avant que la fiche existe). Même discipline : best-effort.
@@ -357,6 +366,7 @@ export async function POST(request: NextRequest) {
       // Ignoré volontairement : le tour ci-dessus est déjà acquis ; retenté au tour suivant.
       console.error("Rattrapage des fiches allégées impossible", erreur);
     }
+    marque("fiches allégées des présents");
 
     // V3.2-94 — la réponse à l'offre, APRÈS le premier événement du tour : « Annuler ce tour » la défait.
     if (reponseQuete && !aTerre) {
@@ -414,6 +424,7 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       console.error("Échecs de quête impossibles à constater", erreur);
     }
+    marque("quêtes (réponse, négociation, abandon, échecs)");
     // La colonne Quêtes a changé : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
     if (queteChangee && !result.scene) {
       try {
@@ -460,6 +471,7 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       console.error("Indices du jet impossibles à révéler", erreur);
     }
+    marque("indices du jet");
 
     // V3.2-62 — une attaque contre un PNJ montre sa CA (le fait la dit déjà) : la fiche découverte la retient.
     try {
@@ -474,6 +486,7 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       console.error("CA de la cible impossible à retenir", erreur);
     }
+    marque("CA de la cible");
 
     // V3.2-80 — « je cache ma dague sous ma cape » : un jet réussi la cache, avec son total pour DD secret. Avant que les PNJ regardent.
     try {
@@ -490,6 +503,7 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       console.error("Geste de dissimulation impossible", erreur);
     }
+    marque("dissimulation");
 
     // V3.2-80 — dans l'autre sens, les PNJ de la pièce voient ce que le personnage porte à découvert. Secret du MJ, best-effort.
     try {
@@ -504,6 +518,7 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       console.error("Observation du personnage par les PNJ impossible", erreur);
     }
+    marque("observation par les PNJ");
 
     // V3.2-168 — les PNJ de la pièce ont peut-être entendu parler de lui (rumeurs de leur ville, de leurs factions). Secret du MJ, best-effort.
     try {
@@ -516,6 +531,7 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       console.error("Rumeurs sur le personnage non tirées", erreur);
     }
+    marque("rumeurs");
 
     // V3.2-53 — ceux qui partagent la pièce sont vus : leur fiche entre au Wiki.
     try {
@@ -529,12 +545,14 @@ export async function POST(request: NextRequest) {
     } catch (erreur) {
       console.error("Découverte des présents du tour impossible", erreur);
     }
+    marque("découverte des présents");
 
     try {
       // V3.1-224 (ADR 0103) : le fournisseur de CE compte ; sans lui, le tour reste joué, muet.
       const provider = await fournisseur();
       if (!provider) return NextResponse.json({ ...result, sansNarration: "aucun_fournisseur" }, { status: 200 });
       const viewer = await buildViewerForWorld(supabase, world.id, user.id);
+      marque("fournisseur et lecteur");
       const outcome = await narrateSoloTurn(supabase, provider, {
         worldId: world.id,
         campaignId: parsed.data.campaignId,
@@ -549,6 +567,7 @@ export async function POST(request: NextRequest) {
         hints: result.hints,
         playerHpMax: result.actorHpMax ?? null,
       });
+      marque("narration (contexte et IA)");
       if (outcome.ok) {
         result.narration = { text: outcome.narration!, npcReaction: outcome.npcReaction ?? null };
         // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête.
@@ -570,6 +589,7 @@ export async function POST(request: NextRequest) {
           // Ignoré volontairement : la narration est acquise ; retenté au tour suivant.
           console.error("Portrait d'un PNJ impossible", erreur);
         }
+        marque("portraits des présents");
       } else {
         result.sansNarration = "inutilisable";
       }
@@ -582,5 +602,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  marque("fin");
   return NextResponse.json(result, { status: 200 });
 }

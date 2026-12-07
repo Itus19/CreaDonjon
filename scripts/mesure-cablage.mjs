@@ -10,19 +10,32 @@
 // (environnement cloud : `npm root -g`/playwright, Chromium dans /opt/pw-browsers).
 // Lancement : node scripts/mesure-cablage.mjs <marqueurs.jsonl> <navigateur.json>
 // Aucune dependance ajoutee au projet : outil de developpement seulement.
+//
+// V3.2-246 — l'ecran solo, reserve au superadmin : aucun compte de test ne
+// l'est (docs/TESTS.md), il se mesure avec le compte et la partie que
+// l'auteur designe, jamais un compte neuf. MESURE_SOLO_EMAIL,
+// MESURE_SOLO_MOT_DE_PASSE et MESURE_SOLO_MONDE (le slug) l'ajoutent ;
+// MESURE_ECRANS=solo ne mesure que lui (un passage coute du quota, QUOTAS.md
+// T3). MESURE_BASE change l'adresse du serveur (http://localhost:3000).
 import { createRequire } from "node:module";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? `${execSync("npm root -g").toString().trim()}/playwright`);
 const [marqueurs, sortie] = process.argv.slice(2);
-const BASE = "http://localhost:3000";
+const BASE = process.env.MESURE_BASE ?? "http://localhost:3000";
 const W = "banc-d-essai";
-const comptes = {
+const soloSeul = process.env.MESURE_ECRANS === "solo";
+const comptes = soloSeul ? {} : {
   mj: "tag-banc-essai-mj@creadonjon.tag",
   a: "tag-banc-essai-a@creadonjon.tag",
 };
-const pages = [
+const motsDePasse = {};
+if (process.env.MESURE_SOLO_EMAIL && process.env.MESURE_SOLO_MONDE) {
+  comptes.solo = process.env.MESURE_SOLO_EMAIL;
+  motsDePasse.solo = process.env.MESURE_SOLO_MOT_DE_PASSE;
+}
+const toutesLesPages = [
   { nom: "MJ accueil du monde", compte: "mj", url: `/m/${W}` },
   { nom: "MJ fiche wiki (faction)", compte: "mj", url: `/m/${W}/f/1` },
   { nom: "MJ fiche de personnage (PJ A)", compte: "mj", url: `/m/${W}/f/2` },
@@ -39,6 +52,11 @@ const pages = [
   { nom: "Joueuse accueil general", compte: "a", url: `/` },
   { nom: "Joueuse prochaine session", compte: "a", url: `/m/${W}/joueur/prochaine-session` },
 ];
+const pages = [
+  ...(soloSeul ? [] : toutesLesPages),
+  // V3.2-246 : l'ouverture du solo (G5 de docs/FLUX.md).
+  ...(comptes.solo ? [{ nom: "Solo (superadmin)", compte: "solo", url: `/m/${process.env.MESURE_SOLO_MONDE}/joueur/solo` }] : []),
+];
 const marque = (page) => appendFileSync(marqueurs, JSON.stringify({ page, t: Date.now() }) + "\n");
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -52,7 +70,7 @@ for (const [cle, email] of Object.entries(comptes)) {
   // Ecran-titre (V3.1-85) : le formulaire s'ouvre par « Se connecter ».
   await p.getByRole("button", { name: "Se connecter" }).first().click();
   await p.fill('input[name="identifier"]', email);
-  await p.fill('input[name="password"]', process.env.MANUAL_TEST_PASSWORD);
+  await p.fill('input[name="password"]', motsDePasse[cle] ?? process.env.MANUAL_TEST_PASSWORD);
   await Promise.all([p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60000 }), p.click('button[type="submit"]')]);
   await p.close();
   contextes[cle] = ctx;
