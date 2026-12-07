@@ -57,6 +57,7 @@ export function idOf(event: HistoryEvent): string {
     case "epidemic":
       return eventId(event.kind, event.year, event.originSiteId);
     case "economic_era":
+    case "state_birth":
       return eventId(event.kind, event.year, event.stateId);
     case "climate_era":
       return eventId(event.kind, event.year, event.tone);
@@ -87,6 +88,8 @@ export function familleOf(event: HistoryEvent): Famille {
       return "politique";
     case "economic_era":
       return "economie";
+    case "state_birth":
+      return "politique";
     case "founding":
     case "refounding":
       return "fondations";
@@ -158,6 +161,8 @@ export function importanceOf(event: HistoryEvent): number {
       return 7;
     case "economic_era":
       return 4 + Math.min(3, ((event.endYear ?? event.year) - event.year) / 15);
+    case "state_birth":
+      return 8;
     case "eruption":
       return 6;
     case "drought":

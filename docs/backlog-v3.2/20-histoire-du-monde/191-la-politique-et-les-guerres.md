@@ -61,4 +61,12 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 
 **Dépend de.** V3.2-189, V3.2-190.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (en cours, 1 PR sur 3).
+
+*PR 1 : stabilité, relations, États du passé.* Nouvelle couche `politique` (`sim/politique.ts`), placée avant `regnes` et `guerres`.
+- `planPolitique` décide au départ : un État de la carte est ancien (présent dès l'an 0) si sa capitale existe au départ et si sa fondation tombe dans les 300 premières années (au moins 25 % d'anciens) ; sinon il naît en cours d'histoire, à la naissance de sa capitale (événement `state_birth`). Les plus grandes villes libres (plus de 2 000 âmes, à deux liens au moins de toute capitale) fondent des États du passé, nommés d'après leur taille (Cité, Marche, Royaume, Empire) ; ils prennent les villes libres plus proches d'elles que de toute autre capitale.
+- `PolitiqueSim` tient en tableaux indexés : maître de chaque ville et ses maîtres successifs, relations entre États (dérive de 2 %/an vers 0, ennemi commun +0,02, commerce +0,01, −1 en guerre, −0,5 l'année d'après), dette depuis quand.
+- `StateSim` gagne stabilité et cause, dates de naissance et de mort, capitales successives, plus grande étendue. La stabilité suit sa cible de 5 %/an (dette, guerres perdues, famines, taille).
+- Une ville neuve rejoint son État de la carte s'il vit, sinon le maître de son plus proche voisin ; une ville en ruine devient libre.
+- `Chronicle.pastStates` et la frise nomment les États du passé (« Naissance de X à Y »).
+- Anteau : `politique` 82 ms (840 ms en tout). À 300 ans, 8 États de la carte sur 9 sont anciens et 25 États du passé naissent ; à 2 000 ans, 9 États du passé, 18 États vivants au présent, stabilité 0,74 à 0,84. Les guerres viennent en PR 2, les révoltes et chutes en PR 3 (avant elles, aucun État ne meurt : la convergence vers la carte, V3.2-192, s'en chargera aussi).

@@ -531,16 +531,15 @@ export function stepPopulation(
     for (let i = 0; i < n; i++) {
       if (p.fondeeEn[i] !== state.startYear) continue;
       const site = state.sites[i];
-      const etat = travail.capitaleDe.get(i)?.[0];
+      // V3.2-191 : seul un État ancien (ou du passé) naît au départ ; le plan politique l'a déjà fait vivre.
+      const naissance = (travail.capitaleDe.get(i) ?? []).some((e) => state.states[e].founded);
       emit({
         kind: "founding",
         year,
         siteId: site.id,
         stateId: site.stateId,
-        isStateFounding: etat !== undefined,
+        isStateFounding: naissance,
       });
-      for (const e of travail.capitaleDe.get(i) ?? [])
-        state.states[e].founded = true;
     }
   }
 

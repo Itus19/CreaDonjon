@@ -26,8 +26,6 @@ const TRESOR_MIN = -2;
 const TRESOR_MAX = 10;
 /** Une crise : la famine, ou l'épidémie, dans plus d'un quart des villes de l'État. */
 const PART_DE_CRISE = 0.25;
-/** Un trésor sous zéro coûte 0,03 de stabilité par an. */
-const STABILITE_DETTE = 0.03;
 /** La moyenne de la richesse d'un État glisse sur un siècle ; un âge d'or au-dessus de 1,25 fois, une crise sous 0,75, dix ans de suite. */
 const MOYENNE_SUR = 100;
 const SEUIL_AGE_D_OR = 1.12;
@@ -71,10 +69,9 @@ export function volumeDuLien(popA: number, popB: number, km: number, ouverture: 
   return (Math.sqrt(popA * popB) / (1 + km / DISTANCE_COMMERCE)) * ouverture;
 }
 
-/** Le trésor et la stabilité d'un État après un an (pur). */
-export function evoluerTresor(tresor: number, stabilite: number, enGuerre: boolean, crises: number): { tresor: number; stabilite: number } {
-  const t = Math.min(TRESOR_MAX, Math.max(TRESOR_MIN, tresor + 1 - (enGuerre ? ARMEE_GUERRE : ARMEE_PAIX) - COUT_CRISE * crises));
-  return { tresor: t, stabilite: t < 0 ? Math.max(0, stabilite - STABILITE_DETTE) : stabilite };
+/** Le trésor d'un État après un an (pur). Sous zéro, il pèse sur la stabilité (`politique.ts`, V3.2-191). */
+export function evoluerTresor(tresor: number, enGuerre: boolean, crises: number): number {
+  return Math.min(TRESOR_MAX, Math.max(TRESOR_MIN, tresor + 1 - (enGuerre ? ARMEE_GUERRE : ARMEE_PAIX) - COUT_CRISE * crises));
 }
 
 /** Ce que la couche garde entre deux années sans le mettre dans l'état : des index et des tableaux de travail. */
@@ -164,6 +161,9 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
   const pop = state.population.pop;
   const port = state.catastrophes.portAbimeJusqua;
   const sites = state.sites;
+  // V3.2-191 : l'État d'une ville est son maître du moment.
+  const maitre = state.politique.maitre;
+  for (let i = 0; i < n; i++) t.etat[i] = maitre[i];
   for (let i = 0; i < n; i++) {
     const voisins = monde.voisins[i];
     const d = t.debut[i];
@@ -263,9 +263,7 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     const guerre = t.enGuerre[e] === 1;
     const disette = t.affamees[e] > PART_DE_CRISE * t.villes[e];
     const crises = (disette ? 1 : 0) + (t.malades[e] > PART_DE_CRISE * t.villes[e] ? 1 : 0);
-    const suite = evoluerTresor(eco.tresor[e], etat.stabilite, guerre, crises);
-    eco.tresor[e] = suite.tresor;
-    etat.stabilite = suite.stabilite;
+    eco.tresor[e] = evoluerTresor(eco.tresor[e], guerre, crises);
 
     const richesse = t.riche[e] / Math.max(1, t.pop[e]);
     eco.richesseEtat[e] = richesse;
