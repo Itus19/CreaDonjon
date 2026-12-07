@@ -1,8 +1,8 @@
-# ☐ V3.2-249 — L'IA locale acceptée quand l'app tourne en production sur la machine · `S` · **avec modèle IA** · Modèle conseillé : Opus
+# ☐ V4-3 — L'IA locale acceptée quand l'app tourne en production sur la machine · `S` · **avec modèle IA** · Modèle conseillé : Opus
 
-Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
+Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-249
 
-**Objectif.** `adressesPriveesAutorisees()` (`src/server/ai/resolveProvider.ts`) n'accepte une adresse privée, comme celle de LM Studio, que hors production. Jouer en local oblige donc au mode développement : 1,4 Go de mémoire pour Node contre 0,3 Go en production, et jusqu'à une minute à la première ouverture de chaque page (mesures du 7 décembre, V3.2-241). Une fois le ticket fait, l'app lancée en production sur la machine parle à l'IA locale.
+**Objectif.** `adressesPriveesAutorisees()` (`src/server/ai/resolveProvider.ts`) n'accepte une adresse privée, comme celle de LM Studio, que hors production. Jouer en local oblige donc au mode développement : 1,4 Go de mémoire pour Node contre 0,3 Go en production, et jusqu'à une minute à la première ouverture de chaque page (mesures du 7 décembre, V4-8). Une fois le ticket fait, l'app lancée en production sur la machine parle à l'IA locale.
 
 **À faire.**
 - Une variable d'environnement **serveur uniquement** (jamais `NEXT_PUBLIC_`, règle 1), par exemple `AI_ALLOW_PRIVATE_ADDRESSES=1`, lue par `adressesPriveesAutorisees()`. Absente par défaut ; jamais posée sur Vercel.

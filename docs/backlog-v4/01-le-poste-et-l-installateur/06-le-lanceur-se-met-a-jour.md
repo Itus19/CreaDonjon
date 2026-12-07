@@ -1,6 +1,6 @@
-# ☐ V3.2-255 — L'app installée vérifie les mises à jour et les installe · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-6 — L'app installée vérifie les mises à jour et les installe · `M` · sans modèle IA · Modèle conseillé : Opus
 
-Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
+Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-255
 
 **Objectif.** Une fois le ticket fait, publier une version suffit : chaque poste la propose au démarrage suivant et l'installe en un geste.
 
@@ -18,6 +18,6 @@ Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 - [ ] Hors ligne, l'app démarre sans attendre.
 - [ ] Aucun secret dans l'action GitHub au-delà du jeton fourni par GitHub.
 
-**Dépend de.** V3.2-251.
+**Dépend de.** V4-5.
 
 **Ce qui a été fait** (à remplir à la clôture).

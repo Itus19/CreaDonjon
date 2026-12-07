@@ -1,6 +1,6 @@
-# ☐ V3.2-257 — Vercel ne déploie plus que la version publiée · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☐ V4-2 — Vercel ne déploie plus que la version publiée · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
-Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
+Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-257
 
 **Objectif.** Le 7 décembre, Vercel a refusé tout déploiement pendant 24 heures : la limite gratuite de 100 par jour était atteinte, parce que chaque poussée de chaque branche déclenche un aperçu. Une fois le ticket fait, seul `master` se déploie.
 

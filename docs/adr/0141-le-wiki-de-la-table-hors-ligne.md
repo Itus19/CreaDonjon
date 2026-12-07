@@ -1,7 +1,7 @@
 # 0141 — Le wiki de la table hors ligne : comparer bloc par bloc, arbitrer les vrais conflits
 
 **Date :** 2026-12-07
-**Statut :** acceptée sur le principe le 7 décembre 2026 (demande de l'auteur, fil « Préparer la sauvegarde de partie solo ») ; le détail reste à écrire (V3.2-252) et rien ne se code avant. Complète l'ADR 0140, qu'elle ne modifie pas.
+**Statut :** acceptée sur le principe le 7 décembre 2026 (demande de l'auteur, fil « Préparer la sauvegarde de partie solo ») ; le détail reste à écrire (V4-14) et rien ne se code avant. Complète l'ADR 0140, qu'elle ne modifie pas.
 
 ## Contexte
 
@@ -26,6 +26,6 @@ L'ADR 0140 dit « on ne fusionne jamais deux sauvegardes ». Elle vaut pour une 
 
 ## Conséquences
 
-- Points à traiter par la spécification (V3.2-252) : les numéros de page par monde et les numéros de révision mécanique créés en parallèle, les relations, les images, la visibilité qui ne doit pas changer en traversant.
+- Points à traiter par la spécification (V4-14) : les numéros de page par monde et les numéros de révision mécanique créés en parallèle, les relations, les images, la visibilité qui ne doit pas changer en traversant.
 - Probablement une table pour retenir la version emportée : une migration, à soumettre à l'auteur.
-- C'est le chantier le plus coûteux du plan local (de l'ordre de 10 à 14 tickets) : il vient en dernier, après le lanceur (V3.2-250) et l'échange des sauvegardes solo (V3.2-242).
+- C'est le chantier le plus coûteux du plan local (de l'ordre de 10 à 14 tickets) : il vient en dernier, après le lanceur (V4-12) et l'échange des sauvegardes solo (V4-13).

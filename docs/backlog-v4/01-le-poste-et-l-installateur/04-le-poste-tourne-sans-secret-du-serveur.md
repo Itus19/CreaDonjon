@@ -1,6 +1,6 @@
-# ☐ V3.2-254 — L'app tourne sur un poste sans aucun secret du serveur · `L` · **avec modèle IA** · Modèle conseillé : Opus
+# ☐ V4-4 — L'app tourne sur un poste sans aucun secret du serveur · `L` · **avec modèle IA** · Modèle conseillé : Opus
 
-Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
+Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-254
 
 **Objectif.** Une app distribuée ne peut contenir ni `SUPABASE_SERVICE_ROLE_KEY` ni `AI_SECRETS_KEY`. Aujourd'hui l'app suppose les deux. Une fois le ticket fait, l'app démarre et se joue avec la seule adresse de la base et sa clé publique (ADR 0142, points 2 et 3).
 
@@ -17,6 +17,6 @@ Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 - [ ] Un test échoue si un fichier chargé en mode poste lit la clé service-role.
 - [ ] Le portail se comporte exactement comme avant.
 
-**Dépend de.** V3.2-249.
+**Dépend de.** V4-3.
 
 **Ce qui a été fait** (à remplir à la clôture).

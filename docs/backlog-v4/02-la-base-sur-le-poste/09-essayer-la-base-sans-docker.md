@@ -1,6 +1,6 @@
-# ☐ V3.2-258 — Essayer la base sur le poste sans Docker, pour chiffrer la suite · `M` · sans modèle IA · Modèle conseillé : Opus (essai, sans code livré)
+# ☐ V4-9 — Essayer la base sur le poste sans Docker, pour chiffrer la suite · `M` · sans modèle IA · Modèle conseillé : Opus (essai, sans code livré)
 
-Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
+Thème : [02-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-258
 
 **Objectif.** La suite visée (ADR 0142, point 7) est une base embarquée dans l'installateur : hors ligne pour tout le monde, sans Docker. Deux voies existent, estimées à 8 à 12 tickets et à plus de 30 : il faut un essai pour savoir laquelle est réaliste avant d'écrire ces tickets.
 
@@ -15,6 +15,6 @@ Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 - [ ] Un compte rendu dans ce ticket : ce qui a tourné, les mesures, et une estimation en tickets pour chaque voie.
 - [ ] Une recommandation, à soumettre à l'auteur.
 
-**Dépend de.** V3.2-251 (pour savoir dans quoi la base s'embarquerait).
+**Dépend de.** V4-5 (pour savoir dans quoi la base s'embarquerait).
 
 **Ce qui a été fait** (à remplir à la clôture).
