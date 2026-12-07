@@ -36,7 +36,7 @@ Détaillé dans `BACKLOG_V1.md` §5. En résumé : la raison de faire l'IA tôt 
 
 ### 2.2 La dimension des embeddings
 
-**Décision qui devient urgente.** Le schéma fige `vector(1024)`, choisi pour Voyage. Un modèle d'embedding local n'a pas la même dimension.
+**Tranchée par l'[ADR 0143](../docs/adr/0143-la-dimension-des-embeddings.md)** : 1024, `bge-m3` en local, un modèle par monde. Le schéma fige `vector(1024)`, choisi pour Voyage. Un modèle d'embedding local n'a pas la même dimension.
 
 Ordres de grandeur courants, **à vérifier au moment du choix** — ces modèles bougent vite :
 

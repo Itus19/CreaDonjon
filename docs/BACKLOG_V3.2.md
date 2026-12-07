@@ -89,8 +89,8 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V3.2-259](backlog-v3.2/24-restes-des-backlogs-v3/259-concevoir-le-resume-de-scene.md) | ☐ | Opus | **avec** | Concevoir le résumé de scène : ADR après trois séances jouées |
-| [V3.2-260](backlog-v3.2/24-restes-des-backlogs-v3/260-adr-sur-la-dimension-d-embedding.md) | ☐ | Opus | sans | Figer la dimension d'embedding : ADR avant toute indexation |
-| [V3.2-261](backlog-v3.2/24-restes-des-backlogs-v3/261-rag-sur-le-wiki.md) | ☐ | Opus | **avec** | RAG sur le wiki : indexer, chercher, encadrer ce qui entre dans le prompt |
+| [V3.2-260](backlog-v3.2/24-restes-des-backlogs-v3/260-adr-sur-la-dimension-d-embedding.md) | ☑ | Opus | sans | Figer la dimension d'embedding : ADR avant toute indexation |
+| [V3.2-261](backlog-v3.2/24-restes-des-backlogs-v3/261-rag-sur-le-wiki.md) | ☑ | Opus | **avec** | RAG sur le wiki : indexer, chercher, encadrer ce qui entre dans le prompt |
 | [V3.2-262](backlog-v3.2/24-restes-des-backlogs-v3/262-le-journal-de-personnage.md) | ☐ | Opus | **avec** | Le carnet du personnage : ce qu'il a appris, promis, refusé |
 | [V3.2-263](backlog-v3.2/24-restes-des-backlogs-v3/263-rappel-la-derniere-fois.md) | ☐ | Sonnet | **avec** | Reprendre une partie : un rappel « la dernière fois » |
 | [V3.2-264](backlog-v3.2/24-restes-des-backlogs-v3/264-un-test-saute-se-voit.md) | ☐ | Opus | sans | Un test sauté se voit à la fin de la suite |
