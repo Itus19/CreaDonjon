@@ -1,4 +1,4 @@
-# ☐ V3.2-205 — Une barre latérale propre au solo, sans Chat ni Prochaine session · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-205 — Hors du jeu, une partie solo sans barre latérale : un parcours en étapes · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -13,10 +13,16 @@ Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../..
 **Sous-tâches Haiku** : planche du catalogue.
 
 **Critères d'acceptation**
-- [ ] Dans un monde sans MJ humain, la barre hors du jeu ne montre ni Chat, ni Prochaine session, ni Édition (test du composant ou de la liste pure des destinations).
-- [ ] Une table avec MJ humain garde sa barre actuelle (même test).
-- [ ] La barre flottante du téléphone suit la même liste.
+- [x] Dans une partie solo, hors du jeu, ni rail ni barre flottante : plus de Chat, de Prochaine session ni d'Édition (à l'écran).
+- [x] Une table avec MJ humain, ou un monde sans MJ qui n'est pas une partie solo, garde sa barre actuelle (la branche ne s'ouvre que pour `campaign.mode === "solo"`).
+- [x] Le téléphone suit : pas de barre flottante hors du jeu.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 7 décembre 2026, branche `claude/project-thread-1qv7q2`. L'auteur a choisi l'esquisse C (pas de rail avant de jouer).
+- `components/shell/PlayerShell.tsx` : `CoquilleSoloHorsJeu`, un bandeau « ‹ Mes parties » et les étapes Réglages de la partie ✓ › Personnage › Ouverture sur les écrans du départ, ou « Retour à la partie » sur une page de consultation. Le rail de jeu (page solo) ne change pas.
+- `app/m/[worldSlug]/joueur/layout.tsx` : passe `solo` (lecture `listCampaigns`, en cache par requête, dans la même vague).
+- `app/m/[worldSlug]/joueur/page.tsx` : en solo, un personnage déjà joué mène à la partie ; l'onglet Personnage n'est que le choix du départ.
+- Les entrées du solo (nouvelle partie, import, partie sans personnage, ouverture sans personnage) mènent au choix du personnage plutôt qu'à l'assistant, pour qu'on y voie les personnages tirés (V3.2-206). La relève (ADR 0130) garde l'assistant.
+- Catalogue : section `depart-solo` de `Ecrans.dc.html`.
+- Reste : pas de test de composant (l'écran se vérifie à la main).

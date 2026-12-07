@@ -7,6 +7,9 @@ import { claimCharacterAction } from "./actions";
 import type { ChooseStart } from "@/src/core/campaigns/claimable";
 import type { CartePersonnage } from "@/src/server/services/choixPersonnage";
 import ContenuCartePersonnage from "@/components/shell/ContenuCartePersonnage";
+import ContenuCartePersonnageTire from "@/components/shell/ContenuCartePersonnageTire";
+import type { CartePersonnageTire } from "@/src/server/services/personnagesTires";
+import { jouerPersonnageTireAction, retirerPersonnageAction } from "./personnagesTiresActions";
 import {
   decalage,
   directionGlisse,
@@ -26,19 +29,31 @@ import {
  * V3.1-83 : un PJ sans fiche (`identite: null`) ne se réclame pas au clic.
  * Le bouton ouvre l'assistant sur lui, et la réclamation se fait à la
  * validation : annuler ne laisse aucune réclamation orpheline.
+ *
+ * V3.2-206 (esquisse A) : en partie solo, un personnage tiré au sort par
+ * classe suit la carte « Nouveau personnage » ; le carrousel étant circulaire,
+ * « Nouveau » s'ouvre entre le dernier et le premier. Sans barre latérale
+ * (V3.2-205), deux voisines de chaque côté. « Retirer au sort » change la
+ * carte centrée ; « Jouer » crée sa fiche côté serveur.
  */
+type Item = { kind: "pj"; carte: CartePersonnage } | { kind: "nouveau" } | { kind: "tire"; carte: CartePersonnageTire };
+
+const cleItem = (item: Item) => (item.kind === "pj" ? item.carte.entityId : item.kind === "tire" ? `tire:${item.carte.classKey}` : "nouveau");
 export default function ChooseCharacterScreen({
   worldSlug,
   worldName,
   campaignName,
   cartes,
   startOn,
+  tires = [],
 }: {
   worldSlug: string;
   worldName: string;
   campaignName: string;
   cartes: CartePersonnage[];
   startOn: ChooseStart;
+  /** V3.2-206 : les personnages tirés au sort d'une partie solo (vide ailleurs). */
+  tires?: CartePersonnageTire[];
 }) {
   const t = useTranslations("choixPersonnage");
   const router = useRouter();
@@ -53,12 +68,22 @@ export default function ChooseCharacterScreen({
   const departX = useRef<number | null>(null);
   const aGlisse = useRef(false);
 
-  // La carte « Nouveau » est la dernière : `total` = PJ + 1. La liste peut raccourcir après un rechargement.
-  const total = cartes.length + 1;
+  // V3.2-206 : « Retirer au sort » remplace la carte d'une classe ; la liste du serveur reste la base.
+  const [retires, setRetires] = useState<Record<string, CartePersonnageTire>>({});
+  const [retirage, startRetirage] = useTransition();
+  const items: Item[] = [
+    ...cartes.map((carte) => ({ kind: "pj" as const, carte })),
+    { kind: "nouveau" as const },
+    ...tires.map((carte) => ({ kind: "tire" as const, carte: retires[carte.classKey] ?? carte })),
+  ];
+  // La carte « Nouveau » suit les PJ ouverts : `total` = PJ + 1 (+ tirés). La liste peut raccourcir après un rechargement.
+  const total = items.length;
   const courant = Math.min(index, total - 1);
-  const surNouveau = courant === cartes.length;
-  const carteCourante = surNouveau ? null : cartes[courant];
-  const seule = cartes.length === 0;
+  const itemCourant = items[courant] ?? { kind: "nouveau" as const };
+  const carteCourante = itemCourant.kind === "pj" ? itemCourant.carte : null;
+  const tireCourant = itemCourant.kind === "tire" ? itemCourant.carte : null;
+  const seule = total === 1;
+  const portee = tires.length > 0 ? 2 : 1;
 
   function aller(i: number) {
     setError(null);
@@ -67,6 +92,14 @@ export default function ChooseCharacterScreen({
 
   function jouerOuCreer() {
     if (pending) return;
+    if (tireCourant) {
+      setError(null);
+      startTransition(async () => {
+        const result = await jouerPersonnageTireAction(worldSlug, { classKey: tireCourant.classKey, compteur: tireCourant.compteur });
+        if (result?.error) setError(result.error);
+      });
+      return;
+    }
     if (!carteCourante) {
       router.push(`/m/${worldSlug}/joueur/nouveau-personnage`);
       return;
@@ -83,6 +116,16 @@ export default function ChooseCharacterScreen({
         // Recharge la liste (le PJ pris n'y est plus) par une navigation vers la même page : `router.refresh()` ferait monter le cliquet du câblage (C5).
         router.replace(`/m/${worldSlug}/joueur`);
       }
+    });
+  }
+
+  function retirer() {
+    if (pending || retirage || !tireCourant) return;
+    setError(null);
+    startRetirage(async () => {
+      const result = await retirerPersonnageAction(worldSlug, { classKey: tireCourant.classKey, compteur: tireCourant.compteur + 1 });
+      if ("error" in result) setError(result.error);
+      else setRetires((r) => ({ ...r, [result.carte.classKey]: result.carte }));
     });
   }
 
@@ -137,10 +180,12 @@ export default function ChooseCharacterScreen({
   const flecheVisible = "flex md:hidden lg:flex";
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+    <div className={`mx-auto flex w-full flex-col gap-4 ${tires.length > 0 ? "max-w-6xl" : "max-w-4xl"}`}>
       <div className="text-center">
         <h1 className="block-title text-base">{t("titre")}</h1>
-        <p className="text-xs text-ink-muted">{t("intro", { monde: worldName, campagne: campaignName, n: cartes.length })}</p>
+        <p className="text-xs text-ink-muted">
+          {tires.length > 0 ? t("introSolo", { monde: worldName }) : t("intro", { monde: worldName, campagne: campaignName, n: cartes.length })}
+        </p>
       </div>
 
       <div
@@ -167,14 +212,14 @@ export default function ChooseCharacterScreen({
           </button>
         )}
 
-        {[...cartes.map((c) => ({ carte: c })), { carte: null }].map((item, i) => {
+        {items.map((item, i) => {
           const d = decalage(i, courant, total);
-          const role = rolePosition(d);
+          const role = rolePosition(d, portee);
           const centre = role === "centre";
-          const nom = item.carte ? item.carte.entityName : t("nouveauNom");
+          const nom = item.kind === "pj" ? item.carte.entityName : item.kind === "tire" ? item.carte.nom : t("nouveauNom");
           return (
             <div
-              key={item.carte ? item.carte.entityId : "nouveau"}
+              key={cleItem(item)}
               aria-hidden={role === "masquee" ? true : undefined}
               aria-current={centre ? "true" : undefined}
               aria-label={role === "voisine" ? t("aller", { nom }) : undefined}
@@ -187,17 +232,17 @@ export default function ChooseCharacterScreen({
               }}
               style={{
                 transform: `translate(calc(-50% + ${d} * (var(--w) + 24px)), -50%) scale(${centre ? 1 : 0.8})`,
-                opacity: centre ? 1 : role === "voisine" ? 0.45 : 0,
+                opacity: centre ? 1 : role === "voisine" ? (Math.abs(d) === 1 ? 0.45 : 0.2) : 0,
                 filter: centre ? "none" : "saturate(0.5)",
                 zIndex: 10 - Math.min(Math.abs(d), 10),
               }}
               className={`absolute left-1/2 top-1/2 flex w-[var(--w)] flex-col overflow-hidden rounded-2xl border bg-panel backdrop-blur-[var(--blur)] transition-[transform,opacity,filter] duration-300 motion-reduce:transition-none ${
-                item.carte ? "border-edge" : "border-dashed border-edge-strong"
+                item.kind === "nouveau" ? "border-dashed border-edge-strong" : "border-edge"
               } ${centre ? "border-accent shadow-[0_0_32px_-6px_var(--accent)]" : ""} ${
                 role === "voisine" ? "cursor-pointer" : ""
               } ${role === "masquee" ? "pointer-events-none" : ""}`}
             >
-              <ContenuCartePersonnage carte={item.carte} />
+              {item.kind === "tire" ? <ContenuCartePersonnageTire carte={item.carte} /> : <ContenuCartePersonnage carte={item.kind === "pj" ? item.carte : null} />}
             </div>
           );
         })}
@@ -216,11 +261,11 @@ export default function ChooseCharacterScreen({
 
       {!seule && (
         <div className="flex items-center justify-center gap-2">
-          {Array.from({ length: total }, (_, i) => (
+          {items.map((item, i) => (
             <button
-              key={i}
+              key={cleItem(item)}
               type="button"
-              aria-label={t("aller", { nom: i === cartes.length ? t("nouveauNom") : cartes[i].entityName })}
+              aria-label={t("aller", { nom: item.kind === "pj" ? item.carte.entityName : item.kind === "tire" ? item.carte.nom : t("nouveauNom") })}
               aria-current={i === courant ? "true" : undefined}
               onClick={() => aller(i)}
               className={`h-2 rounded-full transition-all motion-reduce:transition-none ${
@@ -241,16 +286,30 @@ export default function ChooseCharacterScreen({
         type="button"
         onClick={jouerOuCreer}
         disabled={pending}
-        className="mx-auto mb-20 w-full rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-50 md:mb-0 md:w-auto md:min-w-64"
+        className={`mx-auto w-full rounded-full bg-accent ${tireCourant ? "mb-2" : "mb-20"} px-5 py-2.5 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-50 md:mb-0 md:w-auto md:min-w-64`}
       >
         {pending
-          ? t("reclamationEnCours")
-          : !carteCourante
+          ? tireCourant
+            ? t("creationEnCours")
+            : t("reclamationEnCours")
+          : tireCourant
+            ? t("jouer", { prenom: prenom(tireCourant.nom) })
+            : !carteCourante
             ? t("creer")
             : carteCourante.identite === null
               ? t("jouerCreer", { prenom: prenom(carteCourante.entityName) })
               : t("jouer", { prenom: prenom(carteCourante.entityName) })}
       </button>
+      {tireCourant && (
+        <button
+          type="button"
+          onClick={retirer}
+          disabled={pending || retirage}
+          className="mx-auto -mt-2 mb-20 rounded-full px-3 py-1 text-sm text-accent transition-colors hover:bg-panel-raised disabled:opacity-50 md:mb-0"
+        >
+          {retirage ? t("retirageEnCours") : t("retirer")}
+        </button>
+      )}
     </div>
   );
 }

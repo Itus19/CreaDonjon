@@ -57,8 +57,8 @@ export async function createWorldAction(
     playStyle: parsed.data.playStyle,
   });
   revalidatePath("/");
-  // V3.2-88 : en solo, l'assistant de l'espace joueur, qui réclame la fiche et mène à la partie.
-  redirect(parsed.data.mode === "solo" ? `/m/${world.slug}/joueur/nouveau-personnage` : `/m/${world.slug}`);
+  // V3.2-88, V3.2-206 : en solo, le choix du personnage de l'espace joueur (le sien, ou un tiré au sort), qui mène à la partie.
+  redirect(parsed.data.mode === "solo" ? `/m/${world.slug}/joueur` : `/m/${world.slug}`);
 }
 
 /** Renommage depuis l'ecran d'accueil (V2, retour utilisateur). */

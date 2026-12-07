@@ -326,5 +326,5 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-200](backlog-v3.2/20-histoire-du-monde/200-les-figures-de-l-histoire.md) | ☐ | Opus | sans | Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros |
 | [V3.2-201](backlog-v3.2/20-histoire-du-monde/201-le-rattrapage-a-l-arrivee-dans-une-ville.md) | ☐ | Opus | sans | Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation |
 | [V3.2-202](backlog-v3.2/11-debut-de-partie/202-choisir-son-espece-dans-un-monde-importe.md) | ☑ | Opus | sans | Choisir son espèce dans un monde importé, et des étapes cochées seulement quand elles sont faites |
-| [V3.2-205](backlog-v3.2/11-debut-de-partie/205-une-barre-laterale-propre-au-solo.md) | ☐ | Sonnet | sans | Une barre latérale propre au solo, sans Chat ni Prochaine session |
-| [V3.2-206](backlog-v3.2/11-debut-de-partie/206-des-personnages-tires-au-sort-un-par-classe.md) | ☐ | Opus | sans | Des personnages tirés au sort, un par classe, à côté de « Nouveau personnage » |
+| [V3.2-205](backlog-v3.2/11-debut-de-partie/205-une-barre-laterale-propre-au-solo.md) | ☑ | Sonnet | sans | Hors du jeu, une partie solo sans barre latérale : un parcours en étapes |
+| [V3.2-206](backlog-v3.2/11-debut-de-partie/206-des-personnages-tires-au-sort-un-par-classe.md) | ☑ | Opus | sans | Des personnages tirés au sort, un par classe, à côté de « Nouveau personnage » |

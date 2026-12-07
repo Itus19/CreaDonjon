@@ -38,7 +38,7 @@ export async function commencerPartieAction(worldSlug: string, input: z.input<ty
   if (!campaign || campaign.mode !== "solo") return { error: "Ce monde n'a pas de partie solo." };
   if (!(await isWorldAdmin(supabase, { worldId: world.id, userId: user.id }))) return { error: "Seule la personne qui mène la partie peut l'ouvrir." };
   const playerEntityId = await getClaimedCharacterEntityId(supabase, { campaignId: campaign.id, userId: user.id });
-  if (!playerEntityId) redirect(`/m/${worldSlug}/joueur/nouveau-personnage`);
+  if (!playerEntityId) redirect(`/m/${worldSlug}/joueur`);
 
   const ouverte = await ouvrirLaPartie(supabase, { worldId: world.id, campaignId: campaign.id, userId: user.id, playerEntityId, ...parsed.data });
   // Déjà ouverte (un double clic, un onglet resté ouvert) : on rejoint simplement la partie.

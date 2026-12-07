@@ -626,6 +626,16 @@ export async function resolveCharacterChoices(
     ),
   ];
   if (spellKeys.length === 0) return firstPass;
+  const spells = await readSpellMeta(supabase, rulesetId, spellKeys);
+  return resolveChoices({ ...input, spells });
+}
+
+/**
+ * Niveau, listes et école d'un lot de sorts, d'après leurs fiches. Partagé par
+ * la résolution des choix et par les personnages tirés au sort (V3.2-206), qui
+ * tirent leurs sorts dans ce catalogue. Un sort sans niveau lisible est omis.
+ */
+export async function readSpellMeta(supabase: TypedClient, rulesetId: string, spellKeys: string[]): Promise<Record<string, SpellMeta>> {
   const batch = await fetchEntriesBatch(supabase, rulesetId, spellKeys, "en");
   const spells: Record<string, SpellMeta> = {};
   for (const [key, entry] of batch) {
@@ -633,7 +643,7 @@ export async function resolveCharacterChoices(
     const school = (entry.fields.school as { index?: unknown } | undefined)?.index;
     if (level !== null) spells[key] = { level, lists: parseSpellClasses(entry.fields), ...(typeof school === "string" ? { school } : {}) };
   }
-  return resolveChoices({ ...input, spells });
+  return spells;
 }
 
 /**
