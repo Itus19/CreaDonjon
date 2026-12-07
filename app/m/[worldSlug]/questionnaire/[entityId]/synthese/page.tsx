@@ -64,16 +64,19 @@ export default async function SynthesePage({ params, searchParams }: { params: P
 
   const suiteFinale = lireSuite(suite);
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
-      <SynthesePsyche
-        nom={entity.name}
-        identite={identite}
-        personnalite={personnalite}
-        convictions={convictions}
-        suiteHref={destinationApresQuestionnaire(worldSlug, entity.slug, suiteFinale)}
-        ficheHref={`/m/${worldSlug}/f/${entity.slug}`}
-        suiteEstFiche={suiteFinale === "fiche"}
-      />
+    // Cette route est directement sous AppShell (`overflow-hidden`, ADR 0025) : elle porte son propre défilement.
+    <div className="h-full min-h-0 w-full overflow-y-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
+        <SynthesePsyche
+          nom={entity.name}
+          identite={identite}
+          personnalite={personnalite}
+          convictions={convictions}
+          suiteHref={destinationApresQuestionnaire(worldSlug, entity.slug, suiteFinale)}
+          ficheHref={`/m/${worldSlug}/f/${entity.slug}`}
+          suiteEstFiche={suiteFinale === "fiche"}
+        />
+      </div>
     </div>
   );
 }
