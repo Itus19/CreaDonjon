@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { azgaarToAbstractWorld, zAzgaarExport } from "../worldgen/azgaar/import";
 import { petiteCarte } from "../worldgen/azgaar/petiteCarte";
 import { itineraire } from "./itineraire";
-import { avancerLaRoute, kmRestants, ouvrirVoyage, zVoyage, type Voyage } from "./route";
+import { avancerLaRoute, cielDeLaRoute, kmRestants, ouvrirVoyage, villeAPortee, zVoyage, type Voyage } from "./route";
 import { departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "./depart";
 
 const world = azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte()));
@@ -112,5 +112,21 @@ describe("le pas de route", () => {
     const pied = avancerLaRoute(voyage("b-1", "b-3"), matin, { forcer: false });
     const cheval = avancerLaRoute(voyage("b-1", "b-3", false, "monture"), matin, { forcer: false });
     expect(kmRestants(cheval.voyage)).toBeLessThan(kmRestants(pied.voyage));
+  });
+
+  it("la météo de la route est celle de la ville la plus proche", () => {
+    const it2 = itineraire(world, "b-1", "b-3", { rythme: "normal", moyen: "pied", mer: false });
+    if (!it2.ok) throw new Error();
+    const ciels = new Map(world.sites.map((s) => [s.id, { biome: s.settlement.biome, seed: s.settlement.seed }]));
+    const v = ouvrirVoyage({ itineraire: it2, originSiteId: "b-1", destinationName: "Gué-Salé", names, moyen: "pied", ciels });
+    expect(cielDeLaRoute(v)?.seed).toBe(ciels.get("b-1")?.seed);
+    expect(cielDeLaRoute({ ...v, kmFaits: 100 })?.seed).toBe(ciels.get("b-2")?.seed);
+    expect(cielDeLaRoute(voyage("b-1", "b-3"))).toBeNull();
+  });
+
+  it("une ville à moins d'une heure de route est à portée", () => {
+    const v = voyage("b-1", "b-3");
+    expect(villeAPortee(v)).toBeNull();
+    expect(villeAPortee({ ...v, kmFaits: 117 })).toEqual({ siteId: "b-2", name: "Ostral", km: 3 });
   });
 });

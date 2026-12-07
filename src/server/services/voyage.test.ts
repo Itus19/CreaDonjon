@@ -87,6 +87,10 @@ describe("preparerLaRoute (V3.2-225)", () => {
     expect(base.roads).toEqual([{ key: "v-berton|v-hornver|road", entity: { kind: "entity", id: "page-Route de Berton à Hornver" } }]);
     expect(tour?.faits[0]).toMatch(/^Le personnage quitte Hornver pour Ostral : 185 km/);
     expect(tour?.faits.some((f) => f.startsWith("Huit heures de marche"))).toBe(true);
+    // V3.2-228 : la halte, au campement, sous le ciel de la ville la plus proche.
+    expect(tour?.halte).toBe(true);
+    expect(tour?.faits).toContain("Le personnage établit un campement au bord du chemin.");
+    expect(tour?.voyage?.troncons[0]?.ciel?.from.biome).toBe(MONDE_ESSAI.sites.find((s) => s.id === "v-hornver")?.settlement.biome);
   });
 
   it("reprend la route le lendemain et arrive : la ville d'arrivée naît", async () => {

@@ -6,7 +6,7 @@ import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/co
 import { departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
 import { itineraire } from "@/src/core/voyage/itineraire";
 import { phraseDepart, phraseProlongee, phrasesDuPas, RAISON_FR } from "@/src/core/voyage/phrases";
-import { avancerLaRoute, ouvrirVoyage, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
+import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { Skill } from "@/src/core/rules/sheet";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
@@ -48,6 +48,8 @@ export interface TourDeRoute {
   lieu: string | null;
   /** Niveaux d'épuisement gagnés par la marche forcée. */
   epuisement: number;
+  /** V3.2-228 — le soir ou la nuit : la scène passe au campement (une pièce de la page de la route). */
+  halte?: true;
   /** V3.2-227 — une rencontre hostile a arrêté la route : qui surgit, à faire prendre corps après le changement de lieu. */
   rencontre?: { genre: "bete" | "brigands"; terrain: TravelTerrain; seed: number; danger: RoadDanger };
 }
@@ -96,7 +98,8 @@ export async function preparerLaRoute(
     if (!origine || !noms.has(origine)) return refus(RAISON_FR.hors_carte);
     const it = itineraire(carte.map.world, origine, destination.siteId, { rythme: rythmeEcrit(text) ?? "normal", moyen: moyenEcrit(text) ?? "pied", mer: merEcrite(text) ?? false });
     if (!it.ok) return refus(RAISON_FR[it.raison]);
-    voyage = { ...ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied" }), regime: life?.regime ?? null };
+    const ciels = new Map(sites.map((st) => [st.id, { biome: st.settlement.biome, ...(st.settlement.climate ? { climate: st.settlement.climate as Record<string, unknown> } : {}), seed: st.settlement.seed }]));
+    voyage = { ...ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied", ciels }), regime: life?.regime ?? null };
     faits.push(phraseDepart({ origine: noms.get(origine) ?? origine, voyage, itineraire: it }));
   }
 
@@ -138,6 +141,12 @@ export async function preparerLaRoute(
     if (jet) faits.push(jet.trim());
     pas.voyage = { ...pas.voyage, imprevu: { key: tireArret.key, genre: tireArret.genre, seed: tireArret.seed } };
   }
+  // V3.2-228 — le soir ou la nuit : une ville à moins d'une heure se rejoint en forçant la marche ; sinon, on campe.
+  const halte = pas.arret === "soir" || pas.arret === "nuit";
+  if (halte) {
+    const proche = villeAPortee(pas.voyage);
+    faits.push(proche ? `${proche.name} est à ${proche.km} km : une heure de marche forcée pour y dormir à l'abri, ou un campement au bord du chemin.` : "Le personnage établit un campement au bord du chemin.");
+  }
   const tronconDeLArret = pas.voyage.troncons[pas.voyage.index];
   const rencontre: TourDeRoute["rencontre"] =
     pas.arret === "imprevu" && tireArret && tireArret.genre === "hostile" && tronconDeLArret?.terrain
@@ -169,7 +178,7 @@ export async function preparerLaRoute(
 
   const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, troncon: pas.voyage.troncons[pas.voyage.index], noms });
   const troncons = pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t));
-  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}) };
+  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(halte ? { halte: true as const } : {}) };
 }
 
 /**

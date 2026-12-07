@@ -50,6 +50,9 @@ import { volsDuTour } from "@/src/server/services/pickpocket";
 import { releverLesCoups } from "@/src/server/services/hautsFaits";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 
+/** V3.2-228 — la pièce de la halte sur la route. */
+const CAMPEMENT = "Campement";
+
 type TypedClient = SupabaseClient<Database>;
 
 /**
@@ -607,6 +610,16 @@ async function applyResolvedTurn(
         scene = await setScene(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, locationId: route.lieu, present: [params.entityId], callerId: params.callerId, sessionId, pcEntityId: params.entityId });
       } catch (e) {
         console.error("Voyage : la scène n'a pas changé de lieu", e);
+      }
+    }
+    // V3.2-228 — à la halte, la scène est au campement ; repartir le quitte (la page de la route n'a pas de pièces).
+    if (route && route.minutes !== null && scene) {
+      const campement = { locationId: scene.locationId, name: CAMPEMENT, description: "Un feu de camp au bord du chemin.", anchored: false };
+      const avant = scene.room ?? null;
+      const apres = route.halte ? campement : avant?.name === CAMPEMENT ? null : avant;
+      if (apres !== avant) {
+        scene = { ...scene, room: apres };
+        await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
       }
     }
     // V3.2-227 — une rencontre hostile prend corps sur la route : une bête attaque d'emblée ;

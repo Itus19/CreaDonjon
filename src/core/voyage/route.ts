@@ -23,10 +23,14 @@ export function ouvrirVoyage(p: {
   destinationName: string;
   names: ReadonlyMap<string, string>;
   moyen: Moyen;
+  /** V3.2-228 — le ciel de chaque ville (biome, climat, graine), pour la météo de la route. */
+  ciels?: ReadonlyMap<string, { biome: string; climate?: Record<string, unknown>; seed: number }>;
 }): Voyage {
   const troncons = p.itineraire.troncons.map((t) => {
     const kmh = t.kind === "sea" ? kmParHeureEnMer() : kmParHeure(t.rythme ?? "normal") * (p.moyen === "monture" ? (HEURES_DE_MARCHE + 1) / HEURES_DE_MARCHE : 1);
-    return { from: t.from, to: t.to, toName: p.names.get(t.to) ?? t.to, kind: t.kind, km: t.km, terrain: t.terrain, rythme: t.rythme, kmh };
+    const from = p.ciels?.get(t.from);
+    const to = p.ciels?.get(t.to);
+    return { from: t.from, to: t.to, toName: p.names.get(t.to) ?? t.to, kind: t.kind, km: t.km, terrain: t.terrain, rythme: t.rythme, kmh, ...(from && to ? { ciel: { from, to } } : {}) };
   });
   const last = troncons[troncons.length - 1];
   return {
@@ -153,4 +157,19 @@ export function kmRestants(voyage: Voyage): number {
 
 export function rythmeDuVoyage(voyage: Voyage): Pace | null {
   return voyage.troncons[voyage.index]?.rythme ?? null;
+}
+
+/** V3.2-228 — le ciel de l'endroit où l'on est sur la route : celui de la ville la plus proche sur le tronçon. */
+export function cielDeLaRoute(voyage: Voyage): { biome: string; climate?: Record<string, unknown>; seed: number } | null {
+  const t = voyage.troncons[voyage.index];
+  if (!t?.ciel) return null;
+  return voyage.kmFaits < t.km / 2 ? t.ciel.from : t.ciel.to;
+}
+
+/** V3.2-228 — la ville au bout du tronçon, si elle est à moins d'une heure de route. */
+export function villeAPortee(voyage: Voyage): { siteId: string; name: string; km: number } | null {
+  const t = voyage.troncons[voyage.index];
+  if (!t) return null;
+  const reste = t.km - voyage.kmFaits;
+  return reste > 0 && reste <= t.kmh ? { siteId: t.to, name: t.toName, km: Math.max(1, Math.round(reste)) } : null;
 }

@@ -21,6 +21,16 @@ export const zTronconDeVoyage = z.object({
   rythme: z.enum(PACES).nullable(),
   /** Vitesse tenue, en km/h (monture comprise) : figée au départ. */
   kmh: z.number().positive(),
+  /**
+   * V3.2-228 — le ciel des deux bouts (biome, climat importé, graine de la
+   * ville) : la météo de la route est celle de la ville la plus proche.
+   */
+  ciel: z
+    .object({
+      from: z.object({ biome: z.string().min(1).max(64), climate: z.record(z.string(), z.unknown()).optional(), seed: z.number().int() }),
+      to: z.object({ biome: z.string().min(1).max(64), climate: z.record(z.string(), z.unknown()).optional(), seed: z.number().int() }),
+    })
+    .optional(),
   /** La page de la route, une fois née (V3.2-225). */
   roadEntityId: z.string().min(1).optional(),
 });
