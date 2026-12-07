@@ -1,4 +1,4 @@
-# ☐ V3.2-194 — Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☐ V3.2-194 — Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -11,6 +11,18 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 - Les royaumes disparus : page faction avec bloc `timeline`, née à la découverte (nommée par un PNJ, une ruine, un livre).
 - Les ruines naissent à la découverte comme les lieux de la carte (V3.2-155) ; leur page dit leur histoire au MJ.
 - Rédaction en prose par l'IA sur demande du MJ, par proposition (règles 9 et 10).
+
+**Lignes directrices (Fable, 7 décembre).** Règles communes : spec §12, et §7.3. Ticket d'écran en partie : **esquisses d'abord** pour la section « Histoire » si elle ajoute un élément d'interface.
+
+- **Une seule source** : la section « Histoire » d'une page se construit depuis le résumé compact (V3.2-193) par une fonction pure du noyau (`histoireDe(ville | État, résumé, frise)` rend une liste datée). Rien n'est recalculé depuis le journal au moment d'afficher.
+- **Écrite, pas calculée à l'affichage** : la section est un segment `gm` écrit sur la page à la naissance de la page (ou à l'import, pour les pages qui existent déjà), en une écriture par page. Dire le coût dans `docs/QUOTAS.md` : une écriture par page de ville et d'État, à l'import seulement.
+- **Sécurité** (règles 5 et 6) : visibilité `gm` filtrée côté serveur ; le test de visibilité lit la page avec un compte de test qui joue et vérifie que la section est absente de la réponse, pas seulement masquée.
+- **Royaumes disparus et ruines** : ils ne sont pas des pages tant qu'ils ne sont pas découverts. La découverte passe par le chemin de V3.2-155 (lieux de la carte nés à la découverte) : une ruine naît quand le personnage passe à portée de son emplacement ou qu'un texte validé la nomme ; un royaume disparu, quand une ruine, un PNJ ou un livre le nomme. La page naît avec son histoire (segment `gm`) et, pour un royaume, un bloc `timeline`.
+- **Ce que la personne qui joue apprend** : la naissance de la page ne révèle que le nom et l'emplacement ; l'histoire reste au MJ et se dévoile par le récit (ADR 0104 §3).
+- **La prose par l'IA** : sur demande du MJ seulement, par une proposition (`ai_proposals`, règle 9) ; le prompt reçoit la liste datée entre balises de donnée (règle 10), avec la consigne de ne rien ajouter ; la validation refuse une prose qui cite une année ou un nom absent de la liste.
+- **Pas de migration prévue** : segments et blocs existants. Si un besoin de schéma apparaît, s'arrêter et montrer le SQL complet.
+
+*Tests.* Ceux du ticket, plus : `histoireDe` d'une ville prise deux fois liste ses trois maîtres dans l'ordre ; une ruine déjà née ne renaît pas (idempotence) ; la proposition de prose qui invente une date est refusée.
 
 **Sous-tâches Haiku** : Planche du catalogue si la section « Histoire » ajoute un élément d'interface (esquisses d'abord).
 

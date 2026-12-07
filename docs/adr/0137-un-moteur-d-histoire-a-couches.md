@@ -26,3 +26,11 @@ L'auteur veut une histoire du monde vraiment simulée sur l'âge choisi (300 à 
 - `simulateHistory` garde sa signature et son type `Chronicle` pour l'import et le tamis des intrigues ; son contenu change.
 - L'import Azgaar lit davantage de la carte (climat, relief, fleuves, volcans, provinces, biens, diplomatie).
 - Les fréquences sont des réglages à mesurer, dits dans la spec, pas des constantes figées.
+
+## Précisions du 7 décembre (lignes directrices, spec §12)
+
+- **Fable conçoit, Opus code** (choix de l'auteur) : les règles communes sont au §12 de la spec, les lignes directrices de chaque couche dans son ticket.
+- **L'ordre des couches** : climat, catastrophes, récoltes, population, économie, politique, règnes, puis la convergence. Les catastrophes passent avant les récoltes.
+- **La capacité d'une ville est 1,15 fois sa population de la carte** : la population croît vers elle, la famine naît quand on la dépasse, et la convergence n'a presque rien à forcer.
+- **L'état se sérialise tel quel** (tableaux indexés, ni `Map` ni `Set`) pour reprendre le pas après le présent ; les couches locales avancent d'une fraction d'année pour le rattrapage à la saison.
+- **Des États du passé existent dès le départ**, et un État de la carte peut naître en cours d'histoire : sans cela, aucun royaume ne peut avoir disparu.

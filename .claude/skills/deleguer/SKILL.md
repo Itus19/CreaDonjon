@@ -60,6 +60,8 @@ Pour `aide-haiku`, **regroupe en une seule délégation** les sous-tâches Haiku
 - **Le même agent pour corriger** : pour une reprise, envoie un message à l'agent déjà lancé (`SendMessage`) plutôt qu'en ouvrir un nouveau, qui relirait tout.
 - **Des comptes rendus courts** : le résultat d'un sous-agent entre dans le contexte d'Opus. Exige des listes, pas de prose, pas de code recopié ; Opus lit le diff lui-même.
 - **Pas de délégation en cascade** : un sous-agent ne lance jamais d'autre sous-agent. C'est Opus qui répartit.
+- **Fable ne code pas** : il rédige specs, ADR et lignes directrices ; le ticket garde alors Opus (ou Sonnet) comme modèle de code, avec « lignes directrices : Fable » dans son titre. Lis ces lignes directrices avant de coder.
+- **Cocher le backlog, renuméroter un ticket, lancer les vérifications** : toujours `aide-haiku`.
 - **Découper un ticket « Opus »** : la plupart des tickets restants sont marqués Opus pour leur noyau ou leur filtre serveur. Opus code cette partie, puis délègue l'écran à `dev-sonnet` (d'après la planche) et les vérifications à `aide-haiku`. Le marquage dit qui **conçoit**, pas qui tape chaque ligne.
 - **Les journaux de test hors du contexte d'Opus** : en itérant sur un ticket long, faites lancer les tests par `aide-haiku`, qui rend dix lignes, plutôt que de lire la sortie complète.
 

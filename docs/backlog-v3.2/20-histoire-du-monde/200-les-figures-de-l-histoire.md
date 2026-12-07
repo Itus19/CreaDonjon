@@ -1,4 +1,4 @@
-# ☐ V3.2-200 — Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☐ V3.2-200 — Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -11,6 +11,27 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) §5.7
 - Le tamis garde les figures les plus marquantes ; la frise les nomme.
 - Leur page naît à la découverte (bloc `character` avec naissance et mort, `relations` vers maison, État, batailles), réservée au MJ (règle 5).
 - Une figure vivante au présent devient un PNJ de sa ville (fiche allégée, ADR 0118).
+
+**Lignes directrices (Fable, 7 décembre).** Règles communes : spec §12, et §5.7.
+
+- **Après coup, pas dans le pas.** Les figures se tirent par une fonction pure du journal (`figuresOf(journal, monde)`, à côté de `lineages.ts`, pas dans `sim/`), avec une graine par événement (`history:figures`, identifiant de l'événement). Elles ne changent donc aucun tirage des couches, et on peut régler leur nombre sans toucher à l'histoire. Elles n'influencent pas les événements : le sort d'une bataille reste celui du moteur.
+- **Qui naît de quoi.**
+
+| Événement | Figure | Peuple |
+|---|---|---|
+| guerre finie par une victoire nette, ou ville prise | le général du vainqueur ; celui du vaincu si la défaite a coûté la capitale | peuple de la capitale de son État |
+| sécession ou révolte | son chef (qui fonde la maison du nouvel État, en accord avec `lineages.ts`) | peuple premier du groupe |
+| fondation d'un État ou d'une cité | son fondateur | peuple de la ville mère |
+| épidémie, famine ou séisme de force 8 et plus | un héros, une sainte, un médecin | peuple premier de la ville la plus touchée |
+| exode de plus de 5 000 personnes | celui ou celle qui le mène | peuple des partants |
+
+- **Une vie en quatre dates**, pas plus : naissance (25 à 50 ans avant l'événement), l'événement, parfois un second événement du même État dans les vingt ans (la même figure le reprend, c'est ce qui fait une carrière), mort (55 à 80 ans, ou à l'événement si c'est une défaite ou un fléau, une fois sur trois).
+- **Le nom** vient de la base de noms de son peuple (même tirage que les villes hors carte, V3.2-189), le nom de maison de `lineages.ts` quand la figure appartient à une maison régnante. Les noms respectent l'écriture inclusive du projet : aucun rôle n'est réservé à un genre, et le genre (y compris neutre) se tire à part.
+- **Le tamis** : une figure vaut l'importance de son plus grand événement, plus 1 par événement de plus. On garde au plus une figure pour dix entrées de frise ; l'entrée de frise la nomme.
+- **Vivante au présent** : elle habite la capitale de son État (ou la ville de son événement) et devient un PNJ de cette ville, fiche allégée (ADR 0118), tirée une fois à la naissance de sa page ; son âge au présent est cohérent avec ses dates.
+- **Sa page** naît à la découverte, réservée au MJ (V3.2-194) ; ce qu'un PNJ en dit au personnage passe par le savoir de la ville.
+
+*Tests.* Ceux du ticket, plus : même journal, mêmes figures ; ajouter une couche à la simulation ne change pas les figures des événements inchangés ; aucune figure ne meurt avant son dernier événement ni ne naît après le premier.
 
 **Sous-tâches Haiku** : rien.
 

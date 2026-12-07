@@ -68,7 +68,7 @@ Tout tient en tableaux numériques : 700 villes × 2 000 ans, c'est 1,4 million 
 
 ## 5. Les couches, dans l'ordre de chaque année
 
-Chaque année, les couches passent dans cet ordre ; chacune lit ce que les précédentes ont écrit cette année-là.
+Chaque année, les couches passent dans cet ordre ; chacune lit ce que les précédentes ont écrit cette année-là. L'ordre exact, qui fait passer les catastrophes avant les récoltes, est fixé au §12.1.
 
 ### 5.1 Le climat
 
@@ -224,3 +224,92 @@ Le même pas annuel sert après le présent, mais sans convergence : le présent
 ## 11. Les tickets
 
 Dans `docs/backlog-v3.2/20-histoire-du-monde/`, V3.2-185 à 201. L'ordre : 185 (cette spec), 186 (le noyau), puis 187 à 191 (les couches), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki et présent du jeu), 196 (après le présent), 201 (le rattrapage à l'arrivée dans une ville), 197 (le calcul dans un Web Worker), 198 (frise filtrée et carte à une date), 199 (couche 4), 200 (les figures, après 191 et 194).
+
+## 12. Lignes directrices de construction (Fable, 7 décembre)
+
+Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket porte en plus ses propres lignes directrices : formules de départ, champs d'état, pièges, cibles de réglage. Elles sont écrites pour qu'on puisse coder une couche sans avoir à la concevoir. Une formule donnée ici est un **point de départ** ; une cible de réglage (§12.8) est un **engagement**.
+
+### 12.1 L'ordre des couches
+
+`climat → catastrophes → recoltes → population → economie → politique → regnes`, puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+
+### 12.2 L'état
+
+- **Des indices, pas des recherches.** À l'initialisation, chaque ville, région, État et peuple reçoit un indice (son rang par identifiant trié). L'état porte des tableaux indexés (`pop[i]`, `stock[i]`, `maitre[i]`…) ; les voisinages (villes reliées, villes d'une région, villes d'un volcan) sont des tableaux d'indices calculés une fois dans le contexte.
+- **Rien n'est alloué ni trié dans le pas annuel** : pas de `new Map`, de `new Set`, de `filter`, de `sort` ni de `[...]` par année. Le brouillon de V3.2-187 le faisait : la couche coûtait 500 ms à elle seule.
+- **L'état se sérialise tel quel** : des nombres, des tableaux de nombres, des objets plats. Pas de `Map` ni de `Set` dans `WorldSimState`. C'est ce qui permettra de le garder dans `generated_world` et de reprendre le pas après le présent (V3.2-196) ; son schéma Zod versionné (`zSimSnapshot`, champ `__v`) est écrit par V3.2-196, mais chaque couche tient son morceau d'état prêt pour lui.
+- **Les fléaux qui durent vivent dans l'état** (sécheresse, famine, épidémie, guerre, âge froid) : où, depuis quand, quelle force. L'événement s'écrit **une seule fois, à la fin du fléau**, daté de son début, avec son année de fin ; un fléau encore en cours au présent s'écrit à la clôture avec `endYear: null`.
+- **La mémoire d'une ville** : chaque ville garde ses maîtres successifs (`[année, État]`), sa population la plus haute et son année, et ses huit fléaux les plus graves (`[année, genre, force]`). Le tamis, le wiki et la carte à une date (V3.2-193, 194, 198) lisent cette mémoire, jamais le journal entier.
+
+### 12.3 Les unités
+
+| Grandeur | Unité |
+|---|---|
+| population, capacité d'une ville | personnes (nombre à virgule ; arrondi seulement à la sortie) |
+| nourriture (récolte, réserves, besoin) | bouches-années : ce que mange une personne en un an |
+| indices (récolte, richesse) | 1 = l'année ou la ville normale |
+| stabilité | 0 à 1 |
+| relations entre États | −1 (ennemi) à 1 (allié) |
+| trésor | années de recette de l'État |
+| distances | kilomètres (`WorldLink`) |
+| durées, taux | par an ; un pas plus court les multiplie par sa fraction d'année (§12.7) |
+
+La **capacité** d'une ville de la carte est `1,15 × sa population de la carte` : la carte dit ce que la terre et les routes nourrissent au présent. C'est le pivot du modèle : la population croît vers sa capacité, la famine naît quand on la dépasse ou que la récolte manque, et la convergence (§6) n'a presque rien à forcer.
+
+### 12.4 Les tirages
+
+- Les tirages **du monde et des régions** viennent du générateur de la couche et de l'année (`rngOf`, principe 4), entités parcourues dans l'ordre de leurs indices.
+- Les tirages **d'une ville** viennent d'un mélange d'entiers sans objet : `tirage(graineDeLAnnée, indiceDeLaVille, n)` rend un nombre de [0, 1) (à ajouter dans `sim/couches.ts`, avec un test d'uniformité). Ajouter une ville, ou ne simuler qu'une ville (V3.2-201), ne décale donc aucun autre tirage, et on ne construit pas 700 générateurs par an.
+- Aucun `Math.random`, aucune date du jour, aucun ordre de parcours d'un objet ou d'une `Map` dont dépendrait un tirage.
+
+### 12.5 Les événements et leurs causes
+
+- Chaque événement a un **identifiant stable** (`genre:année:sujet`, fonction `eventId` dans `sim/journal.ts`, reprise par la frise au lieu de ses identifiants à elle). Même monde, même graine : mêmes identifiants.
+- Chaque événement qui a une cause la porte, **structurée** : un genre (`secheresse`, `eruption`, `froid`, `disette`, `rancune`, `rapport_de_force`…), des chiffres, et `because` : les identifiants des événements dont il découle. C'est ce qui permettra d'écrire « famine, après trois ans de sécheresse » sans que l'IA invente rien (principe 2).
+- On agrège avant d'écrire : un fléau qui touche vingt villes d'une région est **un** événement qui les nomme, pas vingt.
+- Aucune prose dans le noyau au-delà du titre de frise ; les libellés des genres vivent dans `messages/` (V3.2-193).
+
+### 12.6 Des causes, pas des dés nus
+
+Toute probabilité s'écrit `base × conditions`. Chaque couche a un test « hors de ses conditions, jamais » (pas de crue sans fleuve, pas de guerre entre États sans frontière, pas de famine avec des greniers pleins). Quand un événement est tiré, le moteur note **laquelle** de ses conditions pesait le plus : c'est sa cause.
+
+### 12.7 La fraction d'année (pour le rattrapage à la saison, V3.2-201)
+
+Les couches locales (climat de la région, catastrophes, récoltes, population) s'écrivent dès maintenant pour pouvoir avancer d'une fraction d'année :
+
+- ce qui est **continu** (manger, croître, partir, s'user) prend un `dt` : 1 pour le pas annuel, 0,25 pour une saison ;
+- ce qui est **ponctuel** a sa saison : la récolte à l'automne, la crue au printemps, l'incendie et les sauterelles en été, la tempête en automne ou en hiver, le séisme et l'épidémie n'importe quand (saison tirée) ;
+- une probabilité annuelle `p` devient `1 − (1 − p)^dt` ;
+- chaque ville garde `faitJusqua` (année et saison). Le pas annuel d'une ville déjà rattrapée de `k` saisons ne fait que le reste : `dt = (4 − k) / 4`, et il saute les faits ponctuels des saisons déjà passées.
+- **Le climat de l'année se tire d'avance** : la couche climat de l'année `Y` ne dépend que de l'état à la fin de `Y − 1`. Le rattrapage peut donc la faire passer avant le reste du monde ; le pas annuel la trouvera déjà faite (`climat.annee === Y`) et ne la retirera pas.
+
+Chaque couche locale expose donc des fonctions pures **par ville** (`recolteDe`, `consommer`, `croitre`…), que le pas annuel appelle en boucle et que le rattrapage appellera pour une seule ville.
+
+### 12.8 Les cibles de réglage
+
+Les constantes se règlent à l'aperçu (`npm run apercu:histoire`), sur Anteau **et** sur le monde d'essai, jusqu'à tenir ces fourchettes sur dix graines. Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
+
+| Mesure | 300 ans | 2 000 ans |
+|---|---|---|
+| Famines vécues par une ville, par siècle | 0,5 à 2 | 0,5 à 2 |
+| Part des famines de plus d'un an | 30 à 50 % | 30 à 50 % |
+| Âges froids ou doux (40 à 200 ans chacun) | 0 à 1 | 2 à 6 |
+| Éruptions par volcan | 0 à 2 | 4 à 10 |
+| Grandes épidémies (plus d'une ville sur dix) par siècle | 0,5 à 1,5 | 0,5 à 1,5 |
+| Part du temps qu'un État passe en guerre | 15 à 30 % | 15 à 30 % |
+| Durée moyenne d'une guerre | 2 à 6 ans | 2 à 6 ans |
+| Ruines au présent, en part des villes de la carte | 3 à 8 % | 20 à 40 % |
+| Royaumes disparus | 0 à 3 | au moins autant que d'États au présent |
+| Villes ayant changé de maître au moins une fois | 10 à 30 % | 60 à 90 % |
+| Villes à plusieurs peuples (minorité de plus de 10 %) | 5 à 15 % | 30 à 60 % |
+| Pire chute de la population du monde en un siècle | moins de 35 % | moins de 35 % |
+
+La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un charnier.
+
+### 12.9 Le budget
+
+Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.
+
+### 12.10 Le plafond, en attendant le tamis
+
+Tant que le tamis de V3.2-193 n'existe pas, le plafond de `simulateHistory` garde par importance : un genre nouveau et fréquent en chasse d'autres. Sur Anteau à 300 ans, le brouillon de V3.2-187 ne laissait que 9 fondations sur 681 dans la chronique. Règle provisoire : **chaque famille** (climat et récoltes ; catastrophes ; population ; économie ; politique et guerres ; fondations ; règnes) a droit à une part égale du plafond, remplie par importance ; les places qu'une famille n'utilise pas vont aux autres. V3.2-193 remplace cette règle par la couverture par siècle.
