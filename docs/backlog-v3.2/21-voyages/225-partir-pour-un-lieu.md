@@ -18,6 +18,7 @@ Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG
 - [ ] Sans imprévu, deux tours (le jour puis le lendemain) suffisent pour un trajet d'un jour et demi ; l'arrivée découvre la ville et fait naître ses alentours.
 - [ ] Une réplique (« je pars demain » entre guillemets) ne fait partir personne.
 - [ ] Un lieu de la carte à 60 km ne s'atteint plus en une heure.
+- [ ] Marcher au-delà de 8 heures fait lancer au serveur les JS de Constitution du voyage prolongé.
 
 **Dépend de.** V3.2-224.
 

@@ -18,7 +18,7 @@ Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG
 - [x] Sur la petite carte de test, le chemin entre deux villes reliées par deux tronçons passe par la ville du milieu et additionne les distances.
 - [x] Une route de montagne donne un rythme lent, une route de prairie un rythme rapide permis.
 - [x] Une ville sans lien rend « incalculable ».
-- [x] Les JS du voyage prolongé ont le bon DD et viennent du serveur.
+- [x] Le DD des JS du voyage prolongé suit le SRD (le jet du serveur est un critère de V3.2-225).
 
 **Dépend de.** V3.2-223.
 
