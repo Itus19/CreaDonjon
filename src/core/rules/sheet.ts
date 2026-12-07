@@ -364,6 +364,11 @@ export interface SkillResult {
   dice: BonusDie[];
 }
 
+/** V3.2-269 : le test emploie-t-il une maîtrise (Savoir-faire) ? La demi-maîtrise de Touche-à-tout n'en est pas une. */
+export function usesProficiency(skill: Pick<SkillResult, "proficiency">): boolean {
+  return skill.proficiency === "proficient" || skill.proficiency === "expertise";
+}
+
 /**
  * V3.1-178 — les valeurs passives des règles 2024. Perception, Intuition,
  * Investigation : 10 + modificateur de la compétence, ±5 selon l'état du jet,

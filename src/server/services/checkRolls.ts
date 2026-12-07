@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type BonusDie, type Skill, type Source } from "@/src/core/rules/sheet";
+import { ABILITY_LABELS, SKILL_ABILITIES, usesProficiency, type Ability, type BonusDie, type Skill, type Source } from "@/src/core/rules/sheet";
 import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import { combineAdvantage, resolveCheckRoll, type AdvantageState } from "@/src/core/rules/action";
 import type { TraceStep } from "@/src/core/formula/evaluate";
@@ -213,6 +213,8 @@ async function recordAndBuildOutcome(
     };
     /** V3.1-163 : de quoi ouvrir une fenêtre de réaction (le jet du personnage, ses seules réactions) et le rejouer. */
     react?: { callerId: string; locale: Locale; replay: SheetCheckReplay; params: Omit<RollParams, "preset">; preset?: RollParams["preset"] };
+    /** V3.2-269 : le test emploie une maîtrise de compétence (Savoir-faire) ; absent : non. */
+    proficient?: boolean;
   }
 ): Promise<RollOutcome> {
   const modifier = params.chips.reduce((sum, c) => sum + c.value, 0);
@@ -242,7 +244,7 @@ async function recordAndBuildOutcome(
         callerIsGm: params.isAdmin,
       campaignId: params.campaignId,
       combat,
-      roll: { kind: params.kind === "save" ? "save" : "check", roller: params.entityId, target: null, natural, total, critRange: 20, ac: null, dc: params.dc, acBonus: 0, damage: null },
+      roll: { kind: params.kind === "save" ? "save" : "check", roller: params.entityId, target: null, natural, total, critRange: 20, ac: null, dc: params.dc, acBonus: 0, damage: null, ...(params.proficient ? { proficient: true } : {}) },
       pool,
       label: `${params.who} — ${params.what} : ${total}`,
       resume: { replay: params.react.replay, params: params.react.params },
@@ -367,6 +369,7 @@ export async function rollSkillCheck(
     what: `${SKILL_LABELS_FR[params.skill]} — test de ${governingAbility}` + (params.reroll ? REROLL_SUFFIX : ""),
     chips: skillResult.sources,
     dice: skillResult.dice,
+    proficient: usesProficiency(skillResult),
     advantage: params.advantage,
     dc: params.dc,
     hidden: params.hidden,

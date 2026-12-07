@@ -418,6 +418,39 @@ describe("réactions à un jet (V3.1-161)", () => {
     expect(r.activation?.activations[0].roll_operations).toEqual(data.activations[0].roll_operations);
   });
 
+  it("V3.2-269 : Savoir-faire (seuil « au plus », maîtrise, plancher) fait l'aller-retour", () => {
+    const data: ActivationBlockData = zActivationBlockData.parse({
+      activations: [
+        {
+          id: "reliable-talent",
+          label: { fr: "Savoir-faire" },
+          cost: { action: "none", resources: [] },
+          targets: { kind: "self" },
+          effects: [],
+          variants: null,
+          trigger: { on: "roll", roll: "check", subject: "self", when: "natural", natural_at_most: 9, proficient: true, automatic: true },
+          roll_operations: [{ op: "floor_natural", value: 10 }],
+        },
+      ],
+      durable_effects: [],
+    });
+    const brouillon = blocsVersBrouillon([{ blockType: "activation", data }]);
+    expect(brouillon.activations[0].declencheur).toMatchObject({ naturel: "9", auPlus: true, maitrise: true });
+    const r = brouillonVersBlocs(brouillon, NOMS_VIDES);
+    if (!r.ok) throw new Error(r.erreurs.join(" ; "));
+    expect(r.activation?.activations[0].trigger).toEqual(data.activations[0].trigger);
+    expect(r.activation?.activations[0].roll_operations).toEqual(data.activations[0].roll_operations);
+  });
+
+  it("V3.2-269 : « au plus » disparaît avec le moment « naturel », « maîtrise » avec le test", () => {
+    let a = avecDeclencheur(nouvelleActivation(brouillonVide()), { jet: "check", moment: "natural", auPlus: true, maitrise: true });
+    expect(a.declencheur).toMatchObject({ auPlus: true, maitrise: true });
+    a = avecDeclencheur(a, { moment: "rolled" });
+    expect(a.declencheur?.auPlus).toBe(false);
+    a = avecDeclencheur(a, { jet: "save" });
+    expect(a.declencheur?.maitrise).toBe(false);
+  });
+
   it("ne propose que les opérations et les moments qui ont un sens sur le jet visé", () => {
     expect(operationsPermises("damage").sort()).toEqual(["add_damage", "add_die", "damage_multiplier", "reroll_weapon_dice"]);
     expect(operationsPermises("save")).not.toContain("ac_bonus");
