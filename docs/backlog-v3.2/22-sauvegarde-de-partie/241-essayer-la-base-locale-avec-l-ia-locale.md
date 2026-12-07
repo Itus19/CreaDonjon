@@ -17,4 +17,19 @@ Thème : [22-sauvegarde-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 
 **Dépend de.** Rien. Peut se faire avant V3.2-237.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (en cours, 7 décembre 2026 ; les dix tours restent à jouer).
+
+Machine : Surface, 15,8 Go de mémoire, Intel i5-1145G7. Docker Desktop 29.7.2 déjà installé, rien de nouveau installé. Aucun fichier suivi modifié, `.env.local` et la base en ligne non touchés.
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage de la base locale (images déjà présentes) | 4 s |
+| Migrations appliquées | 185, après contournement du numéro en double (V3.2-247) |
+| SRD chargé | 1 923 fiches, 5 932 blocs, aucun échec |
+| Docker et WSL | environ 1,9 Go dans les conteneurs (0,7 Go vus par Windows) |
+| LM Studio (gemma-4-e4b, contexte 8192) | 3,0 Go |
+| Node, mode production (`next start`) | 0,26 Go ; page en 0,3 s |
+| Node, mode développement (`npm run dev`) | 1,37 Go ; première ouverture d'une page jusqu'à 53 s, puis 0,4 s |
+| Mémoire libre, tout allumé | environ 1 Go |
+
+Conclusion provisoire : la machine tient la base locale et LM Studio ensemble, à condition de fermer le navigateur habituel ; le mode production est nettement plus léger mais refuse l'IA locale (V3.2-249). Défauts trouvés : V3.2-247, 248, 249. Reste : dix tours joués par l'auteur, avec le temps d'un tour et la mémoire pendant le jeu, modèle rechargé à 32768 de contexte.

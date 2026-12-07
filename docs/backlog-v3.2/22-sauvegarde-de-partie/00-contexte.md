@@ -26,6 +26,8 @@ L'export de monde ne porte pas l'état de la partie : la campagne et ses réglag
 
 - **L'ordre** : la sauvegarde en un fichier d'abord, puis un essai du Supabase local avec LM Studio allumé, avant de s'engager plus loin.
 - **Le conflit de versions** : la sauvegarde la plus récente gagne.
+- **Le format visé** (soir du 7 décembre) : le solo et la préparation sur la machine, la table en ligne comme aujourd'hui, les joueurs gardant tous leurs accès. Modifier le wiki de la table hors ligne est une option rare mais voulue : comparaison bloc par bloc et arbitrage (ADR 0141), en dernier.
+- **L'ordre** : le fichier de sauvegarde (237 à 240), le lanceur local (247 à 250), l'échange des sauvegardes solo (242), puis l'exécutable (251) et le wiki hors ligne (252).
 
 ## Tickets de ce thème
 
@@ -38,3 +40,9 @@ L'export de monde ne porte pas l'état de la partie : la campagne et ses réglag
 | [V3.2-240](240-l-ecran-des-sauvegardes.md) | L'écran des sauvegardes |
 | [V3.2-241](241-essayer-la-base-locale-avec-l-ia-locale.md) | Essayer la base locale avec l'IA locale allumée |
 | [V3.2-242](242-la-sauvegarde-la-plus-recente-gagne.md) | Au lancement et à la fermeture, la sauvegarde la plus récente gagne |
+| [V3.2-247](247-une-base-neuve-se-monte-sans-retouche.md) | Une base neuve se monte sans retouche : deux migrations portent le même numéro |
+| [V3.2-248](248-commerce-et-train-de-vie-sur-une-base-neuve.md) | Le commerce et le train de vie s'écrivent aussi sur une base neuve |
+| [V3.2-249](249-l-ia-locale-en-mode-production-local.md) | L'IA locale acceptée quand l'app tourne en production sur la machine |
+| [V3.2-250](250-le-lanceur-local-complet.md) | Un double-clic lance le jeu en local : base, app et fenêtre de jeu |
+| [V3.2-251](251-un-executable-de-lancement.md) | Un exécutable avec son icône, qui démarre et arrête tout proprement |
+| [V3.2-252](252-concevoir-le-wiki-de-la-table-hors-ligne.md) | Concevoir le wiki de la table hors ligne : spécification et tickets |
