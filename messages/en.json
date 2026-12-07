@@ -4268,5 +4268,17 @@
       "enregistre": "Saved",
       "erreur": "This setting couldn't be saved."
     }
+  },
+  "calculHistoire": {
+    "aria": "World history progress",
+    "debut": "The world is born…",
+    "siecle": "Century {siecle} of {sur}, year {annee}",
+    "fini": "History written: {sur} centuries",
+    "annuler": "Cancel",
+    "fondations": "foundings",
+    "guerres": "wars",
+    "chutes": "falls",
+    "fleaux": "plagues",
+    "caseSiecle": "Century {siecle}: {fondations} foundings, {guerres} wars, {chutes} falls, {fleaux} plagues"
   }
 }
