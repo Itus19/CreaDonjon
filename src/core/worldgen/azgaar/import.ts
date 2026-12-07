@@ -295,10 +295,13 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
     .map((m) => ({
       id: `m-${m.i}`,
       name: m.name?.trim() || "Volcan",
+      // La plus proche d'abord : V3.2-188 ruine les premières, et la limite de 200 garde les plus menacées.
       siteIds: burgs
-        .filter((b) => Math.hypot(b.x - m.x, b.y - m.y) * settings.distanceScale <= VOLCANO_REACH_KM)
-        .map((b) => `b-${b.i}`)
-        .slice(0, 200),
+        .map((b) => ({ id: `b-${b.i}`, km: Math.hypot(b.x - m.x, b.y - m.y) * settings.distanceScale }))
+        .filter((b) => b.km <= VOLCANO_REACH_KM)
+        .sort((a, b) => a.km - b.km || a.id.localeCompare(b.id))
+        .slice(0, 200)
+        .map((b) => b.id),
     }));
 
   return {

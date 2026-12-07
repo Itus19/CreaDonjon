@@ -2,6 +2,7 @@ import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
+import { idOf } from "./sim/journal";
 
 /**
  * La chronique en entrées de frise (ADR 0048) : ce qui sera écrit sur la
@@ -81,7 +82,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
     if (event.kind === "eruption") {
       const where = event.siteIds.map((id) => siteName.get(id) ?? id);
       return {
-        id: `history:eruption:${event.year}:${event.volcanoId}`,
+        id: `history:${idOf(event)}`,
         date: yearDate(event.year),
         kind: "disaster",
         title: `Éruption : ${event.name}`,
@@ -92,7 +93,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
     }
     if (event.kind === "drought") {
       return {
-        id: `history:drought:${event.year}:${event.regionId}`,
+        id: `history:${idOf(event)}`,
         date: yearDate(event.year, event.endYear),
         kind: "disaster",
         title: `Sécheresse ${regionLabel(event.regionId, event.siteIds)}`,
@@ -101,12 +102,13 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "detail",
       };
     }
-    if (event.kind === "cold_era") {
+    if (event.kind === "climate_era") {
+      const age = event.tone === "froid" ? "Un âge froid" : "Un âge doux";
       return {
-        id: `history:cold_era:${event.year}`,
+        id: `history:${idOf(event)}`,
         date: yearDate(event.year, event.endYear),
         kind: "disaster",
-        title: event.endYear === null ? "Un âge froid, qui dure encore" : "Un âge froid",
+        title: event.endYear === null ? `${age}, qui dure encore` : age,
         summary: "",
         visibility,
         scope: "major",
@@ -114,8 +116,8 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
     }
     if (event.kind === "famine") {
       return {
-        id: `history:famine:${event.year}:${event.regionId}`,
-        date: yearDate(event.year),
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
         kind: "disaster",
         title: `Famine ${regionLabel(event.regionId, event.siteIds)}`,
         summary: "",

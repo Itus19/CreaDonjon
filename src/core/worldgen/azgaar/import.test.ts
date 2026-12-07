@@ -98,8 +98,11 @@ describe("azgaarToAbstractWorld — le climat de la carte (V3.2-187)", () => {
     expect(site("Gué-Salé")?.regionId).toBeUndefined();
   });
 
-  it("garde les volcans et les villes à moins de 150 km", () => {
+  it("garde les volcans et les villes à moins de 150 km, la plus proche d'abord", () => {
     expect(world.volcanoes).toEqual([{ id: "m-0", name: "Mont Boburyme", siteIds: ["b-1", "b-2"] }]);
+    const carte = petiteCarteClimat();
+    const loin = azgaarToAbstractWorld(zAzgaarExport.parse({ ...carte, pack: { ...carte.pack, markers: [{ i: 0, type: "volcanoes", name: "Mont Bas", x: 38, y: 18 }] } }));
+    expect(loin.volcanoes?.[0].siteIds).toEqual(["b-2", "b-3", "b-1"]);
   });
 
   it("une carte sans climat donne un monde sans climat", () => {

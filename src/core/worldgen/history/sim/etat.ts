@@ -1,6 +1,7 @@
-import type { Biome } from "../../biomes";
 import type { AbstractWorld } from "../../world";
-import { rngOf } from "./couches";
+import { gauss, rngOf } from "./couches";
+import type { MondeSim } from "./monde";
+import { LENT_ECART_TYPE } from "./climat";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -15,40 +16,73 @@ export interface SiteSim {
   /** Année de fondation prévue (plan des fondations). */
   plannedYear: number;
   founded: boolean;
-  /** V3.2-187 — la région du climat : la province, sinon la ville elle-même. */
-  regionId: string;
-  biome: Biome;
-  /** V3.2-187 — réserves de nourriture, en années de besoin (0 à 1,5). */
-  food: number;
-  /** V3.2-187 — la récolte de l'année, en années de besoin (1,2 pour une année normale). */
-  harvest: number;
 }
 
-/** V3.2-187 — ce que le climat fait d'une région cette année. */
-export interface RegionSim {
-  id: string;
-  /** Écart régional de température, en °C, qui s'ajoute à l'écart global. */
-  temp: number;
-  /** Écart de précipitations, en fraction de la normale (−0,4 : 40 % de pluie en moins). */
-  prec: number;
-  /** Années de sécheresse qui restent ; 0 : pas de sécheresse. */
-  drought: number;
-}
-
+/**
+ * V3.2-187 (spec §5.1, §12.2) — le climat. Que des nombres et des tableaux
+ * indexés (régions, volcans du monde indexé, `monde.ts`) : l'état se
+ * sérialise tel quel.
+ */
 export interface ClimatSim {
-  /** Composante lente de l'écart global de température (siècles froids, siècles doux), en °C. */
-  slow: number;
-  /** Refroidissement volcanique en cours, en °C (négatif), qui s'efface en un à trois ans. */
-  volcanic: number;
+  /** La dernière année tirée : le climat se tire d'avance (§12.7), le pas ne le retire pas. */
+  annee: number;
+  /** Écart global lent (siècles froids, siècles doux), en °C. */
+  lent: number;
+  /** Refroidissement volcanique en cours, en °C (négatif), divisé par deux chaque année. */
+  volcanique: number;
   /** L'écart global de l'année : lent plus volcanique. */
   global: number;
-  /** Début de l'âge froid en cours, ou `null`. */
-  coldEraStart: number | null;
-  regions: Map<string, RegionSim>;
-  /** Villes dont les récoltes souffrent encore d'une éruption, et pour combien d'années. */
-  volcanoHit: Map<string, number>;
+  /** L'âge froid ou doux en cours (pas encore écrit), ou `null`. */
+  ereTon: "froid" | "doux" | null;
+  ereDebut: number | null;
+  /** Les volcans (indices) entrés en éruption cette année ; la couche récoltes en tire la récolte perdue. */
+  eruptionsDeLAnnee: number[];
+  /** Par région : écart de température (°C) et de précipitations (fraction de la normale) de l'année. */
+  regionTemp: number[];
+  regionPrec: number[];
+  /** Par région : années de sécheresse qui restent (0 : aucune), et année de début de la sécheresse en cours. */
+  secheresseReste: number[];
+  secheresseDebut: (number | null)[];
+  /** Par région : début et fin de la dernière sécheresse finie (une famine qui la suit en découle encore). */
+  secheresseDerniere: (number | null)[];
+  secheresseDerniereFin: (number | null)[];
   /** L'écart global de chaque année simulée, dans l'ordre. */
   series: number[];
+}
+
+/** Le nombre de termes de perte d'une récolte : froid, sécheresse (et chaleur), pluies, éruption. */
+export const TERMES = 4;
+export const TERME_FROID = 0;
+export const TERME_SECHERESSE = 1;
+export const TERME_PLUIES = 2;
+export const TERME_ERUPTION = 3;
+
+/** V3.2-187 (spec §5.2, §12.2) — la nourriture, par ville et par région (indices du monde indexé). */
+export interface RecoltesSim {
+  /** Greniers de chaque ville, en bouches-années (au plus 1,5 an de besoin). */
+  stock: number[];
+  /** Indice de la dernière récolte (1 = année normale). */
+  indice: number[];
+  /** Manque de l'année après secours, en part du besoin (0 à 1). V3.2-189 en tire les morts. */
+  manque: number[];
+  /** Années pendant lesquelles une éruption pèse encore sur la récolte, l'année de cette éruption et le volcan (indice). */
+  volcan: number[];
+  volcanAnnee: (number | null)[];
+  volcanSource: number[];
+  /** Mémoire courte des termes de perte, `TERMES` par ville : d'où vient le manque. */
+  perte: number[];
+  /** La famine en cours de chaque ville : début (`null` : aucune) et pire manque. V3.2-189 lit force et durée. */
+  famineDebut: (number | null)[];
+  famineForce: number[];
+  /** La famine en cours de chaque région, qui s'écrira à sa fin. */
+  regionFamineDebut: (number | null)[];
+  regionFamineAnnee: (number | null)[];
+  regionFamineForce: number[];
+  regionFamineVilles: number[][];
+  /** Poids cumulés des termes de perte des villes affamées, `TERMES` par région. */
+  regionFamineCause: number[];
+  /** Les événements dont la famine découle (identifiants). */
+  regionFamineBecause: string[][];
 }
 
 export interface StateSim {
@@ -72,7 +106,11 @@ export interface WorldSimState {
   /** Périodes de guerre par paire d'États (clé `a|b`, a < b), bornes incluses. */
   busy: Map<string, Array<[number, number]>>;
   climat: ClimatSim;
+  recoltes: RecoltesSim;
 }
+
+/** Les greniers de départ : une demi-année de besoin. */
+const STOCK_DE_DEPART = 0.5;
 
 /** Les capitales naissent dans les premiers 15 % de la période. */
 const CAPITAL_WINDOW = 0.15;
@@ -96,7 +134,7 @@ export function overlaps(state: WorldSimState, key: string, from: number, to: nu
  * leur capitale, les plus peuplées d'abord, toutes avant le présent. Les
  * colons de V3.2-189 remplaceront ce plan.
  */
-export function initialState(world: AbstractWorld, years: number): WorldSimState {
+export function initialState(world: AbstractWorld, years: number, monde: MondeSim): WorldSimState {
   const presentYear = world.presentYear;
   const startYear = presentYear - years;
   const rng = rngOf(world.seed, "fondations", "plan");
@@ -125,34 +163,67 @@ export function initialState(world: AbstractWorld, years: number): WorldSimState
     planned.set(site.id, Math.max(earliest, year));
   });
 
+  const siteById = new Map(world.sites.map((s) => [s.id, s]));
   const state: WorldSimState = {
     year: startYear,
     startYear,
     presentYear,
     states,
-    sites: world.sites.map((s) => ({
-      id: s.id,
-      stateId: s.stateId,
-      plannedYear: capitals.get(s.id) ?? planned.get(s.id) ?? startYear,
-      founded: false,
-      regionId: s.regionId ?? s.id,
-      biome: s.settlement.biome,
-      food: 0.5,
-      harvest: 1,
-    })),
+    // Les villes dans l'ordre de leurs indices (identifiants triés, spec §12.2).
+    sites: monde.siteIds.map((id) => {
+      const s = siteById.get(id);
+      return { id, stateId: s?.stateId ?? null, plannedYear: capitals.get(id) ?? planned.get(id) ?? startYear, founded: false };
+    }),
     busy: new Map(),
-    climat: {
-      slow: 0,
-      volcanic: 0,
-      global: 0,
-      coldEraStart: null,
-      regions: new Map([...new Set(world.sites.map((s) => s.regionId ?? s.id))].sort().map((id) => [id, { id, temp: 0, prec: 0, drought: 0 }])),
-      volcanoHit: new Map(),
-      series: [],
-    },
+    climat: climatDeDepart(world, startYear, monde),
+    recoltes: recoltesDeDepart(monde),
   };
   for (const war of imposed) {
     for (const a of war.attackers) for (const d of war.defenders) reserve(state, a, d, war.startYear, war.endYear ?? presentYear);
   }
   return state;
+}
+
+function climatDeDepart(world: AbstractWorld, startYear: number, monde: MondeSim): ClimatSim {
+  const regions = monde.regionIds.length;
+  // L'écart lent part de sa loi d'équilibre, pas de zéro : sinon le premier siècle serait toujours neutre.
+  const lent = LENT_ECART_TYPE * gauss(rngOf(world.seed, "climat", "plan"));
+  return {
+    annee: startYear - 1,
+    lent,
+    volcanique: 0,
+    global: lent,
+    ereTon: null,
+    ereDebut: null,
+    eruptionsDeLAnnee: [],
+    regionTemp: new Array<number>(regions).fill(0),
+    regionPrec: new Array<number>(regions).fill(0),
+    secheresseReste: new Array<number>(regions).fill(0),
+    secheresseDebut: new Array<number | null>(regions).fill(null),
+    secheresseDerniere: new Array<number | null>(regions).fill(null),
+    secheresseDerniereFin: new Array<number | null>(regions).fill(null),
+    series: [],
+  };
+}
+
+function recoltesDeDepart(monde: MondeSim): RecoltesSim {
+  const n = monde.siteIds.length;
+  const regions = monde.regionIds.length;
+  return {
+    stock: Array.from(monde.besoin, (b) => STOCK_DE_DEPART * b),
+    indice: new Array<number>(n).fill(1),
+    manque: new Array<number>(n).fill(0),
+    volcan: new Array<number>(n).fill(0),
+    volcanAnnee: new Array<number | null>(n).fill(null),
+    volcanSource: new Array<number>(n).fill(-1),
+    perte: new Array<number>(n * TERMES).fill(0),
+    famineDebut: new Array<number | null>(n).fill(null),
+    famineForce: new Array<number>(n).fill(0),
+    regionFamineDebut: new Array<number | null>(regions).fill(null),
+    regionFamineAnnee: new Array<number | null>(regions).fill(null),
+    regionFamineForce: new Array<number>(regions).fill(0),
+    regionFamineVilles: Array.from({ length: regions }, () => []),
+    regionFamineCause: new Array<number>(regions * TERMES).fill(0),
+    regionFamineBecause: Array.from({ length: regions }, () => []),
+  };
 }
