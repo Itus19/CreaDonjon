@@ -1,0 +1,34 @@
+import { typeImprevu } from "./imprevus";
+import { RYTHME_FR, TERRAIN_FR } from "./phrases";
+import { kmRestants, type Voyage } from "./route";
+
+/**
+ * V3.2-231 (ADR 0139) — Ce que la narration sait de la route : où en est le
+ * voyage, tel que le moteur l'a calculé. Un fait du moteur, jamais une
+ * proposition : la narration raconte le paysage et la fatigue, elle ne
+ * décide ni d'une durée, ni d'une arrivée, ni d'un incident. Fonction pure.
+ */
+export function ligneDeRoute(voyage: Voyage): string {
+  const t = voyage.troncons[voyage.index];
+  if (!t) return `Le personnage voyage vers ${voyage.destinationName}.`;
+  const ou =
+    t.kind === "sea"
+      ? `en mer, à bord d'un navire, vers ${t.toName}`
+      : `${t.kind === "trail" ? "sur un sentier" : "sur la route"} vers ${t.toName}, terrain : ${TERRAIN_FR[t.terrain ?? "grassland"]}, rythme ${RYTHME_FR[t.rythme ?? "normal"]}`;
+  const reste = Math.max(0, Math.round(kmRestants(voyage)));
+  const lignes = [`Le personnage voyage vers ${voyage.destinationName} : ${ou}. Il reste ${reste} km jusqu'à ${voyage.destinationName}.`];
+  if (voyage.arret === "soir") lignes.push("Le jour de marche est fini : halte pour la nuit.");
+  if (voyage.arret === "nuit") lignes.push("La nuit est tombée : halte au bord du chemin.");
+  if (voyage.arret === "imprevu" && voyage.imprevu) {
+    const type = typeImprevu(voyage.imprevu.key);
+    if (type) lignes.push(`La route s'est arrêtée sur un imprévu : ${type.phrase}`);
+  }
+  return lignes.join("\n");
+}
+
+/** La consigne qui suit la ligne de route (une vraie instruction, hors balise). */
+export const ROAD_INSTRUCTION =
+  "Consigne de route : raconte la portion de chemin en accéléré, en un ou deux paragraphes : le paysage du terrain traversé, le temps qu'il fait, la fatigue, un détail du bord du chemin. " +
+  "S'il y a un imprévu, termine sur lui sans le résoudre. S'il y a une halte, termine à la halte. " +
+  "N'annonce jamais une arrivée, une durée, une distance ni un incident que le moteur n'a pas donnés : ils viennent de lui seul. " +
+  "Un détail de décor qui mérite de rester (un calvaire, une borne, un arbre foudroyé) va dans world_note sur le lieu, aspect recit.";

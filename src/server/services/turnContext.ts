@@ -53,6 +53,7 @@ import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
+import { ligneDeRoute } from "@/src/core/voyage/recit";
 import { sceneDateLabel } from "@/src/server/services/soloScene";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
 import { undoneEventIds } from "@/src/core/rules/turnUndo";
@@ -984,6 +985,7 @@ export async function buildSoloTurnContext(
     // V3.2-59 : la date du monde, lue sur le calendrier déjà chargé pour la météo (aucune lecture de plus). La saison est dans la ligne météo.
     dateLabel: scene && weatherCtx ? sceneDateLabel(scene.time.day, weatherCtx.calendar) : null,
     weather: scene && weatherCtx ? describeWeatherForAi(weatherForScene(weatherCtx, scene.time, pieceCourante(scene))) : null,
+    ...(scene?.voyage ? { road: ligneDeRoute(scene.voyage) } : {}),
     recentPlayerActions: history.playerActions,
     addressedIsQuestion,
     moveTargets,

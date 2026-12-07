@@ -1,3 +1,4 @@
+import { ROAD_INSTRUCTION } from "../voyage/recit";
 import { describe, expect, it } from "vitest";
 import { ORACLE_INSTRUCTION } from "../rules/oracle";
 import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAN_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PC_INTIMACY_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
@@ -227,6 +228,13 @@ describe("V3.1-193 — les pronoms d'un PNJ présent", () => {
     expect(text).toContain("Météo (calculée par le moteur, ne la change pas) :\npluie fine");
     expect(text).toContain(WEATHER_INSTRUCTION);
     expect(buildTurnContext(input())).not.toContain(WEATHER_INSTRUCTION);
+  });
+
+  it("V3.2-231 — la route voyage dans sa balise, la consigne de route hors balise ; hors voyage, rien", () => {
+    const text = buildTurnContext(input({ road: "Le personnage voyage vers Ostral." }));
+    expect(text).toMatch(/<donnee source="en-route">[\s\S]*voyage vers Ostral/);
+    expect(text).toContain(ROAD_INSTRUCTION);
+    expect(buildTurnContext(input())).not.toContain(ROAD_INSTRUCTION);
   });
 
   it("ce que la page du PNJ dit de lui voyage dans sa balise, avec la consigne de rester dans son rôle", () => {
