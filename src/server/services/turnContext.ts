@@ -6,6 +6,7 @@ import { nouvellesNonDites, phraseDeNouvelle } from "@/src/core/rules/sceneLife"
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listNotablePagesForCity, listPartOfRelationsForWorld, listPlaceLinksForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
+import { lieuxDeLaCarteNommes } from "@/src/server/services/lieuxAlentour";
 import { filterBlocks, type VisibilityLevel } from "@/src/core/visibility";
 import { pronounGuidance, zPronouns } from "@/src/core/rules/pronouns";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -917,6 +918,11 @@ export async function buildSoloTurnContext(
     resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }),
     weatherP,
   ]);
+  // V3.2-155 : un lieu de la carte proche que l'action nomme est un lieu où aller ; sans page, il naît depuis la carte.
+  if (scene && params.viewer.kind === "user") {
+    const nommes = await lieuxDeLaCarteNommes(supabase, { worldId: params.worldId, userId: params.viewer.userId, campaignId: params.campaignId, scene, playerAction: params.playerAction });
+    for (const lieu of nommes) if (lieu.id !== scene.locationId && !moveTargets.some((m) => m.id === lieu.id)) moveTargets.push(lieu);
+  }
   const recentNarrations = history.narrations;
   const locationDescription = locationPage.description;
   // V3.2-19 : les pièces connues ici, celles du wiki puis les esquisses de la scène ; et celle où l'on est.

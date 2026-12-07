@@ -5,7 +5,7 @@ import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/co
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { sitesToReveal } from "@/src/core/worldgen/reveal";
-import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
 import { updateBlockContent } from "@/src/server/services/blocks";
@@ -53,6 +53,22 @@ export async function revealPlacesAround(
 
   const placed = new Set(map.places.map((p) => p.siteId));
   const siteIds = sitesToReveal(map.world, origin.siteId, { radiusKm: params.radiusKm, placed, max: REVEAL_MAX_PLACES });
+  return creerLesPagesDesVilles(supabase, { worldId: params.worldId, userId: params.userId, timelineId: timeline.id, block, map, siteIds });
+}
+
+/**
+ * Les pages des villes `siteIds` de la carte, et la carte qui le retient
+ * (G-7b, puis V3.2-155 pour le moteur). L'appelant a vérifié les droits et lu
+ * la carte. Chaque ville reçoit sa page masquée, son bloc Ville réservé au MJ
+ * (mêmes agrégats, même graine) et son rattachement à son État.
+ */
+export async function creerLesPagesDesVilles(
+  supabase: TypedClient,
+  params: { worldId: string; userId: string; timelineId: string; block: BlockRow; map: GeneratedWorldBlockData; siteIds: readonly string[] }
+): Promise<RevealResult> {
+  const { map, block } = params;
+  const timeline = { id: params.timelineId };
+  const siteIds = params.siteIds;
   if (siteIds.length === 0) return { ok: true, created: [] };
 
   const siteById = new Map(map.world.sites.map((s) => [s.id, s]));
