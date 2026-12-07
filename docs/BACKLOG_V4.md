@@ -97,3 +97,13 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 ---
 
 **Hors V3.2, dans V3.1 (toujours ☐)** : V3.1-223 (un tour sans narration : la mention à l'écran), V3.1-12 (« Voir comme » : vérifier le chemin superadmin), V3.1-17 (le catalogue : une vérification en direct).
+
+---
+
+## Tickets à jouer (parties jouées requises)
+
+Demande de l'auteur (7 décembre) : ces tickets attendent des parties réelles pour être conçus ; ils se regroupent ici avec les vérifications.
+
+- [V3.2-259](backlog-v3.2/24-restes-des-backlogs-v3/259-concevoir-le-resume-de-scene.md) : résumé de scène, ADR après trois séances jouées.
+- [V3.2-262](backlog-v3.2/24-restes-des-backlogs-v3/262-le-journal-de-personnage.md) : carnet du personnage, dépend de 259.
+- [V3.2-263](backlog-v3.2/24-restes-des-backlogs-v3/263-rappel-la-derniere-fois.md) : rappel d'ouverture, dépend de 259.

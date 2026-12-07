@@ -4,7 +4,7 @@ Demande de l'auteur (7 décembre, fil « Trier les tickets ouverts de la V3 et V
 
 ## Ordre
 
-- Mémoire longue : V3.2-259 (résumé) puis 262 et 263 ; 260 puis 261 (RAG) : l'ADR d'abord.
+- Mémoire longue : V3.2-259 (résumé), 262 et 263 attendent des parties jouées : ils sont listés en fin de [BACKLOG_V4.md](../../BACKLOG_V4.md), avec les vérifications. 260 puis 261 (RAG) : l'ADR d'abord.
 - Le solo : 266 (figurant), puis 268 (inconnus) ; 267 à part.
 - Outils et tests : 264, 265, 269 et 271 sont indépendants ; 270 vient après les fondations de la saisie de règles.
 
