@@ -440,6 +440,8 @@ describe("les composantes du sort (V3.2-222)", () => {
     if ("error" in r) throw new Error(r.error);
     expect(inventairesEcrits[0]?.items).toEqual([{ id: "e", label: "Encens", qty: 1 }]);
     expect(r.facts.at(-1)).toBe("Appel de familier consume Encens : retiré du sac.");
+    // « Annuler ce tour » rend le sac d'avant le sort.
+    expect(r.inventoryBefore?.items).toEqual([{ id: "e", label: "Encens", qty: 2 }]);
   });
 
   it("toujours : bâillonné, aucun sort à composante V ; deux mains prises, aucun geste (sauf focalisation pour un sort à M)", async () => {

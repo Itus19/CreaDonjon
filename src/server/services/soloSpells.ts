@@ -35,6 +35,7 @@ import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import type { EffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 
 type TypedClient = SupabaseClient<Database>;
@@ -137,6 +138,8 @@ export interface CastSoloSpellResult {
   effects: ResolvedEffect[];
   /** L'état de jeu AVANT l'emplacement dépensé : « Annuler ce tour » le rend (V3-F2). */
   runtimeBefore: Json | null;
+  /** V3.2-222 : le sac AVANT qu'une composante consumée en sorte ; absent, le sort n'y a pas touché. « Annuler ce tour » le rend. */
+  inventoryBefore?: InventoryBlockData | null;
 }
 
 /** Le bonus de sauvegarde de la cible : sa fiche allégée (PNJ), sinon la fiche ou le bloc de stats du participant. Le chiffre ne quitte jamais le serveur. */
@@ -526,7 +529,7 @@ export async function castSoloSpell(
     facts.push(`${who} se concentre sur ${spell.label}.`);
   }
   if (aConsumer) facts.push(await consumerComposante(supabase, ctx, aConsumer.itemId, spell.label));
-  return { facts, detail, effects, runtimeBefore };
+  return { facts, detail, effects, runtimeBefore, ...(aConsumer ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
 }
 
 /** V3.2-222 — le don Mage de guerre : les gestes d'un sort se font armes ou bouclier en main. */
@@ -591,7 +594,7 @@ async function consumerComposante(supabase: TypedClient, ctx: CharacterActionCon
   if (!row || !data || !objet) throw new Error(`V3.2-222 : composante ${itemId} introuvable au moment de la retirer`);
   const reste = objet.qty - 1;
   const items = reste > 0 ? data.items.map((i) => (i.id === itemId ? { ...i, qty: reste } : i)) : data.items.filter((i) => i.id !== itemId);
-  await updateBlockWithVersionCheck(supabase, {
+  const ecrit = await updateBlockWithVersionCheck(supabase, {
     id: row.id,
     expectedVersion: row.version,
     display: row.display,
@@ -599,6 +602,10 @@ async function consumerComposante(supabase: TypedClient, ctx: CharacterActionCon
     visibilityLevel: row.visibility_level,
     visibilityScopeId: row.visibility_scope_id,
   });
+  if (!ecrit) {
+    console.error("V3.2-222 : l'inventaire a changé entre-temps, la composante consumée n'est pas retirée", ctx.entityId, itemId);
+    return `${sort} consume ${itemLabel(objet, ctx.ruleNameByKey)}, mais le sac a changé entre-temps : retire-le à la main.`;
+  }
   return `${sort} consume ${itemLabel(objet, ctx.ruleNameByKey)} : retiré du sac.`;
 }
 

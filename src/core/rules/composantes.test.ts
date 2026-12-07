@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composanteCouteuse, estFocalisation, mainsOccupees, refusComposantes, tenuEnMain, trouverComposante } from "./composantes";
+import { composanteCouteuse, estFocalisation, verifierComposantes, mainsOccupees, refusComposantes, tenuEnMain, trouverComposante } from "./composantes";
 
 describe("les composantes des sorts (V3.2-222)", () => {
   it("compte les mains prises : arme, arme à deux mains, bouclier", () => {
@@ -52,5 +52,14 @@ describe("les composantes des sorts (V3.2-222)", () => {
     expect(trouverComposante(diamant, [{ id: "d", nom: "Diamant", qty: 1, valeurPo: null }])).toEqual({ id: "d" });
     expect(trouverComposante(diamant, [{ id: "e", nom: "Diamant", qty: 0, valeurPo: 100 }])).toBeNull();
     expect(trouverComposante(diamant, sac.slice(0, 2))).toBeNull();
+  });
+
+  it("contrôle tout un sort pour un PNJ : dispense de matériel, composante trouvée et consumée", () => {
+    const base = { composantes: ["V", "S", "M"], material: "burning incense worth 10+ GP, which the spell consumes", etats: [], tenus: [], mageDeGuerre: false, couteuses: true, sansMateriel: false, objets: [] };
+    expect(verifierComposantes(base)).toEqual({ ok: false, raison: "composante" });
+    expect(verifierComposantes({ ...base, sansMateriel: true })).toEqual({ ok: true, consume: null });
+    expect(verifierComposantes({ ...base, couteuses: false })).toEqual({ ok: true, consume: null });
+    expect(verifierComposantes({ ...base, objets: [{ id: "e", nom: "Encens", qty: 1, valeurPo: null }] })).toEqual({ ok: true, consume: "e" });
+    expect(verifierComposantes({ ...base, sansMateriel: true, etats: ["silenced"] })).toEqual({ ok: false, raison: "bouche" });
   });
 });

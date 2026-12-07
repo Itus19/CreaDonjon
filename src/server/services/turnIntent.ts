@@ -799,6 +799,8 @@ export async function executeIntent(
       kind: "roll",
       payload,
       runtimeBefore: cast.runtimeBefore,
+      // V3.2-222 : une composante consumée a déjà quitté le sac ; le relevé d'avant le sort permet de l'annuler.
+      ...(cast.inventoryBefore !== undefined ? { inventoryBefore: cast.inventoryBefore } : {}),
     });
     return { kind: "roll", facts: cast.facts, eventId, detail: payload, effects: cast.effects };
   }

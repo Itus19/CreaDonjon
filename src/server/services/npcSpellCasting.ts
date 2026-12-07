@@ -46,6 +46,9 @@ export interface MecaniqueSort {
   zone: ZoneDeSort | null;
   /** V3.2-164 — son école (« evocation »), pour Sculpter les sorts. */
   ecole?: string;
+  /** V3.2-222 — ses composantes (V, S, M) et le texte SRD de la composante matérielle. */
+  composantes?: ("V" | "S" | "M")[];
+  material?: string;
 }
 
 /** La formule de dégâts du sort au niveau où il est lancé ; `null` sans dégâts. */
@@ -95,6 +98,8 @@ export async function chargerSortsDesPnj(
       scaling: scaling.success ? scaling.data : undefined,
       zone: aire ? { ...aire, depuisSoi: /^self|^personnel/i.test(casting.data.range.trim()) } : null,
       ...(ecole ? { ecole } : {}),
+      composantes: casting.data.components,
+      ...(casting.data.material ? { material: casting.data.material } : {}),
     });
   }
   return out;

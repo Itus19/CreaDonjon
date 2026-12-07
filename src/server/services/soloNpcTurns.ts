@@ -15,7 +15,10 @@ import { bonusDeFicheAllegee, chargerSortsDesPnj, resoudreSortDePnj, sortsJouabl
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
-import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
+import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
+import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { readTableSettings } from "@/src/server/services/tableSettings";
 import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
@@ -132,6 +135,36 @@ export async function jouerTourDesPnj(
           listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [...incantations.keys()], userId: params.callerId }),
         ])
       : [new Map<string, MecaniqueSort>(), new Map<string, Set<string>>()];
+  // V3.2-222 : le sac des lanceurs (ce qu'ils tiennent, leurs composantes) et le réglage « Composantes coûteuses ».
+  // Deux lectures de plus, seulement quand un PNJ du combat lance des sorts.
+  const sacs = new Map<string, { row: BlockRow; avant: InventoryBlockData; data: InventoryBlockData }>();
+  let couteuses = false;
+  if (incantations.size > 0) {
+    const [blocsSac, reglages] = await Promise.all([listBlocksByTypeForEntities(supabase, [...incantations.keys()], "inventory"), readTableSettings(supabase, params.campaignId)]);
+    for (const b of blocsSac) {
+      const lu = zInventoryBlockData.safeParse(b.data);
+      if (lu.success) sacs.set(b.entity_id, { row: b, avant: lu.data, data: lu.data });
+      else console.error("V3.2-222 : sac de PNJ illisible, ses composantes ne sont pas vérifiées", b.entity_id, lu.error.issues);
+    }
+    couteuses = reglages !== "not_found" && reglages.solo_costly_components;
+  }
+  /** V3.2-222 — le contrôle des composantes d'un sort pour ce PNJ : ses états, ce qu'il tient, son sac. */
+  const composantesDuPnj = (p: CombatParticipantRow, m: MecaniqueSort, incantation: IncantationPnj) => {
+    const items = p.entity_id ? (sacs.get(p.entity_id)?.data.items ?? []) : [];
+    const nom = (i: InventoryBlockData["items"][number]) => ("label" in i ? i.label : i.ref.kind === "rule" ? i.ref.key : "");
+    const tenus: ObjetTenu[] = items.filter(tenuEnMain).map((i) => (estFocalisation(nom(i)) ? { focalisation: true } : i.slot === "two_hands" ? { arme: { deuxMains: true } } : {}));
+    const traits = p.entity_id ? (statblocks.get(p.entity_id)?.traits ?? []) : [];
+    return verifierComposantes({
+      composantes: m.composantes ?? [],
+      material: m.material,
+      etats: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
+      tenus,
+      mageDeGuerre: traits.some((t) => /war caster|mage de guerre/i.test(t.name)),
+      couteuses,
+      sansMateriel: incantation.sansMateriel === true,
+      objets: items.map((i) => ({ id: i.id, nom: nom(i), qty: i.qty, valeurPo: null })),
+    });
+  };
   /** Les usages dépensés par participant (`resources_used`), et les sorts vus par le personnage, par PNJ. */
   const usagesApres = new Map<string, Record<string, number>>();
   const sortsVus = new Map<string, Set<string>>();
@@ -311,8 +344,10 @@ export async function jouerTourDesPnj(
         const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
         return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
       };
+      // V3.2-222 : bâillonné, les mains prises, ou sans sa composante coûteuse, un sort ne part pas.
+      const permise = { ...incantation, sorts: incantation.sorts.filter((s) => { const m = mecaniques.get(s.key); return !m || composantesDuPnj(pnj, m, incantation).ok; }) };
       const cle = sortDuTour({
-        sorts: sortsJouables(incantation, mecaniques, utilises, (m, niveau) => {
+        sorts: sortsJouables(permise, mecaniques, utilises, (m, niveau) => {
           const { cibles } = ciblesPour(m, niveau);
           return { ennemis: cibles.filter((id) => !sesAllies.has(id)).length, allies: cibles.filter((id) => sesAllies.has(id)).length };
         }),
@@ -322,6 +357,14 @@ export async function jouerTourDesPnj(
       const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
       const mecanique = cle ? mecaniques.get(cle) : undefined;
       if (sort && mecanique) {
+        // V3.2-222 : la composante que le sort consume quitte son sac (écrit en fin de tour ; « Annuler ce tour » le rend).
+        const controle = composantesDuPnj(pnj, mecanique, incantation);
+        const sac = sacs.get(pnj.entity_id);
+        if (controle.ok && controle.consume && sac) {
+          const objet = sac.data.items.find((i) => i.id === controle.consume)!;
+          const reste = objet.qty - 1;
+          sac.data = { ...sac.data, items: reste > 0 ? sac.data.items.map((i) => (i.id === objet.id ? { ...i, qty: reste } : i)) : sac.data.items.filter((i) => i.id !== objet.id) };
+        }
         const cibles: CibleDeSort[] = [];
         const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
         for (const id of prises.cibles) {
@@ -537,6 +580,20 @@ export async function jouerTourDesPnj(
   if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0) })));
 
   const inventairesAvant: { entity_id: string; inventory: unknown }[] = [];
+  // V3.2-222 : les sacs des PNJ dont un sort a consumé une composante, une écriture chacun ; le relevé d'avant va au journal.
+  for (const [entityId, sac] of sacs) {
+    if (sac.data === sac.avant) continue;
+    const ecrit = await updateBlockWithVersionCheck(supabase, {
+      id: sac.row.id,
+      expectedVersion: sac.row.version,
+      display: sac.row.display,
+      data: sac.data as unknown as Json,
+      visibilityLevel: sac.row.visibility_level,
+      visibilityScopeId: sac.row.visibility_scope_id,
+    });
+    if (ecrit) inventairesAvant.push({ entity_id: entityId, inventory: sac.avant });
+    else console.error("V3.2-222 : le sac du PNJ a changé entre-temps, sa composante consumée n'est pas retirée", entityId);
+  }
   let capture: { gardeEntityId: string; gardeLabel: string; pjEntityId: string; pjLabel: string } | null = null;
   // ADR 0123, après les dégâts (un achevé ne doit pas les annuler) : ce que les vainqueurs font de lui, selon leur but.
   // Un personnage déjà mort n'a plus rien à craindre.

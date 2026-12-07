@@ -121,3 +121,31 @@ export function trouverComposante(
   );
   return trouve ? { id: trouve.id } : null;
 }
+
+/**
+ * V3.2-222 — tout le contrôle d'un sort en une fois, pour un lanceur dont on
+ * connaît le sac (un PNJ) : gestes et paroles toujours ; la composante
+ * coûteuse si la partie l'exige et si la fiche du lanceur ne l'en dispense
+ * pas (« requires no Material components », les incantations du SRD 2024).
+ * Rend l'objet à retirer quand le sort le consume.
+ */
+export function verifierComposantes(p: {
+  composantes: readonly string[];
+  material: string | undefined;
+  etats: readonly string[];
+  tenus: readonly ObjetTenu[];
+  mageDeGuerre: boolean;
+  /** Le réglage « Composantes coûteuses » de la partie. */
+  couteuses: boolean;
+  /** La fiche dispense de composantes matérielles. */
+  sansMateriel: boolean;
+  objets: readonly { id: string; nom: string; qty: number; valeurPo: number | null }[];
+}): { ok: true; consume: string | null } | { ok: false; raison: RefusComposante | "composante" } {
+  const refus = refusComposantes({ composantes: p.composantes, mainsOccupees: mainsOccupees(p.tenus, p.composantes.includes("M")), etats: p.etats, mageDeGuerre: p.mageDeGuerre });
+  if (refus) return { ok: false, raison: refus };
+  const couteuse = p.couteuses && !p.sansMateriel && p.composantes.includes("M") ? composanteCouteuse(p.material) : null;
+  if (!couteuse) return { ok: true, consume: null };
+  const trouve = trouverComposante(couteuse, p.objets);
+  if (!trouve) return { ok: false, raison: "composante" };
+  return { ok: true, consume: couteuse.consumee ? trouve.id : null };
+}
