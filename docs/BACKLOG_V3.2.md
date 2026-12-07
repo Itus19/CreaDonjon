@@ -67,6 +67,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 - La vie du monde : V3.2-37 (l'archétype de vie sous le radar d'une fiche « aubergiste », puis changé à la main) ; V3.2-34 (relire le catalogue des événements dans `src/core/worldgen/events.ts`, puis passer une soirée dans une taverne) ; V3.2-39 (flâner au marché d'une ville agitée avec un personnage peu attentif : la bourse s'allège sans un mot, et le manque se dit une fois, au plus tard quelques heures après ou au premier achat) ; V3.2-35 (revenir dans une ville après quelques semaines : ses grands événements récents se disent à l'arrivée, et une émeute d'une grande ville finit par arriver ailleurs comme rumeur).
 - Le combat : V3.2-66 ; 127 (le combat sur le plan : l'abri du mobilier et des créatures, les détours, l'onglet Plan pendant un combat et le mouvement du round) ; V3.2-161, 162 et 147 (affronter un mage du SRD avec un allié à ses côtés : sa Boule de feu vous prend tous les deux : il lance « un sort », sa fiche dit « sait lancer des sorts » ; un jet d'Arcanes réussi le nomme, et les tours suivants disent « Boule de feu » ; il faut que la fiche allégée garde l'action « Spellcasting » du SRD, en anglais) ; V3.2-164 (sur le plan, un mage dont un garde allié est collé au personnage préfère un sort à une cible à sa Boule de feu ; avec le trait « Sculpter les sorts » sur sa fiche, le récit dit qu'il épargne son garde).
 - Le début de partie : V3.2-91 (avec la carte Anteau), 93.
+- La réputation : V3.2-166 à 169 (tuer quelqu'un devant témoins, revenir deux jours plus tard : un aubergiste en a entendu parler et le dit ; arriver dans la ville voisine ; ouvrir « Ta réputation » dans le rail).
 - La fin de partie : V3.2-78, « Nouveau personnage, même monde » (mourir, passer la main, créer, ouvrir le lendemain) « Reprendre un compagnon » (mourir près d'un ami, le choisir, créer sa fiche, reprendre dans la scène) et « Jouer l'héritier ou l'héritière » (mourir avec une ardoise et de l'argent, créer son enfant, voir à l'ouverture la bourse, l'ardoise et l'accueil des PNJ qui aimaient ou détestaient le défunt) et « Recommencer à neuf » (l'écran « Nouvelle partie » s'ouvre avec le monde d'origine déjà choisi).
 - Les intrigues : V3.2-112 (une intrigue complète, de l'indice au dénouement).
 - La carte du monde : V3.2-142 (réimporter Anteau, ouvrir la carte entière sur la fiche de la frise et sur un vrai téléphone ; en partie, l'onglet Carte ne montre que les villes découvertes) ; V3.2-143 (le groupe sur sa ville, la nuit et la météo du moment sur la carte).
@@ -105,7 +106,6 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 |---|---|---|---|---|
 | [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☑ | Opus | **avec** | Laisser passer des années avant de reprendre |
 | [V3.2-155](backlog-v3.2/11-debut-de-partie/155-les-lieux-alentour-naissent-pendant.md) | ☐ | Opus | sans | Les lieux alentour naissent pendant la partie |
-| [V3.2-169](backlog-v3.2/17-reputation/169-ta-reputation-a-l-ecran.md) | ☐ | Sonnet | sans | Ta réputation à l'écran, telle que tu la connais |
 | [V3.2-170](backlog-v3.2/17-reputation/170-un-surnom-et-la-rue-qui-reagit.md) | ☐ | Opus | **avec** | Un surnom, et la rue qui réagit à ton passage |
 
 ---
@@ -288,3 +288,4 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-166](backlog-v3.2/17-reputation/166-les-hauts-faits-et-leurs-temoins.md) | ☑ | Opus | **avec** | Les hauts faits du personnage et leurs témoins |
 | [V3.2-167](backlog-v3.2/17-reputation/167-ce-qui-se-dit-en-ville.md) | ☑ | Opus | sans | Ce qui se dit en ville : la rumeur grandit, se déforme et voyage |
 | [V3.2-168](backlog-v3.2/17-reputation/168-un-pnj-a-peut-etre-entendu-parler.md) | ☑ | Opus | sans | Un PNJ rencontré a peut-être entendu parler de toi |
+| [V3.2-169](backlog-v3.2/17-reputation/169-ta-reputation-a-l-ecran.md) | ☑ | Sonnet | sans | Ta réputation à l'écran, telle que tu la connais |

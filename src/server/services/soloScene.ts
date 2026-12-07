@@ -276,7 +276,7 @@ export async function setScene(
     // V3.2-168 — et sa réputation l'y précède parfois.
     if (params.pcEntityId) {
       try {
-        scene = await laReputationQuiPrecede(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: params.pcEntityId, scene, avant: existing?.locationId ?? null, edges });
+        scene = await laReputationQuiPrecede(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: params.pcEntityId, callerId: params.callerId, scene, avant: existing?.locationId ?? null, edges });
       } catch (e) {
         console.error("Réputation à l'arrivée non lue", e);
       }

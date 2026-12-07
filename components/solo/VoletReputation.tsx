@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+
+/**
+ * Redéclaré ici : `TaReputation` (src/server/services/reputation.ts) est
+ * 'server-only' et ne peut pas être importé dans un composant client.
+ */
+type Bande = "inconnu" | "on_en_parle" | "connu" | "celebre" | "legendaire";
+type TaReputation = {
+  villes: { cityId: string; nom: string; bande: Bande; rumeurs: { deedId: string; version: string }[] }[];
+};
+
+type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; donnees: TaReputation };
+
+/**
+ * V3.2-169 — Le volet « Ta réputation » du solo : par ville, la renommée en
+ * mots puis les rumeurs que le personnage a entendues, telles qu'on les lui a
+ * racontées (déformations comprises). Jamais de chiffre ni de véracité : le
+ * serveur ne les envoie pas (règle 5).
+ *
+ * Lu une fois, à l'ouverture du volet (un geste, docs/CABLAGE.md C1) ; aucun sondage.
+ */
+export default function VoletReputation({ campaignId }: { campaignId: string }) {
+  const t = useTranslations("solo.reputation");
+  const [etat, setEtat] = useState<Etat>({ statut: "chargement" });
+
+  useEffect(() => {
+    let annule = false;
+    fetch(`/api/campaigns/${campaignId}/solo/reputation`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Réponse ${res.status}`);
+        const donnees = (await res.json()) as TaReputation;
+        if (!annule) setEtat({ statut: "pret", donnees });
+      })
+      .catch((erreur: unknown) => {
+        console.error("Volet Réputation illisible", erreur);
+        if (!annule) setEtat({ statut: "erreur" });
+      });
+    return () => {
+      annule = true;
+    };
+  }, [campaignId]);
+
+  if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
+  if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
+  const { villes } = etat.donnees;
+  if (villes.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {villes.map((v) => (
+        <section key={v.cityId} className="flex flex-col gap-2 rounded-xl border border-edge bg-panel p-3" aria-label={t("rumeursAria", { ville: v.nom })}>
+          <h3 className="text-sm font-semibold text-ink">{v.nom}</h3>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t(`bande.${v.bande}`)}</p>
+          {v.rumeurs.length > 0 && (
+            <ul className="flex flex-col gap-1.5 text-sm text-ink-soft">
+              {v.rumeurs.map((r) => (
+                <li key={r.deedId}>«&nbsp;{r.version}&nbsp;»</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}

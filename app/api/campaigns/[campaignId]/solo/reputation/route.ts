@@ -1,0 +1,25 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { lireTaReputation } from "@/src/server/services/reputation";
+
+const zParams = z.object({ campaignId: z.string().uuid() });
+
+/**
+ * V3.2-169 — « Ta réputation » : par ville, ce que le personnage a entendu
+ * dire de lui et la renommée qu'il en devine. Filtré côté serveur : jamais
+ * une rumeur qu'il n'a pas entendue, ni portée ni véracité (règle 5).
+ * Lu quand on ouvre la rubrique (un geste), jamais en sondage (docs/QUOTAS.md).
+ */
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ campaignId: string }> }) {
+  const adresse = zParams.safeParse(await params);
+  if (!adresse.success) return NextResponse.json({ error: "Adresse invalide." }, { status: 400 });
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+  const lu = await lireTaReputation(supabase, { campaignId: adresse.data.campaignId, userId: user.id });
+  if ("refus" in lu) return NextResponse.json({ error: lu.refus === "introuvable" ? "Partie introuvable." : "Cette partie n'est pas la tienne." }, { status: lu.refus === "introuvable" ? 404 : 403 });
+  return NextResponse.json(lu, { status: 200 });
+}

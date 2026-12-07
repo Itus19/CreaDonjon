@@ -25,12 +25,26 @@ let connus: { knowerId: string; facet: string | null; claim: string | null; sour
 let precede = true;
 const savoirs: { facts: { knowerId: string; facet: string; claim: string; source: string }[]; sourceEventId: string | null }[] = [];
 const souvenirs: { sourceEntityId: string; origin: string; sessionEventId: string | null }[] = [];
+let facettesSues: { entityId: string; facet: string }[] = [];
+const facettesEcrites: { entityId: string; facet: string; userId: string | null; sourceEventId: string | null }[] = [];
+let joueur: { entityId: string; worldId: string } | { refus: "introuvable" | "interdit" } = { entityId: PJ, worldId: "w" };
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/pcDeeds", () => ({ listPcDeeds: async () => deeds }));
-vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: PJ, name: "Ash" }] }));
+vi.mock("@/src/server/repos/entities", () => ({
+  listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === PJ ? "Ash" : id === "ville" ? "Gué-aux-Corbeaux" : "Ailleurs" })),
+}));
+vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({
+  listFacetDiscoveries: async (_s: unknown, p: { entityIds: string[] }) =>
+    new Map(p.entityIds.map((id) => [id, new Set(facettesSues.filter((f) => f.entityId === id).map((f) => f.facet))])),
+  insertFacetDiscoveries: async (_s: unknown, rows: (typeof facettesEcrites)[number][]) => {
+    facettesEcrites.push(...rows);
+  },
+  listRumourFacetDiscoveries: async () => facettesSues,
+}));
+vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async () => joueur }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
 vi.mock("@/src/server/repos/relations", () => ({
   listPartOfRelationsForWorld: async () => EDGES,
@@ -70,7 +84,7 @@ vi.mock("@/src/core/reputation/rencontre", async (importOriginal) => {
   };
 });
 
-const { entendreParlerDuPersonnage, laReputationQuiPrecede } = await import("./reputation");
+const { entendreParlerDuPersonnage, laReputationQuiPrecede, lireTaReputation, raconterSaReputation } = await import("./reputation");
 const supabase = {} as SupabaseClient<Database>;
 
 function meurtre(): Record<string, unknown> {
@@ -109,6 +123,9 @@ beforeEach(() => {
   scene = sceneA("taverne", 3, [PJ, ILSE, MIRA, BRAM]);
   savoirs.length = 0;
   souvenirs.length = 0;
+  facettesSues = [];
+  facettesEcrites.length = 0;
+  joueur = { entityId: PJ, worldId: "w" };
 });
 
 describe("entendreParlerDuPersonnage — V3.2-168", () => {
@@ -145,12 +162,14 @@ describe("entendreParlerDuPersonnage — V3.2-168", () => {
 });
 
 describe("laReputationQuiPrecede — V3.2-168 §4.1", () => {
-  const appel = (s: SceneState, avant: string | null) => laReputationQuiPrecede(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, scene: s, avant, edges: EDGES });
+  const appel = (s: SceneState, avant: string | null) => laReputationQuiPrecede(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", scene: s, avant, edges: EDGES });
 
   it("en arrivant d'une autre ville, la rumeur entre dans les nouvelles du lieu", async () => {
     const apres = await appel(sceneA("taverne", 3), "route");
     expect(apres.life?.news).toMatchObject([{ id: "reputation-ville-3", change: "event", told: false }]);
     expect(apres.life?.news[0]?.name).toMatch(/^Ta réputation t'a précédé/);
+    // V3.2-169 : le personnage l'a entendue, elle entre dans ce qu'il sait de sa réputation dans cette ville.
+    expect(facettesEcrites).toEqual([{ campaignId: "c", entityId: "ville", facet: "rumour:d1", userId: "u", sourceEventId: null }]);
   });
 
   it("passer de la rue à la taverne de la même ville n'est pas arriver", async () => {
@@ -167,5 +186,50 @@ describe("laReputationQuiPrecede — V3.2-168 §4.1", () => {
     precede = false;
     const s = sceneA("taverne", 3);
     expect(await appel(s, "route")).toBe(s);
+  });
+});
+
+describe("raconterSaReputation — V3.2-169", () => {
+  const appel = (npcId: string) => raconterSaReputation(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", npcId, sessionEventId: "tour-9" });
+
+  it("Mira a vraiment entendu la rumeur : le personnage l'apprend, liée au tour, sur la ville", async () => {
+    connus = [{ knowerId: MIRA, facet: "rumour:d1", claim: "par ouï-dire : …", source: "rumour" }];
+    expect(await appel(MIRA)).toBe(1);
+    expect(facettesEcrites).toEqual([{ campaignId: "c", entityId: "ville", facet: "rumour:d1", userId: "u", sourceEventId: "tour-9" }]);
+  });
+
+  it("un PNJ qui n'a rien entendu ne peut rien raconter : l'IA n'invente pas une rumeur", async () => {
+    connus = [{ knowerId: ILSE, facet: null, claim: "Ash a tué Bram.", source: "observation" }];
+    expect(await appel(ILSE)).toBe(0);
+    expect(facettesEcrites).toEqual([]);
+  });
+
+  it("un absent ne raconte rien ; une rumeur déjà sue n'est pas réécrite", async () => {
+    connus = [{ knowerId: MIRA, facet: "rumour:d1", claim: "…", source: "rumour" }];
+    expect(await appel("44444444-4444-4444-8444-444444444444")).toBe(0);
+    facettesSues = [{ entityId: "ville", facet: "rumour:d1" }];
+    expect(await appel(MIRA)).toBe(0);
+    expect(facettesEcrites).toEqual([]);
+  });
+});
+
+describe("lireTaReputation — V3.2-169", () => {
+  it("seulement ce que le personnage a entendu, par ville, sans portée ni véracité", async () => {
+    deeds = [meurtre(), { ...meurtre(), id: "d2", kind: "sauvetage", summary: "Ash a sauvé Mira.", isTrue: false }];
+    facettesSues = [{ entityId: "ville", facet: "rumour:d1" }];
+    const r = await lireTaReputation(supabase, { campaignId: "c", userId: "u" });
+    expect(r).toMatchObject({ villes: [{ cityId: "ville", nom: "Gué-aux-Corbeaux", rumeurs: [{ deedId: "d1" }] }] });
+    const texte = JSON.stringify(r);
+    expect(texte).not.toContain("d2");
+    expect(texte).not.toMatch(/portee|isTrue|is_true/);
+  });
+
+  it("rien entendu : aucune ville", async () => {
+    expect(await lireTaReputation(supabase, { campaignId: "c", userId: "u" })).toEqual({ villes: [] });
+  });
+
+  it("la partie d'un autre : refusée", async () => {
+    joueur = { refus: "interdit" };
+    expect(await lireTaReputation(supabase, { campaignId: "c", userId: "u" })).toEqual({ refus: "interdit" });
   });
 });

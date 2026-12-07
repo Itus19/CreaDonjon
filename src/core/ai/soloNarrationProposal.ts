@@ -103,6 +103,8 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
        * citée par son repère. Le moteur juge le repère contre sa fiche (`jugerAveu`) ; une forme fausse est ignorée.
        */
       npc_confide: z.object({ npc_id: z.string().min(1), ref: z.string().trim().min(1).max(80) }).optional().catch(undefined),
+      /** V3.2-169 — un présent raconte au personnage ce qu'on dit de lui ; le moteur vérifie qu'il l'a vraiment entendu (V3.2-168). */
+      pc_hears_rumour: z.object({ npc_id: z.string().min(1) }).optional().catch(undefined),
       /**
        * V3.2-157 — ce qu'un geste du personnage, vu par un présent, change à ce qu'il ressent envers lui :
        * un axe, un sens, une ampleur nommée, la cause en une phrase. Jamais un nombre : le moteur le pose
@@ -210,6 +212,9 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       }
       if (value.npc_confide && !npcIdSet.has(value.npc_confide.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_confide", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
+      }
+      if (value.pc_hears_rumour && !npcIdSet.has(value.pc_hears_rumour.npc_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pc_hears_rumour", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
       if (value.pc_deed?.victim_id !== undefined && !npcIdSet.has(value.pc_deed.victim_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pc_deed", "victim_id"], message: "identifiant de PNJ inconnu — jamais invente" });
@@ -360,6 +365,13 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
                 ref: { type: "string", description: "Le repere exact donne entre crochets dans secrets-du-mj (ex: aspiration:asp-1, limit:0)" },
               },
               required: ["npc_id", "ref"],
+            },
+            pc_hears_rumour: {
+              type: "object",
+              description:
+                "Optionnel : un PNJ present raconte au personnage joue, dans ta narration, ce qu'on dit de lui (une rumeur que secrets-du-mj lui prete : « par oui-dire »). Le moteur verifie qu'il l'a vraiment entendue.",
+              properties: { npc_id: { type: "string", enum: npcIds, description: "Le PNJ qui la raconte" } },
+              required: ["npc_id"],
             },
             npc_feelings: {
               type: "array",
