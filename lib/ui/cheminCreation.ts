@@ -110,6 +110,12 @@ export interface EntreeChemin {
   avecDescription?: boolean;
   /** V3.2-104 : la description est exigée (solo) et encore vide : l'étape compte une chose à faire. */
   descriptionAFaire?: boolean;
+  /**
+   * V3.2-202 : les étapes dont le choix principal manque encore (le nom sous Identité, l'espèce, la classe,
+   * l'historique). Chacune compte une chose à faire : sans cela, une étape sans sous-étape passait pour faite
+   * alors que rien n'y était choisi.
+   */
+  principalesAFaire?: readonly CleEtape[];
 }
 
 const ORDRE_ETAPES: readonly CleEtape[] = ["ident", "descr", "espece", "classe", "carac", "pv", "histo", "equip", "sorts", "apercu"];
@@ -249,7 +255,8 @@ export function construireChemin(entree: EntreeChemin): Chemin {
     (cle) => (cle !== "pv" || entree.avecPointsDeVie) && (cle !== "sorts" || entree.avecSorts) && (cle !== "descr" || entree.avecDescription === true)
   ).map((cle) => {
     const ici = sous.filter((s) => s.etape === cle);
-    return { cle, sous: ici, aFaire: ici.filter((s) => !s.fait).length + (cle === "descr" && entree.descriptionAFaire ? 1 : 0) };
+    const principale = (cle === "descr" && entree.descriptionAFaire) || (entree.principalesAFaire?.includes(cle) ?? false);
+    return { cle, sous: ici, aFaire: ici.filter((s) => !s.fait).length + (principale ? 1 : 0) };
   });
 
   const ordre = etapes.flatMap((e) => [e.cle, ...e.sous.map((s) => `c:${s.cle}`)]);

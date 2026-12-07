@@ -96,6 +96,14 @@ describe.skipIf(!hasCreds)("un monde à soi pour chaque partie solo (integration
     expect(ra.source_world_id).toBe(sourceId);
     expect(rb.source_world_id).toBe(sourceId);
 
+    // V3.2-202 : le monde copié a son ruleset actif, celui de sa campagne (sans lui, aucune espèce à choisir).
+    for (const copie of [a, b]) {
+      const { data: monde } = await admin.from("worlds").select("default_ruleset_id").eq("id", copie.world.id).single();
+      const { data: campagne } = await admin.from("campaigns").select("ruleset_id").eq("id", copie.campaign.id).single();
+      expect(monde?.default_ruleset_id).toBeTruthy();
+      expect(monde?.default_ruleset_id).toBe(campagne?.ruleset_id);
+    }
+
     // Borin meurt dans la partie A : sa fiche y disparaît.
     const { data: borinA } = await admin.from("entities").select("id").eq("world_id", a.world.id).eq("name", "Borin").single();
     await admin.from("blocks").delete().eq("entity_id", borinA!.id);

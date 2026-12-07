@@ -233,6 +233,7 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
     name: data.world.name,
     slug,
     calendar: data.world.calendar as Json,
+    defaultRulesetId: rulesetId,
   });
 
   const campaign = await createCampaign(supabase, {

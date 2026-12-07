@@ -31,3 +31,6 @@ Demande de l'auteur (7 décembre, fil « Améliorer les animations de l'interfac
 | [V3.2-178](178-les-icones-apparaissent-en-fondu.md) | ☑ | Sonnet | sans | Les icônes apparaissent en fondu quand un menu ou un volet s'ouvre |
 | [V3.2-179](179-les-images-se-revelent.md) | ☑ | Sonnet | sans | Les portraits et les illustrations se révèlent comme un brouillard qui se lève |
 | [V3.2-180](180-un-fond-floute-derriere-les-fenetres.md) | ☑ | Sonnet | sans | Un fond légèrement flouté derrière les fenêtres |
+| [V3.2-202](202-un-contour-ambre-au-survol-partout.md) | ☑ | Sonnet | sans | Un contour ambre au survol, sur tout ce qui se clique |
+| [V3.2-203](203-le-champ-de-fichier-se-lit-comme-un-bouton.md) | ☑ | Sonnet | sans | Le champ « Choisir un fichier » se lit comme un bouton |
+| [V3.2-204](204-un-curseur-dessine-par-nos-jetons.md) | ☑ | Sonnet | sans | Un curseur dessiné par nos jetons, à la piste qui se remplit |

@@ -1,4 +1,4 @@
-# ☐ V3.2-203 — Une barre latérale propre au solo, sans Chat ni Prochaine session · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☐ V3.2-205 — Une barre latérale propre au solo, sans Chat ni Prochaine session · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

@@ -1,4 +1,4 @@
-# ☐ V3.2-204 — Des personnages tirés au sort, un par classe, à côté de « Nouveau personnage » · `M` · sans modèle IA · Modèle conseillé : Opus (le tirage), Sonnet (l'écran)
+# ☐ V3.2-206 — Des personnages tirés au sort, un par classe, à côté de « Nouveau personnage » · `M` · sans modèle IA · Modèle conseillé : Opus (le tirage), Sonnet (l'écran)
 
 Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
