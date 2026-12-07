@@ -121,7 +121,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year, event.endYear),
-        kind: "disaster",
+        kind: "climate",
         title: event.endYear === null ? `${age}, qui dure encore` : age,
         summary: "",
         visibility,
@@ -132,7 +132,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year, event.endYear),
-        kind: "disaster",
+        kind: "famine",
         title: `Famine ${regionLabel(event.regionId, event.siteIds)}`,
         summary: "",
         visibility,
@@ -168,7 +168,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year, event.endYear),
-        kind: "disaster",
+        kind: "epidemic",
         title: `Épidémie partie de ${siteName.get(event.originSiteId) ?? event.originSiteId}`,
         summary: `Elle touche ${listNames(villes.slice(0, 5))}${villes.length > 5 || autres > 0 ? ` et ${event.siteCount - Math.min(5, villes.length)} autres villes` : ""}.`,
         visibility,
@@ -190,7 +190,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "disaster",
+        kind: "ruin",
         title: `${siteName.get(event.siteId) ?? event.siteId} est désertée`,
         summary: "",
         visibility,
@@ -201,7 +201,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "custom",
+        kind: "migration",
         title: `Exode ${regionLabel(event.regionId, event.toSiteIds)}`,
         summary: "",
         visibility,
@@ -212,7 +212,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "custom",
+        kind: event.fromStateId ? "secession" : "custom",
         title: `Naissance ${de(nameOf(event.stateId))} à ${siteName.get(event.capitalSiteId) ?? event.capitalSiteId}`,
         summary: event.fromStateId ? `La ville se détache ${de(nameOf(event.fromStateId))}.` : "",
         visibility,
@@ -231,7 +231,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "oath",
+        kind: "treaty",
         title:
           vainqueurs.length === 0
             ? `Paix blanche entre ${listNames(event.attackers.map(nameOf))} et ${listNames(event.defenders.map(nameOf))}`
@@ -245,7 +245,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "battle",
+        kind: "town_taken",
         title: `Siège de ${siteName.get(event.siteId) ?? event.siteId}, prise ${de(nameOf(event.toStateId))}`,
         summary: `La ville est enlevée ${de(nameOf(event.fromStateId))}.`,
         visibility,
@@ -267,7 +267,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "disaster",
+        kind: "fall",
         title: `Chute ${de(nameOf(event.stateId))}`,
         summary: event.reason === "conquete" ? "Ses dernières villes sont conquises." : event.reason === "effondrement" ? "Le royaume se défait : ses provinces vont chacune leur chemin." : event.reason === "annexion" ? "Vassal depuis des générations, il est rattaché à son suzerain." : event.reason === "reglement" ? "Ses dernières villes se partagent entre ses voisins." : "",
         visibility,
@@ -288,7 +288,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "oath",
+        kind: "treaty",
         title:
           villes.length === 0
             ? `Traité entre ${nameOf(event.fromStateId)} et ${nameOf(event.toStateId)} : fin de la vassalité`
@@ -303,7 +303,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "betrayal",
+        kind: "revolt",
         title: `Soulèvement contre ${nameOf(event.fromStateId)} : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""}`,
         summary: `${villes.length > 1 ? "Elles rejoignent" : "Elle rejoint"} ${nameOf(event.toStateId)}.`,
         visibility,
@@ -314,7 +314,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "oath",
+        kind: "treaty",
         title: `${siteName.get(event.siteId) ?? event.siteId} se donne ${a(nameOf(event.toStateId))}`,
         summary: "",
         visibility,
@@ -325,7 +325,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "custom",
+        kind: "secession",
         title: `Indépendance de ${siteName.get(event.siteId) ?? event.siteId}`,
         summary: `La ville quitte ${nameOf(event.fromStateId)}.`,
         visibility,
@@ -336,7 +336,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year, event.endYear),
-        kind: "custom",
+        kind: "economy",
         title: event.tone === "age_d_or" ? `Âge d'or ${de(nameOf(event.stateId))}` : `Crise ${de(nameOf(event.stateId))}`,
         summary: "",
         visibility,

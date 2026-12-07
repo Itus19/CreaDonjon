@@ -9,6 +9,7 @@ import {
   positionnerEntrees,
   pourcent,
   segmentsEres,
+  signeGenre,
   teinteGenre,
 } from "./axeBande";
 
@@ -104,5 +105,16 @@ describe("teinteGenre", () => {
     for (const k of TIMELINE_ENTRY_KINDS) expect(teinteGenre(k)).toBeTruthy();
     expect(teinteGenre("war")).toBe("danger");
     expect(teinteGenre("custom")).toBe("neutre");
+  });
+});
+
+describe("signeGenre (V3.2-193, esquisse C)", () => {
+  it("donne à chaque genre un signe de texte court, distinct des autres, sans émoji", () => {
+    const signes = TIMELINE_ENTRY_KINDS.map(signeGenre);
+    expect(new Set(signes).size).toBe(signes.length);
+    for (const s of signes) {
+      expect([...s]).toHaveLength(1);
+      expect(/\p{Extended_Pictographic}/u.test(s)).toBe(false);
+    }
   });
 });
