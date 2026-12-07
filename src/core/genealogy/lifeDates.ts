@@ -32,14 +32,15 @@ export function ageWithDeath(birth: GameDate | undefined, today: GameDate | null
 
 /**
  * V3.2-137 — l'âge d'une fiche pour les garde-fous du récit (sexualité,
- * orientation, intimité réservées aux adultes) : l'ancien champ `age` quand
- * il existe (fiches d'avant V3.1-48), sinon l'âge dérivé de la naissance à la
- * date du jour du monde (règle 16). Sans l'un ni l'autre : `null`, et le
- * garde-fou se ferme.
+ * orientation, intimité réservées aux adultes) : l'âge dérivé de la naissance
+ * à la date du jour du monde (règle 16), sinon l'ancien champ `age` (fiches
+ * d'avant V3.1-48, ou âge saisi sans date du jour réglée, V3.2-181). Sans
+ * l'un ni l'autre : `null`, et le garde-fou se ferme.
  */
 export function ageFromCharacter(data: unknown, today: GameDate | null): number | null {
-  const legacy = (data as { age?: unknown } | null)?.age;
-  if (typeof legacy === "number") return legacy;
   const { birth, death } = lifeDatesFromCharacter(data);
-  return ageWithDeath(birth, today, death) ?? null;
+  const derived = ageWithDeath(birth, today, death);
+  if (derived !== undefined) return derived;
+  const legacy = (data as { age?: unknown } | null)?.age;
+  return typeof legacy === "number" ? legacy : null;
 }

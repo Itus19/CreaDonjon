@@ -36,7 +36,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 6. **La vie du monde** (`07-vie-du-monde/`, ADR 0115) : après la fusion de la PR #17, V3.2-29 à 40.
 7. **La fiche allégée des PNJ** (`08-fiche-pnj/`, ADR 0118) : V3.2-46 à 52.
 8. **L'écran de jeu** (`09-ecran-de-jeu/`, ADR 0120) : lot 1 (V3.2-55 à 58) et la date (V3.2-59), les petits correctifs (69 à 71), puis le volet d'une personne (60 à 65) et le combat (66 à 68, 73, 74 ; ADR 0121).
-9. **Le début d'une partie solo** (`11-debut-de-partie/`) : V3.2-88 (le personnage créé est le personnage joué) et 104 (sa description), puis 89 (un monde par partie, ADR 0126), 90 à 92 (graine, écran de nouvelle partie, carte importée), 93 (parcours et scène d'ouverture), 105 (les réglages en cours de partie), 106 (la faim et la soif), 174 (un ton préréglé pour chaque contenu mature).
+9. **Le début d'une partie solo** (`11-debut-de-partie/`) : V3.2-88 (le personnage créé est le personnage joué) et 104 (sa description), puis 89 (un monde par partie, ADR 0126), 90 à 92 (graine, écran de nouvelle partie, carte importée), 93 (parcours et scène d'ouverture), 105 (les réglages en cours de partie), 106 (la faim et la soif), 174 (un ton préréglé pour chaque contenu mature), 181 (saisir l'âge à la création), 182 (le calendrier et l'âge du monde).
 10. **Les quêtes et les sorts** (`12-quetes-et-sorts/`) : V3.2-96 et 97 (les sorts), puis 94 et 95 (les quêtes), puis 98 (les chiffres de fin).
 11. **Les intrigues et la destinée** (`13-intrigues/`) : V3.2-107 (spec et ADR), puis 108 et 110 (noyau, banque de gabarits), 109 (l'avancement, après V3.2-33), 111 et 112 (habillage, contact avec les quêtes), 113 (les réglages), 114 (le fil rouge), 115 plus tard, 121 (les indices à portée des sens).
 12. **Les plans d'espace** (`14-plans-d-espace/`, ADR 0132) : V3.2-122 et 123 (noyau, gabarits), 124 (ce qui change), 125 (positions dans la scène), 126 (fouille et indices), 127 (combat), 128 (récit) ; puis le plan de ville à la demande : 129 (étude, l'auteur a choisi de porter TownGeneratorOS), 159 et 160 (portage), 130 (raccord à Azgaar), 131, 132 ; puis 163 (marcher dans les rues) et 171 (flâner sans but).
@@ -93,7 +93,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`08-fiche-pnj/`](backlog-v3.2/08-fiche-pnj/00-contexte.md) | La fiche allégée des PNJ, les indices, les jets des PNJ (V3.2-46 à 52, 54, ADR 0118) |
 | [`09-ecran-de-jeu/`](backlog-v3.2/09-ecran-de-jeu/00-contexte.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne, date, combat, fin de partie, petits correctifs (V3.2-55 à 78, 99, 103, ADR 0120) |
 | [`10-correctifs-moteur/`](backlog-v3.2/10-correctifs-moteur/00-contexte.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
-| [`11-debut-de-partie/`](backlog-v3.2/11-debut-de-partie/00-contexte.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106, 174) |
+| [`11-debut-de-partie/`](backlog-v3.2/11-debut-de-partie/00-contexte.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106, 174, 181, 182) |
 | [`12-quetes-et-sorts/`](backlog-v3.2/12-quetes-et-sorts/00-contexte.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98, 116 à 119) |
 | [`13-intrigues/`](backlog-v3.2/13-intrigues/00-contexte.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121, 144 à 146) |
 | [`14-plans-d-espace/`](backlog-v3.2/14-plans-d-espace/00-contexte.md) | Les plans d'espace : le plan d'une pièce tiré à graine fixe, positions, fouille, combat, plan de ville (V3.2-122 à 132, ADR 0132) |
@@ -291,3 +291,5 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-169](backlog-v3.2/17-reputation/169-ta-reputation-a-l-ecran.md) | ☑ | Sonnet | sans | Ta réputation à l'écran, telle que tu la connais |
 | [V3.2-170](backlog-v3.2/17-reputation/170-un-surnom-et-la-rue-qui-reagit.md) | ☑ | Opus | **avec** | Un surnom, et la rue qui réagit à ton passage |
 | [V3.2-174](backlog-v3.2/11-debut-de-partie/174-un-ton-preregle-pour-chaque-contenu.md) | ☑ | Opus | **avec** | Un ton préréglé pour chaque contenu mature |
+| [V3.2-181](backlog-v3.2/11-debut-de-partie/181-saisir-l-age-a-la-creation.md) | ☑ | Opus | sans | Saisir l'âge à la création, et l'année de naissance suit |
+| [V3.2-182](backlog-v3.2/11-debut-de-partie/182-choisir-le-calendrier-et-l-age-du-monde.md) | ☐ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |
