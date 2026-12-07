@@ -19,7 +19,9 @@ export type Cause =
   /** V3.2-189 — une fondation : la pression d'une ville mère, ou la date limite du plan ; `because` : la fondation de la ville mère. */
   | { kind: "pression" | "limite" | "depart"; because: string[] }
   /** V3.2-190 — un âge d'or (la paix, le commerce) ou une crise (la guerre, la famine, le commerce perdu). */
-  | { kind: "paix" | "commerce"; because: string[] };
+  | { kind: "paix" | "commerce"; because: string[] }
+  /** V3.2-191 — une guerre déclarée : le facteur le plus lourd ; pour une rancune, les paix qui l'ont fait naître. */
+  | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] };
 
 /**
  * V3.2-187 (spec §12.5) — l'identifiant stable d'un événement,
@@ -40,7 +42,13 @@ export function idOf(event: HistoryEvent): string {
     case "exodus":
       return eventId(event.kind, event.year, `${event.regionId}:${event.reason}`);
     case "war":
+    case "war_end":
       return eventId(event.kind, event.year, [...event.attackers, ...event.defenders].join("+"));
+    case "town_taken":
+      return eventId(event.kind, event.year, event.siteId);
+    case "capital_moved":
+    case "state_fall":
+      return eventId(event.kind, event.year, event.stateId);
     case "ruler_death":
       return eventId(event.kind, event.year, `${event.stateId}:${event.rulerOrdinal}`);
     case "eruption":
@@ -89,6 +97,10 @@ export function familleOf(event: HistoryEvent): Famille {
     case "economic_era":
       return "economie";
     case "state_birth":
+    case "war_end":
+    case "town_taken":
+    case "capital_moved":
+    case "state_fall":
       return "politique";
     case "founding":
     case "refounding":
@@ -163,6 +175,14 @@ export function importanceOf(event: HistoryEvent): number {
       return 4 + Math.min(3, ((event.endYear ?? event.year) - event.year) / 15);
     case "state_birth":
       return 8;
+    case "war_end":
+      return 4 + (event.winner === null ? 0 : 1) + Math.min(2, event.siteIds.length / 2) + (event.vassal ? 1 : 0);
+    case "town_taken":
+      return 4;
+    case "capital_moved":
+      return 6;
+    case "state_fall":
+      return 9;
     case "eruption":
       return 6;
     case "drought":

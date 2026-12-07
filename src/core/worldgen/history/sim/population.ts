@@ -426,7 +426,8 @@ function fonder(
   }
   let naissance = false;
   for (const e of capitaleDe.get(i) ?? []) {
-    if (state.states[e].founded) continue;
+    // V3.2-191 : un État tombé ne renaît pas de la refondation de sa capitale.
+    if (state.states[e].founded || state.states[e].mort !== null) continue;
     state.states[e].founded = true;
     naissance = true;
   }

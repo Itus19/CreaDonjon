@@ -61,7 +61,7 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 
 **Dépend de.** V3.2-189, V3.2-190.
 
-**Ce qui a été fait** (en cours, 1 PR sur 3).
+**Ce qui a été fait** (en cours, 2 PR sur 3).
 
 *PR 1 : stabilité, relations, États du passé.* Nouvelle couche `politique` (`sim/politique.ts`), placée avant `regnes` et `guerres`.
 - `planPolitique` décide au départ : un État de la carte est ancien (présent dès l'an 0) si sa capitale existe au départ et si sa fondation tombe dans les 300 premières années (au moins 25 % d'anciens) ; sinon il naît en cours d'histoire, à la naissance de sa capitale (événement `state_birth`). Les plus grandes villes libres (plus de 2 000 âmes, à deux liens au moins de toute capitale) fondent des États du passé, nommés d'après leur taille (Cité, Marche, Royaume, Empire) ; ils prennent les villes libres plus proches d'elles que de toute autre capitale.
@@ -69,4 +69,12 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 - `StateSim` gagne stabilité et cause, dates de naissance et de mort, capitales successives, plus grande étendue. La stabilité suit sa cible de 5 %/an (dette, guerres perdues, famines, taille).
 - Une ville neuve rejoint son État de la carte s'il vit, sinon le maître de son plus proche voisin ; une ville en ruine devient libre.
 - `Chronicle.pastStates` et la frise nomment les États du passé (« Naissance de X à Y »).
-- Anteau : `politique` 82 ms (840 ms en tout). À 300 ans, 8 États de la carte sur 9 sont anciens et 25 États du passé naissent ; à 2 000 ans, 9 États du passé, 18 États vivants au présent, stabilité 0,74 à 0,84. Les guerres viennent en PR 2, les révoltes et chutes en PR 3 (avant elles, aucun État ne meurt : la convergence vers la carte, V3.2-192, s'en chargera aussi).
+- Anteau : `politique` 82 ms (840 ms en tout). À 300 ans, 8 États de la carte sur 9 sont anciens et 25 États du passé naissent ; à 2 000 ans, 9 États du passé, 18 États vivants au présent, stabilité 0,74 à 0,84. Les guerres viennent en PR 2, les révoltes et chutes en PR 3.
+
+*PR 2 : guerres et paix.* La couche `guerres` (`sim/guerres.ts`) remplace le tirage d'une chance sur 80.
+- Déclaration par paire d'États voisins en paix (voisinage recalculé par `politique`) : `0,02 × rapport de force borné × (1 + rancunes) × (1 + disette) × (1 − relation)`, l'expansionnisme à 1 (la carte ne le donne pas encore). Cause : le facteur le plus lourd (`rapport_de_force`, `rancune` avec les paix qui l'ont fait naître, `disette`, `hostilite`). Trêve de dix ans sauf rancune de 3 ; deux guerres au plus par État ; pas contre un allié, ni contre un suzerain encore stable. Les vassaux suivent leur suzerain, les alliés (relation > 0,6) entrent avec la chance `relation` ; ils comptent pour la moitié de leur force et ne prennent pas de villes.
+- Chaque année : score, pertes de 1 à 3 % et pillage de 10 % des villes frontalières (appliqués directement : la couche population a déjà passé), siège au-delà de 0,6 (reprise de ses villes d'abord, la moins peuplée ensuite, murailles ×0,5, capitale en dernier et ×0,3), lassitude.
+- Paix : blanche sous 0,3 ; sinon villes gardées (`town_taken` à la date du siège, mémoire de la ville), tribut, vassalité si capitale ou plus de la moitié des villes perdues, rancunes (1, 3, 0,5), défaite qui pèse dix ans sur la stabilité. Capitale perdue : `capital_moved`. La guerre s'écrit à la paix (`war`, puis `war_end`) ; une guerre en cours au présent s'écrit sans fin. Les guerres de la carte se jouent comme les autres, fin imposée.
+- `lineages.ts` lit les vaincus dans `war_end` (`warLosers`), plus de tirage.
+- Écarts aux lignes directrices : base 0,02 (au lieu de 0,004) et lassitude 0,2 par an (au lieu de 0,1) pour tenir la part du temps en guerre et la durée ; un vaincu garde sa dernière ville et devient vassal au lieu de disparaître (sinon 15 royaumes disparus à 300 ans, cible 0 à 3) : les chutes viendront des effondrements (PR 3) ; une capitale tient mieux (×0,3).
+- Anteau, six graines : à 300 ans, 23 à 26 % du temps en guerre, guerres de 4,3 ans, 23 à 31 % des villes ont changé de maître (cibles tenues) ; à 2 000 ans, 6 à 24 % en guerre (les premiers siècles, peu d'États se touchent), 21 à 72 % de villes changées (cible 60 à 90 : les sécessions de la PR 3 doivent aider). `politique` 104 ms + `guerres` 63 ms (budget 400 avec 192).

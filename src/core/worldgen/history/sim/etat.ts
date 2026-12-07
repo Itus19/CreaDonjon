@@ -244,6 +244,54 @@ export interface EconomieSim {
   ereDisette: number[];
 }
 
+/** V3.2-191 (deuxième partie) — une guerre en cours, jouée année par année. */
+export interface GuerreSim {
+  /** Les chefs des deux camps (indices d'États) : l'attaquant, puis le défenseur. */
+  chefs: [number, number];
+  /** Les alliés et les vassaux entrés en guerre de chaque camp. */
+  allies: [number[], number[]];
+  debut: number;
+  /** Une guerre de la carte : sa fin imposée (`null` : elle dure au présent). */
+  imposee: boolean;
+  finImposee: number | null;
+  /** Positif : l'attaquant mène. */
+  score: number;
+  lassitude: [number, number];
+  /** Les villes de chaque chef au début de la guerre. */
+  villesAuDebut: [number, number];
+  /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
+  occupees: number[];
+  prisesEn: number[];
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | null;
+  because: string[];
+  /** Les paires d'États (clés `a|b`) réservées dans `busy`, prolongées chaque année de guerre. */
+  cles: string[];
+}
+
+/** V3.2-191 — une rancune d'un État contre un autre : la ville perdue (−1 : la défaite), son poids (−1 % par an), la paix qui l'a fait naître. */
+export interface RancuneSim {
+  contre: number;
+  ville: number;
+  poids: number;
+  source: string;
+}
+
+/**
+ * V3.2-191 (deuxième partie) — les guerres et la paix. Par ville : l'État qui
+ * l'occupe pendant une guerre (−1 : personne ; elle compte pour son maître
+ * jusqu'à la paix). Par État : son suzerain (−1), ses rancunes, sa dernière
+ * défaite. Par paire d'États : la dernière paix.
+ */
+export interface GuerresSim {
+  enCours: GuerreSim[];
+  occupeePar: number[];
+  suzerain: number[];
+  rancunes: RancuneSim[][];
+  dernierePaix: (number | null)[][];
+  defaiteEn: (number | null)[];
+}
+
 export interface WorldSimState {
   /** La prochaine année à simuler ; égale au présent à la fin. */
   year: number;
@@ -259,6 +307,7 @@ export interface WorldSimState {
   population: PopulationSim;
   economie: EconomieSim;
   politique: PolitiqueSim;
+  guerres: GuerresSim;
   /** V3.2-188 — les huit fléaux les plus graves de chaque ville (indice). */
   fleaux: Fleau[][];
 }
@@ -336,6 +385,14 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
       derniereGuerre: new Array<number | null>(S).fill(null),
       detteDepuis: new Array<number>(S).fill(0),
       naissancePrevue: [...plan.naissancePrevue, ...plan.passes.map(() => null)],
+    },
+    guerres: {
+      enCours: [],
+      occupeePar: new Array<number>(monde.siteIds.length).fill(-1),
+      suzerain: new Array<number>(S).fill(-1),
+      rancunes: Array.from({ length: S }, () => []),
+      dernierePaix: Array.from({ length: S }, () => new Array<number | null>(S).fill(null)),
+      defaiteEn: new Array<number | null>(S).fill(null),
     },
     fleaux: monde.siteIds.map(() => []),
   };

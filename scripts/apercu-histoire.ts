@@ -35,6 +35,7 @@ const richesseParAnnee: number[] = [];
 const tresorParAnnee: number[] = [];
 const etatsParAnnee: number[] = [];
 const stabiliteParAnnee: number[] = [];
+const enGuerreParAnnee: number[] = [];
 const t0 = performance.now();
 const sim = runSimulation(world, {
   years,
@@ -62,6 +63,9 @@ const sim = runSimulation(world, {
     const vivants = state.states.filter((s) => s.founded);
     etatsParAnnee.push(vivants.length);
     stabiliteParAnnee.push(vivants.reduce((a, s) => a + s.stabilite, 0) / Math.max(1, vivants.length));
+    const enGuerre = new Set<number>();
+    for (const w of state.guerres.enCours) for (const e of [...w.chefs, ...w.allies[0], ...w.allies[1]]) enGuerre.add(e);
+    enGuerreParAnnee.push(enGuerre.size / Math.max(1, vivants.length));
   },
 });
 const ms = Math.round(performance.now() - t0);
@@ -93,13 +97,25 @@ for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYe
   );
 }
 
-console.log("\n  Siècle          États vivants  Stabilité  Naissances");
+console.log("\n  Siècle          États vivants  Stabilité  Naissances  Guerres  En guerre  Villes prises  Capitales  Chutes");
 for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
   const fin = Math.min(etatsParAnnee.length - 1, row.to - sim.startYear);
   const de = row.from - sim.startYear;
   const tranche = stabiliteParAnnee.slice(de, fin + 1);
   console.log(
-    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(etatsParAnnee[fin] ?? 0).padStart(13)}  ${(tranche.reduce((a, b) => a + b, 0) / Math.max(1, tranche.length)).toFixed(2).padStart(9)}  ${String(row.byKind.state_birth ?? 0).padStart(10)}`,
+    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(etatsParAnnee[fin] ?? 0).padStart(13)}  ${(tranche.reduce((a, b) => a + b, 0) / Math.max(1, tranche.length)).toFixed(2).padStart(9)}  ${String(row.byKind.state_birth ?? 0).padStart(10)}  ${String(row.byKind.war_end ?? 0).padStart(7)}  ${`${Math.round((100 * enGuerreParAnnee.slice(de, fin + 1).reduce((a, b) => a + b, 0)) / Math.max(1, fin + 1 - de))} %`.padStart(9)}  ${String(row.byKind.town_taken ?? 0).padStart(13)}  ${String(row.byKind.capital_moved ?? 0).padStart(9)}  ${String(row.byKind.state_fall ?? 0).padStart(6)}`,
+  );
+}
+{
+  const paix = sim.journal.flatMap((e) => (e.kind === "war_end" ? [e] : []));
+  const duree = paix.reduce((a, e) => a + (e.year - e.warYear + 1), 0) / Math.max(1, paix.length);
+  const blanches = paix.filter((e) => e.winner === null).length;
+  const carte = sim.monde.siteIds.map((_, i) => i).filter((i) => !sim.monde.horsCarte[i]);
+  const changees = carte.filter((i) => sim.state.politique.maitres[i].length > 1).length;
+  const tombes = sim.state.states.filter((s) => s.mort !== null).length;
+  const part = enGuerreParAnnee.reduce((a, b) => a + b, 0) / Math.max(1, enGuerreParAnnee.length);
+  console.log(
+    `Guerres : ${paix.length} paix (${blanches} blanches), durée moyenne ${duree.toFixed(1)} ans (cible 2 à 6), part du temps en guerre ${Math.round(100 * part)} % (cible 15 à 30) ; villes de la carte ayant changé de maître : ${Math.round((100 * changees) / Math.max(1, carte.length))} % ; royaumes disparus : ${tombes} ; vassaux au présent : ${sim.state.guerres.suzerain.filter((x) => x >= 0).length}`,
   );
 }
 console.log(`États du passé : ${sim.state.states.filter((s) => s.passe).map((s) => s.name).join(", ") || "aucun"} ; États de la carte anciens : ${sim.state.states.filter((s) => !s.passe && s.naissance === sim.startYear).length} sur ${world.states.length}`);
