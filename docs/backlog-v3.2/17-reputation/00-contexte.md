@@ -16,9 +16,9 @@ Demande de l'auteur (6 décembre, fil « Construire une réputation à la Fable 
 - L'IA propose, le moteur décide (règles 8 et 9) : un acte notable, un surnom sont des propositions jugées.
 - Chaque groupe juge selon **ses** convictions : voler un marchand ne choque pas la guilde des voleurs.
 
-## Proposition (en attente du choix de l'auteur, 6 décembre)
+## Décision de l'auteur (7 décembre)
 
-Trois options présentées : (A) **rumeurs par ville et faction, tirées à la rencontre** (recommandée) ; (B) une jauge par ville, comme Fable ; (C) bouche à oreille simulé PNJ par PNJ. Les tickets ci-dessous suivent (A) ; ils se réécrivent si l'auteur en choisit une autre.
+Trois options présentées : (A) **rumeurs par ville et faction, tirées à la rencontre** (recommandée) ; (B) une jauge par ville, comme Fable ; (C) bouche à oreille simulé PNJ par PNJ. **L'auteur a choisi (A) le 7 décembre.** Les tickets ci-dessous la suivent.
 
 ## Tickets de ce thème
 
