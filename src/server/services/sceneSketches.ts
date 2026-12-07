@@ -17,6 +17,8 @@ import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/serv
 import { insertRelation } from "@/src/server/repos/relations";
 import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { serverRng } from "@/src/server/services/rng";
+import { figurantDeSecours } from "@/src/core/generators/figurantDeSecours";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -52,15 +54,10 @@ export async function drawSketchForScene(
   supabase: TypedClient,
   params: { campaignId: string; worldId: string; sessionId: string; callerId: string }
 ): Promise<DrawSketchOutcome> {
-  const drawn = await generateForScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, toolKey: PNJ_TOOL_KEY, callerId: params.callerId });
-  if ("error" in drawn) return { ok: false, reason: drawn.error };
-
-  const name = drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim();
-  if (!name) return { ok: false, reason: "nom manquant au tirage" };
-  const trait = drawn.sections.find((s) => s.key === TRAIT_SECTION_KEY)?.text.trim() || "aucun trait notable";
-
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return { ok: false, reason: "no_scene" };
+
+  const { name, trait, secours } = await tirerNomEtTrait(supabase, params);
 
   const priorAppearances = await listSketchAppearancesByName(supabase, params.sessionId, name);
   if (priorAppearances.some((a) => a.locationId !== scene.locationId)) {
@@ -94,8 +91,32 @@ export async function drawSketchForScene(
     name,
     trait,
     location_id: scene.locationId,
+    // V3.2-266 : un tirage de secours se voit au journal, avec sa graine (rejouable) et ce qui manquait au générateur.
+    ...(secours ? { fallback: secours.reason, fallback_seed: secours.seed } : {}),
   });
   return { ok: true, anchored: false, sketch };
+}
+
+/**
+ * V3.2-266 — Le nom et le trait d'un personnage incident : le générateur `pnj`
+ * du monde d'abord ; s'il ne peut rien rendre (aucune entité « Générateurs de
+ * MJ », ce qui est le cas de toute partie solo neuve, ou des tables vides), le
+ * tirage de secours du noyau, sur une graine tirée par le serveur. L'échec du
+ * générateur n'est plus avalé : il est rendu à l'appelant, qui le journalise.
+ */
+async function tirerNomEtTrait(
+  supabase: TypedClient,
+  params: { campaignId: string; worldId: string; callerId: string }
+): Promise<{ name: string; trait: string; secours: { reason: string; seed: number } | null }> {
+  const drawn = await generateForScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, toolKey: PNJ_TOOL_KEY, callerId: params.callerId });
+  const name = "error" in drawn ? undefined : drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim();
+  if (!("error" in drawn) && name) {
+    return { name, trait: drawn.sections.find((s) => s.key === TRAIT_SECTION_KEY)?.text.trim() || "aucun trait notable", secours: null };
+  }
+  const reason = "error" in drawn ? drawn.error : "nom manquant au tirage";
+  const seed = serverRng.nextInt(2 ** 32);
+  console.warn(`Générateur PNJ indisponible (${reason}) : tirage de secours, graine ${seed}`);
+  return { ...figurantDeSecours(seed), secours: { reason, seed } };
 }
 
 /** Ancre une esquisse — clic « garder cette fiche », ou l'un des seuils automatiques (parole, nom donné). Toujours le MÊME mécanisme (`promoteToEntity`), jamais un second. */
@@ -192,13 +213,8 @@ async function nommerPersonneCalculee(
   }
 
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return;
-  const drawn = await generateForScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, toolKey: PNJ_TOOL_KEY, callerId: params.callerId });
-  if ("error" in drawn) {
-    console.warn(`Pas de vrai nom pour une personne ancrée : ${drawn.error}`);
-    return;
-  }
-  const trueName = drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim();
-  if (!trueName) return;
+  // V3.2-266 : sans générateur utilisable, le tirage de secours donne quand même un vrai nom.
+  const { name: trueName } = await tirerNomEtTrait(supabase, params);
   await upsertTrueName(supabase, { entityId: params.entityId, worldId: params.worldId, secret: { trueName, trueAliases: [] } });
 }
 
