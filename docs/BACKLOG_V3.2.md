@@ -321,7 +321,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☑ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
 | [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☑ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
 | [V3.2-190](backlog-v3.2/20-histoire-du-monde/190-l-economie.md) | ☑ | Opus | sans | L'économie : production, commerce par les routes, trésors, âges d'or et crises |
-| [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☐ | Opus | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |
+| [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☑ | Opus | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |
 | [V3.2-192](backlog-v3.2/20-histoire-du-monde/192-tenir-le-present-de-la-carte.md) | ☐ | Opus | sans | Tenir le présent de la carte : convergence et règlement final |
 | [V3.2-193](backlog-v3.2/20-histoire-du-monde/193-le-tamis-et-la-frise.md) | ☐ | Opus | sans | Le tamis et la frise : ce qu'on raconte, siècle par siècle |
 | [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☐ | Opus | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |

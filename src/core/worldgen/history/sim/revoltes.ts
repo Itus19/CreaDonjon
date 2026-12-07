@@ -1,0 +1,269 @@
+import * as Co from "./couches";
+import { ajouterEtat, type WorldSimState } from "./etat";
+import type { Cause } from "./journal";
+import type { MondeSim } from "./monde";
+import type { HistoryEvent } from "../simulate";
+import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique } from "./politique";
+import { forceDe, tomber, type TravailGuerres } from "./guerres";
+
+/**
+ * V3.2-191, troisième partie (specs/histoire-du-monde.md §5.6, lignes
+ * directrices du ticket) — Les révoltes, les sécessions, les effondrements.
+ *
+ * Un **groupe** est un ensemble de villes d'un État, reliées entre elles, qui
+ * partagent un peuple premier autre que celui de la capitale (sinon une autre
+ * région), capitale exclue. Un État instable perd parfois un groupe : il se
+ * révolte, et s'il est assez fort il devient un État (ou l'État de la carte
+ * dont il tient la capitale naît). Un État au plus bas dix ans de suite, ou
+ * qui n'a plus de capitale, s'effondre : chaque groupe assez peuplé devient
+ * un État, le reste se donne au voisin du même peuple ou devient libre, et
+ * l'État devient un royaume disparu (son nom, ses dates, sa cause, ses
+ * capitales, ses villes à son sommet restent dans l'état).
+ *
+ * Les États de la carte ne s'effondrent pas (ils doivent exister au présent,
+ * V3.2-192) ; ils peuvent perdre des régions.
+ */
+
+const tirage = Co.tirage;
+
+type Emit = (event: HistoryEvent, cause?: Cause) => void;
+
+/** Chance par an et par groupe : `0,02 × (1 − stabilité)² × (0,5 × éloignement + 0,5 × part d'un autre peuple)`. */
+const REVOLTE_BASE = 0.02;
+/** L'éloignement va de 0 (à un lien de la capitale) à 1 (à six liens ou plus). */
+const LIENS_PRES = 1;
+const LIENS_LOIN = 6;
+/** La révolte réussit si `force du groupe × 2 > force de l'État × stabilité` ; un État en guerre ne compte que la moitié de sa force. */
+const REVOLTE_FORCE = 2;
+const EN_GUERRE = 0.5;
+/** Une révolte manquée : stabilité −0,1, 1 à 3 % de morts dans le groupe. */
+const ECHEC_STABILITE = 0.1;
+const ECHEC_MORTS = 0.01;
+const ECHEC_MORTS_ECART = 0.02;
+/** L'effondrement : dix ans sous 0,15 ; chaque groupe de plus de 5 000 âmes devient un État. */
+const EFFONDREMENT_ANNEES = 10;
+const EFFONDREMENT_GROUPE = 5_000;
+/** Un État né d'une sécession part fâché avec celui qu'il quitte. */
+const RELATION_SECESSION = -0.5;
+/**
+ * Écart aux lignes directrices : un vassal depuis cinquante ans, moins stable que
+ * son suzerain, lui est rattaché avec la chance de 3 % par an (l'annexion).
+ * C'est l'achèvement lent d'une conquête : un vaincu garde sa dernière ville
+ * (deuxième partie), et finit absorbé.
+ */
+const ANNEXION_ANNEES = 50;
+const ANNEXION_CHANCE = 0.03;
+
+/** Ce que la couche garde d'une année à l'autre : les groupes de l'année (réutilisés). */
+export interface TravailRevoltes {
+  /** Par ville : la clé de son groupe (0 : le cœur de l'État), et l'indice de son groupe cette année (−1 : aucun). */
+  cle: Int32Array;
+  groupe: Int32Array;
+  /** Les villes de chaque groupe, à plat : celles du groupe `g` vont de `debut[g]` à `debut[g + 1]` dans `villes`. */
+  villes: number[];
+  debut: number[];
+  file: number[];
+}
+
+export function travailRevoltes(monde: MondeSim): TravailRevoltes {
+  const n = monde.siteIds.length;
+  return { cle: new Int32Array(n), groupe: new Int32Array(n), villes: [], debut: [], file: [] };
+}
+
+/** Le peuple premier d'une ville : la plus grosse part de sa population. */
+function peuplePremier(state: WorldSimState, i: number): number {
+  const p = state.population;
+  const K = p.nbParts;
+  let best = 0;
+  for (let k = 1; k < K; k++) if (p.parts[i * K + k] > p.parts[i * K + best]) best = k;
+  return best;
+}
+
+/**
+ * Les groupes de l'État `e` : composantes reliées de ses villes qui partagent
+ * la même clé (un autre peuple premier que la capitale, sinon une autre
+ * région). `avecCoeur` : les villes du peuple et de la région de la capitale
+ * forment aussi un groupe (l'effondrement), capitale comprise.
+ */
+function groupes(state: WorldSimState, e: number, monde: MondeSim, tp: TravailPolitique, t: TravailRevoltes, avecCoeur: boolean): number {
+  const maitre = state.politique.maitre;
+  const n = monde.siteIds.length;
+  const c = tp.capitale[e];
+  const kc = c >= 0 ? peuplePremier(state, c) : -1;
+  const rc = c >= 0 ? monde.region[c] : -1;
+  const K = state.population.nbParts;
+  t.villes.length = 0;
+  t.debut.length = 0;
+  for (let i = 0; i < n; i++) {
+    t.groupe[i] = -1;
+    if (maitre[i] !== e || !state.sites[i].founded) {
+      t.cle[i] = -1;
+      continue;
+    }
+    const k = peuplePremier(state, i);
+    t.cle[i] = k !== kc ? 1 + k : monde.region[i] !== rc ? 1 + K + monde.region[i] : 0;
+  }
+  for (let s = 0; s < n; s++) {
+    if (t.cle[s] < 0 || t.groupe[s] >= 0 || (t.cle[s] === 0 && !avecCoeur) || (s === c && !avecCoeur)) continue;
+    const g = t.debut.length;
+    t.debut.push(t.villes.length);
+    const cle = t.cle[s];
+    t.groupe[s] = g;
+    t.file.length = 0;
+    t.file.push(s);
+    for (let q = 0; q < t.file.length; q++) {
+      const a = t.file[q];
+      t.villes.push(a);
+      for (const b of monde.voisins[a]) {
+        if (t.groupe[b] >= 0 || t.cle[b] !== cle || (b === c && !avecCoeur)) continue;
+        t.groupe[b] = g;
+        t.file.push(b);
+      }
+    }
+  }
+  t.debut.push(t.villes.length);
+  return t.debut.length - 1;
+}
+
+/** L'État de la carte dont la capitale est dans le groupe et qui n'est pas encore né (−1 : aucun). */
+function etatDeLaCarteANaitre(state: WorldSimState, villes: readonly number[], tp: TravailPolitique): number {
+  for (let e = 0; e < state.states.length; e++) {
+    const etat = state.states[e];
+    if (etat.passe || etat.founded || etat.mort !== null) continue;
+    if (villes.includes(tp.capitale[e])) return e;
+  }
+  return -1;
+}
+
+/** Les villes `villes` de l'État `de` forment un État : celui de la carte dont elles tiennent la capitale, sinon un nouveau. */
+function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
+  const carte = etatDeLaCarteANaitre(state, villes, tp);
+  let e: number;
+  if (carte >= 0) {
+    e = carte;
+    naitre(state, e, year, monde, tp, "secession", emit);
+  } else {
+    let cap = villes[0];
+    for (const i of villes) if (state.population.pop[i] > state.population.pop[cap]) cap = i;
+    const id = monde.siteIds[cap];
+    const k = peuplePremier(state, cap);
+    e = ajouterEtat(
+      state,
+      { id: `x-${year}-${id}`, name: nomDEtatDuPasse(t.noms[cap], state.population.pop[cap]), cultureId: k < monde.peupleIds.length ? monde.peupleIds[k] : null, capitalSiteId: id },
+      year,
+    );
+    emit({ kind: "state_birth", year, stateId: state.states[e].id, capitalSiteId: id, fromStateId: state.states[de].id });
+  }
+  for (const i of villes) changerDeMaitre(state, i, e, year, tp);
+  const rel = state.politique.relation;
+  rel[e][de] = RELATION_SECESSION;
+  rel[de][e] = RELATION_SECESSION;
+}
+
+/** L'État `e` s'effondre : ses groupes peuplés deviennent des États, le reste va au voisin du même peuple ou devient libre. */
+function effondrer(state: WorldSimState, e: number, year: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, tr: TravailRevoltes, emit: Emit): void {
+  const nb = groupes(state, e, monde, tp, tr, true);
+  const pop = state.population.pop;
+  const maitre = state.politique.maitre;
+  const paquets: number[][] = [];
+  for (let g = 0; g < nb; g++) paquets.push(tr.villes.slice(tr.debut[g], tr.debut[g + 1]));
+  const restes: number[] = [];
+  for (const villes of paquets) {
+    let total = 0;
+    for (const i of villes) total += pop[i];
+    if (total > EFFONDREMENT_GROUPE) fonder(state, villes, e, year, monde, tp, t, emit);
+    else restes.push(...villes);
+  }
+  // Le reste se donne au voisin le plus proche d'un même peuple (un lien vers une de ses villes), sinon devient libre.
+  for (const i of restes) {
+    const k = peuplePremier(state, i);
+    const peuple = k < monde.peupleIds.length ? monde.peupleIds[k] : null;
+    let km = Infinity;
+    let vers = -1;
+    const voisins = monde.voisins[i];
+    for (let v = 0; v < voisins.length; v++) {
+      const f = maitre[voisins[v]];
+      if (f < 0 || f === e || !state.states[f].founded || state.states[f].cultureId !== peuple || monde.voisinsKm[i][v] >= km) continue;
+      km = monde.voisinsKm[i][v];
+      vers = f;
+    }
+    changerDeMaitre(state, i, vers, year, tp);
+  }
+  tomber(state, e, year, "effondrement", monde, tp, t, emit);
+}
+
+export function stepRevoltes(state: WorldSimState, year: number, graine: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, tr: TravailRevoltes, emit: Emit): void {
+  const S = state.states.length;
+  const pol = state.politique;
+  const pop = state.population.pop;
+  const K = state.population.nbParts;
+  const enGuerre = (e: number) => state.guerres.enCours.some((w) => w.chefs[0] === e || w.chefs[1] === e);
+  // Les États nés cette année (une sécession) attendent l'an prochain.
+  for (let e = 0; e < S; e++) {
+    const etat = state.states[e];
+    if (!etat.founded || etat.mort !== null || etat.naissance === year) continue;
+    const c = tp.capitale[e];
+    const sansCapitale = c < 0 || pol.maitre[c] !== e || !state.sites[c].founded;
+
+    // 0. L'annexion d'un vieux vassal (jamais un État de la carte).
+    const s = state.guerres.suzerain[e];
+    if (
+      etat.passe &&
+      s >= 0 &&
+      state.states[s].founded &&
+      year - state.guerres.vassalDepuis[e] >= ANNEXION_ANNEES &&
+      etat.stabilite < state.states[s].stabilite &&
+      tirage(graine, 1_000_000 + e, 500) < ANNEXION_CHANCE
+    ) {
+      for (let i = 0; i < pol.maitre.length; i++) if (pol.maitre[i] === e && state.sites[i].founded) changerDeMaitre(state, i, s, year, tp);
+      tomber(state, e, year, "annexion", monde, tp, t, emit);
+      continue;
+    }
+
+    // 1. L'effondrement (jamais pour un État de la carte).
+    if (etat.passe && (pol.basDepuis[e] >= EFFONDREMENT_ANNEES || sansCapitale)) {
+      effondrer(state, e, year, monde, tp, t, tr, emit);
+      continue;
+    }
+    if (sansCapitale) continue;
+
+    // 2. Les révoltes : chaque groupe tente sa chance.
+    const instable = (1 - etat.stabilite) * (1 - etat.stabilite);
+    // Le plus fort tirage possible d'abord : la plupart des années, aucun groupe n'a la moindre chance.
+    if (tirage(graine, 1_000_000 + e, 0) >= REVOLTE_BASE * instable * 8) continue;
+    const nb = groupes(state, e, monde, tp, tr, false);
+    const kc = peuplePremier(state, c);
+    const liens = tp.liens[e];
+    for (let g = 0; g < nb; g++) {
+      const d = tr.debut[g];
+      const f = tr.debut[g + 1];
+      let total = 0;
+      let autres = 0;
+      let distance = 0;
+      for (let q = d; q < f; q++) {
+        const i = tr.villes[q];
+        total += pop[i];
+        autres += pop[i] * (1 - state.population.parts[i * K + kc]);
+        const dl = liens[i] ?? -1;
+        distance += dl < 0 ? LIENS_LOIN : dl;
+      }
+      if (total <= 0) continue;
+      const eloignement = Math.min(1, Math.max(0, (distance / (f - d) - LIENS_PRES) / (LIENS_LOIN - LIENS_PRES)));
+      const chance = REVOLTE_BASE * instable * (0.5 * eloignement + 0.5 * (autres / total));
+      // Le tirage du groupe se conditionne au premier (chance × 8 au plus) : la loi de chaque groupe reste `chance`.
+      if (tirage(graine, 1_000_000 + e, 1 + g) * REVOLTE_BASE * instable * 8 >= chance) continue;
+      const forceEtat = t.force[e] * etat.stabilite * (enGuerre(e) ? EN_GUERRE : 1);
+      if (REVOLTE_FORCE * forceDe(total, 1, 1) > forceEtat) {
+        fonder(state, tr.villes.slice(d, f), e, year, monde, tp, t, emit);
+      } else {
+        etat.stabilite = Math.max(0, etat.stabilite - ECHEC_STABILITE);
+        for (let q = d; q < f; q++) {
+          const i = tr.villes[q];
+          pop[i] *= 1 - (ECHEC_MORTS + ECHEC_MORTS_ECART * tirage(graine, i, 2_000 + e));
+        }
+      }
+      // Une révolte par État et par an au plus.
+      break;
+    }
+  }
+}

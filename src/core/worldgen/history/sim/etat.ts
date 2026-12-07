@@ -197,6 +197,8 @@ export interface StateSim {
   /** La plus grande étendue (villes tenues) et son année. */
   etendueMax: number;
   etendueMaxAnnee: number | null;
+  /** Les villes qu'il tenait à son sommet (identifiants) : ce qu'un royaume disparu laisse derrière lui. */
+  etendueMaxVilles: string[];
 }
 
 /**
@@ -215,6 +217,8 @@ export interface PolitiqueSim {
   derniereGuerre: (number | null)[];
   detteDepuis: number[];
   naissancePrevue: (number | null)[];
+  /** V3.2-191 (troisième partie) — années de suite sous 0,15 de stabilité. */
+  basDepuis: number[];
 }
 
 /**
@@ -287,6 +291,8 @@ export interface GuerresSim {
   enCours: GuerreSim[];
   occupeePar: number[];
   suzerain: number[];
+  /** V3.2-191 (troisième partie) — l'année où chaque vassal l'est devenu (lu seulement si `suzerain` ≥ 0). */
+  vassalDepuis: number[];
   rancunes: RancuneSim[][];
   dernierePaix: (number | null)[][];
   defaiteEn: (number | null)[];
@@ -353,6 +359,7 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
     capitales: vivant ? [[startYear, def.capitalSiteId]] : [],
     etendueMax: 0,
     etendueMaxAnnee: null,
+    etendueMaxVilles: [],
   });
   const states: StateSim[] = [
     ...world.states.map((s, e) => etat(s, plan.ancien[e], false)),
@@ -385,11 +392,13 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
       derniereGuerre: new Array<number | null>(S).fill(null),
       detteDepuis: new Array<number>(S).fill(0),
       naissancePrevue: [...plan.naissancePrevue, ...plan.passes.map(() => null)],
+      basDepuis: new Array<number>(S).fill(0),
     },
     guerres: {
       enCours: [],
       occupeePar: new Array<number>(monde.siteIds.length).fill(-1),
       suzerain: new Array<number>(S).fill(-1),
+      vassalDepuis: new Array<number>(S).fill(0),
       rancunes: Array.from({ length: S }, () => []),
       dernierePaix: Array.from({ length: S }, () => new Array<number | null>(S).fill(null)),
       defaiteEn: new Array<number | null>(S).fill(null),
@@ -493,3 +502,56 @@ export function etatsEnGuerre(state: WorldSimState, year: number, out: Set<strin
     }
   }
 }
+
+/**
+ * V3.2-191 (troisième partie) — un État naît en cours d'histoire (sécession,
+ * effondrement) : il prend l'indice suivant, jamais un indice réutilisé, et
+ * chaque tableau par État grandit d'une case. Les tableaux de travail des
+ * couches se mettent à la taille au début de leur pas suivant.
+ */
+export function ajouterEtat(state: WorldSimState, def: { id: string; name: string; cultureId: string | null; capitalSiteId: string }, year: number): number {
+  const e = state.states.length;
+  state.states.push({
+    ...def,
+    founded: true,
+    reignOrdinal: 1,
+    reignEnd: null,
+    stabilite: NAISSANCE_STABILITE,
+    causeStabilite: null,
+    passe: true,
+    naissance: year,
+    mort: null,
+    causeDeMort: null,
+    capitales: [[year, def.capitalSiteId]],
+    etendueMax: 0,
+    etendueMaxAnnee: null,
+    etendueMaxVilles: [],
+  });
+  const eco = state.economie;
+  eco.tresor.push(0);
+  eco.richesseEtat.push(1);
+  eco.richesseMoyenne.push(null);
+  eco.ereTon.push(null);
+  eco.ereDebut.push(null);
+  eco.ereSerie.push(0);
+  eco.ereGuerre.push(0);
+  eco.ereDisette.push(0);
+  const pol = state.politique;
+  for (const ligne of pol.relation) ligne.push(0);
+  pol.relation.push(new Array<number>(e + 1).fill(0));
+  pol.derniereGuerre.push(null);
+  pol.detteDepuis.push(0);
+  pol.naissancePrevue.push(null);
+  pol.basDepuis.push(0);
+  const g = state.guerres;
+  g.suzerain.push(-1);
+  g.vassalDepuis.push(0);
+  g.rancunes.push([]);
+  for (const ligne of g.dernierePaix) ligne.push(null);
+  g.dernierePaix.push(new Array<number | null>(e + 1).fill(null));
+  g.defaiteEn.push(null);
+  return e;
+}
+
+/** Un État né d'une sécession part d'une stabilité de 0,7. */
+const NAISSANCE_STABILITE = 0.7;

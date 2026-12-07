@@ -260,7 +260,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: "disaster",
         title: `Chute ${de(nameOf(event.stateId))}`,
-        summary: event.reason === "conquete" ? "Ses dernières villes sont conquises." : "",
+        summary: event.reason === "conquete" ? "Ses dernières villes sont conquises." : event.reason === "effondrement" ? "Le royaume se défait : ses provinces vont chacune leur chemin." : event.reason === "annexion" ? "Vassal depuis des générations, il est rattaché à son suzerain." : "",
         visibility,
         scope: "major",
       };

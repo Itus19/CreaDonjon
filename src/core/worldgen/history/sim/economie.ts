@@ -130,6 +130,27 @@ export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailE
   };
 }
 
+/** V3.2-191 (troisième partie) — met les tableaux par État à la taille des États, qui grandissent (sécessions). */
+function assurerTaille(state: WorldSimState, t: TravailEconomie): void {
+  const S = state.states.length;
+  const avant = t.pop.length;
+  if (avant === S) return;
+  for (let e = avant; e < S; e++) {
+    for (let a = 0; a < e; a++) {
+      const x = state.states[a].id;
+      const y = state.states[e].id;
+      t.paires.set(x < y ? `${x}|${y}` : `${y}|${x}`, [a, e]);
+    }
+  }
+  t.guerre = new Uint8Array(S * S);
+  t.enGuerre = new Uint8Array(S);
+  t.pop = new Float64Array(S);
+  t.riche = new Float64Array(S);
+  t.villes = new Int32Array(S);
+  t.affamees = new Int32Array(S);
+  t.malades = new Int32Array(S);
+}
+
 /** Les guerres de l'année, par paire d'États et par État. */
 function guerresDeLAnnee(state: WorldSimState, year: number, t: TravailEconomie): void {
   const S = state.states.length;
@@ -155,6 +176,7 @@ function guerresDeLAnnee(state: WorldSimState, year: number, t: TravailEconomie)
  * villes à court, la couche économie après la population.
  */
 export function calculerCommerce(state: WorldSimState, year: number, monde: MondeSim, t: TravailEconomie): void {
+  assurerTaille(state, t);
   guerresDeLAnnee(state, year, t);
   const S = state.states.length;
   const n = monde.siteIds.length;
@@ -197,6 +219,7 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
  */
 export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim, t: TravailEconomie, emit: Emit, commerceCalcule = false): void {
   if (!commerceCalcule) calculerCommerce(state, year, monde, t);
+  assurerTaille(state, t);
   const eco = state.economie;
   const p = state.population;
   const n = monde.siteIds.length;
