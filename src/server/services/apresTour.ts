@@ -1,0 +1,247 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { Locale } from "@/src/i18n/request";
+import type { TurnOutcome } from "@/lib/solo/types";
+import { anchorSketchesNamedInText } from "@/src/server/services/sceneSketches";
+import { ensureNpcSheetsForPresents } from "@/src/server/services/npcSheet";
+import { revealAcFromAttack, revealCluesFromCheck } from "@/src/server/services/checkClues";
+import { ouvrirQuetesDIntrigue } from "@/src/server/services/intrigues";
+import { observePcAtSight } from "@/src/server/services/npcKnowledge";
+import { entendreParlerDuPersonnage } from "@/src/server/services/reputation";
+import { applyPcConcealment } from "@/src/server/services/pcConcealment";
+import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
+import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
+import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V3.2-276 — les suites d'un tour solo, une fois `playTurn` fini et avant la narration.
+ *
+ * Avant : dix étapes l'une après l'autre (150 à 400 ms chacune, 2,4 s par tour, mesuré par V3.2-246).
+ * Maintenant : trois phases, et dans une phase les chaînes partent ensemble.
+ *
+ * **Les dépendances réelles** (ce qui empêche de tout lancer d'un coup) :
+ * 1. Phase 0, en série : les esquisses nommées, puis les fiches allégées des présents. Les fiches ont
+ *    besoin des personnes ancrées par l'étape d'avant ; et l'observation (`statblock`) comme les
+ *    rumeurs (personnalité, factions) lisent ces fiches.
+ * 2. Phase 1, chaînes indépendantes, ensemble :
+ *    - quêtes : réponse à l'offre, négociation, abandon, échecs, dans cet ordre (elles écrivent
+ *      toutes le même bloc de quêtes, jamais deux écritures en même temps) ;
+ *    - indices du jet (lecture des indices découverts, pas d'écriture de quête) ;
+ *    - CA de la cible ;
+ *    - dissimulation PUIS observation par les PNJ (l'observation lit le sac que la dissimulation vient
+ *      de changer) ;
+ *    - rumeurs (leur « déjà su » ne recoupe jamais celui de l'observation : facettes d'objets contre
+ *      hauts faits).
+ * 3. Phase 2, ensemble : l'ouverture des quêtes d'intrigue (après les quêtes de la phase 1, qui
+ *    écrivent le même bloc, et après les indices dont elle part) ; la découverte des présents (après
+ *    les fiches allégées et les indices, dont elle ajoute le compte).
+ * 4. Une seule relecture de la scène, à la fin, si quelque chose l'exige.
+ *
+ * Les faits s'ajoutent au tour dans l'ordre d'avant, quel que soit l'ordre d'arrivée des étapes : la
+ * narration les lit dans cet ordre. Chaque étape garde son `try/catch` : un échec n'en retire aucune autre.
+ * « Annuler ce tour » défait les mêmes écritures qu'avant : aucune écriture n'a changé de nature.
+ */
+export interface ParamsApresTour {
+  campaignId: string;
+  world: { id: string; slug: string };
+  locale: Locale;
+  callerId: string;
+  /** Le personnage joué. */
+  entityId: string;
+  /** La phrase du joueur, telle que tapée. */
+  text: string;
+  sessionId: string;
+  /** Le tour joué (`record.eventId` non nul) : ses faits et sa scène sont complétés ici. */
+  result: TurnOutcome;
+  eventId: string;
+  /** V3.2-94 : réponse à une offre de quête à appliquer (sauf à terre). */
+  reponseQuete: { blockId: string | null; decision: "accept" | "refuse" } | null;
+  aTerre: boolean;
+  /** V3.2-116 : le pire jet atteignait le DD d'une négociation de quête, qui réussit sans dé. */
+  negociationAutomatique: boolean;
+  /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
+  indicesRemarques: { seed: number; text: string }[];
+  /** Appelé après chaque phase (mesure par étape, V3.2-246). */
+  marque?: (etape: string) => void;
+}
+
+interface SortieChaine {
+  facts: string[];
+  /** La colonne Quêtes ou le Wiki a changé : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5). */
+  sceneARelire: boolean;
+}
+
+export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour): Promise<void> {
+  const { campaignId, world, locale, callerId, entityId, sessionId, result, eventId } = p;
+  const marque = p.marque ?? (() => {});
+
+  // ── Phase 0, en série ───────────────────────────────────────────────────────
+  // V3-C2 — « le joueur l'a nommée explicitement » : sur SON texte, avant la narration, pour qu'une esquisse
+  // tout juste ancrée y participe déjà comme une vraie fiche. Best-effort : jamais un tour cassé pour ça.
+  try {
+    await anchorSketchesNamedInText(supabase, { campaignId, worldId: world.id, sessionId, callerId, text: p.text });
+  } catch (erreur) {
+    // Ignoré volontairement : le tour est déjà acquis.
+    console.error("Mémorisation de l'esquisse du tour impossible", erreur);
+  }
+  // V3.2-47 — rattrapage : les présents sans fiche allégée en reçoivent une. Même discipline.
+  try {
+    await ensureNpcSheetsForPresents(supabase, { campaignId, worldId: world.id, actorEntityId: entityId, callerId });
+  } catch (erreur) {
+    // Ignoré volontairement : le tour est déjà acquis ; retenté au tour suivant.
+    console.error("Rattrapage des fiches allégées impossible", erreur);
+  }
+  marque("esquisses nommées et fiches allégées");
+
+  // ── Phase 1, les chaînes indépendantes ensemble ─────────────────────────────
+  const chaineQuetes = async (): Promise<SortieChaine> => {
+    const sortie: SortieChaine = { facts: [], sceneARelire: false };
+    // V3.2-94 — la réponse à l'offre, APRÈS le premier événement du tour : « Annuler ce tour » la défait.
+    if (p.reponseQuete && !p.aTerre) {
+      try {
+        const reponse = await repondreAOffreDeQuete(supabase, { campaignId, sessionId, callerId, decision: p.reponseQuete.decision, blockId: p.reponseQuete.blockId });
+        if (reponse.ok) {
+          sortie.facts.push(reponse.fait);
+          // Acceptée, la quête entre dans la colonne Quêtes, rendue par la page.
+          if (p.reponseQuete.decision === "accept") sortie.sceneARelire = true;
+        } else console.warn(`Réponse à l'offre de quête non appliquée (${reponse.raison})`);
+      } catch (erreur) {
+        console.error("Réponse à l'offre de quête impossible", erreur);
+      }
+    }
+    // V3.2-116 — le pire jet atteignait le DD : la négociation réussit de justesse, sans dé (marge nulle).
+    if (p.negociationAutomatique) {
+      try {
+        const negociee = await negocierRecompense(supabase, { worldId: world.id, campaignId, sessionId, callerId, playerEntityId: entityId, marge: 0 });
+        if (negociee.ok) sortie.facts.push(negociee.fait);
+        else console.warn(`Négociation de quête non appliquée (${negociee.raison})`);
+      } catch (erreur) {
+        console.error("Négociation de quête impossible", erreur);
+      }
+    }
+    // V3.2-95 — « j'abandonne la quête », puis les échecs que le moteur constate (donneur mort, délai passé).
+    if (!p.reponseQuete && !p.aTerre && abandonDansLaPhrase(p.text)) {
+      try {
+        const abandon = await abandonnerQueteParLaPhrase(supabase, { worldId: world.id, campaignId, sessionId, callerId, phrase: p.text });
+        if (abandon.ok) {
+          sortie.facts.push(abandon.fait);
+          sortie.sceneARelire = true;
+        } else console.warn(`Abandon de quête non appliqué (${abandon.raison})`);
+      } catch (erreur) {
+        console.error("Abandon de quête impossible", erreur);
+      }
+    }
+    try {
+      const echecs = await constaterLesEchecs(supabase, { worldId: world.id, campaignId, sessionId, callerId });
+      sortie.facts.push(...echecs);
+      if (echecs.length > 0) sortie.sceneARelire = true;
+    } catch (erreur) {
+      console.error("Échecs de quête impossibles à constater", erreur);
+    }
+    return sortie;
+  };
+
+  // V3.2-50 — un jet réussi sur un PNJ fait découvrir des indices ; la narration les reçoit comme faits établis.
+  const chaineIndices = async (): Promise<{ facts: string[]; revealed: number; pistes: { seed: number; text: string }[] }> => {
+    try {
+      const clues = await revealCluesFromCheck(supabase, {
+        campaignId,
+        world,
+        locale,
+        actorEntityId: entityId,
+        callerId,
+        eventId,
+        detail: result.record.detail,
+        text: p.text,
+      });
+      // V3.2-112 — l'indice d'une intrigue ouvre une quête liée (phase 2).
+      return { facts: clues.facts, revealed: clues.revealed, pistes: [...(clues.intrigueClues ?? []), ...p.indicesRemarques] };
+    } catch (erreur) {
+      console.error("Indices du jet impossibles à révéler", erreur);
+      return { facts: [], revealed: 0, pistes: [] };
+    }
+  };
+
+  // V3.2-62 — une attaque contre un PNJ montre sa CA : la fiche découverte la retient.
+  const chaineCa = async (): Promise<void> => {
+    try {
+      await revealAcFromAttack(supabase, { campaignId, worldId: world.id, actorEntityId: entityId, callerId, eventId, detail: result.record.detail });
+    } catch (erreur) {
+      console.error("CA de la cible impossible à retenir", erreur);
+    }
+  };
+
+  // V3.2-80 — « je cache ma dague sous ma cape » : un jet réussi la cache. PUIS, dans l'autre sens, les PNJ
+  // de la pièce voient ce que le personnage porte à découvert (secret du MJ). Cet ordre est une dépendance.
+  const chaineDissimulation = async (): Promise<string | null> => {
+    let fait: string | null = null;
+    try {
+      fait = (await applyPcConcealment(supabase, { world, locale, pcEntityId: entityId, callerId, text: p.text, detail: result.record.detail, sessionId })) ?? null;
+    } catch (erreur) {
+      console.error("Geste de dissimulation impossible", erreur);
+    }
+    try {
+      await observePcAtSight(supabase, { campaignId, world, locale, pcEntityId: entityId, callerId, sessionEventId: eventId });
+    } catch (erreur) {
+      console.error("Observation du personnage par les PNJ impossible", erreur);
+    }
+    return fait;
+  };
+
+  // V3.2-168 — les PNJ de la pièce ont peut-être entendu parler de lui. Secret du MJ, best-effort.
+  const chaineRumeurs = async (): Promise<void> => {
+    try {
+      await entendreParlerDuPersonnage(supabase, { worldId: world.id, campaignId, pcEntityId: entityId, callerId });
+    } catch (erreur) {
+      console.error("Rumeurs sur le personnage non tirées", erreur);
+    }
+  };
+
+  const [quetes, indices, , cache] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs()]);
+  marque("quêtes, indices, CA, dissimulation, rumeurs (ensemble)");
+
+  // ── Phase 2 ─────────────────────────────────────────────────────────────────
+  const [pistesOuvertes, decouverts] = await Promise.all([
+    indices.pistes.length > 0
+      ? ouvrirQuetesDIntrigue(supabase, {
+          worldId: world.id,
+          campaignId,
+          sessionId,
+          sessionEventId: eventId,
+          callerId,
+          playerEntityId: entityId,
+          clues: indices.pistes,
+        }).catch((erreur: unknown) => {
+          console.error("Quêtes d'intrigue impossibles à ouvrir", erreur);
+          return [] as string[];
+        })
+      : Promise.resolve([] as string[]),
+    // V3.2-53 — ceux qui partagent la pièce sont vus : leur fiche entre au Wiki.
+    discoverWhoIsHere(supabase, { campaignId, callerId }).then(
+      (n) => n + indices.revealed,
+      (erreur: unknown) => {
+        console.error("Découverte des présents du tour impossible", erreur);
+        return 0;
+      }
+    ),
+  ]);
+  marque("quêtes d'intrigue et découverte des présents (ensemble)");
+
+  // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation.
+  result.record.facts.push(...quetes.facts, ...indices.facts, ...pistesOuvertes);
+  if (cache) result.record.facts.push(cache);
+
+  // L'écran ne relit la colonne Quêtes et le Wiki qu'avec une scène dans la réponse (docs/CABLAGE.md C5).
+  if (quetes.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0) {
+    try {
+      const view = await loadSceneView(supabase, { campaignId, worldId: world.id });
+      if (view) result.scene = view;
+    } catch (erreur) {
+      console.error("Relecture de la scène après le tour impossible", erreur);
+    }
+  }
+  marque("relecture de la scène");
+}
