@@ -9,6 +9,11 @@ import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks";
 import { MAGIC_SCHOOL_LABELS_FR, MAGIC_SCHOOL_COLOR_VAR } from "@/src/i18n/fr";
 import { renderBlockData } from "@/components/rules/blockContentRenderer";
 import NomDeRegle from "./NomDeRegle";
+import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
+import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
+import { SPELLBOOK_CLASSES, hasSpellbook, spellbookKeys } from "@/src/core/rules/spellbook";
+import { preparerSorts } from "@/lib/ui/preparerSortsApi";
+import RemplacerSortMineur, { BandeauPreparation } from "./PreparationGrimoire";
 import { refIdentity, type ResolvedChipView } from "./useReferenceChips";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "./useRuleEntryBlocks";
 
@@ -44,6 +49,7 @@ function SpellCard({
   blocks,
   isPrepared,
   onTogglePrepared,
+  verrouille = false,
 }: {
   worldSlug: string;
   spell: KnownSpellView;
@@ -51,7 +57,10 @@ function SpellCard({
   blocks: RuleEntryBlockData[] | undefined;
   isPrepared: boolean;
   onTogglePrepared: () => void;
+  /** V3.2-219 : un sort du grimoire ne se (dé)prépare qu'après un repos long. */
+  verrouille?: boolean;
 }) {
+  const t = useTranslations("creation.magie");
   const [collapsed, setCollapsed] = useState(true);
   const title = chip?.found ? chip.name : spell.label;
   const casting = findBlock<SpellCastingBlockData>(blocks, "spell_casting");
@@ -91,9 +100,10 @@ function SpellCard({
       <div className="flex">
         <button
           type="button"
-          onClick={onTogglePrepared}
-          title={isPrepared ? "Cliquer pour ne plus préparer" : "Cliquer pour préparer"}
-          className={`w-7 shrink-0 border-r text-[10px] font-semibold uppercase tracking-widest transition-colors ${
+          onClick={verrouille ? undefined : onTogglePrepared}
+          aria-disabled={verrouille}
+          title={verrouille ? t("verrouille") : isPrepared ? "Cliquer pour ne plus préparer" : "Cliquer pour préparer"}
+          className={`w-7 shrink-0 border-r text-[10px] font-semibold uppercase tracking-widest transition-colors ${verrouille ? "cursor-not-allowed opacity-70" : ""} ${
             isPrepared ? "border-accent/50 bg-accent/20 text-accent" : "border-edge/60 bg-panel text-ink-muted hover:bg-panel-raised"
           }`}
           style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
@@ -161,6 +171,7 @@ export default function MagicTab({
   spellcasting,
   grantedSpells = [],
   onTogglePrepared,
+  preparation,
 }: {
   worldSlug: string;
   sortedKnownSpells: KnownSpellView[];
@@ -169,12 +180,75 @@ export default function MagicTab({
   /** V3.1-118 : les sorts accordés par les aptitudes, tels que la fiche du moteur les donne. */
   grantedSpells?: readonly GrantedSpell[];
   onTogglePrepared: (key: string) => void;
+  /**
+   * V3.2-219 : ce qu'il faut pour préparer le grimoire du magicien. Absent
+   * (aperçu, fiche sans entité) : la bascule libre d'avant.
+   */
+  preparation?: {
+    entityId: string;
+    campaignId: string | null;
+    /** `choices_to_refresh` contient la clé des sorts préparés : un repos long vient de rouvrir la préparation. */
+    ouverte: boolean;
+    character: CharacterBlockData;
+    /** Relit la fiche et le bloc `spellcasting` après un enregistrement. */
+    onApres: () => Promise<void>;
+  };
 }) {
   const t = useTranslations("creation.magie");
+  const [erreurPrep, setErreurPrep] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
   const knownRuleKeys = sortedKnownSpells
     .map((s) => (s.known.ref.kind === "rule" ? s.known.ref.key : null))
     .filter((k): k is string => k !== null);
-  const blocksByKey = useRuleEntryBlocks(worldSlug, knownRuleKeys);
+  const grimoire = spellbookKeys(spellcasting);
+  const avecGrimoire = preparation !== undefined && hasSpellbook(spellcasting);
+  const classeGrimoire = avecGrimoire ? preparation.character.classes.find((c) => c.class.kind === "rule" && SPELLBOOK_CLASSES.has(c.class.key)) : undefined;
+  const classeCle = classeGrimoire?.class.kind === "rule" ? classeGrimoire.class.key : null;
+  const blocksByKey = useRuleEntryBlocks(worldSlug, classeCle ? [...knownRuleKeys, classeCle] : knownRuleKeys);
+  const budget = classeCle && classeGrimoire ? budgetDeSortsDeClasse(classeCle, classeCle, classeGrimoire.level, preparation!.character.abilities.base, blocksByKey[classeCle])?.spellsAllowed ?? null : null;
+  const preparesDuGrimoire = spellcasting.prepared.filter((k) => grimoire.includes(k));
+  const ouverte = avecGrimoire && preparation.ouverte;
+
+  /** Envoie la liste complète (et, une fois, un sort mineur remplacé), puis relit la fiche. */
+  async function envoyer(prepared: string[], cantripSwap: { from: string; to: string } | null): Promise<string | null> {
+    if (!preparation) return null;
+    setEnvoi(true);
+    setErreurPrep(null);
+    try {
+      const erreur = await preparerSorts(preparation.entityId, { campaignId: preparation.campaignId, prepared, cantripSwap });
+      if (erreur !== null) {
+        const message = erreur || t("erreur");
+        setErreurPrep(message);
+        return message;
+      }
+      await preparation.onApres();
+      return null;
+    } catch (e) {
+      console.error("Préparation des sorts non enregistrée", e);
+      const message = t("erreur");
+      setErreurPrep(message);
+      return message;
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  function basculerDuGrimoire(cle: string) {
+    if (envoi || budget === null) return;
+    if (preparesDuGrimoire.includes(cle)) {
+      void envoyer(preparesDuGrimoire.filter((k) => k !== cle), null);
+      return;
+    }
+    if (preparesDuGrimoire.length >= budget) {
+      setErreurPrep(t("depasse", { budget }));
+      return;
+    }
+    void envoyer([...preparesDuGrimoire, cle], null);
+  }
+
+  const mineursConnus = sortedKnownSpells
+    .filter((s) => s.level === 0 && s.known.ref.kind === "rule" && !grimoire.includes(s.known.ref.key))
+    .map((s) => ({ cle: (s.known.ref as { key: string }).key, nom: s.label }));
   // Un sort accordé déjà connu est affiché une fois, comme sort connu.
   const accordesSeuls = grantedSpells.filter((g) => !knownRuleKeys.includes(g.key));
 
@@ -183,6 +257,18 @@ export default function MagicTab({
       <p className="text-[10px] italic text-ink-muted">
         Sorts connus, triés par niveau. Préparez-les pour les retrouver dans l&apos;onglet Actions.
       </p>
+      {avecGrimoire && !ouverte && <p className="text-[10px] italic text-ink-muted">{t("verrouille")}</p>}
+      {ouverte && budget !== null && <BandeauPreparation prepares={preparesDuGrimoire.length} budget={budget} erreur={erreurPrep} />}
+      {ouverte && classeCle && (
+        <RemplacerSortMineur
+          worldSlug={worldSlug}
+          spellList={classeCle}
+          mineursConnus={mineursConnus}
+          connus={new Set(knownRuleKeys)}
+          occupe={envoi}
+          onEchanger={(de, vers) => envoyer(preparesDuGrimoire, { from: de, to: vers })}
+        />
+      )}
       {sortedKnownSpells.map((spell) => {
         const ruleKey = spell.known.ref.kind === "rule" ? spell.known.ref.key : null;
         return (
@@ -193,7 +279,12 @@ export default function MagicTab({
             chip={spellChips.get(refIdentity(spell.known.ref))}
             blocks={ruleKey ? blocksByKey[ruleKey] : undefined}
             isPrepared={ruleKey !== null && spellcasting.prepared.includes(ruleKey)}
-            onTogglePrepared={() => ruleKey && onTogglePrepared(ruleKey)}
+            onTogglePrepared={() => {
+              if (!ruleKey) return;
+              if (avecGrimoire && grimoire.includes(ruleKey)) basculerDuGrimoire(ruleKey);
+              else onTogglePrepared(ruleKey);
+            }}
+            verrouille={avecGrimoire && !!ruleKey && grimoire.includes(ruleKey) && !ouverte}
           />
         );
       })}

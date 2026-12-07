@@ -22,7 +22,8 @@ export interface PropositionIa {
   id: string;
   status: "pending" | "rejected";
   payload: { blockId?: string; text?: string };
-  validationErrors: { reason?: string } | null;
+  /** V3.2-194 : `invented_fact` dit aussi ce que la prose d'histoire a inventé. */
+  validationErrors: { reason?: string; annees?: string[]; noms?: string[] } | null;
 }
 
 export interface AssistanceTexte {

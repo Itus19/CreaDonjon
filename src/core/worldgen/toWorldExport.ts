@@ -7,6 +7,7 @@ import { WORLD_TIMELINE_ENTITY_NAME, WORLD_TIMELINE_KIND } from "../timeline/wor
 import type { AbstractWorld } from "./world";
 import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
+import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
 
 /**
  * G-7b (ADR 0109) — un monde abstrait mis au format d'export de monde
@@ -63,6 +64,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     world,
     places: notables.map((s) => ({ siteId: s.id, entity: { kind: "entity", id: siteRef(s.id) } })),
     factions: world.states.map((s) => ({ stateId: s.id, entity: { kind: "entity", id: stateRef(s.id) } })),
+    ...(options.chronicle?.summary ? { history: options.chronicle.summary } : {}),
   };
   blocks.push({
     entityRef: timelineRef,
@@ -94,6 +96,20 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     // Comme la frise créée à la main (services/timeline.ts) : bloc public sur
     // une fiche que seul le MJ lit, chaque entrée portant sa propre visibilité.
     blocks.push({ entityRef: ref, blockType: "timeline", display: defaultBlockDisplay("timeline", "Chronologie"), data, displayOrder: 0, visibilityLevel: "public" });
+
+    // V3.2-194 : la section « Histoire » des pages d'États et de villes notables, réservée au MJ, écrite une fois ici.
+    const resume = options.chronicle.summary;
+    if (resume) {
+      const sujets = [
+        ...world.states.map((s) => ({ ref: stateRef(s.id), sujet: { kind: "etat" as const, stateId: s.id } })),
+        ...notables.map((s) => ({ ref: siteRef(s.id), sujet: { kind: "ville" as const, siteId: s.id } })),
+      ];
+      for (const { ref: entityRef, sujet } of sujets) {
+        const lignes = histoireDe(sujet, resume, data.entries, world);
+        if (lignes.length === 0) continue;
+        blocks.push({ entityRef, blockType: "text", display: defaultBlockDisplay("text", TITRE_HISTOIRE), data: blocHistoire(lignes), displayOrder: 5, visibilityLevel: "gm" });
+      }
+    }
   }
 
   return {

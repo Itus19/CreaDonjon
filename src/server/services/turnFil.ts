@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { FilItem } from "@/lib/solo/types";
 import type { TraceStep } from "@/src/core/formula/evaluate";
-import { listSessionEvents, type SessionEventRow } from "@/src/server/repos/sessions";
+import { debutDeTourJusqua, listSessionEvents, listSessionEventsDepuis, type SessionEventRow } from "@/src/server/repos/sessions";
 import { undoneEventIds, type JournalEvent } from "@/src/core/rules/turnUndo";
 import { summarizeTurns, timeChipText } from "@/src/core/rules/turnSummary";
 import { etatDesOffres, type EtatOffre } from "@/src/core/rules/soloQuests";
@@ -176,6 +176,30 @@ export function mapSessionEventToFilItem(row: SessionEventRow): FilItem {
 export async function buildFilForSession(supabase: TypedClient, sessionId: string, maintenant: GameTime | null = null): Promise<FilItem[]> {
   const events = await listSessionEvents(supabase, sessionId);
   return withTurnSummaries(visibleInFil(events), maintenant);
+}
+
+/**
+ * V3.2-244 — La fin du fil, après le dernier élément que l'écran connaît (`apres`,
+ * un `seq`). On repart du début du tour qui contient `apres`, pas de `apres` :
+ * la ligne du tour en cours (changements, heure, « dernier tour ») et les
+ * éléments repliés dans un tour se recalculent avec tout leur tour. Rend les
+ * éléments de `seq >= depuis` ; l'écran remplace les siens de `seq >= depuis`
+ * par ceux-là. `depuis = 0` : tout le fil (aucun tour avant `apres`).
+ *
+ * Ne couvre pas : un élément plus ancien que ce tour dont l'état change (une
+ * carte d'offre de quête répondue, l'ouverture racontée après coup, un tour
+ * annulé). Ces gestes-là relisent tout le fil, sans `apres`.
+ */
+export async function buildFilApres(
+  supabase: TypedClient,
+  sessionId: string,
+  apres: number,
+  maintenant: GameTime | null = null
+): Promise<{ items: FilItem[]; depuis: number }> {
+  const debut = await debutDeTourJusqua(supabase, sessionId, apres);
+  if (debut === null) return { items: await buildFilForSession(supabase, sessionId, maintenant), depuis: 0 };
+  const events = await listSessionEventsDepuis(supabase, sessionId, debut);
+  return { items: withTurnSummaries(visibleInFil(events), maintenant), depuis: debut };
 }
 
 const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} });

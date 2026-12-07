@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chronicleToTimelineEntries, houseNameOfTitle, houseTitle } from "./timeline";
-import { simulateHistory } from "./simulate";
+import { simulateHistory, type Chronicle } from "./simulate";
 import { MONDE_ESSAI } from "./mondeEssai";
 import { zTimelineEntry } from "../../schemas/blocks/timeline";
 
@@ -63,6 +63,27 @@ describe("chronicleToTimelineEntries", () => {
     );
     expect(fin.map((e) => e.title)).toEqual(["Fin du 1er règne de Grania", "Fin du 2e règne de Grania"]);
     expect(fin[0]).toMatchObject({ kind: "death", scope: "notable" });
+  });
+});
+
+describe("V3.2-193 — les genres de l'histoire simulée", () => {
+  const sans = { houses: [], rulers: [], events: [] };
+  const genre = (event: Chronicle["events"][number]) =>
+    chronicleToTimelineEntries({ ...simulateHistory(MONDE_ESSAI, { years: 50 }), events: [event], lineages: sans }, MONDE_ESSAI)[0].kind;
+
+  it("range chaque événement simulé dans son genre de frise", () => {
+    expect(genre({ kind: "climate_era", year: 10, endYear: 60, tone: "froid" })).toBe("climate");
+    expect(genre({ kind: "famine", year: 10, endYear: 12, regionId: "r", siteIds: [], severity: 0.5 })).toBe("famine");
+    expect(genre({ kind: "epidemic", year: 10, endYear: 12, originSiteId: "v-ostral", siteIds: [], siteCount: 1, deaths: 10 })).toBe("epidemic");
+    expect(genre({ kind: "exodus", year: 10, regionId: "r", reason: "famine", people: 100, toSiteIds: [] })).toBe("migration");
+    expect(genre({ kind: "economic_era", year: 10, endYear: 40, stateId: "s", tone: "crise" })).toBe("economy");
+    expect(genre({ kind: "uprising", year: 10, fromStateId: "a", toStateId: "b", siteIds: ["v-ostral"] })).toBe("revolt");
+    expect(genre({ kind: "independence", year: 10, siteId: "v-ostral", fromStateId: "a" })).toBe("secession");
+    expect(genre({ kind: "state_birth", year: 10, stateId: "n", capitalSiteId: "v-ostral", fromStateId: "a" })).toBe("secession");
+    expect(genre({ kind: "state_fall", year: 10, stateId: "a", reason: "conquete" })).toBe("fall");
+    expect(genre({ kind: "town_taken", year: 10, siteId: "v-ostral", fromStateId: "a", toStateId: "b" })).toBe("town_taken");
+    expect(genre({ kind: "ruin", year: 10, siteId: "v-ostral", stateId: null, reason: "famine", foundedYear: 1 })).toBe("ruin");
+    expect(genre({ kind: "treaty", year: 10, fromStateId: "a", toStateId: "b", siteIds: [], motive: "paix" })).toBe("treaty");
   });
 });
 

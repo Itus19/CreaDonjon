@@ -45,6 +45,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 15. **La réputation** (`17-reputation/`, demande du 6 décembre) : V3.2-165 (spec et ADR, après le choix de l'auteur), puis 166 (hauts faits), 167 (la rumeur en ville), 168 (le PNJ qui en a entendu parler), puis 169 (l'écran) et 170 (surnom, la rue).
 16. **Les animations de l'interface** (`18-animations-interface/`, demande du 7 décembre) : esquisses d'abord, puis V3.2-175 (survol des boutons) et 176 (pulse au clic), qui touchent tous les écrans ; 180 (fond flouté) ; 177 (carte qui s'agrandit) ; 178 (icônes) et 179 (images révélées).
 17. **L'histoire du monde simulée** (`20-histoire-du-monde/`, demande du 7 décembre) : V3.2-185 (spec et ADR, après les choix de l'auteur), puis 186 (le noyau), 187 à 191 (climat, catastrophes, population, économie, politique), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki, présent du jeu), 196 (après le présent), 201 (le rattrapage à l'arrivée), 197 et 198 (écrans, esquisses d'abord), 199 plus tard, 200 (les figures).
+18. **Les flux et les quotas** (`23-flux-et-quotas/`, demande du 7 décembre, carte `docs/FLUX.md`) : V3.2-243 (les sondages s'arrêtent onglet caché), 244 (le fil ne relit que le nouveau), 245 (plus de sondage en solo), puis 246 (mesurer l'ouverture et le tour avant de les corriger).
 
 ---
 
@@ -109,6 +110,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`20-histoire-du-monde/`](backlog-v3.2/20-histoire-du-monde/00-contexte.md) | L'histoire du monde simulée : climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers la carte, figures (V3.2-185 à 201) |
 | [`21-voyages/`](backlog-v3.2/21-voyages/00-contexte.md) | Les voyages : partir pour un lieu, chemin et durée, imprévus de la route, nuits dehors, sommeil interrompu, la mer (V3.2-223 à 235, ADR 0139) |
 | [`22-sauvegarde-de-partie/`](backlog-v3.2/22-sauvegarde-de-partie/00-contexte.md) | La sauvegarde de partie : une partie dans un fichier, la reprendre, l'essai de la base locale, la plus récente gagne (V3.2-236 à 242, ADR 0140) |
+| [`23-flux-et-quotas/`](backlog-v3.2/23-flux-et-quotas/00-contexte.md) | Les flux et les quotas : sondages du solo, fil borné, mesure de l'ouverture et du tour (V3.2-243 à 246, `docs/FLUX.md`) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
 
@@ -134,6 +136,10 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-233](backlog-v3.2/21-voyages/233-chercher-de-quoi-manger-en-route.md) | ☐ | Opus | sans | Chercher de quoi manger en route : la cueillette et la chasse |
 | [V3.2-234](backlog-v3.2/21-voyages/234-des-brigands-cruels-ou-rançonneurs.md) | ☑ | Opus | sans | Des brigands cruels ou rançonneurs : attaquer ou exiger la bourse |
 | [V3.2-235](backlog-v3.2/21-voyages/235-changer-de-plan-en-route.md) | ☑ | Opus | sans | Changer de plan en route : demi-tour, nouveau cap, autre moyen, autre allure |
+| [V3.2-243](backlog-v3.2/23-flux-et-quotas/243-les-sondages-du-solo-s-arretent-onglet-cache.md) | ☑ | Sonnet | sans | Un onglet solo oublié ne consomme plus rien |
+| [V3.2-244](backlog-v3.2/23-flux-et-quotas/244-le-fil-ne-relit-que-le-nouveau.md) | ☑ | Sonnet | sans | Le fil ne relit que ce qui est nouveau |
+| [V3.2-245](backlog-v3.2/23-flux-et-quotas/245-le-solo-relit-apres-un-geste-sans-sonder.md) | ☐ | Opus | sans | Le solo relit après un geste, il ne sonde plus |
+| [V3.2-246](backlog-v3.2/23-flux-et-quotas/246-mesurer-l-ouverture-du-solo-et-un-tour.md) | ☐ | Opus | **avec** | Mesurer l'ouverture du solo et un tour, étape par étape |
 | [V3.2-215](backlog-v3.2/09-ecran-de-jeu/215-la-saison-une-seule-fois-dans-le-bandeau.md) | ☑ | Sonnet | sans | La saison une seule fois dans le bandeau |
 | [V3.2-214](backlog-v3.2/09-ecran-de-jeu/214-la-carte-scene-ne-double-plus-le-bandeau.md) | ☑ | Sonnet | sans | La carte « Scène » ne double plus le bandeau |
 | [V3.2-213](backlog-v3.2/11-debut-de-partie/213-un-texte-d-ouverture-meme-sans-ia.md) | ☑ | Opus | **avec** | Un texte qui raconte le début de l'histoire, même quand l'IA se tait |
@@ -346,8 +352,8 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-190](backlog-v3.2/20-histoire-du-monde/190-l-economie.md) | ☑ | Opus | sans | L'économie : production, commerce par les routes, trésors, âges d'or et crises |
 | [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☑ | Opus | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |
 | [V3.2-192](backlog-v3.2/20-histoire-du-monde/192-tenir-le-present-de-la-carte.md) | ☑ | Opus | sans | Tenir le présent de la carte : convergence et règlement final |
-| [V3.2-193](backlog-v3.2/20-histoire-du-monde/193-le-tamis-et-la-frise.md) | ☐ | Opus | sans | Le tamis et la frise : ce qu'on raconte, siècle par siècle |
-| [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☐ | Opus | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |
+| [V3.2-193](backlog-v3.2/20-histoire-du-monde/193-le-tamis-et-la-frise.md) | ☑ | Opus | sans | Le tamis et la frise : ce qu'on raconte, siècle par siècle |
+| [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☑ | Opus | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |
 | [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☐ | Opus | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
 | [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☐ | Opus | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
 | [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☐ | Opus | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
@@ -358,3 +364,9 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-202](backlog-v3.2/11-debut-de-partie/202-choisir-son-espece-dans-un-monde-importe.md) | ☑ | Opus | sans | Choisir son espèce dans un monde importé, et des étapes cochées seulement quand elles sont faites |
 | [V3.2-205](backlog-v3.2/11-debut-de-partie/205-une-barre-laterale-propre-au-solo.md) | ☑ | Sonnet | sans | Hors du jeu, une partie solo sans barre latérale : un parcours en étapes |
 | [V3.2-206](backlog-v3.2/11-debut-de-partie/206-des-personnages-tires-au-sort-un-par-classe.md) | ☑ | Opus | sans | Des personnages tirés au sort, un par classe, à côté de « Nouveau personnage » |
+| [V3.2-217](backlog-v3.2/12-quetes-et-sorts/217-les-sorts-du-magicien-de-niveau-1.md) | ☑ | Opus | sans | Les sorts du magicien de niveau 1 se jouent : Orbe chromatique, Simulacre de vie, Détection de la magie, Élémentalisme, Réparation |
+| [V3.2-218](backlog-v3.2/12-quetes-et-sorts/218-le-repos-court-en-solo.md) | ☑ | Opus | sans | Le repos court en solo, et Restauration magique |
+| [V3.2-219](backlog-v3.2/12-quetes-et-sorts/219-le-grimoire-du-magicien-et-les-rituels.md) | ☑ | Opus | sans | Le grimoire du magicien, les sorts préparés et les rituels |
+| [V3.2-220](backlog-v3.2/12-quetes-et-sorts/220-le-familier-compagnon-complet.md) | ☑ | Opus | sans | Le familier, compagnon complet (Appel de familier) |
+| [V3.2-221](backlog-v3.2/12-quetes-et-sorts/221-les-reactions-pendant-le-tour-des-pnj.md) | ☑ | Opus | sans | Les réactions du personnage pendant le tour des PNJ (Bouclier) |
+| [V3.2-222](backlog-v3.2/12-quetes-et-sorts/222-les-composantes-des-sorts.md) | ☑ | Opus | sans | Les composantes des sorts : mains et bouche libres toujours, composantes coûteuses en option de partie |

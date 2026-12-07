@@ -118,6 +118,19 @@ export const zEffectData = z.object({
   // V3.2-118 — la cible refait la sauvegarde du sort à la fin de chacun de ses
   // tours, et s'en libère à la réussite (Immobilisation de personne).
   repeat_save: z.literal("turn_end").optional(),
+  // V3.2-213 — ce qu'il fallait aux sorts du magicien de niveau 1 (ADR 0059).
+  // `grant` : la formule donne des points de vie temporaires au lanceur (Simulacre de vie), pas des soins.
+  grant: z.literal("temp_hp").optional(),
+  // Le type de dégâts se choisit au lancer parmi cette liste (Orbe chromatique) ; `damage_type` reste vide.
+  damage_type_choice: z.array(z.string().min(1)).min(2).optional(),
+  // Deux dés de dégâts identiques : le sort rebondit vers une autre cible à `range_m` mètres de la
+  // précédente, au plus autant de fois que le niveau de l'emplacement, jamais deux fois sur la même.
+  leap: z.object({ on: z.literal("matching_dice"), range_m: z.number().positive() }).optional(),
+  // Aucune conséquence mécanique (Élémentalisme, Réparation) : le moteur paie le coût et donne au récit
+  // ce que le sort permet, mot pour mot ; le récit raconte, sans rien trancher.
+  described: z.object({ fr: z.string().min(1).max(2000), en: z.string().min(1).max(2000).optional() }).optional(),
+  // Le moteur dit ce qui porte de la magie à portée (Détection de la magie) : objets, sorts en cours.
+  detect: z.object({ what: z.literal("magic"), range_m: z.number().positive() }).optional(),
 });
 export const zEffectsBlockData = z.object({
   effects: z.array(zEffectData),

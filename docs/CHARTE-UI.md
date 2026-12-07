@@ -302,6 +302,7 @@ Neuf planches, en deux rangées sur le canevas : les briques (1 à 7), puis les 
 
 - **Icône = SVG au trait en ligne**, `stroke="currentColor"`, trait de 1,4 à 1,8, sans remplissage : elle prend la couleur du texte et suit tous les modes. Modèles : `EyeIcon.tsx`, `DieIcon.tsx`, la coche de `Checkbox.tsx`.
 - **Glyphes de texte autorisés** (ils prennent aussi la couleur du texte) : `▾ ▸ ▴ ▲ ▼ ◁ ▷ ✕ × ✓ ☰ ⋮ ⠿ ✦ ☐ ☑ − +`.
+- **Signes des genres de frise** (V3.2-193, `signeGenre` dans `lib/ui/axeBande.ts`) : un glyphe de texte par genre, dessiné dans le point coloré quand il est assez grand (`* † ‡ » + ? & § ¬ % ! · × ∅ → ¤ ↑ / ↓ ◆ □ = ~`). Le signe distingue le genre sans dépendre de la couleur.
 - **Jamais d'émoji** (🎲 💀 🧑 ❓ 👁 ⚙…) : il est peint en couleur par le système, ne suit ni les jetons ni les modes, et change d'aspect d'un appareil à l'autre. ⚙ compte comme émoji : selon la police, il en devient un.
 - Un bouton qui n'a qu'une icône porte un `aria-label`.
 

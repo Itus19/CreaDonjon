@@ -27,15 +27,31 @@ type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; i
 let lignes: Ligne[] = [];
 let actions: Record<string, { name: string; text: string }[]> = {};
 const positionsEcrites: { id: string; position: unknown }[] = [];
+let roundsAvances = 0;
 
+let enPause: Record<string, unknown> | undefined;
+const scenesEcrites: Record<string, unknown>[] = [];
 vi.mock("@/src/server/repos/sceneStates", () => ({
-  getSceneState: async () => ({ activeCombatId: "c1", locationId: "cour", present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone: "far" })), time: { day: 1, hour: 12, minute: 0 } }),
-  putSceneState: async () => undefined,
+  getSceneState: async () => ({
+    activeCombatId: "c1",
+    locationId: "cour",
+    present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone: "far" })),
+    time: { day: 1, hour: 12, minute: 0 },
+    ...(enPause ? { npcEnPause: enPause } : {}),
+  }),
+  putSceneState: async (_s: unknown, p: { state: Record<string, unknown> }) => {
+    scenesEcrites.push(p.state);
+  },
 }));
+/** V3.2-221 : la fenêtre de réaction du personnage touché (Bouclier) ; par défaut, aucune réaction possible. */
+let reaction: { kind: "window"; windowId: string } | { kind: "continue"; touche: boolean } = { kind: "continue", touche: true };
+vi.mock("@/src/server/services/soloRollWindow", () => ({ fenetreSurAttaqueDePnj: async () => reaction }));
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", status: "running", round: 1 }),
   listCombatParticipants: async () => lignes,
-  updateCombat: async () => undefined,
+  updateCombat: async () => {
+    roundsAvances += 1;
+  },
   updateCombatParticipant: async (_s: unknown, id: string, patch: { position?: unknown }) => {
     positionsEcrites.push({ id, position: patch.position });
     return {};
@@ -75,6 +91,10 @@ const arc = { name: "Arc court", text: "Ranged Attack Roll: +4, range 24 m. Hit:
 beforeEach(() => {
   plan = cour;
   positionsEcrites.length = 0;
+  scenesEcrites.length = 0;
+  roundsAvances = 0;
+  enPause = undefined;
+  reaction = { kind: "continue", touche: true };
 });
 
 describe("le tour des PNJ sur le plan (V3.2-127)", () => {
@@ -119,5 +139,30 @@ describe("le tour des PNJ sur le plan (V3.2-127)", () => {
     // Zone lue dans la scène : loin, sans arme à distance, il s'approche ; rien ne s'écrit sur le plan.
     expect(faits[0]).toBe("garde s'approche.");
     expect(positionsEcrites).toEqual([]);
+  });
+});
+
+describe("une réaction pendant le tour des PNJ (V3.2-221)", () => {
+  it("un coup qui touche le personnage arrête le tour : rien n'est infligé, le round ne finit pas, le coup attend dans la scène", async () => {
+    lignes = [pj(10, 8), { ...pnj("gobelin", 11, 8), initiative: 15 }, pnj("loup", 9, 8)];
+    actions = { gobelin: [epee], loup: [epee] };
+    reaction = { kind: "window", windowId: "w1" };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits.join(" ")).toContain("gobelin");
+    expect(faits.join(" ")).toContain("peut réagir");
+    expect(faits.join(" ")).not.toContain("loup");
+    expect(roundsAvances).toBe(0);
+    expect(scenesEcrites.at(-1)?.npcEnPause).toMatchObject({ pnjParticipantId: "p-gobelin", total: 14, ca: 13 });
+  });
+
+  it("à la reprise, Bouclier change le coup en raté, puis les suivants jouent avec +5 à la CA", async () => {
+    lignes = [pj(10, 8), { ...pnj("gobelin", 11, 8), initiative: 15 }, pnj("loup", 9, 8)];
+    actions = { gobelin: [epee], loup: [epee] };
+    enPause = { combatId: "c1", pnjParticipantId: "p-gobelin", naturel: 10, total: 14, degats: 5, critique: false, ca: 13, phrase: "gobelin attaque Ysolde avec Épée : 14 (dé : 10) contre CA 13", types: "tranchants" };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-gobelin", touche: false, bonusCaPj: 5 } });
+    expect(faits[0]).toBe("gobelin attaque Ysolde avec Épée : 14 (dé : 10) contre CA 13 — raté.");
+    expect(faits.join(" ")).toMatch(/loup .*attaque Ysolde avec Épée : 14 \(dé : 10\) contre CA 18 — raté/);
+    expect(roundsAvances).toBe(1);
+    expect(scenesEcrites.at(-1)?.npcEnPause).toBeUndefined();
   });
 });

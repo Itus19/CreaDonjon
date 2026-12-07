@@ -5,7 +5,8 @@
 - les tables sont dans [`SCHEMA.md`](SCHEMA.md) ;
 - le « pourquoi » de chaque choix est dans [`adr/`](adr/) ;
 - le comportement attendu est dans [`PDD.md`](PDD.md) ;
-- l'interface est dans [`CHARTE-UI.md`](CHARTE-UI.md).
+- l'interface est dans [`CHARTE-UI.md`](CHARTE-UI.md) ;
+- l'ordre des écrans, les appels et les goulets d'étranglement, en schémas, sont dans [`FLUX.md`](FLUX.md).
 
 **Le code fait foi.** Si ce document et le code divergent, c'est le document qui a tort. Un ticket qui déplace une frontière décrite ici le met à jour dans le même commit.
 

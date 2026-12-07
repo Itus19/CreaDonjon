@@ -48,8 +48,8 @@ async function editTextBlock(
 }
 
 /** Le paragraphe public qu'une proposition ajoute. Son identifiant est celui de la proposition (V3.2-27) : on le retrouve pour le corriger ou le retirer. */
-function paragraph(id: string, text: string): Segment {
-  return { id, blockType: "paragraph", visibility: { level: "public", scopeId: null }, content: [{ t: "text", v: text }], align: "left" };
+function paragraph(id: string, text: string, level: "public" | "gm" = "public"): Segment {
+  return { id, blockType: "paragraph", visibility: { level, scopeId: null }, content: [{ t: "text", v: text }], align: "left" };
 }
 
 /** V3.2-27 — ajoute le paragraphe d'une note du monde à la fin du bloc. */
@@ -76,7 +76,8 @@ export async function applyAiProposal(
   if (proposal.status !== "pending") return { ok: false, reason: "not_pending" };
   if (proposal.kind !== "update_block") return { ok: false, reason: "unsupported_kind" };
 
-  const payload = proposal.payload as { blockId?: string; text?: string };
+  // V3.2-194 : la prose de la section « Histoire » reste réservée au MJ, comme la section.
+  const payload = proposal.payload as { blockId?: string; text?: string; visibility?: string };
   const text = params.overrideText?.trim() || payload.text;
   if (!payload.blockId || !text) return { ok: false, reason: "unsupported_kind" };
 
@@ -84,7 +85,7 @@ export async function applyAiProposal(
     blockId: payload.blockId,
     entityId: proposal.targetEntityId,
     userId: params.userId,
-    change: (segments) => [...segments, paragraph(proposal.id, text)],
+    change: (segments) => [...segments, paragraph(proposal.id, text, payload.visibility === "gm" ? "gm" : "public")],
   });
   if (!result.ok) return { ok: false, reason: result.reason === "segment_not_found" ? "block_not_found" : result.reason };
 

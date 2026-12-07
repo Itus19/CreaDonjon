@@ -14,6 +14,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       recit: DEFAULT_RECIT,
       solo_permadeath: false,
       solo_hunger_thirst: false,
+      solo_costly_components: false,
       solo_intrigue_density: "ordinary",
       solo_road_danger: "normal",
       solo_destiny: "notable",
@@ -180,6 +181,17 @@ describe("la mort et la survie du solo (V3.2-91, 105, 106)", () => {
     expect(s.solo_permadeath).toBe(true);
     expect(s.solo_hunger_thirst).toBe(true);
     expect(mergeTableSettings(s, { inspiration_max: 2 }).solo_hunger_thirst).toBe(true);
+  });
+});
+
+describe("les composantes coûteuses (V3.2-222)", () => {
+  it("coupées par défaut, une valeur illisible ne les allume pas ; se règlent en cours de partie", () => {
+    expect(parseTableSettings({}).solo_costly_components).toBe(false);
+    expect(parseTableSettings({ solo_costly_components: "oui" }).solo_costly_components).toBe(false);
+    expect(zCampaignTableSettings.safeParse({ solo_costly_components: true }).success).toBe(true);
+    const s = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { solo_costly_components: true });
+    expect(s.solo_costly_components).toBe(true);
+    expect(mergeTableSettings(s, { inspiration_max: 2 }).solo_costly_components).toBe(true);
   });
 });
 

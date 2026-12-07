@@ -61,10 +61,13 @@ import { insertDiceRoll, type DiceRollAttribution } from "@/src/server/repos/dic
 import type { RulesetEntryRow } from "@/src/server/repos/rules";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { rechargeTrackers, trackersForRest } from "@/src/core/rules/resourceRecharge";
+import { arcaneRecoverySlots } from "@/src/core/rules/shortRest";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
+import { checkPreparation, hasSpellbook, PREPARED_SPELLS_REFRESH_KEY, SPELLBOOK_CLASSES, type PreparationRefusal } from "@/src/core/rules/spellbook";
+import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { parseFormula } from "@/src/core/formula";
-import { assembleResolvedRuleset, resolveCharacterChoices, resolveEquipmentData, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
+import { assembleResolvedRuleset, readSpellMeta, resolveCharacterChoices, resolveEquipmentData, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -145,6 +148,8 @@ export interface CharacterActionContext {
   inventoryBlockRow: BlockRow | null;
   inventoryData: InventoryBlockData | undefined;
   spellcastingData: SpellcastingBlockData | undefined;
+  /** V3.2-219 : la ligne du bloc `spellcasting` (préparer ses sorts, avec le contrôle de version). */
+  spellcastingBlockRow: BlockRow | null;
   resourcesData: ResourcesBlockData | undefined;
   rulesetId: string;
   sheet: DerivedSheet;
@@ -347,6 +352,7 @@ export async function resolveCharacterActionContext(
     inventoryBlockRow: inventoryRow ?? null,
     inventoryData,
     spellcastingData,
+    spellcastingBlockRow: spellcastingRow ?? null,
     resourcesData,
     rulesetId,
     sheet,
@@ -639,6 +645,8 @@ export async function castSpell(
      * de route : seul le service des activations le passe.
      */
     free?: boolean;
+    /** V3.2-213 : le type de dégâts choisi au lancer (Orbe chromatique), quand la fiche en laisse le choix. */
+    damageType?: string;
   }
 ): Promise<CastSpellOutcome | { error: ActionErrorReason | "no_slot_available" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -687,7 +695,7 @@ export async function castSpell(
         ? resolveScaledFormulaText(scalingBlock.data as unknown as ScalingBlockData, params.slotLevel, effectsData, baseFormula)
         : formatFormulaNode(baseFormula);
       // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
-      const damageType = effectsData?.effects[0]?.damage_type;
+      const damageType = params.damageType ?? effectsData?.effects[0]?.damage_type;
       const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}) });
       // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
       const spellMod = ctx.sheet.spellcasting ? ctx.sheet.abilities[ctx.sheet.spellcasting.ability].mod : 0;
@@ -795,6 +803,8 @@ export interface RestOutcome {
  * valide, juste sans horloge a tenir (meme repli que `playTurn`).
  */
 const SHORT_REST_MINUTES = 60;
+/** V3.2-218 : la ressource que déclare Restauration magique (`data/srd/playable-2024.json`). */
+const ARCANE_RECOVERY_RESOURCE = "arcane-recovery";
 const LONG_REST_MINUTES = 8 * 60;
 
 async function advanceSceneClockForRest(supabase: TypedClient, campaignId: string | null, minutes: number, callerId: string): Promise<void> {
@@ -871,8 +881,22 @@ function restNote(base: string, notes: readonly string[]): string {
 
 export async function takeShortRest(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string | null; hitDiceSpent: Record<string, number>; actorUserId: string; locale: Locale }
-): Promise<RestOutcome | { error: ActionErrorReason }> {
+  params: {
+    entityId: string;
+    campaignId: string | null;
+    hitDiceSpent: Record<string, number>;
+    actorUserId: string;
+    locale: Locale;
+    /** V3.2-218 : `false` quand le tour solo a déjà fait passer l'heure (`turnLoop.ts`, repos dans le récit). */
+    advanceClock?: boolean;
+    /**
+     * V3.2-218 : le solo applique Restauration magique d'office (décision de l'auteur, 7 décembre) —
+     * les meilleurs emplacements permis, une fois par repos long. Jamais lu d'une entrée de route :
+     * à la table, la personne qui joue garde son choix.
+     */
+    arcaneRecovery?: boolean;
+  }
+): Promise<(RestOutcome & { slotsRecovered?: Record<string, number> }) | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
 
@@ -917,21 +941,35 @@ export async function takeShortRest(
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     choices_to_refresh: [...new Set([...state.choices_to_refresh, ...choicesToRefresh(ctx.openChoices, "short_rest")])],
   };
+  // V3.2-218 — Restauration magique : la ressource de la règle (une par repos long) et des emplacements dépensés.
+  let slotsRecovered: Record<string, number> | undefined;
+  const restauration = params.arcaneRecovery ? ctx.sheet.resources.find((r) => r.key === ARCANE_RECOVERY_RESOURCE) : undefined;
+  const niveauMagicien = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === "wizard")?.level ?? 0;
+  if (restauration && niveauMagicien > 0 && (basePatch.resources?.[ARCANE_RECOVERY_RESOURCE] ?? 0) < restauration.max) {
+    const rendus = arcaneRecoverySlots({ used: state.spell_slots_used, wizardLevel: niveauMagicien });
+    if (Object.keys(rendus).length > 0) {
+      slotsRecovered = rendus;
+      const utilises = { ...state.spell_slots_used };
+      for (const [niveau, n] of Object.entries(rendus)) utilises[niveau] = Math.max(0, (utilises[niveau] ?? 0) - n);
+      basePatch.spell_slots_used = utilises;
+      basePatch.resources = { ...basePatch.resources, [ARCANE_RECOVERY_RESOURCE]: (basePatch.resources?.[ARCANE_RECOVERY_RESOURCE] ?? 0) + 1 };
+    }
+  }
   const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "short_rest");
   await applyRuntimeStateChange(supabase, {
     entityId: params.entityId,
     campaignId: params.campaignId,
     patch: { ...basePatch, ...triggered.patch },
-    note: restNote(`Repos court : ${hpHealed} PV soignes`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
+    note: restNote(`Repos court : ${hpHealed} PV soignes${slotsRecovered ? `, Restauration magique (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,
   });
-  await advanceSceneClockForRest(supabase, params.campaignId, SHORT_REST_MINUTES, params.actorUserId);
+  if (params.advanceClock !== false) await advanceSceneClockForRest(supabase, params.campaignId, SHORT_REST_MINUTES, params.actorUserId);
   // V3.1-130 : un repos fait tomber les effets « jusqu'au repos » du personnage et décompte les autres.
   if (params.campaignId) await expireOwnEffectsAtRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, rest: "short", actorUserId: params.actorUserId });
 
-  return { hpHealed, hitDiceSpent: params.hitDiceSpent };
+  return { hpHealed, hitDiceSpent: params.hitDiceSpent, ...(slotsRecovered ? { slotsRecovered } : {}) };
 }
 
 /** Repos long : PV au maximum, moitie des des de vie recuperee, ressources et emplacements restaures, epuisement -1. */
@@ -988,7 +1026,14 @@ export async function takeLongRest(
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], ctx.sheet.resources), state.resources, "long"),
     pact_slots_used: 0,
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
-    choices_to_refresh: [...new Set([...state.choices_to_refresh, ...choicesToRefresh(ctx.openChoices, "long_rest")])],
+    // V3.2-219 : un magicien peut changer ses sorts préparés au réveil.
+    choices_to_refresh: [
+      ...new Set([
+        ...state.choices_to_refresh,
+        ...choicesToRefresh(ctx.openChoices, "long_rest"),
+        ...(hasSpellbook(ctx.spellcastingData) ? [PREPARED_SPELLS_REFRESH_KEY] : []),
+      ]),
+    ],
   };
   const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "long_rest");
   await applyRuntimeStateChange(supabase, {
@@ -1723,6 +1768,67 @@ export async function refreshCharacterChoice(
     actor: "player",
     actorUserId: params.actorUserId,
   });
+  return { ok: true };
+}
+
+export type PrepareSpellsError = "not_found" | "not_refreshable" | "no_spellbook" | PreparationRefusal | "version_conflict";
+
+/**
+ * V3.2-219 — changer les sorts préparés d'un magicien après un repos long
+ * (esquisse A : les étoiles du grimoire se rouvrent). Le repos long met
+ * `PREPARED_SPELLS_REFRESH_KEY` dans les choix rouverts ; tant qu'il y est,
+ * chaque enregistrement réécrit la liste, sans le retirer (en solo, l'action
+ * suivante referme la préparation, `turnLoop.ts`). Le budget vient de la
+ * classe (`budgetDeSortsDeClasse`, le même calcul que l'assistant) ; les
+ * sorts, du grimoire seulement (`checkPreparation`).
+ */
+export async function prepareSpells(
+  supabase: TypedClient,
+  params: {
+    entityId: string;
+    campaignId: string | null;
+    prepared: string[];
+    cantripSwap: { from: string; to: string } | null;
+    actorUserId: string;
+    locale: Locale;
+  }
+): Promise<{ ok: true } | { error: PrepareSpellsError }> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return { error: "not_found" };
+  const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  if (!state.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY)) return { error: "not_refreshable" };
+  const spellcastingRow = ctx.spellcastingBlockRow;
+  const classe = ctx.characterData.classes.find((c) => c.class.kind === "rule" && SPELLBOOK_CLASSES.has(c.class.key));
+  if (!spellcastingRow || !ctx.spellcastingData || !classe || classe.class.kind !== "rule" || !hasSpellbook(ctx.spellcastingData)) return { error: "no_spellbook" };
+
+  const classKey = classe.class.key;
+  const [blocsDeClasse, meta] = await Promise.all([
+    resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, classKey),
+    params.cantripSwap ? readSpellMeta(supabase, ctx.rulesetId, [params.cantripSwap.from, params.cantripSwap.to]) : Promise.resolve({}),
+  ]);
+  const blocs = [...(blocsDeClasse?.blocksByType ?? new Map<string, unknown>())].map(([blockType, data]) => ({ blockType, data }));
+  const budget = budgetDeSortsDeClasse(classKey, classKey, classe.level, ctx.characterData.abilities.base, blocs);
+  if (!budget) return { error: "no_spellbook" };
+
+  const verdict = checkPreparation({
+    spellcasting: ctx.spellcastingData,
+    prepared: params.prepared,
+    budget: budget.spellsAllowed,
+    cantripSwap: params.cantripSwap,
+    meta,
+    spellList: budget.spellList,
+  });
+  if (!verdict.ok) return { error: verdict.reason };
+
+  const written = await updateBlockWithVersionCheck(supabase, {
+    id: spellcastingRow.id,
+    expectedVersion: spellcastingRow.version,
+    display: spellcastingRow.display,
+    data: { ...ctx.spellcastingData, known: verdict.known, prepared: verdict.prepared } as unknown as Json,
+    visibilityLevel: spellcastingRow.visibility_level,
+    visibilityScopeId: spellcastingRow.visibility_scope_id,
+  });
+  if (written === null) return { error: "version_conflict" };
   return { ok: true };
 }
 

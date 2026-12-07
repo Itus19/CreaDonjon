@@ -1257,6 +1257,50 @@ function mergeSpellTargets(category: string, item: SrdRecord, baseSystem: string
   mergedSpellTargets.add(`${baseSystem}/${entryIndex}`);
 }
 
+/**
+ * V3.2-213 — Les briques des sorts que le JSON du SRD ne decrit pas
+ * (`data/srd/spell-effects-2024.json`, ADR 0059) : energie au choix, rebond,
+ * PV temporaires, detection, effet decrit. `effect` remplace le premier effet
+ * du bloc `effects` (cree s'il manque), `scaling` la montee en puissance.
+ * Propre au SRD 2024. Un sort saisi mais jamais rencontre arrete l'import.
+ */
+const SRD_SPELL_EFFECTS: Record<string, { effect?: Record<string, unknown>; scaling?: Record<string, string> }> = JSON.parse(
+  readFileSync(resolve(process.cwd(), "data/srd/spell-effects-2024.json"), "utf-8")
+);
+const mergedSpellEffects = new Set<string>();
+
+function mergeSpellEffects(category: string, entryIndex: string, baseSystem: string, blocks: EntryBlock[]): void {
+  if (category !== "Spells" || baseSystem !== "dnd_srd_52" || entryIndex.startsWith("_")) return;
+  const authored = SRD_SPELL_EFFECTS[entryIndex];
+  if (!authored?.effect) return;
+  const { formula, ...rest } = authored.effect;
+  const parsed = typeof formula === "string" ? tryParseDiceFormula(formula) : undefined;
+  if (typeof formula === "string" && !parsed) throw new Error(`spell-effects-2024.json : formule illisible pour ${entryIndex} : ${formula}`);
+  const effect = { id: "e1", ...rest, ...(parsed ? { formula: parsed } : {}) };
+  let block = blocks.find((b) => b.block_type === "effects");
+  if (!block) {
+    block = { block_type: "effects", display: { label: "Effets", layout: "formula_list" }, data: { effects: [] }, display_order: 300 };
+    blocks.push(block);
+  }
+  const effects = (block.data as { effects: Record<string, unknown>[] }).effects;
+  effects[0] = effect;
+  validateBlockData("effects", block.data);
+  if (authored.scaling) {
+    const scalingData = { axis: "slot_level" as const, base: Number(Object.keys(authored.scaling)[0] ?? 1), rule: null, table: authored.scaling };
+    validateBlockData("scaling", scalingData);
+    const others = blocks.filter((b) => b.block_type !== "scaling");
+    blocks.length = 0;
+    blocks.push(...others, { block_type: "scaling", display: { label: "Montee en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
+  }
+  mergedSpellEffects.add(entryIndex);
+}
+
+function assertSpellEffectsMerged(baseSystem: string): void {
+  if (baseSystem !== "dnd_srd_52") return;
+  const missing = Object.keys(SRD_SPELL_EFFECTS).filter((key) => !key.startsWith("_") && !mergedSpellEffects.has(key));
+  if (missing.length > 0) throw new Error(`spell-effects-2024.json : sorts introuvables : ${missing.join(", ")}`);
+}
+
 function assertStandardArrayMerged(baseSystem: string): void {
   if (baseSystem !== "dnd_srd_52") return;
   const missing = Object.keys(SRD_STANDARD_ARRAY).filter((key) => !key.startsWith("_") && !mergedStandardArray.has(key));
@@ -2349,6 +2393,7 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
         mergeSubclassMechanics(category, String(item.index), config.baseSystem, t.blocks);
         mergeClassSpellcasting(category, String(item.index), config.baseSystem, t.blocks);
         mergeStandardArray(category, String(item.index), config.baseSystem, t.blocks);
+        mergeSpellEffects(category, String(item.index), config.baseSystem, t.blocks);
         mergeSpellTargets(category, item, config.baseSystem, t.blocks);
         transformed.push(t);
         blocksTotal += t.blocks.length;
@@ -2383,6 +2428,7 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
   // (Pas avec `--only` : ces contrôles exigent les sorts et les classes du lot entier.)
   if (!ONLY_CATEGORIES) {
     assertSpellTargetsMerged(config.baseSystem);
+    assertSpellEffectsMerged(config.baseSystem);
     assertStandardArrayMerged(config.baseSystem);
   }
 

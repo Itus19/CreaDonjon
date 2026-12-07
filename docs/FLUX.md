@@ -1,0 +1,241 @@
+# Les flux de CreaDonjon
+
+**À quoi sert ce document.** C'est la vue d'ensemble **en schémas** : l'ordre des écrans, qui appelle qui, et ce que font l'ouverture de l'écran solo et un tour de jeu, requête par requête. Il sert à repérer les nœuds (là où tout passe) et les goulets d'étranglement (là où ça attend).
+
+Il complète, sans les recopier :
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) : les couches et les règles d'import ;
+- [`CABLAGE.md`](CABLAGE.md) : comment un écran va chercher ses données, et comment le mesurer ;
+- [`QUOTAS.md`](QUOTAS.md) : ce que chaque appel consomme des plans gratuits.
+
+**Le code fait foi.** Ces schémas ont été relevés à la lecture du code le 7 décembre 2026 (`master`, commit `b0250d1`). Aucun temps n'a été mesuré ici : les goulets du §6 sont des constats de structure, à confirmer par le protocole de mesure de `CABLAGE.md` §2 avant de corriger. Un ticket qui change un parcours ou un chargement dessiné ici met le schéma à jour.
+
+**Lire un schéma.** Une flèche pleine est un appel qu'on attend ; une flèche en pointillés, un retour ou un signal. « Vague » : un groupe de lectures qui partent ensemble (`CABLAGE.md` §1). Le temps d'un écran suit à peu près le nombre de vagues, pas le nombre de requêtes.
+
+---
+
+## 1. L'ordre des écrans
+
+Les adresses sont celles de `app/`. Trois familles : hors monde (accueil, compte, partage), le monde côté MJ, le monde côté joueur (dont le solo).
+
+```mermaid
+flowchart TD
+    LOGIN["/login, /signup<br/>/rejoindre/:jeton"] --> HOME["/ : accueil<br/>Mondes, Compte, Administration"]
+    HOME -->|"Mener une partie<br/>(créer ou importer un monde)"| MJ
+    HOME -->|"ouvrir un monde où l'on joue"| JOUEUR
+    HOME -->|"Jouer en solo"| NP["/nouvelle-partie<br/>source, graine, réglages"]
+    HOME --> ADMIN["/admin<br/>(superadmin)"]
+    PARTAGE["/partage/:jeton<br/>lecture publique, sans compte"]
+
+    subgraph SOLO["Parcours d'une partie solo"]
+        NP -->|"crée le monde et la campagne"| CHOIX["/joueur<br/>choix du personnage"]
+        CHOIX -->|"créer le sien<br/>ou un tiré au sort"| CREA["/joueur/nouveau-personnage"]
+        CREA --> QUEST["/questionnaire/:fiche<br/>psyché (facultatif)"]
+        QUEST --> OUV["/joueur/ouverture<br/>lieu, heure, accroche"]
+        OUV -->|"ouvrirLaPartie<br/>+ première narration"| JEU["/joueur/solo<br/>l'écran de jeu"]
+        JEU -->|"le personnage meurt"| FIN["Écran de fin<br/>(dans l'écran de jeu)"]
+        FIN -->|"la relève"| OUV
+        FIN -->|"recommencer à neuf"| RENP["retour à /nouvelle-partie"]
+    end
+
+    subgraph JOUEUR["Monde, côté joueur : /m/:monde/joueur/…"]
+        JACC["accueil"]
+        JFICHE["fiche"]
+        JWIKI["wiki"]
+        JREG["regles"]
+        JCHAT["chat"]
+        JNOTES["notes"]
+        JSESS["prochaine-session"]
+        JDIST["distance<br/>(jeu à distance)"]
+    end
+    CHOIX -.->|"campagne avec MJ humain"| JFICHE
+
+    subgraph MJ["Monde, côté MJ : /m/:monde/…"]
+        WIKI["wiki : /, /f/:fiche, /chronologie"]
+        REGLES["regles, bacs à sable,<br/>nouveau sort, don, arme…"]
+        OUTILS["mj/ : table, initiative, rencontres,<br/>générateurs, calendrier, chat, notes,<br/>livre de sessions, distance, publication,<br/>gestion de campagne, règles actives"]
+    end
+    MJ -.->|"aperçu « voir comme »"| APERCU["/m/:monde/apercu"]
+```
+
+Trois aiguillages automatiques décident où l'on arrive dans une partie solo, tous côté serveur (`redirect`) :
+
+| Depuis | Condition | Vers |
+|---|---|---|
+| `/joueur` | campagne solo, personnage réclamé | `/joueur/solo` |
+| `/joueur/solo` | campagne solo, pas de personnage | `/joueur` |
+| `/joueur/solo` | pas de scène, ou relève en attente | `/joueur/ouverture` |
+| `/joueur/ouverture` | scène déjà posée | `/joueur/solo` |
+
+Chaque aiguillage est une page serveur qui lit le monde, la campagne et le personnage **avant** de rediriger : arriver par `/joueur` puis `/joueur/solo` paie ces lectures deux fois.
+
+## 2. Qui appelle qui
+
+```mermaid
+flowchart TD
+    NAV["Navigateur"]
+    subgraph VERCEL["Vercel (région dub1) ou serveur local"]
+        PROXY["proxy.ts<br/>rafraîchit la session<br/>à chaque requête"]
+        PAGES["Pages et layouts serveur<br/>app/**/page.tsx"]
+        API["Routes API : 261<br/>app/api/**/route.ts"]
+        ACTIONS["Server actions<br/>app/**/actions.ts"]
+        SVC["Services<br/>src/server/services"]
+        AI["src/server/ai<br/>callAi + adaptateur"]
+        REPOS["Repos<br/>src/server/repos"]
+        CORE["Noyau pur<br/>src/core"]
+    end
+    subgraph SUPA["Supabase"]
+        AUTH["Auth"]
+        DB[("PostgreSQL + RLS")]
+        RT["Temps réel"]
+        STO["Stockage de fichiers"]
+    end
+    IA["Fournisseur d'IA<br/>compatible OpenAI<br/>(LM Studio local, ou distant)"]
+
+    NAV -->|"navigation"| PROXY
+    NAV -->|"fetch /api/…"| PROXY
+    PROXY -->|"getUser"| AUTH
+    PROXY --> PAGES
+    PROXY --> API
+    PROXY --> ACTIONS
+    PAGES --> SVC
+    API -->|"Zod + getUser"| SVC
+    ACTIONS -->|"Zod + getUser"| SVC
+    SVC --> CORE
+    SVC --> REPOS
+    SVC --> AI
+    AI -->|"ai_usage_log, limite horaire"| REPOS
+    AI -->|"HTTP, délai 45 s"| IA
+    REPOS -->|"client de l'utilisateur"| DB
+    SVC -->|"images"| STO
+    DB -.->|"changements"| RT
+    RT -.->|"canaux : chat, dés, combat,<br/>sauvegardes, jeu à distance"| NAV
+```
+
+Ce que le schéma montre :
+
+- **Tout passe par `proxy.ts`**, qui vérifie la session auprès de Supabase Auth ; la route la vérifie ensuite une seconde fois. C'est un choix de sécurité écrit (`CABLAGE.md`, C7) : chaque appel `/api` coûte donc au moins deux allers-retours avant sa première lecture utile. Ce coût fixe multiplie celui de tout sondage.
+- **Les services sont le nœud central** : pages, routes et actions y convergent. Les 261 routes se répartissent surtout en trois familles : `campaigns/:id` (73), `entities/:id` (57), `worlds/:monde` (45).
+- **L'IA n'est appelée que par le serveur** (règle 12). Une IA locale (LM Studio) n'est donc joignable que si le serveur Next tourne lui aussi sur la machine : l'app hébergée sur Vercel ne peut pas l'atteindre. En local, chaque requête à la base traverse en revanche Internet jusqu'à Supabase : chaque **vague** se paie au prix de cette latence.
+- **Le temps réel ne sert pas le solo.** Il porte le chat, les dés, le combat à table, les sauvegardes et le jeu à distance. L'écran solo, lui, sonde (§5).
+
+## 3. L'ouverture de l'écran solo
+
+Ce qui se passe entre le clic et un écran rempli, pour `/m/:monde/joueur/solo`. Chaque ligne « vague » attend la précédente.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant N as Navigateur
+    participant P as Page et layouts (serveur)
+    participant S as Services
+    participant DB as Supabase
+    N->>P: GET /m/:monde/joueur/solo
+    Note over P,DB: Layouts /m/:monde puis /joueur : monde, campagnes, calendrier,<br/>puis une vague de 7 lectures (séance, demandes, réglages…)
+    P->>DB: vague 1 : le monde (par son slug)
+    P->>DB: vague 2 : l'utilisateur
+    P->>DB: vague 3 : les campagnes du monde
+    P->>DB: vague 4 : le personnage réclamé
+    P->>S: buildIntentBarData
+    S->>DB: vague 5 : entité, campagne, blocs, effets
+    S->>DB: vague 6 : ruleset assemblé, armes, armures, noms de règles
+    S->>DB: vague 7 : puces, scène, état de jeu
+    S->>DB: vague 8 : grimoire
+    P->>DB: vague 9 : le « viewer » (ce que la personne a le droit de voir)
+    P->>DB: vague 10 : scène vue, lieux, calendrier, wiki, quêtes,<br/>règles non jouables, réglages (7 lectures ensemble)
+    Note over S,DB: loadSceneView ouvre elle-même 3 à 4 vagues :<br/>scène, relations « fait partie de », présents, météo
+    P-->>N: HTML : l'écran s'affiche, fiche et fil encore vides
+    par Au montage, depuis le navigateur
+        N->>P: GET /api/entities/:id/blocks
+    and
+        N->>P: GET /api/entities/:id/sheet
+        Note over P,DB: refait les vagues 5 et 6 (même contexte de personnage)
+    and
+        N->>P: GET /api/campaigns/:id/fil
+        Note over P,DB: session et scène, puis TOUS les événements de la session (à l'ouverture ; ensuite `?apres=` ne relit que le dernier tour, V3.2-244)
+    and
+        N->>P: GET /api/compte/ia
+    end
+    P-->>N: la fiche et le fil se remplissent
+```
+
+À retenir : une douzaine de vagues en série côté page, sans compter les layouts, puis quatre appels au montage dont deux refont un travail déjà fait par la page (le contexte du personnage) ou que la page pourrait porter (le fil). C'est la forme que `CABLAGE.md` appelle « chargement après affichage » (C1).
+
+## 4. Un tour de jeu solo
+
+`POST /api/solo/tour`, du texte saisi jusqu'au récit. **Une seule requête HTTP porte tout** : le navigateur attend la fin de la dernière étape.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant N as Navigateur (IntentBar)
+    participant R as Route /api/solo/tour
+    participant M as Moteur (turnLoop, services)
+    participant DB as Supabase
+    participant IA as Fournisseur d'IA
+    N->>R: POST { texte, personnage, campagne }
+    R->>DB: Zod, utilisateur, monde, fournisseur du compte
+    R->>M: jet contre la mort, offre de quête ou négociation en attente ?
+    opt Tour libre, fournisseur configuré
+        R->>IA: appel 1 : « faut-il un jet ? » (solo_classify)
+        IA-->>R: compétence pressentie
+    end
+    alt Un jet est nécessaire
+        R->>M: proposeIntentRequest : le moteur choisit compétence et DD
+        R-->>N: demande de jet (publiée par la fiche), le tour reprendra à « encaisser »
+    else Pas de jet, ou jet déjà lancé
+        R->>M: playTurn
+        M->>DB: contexte du personnage, scène, combat, participants
+        M->>M: dés lancés par le serveur, règles, déclencheurs
+        M->>DB: effets appliqués, état de jeu, journal
+        M->>DB: le monde vit : horloge, sommeil, repas, vols, intrigues,<br/>voyage, rencontres, plan, tour des PNJ
+        M->>DB: écriture de la scène
+        R->>M: après le tour, en série : esquisses nommées, fiches des PNJ présents,<br/>quêtes (réponse, négociation, abandon, échecs), indices, CA révélée,<br/>dissimulation, ce que les PNJ observent et entendent, découvertes
+        Note over R,DB: une quinzaine d'étapes l'une après l'autre,<br/>la scène relue jusqu'à 4 fois
+        R->>M: narrateSoloTurn
+        M->>DB: contexte du tour (borné par l'audience), réglages « Récit »
+        M->>IA: appel 2 : la narration (solo_turn)
+        IA-->>M: récit + propositions structurées
+        opt Sortie refusée par la validation
+            M->>IA: appel 3 : seconde tentative
+        end
+        M->>DB: événement de récit, ai_usage_log
+        R-->>N: 200 : résultat du tour
+    end
+    N->>R: GET /fil et GET /sheet (relecture après le geste)
+```
+
+À retenir :
+
+- **Le moteur décide avant que l'IA parle** (règle 8) : l'ordre est sain. Le problème est la longueur de la chaîne, pas sa direction.
+- **Jusqu'à trois appels d'IA en série** dans une même requête, chacun avec un délai de 45 s (`DELAI_PAR_DEFAUT_MS`), sans diffusion progressive : l'écran ne montre rien tant que le récit n'est pas complet. Aucune route ne déclare `maxDuration` : la durée permise est celle par défaut de Vercel.
+- **Les étapes d'après-tour sont en série**, alors que plusieurs sont indépendantes les unes des autres.
+
+## 5. Ce qui tourne en fond
+
+Ce qui consomme sans geste de la personne. C'est ici que se jouent les quotas (`QUOTAS.md`, Q2 et Q3).
+
+| Écran | Mécanisme | Quoi | Rythme | S'arrête onglet caché ? |
+|---|---|---|---|---|
+| Solo | sondage (`SoloScreen`) | `GET /fil?apres=` : session, scène, événements du dernier tour seulement (V3.2-244) | 4 s | oui (V3.2-243) |
+| Solo | sondage (`FicheJouableSolo`) | `GET /sheet` : contexte du personnage recalculé (ruleset, fiche dérivée) | 4 s | oui (V3.2-243) |
+| Solo, onglet Changements ouvert | sondage (`OngletChangements`) | `GET /consequences` | 8 s | oui (V3.2-243) |
+| Jeu à distance | temps réel (`useTableADistance`) | un canal par écran, relecture du fil regroupée sur 300 ms | au signal | oui |
+| Monde (MJ et joueurs) | temps réel | chat, messages non lus, dés, combat, sauvegardes | au signal | sans objet |
+
+Un écran solo ouvert et visible fait **30 appels par minute**, soit 1 800 par heure de jeu. Depuis V3.2-243, un onglet caché n'appelle plus rien (`lib/ui/sondageVisible.ts`), et revenir dessus relit une fois ; avant, un onglet oublié faisait 43 200 appels par jour. Le quota Vercel est de 1 000 000 d'appels par mois.
+
+## 6. Les nœuds et les goulets
+
+Classés du plus rentable au plus engageant. « Constat » = ce que le code montre ; « piste » = une correction possible, pas une décision.
+
+| # | Goulet | Constat | Piste |
+|---|---|---|---|
+| G1 | **Les sondages du solo ne s'arrêtent jamais** | Aucun des trois `setInterval` de `components/solo/` ne regarde `document.visibilityState`, contrairement à la règle Q2 de `QUOTAS.md` (le jeu à distance, lui, le fait). | Suspendre les trois sondages quand l'onglet est caché, relire une fois au retour. |
+| G2 | **Le solo sonde alors que rien ne change sans la personne** | En solo, tout changement vient d'un geste de la personne qui joue, et chaque geste relit déjà la fiche et le fil (`apresGeste`). Le sondage date de l'époque où les deux colonnes ne se parlaient pas ; `SoloContexte` les relie depuis. | Retirer les sondages du solo et s'en tenir à la relecture après geste (à vérifier : le tour des PNJ et les jets suspendus). |
+| G3 | **`/fil` relit toute la partie** (réglé par V3.2-244) | `listSessionEvents` n'a ni borne ni curseur : chaque tick transporte tout le fil, qui grandit à chaque tour (sortie réseau Supabase, 5 Go par mois). | Fait : `?apres=` repart du début du tour qui contient le dernier `seq` connu (`buildFilApres`) ; annuler un tour, répondre à une offre, raconter l'ouverture et revenir de la mort relisent tout. |
+| G4 | **`/sheet` recalcule tout** | Chaque tick refait l'assemblage du ruleset et la fiche dérivée : c'est le temps CPU Vercel (4 h par mois). | Réglé par G2 ; sinon, une lecture légère du seul état de jeu pour le sondage. |
+| G5 | **L'ouverture du solo est une longue série** | Une douzaine de vagues côté page, puis le contexte du personnage calculé une seconde fois par `/sheet`, et le fil chargé après affichage. En local, chaque vague traverse Internet jusqu'à la base. | Mesurer (`CABLAGE.md` §2), puis : lectures de tête ensemble, fiche et fil initiaux portés par la page (C1), contexte du personnage calculé une fois. |
+| G6 | **Le tour est une seule longue requête** | Étapes d'après-tour en série, scène relue jusqu'à quatre fois, jusqu'à trois appels d'IA à 45 s, rien d'affiché avant la fin. | D'abord chronométrer chaque étape ; ensuite regrouper les étapes indépendantes, et répondre en deux temps (le résultat mécanique tout de suite, le récit ensuite). Le second point change le contrat de la route : ADR. |
+| G7 | **Deux vérifications de session par appel** | `proxy.ts` puis la route. Choix de sécurité écrit (C7). | Ne pas y toucher ; c'est une raison de plus de réduire le nombre d'appels. |
+| G8 | **Les déploiements d'aperçu** | Chaque poussée sur une branche construit un aperçu Vercel (100 par jour, un à la fois) ; plusieurs fils Claude poussent en parallèle. | Ne construire que `master`, ou ignorer les branches `claude/*` (réglage Vercel, à vérifier dans sa documentation). |

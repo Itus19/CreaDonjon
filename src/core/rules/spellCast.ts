@@ -16,18 +16,25 @@ import type { BudgetKind } from "./actionBudget";
  * - `save` : la cible sauvegarde contre le DD de sorts du lanceur ;
  * - `heal` : une formule sans type de dégâts, des soins ;
  * - `damage` : des dégâts typés sans jet (Projectile magique) ;
+ * - `temp_hp` (V3.2-213) : des points de vie temporaires pour le lanceur (Simulacre de vie) ;
+ * - `detect` (V3.2-213) : le moteur dit ce qui porte de la magie à portée (Détection de la magie) ;
+ * - `described` (V3.2-213) : aucune conséquence mécanique (Élémentalisme, Réparation) ; le moteur
+ *   paie le coût et donne au récit ce que le sort permet, sans rien trancher : la règle est jouée ;
  * - `narrative` : rien que le moteur sache jouer — l'emplacement se dépense,
  *   l'effet est laissé au récit, et l'écran le dit.
  */
-export type SpellGenre = "attack" | "save" | "heal" | "damage" | "narrative";
+export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "narrative";
 
 export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
   const first = effects?.effects[0];
   if (!first) return "narrative";
   if (first.attack) return "attack";
   if (first.save) return "save";
-  if (first.formula && !first.damage_type) return "heal";
+  if (first.formula && first.grant === "temp_hp") return "temp_hp";
+  if (first.detect) return "detect";
+  if (first.formula && !first.damage_type && !first.damage_type_choice) return "heal";
   if (first.formula) return "damage";
+  if (first.described) return "described";
   return "narrative";
 }
 

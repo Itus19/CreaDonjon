@@ -127,4 +127,16 @@ describe("sorts de classe", () => {
     expect(bloc.known.map((k) => (k.ref.kind === "rule" ? k.ref.key : ""))).not.toContain("guidance");
     expect(tirerSortsDeClasse(new SeededRng(4), [], SPELLS)).toBeUndefined();
   });
+
+  it("V3.2-219 : un magicien remplit un grimoire de 6 sorts et en prépare son budget", () => {
+    const sorts = Object.fromEntries(
+      ["a", "b", "c", "d", "e", "f", "g", "h"].map((k) => [`w-${k}`, { level: 1, lists: ["wizard"] }]).concat([["fire-bolt", { level: 0, lists: ["wizard"] }]])
+    );
+    const b = { classKey: "wizard", className: "Magicien", spellList: "wizard", ability: "int", cantripsAllowed: 1, spellsAllowed: 4, maxSpellLevel: 1 };
+    const bloc = zSpellcastingBlockData.parse(tirerSortsDeClasse(new SeededRng(4), [b], sorts));
+    expect(bloc.known.filter((k) => k.origin === "spellbook")).toHaveLength(6);
+    expect(bloc.known.find((k) => k.ref.kind === "rule" && k.ref.key === "fire-bolt")?.origin).toBe("class");
+    expect(bloc.prepared).toHaveLength(5);
+    expect(bloc.prepared).toContain("fire-bolt");
+  });
 });

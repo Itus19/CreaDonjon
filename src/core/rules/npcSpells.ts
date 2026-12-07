@@ -32,6 +32,8 @@ export interface IncantationPnj {
   dd: number | null;
   bonusAttaque: number | null;
   sorts: SortDePnj[];
+  /** V3.2-222 : la fiche dit « requires no Material components » (la plupart des incantations du SRD 2024). */
+  sansMateriel?: boolean;
 }
 
 const CARACS: Record<string, Ability> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
@@ -79,6 +81,7 @@ export function incantationDuPnj(actions: readonly { name: string; text: string 
     dd: dd ? Number(dd[1]) : null,
     bonusAttaque: bonus ? Number(bonus[1]!.replace(/\s/g, "").replace("−", "-")) : null,
     sorts,
+    ...(/no Material components/i.test(texte) ? { sansMateriel: true } : {}),
   };
 }
 
