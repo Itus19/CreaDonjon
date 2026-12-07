@@ -132,7 +132,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-230](backlog-v3.2/21-voyages/230-le-voyage-a-l-ecran.md) | ☑ | Sonnet | sans | Le voyage à l'écran : où l'on en est sur la route |
 | [V3.2-231](backlog-v3.2/21-voyages/231-raconter-le-voyage.md) | ☐ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-232](backlog-v3.2/21-voyages/232-traverser-par-la-mer.md) | ☑ | Opus | sans | Traverser par la mer : un passage payé, des jours en mer |
-| [V3.2-233](backlog-v3.2/21-voyages/233-chercher-de-quoi-manger-en-route.md) | ☐ | Opus | sans | Chercher de quoi manger en route : la cueillette et la chasse |
+| [V3.2-233](backlog-v3.2/21-voyages/233-chercher-de-quoi-manger-en-route.md) | ☑ | Opus | sans | Chercher de quoi manger en route : la cueillette et la chasse |
 | [V3.2-234](backlog-v3.2/21-voyages/234-des-brigands-cruels-ou-rançonneurs.md) | ☑ | Opus | sans | Des brigands cruels ou rançonneurs : attaquer ou exiger la bourse |
 | [V3.2-235](backlog-v3.2/21-voyages/235-changer-de-plan-en-route.md) | ☑ | Opus | sans | Changer de plan en route : demi-tour, nouveau cap, autre moyen, autre allure |
 | [V3.2-243](backlog-v3.2/23-flux-et-quotas/243-les-sondages-du-solo-s-arretent-onglet-cache.md) | ☑ | Sonnet | sans | Un onglet solo oublié ne consomme plus rien |
