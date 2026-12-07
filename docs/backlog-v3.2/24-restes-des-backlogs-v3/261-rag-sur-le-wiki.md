@@ -11,7 +11,7 @@ Thème : `[24-restes-des-backlogs-v3](00-contexte.md)` · Index : `[BACKLOG_V3.2
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [x] Un test d'intégration montre qu'un bloc MJ n'arrive jamais à un joueur (écrit ; à lancer sur la vraie base, voir le bloc de fin du backlog V4).
+- [x] Un test d'intégration montre qu'un bloc MJ n'arrive jamais à un joueur (`wikiSearch.integration.test.ts`, 5 tests passés sur la vraie base le 7 décembre, migration appliquée par l'auteur).
 
 **Dépend de.** V3.2-260.
 
@@ -19,5 +19,5 @@ Thème : `[24-restes-des-backlogs-v3](00-contexte.md)` · Index : `[BACKLOG_V3.2
 - Noyau : `src/core/rag/chunks.ts` (découpage, visibilité commune bloc et paragraphe, filtre par lecteur, part du prompt bornée et encadrée), `src/core/ai/embeddingChoice.ts` (le modèle d'embedding reconnu à son nom). Tests d'abord.
 - Base : migration `20261208120000_rag_du_wiki.sql` (écriture de l'index réservée aux administrateurs du monde, déclencheur vers la file, `match_chunks`). SCHEMA §17 à jour.
 - Serveur : `src/server/repos/chunks.ts`, `src/server/services/wikiIndex.ts` (synchronisation sans IA), `src/server/ai/wikiSearch.ts` (pas d'indexation, recherche). Le tour solo reçoit au plus 1 500 caractères de passages connus du joueur (`wiki-pertinent`), et indexe un lot après sa réponse.
-- Critère : `src/server/ai/wikiSearch.integration.test.ts` (joueur, lecteur joueur lu par le MJ, lecture directe de `chunks`, écriture refusée). Écrit mais pas lancé : le conteneur n'a pas d'accès à la vraie base.
+- Critère : `src/server/ai/wikiSearch.integration.test.ts` (joueur, lecteur joueur lu par le MJ, lecture directe de `chunks`, écriture refusée). Passé sur la vraie base le 7 décembre, après la migration.
 - Écarts : pas de colonnes de choix du modèle d'embedding (reconnu à son nom, ADR 0143 §4) ; pas de repli plein texte (§5). Reste : un choix du modèle d'embedding à l'écran (avec esquisses), si l'auteur le veut.

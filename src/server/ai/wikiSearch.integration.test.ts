@@ -100,11 +100,12 @@ describe.skipIf(!hasCreds)("RAG sur le wiki : un bloc MJ n'arrive jamais à un j
     if (ids.world) await cleanupCreated(admin as unknown as SupabaseClient, { worldIds: [ids.world] });
   });
 
-  const recherche = (client: SupabaseClient, viewer: Parameters<typeof searchWikiPassagesWith>[2]["viewer"]) =>
+  // `userId` : le compte qui appelle (journal d'usage) ; `viewer` : le lecteur de la sortie, qui peut être un autre.
+  const recherche = (client: SupabaseClient, userId: string, viewer: Parameters<typeof searchWikiPassagesWith>[2]["viewer"]) =>
     searchWikiPassagesWith(client as SupabaseClient<Database>, fauxEncodeur, {
       worldId: ids.world,
       campaignId: ids.game,
-      userId: viewer.kind === "user" ? viewer.userId : "",
+      userId,
       viewer,
       query: "le rhum de la taverne",
       knownEntityIds: () => Promise.resolve(null),
@@ -115,20 +116,20 @@ describe.skipIf(!hasCreds)("RAG sur le wiki : un bloc MJ n'arrive jamais à un j
   it("le joueur ne reçoit que le paragraphe public d'un bloc public", async (ctx) => {
     if (!migrationPresente) ctx.skip();
     const viewer = { kind: "user" as const, userId: player.id, worldRole: null, campaignRoles: { [ids.game]: "player" as const } };
-    const passages = await recherche(player.client, viewer);
+    const passages = await recherche(player.client, player.id, viewer);
     expect(passages).toEqual(["L'Ancre Rouillée — La taverne sent le sel et le rhum du port."]);
   });
 
   it("même lu par le MJ, un lecteur joueur ne reçoit aucun passage MJ (le cas du solo)", async (ctx) => {
     if (!migrationPresente) ctx.skip();
-    const passages = await recherche(gm.client, genericPlayerViewer(ids.game));
+    const passages = await recherche(gm.client, gm.id, genericPlayerViewer(ids.game));
     expect(passages.join("\n")).not.toMatch(/espionne|passage vers les docks/);
     expect(passages).toHaveLength(1);
   });
 
   it("le MJ, lui, retrouve les trois passages", async (ctx) => {
     if (!migrationPresente) ctx.skip();
-    const passages = await recherche(gm.client, { kind: "user", userId: gm.id, worldRole: "owner", campaignRoles: { [ids.game]: "gm" } });
+    const passages = await recherche(gm.client, gm.id, { kind: "user", userId: gm.id, worldRole: "owner", campaignRoles: { [ids.game]: "gm" } });
     expect(passages).toHaveLength(3);
   });
 
