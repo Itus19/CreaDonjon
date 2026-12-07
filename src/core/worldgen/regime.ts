@@ -2,7 +2,7 @@ import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { applyDelta, clamp } from "../psyche/apply";
 import { INTEREST_KEYS, type InterestKey } from "../psyche/interests";
-import type { SettlementBlockData, SettlementShare } from "../schemas/blocks/settlement";
+import type { SettlementBlockData, SettlementHistoryPresent, SettlementShare } from "../schemas/blocks/settlement";
 import { deriveSeed } from "./seed";
 
 /**
@@ -177,5 +177,41 @@ export function initialRegime(settlement: SettlementBlockData): RegimeBlockData 
     crime: clamp(Math.round(-30 + 50 * size) + noise(), -100, 100),
     corruption: clamp(Math.round(-20 + 30 * size) + noise(), -100, 100),
   };
+  const h = settlement.history_present;
+  if (h) heritageDeLHistoire(equilibrium, h, settlement.population);
   return { __v: 1, equilibrium, current: { ...equilibrium }, asOfWeek: null, interestGroups: deriveInterestGroups(settlement.trades), norms: [] };
+}
+
+/** V3.2-195 — la stabilité de l'État qui donne l'équilibre ordinaire de la ville (15) ; chaque dixième de plus ou de moins vaut 10 points. */
+const STABILITE_DE_REFERENCE = 0.6;
+
+/**
+ * V3.2-195 (spec §7.5) — l'équilibre d'une ville tirée d'une carte hérite du
+ * présent de l'histoire : la stabilité de son État, une famine (la
+ * prospérité tombe, le crime monte), une épidémie, une guerre, des réfugiés
+ * (la cohésion se tend). Une famine ou une épidémie finie récemment pèse à
+ * moitié. Les chiffres vivent ici, jamais dans un prompt (règle 8).
+ */
+function heritageDeLHistoire(eq: RegimeValues, h: SettlementHistoryPresent, population: number): void {
+  const add = (a: RegimeAggregate, d: number) => {
+    eq[a] = clamp(Math.round(eq[a] + d), -100, 100);
+  };
+  if (h.stability !== null) add("stability", (h.stability - STABILITE_DE_REFERENCE) * 100);
+  if (h.famine) {
+    const poids = h.famine.end === null ? 1 : 0.5;
+    add("prosperity", -(10 + 30 * h.famine.force) * poids);
+    add("stability", -8 * poids);
+    add("crime", 6 * poids);
+  }
+  if (h.epidemic) {
+    const poids = h.epidemic.end === null ? 1 : 0.5;
+    add("prosperity", -6 * poids);
+    add("stability", -6 * poids);
+    add("cohesion", -4 * poids);
+  }
+  if (h.war) {
+    add("stability", -5);
+    add("grip", 5);
+  }
+  if (h.refugees > 0) add("cohesion", -Math.min(20, (200 * h.refugees) / Math.max(1, population)));
 }
