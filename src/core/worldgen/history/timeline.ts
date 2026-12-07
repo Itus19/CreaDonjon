@@ -355,9 +355,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
     };
   };
 
+  // V3.2-193 — la cause écartée par le tamis, résumée en tête du texte de l'entrée.
+  const notes = chronicle.notes ?? {};
+  const toEntryAvecNote = (event: HistoryEvent): TimelineEntry => {
+    const entry = toEntry(event);
+    const note = notes[idOf(event)];
+    if (note === undefined) return entry;
+    return { ...entry, summary: [`${capitalize(note)}.`, entry.summary].filter((t) => t !== "").join(" ") };
+  };
+
   // V3.2-146 — couches 2 et 3 : les maisons, les usurpations, les exils.
   const lineages = chronicle.lineages;
-  if (!lineages) return chronicle.events.map(toEntry);
+  if (!lineages) return chronicle.events.map(toEntryAvecNote);
   const houseName = new Map(lineages.houses.map((h) => [h.id, h.name]));
   const houseOf = (id: string) => `la maison ${houseName.get(id) ?? id}`;
   const houseEntries: TimelineEntry[] = lineages.houses.map((h) => ({
@@ -391,7 +400,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         },
   );
   // Le même ordre que la chronique : par année, les maisons et leurs drames à leur place.
-  return [...chronicle.events.map(toEntry), ...houseEntries, ...lineageEntries].sort((a, b) => a.date.year - b.date.year);
+  return [...chronicle.events.map(toEntryAvecNote), ...houseEntries, ...lineageEntries].sort((a, b) => a.date.year - b.date.year);
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

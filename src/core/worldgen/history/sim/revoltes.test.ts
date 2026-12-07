@@ -35,7 +35,7 @@ describe("révoltes, sécessions, effondrements (graines fixes)", () => {
   it("un État peut disparaître ; un royaume disparu garde ses dates, sa cause, ses capitales et ses villes à son sommet", () => {
     let chutes = 0;
     for (const seed of GRAINES) {
-      const c = simulateHistory({ ...MONDE_ESSAI, seed }, { years: 2_000, maxEvents: 5_000 });
+      const c = simulateHistory({ ...MONDE_ESSAI, seed }, { years: 2_000, plafond: 5_000 });
       for (const s of c.pastStates) {
         if (s.endYear === null) continue;
         chutes += 1;

@@ -5,7 +5,7 @@ import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from 
 import { stepRevoltes, travailRevoltes, type TravailRevoltes } from "./revoltes";
 import { stepConvergence, travailConvergence, type TravailConvergence } from "./convergence";
 import type { HistoryEvent } from "../simulate";
-import { importanceOf, type Cause, type SimEvent } from "./journal";
+import { importanceOf, type Cause, type ContexteImportance, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
 import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
 import { indexerMonde, type MondeSim } from "./monde";
@@ -132,6 +132,17 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   const plan = planPopulation(world, monde, years);
   const state = initialState(world, years, monde, plan, planPolitique(world, monde, years, plan));
   const journal: SimEvent[] = [];
+  // V3.2-193 — ce que l'importance lit de l'état à l'écriture : populations, capitales du moment, cités et États de la carte.
+  const indiceDe = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const cites = new Set(world.sites.filter((s) => s.settlement.zone !== "bourg").map((s) => s.id));
+  const etatsDeLaCarte = new Set(world.states.map((s) => s.id));
+  const contexte: ContexteImportance = {
+    presentYear: state.presentYear,
+    population: (id) => state.population.pop[indiceDe.get(id) ?? -1] ?? 0,
+    estCapitale: (id) => state.states.some((s) => s.founded && s.capitalSiteId === id),
+    estCite: (id) => cites.has(id),
+    etatDeLaCarte: (id) => etatsDeLaCarte.has(id),
+  };
   const ctx: Context = {
     world,
     monde,
@@ -146,7 +157,8 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     avecEconomie: actives.has("economie"),
     avecRecoltes: actives.has("recoltes"),
     emit: (event, cause) => {
-      journal.push(cause === undefined ? { ...event, importance: importanceOf(event) } : { ...event, importance: importanceOf(event), cause });
+      const importance = importanceOf(event, contexte);
+      journal.push(cause === undefined ? { ...event, importance } : { ...event, importance, cause });
     },
   };
 

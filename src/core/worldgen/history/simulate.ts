@@ -1,6 +1,7 @@
 import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
-import { plafonnerParFamille, toHistoryEvent } from "./sim/journal";
+import { toHistoryEvent } from "./sim/journal";
+import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import { runSimulation } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
@@ -21,7 +22,7 @@ import type { SettlementWealth } from "../../schemas/blocks/settlement";
  * Pur et déterministe : même monde, même durée, même chronique. Depuis
  * V3.2-186 (ADR 0137), les années passent une à une dans le pas annuel
  * (`sim/pas.ts`), avec une graine par couche et par année ; cette fonction
- * applique le plafond au journal et appelle les couches 2 et 3.
+ * passe le journal au tamis (V3.2-193) et appelle les couches 2 et 3.
  */
 
 /** V3.2-188 — une catastrophe d'une année dans une région ; un membre par genre, pour que TypeScript les distingue. */
@@ -115,8 +116,14 @@ export interface Chronicle {
   startYear: number;
   presentYear: number;
   events: HistoryEvent[];
-  /** Événements écartés par le plafond. */
+  /** Événements écartés par le tamis. */
   dropped: number;
+  /**
+   * V3.2-193 — pour un événement gardé dont la cause directe a été écartée,
+   * cette cause en quelques mots (« après trois ans de sécheresse ») ; clé :
+   * l'identifiant de l'événement (`idOf`).
+   */
+  notes?: Record<string, string>;
   /** V3.2-146 — couches 2 et 3 : les maisons, les souverains nommés, les usurpations et les exils. */
   lineages: Lineages;
   /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
@@ -145,11 +152,9 @@ export interface Chronicle {
 export interface HistoryOptions {
   /** Durée simulée, de 10 à 2 000 ans. */
   years: number;
-  /** Plafond d'événements gardés (500 par défaut) : la base est limitée (docs/QUOTAS.md). */
-  maxEvents?: number;
+  /** V3.2-193 — le plafond du tamis (1 500 par défaut) : chaque partie copie sa frise (docs/QUOTAS.md, ADR 0126). */
+  plafond?: number;
 }
-
-const DEFAULT_MAX_EVENTS = 500;
 
 const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   climate_era: 0,
@@ -191,9 +196,9 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
   const sim = runSimulation(world, { years: options.years });
   const presentYear = world.presentYear;
 
-  // Le plafond (une part par famille, remplie par importance), puis l'ordre chronologique.
-  const maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
-  const kept = plafonnerParFamille(sim.journal, maxEvents)
+  // Le tamis (V3.2-193), puis l'ordre chronologique.
+  const gardes = sift(sim.journal, mondeDuTamis(world, sim.startYear), options.plafond ?? PLAFOND_PAR_DEFAUT);
+  const kept = gardes
     .map((index) => ({ event: sim.journal[index], index }))
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
     .map((x) => toHistoryEvent(x.event));
@@ -203,6 +208,7 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
     presentYear,
     events: kept,
     dropped: sim.journal.length - kept.length,
+    notes: notesDeCause(sim.journal, gardes, presentYear),
     lineages: simulateLineages(world, { presentYear, events: kept }),
     climate: presentClimate(sim.state.climat.series),
     wealth: richessesDuPresent(sim.state, sim.monde),

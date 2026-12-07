@@ -1,49 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { AbstractWorld, WorldSite } from "../../world";
-import { eventId, idOf, importanceOf, plafonnerParFamille, type SimEvent } from "./journal";
+import { eventId, idOf, importanceOf } from "./journal";
 import { runSimulation } from "./pas";
-import { simulateHistory } from "../simulate";
 import { MONDE_ESSAI } from "../mondeEssai";
-
-/** Un monde de la taille d'Anteau (681 villes, 9 États, des provinces de cinq villes), écrit par une boucle : pour le plafond. */
-function grandMonde(): AbstractWorld {
-  const sites: WorldSite[] = [];
-  for (let i = 0; i < 681; i++) {
-    const state = i % 9;
-    sites.push({
-      id: `b-${i}`,
-      name: `Ville ${i}`,
-      stateId: i % 13 === 0 ? null : `s-${state}`,
-      cultureId: null,
-      notable: i < 9,
-      regionId: `p-${Math.floor(i / 5)}`,
-      river: i % 4 === 0,
-      settlement: {
-        __v: 1,
-        seed: i,
-        population: 200 + ((i * 7919) % 20_000),
-        zone: "bourg",
-        wealth: "modeste",
-        biome: i % 3 === 0 ? "grassland" : "temperate_deciduous_forest",
-        climate: { mean_temp_c: 2 + (i % 20), precipitation: 10 + ((i * 37) % 90) },
-        peoples: [],
-        trades: [],
-      },
-    });
-  }
-  for (let s = 0; s < 9; s++) sites[s] = { ...sites[s], stateId: `s-${s}` };
-  return {
-    __v: 1,
-    seed: 936_788_045,
-    presentYear: 1200,
-    cultures: [],
-    states: Array.from({ length: 9 }, (_, s) => ({ id: `s-${s}`, name: `État ${s}`, cultureId: null, capitalSiteId: `b-${s}` })),
-    sites,
-    links: sites.slice(1).map((site, k) => ({ a: sites[k].id, b: site.id, distanceKm: 30, kind: "road" as const })),
-    anchors: [],
-    regions: Array.from({ length: Math.ceil(681 / 5) }, (_, r) => ({ id: `p-${r}`, name: `Province ${r}` })),
-  };
-}
 
 describe("le journal (V3.2-187)", () => {
   it("donne à chaque événement un identifiant stable, genre:année:sujet", () => {
@@ -53,32 +11,22 @@ describe("le journal (V3.2-187)", () => {
     expect(a).toEqual(b);
   });
 
-  it("partage le plafond par famille : une famille nombreuse ne chasse pas les autres", () => {
-    const famine = (year: number): SimEvent => {
-      const e = { kind: "famine" as const, year, endYear: year, regionId: `p-${year}`, siteIds: ["a"], severity: 1 };
-      return { ...e, importance: importanceOf(e) };
-    };
-    const fondation = (year: number): SimEvent => {
-      const e = { kind: "founding" as const, year, siteId: `v-${year}`, stateId: null, isStateFounding: false };
-      return { ...e, importance: importanceOf(e) };
-    };
-    const journal = [...Array.from({ length: 50 }, (_, k) => famine(k)), ...Array.from({ length: 50 }, (_, k) => fondation(k))];
-    const gardes = plafonnerParFamille(journal, 20).map((i) => journal[i].kind);
-    expect(gardes.filter((k) => k === "founding")).toHaveLength(10);
-    expect(gardes.filter((k) => k === "famine")).toHaveLength(10);
-    // Une famille qui n'use pas sa part la laisse aux autres.
-    const peu = [...journal.slice(0, 3), ...journal.slice(50)];
-    expect(plafonnerParFamille(peu, 20).filter((i) => peu[i].kind === "founding")).toHaveLength(17);
-  });
-
   it("une famine ne passe jamais pour un fait imposé", () => {
     expect(importanceOf({ kind: "famine", year: 1, endYear: 30, regionId: "p", siteIds: Array.from({ length: 50 }, (_, k) => `v-${k}`), severity: 1 })).toBeLessThan(10);
   });
 
-  it("sur un monde de la taille d'Anteau, la chronique plafonnée à 300 ans garde au moins 60 fondations", () => {
-    const chronique = simulateHistory(grandMonde(), { years: 300 });
-    expect(chronique.events).toHaveLength(500);
-    expect(chronique.events.filter((e) => e.kind === "founding").length).toBeGreaterThanOrEqual(60);
-    expect(chronique.events.some((e) => e.kind === "famine")).toBe(true);
+  it("calcule l'importance à partir de chiffres : morts, villes, rang, durée, rupture (V3.2-193)", () => {
+    const ctx = { presentYear: 1000, population: () => 10_000, estCapitale: (id: string) => id === "cap", estCite: (id: string) => id === "cite", etatDeLaCarte: (id: string) => id === "s-0" };
+    // Une épidémie de 9 999 morts, dix villes, trois ans : 4 + 2 + 0 + 0,6.
+    const epidemie = { kind: "epidemic" as const, year: 10, endYear: 13, originSiteId: "a", siteIds: ["a"], siteCount: 10, deaths: 9_999 };
+    expect(importanceOf(epidemie, ctx)).toBeCloseTo(6.6);
+    // Une ville prise à un État de la carte : rang 2, une ville 0,2, rupture 2.
+    expect(importanceOf({ kind: "town_taken", year: 5, siteId: "b", fromStateId: "s-0", toStateId: "x" }, ctx)).toBeCloseTo(4.2);
+    // Une cité qui brûle : rang 1.
+    expect(importanceOf({ kind: "fire", year: 5, siteId: "cite", deathShare: 0, wealthLoss: 0.5 }, ctx)).toBeCloseTo(1.2);
+    // Une guerre imposée vaut 10, et rien ne dépasse 10.
+    expect(importanceOf({ kind: "war", year: 1, endYear: 3, attackers: ["s-0"], defenders: ["x"], name: "G", imposed: true }, ctx)).toBe(10);
+    expect(importanceOf({ ...epidemie, deaths: 1e12, siteCount: 500, endYear: 900 }, ctx)).toBeLessThanOrEqual(10);
   });
+
 });
