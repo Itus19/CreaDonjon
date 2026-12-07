@@ -11,6 +11,7 @@ import { CURRENCY_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
 import { isStandardCoin } from "@/src/core/rules/currency";
 import { libelleMaitrise } from "@/lib/ui/maitrises";
 import { cleRegleCompetence } from "@/lib/ui/texteRegle";
+import { textePresentation } from "@/lib/ui/presentationFiche";
 import type { SousEtape } from "@/lib/ui/cheminCreation";
 import FicheSelection, { type LigneFiche } from "../characterCreator/FicheSelection";
 import ValeursHistorique from "../characterCreator/ValeursHistorique";
@@ -253,6 +254,7 @@ export default function BackgroundStep({
           worldSlug={worldSlug}
           titre={entries.find((e) => e.key === currentKey)?.name ?? currentKey}
           resume={currentInfo && currentInfo.abilities.length > 0 ? t("valeursPossibles", { liste: currentInfo.abilities.map((a) => ABILITY_NAMES[a]).join(", ") }) : null}
+          presentation={textePresentation(currentBlocks)}
           lignes={ligneFiche}
           naissent={sousEtapes}
           onAller={onAller}
