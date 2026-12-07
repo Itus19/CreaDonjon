@@ -58,7 +58,7 @@ export async function faireNaitreAlentour(supabase: TypedClient, p: { worldId: s
   // V3.2-194 : les ruines à une journée de marche naissent aussi, avec le royaume disparu qu'elles nomment.
   const ruinesPlacees = new Set((carte.map.ruinPages ?? []).map((r) => r.siteId));
   const ruinIds = carte.map.history ? ruinesAPortee(carte.map.world, carte.map.history, siteId, { radiusKm: ALENTOUR_KM, placed: ruinesPlacees, max: RUINES_MAX }) : [];
-  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, siteIds, ruinIds });
+  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, siteIds, ruinIds, figureSiteIds: [siteId] });
   if (!nes.ok) {
     console.error("Lieux alentour : les pages n'ont pas pu naître", p.worldId, siteId, nes.reason);
     return p.scene;

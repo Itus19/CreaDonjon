@@ -8,6 +8,9 @@ import { royaumesNommesParLesRuines, sitesToReveal } from "@/src/core/worldgen/r
 import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetHistoire } from "@/src/core/worldgen/history/histoire";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
+import { ARCHETYPE_DE_FIGURE, figuresANaitre, histoireDeFigure, infoboxDeFigure } from "@/src/core/worldgen/history/pagesDesFigures";
+import { deriveSeed } from "@/src/core/worldgen/seed";
+import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
 import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
@@ -56,7 +59,7 @@ export async function revealPlacesAround(
 
   const placed = new Set(map.places.map((p) => p.siteId));
   const siteIds = sitesToReveal(map.world, origin.siteId, { radiusKm: params.radiusKm, placed, max: REVEAL_MAX_PLACES });
-  return creerLesPagesDesVilles(supabase, { worldId: params.worldId, userId: params.userId, timelineId: timeline.id, block, map, siteIds });
+  return creerLesPagesDesVilles(supabase, { worldId: params.worldId, userId: params.userId, timelineId: timeline.id, block, map, siteIds, figureSiteIds: [origin.siteId] });
 }
 
 /**
@@ -72,10 +75,26 @@ export async function revealPlacesAround(
  * joue n'apprend que le nom et l'emplacement ; l'histoire se dévoile par le
  * récit. Une ruine ou un royaume déjà nés ne renaissent pas. Les pages des
  * villes viennent en tête de `created`, dans l'ordre de `siteIds`.
+ *
+ * V3.2-200 — les figures de l'histoire de ces villes, de ces ruines et des
+ * villes `figureSiteIds` (celle où l'on arrive, qui a souvent déjà sa page)
+ * naissent aussi, `FIGURES_MAX` au plus : page de personnage masquée,
+ * infobox et « Histoire » réservées au MJ, lien vers l'État qu'elles ont
+ * servi ou fondé. Une figure vivante au présent reçoit sa fiche allégée et
+ * son équipement (ADR 0118) et le lien vers sa ville : un PNJ de cette ville.
  */
 export async function creerLesPagesDesVilles(
   supabase: TypedClient,
-  params: { worldId: string; userId: string; timelineId: string; block: BlockRow; map: GeneratedWorldBlockData; siteIds: readonly string[]; ruinIds?: readonly string[] }
+  params: {
+    worldId: string;
+    userId: string;
+    timelineId: string;
+    block: BlockRow;
+    map: GeneratedWorldBlockData;
+    siteIds: readonly string[];
+    ruinIds?: readonly string[];
+    figureSiteIds?: readonly string[];
+  }
 ): Promise<RevealResult> {
   const { map, block } = params;
   const timeline = { id: params.timelineId };
@@ -95,7 +114,9 @@ export async function creerLesPagesDesVilles(
           return e ? [{ stateId: id, name: e[1] }] : [];
         })
     : [];
-  if (sites.length === 0 && ruines.length === 0) return { ok: true, created: [] };
+  const figuresNees = new Set((map.figurePages ?? []).map((f) => f.figureId));
+  const figures = resume ? figuresANaitre(resume, [...(params.figureSiteIds ?? []), ...sites.map((s) => s.id), ...ruines.map((r) => r[0])], figuresNees) : [];
+  if (sites.length === 0 && ruines.length === 0 && figures.length === 0) return { ok: true, created: [] };
 
   const created = await createImportedEntities(supabase, {
     worldId: params.worldId,
@@ -104,12 +125,14 @@ export async function creerLesPagesDesVilles(
       ...sites.map((s) => ({ entityKind: "location", name: s.name, aliases: [] })),
       ...ruines.map((r) => ({ entityKind: "location", name: r[1], aliases: [] })),
       ...royaumes.map((k) => ({ entityKind: "faction", name: k.name, aliases: [] })),
+      ...figures.map((f) => ({ entityKind: "character", name: f.name, aliases: [] })),
     ],
     freshWorld: false,
   });
   const pageDeVille = (k: number) => created[k];
   const pageDeRuine = (k: number) => created[sites.length + k];
   const pageDeRoyaume = (k: number) => created[sites.length + ruines.length + k];
+  const pageDeFigure = (k: number) => created[sites.length + ruines.length + royaumes.length + k];
 
   // V3.2-194 : chaque page naît avec sa section « Histoire » (réservée au MJ), tirée du résumé et de la frise du monde.
   type Bloc = Parameters<typeof insertImportedBlocks>[1][number];
@@ -126,6 +149,10 @@ export async function creerLesPagesDesVilles(
     };
     sites.forEach((s, k) => blocsHistoire.push(...histoire(pageDeVille(k).id, { kind: "ville", siteId: s.id })));
     ruines.forEach((r, k) => blocsHistoire.push(...histoire(pageDeRuine(k).id, { kind: "ville", siteId: r[0] })));
+    figures.forEach((f, k) => {
+      const lignes = histoireDeFigure(f, entries);
+      blocsHistoire.push({ entityId: pageDeFigure(k).id, blockType: "text", display: defaultBlockDisplay("text", TITRE_HISTOIRE) as unknown as Json, data: blocHistoire(lignes) as unknown as Json, displayOrder: 5, visibilityLevel: "gm", createdBy: params.userId });
+    });
     royaumes.forEach((roy, k) => {
       const entityId = pageDeRoyaume(k).id;
       blocsHistoire.push(...histoire(entityId, { kind: "etat", stateId: roy.stateId }));
@@ -148,9 +175,23 @@ export async function creerLesPagesDesVilles(
       createdBy: params.userId,
     })),
     ...blocsHistoire,
+    // V3.2-200 — l'infobox de chaque figure, réservée au MJ comme le reste de sa page.
+    ...(resume
+      ? figures.map((f, k) => ({
+          entityId: pageDeFigure(k).id,
+          blockType: "infobox",
+          display: defaultBlockDisplay("infobox", "Figure de l'histoire") as unknown as Json,
+          data: infoboxDeFigure(f, resume, map.world) as unknown as Json,
+          displayOrder: 0,
+          visibilityLevel: "gm",
+          createdBy: params.userId,
+        }))
+      : []),
   ]);
 
   const factionOf = new Map(map.factions.map((f) => [f.stateId, f.entity.id]));
+  const pageDeVilleDe = new Map(map.places.map((pl) => [pl.siteId, pl.entity.id]));
+  sites.forEach((s, k) => pageDeVilleDe.set(s.id, pageDeVille(k).id));
   royaumes.forEach((roy, k) => royaumesNes.set(roy.stateId, pageDeRoyaume(k).id));
   await insertImportedRelations(supabase, [
     ...sites.flatMap((s, k) => {
@@ -164,6 +205,18 @@ export async function creerLesPagesDesVilles(
       const royaume = r[6] === null ? undefined : (royaumesNes.get(r[6]) ?? factionOf.get(r[6]));
       return royaume ? [{ worldId: params.worldId, sourceEntityId: pageDeRuine(k).id, targetEntityId: royaume, relationType: "part_of", visibilityLevel: "gm", createdBy: params.userId }] : [];
     }),
+    // V3.2-200 — une figure sert l'État de son armée ; elle mène celui qu'elle a fondé ou fait naître d'une révolte.
+    ...figures.flatMap((f, k) => {
+      const etat = f.stateId === null ? undefined : (royaumesNes.get(f.stateId) ?? factionOf.get(f.stateId));
+      return etat
+        ? [{ worldId: params.worldId, sourceEntityId: pageDeFigure(k).id, targetEntityId: etat, relationType: f.role === "general" ? "serves" : "leads", visibilityLevel: "gm", createdBy: params.userId }]
+        : [];
+    }),
+    // Une figure vivante habite sa ville : un PNJ de cette ville.
+    ...figures.flatMap((f, k) => {
+      const ville = f.deathYear === null && f.siteId !== null ? pageDeVilleDe.get(f.siteId) : undefined;
+      return ville ? [{ worldId: params.worldId, sourceEntityId: pageDeFigure(k).id, targetEntityId: ville, relationType: "located_in", visibilityLevel: "gm", createdBy: params.userId }] : [];
+    }),
   ]);
 
   // Les pages existent : la carte doit le retenir. Si un autre geste l'a
@@ -172,17 +225,20 @@ export async function creerLesPagesDesVilles(
   const newPlaces = sites.map((s, k) => ({ siteId: s.id, entity: ref(pageDeVille(k).id) }));
   const newRuins = ruines.map((r, k) => ({ siteId: r[0], entity: ref(pageDeRuine(k).id) }));
   const newFallen = royaumes.map((roy, k) => ({ stateId: roy.stateId, entity: ref(pageDeRoyaume(k).id) }));
+  const newFigures = figures.map((f, k) => ({ figureId: f.id, entity: ref(pageDeFigure(k).id) }));
   let current = block;
   for (let attempt = 0; attempt < 3; attempt++) {
     const base = attempt === 0 ? map : zGeneratedWorldBlockData.parse(current.data);
     const known = new Set(base.places.map((p) => p.siteId));
     const knownRuins = new Set((base.ruinPages ?? []).map((p) => p.siteId));
     const knownFallen = new Set((base.fallenStates ?? []).map((p) => p.stateId));
+    const knownFigures = new Set((base.figurePages ?? []).map((p) => p.figureId));
     const next: GeneratedWorldBlockData = {
       ...base,
       places: [...base.places, ...newPlaces.filter((p) => !known.has(p.siteId))],
       ...(newRuins.length > 0 ? { ruinPages: [...(base.ruinPages ?? []), ...newRuins.filter((p) => !knownRuins.has(p.siteId))] } : {}),
       ...(newFallen.length > 0 ? { fallenStates: [...(base.fallenStates ?? []), ...newFallen.filter((p) => !knownFallen.has(p.stateId))] } : {}),
+      ...(newFigures.length > 0 ? { figurePages: [...(base.figurePages ?? []), ...newFigures.filter((p) => !knownFigures.has(p.figureId))] } : {}),
     };
     const saved = await updateBlockContent(supabase, {
       id: current.id,
@@ -193,11 +249,38 @@ export async function creerLesPagesDesVilles(
       visibilityScopeId: current.visibility_scope_id,
       changedBy: params.userId,
     });
-    if (saved.ok) return { ok: true, created: created.map((e) => ({ id: e.id, slug: e.slug, name: e.name })) };
+    if (saved.ok) {
+      await donnerLeursFichesAuxVivantes(supabase, { worldId: params.worldId, userId: params.userId, seed: map.world.seed, map, figures, pages: figures.map((_, k) => pageDeFigure(k).id) });
+      return { ok: true, created: created.map((e) => ({ id: e.id, slug: e.slug, name: e.name })) };
+    }
     if (saved.reason !== "conflict") return { ok: false, reason: saved.reason === "not_found" ? "no_map" : "forbidden" };
     const [reread] = await listBlocksByTypeForEntities(supabase, [timeline.id], "generated_world");
     if (!reread) return { ok: false, reason: "no_map" };
     current = reread;
   }
   return { ok: false, reason: "conflict" };
+}
+
+/**
+ * V3.2-200 — une figure vivante au présent devient un PNJ de sa ville : sa
+ * fiche allégée et son équipement (ADR 0118), tirés une fois, à graine fixe,
+ * à la naissance de sa page. Une fiche qui ne peut pas naître est signalée,
+ * la page reste (le rattrapage des présents la complétera).
+ */
+async function donnerLeursFichesAuxVivantes(
+  supabase: TypedClient,
+  p: { worldId: string; userId: string; seed: number; map: GeneratedWorldBlockData; figures: ReturnType<typeof figuresANaitre>; pages: string[] }
+): Promise<void> {
+  const richesse = new Map(p.map.world.sites.map((s) => [s.id, s.settlement.wealth]));
+  for (const [k, f] of p.figures.entries()) {
+    if (f.deathYear !== null) continue;
+    const entityId = p.pages[k]!;
+    const archetype = ARCHETYPE_DE_FIGURE[f.role];
+    const seed = deriveSeed(p.seed, "figure-pnj", f.id);
+    const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, entityId, archetype, seed, callerId: p.userId });
+    if (!fiche.ok) console.error("Figure de l'histoire : la fiche allégée n'a pas pu naître", p.worldId, f.id, fiche.reason);
+    const wealth = (f.siteId ? richesse.get(f.siteId) : undefined) ?? DEFAULT_NPC_WEALTH;
+    const gear = await giveNpcGear(supabase, { entityId, archetype, seed, wealth, callerId: p.userId });
+    if (!gear.ok) console.error("Figure de l'histoire : l'équipement n'a pas pu naître", p.worldId, f.id);
+  }
 }
