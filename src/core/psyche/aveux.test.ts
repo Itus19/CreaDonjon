@@ -87,3 +87,16 @@ describe("souvenirsVusParLui — V3.2-154", () => {
     expect(vue[0]?.source).toBeTruthy();
   });
 });
+
+describe("souvenirsVusParLui — V3.2-157, tour annulé", () => {
+  const tour = "11111111-1111-1111-1111-111111111111";
+  const autre = "33333333-3333-3333-3333-333333333333";
+  it("un geste dont le tour a été annulé ne se montre plus ; les autres tours restent", () => {
+    const lus = souvenirsVusParLui([
+      { summary: "Tour annulé : Tu lui as rendu sa bourse.", origin: "system", session_event_id: tour, deltas: { trust_distrust: -8 } },
+      { summary: "Tu lui as rendu sa bourse.", origin: "ai", session_event_id: tour, deltas: { trust_distrust: 8 } },
+      { summary: "Tu l'as remercié.", origin: "ai", session_event_id: autre, deltas: { friendship_hostility: 3 } },
+    ]);
+    expect(lus.map((s) => s.texte)).toEqual(["Tu l'as remercié."]);
+  });
+});

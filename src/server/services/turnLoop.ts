@@ -1,4 +1,8 @@
 import "server-only";
+import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
+import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
+import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
+import { FLANERIE_FR } from "@/src/i18n/fr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -40,6 +44,8 @@ import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/t
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { getSessionEventById } from "@/src/server/repos/sessions";
 import { volsDuTour } from "@/src/server/services/pickpocket";
+import { releverLesCoups } from "@/src/server/services/hautsFaits";
+import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -369,6 +375,32 @@ async function applyResolvedTurn(
     combatId,
   });
 
+  // V3.2-166 (ADR 0136) — un coup du personnage qui met quelqu'un à terre devient un haut fait, que les présents ont vu.
+  // Best-effort : le tour est déjà joué ; une ligne de plus lue seulement quand quelqu'un tombe.
+  if (scene && record.eventId) {
+    const coups = applied.changes.flatMap((c) => (c.kind === "hp" ? [{ who: c.who, from: c.from.current, to: c.to.current }] : []));
+    try {
+      await releverLesCoups(
+        supabase,
+        {
+          worldId: ctx.worldId,
+          campaignId: params.campaignId,
+          sessionEventId: record.eventId,
+          callerId: params.callerId,
+          pcEntityId: params.entityId,
+          pcName: ctx.entityName,
+          placeId: scene.locationId,
+          hour: scene.time.day * 24 + scene.time.hour,
+          presentIds: presentsIci(scene).map((p) => p.entityId),
+          anonymousWitnesses: esquissesIci(scene).length,
+        },
+        { combatId, agresseurId: scene.combatMinds?.agresseurId ?? null, coups }
+      );
+    } catch (erreur) {
+      console.error("Haut fait du coup impossible à retenir", erreur);
+    }
+  }
+
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
   let faitsDuPlan: string[] = [];
@@ -493,6 +525,27 @@ async function applyResolvedTurn(
     }
     for (const id of [record.eventId, applicationEventId].filter((i): i is string => i !== null)) {
       scene = rememberEvent(scene, id);
+    }
+    // V3.2-171 — dans la rue, une phrase de flânerie (« je descends la rue vers le sud ») change de tronçon avant
+    // de poser les positions : le récit reçoit déjà la rue d'arrivée. Ceux qui marchent au contact suivent.
+    const flanerie = params.choiceKind !== null && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
+    if (flanerie) {
+      try {
+        const pas = await flanerDansLaScene(supabase, {
+          scene,
+          cible: flanerie,
+          worldId: ctx.worldId,
+          campaignId: params.campaignId,
+          userId: params.callerId,
+          suivent: [params.entityId, ...presentsIci(scene).filter((p) => p.zone === "engaged").map((p) => p.entityId)],
+        });
+        scene = pas.scene;
+        if (pas.fait) faitsDuPlan = [...faitsDuPlan, pas.fait];
+        if (pas.bouge) planDuTour = null;
+      } catch (e) {
+        // Le tour passe d'abord : le personnage reste sur son tronçon.
+        console.error("Flânerie dans les rues non appliquée", e);
+      }
     }
     // V3.2-125 — les positions dans le plan de la pièce, et un déplacement écrit (« je m'approche du comptoir »).
     // Une chaîne résolue (`choiceKind: null`) poursuit un tour déjà placé : rien à refaire.

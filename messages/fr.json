@@ -1501,7 +1501,21 @@
       "fermerVolet": "Fermer le volet",
       "voletAria": "Volet de consultation",
       "combat": "Combat",
-      "combatEnCours": "Combat en cours"
+      "combatEnCours": "Combat en cours",
+      "reputation": "Ta réputation"
+    },
+    "reputation": {
+      "chargement": "Chargement…",
+      "erreur": "Ta réputation ne peut pas s'afficher.",
+      "vide": "Tu n'as encore rien entendu dire de toi.",
+      "rumeursAria": "Ce qu'on dit de toi à {ville}",
+      "bande": {
+        "inconnu": "On ne parle pas de toi",
+        "on_en_parle": "On parle de toi",
+        "connu": "Tu es connu·e",
+        "celebre": "Tu es célèbre",
+        "legendaire": "Tu es une légende"
+      }
     },
     "meteo": {
       "dehors": "Dehors : {condition}",
@@ -1689,7 +1703,8 @@
       "carte": "Carte",
       "plan": "Plan",
       "notes": "Notes",
-      "combat": "Combat"
+      "combat": "Combat",
+      "reputation": "Ta réputation"
     },
     "barre": {
       "jeu": "Jeu",

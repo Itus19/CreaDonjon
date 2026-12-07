@@ -254,3 +254,57 @@ describe("observations — V3.2-64", () => {
     expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"observations"');
   });
 });
+
+describe("V3.2-171 — walk_street, une flânerie vers une rue voisine fournie", () => {
+  const rues = { streetIds: ["rue-2-0", "place"] };
+  it("accepte une rue voisine fournie, avec ceux qui suivent", () => {
+    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "place", with: ["mabelle"] } }).success).toBe(true);
+  });
+
+  it("refuse une rue inventée ou un PNJ absent", () => {
+    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "rue-9-9" } }).success).toBe(false);
+    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "place", with: ["inconnu"] } }).success).toBe(false);
+  });
+
+  it("hors de la rue, l'outil n'offre pas walk_street ; dans la rue, son enum est fermé", () => {
+    const sans = soloNarrationToolSchema([], [], [], {}) as unknown as { properties: Record<string, unknown> };
+    expect(sans.properties.walk_street).toBeUndefined();
+    const avec = soloNarrationToolSchema([], [], [], rues) as unknown as { properties: Record<string, { properties: { street_id: { enum: string[] } } }> };
+    expect(avec.properties.walk_street!.properties.street_id.enum).toEqual(["rue-2-0", "place"]);
+  });
+});
+
+describe("npc_feelings — V3.2-157", () => {
+  const ressenti = { npc_id: "npc-1", axis: "trust_distrust", toward: "more", weight: "notable", cause: "Tu lui as rendu sa bourse." };
+
+  it("accepte un axe, un sens, une ampleur nommée et une cause ; jamais un nombre", () => {
+    const r = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [ressenti] });
+    expect(r.success && r.data.npc_feelings).toEqual([ressenti]);
+    const chiffre = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [{ ...ressenti, weight: 12 }] });
+    expect(chiffre.success && chiffre.data.npc_feelings).toBeUndefined();
+  });
+
+  it("refuse un PNJ inventé", () => {
+    expect(soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [{ ...ressenti, npc_id: "autre" }] }).success).toBe(false);
+  });
+
+  it("l'outil le propose seulement quand un PNJ est présent", () => {
+    expect(JSON.stringify(soloNarrationToolSchema(["npc-1"]))).toContain('"npc_feelings"');
+    expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"npc_feelings"');
+  });
+});
+
+describe("pc_deed — V3.2-166", () => {
+  it("une nature de la liste, une gravité nommée, une victime présente", () => {
+    const r = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "vol", gravity: "notable", victim_id: "npc-1" } });
+    expect(r.success && r.data.pc_deed).toEqual({ kind: "vol", gravity: "notable", victim_id: "npc-1" });
+  });
+
+  it("une nature hors liste ou « légendaire » est ignorée ; une victime inventée refusée", () => {
+    const hors = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "exploit" } });
+    expect(hors.success && hors.data.pc_deed).toBeUndefined();
+    const legende = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "sauvetage", gravity: "legendaire" } });
+    expect(legende.success && legende.data.pc_deed).toBeUndefined();
+    expect(soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "vol", victim_id: "autre" } }).success).toBe(false);
+  });
+});

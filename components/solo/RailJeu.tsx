@@ -99,6 +99,13 @@ function ContenuRailJeu({
           actif={voletOuvert && ongletMonde === "combat"}
           onClick={() => basculerVolet("combat")}
         />
+        {/* V3.2-169 : ce qu'on dit du personnage, ville par ville. */}
+        <RailRow
+          icone={<IconeTrait>{ICONES_MONDE.reputation}</IconeTrait>}
+          libelle={t("railJeu.reputation")}
+          actif={voletOuvert && ongletMonde === "reputation"}
+          onClick={() => basculerVolet("reputation")}
+        />
       </div>
 
       {visibles.length > 0 && (

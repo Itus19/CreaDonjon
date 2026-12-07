@@ -2234,6 +2234,119 @@ export type Database = {
           },
         ]
       }
+      pc_deeds: {
+        Row: {
+          anonymous_witnesses: number
+          campaign_id: string
+          created_at: string
+          faction_entity_id: string | null
+          gravity: string
+          id: string
+          is_true: boolean
+          kind: string
+          named: boolean
+          occurred_hour: number
+          origin: string
+          place_entity_id: string | null
+          proposal_id: string | null
+          source_event_id: string | null
+          subject_entity_id: string
+          summary: string
+          victim_entity_id: string | null
+          witness_ids: string[]
+        }
+        Insert: {
+          anonymous_witnesses?: number
+          campaign_id: string
+          created_at?: string
+          faction_entity_id?: string | null
+          gravity: string
+          id?: string
+          is_true?: boolean
+          kind: string
+          named?: boolean
+          occurred_hour: number
+          origin: string
+          place_entity_id?: string | null
+          proposal_id?: string | null
+          source_event_id?: string | null
+          subject_entity_id: string
+          summary: string
+          victim_entity_id?: string | null
+          witness_ids?: string[]
+        }
+        Update: {
+          anonymous_witnesses?: number
+          campaign_id?: string
+          created_at?: string
+          faction_entity_id?: string | null
+          gravity?: string
+          id?: string
+          is_true?: boolean
+          kind?: string
+          named?: boolean
+          occurred_hour?: number
+          origin?: string
+          place_entity_id?: string | null
+          proposal_id?: string | null
+          source_event_id?: string | null
+          subject_entity_id?: string
+          summary?: string
+          victim_entity_id?: string | null
+          witness_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pc_deeds_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pc_deeds_faction_entity_id_fkey"
+            columns: ["faction_entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pc_deeds_place_entity_id_fkey"
+            columns: ["place_entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pc_deeds_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "ai_proposals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pc_deeds_source_event_id_fkey"
+            columns: ["source_event_id"]
+            isOneToOne: false
+            referencedRelation: "session_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pc_deeds_subject_entity_id_fkey"
+            columns: ["subject_entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pc_deeds_victim_entity_id_fkey"
+            columns: ["victim_entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       personality_events: {
         Row: {
           created_at: string

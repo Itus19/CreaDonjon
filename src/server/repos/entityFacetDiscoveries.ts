@@ -118,3 +118,19 @@ export async function listFacetSources(
     return { facet: row.facet, kind: typeof ev?.kind === "string" ? ev.kind : null, what: typeof ev?.what === "string" ? ev.what : null };
   });
 }
+
+/**
+ * V3.2-169 — Ce que le personnage a entendu dire de lui : les facettes
+ * `rumour:<id>` de la partie (sur les villes), les siennes ou communes.
+ */
+export async function listRumourFacetDiscoveries(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; facet: string }[]> {
+  if (!UUID.test(params.userId)) throw new Error("Identifiant de personne invalide");
+  const { data, error } = await supabase
+    .from("entity_facet_discoveries")
+    .select("entity_id, facet")
+    .eq("campaign_id", params.campaignId)
+    .like("facet", "rumour:%")
+    .or(`user_id.is.null,user_id.eq.${params.userId}`);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({ entityId: r.entity_id, facet: r.facet }));
+}

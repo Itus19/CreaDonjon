@@ -31,6 +31,7 @@ import { lireLaVieDuLieu } from "@/src/server/services/sceneLife";
 import { enHeures } from "@/src/core/worldgen/agenda";
 import { faireNaitreAlentour } from "@/src/server/services/lieuxAlentour";
 import { faireVivreLesIntrigues } from "@/src/server/services/intrigues";
+import { laReputationQuiPrecede } from "@/src/server/services/reputation";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { SceneView } from "@/lib/solo/types";
 
@@ -214,6 +215,8 @@ export async function setScene(
     callerId: string;
     /** V3.2-145 : un déplacement pendant un tour ; ce que les intrigues écrivent à l'arrivée est relevé pour « Annuler ce tour ». */
     sessionId?: string;
+    /** V3.2-168 : le personnage joué, quand on le connaît ; sa réputation peut le précéder dans une ville nouvelle. */
+    pcEntityId?: string;
   }
 ): Promise<SceneState> {
   const existing = await getSceneState(supabase, params.campaignId);
@@ -278,6 +281,14 @@ export async function setScene(
       scene = await faireConnaitreLesFiguresPubliques(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
     } catch (e) {
       console.error("Personnalités publiques non connues à l'arrivée", e);
+    }
+    // V3.2-168 — et sa réputation l'y précède parfois.
+    if (params.pcEntityId) {
+      try {
+        scene = await laReputationQuiPrecede(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: params.pcEntityId, callerId: params.callerId, scene, avant: existing?.locationId ?? null, edges });
+      } catch (e) {
+        console.error("Réputation à l'arrivée non lue", e);
+      }
     }
   }
 

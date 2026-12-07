@@ -18,12 +18,19 @@ import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
 import { drawSketchForScene, recordSketchSpeechAndMaybeAnchor } from "@/src/server/services/sceneSketches";
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
 import { proposerFacade } from "@/src/server/services/attitudeFacade";
+import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
+import { raconterSaReputation } from "@/src/server/services/reputation";
+import { proposerHautFait } from "@/src/server/services/hautsFaits";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import type { HautFaitPropose } from "@/src/core/reputation/hautsFaits";
+import type { RessentiPropose } from "@/src/core/psyche/ressentiDuGeste";
 import { appliquerObservations, type Observation } from "@/src/server/services/observations";
 import { appliquerAveu } from "@/src/server/services/aveux";
 import { appliquerDetailDeLaPiece } from "@/src/server/services/detailsDeLaPiece";
 import type { FacadeProposee } from "@/src/core/psyche/attitudeFacade";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration, applyRoomAfterNarration, moveSceneAfterNarration } from "@/src/server/services/narrationScene";
+import { flanerApresLaNarration } from "@/src/server/services/ruesDeLaScene";
 import type { ElapsedProposal } from "@/src/core/rules/elapsed";
 import type { GameTime } from "@/src/core/rules/scene";
 import type { SceneView } from "@/lib/solo/types";
@@ -130,12 +137,20 @@ interface NarrationAttempt {
   npcFacade?: { npcId: string; proposee: FacadeProposee };
   /** V3.2-154 — un présent se confie : le repère cité, que le moteur juge (`appliquerAveu`). */
   npcConfide?: { npcId: string; repere: string };
+  /** V3.2-169 — le présent qui raconte au personnage ce qu'on dit de lui. */
+  pcHearsRumour?: { npcId: string };
+  /** V3.2-157 — ce qu'un geste vu change au ressenti d'un présent (une ampleur nommée) ; `appliquerRessentis` juge. */
+  npcFeelings?: RessentiPropose[];
+  /** V3.2-166 — un acte notable du personnage, dans la liste fermée ; `proposerHautFait` juge. */
+  pcDeed?: HautFaitPropose;
   /** V3.2-64 — ce que la narration montre des présents (façon de parler, émotion) ; `appliquerObservations` les confronte au wiki. */
   observations?: Observation[];
   /** V3.2-18 — une durée proposée, jamais appliquée telle quelle : `advanceSceneAfterNarration` la borne. */
   elapsed?: ElapsedProposal;
   /** V3.2-19 — un déplacement proposé vers un lieu voisin fourni ; `moveSceneAfterNarration` l'applique. */
   moveTo?: { locationId: string; with: string[] };
+  /** V3.2-171 — une flânerie proposée vers un tronçon voisin ; `flanerDansLaScene` l'applique. */
+  walkStreet?: { streetId: string; with: string[] };
   /** V3.2-19 — une pièce proposée ; `applyRoomAfterNarration` la tranche. */
   enterRoom?: { name: string; description?: string };
   /** V3.2-28 — ceux qui changent de pièce avec le personnage. */
@@ -216,10 +231,14 @@ async function attemptNarration(
     npcShare: parsed.data.npc_share ? { fromId: parsed.data.npc_share.from_npc, toId: parsed.data.npc_share.to_npc } : undefined,
     npcRumour: parsed.data.npc_rumour ? { npcId: parsed.data.npc_rumour.npc_id, claim: parsed.data.npc_rumour.claim } : undefined,
     npcConfide: parsed.data.npc_confide ? { npcId: parsed.data.npc_confide.npc_id, repere: parsed.data.npc_confide.ref } : undefined,
+    pcHearsRumour: parsed.data.pc_hears_rumour ? { npcId: parsed.data.pc_hears_rumour.npc_id } : undefined,
+    pcDeed: parsed.data.pc_deed ? { kind: parsed.data.pc_deed.kind, gravity: parsed.data.pc_deed.gravity ?? null, victimId: parsed.data.pc_deed.victim_id ?? null } : undefined,
+    npcFeelings: parsed.data.npc_feelings?.map((f) => ({ npcId: f.npc_id, axis: f.axis, toward: f.toward, weight: f.weight, cause: f.cause })),
     npcFacade: parsed.data.npc_facade ? { npcId: parsed.data.npc_facade.npc_id, proposee: { axis: parsed.data.npc_facade.axis, shows: parsed.data.npc_facade.shows } } : undefined,
     observations: parsed.data.observations?.map((o) => ({ npcId: o.npc_id, kind: o.kind, text: o.text })),
     elapsed: parsed.data.elapsed,
     moveTo: parsed.data.move_to ? { locationId: parsed.data.move_to.location_id, with: parsed.data.move_to.with ?? [] } : undefined,
+    walkStreet: parsed.data.walk_street ? { streetId: parsed.data.walk_street.street_id, with: parsed.data.walk_street.with ?? [] } : undefined,
     enterRoom: parsed.data.enter_room,
     roomWith: parsed.data.room_with ?? [],
     leaveRoom: parsed.data.leave_room ?? false,
@@ -312,7 +331,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(parseTableSettings(rawSettings).recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, moveTargetIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id) };
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id), streetIds: firstContext.streetIds };
   const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
   if (!first.ok) return first;
 
@@ -352,7 +371,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         hints: params.hints,
         playerHpMax: params.playerHpMax ?? null,
       });
-      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token), schedulePlaceIds: retry.schedulePlaceIds, absentIds: retry.absents.map((a) => a.id) });
+      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token), schedulePlaceIds: retry.schedulePlaceIds, absentIds: retry.absents.map((a) => a.id), streetIds: retry.streetIds });
       if (second.ok) {
         chosen = second;
         chosenNpcs = retry.npcs;
@@ -538,6 +557,53 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
+  // V3.2-157 — un geste du personnage vu par un présent change ce qu'il ressent : le moteur juge et pose le chiffre. Un tour rejoué ne le refait pas. Best-effort.
+  if (chosen.npcFeelings && chosen.npcFeelings.length > 0 && params.npcCheckAllowed !== false) {
+    try {
+      await appliquerRessentis(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        sessionId: params.sessionId,
+        sessionEventId: event.id,
+        callerId: params.userId,
+        pcEntityId: params.playerEntityId,
+        propositions: chosen.npcFeelings,
+        presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
+      });
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Ressenti du geste impossible à retenir", erreur);
+    }
+  }
+
+  // V3.2-166 (ADR 0136) — un acte notable du personnage : le moteur le juge, le consigne et retient qui l'a vu. Un tour rejoué ne le refait pas. Best-effort.
+  if (chosen.pcDeed && params.npcCheckAllowed !== false) {
+    try {
+      const scene = await getSceneState(supabase, params.campaignId);
+      if (scene) {
+        await proposerHautFait(
+          supabase,
+          {
+            worldId: params.worldId,
+            campaignId: params.campaignId,
+            sessionEventId: event.id,
+            callerId: params.userId,
+            pcEntityId: params.playerEntityId,
+            pcName: firstContext.playerName ?? "Le personnage",
+            placeId: scene.locationId,
+            hour: scene.time.day * 24 + scene.time.hour,
+            presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
+            anonymousWitnesses: chosenNpcs.filter((n) => !UUID_FICHE.test(n.id)).length,
+          },
+          chosen.pcDeed
+        );
+      }
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Haut fait impossible à retenir", erreur);
+    }
+  }
+
   // V3.2-154 — un présent se confie : le moteur juge le repère, et l'élément devient découvert. Un tour rejoué ne le refait pas. Best-effort.
   if (chosen.npcConfide && params.npcCheckAllowed !== false) {
     try {
@@ -553,6 +619,23 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Aveu impossible à retenir", erreur);
+    }
+  }
+
+  // V3.2-169 — un présent raconte au personnage ce qu'on dit de lui : s'il l'a vraiment entendu, le personnage l'apprend. Best-effort.
+  if (chosen.pcHearsRumour && params.npcCheckAllowed !== false && UUID_FICHE.test(chosen.pcHearsRumour.npcId)) {
+    try {
+      await raconterSaReputation(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        pcEntityId: params.playerEntityId,
+        callerId: params.userId,
+        npcId: chosen.pcHearsRumour.npcId,
+        sessionEventId: event.id,
+      });
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Rumeur racontée au personnage non retenue", erreur);
     }
   }
 
@@ -737,6 +820,23 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Déplacement de la scène après la narration impossible", erreur);
+    }
+  }
+
+  // V3.2-171 — une flânerie proposée vers une rue voisine, seulement sans déplacement de lieu. Best-effort.
+  if (!chosen.moveTo && chosen.walkStreet) {
+    try {
+      const bouge = await flanerApresLaNarration(supabase, {
+        campaignId: params.campaignId,
+        worldId: params.worldId,
+        userId: params.userId,
+        streetId: chosen.walkStreet.streetId,
+        suivent: [params.playerEntityId, ...chosen.walkStreet.with],
+      });
+      if (bouge) scene = await loadSceneView(supabase, { campaignId: params.campaignId, worldId: params.worldId });
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Flânerie proposée par la narration impossible", erreur);
     }
   }
 

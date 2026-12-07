@@ -20,6 +20,8 @@
  * Module PUR.
  */
 
+import { SOUVENIR_ANNULE_PREFIXE } from "./ressentiDuGeste";
+
 export interface PersonnaliteAvouable {
   aspirations: readonly { id: string; text: string; visibility: { level: string } }[];
   lines: readonly string[];
@@ -94,9 +96,19 @@ function ressentiChange(deltas: unknown): boolean {
   return Object.values(deltas).some((v) => typeof v === "number" && v !== 0);
 }
 
-/** « Ce qui a changé son attitude » : la cause des souvenirs qu'il tient d'un geste du personnage fait devant lui. */
+/**
+ * « Ce qui a changé son attitude » : la cause des souvenirs qu'il tient d'un geste du personnage fait devant lui.
+ *
+ * V3.2-157 : un tour annulé laisse son souvenir (le journal est en ajout seul)
+ * et en ajoute un compensatoire, d'origine `system`, lié au même tour et dont
+ * le résumé commence par `SOUVENIR_ANNULE_PREFIXE`. Les gestes de ce tour ne
+ * se montrent plus.
+ */
 export function souvenirsVusParLui(souvenirs: readonly SouvenirBrut[]): { texte: string; source: string }[] {
+  const annules = new Set(
+    souvenirs.filter((s) => s.origin === "system" && s.session_event_id !== null && s.summary.startsWith(SOUVENIR_ANNULE_PREFIXE)).map((s) => s.session_event_id)
+  );
   return souvenirs
-    .filter((s) => s.session_event_id !== null && (s.origin === "ai" || s.origin === "player") && ressentiChange(s.deltas))
+    .filter((s) => s.session_event_id !== null && !annules.has(s.session_event_id) && (s.origin === "ai" || s.origin === "player") && ressentiChange(s.deltas))
     .map((s) => ({ texte: s.summary, source: SOURCE_SOUVENIR }));
 }
