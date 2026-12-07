@@ -32,7 +32,7 @@ const FORCE_PAR_HABITANT = 0.02;
 /** Un allié ou un vassal entré en guerre compte pour la moitié de sa force. */
 const FORCE_ALLIE = 0.5;
 /** Chance de guerre par an et par paire voisine, avant les facteurs. */
-const GUERRE_BASE = 0.02;
+const GUERRE_BASE = 0.015;
 /** Le rapport de force compte entre ×0,5 et ×2. */
 const RAPPORT_MIN = 0.5;
 const RAPPORT_MAX = 2;
@@ -93,6 +93,8 @@ export interface TravailGuerres {
   contre: Uint8Array;
   /** Les villes candidates d'un siège (réutilisé). */
   candidates: number[];
+  /** Le nom de chaque ville (villes de la carte et emplacements libres), pour nommer un État né d'une sécession. */
+  noms: string[];
   /** Les guerres de la carte : indices des États, dans l'ordre de `world.anchors`. */
   ancres: Array<{ debut: number; fin: number | null; attaquants: number[]; defenseurs: number[] }>;
 }
@@ -109,6 +111,10 @@ export function travailGuerres(world: AbstractWorld, state: WorldSimState, monde
     recette: new Float64Array(S),
     contre: new Uint8Array(S * S),
     candidates: [],
+    noms: (() => {
+      const nom = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
+      return monde.siteIds.map((id) => nom.get(id) ?? id);
+    })(),
     ancres: world.anchors.map((a) => ({
       debut: a.startYear,
       fin: a.endYear,
@@ -334,7 +340,7 @@ function derniereVille(state: WorldSimState, w: GuerreSim, perdant: number, gagn
 }
 
 /** L'État `e` disparaît : ses guerres finissent par sa défaite, ses vassaux sont libres, ses villes libres. */
-function tomber(state: WorldSimState, e: number, year: number, cause: string, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
+export function tomber(state: WorldSimState, e: number, year: number, cause: string, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
   const etat = state.states[e];
   if (etat.mort !== null) return;
   etat.founded = false;
@@ -419,7 +425,12 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
       }
       if ((capitalePerdue || cedees.length * 2 > w.villesAuDebut[perdant === a ? 0 : 1]) && g.suzerain[perdant] !== gagnant && g.suzerain[gagnant] !== perdant) {
         g.suzerain[perdant] = gagnant;
-        for (let v = 0; v < g.suzerain.length; v++) if (g.suzerain[v] === perdant) g.suzerain[v] = gagnant;
+        g.vassalDepuis[perdant] = year;
+        for (let v = 0; v < g.suzerain.length; v++) {
+          if (g.suzerain[v] !== perdant) continue;
+          g.suzerain[v] = gagnant;
+          g.vassalDepuis[v] = year;
+        }
         vassal = true;
       }
     }
@@ -484,7 +495,18 @@ function suivre(state: WorldSimState, chef: number, ennemi: number, graine: numb
   return out;
 }
 
+/** V3.2-191 (troisième partie) — met les tableaux par État à la taille des États, qui grandissent (sécessions). */
+export function assurerTailleGuerres(state: WorldSimState, t: TravailGuerres): void {
+  const S = state.states.length;
+  if (t.force.length === S) return;
+  t.force = new Float64Array(S);
+  t.nbGuerres = new Int32Array(S);
+  t.recette = new Float64Array(S);
+  t.contre = new Uint8Array(S * S);
+}
+
 export function stepGuerres(state: WorldSimState, year: number, graine: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
+  assurerTailleGuerres(state, t);
   const S = state.states.length;
   const g = state.guerres;
   const pol = state.politique;
@@ -558,17 +580,21 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const rb = rancuneContre(state, b, a);
       const paix = g.dernierePaix[a][b];
       if (paix !== null && year - paix < TREVE && Math.max(ra.poids, rb.poids) < RANCUNE_TENACE) continue;
-      // Un vassal ne se lève pas contre un suzerain encore solide (ni le suzerain contre son vassal).
+      // Un vassal ne se lève contre son suzerain que si celui-ci vacille, ou s'il est devenu plus stable que lui
+      // (troisième partie : la révolte d'un vassal est une guerre) ; le suzerain n'attaque pas son vassal.
       if (g.suzerain[a] === b || g.suzerain[b] === a) {
         const s = g.suzerain[a] === b ? b : a;
-        if (state.states[s].stabilite > SUZERAIN_FORT) continue;
+        const v = s === a ? b : a;
+        if (state.states[s].stabilite > SUZERAIN_FORT && state.states[v].stabilite <= state.states[s].stabilite) continue;
       }
       const disette = (x: number, y: number) => tp.villes[x] > 0 && tp.affamees[x] / tp.villes[x] > DISETTE_PART && tp.affamees[y] === 0;
       const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra.poids, disette: disette(a, b), relation, expansionnisme: 1 });
       const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb.poids, disette: disette(b, a), relation, expansionnisme: 1 });
       const k = a * S + b;
       if (tirage(graine, k, 0) >= Math.max(ab.chance, ba.chance)) continue;
-      const [att, def, choix, sources] = ab.chance >= ba.chance ? [a, b, ab, ra.sources] : [b, a, ba, rb.sources];
+      // Entre un vassal et son suzerain, c'est toujours le vassal qui se lève.
+      const aAttaque = g.suzerain[a] === b ? true : g.suzerain[b] === a ? false : ab.chance >= ba.chance;
+      const [att, def, choix, sources] = aAttaque ? [a, b, ab, ra.sources] : [b, a, ba, rb.sources];
       const pris = new Set([a, b]);
       const alliesAtt = suivre(state, att, def, graine, k, pris, t);
       const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t);

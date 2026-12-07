@@ -95,7 +95,7 @@ export type HistoryEvent =
   | { kind: "town_taken"; year: number; siteId: string; fromStateId: string; toStateId: string }
   /** V3.2-191 — un État qui a perdu sa capitale s'installe dans sa plus grande ville. */
   | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string }
-  /** V3.2-191 — un État disparaît (`reason` : `conquete` ; la troisième partie ajoute l'effondrement). */
+  /** V3.2-191 — un État disparaît (`reason` : `conquete`, `effondrement`, `annexion`). */
   | { kind: "state_fall"; year: number; stateId: string; reason: string };
 
 export interface Chronicle {
@@ -110,8 +110,23 @@ export interface Chronicle {
   climate: { globalAnomalyC: number; centuryTrendC: number };
   /** V3.2-190 — la richesse du présent de chaque ville de la carte, telle que l'histoire l'a faite (bloc `settlement`, `wealth`). */
   wealth: Record<string, SettlementWealth>;
-  /** V3.2-191 — les États du passé (absents de la carte), pour nommer ce qui les cite. */
-  pastStates: Array<{ id: string; name: string; cultureId: string | null; capitalSiteId: string; foundedYear: number | null; endYear: number | null }>;
+  /**
+   * V3.2-191 — les États absents de la carte (du passé, ou nés d'une
+   * sécession), pour nommer ce qui les cite. Un royaume disparu garde sa
+   * cause (`endCause`), ses capitales successives et ses villes à son sommet.
+   */
+  pastStates: Array<{
+    id: string;
+    name: string;
+    cultureId: string | null;
+    capitalSiteId: string;
+    foundedYear: number | null;
+    endYear: number | null;
+    endCause: string | null;
+    capitals: Array<{ year: number; siteId: string }>;
+    peakYear: number | null;
+    peakSiteIds: string[];
+  }>;
 }
 
 export interface HistoryOptions {
@@ -176,6 +191,17 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates: sim.state.states
       .filter((s) => s.passe)
-      .map((s) => ({ id: s.id, name: s.name, cultureId: s.cultureId, capitalSiteId: s.capitales[0]?.[1] ?? s.capitalSiteId, foundedYear: s.naissance, endYear: s.mort })),
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        cultureId: s.cultureId,
+        capitalSiteId: s.capitales[0]?.[1] ?? s.capitalSiteId,
+        foundedYear: s.naissance,
+        endYear: s.mort,
+        endCause: s.causeDeMort,
+        capitals: s.capitales.map(([year, siteId]) => ({ year, siteId })),
+        peakYear: s.etendueMaxAnnee,
+        peakSiteIds: [...s.etendueMaxVilles],
+      })),
   };
 }

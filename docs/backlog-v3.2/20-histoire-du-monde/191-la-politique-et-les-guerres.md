@@ -1,4 +1,4 @@
-# ☐ V3.2-191 — La politique : guerres aux effets réels, révoltes, sécessions, effondrements · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-191 — La politique : guerres aux effets réels, révoltes, sécessions, effondrements · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -55,13 +55,13 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Une guerre perdue peut coûter des villes : les maîtres successifs d'une ville le montrent (test).
-- [ ] Un État instable peut perdre une région par sécession, et un État peut disparaître (test sur graine fixe).
-- [ ] La durée compte : à graine égale, 2 000 ans donnent plus de guerres, de royaumes disparus et de sécessions que 300 ans (test).
+- [x] Une guerre perdue peut coûter des villes : les maîtres successifs d'une ville le montrent (test).
+- [x] Un État instable peut perdre une région par sécession, et un État peut disparaître (test sur graine fixe).
+- [x] La durée compte : à graine égale, 2 000 ans donnent plus de guerres, de royaumes disparus et de sécessions que 300 ans (test).
 
 **Dépend de.** V3.2-189, V3.2-190.
 
-**Ce qui a été fait** (en cours, 2 PR sur 3).
+**Ce qui a été fait** (trois PR, 7 décembre).
 
 *PR 1 : stabilité, relations, États du passé.* Nouvelle couche `politique` (`sim/politique.ts`), placée avant `regnes` et `guerres`.
 - `planPolitique` décide au départ : un État de la carte est ancien (présent dès l'an 0) si sa capitale existe au départ et si sa fondation tombe dans les 300 premières années (au moins 25 % d'anciens) ; sinon il naît en cours d'histoire, à la naissance de sa capitale (événement `state_birth`). Les plus grandes villes libres (plus de 2 000 âmes, à deux liens au moins de toute capitale) fondent des États du passé, nommés d'après leur taille (Cité, Marche, Royaume, Empire) ; ils prennent les villes libres plus proches d'elles que de toute autre capitale.
@@ -78,3 +78,12 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 - `lineages.ts` lit les vaincus dans `war_end` (`warLosers`), plus de tirage.
 - Écarts aux lignes directrices : base 0,02 (au lieu de 0,004) et lassitude 0,2 par an (au lieu de 0,1) pour tenir la part du temps en guerre et la durée ; un vaincu garde sa dernière ville et devient vassal au lieu de disparaître (sinon 15 royaumes disparus à 300 ans, cible 0 à 3) : les chutes viendront des effondrements (PR 3) ; une capitale tient mieux (×0,3).
 - Anteau, six graines : à 300 ans, 23 à 26 % du temps en guerre, guerres de 4,3 ans, 23 à 31 % des villes ont changé de maître (cibles tenues) ; à 2 000 ans, 6 à 24 % en guerre (les premiers siècles, peu d'États se touchent), 21 à 72 % de villes changées (cible 60 à 90 : les sécessions de la PR 3 doivent aider). `politique` 104 ms + `guerres` 63 ms (budget 400 avec 192).
+
+*PR 3 : révoltes, sécessions, effondrements* (`sim/revoltes.ts`, joué après les guerres avec la même graine).
+- Groupes : villes d'un État reliées entre elles qui partagent un peuple premier autre que celui de la capitale, sinon une autre région. Révolte : `0,02 × (1 − stabilité)² × (0,5 × éloignement + 0,5 × autre peuple)`, réussie si `2 × force du groupe > force de l'État × stabilité` (moitié en guerre) ; une par État et par an. Réussie : un État (nommé comme un État du passé, `x-<année>-<ville>`), ou l'État de la carte dont le groupe tient la capitale ; relation −0,5 avec l'ancien maître. Manquée : stabilité −0,1, 1 à 3 % de morts.
+- Effondrement : dix ans sous 0,15 ou plus de capitale. Les groupes de plus de 5 000 âmes deviennent des États, le reste va au voisin du même peuple ou devient libre ; `state_fall` (`effondrement`).
+- Les tableaux par État grandissent (`ajouterEtat`, jamais d'indice réutilisé) ; les tableaux de travail se mettent à la taille au pas suivant.
+- Un royaume disparu garde nom, dates, cause, capitales successives, villes à son sommet (`Chronicle.pastStates`). Un vassal se lève contre son suzerain quand il devient plus stable que lui.
+- Écarts : les États de la carte ne s'effondrent pas et ne sont pas annexés (ils doivent exister au présent, V3.2-192) ; **annexion** d'un vieux vassal (cinquante ans, moins stable que son suzerain, 3 %/an, `state_fall` `annexion`), qui achève la conquête différée de la PR 2 ; **ralliement** d'une ville libre au maître de sa voisine la plus proche (2 %/an), sans quoi les États anciens ne se touchent pas pendant des siècles ; base de guerre ramenée à 0,015. La maison d'un État né d'une sécession reste à faire (les lignées ne suivent que les États de la carte : V3.2-194/200).
+- Anteau, quatre graines : à 300 ans, 18 à 20 % du temps en guerre, guerres de 4,3 ans, 0 à 3 royaumes disparus (tenu), 24 à 41 % de villes changées (cible 10 à 30, un peu haut). À 2 000 ans, 14 à 17 % en guerre, 28 à 64 % de villes changées et 4 à 16 royaumes disparus pour 14 à 46 États au présent : **sous les cibles** (60 à 90 %, au moins autant de disparus que d'États au présent). La stabilité descend rarement sous 0,15 : la formule de cible de la §5.6 est à revoir (Fable). `politique` 137 ms + `guerres` 108 ms (budget 400 avec 192), 985 ms en tout.
+

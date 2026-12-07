@@ -33,6 +33,10 @@ const RELATION_GUERRE = -1;
 const RELATION_PAIX = -0.5;
 const RELATION_ENNEMI_COMMUN = 0.02;
 const RELATION_COMMERCE = 0.01;
+/** Une ville libre se rallie à un État voisin avec la chance de 2 % par an. */
+const RALLIEMENT = 0.02;
+/** Sous 0,15, la stabilité est au plus bas (dix ans de suite : l'effondrement, troisième partie). */
+const STABILITE_BASSE = 0.15;
 /** Une défaite pèse sur la stabilité pendant dix ans. */
 const DEFAITE_DUREE = 10;
 
@@ -305,7 +309,7 @@ function voisinages(state: WorldSimState, monde: MondeSim, t: TravailPolitique):
 }
 
 /** Fait naître l'État `e` à sa capitale (qui doit être vivante) ; il prend aussi les villes libres de la carte qui sont à lui. */
-function naitre(state: WorldSimState, e: number, year: number, monde: MondeSim, t: TravailPolitique, raison: "colonie" | "secession", emit: Emit): void {
+export function naitre(state: WorldSimState, e: number, year: number, monde: MondeSim, t: TravailPolitique, raison: "colonie" | "secession", emit: Emit): void {
   const etat = state.states[e];
   const c = t.capitale[e];
   etat.founded = true;
@@ -321,7 +325,46 @@ function naitre(state: WorldSimState, e: number, year: number, monde: MondeSim, 
   }
 }
 
-export function stepPolitique(state: WorldSimState, year: number, monde: MondeSim, t: TravailPolitique, emit: Emit): void {
+/**
+ * V3.2-191 (troisième partie) — met les tableaux de travail à la taille des
+ * États, qui grandissent (sécessions) : les tableaux par État sont recopiés,
+ * ceux par paire refaits (ils se recalculent chaque année).
+ */
+export function assurerTaillePolitique(state: WorldSimState, monde: MondeSim, t: TravailPolitique): void {
+  const S = state.states.length;
+  const avant = t.capitale.length;
+  if (avant === S) return;
+  const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const capitale = new Int32Array(S);
+  capitale.set(t.capitale);
+  const liensDeLaCapitale = new Int32Array(S).fill(-2);
+  liensDeLaCapitale.set(t.liensDeLaCapitale);
+  for (let e = avant; e < S; e++) {
+    const etat = state.states[e];
+    capitale[e] = indice.get(etat.capitales[etat.capitales.length - 1]?.[1] ?? etat.capitalSiteId) ?? -1;
+    t.liens.push(new Int32Array(0));
+    for (let a = 0; a < e; a++) {
+      const x = state.states[a].id;
+      const y = etat.id;
+      t.paires.set(x < y ? `${x}|${y}` : `${y}|${x}`, [a, e]);
+    }
+  }
+  t.capitale = capitale;
+  t.liensDeLaCapitale = liensDeLaCapitale;
+  t.voisin = new Uint8Array(S * S);
+  t.guerre = new Uint8Array(S * S);
+  t.enGuerre = new Uint8Array(S);
+  t.villes = new Int32Array(S);
+  t.pop = new Float64Array(S);
+  t.affamees = new Int32Array(S);
+  t.malades = new Int32Array(S);
+  t.autres = new Float64Array(S);
+  t.loin = new Int32Array(S);
+  t.carteChangee = true;
+}
+
+export function stepPolitique(state: WorldSimState, year: number, monde: MondeSim, t: TravailPolitique, emit: Emit, graine = 0): void {
+  assurerTaillePolitique(state, monde, t);
   const pol = state.politique;
   const p = state.population;
   const n = monde.siteIds.length;
@@ -343,7 +386,11 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
       if (pol.maitre[i] >= 0) changerDeMaitre(state, i, -1, year, t);
       continue;
     }
-    if (pol.fondeeVue[i] === p.fondeeEn[i]) continue;
+    if (pol.fondeeVue[i] === p.fondeeEn[i]) {
+      // Écart aux lignes directrices (troisième partie) : une ville libre se rallie peu à peu au maître de sa voisine
+      // la plus proche (2 % par an), sinon le monde ancien reste fait d'États qui ne se touchent pas.
+      if (pol.maitre[i] >= 0 || tirage(graine, i, 0) >= RALLIEMENT) continue;
+    }
     pol.fondeeVue[i] = p.fondeeEn[i];
     const k = t.etatDeLaCarte[i];
     let e = k >= 0 && state.states[k].founded ? k : -1;
@@ -431,9 +478,12 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
     });
     etat.stabilite = Math.min(1, Math.max(0, etat.stabilite + STABILITE_PAS * (cible - etat.stabilite)));
     etat.causeStabilite = cause;
+    pol.basDepuis[e] = etat.stabilite < STABILITE_BASSE ? pol.basDepuis[e] + 1 : 0;
     if (t.villes[e] > etat.etendueMax) {
       etat.etendueMax = t.villes[e];
       etat.etendueMaxAnnee = year;
+      etat.etendueMaxVilles = [];
+      for (let i = 0; i < n; i++) if (pol.maitre[i] === e && state.sites[i].founded) etat.etendueMaxVilles.push(monde.siteIds[i]);
     }
   }
 }

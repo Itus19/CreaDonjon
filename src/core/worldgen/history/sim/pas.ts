@@ -2,6 +2,7 @@ import type { AbstractWorld } from "../../world";
 import { COUCHES, graineDeLAnnee, rngOf, type Couche } from "./couches";
 import { initialState, type WorldSimState } from "./etat";
 import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from "./guerres";
+import { stepRevoltes, travailRevoltes, type TravailRevoltes } from "./revoltes";
 import type { HistoryEvent } from "../simulate";
 import { importanceOf, type Cause, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
@@ -58,6 +59,7 @@ interface Context {
   travailEconomie: TravailEconomie;
   travailPolitique: TravailPolitique;
   travailGuerres: TravailGuerres;
+  travailRevoltes: TravailRevoltes;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -79,8 +81,12 @@ const regnes: Step = (state, year, { world, emit }) => {
 };
 
 // V3.2-191 : les guerres se déclarent, se jouent année par année et finissent par une paix qui a des effets.
-const guerres: Step = (state, year, { world, monde, travailPolitique, travailGuerres, emit }) =>
-  stepGuerres(state, year, graineDeLAnnee(world.seed, "guerres", year), monde, travailPolitique, travailGuerres, emit);
+// V3.2-191 (troisième partie) : puis les révoltes, les sécessions et les effondrements, avec la même graine.
+const guerres: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailRevoltes, emit }) => {
+  const graine = graineDeLAnnee(world.seed, "guerres", year);
+  stepGuerres(state, year, graine, monde, travailPolitique, travailGuerres, emit);
+  stepRevoltes(state, year, graine, monde, travailPolitique, travailGuerres, travailRevoltes, emit);
+};
 
 const climat: Step = (state, year, { world, monde, emit }) => stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
 
@@ -97,7 +103,8 @@ const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: tr
 
 const population: Step = (state, year, { monde, travailPopulation: travail, emit }) => stepPopulation(state, year, monde, travail, emit);
 
-const politique: Step = (state, year, { monde, travailPolitique: travail, emit }) => stepPolitique(state, year, monde, travail, emit);
+const politique: Step = (state, year, { world, monde, travailPolitique: travail, emit }) =>
+  stepPolitique(state, year, monde, travail, emit, graineDeLAnnee(world.seed, "politique", year));
 
 const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres };
 
@@ -128,6 +135,7 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     travailEconomie: travailEconomie(state, monde),
     travailPolitique: travailPolitique(state, monde),
     travailGuerres: travailGuerres(world, state, monde),
+    travailRevoltes: travailRevoltes(monde),
     avecEconomie: actives.has("economie"),
     avecRecoltes: actives.has("recoltes"),
     emit: (event, cause) => {
