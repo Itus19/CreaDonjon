@@ -194,3 +194,35 @@ describe("preparerLaRoute (V3.2-225)", () => {
     expect(perdu?.faits.some((f) => /Survie 3 contre DD 15, raté/.test(f))).toBe(true);
   });
 });
+
+describe("V3.2-235 — changer de plan en route", () => {
+  async function auCampement() {
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    return { ...aHornver(), time: { day: 2, hour: 16, minute: 0 }, voyage: tour!.voyage } as SceneState;
+  }
+
+  it("demi-tour : retour vers Hornver, sur le même tronçon", async () => {
+    const scene = await auCampement();
+    const tour = await preparerLaRoute(supabase, p({ ...scene, time: { day: 3, hour: 8, minute: 0 } }, "Je fais demi-tour."));
+    expect(tour?.faits[0]).toMatch(/^Le personnage fait demi-tour vers Hornver : 39 km\./);
+    // Une journée de marche refait presque tout le chemin : Hornver est à portée au soir.
+    expect(tour?.voyage?.destinationSiteId).toBe("v-hornver");
+    expect(tour?.faits.some((f) => f.startsWith("Hornver est à 0 km") || f.startsWith("Hornver est à 1 km"))).toBe(true);
+  });
+
+  it("nouveau cap : Berton au lieu d'Ostral, en finissant le tronçon", async () => {
+    const scene = await auCampement();
+    const tour = await preparerLaRoute(supabase, p({ ...scene, time: { day: 3, hour: 8, minute: 0 } }, "Finalement je pars pour Berton."));
+    expect(tour?.faits[0]).toBe("Nouveau cap : Berton, à 21 km.");
+    expect(tour?.lieu).toBe("page-Berton");
+  });
+
+  it("monter à cheval sans reprendre la route : la vitesse change, la route n'avance pas", async () => {
+    const scene = await auCampement();
+    const tour = await preparerLaRoute(supabase, p(scene, "Je monte en selle, à cheval."));
+    expect(tour?.minutes).toBeNull();
+    expect(tour?.voyage?.moyen).toBe("monture");
+    expect(tour?.voyage?.troncons[0].kmh).toBeGreaterThan(scene.voyage!.troncons[0].kmh);
+    expect(tour?.faits[0]).toMatch(/^Le personnage continue à cheval, 5\.4 km\/h ; 146 km jusqu'à Ostral\.$/);
+  });
+});

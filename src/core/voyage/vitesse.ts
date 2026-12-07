@@ -50,6 +50,16 @@ export function kmDuJour(rythme: Pace, moyen: Moyen, heures = HEURES_DE_MARCHE):
   return (heures + bonus) * kmParHeure(rythme);
 }
 
+/**
+ * V3.2-235 — La vitesse d'un moyen de transport sur terre, en km/h, au rythme
+ * tenu : la monture compte son heure doublée étalée sur la journée, la
+ * charrette va comme à pied. Une seule formule pour l'itinéraire, le départ
+ * et un changement de moyen en route.
+ */
+export function vitesseDuMoyen(rythme: Pace, moyen: Moyen): number {
+  return kmDuJour(rythme, moyen) / HEURES_DE_MARCHE;
+}
+
 /** « Extended Travel » : chaque heure au-delà de 8, JS de Constitution DD 10 + heures en trop ; échec, un niveau d'épuisement. */
 export function extendedTravelDc(heureDeMarche: number): number | null {
   return heureDeMarche > HEURES_DE_MARCHE ? 10 + (heureDeMarche - HEURES_DE_MARCHE) : null;

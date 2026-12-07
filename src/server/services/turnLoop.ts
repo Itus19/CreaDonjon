@@ -569,6 +569,8 @@ async function applyResolvedTurn(
         if (!route.voyage) delete suite.voyage;
         scene = suite;
       }
+      // V3.2-235 — un changement de moyen ou d'allure sans reprise de la route : il se retient, l'horloge suit son cours.
+      if (route && route.minutes === null && route.voyage && scene.voyage) scene = { ...scene, voyage: route.voyage };
       if (sommeil?.repos === "applique" && !nuit) scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
       // V3.2-229 — ce qui a été dormi se garde, pour reprendre le repos long ; une nuit complète l'efface.
       if (sommeil && nuit) {

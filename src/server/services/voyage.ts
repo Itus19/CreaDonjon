@@ -3,9 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
-import { departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
+import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
+import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/core/voyage/detour";
 import { itineraire } from "@/src/core/voyage/itineraire";
-import { phraseDepart, phraseProlongee, phrasesDuPas, RAISON_FR } from "@/src/core/voyage/phrases";
+import { phraseDeChangement, phraseDepart, phraseProlongee, phrasesDuPas, RAISON_FR } from "@/src/core/voyage/phrases";
 import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { Skill } from "@/src/core/rules/sheet";
@@ -84,7 +85,13 @@ export async function preparerLaRoute(
   const part = departEcrit(text);
   const forcer = marcheForcee(text);
   if (!enCours && !part) return null;
-  if (enCours && !(part || forcer || repriseEcrite(text))) return null;
+  // V3.2-235 — en route, le joueur peut aussi faire demi-tour, changer de moyen ou d'allure.
+  const demi = enCours !== undefined && demiTourEcrit(text);
+  const moyenNouveau = enCours ? moyenEcrit(text) : null;
+  const rythmeNouveau = enCours ? rythmeEcrit(text) : null;
+  const changeMoyen = enCours !== undefined && moyenNouveau !== null && moyenNouveau !== enCours.moyen;
+  const avance = part || forcer || repriseEcrite(text) || demi;
+  if (enCours && !(avance || changeMoyen || rythmeNouveau)) return null;
 
   const carte = await lireLaCarte(supabase, p.worldId);
   if (!carte) return enCours ? null : refus(RAISON_FR.sans_carte);
@@ -95,6 +102,39 @@ export async function preparerLaRoute(
   let voyage: Voyage;
   if (enCours) {
     voyage = enCours;
+    const ciels = new Map(sites.map((st) => [st.id, { biome: st.settlement.biome, ...(st.settlement.climate ? { climate: st.settlement.climate as Record<string, unknown> } : {}), seed: st.settlement.seed }]));
+    if (demi) {
+      const r = demiTour(voyage, noms);
+      if ("refus" in r) return refus(RAISON_FR[r.refus], enCours);
+      if ("surPlace" in r) {
+        // Pas encore parti de ce lieu : le voyage s'arrête là, le personnage y reste.
+        const admin = await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId });
+        const lieu = admin ? await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.userId, carte, siteId: r.surPlace }) : null;
+        return { minutes: 0, voyage: undefined, faits: [`Le personnage renonce au voyage et reste à ${noms.get(r.surPlace) ?? r.surPlace}.`], lieu, epuisement: 0 };
+      }
+      voyage = r.voyage;
+      faits.push(phraseDeChangement({ genre: "demi_tour", voyage }));
+    } else if (part) {
+      const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
+      const cible = nommes.find((n) => n.siteId !== enCours.destinationSiteId) ?? null;
+      if (cible) {
+        const r = nouveauCap(voyage, { world: carte.map.world, destinationSiteId: cible.siteId, destinationName: cible.name, options: { rythme: rythmeNouveau ?? "normal", moyen: moyenNouveau ?? voyage.moyen, mer: merEcrite(text) ?? false }, names: noms, ciels });
+        if ("refus" in r) return refus(RAISON_FR[r.refus], enCours);
+        voyage = r.voyage;
+        faits.push(phraseDeChangement({ genre: "cap", voyage }));
+      }
+    }
+    if (changeMoyen && moyenNouveau) {
+      const r = changerDeMoyen(voyage, moyenNouveau, rythmeNouveau);
+      if ("refus" in r) return refus(RAISON_FR[r.refus], voyage);
+      voyage = r.voyage;
+      faits.push(phraseDeChangement({ genre: "moyen", voyage }));
+    } else if (rythmeNouveau) {
+      voyage = changerDeRythme(voyage, rythmeNouveau);
+      faits.push(phraseDeChangement({ genre: "rythme", voyage }));
+    }
+    // Un changement sans « je reprends la route » se retient ; la route n'avance pas ce tour.
+    if (!avance) return { minutes: null, voyage, faits, lieu: null, epuisement: 0 };
   } else {
     // Le nom le plus long d'abord : « Gué-Salé » plutôt que « Gué ».
     const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
@@ -195,19 +235,26 @@ export async function preparerLaRoute(
   }
 
   if (pas.arret === "arrivee") {
-    const placee = carte.map.places.find((pl) => pl.siteId === pas.voyage.destinationSiteId)?.entity.id;
-    let lieu = placee ?? null;
-    if (!lieu) {
-      const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, siteIds: [pas.voyage.destinationSiteId] });
-      if (nes.ok) lieu = nes.created[0]?.id ?? null;
-      else console.error("Voyage : la ville d'arrivée n'a pas pu naître", p.worldId, pas.voyage.destinationSiteId, nes.reason);
-    }
+    const lieu = await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.userId, carte, siteId: pas.voyage.destinationSiteId });
     return { minutes: pas.minutes, voyage: undefined, faits, lieu, epuisement };
   }
 
   const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, troncon: pas.voyage.troncons[pas.voyage.index], noms });
   const troncons = pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t));
   return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(halte ? { halte: true as const } : {}) };
+}
+
+/** La page d'une ville de la carte : celle qui existe, sinon elle naît. `null` si elle ne peut pas naître. */
+async function pageDeLaVille(
+  supabase: TypedClient,
+  p: { worldId: string; userId: string; carte: NonNullable<Awaited<ReturnType<typeof lireLaCarte>>>; siteId: string }
+): Promise<string | null> {
+  const placee = p.carte.map.places.find((pl) => pl.siteId === p.siteId)?.entity.id;
+  if (placee) return placee;
+  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: p.carte.timelineId, block: p.carte.block, map: p.carte.map, siteIds: [p.siteId] });
+  if (nes.ok) return nes.created[0]?.id ?? null;
+  console.error("Voyage : la ville n'a pas pu naître", p.worldId, p.siteId, nes.reason);
+  return null;
 }
 
 /**

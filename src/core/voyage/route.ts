@@ -3,7 +3,7 @@ import type { Itineraire } from "./itineraire";
 import type { Pace } from "./terrain";
 import type { TronconDeVoyage, Voyage } from "./etat";
 export { zTronconDeVoyage, zVoyage, type TronconDeVoyage, type Voyage } from "./etat";
-import { HEURES_DE_MARCHE, kmParHeure, kmParHeureEnMer, extendedTravelDc, type Moyen } from "./vitesse";
+import { HEURES_DE_MARCHE, kmParHeureEnMer, extendedTravelDc, vitesseDuMoyen, type Moyen } from "./vitesse";
 
 /**
  * V3.2-225 (ADR 0139) — Le voyage en cours, gardé dans la scène
@@ -27,7 +27,7 @@ export function ouvrirVoyage(p: {
   ciels?: ReadonlyMap<string, { biome: string; climate?: Record<string, unknown>; seed: number }>;
 }): Voyage {
   const troncons = p.itineraire.troncons.map((t) => {
-    const kmh = t.kind === "sea" ? kmParHeureEnMer() : kmParHeure(t.rythme ?? "normal") * (p.moyen === "monture" ? (HEURES_DE_MARCHE + 1) / HEURES_DE_MARCHE : 1);
+    const kmh = t.kind === "sea" ? kmParHeureEnMer() : vitesseDuMoyen(t.rythme ?? "normal", p.moyen);
     const from = p.ciels?.get(t.from);
     const to = p.ciels?.get(t.to);
     return { from: t.from, to: t.to, toName: p.names.get(t.to) ?? t.to, kind: t.kind, km: t.km, terrain: t.terrain, rythme: t.rythme, kmh, ...(from && to ? { ciel: { from, to } } : {}) };

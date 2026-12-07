@@ -67,9 +67,11 @@ export function rythmeEcrit(texte: string): Pace | null {
   return null;
 }
 
-/** Le moyen écrit, ou `null` (à pied). */
+/** Le moyen écrit, ou `null` (rien d'écrit : à pied au départ, inchangé en route). */
 export function moyenEcrit(texte: string): Moyen | null {
   const t = normaliser(texte);
+  // V3.2-235 — descendre de selle ou laisser la charrette, en route.
+  if (/\b(a pied|descends? de (cheval|selle|ma monture|la charrette)|mets? pied a terre|laisse (mon cheval|ma monture|la charrette))\b/.test(t)) return "pied";
   if (/\b(a cheval|en selle|sur ma monture|sur mon cheval|a dos de|au galop|chevauche)\b/.test(t)) return "monture";
   if (/\b(en charrette|en chariot|en carriole|en diligence|en roulotte)\b/.test(t)) return "charrette";
   return null;
@@ -81,4 +83,13 @@ export function merEcrite(texte: string): boolean | null {
   if (/\b(par la route|a pied|par voie de terre|par la terre|sans bateau)\b/.test(t)) return false;
   if (/\b(en bateau|par la mer|par bateau|en navire|embarque|embarquons|prends la mer|prend la mer|le large|une traversee)\b/.test(t)) return true;
   return null;
+}
+
+/**
+ * V3.2-235 — Pendant un voyage : renoncer et revenir sur ses pas (« je fais
+ * demi-tour », « je rebrousse chemin », « j'annule le voyage »).
+ */
+export function demiTourEcrit(texte: string): boolean {
+  const t = normaliser(texte);
+  return /\b(fais|faisons|fait) demi-tour\b|\b(rebrousse|rebroussons) chemin\b|\b(fais|faisons) marche arriere\b|\bj'annule (le|mon|ce) voyage\b|\b(je|on|nous) (renonce|renoncons) (au|a ce) voyage\b|\b(je|on|nous) (reviens|revenons|retourne|retournons) sur (mes|nos) pas\b/.test(t);
 }

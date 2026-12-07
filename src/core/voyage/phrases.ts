@@ -82,4 +82,20 @@ export const RAISON_FR = {
   hors_reseau: "Aucune route ni aucun sentier de la carte ne mène là : le voyage ne se calcule pas. Écris sa durée (« trois jours de marche »).",
   sans_carte: "Ce monde n'a pas de carte : le voyage ne se calcule pas. Écris sa durée (« trois jours de marche »).",
   hors_carte: "Le lieu où se tient le personnage n'est pas sur la carte : le voyage ne se calcule pas d'ici. Écris sa durée (« trois jours de marche »).",
+  en_mer: "En mer, le navire tient sa route : rien ne change avant le prochain port.",
+  meme_cap: "C'est déjà la destination du voyage.",
 } as const;
+
+/** V3.2-235 — les vitesses dites au joueur : un moyen et sa vitesse sur terre. */
+export const MOYEN_FR = { pied: "à pied", monture: "à cheval", charrette: "en charrette" } as const;
+
+/** V3.2-235 — ce qu'un changement de plan dit dans les faits du tour. */
+export function phraseDeChangement(p: { genre: "demi_tour" | "cap" | "moyen" | "rythme"; voyage: Voyage }): string {
+  const reste = km(kmRestants(p.voyage));
+  const t = p.voyage.troncons[p.voyage.index];
+  const vitesse = t && t.kind !== "sea" ? `${Math.round(t.kmh * 10) / 10} km/h` : "";
+  if (p.genre === "demi_tour") return `Le personnage fait demi-tour vers ${p.voyage.destinationName} : ${reste}.`;
+  if (p.genre === "cap") return `Nouveau cap : ${p.voyage.destinationName}, à ${reste}.`;
+  if (p.genre === "moyen") return `Le personnage continue ${MOYEN_FR[p.voyage.moyen]}${vitesse ? `, ${vitesse}` : ""} ; ${reste} jusqu'à ${p.voyage.destinationName}.`;
+  return `Le personnage change d'allure : rythme ${RYTHME_FR[t?.rythme ?? "normal"]}${vitesse ? `, ${vitesse}` : ""}.`;
+}

@@ -1,6 +1,6 @@
 import type { AbstractWorld, WorldLink } from "../worldgen/world";
 import { BIOME_TERRAIN, type Pace, type TravelTerrain } from "./terrain";
-import { HEURES_DE_MARCHE, kmParHeure, kmParHeureEnMer, rythmeTenu, type Moyen, type Ship } from "./vitesse";
+import { HEURES_DE_MARCHE, kmParHeureEnMer, rythmeTenu, vitesseDuMoyen, type Moyen, type Ship } from "./vitesse";
 
 /**
  * V3.2-224 — Le chemin d'un voyage et sa durée, par les liens de la carte de
@@ -57,7 +57,7 @@ function troncon(world: AbstractWorld, link: WorldLink, from: string, options: O
   }
   const terrain = terrainDuLien(world, link);
   const rythme = rythmeTenu(options.rythme, terrain, link.kind === "road");
-  const vitesse = kmParHeure(rythme) * (options.moyen === "monture" ? (HEURES_DE_MARCHE + 1) / HEURES_DE_MARCHE : 1);
+  const vitesse = vitesseDuMoyen(rythme, options.moyen);
   return { from, to, kind: link.kind, km: link.distanceKm, terrain, rythme, heures: link.distanceKm / vitesse };
 }
 
