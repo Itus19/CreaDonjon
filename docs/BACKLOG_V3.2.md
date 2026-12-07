@@ -106,7 +106,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V3.2-158](backlog-v3.2/09-ecran-de-jeu/158-laisser-passer-des-annees-avant-de.md) | ☑ | Opus | **avec** | Laisser passer des années avant de reprendre |
-| [V3.2-155](backlog-v3.2/11-debut-de-partie/155-les-lieux-alentour-naissent-pendant.md) | ☐ | Opus | sans | Les lieux alentour naissent pendant la partie |
+| [V3.2-155](backlog-v3.2/11-debut-de-partie/155-les-lieux-alentour-naissent-pendant.md) | ☑ | Opus | sans | Les lieux alentour naissent pendant la partie |
 
 ---
 

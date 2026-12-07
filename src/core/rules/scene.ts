@@ -7,6 +7,7 @@ import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
+import { CARTE_PROCHE_MAX, type LieuDeLaCarte } from "../worldgen/reveal";
 import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
@@ -142,6 +143,13 @@ export interface SceneState {
    * leur durée et les faits que l'ouverture raconte, puis retire.
    */
   absence?: { mois: number; faits: string[] };
+  /**
+   * V3.2-155 — la ville de la carte autour de laquelle les lieux à une
+   * journée de marche sont nés (`siteId`), et les lieux de la carte à portée
+   * de nom (`carte`) : nommés par la personne qui joue, ils naissent depuis
+   * la carte. Facultative et sans changer `__v`.
+   */
+  alentour?: { siteId: string; carte: LieuDeLaCarte[] };
   /**
    * V3.2-19 — la pièce où se trouve le personnage, dans le lieu courant.
    * `anchored` : elle vient du bloc « Pièces » de la page du lieu ; sinon
@@ -327,6 +335,12 @@ export const zSceneState = z.object({
   releve: z.literal(true).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
   absence: z.object({ mois: z.number().int().min(1).max(1200), faits: z.array(z.string().min(1).max(400)).max(20) }).optional(),
+  alentour: z
+    .object({
+      siteId: z.string().min(1).max(64),
+      carte: z.array(z.object({ siteId: z.string().min(1).max(64), name: z.string().min(1).max(120), entityId: z.string().min(1).optional() })).max(CARTE_PROCHE_MAX),
+    })
+    .optional(),
 });
 
 export function emptyScene(locationId: string, time: GameTime = { day: 1, hour: 8, minute: 0 }): SceneState {

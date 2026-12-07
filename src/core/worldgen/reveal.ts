@@ -49,3 +49,45 @@ export function sitesToReveal(
     .slice(0, options.max)
     .map((s) => s.siteId);
 }
+
+/**
+ * V3.2-155 — Les lieux alentour naissent pendant la partie : à l'ouverture et
+ * à l'arrivée dans une ville de la carte, le moteur fait naître les lieux à
+ * une journée de marche par la route (`ALENTOUR_KM`), au plus
+ * `REVEAL_MAX_PLACES` par geste (le plafond du geste du MJ). Plus loin, la
+ * scène garde les noms des lieux de la carte (`CARTE_PROCHE_KM`) : nommé par
+ * la personne qui joue, un lieu naît depuis la carte au lieu d'être inventé.
+ */
+export const ALENTOUR_KM = 30;
+export const CARTE_PROCHE_KM = 100;
+export const CARTE_PROCHE_MAX = 40;
+
+export interface LieuDeLaCarte {
+  siteId: string;
+  name: string;
+  /** La page du lieu, quand il en a une. */
+  entityId?: string;
+}
+
+/** Les lieux de la carte à portée de nom autour d'une ville (elle exceptée), les plus proches d'abord, avec leur page quand elle existe. */
+export function carteProche(world: AbstractWorld, fromSiteId: string, pages: ReadonlyMap<string, string>): LieuDeLaCarte[] {
+  const noms = new Map(world.sites.map((s) => [s.id, s.name]));
+  return sitesWithinKm(world, fromSiteId, CARTE_PROCHE_KM)
+    .filter((s) => s.siteId !== fromSiteId)
+    .slice(0, CARTE_PROCHE_MAX)
+    .map((s) => {
+      const entityId = pages.get(s.siteId);
+      return { siteId: s.siteId, name: noms.get(s.siteId) ?? s.siteId, ...(entityId ? { entityId } : {}) };
+    });
+}
+
+const sansAccents = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Les lieux de la carte que le texte nomme, en mot entier, sans tenir compte des accents ni de la casse. */
+export function lieuxNommes(texte: string, lieux: readonly LieuDeLaCarte[]): LieuDeLaCarte[] {
+  const t = sansAccents(texte);
+  return lieux.filter((l) => {
+    const nom = sansAccents(l.name.trim()).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return nom !== "" && new RegExp(`(?<![\\p{L}\\p{N}])${nom}(?![\\p{L}\\p{N}])`, "u").test(t);
+  });
+}
