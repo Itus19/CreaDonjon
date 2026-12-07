@@ -62,6 +62,12 @@ export const NPC_SHEET_BY_ARCHETYPE: Readonly<Record<string, NpcSheetKey>> = {
   pelerin: "commoner",
   malfrat: "bandit",
   noble: "noble",
+  // V3.2-200 — les figures de l'histoire vivantes au présent.
+  figure_general: "veteran",
+  figure_chef: "bandit-captain",
+  figure_fondateur: "noble",
+  figure_heros: "priest",
+  figure_guide: "scout",
 };
 
 const DEFAULT_SHEET: NpcSheetKey = "commoner";

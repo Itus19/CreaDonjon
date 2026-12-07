@@ -1,4 +1,4 @@
-# ☐ V3.2-200 — Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-200 — Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -36,12 +36,14 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) §5.7
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une bataille décisive a un général nommé dans le journal, du peuple de son État (test).
-- [ ] Une figure vivante au présent est rattachée à une ville existante (test).
-- [ ] La page d'une figure est réservée au MJ et absente de la vue publique (test de visibilité).
+- [x] Une bataille décisive a un général nommé dans le journal, du peuple de son État (test) : `figures.test.ts`.
+- [x] Une figure vivante au présent est rattachée à une ville existante (test) : `figures.test.ts`.
+- [x] La page d'une figure est réservée au MJ et absente de la vue publique (test de visibilité) : `figuresWikiRls.integration.test.ts` (blocs, liens, page non publique ; comme une ville masquée, son nom reste lisible des membres du monde, sans rien d'autre).
 
 **Dépend de.** V3.2-191, V3.2-194.
 
 **Ce qui a été fait.**
 - *Première partie (noyau, 7 décembre)* : `src/core/worldgen/history/figures.ts` (`toutesLesFigures`, `figuresOf`, `mondeDesFigures`, `figureEnResume`), graine `history:figures` par événement ; `Chronicle.figures` ; les entrées de frise nomment leurs figures (`phraseDeFigure`, tournures épicènes) ; tuples `zResumeFigure` dans le résumé (`figures`, relus par `figureDuResume`). Anteau : 130 figures, 26 vivantes à 300 ans, 11 à 1 000 ans, 7 à 2 000 ans ; ≈ 14 ko dans le résumé.
 - Écarts aux lignes directrices : les figures se tirent de **tout le journal**, pas des seuls événements gardés (le tamis écarte presque tous les événements récents, et sans eux il ne restait que 2 figures vivantes à 2 000 ans) ; la frise ne nomme que celles dont l'événement est gardé. Le tamis réserve un cinquième des places aux figures vivantes, et aucun rôle ne prend plus de 40 % des places. Le séisme n'a pas de « force » dans le journal : un fléau (épidémie, famine, séisme) a son héros dès l'importance 6. Une carrière reprend un second événement une fois sur trois. Le nom se tire des noms de lieux de son peuple (deux à quatre lettres du début de l'un, de la fin d'un autre), le nom de famille de même, sauf maison. Une figure vivante dont l'État a disparu habite la ville de la carte la plus proche de la sienne ; sans ville de la carte, elle meurt la veille du présent.
+- *Deuxième partie (pages et PNJ, 7 décembre)* : `pagesDesFigures.ts` (`figuresANaitre`, `infoboxDeFigure`, `histoireDeFigure`, `ARCHETYPE_DE_FIGURE`) ; `creerLesPagesDesVilles` fait naître, avec les villes et les ruines, les figures de ces villes et de celle où l'on arrive (`figureSiteIds`, six au plus) : page de personnage masquée, infobox et « Histoire » réservées au MJ, lien `serves` (général) ou `leads` vers son État, `located_in` vers sa ville si elle vit ; une figure vivante reçoit sa fiche allégée et son équipement (archétypes `figure_*` : vétéran, capitaine, noble, prêtre, éclaireur). `generated_world.figurePages` retient les pages nées.
+- Écarts : la page porte une **infobox** (naissance, mort, rôle, genre, peuple, maison, État) plutôt qu'un bloc `character` : ce bloc est une fiche de personnage jouable (classes, caractéristiques), et un PNJ qui en porte un ne reçoit jamais de fiche allégée (`ensureNpcSheetsForPresents`). Les maisons et les batailles n'ont pas de page : pas de lien vers elles, la maison est dans l'infobox, les batailles dans l'« Histoire ».

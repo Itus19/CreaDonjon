@@ -27,6 +27,8 @@ export const zGeneratedWorldBlockData = z
     ruinPages: z.array(z.object({ siteId: z.string().min(1).max(120), entity: zEntityRef })).max(5_000).optional(),
     /** V3.2-194 — les royaumes disparus déjà nés en page : un royaume n'en reçoit jamais deux. */
     fallenStates: z.array(z.object({ stateId: z.string().min(1).max(120), entity: zEntityRef })).max(2_000).optional(),
+    /** V3.2-200 — les figures de l'histoire déjà nées en page (par leur identifiant `figure:…`) : une figure n'en reçoit jamais deux. */
+    figurePages: z.array(z.object({ figureId: z.string().min(1).max(220), entity: zEntityRef })).max(2_000).optional(),
     /** V3.2-193 — le résumé compact de l'histoire simulée (spec §7.2) ; absent pour un monde créé avant. */
     history: zHistorySummary.optional(),
     /**
