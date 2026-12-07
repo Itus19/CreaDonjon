@@ -190,6 +190,10 @@ Chaque couche se termine par une chronique qu'on lit dans la frise du monde avan
 - **Dans la frise** (réservé au MJ) : la fondation de chaque maison (`history:house:<maison>:<État>`, titre « Fondation de la maison X »), les fins de règne nommées, les usurpations (`history:usurpation:<année>:<État>:<usurpatrice>:<déchue>`, genre « trahison ») et les exils (`history:exile:<année>:<maison>:<ville>`). Le tamis des intrigues relit ces identifiants (V3.2-115).
 - Pas encore : les figures autres que les souverains (généraux, prétendants), les mariages entre maisons, l'explication après coup par l'IA, et l'écriture des souverains en pages du wiki.
 
+### 9.2 quater La suite : un vrai moteur d'histoire
+
+Le moteur à couches qui remplace la couche 1 (climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers le présent) est décrit dans `specs/histoire-du-monde.md` (ADR 0137, V3.2-185 à 199).
+
 ### 9.3 Où elle tourne
 
 Le simulateur est **pur** (`src/core/worldgen/history/`), donc il tourne n'importe où (ADR 0109, décision G3). Il n'est jamais lancé dans une route `/api` : une fonction Vercel gratuite est coupée bien avant mille ans simulés. Il tourne **dans le navigateur** (un Web Worker) ou dans un **script local**, puis le résultat est écrit en une seule fois par une action serveur validée par Zod.
