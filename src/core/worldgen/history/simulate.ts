@@ -1,5 +1,6 @@
 import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
+import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
 import { toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
@@ -129,6 +130,8 @@ export interface Chronicle {
   notes?: Record<string, string>;
   /** V3.2-146 — couches 2 et 3 : les maisons, les souverains nommés, les usurpations et les exils. */
   lineages: Lineages;
+  /** V3.2-200 — les figures de l'histoire (généraux, chefs, fondateurs, héros, guides), tirées après coup du journal gardé. */
+  figures?: Figure[];
   /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
   climate: { globalAnomalyC: number; centuryTrendC: number };
   /** V3.2-193 — le résumé compact de l'histoire (spec §7.2), gardé dans le bloc `generated_world`. */
@@ -217,6 +220,14 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     .map((index) => ({ event: sim.journal[index], index }))
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
     .map((x) => toHistoryEvent(x.event));
+  const lineages = simulateLineages(world, { presentYear, events: kept });
+  // V3.2-200 — les figures, après coup, sur tout le journal (une figure vivante naît souvent d'un événement récent que le tamis écarte) ;
+  // au plus une pour dix entrées de frise, et la frise nomme celles dont l'événement est gardé.
+  const figures = figuresOf(
+    sim.journal,
+    mondeDesFigures(world, sim.state.states, lineages),
+    kept.length,
+  );
 
   return {
     startYear: sim.startYear,
@@ -224,9 +235,10 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     events: kept,
     dropped: sim.journal.length - kept.length,
     notes: notesDeCause(sim.journal, gardes, presentYear),
-    lineages: simulateLineages(world, { presentYear, events: kept }),
+    lineages,
+    figures,
     climate,
-    summary: resumeDeLHistoire(sim, world, climate),
+    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume) },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates: sim.state.states
       .filter((s) => s.passe)

@@ -42,4 +42,6 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) §5.7
 
 **Dépend de.** V3.2-191, V3.2-194.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+- *Première partie (noyau, 7 décembre)* : `src/core/worldgen/history/figures.ts` (`toutesLesFigures`, `figuresOf`, `mondeDesFigures`, `figureEnResume`), graine `history:figures` par événement ; `Chronicle.figures` ; les entrées de frise nomment leurs figures (`phraseDeFigure`, tournures épicènes) ; tuples `zResumeFigure` dans le résumé (`figures`, relus par `figureDuResume`). Anteau : 130 figures, 26 vivantes à 300 ans, 11 à 1 000 ans, 7 à 2 000 ans ; ≈ 14 ko dans le résumé.
+- Écarts aux lignes directrices : les figures se tirent de **tout le journal**, pas des seuls événements gardés (le tamis écarte presque tous les événements récents, et sans eux il ne restait que 2 figures vivantes à 2 000 ans) ; la frise ne nomme que celles dont l'événement est gardé. Le tamis réserve un cinquième des places aux figures vivantes, et aucun rôle ne prend plus de 40 % des places. Le séisme n'a pas de « force » dans le journal : un fléau (épidémie, famine, séisme) a son héros dès l'importance 6. Une carrière reprend un second événement une fois sur trois. Le nom se tire des noms de lieux de son peuple (deux à quatre lettres du début de l'un, de la fin d'un autre), le nom de famille de même, sauf maison. Une figure vivante dont l'État a disparu habite la ville de la carte la plus proche de la sienne ; sans ville de la carte, elle meurt la veille du présent.
