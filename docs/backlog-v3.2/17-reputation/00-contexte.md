@@ -24,7 +24,7 @@ Trois options présentées : (A) **rumeurs par ville et faction, tirées à la r
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-165](165-spec-et-adr-de-la-reputation.md) | ☐ | Opus | sans | Concevoir la réputation : spec et ADR |
+| [V3.2-165](165-spec-et-adr-de-la-reputation.md) | ☑ | Opus | sans | Concevoir la réputation : spec et ADR |
 | [V3.2-166](166-les-hauts-faits-et-leurs-temoins.md) | ☐ | Opus | **avec** | Les hauts faits du personnage et leurs témoins |
 | [V3.2-167](167-ce-qui-se-dit-en-ville.md) | ☐ | Opus | sans | Ce qui se dit en ville : la rumeur grandit, se déforme et voyage |
 | [V3.2-168](168-un-pnj-a-peut-etre-entendu-parler.md) | ☐ | Opus | sans | Un PNJ rencontré a peut-être entendu parler de toi |

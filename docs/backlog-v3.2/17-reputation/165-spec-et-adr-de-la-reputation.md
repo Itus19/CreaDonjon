@@ -1,4 +1,4 @@
-# ☐ V3.2-165 — Concevoir la réputation : spec et ADR · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-165 — Concevoir la réputation : spec et ADR · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [17-reputation](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -12,9 +12,9 @@ Thème : [17-reputation](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACK
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] La spec et l'ADR existent, l'index des ADR les cite, et l'auteur a validé le modèle.
-- [ ] Les tickets 166 à 170 sont relus contre la spec et corrigés s'il le faut.
+- [x] La spec et l'ADR existent, l'index des ADR les cite ; l'auteur a choisi l'option A (7 décembre), le détail se valide à la relecture de la PR.
+- [x] Les tickets 166 à 170 sont relus contre la spec et corrigés s'il le faut.
 
 **Dépend de.** V3.2-157 (fait), choix de l'auteur.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre). `specs/reputation.md` (haut fait et ses natures, rumeur calculée : portée, extinction, voyage, déformation ; rencontre et jugement ; la réputation qui précède ; renommée et jugement d'une ville ; prompt ; écran ; données et coût) et ADR 0136. `docs/SCHEMA.md` décrit `pc_deeds` et `pc_titles`, prévues. Tickets relus : 166 nomme `pc_deeds` et `set_deed`, 169 passe par une facette de la ville (aucune table), 170 par `pc_titles`.

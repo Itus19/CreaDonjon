@@ -6,6 +6,7 @@ Thème : [17-reputation](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACK
 
 **À faire.**
 - Une rubrique « Ta réputation » (onglet Personnage ou volet de la ville) : par ville et faction **où le personnage a entendu parler de lui** (une rumeur racontée devant lui, un PNJ qui l'a reconnu), la renommée en mots (inconnu, on parle de toi, connu, célèbre) et ce qu'on en dit, déformations comprises.
+- Ce que le personnage a entendu est une facette `rumour:<id>` de la ville (`entity_facet_discoveries`, `specs/reputation.md` §7) : aucune table.
 - Jamais la portée chiffrée, jamais la véracité, jamais une rumeur que le personnage n'a pas entendue (règle 5, filtrage côté serveur).
 - Réutiliser les éléments du catalogue (`docs/CHARTE-UI.md` §9) ; planche à jour.
 
