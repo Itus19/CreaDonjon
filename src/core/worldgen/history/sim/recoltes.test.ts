@@ -109,7 +109,7 @@ describe("les famines au fil des siècles (V3.2-187)", () => {
     const famines = journal.filter((e) => e.kind === "famine");
     for (const f of famines) {
       expect(f.cause).toBeDefined();
-      if (!f.cause || !("because" in f.cause)) continue;
+      if (!f.cause || !("part" in f.cause)) continue;
       expect(["secheresse", "eruption", "froid", "pluies"]).toContain(f.cause.kind);
       expect(f.cause.part).toBeGreaterThan(0);
       for (const id of f.cause.because) expect(ids.has(id)).toBe(true);

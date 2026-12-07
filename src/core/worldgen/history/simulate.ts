@@ -21,6 +21,9 @@ import { runSimulation } from "./sim/pas";
  * applique le plafond au journal et appelle les couches 2 et 3.
  */
 
+/** V3.2-188 — une catastrophe d'une année dans une région ; un membre par genre, pour que TypeScript les distingue. */
+type RegionDisaster<K extends string> = { kind: K; year: number; regionId: string; siteIds: string[]; deathShare: number };
+
 export type HistoryEvent =
   | { kind: "founding"; year: number; siteId: string; stateId: string | null; isStateFounding: boolean }
   | {
@@ -42,7 +45,23 @@ export type HistoryEvent =
   /** V3.2-187 — un âge froid ou doux d'au moins trente ans ; `endYear` `null` : il dure encore au présent. */
   | { kind: "climate_era"; year: number; endYear: number | null; tone: "froid" | "doux" }
   /** V3.2-187 — une famine dans une région ; `severity` de 0 à 1, le pire manque d'une de ses villes ; `endYear` `null` : elle dure encore. */
-  | { kind: "famine"; year: number; endYear: number | null; regionId: string; siteIds: string[]; severity: number };
+  | { kind: "famine"; year: number; endYear: number | null; regionId: string; siteIds: string[]; severity: number }
+  /**
+   * V3.2-188 — les catastrophes d'une année dans une région (crue, séisme,
+   * sauterelles, tempête), ou d'une ville (incendie) ; `deathShare` : la pire
+   * part de morts d'une de ses villes (0 à 1).
+   */
+  | RegionDisaster<"flood">
+  | RegionDisaster<"earthquake">
+  | RegionDisaster<"locusts">
+  | RegionDisaster<"storm">
+  | { kind: "fire"; year: number; siteId: string; deathShare: number; wealthLoss: number }
+  /**
+   * V3.2-188 — une épidémie, écrite à sa fin ; `siteIds` : les vingt plus
+   * grandes villes touchées, `siteCount` : toutes ; `deaths` : les morts
+   * (personnes) ; `endYear` `null` : elle court encore au présent.
+   */
+  | { kind: "epidemic"; year: number; endYear: number | null; originSiteId: string; siteIds: string[]; siteCount: number; deaths: number };
 
 export interface Chronicle {
   startYear: number;
@@ -65,7 +84,21 @@ export interface HistoryOptions {
 
 const DEFAULT_MAX_EVENTS = 500;
 
-const KIND_ORDER: Record<HistoryEvent["kind"], number> = { climate_era: 0, eruption: 1, drought: 2, famine: 3, founding: 4, war: 5, ruler_death: 6 };
+const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
+  climate_era: 0,
+  eruption: 1,
+  earthquake: 2,
+  flood: 3,
+  storm: 4,
+  fire: 5,
+  locusts: 6,
+  drought: 7,
+  famine: 8,
+  epidemic: 9,
+  founding: 10,
+  war: 11,
+  ruler_death: 12,
+};
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
   const round = (n: number) => Math.round(n * 100) / 100;

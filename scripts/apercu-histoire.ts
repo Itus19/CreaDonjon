@@ -47,17 +47,18 @@ const chrono = (couches: readonly Couche[]) => {
 };
 const noyau = chrono(["fondations", "regnes", "guerres"]);
 const avecClimat = chrono(["climat", "fondations", "regnes", "guerres"]);
+const avecCatastrophes = chrono(["climat", "catastrophes", "fondations", "regnes", "guerres"]);
 const tout = chrono(COUCHES);
 
 console.log(`${world.sites.length} villes, ${world.states.length} États, ${years} ans (graine ${seed}) : ${sim.journal.length} événements en ${ms} ms.`);
-console.log(`Temps : noyau ${Math.round(noyau)} ms, climat ${Math.round(avecClimat - noyau)} ms, récoltes ${Math.round(tout - avecClimat)} ms.\n`);
-console.log("  Siècle          Total  Fondations  Guerres  Fins de règne  Écart °C  Sécheresses  Famines  Éruptions");
+console.log(`Temps : noyau ${Math.round(noyau)} ms, climat ${Math.round(avecClimat - noyau)} ms, catastrophes ${Math.round(avecCatastrophes - avecClimat)} ms, récoltes ${Math.round(tout - avecCatastrophes)} ms.\n`);
+console.log("  Siècle          Total  Fondations  Guerres  Fins de règne  Écart °C  Sécheresses  Famines  Éruptions  Crues  Séismes  Incendies  Sauterelles  Tempêtes  Épidémies");
 for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
   const k = row.byKind;
   const tranche = ecartParAnnee.slice(row.from - sim.startYear, row.to - sim.startYear + 1);
   const ecart = tranche.reduce((a, b) => a + b, 0) / Math.max(1, tranche.length);
   console.log(
-    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(row.total).padStart(5)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.war ?? 0).padStart(7)}  ${String(k.ruler_death ?? 0).padStart(13)}  ${ecart.toFixed(2).padStart(8)}  ${String(k.drought ?? 0).padStart(11)}  ${String(k.famine ?? 0).padStart(7)}  ${String(k.eruption ?? 0).padStart(9)}`,
+    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(row.total).padStart(5)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.war ?? 0).padStart(7)}  ${String(k.ruler_death ?? 0).padStart(13)}  ${ecart.toFixed(2).padStart(8)}  ${String(k.drought ?? 0).padStart(11)}  ${String(k.famine ?? 0).padStart(7)}  ${String(k.eruption ?? 0).padStart(9)}  ${String(k.flood ?? 0).padStart(5)}  ${String(k.earthquake ?? 0).padStart(7)}  ${String(k.fire ?? 0).padStart(9)}  ${String(k.locusts ?? 0).padStart(11)}  ${String(k.storm ?? 0).padStart(8)}  ${String(k.epidemic ?? 0).padStart(9)}`,
   );
 }
 
@@ -71,6 +72,8 @@ console.log(`\nFamines vécues par une ville, par siècle : ${((villesAffamees *
 console.log(`Part des famines de plus d'un an : ${Math.round((100 * longues) / Math.max(1, famines.length))} % (cible 30 à 50 %)`);
 console.log(`Âges froids ou doux : ${eres.length} — ${eres.map((e) => (e.kind === "climate_era" ? `${e.tone} ${e.year}-${e.endYear ?? "…"}` : "")).join(", ") || "aucun"}`);
 console.log(`Éruptions par volcan : ${volcans === 0 ? "pas de volcan" : (sim.journal.filter((e) => e.kind === "eruption").length / volcans).toFixed(1)}`);
+const grandes = sim.journal.filter((e) => e.kind === "epidemic" && e.siteCount > world.sites.length / 10).length;
+console.log(`Grandes épidémies (plus d'une ville sur dix) par siècle : ${((grandes * 100) / years).toFixed(2)} (cible 0,5 à 1,5) ; ${sim.journal.filter((e) => e.kind === "epidemic").length} épidémies en tout`);
 const chronique = simulateHistory(world, { years });
 console.log(`Chronique plafonnée : ${chronique.events.length} événements, dont ${chronique.events.filter((e) => e.kind === "founding").length} fondations.`);
 
