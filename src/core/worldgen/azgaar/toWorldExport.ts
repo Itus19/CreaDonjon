@@ -6,6 +6,7 @@ import { azgaarToMapGeometry } from "./geometry";
 import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "./bornes";
 import { GREGORIAN_CALENDAR } from "../../calendar/defaultCalendar";
 import type { CalendarConfig } from "../../calendar/types";
+import { compresserInstantane, type SimSnapshot } from "../history/sim/instantane";
 
 /** Ce que l'écran d'import annonce avant de créer le monde. */
 export interface AzgaarWorldSummary {
@@ -44,11 +45,11 @@ export function historyYears(presentYear: number, anchorStartYears: readonly num
  * La graine vient de la carte, donc la même carte donne le même monde.
  * V3.2-184 : `years`, l'âge du monde choisi sur l'écran « Nouvelle partie ».
  */
-export function azgaarFileToWorldExport(json: unknown, options: { years?: number } = {}): { data: WorldExport; summary: AzgaarWorldSummary } {
+export function azgaarFileToWorldExport(json: unknown, options: { years?: number; instantane?: boolean } = {}): { data: WorldExport; summary: AzgaarWorldSummary; instantane?: SimSnapshot } {
   const parsed = zAzgaarExport.safeParse(json);
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
   const world = azgaarToAbstractWorld(parsed.data);
-  const chronicle = simulateHistory(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), options.years) });
+  const chronicle = simulateHistory(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
   const data = worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, world) });
   // V3.2-184 : la carte connaît son année présente ; le monde la prend pour « aujourd'hui » (l'âge des personnages s'y calcule).
@@ -56,6 +57,21 @@ export function azgaarFileToWorldExport(json: unknown, options: { years?: number
   const calendar: CalendarConfig = { ...GREGORIAN_CALENDAR, currentDate: { year: world.presentYear, month: null, day: null, precision: "year", end: null, label: null } };
   return {
     data: { ...data, world: { ...data.world, calendar } },
+    ...(chronicle.instantane ? { instantane: chronicle.instantane } : {}),
     summary: { name, sites: world.sites.length, notables: world.sites.filter((s) => s.notable).length, states: world.states.length, events: chronicle.events.length, presentYear: world.presentYear, startYear: chronicle.startYear, minYears: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), 0) },
   };
+}
+
+/**
+ * V3.2-196 — le monde importable, avec l'état de sa simulation au présent,
+ * compressé dans le bloc `generated_world` (`simulation`) : l'histoire
+ * continue de là pendant les absences et les années de jeu. Asynchrone pour
+ * la seule compression (`CompressionStream`) ; tourne dans le navigateur.
+ */
+export async function azgaarFileToWorldExportAvecInstantane(json: unknown, options: { years?: number } = {}): Promise<{ data: WorldExport; summary: AzgaarWorldSummary }> {
+  const { data, summary, instantane } = azgaarFileToWorldExport(json, { ...options, instantane: true });
+  if (!instantane) return { data, summary };
+  const simulation = await compresserInstantane(instantane);
+  const blocks = data.blocks.map((b) => (b.blockType === "generated_world" ? { ...b, data: { ...(b.data as Record<string, unknown>), simulation } } : b));
+  return { data: { ...data, blocks }, summary };
 }

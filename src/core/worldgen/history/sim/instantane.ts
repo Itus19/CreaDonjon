@@ -83,3 +83,63 @@ export function depuisInstantane(snapshot: SimSnapshot): WorldSimState {
   const copie = structuredClone(zSimSnapshot.parse(snapshot).etat);
   return { ...copie, busy: new Map(copie.busy) } as unknown as WorldSimState;
 }
+
+/**
+ * V3.2-196 — l'instantané tel qu'il est gardé dans le bloc `generated_world` :
+ * le JSON de `zSimSnapshot`, compressé (gzip) puis écrit en base64. En clair
+ * il pèse ≈ 310 ko sur Anteau ; compressé ≈ 50 ko, ≈ 70 ko en base64
+ * (docs/QUOTAS.md). `derniereAnnee` reste lisible sans décompresser : c'est
+ * elle que l'année de jeu relit pour ne passer qu'une fois (PR 3).
+ */
+export const zInstantaneGarde = z.object({
+  __v: z.literal(1),
+  derniereAnnee: z.number().int(),
+  gz: z.string().min(1).max(2_000_000),
+});
+export type InstantaneGarde = z.infer<typeof zInstantaneGarde>;
+
+async function lireTout(flux: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const morceaux: Uint8Array[] = [];
+  const lecteur = flux.getReader();
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    morceaux.push(value);
+  }
+  const total = morceaux.reduce((n, m) => n + m.length, 0);
+  const sortie = new Uint8Array(total);
+  let k = 0;
+  for (const m of morceaux) {
+    sortie.set(m, k);
+    k += m.length;
+  }
+  return sortie;
+}
+
+/** Base64 par tranches (`btoa` existe dans le navigateur comme dans Node). */
+function versBase64(octets: Uint8Array): string {
+  let binaire = "";
+  for (let i = 0; i < octets.length; i += 0x8000) binaire += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(binaire);
+}
+
+function depuisBase64(texte: string): Uint8Array<ArrayBuffer> {
+  const binaire = atob(texte);
+  const octets = new Uint8Array(binaire.length);
+  for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i);
+  return octets;
+}
+
+/** Compresse un instantané pour le garder (`CompressionStream`, natif du navigateur et de Node 18+). */
+export async function compresserInstantane(snapshot: SimSnapshot): Promise<InstantaneGarde> {
+  const octets = new TextEncoder().encode(JSON.stringify(snapshot));
+  const flux = new Blob([octets]).stream().pipeThrough(new CompressionStream("gzip"));
+  return { __v: 1, derniereAnnee: snapshot.derniereAnnee, gz: versBase64(await lireTout(flux)) };
+}
+
+/** Relit un instantané gardé ; lève une erreur s'il est illisible (jamais de repli silencieux). */
+export async function decompresserInstantane(garde: InstantaneGarde): Promise<SimSnapshot> {
+  const flux = new Blob([depuisBase64(garde.gz)]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const texte = new TextDecoder().decode(await lireTout(flux));
+  return zSimSnapshot.parse(JSON.parse(texte));
+}

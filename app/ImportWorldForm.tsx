@@ -52,8 +52,8 @@ export default function ImportWorldForm({ canUseSoloMode }: { canUseSoloMode: bo
       setPending(true);
       try {
         // Chargé à la demande : le simulateur n'alourdit pas l'accueil.
-        const { azgaarFileToWorldExport } = await import("@/src/core/worldgen/azgaar/toWorldExport");
-        const { data, summary } = azgaarFileToWorldExport(json);
+        const { azgaarFileToWorldExportAvecInstantane } = await import("@/src/core/worldgen/azgaar/toWorldExport");
+        const { data, summary } = await azgaarFileToWorldExportAvecInstantane(json);
         setParsedData(data);
         setAzgaarSummary(
           `Carte Azgaar « ${summary.name} » : ${summary.states} États, ${summary.notables} villes notables créées tout de suite, ${summary.sites - summary.notables} autres gardées pour la découverte, ${summary.events} événements d'histoire jusqu'en ${summary.presentYear}.`

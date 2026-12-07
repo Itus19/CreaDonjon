@@ -111,8 +111,8 @@ export default function NouvellePartie({
     setErreur(null);
     try {
       if (source === "carte" && carte) {
-        const { azgaarFileToWorldExport } = await import("@/src/core/worldgen/azgaar/toWorldExport");
-        const data = azgaarFileToWorldExport(carte.json, { years: ageMonde }).data;
+        const { azgaarFileToWorldExportAvecInstantane } = await import("@/src/core/worldgen/azgaar/toWorldExport");
+        const { data } = await azgaarFileToWorldExportAvecInstantane(carte.json, { years: ageMonde });
         // La carte passe par la route d'import (trop lourde pour une action serveur), puis le calendrier et les réglages par leurs routes.
         const res = await fetch("/api/worlds/import", {
           method: "POST",
