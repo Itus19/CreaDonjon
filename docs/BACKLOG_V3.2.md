@@ -108,6 +108,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`16-outillage-claude/`](backlog-v3.2/16-outillage-claude/00-contexte.md) | L'outillage de Claude : dépenser moins de jetons (V3.2-148 à 153, audit du 5 décembre) |
 | [`17-reputation/`](backlog-v3.2/17-reputation/00-contexte.md) | La réputation du personnage : hauts faits, rumeurs de ville et de faction, jugement, surnom (V3.2-165 à 170) |
 | [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180, 207 à 209) |
+| [`19-wiki-visuel/`](backlog-v3.2/19-wiki-visuel/00-contexte.md) | L'aspect du wiki : le réseau d'une fiche en constellation (V3.2-181) |
 | [`20-histoire-du-monde/`](backlog-v3.2/20-histoire-du-monde/00-contexte.md) | L'histoire du monde simulée : climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers la carte, figures (V3.2-185 à 201) |
 | [`21-voyages/`](backlog-v3.2/21-voyages/00-contexte.md) | Les voyages : partir pour un lieu, chemin et durée, imprévus de la route, nuits dehors, sommeil interrompu, la mer (V3.2-223 à 235, ADR 0139) |
 | [`22-sauvegarde-de-partie/`](backlog-v3.2/22-sauvegarde-de-partie/00-contexte.md) | La sauvegarde de partie en un fichier : le format, enregistrer, reprendre, l'écran (V3.2-236 à 240, ADR 0140). La suite (app installée, base sur le poste, hors ligne) est au **backlog V4** : [`BACKLOG_V4.md`](BACKLOG_V4.md), où sont passés les anciens V3.2-241, 242 et 247 à 258 |
@@ -118,6 +119,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V3.2-236](backlog-v3.2/22-sauvegarde-de-partie/236-concevoir-la-sauvegarde-de-partie.md) | ☑ | Fable | sans | Concevoir la sauvegarde de partie : étude, ADR et tickets |
+| [V3.2-181](backlog-v3.2/19-wiki-visuel/181-le-reseau-en-constellation-de-verre.md) | ☐ | Sonnet | sans | Le réseau d'une fiche en constellation de verre, qu'on peut réarranger |
 | [V3.2-237](backlog-v3.2/22-sauvegarde-de-partie/237-le-format-du-fichier-de-sauvegarde.md) | ☑ | Opus | sans | Le format du fichier de sauvegarde |
 | [V3.2-238](backlog-v3.2/22-sauvegarde-de-partie/238-enregistrer-une-partie-dans-un-fichier.md) | ☑ | Opus | sans | Enregistrer une partie dans un fichier |
 | [V3.2-239](backlog-v3.2/22-sauvegarde-de-partie/239-reprendre-une-partie-depuis-un-fichier.md) | ☑ | Opus | sans | Reprendre une partie depuis un fichier |
