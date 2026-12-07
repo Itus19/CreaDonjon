@@ -522,22 +522,43 @@ body {
   }
 }
 
-/* V3.2-175, variante « relief » choisie par l'auteur : au survol, un bouton en
-   pilule (les recettes de la charte §3) prend une ombre portée, sans bouger —
-   un `translate` déplacerait les boutons centrés par `-translate-x-1/2`. En
-   couche `components` : une classe `shadow-*` posée sur un bouton l'emporte.
-   Le changement de fond de chaque recette reste le sien ; l'ombre s'y ajoute,
-   pour ne pas compter sur la couleur seule. */
-@layer components {
-  :where(button, a, [role="button"]).rounded-full {
-    transition-property: color, background-color, border-color, opacity, box-shadow;
-    transition-duration: 150ms;
-  }
-  :where(button, a, [role="button"]).rounded-full:not(:disabled, [aria-disabled="true"]):hover {
-    box-shadow:
-      0 2px 0 0 var(--edge-strong),
-      0 6px 14px -6px oklch(0 0 0 / 0.55);
-  }
+/* V3.2-175 puis V3.2-202 — au survol, un contour ambre (variante B choisie par
+   l'auteur le 7 décembre, à la place du relief) : autour des boutons en pilule
+   (les recettes de la charte §3) et des cartes cliquables (bouton ou lien en
+   `rounded-lg`/`rounded-xl`, comme les cartes de monde de l'accueil), et une
+   barre ambre à gauche d'une ligne du rail. Les éléments d'un menu, d'une liste
+   ou d'onglets gardent leur simple changement de fond : un menu entier ne
+   clignote pas d'ambre. Hors couche, pour l'emporter sur `hover:border-*` :
+   la couleur du bord change avec l'anneau, sans compter sur elle seule
+   (l'anneau épaissit le contour). Le changement de fond de chaque recette
+   reste le sien. */
+:where(button, a, [role="button"]):is(.rounded-full, .rounded-lg, .rounded-xl):not(
+    :disabled,
+    [aria-disabled="true"],
+    [role="menuitem"],
+    [role="option"],
+    [role="tab"],
+    .ligne-rail
+  ):hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+/* Un bouton plein (accent, danger) ou en pilule : l'anneau se détache du bord
+   par un liseré de la couleur du fond, sinon l'ambre se fondrait dans l'ambre. */
+:where(button, a, [role="button"]):is(.rounded-full, .bg-accent, .bg-danger, .\!bg-accent):not(
+    :disabled,
+    [aria-disabled="true"],
+    [role="menuitem"],
+    [role="option"],
+    [role="tab"],
+    .ligne-rail
+  ):hover {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px var(--accent);
+}
+.ligne-rail:hover {
+  box-shadow: inset 3px 0 0 0 var(--accent);
 }
 
 /* V3.2-176 — pulse au clic : un anneau d'accent part du bord et s'efface.

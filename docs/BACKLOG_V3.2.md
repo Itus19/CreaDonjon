@@ -103,13 +103,14 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`15-rendu-des-cartes/`](backlog-v3.2/15-rendu-des-cartes/00-contexte.md) | Le rendu hybride : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère (V3.2-139 à 143) |
 | [`16-outillage-claude/`](backlog-v3.2/16-outillage-claude/00-contexte.md) | L'outillage de Claude : dépenser moins de jetons (V3.2-148 à 153, audit du 5 décembre) |
 | [`17-reputation/`](backlog-v3.2/17-reputation/00-contexte.md) | La réputation du personnage : hauts faits, rumeurs de ville et de faction, jugement, surnom (V3.2-165 à 170) |
-| [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180) |
+| [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180, 202) |
 | [`20-histoire-du-monde/`](backlog-v3.2/20-histoire-du-monde/00-contexte.md) | L'histoire du monde simulée : climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers la carte, figures (V3.2-185 à 201) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-202](backlog-v3.2/18-animations-interface/202-un-contour-ambre-au-survol-partout.md) | ☐ | Sonnet | sans | Un contour ambre au survol, sur tout ce qui se clique |
 | [V3.2-175](backlog-v3.2/18-animations-interface/175-les-boutons-se-reconnaissent-au-survol.md) | ☑ | Sonnet | sans | Les boutons se reconnaissent au survol |
 | [V3.2-176](backlog-v3.2/18-animations-interface/176-un-pulse-quand-on-clique.md) | ☑ | Sonnet | sans | Un pulse quand on clique sur un bouton |
 | [V3.2-177](backlog-v3.2/18-animations-interface/177-la-carte-s-agrandit-sur-place.md) | ☑ | Opus | sans | La carte s'agrandit sur place au lieu de sauter à un autre écran |
