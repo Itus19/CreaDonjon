@@ -1,4 +1,4 @@
-# ☐ V3.2-167 — Ce qui se dit en ville : la rumeur grandit, se déforme et voyage · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-167 — Ce qui se dit en ville : la rumeur grandit, se déforme et voyage · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [17-reputation](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -14,10 +14,17 @@ Thème : [17-reputation](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACK
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Un meurtre vu sur la place d'un bourg est su d'une grande partie du bourg en deux jours ; un larcin vu d'un seul témoin reste confidentiel.
-- [ ] La même graine donne les mêmes déformations.
-- [ ] Une rumeur atteint la ville voisine plus tard, plus faible.
+- [x] Un meurtre vu sur la place d'un bourg est su d'une grande partie du bourg en deux jours ; un larcin vu d'un seul témoin reste confidentiel.
+- [x] La même graine donne les mêmes déformations.
+- [x] Une rumeur atteint la ville voisine plus tard, plus faible.
 
 **Dépend de.** V3.2-166.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+- `src/core/reputation/rumeur.ts` (12 tests) : `porteeDansLaVille` (plafond par gravité et témoins, montée selon la taille, demi-vie, légende sans fin), `porteeDansLaFaction` (0,8 après un jour), `deformation` à graine fixe (liste fermée, plus probable loin et avec peu de témoins), `rumeursDuPorteur` (les rumeurs d'une ville ou d'une faction, voyage par `distanceEnSauts`, 36 h et une portée divisée par deux par saut, sauts plafonnés par gravité), `renommee` et `bandeDeRenommee`. `facetteDeRumeur` = `rumour:<deed_id>`.
+- `src/server/services/reputation.ts`, `lireLaReserveDeRumeurs` : les hauts faits de la partie (une lecture ; rien de plus quand il n'y en a pas), la ville de chacun déduite de l'arbre des lieux (premier ancêtre portant un bloc « Ville »), la population tirée pour la partie (`settlementForGame`). Rien n'est stocké (règle 16, ADR 0136).
+- Annuler un tour qui a effacé un haut fait fait oublier sa rumeur partout (`deleteNpcKnowledgeByFacets`, `turnUndo.ts`).
+
+**Écarts.**
+- Calcul à la demande (au tour, à l'arrivée), pas dans `vivreLesHeures` : la portée n'est qu'une fonction de l'heure, inutile de la recalculer heure par heure.
+- Les rumeurs fausses de `npc_rumour` (ADR 0122) restent dans `npc_knowledge` de leur PNJ et n'entrent pas dans la réserve de la ville : elles n'ont pas de haut fait d'origine. À reprendre si l'auteur veut qu'un mensonge fasse le tour de la ville.

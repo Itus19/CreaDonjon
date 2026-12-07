@@ -10,6 +10,7 @@ import { FACADE_CHOIX } from "../psyche/attitudeFacade";
 import { RELATIONSHIP_AXIS_KEYS } from "../psyche/keys";
 import { OBSERVATION_KINDS } from "../rules/observations";
 import { AMPLEURS_DU_GESTE, RESSENTIS_PAR_TOUR, SENS_DU_GESTE } from "../psyche/ressentiDuGeste";
+import { DEED_KINDS } from "../reputation/natures";
 
 /** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
 export interface SoloNarrationQuestIds {
@@ -102,6 +103,8 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
        * citée par son repère. Le moteur juge le repère contre sa fiche (`jugerAveu`) ; une forme fausse est ignorée.
        */
       npc_confide: z.object({ npc_id: z.string().min(1), ref: z.string().trim().min(1).max(80) }).optional().catch(undefined),
+      /** V3.2-169 — un présent raconte au personnage ce qu'on dit de lui ; le moteur vérifie qu'il l'a vraiment entendu (V3.2-168). */
+      pc_hears_rumour: z.object({ npc_id: z.string().min(1) }).optional().catch(undefined),
       /**
        * V3.2-157 — ce qu'un geste du personnage, vu par un présent, change à ce qu'il ressent envers lui :
        * un axe, un sens, une ampleur nommée, la cause en une phrase. Jamais un nombre : le moteur le pose
@@ -118,6 +121,14 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
           })
         )
         .max(RESSENTIS_PAR_TOUR)
+        .optional()
+        .catch(undefined),
+      /**
+       * V3.2-166 (ADR 0136) — un acte notable du personnage (voler, sauver, menacer…), dans une liste fermée, avec une
+       * gravité nommée et la victime parmi les présents. Le moteur le juge (`jugerHautFaitPropose`) ; une forme fausse est ignorée.
+       */
+      pc_deed: z
+        .object({ kind: z.enum(DEED_KINDS), gravity: z.enum(["mineur", "notable", "marquant"]).optional(), victim_id: z.string().min(1).optional() })
         .optional()
         .catch(undefined),
       observations: z
@@ -201,6 +212,12 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       }
       if (value.npc_confide && !npcIdSet.has(value.npc_confide.npc_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_confide", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
+      }
+      if (value.pc_hears_rumour && !npcIdSet.has(value.pc_hears_rumour.npc_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pc_hears_rumour", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
+      }
+      if (value.pc_deed?.victim_id !== undefined && !npcIdSet.has(value.pc_deed.victim_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pc_deed", "victim_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
       for (const [i, f] of (value.npc_feelings ?? []).entries()) {
         if (!npcIdSet.has(f.npc_id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_feelings", i, "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
@@ -349,6 +366,13 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
               },
               required: ["npc_id", "ref"],
             },
+            pc_hears_rumour: {
+              type: "object",
+              description:
+                "Optionnel : un PNJ present raconte au personnage joue, dans ta narration, ce qu'on dit de lui (une rumeur que secrets-du-mj lui prete : « par oui-dire »). Le moteur verifie qu'il l'a vraiment entendue.",
+              properties: { npc_id: { type: "string", enum: npcIds, description: "Le PNJ qui la raconte" } },
+              required: ["npc_id"],
+            },
             npc_feelings: {
               type: "array",
               maxItems: RESSENTIS_PAR_TOUR,
@@ -451,6 +475,17 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
         required: ["name"],
       },
       leave_room: { type: "boolean", description: "Optionnel : vrai si le personnage ressort de la piece ou il etait, dans le lieu lui-meme" },
+      pc_deed: {
+        type: "object",
+        description:
+          "Optionnel et rare : le personnage joue vient de commettre un acte qui fera parler de lui (voler, escroquer, menacer, sauver, soigner, faire la charite, epargner un vaincu, liberer des captifs, profaner...). Jamais pour un geste ordinaire. Le moteur retient qui l'a vu.",
+        properties: {
+          kind: { type: "string", enum: [...DEED_KINDS], description: "La nature de l'acte" },
+          gravity: { type: "string", enum: ["mineur", "notable", "marquant"], description: "mineur : une broutille ; notable : on en parlera dans le quartier ; marquant : toute la ville en parlera" },
+          ...(npcIds.length > 0 ? { victim_id: { type: "string", enum: npcIds, description: "Optionnel : le PNJ present qui l'a subi ou en a beneficie" } } : {}),
+        },
+        required: ["kind"],
+      },
       ...(npcIds.length > 0
         ? {
             room_with: {

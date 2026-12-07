@@ -26,6 +26,7 @@ import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppear
 import { revealAcFromAttack, revealCluesFromCheck } from "@/src/server/services/checkClues";
 import { ouvrirQuetesDIntrigue } from "@/src/server/services/intrigues";
 import { observePcAtSight } from "@/src/server/services/npcKnowledge";
+import { entendreParlerDuPersonnage } from "@/src/server/services/reputation";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
 import { abandonnerQueteParLaPhrase, aUneOffreEnAttente, constaterLesEchecs, ddPourNegocier, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
@@ -491,6 +492,18 @@ export async function POST(request: NextRequest) {
       });
     } catch (erreur) {
       console.error("Observation du personnage par les PNJ impossible", erreur);
+    }
+
+    // V3.2-168 — les PNJ de la pièce ont peut-être entendu parler de lui (rumeurs de leur ville, de leurs factions). Secret du MJ, best-effort.
+    try {
+      await entendreParlerDuPersonnage(supabase, {
+        worldId: world.id,
+        campaignId: parsed.data.campaignId,
+        pcEntityId: parsed.data.entityId,
+        callerId: user.id,
+      });
+    } catch (erreur) {
+      console.error("Rumeurs sur le personnage non tirées", erreur);
     }
 
     // V3.2-53 — ceux qui partagent la pièce sont vus : leur fiche entre au Wiki.

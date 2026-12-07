@@ -1,6 +1,7 @@
 import "server-only";
 import { defaireFacade } from "@/src/server/services/attitudeFacade";
 import { defaireRessenti, estUnRessenti } from "@/src/server/services/ressentiDuGeste";
+import { deletePcDeedsBySourceEvents } from "@/src/server/repos/pcDeeds";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { lastUndoableTurn, type JournalEvent } from "@/src/core/rules/turnUndo";
@@ -14,7 +15,8 @@ import { listAiProposalsBySessionEventIds, updateAiProposalStatus } from "@/src/
 import { softDeleteEntity } from "@/src/server/repos/entities";
 import { deleteDiscoveriesBySourceEvents } from "@/src/server/repos/entityDiscoveries";
 import { deleteFacetDiscoveriesBySourceEvents } from "@/src/server/repos/entityFacetDiscoveries";
-import { deleteNpcKnowledgeBySourceEvents } from "@/src/server/repos/npcKnowledge";
+import { deleteNpcKnowledgeByFacets, deleteNpcKnowledgeBySourceEvents } from "@/src/server/repos/npcKnowledge";
+import { facetteDeRumeur } from "@/src/core/reputation/rumeur";
 import { deleteAgendaByProposal } from "@/src/server/repos/lifeAgenda";
 import { restorePcConcealments } from "@/src/server/services/pcConcealment";
 import { deleteFeatureEffectsCreatedSince, deleteParticipantFeatureEffectsCreatedSince } from "@/src/server/repos/activeEffects";
@@ -35,7 +37,7 @@ export type UndoTurnResult =
       ok: true;
       /** Les événements du tour défait (le fil les cache désormais). */
       undoneEventIds: string[];
-      reverted: { entities: number; proposals: number; discoveries: number; facets: number; knowledge: number; marks: number; effects: number; state: boolean; scene: boolean; inventory: boolean; quests: number; intrigues: number; participants: number };
+      reverted: { entities: number; proposals: number; discoveries: number; facets: number; knowledge: number; deeds: number; marks: number; effects: number; state: boolean; scene: boolean; inventory: boolean; quests: number; intrigues: number; participants: number };
     }
   | { ok: false; reason: "not_found" | "not_solo" | "forbidden" | "nothing_to_undo" | "permadeath" };
 
@@ -122,10 +124,15 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   // 2. Les découvertes du tour.
   const discoveries = await deleteDiscoveriesBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds });
   // V3.2-83 : les indices révélés et ce que les PNJ ont appris, nés des événements du tour ; un signe caché revient.
-  const [facets, knowledge] = await Promise.all([
+  // V3.2-166 : et les hauts faits du tour (leurs témoins l'oublient par la ligne d'avant).
+  const [facets, savoirsDuTour, deedIds] = await Promise.all([
     deleteFacetDiscoveriesBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds }),
     deleteNpcKnowledgeBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds }),
+    deletePcDeedsBySourceEvents(supabase, { campaignId: params.campaignId, eventIds: tour.eventIds }),
   ]);
+  // V3.2-167 : la rumeur d'un haut fait effacé s'oublie aussi.
+  const knowledge = savoirsDuTour + (await deleteNpcKnowledgeByFacets(supabase, { campaignId: params.campaignId, facets: deedIds.map(facetteDeRumeur) }));
+  const deeds = deedIds.length;
   const marks = await restorePcConcealments(supabase, {
     payloads: lignes.filter((l) => tour.eventIds.includes(l.id) && l.kind === "rule_application").map((l) => l.payload),
     callerId: params.callerId,
@@ -221,7 +228,7 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   }
 
   // 4. Le journal : une annulation s'ajoute, rien ne s'efface.
-  const reverted = { entities, proposals, discoveries, facets, knowledge, marks, effects, state, scene, inventory, quests, intrigues, participants };
+  const reverted = { entities, proposals, discoveries, facets, knowledge, deeds, marks, effects, state, scene, inventory, quests, intrigues, participants };
   await insertSessionEvent(supabase, {
     sessionId: session.id,
     seq: await nextEventSeq(supabase, session.id),

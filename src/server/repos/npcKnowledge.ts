@@ -67,3 +67,16 @@ export async function deleteNpcKnowledgeBySourceEvents(supabase: TypedClient, pa
   if (error) throw new Error(error.message);
   return (data ?? []).length;
 }
+
+/**
+ * V3.2-167 — Un haut fait effacé (tour annulé) : les rumeurs qu'il a fait
+ * naître s'oublient, où qu'elles aient été entendues (facettes `rumour:<id>`).
+ * Une rumeur entendue n'est pas liée au tour où on l'a entendue : elle vient
+ * du temps qui passe, pas d'un geste du personnage. Rend le nombre de lignes retirées.
+ */
+export async function deleteNpcKnowledgeByFacets(supabase: TypedClient, params: { campaignId: string; facets: readonly string[] }): Promise<number> {
+  if (params.facets.length === 0) return 0;
+  const { data, error } = await supabase.from("npc_knowledge").delete().eq("campaign_id", params.campaignId).in("facet", [...params.facets]).select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}

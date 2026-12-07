@@ -19,6 +19,10 @@ import { drawSketchForScene, recordSketchSpeechAndMaybeAnchor } from "@/src/serv
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
 import { proposerFacade } from "@/src/server/services/attitudeFacade";
 import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
+import { raconterSaReputation } from "@/src/server/services/reputation";
+import { proposerHautFait } from "@/src/server/services/hautsFaits";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import type { HautFaitPropose } from "@/src/core/reputation/hautsFaits";
 import type { RessentiPropose } from "@/src/core/psyche/ressentiDuGeste";
 import { appliquerObservations, type Observation } from "@/src/server/services/observations";
 import { appliquerAveu } from "@/src/server/services/aveux";
@@ -133,8 +137,12 @@ interface NarrationAttempt {
   npcFacade?: { npcId: string; proposee: FacadeProposee };
   /** V3.2-154 — un présent se confie : le repère cité, que le moteur juge (`appliquerAveu`). */
   npcConfide?: { npcId: string; repere: string };
+  /** V3.2-169 — le présent qui raconte au personnage ce qu'on dit de lui. */
+  pcHearsRumour?: { npcId: string };
   /** V3.2-157 — ce qu'un geste vu change au ressenti d'un présent (une ampleur nommée) ; `appliquerRessentis` juge. */
   npcFeelings?: RessentiPropose[];
+  /** V3.2-166 — un acte notable du personnage, dans la liste fermée ; `proposerHautFait` juge. */
+  pcDeed?: HautFaitPropose;
   /** V3.2-64 — ce que la narration montre des présents (façon de parler, émotion) ; `appliquerObservations` les confronte au wiki. */
   observations?: Observation[];
   /** V3.2-18 — une durée proposée, jamais appliquée telle quelle : `advanceSceneAfterNarration` la borne. */
@@ -223,6 +231,8 @@ async function attemptNarration(
     npcShare: parsed.data.npc_share ? { fromId: parsed.data.npc_share.from_npc, toId: parsed.data.npc_share.to_npc } : undefined,
     npcRumour: parsed.data.npc_rumour ? { npcId: parsed.data.npc_rumour.npc_id, claim: parsed.data.npc_rumour.claim } : undefined,
     npcConfide: parsed.data.npc_confide ? { npcId: parsed.data.npc_confide.npc_id, repere: parsed.data.npc_confide.ref } : undefined,
+    pcHearsRumour: parsed.data.pc_hears_rumour ? { npcId: parsed.data.pc_hears_rumour.npc_id } : undefined,
+    pcDeed: parsed.data.pc_deed ? { kind: parsed.data.pc_deed.kind, gravity: parsed.data.pc_deed.gravity ?? null, victimId: parsed.data.pc_deed.victim_id ?? null } : undefined,
     npcFeelings: parsed.data.npc_feelings?.map((f) => ({ npcId: f.npc_id, axis: f.axis, toward: f.toward, weight: f.weight, cause: f.cause })),
     npcFacade: parsed.data.npc_facade ? { npcId: parsed.data.npc_facade.npc_id, proposee: { axis: parsed.data.npc_facade.axis, shows: parsed.data.npc_facade.shows } } : undefined,
     observations: parsed.data.observations?.map((o) => ({ npcId: o.npc_id, kind: o.kind, text: o.text })),
@@ -566,6 +576,34 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
+  // V3.2-166 (ADR 0136) — un acte notable du personnage : le moteur le juge, le consigne et retient qui l'a vu. Un tour rejoué ne le refait pas. Best-effort.
+  if (chosen.pcDeed && params.npcCheckAllowed !== false) {
+    try {
+      const scene = await getSceneState(supabase, params.campaignId);
+      if (scene) {
+        await proposerHautFait(
+          supabase,
+          {
+            worldId: params.worldId,
+            campaignId: params.campaignId,
+            sessionEventId: event.id,
+            callerId: params.userId,
+            pcEntityId: params.playerEntityId,
+            pcName: firstContext.playerName ?? "Le personnage",
+            placeId: scene.locationId,
+            hour: scene.time.day * 24 + scene.time.hour,
+            presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
+            anonymousWitnesses: chosenNpcs.filter((n) => !UUID_FICHE.test(n.id)).length,
+          },
+          chosen.pcDeed
+        );
+      }
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Haut fait impossible à retenir", erreur);
+    }
+  }
+
   // V3.2-154 — un présent se confie : le moteur juge le repère, et l'élément devient découvert. Un tour rejoué ne le refait pas. Best-effort.
   if (chosen.npcConfide && params.npcCheckAllowed !== false) {
     try {
@@ -581,6 +619,23 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Aveu impossible à retenir", erreur);
+    }
+  }
+
+  // V3.2-169 — un présent raconte au personnage ce qu'on dit de lui : s'il l'a vraiment entendu, le personnage l'apprend. Best-effort.
+  if (chosen.pcHearsRumour && params.npcCheckAllowed !== false && UUID_FICHE.test(chosen.pcHearsRumour.npcId)) {
+    try {
+      await raconterSaReputation(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        pcEntityId: params.playerEntityId,
+        callerId: params.userId,
+        npcId: chosen.pcHearsRumour.npcId,
+        sessionEventId: event.id,
+      });
+    } catch (erreur) {
+      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
+      console.error("Rumeur racontée au personnage non retenue", erreur);
     }
   }
 

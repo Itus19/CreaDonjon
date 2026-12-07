@@ -33,6 +33,8 @@ export const ICONES_MONDE: Record<OngletMonde, ReactNode> = {
   reglages: <path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0M14 4v4M8 10v4M16 16v4" />,
   // V3.2-67 : deux épées croisées (le combat).
   combat: <path d="M4 4l10 10m-2.5 1.5 3-3M14 14l2 2m0 0 2.5 2.5M16 16l-1.5 1.5M20 4 10 14m2.5 1.5-3-3M10 14l-2 2m0 0-2.5 2.5M8 16l1.5 1.5" />,
+  // V3.2-169 : un porte-voix (ce qu'on dit de toi).
+  reputation: <path d="M4 10v4h3l7 4V6L7 10H4Zm13 0a3 3 0 0 1 0 4m2-6a6 6 0 0 1 0 8" />,
 };
 
 const ORDRE: OngletMonde[] = ["wiki", "quetes", "presents", "plan", "carte", "regles", "changements"];

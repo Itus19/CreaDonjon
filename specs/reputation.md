@@ -25,7 +25,7 @@ Un acte notable du personnage, vu ou non. Table `pc_deeds` (V3.2-166, §8).
 |---|---|
 | `kind` | La nature, dans une liste fermée (§2.1) |
 | `gravity` | `mineur`, `notable`, `marquant`, `legendaire` |
-| `place_entity_id`, `city_entity_id` | Où ; la ville est l'ancêtre du lieu qui porte un bloc `settlement` |
+| `place_entity_id` | Où ; la ville s'en déduit (l'ancêtre du lieu qui porte un bloc `settlement`), jamais stockée |
 | `occurred_hour` | L'heure de jeu absolue (même horloge que `life_agenda`) |
 | `witness_ids` | Les présents à fiche qui l'ont vu ; `anonymous_witnesses` compte les figurants sans fiche |
 | `victim_entity_id`, `faction_entity_id` | Qui l'a subi, et sa faction (`member_of`) quand elle existe |
@@ -45,7 +45,7 @@ Chaque nature porte, en données pures (`src/core/reputation/natures.ts`) :
 
 ### 2.2 D'où viennent les hauts faits
 
-- **Le moteur, sans IA** : un PNJ tué, ou épargné à terre (fin de combat) ; un vol réussi vu (Escamotage) ou raté ; une quête accomplie ; une intrigue déjouée ; un sort lancé devant des présents ; un captif libéré.
+- **Le moteur, sans IA** : un coup du personnage qui met quelqu'un à terre (V3.2-166 : `meurtre` s'il a ouvert le combat, `victoire` s'il se défendait, `monstre_vaincu` pour une créature sans fiche) ; plus tard, un vol réussi vu (Escamotage) ou raté ; une quête accomplie ; une intrigue déjouée ; un sort lancé devant des présents ; un captif libéré.
 - **La narration** : champ `pc_deed` (nature, gravité nommée, victime parmi les présents ou aucune), jugé par le moteur et consigné dans `ai_proposals` (`set_deed`). Le moteur refuse une nature hors liste, une victime absente, une gravité au-dessus du plafond de la nature.
 - **Les témoins** l'apprennent aussitôt : `npc_knowledge`, source `observation`, liée au tour.
 
@@ -85,7 +85,7 @@ La version racontée est une phrase du moteur (gabarit par nature et par déform
 
 ## 4. La rencontre
 
-À la première rencontre d'un PNJ à fiche (même moment que `observePcAtSight`), pour chaque rumeur de sa ville et de ses factions :
+À chaque tour, pour chaque PNJ à fiche de la pièce (même moment que `observePcAtSight` ; la portée monte avec le temps, un PNJ revu plus tard peut avoir entendu entre-temps), pour chaque rumeur de sa ville et de ses factions qu'il ne sait pas déjà :
 
 1. **A-t-il entendu ?** Tirage à graine fixe (PNJ, haut fait) contre `portée × bavardage`. Le bavardage vient de l'archétype de vie (V3.2-37) : aubergiste, marchand, garde, prêtre entendent davantage ; ermite, érudit moins.
 2. **Relie-t-il l'acte au personnage ?** Oui si la rumeur nomme le personnage (`named`) ou le décrit (apparence vue), non pour `mauvais_coupable`.
@@ -97,7 +97,7 @@ Le même PNJ a toujours entendu, ou non, la même rumeur.
 
 ### 4.1 La réputation qui précède
 
-En entrant dans une ville **nouvelle** (première visite) ou après une longue absence, le moteur regarde les rumeurs qui y sont arrivées. Si l'une a une portée d'au moins « on en parle », il tire à graine fixe (ville, haut fait) si elle **se manifeste dès l'arrivée** : un garde qui dévisage, un aubergiste qui sait déjà le nom, des murmures. Une chance sur trois environ pour une rumeur répandue, jamais plus d'une manifestation par arrivée, jamais quand rien n'est arrivé. La narration le reçoit comme un fait établi de l'arrivée, avec la version racontée.
+En entrant dans une ville en venant d'ailleurs (passer d'une rue à une taverne de la même ville n'est pas arriver ; une fois par jour d'arrivée), le moteur regarde les rumeurs qui y sont arrivées. Si l'une a une portée d'au moins « on en parle », il tire à graine fixe (ville, haut fait) si elle **se manifeste dès l'arrivée** : un garde qui dévisage, un aubergiste qui sait déjà le nom, des murmures. Une chance sur trois environ pour une rumeur répandue, jamais plus d'une manifestation par arrivée, jamais quand rien n'est arrivé. La narration le reçoit comme un fait établi de l'arrivée, avec la version racontée.
 
 ---
 

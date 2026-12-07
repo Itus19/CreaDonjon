@@ -39,8 +39,9 @@ export async function buildConsequencesDrawer(supabase: TypedClient, params: { c
     listSessionEventIds(supabase, params.sessionId),
   ]);
   // V3.2-15 : une façade est un secret du MJ ; le tiroir part à l'écran de la personne qui joue, elle n'y entre jamais.
+  // V3.2-166 : un haut fait aussi (qui l'a vu, et ce qu'on en dira, reste au MJ).
   type Row = Awaited<ReturnType<typeof listPendingAiProposalsForCampaign>>[number];
-  const montrable = (r: Row): r is Row & { kind: ConsequenceKind } => r.kind !== "set_attitude";
+  const montrable = (r: Row): r is Row & { kind: ConsequenceKind } => r.kind !== "set_attitude" && r.kind !== "set_deed";
   const pendingRows = pendingBrut.filter(montrable);
   const appliedRows = (await listAppliedAiProposalsBySessionEventIds(supabase, sessionEventIds)).filter(montrable);
 
