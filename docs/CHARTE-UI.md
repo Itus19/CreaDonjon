@@ -209,6 +209,8 @@ Seul écart réel : **`rounded` nu, 36 usages**, tous sur des champs de saisie �
 - **Carte qui s'agrandit** : `useAgrandissement` (`components/shared/`), par l'API View Transitions ; le style `styleBloc` sur le bloc, `styleVue` sur la vue agrandie.
 - **Icônes qui apparaissent** : les `svg aria-hidden` d'un `[role="menu"]` ou d'un conteneur `.apparition-icones` passent du flou au net en cascade, à l'ouverture seulement. Jamais de flou au survol.
 - **Portrait, illustration** : `revelerImage` (ref) ou `ImageRevelee` (composant serveur) les fait sortir d'une brume une fois chargés. Pas pour une icône ni une vignette.
+- **Champ de fichier** (V3.2-203) : son bouton prend la forme du bouton secondaire, sans classe à poser. Un champ caché derrière un vrai bouton reste possible.
+- **Curseur** (V3.2-204) : dessiné par `app/globals.css` (piste remplie d'ambre jusqu'à la pastille ronde), plus par le navigateur ; `RemplissageCurseurs` tient la part remplie à jour. Ne plus compter sur `accent-accent`.
 - **Voile d'une fenêtre** : ajouter `voile-floute` à côté de `bg-scrim` (flou de 4 px, fondu d'entrée). Pas plus fort : il coûte cher par-dessus la carte.
 
 **Focus** — ne jamais écrire `outline-none` sans reposer un anneau visible. `:focus-visible` est défini une fois pour toute l'application dans `app/globals.css` ; le `outline-none` des champs ci-dessus ne retire que le contour permanent, pas celui du focus clavier.

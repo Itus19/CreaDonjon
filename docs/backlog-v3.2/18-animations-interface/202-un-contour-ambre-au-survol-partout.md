@@ -1,4 +1,4 @@
-# ☐ V3.2-202 — Un contour ambre au survol, sur tout ce qui se clique · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-202 — Un contour ambre au survol, sur tout ce qui se clique · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -13,9 +13,9 @@ Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](
 
 **Critères d'acceptation**
 - [ ] Sur l'accueil, survoler une carte de monde, « Nouveau monde », « Reprendre » ou une ligne du rail montre l'ambre, en sombre et en clair.
-- [ ] Un élément de menu ne prend pas de contour ambre.
-- [ ] Un bouton désactivé ne change pas.
+- [x] Un élément de menu ne prend pas de contour ambre.
+- [x] Un bouton désactivé ne change pas.
 
 **Dépend de.** V3.2-175.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 7 décembre (esquisses : https://claude.ai/artifact/KMotgRccUe52PvyJPdzCfx). `app/globals.css` : contour ambre (bord et anneau de 1 px) sur les pilules et les cartes `rounded-lg`/`rounded-xl` ; pour une pilule ou un bouton plein (accent, danger), l'anneau se détache par un liseré de la couleur du fond, sinon l'ambre se fondrait dans l'ambre ; barre ambre à gauche des lignes du rail (`ligne-rail` dans `CLASSE_LIGNE`). Vérifié dans l'app (connexion, éléments injectés) : carte, ligne du rail, pilule pleine ; un `menuitem` ne change pas. Le premier critère (l'accueil connecté) reste à voir par l'auteur.
