@@ -53,10 +53,10 @@ describe("simulateLineages — V3.2-146", () => {
     }
   });
 
-  it("l'issue d'une guerre est fixée par sa graine ; une guerre en cours n'a pas de perdant", () => {
-    const war = { kind: "war" as const, year: 100, endYear: 104, attackers: ["s-vriia"], defenders: ["s-grania"], name: null, imposed: false };
-    expect(warLosers(MONDE_ESSAI, war)).toEqual(warLosers(MONDE_ESSAI, war));
-    expect([["s-vriia"], ["s-grania"]]).toContainEqual(warLosers(MONDE_ESSAI, war));
-    expect(warLosers(MONDE_ESSAI, { ...war, endYear: null })).toEqual([]);
+  it("V3.2-191 : les vaincus d'une paix sont ceux que la simulation a joués ; une paix blanche n'a pas de vaincu", () => {
+    const paix = { kind: "war_end" as const, year: 104, warYear: 100, attackers: ["s-vriia"], defenders: ["s-grania"], winner: "attackers" as const, siteIds: [], tribute: true, vassal: false };
+    expect(warLosers(paix)).toEqual(["s-grania"]);
+    expect(warLosers({ ...paix, winner: "defenders" })).toEqual(["s-vriia"]);
+    expect(warLosers({ ...paix, winner: null })).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { advanceSceneTime, type GameTime } from "@/src/core/rules/scene";
 import { marquerDites } from "@/src/core/rules/sceneLife";
+import { departEcrit, marcheForcee, repriseEcrite } from "@/src/core/voyage/depart";
 import { compterMots, dureeExplicite, minutesDeParole, minutesProposees, type ElapsedProposal } from "@/src/core/rules/elapsed";
 import { contientParole } from "@/src/core/ai/npcAddressed";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -48,7 +49,9 @@ export async function advanceSceneAfterNarration(
   const ecrireSiDites = async () => {
     if (scene !== lue) await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
   };
-  if (dureeExplicite(params.playerAction) || scene.activeCombatId) {
+  // V3.2-231 — un tour de route : le moteur a déjà compté le chemin, la narration n'ajoute pas de temps.
+  const tourDeRoute = scene.voyage !== undefined && (departEcrit(params.playerAction) || repriseEcrite(params.playerAction) || marcheForcee(params.playerAction));
+  if (dureeExplicite(params.playerAction) || scene.activeCombatId || tourDeRoute) {
     await ecrireSiDites();
     return null;
   }

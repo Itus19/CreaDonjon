@@ -23,8 +23,9 @@ describe("runSimulation — le pas annuel (V3.2-186)", () => {
     const sansGuerres = runSimulation(MONDE_ESSAI, { years: 800, couches: sans("guerres") }).journal;
     const sansRegnes = runSimulation(MONDE_ESSAI, { years: 800, couches: sans("regnes") }).journal;
     expect(ofKind(sansGuerres, "war")).toEqual(ofKind(tout, "war").filter((w) => "imposed" in w && w.imposed));
-    expect(ofKind(sansGuerres, "ruler_death")).toEqual(ofKind(tout, "ruler_death"));
-    expect(ofKind(sansGuerres, "founding")).toEqual(ofKind(tout, "founding"));
+    // V3.2-191 : les guerres ont des effets (morts, villes prises, États tombés) ; le climat, lui, n'en dépend pas.
+    expect(ofKind(sansGuerres, "climate_era")).toEqual(ofKind(tout, "climate_era"));
+    expect(ofKind(sansGuerres, "eruption")).toEqual(ofKind(tout, "eruption"));
     expect(ofKind(sansRegnes, "war")).toEqual(ofKind(tout, "war"));
     expect(ofKind(sansRegnes, "ruler_death")).toEqual([]);
   });
@@ -34,7 +35,7 @@ describe("runSimulation — le pas annuel (V3.2-186)", () => {
     for (const e of journal) expect(e.importance).toBeGreaterThan(0);
     const inventees = journal.filter((e) => e.kind === "war" && !e.imposed);
     expect(inventees.length).toBeGreaterThan(0);
-    for (const w of inventees) expect(w.cause).toMatchObject({ kind: "voisinage" });
+    for (const w of inventees) expect(["rapport_de_force", "rancune", "disette", "hostilite", "expansion"]).toContain(w.cause?.kind);
   });
 
   it("la durée compte : 2 000 ans donnent plus de guerres que 300, à graine égale", () => {

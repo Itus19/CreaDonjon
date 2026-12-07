@@ -17,6 +17,8 @@ import { MONDE_ESSAI } from "../src/core/worldgen/history/mondeEssai";
 import { summarizeByCentury } from "../src/core/worldgen/history/sim/journal";
 import { COUCHES, type Couche } from "../src/core/worldgen/history/sim/couches";
 import { runSimulation } from "../src/core/worldgen/history/sim/pas";
+import { ecartDeLEtat, fenetreDeConvergence } from "../src/core/worldgen/history/sim/convergence";
+import { indexerMonde } from "../src/core/worldgen/history/sim/monde";
 import { simulateHistory } from "../src/core/worldgen/history/simulate";
 import { chronicleToTimelineEntries } from "../src/core/worldgen/history/timeline";
 
@@ -31,10 +33,20 @@ let villesAnnees = 0;
 const ecartParAnnee: number[] = [];
 const popParAnnee: number[] = [];
 const vivantesParAnnee: number[] = [];
+const richesseParAnnee: number[] = [];
+const tresorParAnnee: number[] = [];
+const etatsParAnnee: number[] = [];
+const stabiliteParAnnee: number[] = [];
+const enGuerreParAnnee: number[] = [];
+// V3.2-192 — la courbe de l'écart au présent sur la fenêtre de convergence.
+const fenetre = fenetreDeConvergence(world.presentYear, years);
+const mondeIndexe = indexerMonde(world);
+const pasEcart = Math.max(1, Math.floor((world.presentYear - fenetre.debut) / 10));
+const courbe: string[] = [];
 const t0 = performance.now();
 const sim = runSimulation(world, {
   years,
-  onYear: (state) => {
+  onYear: (state, year) => {
     for (const site of state.sites) if (site.founded) villesAnnees += 1;
     ecartParAnnee.push(state.climat.global);
     let pop = 0;
@@ -46,6 +58,26 @@ const sim = runSimulation(world, {
     });
     popParAnnee.push(pop);
     vivantesParAnnee.push(vivantes);
+    // V3.2-190 — la richesse moyenne des villes (pondérée par leur population) et le trésor moyen des États qui existent.
+    let riche = 0;
+    state.sites.forEach((site, i) => {
+      if (site.founded) riche += state.economie.richesse[i] * state.population.pop[i];
+    });
+    richesseParAnnee.push(riche / Math.max(1, pop));
+    const etats = state.states.map((s, e) => (s.founded ? state.economie.tresor[e] : null)).filter((t): t is number => t !== null);
+    tresorParAnnee.push(etats.reduce((a, b) => a + b, 0) / Math.max(1, etats.length));
+    // V3.2-191 — les États vivants et leur stabilité moyenne.
+    const vivants = state.states.filter((s) => s.founded);
+    etatsParAnnee.push(vivants.length);
+    stabiliteParAnnee.push(vivants.reduce((a, s) => a + s.stabilite, 0) / Math.max(1, vivants.length));
+    const enGuerre = new Set<number>();
+    for (const w of state.guerres.enCours) for (const e of [...w.chefs, ...w.allies[0], ...w.allies[1]]) enGuerre.add(e);
+    enGuerreParAnnee.push(enGuerre.size / Math.max(1, vivants.length));
+    // V3.2-192 — l'écart au présent, tous les dixièmes de la fenêtre et à la dernière année.
+    if (year < fenetre.debut || ((year - fenetre.debut) % pasEcart !== 0 && year !== world.presentYear - 1)) return;
+    const ec = ecartDeLEtat(world, state, mondeIndexe);
+    const compte = (k: string) => ec.filter((e) => e.kind === k).length;
+    courbe.push(`  ${String(year).padStart(6)}  ${String(compte("maitre")).padStart(12)}  ${String(compte("etat_en_trop")).padStart(10)}  ${String(compte("etat_absent")).padStart(9)}  ${String(compte("ville_hors_carte")).padStart(16)}`);
   },
 });
 const ms = Math.round(performance.now() - t0);
@@ -74,6 +106,50 @@ for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYe
   const k = row.byKind;
   console.log(
     `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(Math.round(popParAnnee[fin] ?? 0)).padStart(10)}  ${String(vivantesParAnnee[fin] ?? 0).padStart(15)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.refounding ?? 0).padStart(12)}  ${String(k.ruin ?? 0).padStart(6)}  ${String(k.exodus ?? 0).padStart(6)}`,
+  );
+}
+
+console.log("\n  Siècle          États vivants  Stabilité  Naissances  Guerres  En guerre  Villes prises  Capitales  Chutes");
+for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
+  const fin = Math.min(etatsParAnnee.length - 1, row.to - sim.startYear);
+  const de = row.from - sim.startYear;
+  const tranche = stabiliteParAnnee.slice(de, fin + 1);
+  console.log(
+    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(etatsParAnnee[fin] ?? 0).padStart(13)}  ${(tranche.reduce((a, b) => a + b, 0) / Math.max(1, tranche.length)).toFixed(2).padStart(9)}  ${String(row.byKind.state_birth ?? 0).padStart(10)}  ${String(row.byKind.war_end ?? 0).padStart(7)}  ${`${Math.round((100 * enGuerreParAnnee.slice(de, fin + 1).reduce((a, b) => a + b, 0)) / Math.max(1, fin + 1 - de))} %`.padStart(9)}  ${String(row.byKind.town_taken ?? 0).padStart(13)}  ${String(row.byKind.capital_moved ?? 0).padStart(9)}  ${String(row.byKind.state_fall ?? 0).padStart(6)}`,
+  );
+}
+{
+  const paix = sim.journal.flatMap((e) => (e.kind === "war_end" ? [e] : []));
+  const duree = paix.reduce((a, e) => a + (e.year - e.warYear + 1), 0) / Math.max(1, paix.length);
+  const blanches = paix.filter((e) => e.winner === null).length;
+  const carte = sim.monde.siteIds.map((_, i) => i).filter((i) => !sim.monde.horsCarte[i]);
+  const changees = carte.filter((i) => sim.state.politique.maitres[i].length > 1).length;
+  const tombes = sim.state.states.filter((s) => s.mort !== null).length;
+  const part = enGuerreParAnnee.reduce((a, b) => a + b, 0) / Math.max(1, enGuerreParAnnee.length);
+  console.log(
+    `Guerres : ${paix.length} paix (${blanches} blanches), durée moyenne ${duree.toFixed(1)} ans (cible 2 à 6), part du temps en guerre ${Math.round(100 * part)} % (cible 15 à 30) ; villes de la carte ayant changé de maître : ${Math.round((100 * changees) / Math.max(1, carte.length))} % ; royaumes disparus : ${tombes} ; vassaux au présent : ${sim.state.guerres.suzerain.filter((x) => x >= 0).length}`,
+  );
+}
+{
+  const reglement = sim.journal.filter((e) => e.kind === "treaty" || e.kind === "rallying" || e.kind === "independence");
+  const villesReglees = reglement.reduce((n, e) => n + (e.kind === "treaty" ? e.siteIds.length : 1), 0);
+  const changements = sim.state.politique.maitres.reduce((n, m) => n + Math.max(0, m.length - 1), 0);
+  const soulevements = sim.journal.filter((e) => e.kind === "uprising").length;
+  console.log(`\nConvergence (fenêtre ${fenetre.debut}, stricte ${fenetre.stricte}, règlement ${fenetre.reglement}) : ${soulevements} soulèvements ; règlement final ${reglement.length} événements, ${villesReglees} villes sur ${changements} changements de maître (${Math.round((100 * villesReglees) / Math.max(1, changements))} %, au plus 20).`);
+  console.log("  Année   Mal tenues  En trop  Absents  Hors carte vivantes");
+  for (const ligne of courbe) console.log(ligne);
+}
+console.log(`États du passé : ${sim.state.states.filter((s) => s.passe).map((s) => s.name).join(", ") || "aucun"} ; États de la carte anciens : ${sim.state.states.filter((s) => !s.passe && s.naissance === sim.startYear).length} sur ${world.states.length}`);
+
+console.log("\n  Siècle          Richesse  Trésor  Âges d'or  Crises");
+for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
+  const de = row.from - sim.startYear;
+  const a = Math.min(popParAnnee.length, row.to - sim.startYear + 1);
+  const moyenne = (xs: number[]) => xs.slice(de, a).reduce((x, y) => x + y, 0) / Math.max(1, a - de);
+  const eresEco = sim.journal.filter((e) => e.kind === "economic_era" && e.year >= row.from && e.year <= row.to);
+  const ors = eresEco.filter((e) => e.kind === "economic_era" && e.tone === "age_d_or").length;
+  console.log(
+    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${moyenne(richesseParAnnee).toFixed(2).padStart(8)}  ${moyenne(tresorParAnnee).toFixed(1).padStart(6)}  ${String(ors).padStart(9)}  ${String(eresEco.length - ors).padStart(6)}`,
   );
 }
 

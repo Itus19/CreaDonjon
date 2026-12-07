@@ -166,6 +166,7 @@ export default function IntentBar({
   choixModele,
   montrerIssue,
   suivreEnvoi,
+  texteAEnvoyer,
 }: {
   worldSlug: string;
   campaignId: string | null;
@@ -195,6 +196,12 @@ export default function IntentBar({
   suivreEnvoi?: (texte: string, genre: "tour" | "mj") => () => Promise<boolean>;
   /** V3.2-20 : réglage de partie — coupé, l'en-tête de la demande tait le DD (et la CA). */
   montrerIssue: boolean;
+  /**
+   * V3.2-230 — une phrase toute prête (la ligne de voyage : « je reprends la
+   * route »), jouée une fois par `id` comme une action libre, sans toucher au
+   * champ de saisie. Même chemin que l'envoi tapé, donc même gestion de réponse.
+   */
+  texteAEnvoyer?: { id: number; texte: string } | null;
 }) {
   const [text, setText] = useState("");
   // V3.2-18 : l'heure rendue par chaque tour, pour le bandeau (rendu une fois par la page serveur).
@@ -360,16 +367,16 @@ export default function IntentBar({
     return arrive;
   }
 
-  async function play(onTab = false) {
+  async function play(onTab = false, phraseToutePrete?: string) {
     // À terre, le tour est un jet contre la mort : la phrase est facultative, le serveur l'ignore.
-    const phrase = text.trim() || (data.aTerre ? JET_CONTRE_LA_MORT : "");
+    const phrase = phraseToutePrete ?? (text.trim() || (data.aTerre ? JET_CONTRE_LA_MORT : ""));
     if (phrase.length === 0) return;
     setLastAttempt("submit");
     setBusy(true);
     setError(null);
     const verifier = suivreEnvoi?.(phrase, "tour");
     try {
-      const choice = data.aTerre
+      const choice = data.aTerre || phraseToutePrete !== undefined
         ? { kind: "free" as const }
         : trade
         ? { kind: "trade" as const, direction: trade.direction, entryId: trade.entryId, targetId: trade.target?.id ?? null, ...(onTab ? { onTab: true } : {}) }
@@ -390,7 +397,7 @@ export default function IntentBar({
       const res = await fetch("/api/solo/tour", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entityId, campaignId, worldSlug, text: phrase, corrected, choice }),
+        body: JSON.stringify({ entityId, campaignId, worldSlug, text: phrase, corrected: phraseToutePrete !== undefined ? false : corrected, choice }),
       });
       // Un `fetch` dont on ne teste pas `res.ok` est un bug
       // (docs/CHARTE-UI.md §5) : un echec silencieux laisserait l'ecran en
@@ -404,7 +411,7 @@ export default function IntentBar({
       // V3.2-4 : le serveur a accepté — la phrase a fait son office, la zone repart
       // vide, comme le fait déjà la question au MJ (un refus, lui, sort plus haut et
       // rend sa phrase au joueur). `changeText` remet aussi la correction à zéro.
-      changeText("");
+      if (phraseToutePrete === undefined) changeText("");
       const body = (await res.json()) as TurnOutcome | PendingTurnResponse;
       // V3-B5 — un choix mecanique en campagne ne rend plus un tour joue :
       // il rend la demande posee, en attente du de annonce (`encash`).
@@ -545,6 +552,16 @@ export default function IntentBar({
       setDrawingCarte(false);
     }
   }
+
+  // V3.2-230 : une phrase toute prête (ligne de voyage) part une seule fois par demande.
+  const dernierEnvoiExterne = useRef<number | null>(null);
+  useEffect(() => {
+    if (!texteAEnvoyer || dernierEnvoiExterne.current === texteAEnvoyer.id || busy) return;
+    dernierEnvoiExterne.current = texteAEnvoyer.id;
+    void play(false, texteAEnvoyer.texte);
+    // `play` change à chaque rendu ; seul un nouvel envoi demandé doit le relancer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [texteAEnvoyer]);
 
   // V3.2-3 : un seul endroit porte « ça travaille », pour les trois chemins.
   useEffect(() => {

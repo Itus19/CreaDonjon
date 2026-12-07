@@ -6,6 +6,7 @@ import { stepClimat } from "./climat";
 import { initialState, type WorldSimState } from "./etat";
 import { indexerMonde } from "./monde";
 import { planPopulation } from "./population";
+import { planPolitique } from "./politique";
 import { runSimulation } from "./pas";
 
 const VOLCANIQUE: AbstractWorld = { ...MONDE_ESSAI, volcanoes: [{ id: "m-1", name: "Mont Gris", siteIds: ["v-hornver"] }] };
@@ -50,7 +51,8 @@ describe("la couche climat (V3.2-187)", () => {
     const departs = [1, 2, 3, 4, 5, 6].map((seed) => {
       const world = { ...MONDE_ESSAI, seed };
       const monde = indexerMonde(world);
-      return initialState(world, 300, monde, planPopulation(world, monde, 300)).climat.lent;
+      const plan = planPopulation(world, monde, 300);
+      return initialState(world, 300, monde, plan, planPolitique(world, monde, 300, plan)).climat.lent;
     });
     expect(Math.max(...departs.map(Math.abs))).toBeGreaterThan(0.2);
   });
@@ -87,7 +89,8 @@ describe("la couche climat (V3.2-187)", () => {
 
   it("le climat se tire d'avance : une année déjà tirée ne l'est pas deux fois", () => {
     const monde = indexerMonde(MONDE_ESSAI);
-    const state = initialState(MONDE_ESSAI, 300, monde, planPopulation(MONDE_ESSAI, monde, 300));
+    const plan = planPopulation(MONDE_ESSAI, monde, 300);
+    const state = initialState(MONDE_ESSAI, 300, monde, plan, planPolitique(MONDE_ESSAI, monde, 300, plan));
     const year = state.startYear;
     stepClimat(state, year, rngOf(MONDE_ESSAI.seed, "climat", year), monde, () => {});
     const apres = structuredClone(state.climat);

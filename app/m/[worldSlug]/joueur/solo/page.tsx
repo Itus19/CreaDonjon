@@ -21,7 +21,6 @@ import SoloShell from "@/components/solo/SoloShell";
 import BandeMonde from "@/components/solo/BandeMonde";
 import RondsPresents from "@/components/solo/RondsPresents";
 import type { Locale } from "@/src/i18n/request";
-import { dateWithSeason } from "@/src/core/weather/season";
 
 /**
  * L'ecran solo — **V3-D1 : la coquille a trois colonnes**, qui remplace le
@@ -98,13 +97,13 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
     // V3.2-20 : les réglages de la partie (DD et issue des jets), une lecture légère dans la même vague.
     getCampaignTableSettingsRaw(supabase, campaign.id),
   ]);
-  // V3.2-59 : la date du jour du monde, puis la saison que la météo connaît déjà (aucune lecture de plus).
   // V3.2-105 : les réglages de la partie, déjà lus dans la vague ci-dessus, pour le volet « Réglages ».
   const reglagesPartie = parseTableSettings(reglages);
   // V3.2-93 : une partie solo pas encore ouverte reprend à la scène d'ouverture, jamais sur un écran sans lieu.
   // ADR 0130 : après une mort, le personnage qui reprend entre aussi par l'ouverture.
   if (campaign.mode === "solo" && (!scene || scene.releve)) redirect(`/m/${worldSlug}/joueur/ouverture`);
-  const dateLabel = scene ? dateWithSeason(sceneDateLabel(scene.time.day, calendar), scene.weather?.season ?? null) : null;
+  // V3.2-215 : la saison n'est plus collée à la date ; la météo la dit déjà, en fin de bandeau (elle seule la connaît).
+  const dateLabel = scene ? sceneDateLabel(scene.time.day, calendar) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -126,6 +125,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
                 solo_costly_components: reglagesPartie.solo_costly_components,
                 solo_intrigue_density: reglagesPartie.solo_intrigue_density,
                 solo_destiny: reglagesPartie.solo_destiny,
+                solo_road_danger: reglagesPartie.solo_road_danger,
               },
               lecture: { graine: reglagesPartie.world_seed, copie: reglagesPartie.source_world_id !== null },
             }}

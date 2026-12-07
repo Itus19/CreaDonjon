@@ -138,6 +138,48 @@ function NarrationRow({ item }: { item: Extract<FilItem, { kind: "narration" }> 
   );
 }
 
+/**
+ * V3.2-213 — l'ouverture de la partie : la mise en contexte que le moteur
+ * écrit (lieu, moment, accroche), sous le même liseré que la narration, pour
+ * que le fil ne commence jamais vide. Tant que l'IA ne l'a pas racontée (un
+ * modèle injoignable au départ), un bouton la redemande ; la raison d'un
+ * nouvel échec s'affiche dans l'état de l'IA, sous la barre d'action.
+ */
+function OuvertureRow({ item, raconter }: { item: Extract<FilItem, { kind: "opening" }>; raconter: ((eventId: string) => Promise<void>) | null }) {
+  const [enCours, setEnCours] = useState(false);
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Début de l&apos;histoire</p>
+      <p className="max-w-[110ch] border-l-2 border-gm pl-3 text-base leading-relaxed text-ink">
+        <TexteLie texte={item.text} />
+      </p>
+      {item.others.length > 0 && (
+        <div className="flex flex-col gap-1">
+          {item.others.map((fait, i) => (
+            <p key={i} className="text-sm text-ink-soft">
+              {fait}
+            </p>
+          ))}
+        </div>
+      )}
+      {!item.narrated && raconter && (
+        <button
+          type="button"
+          className="self-start rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50"
+          disabled={enCours}
+          onClick={async () => {
+            setEnCours(true);
+            await raconter(item.id);
+            setEnCours(false);
+          }}
+        >
+          {enCours ? "L'IA raconte…" : "Raconter l'ouverture"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function PlayerActionRow({ item }: { item: Extract<FilItem, { kind: "player_action" }> }) {
   return <p className={`${BULLE_JOUEUR} text-sm text-ink`}>{item.text}</p>;
 }
@@ -331,6 +373,7 @@ export default function Fil({
   onVoirChangements = () => {},
   reponseQuete = null,
   onQueteRepondue = () => {},
+  raconterOuverture = null,
 }: {
   items: FilItem[] | null;
   /** V3.2-20 : réglage de partie, DD et issue des jets visibles. */
@@ -346,6 +389,8 @@ export default function Fil({
   reponseQuete?: ContexteReponseQuete | null;
   /** V3.2-94 : après une réponse à l'offre, l'écran relit le fil ; la scène rendue (quête acceptée) fait relire la colonne Quêtes. */
   onQueteRepondue?: (scene: SceneView | null) => void;
+  /** V3.2-213 : redemande la narration de l'ouverture quand l'IA ne l'a pas racontée ; `null` : pas de bouton. */
+  raconterOuverture?: ((eventId: string) => Promise<void>) | null;
 }) {
   if (items === null) {
     return <p className="text-sm text-ink-muted">Chargement…</p>;
@@ -374,6 +419,8 @@ export default function Fil({
               return <RollRow key={filRowKey(item)} item={item} montrerIssue={montrerIssue} />;
             case "rule_application":
               return <RuleApplicationRow key={filRowKey(item)} item={item} />;
+            case "opening":
+              return <OuvertureRow key={filRowKey(item)} item={item} raconter={raconterOuverture} />;
             case "world_update":
               return <WorldUpdateRow key={filRowKey(item)} item={item} />;
             case "note":

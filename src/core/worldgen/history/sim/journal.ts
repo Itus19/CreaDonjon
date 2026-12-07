@@ -17,7 +17,13 @@ export type Cause =
   /** V3.2-188 — une crue (la pluie de l'année), un incendie (la sécheresse en cours), une épidémie (ce qui pesait à sa naissance). */
   | { kind: "pluie" | "densite" | "famine" | "guerre"; because: string[] }
   /** V3.2-189 — une fondation : la pression d'une ville mère, ou la date limite du plan ; `because` : la fondation de la ville mère. */
-  | { kind: "pression" | "limite" | "depart"; because: string[] };
+  | { kind: "pression" | "limite" | "depart"; because: string[] }
+  /** V3.2-190 — un âge d'or (la paix, le commerce) ou une crise (la guerre, la famine, le commerce perdu). */
+  | { kind: "paix" | "commerce"; because: string[] }
+  /** V3.2-191 — une guerre déclarée : le facteur le plus lourd ; pour une rancune, les paix qui l'ont fait naître. */
+  | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] }
+  /** V3.2-192 — un fait du règlement final ; `because` : la rancune ou la guerre qui le rend plausible. */
+  | { kind: "reglement"; because: string[] };
 
 /**
  * V3.2-187 (spec §12.5) — l'identifiant stable d'un événement,
@@ -38,7 +44,18 @@ export function idOf(event: HistoryEvent): string {
     case "exodus":
       return eventId(event.kind, event.year, `${event.regionId}:${event.reason}`);
     case "war":
+    case "war_end":
       return eventId(event.kind, event.year, [...event.attackers, ...event.defenders].join("+"));
+    case "town_taken":
+    case "rallying":
+    case "independence":
+      return eventId(event.kind, event.year, event.siteId);
+    case "treaty":
+    case "uprising":
+      return eventId(event.kind, event.year, `${event.fromStateId}>${event.toStateId}:${event.siteIds[0] ?? ""}`);
+    case "capital_moved":
+    case "state_fall":
+      return eventId(event.kind, event.year, event.stateId);
     case "ruler_death":
       return eventId(event.kind, event.year, `${event.stateId}:${event.rulerOrdinal}`);
     case "eruption":
@@ -54,14 +71,17 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.siteId);
     case "epidemic":
       return eventId(event.kind, event.year, event.originSiteId);
+    case "economic_era":
+    case "state_birth":
+      return eventId(event.kind, event.year, event.stateId);
     case "climate_era":
       return eventId(event.kind, event.year, event.tone);
   }
 }
 
 /**
- * V3.2-187 (spec §12.10) — la famille d'un événement, pour le partage du
- * plafond en attendant le tamis de V3.2-193.
+ * V3.2-187 (spec §12.10) — la famille d'un événement. Le tamis de V3.2-193
+ * (`tamis.ts`) n'en laisse aucune dépasser 30 % de la frise.
  */
 export type Famille = "climat" | "catastrophes" | "population" | "economie" | "politique" | "fondations" | "regnes";
 
@@ -81,6 +101,18 @@ export function familleOf(event: HistoryEvent): Famille {
       return "catastrophes";
     case "war":
       return "politique";
+    case "economic_era":
+      return "economie";
+    case "state_birth":
+    case "war_end":
+    case "town_taken":
+    case "capital_moved":
+    case "state_fall":
+    case "treaty":
+    case "rallying":
+    case "independence":
+    case "uprising":
+      return "politique";
     case "founding":
     case "refounding":
       return "fondations";
@@ -92,82 +124,138 @@ export function familleOf(event: HistoryEvent): Famille {
   }
 }
 
-/**
- * V3.2-187 (spec §12.10) — le plafond provisoire : chaque famille a droit à
- * une part égale, remplie par importance ; les places qu'une famille laisse
- * vont aux autres. Rend les indices gardés dans le journal, dans l'ordre du
- * journal. V3.2-193 remplacera cette règle par la couverture par siècle.
- */
-export function plafonnerParFamille(journal: readonly SimEvent[], max: number): number[] {
-  const familles = new Map<Famille, number[]>();
-  const parImportance = (a: number, b: number) => journal[b].importance - journal[a].importance || a - b;
-  // Les faits que le présent impose (fondations d'États, guerres de la carte) passent avant tout partage.
-  const imposes = journal.flatMap((e, index) => (e.importance >= IMPORTANCE_IMPOSEE ? [index] : [])).sort(parImportance).slice(0, Math.max(0, max));
-  const dejaPris = new Set(imposes);
-  journal.forEach((event, index) => {
-    if (dejaPris.has(index)) return;
-    const f = familleOf(event);
-    const list = familles.get(f);
-    if (list) list.push(index);
-    else familles.set(f, [index]);
-  });
-  // Les familles les moins fournies d'abord : ce qu'elles laissent revient aux suivantes.
-  const ordre = [...familles.values()].map((l) => l.sort(parImportance)).sort((a, b) => a.length - b.length);
-  const gardes: number[] = [...imposes];
-  const restes: number[] = [];
-  let places = Math.max(0, max) - imposes.length;
-  ordre.forEach((list, k) => {
-    const part = Math.floor(places / (ordre.length - k));
-    const prises = Math.min(list.length, part);
-    gardes.push(...list.slice(0, prises));
-    restes.push(...list.slice(prises));
-    places -= prises;
-  });
-  // L'arrondi laisse quelques places : elles vont aux plus importants qui restent.
-  gardes.push(...restes.sort(parImportance).slice(0, places));
-  return gardes.sort((a, b) => a - b);
-}
-
 export type SimEvent = HistoryEvent & { importance: number; cause?: Cause };
 
-/** L'importance des faits que le présent impose : la fondation d'un État, une guerre de la carte. */
-const IMPORTANCE_IMPOSEE = 10;
+/** Une guerre que la carte impose vaut le maximum (lignes directrices de V3.2-193). */
+export const IMPORTANCE_MAX = 10;
 
-/** Plus un événement compte pour la toile de fond, plus il est important. */
-export function importanceOf(event: HistoryEvent): number {
+/**
+ * V3.2-193 — ce que l'importance lit de l'état au moment où l'événement
+ * s'écrit : la population d'une ville (pour compter les morts d'une
+ * catastrophe), les capitales du moment, les cités et les États de la carte.
+ * Sans contexte (tests), seuls les chiffres de l'événement comptent.
+ */
+export interface ContexteImportance {
+  presentYear: number;
+  population(siteId: string): number;
+  estCapitale(siteId: string): boolean;
+  estCite(siteId: string): boolean;
+  etatDeLaCarte(stateId: string): boolean;
+}
+
+/** Les États et les villes qu'un événement met en cause : l'importance (rang) et le tamis (couverture par sujet) les lisent. */
+export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string[] } {
   switch (event.kind) {
     case "founding":
-      return event.isStateFounding ? IMPORTANCE_IMPOSEE : 3;
-    case "war":
-      return event.imposed ? IMPORTANCE_IMPOSEE : 5 + Math.min(3, ((event.endYear ?? event.year) - event.year) / 2);
-    case "ruler_death":
-      return 1;
     case "refounding":
-      return 3;
     case "ruin":
-      return 4 + (event.foundedYear !== null && event.year - event.foundedYear > 200 ? 1 : 0);
-    case "exodus":
-      return 2 + Math.min(3, event.people / 5_000);
-    case "climate_era":
-      return 7;
-    case "eruption":
-      return 6;
-    case "drought":
-      return 2 + Math.min(3, ((event.endYear ?? event.year) - event.year) / 2);
-    case "epidemic":
-      return 4 + Math.min(4, event.siteCount / 10);
-    case "earthquake":
-    case "flood":
-    case "storm":
-      return 1 + Math.min(3, 30 * event.deathShare) + Math.min(1, event.siteIds.length / 5);
-    case "locusts":
-      return 1.5 + Math.min(1.5, event.siteIds.length / 5);
+      return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
+    case "war":
+      return { etats: [...event.attackers, ...event.defenders], villes: [] };
+    case "war_end":
+      return { etats: [...event.attackers, ...event.defenders], villes: event.siteIds };
+    case "town_taken":
+      return { etats: [event.fromStateId, event.toStateId], villes: [event.siteId] };
+    case "capital_moved":
+      return { etats: [event.stateId], villes: [event.fromSiteId, event.toSiteId] };
+    case "state_fall":
+    case "ruler_death":
+    case "economic_era":
+      return { etats: [event.stateId], villes: [] };
+    case "state_birth":
+      return { etats: event.fromStateId === null ? [event.stateId] : [event.stateId, event.fromStateId], villes: [event.capitalSiteId] };
+    case "treaty":
+    case "uprising":
+      return { etats: [event.fromStateId, event.toStateId], villes: event.siteIds };
+    case "rallying":
+      return { etats: [event.toStateId], villes: [event.siteId] };
+    case "independence":
+      return { etats: [event.fromStateId], villes: [event.siteId] };
     case "fire":
-      return 1 + 3 * event.wealthLoss;
+      return { etats: [], villes: [event.siteId] };
+    case "epidemic":
+      return { etats: [], villes: [event.originSiteId, ...event.siteIds.filter((id) => id !== event.originSiteId)] };
+    case "exodus":
+      return { etats: [], villes: event.toSiteIds };
+    case "eruption":
+    case "drought":
     case "famine":
-      // Au plus 8 : une famine ne passe jamais pour un fait imposé.
-      return 2 + 3 * event.severity + Math.min(1.5, event.siteIds.length / 5) + Math.min(1.5, ((event.endYear ?? event.year) - event.year) / 2);
+    case "flood":
+    case "earthquake":
+    case "locusts":
+    case "storm":
+      return { etats: [], villes: event.siteIds };
+    case "climate_era":
+      return { etats: [], villes: [] };
   }
+}
+
+/** Les morts qu'un événement compte, quand il les connaît : l'épidémie les écrit, une catastrophe donne sa part de morts. */
+function mortsDe(event: HistoryEvent, ctx: ContexteImportance | undefined): number {
+  if (event.kind === "epidemic") return event.deaths;
+  if (ctx === undefined) return 0;
+  if (event.kind === "fire") return event.deathShare * ctx.population(event.siteId);
+  if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
+    return event.deathShare * event.siteIds.reduce((n, id) => n + ctx.population(id), 0);
+  }
+  return 0;
+}
+
+/** Les villes touchées : un âge du climat les touche toutes. */
+function villesTouchees(event: HistoryEvent): number {
+  if (event.kind === "climate_era") return Number.POSITIVE_INFINITY;
+  if (event.kind === "epidemic") return event.siteCount;
+  return sujetsDe(event).villes.length;
+}
+
+/** La durée en années ; ce qui dure encore au présent compte jusqu'au présent. */
+function dureeDe(event: HistoryEvent, presentYear: number | undefined): number {
+  if (event.kind === "war_end") return event.year - event.warYear;
+  if ("endYear" in event) return (event.endYear ?? presentYear ?? event.year) - event.year;
+  return 0;
+}
+
+/** Ce qui change la carte : une ville change de maître, un État naît ou meurt, une ville se vide ou renaît. */
+function rompt(event: HistoryEvent): boolean {
+  switch (event.kind) {
+    case "town_taken":
+    case "state_birth":
+    case "state_fall":
+    case "ruin":
+    case "refounding":
+    case "capital_moved":
+    case "rallying":
+    case "independence":
+      return true;
+    case "treaty":
+    case "uprising":
+    case "war_end":
+      return event.siteIds.length > 0;
+    default:
+      return false;
+  }
+}
+
+/**
+ * V3.2-193 (lignes directrices) — l'importance, de 0 à 10, calculée à
+ * l'écriture à partir de chiffres, jamais d'un genre seul :
+ * `log10(1 + morts)` + villes touchées (1 point pour 5, au plus 2) + rang
+ * (2 si une capitale ou un État de la carte est en cause, 1 pour une cité)
+ * + durée (1 point pour 5 ans, au plus 2) + rupture (2 pour ce qui change la
+ * carte), bornée à 10. Une guerre imposée par la carte vaut 10.
+ */
+export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): number {
+  if (event.kind === "war" && event.imposed) return IMPORTANCE_MAX;
+  const { etats, villes } = sujetsDe(event);
+  const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
+  const touchees = Math.min(2, villesTouchees(event) / 5);
+  const capitaleOuCarte =
+    (event.kind === "founding" && event.isStateFounding) ||
+    (ctx !== undefined && (etats.some((id) => ctx.etatDeLaCarte(id)) || villes.some((id) => ctx.estCapitale(id))));
+  const rang = capitaleOuCarte ? 2 : ctx !== undefined && villes.some((id) => ctx.estCite(id)) ? 1 : 0;
+  const duree = Math.min(2, dureeDe(event, ctx?.presentYear) / 5);
+  const rupture = rompt(event) ? 2 : 0;
+  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + duree + rupture) * 100) / 100);
 }
 
 /** L'événement tel que la chronique le rend : sans importance ni cause. */

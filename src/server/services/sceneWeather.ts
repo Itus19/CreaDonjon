@@ -11,6 +11,10 @@ import { deriveSeed } from "@/src/core/worldgen/seed";
 import { seedForGame } from "@/src/core/worldgen/gameSeed";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { WeatherContext } from "@/src/core/weather/sceneWeather";
+import type { Biome } from "@/src/core/worldgen/biomes";
+import { zSettlementClimate } from "@/src/core/weather/climate";
+import { cielDeLaRoute } from "@/src/core/voyage/route";
+import type { Voyage } from "@/src/core/voyage/etat";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -33,7 +37,14 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function loadWeatherContext(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; locationId: string; partOfEdges?: { source_entity_id: string; target_entity_id: string }[] }
+  params: {
+    worldId: string;
+    campaignId: string;
+    locationId: string;
+    partOfEdges?: { source_entity_id: string; target_entity_id: string }[];
+    /** V3.2-228 — sur la route, le ciel de la ville la plus proche (gardé dans le voyage, aucune lecture de plus). */
+    voyage?: Voyage;
+  }
 ): Promise<WeatherContext> {
   const edges = params.partOfEdges ?? (await listPartOfRelationsForWorld(supabase, params.worldId));
   const cityId = edges.find((e) => e.source_entity_id === params.locationId)?.target_entity_id ?? null;
@@ -62,6 +73,19 @@ export async function loadWeatherContext(
     const parsed = zRoomsBlockData.safeParse(b.data);
     if (parsed.success) roomBlocks.push(parsed.data);
     else console.error("Bloc rooms illisible, ignoré pour la météo", b.id, parsed.error.issues);
+  }
+
+  const ciel = params.voyage ? cielDeLaRoute(params.voyage) : null;
+  if (ciel) {
+    const climate = zSettlementClimate.safeParse(ciel.climate ?? {});
+    return {
+      climate: climateOf({ biome: ciel.biome as Biome, ...(climate.success ? { climate: climate.data } : {}) }, DEFAULT_WORLD_CLIMATE),
+      // La graine de la ville : en approchant, on marche sous le même ciel que celui qu'on y trouvera.
+      seed: deriveSeed(seedForGame(gameSeed, ciel.seed), "meteo"),
+      calendar,
+      roomBlocks,
+      buildingHint: false,
+    };
   }
 
   return {

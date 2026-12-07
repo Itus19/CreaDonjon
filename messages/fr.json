@@ -1413,6 +1413,15 @@
     "echec": "erreur — {message}"
   },
   "solo": {
+    "voyage": {
+      "aria": "Voyage en cours",
+      "vers": "Vers {destination} · {km} km · ~{jours, plural, one {# jour} other {# jours}} · {moyen}",
+      "moyens": { "pied": "à pied", "monture": "à cheval", "charrette": "en charrette" },
+      "reprendre": "Reprendre la route",
+      "dormir": "Dormir jusqu’à l’aube",
+      "forcer": "Marche forcée",
+      "phrases": { "reprendre": "je reprends la route", "dormir": "je dors jusqu'à l'aube", "forcer": "je force la marche" }
+    },
     "fin": {
       "etiquette": "Fin de la partie",
       "titre": "{nom} n'est plus.",
@@ -3050,7 +3059,18 @@
         "betrayal": "Trahison",
         "trauma": "Traumatisme",
         "disaster": "Catastrophe",
-        "custom": "Autre"
+        "custom": "Autre",
+        "epidemic": "Épidémie",
+        "famine": "Famine",
+        "migration": "Migration",
+        "economy": "Économie",
+        "revolt": "Révolte",
+        "secession": "Sécession",
+        "fall": "Chute",
+        "town_taken": "Ville prise",
+        "ruin": "Ville ruinée",
+        "treaty": "Traité",
+        "climate": "Climat"
       },
       "axe": "Axe du temps",
       "axeAide": "Toucher l'axe pour ajouter un événement à cette date ; glisser pour une période. Le trait doré : aujourd'hui en jeu.",
@@ -4173,7 +4193,10 @@
       "mortRevenir": "Coupée : à la mort du personnage, on peut revenir avant le coup fatal.",
       "mortDefinitive": "Allumée : la mort du personnage termine la partie, sans retour.",
       "faim": "Faim et soif",
-      "faimAide": "Règles du SRD : manger et boire chaque jour, sinon l'épuisement monte."
+      "faimAide": "Règles du SRD : manger et boire chaque jour, sinon l'épuisement monte.",
+      "routes": "Imprévus sur la route",
+      "routesAide": "Le monde donne le danger de chaque route ; ce réglage le multiplie. Vaut aussi pour les nuits dehors.",
+      "routesNiveaux": { "calm": "Paisible", "normal": "Normal", "perilous": "Périlleux" }
     },
     "magie": {
       "titre": "Magie",

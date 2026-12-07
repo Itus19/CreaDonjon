@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zPlayStyle, type PlayStyle } from "../remote/feed";
 import { GAME_SEED_NONE, isGameSeed } from "../worldgen/gameSeed";
+import { DEFAULT_ROAD_DANGER, ROAD_DANGERS, type RoadDanger } from "../voyage/imprevus";
 import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY, DESTINIES, INTRIGUE_DENSITIES, type Destiny, type IntrigueDensity } from "../intrigues/settings";
 import { DEFAULT_RECIT, mergeRecit, parseRecit, zRecitPatch, type RecitSettings } from "./recit";
 
@@ -66,6 +67,8 @@ export interface CampaignTableSettings {
   solo_intrigue_density: IntrigueDensity;
   /** V3.2-113 — à quel point le monde tourne autour du personnage ; ne touche jamais aux dés. Remarquable par défaut. */
   solo_destiny: Destiny;
+  /** V3.2-226 (ADR 0139) — la fréquence des imprévus sur la route et des nuits dehors ; le monde donne le taux, ce réglage le multiplie. Normal par défaut. */
+  solo_road_danger: RoadDanger;
   /**
    * V3.2-90 — la graine du monde de cette partie (`src/core/worldgen/gameSeed.ts`).
    * `0` : aucune (une partie d'avant ce ticket, ou une campagne de table), et
@@ -95,6 +98,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   solo_permadeath: false,
   solo_hunger_thirst: false,
   solo_costly_components: false,
+  solo_road_danger: DEFAULT_ROAD_DANGER,
   solo_intrigue_density: DEFAULT_INTRIGUE_DENSITY,
   solo_destiny: DEFAULT_DESTINY,
   world_seed: GAME_SEED_NONE,
@@ -127,6 +131,7 @@ export const zCampaignTableSettings = z
     solo_costly_components: z.boolean().optional(),
     /** V3.2-113 : densité d'intrigues et destinée, réglables en cours de partie ; valent pour l'avenir. */
     solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).optional(),
+    solo_road_danger: z.enum(ROAD_DANGERS).optional(),
     solo_destiny: z.enum(DESTINIES).optional(),
   })
   .strict();
@@ -156,6 +161,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     solo_hunger_thirst: source.solo_hunger_thirst === true,
     solo_costly_components: source.solo_costly_components === true,
     solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).safeParse(source.solo_intrigue_density).data ?? DEFAULT_INTRIGUE_DENSITY,
+    solo_road_danger: z.enum(ROAD_DANGERS).safeParse(source.solo_road_danger).data ?? DEFAULT_ROAD_DANGER,
     solo_destiny: z.enum(DESTINIES).safeParse(source.solo_destiny).data ?? DEFAULT_DESTINY,
     world_seed: isGameSeed(source.world_seed) ? source.world_seed : GAME_SEED_NONE,
     source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
@@ -189,6 +195,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     solo_hunger_thirst: patch.solo_hunger_thirst ?? current.solo_hunger_thirst,
     solo_costly_components: patch.solo_costly_components ?? current.solo_costly_components,
     solo_intrigue_density: patch.solo_intrigue_density ?? current.solo_intrigue_density,
+    solo_road_danger: patch.solo_road_danger ?? current.solo_road_danger,
     solo_destiny: patch.solo_destiny ?? current.solo_destiny,
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,

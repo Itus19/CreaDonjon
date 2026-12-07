@@ -32,6 +32,18 @@ export const TIMELINE_ENTRY_KINDS = [
   "trauma",
   "disaster",
   "custom",
+  // V3.2-193 — les genres de l'histoire simulée.
+  "epidemic",
+  "famine",
+  "migration",
+  "economy",
+  "revolt",
+  "secession",
+  "fall",
+  "town_taken",
+  "ruin",
+  "treaty",
+  "climate",
 ] as const;
 export type TimelineEntryKind = (typeof TIMELINE_ENTRY_KINDS)[number];
 

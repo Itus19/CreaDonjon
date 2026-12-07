@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zSettlementBlockData } from "../schemas/blocks/settlement";
+import { TRAVEL_TERRAINS } from "../voyage/terrain";
 
 /**
  * Le monde abstrait (specs/generation-du-monde.md §9.1) : ce que le
@@ -32,6 +33,8 @@ export const zWorldSite = z.object({
   regionId: zId.optional(),
   /** V3.2-187 — la ville est au bord d'un fleuve (crues, V3.2-188). */
   river: z.boolean().optional(),
+  /** V3.2-190 — ce que la terre de la ville produit (1 = une terre ordinaire), d'après les biens de la carte ; absent, la table par biome du noyau. */
+  productivity: z.number().min(0).max(5).optional(),
 });
 export type WorldSite = z.infer<typeof zWorldSite>;
 
@@ -43,6 +46,8 @@ export const zWorldLink = z.object({
   b: zId,
   distanceKm: z.number().positive().max(100_000),
   kind: z.enum(WORLD_LINK_KINDS),
+  /** V3.2-224 — le terrain dominant du tracé (SRD « Travel Terrain ») ; absent, il se déduit des biomes des deux bouts. */
+  terrain: z.enum(TRAVEL_TERRAINS).optional(),
 });
 export type WorldLink = z.infer<typeof zWorldLink>;
 
@@ -81,6 +86,7 @@ export const zWorldFreeSite = z.object({
   regionId: zId.optional(),
   river: z.boolean().optional(),
   climate: zSettlementBlockData.shape.climate,
+  productivity: z.number().min(0).max(5).optional(),
   link: z.object({ siteId: zId, distanceKm: z.number().positive().max(100_000) }),
 });
 export type WorldFreeSite = z.infer<typeof zWorldFreeSite>;
@@ -114,6 +120,13 @@ export const zAbstractWorld = z
     volcanoes: z.array(zWorldVolcano).max(500).optional(),
     /** V3.2-189 — facultatif : sans lui, pas de villes hors carte. */
     freeSites: z.array(zWorldFreeSite).max(2_000).optional(),
+    /**
+     * V3.2-224 — les liens du voyage : un par genre (route, sentier, mer) entre
+     * deux villes, avec le terrain. `links`, lui, ne garde que le plus court
+     * des genres et sert l'histoire, qu'on ne change pas. Absent (carte
+     * importée avant), le voyage suit `links`.
+     */
+    travelLinks: z.array(zWorldLink).max(40_000).optional(),
   })
   .superRefine((world, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });

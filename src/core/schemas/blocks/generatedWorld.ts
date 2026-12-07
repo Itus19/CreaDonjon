@@ -19,6 +19,8 @@ export const zGeneratedWorldBlockData = z
     world: zAbstractWorld,
     places: z.array(z.object({ siteId: z.string().min(1), entity: zEntityRef })).default([]),
     factions: z.array(z.object({ stateId: z.string().min(1), entity: zEntityRef })).default([]),
+    /** V3.2-225 — les pages des routes déjà parcourues, par lien (`a|b|genre`) : une route n'en reçoit jamais deux. */
+    roads: z.array(z.object({ key: z.string().min(1).max(200), entity: zEntityRef })).max(40_000).optional(),
   })
   .superRefine((data, ctx) => {
     const sites = new Set(data.world.sites.map((s) => s.id));

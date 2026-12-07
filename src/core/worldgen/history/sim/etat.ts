@@ -2,6 +2,7 @@ import type { AbstractWorld } from "../../world";
 import { gauss, rngOf } from "./couches";
 import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
+import type { PlanPolitique } from "./politique";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -171,13 +172,130 @@ export function retenirFleau(memoire: Fleau[], fleau: Fleau): void {
 
 export interface StateSim {
   id: string;
+  /** V3.2-191 — le nom (celui de la carte, ou tiré de sa capitale pour un État du passé). */
+  name: string;
+  cultureId: string | null;
+  /** La capitale du moment. */
   capitalSiteId: string;
-  /** L'État existe : sa capitale est fondée (V3.2-189). */
+  /** L'État existe (vivant) : né et pas encore tombé. */
   founded: boolean;
   /** Numéro du règne en cours (1 pour le premier). */
   reignOrdinal: number;
   /** Année où le règne en cours finit ; `null` tant qu'elle n'est pas tirée. */
   reignEnd: number | null;
+  /** V3.2-190, V3.2-191 — la stabilité, 0 à 1 (spec §5.6). */
+  stabilite: number;
+  /** V3.2-191 — le terme qui pèse le plus sur la stabilité (la cause d'une révolte ou d'une chute), `null` s'il n'y en a pas. */
+  causeStabilite: string | null;
+  /** V3.2-191 — un État du passé : absent de la carte, né des villes libres du départ. */
+  passe: boolean;
+  naissance: number | null;
+  mort: number | null;
+  causeDeMort: string | null;
+  /** Les capitales successives, `[année, ville]`. */
+  capitales: Array<[number, string]>;
+  /** La plus grande étendue (villes tenues) et son année. */
+  etendueMax: number;
+  etendueMaxAnnee: number | null;
+  /** Les villes qu'il tenait à son sommet (identifiants) : ce qu'un royaume disparu laisse derrière lui. */
+  etendueMaxVilles: string[];
+}
+
+/**
+ * V3.2-191 (spec §5.6) — la politique. Par ville : son maître (indice dans
+ * `states`, −1 : libre) et la mémoire de ses maîtres (`[année, État]`). Par
+ * paire d'États : la relation, −1 à 1 (`relation[a][b]`, symétrique). Par
+ * État : la dernière année de guerre, les années de trésor négatif de suite,
+ * l'année de naissance prévue d'un État de la carte qui n'est pas ancien.
+ */
+export interface PolitiqueSim {
+  maitre: number[];
+  maitres: Array<Array<[number, number]>>;
+  /** L'année de fondation de la ville que la couche a vue (une ville fondée ou refondée reçoit un maître). */
+  fondeeVue: (number | null)[];
+  relation: number[][];
+  derniereGuerre: (number | null)[];
+  detteDepuis: number[];
+  naissancePrevue: (number | null)[];
+  /** V3.2-191 (troisième partie) — années de suite sous 0,15 de stabilité. */
+  basDepuis: number[];
+}
+
+/**
+ * V3.2-190 (spec §5.5) — l'économie. Par ville : la richesse (1 = une ville
+ * normale), l'ouverture au commerce (moyenne de ses liens, pondérée par leur
+ * volume ; elle règle le plafond de la population). Par État (indices de
+ * `states`) : le trésor (années de recette), sa richesse et sa moyenne
+ * glissante, l'âge d'or ou la crise en cours. Le volume des liens ne se
+ * stocke pas : il se recalcule chaque année.
+ */
+export interface EconomieSim {
+  richesse: number[];
+  ouverture: number[];
+  /** L'année de fondation que la couche a vue : une ville (re)fondée repart de son revenu. */
+  fondeeVue: (number | null)[];
+  /** Le revenu par tête de référence, figé la première année (le médian du monde) ; 0 avant. */
+  reference: number;
+  tresor: number[];
+  richesseEtat: number[];
+  richesseMoyenne: (number | null)[];
+  ereTon: ("age_d_or" | "crise" | null)[];
+  ereDebut: (number | null)[];
+  /** Années de suite au-delà du seuil : positif au-dessus de l'âge d'or, négatif sous la crise. */
+  ereSerie: number[];
+  /** Pendant la série et l'ère : années de guerre et années de crise des vivres ou de la santé (la cause, à la fin). */
+  ereGuerre: number[];
+  ereDisette: number[];
+}
+
+/** V3.2-191 (deuxième partie) — une guerre en cours, jouée année par année. */
+export interface GuerreSim {
+  /** Les chefs des deux camps (indices d'États) : l'attaquant, puis le défenseur. */
+  chefs: [number, number];
+  /** Les alliés et les vassaux entrés en guerre de chaque camp. */
+  allies: [number[], number[]];
+  debut: number;
+  /** Une guerre de la carte : sa fin imposée (`null` : elle dure au présent). */
+  imposee: boolean;
+  finImposee: number | null;
+  /** Positif : l'attaquant mène. */
+  score: number;
+  lassitude: [number, number];
+  /** Les villes de chaque chef au début de la guerre. */
+  villesAuDebut: [number, number];
+  /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
+  occupees: number[];
+  prisesEn: number[];
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | null;
+  because: string[];
+  /** Les paires d'États (clés `a|b`) réservées dans `busy`, prolongées chaque année de guerre. */
+  cles: string[];
+}
+
+/** V3.2-191 — une rancune d'un État contre un autre : la ville perdue (−1 : la défaite), son poids (−1 % par an), la paix qui l'a fait naître. */
+export interface RancuneSim {
+  contre: number;
+  ville: number;
+  poids: number;
+  source: string;
+}
+
+/**
+ * V3.2-191 (deuxième partie) — les guerres et la paix. Par ville : l'État qui
+ * l'occupe pendant une guerre (−1 : personne ; elle compte pour son maître
+ * jusqu'à la paix). Par État : son suzerain (−1), ses rancunes, sa dernière
+ * défaite. Par paire d'États : la dernière paix.
+ */
+export interface GuerresSim {
+  enCours: GuerreSim[];
+  occupeePar: number[];
+  suzerain: number[];
+  /** V3.2-191 (troisième partie) — l'année où chaque vassal l'est devenu (lu seulement si `suzerain` ≥ 0). */
+  vassalDepuis: number[];
+  rancunes: RancuneSim[][];
+  dernierePaix: (number | null)[][];
+  defaiteEn: (number | null)[];
 }
 
 export interface WorldSimState {
@@ -193,6 +311,9 @@ export interface WorldSimState {
   recoltes: RecoltesSim;
   catastrophes: CatastrophesSim;
   population: PopulationSim;
+  economie: EconomieSim;
+  politique: PolitiqueSim;
+  guerres: GuerresSim;
   /** V3.2-188 — les huit fléaux les plus graves de chaque ville (indice). */
   fleaux: Fleau[][];
 }
@@ -220,18 +341,31 @@ export function overlaps(state: WorldSimState, key: string, from: number, to: nu
  * qui existe au départ y est déjà fondée, et l'État dont elle est la
  * capitale aussi.
  */
-export function initialState(world: AbstractWorld, years: number, monde: MondeSim, population: PopulationSim): WorldSimState {
+export function initialState(world: AbstractWorld, years: number, monde: MondeSim, population: PopulationSim, plan: PlanPolitique): WorldSimState {
   const presentYear = world.presentYear;
   const startYear = presentYear - years;
   const imposed = world.anchors.filter((a) => a.startYear >= startYear);
-  const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
-  const states: StateSim[] = world.states.map((s) => ({
-    id: s.id,
-    capitalSiteId: s.capitalSiteId,
-    founded: population.fondeeEn[indice.get(s.capitalSiteId) ?? -1] != null,
+  const etat = (def: { id: string; name: string; cultureId: string | null; capitalSiteId: string }, vivant: boolean, passe: boolean): StateSim => ({
+    ...def,
+    founded: vivant,
     reignOrdinal: 1,
     reignEnd: null,
-  }));
+    stabilite: 1,
+    causeStabilite: null,
+    passe,
+    naissance: vivant ? startYear : null,
+    mort: null,
+    causeDeMort: null,
+    capitales: vivant ? [[startYear, def.capitalSiteId]] : [],
+    etendueMax: 0,
+    etendueMaxAnnee: null,
+    etendueMaxVilles: [],
+  });
+  const states: StateSim[] = [
+    ...world.states.map((s, e) => etat(s, plan.ancien[e], false)),
+    ...plan.passes.map((p) => etat(p, true, true)),
+  ];
+  const S = states.length;
 
   const siteById = new Map(world.sites.map((s) => [s.id, s]));
   const state: WorldSimState = {
@@ -249,12 +383,50 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
     recoltes: recoltesDeDepart(monde, population),
     catastrophes: catastrophesDeDepart(monde),
     population,
+    economie: economieDeDepart(monde, states.length),
+    politique: {
+      maitre: [...plan.maitre],
+      maitres: plan.maitre.map((e) => (e >= 0 ? [[startYear, e] as [number, number]] : [])),
+      fondeeVue: [...population.fondeeEn],
+      relation: Array.from({ length: S }, () => new Array<number>(S).fill(0)),
+      derniereGuerre: new Array<number | null>(S).fill(null),
+      detteDepuis: new Array<number>(S).fill(0),
+      naissancePrevue: [...plan.naissancePrevue, ...plan.passes.map(() => null)],
+      basDepuis: new Array<number>(S).fill(0),
+    },
+    guerres: {
+      enCours: [],
+      occupeePar: new Array<number>(monde.siteIds.length).fill(-1),
+      suzerain: new Array<number>(S).fill(-1),
+      vassalDepuis: new Array<number>(S).fill(0),
+      rancunes: Array.from({ length: S }, () => []),
+      dernierePaix: Array.from({ length: S }, () => new Array<number | null>(S).fill(null)),
+      defaiteEn: new Array<number | null>(S).fill(null),
+    },
     fleaux: monde.siteIds.map(() => []),
   };
   for (const war of imposed) {
     for (const a of war.attackers) for (const d of war.defenders) reserve(state, a, d, war.startYear, war.endYear ?? presentYear);
   }
   return state;
+}
+
+function economieDeDepart(monde: MondeSim, etats: number): EconomieSim {
+  const n = monde.siteIds.length;
+  return {
+    richesse: new Array<number>(n).fill(1),
+    ouverture: new Array<number>(n).fill(1),
+    fondeeVue: new Array<number | null>(n).fill(null),
+    reference: 0,
+    tresor: new Array<number>(etats).fill(0),
+    richesseEtat: new Array<number>(etats).fill(1),
+    richesseMoyenne: new Array<number | null>(etats).fill(null),
+    ereTon: new Array<"age_d_or" | "crise" | null>(etats).fill(null),
+    ereDebut: new Array<number | null>(etats).fill(null),
+    ereSerie: new Array<number>(etats).fill(0),
+    ereGuerre: new Array<number>(etats).fill(0),
+    ereDisette: new Array<number>(etats).fill(0),
+  };
 }
 
 function climatDeDepart(world: AbstractWorld, startYear: number, monde: MondeSim): ClimatSim {
@@ -330,3 +502,56 @@ export function etatsEnGuerre(state: WorldSimState, year: number, out: Set<strin
     }
   }
 }
+
+/**
+ * V3.2-191 (troisième partie) — un État naît en cours d'histoire (sécession,
+ * effondrement) : il prend l'indice suivant, jamais un indice réutilisé, et
+ * chaque tableau par État grandit d'une case. Les tableaux de travail des
+ * couches se mettent à la taille au début de leur pas suivant.
+ */
+export function ajouterEtat(state: WorldSimState, def: { id: string; name: string; cultureId: string | null; capitalSiteId: string }, year: number): number {
+  const e = state.states.length;
+  state.states.push({
+    ...def,
+    founded: true,
+    reignOrdinal: 1,
+    reignEnd: null,
+    stabilite: NAISSANCE_STABILITE,
+    causeStabilite: null,
+    passe: true,
+    naissance: year,
+    mort: null,
+    causeDeMort: null,
+    capitales: [[year, def.capitalSiteId]],
+    etendueMax: 0,
+    etendueMaxAnnee: null,
+    etendueMaxVilles: [],
+  });
+  const eco = state.economie;
+  eco.tresor.push(0);
+  eco.richesseEtat.push(1);
+  eco.richesseMoyenne.push(null);
+  eco.ereTon.push(null);
+  eco.ereDebut.push(null);
+  eco.ereSerie.push(0);
+  eco.ereGuerre.push(0);
+  eco.ereDisette.push(0);
+  const pol = state.politique;
+  for (const ligne of pol.relation) ligne.push(0);
+  pol.relation.push(new Array<number>(e + 1).fill(0));
+  pol.derniereGuerre.push(null);
+  pol.detteDepuis.push(0);
+  pol.naissancePrevue.push(null);
+  pol.basDepuis.push(0);
+  const g = state.guerres;
+  g.suzerain.push(-1);
+  g.vassalDepuis.push(0);
+  g.rancunes.push([]);
+  for (const ligne of g.dernierePaix) ligne.push(null);
+  g.dernierePaix.push(new Array<number | null>(e + 1).fill(null));
+  g.defaiteEn.push(null);
+  return e;
+}
+
+/** Un État né d'une sécession part d'une stabilité de 0,7. */
+const NAISSANCE_STABILITE = 0.7;
