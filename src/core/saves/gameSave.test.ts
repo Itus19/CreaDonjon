@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   GAME_SAVE_FORMAT_VERSION,
   compareSaves,
+  copySaveAsNewGame,
   emptySaveTables,
   journalOrder,
   missingEntityReferences,
@@ -326,5 +328,56 @@ describe("les fiches citées par une sauvegarde sont toutes dans le fichier", ()
     s.tables.campaign_characters.push({ campaign_id: PARTIE, entity_id: E1, user_id: MOI, is_pc: true });
     s.tables.pc_deeds.push({ id: "x", subject_entity_id: null, witness_ids: [E2] } as never);
     expect(missingEntityReferences(s)).toEqual(["campaign_characters.entity_id", "pc_deeds.witness_ids"]);
+  });
+});
+
+describe("garder les deux : la sauvegarde devient une partie à part (V3.2-240, ADR 0140)", () => {
+  function copie() {
+    const s = sauvegarde();
+    s.tables.entities.push({ id: E1, world_id: MONDE, name: "Pierre" } as never);
+    s.tables.sessions[0]!.title = `voir ${E1}`;
+    let n = 0;
+    const nouvelId = () => `ffffffff-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+    return { source: s, copie: copySaveAsNewGame(s, nouvelId) };
+  }
+
+  it("renumérote la partie, le monde et le journal, et cite partout les nouveaux", () => {
+    const { source, copie: c } = copie();
+    expect(c.header.gameId).not.toBe(source.header.gameId);
+    expect(c.header.worldId).not.toBe(source.header.worldId);
+    expect(c.tables.campaigns[0]!.id).toBe(c.header.gameId);
+    expect(c.tables.campaigns[0]!.world_id).toBe(c.header.worldId);
+    expect(c.tables.sessions[0]!.campaign_id).toBe(c.header.gameId);
+    expect(c.tables.session_events[0]!.session_id).toBe(c.tables.sessions[0]!.id);
+    expect(c.header.head).toBe(c.tables.session_events[0]!.id);
+  });
+
+  it("n'en laisse aucun de l'ancienne partie, pas même dans un texte", () => {
+    const { source, copie: c } = copie();
+    const texte = JSON.stringify(c.tables);
+    for (const id of [source.header.gameId, source.header.worldId, E1, E2, SEANCE]) expect(texte).not.toContain(id);
+    expect(c.tables.sessions[0]!.title).toMatch(/^voir ffffffff/);
+  });
+
+  it("garde les comptes et les rulesets, qui ne sont pas des lignes du fichier", () => {
+    const { copie: c } = copie();
+    expect(c.tables.campaigns[0]!.gm_user_id).toBe(MOI);
+    expect(c.tables.campaigns[0]!.ruleset_id).toBe(RULESET);
+    expect(c.header.rulesets[0]!.id).toBe(RULESET);
+  });
+
+  it("dit la copie dans le nom et le slug, et n'a plus d'ancêtre", () => {
+    const { copie: c } = copie();
+    expect(c.header.gameName).toBe("Ma partie (copie du 2026-12-07)");
+    expect(c.tables.campaigns[0]!.name).toBe(c.header.gameName);
+    expect(c.tables.worlds[0]!.slug).toMatch(/^anteau-copie-ffffffff$/);
+    expect(c.header.basedOn).toBeNull();
+  });
+
+  it("reste un fichier valide, et ne touche pas à l'original", () => {
+    const source = sauvegarde();
+    const c = copySaveAsNewGame(source, () => randomUUID());
+    expect(zGameSave.safeParse(c).success).toBe(true);
+    expect(source.header.gameId).toBe(PARTIE);
   });
 });
