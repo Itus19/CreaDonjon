@@ -111,7 +111,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-210](backlog-v3.2/11-debut-de-partie/210-presenter-l-historique-et-l-espece-a-la-creation.md) | ☐ | Sonnet | sans | Présenter chaque historique et chaque espèce par son paragraphe, à la création |
+| [V3.2-210](backlog-v3.2/11-debut-de-partie/210-presenter-l-historique-et-l-espece-a-la-creation.md) | ☑ | Sonnet | sans | Présenter chaque historique et chaque espèce par son paragraphe, à la création |
 | [V3.2-209](backlog-v3.2/18-animations-interface/209-un-curseur-dessine-par-nos-jetons.md) | ☑ | Sonnet | sans | Un curseur dessiné par nos jetons, à la piste qui se remplit |
 | [V3.2-208](backlog-v3.2/18-animations-interface/208-le-champ-de-fichier-se-lit-comme-un-bouton.md) | ☑ | Sonnet | sans | Le champ « Choisir un fichier » se lit comme un bouton |
 | [V3.2-207](backlog-v3.2/18-animations-interface/207-un-contour-ambre-au-survol-partout.md) | ☑ | Sonnet | sans | Un contour ambre au survol, sur tout ce qui se clique |

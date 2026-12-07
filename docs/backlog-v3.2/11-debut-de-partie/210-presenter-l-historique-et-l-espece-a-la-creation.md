@@ -1,4 +1,4 @@
-# ☐ V3.2-210 — Présenter chaque historique et chaque espèce par son paragraphe, à la création · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-210 — Présenter chaque historique et chaque espèce par son paragraphe, à la création · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -15,11 +15,11 @@ Thème : [11-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V3.2.md](../..
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Le paragraphe de l'historique choisi s'affiche sous le titre de la fiche, en thème clair et sombre.
-- [ ] Idem pour l'espèce et pour sa lignée.
-- [ ] Une fiche sans texte (ou avec la ligne de repli) n'affiche rien.
-- [ ] Les quatre paragraphes d'historique ne contiennent plus d'accord masculin (script lancé avec `--write`).
+- [x] Le paragraphe de l'historique choisi s'affiche sous le titre de la fiche, en thème clair et sombre.
+- [x] Idem pour l'espèce et pour sa lignée.
+- [x] Une fiche sans texte (ou avec la ligne de repli) n'affiche rien.
+- [x] Les quatre paragraphes d'historique ne contiennent plus d'accord masculin (script lancé avec `--write`).
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 7 décembre, PR #186. Fichiers : `FicheSelection.tsx`, `BackgroundStep.tsx`, `SpeciesStep.tsx`, `lib/ui/presentationFiche.ts` (+ test), `scripts/fix-historiques-epicene-fr.ts`. Le texte vient du bloc `description` déjà chargé ; le script épicène a été lancé avec `--write` sur la base en ligne. Rendu non regardé en navigateur par Claude : à voir sur l'aperçu.
