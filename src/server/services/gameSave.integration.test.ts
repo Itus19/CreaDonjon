@@ -6,7 +6,8 @@ import type { Database, Json } from "@/src/types/database";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import { readGameSave } from "@/src/core/saves/gameSave";
 import { GAME_SAVE_TABLES } from "@/src/core/saves/tables";
-import { GameSaveRefusal, exportGameSave } from "./gameSave";
+import { GameSaveRefusal, exportGameSave, importGameSave } from "./gameSave";
+import type { GameSave } from "@/src/core/saves/gameSave";
 
 /**
  * V3.2-238 (ADR 0140) — sur la vraie base : une petite partie solo
@@ -17,16 +18,24 @@ import { GameSaveRefusal, exportGameSave } from "./gameSave";
  * Coût (docs/QUOTAS.md T2) : un monde de trois fiches et son état (une
  * vingtaine d'écritures), deux exports (environ 50 lectures chacun), puis la
  * suppression du monde.
+ *
+ * V3.2-239 — reprendre la partie depuis le fichier : aller-retour fidèle
+ * dans une base où la partie n'existe plus, fichier plus ancien sans effet,
+ * divergence sans effet, fichier plus récent qui remplace, fichier refusé au
+ * milieu sans trace, autre compte refusé. Ces tests attendent la fonction
+ * `import_game_save` (migration 20261208090000) : sans elle, ils sont sautés,
+ * et le compte rendu le dit. Coût : une dizaine d'exports et six reprises
+ * (une écriture chacune).
  */
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY && ANON_KEY);
 
-async function ok<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>, quoi: string): Promise<T> {
+async function ok<R extends { data: unknown; error: { message: string } | null }>(p: PromiseLike<R>, quoi: string): Promise<NonNullable<R["data"]>> {
   const { data, error } = await p;
   if (error) throw new Error(`${quoi} : ${error.message}`);
-  return data;
+  return data as NonNullable<R["data"]>;
 }
 
 describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integration, base reelle)", () => {
@@ -151,5 +160,90 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
     for (const interdite of ["secret", "token", "token_hash", "password_hash", "embedding", "search_fr"]) {
       expect(colonnes.has(interdite), interdite).toBe(false);
     }
+  });
+
+  describe("reprendre la partie depuis le fichier (V3.2-239)", () => {
+    let fonctionPresente = false;
+    const client = () => owner.client as SupabaseClient<Database>;
+    const exporter = async () => (await exportGameSave(client(), { gameId: ids.game, userId: owner.id })).save;
+    const sansDate = (save: GameSave) => ({ ...save, header: { ...save.header, savedAt: "", machine: "", basedOn: null } });
+    /** Un événement de plus au bout du journal du fichier, comme si la partie avait avancé ailleurs. */
+    const avancer = (save: GameSave, texte: string): GameSave => {
+      const copie = JSON.parse(JSON.stringify(save)) as GameSave;
+      const seq = Math.max(...copie.tables.session_events.map((e) => Number(e.seq))) + 1;
+      const id = crypto.randomUUID();
+      copie.tables.session_events.push({ id, session_id: ids.seance, seq, kind: "player_action", actor: "player", actor_user_id: owner.id, payload: { text: texte }, visible_to: null, created_at: new Date().toISOString() });
+      copie.header.turn += 1;
+      copie.header.head = id;
+      return copie;
+    };
+
+    beforeAll(async () => {
+      const { error } = await admin.rpc("import_game_save", { p_world_id: crypto.randomUUID(), p_game_id: crypto.randomUUID(), p_tables: {} });
+      // Absente, PostgREST répond PGRST202 ; présente, elle refuse la clé de service, qui n'est aucun compte (« Non authentifié. »).
+      fonctionPresente = error?.code !== "PGRST202";
+    });
+
+    it("exporter, reprendre dans une base où la partie n'est plus, réexporter : le même fichier, hors date", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      const avant = await exporter();
+      await ok(admin.from("worlds").delete().eq("id", ids.world), "suppression du monde");
+      expect(await importGameSave(client(), { userId: owner.id, raw: JSON.parse(JSON.stringify(avant)) })).toEqual({ status: "reprise", gameId: ids.game });
+      const apres = await exporter();
+      expect(sansDate(apres)).toEqual(sansDate(avant));
+      expect(apres.header.basedOn).toEqual({ turn: avant.header.turn, head: avant.header.head });
+    });
+
+    it("un fichier plus ancien que la partie en base ne change rien", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      const ancien = await exporter();
+      await ok(
+        admin.from("session_events").insert({ session_id: ids.seance, seq: 50, kind: "narration", actor: "ai", payload: { text: "Plus tard." } }),
+        "événement de plus"
+      );
+      const ici = await exporter();
+      expect(await importGameSave(client(), { userId: owner.id, raw: ancien })).toMatchObject({ status: "plus_ancienne" });
+      expect(sansDate(await exporter())).toEqual(sansDate(ici));
+    });
+
+    it("le même état : rien à faire", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      expect(await importGameSave(client(), { userId: owner.id, raw: await exporter() })).toMatchObject({ status: "identiques" });
+    });
+
+    it("deux versions qui ont avancé chacune de leur côté : rien ne change, l'app demandera", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      const ici = await exporter();
+      const ailleurs = avancer(ici, "Ailleurs.");
+      await ok(admin.from("session_events").insert({ session_id: ids.seance, seq: 60, kind: "narration", actor: "ai", payload: { text: "Ici." } }), "événement ici");
+      const iciApres = await exporter();
+      expect(await importGameSave(client(), { userId: owner.id, raw: ailleurs })).toMatchObject({ status: "divergentes" });
+      expect(sansDate(await exporter())).toEqual(sansDate(iciApres));
+    });
+
+    it("un fichier plus récent remplace la partie", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      const plusLoin = avancer(await exporter(), "Je pars vers le nord.");
+      expect(await importGameSave(client(), { userId: owner.id, raw: plusLoin })).toMatchObject({ status: "reprise" });
+      const relu = await exporter();
+      expect(relu.header.head).toBe(plusLoin.header.head);
+      expect(relu.tables.session_events.some((e) => (e.payload as { text?: string }).text === "Je pars vers le nord.")).toBe(true);
+    });
+
+    it("un fichier refusé au milieu ne laisse aucune trace", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      const ici = await exporter();
+      const casse = avancer(ici, "Encore.");
+      // Une ligne tardive dans l'ordre d'écriture que la base refuse : l'état d'une scène ne peut pas être nul.
+      casse.tables.scene_states[0]!.state = null;
+      await expect(importGameSave(client(), { userId: owner.id, raw: casse })).rejects.toThrow();
+      expect(sansDate(await exporter())).toEqual(sansDate(ici));
+    });
+
+    it("un autre compte ne reprend pas la partie de quelqu'un d'autre", async (ctx) => {
+      if (!fonctionPresente) ctx.skip();
+      const plusLoin = avancer(await exporter(), "Intrusion.");
+      await expect(importGameSave(outsider.client as SupabaseClient<Database>, { userId: outsider.id, raw: plusLoin })).rejects.toMatchObject({ status: 403 });
+    });
   });
 });

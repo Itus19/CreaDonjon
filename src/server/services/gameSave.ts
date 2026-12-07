@@ -3,10 +3,32 @@ import { hostname } from "node:os";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
-import { GAME_SAVE_FORMAT_VERSION, emptySaveTables, journalOrder, zGameSave, type GameSave, type SaveRow } from "@/src/core/saves/gameSave";
+import {
+  GAME_SAVE_FORMAT_VERSION,
+  compareSaves,
+  emptySaveTables,
+  journalOrder,
+  missingEntityReferences,
+  readGameSave,
+  rebaseGameSave,
+  saveVersion,
+  zGameSave,
+  type GameSave,
+  type SaveRow,
+} from "@/src/core/saves/gameSave";
+import { validateBlockData, BLOCK_TYPES, type BlockType } from "@/src/core/schemas/blocks/registry";
+import { getOfficialBaseRulesetId } from "@/src/server/repos/rules";
 import { GAME_SAVE_TABLES } from "@/src/core/saves/tables";
 import { getCampaignById } from "@/src/server/repos/campaigns";
-import { countOpenRollWindows, listRulesetsForSave, listSaveRows } from "@/src/server/repos/gameSave";
+import {
+  countOpenRollWindows,
+  listExistingRulesetEntryIds,
+  listJournalForGame,
+  listRulesetsForSave,
+  listSaveRows,
+  listVisibleRulesetIds,
+  replaceGameFromSave,
+} from "@/src/server/repos/gameSave";
 import { getWorldOwnerId } from "@/src/server/repos/worlds";
 
 type TypedClient = SupabaseClient<Database>;
@@ -27,7 +49,7 @@ type TypedClient = SupabaseClient<Database>;
 export class GameSaveRefusal extends Error {
   constructor(
     message: string,
-    readonly status: 403 | 404 | 409
+    readonly status: 400 | 403 | 404 | 409
   ) {
     super(message);
   }
@@ -115,4 +137,110 @@ export function gameSaveFilename(save: GameSave): string {
       .replace(/^-|-$/g, "")
       .slice(0, 60) || "partie";
   return `${nom}-tour-${save.header.turn}-${save.header.savedAt.slice(0, 10)}.sauvegarde.json`;
+}
+
+export type ImportGameSaveResult =
+  /** La partie de ce fichier est maintenant celle de cette base. */
+  | { status: "reprise"; gameId: string }
+  /** La partie de cette base est déjà à cette version : rien n'a changé. */
+  | { status: "identiques"; gameId: string }
+  /** La partie de cette base est plus avancée que le fichier : rien n'a changé. */
+  | { status: "plus_ancienne"; gameId: string }
+  /** Les deux ont avancé chacune de leur côté : rien n'a changé, l'écran demande (V3.2-240). */
+  | { status: "divergentes"; gameId: string };
+
+/**
+ * V3.2-239 (ADR 0140) — reprendre une partie solo depuis un fichier.
+ *
+ * Le fichier est lu (toutes versions du format), ses blocs validés un à un,
+ * ses fiches citées vérifiées. Si la partie existe déjà dans cette base, elle
+ * n'est remplacée que si le fichier est plus récent (`compareSaves`, journal
+ * contre journal : la réponse est exacte) ; plus ancien, identique ou
+ * divergent, rien ne change. Puis le fichier est recalé sur cette base
+ * (comptes, rulesets) et écrit d'un bloc par `import_game_save` : un refus
+ * au milieu ne laisse rien derrière lui.
+ *
+ * Coût (docs/QUOTAS.md) : quatre à six lectures (partie, propriétaire,
+ * journal, rulesets, règles d'origine), puis une seule écriture (la
+ * fonction), quelle que soit la taille de la partie.
+ */
+export async function importGameSave(supabase: TypedClient, params: { userId: string; raw: unknown }): Promise<ImportGameSaveResult> {
+  let save: GameSave;
+  try {
+    save = readGameSave(params.raw);
+  } catch (error) {
+    throw new GameSaveRefusal(error instanceof Error ? error.message : "Sauvegarde illisible.", 400);
+  }
+  const { gameId, worldId } = save.header;
+  if (save.tables.campaigns[0]!.mode !== "solo") {
+    throw new GameSaveRefusal("Seule une partie solo se reprend depuis un fichier.", 400);
+  }
+
+  for (const bloc of save.tables.blocks) {
+    const type = bloc.block_type as BlockType;
+    try {
+      if (!BLOCK_TYPES.includes(type)) throw new Error(`type de bloc inconnu « ${String(bloc.block_type)} »`);
+      validateBlockData(type, bloc.data);
+    } catch (error) {
+      const fiche = save.tables.entities.find((e) => e.id === bloc.entity_id);
+      throw new GameSaveRefusal(
+        `Un bloc de la fiche « ${String(fiche?.name ?? "?")} » est invalide (${error instanceof Error ? error.message.slice(0, 200) : "contenu inattendu"}) : rien n'a été repris.`,
+        400
+      );
+    }
+  }
+  const fautes = missingEntityReferences(save);
+  if (fautes.length > 0) {
+    throw new GameSaveRefusal(`La sauvegarde cite des fiches qu'elle ne contient pas (${fautes.join(", ")}) : rien n'a été repris.`, 400);
+  }
+
+  // La partie existe-t-elle déjà ici ? « Refusé » avant tout le reste si elle est à quelqu'un d'autre.
+  const existante = await getCampaignById(supabase, gameId);
+  if (existante) {
+    const proprietaire = await getWorldOwnerId(supabase, existante.world_id);
+    if (proprietaire !== params.userId || existante.world_id !== worldId) {
+      throw new GameSaveRefusal("Cette partie existe déjà dans cette base et appartient à un autre compte.", 403);
+    }
+    const journal = await listJournalForGame(supabase, gameId);
+    const eventIds = journalOrder(journal.sessions, journal.events);
+    const ici = { gameId, turn: journal.events.filter((e) => e.kind === "player_action").length, head: eventIds.at(-1) ?? null, basedOn: null, eventIds };
+    const verdict = compareSaves(saveVersion(save), ici);
+    if (verdict === "identiques") return { status: "identiques", gameId };
+    if (verdict === "b_plus_recente") return { status: "plus_ancienne", gameId };
+    if (verdict === "divergentes") return { status: "divergentes", gameId };
+  }
+
+  // Les rulesets nommés : le même ici, ou la base officielle du même système ; sinon la partie serait injouable.
+  const visibles = await listVisibleRulesetIds(
+    supabase,
+    save.header.rulesets.map((r) => r.id)
+  );
+  const rulesetIds = new Map<string, string>();
+  for (const r of save.header.rulesets) {
+    if (visibles.has(r.id)) {
+      rulesetIds.set(r.id, r.id);
+      continue;
+    }
+    const officiel = r.isOfficialBase ? await getOfficialBaseRulesetId(supabase, r.baseSystem) : null;
+    if (!officiel) {
+      throw new GameSaveRefusal(`Le ruleset « ${r.name} » de cette partie manque dans cette base : saisissez-le avant de reprendre la partie.`, 409);
+    }
+    rulesetIds.set(r.id, officiel);
+  }
+  const reglesCitees = [
+    ...new Set(save.tables.entity_mechanical_revisions.map((r) => r.based_on_ruleset_entry_id).filter((id): id is string => typeof id === "string")),
+  ];
+  const knownRulesetEntryIds = await listExistingRulesetEntryIds(supabase, reglesCitees);
+
+  const tables = rebaseGameSave(save, { userId: params.userId, rulesetIds, knownRulesetEntryIds });
+  const erreur = await replaceGameFromSave(supabase, { worldId, gameId, tables });
+  if (erreur) {
+    if (erreur.code === "42501" || erreur.code === "23505") {
+      // 23505 : un identifiant du fichier est déjà pris ici par des données qu'on ne voit pas (la partie d'un autre compte).
+      throw new GameSaveRefusal("Cette partie existe déjà dans cette base et appartient à un autre compte.", 403);
+    }
+    if (erreur.code === "22023") throw new GameSaveRefusal(erreur.message, 400);
+    throw new Error(`Reprise de la partie : ${erreur.message}`);
+  }
+  return { status: "reprise", gameId };
 }

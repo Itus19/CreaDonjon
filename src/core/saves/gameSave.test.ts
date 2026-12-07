@@ -5,7 +5,9 @@ import {
   compareSaves,
   emptySaveTables,
   journalOrder,
+  missingEntityReferences,
   readGameSave,
+  rebaseGameSave,
   saveVersion,
   zGameSave,
   type GameSave,
@@ -238,5 +240,91 @@ describe("chaque table de la base dit si elle entre dans le fichier (ADR 0140, c
     for (const t of ["rulesets", "ruleset_entries", "ai_providers", "ai_usage_log", "share_links", "campaign_invites", "account_reset_tokens"]) {
       expect(dedans).not.toContain(t);
     }
+  });
+});
+
+describe("recaler une sauvegarde sur la base qui la reçoit (V3.2-239, ADR 0140, point 3)", () => {
+  const AUTRE = "88888888-8888-4888-8888-888888888888";
+  const OFFICIEL_ICI = "99999999-9999-4999-8999-999999999999";
+
+  function recalee() {
+    const s = sauvegarde();
+    s.tables.blocks.push({
+      id: "aaaaaaaa-0000-4000-8000-00000000000b",
+      entity_id: E1,
+      block_type: "text",
+      display: {},
+      data: {},
+      display_order: 1,
+      visibility_level: "user",
+      visibility_scope_id: MOI,
+      version: 1,
+      created_at: "2026-12-01T10:00:00+00:00",
+      created_by: MOI,
+      updated_at: "2026-12-01T10:00:00+00:00",
+    });
+    s.tables.session_events[0]!.visible_to = [MOI];
+    s.tables.entity_mechanical_revisions.push({
+      id: "aaaaaaaa-0000-4000-8000-00000000000c",
+      entity_id: E1,
+      revision_number: 1,
+      mechanical_data: {},
+      change_note: null,
+      based_on_ruleset_entry_id: "aaaaaaaa-0000-4000-8000-00000000000d",
+      created_at: "2026-12-01T10:00:00+00:00",
+      created_by: MOI,
+    });
+    return rebaseGameSave(s, { userId: AUTRE, rulesetIds: new Map([[RULESET, OFFICIEL_ICI]]), knownRulesetEntryIds: new Set() });
+  }
+
+  it("chaque compte cité devient la personne qui importe", () => {
+    const t = recalee();
+    expect(t.worlds[0]!.owner_id).toBe(AUTRE);
+    expect(t.session_events.find((e) => e.id === E1)!.actor_user_id).toBe(AUTRE);
+    expect(t.session_events.find((e) => e.id === E2)!.actor_user_id).toBeNull();
+    expect(t.session_events.find((e) => e.id === E2)!.visible_to).toEqual([AUTRE]);
+    expect(t.blocks[0]).toMatchObject({ visibility_scope_id: AUTRE, created_by: AUTRE });
+  });
+
+  it("les identifiants des fiches, de la partie et du journal ne bougent pas", () => {
+    const t = recalee();
+    expect(t.campaigns[0]!.id).toBe(PARTIE);
+    expect(t.session_events.map((e) => e.id).sort()).toEqual([E1, E2].sort());
+  });
+
+  it("le ruleset nommé est remplacé par son équivalent dans cette base", () => {
+    const t = recalee();
+    expect(t.worlds[0]!.default_ruleset_id).toBe(OFFICIEL_ICI);
+    expect(t.campaigns[0]!.ruleset_id).toBe(OFFICIEL_ICI);
+  });
+
+  it("une règle d'origine absente de cette base n'est plus citée par la révision", () => {
+    expect(recalee().entity_mechanical_revisions[0]!.based_on_ruleset_entry_id).toBeNull();
+  });
+
+  it("la partie retient la version dont elle part désormais", () => {
+    expect(recalee().campaigns[0]!.table_settings).toMatchObject({ save_base: { turn: 1, head: E2 } });
+  });
+
+  it("ne touche pas au fichier d'origine", () => {
+    const s = sauvegarde();
+    rebaseGameSave(s, { userId: AUTRE, rulesetIds: new Map([[RULESET, OFFICIEL_ICI]]), knownRulesetEntryIds: new Set() });
+    expect(s.tables.worlds[0]!.owner_id).toBe(MOI);
+  });
+});
+
+describe("les fiches citées par une sauvegarde sont toutes dans le fichier", () => {
+  it("rien à redire d'une sauvegarde cohérente", () => {
+    const s = sauvegarde();
+    s.tables.entities.push({ id: E1 } as never);
+    s.tables.campaign_characters.push({ campaign_id: PARTIE, entity_id: E1, user_id: MOI, is_pc: true });
+    expect(missingEntityReferences(s)).toEqual([]);
+  });
+
+  it("signale une fiche citée qui n'est pas dans le fichier, colonne ou liste", () => {
+    const s = sauvegarde();
+    s.tables.campaign_characters.push({ campaign_id: PARTIE, entity_id: E1, user_id: MOI, is_pc: true });
+    s.tables.pc_deeds.push({ id: "x", subject_entity_id: null, witness_ids: [E2] } as never);
+    expect(missingEntityReferences(s)).toEqual(["campaign_characters.entity_id", "pc_deeds.witness_ids"]);
   });
 });

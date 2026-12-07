@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GAME_SAVE_TABLES, type SaveTableName } from "./tables";
+import { GAME_SAVE_TABLES, type SaveTable, type SaveTableName } from "./tables";
 
 /**
  * V3.2-237 (ADR 0140) — le fichier de sauvegarde d'une partie solo.
@@ -181,4 +181,82 @@ export function compareSaves(a: SaveVersion, b: SaveVersion): SaveComparison {
   if (partDe(a, b)) return "a_plus_recente";
   if (partDe(b, a)) return "b_plus_recente";
   return "divergentes";
+}
+
+export interface RebaseOptions {
+  /** La personne qui importe : elle devient propriétaire de tout ce que le fichier attribue à un compte. */
+  userId: string;
+  /** Ruleset du fichier → ruleset de cette base (le même identifiant s'il existe ici). */
+  rulesetIds: ReadonlyMap<string, string>;
+  /** Les règles d'origine des révisions qui existent dans cette base ; les autres ne sont plus citées. */
+  knownRulesetEntryIds: ReadonlySet<string>;
+}
+
+/**
+ * V3.2-239 (ADR 0140, point 3) — recale une sauvegarde sur la base qui la
+ * reçoit, sans toucher au fichier d'origine. Les identifiants des fiches, de
+ * la partie et du journal restent ceux du fichier : c'est la même partie.
+ * Changent seulement ce qui n'a pas de sens d'une base à l'autre :
+ *  - les comptes (une partie solo n'en connaît qu'un : la personne qui importe) ;
+ *  - les rulesets, nommés par le fichier, remplacés par leur équivalent ici ;
+ *  - la règle d'origine d'une révision, oubliée si elle n'existe pas ici
+ *    (une trace de provenance, rien n'en dépend pour jouer).
+ * La partie retient enfin la version dont elle part désormais (`save_base`).
+ */
+export function rebaseGameSave(save: GameSave, options: RebaseOptions): SaveTables {
+  const { userId } = options;
+  const tables = emptySaveTables();
+  for (const def of GAME_SAVE_TABLES as readonly SaveTable[]) {
+    const userColumns = def.userColumns ?? [];
+    const userArrayColumns = def.userArrayColumns ?? [];
+    tables[def.name as SaveTableName] = save.tables[def.name as SaveTableName].map((ligne) => {
+      const copie: SaveRow = { ...ligne };
+      for (const c of userColumns) if (copie[c] !== null) copie[c] = userId;
+      for (const c of userArrayColumns) if (Array.isArray(copie[c])) copie[c] = [...new Set((copie[c] as JsonValue[]).map(() => userId))];
+      if (def.scoped && copie.visibility_level === "user") copie.visibility_scope_id = userId;
+      return copie;
+    });
+  }
+  const remplace = (id: JsonValue) => (typeof id === "string" ? (options.rulesetIds.get(id) ?? id) : id);
+  for (const w of tables.worlds) w.default_ruleset_id = remplace(w.default_ruleset_id!);
+  for (const c of tables.campaigns) {
+    c.ruleset_id = remplace(c.ruleset_id!);
+    const reglages = c.table_settings !== null && typeof c.table_settings === "object" && !Array.isArray(c.table_settings) ? c.table_settings : {};
+    c.table_settings = { ...reglages, save_base: { turn: save.header.turn, head: save.header.head } };
+  }
+  for (const r of tables.entity_mechanical_revisions) {
+    if (typeof r.based_on_ruleset_entry_id === "string" && !options.knownRulesetEntryIds.has(r.based_on_ruleset_entry_id)) {
+      r.based_on_ruleset_entry_id = null;
+    }
+  }
+  return tables;
+}
+
+/** Une colonne qui cite une fiche : `entity_id`, `…_entity_id`, ou la liste des témoins d'un haut fait. */
+function citeUneFiche(colonne: string): "valeur" | "liste" | null {
+  if (colonne === "entity_id" || colonne.endsWith("_entity_id")) return "valeur";
+  if (colonne === "witness_ids") return "liste";
+  return null;
+}
+
+/**
+ * Les colonnes (`table.colonne`) qui citent une fiche absente du fichier.
+ * Une sauvegarde est un monde fermé : rien n'y pointe vers une fiche d'un
+ * autre monde. La RLS refuserait déjà d'écrire sur la fiche d'un autre ; ce
+ * contrôle donne, avant d'écrire quoi que ce soit, une phrase claire.
+ */
+export function missingEntityReferences(save: GameSave): string[] {
+  const fiches = new Set(save.tables.entities.map((e) => e.id));
+  const fautes = new Set<string>();
+  for (const def of GAME_SAVE_TABLES) {
+    for (const ligne of save.tables[def.name]) {
+      for (const colonne of def.columns) {
+        const genre = citeUneFiche(colonne);
+        if (!genre || (def.name === "entities" && colonne === "id")) continue;
+        const valeurs = genre === "liste" ? (Array.isArray(ligne[colonne]) ? (ligne[colonne] as JsonValue[]) : []) : [ligne[colonne]];
+        if (valeurs.some((v) => v !== null && v !== undefined && !fiches.has(v))) fautes.add(`${def.name}.${colonne}`);
+      }
+    }
+  }
+  return [...fautes].sort();
 }

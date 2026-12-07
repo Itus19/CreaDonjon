@@ -26,4 +26,5 @@ Le tour solo s'orchestre côté serveur (routes `app/api/solo`, services, dépô
 - Le format de sauvegarde devient un contrat versionné : toute table d'état de partie nouvelle dit si elle entre dans le fichier.
 - La table avec MJ humain n'est pas concernée : elle reste en ligne.
 - Les règles personnelles saisies depuis des ouvrages peuvent ne jamais quitter la machine (`specs/cible-locale-et-ia.md` §4.5).
+- **Précision du 7 décembre (V3.2-237, choix de l'auteur)** : le monde n'entre pas dans le fichier par le format d'export de monde, mais en lignes exactes, table par table, identifiants compris (`src/core/saves/tables.ts`). L'export de monde renumérote, rabat les visibilités restreintes et ne porte ni cartes ni vrais noms : il ne pouvait pas tenir le point 3. La reprise passe par une seule fonction SQL `security invoker`, `import_game_save`, pour écrire en une transaction sous la RLS de l'appelant.
 - Tickets : V3.2-236 à 242 (`docs/backlog-v3.2/22-sauvegarde-de-partie/`).

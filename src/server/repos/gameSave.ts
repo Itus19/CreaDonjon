@@ -153,3 +153,71 @@ export async function countOpenRollWindows(supabase: TypedClient, gameId: string
   if (error) throw new Error(error.message);
   return count ?? 0;
 }
+
+/**
+ * V3.2-239 — le journal d'une partie déjà dans cette base, réduit à ce qui
+ * situe sa version : identifiants, séance, numéro, genre. Deux lectures
+ * paginées, sans les textes du journal.
+ */
+export async function listJournalForGame(
+  supabase: TypedClient,
+  gameId: string
+): Promise<{ sessions: SaveRow[]; events: SaveRow[] }> {
+  const sessions: SaveRow[] = [];
+  for (let debut = 0; ; debut += PAGE) {
+    const { data, error } = await supabase.from("sessions").select("id, started_at").eq("campaign_id", gameId).order("id").range(debut, debut + PAGE - 1);
+    if (error) throw new Error(error.message);
+    sessions.push(...data);
+    if (data.length < PAGE) break;
+  }
+  const events: SaveRow[] = [];
+  for (let debut = 0; ; debut += PAGE) {
+    const { data, error } = await supabase
+      .from("session_events")
+      .select("id, session_id, seq, kind, sessions!session_id!inner(campaign_id)")
+      .eq("sessions.campaign_id", gameId)
+      .order("id")
+      .range(debut, debut + PAGE - 1);
+    if (error) throw new Error(error.message);
+    events.push(...data.map((e) => ({ id: e.id, session_id: e.session_id, seq: e.seq, kind: e.kind })));
+    if (data.length < PAGE) break;
+  }
+  return { sessions, events };
+}
+
+/** Parmi ces rulesets, ceux que ce compte voit dans cette base. */
+export async function listVisibleRulesetIds(supabase: TypedClient, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { data, error } = await supabase.from("rulesets").select("id").in("id", ids);
+  if (error) throw new Error(error.message);
+  return new Set(data.map((r) => r.id));
+}
+
+/** Parmi ces règles d'origine de révisions, celles qui existent dans cette base (par tranches, la liste peut être longue). */
+export async function listExistingRulesetEntryIds(supabase: TypedClient, ids: string[]): Promise<Set<string>> {
+  const trouves = new Set<string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase.from("ruleset_entries").select("id").in("id", ids.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+    for (const r of data) trouves.add(r.id);
+  }
+  return trouves;
+}
+
+export interface ImportGameSaveRpcError {
+  code: string;
+  message: string;
+}
+
+/** Remplace (ou crée) la partie en une transaction : la fonction `import_game_save`, sous la RLS de l'appelant. */
+export async function replaceGameFromSave(
+  supabase: TypedClient,
+  params: { worldId: string; gameId: string; tables: Record<string, SaveRow[]> }
+): Promise<ImportGameSaveRpcError | null> {
+  const { error } = await supabase.rpc("import_game_save", {
+    p_world_id: params.worldId,
+    p_game_id: params.gameId,
+    p_tables: params.tables as unknown as Database["public"]["Functions"]["import_game_save"]["Args"]["p_tables"],
+  });
+  return error ? { code: error.code, message: error.message } : null;
+}
