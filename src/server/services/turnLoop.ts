@@ -446,7 +446,7 @@ async function applyResolvedTurn(
       // V3.2-225 — « je pars pour Ostral », « je reprends la route » : le moteur fait avancer le voyage.
       // Le tour dure alors le temps de route, et ni la durée écrite ni le sommeil ne s'en mêlent.
       try {
-        route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills) });
+        route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills) });
       } catch (e) {
         // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
         console.error("Voyage non calculé", e);

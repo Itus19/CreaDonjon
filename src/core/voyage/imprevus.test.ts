@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { facteurEloignement, imprevuALHeure, tauxHoraire, typeImprevu, TYPES_IMPREVUS, type LieuDeRoute, type RoadDanger } from "./imprevus";
+import { facteurEloignement, imprevuALHeure, tauxHoraire, typeImprevu, TYPES_IMPREVUS, TYPES_IMPREVUS_EN_MER, type LieuDeRoute, type RoadDanger } from "./imprevus";
 
 const grandRoute: LieuDeRoute = { cle: "a|b|road", kind: "road", terrain: "grassland", kmDeLaVille: 30, regime: null };
 const colTrouble: LieuDeRoute = { cle: "c|d|trail", kind: "trail", terrain: "mountain", kmDeLaVille: 30, regime: { stability: -60, grip: -60, legitimacy: 0, cohesion: 0, prosperity: -30, crime: 60, corruption: 0 } };
@@ -62,6 +62,33 @@ describe("imprévus de la route (V3.2-226)", () => {
       if (nuit) expect(["hostile", "alerte"]).toContain(nuit.genre);
       const jour = imprevuALHeure({ worldSeed: 2, lieu: colTrouble, danger: "perilous", day, hour: 12 });
       if (jour) expect(jour.genre).not.toBe("alerte");
+    }
+  });
+});
+
+describe("V3.2-232 — les imprévus en mer", () => {
+  const enMer = { cle: "a|b|sea", kind: "sea" as const, terrain: "coastal" as const, kmDeLaVille: 0, regime: null };
+
+  it("tire dans le catalogue de la mer, jamais une bête ni un égarement", () => {
+    const vus = new Set<string>();
+    for (let day = 0; day < 400; day++) for (let hour = 0; hour < 24; hour++) {
+      const t = imprevuALHeure({ worldSeed: 7, lieu: enMer, danger: "perilous", day, hour });
+      if (t) vus.add(t.key);
+    }
+    expect([...vus].every((k) => TYPES_IMPREVUS_EN_MER.some((t) => t.key === k))).toBe(true);
+    expect(vus.has("tempete")).toBe(true);
+    expect(vus.has("pirates")).toBe(true);
+  });
+
+  it("l'éloignement des villes ne joue pas en mer", () => {
+    const pirates = TYPES_IMPREVUS_EN_MER.find((t) => t.key === "pirates")!;
+    expect(tauxHoraire(pirates, { ...enMer, kmDeLaVille: 0 }, "normal")).toBe(tauxHoraire(pirates, { ...enMer, kmDeLaVille: 80 }, "normal"));
+  });
+
+  it("endormi à bord, seuls les pirates peuvent surgir", () => {
+    for (let day = 0; day < 200; day++) for (let hour = 0; hour < 24; hour++) {
+      const t = imprevuALHeure({ worldSeed: 3, lieu: enMer, danger: "perilous", day, hour, dort: true });
+      if (t) expect(t.key).toBe("pirates");
     }
   });
 });

@@ -20,6 +20,10 @@ import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { creerLesPagesDesVilles } from "@/src/server/services/worldReveal";
 import { serverRng } from "@/src/server/services/rng";
+import { prixDuPassage, prixEnCuivre, sommeEnMots } from "@/src/core/voyage/mer";
+import { totalValueCp } from "@/src/core/rules/currency";
+import { changeCurrency, readInventorySnapshot } from "@/src/server/services/inventoryActions";
+import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -36,7 +40,8 @@ type TypedClient = SupabaseClient<Database>;
  * Coût (docs/QUOTAS.md) : seulement quand le texte part ou reprend, la
  * carte de la frise (deux lectures) et le droit de MJ ; la première
  * traversée d'un lien crée sa page et met la carte à jour (deux écritures) ;
- * une arrivée dans une ville sans page la fait naître.
+ * une arrivée dans une ville sans page la fait naître ; un départ par la mer
+ * lit la bourse et le système de monnaie, puis écrit l'inventaire.
  */
 export interface TourDeRoute {
   /** Minutes passées en route ; `null` : le tour n'avance pas la route (un refus dit pourquoi). */
@@ -66,6 +71,8 @@ export async function preparerLaRoute(
     worldId: string;
     userId: string;
     campaignId: string;
+    /** V3.2-232 — le personnage qui paie son passage en mer. */
+    pcEntityId: string;
     jetDeConstitution: () => number;
     /** V3.2-226 — un jet de compétence du personnage, lancé par le serveur (règle 8). */
     jetDeCompetence: (competence: Skill, avantage: "normal" | "advantage" | "disadvantage") => number;
@@ -96,8 +103,24 @@ export async function preparerLaRoute(
     const destination = nommes.find((n) => n.siteId !== origine);
     if (!destination) return null; // Un départ sans lieu de la carte : la narration le raconte, l'horloge suit son cours.
     if (!origine || !noms.has(origine)) return refus(RAISON_FR.hors_carte);
-    const it = itineraire(carte.map.world, origine, destination.siteId, { rythme: rythmeEcrit(text) ?? "normal", moyen: moyenEcrit(text) ?? "pied", mer: merEcrite(text) ?? false });
+    const options = { rythme: rythmeEcrit(text) ?? "normal", moyen: moyenEcrit(text) ?? "pied" } as const;
+    const merDemandee = merEcrite(text);
+    let it = itineraire(carte.map.world, origine, destination.siteId, { ...options, mer: merDemandee ?? true });
     if (!it.ok) return refus(RAISON_FR[it.raison]);
+    // V3.2-232 — la mer quand elle est plus courte, si la bourse paie le passage ; sinon la terre, ou le moteur dit pourquoi on reste.
+    const prix = prixDuPassage(it);
+    if (prix > 0) {
+      const paye = await payerLePassage(supabase, { entityId: p.pcEntityId, campaignId: p.campaignId, userId: p.userId, prix });
+      if (paye === true) {
+        faits.push(`Le personnage paie ${sommeEnMots(prix)} son passage en mer.`);
+      } else {
+        const terre = merDemandee === true ? null : itineraire(carte.map.world, origine, destination.siteId, { ...options, mer: false });
+        const manque = `Le passage en mer coûte ${sommeEnMots(prix)}${paye === false ? "" : ` ; ${paye}`}`;
+        if (!terre?.ok) return refus(`${manque} : le personnage ne peut pas embarquer.`);
+        faits.push(`${manque} : le personnage prend la route de terre.`);
+        it = terre;
+      }
+    }
     const ciels = new Map(sites.map((st) => [st.id, { biome: st.settlement.biome, ...(st.settlement.climate ? { climate: st.settlement.climate as Record<string, unknown> } : {}), seed: st.settlement.seed }]));
     voyage = { ...ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied", ciels }), regime: life?.regime ?? null };
     faits.push(phraseDepart({ origine: noms.get(origine) ?? origine, voyage, itineraire: it }));
@@ -111,8 +134,10 @@ export async function preparerLaRoute(
   let arrete: ImprevuTire | null = null;
   const faitsImprevus: string[] = [];
   const imprevu = (fin: { day: number; hour: number }, t: TronconDeVoyage, kmFaits: number): EffetImprevu | null => {
-    if (t.kind === "sea" || !t.terrain) return null; // La mer a son catalogue (V3.2-232).
-    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain: t.terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime } });
+    // V3.2-232 — en mer, le catalogue de la mer ; les DD d'un jet y sont ceux de la côte.
+    const terrain = t.kind === "sea" ? "coastal" : t.terrain;
+    if (!terrain) return null;
+    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime } });
     if (!tire) return null;
     const type = typeImprevu(tire.key);
     if (!type) return null;
@@ -149,8 +174,12 @@ export async function preparerLaRoute(
   }
   const tronconDeLArret = pas.voyage.troncons[pas.voyage.index];
   const rencontre: TourDeRoute["rencontre"] =
-    pas.arret === "imprevu" && tireArret && tireArret.genre === "hostile" && tronconDeLArret?.terrain
-      ? { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
+    pas.arret === "imprevu" && tireArret && tireArret.genre === "hostile" && tronconDeLArret
+      ? tronconDeLArret.kind === "sea"
+        ? { genre: "brigands", terrain: "coastal", seed: tireArret.seed, danger } // Des pirates : les brigands du SRD, à l'abordage.
+        : tronconDeLArret.terrain
+          ? { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
+          : undefined
       : undefined;
   let epuisement = 0;
   for (const { heure, dd } of pas.heuresProlongees) {
@@ -222,6 +251,23 @@ async function pageDeLaRoute(
   }
   console.error("Voyage : la carte n'a pas retenu la page de la route", p.worldId, key);
   return cree.id;
+}
+
+/**
+ * V3.2-232 — Le passage se paie au départ, en pièces d'argent (le système de
+ * monnaie rend la monnaie). `true` : payé ; `false` : la bourse ne suffit
+ * pas ; une phrase : l'écriture a échoué pour une autre raison (journalisée).
+ */
+async function payerLePassage(supabase: TypedClient, p: { entityId: string; campaignId: string; userId: string; prix: number }): Promise<true | false | string> {
+  const inventaire = await readInventorySnapshot(supabase, p.entityId);
+  if (!inventaire) return false;
+  const system = await readCurrencySystemForEntity(supabase, { entityId: p.entityId, campaignId: p.campaignId });
+  if (totalValueCp(inventaire.currency, system) < prixEnCuivre(p.prix)) return false;
+  const ecrit = await changeCurrency(supabase, { entityId: p.entityId, delta: { sp: -p.prix }, actorUserId: p.userId, system });
+  if (!("error" in ecrit)) return true;
+  if (ecrit.error === "insufficient_funds") return false;
+  console.error("Voyage : le passage en mer n'a pas pu être payé", p.entityId, ecrit.error);
+  return "la bourse n'a pas pu être débitée";
 }
 
 /**

@@ -31,7 +31,7 @@ export interface TypeImprevu {
   base: number;
   /** Terrains où il arrive ; absent : partout. */
   terrains?: readonly TravelTerrain[];
-  /** Facteur par genre de lien (absent : 1). La mer a son catalogue (V3.2-232). */
+  /** Facteur par genre de lien (absent : 1). La mer a son catalogue (`TYPES_IMPREVUS_EN_MER`, V3.2-232). */
   liens?: Partial<Record<"road" | "trail", number>>;
   /** Heures où il peut arriver (`from` inclus, `to` exclu). */
   heures?: readonly [number, number];
@@ -66,12 +66,26 @@ export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
   { key: "egarement", genre: "egarement", base: 0.3, liens: { road: 0, trail: 1 }, sensitivity: {}, phrase: "Le sentier se perd ; il faut retrouver son chemin.", jet: { competence: "survival", dd: "navigation" } },
 ];
 
-export const typeImprevu = (key: string): TypeImprevu | null => TYPES_IMPREVUS.find((t) => t.key === key) ?? null;
+/**
+ * V3.2-232 — Les imprévus en mer : le navire vogue jour et nuit, le taux
+ * reste exprimé par tranche de 8 heures (un jour en mer en compte trois).
+ * Pas d'égarement : l'équipage tient la route.
+ */
+export const TYPES_IMPREVUS_EN_MER: readonly TypeImprevu[] = [
+  { key: "voile_en_vue", genre: "rencontre", base: 0.12, heures: [6, 20], sensitivity: { prosperity: 0.8 }, phrase: "Une voile apparaît à l'horizon : un navire marchand vient à portée de voix." },
+  { key: "pirates", genre: "hostile", base: 0.03, sensitivity: { crime: 1.5, grip: -1, stability: -0.8 }, phrase: "Un navire pirate fond sur le vôtre, grappins parés." },
+  { key: "epave", genre: "decouverte", base: 0.03, heures: [6, 20], sensitivity: {}, phrase: "Les débris d'une épave flottent au large.", jet: { competence: "investigation", dd: 12 } },
+  { key: "tempete", genre: "intemperie", base: 0.06, sensitivity: {}, phrase: "Une tempête se lève : le navire fuit devant le vent et perd sa route.", retard: [6, 24] },
+  { key: "calme_plat", genre: "obstacle", base: 0.06, sensitivity: {}, phrase: "Le vent tombe : calme plat, les voiles pendent.", retard: [4, 12] },
+];
+
+export const typeImprevu = (key: string): TypeImprevu | null => TYPES_IMPREVUS.find((t) => t.key === key) ?? TYPES_IMPREVUS_EN_MER.find((t) => t.key === key) ?? null;
 
 export interface LieuDeRoute {
   /** La clé du lien (`a|b|genre`), pour la graine. */
   cle: string;
-  kind: "road" | "trail";
+  /** V3.2-232 — `sea` : le catalogue de la mer, sans facteur d'éloignement. */
+  kind: "road" | "trail" | "sea";
   terrain: TravelTerrain;
   /** Km jusqu'à la ville la plus proche, sur ce tronçon. */
   kmDeLaVille: number;
@@ -120,8 +134,9 @@ function possible(type: TypeImprevu, dort: boolean): boolean {
 /** Le taux horaire d'un type sur ce lieu de route. */
 export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDanger): number {
   if (type.terrains && !type.terrains.includes(lieu.terrain)) return 0;
-  const lien = type.liens?.[lieu.kind] ?? 1;
-  return (type.base / 8) * lien * facteurRegime(type, lieu.regime) * facteurEloignement(lieu.kmDeLaVille) * DANGER_FACTOR[danger];
+  const lien = lieu.kind === "sea" ? 1 : (type.liens?.[lieu.kind] ?? 1);
+  const eloignement = lieu.kind === "sea" ? 1 : facteurEloignement(lieu.kmDeLaVille);
+  return (type.base / 8) * lien * facteurRegime(type, lieu.regime) * eloignement * DANGER_FACTOR[danger];
 }
 
 /**
@@ -129,7 +144,7 @@ export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDa
  * un par heure : le premier du catalogue qui tombe.
  */
 export function imprevuALHeure(p: { worldSeed: number; lieu: LieuDeRoute; danger: RoadDanger; day: number; hour: number; dort?: boolean }): ImprevuTire | null {
-  for (const type of TYPES_IMPREVUS) {
+  for (const type of p.lieu.kind === "sea" ? TYPES_IMPREVUS_EN_MER : TYPES_IMPREVUS) {
     if (!possible(type, p.dort === true) || !actifA(type, p.hour)) continue;
     const lambda = tauxHoraire(type, p.lieu, p.danger);
     if (lambda <= 0) continue;

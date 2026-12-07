@@ -15,6 +15,10 @@ const base = {
   creees: [] as string[],
   carte: true,
   /** L'imprévu imposé à une heure donnée (le vrai tirage est testé dans le noyau). */
+  /** V3.2-232 — une traversée Hornver–Ostral (120 km) ajoutée à la carte, et la bourse du personnage en po. */
+  mer: false,
+  bourse: 0,
+  paye: [] as number[],
   imprevuA: null as null | { hour: number; key: string; genre: string; jet?: { competence: string; dd: number }; retardHeures?: number },
 };
 
@@ -25,7 +29,7 @@ vi.mock("@/src/server/repos/entities", () => ({
 }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async () => [
-    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: MONDE_ESSAI, places: base.places, factions: [], roads: base.roads } },
+    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads } },
   ],
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
@@ -43,6 +47,14 @@ vi.mock("@/src/server/services/blocks", () => ({
     return { ok: true };
   },
 }));
+vi.mock("@/src/server/services/inventoryActions", () => ({
+  readInventorySnapshot: async () => ({ currency: { pp: 0, gp: base.bourse, ep: 0, sp: 0, cp: 0 } }),
+  changeCurrency: async (_s: unknown, q: { delta: { sp?: number } }) => {
+    base.paye.push(-(q.delta.sp ?? 0));
+    return { ok: true };
+  },
+}));
+vi.mock("@/src/server/services/currencySystem", () => ({ readCurrencySystemForEntity: async () => undefined }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ putSceneState: async () => undefined }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readTableSettings: async () => ({ solo_road_danger: "normal", world_seed: 7 }) }));
 vi.mock("@/src/core/voyage/imprevus", async (importOriginal) => {
@@ -63,7 +75,7 @@ function aHornver(): SceneState {
     life: { locationId: "auberge", placeType: "inn", settlement: { ...site.settlement, siteId: "v-hornver" }, workers: [], agenda: [], regime: null, computed: [], news: [] } as unknown as SceneState["life"],
   };
 }
-const p = (scene: SceneState, text: string, de = 20) => ({ scene, text, worldId: "w", userId: "u", campaignId: "c", jetDeConstitution: () => de, jetDeCompetence: () => de });
+const p = (scene: SceneState, text: string, de = 20) => ({ scene, text, worldId: "w", userId: "u", campaignId: "c", pcEntityId: "pj", jetDeConstitution: () => de, jetDeCompetence: () => de });
 
 beforeEach(() => {
   base.places = [{ siteId: "v-hornver", entity: { kind: "entity", id: "page-hornver" } }];
@@ -71,6 +83,47 @@ beforeEach(() => {
   base.creees = [];
   base.carte = true;
   base.imprevuA = null;
+  base.mer = false;
+  base.bourse = 0;
+  base.paye = [];
+});
+
+describe("V3.2-232 — traverser par la mer", () => {
+  it("prend la mer quand elle est plus courte et fait payer le passage", async () => {
+    base.mer = true;
+    base.bourse = 20;
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "je pars pour Ostral"));
+    // Le navire vogue jour et nuit : 120 km à 2 milles à l'heure, l'arrivée dans le même tour.
+    expect(tour?.voyage).toBeUndefined();
+    expect(tour?.minutes).toBe(Math.ceil((120 / (2 * 1.609)) * 60));
+    expect(tour?.lieu).toBe("page-Ostral");
+    expect(base.paye).toEqual([75]); // 120 km = 74,6 milles, 1 pa le mille
+    expect(tour?.faits[0]).toContain("7 po 5 pa");
+  });
+
+  it("sans argent pour le passage, le moteur le dit et prend la route de terre", async () => {
+    base.mer = true;
+    base.bourse = 2;
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "je pars pour Ostral"));
+    expect(base.paye).toEqual([]);
+    expect(tour?.faits[0]).toBe("Le passage en mer coûte 7 po 5 pa : le personnage prend la route de terre.");
+    expect(tour?.voyage?.troncons[0].kind).toBe("road");
+  });
+
+  it("sans argent, une traversée demandée n'embarque pas", async () => {
+    base.mer = true;
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "je prends la mer pour Ostral"));
+    expect(tour?.minutes).toBeNull();
+    expect(tour?.faits).toEqual(["Le passage en mer coûte 7 po 5 pa : le personnage ne peut pas embarquer."]);
+  });
+
+  it("des pirates en mer arrêtent la traversée en rencontre de brigands", async () => {
+    base.mer = true;
+    base.bourse = 20;
+    base.imprevuA = { hour: 14, key: "pirates", genre: "hostile" };
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "je pars pour Ostral"));
+    expect(tour?.rencontre).toEqual({ genre: "brigands", terrain: "coastal", seed: 42, danger: "normal" });
+  });
 });
 
 describe("preparerLaRoute (V3.2-225)", () => {
