@@ -49,7 +49,8 @@ export default function RelationsGraphBlockEditor({
   const t = useTranslations("fiche.reseau");
   const degres = [1, 2, 3, 4].map((n) => ({ value: String(n), label: t("degre", { n }) }));
   const [rawData, setRawData] = useState<RelationsGraphData | null>(null);
-  const [edgeColors, setEdgeColors] = useState<Record<string, string>>({});
+  // Anneau de ressenti : couleur d'attitude par id de voisine directe (V3.2-181).
+  const [ressentis, setRessentis] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -75,7 +76,7 @@ export default function RelationsGraphBlockEditor({
     });
   }, [rawData, entityId, data.degreesVisible]);
 
-  // Couleur des liens qui touchent directement la racine : derivee de
+  // Anneau de ressenti des voisines directes : derive de
   // l'attitude reelle (friendship_hostility) si une campagne/relation
   // existe — un lien entre deux AUTRES entites reste neutre, on ne connait
   // pas leur attitude mutuelle depuis cette fiche. Depend de `rawData`
@@ -89,17 +90,17 @@ export default function RelationsGraphBlockEditor({
       rootEdges.map(async (edge) => {
         const otherId = edge.sourceId === entityId ? edge.targetId : edge.sourceId;
         const res = await fetch(`/api/entities/${entityId}/attitudes/${otherId}`);
-        if (!res.ok) return [edge.id, null] as const;
+        if (!res.ok) return [otherId, null] as const;
         const body = (await res.json()) as { axes: { friendship_hostility?: number } };
-        return [edge.id, body.axes.friendship_hostility ?? null] as const;
+        return [otherId, body.axes.friendship_hostility ?? null] as const;
       })
     ).then((results) => {
       if (cancelled) return;
       const next: Record<string, string> = {};
-      for (const [edgeId, value] of results) {
-        if (value !== null) next[edgeId] = relationshipColor(value);
+      for (const [otherId, value] of results) {
+        if (value !== null) next[otherId] = relationshipColor(value);
       }
-      setEdgeColors(next);
+      setRessentis(next);
     });
     return () => {
       cancelled = true;
@@ -117,10 +118,6 @@ export default function RelationsGraphBlockEditor({
       prev ? { ...prev, edges: prev.edges.map((e) => (e.id === edge.id ? { ...e, visibilityLevel: nextLevel } : e)) } : prev
     );
     onRelationsChanged?.();
-  }
-
-  function edgeColor(edge: RelationsGraphEdge): string {
-    return edgeColors[edge.id] ?? "var(--edge)";
   }
 
   return (
@@ -143,7 +140,7 @@ export default function RelationsGraphBlockEditor({
         <RelationsGraphCanvas
           graph={graph}
           hrefBase={`/m/${worldSlug}/f`}
-          edgeColor={edgeColor}
+          ressentis={ressentis}
           onToggleEdgeVisibility={toggleEdgeVisibility}
         />
       )}

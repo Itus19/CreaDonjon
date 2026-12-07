@@ -1,4 +1,4 @@
-# ☐ V3.2-181 — Le réseau d'une fiche en constellation de verre, qu'on peut réarranger · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ◐ V3.2-181 — Le réseau d'une fiche en constellation de verre, qu'on peut réarranger · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [19-wiki-visuel](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -18,15 +18,15 @@ Thème : [19-wiki-visuel](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BAC
 **Sous-tâches Haiku** : planche `arbre` du catalogue (`docs/catalogue/`, `RelationsGraphNodeCard`, `RelationsGraphCanvas`), libellés des natures et des pastilles dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] `natureDuLien` : chaque clé de `RELATION_LABELS_FR` a une nature (test qui parcourt la table) ; un type inconnu donne « Autres ».
-- [ ] En édition, une voisine pour qui la fiche du centre a un ressenti porte un anneau de sa couleur (vert amical, rouge hostile, rose amour) ; sans ressenti, pas d'anneau. Sur le wiki public, l'anneau suit la règle actuelle (pas de coloration par attitude).
-- [ ] Une fiche voisine est dessinée avec la couleur de sa nature, groupée avec les autres de la même nature, sous une étiquette qui donne leur nombre.
-- [ ] Masquer une nature par sa pastille retire ses sphères, ses liens et son étiquette ; la fiche du centre ne disparaît jamais.
-- [ ] Glisser une sphère la déplace et ses liens suivent ; un clic sans glisser choisit la fiche comme avant ; « Replacer » rend le placement d'origine ; recharger la page ne garde rien.
-- [ ] En vue joueur (wiki public), aucun lien ni fiche cachés n'apparaît, et la pastille « Secrets » est absente.
-- [ ] Sous `prefers-reduced-motion`, rien ne bouge seul.
+- [x] `natureDuLien` : chaque clé de `RELATION_LABELS_FR` a une nature (test qui parcourt la table) ; un type inconnu donne « Autres ».
+- [x] En édition, une voisine pour qui la fiche du centre a un ressenti porte un anneau de sa couleur (vert amical, rouge hostile, rose amour) ; sans ressenti, pas d'anneau. Sur le wiki public, l'anneau suit la règle actuelle (pas de coloration par attitude).
+- [x] Une fiche voisine est dessinée avec la couleur de sa nature, groupée avec les autres de la même nature, sous une étiquette qui donne leur nombre.
+- [x] Masquer une nature par sa pastille retire ses sphères, ses liens et son étiquette ; la fiche du centre ne disparaît jamais.
+- [x] Glisser une sphère la déplace et ses liens suivent ; un clic sans glisser choisit la fiche comme avant ; « Replacer » rend le placement d'origine ; recharger la page ne garde rien.
+- [x] En vue joueur (wiki public), aucun lien ni fiche cachés n'apparaît, et la pastille « Secrets » est absente.
+- [x] Sous `prefers-reduced-motion`, rien ne bouge seul.
 - [ ] À l'écran, en clair et en sombre : lisible sur une fiche de 30 voisines.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** `natureDuLien.ts` (table écrite en toutes lettres, test sur chaque clé de `RELATION_LABELS_FR`) ; `lib/ui/reseauPlacement.ts` (d3-force plus une ancre par nature, reprise de 60 pas après un glissement) ; sphères de verre dans `RelationsGraphNodeCard.tsx` ; `RelationsGraphCanvas.tsx` refait (liens droits colorés, étiquettes de groupe, pastilles par nature, glisser/« Replacer », pastilles de chiffres, fond à bulles) ; l'éditeur passe `ressentis` (anneau) à la place de `edgeColor`. Libellés `fiche.reseau.*` (fr/en), planche `arbre` du catalogue. Choix : la reprise après glissement est instantanée (pas de glissement animé des voisines), donc rien ne bouge seul sous `prefers-reduced-motion`. Les tests passent ; l'aspect à l'écran (clair, sombre, 30 voisines) reste à vérifier à la main.

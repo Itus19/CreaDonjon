@@ -5,17 +5,8 @@
  * (`buildRelationsGraph`) reste calculé ailleurs.
  */
 
+import { NATURES_LIEN, type NatureLien } from "@/src/core/relationsGraph/natureDuLien";
 import type { RelationsGraph, RelationsGraphEdge, RelationsGraphNode } from "@/src/core/relationsGraph/buildRelationsGraph";
-
-/** Les quatre genres de la charte, plus « autres » pour tout le reste (créature, quête, événement…). */
-export const GROUPES_RESEAU = ["character", "location", "faction", "item", "autre"] as const;
-export type GroupeReseau = (typeof GROUPES_RESEAU)[number];
-
-export function groupeDe(entityKind: string): GroupeReseau {
-  return entityKind === "character" || entityKind === "location" || entityKind === "faction" || entityKind === "item"
-    ? entityKind
-    : "autre";
-}
 
 export interface Voisinage {
   /** La fiche elle-même et ses voisins directs. */
@@ -36,29 +27,33 @@ export function voisinage(graph: Pick<RelationsGraph, "edges">, id: string): Voi
   return { noeuds, liens };
 }
 
-export interface FiltreGenre {
-  groupe: GroupeReseau;
+export interface FiltreNature {
+  nature: NatureLien;
   n: number;
 }
 
 /**
- * Un filtre par genre présent, avec son nombre (« Lieux · 4 »). La fiche du
- * centre n'est pas comptée : elle ne se masque jamais, il n'y a rien à
- * basculer pour elle.
+ * V3.2-181 : une pastille par nature présente, avec son nombre (« Famille · 3 »),
+ * dans l'ordre de `NATURES_LIEN`. La fiche du centre n'est pas comptée : elle ne
+ * se masque jamais.
  */
-export function filtresParGenre(nodes: readonly RelationsGraphNode[]): FiltreGenre[] {
-  const compte = new Map<GroupeReseau, number>();
+export function filtresParNature(nodes: readonly RelationsGraphNode[], natures: ReadonlyMap<string, NatureLien>): FiltreNature[] {
+  const compte = new Map<NatureLien, number>();
   for (const n of nodes) {
     if (n.degree === 0) continue;
-    const g = groupeDe(n.entityKind);
-    compte.set(g, (compte.get(g) ?? 0) + 1);
+    const nature = natures.get(n.id) ?? "autres";
+    compte.set(nature, (compte.get(nature) ?? 0) + 1);
   }
-  return GROUPES_RESEAU.filter((g) => compte.has(g)).map((g) => ({ groupe: g, n: compte.get(g) ?? 0 }));
+  return NATURES_LIEN.filter((g) => compte.has(g)).map((nature) => ({ nature, n: compte.get(nature) ?? 0 }));
 }
 
-/** Les fiches qu'on montre : tout, sauf les genres masqués — et la fiche du centre, jamais masquée. */
-export function idsVisibles(nodes: readonly RelationsGraphNode[], masques: ReadonlySet<GroupeReseau>): Set<string> {
-  return new Set(nodes.filter((n) => n.degree === 0 || !masques.has(groupeDe(n.entityKind))).map((n) => n.id));
+/** Les fiches qu'on montre : tout, sauf les natures masquées — et la fiche du centre, jamais masquée. */
+export function idsVisibles(
+  nodes: readonly RelationsGraphNode[],
+  natures: ReadonlyMap<string, NatureLien>,
+  masques: ReadonlySet<NatureLien>,
+): Set<string> {
+  return new Set(nodes.filter((n) => n.degree === 0 || !masques.has(natures.get(n.id) ?? "autres")).map((n) => n.id));
 }
 
 /** Un lien se montre si ses deux bouts se montrent. */
