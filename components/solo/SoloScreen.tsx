@@ -78,6 +78,7 @@ const COULEUR_ETAT_IA = {
 function summarizeForAnnounce(item: FilItem): string {
   switch (item.kind) {
     case "narration":
+    case "opening":
       return item.text;
     case "player_action":
       return item.text;
@@ -230,6 +231,18 @@ export default function SoloScreen({
     if (!tour.record.eventId) return;
     setTourEnCours(true);
     const recit = await raconterTour(tour.record.eventId, { entityId, campaignId, worldSlug });
+    setTourEnCours(false);
+    setNarrationEtat(recit.narration !== null ? "repond" : (recit.sansNarration ?? "echec"));
+    setNarrationDetail(recit.narration !== null ? undefined : recit.sansNarrationDetail);
+    if (recit.time) definirHeure(recit.time);
+    if (recit.scene) apresChangementDeScene(recit.scene);
+    await apresGeste();
+  }
+
+  /** V3.2-213 : l'ouverture que l'IA n'a pas racontée au départ, redemandée depuis le fil. */
+  async function raconterOuverture(eventId: string) {
+    setTourEnCours(true);
+    const recit = await raconterTour(eventId, { entityId, campaignId, worldSlug });
     setTourEnCours(false);
     setNarrationEtat(recit.narration !== null ? "repond" : (recit.sansNarration ?? "echec"));
     setNarrationDetail(recit.narration !== null ? undefined : recit.sansNarrationDetail);
@@ -391,6 +404,7 @@ export default function SoloScreen({
               void apresGeste();
               if (scene) apresChangementDeScene(scene);
             }}
+            raconterOuverture={raconterOuverture}
           />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque). */}

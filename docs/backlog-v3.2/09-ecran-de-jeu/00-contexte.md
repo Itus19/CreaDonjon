@@ -59,3 +59,5 @@ Demandé le 26 novembre après la partie test avec Mabelle ; maquettes validées
 | [V3.2-161](161-un-pnj-lance-un-sort.md) | ☑ | Opus | sans | Un PNJ lance un sort de sa fiche en combat |
 | [V3.2-162](162-le-sort-de-zone-d-un-pnj.md) | ☑ | Opus | sans | Le sort de zone d'un PNJ touche tous ceux qui s'y trouvent |
 | [V3.2-164](164-les-allies-dans-un-sort-de-zone.md) | ☑ | Opus | sans | Un PNJ compte ses alliés avant un sort de zone, et l'évocateur les épargne |
+| [V3.2-214](214-la-carte-scene-ne-double-plus-le-bandeau.md) | ☐ | Sonnet | sans | La carte « Scène » ne double plus le bandeau |
+| [V3.2-215](215-la-saison-une-seule-fois-dans-le-bandeau.md) | ☑ | Sonnet | sans | La saison une seule fois dans le bandeau |

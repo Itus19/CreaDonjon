@@ -70,7 +70,7 @@ describe("ouvrirLaPartie", () => {
     expect(ecrits.scenes.at(-1)?.time).toEqual({ day: 1, hour: 19, minute: 0 });
     const ouverture = ecrits.evenements[0] as { source: string; opening: unknown; changes_text: string[] };
     expect(ouverture.source).toBe("opening");
-    expect(ouverture.opening).toEqual({ location_id: "l1", hour: 19, hook: "arrivee" });
+    expect(ouverture.opening).toEqual({ location_id: "l1", location_name: "Gué-aux-Corbeaux", hour: 19, hook: "arrivee", after_absence: false });
     expect(ouverture.changes_text.join(" ")).toMatch(/Gué-aux-Corbeaux.*19 h/);
     expect(ouverture.changes_text.join(" ")).toContain("Arrivée en ville");
     expect(ecrits.narrations).toEqual([{ facts: ouverture.changes_text, fromEventId: "ouv" }]);
