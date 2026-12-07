@@ -115,6 +115,11 @@ export function appliquerLeWiki(state: WorldSimState, wiki: WikiDesVilles): void
   }
 }
 
+/** Le monde tel que la simulation de la partie le voit : sa graine mêlée à celle de la partie (0 : celle du monde). */
+export function mondeDeLaPartieDe(world: AbstractWorld, graineDePartie: number): AbstractWorld {
+  return { ...world, seed: seedForGame(graineDePartie, world.seed) };
+}
+
 export function vivreLAbsence(p: {
   world: AbstractWorld;
   instantane: SimSnapshot;
@@ -131,7 +136,7 @@ export function vivreLAbsence(p: {
   const maitresAuDepart = depart.sites.map((_, i) => maitreDe(depart, i));
   const annees = Math.max(0, p.jusquA - depart.year);
   const debut = depart.year;
-  const mondeDeLaPartie: AbstractWorld = { ...p.world, seed: seedForGame(p.graineDePartie, p.world.seed) };
+  const mondeDeLaPartie = mondeDeLaPartieDe(p.world, p.graineDePartie);
   const { state, events } = avancerDesAnnees(depart, mondeDeLaPartie, annees);
 
   const etatsDeLaCarte = new Set(p.world.states.map((s) => s.id));
