@@ -8,7 +8,7 @@ import Dropdown from "@/components/shared/Dropdown";
 import FriseCarte, { POINT_PAR_TEINTE, TIGE } from "@/components/shell/frise/FriseCarte";
 import FriseEres from "@/components/shell/frise/FriseEres";
 import FriseEvenementForm from "@/components/shell/frise/FriseEvenementForm";
-import { teinteGenre } from "@/lib/ui/axeBande";
+import { signeGenre, teinteGenre } from "@/lib/ui/axeBande";
 import {
   centreApresGlisser,
   fichesAvecChronologie,
@@ -422,10 +422,14 @@ export default function WorldTimelineView({
                   className="pointer-events-none absolute z-[6] w-px bg-edge-strong"
                   style={{ left: c.x, height: TIGE, ...(c.side === "above" ? { bottom: HAUTEUR / 2 } : { top: HAUTEUR / 2 }) }}
                 />
+                {/* V3.2-193 (esquisse C) : le point d'un événement qui compte porte le signe de son genre ; un détail reste un simple point. */}
                 <div
-                  className={`pointer-events-none absolute z-[7] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel-sunken ${petit ? "h-2 w-2" : "h-3.5 w-3.5"} ${POINT_PAR_TEINTE[teinteGenre(item.entry.kind)]}`}
+                  aria-hidden
+                  className={`pointer-events-none absolute z-[7] grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-panel-sunken text-xs font-bold leading-none text-panel-sunken ${petit ? "h-2 w-2" : "h-5 w-5"} ${POINT_PAR_TEINTE[teinteGenre(item.entry.kind)]}`}
                   style={{ left: c.x, top: HAUTEUR / 2 }}
-                />
+                >
+                  {petit ? null : signeGenre(item.entry.kind)}
+                </div>
                 <FriseCarte
                   item={item}
                   calendrier={calendrier}

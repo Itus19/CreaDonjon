@@ -7,7 +7,7 @@ import type { CalendarConfigInput } from "@/src/core/schemas/calendar";
 import type { TimelineScope } from "@/src/core/schemas/blocks/timeline";
 import { CARD_WIDTH } from "@/src/core/timeline/view";
 import { estModifiable, porteeSuivante } from "@/lib/ui/frise";
-import { teinteGenre, type TeinteGenre } from "@/lib/ui/axeBande";
+import { signeGenre, teinteGenre, type TeinteGenre } from "@/lib/ui/axeBande";
 import type { WorldTimelineEntry } from "@/src/server/services/timeline";
 
 /** Couleur du genre : pastille de la carte et point sur l'axe (classes écrites en entier pour Tailwind). */
@@ -102,7 +102,9 @@ export default function FriseCarte({
         }`}
       >
         <div className="flex items-center gap-1.5">
-          <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${POINT_PAR_TEINTE[teinteGenre(entry.kind)]}`} />
+          <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold leading-none text-panel-sunken ${POINT_PAR_TEINTE[teinteGenre(entry.kind)]}`}>
+            {signeGenre(entry.kind)}
+          </span>
           <span className="truncate text-xs uppercase tracking-wider text-ink-muted">{tg(entry.kind)}</span>
         </div>
         <span className="font-mono text-xs text-ink-muted">{formatGameDate(entry.date, calendrier)}</span>

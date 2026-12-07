@@ -139,8 +139,56 @@ const TEINTES: Record<TimelineEntryKind, TeinteGenre> = {
   meeting: "players",
   oath: "players",
   custom: "neutre",
+  // V3.2-193 — les genres de l'histoire simulée prennent la teinte la plus proche (esquisse C choisie le 7 décembre).
+  epidemic: "danger",
+  famine: "danger",
+  migration: "players",
+  economy: "neutre",
+  revolt: "gm",
+  secession: "gm",
+  fall: "danger",
+  town_taken: "danger",
+  ruin: "danger",
+  treaty: "players",
+  climate: "neutre",
 };
 
 export function teinteGenre(kind: TimelineEntryKind): TeinteGenre {
   return TEINTES[kind];
+}
+
+/**
+ * V3.2-193 (esquisse C) — le signe de texte de chaque genre, dessiné dans
+ * son point quand le point est assez grand : avec onze genres de plus, la
+ * teinte seule ne suffit plus à les distinguer, et le signe ne dépend pas de
+ * la couleur. Des glyphes de texte, jamais d'émoji (CHARTE-UI §10).
+ */
+const SIGNES: Record<TimelineEntryKind, string> = {
+  birth: "*",
+  death: "†",
+  war: "‡",
+  battle: "»",
+  founding: "+",
+  discovery: "?",
+  meeting: "&",
+  oath: "§",
+  betrayal: "¬",
+  trauma: "%",
+  disaster: "!",
+  custom: "·",
+  epidemic: "×",
+  famine: "∅",
+  migration: "→",
+  economy: "¤",
+  revolt: "↑",
+  secession: "/",
+  fall: "↓",
+  town_taken: "◆",
+  ruin: "□",
+  treaty: "=",
+  climate: "~",
+};
+
+export function signeGenre(kind: TimelineEntryKind): string {
+  return SIGNES[kind];
 }
