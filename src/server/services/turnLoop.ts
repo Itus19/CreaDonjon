@@ -53,6 +53,7 @@ import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
+import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
 import { getSessionEventById } from "@/src/server/repos/sessions";
 import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
@@ -597,6 +598,12 @@ async function applyResolvedTurn(
         } catch (e) {
           // Le tour du joueur passe d'abord : l'année rattrapera au prochain changement d'année.
           console.error("Année du monde interrompue", e);
+        }
+        // V3.2-201 — et la ville où il reste rattrape la saison qui vient de finir (rien si la saison n'a pas changé).
+        try {
+          scene = await rattraperLaVilleDeLaScene(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, userId: params.callerId, scene });
+        } catch (e) {
+          console.error("Rattrapage de la ville interrompu", e);
         }
       }
       if (survie) {

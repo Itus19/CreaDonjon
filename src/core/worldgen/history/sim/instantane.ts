@@ -69,6 +69,9 @@ function arrondirTout(v: unknown): unknown {
   return v;
 }
 
+/** V3.2-201 — les années de fléaux que l'instantané garde par ville. */
+export const FLEAUX_RECENTS_ANS = 3;
+
 /** L'instantané d'un état (qui n'est pas modifié). */
 export function versInstantane(state: WorldSimState): SimSnapshot {
   const allege = {
@@ -77,7 +80,8 @@ export function versInstantane(state: WorldSimState): SimSnapshot {
     climat: { ...state.climat, series: state.climat.series.slice(-SERIE_GARDEE) },
     politique: { ...state.politique, maitres: state.politique.maitres.map((m) => m.slice(-1)) },
     states: state.states.map((s) => ({ ...s, capitales: s.capitales.slice(-1), etendueMaxVilles: s.mort !== null ? [] : s.etendueMaxVilles })),
-    fleaux: state.fleaux.map(() => []),
+    // V3.2-201 : seuls les fléaux des dernières années, que la visite suivante d'une ville compare ; les autres sont dans la frise.
+    fleaux: state.fleaux.map((m) => m.filter(([annee]) => annee >= state.year - FLEAUX_RECENTS_ANS)),
   };
   return zSimSnapshot.parse({ __v: 1, derniereAnnee: state.year - 1, etat: arrondirTout(allege) });
 }
