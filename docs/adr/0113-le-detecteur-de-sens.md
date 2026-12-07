@@ -1,7 +1,7 @@
 # 0113 — Faut-il un jet ? L'IA classe la phrase dans une liste fermée, le moteur fixe le DD
 
 **Date :** 2026-11-26
-**Statut :** acceptée le 26 novembre 2026 (choix de l'auteur dans le fil « Intégrer le lancer de dés au récit solo », options A aux trois questions) ; livrée par V3.2-22 à 24
+**Statut :** acceptée le 26 novembre 2026 (choix de l'auteur dans le fil « Intégrer le lancer de dés au récit solo », options A aux trois questions) ; livrée par V3.2-22 à 24. **Amendée par l'ADR 0145** (V3.2-272) : le classement ne part plus qu'aux phrases ambiguës (§1), le lexique tranche d'abord ce dont il est sûr.
 
 ## Contexte
 

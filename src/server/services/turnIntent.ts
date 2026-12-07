@@ -11,9 +11,7 @@ import type { Database, Json } from "@/src/types/database";
 import { attackVerdict } from "@/src/core/rules/targeting";
 import type { Locale } from "@/src/i18n/request";
 import {
-  ABILITIES,
   ABILITY_LABELS,
-  SKILLS,
   SKILL_ABILITIES,
   lightExtraAddsAbility,
   rollBonus,
@@ -26,6 +24,7 @@ import { SKILL_LABELS_FR, INTENT_VERBS_FR, INTENT_HYPOTHETICAL_MARKERS_FR, SPELL
 import { addToTab, clearTabAt, tabAt, tabTotalCp } from "@/src/core/rules/tab";
 import { putSceneState } from "@/src/server/repos/sceneStates";
 import { type IntentAction, type IntentTarget } from "@/src/core/rules/intent";
+import { testActionsFr } from "@/src/i18n/testsDeLaFiche";
 import { autoSuccess, dcForTier, type CheckTier } from "@/src/core/rules/checkDifficulty";
 import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
 import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
@@ -328,30 +327,7 @@ export async function buildIntentBarData(
   // V3.2-96 : les sorts, après les attaques. Lus seulement pour qui en a (`loadSpellBook` ne lit rien sinon).
   const spells = await loadSpellBook(supabase, { ctx, locale: params.locale, state: etat });
   actions.push(...spellIntentActions(spells));
-  for (const skill of SKILLS) {
-    // V3.2-21 : le nom seul ne lance un jet que s'il est toute la phrase ;
-    // « jet d'Histoire » le lance où qu'il soit (`explicitTerms`).
-    actions.push({ id: skill, kind: "skill_check", label: SKILL_LABELS_FR[skill], terms: [SKILL_LABELS_FR[skill]], explicitTerms: explicitCheckTerms(SKILL_LABELS_FR[skill]) });
-  }
-  for (const ability of ABILITIES) {
-    // « test de Force », jamais « force » tout court : le mot est trop
-    // courant en francais pour servir de declencheur de jet.
-    actions.push({
-      id: ability,
-      kind: "ability_check",
-      label: `Test de ${ABILITY_LABELS[ability]}`,
-      terms: [`test de ${ABILITY_LABELS[ability]}`, `jet de ${ABILITY_LABELS[ability]}`],
-      // Ces termes sont déjà des demandes en toutes lettres.
-      explicitTerms: [`test de ${ABILITY_LABELS[ability]}`, `jet de ${ABILITY_LABELS[ability]}`],
-    });
-    actions.push({
-      id: ability,
-      kind: "saving_throw",
-      label: `Sauvegarde de ${ABILITY_LABELS[ability]}`,
-      terms: [`sauvegarde de ${ABILITY_LABELS[ability]}`, `jet de sauvegarde de ${ABILITY_LABELS[ability]}`],
-      explicitTerms: [`sauvegarde de ${ABILITY_LABELS[ability]}`, `jet de sauvegarde de ${ABILITY_LABELS[ability]}`],
-    });
-  }
+  actions.push(...testActionsFr());
 
   const [targetDetails, priceList] = await Promise.all([
     loadTargets(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, scene }),
@@ -387,17 +363,6 @@ export async function readClassifyContext(
   return { actorName: entities[0]?.name ?? "le personnage", presents: targets.map((t) => t.label) };
 }
 
-/**
- * V3.2-21 — « jet de Persuasion », « test d'Histoire » : les formes qui
- * demandent un test de compétence en toutes lettres. L'élision suit la
- * première lettre (voyelle ou h) ; l'apostrophe courbe d'un téléphone vaut
- * l'apostrophe droite.
- */
-function explicitCheckTerms(label: string): string[] {
-  const elision = /^[aeiouyhâàéèêëîïôöûüœ]/i.test(label);
-  const liaisons = elision ? ["d'", "d’"] : ["de "];
-  return ["jet", "test"].flatMap((mot) => liaisons.map((de) => `${mot} ${de}${label}`));
-}
 
 /**
  * V3.2-24 (ADR 0113) — pourquoi une action se joue sans dé : le modèle l'a
