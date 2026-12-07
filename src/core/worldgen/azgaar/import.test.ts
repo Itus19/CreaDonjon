@@ -181,3 +181,34 @@ describe("azgaarToAbstractWorld — la productivité des terres (V3.2-190)", () 
     expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).sites.every((s) => s.productivity === undefined)).toBe(true);
   });
 });
+
+describe("les religions de la carte (V3.2-199)", () => {
+  it("importe les religions (sans la 0 ni les retirées) et la religion de chaque ville, celle de sa cellule", () => {
+    const carte = petiteCarte();
+    const avec = {
+      ...carte,
+      pack: {
+        ...carte.pack,
+        cells: carte.pack.cells.map((c) => ({ ...c, religion: c.i === 1 ? 1 : c.i === 3 ? 2 : 0 })),
+        religions: [
+          { i: 0, name: "No religion" },
+          { i: 1, name: "Ordre du Soleil", type: "Organized", culture: 1, center: 1 },
+          { i: 2, name: "Esprits", type: "Folk", culture: 2, center: 3 },
+          { i: 3, name: "Retirée", type: "Cult", removed: true },
+        ],
+      },
+    };
+    const monde = azgaarToAbstractWorld(zAzgaarExport.parse(avec));
+    expect(() => zAbstractWorld.parse(monde)).not.toThrow();
+    expect(monde.religions).toEqual([
+      { id: "r-1", name: "Ordre du Soleil", kind: "organized", cultureId: "c-1", centerSiteId: "b-1" },
+      { id: "r-2", name: "Esprits", kind: "folk", cultureId: null, centerSiteId: "b-2" },
+    ]);
+    expect(monde.sites.find((s) => s.name === "Hornver")?.religionId).toBe("r-1");
+    expect(monde.sites.find((s) => s.name === "Gué-Salé")?.religionId).toBeUndefined();
+  });
+
+  it("une carte sans religions n'en a pas", () => {
+    expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).religions).toBeUndefined();
+  });
+});

@@ -76,6 +76,10 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.stateId);
     case "climate_era":
       return eventId(event.kind, event.year, event.tone);
+    case "state_religion":
+      return eventId(event.kind, event.year, event.stateId);
+    case "schism":
+      return eventId(event.kind, event.year, event.religionId);
   }
 }
 
@@ -121,6 +125,10 @@ export function familleOf(event: HistoryEvent): Famille {
       return "population";
     case "ruler_death":
       return "regnes";
+    // V3.2-199 — les religions comptent avec la politique (le tamis n'a pas de famille à elles).
+    case "state_religion":
+    case "schism":
+      return "politique";
   }
 }
 
@@ -187,6 +195,10 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: [], villes: event.siteIds };
     case "climate_era":
       return { etats: [], villes: [] };
+    case "state_religion":
+      return { etats: [event.stateId], villes: [] };
+    case "schism":
+      return { etats: [event.stateId], villes: event.siteIds };
   }
 }
 

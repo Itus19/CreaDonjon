@@ -5,7 +5,7 @@ import { dominantTerrain, terrainOfCell, type TravelTerrain } from "../../voyage
 import { deriveSeed } from "../seed";
 import type { SettlementTownFeatures, SettlementWealth, SettlementZone } from "../../schemas/blocks/settlement";
 import type { SettlementClimate } from "../../weather/climate";
-import type { AbstractWorld, WorldFreeSite, WorldLink, WorldSite, WorldState, WorldWarAnchor } from "../world";
+import type { AbstractWorld, WorldFreeSite, WorldLink, WorldReligion, WorldSite, WorldState, WorldWarAnchor } from "../world";
 import { composeFragmentName } from "../../generators/nameFragments";
 
 /**
@@ -36,6 +36,18 @@ const zAzgaarCell = z.object({
   p: z.tuple([z.number(), z.number()]).optional(),
   pop: z.number().min(0).optional(),
   culture: z.number().int().min(0).optional(),
+  /** V3.2-199 — la religion de la cellule. */
+  religion: z.number().int().min(0).optional(),
+});
+
+/** V3.2-199 — une religion d'Azgaar ; la 0 (« sans religion ») est écartée. */
+const zAzgaarReligion = z.object({
+  i: z.number().int(),
+  name: z.string(),
+  type: z.string().nullish(),
+  culture: z.number().int().nullish(),
+  center: z.number().int().nullish(),
+  removed: z.boolean().optional(),
 });
 
 const zAzgaarGridCell = z.object({ temp: z.number().optional(), prec: z.number().optional() });
@@ -127,9 +139,12 @@ export const zAzgaarExport = z.object({
     markers: z.array(zAzgaarMarker).optional(),
     /** V3.2-190 — les biens ; seuls leur valeur et leur rendement par biome (indice d'Azgaar) entrent dans le monde. */
     goods: z.array(zAzgaarGood).optional(),
+    religions: z.array(zAzgaarReligion).optional(),
   }),
 });
 export type AzgaarExport = z.infer<typeof zAzgaarExport>;
+
+const RELIGION_KIND: Record<string, WorldReligion["kind"]> = { Folk: "folk", Organized: "organized", Cult: "cult", Heresy: "heresy" };
 
 const LINK_KIND: Record<string, WorldLink["kind"]> = { roads: "road", trails: "trail", searoutes: "sea" };
 
@@ -315,6 +330,18 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const provinceIds = new Map(provinces.map((p) => [p.i, `p-${p.i}`]));
 
   const burgs = pack.burgs.filter((b): b is z.infer<typeof zAzgaarBurg> => b !== 0 && b.i !== 0 && !b.removed);
+  // V3.2-199 — les religions de la carte, et celle de chaque ville (la religion de sa cellule).
+  const religions = (pack.religions ?? [])
+    .filter((r) => r.i !== 0 && !r.removed)
+    .map((r) => ({
+      id: `r-${r.i}`,
+      name: r.name.trim() || `Religion ${r.i}`,
+      kind: RELIGION_KIND[r.type ?? ""] ?? "folk",
+      cultureId: cultureId(r.culture ?? undefined),
+      centerSiteId: r.center != null && pack.cells[r.center]?.burg ? `b-${pack.cells[r.center]!.burg}` : null,
+    }));
+  const religionIds = new Set(religions.map((r) => r.id));
+  const religionDe = (i: number | undefined) => (i !== undefined && religionIds.has(`r-${i}`) ? `r-${i}` : undefined);
   const productivite = productivitesOf(map, burgs.map((b) => pack.cells[b.cell]?.biome ?? -1));
   const sites: WorldSite[] = burgs.map((b) => {
     const population = Math.round(b.population * settings.populationRate);
@@ -330,6 +357,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
       cultureId: cultureId(b.culture),
       notable: b.capital === 1 || b.group === "city",
       ...(regionId ? { regionId } : {}),
+      ...(religionDe(cell?.religion) ? { religionId: religionDe(cell?.religion)! } : {}),
       ...(cell?.r !== undefined ? { river: cell.r > 0 } : {}),
       ...(productivite && cell ? { productivity: productivite(cell.biome) } : {}),
       settlement: {
@@ -405,7 +433,8 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
 
   const freeSites = freeSitesOf(map, burgs, seed, cultureId, provinceIds).map((f) => {
     const cell = pack.cells[Number(f.id.slice(2))];
-    return productivite && cell ? { ...f, productivity: productivite(cell.biome) } : f;
+    const religionId = religionDe(cell?.religion);
+    return { ...f, ...(productivite && cell ? { productivity: productivite(cell.biome) } : {}), ...(religionId ? { religionId } : {}) };
   });
   const regionsUsed = new Set([...sites, ...freeSites].flatMap((s) => (s.regionId ? [s.regionId] : [])));
   const regions = provinces.filter((p) => regionsUsed.has(`p-${p.i}`)).map((p) => ({ id: `p-${p.i}`, name: p.name }));
@@ -429,6 +458,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
     ...(pack.provinces ? { regions } : {}),
     ...(pack.markers ? { volcanoes } : {}),
     ...(freeSites.length > 0 ? { freeSites } : {}),
+    ...(religions.length > 0 ? { religions } : {}),
     presentYear,
     cultures,
     states,

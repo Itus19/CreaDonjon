@@ -41,6 +41,8 @@ export const zWorldSite = z.object({
    * dans la simulation (`indexerMonde`) se calcule toujours sur elle.
    */
   mapPopulation: z.number().int().min(0).max(10_000_000).optional(),
+  /** V3.2-199 — la religion de la ville au présent, d'après la carte ; absente, la ville n'en a pas de connue. */
+  religionId: zId.optional(),
 });
 export type WorldSite = z.infer<typeof zWorldSite>;
 
@@ -94,8 +96,23 @@ export const zWorldFreeSite = z.object({
   climate: zSettlementBlockData.shape.climate,
   productivity: z.number().min(0).max(5).optional(),
   link: z.object({ siteId: zId, distanceKm: z.number().positive().max(100_000) }),
+  /** V3.2-199 — la religion de la cellule, que ses colons trouvent sur place. */
+  religionId: zId.optional(),
 });
 export type WorldFreeSite = z.infer<typeof zWorldFreeSite>;
+
+/** V3.2-199 — les genres d'une religion d'Azgaar (`Folk`, `Organized`, `Cult`, `Heresy`). */
+export const RELIGION_KINDS = ["folk", "organized", "cult", "heresy"] as const;
+
+/** V3.2-199 — une religion de la carte : son genre, son peuple d'origine, la ville de son centre. */
+export const zWorldReligion = z.object({
+  id: zId,
+  name: z.string().trim().min(1).max(200),
+  kind: z.enum(RELIGION_KINDS),
+  cultureId: zId.nullable(),
+  centerSiteId: zId.nullable(),
+});
+export type WorldReligion = z.infer<typeof zWorldReligion>;
 
 /** Une guerre que le présent impose (les `pack.events` d'Azgaar) ; `endYear` absent = toujours en cours. */
 export const zWorldWarAnchor = z.object({
@@ -126,6 +143,8 @@ export const zAbstractWorld = z
     volcanoes: z.array(zWorldVolcano).max(500).optional(),
     /** V3.2-189 — facultatif : sans lui, pas de villes hors carte. */
     freeSites: z.array(zWorldFreeSite).max(2_000).optional(),
+    /** V3.2-199 — facultatif : sans lui, l'histoire n'a pas de religions. */
+    religions: z.array(zWorldReligion).max(500).optional(),
     /**
      * V3.2-224 — les liens du voyage : un par genre (route, sentier, mer) entre
      * deux villes, avec le terrain. `links`, lui, ne garde que le plus court
@@ -173,6 +192,14 @@ export const zAbstractWorld = z
       if (!sites.has(free.link.siteId)) fail(`L'emplacement ${free.id} est relié à une ville inconnue`);
       if (free.regionId !== undefined && !regions.has(free.regionId)) fail(`L'emplacement ${free.id} est dans une région inconnue`);
       if (free.cultureId !== null && !cultures.has(free.cultureId)) fail(`L'emplacement ${free.id} a un peuple inconnu`);
+    }
+    const religions = new Set((world.religions ?? []).map((r) => r.id));
+    unique((world.religions ?? []).map((r) => r.id), "religions");
+    for (const r of world.religions ?? []) {
+      if (r.cultureId !== null && !cultures.has(r.cultureId)) fail(`La religion ${r.id} a un peuple inconnu`);
+    }
+    for (const s of [...world.sites, ...(world.freeSites ?? [])]) {
+      if (s.religionId !== undefined && !religions.has(s.religionId)) fail(`La ville ${s.id} a une religion inconnue`);
     }
     for (const anchor of world.anchors) {
       if (anchor.startYear > world.presentYear) fail(`La guerre ${anchor.id} commence après le présent`);

@@ -13,6 +13,7 @@ import { planPolitique, stepPolitique, travailPolitique, type TravailPolitique }
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
+import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
 /**
@@ -69,6 +70,7 @@ interface Context {
   travailGuerres: TravailGuerres;
   travailRevoltes: TravailRevoltes;
   travailConvergence: TravailConvergence;
+  travailReligions: TravailReligions;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -119,7 +121,10 @@ const politique: Step = (state, year, { world, monde, travailPolitique: travail,
 const convergence: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailConvergence, emit }) =>
   stepConvergence(state, year, graineDeLAnnee(world.seed, "convergence", year), monde, travailPolitique, travailGuerres, travailConvergence, emit);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, convergence };
+// V3.2-199 : les religions, après les guerres (les maîtres de l'année sont connus), avant la convergence.
+const religions: Step = (state, year, { world, monde, travailReligions: t, emit }) => stepReligions(state, year, graineDeLAnnee(world.seed, "religions", year), monde, t, emit);
+
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -167,6 +172,9 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   const monde = indexerMonde(world);
   const plan = planPopulation(world, monde, years);
   const state = initialState(world, years, monde, plan, planPolitique(world, monde, years, plan));
+  // V3.2-199 : les religions de la carte, quand elle en a et que la couche est active.
+  const religionsDuDepart = actives.has("religions") ? religionsInitiales(world, monde, state.states.length) : undefined;
+  if (religionsDuDepart) state.religions = religionsDuDepart;
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
 
@@ -178,6 +186,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
     ctx.travailPopulation.stricte = tc.stricte;
     ctx.travailPopulation.reglement = tc.reglement;
     ctx.travailPopulation.refonder = true;
+    ctx.travailReligions.convergence = tc.debut;
   }
 
   const startYear = state.startYear;
@@ -224,12 +233,14 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     estCite: (id) => cites.has(id),
     etatDeLaCarte: (id) => etatsDeLaCarte.has(id),
   };
+  const tReligions = travailReligions(world, monde, state);
   return {
     world,
     monde,
     travail: travailRecoltes(monde),
     travailCatastrophes: travailCatastrophes(monde),
-    travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts)),
+    travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts, tReligions)),
+    travailReligions: tReligions,
     travailEconomie: travailEconomie(state, monde),
     travailPolitique: travailPolitique(state, monde),
     travailGuerres: travailGuerres(world, state, monde),
@@ -252,6 +263,7 @@ function sansConvergence(ctx: Context): void {
   ctx.travailPopulation.stricte = Infinity;
   ctx.travailPopulation.reglement = Infinity;
   ctx.travailPopulation.refonder = false;
+  ctx.travailReligions.convergence = Infinity;
 }
 
 /** Une année : les guerres de la carte à leur date, puis chaque couche active dans l'ordre. */

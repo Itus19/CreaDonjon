@@ -344,6 +344,30 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: (event.endYear ?? chronicle.presentYear) - event.year >= 30 ? "major" : "notable",
       };
     }
+    // V3.2-199 — les religions : un genre de frise propre demandera une esquisse ; en attendant, « Autre ».
+    if (event.kind === "state_religion") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "custom",
+        title: `${capitalize(nameOf(event.stateId))} passe ${a(event.religionName)}`,
+        summary: `Sa capitale quitte ${event.fromReligionName}.`,
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "schism") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "custom",
+        title: `Schisme : le ${event.name} se sépare ${de(event.parentName)}`,
+        summary: villes.length > 0 ? `Les villes ${de(nameOf(event.stateId))} le suivent : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}.` : "",
+        visibility,
+        scope: "major",
+      };
+    }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);
     return {
       id: `history:ruler_death:${event.stateId}:${event.rulerOrdinal}`,
