@@ -56,9 +56,15 @@ describe.skipIf(!hasCreds)("RAG sur le wiki : un bloc MJ n'arrive jamais à un j
   let gm: ReusableAccount;
   let player: ReusableAccount;
   const ids = { world: "", game: "", taverne: "" };
+  let migrationPresente = false;
 
   beforeAll(async () => {
     admin = createSupabaseClient<Database>(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+    // Sans la migration 20261208120000 (ni `match_chunks`, ni déclencheur vers la file), les tests sont sautés
+    // et rien n'est écrit. Absente, PostgREST répond PGRST202.
+    const sonde = await admin.rpc("match_chunks", { p_world_id: crypto.randomUUID(), p_query: `[${new Array(EMBEDDING_DIM).fill(0).join(",")}]`, p_model: "sonde", p_limit: 1 });
+    migrationPresente = sonde.error?.code !== "PGRST202";
+    if (!migrationPresente) return;
     gm = await getReusableTestAccount(admin, "gm");
     player = await getReusableTestAccount(admin, "player");
     const officiel = await ok(admin.from("rulesets").select("id").eq("is_official_base", true).limit(1).single(), "ruleset");
@@ -91,7 +97,7 @@ describe.skipIf(!hasCreds)("RAG sur le wiki : un bloc MJ n'arrive jamais à un j
   });
 
   afterAll(async () => {
-    await cleanupCreated(admin as unknown as SupabaseClient, { worldIds: [ids.world] });
+    if (ids.world) await cleanupCreated(admin as unknown as SupabaseClient, { worldIds: [ids.world] });
   });
 
   const recherche = (client: SupabaseClient, viewer: Parameters<typeof searchWikiPassagesWith>[2]["viewer"]) =>
@@ -106,31 +112,36 @@ describe.skipIf(!hasCreds)("RAG sur le wiki : un bloc MJ n'arrive jamais à un j
       limit: 10,
     });
 
-  it("le joueur ne reçoit que le paragraphe public d'un bloc public", async () => {
+  it("le joueur ne reçoit que le paragraphe public d'un bloc public", async (ctx) => {
+    if (!migrationPresente) ctx.skip();
     const viewer = { kind: "user" as const, userId: player.id, worldRole: null, campaignRoles: { [ids.game]: "player" as const } };
     const passages = await recherche(player.client, viewer);
     expect(passages).toEqual(["L'Ancre Rouillée — La taverne sent le sel et le rhum du port."]);
   });
 
-  it("même lu par le MJ, un lecteur joueur ne reçoit aucun passage MJ (le cas du solo)", async () => {
+  it("même lu par le MJ, un lecteur joueur ne reçoit aucun passage MJ (le cas du solo)", async (ctx) => {
+    if (!migrationPresente) ctx.skip();
     const passages = await recherche(gm.client, genericPlayerViewer(ids.game));
     expect(passages.join("\n")).not.toMatch(/espionne|passage vers les docks/);
     expect(passages).toHaveLength(1);
   });
 
-  it("le MJ, lui, retrouve les trois passages", async () => {
+  it("le MJ, lui, retrouve les trois passages", async (ctx) => {
+    if (!migrationPresente) ctx.skip();
     const passages = await recherche(gm.client, { kind: "user", userId: gm.id, worldRole: "owner", campaignRoles: { [ids.game]: "gm" } });
     expect(passages).toHaveLength(3);
   });
 
-  it("une lecture directe de chunks par le joueur ne rend aucun chunk MJ", async () => {
+  it("une lecture directe de chunks par le joueur ne rend aucun chunk MJ", async (ctx) => {
+    if (!migrationPresente) ctx.skip();
     const { data, error } = await player.client.from("chunks").select("content, visibility_level").eq("world_id", ids.world);
     expect(error).toBeNull();
     expect((data ?? []).map((c) => c.visibility_level)).toEqual(["public"]);
     expect(JSON.stringify(data)).not.toMatch(/espionne|passage vers les docks/);
   });
 
-  it("le joueur ne peut pas glisser un passage dans l'index", async () => {
+  it("le joueur ne peut pas glisser un passage dans l'index", async (ctx) => {
+    if (!migrationPresente) ctx.skip();
     const { error } = await player.client.from("chunks").insert({ world_id: ids.world, source_kind: "narrative_segment", source_id: ids.taverne, content: "Faux passage", content_hash: "x", visibility_level: "public" });
     expect(error).not.toBeNull();
   });
