@@ -1,5 +1,5 @@
 /**
- * V3.2-204 — la part remplie d'un curseur (`<input type="range">`), en
+ * V3.2-209 — la part remplie d'un curseur (`<input type="range">`), en
  * pourcentage, pour la piste qui se remplit d'ambre (`--rempli`, app/globals.css).
  * Les bornes absentes valent celles du navigateur (0 et 100).
  */

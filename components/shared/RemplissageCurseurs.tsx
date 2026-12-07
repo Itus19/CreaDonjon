@@ -13,7 +13,7 @@ function tousLesCurseurs(racine: ParentNode) {
 }
 
 /**
- * V3.2-204 — la piste de tout curseur de l'app se remplit d'ambre jusqu'à la
+ * V3.2-209 — la piste de tout curseur de l'app se remplit d'ambre jusqu'à la
  * pastille (variante B choisie par l'auteur sur esquisses). Le CSS ne connaît
  * pas la valeur d'un `<input type="range">` : ce composant, posé une fois dans
  * le layout racine, la recopie dans `--rempli`. Un seul écouteur `input` pour
