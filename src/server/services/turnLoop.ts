@@ -629,6 +629,8 @@ async function applyResolvedTurn(
     if ("error" in repos) {
       console.error("Repos long du récit non appliqué", repos.error);
       reposChange = "Le repos long n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos long ».";
+    } else if (hasSpellbook(ctx.spellcastingData)) {
+      reposChange = `${reposChange ?? ""} Tu peux changer tes sorts préparés dans l'onglet Magie, jusqu'à ta prochaine action.`.trim();
     }
   }
   // V3.2-218 — le repos court lui-même : celui du bouton de la fiche, l'heure déjà passée ci-dessus, et

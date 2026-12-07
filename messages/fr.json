@@ -3697,6 +3697,16 @@
       "categorie": "Catégorie : {nom}"
     },
     "magie": {
+      "verrouille": "Verrouillé jusqu'au prochain repos long",
+      "bandeau": "Repos long terminé : choisis tes {budget} sorts préparés. Les étoiles se figent à ta prochaine action.",
+      "compteur": "Préparés {prepares}/{budget}",
+      "depasse": "Tu ne peux pas préparer plus de {budget} sorts.",
+      "erreur": "La préparation n'a pas pu être enregistrée.",
+      "remplacerTitre": "Remplacer un sort mineur",
+      "remplacerUneFois": "Une fois par repos long : choisis le sort mineur à laisser, puis celui de la liste du magicien qui le remplace.",
+      "remplacerAction": "Remplacer",
+      "remplacerAnnuler": "Annuler",
+      "remplacerFait": "Sort mineur remplacé.",
       "accordes": "Sorts accordés",
       "toujoursPrepare": "toujours préparé",
       "source": "Source : {source}"
@@ -3728,6 +3738,13 @@
       "aucuneClasse": "Aucune des classes choisies n'incante à ce niveau.",
       "sortsMineurs": "Sorts mineurs",
       "sortsPrepares": "Sorts préparés ({classe}, niveau max {max})",
+      "grimoireCompteurs": "Grimoire {grimoire}/{tailleGrimoire} · Préparés {prepares}/{budgetPrepares}",
+      "grimoireAide": "▤ inscrit le sort à ton grimoire ; ★ le prépare. Seuls les sorts inscrits se préparent.",
+      "grimoirePlein": "grimoire plein",
+      "marqueGrimoire": "Au grimoire",
+      "marquePrepare": "Préparé",
+      "prepareSeulementInscrit": "Inscris d'abord le sort au grimoire",
+      "rituel": "Rituel",
       "dejaPrisPar": "Déjà pris par {source}",
       "parClasse": "votre classe"
     },
