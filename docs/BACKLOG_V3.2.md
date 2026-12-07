@@ -115,7 +115,6 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-228](backlog-v3.2/21-voyages/228-la-nuit-sur-la-route.md) | ☑ | Opus | sans | La nuit sur la route : relais ou campement, météo du pays traversé |
 | [V3.2-229](backlog-v3.2/21-voyages/229-un-sommeil-interrompu.md) | ☑ | Opus | sans | Un bruit, une attaque : le sommeil peut être interrompu |
 | [V3.2-230](backlog-v3.2/21-voyages/230-le-voyage-a-l-ecran.md) | ☑ | Sonnet | sans | Le voyage à l'écran : où l'on en est sur la route |
-| [V3.2-231](backlog-v3.2/21-voyages/231-raconter-le-voyage.md) | ☐ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-232](backlog-v3.2/21-voyages/232-traverser-par-la-mer.md) | ☑ | Opus | sans | Traverser par la mer : un passage payé, des jours en mer |
 | [V3.2-233](backlog-v3.2/21-voyages/233-chercher-de-quoi-manger-en-route.md) | ☑ | Opus | sans | Chercher de quoi manger en route : la cueillette et la chasse |
 | [V3.2-234](backlog-v3.2/21-voyages/234-des-brigands-cruels-ou-rançonneurs.md) | ☑ | Opus | sans | Des brigands cruels ou rançonneurs : attaquer ou exiger la bourse |
@@ -158,6 +157,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-231](backlog-v3.2/21-voyages/231-raconter-le-voyage.md) | ☑ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-1](backlog-v3.2/01-ecran-du-solo/001-qui-parle-et-quand-les-bulles.md) | ☑ | — | sans | Qui parle, et quand : les bulles du fil |
 | [V3.2-2](backlog-v3.2/01-ecran-du-solo/002-le-contour-de-que-fais-tu.md) | ☑ | — | sans | Le contour de « Que fais-tu ? » |
 | [V3.2-3](backlog-v3.2/01-ecran-du-solo/003-on-ne-sait-pas-si-c.md) | ☑ | — | sans | On ne sait pas si c'est parti, ni si l'IA répond |
