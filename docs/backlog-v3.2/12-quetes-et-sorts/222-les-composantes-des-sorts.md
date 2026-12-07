@@ -8,7 +8,8 @@ Thème : [12-quetes-et-sorts](00-contexte.md) · Index : [BACKLOG_V3.2.md](../..
 - **Toujours** (sans option) : un sort à composante somatique (S) demande une main libre (ni deux armes, ni arme à deux mains et bouclier ; une focalisation ou un objet tenu pour la composante M compte comme main libre pour S, règle 2024) ; un sort à composante verbale (V) demande une bouche libre (pas Bâillonné, pas sous Silence). Refus avec la raison, comme un sort non préparé.
 - **Option de partie** « Composantes matérielles coûteuses », coupée par défaut : à l'écran de réglages du début de partie ET modifiable en cours de jeu (règle de l'auteur : tout réglage se change en jeu). Allumée : un sort dont la composante M a un coût (ou « consommée ») exige l'objet dans l'inventaire du lanceur, et le retire s'il est consommé. Coupée : personne n'en a besoin.
 - Les composantes viennent de la fiche du sort (`components`, `material`) ; le coût et la consommation se lisent dans le texte SRD de la composante M (« worth at least 50 GP », « which the spell consumes »), une fois, à l'ingestion.
-- **Écran : esquisses d'abord, au choix de l'auteur** (la ligne du réglage dans l'écran de départ et dans les réglages en jeu).
+- **Écran : esquisse B choisie par l'auteur (7 décembre)** : une section « Magie » à part dans `ReglagesPartie.tsx` (écran de départ et volet Réglages en jeu), avec l'interrupteur « Composantes coûteuses » et le rappel fixe « Toujours vérifié : une main libre pour les gestes, une bouche libre pour les paroles ». Esquisses : fichier du projet `composantes-sorts/esquisses.html`.
+- L'encens de 10 po d'Appel de familier passe par la même option.
 
 **Critères d'acceptation**
 - [ ] Tests du noyau : mains libres selon ce que tient le personnage, bouche libre selon ses états, objet coûteux trouvé et retiré quand l'option est allumée, ignoré quand elle est coupée.

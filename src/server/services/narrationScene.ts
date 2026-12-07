@@ -1,4 +1,5 @@
 import "server-only";
+import { suiveursAvecFamilier } from "@/src/core/rules/familier";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { advanceSceneTime, type GameTime } from "@/src/core/rules/scene";
@@ -81,7 +82,8 @@ export async function moveSceneAfterNarration(
 ): Promise<boolean> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene || scene.activeCombatId || scene.locationId === params.locationId) return false;
-  const suivent = new Set([params.playerEntityId, ...params.followers]);
+  // V3.2-220 : le familier suit son maître, sauf parti en éclaireur.
+  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId])]);
   // V3.2-28 : seuls ceux de la même pièce peuvent suivre.
   const present = presentsIci(scene).map((p) => p.entityId).filter((id) => suivent.has(id));
   await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId, pcEntityId: params.playerEntityId });
@@ -132,7 +134,11 @@ export async function applyRoomAfterNarration(
   let next = decision.scene;
   // V3.2-28 : changer de pièce, c'est quitter ceux qui restent.
   if (decision.changed) {
-    next = changerDePiece(next, { avant: pieceCourante(scene), apres: pieceCourante(next), suivent: [params.playerEntityId, ...params.followers] });
+    next = changerDePiece(next, {
+      avant: pieceCourante(scene),
+      apres: pieceCourante(next),
+      suivent: [params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId])],
+    });
   }
   if (decision.anchor && (await ancrerPiece(supabase, { ...params, locationId: scene.locationId, piece: decision.anchor }))) {
     next = pieceAncree(next, decision.anchor.name);

@@ -38,6 +38,8 @@ import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { hasSpellbook, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
+import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
@@ -596,6 +598,31 @@ async function applyResolvedTurn(
     } catch (e) {
       // Le tour passe d'abord : la détection se redira au prochain.
       console.error("Détection de la magie non relue", e);
+    }
+    // V3.2-220 — l'aide du familier sert à une attaque, puis tombe.
+    if ((params.choiceKind === "weapon_attack" || params.choiceKind === "cast_spell") && scene.aideRecue?.includes(params.entityId)) {
+      const restent = scene.aideRecue.filter((id) => id !== params.entityId);
+      scene = { ...scene, aideRecue: restent.length > 0 ? restent : undefined };
+    }
+    // V3.2-220 — Appel de familier : le familier apparaît (ou reparaît) ; sinon, une phrase d'éclaireur l'envoie voir une pièce voisine.
+    if (params.choiceKind !== null) {
+      try {
+        const sortLance = (record.detail.spell as { key?: string } | undefined)?.key;
+        if (sortLance === APPEL_DE_FAMILIER) {
+          const appel = await appelerFamilier(supabase, { worldId: ctx.worldId, callerId: params.callerId, scene, pc: { id: params.entityId, nom: ctx.entityName }, texte: params.text });
+          if ("erreur" in appel) faitsDuPlan = [...faitsDuPlan, appel.erreur];
+          else {
+            scene = appel.scene;
+            faitsDuPlan = [...faitsDuPlan, appel.fait];
+          }
+        } else if (!scene.activeCombatId) {
+          const vu = await eclairerParLeFamilier(supabase, { scene, pcId: params.entityId, texte: params.text });
+          if (vu) faitsDuPlan = [...faitsDuPlan, vu];
+        }
+      } catch (e) {
+        // Le tour passe d'abord ; le familier se rappellera au prochain lancer.
+        console.error("Familier non appelé", e);
+      }
     }
     // V3.2-219 — la préparation des sorts : ouverte par le repos long de ce tour, refermée par l'action suivante.
     if (params.choiceKind !== null) {

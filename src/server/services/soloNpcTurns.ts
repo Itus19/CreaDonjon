@@ -1,4 +1,5 @@
 import "server-only";
+import { faitDAide } from "@/src/core/rules/familier";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type ZoneCombat } from "@/src/core/rules/npcRolls";
@@ -163,6 +164,10 @@ export async function jouerTourDesPnj(
   const auCombat = (p: { id: string; entity_id: string | null }) => (pv.get(p.id) ?? 0) > 0 && etat(p) === "combat";
   const campAgresseur = lignes.find((p) => p.entity_id === minds?.agresseurId)?.is_ally ?? pj.is_ally;
   let espritsChanges = false;
+  // V3.2-220 : les familiers au combat (entité -> son maître) ; ils aident, n'attaquent jamais, et disparaissent à 0 PV.
+  const maitreDuFamilier = new Map(Object.entries(scene.familiers ?? {}).flatMap(([maitre, f]) => (f.absent ? [] : [[f.entityId, maitre] as const])));
+  let aideRecue = scene.aideRecue ?? [];
+  let aideChangee = false;
 
   for (const pnj of suite) {
     if (!auCombat(pnj) || !pnj.entity_id) continue;
@@ -172,6 +177,18 @@ export async function jouerTourDesPnj(
     const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : []);
     if (empeche) {
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
+      continue;
+    }
+    const maitre = maitreDuFamilier.get(pnj.entity_id);
+    if (maitre !== undefined) {
+      const ligneMaitre = lignes.find((p) => p.entity_id === maitre);
+      if (ligneMaitre && auCombat(ligneMaitre)) {
+        faits.push(faitDAide(pnj.label, ligneMaitre.label));
+        if (!aideRecue.includes(maitre)) {
+          aideRecue = [...aideRecue, maitre];
+          aideChangee = true;
+        }
+      } else faits.push(`${pnj.label} prend l'action Esquiver.`);
       continue;
     }
     const surLePlan = plan !== null && at[pnj.id] !== undefined;
@@ -385,6 +402,15 @@ export async function jouerTourDesPnj(
     }
   }
 
+  // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
+  let familiers = scene.familiers;
+  for (const l of lignes) {
+    const maitre = l.entity_id ? maitreDuFamilier.get(l.entity_id) : undefined;
+    if (maitre === undefined || (pv.get(l.id) ?? 0) > 0 || !familiers?.[maitre]) continue;
+    faits.push(`${l.label} tombe à 0 point de vie et disparaît.`);
+    present = present.filter((p) => p.entityId !== l.entity_id);
+    familiers = { ...familiers, [maitre]: { ...familiers[maitre]!, absent: true } };
+  }
   // ADR 0122, point 5 : plus aucun ennemi du personnage ne veut ou ne peut se battre.
   const gagne = lignes.some((p) => p.is_ally !== pj.is_ally) && lignes.filter((p) => p.is_ally !== pj.is_ally).every((p) => !auCombat(p));
   // Ou bien le personnage est à terre et personne ne se bat plus de son côté.
@@ -440,10 +466,11 @@ export async function jouerTourDesPnj(
   // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
   for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
   if (!params.avantLePjSeulement) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
-  if (present !== scene.present || espritsChanges || fini) {
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers) {
+    // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
-      const state = { ...apres, present };
+      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined };
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });

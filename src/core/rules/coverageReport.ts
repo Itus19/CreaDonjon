@@ -119,7 +119,7 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory, declaree = fal
       // une aptitude jouée par le moteur en code (maîtrise des armes, choix de la sous-classe), comme portant sa progression.
       return {
         category,
-        blockTypes: [...e.blocks.map((b) => b.block_type), ...(declaree ? ["modifiers"] : []), ...(category === "feature" && playedByEngineCode(e.key) ? ["class_progression"] : [])],
+        blockTypes: [...e.blocks.map((b) => b.block_type), ...(declaree ? ["modifiers"] : []), ...((category === "feature" || category === "spell") && playedByEngineCode(e.key) ? ["class_progression"] : [])],
         gaps: lacunesDe(blocDe(e, "coverage")),
       };
     default:

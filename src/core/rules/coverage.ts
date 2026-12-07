@@ -82,8 +82,10 @@ export function playedByEngineCode(key: string): boolean {
  *   être préparé ni dépenser d'emplacement (`slotCastMode`, `castSoloSpell`).
  * - **Incantation du magicien** (`wizard-spellcasting`) : grimoire, sorts
  *   préparés seuls lancés par emplacement, changement au repos long.
+ * - **Appel de familier** (`find-familiar`, V3.2-220) : page du wiki, suit le
+ *   personnage, Aider en combat, disparaît à 0 PV, éclaireur (`soloFamilier.ts`).
  */
-const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting"];
+const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar"];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
   feature: "feature",

@@ -170,6 +170,14 @@ export interface SceneState {
    */
   preparationOuverte?: string[];
   /**
+   * V3.2-220 — le familier de chaque personnage (Appel de familier) : sa page
+   * du wiki, sa forme, et s'il a disparu (0 PV ; un nouvel appel le
+   * rappelle). Facultative.
+   */
+  familiers?: Record<string, { entityId: string; forme: string; absent?: boolean }>;
+  /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
+  aideRecue?: string[];
+  /**
    * V3.2-213 — un sort de détection tenu par concentration (Détection de la
    * magie), par entité : le sort et l'heure où il cesse. Tant qu'il tient, le
    * moteur redit à chaque tour ce qui rayonne autour du personnage. Facultative
@@ -317,6 +325,10 @@ export const zSceneState = z.object({
     .optional(),
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   preparationOuverte: z.array(z.string().min(1)).max(20).optional(),
+  aideRecue: z.array(z.string().min(1)).max(20).optional(),
+  familiers: z
+    .record(z.string(), z.object({ entityId: z.string().min(1), forme: z.string().min(1).max(40), absent: z.boolean().optional() }))
+    .optional(),
   detection: z.record(z.string(), z.object({ spellKey: z.string().min(1), until: zGameTime })).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),

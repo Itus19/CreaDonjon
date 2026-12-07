@@ -73,6 +73,8 @@ export interface IntentBarData {
   aTerre?: boolean;
   /** Mort (trois échecs) : en solo, la partie est terminée. */
   mort?: boolean;
+  /** V3.2-220 : le familier a pris l'action Aider ; la prochaine attaque du personnage a l'avantage. */
+  aideRecue?: boolean;
 }
 
 export interface TurnRecord {
