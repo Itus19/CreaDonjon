@@ -13,6 +13,7 @@ vi.mock("server-only", () => ({}));
 const settlement = { __v: 1, seed: 42, population: 6_000, zone: "ville", wealth: "correcte", biome: "grassland", townFeatures: { walls: true, plaza: true } };
 let lieu = "rue";
 let decouvertes = new Set<string>();
+let rueDeLaScene: Record<string, unknown> = {};
 const edges = [
   { source_entity_id: "auberge", target_entity_id: "ville" },
   { source_entity_id: "repaire", target_entity_id: "ville" },
@@ -27,7 +28,7 @@ const entites = [
 ];
 
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ world_id: "monde" }) }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ locationId: lieu }) }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ locationId: lieu, ...rueDeLaScene }) }));
 vi.mock("@/src/server/repos/relations", () => ({ listPartOfRelationsForWorld: async () => [...edges, { source_entity_id: "rue", target_entity_id: "ville" }] }));
 vi.mock("@/src/server/services/discoveries", () => ({ listDiscoveredEntityIds: async () => decouvertes }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => entites.filter((e) => ids.includes(e.id)) }));
@@ -37,12 +38,15 @@ vi.mock("@/src/server/repos/blocks", () => ({
 }));
 
 const { loadVilleConnue } = await import("./villeConnue");
+const { planDeVille } = await import("@/src/core/worldgen/ville/planDeVille");
+const { espacesDesRues } = await import("@/src/core/worldgen/ville/lieuxDuPlan");
 const supabase = {} as SupabaseClient<Database>;
 const charger = () => loadVilleConnue(supabase, { campaignId: "c", userId: "u" });
 
 beforeEach(() => {
   lieu = "rue";
   decouvertes = new Set();
+  rueDeLaScene = {};
 });
 
 describe("loadVilleConnue", () => {
@@ -68,5 +72,22 @@ describe("loadVilleConnue", () => {
   it("hors d'une ville, aucune vue", async () => {
     lieu = "royaume";
     expect(await charger()).toEqual({ ok: false, reason: "no_town" });
+  });
+
+  it("V3.2-163 — dans la rue, les tronçons parcourus se voient et celui où l'on se tient est marqué ; jamais un autre", async () => {
+    lieu = "ville";
+    const plan = planDeVille(settlement);
+    const rues = espacesDesRues(plan).filter((e) => e.template === "rue");
+    const [a, b, jamais] = [rues[0]!.id, rues[1]!.id, rues[rues.length - 1]!.id];
+    rueDeLaScene = {
+      street: { townId: "ville", piece: b, template: "rue", length: 30, neighbours: [], doors: [], from: null },
+      streetsWalked: { ville: [a, b], ailleurs: [jamais] },
+    };
+    const r = await charger();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.view.streets.map((s) => s.id).sort()).toEqual([a, b].sort());
+    expect(r.view.streets.find((s) => s.id === b)!.here).toBe(true);
+    expect(JSON.stringify(r)).not.toContain(`"${jamais}"`);
   });
 });

@@ -12,10 +12,11 @@ const lieux: LieuDeVille[] = [
   { id: "repaire", name: "Repaire des Voleurs", type: null },
 ];
 const batiments = batimentsDesLieux(plan, lieux, 21);
+const base = { plan, lieux, batiments, parcourus: [] as string[], rueIci: null };
 
 describe("vueDeVilleConnue", () => {
   it("un bâtiment non découvert n'est jamais dans la vue, ni sa forme ni son nom", () => {
-    const vue = vueDeVilleConnue({ plan, lieux, batiments, decouverts: new Set(["chaudron"]), ici: null });
+    const vue = vueDeVilleConnue({ ...base, decouverts: new Set(["chaudron"]), ici: null });
     expect(vue.buildings.map((b) => b.placeId)).toEqual(["chaudron"]);
     const texte = JSON.stringify(vue);
     expect(texte).not.toContain("Repaire");
@@ -26,18 +27,34 @@ describe("vueDeVilleConnue", () => {
   });
 
   it("seules les rues devant un bâtiment connu sont dessinées ; la muraille et la place se voient de la ville", () => {
-    const rien = vueDeVilleConnue({ plan, lieux, batiments, decouverts: new Set(), ici: null });
+    const rien = vueDeVilleConnue({ ...base, decouverts: new Set(), ici: null });
     expect(rien.streets).toHaveLength(0);
     expect(rien.buildings).toHaveLength(0);
     expect(rien.wall).not.toBeNull();
     expect(rien.plaza).not.toBeNull();
-    const un = vueDeVilleConnue({ plan, lieux, batiments, decouverts: new Set(["chaudron"]), ici: null });
+    const un = vueDeVilleConnue({ ...base, decouverts: new Set(["chaudron"]), ici: null });
     expect(un.streets.length).toBe(1);
     expect(espacesDesRues(plan).map((e) => e.id)).toContain(un.streets[0]!.id);
   });
 
   it("le lieu où l'on est se voit, même pas encore découvert, et il est marqué", () => {
-    const vue = vueDeVilleConnue({ plan, lieux, batiments, decouverts: new Set(), ici: "temple" });
+    const vue = vueDeVilleConnue({ ...base, decouverts: new Set(), ici: "temple" });
     expect(vue.buildings).toEqual([expect.objectContaining({ placeId: "temple", here: true, name: "Temple de l'Aube" })]);
+  });
+
+  it("V3.2-163 — une rue parcourue se voit, et le tronçon où l'on se tient est marqué", () => {
+    const rues = espacesDesRues(plan).filter((e) => e.template === "rue");
+    const [a, b] = [rues[0]!.id, rues[1]!.id];
+    const vue = vueDeVilleConnue({ ...base, decouverts: new Set(), ici: null, parcourus: [a, b, "place"], rueIci: b });
+    expect(vue.streets.map((s) => s.id).sort()).toEqual([a, b].sort());
+    expect(vue.streets.find((s) => s.id === b)!.here).toBe(true);
+    expect(vue.streets.find((s) => s.id === a)!.here).toBe(false);
+    expect(vue.plazaHere).toBe(false);
+  });
+
+  it("V3.2-163 — sur la place, c'est la place qui est marquée", () => {
+    const vue = vueDeVilleConnue({ ...base, decouverts: new Set(), ici: null, parcourus: ["place"], rueIci: "place" });
+    expect(vue.plazaHere).toBe(true);
+    expect(vue.streets).toHaveLength(0);
   });
 });

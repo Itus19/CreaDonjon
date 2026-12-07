@@ -1654,7 +1654,7 @@
       "ici": "here",
       "echelle": "100 m",
       "aucunLieu": "You don't know any place in this town yet.",
-      "legendeVille": "What your character knows of the town: the wall, the square, the places discovered and the streets leading to them."
+      "legendeVille": "What your character knows of the town: the wall, the square, the places discovered, the streets in front of them and the streets walked. Your current street is highlighted."
     },
     "plan": {
       "titre": "Room plan",
