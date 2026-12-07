@@ -1,0 +1,117 @@
+import type { AbstractWorld } from "../../world";
+import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
+import type { Simulation } from "./pas";
+
+/**
+ * V3.2-193 (spec §7.2, lignes directrices) — le résumé compact de l'histoire,
+ * lu dans l'état final de la simulation et dans son journal : par ville, ses
+ * maîtres successifs, sa population la plus haute, son abandon et ses
+ * fléaux ; par État, sa vie et sa plus grande étendue ; les ruines du
+ * présent ; les rancunes d'États au présent. Le format est celui de
+ * `zHistorySummary`, en tableaux. Ne tire aucun dé.
+ */
+
+const arrondi2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Un peuple compte au résumé dès 5 % de la ville. */
+const PART_MIN_DE_PEUPLE = 0.05;
+
+/** Les fléaux d'une ville à plat (année, rang du genre), sans doublon. */
+function fleauxAPlat(fleaux: readonly (readonly [number, string, number])[]): number[] {
+  const vus = new Set<string>();
+  const out: number[] = [];
+  for (const [annee, genre] of fleaux) {
+    const rang = (GENRES_DE_FLEAU as readonly string[]).indexOf(genre);
+    const cle = `${annee}:${genre}`;
+    if (rang < 0 || vus.has(cle)) continue;
+    vus.add(cle);
+    out.push(annee, rang);
+  }
+  return out;
+}
+
+export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate: HistorySummary["climate"]): HistorySummary {
+  const { state, monde, journal } = sim;
+  const pop = state.population;
+  const idEtat = (e: number) => (e >= 0 ? (state.states[e]?.id ?? null) : null);
+
+  // Le journal dit la première fondation et la dernière refondation ; l'état ne garde que la dernière fondation.
+  const premiereFondation = new Map<string, number>();
+  const refondation = new Map<string, number>();
+  for (const e of journal) {
+    if (e.kind === "founding" && !premiereFondation.has(e.siteId)) premiereFondation.set(e.siteId, e.year);
+    if (e.kind === "refounding") refondation.set(e.siteId, e.year);
+  }
+
+  const towns: HistorySummary["towns"] = [];
+  monde.siteIds.forEach((siteId, i) => {
+    const fondee = premiereFondation.get(siteId) ?? pop.fondeeEn[i] ?? null;
+    if (fondee === null && pop.ruinee[i] === null) return;
+    const peuples: Array<[string, number]> = [];
+    for (let k = 0; k < monde.peupleIds.length; k++) {
+      const part = arrondi2(pop.parts[i * pop.nbParts + k] ?? 0);
+      if (part >= PART_MIN_DE_PEUPLE) peuples.push([monde.peupleIds[k], part]);
+    }
+    towns.push([
+      siteId,
+      fondee,
+      state.politique.maitres[i].map(([annee, e]) => [annee, idEtat(e)] as [number, string | null]),
+      Math.round(pop.popMax[i]),
+      pop.popMaxAnnee[i],
+      pop.ruinee[i],
+      refondation.get(siteId) ?? null,
+      fleauxAPlat(state.fleaux[i]),
+      state.sites[i].founded ? peuples : [],
+    ]);
+  });
+
+  const states: HistorySummary["states"] = state.states
+    .filter((s) => s.naissance !== null || s.capitales.length > 0 || s.founded)
+    .map((s) => [s.id, s.name, s.naissance, s.mort, s.causeDeMort, s.capitales.map(([a, v]) => [a, v] as [number, string]), [s.etendueMaxAnnee, s.etendueMax], s.mort !== null ? [...s.etendueMaxVilles] : []]);
+
+  const noms = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
+  const libres = new Map((world.freeSites ?? []).map((f) => [f.id, f]));
+  const ruins: HistorySummary["ruins"] = [];
+  monde.siteIds.forEach((siteId, i) => {
+    const abandon = pop.ruinee[i];
+    if (state.sites[i].founded || abandon === null) return;
+    const libre = libres.get(siteId);
+    const dernier = [...state.politique.maitres[i]].reverse().find(([, e]) => e >= 0);
+    ruins.push([
+      siteId,
+      noms.get(siteId) ?? siteId,
+      libre ? [libre.link.siteId, Math.round(libre.link.distanceKm)] : null,
+      premiereFondation.get(siteId) ?? pop.fondeeEn[i] ?? null,
+      abandon,
+      pop.causeDeRuine[i],
+      dernier ? idEtat(dernier[1]) : null,
+    ]);
+  });
+
+  const vivant = (e: number) => e >= 0 && state.states[e]?.founded === true && state.states[e]?.mort === null;
+  // Une rancune par paire d'États et par ville : les poids s'ajoutent, la source est la plus lourde.
+  const parCle = new Map<string, HistorySummary["grudges"][number]>();
+  const lourdeur = new Map<string, number>();
+  state.guerres.rancunes.forEach((liste, e) => {
+    if (!vivant(e)) return;
+    for (const r of liste) {
+      if (!vivant(r.contre)) continue;
+      const ville = r.ville >= 0 ? monde.siteIds[r.ville] : null;
+      const cle = `${e}|${r.contre}|${ville ?? ""}`;
+      const deja = parCle.get(cle);
+      if (deja === undefined) {
+        parCle.set(cle, [state.states[e].id, state.states[r.contre].id, ville, r.poids, r.source]);
+        lourdeur.set(cle, r.poids);
+        continue;
+      }
+      deja[3] += r.poids;
+      if (r.poids > (lourdeur.get(cle) ?? 0)) {
+        deja[4] = r.source;
+        lourdeur.set(cle, r.poids);
+      }
+    }
+  });
+  const grudges: HistorySummary["grudges"] = [...parCle.values()].map(([a, b, v, poids, source]) => [a, b, v, arrondi2(poids), source]);
+
+  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, grudges };
+}
