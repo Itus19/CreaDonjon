@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
 import { budgetForTurn, zActionBudget, type ActionBudget } from "./actionBudget";
-import { computeSortKey, dateFromSortKey } from "../calendar/sortKey";
+import { computeSortKey, dateFromSortKey, yearLength } from "../calendar/sortKey";
 import type { CalendarConfig, GameDate } from "../calendar/types";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
@@ -617,4 +617,17 @@ export function sceneCalendarDate(day: number, calendar: CalendarConfig): GameDa
   const totalDays = computeSortKey(anchor, calendar) + (day - 1);
   const { year, month, day: dayOfMonth } = dateFromSortKey(totalDays, calendar);
   return { year, month, day: dayOfMonth, precision: "day", end: null, label: null };
+}
+
+/**
+ * V3.2-196 — l'année du calendrier d'un jour de jeu : la date du calendrier
+ * quand il en a une au jour près, sinon l'année d'aujourd'hui plus les années
+ * écoulées depuis le premier jour. `null` si le calendrier n'a pas d'année.
+ */
+export function anneeDuJourDeJeu(jour: number, calendar: CalendarConfig): number | null {
+  const date = sceneCalendarDate(jour, calendar);
+  if (date) return date.year;
+  const base = calendar.currentDate?.year;
+  if (base === undefined || base === null) return null;
+  return base + Math.floor((jour - 1) / (yearLength(calendar) || 365));
 }

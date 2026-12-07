@@ -73,6 +73,8 @@ const zPendingRoll = z.object({
   forcedMiss: z.boolean().optional(),
   /** V3.1-171 : l'arme du jet (Attaque sournoise). */
   weaponProperties: z.array(z.string().max(40)).max(20).optional(),
+  /** V3.2-269 : le test emploie une maîtrise (Savoir-faire). */
+  proficient: z.boolean().optional(),
 });
 
 const zWindowChoice = z.object({

@@ -82,6 +82,10 @@ const NARRATION_MAX_TOKENS = 2048;
  */
 const SIMILARITY_THRESHOLD = 0.6;
 
+/** V3.2-266 : le fait établi d'un second essai quand aucun figurant n'a pu être tiré. */
+const AUCUN_FIGURANT =
+  "Personne de nouveau n'entre dans la scène : ne décris aucune personne absente de la liste des PNJ présents, pas même une silhouette, et ne demande pas new_character.";
+
 /**
  * Narration solo — la consigne vit dans `src/core/ai/narrationPrompt.ts`
  * (fonction pure, testée), réglée par le « Récit » de la partie (V3.2-5).
@@ -355,9 +359,9 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   if (first.newCharacterRequest) {
     // V3-C2 — jamais le modele qui invente un nom : le generateur tire une
     // esquisse (dés réels, journalisée), et SEULEMENT ALORS un second essai
-    // raconte avec l'identite reellement tiree. Un tirage impossible (aucun
-    // outil MJ dans ce monde, par exemple) laisse `first` tel quel — le
-    // personnage incident reste alors hors scene plutot que de bloquer le tour.
+    // raconte avec l'identite reellement tiree. Sans outil MJ dans ce monde,
+    // le tirage de secours prend le relais (V3.2-266) ; un tirage vraiment
+    // impossible fait raconter le tour sans personne de nouveau (plus bas).
     const drawn = await drawSketchForScene(supabase, {
       campaignId: params.campaignId,
       worldId: params.worldId,
@@ -385,6 +389,33 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         chosenAbsents = retry.absents;
         chosenSteps = retry.questSteps;
         chosenIntrigues = retry.intrigueTokens;
+      }
+    } else {
+      // V3.2-266 : aucun figurant n'a pu entrer (plus de scène, droit refusé). Le premier essai a pu
+      // décrire quelqu'un que rien ne porte : on ne le garde pas tel quel. Un second essai, avec un
+      // fait établi qui interdit toute nouvelle personne ; s'il échoue aussi, le premier reste
+      // (une narration vaut mieux qu'un tour sans narration), mais l'échec est journalisé.
+      console.warn(`Aucun figurant tiré pour « ${first.newCharacterRequest.role} » : ${drawn.reason}`);
+      const silent = await buildSoloTurnContext(supabase, {
+        worldId: params.worldId,
+        campaignId: params.campaignId,
+        playerEntityId: params.playerEntityId,
+        viewer: params.viewer,
+        sessionId: params.sessionId,
+        playerAction: params.playerAction,
+        fromEventId: params.fromEventId,
+        facts: [...params.facts, AUCUN_FIGURANT],
+        changes: params.changes,
+        hints: params.hints,
+        playerHpMax: params.playerHpMax ?? null,
+      });
+      const second = await attemptNarration(supabase, provider, systemPrompt, silent.text, silent.npcIds, silent.knownEntityIds, silent.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: silent.offerableQuestIds, questStepIds: silent.questSteps.map((e) => e.token), intrigueIds: silent.intrigueTokens.map((t) => t.token), schedulePlaceIds: silent.schedulePlaceIds, absentIds: silent.absents.map((a) => a.id), streetIds: silent.streetIds });
+      if (second.ok && !second.newCharacterRequest) {
+        chosen = second;
+        chosenNpcs = silent.npcs;
+        chosenAbsents = silent.absents;
+        chosenSteps = silent.questSteps;
+        chosenIntrigues = silent.intrigueTokens;
       }
     }
   } else if (addressedNpcId && addressedIsQuestion && first.npcReaction?.npcId !== addressedNpcId) {

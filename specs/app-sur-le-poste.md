@@ -72,7 +72,7 @@ Vérification obligatoire de V4-5 : chercher dans le paquet construit les préfi
 
 ## 6. Objectifs de performance
 
-Mesurés sur la Surface de l'auteur (15,8 Go, i5-1145G7), LM Studio allumé. Ce sont des cibles : V4-5 les mesure, et un écart se dit, il ne se cache pas.
+Mesurés sur la Surface de l'auteur (15,8 Go, i5-1145G7), LM Studio allumé. **La mémoire est la contrainte première** : l'essai V4-8 a montré que, dès que le modèle (6,3 Go) ne tient plus entier en mémoire, chaque appel d'IA dépasse son délai et le jeu perd sa narration. Tout ce que le poste ajoute se compte donc contre le modèle. Ce sont des cibles : V4-5 les mesure, et un écart se dit, il ne se cache pas.
 
 | Mesure | Cible |
 |---|---|
@@ -115,7 +115,7 @@ V4-8 (à conclure) ─▶ V4-10 ─▶ V4-11 ─▶ V4-12 ─▶ V4-13 ─▶ V4
 | V4-5 Installateur | Opus | Nommer l'outil d'empaquetage avant de l'ajouter (P9). Suivre la section 5 point par point. Rendre le tableau de la section 6 rempli. La vérification finale se fait sur la Surface de l'auteur : dire ce qu'il doit faire, en trois gestes au plus |
 | V4-6 Mises à jour | Opus | Suivre la section 7. Tester le cas sans Internet et le cas « base plus ancienne » |
 | V4-7 Téléchargement | Sonnet | Esquisses d'abord, choix de l'auteur avant de coder. Le portail n'héberge pas le fichier |
-| V4-8 Essai Docker | Fable (ce fil) | Reste : dix tours joués par l'auteur, puis la conclusion |
+| V4-8 Essai Docker | Fable | **Conclu le 7 décembre** : Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale (elle s'est tue aux dix tours). La mémoire est donc la contrainte première de toute la V4 |
 | V4-9 Essai sans Docker | Opus | Aucun code livré, aucune dépendance ajoutée. Rend une estimation par voie et une recommandation |
 | V4-10 à V4-13 | Opus, Sonnet pour le script | Attendent V4-9, sauf demande de l'auteur. V4-10 touche à la règle 14 : arrêt et demande |
 | V4-14 Wiki hors ligne | Fable | Spécification et tickets, quand V4-12 et V4-13 sont en place |

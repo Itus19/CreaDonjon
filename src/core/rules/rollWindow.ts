@@ -53,6 +53,8 @@ export interface PendingRoll {
   forcedMiss?: boolean;
   /** V3.1-171 (ADR 0077) : les propriétés de l'arme du jet (attaque, dégâts) ; absent : arme inconnue ou sans arme. */
   weaponProperties?: string[];
+  /** V3.2-269 : un test qui emploie une maîtrise de compétence ou d'outil (Savoir-faire) ; absent : non. */
+  proficient?: boolean;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -193,7 +195,8 @@ function momentMatches(trigger: RollTrigger, roll: PendingRoll): boolean {
     case "failed":
       return outcome === "miss" || outcome === "failure";
     case "natural":
-      return roll.natural !== null && roll.natural === trigger.natural;
+      if (roll.natural === null) return false;
+      return trigger.natural_at_most !== undefined ? roll.natural <= trigger.natural_at_most : roll.natural === trigger.natural;
     // Athlète accompli : un critique selon la plage de l'attaquant (19 au Champion) ; une attaque ratée d'office n'en est pas un.
     case "critical":
       return roll.kind === "attack" && roll.natural !== null && roll.natural >= roll.critRange && roll.forcedMiss !== true;
@@ -267,6 +270,7 @@ export function eligibleReactions(p: {
     const id = `${c.actorId}|${c.ruleKey}|${c.activation.id}`;
     if (seen.has(id)) continue;
     if (!rollMatches(t, p.roll.kind) || !subjectMatches(t, p.roll, c.actorId, p.teams) || !momentMatches(t, p.roll)) continue;
+    if (t.proficient && p.roll.proficient !== true) continue;
     if (c.activation.when?.wielding !== undefined && !wieldingAllows(c.activation.when.wielding, p.roll.weaponProperties)) continue;
     // Relancer les dés de l'arme n'a de sens que si le jet les connaît : sinon, ni proposée ni comptée (Sauvagerie martiale sur un sort).
     if ((c.activation.roll_operations ?? []).some((o) => o.op === "reroll_weapon_dice") && !p.roll.damage?.weaponDice) continue;
@@ -292,6 +296,9 @@ export function eligibleReactions(p: {
     };
     (e.automatic ? automatic : choices).push(e);
   }
+  // V3.2-269 : un plancher du d20 passe après les autres automatiques — Chance relance le 1 d'abord, le plancher vaut pour le dé gardé.
+  const plancher = (e: EligibleReaction) => (p.candidates.find((c) => c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId)?.activation.roll_operations ?? []).some((o) => o.op === "floor_natural");
+  automatic.sort((a, b) => Number(plancher(a)) - Number(plancher(b)));
   return { automatic, choices };
 }
 
@@ -347,6 +354,13 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
         }
         case "set_natural": {
           if (roll.natural === null) break;
+          roll = { ...roll, total: roll.total - roll.natural + op.value, natural: op.value };
+          steps.push({ actorId: a.actorId, op: op.op, value: op.value, dice: [] });
+          break;
+        }
+        case "floor_natural": {
+          // Jamais plus bas : appliqué à un dé déjà relancé plus haut (Chance), il le laisse tel quel.
+          if (roll.natural === null || roll.natural >= op.value) break;
           roll = { ...roll, total: roll.total - roll.natural + op.value, natural: op.value };
           steps.push({ actorId: a.actorId, op: op.op, value: op.value, dice: [] });
           break;

@@ -90,7 +90,9 @@ export default function ReactionEditeur({ activation: a, onChange }: { activatio
               onChange={(v) => onChange(avecDeclencheur(a, { moment: (momentsPermis(d.jet).find((x) => x === v) ?? d.moment) as MomentReaction }))}
             />
           </div>
-          {d.moment === "natural" && <ChampTexte libelle={t("valeurDuD20")} valeur={d.naturel} onChange={(naturel) => onChange(avecDeclencheur(a, { naturel }))} mecanique />}
+          {d.moment === "natural" && <ChampTexte libelle={t(d.auPlus ? "seuilDuD20" : "valeurDuD20")} valeur={d.naturel} onChange={(naturel) => onChange(avecDeclencheur(a, { naturel }))} mecanique />}
+          {d.moment === "natural" && <Checkbox checked={d.auPlus} onChange={() => onChange(avecDeclencheur(a, { auPlus: !d.auPlus }))} label={t("auPlus")} />}
+          {d.jet === "check" && <Checkbox checked={d.maitrise} onChange={() => onChange(avecDeclencheur(a, { maitrise: !d.maitrise }))} label={t("avecMaitrise")} />}
           <Checkbox checked={d.automatique} onChange={() => onChange(avecDeclencheur(a, { automatique: !d.automatique }))} label={t("automatique")} />
           {d.moment === "failed" && <Checkbox checked={a.rembourseSiRate} onChange={() => onChange({ ...a, rembourseSiRate: !a.rembourseSiRate })} label={t("rembourseSiRate")} />}
         </CarteBrique>
@@ -166,6 +168,8 @@ function ChampsOperation({ operation: o, onChange }: { operation: BrouillonOpera
       return <ChampFormule facultatif libelle={t("bonusApresRelance")} valeur={o.bonus} onChange={(bonus) => onChange({ ...o, bonus })} />;
     case "set_natural":
       return <ChampTexte libelle={t("valeurDuD20")} valeur={o.valeur} onChange={(valeur) => onChange({ ...o, valeur })} mecanique />;
+    case "floor_natural":
+      return <ChampTexte libelle={t("plancherDuD20")} valeur={o.valeur} onChange={(valeur) => onChange({ ...o, valeur })} mecanique />;
     case "ac_bonus":
       return <ChampFormule libelle={t("bonusDeCa")} valeur={o.valeur} onChange={(valeur) => onChange({ ...o, valeur })} />;
     case "damage_multiplier":

@@ -7,6 +7,12 @@ import type { WorldSimState } from "./sim/etat";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
 import { importanceOf, toHistoryEvent, visibiliteApres, type SimEvent } from "./sim/journal";
 import { avancerDesAnnees } from "./sim/pas";
+import { indexerMonde } from "./sim/monde";
+import { finishCatastrophes } from "./sim/catastrophes";
+import { finishRecoltes } from "./sim/recoltes";
+import { finishGuerres } from "./sim/guerres";
+import { presentDeLaSimulation } from "./sim/resume";
+import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import { notesDeCause, sift } from "./sim/tamis";
 
 /**
@@ -80,6 +86,12 @@ export interface AbsenceDuMonde {
   maitres: { siteId: string; de: string | null; vers: string | null }[];
   /** Les États nés hors de la carte que l'absence a vus vivre, pour nommer ce qui les cite. */
   autresEtats: { id: string; name: string }[];
+  /** Le présent que le jeu lit (V3.2-195), à l'année du retour : famines, épidémies, réfugiés, stabilité, climat. */
+  present: NonNullable<HistorySummary["present"]>;
+  /** L'écart global de température de la dernière année simulée, en °C. */
+  ecartGlobalC: number;
+  /** Les villes (de la carte ou non) dont le maître a changé entre le départ et le retour, avec l'année du retour − 1 (`null` : libre ou désertée). */
+  changementsDeMaitre: { siteId: string; year: number; stateId: string | null }[];
 }
 
 /** La frise garde tant d'événements par année d'absence (au moins `FRISE_MIN`). */
@@ -115,6 +127,8 @@ export function vivreLAbsence(p: {
 }): AbsenceDuMonde {
   const depart = depuisInstantane(p.instantane);
   if (p.wiki) appliquerLeWiki(depart, p.wiki);
+  const maitreDe = (st: WorldSimState, i: number) => (st.sites[i]!.founded && st.politique.maitre[i]! >= 0 ? st.states[st.politique.maitre[i]!]!.id : null);
+  const maitresAuDepart = depart.sites.map((_, i) => maitreDe(depart, i));
   const annees = Math.max(0, p.jusquA - depart.year);
   const debut = depart.year;
   const mondeDeLaPartie: AbstractWorld = { ...p.world, seed: seedForGame(p.graineDePartie, p.world.seed) };
@@ -187,7 +201,43 @@ export function vivreLAbsence(p: {
   const conquetes = events.flatMap((e) => (e.kind === "town_taken" ? [{ year: e.year, siteId: e.siteId, de: e.fromStateId, vers: e.toStateId, public: visibiliteApres(e, p.ici) === "public" }] : []));
 
   const { world, populations, maitres } = mondeApresLAbsence(p.world, state, anchors);
-  return { annees, instantane: versInstantane(state), world, events, entrees, guerres, conquetes, populations, maitres, autresEtats };
+  const changementsDeMaitre = state.sites.flatMap((site, i) => {
+    const vers = maitreDe(state, i);
+    return vers === maitresAuDepart[i] ? [] : [{ siteId: site.id, year: state.year - 1, stateId: vers }];
+  });
+  return {
+    annees,
+    instantane: versInstantane(state),
+    world,
+    events,
+    entrees,
+    guerres,
+    conquetes,
+    populations,
+    maitres,
+    autresEtats,
+    present: presentApres(mondeDeLaPartie, state, events),
+    ecartGlobalC: Math.round(state.climat.global * 100) / 100,
+    changementsDeMaitre,
+  };
+}
+
+/**
+ * Le présent du jeu après des années simulées (V3.2-195, `presentDeLaSimulation`),
+ * à l'année où en est le monde. Les fléaux et les guerres encore en cours sont
+ * écrits sur une copie de l'état, comme au présent de l'histoire. Écart : un
+ * fléau fini juste avant l'absence n'y est plus (le journal ne couvre que
+ * l'absence).
+ */
+function presentApres(world: AbstractWorld, state: WorldSimState, events: readonly SimEvent[]): NonNullable<HistorySummary["present"]> {
+  const monde = indexerMonde(world);
+  const copie = structuredClone(state);
+  const enCours: SimEvent[] = [];
+  const emit = (e: HistoryEvent) => enCours.push({ ...e, importance: 0 });
+  finishCatastrophes(copie, monde, emit);
+  finishRecoltes(copie, monde, emit);
+  finishGuerres(copie, emit);
+  return presentDeLaSimulation({ state, monde, journal: [...events, ...enCours] }, state.year);
 }
 
 /**
@@ -259,6 +309,23 @@ export function fusionnerEntrees(existantes: readonly TimelineEntry[], nouvelles
     return { ...n, title: e.title, visibility: e.visibility.level === "public" ? e.visibility : n.visibility };
   });
   return [...fusion, ...nouvelles.filter((n) => parId.has(n.id))].sort((a, b) => a.date.year - b.date.year);
+}
+
+/**
+ * Le résumé de l'histoire après des années simulées : le présent du jeu, l'écart
+ * global du climat, et les maîtres nouveaux des villes (la section « Histoire »
+ * et la stabilité lue par `presentDe` suivent le dernier). Le reste (fléaux,
+ * sommets, royaumes disparus) reste celui d'avant le présent.
+ */
+export function resumeApres(resume: HistorySummary, absence: Pick<AbsenceDuMonde, "present" | "ecartGlobalC" | "changementsDeMaitre">): HistorySummary {
+  const nouveaux = new Map(absence.changementsDeMaitre.map((c) => [c.siteId, c]));
+  const towns = resume.towns.map((t): HistorySummary["towns"][number] => {
+    const c = nouveaux.get(t[0]);
+    if (!c) return t;
+    const masters = [...t[2], [c.year, c.stateId] as [number, string | null]].slice(-400);
+    return [t[0], t[1], masters, t[3], t[4], t[5], t[6], t[7], t[8]];
+  });
+  return { ...resume, climate: { ...resume.climate, globalAnomalyC: absence.ecartGlobalC }, towns, present: absence.present };
 }
 
 function liste(noms: readonly string[]): string {
