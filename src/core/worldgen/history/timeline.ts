@@ -2,6 +2,7 @@ import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
+import { idOf } from "./sim/journal";
 
 /**
  * La chronique en entrées de frise (ADR 0048) : ce qui sera écrit sur la
@@ -47,6 +48,14 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
   const stateName = new Map(world.states.map((s) => [s.id, s.name]));
   const nameOf = (id: string) => stateName.get(id) ?? id;
   const visibility: TimelineEntry["visibility"] = { level: "gm", scopeId: null };
+  const regionName = new Map((world.regions ?? []).map((r) => [r.id, r.name]));
+  /** « en Skipsia » pour une province, « à Hornver » (et « et alentour ») pour une ville seule ou sans province. */
+  const regionLabel = (regionId: string, siteIds: readonly string[]) => {
+    const province = regionName.get(regionId);
+    if (province) return `en ${province}`;
+    const first = siteName.get(siteIds[0] ?? regionId) ?? regionId;
+    return siteIds.length > 1 ? `à ${first} et alentour` : `à ${first}`;
+  };
 
   const toEntry = (event: HistoryEvent): TimelineEntry => {
     if (event.kind === "founding") {
@@ -68,6 +77,88 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "",
         visibility,
         scope: "major",
+      };
+    }
+    if (event.kind === "eruption") {
+      const where = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `Éruption : ${event.name}`,
+        summary: where.length > 0 ? `Les récoltes de ${listNames(where.slice(0, 5))}${where.length > 5 ? " et d'autres villes" : ""} sont perdues ; le monde a froid les années suivantes.` : "Le monde a froid les années suivantes.",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "drought") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "disaster",
+        title: `Sécheresse ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: "detail",
+      };
+    }
+    if (event.kind === "climate_era") {
+      const age = event.tone === "froid" ? "Un âge froid" : "Un âge doux";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "disaster",
+        title: event.endYear === null ? `${age}, qui dure encore` : age,
+        summary: "",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "famine") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "disaster",
+        title: `Famine ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: event.severity >= 0.5 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
+      const nom = { flood: "Crue", earthquake: "Séisme", locusts: "Sauterelles", storm: "Tempête" }[event.kind];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `${nom} ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: "",
+        visibility,
+        scope: event.deathShare >= 0.05 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "fire") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `Incendie à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: "",
+        visibility,
+        scope: event.wealthLoss >= 0.3 ? "notable" : "detail",
+      };
+    }
+    if (event.kind === "epidemic") {
+      const autres = event.siteCount - event.siteIds.length;
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "disaster",
+        title: `Épidémie partie de ${siteName.get(event.originSiteId) ?? event.originSiteId}`,
+        summary: `Elle touche ${listNames(villes.slice(0, 5))}${villes.length > 5 || autres > 0 ? ` et ${event.siteCount - Math.min(5, villes.length)} autres villes` : ""}.`,
+        visibility,
+        scope: event.siteCount >= 10 ? "major" : "notable",
       };
     }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);

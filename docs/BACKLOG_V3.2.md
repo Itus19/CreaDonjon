@@ -97,23 +97,25 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`08-fiche-pnj/`](backlog-v3.2/08-fiche-pnj/00-contexte.md) | La fiche allégée des PNJ, les indices, les jets des PNJ (V3.2-46 à 52, 54, ADR 0118) |
 | [`09-ecran-de-jeu/`](backlog-v3.2/09-ecran-de-jeu/00-contexte.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne, date, combat, fin de partie, petits correctifs (V3.2-55 à 78, 99, 103, ADR 0120) |
 | [`10-correctifs-moteur/`](backlog-v3.2/10-correctifs-moteur/00-contexte.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
-| [`11-debut-de-partie/`](backlog-v3.2/11-debut-de-partie/00-contexte.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106, 174, 183, 184, 202) |
+| [`11-debut-de-partie/`](backlog-v3.2/11-debut-de-partie/00-contexte.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106, 174, 183, 184, 202, 210) |
 | [`12-quetes-et-sorts/`](backlog-v3.2/12-quetes-et-sorts/00-contexte.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98, 116 à 119) |
 | [`13-intrigues/`](backlog-v3.2/13-intrigues/00-contexte.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121, 144 à 146) |
 | [`14-plans-d-espace/`](backlog-v3.2/14-plans-d-espace/00-contexte.md) | Les plans d'espace : le plan d'une pièce tiré à graine fixe, positions, fouille, combat, plan de ville (V3.2-122 à 132, ADR 0132) |
 | [`15-rendu-des-cartes/`](backlog-v3.2/15-rendu-des-cartes/00-contexte.md) | Le rendu hybride : la carte du monde dessinée, les plans d'espace dessinés avec repli sur un caractère (V3.2-139 à 143) |
 | [`16-outillage-claude/`](backlog-v3.2/16-outillage-claude/00-contexte.md) | L'outillage de Claude : dépenser moins de jetons (V3.2-148 à 153, audit du 5 décembre) |
 | [`17-reputation/`](backlog-v3.2/17-reputation/00-contexte.md) | La réputation du personnage : hauts faits, rumeurs de ville et de faction, jugement, surnom (V3.2-165 à 170) |
-| [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180, 202 à 204) |
+| [`18-animations-interface/`](backlog-v3.2/18-animations-interface/00-contexte.md) | Les animations de l'interface : survol des boutons, pulse au clic, carte qui s'agrandit, icônes, images révélées, fond flouté (V3.2-175 à 180, 207 à 209) |
 | [`20-histoire-du-monde/`](backlog-v3.2/20-histoire-du-monde/00-contexte.md) | L'histoire du monde simulée : climat, catastrophes, population et migrations, économie, guerres aux effets réels, convergence vers la carte, figures (V3.2-185 à 201) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V3.2-204](backlog-v3.2/18-animations-interface/204-un-curseur-dessine-par-nos-jetons.md) | ☑ | Sonnet | sans | Un curseur dessiné par nos jetons, à la piste qui se remplit |
-| [V3.2-203](backlog-v3.2/18-animations-interface/203-le-champ-de-fichier-se-lit-comme-un-bouton.md) | ☑ | Sonnet | sans | Le champ « Choisir un fichier » se lit comme un bouton |
-| [V3.2-202](backlog-v3.2/18-animations-interface/202-un-contour-ambre-au-survol-partout.md) | ☑ | Sonnet | sans | Un contour ambre au survol, sur tout ce qui se clique |
+| [V3.2-211](backlog-v3.2/11-debut-de-partie/211-faire-defiler-le-questionnaire-de-psyche.md) | ☑ | Sonnet | sans | Faire défiler le questionnaire de psyché et sa synthèse |
+| [V3.2-210](backlog-v3.2/11-debut-de-partie/210-presenter-l-historique-et-l-espece-a-la-creation.md) | ☑ | Sonnet | sans | Présenter chaque historique et chaque espèce par son paragraphe, à la création |
+| [V3.2-209](backlog-v3.2/18-animations-interface/209-un-curseur-dessine-par-nos-jetons.md) | ☑ | Sonnet | sans | Un curseur dessiné par nos jetons, à la piste qui se remplit |
+| [V3.2-208](backlog-v3.2/18-animations-interface/208-le-champ-de-fichier-se-lit-comme-un-bouton.md) | ☑ | Sonnet | sans | Le champ « Choisir un fichier » se lit comme un bouton |
+| [V3.2-207](backlog-v3.2/18-animations-interface/207-un-contour-ambre-au-survol-partout.md) | ☑ | Sonnet | sans | Un contour ambre au survol, sur tout ce qui se clique |
 | [V3.2-175](backlog-v3.2/18-animations-interface/175-les-boutons-se-reconnaissent-au-survol.md) | ☑ | Sonnet | sans | Les boutons se reconnaissent au survol |
 | [V3.2-176](backlog-v3.2/18-animations-interface/176-un-pulse-quand-on-clique.md) | ☑ | Sonnet | sans | Un pulse quand on clique sur un bouton |
 | [V3.2-177](backlog-v3.2/18-animations-interface/177-la-carte-s-agrandit-sur-place.md) | ☑ | Opus | sans | La carte s'agrandit sur place au lieu de sauter à un autre écran |
@@ -310,8 +312,8 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-184](backlog-v3.2/11-debut-de-partie/184-choisir-le-calendrier-et-l-age-du-monde.md) | ☑ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |
 | [V3.2-185](backlog-v3.2/20-histoire-du-monde/185-spec-et-adr-du-moteur-d-histoire.md) | ☐ | Opus | sans | Concevoir le moteur d'histoire : spec et ADR |
 | [V3.2-186](backlog-v3.2/20-histoire-du-monde/186-le-pas-annuel-et-l-etat-du-monde.md) | ☑ | Opus | sans | Le noyau : l'état du monde simulé, le pas annuel et le journal |
-| [V3.2-187](backlog-v3.2/20-histoire-du-monde/187-le-climat-et-les-recoltes.md) | ☐ | Opus | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
-| [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☐ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
+| [V3.2-187](backlog-v3.2/20-histoire-du-monde/187-le-climat-et-les-recoltes.md) | ☑ | Opus | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
+| [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☑ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
 | [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☐ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
 | [V3.2-190](backlog-v3.2/20-histoire-du-monde/190-l-economie.md) | ☐ | Opus | sans | L'économie : production, commerce par les routes, trésors, âges d'or et crises |
 | [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☐ | Opus | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |

@@ -1,8 +1,12 @@
 import { stateNeighbors, type AbstractWorld } from "../../world";
-import { COUCHES, rngOf, type Couche } from "./couches";
+import { COUCHES, graineDeLAnnee, rngOf, type Couche } from "./couches";
 import { initialState, overlaps, pairKey, reserve, type WorldSimState } from "./etat";
 import type { HistoryEvent } from "../simulate";
 import { importanceOf, type Cause, type SimEvent } from "./journal";
+import { finishClimat, stepClimat } from "./climat";
+import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
+import { indexerMonde, type MondeSim } from "./monde";
+import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
 /**
  * V3.2-186 (ADR 0137, spec §5) — Le pas annuel. Chaque année, les couches
@@ -26,6 +30,8 @@ export interface SimulationOptions {
   years: number;
   /** Couches actives (toutes par défaut) ; pour les tests et l'aperçu. */
   couches?: readonly Couche[];
+  /** Appelé à la fin de chaque année simulée ; pour les tests et l'aperçu. */
+  onYear?: (state: WorldSimState, year: number) => void;
 }
 
 export interface Simulation {
@@ -41,6 +47,10 @@ interface Context {
   world: AbstractWorld;
   /** Paires d'États voisins, triées : l'ordre des tirages en dépend. */
   pairs: string[];
+  /** V3.2-187 — le monde indexé (villes, régions, volcans, voisinages), calculé une fois. */
+  monde: MondeSim;
+  travail: TravailRecoltes;
+  travailCatastrophes: TravailCatastrophes;
   emit: (event: HistoryEvent, cause?: Cause) => void;
 }
 
@@ -100,7 +110,15 @@ const guerres: Step = (state, year, { world, pairs, emit }) => {
   }
 };
 
-const STEPS: Record<Couche, Step> = { fondations, regnes, guerres };
+const climat: Step = (state, year, { world, monde, emit }) => stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
+
+const recoltes: Step = (state, year, { world, monde, travail, emit }) =>
+  stepRecoltes(state, year, graineDeLAnnee(world.seed, "recoltes", year), monde, travail, emit);
+
+const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
+  stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
+
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, fondations, regnes, guerres };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -116,11 +134,15 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     throw new RangeError("La durée simulée doit être un entier de 10 à 2 000 ans");
   }
   const actives = new Set(options.couches ?? COUCHES);
-  const state = initialState(world, years);
+  const monde = indexerMonde(world);
+  const state = initialState(world, years, monde);
   const journal: SimEvent[] = [];
   const neighbors = stateNeighbors(world);
   const ctx: Context = {
     world,
+    monde,
+    travail: travailRecoltes(monde),
+    travailCatastrophes: travailCatastrophes(monde),
     pairs: [...new Set([...neighbors].flatMap(([a, set]) => [...set].map((b) => pairKey(a, b))))].sort(),
     emit: (event, cause) => {
       journal.push(cause === undefined ? { ...event, importance: importanceOf(event) } : { ...event, importance: importanceOf(event), cause });
@@ -132,6 +154,10 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     ancres(year, ctx, startYear);
     for (const couche of COUCHES) if (actives.has(couche)) STEPS[couche](state, year, ctx);
     state.year = year + 1;
+    options.onYear?.(state, year);
   }
+  if (actives.has("climat")) finishClimat(state, monde, ctx.emit);
+  if (actives.has("catastrophes")) finishCatastrophes(state, monde, ctx.emit);
+  if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
   return { startYear, stepped: state.presentYear - startYear, state, journal };
 }

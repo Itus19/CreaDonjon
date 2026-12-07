@@ -1,4 +1,4 @@
-# ☑ V3.2-202 — Un contour ambre au survol, sur tout ce qui se clique · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-207 — Un contour ambre au survol, sur tout ce qui se clique · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [18-animations-interface](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 

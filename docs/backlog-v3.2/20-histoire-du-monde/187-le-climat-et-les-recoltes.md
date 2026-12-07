@@ -1,4 +1,4 @@
-# ☐ V3.2-187 — Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-187 — Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -64,10 +64,19 @@ Sans climat importé, `T` et `P` viennent d'une table par biome (toundra −5 et
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Sur un monde de 2 000 ans, l'anomalie globale a au moins un creux et un sommet marqués (test sur graine fixe).
-- [ ] Une éruption refroidit le monde un à trois ans et fait chuter les récoltes alentour (test).
-- [ ] Une famine naît seulement quand les réserves et le commerce manquent (test).
+- [x] Sur un monde de 2 000 ans, l'anomalie globale a au moins un creux et un sommet marqués (test sur graine fixe).
+- [x] Une éruption refroidit le monde un à trois ans et fait chuter les récoltes alentour (test).
+- [x] Une famine naît seulement quand les réserves et le commerce manquent (test).
 
 **Dépend de.** V3.2-186.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, repris du brouillon `3f16be65`).
+- `sim/monde.ts` (nouveau) : le monde indexé, calculé une fois (villes par identifiant trié, régions, volcans, voisins, température et pluie de chaque ville, besoin et capacité `1,15 × population`), avec la table de repli par biome.
+- `sim/etat.ts` : climat et récoltes en tableaux indexés, sans `Map` ni `Set` ; l'écart lent part de sa loi d'équilibre ; les villes sont rangées par identifiant.
+- `sim/climat.ts` : `climate_era` (`froid` ou `doux`), éruptions notées dans `eruptionsDeLAnnee`, sécheresses écrites à leur fin et jamais pour une ville seule, `climat.annee`.
+- `sim/recoltes.ts` : `pertesDe`, `recolteDe`, `consommer`, `secourir`, `bilanAlimentaire` ; la famine de chaque ville (`famineDebut`, `famineForce`, `manque`) et celle de la région, écrite à sa fin avec sa cause (`secheresse`, `eruption`, `froid`, `pluies`, `part`, `because`).
+- `sim/couches.ts` : `tirage(graine, ville, n)` et `graineDeLAnnee` ; `sim/journal.ts` : `eventId` et `idOf` (repris par la frise), le plafond par famille (`plafonnerParFamille`, faits imposés d'abord).
+- Import : les villes d'un volcan, la plus proche d'abord. Aperçu : écart moyen, sécheresses, famines, éruptions par siècle, temps par couche, cibles de la §12.8.
+- Mesures sur Anteau (graine de la carte) : climat 20 ms, récoltes 58 ms sur 2 000 ans (551 ms avant). Famines par ville et par siècle : 0,9 à 2 000 ans, 0,8 à 300 ans ; 49 % de plus d'un an ; six âges à 2 000 ans ; 128 fondations gardées à 2 000 ans, 170 à 300 ans.
+- **Écarts aux lignes directrices**, pour tenir les cibles : l'écart lent a une mémoire de 0,99 (et non 0,995), les âges commencent à ±0,8 °C et finissent à ±0,3 °C, 40 ans au moins (le brouillon en donnait dix, dont un de 700 ans) ; la récolte retranche la perte d'une année ordinaire de la ville (`perteHabituelle`), sinon une ville aride était affamée en permanence ; les sécheresses durent 2 ou 3 ans, une année sur 42, et retirent 50 % de la pluie (avec 2 à 6 ans, plus de la moitié des famines duraient plus d'un an).
+- Reste hors cible : sur dix graines, Anteau a 0,9 à 2,5 famines par ville et par siècle (les graines à long âge froid dépassent 2) et 49 à 55 % de famines de plus d'un an ; une famine de province qui passe d'une ville à l'autre dure plus d'un an. V3.2-189 et 190 (morts, départs, commerce) y reviendront.
