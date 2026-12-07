@@ -199,6 +199,11 @@ Le même pas annuel sert après le présent, mais sans convergence : le présent
 
 - **Pendant l'absence** (ADR 0135) : il remplace `guerresApres.ts` et la partie « villes » de `soloAnnees.ts`. Les règnes (`apres.ts`) restent tels quels, branchés sur la couche 2.
 - **En cours de partie** : chaque fois que l'horloge de la scène franchit une année du calendrier, le moteur fait passer un an au monde de la partie, depuis l'état gardé dans `generated_world`. Le résultat s'écrit en une fois (frise, monde généré, pages des villes connues), comme pour l'absence.
+- **Le rattrapage à l'arrivée dans une ville** (demande de l'auteur, 7 décembre) : loin du personnage, le monde n'avance qu'à l'année. Quand le personnage arrive dans une ville, le moteur la rattrape **à la saison**, de la date de sa dernière simulation jusqu'au jour de l'arrivée : sa population, ses réserves et ses prix, une famine qui commence, une épidémie qui arrive par la route, une crue, un incendie, des réfugiés. C'est le brouillard de guerre de la simulation : détaillé là où est le personnage, grossier ailleurs (même principe que le rattrapage hebdomadaire de la vie du monde, `specs/vie-du-monde.md` §2, principe 4).
+  - Seules les couches locales se rattrapent (climat de la région, récoltes, catastrophes, population et migrations de la ville). Les faits du monde (guerres, frontières, règnes) restent annuels ; le rattrapage les lit, il ne les décide pas.
+  - Graine par ville, par couche et par saison : revenir dans la ville ne retire rien, et la même arrivée donne le même résultat.
+  - Pas de contradiction : quand l'année suivante passe pour le monde, elle part de ce que le rattrapage a déjà écrit pour cette ville, sans le retirer ; la date de dernière simulation de chaque ville est gardée dans `generated_world`.
+  - Ce qui a changé depuis la dernière visite passe au récit de l'arrivée (« la ville a doublé depuis ton dernier passage », « on enterre encore les morts de la fièvre »), dans la limite de ce que le personnage peut voir ou entendre.
 - Ce qui a été simulé après le présent est public quand le personnage peut l'avoir appris (une guerre, un avènement), réservé au MJ sinon.
 
 
@@ -218,4 +223,4 @@ Le même pas annuel sert après le présent, mais sans convergence : le présent
 
 ## 11. Les tickets
 
-Dans `docs/backlog-v3.2/20-histoire-du-monde/`, V3.2-185 à 200. L'ordre : 185 (cette spec), 186 (le noyau), puis 187 à 191 (les couches), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki et présent du jeu), 196 (après le présent), 197 (le calcul dans un Web Worker), 198 (frise filtrée et carte à une date), 199 (couche 4), 200 (les figures, après 191 et 194).
+Dans `docs/backlog-v3.2/20-histoire-du-monde/`, V3.2-185 à 201. L'ordre : 185 (cette spec), 186 (le noyau), puis 187 à 191 (les couches), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki et présent du jeu), 196 (après le présent), 201 (le rattrapage à l'arrivée dans une ville), 197 (le calcul dans un Web Worker), 198 (frise filtrée et carte à une date), 199 (couche 4), 200 (les figures, après 191 et 194).

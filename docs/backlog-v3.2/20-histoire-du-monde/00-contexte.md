@@ -21,7 +21,7 @@ Demande de l'auteur (7 décembre, fil « Régler l'âge, le calendrier et l'âge
 
 - **H1 : A**, le passé est libre, le présent de la carte est tenu (convergence, V3.2-192).
 - **H2 : c**, la frise, une section « Histoire » des pages, les royaumes disparus et les ruines, et des figures avec leur page (V3.2-194, V3.2-200).
-- **H3 : 2**, le même moteur tourne pendant l'absence et à chaque année de jeu (V3.2-196).
+- **H3 : 2**, le même moteur tourne pendant l'absence et à chaque année de jeu (V3.2-196) ; une ville où arrive le personnage est rattrapée à la saison (V3.2-201, précision de l'auteur).
 
 ## Tickets de ce thème
 
@@ -43,3 +43,4 @@ Demande de l'auteur (7 décembre, fil « Régler l'âge, le calendrier et l'âge
 | [V3.2-198](198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Sonnet | sans | La frise filtrée par genre, et la carte à une date |
 | [V3.2-199](199-religions-legendes-et-artefacts.md) | ☐ | Opus | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
 | [V3.2-200](200-les-figures-de-l-histoire.md) | ☐ | Opus | sans | Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros |
+| [V3.2-201](201-le-rattrapage-a-l-arrivee-dans-une-ville.md) | ☐ | Opus | sans | Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation |
