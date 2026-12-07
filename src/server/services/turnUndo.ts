@@ -1,5 +1,6 @@
 import "server-only";
 import { defaireFacade } from "@/src/server/services/attitudeFacade";
+import { defaireRessenti, estUnRessenti } from "@/src/server/services/ressentiDuGeste";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { lastUndoableTurn, type JournalEvent } from "@/src/core/rules/turnUndo";
@@ -103,7 +104,10 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
       // V3.2-32 : un rendez-vous inscrit par le tour quitte l'agenda (la scène revient d'elle-même, plus bas).
       if (p.kind === "set_agenda") await deleteAgendaByProposal(supabase, { campaignId: params.campaignId, proposalId: p.id });
       // V3.2-15 : une façade posée par le tour : celle d'avant revient (un souvenir de plus, le journal est en ajout seul).
-      if (p.kind === "set_attitude" && !(await defaireFacade(supabase, p))) console.error("Façade du tour non défaite", p.id);
+      // V3.2-157 : un ressenti né d'un geste vu : un souvenir compensatoire retire l'écart du tour.
+      if (p.kind === "set_attitude" && estUnRessenti(p)) {
+        if (!(await defaireRessenti(supabase, p))) console.error("Ressenti du tour non défait", p.id);
+      } else if (p.kind === "set_attitude" && !(await defaireFacade(supabase, p))) console.error("Façade du tour non défaite", p.id);
       if (p.kind === "create_entity" && p.targetEntityId) {
         if ((await softDeleteEntity(supabase, p.targetEntityId)).deleted) entities += 1;
       }
