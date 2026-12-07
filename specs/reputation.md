@@ -25,7 +25,7 @@ Un acte notable du personnage, vu ou non. Table `pc_deeds` (V3.2-166, §8).
 |---|---|
 | `kind` | La nature, dans une liste fermée (§2.1) |
 | `gravity` | `mineur`, `notable`, `marquant`, `legendaire` |
-| `place_entity_id`, `city_entity_id` | Où ; la ville est l'ancêtre du lieu qui porte un bloc `settlement` |
+| `place_entity_id` | Où ; la ville s'en déduit (l'ancêtre du lieu qui porte un bloc `settlement`), jamais stockée |
 | `occurred_hour` | L'heure de jeu absolue (même horloge que `life_agenda`) |
 | `witness_ids` | Les présents à fiche qui l'ont vu ; `anonymous_witnesses` compte les figurants sans fiche |
 | `victim_entity_id`, `faction_entity_id` | Qui l'a subi, et sa faction (`member_of`) quand elle existe |
@@ -45,7 +45,7 @@ Chaque nature porte, en données pures (`src/core/reputation/natures.ts`) :
 
 ### 2.2 D'où viennent les hauts faits
 
-- **Le moteur, sans IA** : un PNJ tué, ou épargné à terre (fin de combat) ; un vol réussi vu (Escamotage) ou raté ; une quête accomplie ; une intrigue déjouée ; un sort lancé devant des présents ; un captif libéré.
+- **Le moteur, sans IA** : un coup du personnage qui met quelqu'un à terre (V3.2-166 : `meurtre` s'il a ouvert le combat, `victoire` s'il se défendait, `monstre_vaincu` pour une créature sans fiche) ; plus tard, un vol réussi vu (Escamotage) ou raté ; une quête accomplie ; une intrigue déjouée ; un sort lancé devant des présents ; un captif libéré.
 - **La narration** : champ `pc_deed` (nature, gravité nommée, victime parmi les présents ou aucune), jugé par le moteur et consigné dans `ai_proposals` (`set_deed`). Le moteur refuse une nature hors liste, une victime absente, une gravité au-dessus du plafond de la nature.
 - **Les témoins** l'apprennent aussitôt : `npc_knowledge`, source `observation`, liée au tour.
 

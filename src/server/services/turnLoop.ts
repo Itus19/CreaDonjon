@@ -40,6 +40,8 @@ import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/t
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { getSessionEventById } from "@/src/server/repos/sessions";
 import { volsDuTour } from "@/src/server/services/pickpocket";
+import { releverLesCoups } from "@/src/server/services/hautsFaits";
+import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -368,6 +370,32 @@ async function applyResolvedTurn(
     fromEventId: record.eventId,
     combatId,
   });
+
+  // V3.2-166 (ADR 0136) — un coup du personnage qui met quelqu'un à terre devient un haut fait, que les présents ont vu.
+  // Best-effort : le tour est déjà joué ; une ligne de plus lue seulement quand quelqu'un tombe.
+  if (scene && record.eventId) {
+    const coups = applied.changes.flatMap((c) => (c.kind === "hp" ? [{ who: c.who, from: c.from.current, to: c.to.current }] : []));
+    try {
+      await releverLesCoups(
+        supabase,
+        {
+          worldId: ctx.worldId,
+          campaignId: params.campaignId,
+          sessionEventId: record.eventId,
+          callerId: params.callerId,
+          pcEntityId: params.entityId,
+          pcName: ctx.entityName,
+          placeId: scene.locationId,
+          hour: scene.time.day * 24 + scene.time.hour,
+          presentIds: presentsIci(scene).map((p) => p.entityId),
+          anonymousWitnesses: esquissesIci(scene).length,
+        },
+        { combatId, agresseurId: scene.combatMinds?.agresseurId ?? null, coups }
+      );
+    } catch (erreur) {
+      console.error("Haut fait du coup impossible à retenir", erreur);
+    }
+  }
 
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];

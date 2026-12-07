@@ -47,6 +47,12 @@ vi.mock("@/src/server/repos/npcKnowledge", () => ({
     return 1;
   },
 }));
+vi.mock("@/src/server/repos/pcDeeds", () => ({
+  deletePcDeedsBySourceEvents: async (_s: unknown, p: { eventIds: readonly string[] }) => {
+    suppressions.push({ table: "pc_deeds", eventIds: p.eventIds });
+    return 1;
+  },
+}));
 vi.mock("@/src/server/repos/activeEffects", () => ({ deleteFeatureEffectsCreatedSince: async () => 0, deleteParticipantFeatureEffectsCreatedSince: async () => 0 }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ deleteRuntimeState: async () => undefined, putRuntimeState: async () => undefined }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ putSceneState: async () => undefined }));
@@ -88,10 +94,12 @@ beforeEach(() => {
 describe("undoLastSoloTurn — V3.2-83", () => {
   it("les indices révélés et ce que les PNJ ont appris pendant le tour s'en vont ; le signe caché revient", async () => {
     const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
-    expect(r).toMatchObject({ ok: true, reverted: { facets: 2, knowledge: 1, marks: 1 } });
+    expect(r).toMatchObject({ ok: true, reverted: { facets: 2, knowledge: 1, deeds: 1, marks: 1 } });
     expect(suppressions).toEqual([
       { table: "entity_facet_discoveries", eventIds: ["a1", "a2", "a3", "a4", "a5"] },
       { table: "npc_knowledge", eventIds: ["a1", "a2", "a3", "a4", "a5"] },
+      // V3.2-166 : les hauts faits du tour aussi.
+      { table: "pc_deeds", eventIds: ["a1", "a2", "a3", "a4", "a5"] },
     ]);
     expect(remis).toEqual([[journal[2]!.payload]]);
   });

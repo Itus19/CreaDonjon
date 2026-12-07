@@ -274,3 +274,18 @@ describe("npc_feelings — V3.2-157", () => {
     expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"npc_feelings"');
   });
 });
+
+describe("pc_deed — V3.2-166", () => {
+  it("une nature de la liste, une gravité nommée, une victime présente", () => {
+    const r = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "vol", gravity: "notable", victim_id: "npc-1" } });
+    expect(r.success && r.data.pc_deed).toEqual({ kind: "vol", gravity: "notable", victim_id: "npc-1" });
+  });
+
+  it("une nature hors liste ou « légendaire » est ignorée ; une victime inventée refusée", () => {
+    const hors = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "exploit" } });
+    expect(hors.success && hors.data.pc_deed).toBeUndefined();
+    const legende = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "sauvetage", gravity: "legendaire" } });
+    expect(legende.success && legende.data.pc_deed).toBeUndefined();
+    expect(soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "vol", victim_id: "autre" } }).success).toBe(false);
+  });
+});
