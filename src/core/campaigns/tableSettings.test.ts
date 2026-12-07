@@ -15,6 +15,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       solo_permadeath: false,
       solo_hunger_thirst: false,
       solo_intrigue_density: "ordinary",
+      solo_road_danger: "normal",
       solo_destiny: "notable",
       world_seed: 0,
       source_world_id: null,
@@ -185,6 +186,9 @@ describe("densité d'intrigues et destinée (V3.2-113)", () => {
   it("par défaut ordinaire et remarquable ; une valeur inconnue retombe sur le défaut", () => {
     const s = parseTableSettings({ solo_intrigue_density: "folle", solo_destiny: 3 });
     expect(s.solo_intrigue_density).toBe("ordinary");
+    // V3.2-226 : un réglage des routes inconnu retombe sur « normal ».
+    expect(parseTableSettings({ solo_road_danger: "mortel" }).solo_road_danger).toBe("normal");
+    expect(parseTableSettings({ solo_road_danger: "perilous" }).solo_road_danger).toBe("perilous");
     expect(s.solo_destiny).toBe("notable");
     expect(parseTableSettings({ solo_intrigue_density: "calm", solo_destiny: "chosen" })).toMatchObject({ solo_intrigue_density: "calm", solo_destiny: "chosen" });
   });

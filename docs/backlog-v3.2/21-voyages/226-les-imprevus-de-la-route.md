@@ -1,4 +1,4 @@
-# ☐ V3.2-226 — Des imprévus sur la route, tirés par le moteur · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-226 — Des imprévus sur la route, tirés par le moteur · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -14,11 +14,11 @@ Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG
 **Sous-tâches Haiku** : libellés du réglage.
 
 **Critères d'acceptation**
-- [ ] À graine égale, le même voyage tire les mêmes imprévus aux mêmes heures.
-- [ ] « Périlleux » tire nettement plus d'imprévus que « Paisible » sur 1 000 voyages simulés ; un sentier de montagne sous un régime faible plus qu'une grand-route de prairie.
-- [ ] Un égarement raté rallonge le trajet ; réussi, rien ne change.
-- [ ] Le réglage change en cours de partie et vaut dès le tour suivant.
+- [x] À graine égale, le même voyage tire les mêmes imprévus aux mêmes heures.
+- [x] « Périlleux » tire nettement plus d'imprévus que « Paisible » sur 1 000 voyages simulés ; un sentier de montagne sous un régime faible plus qu'une grand-route de prairie.
+- [x] Un égarement raté rallonge le trajet ; réussi, rien ne change.
+- [x] Le réglage est relu à chaque tour de route : changé en cours de partie, il vaut dès le tour suivant (son contrôle à l'écran est dans V3.2-230).
 
 **Dépend de.** V3.2-225.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 7 décembre 2026, PR 196. `src/core/voyage/imprevus.ts` : catalogue de 14 imprévus (rencontres, hostiles, découvertes, obstacles, intempérie, égarement) à faire relire par l'auteur, taux horaire (terrain, genre de lien, régime du départ, éloignement des villes, réglage), tirage à graine fixe, DD du SRD par terrain. Réglage `solo_road_danger` (`calm`, `normal`, `perilous`) dans `table_settings`. `avancerLaRoute` accepte un imprévu qui arrête ou qui retarde. Serveur (`voyage.ts`) : rencontres, hostiles et découvertes arrêtent la route et restent dans `scene.voyage.imprevu` ; obstacles et averses retardent ; l'égarement fait lancer Survie au serveur, avec l'avantage ou le désavantage du rythme. Tests : `imprevus.test.ts`, `voyage.test.ts`, `tableSettings.test.ts`. Écarts : le contrôle du réglage à l'écran passe dans V3.2-230 (esquisses d'abord) ; les PNJ d'une rencontre ne sont pas encore tirés (la narration raconte d'après le fait) ; les combattants d'une rencontre hostile viennent avec V3.2-227.

@@ -87,9 +87,17 @@ describe("le pas de route", () => {
   });
 
   it("un imprévu arrête la route à l'heure où il tombe", () => {
-    const pas = avancerLaRoute(voyage("b-1", "b-3"), matin, { forcer: false, imprevu: (fin) => fin.hour === 11 });
+    const pas = avancerLaRoute(voyage("b-1", "b-3"), matin, { forcer: false, imprevu: (fin) => (fin.hour === 11 ? { arret: true } : null) });
     expect(pas.arret).toBe("imprevu");
     expect(pas.minutes).toBe(3 * 60);
+  });
+
+  it("un détour retarde la route sans la faire avancer", () => {
+    const sans = avancerLaRoute(voyage("b-1", "b-3"), matin, { forcer: false });
+    const avec = avancerLaRoute(voyage("b-1", "b-3"), matin, { forcer: false, imprevu: (fin) => (fin.hour === 9 ? { retardMinutes: 120 } : null) });
+    expect(avec.arret).toBe("soir");
+    expect(avec.minutes).toBe(8 * 60);
+    expect(kmRestants(avec.voyage)).toBeGreaterThan(kmRestants(sans.voyage));
   });
 
   it("en mer, le navire vogue jour et nuit jusqu'au port", () => {

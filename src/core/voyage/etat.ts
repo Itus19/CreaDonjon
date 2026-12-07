@@ -40,6 +40,10 @@ export const zVoyage = z.object({
   minutesCeJour: z.number().int().nonnegative(),
   /** La dernière minute de marche : un arrêt de 8 heures ou plus remet la journée à zéro. */
   derniereMarche: zGameTimeLocal.nullable(),
+  /** V3.2-226 — l'ordre du régime au départ (agrégats de -100 à 100) : il règle le taux des imprévus en chemin. */
+  regime: z.record(z.string(), z.number()).nullable().optional(),
+  /** V3.2-226 — l'imprévu qui a arrêté la route au dernier tour, le temps qu'on le joue. */
+  imprevu: z.object({ key: z.string().min(1).max(64), genre: z.string().min(1).max(32), seed: z.number().int() }).optional(),
   /** Pourquoi la route s'est arrêtée au dernier tour. */
   arret: z.enum(["soir", "nuit", "imprevu", "depart"]).nullable(),
 });

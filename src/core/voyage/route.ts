@@ -56,14 +56,17 @@ export interface PasDeRoute {
   fin: GameTime;
 }
 
+export type EffetImprevu = { arret: true } | { retardMinutes: number };
+
 export interface OptionsDuPas {
   /** Marche forcée : passer les 8 heures et marcher de nuit. */
   forcer: boolean;
   /**
-   * V3.2-226 — un imprévu tombe-t-il à la fin de cette heure de route ? Rend
-   * vrai pour arrêter. Absent : aucun imprévu.
+   * V3.2-226 — un imprévu tombe-t-il à la fin de cette heure de route ? Il
+   * arrête la route, ou la retarde (un détour, une averse : du temps sans
+   * distance). Absent : aucun imprévu.
    */
-  imprevu?: (fin: GameTime, troncon: TronconDeVoyage, index: number) => boolean;
+  imprevu?: (fin: GameTime, troncon: TronconDeVoyage, kmFaits: number) => EffetImprevu | null;
   /** Plafond d'un tour : une semaine (une traversée en mer se fait d'un trait, au port ou à l'imprévu). */
   maxMinutes?: number;
 }
@@ -131,7 +134,13 @@ export function avancerLaRoute(voyage: Voyage, maintenant: GameTime, options: Op
     } else {
       v = { ...v, kmFaits: Math.min(t.km, v.kmFaits + (t.kmh * pas) / 60) };
     }
-    if (options.imprevu?.(time, v.troncons[v.index], v.index)) arret = "imprevu";
+    const effet = options.imprevu?.(time, v.troncons[v.index], v.kmFaits) ?? null;
+    if (effet && "arret" in effet) arret = "imprevu";
+    else if (effet && effet.retardMinutes > 0) {
+      time = advanceTime(time, effet.retardMinutes);
+      minutes += effet.retardMinutes;
+      if (v.troncons[v.index].kind !== "sea") v = { ...v, minutesCeJour: v.minutesCeJour + effet.retardMinutes, derniereMarche: time };
+    }
   }
 
   return { voyage: { ...v, arret: arret === "arrivee" ? null : arret }, minutes, arret, traversees, heuresProlongees, fin: time };

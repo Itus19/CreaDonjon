@@ -7,6 +7,7 @@ Thème : [21-voyages](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG
 **À faire.**
 - Esquisses d'abord, choix de l'auteur avant tout code.
 - Lecture seule de `scene.voyage` (aucune requête de plus) ; boutons qui envoient le texte du joueur (« je reprends la route », « je fais halte »).
+- Le réglage « Imprévus sur la route » (Paisible, Normal, Périlleux ; `solo_road_danger`) dans « Nouvelle partie » et les réglages en cours de partie.
 - Planche du catalogue.
 
 **Sous-tâches Haiku** : planche du catalogue, libellés.

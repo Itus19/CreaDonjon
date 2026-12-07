@@ -6,7 +6,11 @@ import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/co
 import { departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
 import { itineraire } from "@/src/core/voyage/itineraire";
 import { phraseDepart, phraseProlongee, phrasesDuPas, RAISON_FR } from "@/src/core/voyage/phrases";
-import { avancerLaRoute, ouvrirVoyage, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
+import { avancerLaRoute, ouvrirVoyage, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
+import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
+import type { Skill } from "@/src/core/rules/sheet";
+import type { RegimeValues } from "@/src/core/worldgen/regime";
+import { readTableSettings } from "@/src/server/services/tableSettings";
 import { lieuxNommes } from "@/src/core/worldgen/reveal";
 import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { updateBlockContent } from "@/src/server/services/blocks";
@@ -14,6 +18,7 @@ import { createImportedEntities } from "@/src/server/services/entities";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { creerLesPagesDesVilles } from "@/src/server/services/worldReveal";
+import { serverRng } from "@/src/server/services/rng";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -50,7 +55,16 @@ const cleDeRoute = (t: TronconDeVoyage) => `${t.from < t.to ? t.from : t.to}|${t
 
 export async function preparerLaRoute(
   supabase: TypedClient,
-  p: { scene: SceneState; text: string; worldId: string; userId: string; jetDeConstitution: () => number }
+  p: {
+    scene: SceneState;
+    text: string;
+    worldId: string;
+    userId: string;
+    campaignId: string;
+    jetDeConstitution: () => number;
+    /** V3.2-226 — un jet de compétence du personnage, lancé par le serveur (règle 8). */
+    jetDeCompetence: (competence: Skill, avantage: "normal" | "advantage" | "disadvantage") => number;
+  }
 ): Promise<TourDeRoute | null> {
   const { scene, text } = p;
   if (scene.activeCombatId) return null;
@@ -79,12 +93,48 @@ export async function preparerLaRoute(
     if (!origine || !noms.has(origine)) return refus(RAISON_FR.hors_carte);
     const it = itineraire(carte.map.world, origine, destination.siteId, { rythme: rythmeEcrit(text) ?? "normal", moyen: moyenEcrit(text) ?? "pied", mer: merEcrite(text) ?? false });
     if (!it.ok) return refus(RAISON_FR[it.raison]);
-    voyage = ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied" });
+    voyage = { ...ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied" }), regime: life?.regime ?? null };
     faits.push(phraseDepart({ origine: noms.get(origine) ?? origine, voyage, itineraire: it }));
   }
 
-  const pas = avancerLaRoute(voyage, scene.time, { forcer });
-  faits.push(...phrasesDuPas(pas, noms));
+  // V3.2-226 — les imprévus de l'heure, tirés à graine fixe ; ceux qui retardent sont réglés ici, par le moteur.
+  const reglages = await readTableSettings(supabase, p.campaignId);
+  const danger: RoadDanger = reglages === "not_found" ? "normal" : reglages.solo_road_danger;
+  const graine = reglages === "not_found" || reglages.world_seed === 0 ? carte.map.world.seed : reglages.world_seed;
+  const regime = (voyage.regime ?? null) as RegimeValues | null;
+  let arrete: ImprevuTire | null = null;
+  const faitsImprevus: string[] = [];
+  const imprevu = (fin: { day: number; hour: number }, t: TronconDeVoyage, kmFaits: number): EffetImprevu | null => {
+    if (t.kind === "sea" || !t.terrain) return null; // La mer a son catalogue (V3.2-232).
+    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain: t.terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime } });
+    if (!tire) return null;
+    const type = typeImprevu(tire.key);
+    if (!type) return null;
+    if (arreteLaRoute(tire.genre)) {
+      arrete = tire;
+      faitsImprevus.push(type.phrase);
+      return { arret: true };
+    }
+    if (tire.genre === "egarement" && tire.jet) {
+      const total = p.jetDeCompetence(tire.jet.competence, avantageDuRythme(t.rythme));
+      if (total >= tire.jet.dd) return null; // Retrouvé sans peine : rien à dire.
+      const perdues = heuresPerdues(tire.seed);
+      faitsImprevus.push(`${type.phrase} Survie ${total} contre DD ${tire.jet.dd}, raté : ${perdues} h perdue${perdues > 1 ? "s" : ""}.`);
+      return { retardMinutes: perdues * 60 };
+    }
+    const retard = tire.retardHeures ?? 1;
+    faitsImprevus.push(`${type.phrase} ${retard} h de retard.`);
+    return { retardMinutes: retard * 60 };
+  };
+
+  const pas = avancerLaRoute({ ...voyage, imprevu: undefined }, scene.time, { forcer, imprevu });
+  faits.push(...faitsImprevus, ...phrasesDuPas(pas, noms));
+  const tireArret = arrete as ImprevuTire | null;
+  if (pas.arret === "imprevu" && tireArret) {
+    const jet = tireArret.jet ? ` Pour en savoir plus, le moteur demandera ${tireArret.jet.competence} DD ${tireArret.jet.dd}.` : "";
+    if (jet) faits.push(jet.trim());
+    pas.voyage = { ...pas.voyage, imprevu: { key: tireArret.key, genre: tireArret.genre, seed: tireArret.seed } };
+  }
   let epuisement = 0;
   for (const { heure, dd } of pas.heuresProlongees) {
     const total = p.jetDeConstitution();
@@ -155,4 +205,18 @@ async function pageDeLaRoute(
   }
   console.error("Voyage : la carte n'a pas retenu la page de la route", p.worldId, key);
   return cree.id;
+}
+
+/**
+ * V3.2-226 — un jet de compétence du personnage pendant la route (égarement),
+ * lancé par le serveur (règle 8) : d20, avantage ou désavantage du rythme,
+ * plus le modificateur de la fiche.
+ */
+export function jetDeCompetenceDuServeur(skills: Record<Skill, { mod: number }>): (competence: Skill, avantage: "normal" | "advantage" | "disadvantage") => number {
+  return (competence, avantage) => {
+    const a = serverRng.nextInt(20) + 1;
+    const b = serverRng.nextInt(20) + 1;
+    const de = avantage === "advantage" ? Math.max(a, b) : avantage === "disadvantage" ? Math.min(a, b) : a;
+    return de + (skills[competence]?.mod ?? 0);
+  };
 }

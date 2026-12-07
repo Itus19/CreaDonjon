@@ -14,6 +14,8 @@ const base = {
   roads: [] as NonNullable<GeneratedWorldBlockData["roads"]>,
   creees: [] as string[],
   carte: true,
+  /** L'imprévu imposé à une heure donnée (le vrai tirage est testé dans le noyau). */
+  imprevuA: null as null | { hour: number; key: string; genre: string; jet?: { competence: string; dd: number }; retardHeures?: number },
 };
 
 vi.mock("server-only", () => ({}));
@@ -42,6 +44,14 @@ vi.mock("@/src/server/services/blocks", () => ({
   },
 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ putSceneState: async () => undefined }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readTableSettings: async () => ({ solo_road_danger: "normal", world_seed: 7 }) }));
+vi.mock("@/src/core/voyage/imprevus", async (importOriginal) => {
+  const vrai = await importOriginal<typeof import("@/src/core/voyage/imprevus")>();
+  return {
+    ...vrai,
+    imprevuALHeure: (q: { day: number; hour: number }) => (base.imprevuA && base.imprevuA.hour === q.hour ? { ...base.imprevuA, seed: 42, day: q.day } : null),
+  };
+});
 
 const { preparerLaRoute } = await import("./voyage");
 const supabase = {} as SupabaseClient<Database>;
@@ -53,13 +63,14 @@ function aHornver(): SceneState {
     life: { locationId: "auberge", placeType: "inn", settlement: { ...site.settlement, siteId: "v-hornver" }, workers: [], agenda: [], regime: null, computed: [], news: [] } as unknown as SceneState["life"],
   };
 }
-const p = (scene: SceneState, text: string, de = 20) => ({ scene, text, worldId: "w", userId: "u", jetDeConstitution: () => de });
+const p = (scene: SceneState, text: string, de = 20) => ({ scene, text, worldId: "w", userId: "u", campaignId: "c", jetDeConstitution: () => de, jetDeCompetence: () => de });
 
 beforeEach(() => {
   base.places = [{ siteId: "v-hornver", entity: { kind: "entity", id: "page-hornver" } }];
   base.roads = [];
   base.creees = [];
   base.carte = true;
+  base.imprevuA = null;
 });
 
 describe("preparerLaRoute (V3.2-225)", () => {
@@ -106,5 +117,23 @@ describe("preparerLaRoute (V3.2-225)", () => {
     const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral et je force la marche.", 5));
     expect(tour?.epuisement).toBeGreaterThan(0);
     expect(tour?.faits.some((f) => f.startsWith("Marche forcée, 9e heure : JS de Constitution 5 contre DD 11, raté"))).toBe(true);
+  });
+
+  it("une rencontre arrête la route à son heure et reste dans le voyage le temps qu'on la joue", async () => {
+    base.imprevuA = { hour: 11, key: "patrouille", genre: "rencontre" };
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    expect(tour?.minutes).toBe(3 * 60);
+    expect(tour?.voyage?.imprevu).toEqual({ key: "patrouille", genre: "rencontre", seed: 42 });
+    expect(tour?.faits).toContain("Une patrouille armée arrête les voyageurs pour les questionner.");
+  });
+
+  it("un éboulement retarde sans arrêter ; un égarement raté coûte des heures", async () => {
+    base.imprevuA = { hour: 10, key: "eboulement", genre: "obstacle", retardHeures: 2 };
+    const ebou = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    expect(ebou?.minutes).toBe(8 * 60);
+    expect(ebou?.faits.some((f) => f.endsWith("2 h de retard."))).toBe(true);
+    base.imprevuA = { hour: 10, key: "egarement", genre: "egarement", jet: { competence: "survival", dd: 15 } };
+    const perdu = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral.", 3));
+    expect(perdu?.faits.some((f) => /Survie 3 contre DD 15, raté/.test(f))).toBe(true);
   });
 });
