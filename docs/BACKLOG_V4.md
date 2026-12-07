@@ -17,6 +17,8 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 
 ## Ordre recommandé
 
+**Décision de l'auteur (7 décembre au soir) : on finit d'abord les tickets ouverts des backlogs précédents.** De la V4, seul **V4-2** part maintenant. V4-3, V4-4, V4-5 et la suite attendent que le travail ouvert de la V3.2 soit terminé : le passage au poste touche la connexion et la façon dont l'app parle à la base, autant le faire sur une app stable. L'essai V4-8, déjà commencé, peut se conclure sans attendre.
+
 1. **V4-2** tout de suite : Vercel ne déploie plus que la version publiée (la limite de 100 déploiements par jour a été atteinte le 7 décembre).
 2. **L'installateur relié à la base en ligne** (« solution B ») : V4-3, V4-4, V4-5, puis V4-6 et V4-7.
 3. **Chiffrer la base sur le poste** : V4-8 (essai Docker, à conclure) et V4-9 (essai sans Docker), qui décident de la suite.

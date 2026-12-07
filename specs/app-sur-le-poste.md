@@ -105,7 +105,7 @@ V4-4 ─┴─▶ V4-5 ─▶ V4-6 ─▶ V4-7
 V4-8 (à conclure) ─▶ V4-10 ─▶ V4-11 ─▶ V4-12 ─▶ V4-13 ─▶ V4-14
 ```
 
-V4-2, V4-3 et l'inventaire de V4-4 peuvent avancer en même temps. Un seul fil à la fois touche à `src/server/ai/resolveProvider.ts` (V4-3 puis V4-4).
+**Calendrier (décision de l'auteur, 7 décembre) :** seul V4-2 part maintenant ; le reste de la V4 attend la fin des tickets ouverts de la V3.2. Le moment venu, V4-3 et l'inventaire de V4-4 peuvent avancer en même temps. Un seul fil à la fois touche à `src/server/ai/resolveProvider.ts` (V4-3 puis V4-4).
 
 | Ticket | Modèle | Consigne propre |
 |---|---|---|
