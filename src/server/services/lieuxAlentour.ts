@@ -14,7 +14,7 @@ import { REVEAL_MAX_PLACES, creerLesPagesDesVilles } from "@/src/server/services
 type TypedClient = SupabaseClient<Database>;
 
 /** La carte gardée du monde (bloc `generated_world` de la frise), ou `null` pour un monde sans carte. Deux lectures. */
-async function lireLaCarte(supabase: TypedClient, worldId: string): Promise<{ timelineId: string; block: BlockRow; map: GeneratedWorldBlockData } | null> {
+export async function lireLaCarte(supabase: TypedClient, worldId: string): Promise<{ timelineId: string; block: BlockRow; map: GeneratedWorldBlockData } | null> {
   const [timeline] = await listEntitiesByKinds(supabase, worldId, [WORLD_TIMELINE_KIND]);
   if (!timeline) return null;
   const [block] = await listBlocksByTypeForEntities(supabase, [timeline.id], "generated_world");

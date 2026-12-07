@@ -1412,6 +1412,15 @@
     "echec": "error — {message}"
   },
   "solo": {
+    "voyage": {
+      "aria": "Journey in progress",
+      "vers": "To {destination} · {km} km · ~{jours, plural, one {# day} other {# days}} · {moyen}",
+      "moyens": { "pied": "on foot", "monture": "on horseback", "charrette": "by cart" },
+      "reprendre": "Back on the road",
+      "dormir": "Sleep until dawn",
+      "forcer": "Forced march",
+      "phrases": { "reprendre": "je reprends la route", "dormir": "je dors jusqu'à l'aube", "forcer": "je force la marche" }
+    },
     "fin": {
       "etiquette": "Game over",
       "titre": "{nom} is no more.",
@@ -4156,7 +4165,10 @@
       "mortRevenir": "Off: when the character dies, you can go back before the fatal blow.",
       "mortDefinitive": "On: the character's death ends the game, no going back.",
       "faim": "Hunger and thirst",
-      "faimAide": "SRD rules: eat and drink every day, or exhaustion rises."
+      "faimAide": "SRD rules: eat and drink every day, or exhaustion rises.",
+      "routes": "Road events",
+      "routesAide": "The world sets each road's danger; this setting multiplies it. Also applies to nights outdoors.",
+      "routesNiveaux": { "calm": "Peaceful", "normal": "Normal", "perilous": "Perilous" }
     },
     "nouvelle": {
       "titre": "New game",
