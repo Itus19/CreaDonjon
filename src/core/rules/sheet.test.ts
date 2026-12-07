@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  usesProficiency,
   averageHitDie,
   characterSheet,
   layerForFeatureSource,
@@ -782,5 +783,14 @@ describe("characterSheet — jets de caractéristique et touche-à-tout (V3.1-46
     expect(sheet.abilityChecks.str.rollState).toBe("advantage");
     expect(sheet.skills.athletics.rollState).toBe("advantage");
     expect(sheet.skills.acrobatics.rollState).toBe("normal");
+  });
+});
+
+describe("usesProficiency — le test emploie une maîtrise (V3.2-269, Savoir-faire)", () => {
+  it("maîtrise et expertise oui ; la demi-maîtrise de Touche-à-tout et l'absence de maîtrise non", () => {
+    expect(usesProficiency({ proficiency: "proficient" })).toBe(true);
+    expect(usesProficiency({ proficiency: "expertise" })).toBe(true);
+    expect(usesProficiency({ proficiency: "half" })).toBe(false);
+    expect(usesProficiency({ proficiency: "none" })).toBe(false);
   });
 });

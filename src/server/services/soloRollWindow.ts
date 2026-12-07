@@ -5,7 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
 import { outcomeOf, type PendingRoll, type PendingRollKind } from "@/src/core/rules/rollWindow";
 import { weaponDiceForRoll } from "@/src/core/rules/action";
-import { rollBonus } from "@/src/core/rules/sheet";
+import { rollBonus, usesProficiency, type SkillResult } from "@/src/core/rules/sheet";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import type { TriggerZone } from "@/src/core/rules/triggers";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -92,6 +92,13 @@ export function soloCritRange(ctx: CharacterActionContext, pending: PendingReque
   return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}) }).critRange;
 }
 
+/** V3.2-269 : un test de compétence que le personnage maîtrise (Savoir-faire). Un test de caractéristique ou l'initiative n'emploie aucune maîtrise. */
+function soloUsesProficiency(ctx: CharacterActionContext, pending: PendingRequest): boolean {
+  if (pending.kind !== "skill_check") return false;
+  const skill = (ctx.sheet.skills as Record<string, SkillResult | undefined>)[pending.action_id];
+  return skill !== undefined && usesProficiency(skill);
+}
+
 export async function soloRollWindow(
   supabase: TypedClient,
   params: {
@@ -137,6 +144,7 @@ export async function soloRollWindow(
     dc: kind === "attack" ? null : params.pending.dc,
     acBonus: 0,
     damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
+    ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
   };
 
   const result = await interveneOnRoll(supabase, {

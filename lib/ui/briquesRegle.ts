@@ -281,6 +281,10 @@ export interface BrouillonDeclencheur {
   sujet: SujetReaction;
   moment: MomentReaction;
   naturel: string;
+  /** V3.2-269 : `naturel` est un seuil — un d20 de cette valeur ou moins (Savoir-faire : 9). */
+  auPlus: boolean;
+  /** V3.2-269 : seulement un test qui emploie une maîtrise (Savoir-faire). */
+  maitrise: boolean;
   /** Sans fenêtre : s'applique d'office (Chance). */
   automatique: boolean;
   /** La portée du déclencheur (m), conservée telle quelle : elle ne se saisit pas encore ici. */
@@ -298,6 +302,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "add_die"; nombre: string; faces: string; signe: 1 | -1 }
   | { op: "reroll"; bonus: string }
   | { op: "set_natural"; valeur: string }
+  /** V3.2-269 : le d20 compte au moins `valeur` (Savoir-faire : 10). */
+  | { op: "floor_natural"; valeur: string }
   | { op: "ac_bonus"; valeur: string }
   | { op: "damage_multiplier"; facteur: string }
   | { op: "add_damage"; formule: string; typeDegats: string }
@@ -617,6 +623,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "add_die", count: { op: "num", value: 1 }, faces: { op: "num", value: 6 }, sign: 1 },
   { op: "reroll" },
   { op: "set_natural", value: 20 },
+  { op: "floor_natural", value: 10 },
   { op: "ac_bonus", value: { op: "num", value: 1 } },
   { op: "damage_multiplier", factor: 1 },
   { op: "add_damage", formula: { op: "num", value: 1 } },
@@ -637,7 +644,7 @@ export function momentsPermis(jet: JetReaction): MomentReaction[] {
 }
 
 export function nouveauDeclencheur(): BrouillonDeclencheur {
-  return { jet: "attack", sujet: "any", moment: "rolled", naturel: "", automatique: false, portee: undefined };
+  return { jet: "attack", sujet: "any", moment: "rolled", naturel: "", auPlus: false, maitrise: false, automatique: false, portee: undefined };
 }
 
 export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
@@ -649,6 +656,8 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op, bonus: "" };
     case "set_natural":
       return { ...base, op, valeur: "20" };
+    case "floor_natural":
+      return { ...base, op, valeur: "10" };
     case "ac_bonus":
       return { ...base, op, valeur: "5" };
     case "damage_multiplier":
@@ -675,8 +684,11 @@ export function avecDeclencheur(a: BrouillonActivation, changement: Partial<Brou
   a = { ...a, apresSort: null };
   const d: BrouillonDeclencheur = { ...(a.declencheur ?? nouveauDeclencheur()), ...changement };
   if (!momentsPermis(d.jet).includes(d.moment)) d.moment = "rolled";
-  if (d.moment !== "natural") d.naturel = "";
-  else if (d.naturel.trim() === "") d.naturel = "1";
+  if (d.moment !== "natural") {
+    d.naturel = "";
+    d.auPlus = false;
+  } else if (d.naturel.trim() === "") d.naturel = "1";
+  if (d.jet !== "check") d.maitrise = false;
   const permises = operationsPermises(d.jet);
   return { ...a, declencheur: d, operations: a.operations.filter((o) => permises.includes(o.op)) };
 }
@@ -896,7 +908,16 @@ interface CtxLecture {
 }
 
 function declencheurVersBrouillon(t: RollTrigger): BrouillonDeclencheur {
-  return { jet: t.roll, sujet: t.subject, moment: t.when, naturel: t.natural === undefined ? "" : String(t.natural), automatique: t.automatic === true, portee: t.range };
+  return {
+    jet: t.roll,
+    sujet: t.subject,
+    moment: t.when,
+    naturel: t.natural_at_most !== undefined ? String(t.natural_at_most) : t.natural === undefined ? "" : String(t.natural),
+    auPlus: t.natural_at_most !== undefined,
+    maitrise: t.proficient === true,
+    automatique: t.automatic === true,
+    portee: t.range,
+  };
 }
 
 function operationVersBrouillon(o: RollOperation): BrouillonOperation {
@@ -908,6 +929,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "reroll", bonus: o.bonus ? formatFormulaNode(o.bonus) : "" };
     case "set_natural":
       return { ...base, op: "set_natural", valeur: String(o.value) };
+    case "floor_natural":
+      return { ...base, op: "floor_natural", valeur: String(o.value) };
     case "ac_bonus":
       return { ...base, op: "ac_bonus", valeur: formatFormulaNode(o.value) };
     case "damage_multiplier":
@@ -1296,7 +1319,12 @@ function declencheurEcrit(d: BrouillonDeclencheur, contexte: string, ctx: CtxEcr
     roll: d.jet,
     subject: d.sujet,
     when: d.moment,
-    ...(d.moment === "natural" ? { natural: entierDansBornes(d.naturel, `${contexte}, valeur du d20`, ctx) } : {}),
+    ...(d.moment === "natural"
+      ? d.auPlus
+        ? { natural_at_most: entierDansBornes(d.naturel, `${contexte}, seuil du d20`, ctx) }
+        : { natural: entierDansBornes(d.naturel, `${contexte}, valeur du d20`, ctx) }
+      : {}),
+    ...(d.maitrise && d.jet === "check" ? { proficient: true as const } : {}),
     ...(d.portee ? { range: d.portee } : {}),
     ...(d.automatique ? { automatic: true } : {}),
   };
@@ -1310,6 +1338,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "reroll", ...(o.bonus.trim() !== "" ? { bonus: formule(o.bonus, `${contexte}, bonus`, ctx) } : {}) };
     case "set_natural":
       return { op: "set_natural", value: entierDansBornes(o.valeur, `${contexte}, valeur du d20`, ctx) };
+    case "floor_natural":
+      return { op: "floor_natural", value: entierDansBornes(o.valeur, `${contexte}, plancher du d20`, ctx) };
     case "ac_bonus":
       return { op: "ac_bonus", value: formule(o.valeur, `${contexte}, bonus de CA`, ctx) };
     case "damage_multiplier":
