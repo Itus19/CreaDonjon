@@ -164,3 +164,20 @@ describe("azgaarToAbstractWorld — les emplacements libres (V3.2-189)", () => {
     expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).freeSites ?? []).toEqual([]);
   });
 });
+
+describe("azgaarToAbstractWorld — la productivité des terres (V3.2-190)", () => {
+  it("rapporte le rendement des biens du biome de chaque ville à celui de la ville médiane, borné à [0,3 ; 2]", () => {
+    const carte = petiteCarte();
+    const world = azgaarToAbstractWorld(zAzgaarExport.parse({ ...carte, pack: { ...carte.pack, goods: [{ value: 2, biomeOutput: { "6": 1, "4": 0.5 } }, { value: 1 }] } }));
+    expect(() => zAbstractWorld.parse(world)).not.toThrow();
+    expect(world.sites.map((s) => [s.name, s.productivity])).toEqual([
+      ["Hornver", 2],
+      ["Ostral", 1],
+      ["Gué-Salé", 0.3],
+    ]);
+  });
+
+  it("sans biens, pas de productivité : le noyau prend sa table par biome", () => {
+    expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).sites.every((s) => s.productivity === undefined)).toBe(true);
+  });
+});

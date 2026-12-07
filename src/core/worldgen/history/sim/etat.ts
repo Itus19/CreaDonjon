@@ -178,6 +178,39 @@ export interface StateSim {
   reignOrdinal: number;
   /** Année où le règne en cours finit ; `null` tant qu'elle n'est pas tirée. */
   reignEnd: number | null;
+  /**
+   * V3.2-190 — la stabilité, 0 à 1. Pour l'instant, seul un trésor vide la
+   * fait baisser (lignes directrices de V3.2-190) ; V3.2-191 écrit le reste
+   * (guerres, règnes, révoltes, retour à l'équilibre).
+   */
+  stabilite: number;
+}
+
+/**
+ * V3.2-190 (spec §5.5) — l'économie. Par ville : la richesse (1 = une ville
+ * normale), l'ouverture au commerce (moyenne de ses liens, pondérée par leur
+ * volume ; elle règle le plafond de la population). Par État (indices de
+ * `states`) : le trésor (années de recette), sa richesse et sa moyenne
+ * glissante, l'âge d'or ou la crise en cours. Le volume des liens ne se
+ * stocke pas : il se recalcule chaque année.
+ */
+export interface EconomieSim {
+  richesse: number[];
+  ouverture: number[];
+  /** L'année de fondation que la couche a vue : une ville (re)fondée repart de son revenu. */
+  fondeeVue: (number | null)[];
+  /** Le revenu par tête de référence, figé la première année (le médian du monde) ; 0 avant. */
+  reference: number;
+  tresor: number[];
+  richesseEtat: number[];
+  richesseMoyenne: (number | null)[];
+  ereTon: ("age_d_or" | "crise" | null)[];
+  ereDebut: (number | null)[];
+  /** Années de suite au-delà du seuil : positif au-dessus de l'âge d'or, négatif sous la crise. */
+  ereSerie: number[];
+  /** Pendant la série et l'ère : années de guerre et années de crise des vivres ou de la santé (la cause, à la fin). */
+  ereGuerre: number[];
+  ereDisette: number[];
 }
 
 export interface WorldSimState {
@@ -193,6 +226,7 @@ export interface WorldSimState {
   recoltes: RecoltesSim;
   catastrophes: CatastrophesSim;
   population: PopulationSim;
+  economie: EconomieSim;
   /** V3.2-188 — les huit fléaux les plus graves de chaque ville (indice). */
   fleaux: Fleau[][];
 }
@@ -231,6 +265,7 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
     founded: population.fondeeEn[indice.get(s.capitalSiteId) ?? -1] != null,
     reignOrdinal: 1,
     reignEnd: null,
+    stabilite: 1,
   }));
 
   const siteById = new Map(world.sites.map((s) => [s.id, s]));
@@ -249,12 +284,31 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
     recoltes: recoltesDeDepart(monde, population),
     catastrophes: catastrophesDeDepart(monde),
     population,
+    economie: economieDeDepart(monde, states.length),
     fleaux: monde.siteIds.map(() => []),
   };
   for (const war of imposed) {
     for (const a of war.attackers) for (const d of war.defenders) reserve(state, a, d, war.startYear, war.endYear ?? presentYear);
   }
   return state;
+}
+
+function economieDeDepart(monde: MondeSim, etats: number): EconomieSim {
+  const n = monde.siteIds.length;
+  return {
+    richesse: new Array<number>(n).fill(1),
+    ouverture: new Array<number>(n).fill(1),
+    fondeeVue: new Array<number | null>(n).fill(null),
+    reference: 0,
+    tresor: new Array<number>(etats).fill(0),
+    richesseEtat: new Array<number>(etats).fill(1),
+    richesseMoyenne: new Array<number | null>(etats).fill(null),
+    ereTon: new Array<"age_d_or" | "crise" | null>(etats).fill(null),
+    ereDebut: new Array<number | null>(etats).fill(null),
+    ereSerie: new Array<number>(etats).fill(0),
+    ereGuerre: new Array<number>(etats).fill(0),
+    ereDisette: new Array<number>(etats).fill(0),
+  };
 }
 
 function climatDeDepart(world: AbstractWorld, startYear: number, monde: MondeSim): ClimatSim {

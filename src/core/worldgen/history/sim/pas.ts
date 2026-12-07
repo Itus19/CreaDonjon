@@ -6,6 +6,7 @@ import { importanceOf, type Cause, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
 import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
 import { indexerMonde, type MondeSim } from "./monde";
+import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
@@ -45,6 +46,8 @@ export interface Simulation {
   state: WorldSimState;
   /** Tout ce qui s'est passé, dans l'ordre où le moteur l'a vécu, sans plafond. */
   journal: SimEvent[];
+  /** Le monde indexé de la simulation (V3.2-190 : la richesse du présent s'y lit par ville). */
+  monde: MondeSim;
 }
 
 interface Context {
@@ -56,6 +59,9 @@ interface Context {
   travail: TravailRecoltes;
   travailCatastrophes: TravailCatastrophes;
   travailPopulation: TravailPopulation;
+  travailEconomie: TravailEconomie;
+  avecEconomie: boolean;
+  avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
 }
 
@@ -100,15 +106,20 @@ const guerres: Step = (state, year, { world, pairs, emit }) => {
 
 const climat: Step = (state, year, { world, monde, emit }) => stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
 
-const recoltes: Step = (state, year, { world, monde, travail, emit }) =>
-  stepRecoltes(state, year, graineDeLAnnee(world.seed, "recoltes", year), monde, travail, emit);
+const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, avecEconomie, emit }) => {
+  // V3.2-190 : avec l'économie, la nourriture ne voyage que par les liens ouverts, au prorata de leur volume.
+  if (avecEconomie) calculerCommerce(state, year, monde, travailEconomie);
+  stepRecoltes(state, year, graineDeLAnnee(world.seed, "recoltes", year), monde, travail, emit, avecEconomie ? travailEconomie : undefined);
+};
+
+const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emit }) => stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes);
 
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
 const population: Step = (state, year, { monde, travailPopulation: travail, emit }) => stepPopulation(state, year, monde, travail, emit);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, regnes, guerres };
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, regnes, guerres };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -134,6 +145,9 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     travail: travailRecoltes(monde),
     travailCatastrophes: travailCatastrophes(monde),
     travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts)),
+    travailEconomie: travailEconomie(state, monde),
+    avecEconomie: actives.has("economie"),
+    avecRecoltes: actives.has("recoltes"),
     pairs: [...new Set([...neighbors].flatMap(([a, set]) => [...set].map((b) => pairKey(a, b))))].sort(),
     emit: (event, cause) => {
       journal.push(cause === undefined ? { ...event, importance: importanceOf(event) } : { ...event, importance: importanceOf(event), cause });
@@ -160,5 +174,6 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   if (actives.has("climat")) finishClimat(state, monde, ctx.emit);
   if (actives.has("catastrophes")) finishCatastrophes(state, monde, ctx.emit);
   if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
-  return { startYear, stepped: state.presentYear - startYear, state, journal };
+  if (actives.has("economie")) finishEconomie(state, ctx.emit);
+  return { startYear, stepped: state.presentYear - startYear, state, journal, monde };
 }

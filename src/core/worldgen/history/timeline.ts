@@ -194,6 +194,17 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.people >= 5_000 ? "notable" : "detail",
       };
     }
+    if (event.kind === "economic_era") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "custom",
+        title: event.tone === "age_d_or" ? `Âge d'or ${de(nameOf(event.stateId))}` : `Crise ${de(nameOf(event.stateId))}`,
+        summary: "",
+        visibility,
+        scope: (event.endYear ?? chronicle.presentYear) - event.year >= 30 ? "major" : "notable",
+      };
+    }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);
     return {
       id: `history:ruler_death:${event.stateId}:${event.rulerOrdinal}`,

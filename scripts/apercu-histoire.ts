@@ -31,6 +31,8 @@ let villesAnnees = 0;
 const ecartParAnnee: number[] = [];
 const popParAnnee: number[] = [];
 const vivantesParAnnee: number[] = [];
+const richesseParAnnee: number[] = [];
+const tresorParAnnee: number[] = [];
 const t0 = performance.now();
 const sim = runSimulation(world, {
   years,
@@ -46,6 +48,14 @@ const sim = runSimulation(world, {
     });
     popParAnnee.push(pop);
     vivantesParAnnee.push(vivantes);
+    // V3.2-190 — la richesse moyenne des villes (pondérée par leur population) et le trésor moyen des États qui existent.
+    let riche = 0;
+    state.sites.forEach((site, i) => {
+      if (site.founded) riche += state.economie.richesse[i] * state.population.pop[i];
+    });
+    richesseParAnnee.push(riche / Math.max(1, pop));
+    const etats = state.states.map((s, e) => (s.founded ? state.economie.tresor[e] : null)).filter((t): t is number => t !== null);
+    tresorParAnnee.push(etats.reduce((a, b) => a + b, 0) / Math.max(1, etats.length));
   },
 });
 const ms = Math.round(performance.now() - t0);
@@ -74,6 +84,18 @@ for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYe
   const k = row.byKind;
   console.log(
     `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(Math.round(popParAnnee[fin] ?? 0)).padStart(10)}  ${String(vivantesParAnnee[fin] ?? 0).padStart(15)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.refounding ?? 0).padStart(12)}  ${String(k.ruin ?? 0).padStart(6)}  ${String(k.exodus ?? 0).padStart(6)}`,
+  );
+}
+
+console.log("\n  Siècle          Richesse  Trésor  Âges d'or  Crises");
+for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
+  const de = row.from - sim.startYear;
+  const a = Math.min(popParAnnee.length, row.to - sim.startYear + 1);
+  const moyenne = (xs: number[]) => xs.slice(de, a).reduce((x, y) => x + y, 0) / Math.max(1, a - de);
+  const eresEco = sim.journal.filter((e) => e.kind === "economic_era" && e.year >= row.from && e.year <= row.to);
+  const ors = eresEco.filter((e) => e.kind === "economic_era" && e.tone === "age_d_or").length;
+  console.log(
+    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${moyenne(richesseParAnnee).toFixed(2).padStart(8)}  ${moyenne(tresorParAnnee).toFixed(1).padStart(6)}  ${String(ors).padStart(9)}  ${String(eresEco.length - ors).padStart(6)}`,
   );
 }
 

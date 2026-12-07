@@ -17,7 +17,9 @@ export type Cause =
   /** V3.2-188 — une crue (la pluie de l'année), un incendie (la sécheresse en cours), une épidémie (ce qui pesait à sa naissance). */
   | { kind: "pluie" | "densite" | "famine" | "guerre"; because: string[] }
   /** V3.2-189 — une fondation : la pression d'une ville mère, ou la date limite du plan ; `because` : la fondation de la ville mère. */
-  | { kind: "pression" | "limite" | "depart"; because: string[] };
+  | { kind: "pression" | "limite" | "depart"; because: string[] }
+  /** V3.2-190 — un âge d'or (la paix, le commerce) ou une crise (la guerre, la famine, le commerce perdu). */
+  | { kind: "paix" | "commerce"; because: string[] };
 
 /**
  * V3.2-187 (spec §12.5) — l'identifiant stable d'un événement,
@@ -54,6 +56,8 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.siteId);
     case "epidemic":
       return eventId(event.kind, event.year, event.originSiteId);
+    case "economic_era":
+      return eventId(event.kind, event.year, event.stateId);
     case "climate_era":
       return eventId(event.kind, event.year, event.tone);
   }
@@ -81,6 +85,8 @@ export function familleOf(event: HistoryEvent): Famille {
       return "catastrophes";
     case "war":
       return "politique";
+    case "economic_era":
+      return "economie";
     case "founding":
     case "refounding":
       return "fondations";
@@ -150,6 +156,8 @@ export function importanceOf(event: HistoryEvent): number {
       return 2 + Math.min(3, event.people / 5_000);
     case "climate_era":
       return 7;
+    case "economic_era":
+      return 4 + Math.min(3, ((event.endYear ?? event.year) - event.year) / 15);
     case "eruption":
       return 6;
     case "drought":
