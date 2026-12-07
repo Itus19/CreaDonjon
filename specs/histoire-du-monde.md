@@ -205,7 +205,7 @@ Le même pas annuel sert après le présent, mais sans convergence : le présent
 ## 9. Où il tourne, et combien il coûte
 
 - **Dans le navigateur, dans un Web Worker**, au moment de l'import d'une carte ou de la création d'une partie, avec une barre d'avancement ; puis une action serveur validée par Zod écrit le résultat en une fois (ADR 0109, G3). Jamais dans une route : une fonction gratuite est coupée trop tôt.
-- **Budget** : moins de 3 secondes pour 2 000 ans sur Anteau, sur un portable ordinaire. Le pas annuel en cours de partie (un an) doit tenir dans une route : quelques millisecondes.
+- **Budget** : moins de 3 secondes pour 2 000 ans sur Anteau, sur un portable ordinaire. Mesure du pas annuel de V3.2-186 (fondations, règnes, guerres) : 18 ms pour 300 ans, 36 ms pour 2 000 ans (1 772 événements dans le journal, avant plafond). Le pas annuel en cours de partie (un an) doit tenir dans une route : quelques millisecondes.
 - **Le langage reste TypeScript** : le moteur est pur, testé, partagé entre le navigateur, le serveur et les scripts. Si le budget n'est pas tenu, on passe l'état en tableaux typés (`Float64Array`) avant d'envisager autre chose ; Rust ou WebAssembly ajouteraient une chaîne d'outils pour un gain dont on n'a pas besoin (la couche 1 tourne en 12 ms).
 - **En base** : la frise (1 500 entrées au plus) et le résumé compact. Aucune table nouvelle n'est prévue : tout vit dans les blocs existants (`timeline`, `generated_world`). Si la mesure de V3.2-193 dit le contraire, une migration sera proposée, avec son SQL complet.
 - **Aperçu** : `npm run apercu:histoire` affiche, siècle par siècle, les populations, les États vivants, les guerres, les catastrophes et les migrations, pour régler les fréquences à l'œil.

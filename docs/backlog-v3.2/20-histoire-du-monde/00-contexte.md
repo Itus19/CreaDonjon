@@ -28,7 +28,7 @@ Demande de l'auteur (7 décembre, fil « Régler l'âge, le calendrier et l'âge
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V3.2-185](185-spec-et-adr-du-moteur-d-histoire.md) | ☐ | Opus | sans | Concevoir le moteur d'histoire : spec et ADR |
-| [V3.2-186](186-le-pas-annuel-et-l-etat-du-monde.md) | ☐ | Opus | sans | Le noyau : l'état du monde simulé, le pas annuel et le journal |
+| [V3.2-186](186-le-pas-annuel-et-l-etat-du-monde.md) | ☑ | Opus | sans | Le noyau : l'état du monde simulé, le pas annuel et le journal |
 | [V3.2-187](187-le-climat-et-les-recoltes.md) | ☐ | Opus | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
 | [V3.2-188](188-les-catastrophes.md) | ☐ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
 | [V3.2-189](189-la-population-et-les-migrations.md) | ☐ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
