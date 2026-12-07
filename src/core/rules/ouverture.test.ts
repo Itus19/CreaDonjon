@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SeededRng } from "../dice/rng";
-import { ACCROCHES, MOMENTS, accrocheDeLaGraine, choisirOuverture, faitsDOuverture } from "./ouverture";
+import { ACCROCHES, MOMENTS, accrocheDeLaGraine, choisirOuverture, faitsDOuverture, lireOuverture, momentDuJour, texteDOuverture } from "./ouverture";
 
 const lieux = [
   { id: "a", name: "Gué-aux-Corbeaux" },
@@ -64,5 +64,54 @@ describe("faitsDOuverture — ce que le journal porte et que la narration cite",
     expect(texte).toContain("17 h");
     expect(texte).toContain(accroche.titre);
     expect(texte).not.toContain("{lieu}");
+  });
+});
+
+describe("texteDOuverture — V3.2-213 : la mise en contexte écrite par le moteur", () => {
+  it("dit le lieu, le moment et l'accroche à la deuxième personne, puis rend la main", () => {
+    const accroche = ACCROCHES.find((a) => a.id === "reveil")!;
+    const texte = texteDOuverture({ lieuNom: "Paignter", heure: 8, accroche });
+    expect(texte.startsWith("Paignter, le matin, vers 8 h.")).toBe(true);
+    expect(texte).toContain("Tu te réveilles dans une chambre louée à Paignter");
+    expect(texte.endsWith("Que fais-tu ?")).toBe(true);
+    expect(texte).not.toContain("{lieu}");
+  });
+
+  it("chaque accroche a son récit, sans « le personnage » ni accord genré", () => {
+    for (const a of ACCROCHES) {
+      expect(a.recit).toContain("{lieu}");
+      expect(a.recit).not.toMatch(/le personnage/i);
+      // Écriture épicène : aucun participe accordé au masculin ou au féminin pour « tu ».
+      expect(a.recit).not.toMatch(/\b(fourbu|venu|mené|arrivé|seul)e?\b/);
+    }
+  });
+
+  it("nomme le moment d'après l'heure", () => {
+    expect([5, 8, 11].map(momentDuJour)).toEqual(["le matin", "le matin", "le matin"]);
+    expect(momentDuJour(12)).toBe("à midi");
+    expect(momentDuJour(15)).toBe("l'après-midi");
+    expect(momentDuJour(19)).toBe("le soir");
+    expect([22, 23, 0, 3].map(momentDuJour)).toEqual(["la nuit", "la nuit", "la nuit", "la nuit"]);
+  });
+});
+
+describe("lireOuverture — le journal d'une ouverture, relu pour le fil", () => {
+  it("lit le nom du lieu écrit par le moteur", () => {
+    expect(lireOuverture({ source: "opening", opening: { location_id: "x", location_name: "Paignter", hour: 8, hook: "reveil" }, changes_text: [] })).toEqual({
+      lieuNom: "Paignter",
+      heure: 8,
+      accroche: ACCROCHES.find((a) => a.id === "reveil"),
+    });
+  });
+
+  it("une ouverture écrite avant V3.2-213 : le lieu se relit dans le premier fait", () => {
+    const accroche = ACCROCHES.find((a) => a.id === "marche")!;
+    const faits = faitsDOuverture({ lieu: { id: "x", name: "Port-Sablon" }, heure: 9, accroche });
+    expect(lireOuverture({ source: "opening", opening: { location_id: "x", hour: 9, hook: "marche" }, changes_text: faits })?.lieuNom).toBe("Port-Sablon");
+  });
+
+  it("rien d'une ouverture : ni la source, ni une accroche connue", () => {
+    expect(lireOuverture({ changes_text: [] })).toBeNull();
+    expect(lireOuverture({ source: "opening", opening: { hour: 9, hook: "inconnue" } })).toBeNull();
   });
 });

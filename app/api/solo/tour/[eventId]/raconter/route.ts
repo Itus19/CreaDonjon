@@ -32,6 +32,9 @@ const bodySchema = z.object({
  * (double clic, onglet rechargé), la route refuse (409) au lieu d'en écrire
  * une seconde. « Raconter autrement » reste le chemin pour une autre version.
  *
+ * V3.2-213 : sert aussi à l'ouverture de la partie, quand l'IA ne l'a pas
+ * racontée au départ (« Raconter l'ouverture », dans le fil).
+ *
  * Coût (docs/QUOTAS.md) : une invocation de plus par jet, et trois lectures
  * légères (session, jet, application de règles) en plus de la narration
  * elle-même, déjà comptée avant ce ticket.
@@ -81,6 +84,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     facts: tour.facts,
     changes: tour.changes,
     hints: tour.hints,
+    // V3.2-213 : l'ouverture, redemandée, reste sans jet de PNJ.
+    ...(tour.npcCheckAllowed === false ? { npcCheckAllowed: false } : {}),
   });
 
   const reponse: NarrationTourResponse = narre.ok

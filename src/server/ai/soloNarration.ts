@@ -52,6 +52,7 @@ import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
 import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
 import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
 import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
+import { OPENING_SOURCE, consigneDOuverture } from "@/src/core/rules/ouverture";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
 import { aiderIntrigue, contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
 
@@ -924,7 +925,10 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   };
 }
 
-export type ReconstructTurnResult = { ok: true; playerAction: string; facts: string[]; changes: string[]; hints: string[] } | { ok: false; reason: string };
+export type ReconstructTurnResult =
+  /** `npcCheckAllowed` : faux pour l'ouverture, où personne n'a encore rien tenté (aucun jet de PNJ, comme à sa première narration). */
+  | { ok: true; playerAction: string; facts: string[]; changes: string[]; hints: string[]; npcCheckAllowed?: boolean }
+  | { ok: false; reason: string };
 
 /**
  * V3-B4 — « raconter autrement » relit un tour DÉJÀ journalisé plutôt que
@@ -940,6 +944,13 @@ export type ReconstructTurnResult = { ok: true; playerAction: string; facts: str
  */
 export async function reconstructTurnForNarration(supabase: TypedClient, sessionId: string, fromEventId: string): Promise<ReconstructTurnResult> {
   const rollOrAction = await getSessionEventById(supabase, fromEventId);
+  // V3.2-213 : l'ouverture se raconte comme un tour ; ses faits sont dans son propre événement, sa consigne est celle de l'ouverture.
+  const ouverture = rollOrAction?.kind === "rule_application" ? (rollOrAction.payload as Record<string, unknown> | null) : null;
+  if (ouverture?.source === OPENING_SOURCE) {
+    const faits = Array.isArray(ouverture.changes_text) ? ouverture.changes_text.filter((f): f is string => typeof f === "string") : [];
+    const apresAbsence = (ouverture.opening as { after_absence?: unknown } | undefined)?.after_absence === true;
+    return { ok: true, playerAction: consigneDOuverture(apresAbsence), facts: faits, changes: [], hints: [], npcCheckAllowed: false };
+  }
   if (!rollOrAction || (rollOrAction.kind !== "roll" && rollOrAction.kind !== "player_action")) {
     return { ok: false, reason: "tour introuvable ou pas un roll/player_action" };
   }

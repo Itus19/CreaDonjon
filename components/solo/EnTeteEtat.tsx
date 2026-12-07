@@ -1,6 +1,7 @@
 import Link from "next/link";
 import HeureScene from "@/components/solo/HeureScene";
 import MeteoScene from "@/components/solo/MeteoScene";
+import BoutonScene from "@/components/solo/BoutonScene";
 import type { SceneView } from "@/lib/solo/types";
 
 /**
@@ -68,9 +69,11 @@ export default function EnTeteEtat({
         <HeureScene initiale={scene.time} />
         {scene.weather && (
           <span className="text-sm text-ink-soft">
-            · <MeteoScene weather={scene.weather} />
+            · <MeteoScene weather={scene.weather} lumiere={scene.lighting} />
           </span>
         )}
+        {/* V3.2-214 : le changement de scène à la main (outil du MJ), en bulle sur le Jeu. */}
+        <BoutonScene />
       </div>
     </>
   );
