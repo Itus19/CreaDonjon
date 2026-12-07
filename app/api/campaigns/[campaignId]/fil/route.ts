@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { buildFilForSession } from "@/src/server/services/turnFil";
+import { z } from "zod";
+import { buildFilApres, buildFilForSession } from "@/src/server/services/turnFil";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 
 /**
@@ -15,11 +16,19 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
  * `scene_states` de plus par lecture ; le sondage des conséquences, lui, ne
  * tourne plus que quand leur onglet est ouvert : le compte baisse).
  */
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ campaignId: string }> }) {
+/** V3.2-244 : `apres`, le dernier `seq` que l'écran connaît (facultatif : sans lui, tout le fil). */
+const requete = z.object({ apres: z.coerce.number().int().min(0).optional() });
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ campaignId: string }> }) {
   const { campaignId } = await params;
+  const lue = requete.safeParse({ apres: request.nextUrl.searchParams.get("apres") ?? undefined });
+  if (!lue.success) return NextResponse.json({ error: "Paramètre « apres » invalide." }, { status: 400 });
+  const { apres } = lue.data;
   const supabase = await createClient();
   const [sessionId, scene] = await Promise.all([getOrOpenSessionForCampaign(supabase, campaignId), getSceneState(supabase, campaignId)]);
-  const items = await buildFilForSession(supabase, sessionId, scene?.time ?? null);
+  // V3.2-244 : avec `apres`, seulement la fin du fil, de `depuis` (début de tour) ; sans, tout (`depuis` 0).
+  const { items, depuis } =
+    apres === undefined ? { items: await buildFilForSession(supabase, sessionId, scene?.time ?? null), depuis: 0 } : await buildFilApres(supabase, sessionId, apres, scene?.time ?? null);
   // V3.2-67 : le combat en cours, déjà dans la scène lue : le rail s'allume sans requête de plus.
-  return NextResponse.json({ items, combatId: scene?.activeCombatId ?? null }, { status: 200 });
+  return NextResponse.json({ items, depuis, combatId: scene?.activeCombatId ?? null }, { status: 200 });
 }

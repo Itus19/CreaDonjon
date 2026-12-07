@@ -19,6 +19,7 @@ import type { EncashedTurnOutcome, FilItem, IntentBarData, PendingTurnResponse, 
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
+import { recollerFil } from "@/lib/solo/recollerFil";
 import { sonderSiVisible } from "@/lib/ui/sondageVisible";
 
 /**
@@ -161,6 +162,8 @@ export default function SoloScreen({
   const scrollRef = useRef<HTMLDivElement>(null);
   const autoScrollRef = useRef(true);
   const lastSeqRef = useRef<number | null>(null);
+  /** V3.2-244 : le fil montré, lu sans attendre un rendu, pour demander seulement la suite. */
+  const filRef = useRef<FilItem[] | null>(null);
 
   /**
    * Rafraîchit le fil, qui change aussi sans passer par cette colonne (un
@@ -168,18 +171,37 @@ export default function SoloScreen({
    * sondées ici ; l'onglet « Changements » les lit lui-même, seulement
    * quand il est ouvert (docs/QUOTAS.md).
    */
-  async function reloadCenter() {
-    const filRes = await fetch(`/api/campaigns/${campaignId}/fil`);
-    if (!filRes.ok) return;
-    const body = (await filRes.json()) as { items: FilItem[]; combatId?: string | null };
-    definirCombat(body.combatId ?? null, body.items.at(-1)?.seq ?? null);
+  /**
+   * V3.2-244 : lit le fil ; avec `complet` faux et un fil déjà affiché, seulement
+   * sa fin (`?apres=` le dernier `seq` connu), recollée à ce qu'on montre : le
+   * serveur rend les éléments de `seq >= depuis` (début du dernier tour), ils
+   * remplacent les nôtres de même plage. `complet` vrai : tout le fil, pour les
+   * gestes qui changent un élément plus ancien (annuler un tour, répondre à une
+   * offre de quête, raconter l'ouverture, revenir de la mort). Rend le fil lu,
+   * ou `null` si la lecture échoue.
+   */
+  async function lireFil(complet: boolean): Promise<FilItem[] | null> {
+    const connus = filRef.current;
+    const apres = !complet && connus && connus.length > 0 ? connus[connus.length - 1]!.seq : null;
+    const res = await fetch(`/api/campaigns/${campaignId}/fil${apres === null ? "" : `?apres=${apres}`}`);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null };
+    const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
+    filRef.current = items;
+    setFilItems(items);
+    definirCombat(body.combatId ?? null, items.at(-1)?.seq ?? null);
+    return items;
+  }
+
+  async function reloadCenter(complet = false) {
+    const items = await lireFil(complet);
+    if (!items) return;
     // La ligne du tour (V3.2-27) n'est pas annoncée : le récit qu'elle suit l'est.
-    const newest = body.items.findLast((i) => i.kind !== "turn_summary");
+    const newest = items.findLast((i) => i.kind !== "turn_summary");
     if (newest && newest.seq !== lastSeqRef.current) {
       lastSeqRef.current = newest.seq;
       setAnnounce(summarizeForAnnounce(newest));
     }
-    setFilItems(body.items);
   }
 
   /** V3.2-27 : l'onglet « Changements » — dans la colonne Monde sur ordinateur, en feuille du bas sur téléphone. */
@@ -199,11 +221,9 @@ export default function SoloScreen({
   function suivreEnvoi(texte: string, genre: "tour" | "mj") {
     const avant = lastSeqRef.current ?? -1;
     return async () => {
-      const res = await fetch(`/api/campaigns/${campaignId}/fil`);
-      if (!res.ok) return false;
-      const body = (await res.json()) as { items: FilItem[] };
-      setFilItems(body.items);
-      return body.items.some(
+      const items = await lireFil(false);
+      if (!items) return false;
+      return items.some(
         (i) =>
           i.seq > avant &&
           (genre === "tour" ? i.kind === "player_action" && i.text.trim() === texte : i.kind === "note" && i.question.trim() === texte)
@@ -252,7 +272,7 @@ export default function SoloScreen({
     setNarrationDetail(recit.narration !== null ? undefined : recit.sansNarrationDetail);
     if (recit.time) definirHeure(recit.time);
     if (recit.scene) apresChangementDeScene(recit.scene);
-    await apresGeste();
+    await apresGeste(true); // l'ouverture, plus ancienne que le dernier tour, passe à « racontée »
   }
 
   /** V3.2-24 : « Changer » a posé une autre demande, ou « Sans jet » a joué le tour (récit compris). */
@@ -301,18 +321,19 @@ export default function SoloScreen({
   /** ADR 0124 : la mort annulée, la fiche et le fil se relisent, comme après « Annuler ce tour » dans le fil. */
   const apresRetourDeLaMort = useCallback(() => {
     rechargerFiche();
-    void reloadCenter();
+    void reloadCenter(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rechargerFiche]);
 
   /** Après un geste de cette colonne : le fil, les conséquences, ET la fiche (PV, demande) sans attendre son prochain tick. */
-  function apresGeste() {
+  function apresGeste(complet = false) {
     rechargerFiche();
-    return reloadCenter();
+    return reloadCenter(complet);
   }
 
   useEffect(() => {
     let cancelled = false;
+    filRef.current = null; // un autre jeu : on repart d'un fil entier
     async function poll() {
       if (!cancelled) await reloadCenter();
     }
@@ -413,11 +434,11 @@ export default function SoloScreen({
             montrerIssue={montrerIssue}
             liens={liensDuRecit}
             annulation={annulable}
-            onAnnule={() => void apresGeste()}
+            onAnnule={() => void apresGeste(true)}
             onVoirChangements={voirChangements}
             reponseQuete={campaignId ? { worldSlug, campaignId, entityId } : null}
             onQueteRepondue={(scene) => {
-              void apresGeste();
+              void apresGeste(true);
               if (scene) apresChangementDeScene(scene);
             }}
             raconterOuverture={raconterOuverture}
