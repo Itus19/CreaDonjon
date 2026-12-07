@@ -13,7 +13,9 @@ export type Cause =
    * plus lourd (`part` : sa part de la perte, 0 à 1) et les événements dont la
    * famine découle (`because`, leurs identifiants `eventId`).
    */
-  | { kind: "secheresse" | "eruption" | "froid" | "pluies"; part: number; because: string[] };
+  | { kind: "secheresse" | "eruption" | "froid" | "pluies" | "sauterelles"; part: number; because: string[] }
+  /** V3.2-188 — une crue (la pluie de l'année), un incendie (la sécheresse en cours), une épidémie (ce qui pesait à sa naissance). */
+  | { kind: "pluie" | "densite" | "famine" | "guerre"; because: string[] };
 
 /**
  * V3.2-187 (spec §12.5) — l'identifiant stable d'un événement,
@@ -37,7 +39,15 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.volcanoId);
     case "drought":
     case "famine":
+    case "flood":
+    case "earthquake":
+    case "locusts":
+    case "storm":
       return eventId(event.kind, event.year, event.regionId);
+    case "fire":
+      return eventId(event.kind, event.year, event.siteId);
+    case "epidemic":
+      return eventId(event.kind, event.year, event.originSiteId);
     case "climate_era":
       return eventId(event.kind, event.year, event.tone);
   }
@@ -56,6 +66,12 @@ export function familleOf(event: HistoryEvent): Famille {
     case "famine":
       return "climat";
     case "eruption":
+    case "flood":
+    case "earthquake":
+    case "locusts":
+    case "storm":
+    case "fire":
+    case "epidemic":
       return "catastrophes";
     case "war":
       return "politique";
@@ -122,6 +138,16 @@ export function importanceOf(event: HistoryEvent): number {
       return 6;
     case "drought":
       return 2 + Math.min(3, ((event.endYear ?? event.year) - event.year) / 2);
+    case "epidemic":
+      return 4 + Math.min(4, event.siteCount / 10);
+    case "earthquake":
+    case "flood":
+    case "storm":
+      return 1 + Math.min(3, 30 * event.deathShare) + Math.min(1, event.siteIds.length / 5);
+    case "locusts":
+      return 1.5 + Math.min(1.5, event.siteIds.length / 5);
+    case "fire":
+      return 1 + 3 * event.wealthLoss;
     case "famine":
       // Au plus 8 : une famine ne passe jamais pour un fait imposé.
       return 2 + 3 * event.severity + Math.min(1.5, event.siteIds.length / 5) + Math.min(1.5, ((event.endYear ?? event.year) - event.year) / 2);

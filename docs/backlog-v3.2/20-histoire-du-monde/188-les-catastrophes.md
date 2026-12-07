@@ -1,4 +1,4 @@
-# ☐ V3.2-188 — Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-188 — Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -45,10 +45,19 @@ Tant que la population (V3.2-189) et la richesse (V3.2-190) n'existent pas, la c
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Aucune catastrophe ne tombe hors de ses conditions (test par genre).
-- [ ] Une épidémie partie d'une ville touche des villes reliées les années suivantes, pas les villes isolées (test).
-- [ ] L'aperçu montre, siècle par siècle, le nombre de catastrophes par genre.
+- [x] Aucune catastrophe ne tombe hors de ses conditions (test par genre).
+- [x] Une épidémie partie d'une ville touche des villes reliées les années suivantes, pas les villes isolées (test).
+- [x] L'aperçu montre, siècle par siècle, le nombre de catastrophes par genre.
 
 **Dépend de.** V3.2-187.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre).
+- `sim/catastrophes.ts` : crues, séismes (par région), éruptions (les 1 à 3 villes les plus proches), incendies, sauterelles (par région), tempêtes, épidémies ; conditions pures (`conditions`), saisons (`SAISON`), `chanceSur(p, dt)`. Passe entre le climat et les récoltes.
+- `sim/etat.ts` : `catastrophes` (`mortsDeLAnnee`, `perteRichesse`, `malusRecolte`, port, murailles, malade, immunisé, épidémies en cours) et `fleaux`, la mémoire des huit pires fléaux de chaque ville (§12.2). La couche ne touche pas à la population ; seules les crues retirent 30 % des greniers.
+- `sim/monde.ts` : distances et liens de mer des voisins, altitude, côte, port, menace d'un volcan.
+- Récoltes : le malus des sauterelles, un cinquième terme de perte et une cause `sauterelles`.
+- Événements `flood`, `earthquake`, `locusts`, `storm` (un par région et par an), `fire`, `epidemic` (un à sa fin, vingt villes nommées) ; frise et plafond (famille « catastrophes »).
+- Aperçu : une colonne par fléau, le temps de la couche, les grandes épidémies par siècle.
+- Mesures sur Anteau, 2 000 ans : 97 ms pour la couche ; 0,85 grande épidémie par siècle (0,5 à 0,9 sur cinq graines) ; 106 fondations gardées (117 à 300 ans).
+- **Écarts aux lignes directrices** : la contagion part de 5 (et non 0,6), plafonnée à 0,95 : avec 0,6 et des villes reliées à 2,3 voisines en moyenne, aucune épidémie ne dépassait huit villes ; la naissance est d'une chance sur 3 000 par an et par grande ville. Une ville malade contamine l'année suivant sa contagion, pour qu'une épidémie ne traverse pas le monde en un an.
+- Pas de sauterelles sur Anteau : aucune de ses villes n'atteint 18 °C de moyenne.

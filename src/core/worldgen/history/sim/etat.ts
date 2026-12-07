@@ -50,12 +50,13 @@ export interface ClimatSim {
   series: number[];
 }
 
-/** Le nombre de termes de perte d'une récolte : froid, sécheresse (et chaleur), pluies, éruption. */
-export const TERMES = 4;
+/** Le nombre de termes de perte d'une récolte : froid, sécheresse (et chaleur), pluies, éruption, sauterelles (V3.2-188). */
+export const TERMES = 5;
 export const TERME_FROID = 0;
 export const TERME_SECHERESSE = 1;
 export const TERME_PLUIES = 2;
 export const TERME_ERUPTION = 3;
+export const TERME_SAUTERELLES = 4;
 
 /** V3.2-187 (spec §5.2, §12.2) — la nourriture, par ville et par région (indices du monde indexé). */
 export interface RecoltesSim {
@@ -85,6 +86,64 @@ export interface RecoltesSim {
   regionFamineBecause: string[][];
 }
 
+/** V3.2-188 — une épidémie en cours, qui s'écrira quand plus aucune ville ne sera malade. */
+export interface EpidemieSim {
+  /** La ville d'origine (indice) et l'année de naissance. */
+  origine: number;
+  debut: number;
+  /** La part des malades qui meurent, tirée une fois (0,1 à 0,4). */
+  virulence: number;
+  /** Les villes touchées (indices), dans l'ordre où elles sont tombées malades. */
+  villes: number[];
+  /** Les villes malades en ce moment : à zéro, l'épidémie est finie. */
+  malades: number;
+  /** Les morts, en personnes. */
+  morts: number;
+  cause: "densite" | "famine" | "guerre";
+}
+
+/**
+ * V3.2-188 (spec §5.3) — ce que les catastrophes laissent aux autres couches.
+ * Les champs « de l'année » sont remis à zéro (ou à 1) au début de la couche :
+ * la population (V3.2-189) lit les morts, l'économie (V3.2-190) la richesse
+ * perdue et le port abîmé, les récoltes le malus. La couche ne touche jamais à
+ * la population elle-même : une seule couche applique les morts.
+ */
+export interface CatastrophesSim {
+  /** Part de la population morte cette année (0 à 1), toutes catastrophes cumulées. */
+  mortsDeLAnnee: number[];
+  /** Part de la richesse perdue cette année (0 à 1). */
+  perteRichesse: number[];
+  /** Ce qui reste de la récolte de l'année (1 : rien de perdu ; 0,3 : sauterelles). */
+  malusRecolte: number[];
+  /** Années jusqu'auxquelles (incluse) le port est abîmé, les murailles abattues, la ville malade ou immunisée ; `null` : jamais. */
+  portAbimeJusqua: (number | null)[];
+  muraillesAbattuesJusqua: (number | null)[];
+  maladeJusqua: (number | null)[];
+  immuniseJusqua: (number | null)[];
+  /** L'épidémie (indice dans `epidemies`) dont la ville est malade, −1 sinon. */
+  epidemieDe: number[];
+  epidemies: EpidemieSim[];
+  /** L'écart de pluie de chaque région l'année d'avant (les sauterelles suivent une année pluvieuse). */
+  precPrecedente: number[];
+}
+
+/**
+ * V3.2-188 (spec §12.2) — la mémoire d'une ville : ses huit fléaux les plus
+ * graves, `[année, genre, force]`, que le tamis, le wiki et la carte à une
+ * date liront sans relire le journal.
+ */
+export type Fleau = [number, string, number];
+
+export const FLEAUX_GARDES = 8;
+
+export function retenirFleau(memoire: Fleau[], fleau: Fleau): void {
+  if (memoire.length >= FLEAUX_GARDES && (memoire[memoire.length - 1]?.[2] ?? 0) >= fleau[2]) return;
+  memoire.push(fleau);
+  memoire.sort((a, b) => b[2] - a[2] || a[0] - b[0]);
+  if (memoire.length > FLEAUX_GARDES) memoire.length = FLEAUX_GARDES;
+}
+
 export interface StateSim {
   id: string;
   capitalSiteId: string;
@@ -107,6 +166,9 @@ export interface WorldSimState {
   busy: Map<string, Array<[number, number]>>;
   climat: ClimatSim;
   recoltes: RecoltesSim;
+  catastrophes: CatastrophesSim;
+  /** V3.2-188 — les huit fléaux les plus graves de chaque ville (indice). */
+  fleaux: Fleau[][];
 }
 
 /** Les greniers de départ : une demi-année de besoin. */
@@ -177,6 +239,8 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
     busy: new Map(),
     climat: climatDeDepart(world, startYear, monde),
     recoltes: recoltesDeDepart(monde),
+    catastrophes: catastrophesDeDepart(monde),
+    fleaux: monde.siteIds.map(() => []),
   };
   for (const war of imposed) {
     for (const a of war.attackers) for (const d of war.defenders) reserve(state, a, d, war.startYear, war.endYear ?? presentYear);
@@ -225,5 +289,21 @@ function recoltesDeDepart(monde: MondeSim): RecoltesSim {
     regionFamineVilles: Array.from({ length: regions }, () => []),
     regionFamineCause: new Array<number>(regions * TERMES).fill(0),
     regionFamineBecause: Array.from({ length: regions }, () => []),
+  };
+}
+
+function catastrophesDeDepart(monde: MondeSim): CatastrophesSim {
+  const n = monde.siteIds.length;
+  return {
+    mortsDeLAnnee: new Array<number>(n).fill(0),
+    perteRichesse: new Array<number>(n).fill(0),
+    malusRecolte: new Array<number>(n).fill(1),
+    portAbimeJusqua: new Array<number | null>(n).fill(null),
+    muraillesAbattuesJusqua: new Array<number | null>(n).fill(null),
+    maladeJusqua: new Array<number | null>(n).fill(null),
+    immuniseJusqua: new Array<number | null>(n).fill(null),
+    epidemieDe: new Array<number>(n).fill(-1),
+    epidemies: [],
+    precPrecedente: new Array<number>(monde.regionIds.length).fill(0),
   };
 }
