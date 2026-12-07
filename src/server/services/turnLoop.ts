@@ -157,16 +157,22 @@ export async function playTurn(
 ): Promise<ServerTurnOutcome | { error: IntentErrorReason }> {
   // V3.2-246 : une ligne de mesure par étape sous CREADONJON_MESURE=1, rien sinon.
   const marque = chronometre("playTurn");
+  // V3.2-274 : la fiche (ruleset assemblé, fiche dérivée) est calculée UNE fois
+  // ici, puis passée à la résolution et à l'application du tour.
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  marque("contexte du personnage");
+  if (!ctx) return { error: "not_found" };
   // La mecanique, telle que B1 la resout — et telle qu'elle se journalise,
   // AVANT tout le reste.
-  const record = await executeIntent(supabase, params);
+  const record = await executeIntent(supabase, { ...params, ctx });
   marque("résolution (executeIntent)");
   if ("error" in record) return record;
 
   const turn = await applyResolvedTurn(
     supabase,
     { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, choiceKind: params.choice.kind },
-    record
+    record,
+    ficheEncoreJuste(params.choice.kind) ? ctx : undefined
   );
   marque("application (applyResolvedTurn)");
   // ADR 0121 (V3.2-73) : en combat, une action sans jet (« je recule ») est aussi un tour ; les PNJ jouent ensuite.
@@ -174,6 +180,18 @@ export async function playTurn(
   const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(turn.embuscade ? { avantLePjSeulement: true } : {}) });
   marque("tour des PNJ");
   return pnj.length > 0 ? { ...turn, changes: [...turn.changes, ...pnj] } : turn;
+}
+
+/**
+ * V3.2-274 — la fiche calculée avant la résolution vaut-elle encore pour
+ * l'appliquer ? Oui pour une action libre et un test (rien n'est écrit dans ce
+ * qu'elle dérive : blocs du personnage, effets qui durent). Non pour un échange
+ * (le sac change), un sort (une composante consumée, un effet qui dure posé) ou
+ * une attaque d'arme : la fiche se relit, comme avant. Règle 16 : rien de dérivé
+ * n'est stocké, la fiche passée ne vit que le temps de la requête.
+ */
+function ficheEncoreJuste(kind: IntentChoice["kind"]): boolean {
+  return kind === "free" || kind === "skill_check" || kind === "ability_check" || kind === "saving_throw";
 }
 
 /**
@@ -250,7 +268,7 @@ export async function playResumedSoloTurn(
 async function finishEncashedTurn(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale },
-  outcome: { record: ResolvedTurnRecord; chained: PendingRequest | null },
+  outcome: { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext },
   reactors: readonly string[]
 ): Promise<TurnOutcome & { chained: PendingRequest | null }> {
   const intent = outcome.record.detail.intent as { text: string; kind: PendingRequestKind };
@@ -264,7 +282,9 @@ async function finishEncashedTurn(
   const turn = await applyResolvedTurn(
     supabase,
     { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: intent.text, choiceKind, reactors },
-    outcome.record
+    outcome.record,
+    // V3.2-274 : la fiche lue par la résolution ; elle n'a rien écrit dans ce qu'elle dérive.
+    outcome.ctx
   );
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
@@ -315,11 +335,19 @@ async function applyResolvedTurn(
     /** V3.1-216 : qui a joué une réaction sur ce jet ; décomptée du budget de scène APRÈS l'ouverture du tour, sinon elle serait effacée. */
     reactors?: readonly string[];
   },
-  record: ResolvedTurnRecord
+  record: ResolvedTurnRecord,
+  /**
+   * V3.2-274 : la fiche déjà calculée par l'appelant, quand rien n'a changé
+   * depuis ce qu'elle dérive ; relue sinon. Passée telle quelle aux repos du
+   * récit : entre ici et eux, le tour n'écrit que l'état de jeu (PV, états),
+   * la scène et le sac (repas, vols), jamais les blocs ni les effets qui
+   * durent que la fiche lit pour un repos.
+   */
+  ctxDonne?: CharacterActionContext
 ): Promise<ServerTurnOutcome> {
   // V3.2-246 : le détail de l'application, sous CREADONJON_MESURE=1 seulement.
   const marque = chronometre("application");
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  const ctx = ctxDonne ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
   marque("contexte du personnage");
   if (!ctx) throw new Error(`Entite introuvable pour appliquer un tour deja resolu : ${params.entityId}`);
 
@@ -859,7 +887,7 @@ async function applyResolvedTurn(
     reposChange = `${nuit.evenement.phrase} Le personnage se réveille après ${heures} h de sommeil : ${court ? "les bénéfices d'un repos court, pas d'un repos long" : "pas même un repos court"}. Se rendormir aussitôt reprend le repos long, avec une heure de plus.`;
     if (court) {
       // V3.2-218 : Restauration magique d'office, comme tout repos court du récit.
-      const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: {}, actorUserId: params.callerId, locale: params.locale, arcaneRecovery: true });
+      const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: {}, actorUserId: params.callerId, locale: params.locale, arcaneRecovery: true, ctx });
       if ("error" in repos) console.error("Repos court d'une nuit coupée non appliqué", repos.error);
     }
   } else if (sommeil?.repos === "applique") {
@@ -871,6 +899,7 @@ async function applyResolvedTurn(
       locale: params.locale,
       advanceClock: false,
       retireEpuisement,
+      ctx,
     });
     if ("error" in repos) {
       console.error("Repos long du récit non appliqué", repos.error);
@@ -891,7 +920,7 @@ async function applyResolvedTurn(
         conMod: ctx.sheet.abilities.con.mod,
         texte: params.text,
       });
-      const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: des, actorUserId: params.callerId, locale: params.locale, advanceClock: false, arcaneRecovery: true });
+      const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: des, actorUserId: params.callerId, locale: params.locale, advanceClock: false, arcaneRecovery: true, ctx });
       if ("error" in repos) {
         console.error("Repos court du récit non appliqué", repos.error);
         reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";

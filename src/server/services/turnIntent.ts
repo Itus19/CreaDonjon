@@ -269,9 +269,16 @@ function buildTradeCatalog(
  */
 export async function buildIntentBarData(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string | null; world: { id: string; slug: string }; locale: Locale }
+  params: {
+    entityId: string;
+    campaignId: string | null;
+    world: { id: string; slug: string };
+    locale: Locale;
+    /** V3.2-274 : la fiche déjà calculée par l'appelant, jamais recalculée ici. */
+    ctx?: CharacterActionContext;
+  }
 ): Promise<IntentBarData | null> {
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
   if (!ctx) return null;
 
   // Armes equipees dont la fiche de regle resout vraiment — memes criteres
@@ -719,9 +726,14 @@ export async function executeIntent(
     /** Vrai si le joueur a change la proposition du moteur — la mesure qui dira quoi ajouter au lexique. */
     corrected: boolean;
     choice: IntentChoice;
+    /** V3.2-274 : la fiche déjà calculée par `playTurn`, qui la repasse ensuite à l'application du tour. */
+    ctx?: CharacterActionContext;
   }
 ): Promise<ResolvedTurnRecord | { error: IntentErrorReason }> {
-  const data = await buildIntentBarData(supabase, params);
+  // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour le sort.
+  const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
+  if (!ctx) return { error: "not_found" };
+  const data = await buildIntentBarData(supabase, { ...params, ctx });
   if (!data) return { error: "not_found" };
 
   // Sorti de `params` : le retrecissement d'une union discriminee ne
@@ -775,8 +787,6 @@ export async function executeIntent(
   }
 
   if (choice.kind === "cast_spell") {
-    const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
-    if (!ctx) return { error: "not_found" };
     const cast = await castSoloSpell(supabase, {
       ctx,
       spells: data.spells ?? [],
@@ -1140,13 +1150,13 @@ export async function proposeIntentRequest(
     choice: RollChoice;
   }
 ): Promise<ProposeIntentOutcome> {
-  const data = await buildIntentBarData(supabase, params);
+  // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour la demande.
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return { error: "not_found" };
+  const data = await buildIntentBarData(supabase, { ...params, ctx });
   if (!data) return { error: "not_found" };
   const choice = params.choice;
   const target = choice.targetId === null ? null : (data.targetDetails.find((t) => t.id === choice.targetId) ?? null);
-
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
-  if (!ctx) return { error: "not_found" };
 
   const basis = buildPendingBasis(ctx, choice);
   if ("error" in basis) return basis;
@@ -1271,7 +1281,14 @@ export async function proposeIntentRequest(
 
 export type ResolveIntentErrorReason = "no_pending_request" | "out_of_range" | Exclude<IntentErrorReason, SpellRefusal>;
 /** V3.1-216 : `window` — une réaction peut intervenir, rien n'est joué encore ; la demande reste posée et l'écran attend la réponse. */
-export type ResolveIntentOutcome = { record: ResolvedTurnRecord; chained: PendingRequest | null } | { window: string } | { error: ResolveIntentErrorReason };
+/**
+ * `ctx` (V3.2-274) : la fiche lue par la résolution, que `turnLoop.ts` repasse à l'application du tour
+ * (rien ne l'a changée entre-temps) ; jamais envoyée au client.
+ */
+export type ResolveIntentOutcome =
+  | { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext }
+  | { window: string }
+  | { error: ResolveIntentErrorReason };
 
 async function clearPendingRequest(supabase: TypedClient, entityId: string, campaignId: string, sessionId: string): Promise<void> {
   await applyRuntimeStateChange(supabase, { entityId, campaignId, patch: { pending_request: null }, note: "Demande honorée", sessionId, actor: "system" });
@@ -1330,9 +1347,12 @@ export async function resolveIntentRequestFromRoll(
   if (!pending) return { error: "no_pending_request" };
 
   let natural: number;
+  // V3.2-274 : la fiche lue pour le dé de dégâts sert aussi à la résolution.
+  let ctxLu: CharacterActionContext | undefined;
   if (pending.kind === "weapon_damage") {
     const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
     if (!ctx) return { error: "not_found" };
+    ctxLu = ctx;
     const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
     if (!item) return { error: "item_not_found" };
     const ref = itemRef(item);
@@ -1343,7 +1363,7 @@ export async function resolveIntentRequestFromRoll(
     natural = resolveCheckRoll({ modifier: 0, advantage: pending.advantage }, serverRng).total;
   }
 
-  return finishResolution(supabase, params, pending, natural, "fiche");
+  return finishResolution(supabase, params, pending, natural, "fiche", undefined, ctxLu);
 }
 
 /**
@@ -1369,7 +1389,9 @@ async function finishResolution(
   naturalLance: number,
   origin: RollOrigin,
   /** V3.1-216 : le jet DÉJÀ arrêté et modifié par les réactions, à la reprise d'une fenêtre — aucun dé n'est relancé ici. */
-  preset?: { natural: number | null; total: number }
+  preset?: { natural: number | null; total: number },
+  /** V3.2-274 : la fiche déjà lue par l'appelant (dé de dégâts tiré au clic). */
+  ctxLu?: CharacterActionContext
 ): Promise<ResolveIntentOutcome> {
   const originLabel = origin === "a_la_main" ? "annoncé" : origin === "volet" ? "volet de dés" : "depuis la fiche";
   let natural = preset?.natural ?? naturalLance;
@@ -1389,7 +1411,7 @@ async function finishResolution(
 
   // La fiche : lue une seule fois pour tout le reste de la résolution (le
   // point de décision, les dégâts chaînés, les déclencheurs du test).
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  const ctx = ctxLu ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
 
   // V3.1-216 — le point de décision du tour solo : tant qu'une réaction peut
   // intervenir, RIEN n'est écrit (la demande reste posée, le dé n'est pas
@@ -1509,7 +1531,7 @@ async function finishResolution(
       await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
     }
 
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained };
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained, ...(ctx ? { ctx } : {}) };
   }
 
   if (pending.kind === "weapon_damage") {
@@ -1535,7 +1557,7 @@ async function finishResolution(
     };
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
     await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained: null };
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained: null, ...(ctx ? { ctx } : {}) };
   }
 
   // skill_check / ability_check / saving_throw : meme forme de fait et de
@@ -1582,7 +1604,7 @@ async function finishResolution(
   };
   const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
   await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
-  return { record: { kind: "roll", facts, eventId, detail: payload, effects: firedTriggers }, chained: null };
+  return { record: { kind: "roll", facts, eventId, detail: payload, effects: firedTriggers }, chained: null, ...(ctx ? { ctx } : {}) };
 }
 
 /**

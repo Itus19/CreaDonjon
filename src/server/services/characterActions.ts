@@ -895,9 +895,11 @@ export async function takeShortRest(
      * à la table, la personne qui joue garde son choix.
      */
     arcaneRecovery?: boolean;
+    /** V3.2-274 : la fiche déjà calculée par le tour solo (`turnLoop.ts`), qui n'a rien écrit depuis dans ce qu'elle dérive. */
+    ctx?: CharacterActionContext;
   }
 ): Promise<(RestOutcome & { slotsRecovered?: Record<string, number> }) | { error: ActionErrorReason }> {
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
   if (!ctx) return { error: "not_found" };
 
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
@@ -977,9 +979,10 @@ export async function takeLongRest(
   supabase: TypedClient,
   /** `advanceClock: false` : le tour solo a déjà fait passer la nuit (`turnLoop.ts`, sommeil dans le récit). */
   /** `retireEpuisement: false` : la soif n'est pas compensée (V3.2-106, `survival.ts`), le repos garde l'Épuisement. */
-  params: { entityId: string; campaignId: string | null; actorUserId: string; locale: Locale; advanceClock?: boolean; retireEpuisement?: boolean }
+  /** `ctx` (V3.2-274) : la fiche déjà calculée par le tour solo, comme pour `takeShortRest`. */
+  params: { entityId: string; campaignId: string | null; actorUserId: string; locale: Locale; advanceClock?: boolean; retireEpuisement?: boolean; ctx?: CharacterActionContext }
 ): Promise<{ ok: true } | { error: ActionErrorReason }> {
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
   if (!ctx) return { error: "not_found" };
 
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
