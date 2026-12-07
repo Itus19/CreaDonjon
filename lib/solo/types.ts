@@ -54,6 +54,9 @@ export interface SpellOption {
   area: SpellArea | null;
   /** V3.2-118 : sa durée en rounds (1 minute = 10), `null` pour un sort instantané ou sans durée chiffrée. */
   durationRounds: number | null;
+  /** V3.2-219 : l'étiquette Rituel, et le temps d'incantation tel que la fiche l'écrit (« 1 hour »). Absents : pas un rituel, une action. */
+  ritual?: boolean;
+  castingTime?: string;
 }
 
 export interface IntentBarData {

@@ -13,3 +13,48 @@ export function canCastSpell(
 ): boolean {
   return (known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === spellKey) || granted.some((g) => g.key === spellKey);
 }
+
+/**
+ * V3.2-219 — la phrase demande-t-elle un rituel ? « en rituel »,
+ * « rituellement », « comme un rituel ». Le choix vient du joueur, jamais du
+ * moteur : un rituel coûte dix minutes, un emplacement coûte un emplacement.
+ */
+export function ritualRequested(texte: string): boolean {
+  return /\b(en|comme un|sous forme de) rituel\b|\brituellement\b|\bas a ritual\b/i.test(texte.normalize("NFD").replace(/[̀-ͯ]/g, ""));
+}
+
+export type SlotCastRefusal = "not_prepared" | "not_a_ritual";
+
+/**
+ * V3.2-219 — un sort de niveau 1+ part-il, et comment ?
+ * - **Préparé** : avec un emplacement. Seul un sort du grimoire (`origin:
+ *   "spellbook"`) doit être préparé ; un sort de classe, de don, une fiche
+ *   sans liste de préparés (écrite avant ce ticket) partent comme avant.
+ * - **En rituel** (demandé par la phrase) : le sort porte l'étiquette Rituel,
+ *   et il est préparé — ou, avec Savoir rituel, simplement au grimoire.
+ *   Aucun emplacement, dix minutes de plus (`castingMinutes`).
+ * Un sort mineur part toujours ; il n'est jamais un rituel.
+ */
+export function slotCastMode(p: {
+  spellcasting: { known: readonly { ref: BlockReference; origin: string }[]; prepared: readonly string[] } | undefined;
+  key: string;
+  spellLevel: number;
+  ritualTag: boolean;
+  ritualAdept: boolean;
+  wantsRitual: boolean;
+}): { ok: true; ritual: boolean } | { ok: false; reason: SlotCastRefusal } {
+  if (p.wantsRitual && (p.spellLevel <= 0 || !p.ritualTag)) return { ok: false, reason: "not_a_ritual" };
+  if (p.spellLevel <= 0) return { ok: true, ritual: false };
+  const connu = p.spellcasting?.known.find((k) => k.ref.kind === "rule" && k.ref.key === p.key);
+  const auGrimoire = connu?.origin === "spellbook";
+  const prepare = !auGrimoire || (p.spellcasting?.prepared.length ?? 0) === 0 || (p.spellcasting?.prepared.includes(p.key) ?? false);
+  if (p.wantsRitual) return prepare || (p.ritualAdept && auGrimoire) ? { ok: true, ritual: true } : { ok: false, reason: "not_prepared" };
+  return prepare ? { ok: true, ritual: false } : { ok: false, reason: "not_prepared" };
+}
+
+/** V3.2-219 — le temps d'incantation en minutes de jeu (une action : 0), dix de plus pour un rituel. */
+export function castingMinutes(castingTime: string, ritual: boolean): number {
+  const m = /(\d+)\s*(minute|hour|heure)/i.exec(castingTime);
+  const base = m ? Number(m[1]) * (/minute/i.test(m[2]!) ? 1 : 60) : 0;
+  return base + (ritual ? 10 : 0);
+}

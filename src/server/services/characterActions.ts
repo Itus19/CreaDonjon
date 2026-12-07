@@ -63,9 +63,11 @@ import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { rechargeTrackers, trackersForRest } from "@/src/core/rules/resourceRecharge";
 import { arcaneRecoverySlots } from "@/src/core/rules/shortRest";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
+import { checkPreparation, hasSpellbook, PREPARED_SPELLS_REFRESH_KEY, SPELLBOOK_CLASSES, type PreparationRefusal } from "@/src/core/rules/spellbook";
+import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { parseFormula } from "@/src/core/formula";
-import { assembleResolvedRuleset, resolveCharacterChoices, resolveEquipmentData, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
+import { assembleResolvedRuleset, readSpellMeta, resolveCharacterChoices, resolveEquipmentData, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -146,6 +148,8 @@ export interface CharacterActionContext {
   inventoryBlockRow: BlockRow | null;
   inventoryData: InventoryBlockData | undefined;
   spellcastingData: SpellcastingBlockData | undefined;
+  /** V3.2-219 : la ligne du bloc `spellcasting` (préparer ses sorts, avec le contrôle de version). */
+  spellcastingBlockRow: BlockRow | null;
   resourcesData: ResourcesBlockData | undefined;
   rulesetId: string;
   sheet: DerivedSheet;
@@ -348,6 +352,7 @@ export async function resolveCharacterActionContext(
     inventoryBlockRow: inventoryRow ?? null,
     inventoryData,
     spellcastingData,
+    spellcastingBlockRow: spellcastingRow ?? null,
     resourcesData,
     rulesetId,
     sheet,
@@ -1021,7 +1026,14 @@ export async function takeLongRest(
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], ctx.sheet.resources), state.resources, "long"),
     pact_slots_used: 0,
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
-    choices_to_refresh: [...new Set([...state.choices_to_refresh, ...choicesToRefresh(ctx.openChoices, "long_rest")])],
+    // V3.2-219 : un magicien peut changer ses sorts préparés au réveil.
+    choices_to_refresh: [
+      ...new Set([
+        ...state.choices_to_refresh,
+        ...choicesToRefresh(ctx.openChoices, "long_rest"),
+        ...(hasSpellbook(ctx.spellcastingData) ? [PREPARED_SPELLS_REFRESH_KEY] : []),
+      ]),
+    ],
   };
   const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "long_rest");
   await applyRuntimeStateChange(supabase, {
@@ -1756,6 +1768,67 @@ export async function refreshCharacterChoice(
     actor: "player",
     actorUserId: params.actorUserId,
   });
+  return { ok: true };
+}
+
+export type PrepareSpellsError = "not_found" | "not_refreshable" | "no_spellbook" | PreparationRefusal | "version_conflict";
+
+/**
+ * V3.2-219 — changer les sorts préparés d'un magicien après un repos long
+ * (esquisse A : les étoiles du grimoire se rouvrent). Le repos long met
+ * `PREPARED_SPELLS_REFRESH_KEY` dans les choix rouverts ; tant qu'il y est,
+ * chaque enregistrement réécrit la liste, sans le retirer (en solo, l'action
+ * suivante referme la préparation, `turnLoop.ts`). Le budget vient de la
+ * classe (`budgetDeSortsDeClasse`, le même calcul que l'assistant) ; les
+ * sorts, du grimoire seulement (`checkPreparation`).
+ */
+export async function prepareSpells(
+  supabase: TypedClient,
+  params: {
+    entityId: string;
+    campaignId: string | null;
+    prepared: string[];
+    cantripSwap: { from: string; to: string } | null;
+    actorUserId: string;
+    locale: Locale;
+  }
+): Promise<{ ok: true } | { error: PrepareSpellsError }> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return { error: "not_found" };
+  const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  if (!state.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY)) return { error: "not_refreshable" };
+  const spellcastingRow = ctx.spellcastingBlockRow;
+  const classe = ctx.characterData.classes.find((c) => c.class.kind === "rule" && SPELLBOOK_CLASSES.has(c.class.key));
+  if (!spellcastingRow || !ctx.spellcastingData || !classe || classe.class.kind !== "rule" || !hasSpellbook(ctx.spellcastingData)) return { error: "no_spellbook" };
+
+  const classKey = classe.class.key;
+  const [blocsDeClasse, meta] = await Promise.all([
+    resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, classKey),
+    params.cantripSwap ? readSpellMeta(supabase, ctx.rulesetId, [params.cantripSwap.from, params.cantripSwap.to]) : Promise.resolve({}),
+  ]);
+  const blocs = [...(blocsDeClasse?.blocksByType ?? new Map<string, unknown>())].map(([blockType, data]) => ({ blockType, data }));
+  const budget = budgetDeSortsDeClasse(classKey, classKey, classe.level, ctx.characterData.abilities.base, blocs);
+  if (!budget) return { error: "no_spellbook" };
+
+  const verdict = checkPreparation({
+    spellcasting: ctx.spellcastingData,
+    prepared: params.prepared,
+    budget: budget.spellsAllowed,
+    cantripSwap: params.cantripSwap,
+    meta,
+    spellList: budget.spellList,
+  });
+  if (!verdict.ok) return { error: verdict.reason };
+
+  const written = await updateBlockWithVersionCheck(supabase, {
+    id: spellcastingRow.id,
+    expectedVersion: spellcastingRow.version,
+    display: spellcastingRow.display,
+    data: { ...ctx.spellcastingData, known: verdict.known, prepared: verdict.prepared } as unknown as Json,
+    visibilityLevel: spellcastingRow.visibility_level,
+    visibilityScopeId: spellcastingRow.visibility_scope_id,
+  });
+  if (written === null) return { error: "version_conflict" };
   return { ok: true };
 }
 

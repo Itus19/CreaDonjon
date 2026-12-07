@@ -240,6 +240,19 @@ export const refreshChoiceSchema = z
   .strict();
 
 /**
+ * V3.2-219 — préparer ses sorts depuis le grimoire après un repos long : la
+ * liste entière des sorts préparés du grimoire, et au plus un échange de sort
+ * mineur. Le serveur contrôle le grimoire et le budget. Strict.
+ */
+export const prepareSpellsSchema = z
+  .object({
+    campaignId: campaignIdField,
+    prepared: z.array(z.string().min(1).max(200)).max(40),
+    cantripSwap: z.object({ from: z.string().min(1).max(200), to: z.string().min(1).max(200) }).strict().nullable(),
+  })
+  .strict();
+
+/**
  * V3.1-130 (ADR 0060 §5) — jouer une règle : la fiche de règle (une aptitude
  * du personnage), l'activation, la variante, et les participants visés du
  * combat en cours (sans cible : sur soi). Une campagne est requise : les

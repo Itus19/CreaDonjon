@@ -85,7 +85,7 @@ const ctx = {
   entityName: "Ysolde",
   rulesetId: "rs",
   spellcastingData: { __v: 1, sources: [], known: ["fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
-  sheet: { grantedSpells: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
+  sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
 } as unknown as CharacterActionContext;
 
 const unEmplacement = [{ level: 1, remaining: 1, pool: "slots" as const }];
@@ -99,8 +99,9 @@ const SORTS: SpellOption[] = [
   { key: "alarm", label: "Alarme", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "long", area: null, durationRounds: null },
   { key: "chromatic-orb", label: "Orbe chromatique", level: 1, genre: "attack", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
   { key: "false-life", label: "Simulacre de vie", level: 1, genre: "temp_hp", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
-  { key: "detect-magic", label: "Détection de la magie", level: 1, genre: "detect", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 100 },
+  { key: "detect-magic", label: "Détection de la magie", level: 1, genre: "detect", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 100, ritual: true, castingTime: "1 action" },
   { key: "elementalism", label: "Élémentalisme", level: 0, genre: "described", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
+  { key: "sleep", label: "Sommeil", level: 1, genre: "narrative", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 10 },
 ];
 const gobelin: IntentTargetDetail = { id: "participant:g1", label: "Gobelin", ac: 13, hpCurrent: 7, source: "combat" };
 const gobelin2: IntentTargetDetail = { id: "participant:g2", label: "Gobelin 2", ac: 13, hpCurrent: 7, source: "combat" };
@@ -352,5 +353,38 @@ describe("V3.2-213 — les sorts du magicien de niveau 1", () => {
     expect(r.detail.described_effect).toBe(true);
     expect(r.facts.some((f) => f.includes("laissé au récit"))).toBe(false);
     expect(r.facts[1]).toContain("Appel d’air : une brise.");
+  });
+});
+
+describe("V3.2-219 — le grimoire, les sorts préparés et les rituels", () => {
+  const grimoire = {
+    ...ctx,
+    spellcastingData: { __v: 1, sources: [], known: ["detect-magic", "sleep"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: ["sleep"], slot_override: null },
+    sheet: { ...ctx.sheet, features: [{ key: "wizard-ritual-adept" }] },
+  } as unknown as CharacterActionContext;
+  const jouer = (actionId: string, text: string) =>
+    castSoloSpell(supabase, { ctx: grimoire, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId, slotLevel: 1, advantage: "normal" }, target: null, text });
+
+  it("un sort du grimoire non préparé ne part pas avec un emplacement", async () => {
+    expect(await jouer("detect-magic", "je lance Détection de la magie")).toEqual({ error: "not_prepared" });
+    expect(appels).toEqual([]);
+  });
+
+  it("Savoir rituel : en rituel, il part sans emplacement, dix minutes d'incantation", async () => {
+    const r = await jouer("detect-magic", "je lance Détection de la magie en rituel");
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["castSpell:1:sans-degats:gratuit"]);
+    expect(r.facts[0]).toBe("Ysolde lance Détection de la magie en rituel : aucun emplacement, 10 minutes d'incantation.");
+    expect(r.facts.some((f) => f.startsWith("Emplacement"))).toBe(false);
+    expect(r.detail.spell).toMatchObject({ minutes: 10, ritual: true });
+  });
+
+  it("un sort sans l'étiquette Rituel ne se lance pas en rituel", async () => {
+    expect(await jouer("sleep", "je lance Sommeil en rituel")).toEqual({ error: "not_a_ritual" });
+  });
+
+  it("pas de rituel en combat : dix minutes ne tiennent pas dans un round", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 1 };
+    expect(await jouer("detect-magic", "Détection de la magie en rituel")).toEqual({ error: "spell_too_long_for_combat" });
   });
 });

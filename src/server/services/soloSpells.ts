@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
-import { canCastSpell } from "@/src/core/rules/castableSpells";
+import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellAreaFromRaw, spellDurationRounds, spellGenre, spellNeedsTarget, type SpellCastRefusal } from "@/src/core/rules/spellCast";
 import { attackVerdict, damageAfterSave } from "@/src/core/rules/targeting";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
@@ -98,6 +98,8 @@ export async function loadSpellBook(
       cost: castingCost(casting.data.casting_time),
       area: spellAreaFromRaw(raw.success ? raw.data : undefined),
       durationRounds: spellDurationRounds(casting.data.duration),
+      ritual: casting.data.ritual,
+      castingTime: casting.data.casting_time,
     });
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
@@ -111,7 +113,7 @@ export function spellIntentActions(spells: readonly SpellOption[]): IntentAction
 
 /** Les refus propres à un sort : ils ne sortent que du chemin `cast_spell`, jamais d'un encaissement. */
 /** V3.2-127 : `total_cover`, la cible d'un sort d'attaque est entièrement à l'abri du mobilier. */
-export type SpellRefusal = SpellCastRefusal | "spell_needs_target" | "no_save_data" | "spell_too_long_for_combat" | "total_cover";
+export type SpellRefusal = SpellCastRefusal | SlotCastRefusal | "spell_needs_target" | "no_save_data" | "spell_too_long_for_combat" | "total_cover";
 export type SpellErrorReason = SpellRefusal | "not_a_spellcaster" | "not_found";
 
 export interface CastSoloSpellResult {
@@ -259,10 +261,26 @@ export async function castSoloSpell(
   const who = ctx.entityName;
   const spell = params.spells.find((s) => s.key === choice.actionId);
   const castable = spell !== undefined && canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId);
-  const slotLevel = spell && spell.level === 0 ? 0 : choice.slotLevel;
-  const check = checkSpellCast({ castable, spellLevel: spell?.level ?? 0, slotLevel, available: spell?.slots ?? [] });
-  if (!check.ok) return { error: check.reason };
-  if (!spell) return { error: "spell_not_known" };
+  if (!spell || !castable) return { error: "spell_not_known" };
+  // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
+  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key);
+  const mode = granted0
+    ? ({ ok: true, ritual: false } as const)
+    : slotCastMode({
+        spellcasting: ctx.spellcastingData,
+        key: spell.key,
+        spellLevel: spell.level,
+        ritualTag: spell.ritual === true,
+        ritualAdept: ctx.sheet.features.some((f) => f.key === RITUAL_ADEPT),
+        wantsRitual: ritualRequested(params.text ?? ""),
+      });
+  if (!mode.ok) return { error: mode.reason };
+  const rituel = mode.ritual;
+  const slotLevel = spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
+  if (!rituel) {
+    const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
+    if (!check.ok) return { error: check.reason };
+  }
   if (spellNeedsTarget(spell.genre) && !params.target) return { error: "spell_needs_target" };
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
@@ -276,7 +294,7 @@ export async function castSoloSpell(
   if (spell.genre === "attack" && !ctx.sheet.spellcasting) return { error: "not_a_spellcaster" };
   // V3.2-97 : une minute d'incantation ne tient pas dans un round de six secondes.
   const running = params.campaignId ? ((await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running") ?? null) : null;
-  if (spell.cost === "long" && running) return { error: "spell_too_long_for_combat" };
+  if ((spell.cost === "long" || rituel) && running) return { error: "spell_too_long_for_combat" };
 
   const runtimeBefore = params.campaignId ? ((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state ?? null) : null;
 
@@ -325,9 +343,23 @@ export async function castSoloSpell(
   const ac = acBase === null ? null : acBase + bonusAbri;
   const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
 
-  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale };
+  // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
+  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale, ...(rituel ? { free: true } : {}) };
+  const minutes = castingMinutes(spell.castingTime ?? "", rituel);
+  if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {
-    spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre, cost: spell.cost, ...(spell.area ? { area: spell.area } : {}) },
+    spell: {
+      key: spell.key,
+      label: spell.label,
+      level: spell.level,
+      slot_level: slotLevel,
+      genre: spell.genre,
+      cost: spell.cost,
+      ...(spell.area ? { area: spell.area } : {}),
+      // V3.2-219 : le temps d'incantation fait avancer l'horloge (une minute pour Réparation, une heure pour Appel de familier).
+      ...(minutes > 0 ? { minutes } : {}),
+      ...(rituel ? { ritual: true } : {}),
+    },
     ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}),
   };
 
@@ -461,13 +493,16 @@ export async function castSoloSpell(
     detail.narrative_effect = true;
   }
 
-  if (slotLevel > 0) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
+  if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
   if (cast.concentration) {
     if (cast.concentration.broken) facts.push(`La concentration de ${who} sur ${cast.concentration.broken.label} est rompue.`);
     facts.push(`${who} se concentre sur ${spell.label}.`);
   }
   return { facts, detail, effects, runtimeBefore };
 }
+
+/** V3.2-219 : l'aptitude Savoir rituel du magicien — un rituel du grimoire part sans être préparé. */
+const RITUAL_ADEPT = "wizard-ritual-adept";
 
 const DAMAGE_TYPE_FR: Record<string, string> = {
   acid: "acide",

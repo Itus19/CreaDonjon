@@ -156,6 +156,8 @@ const REASON_STATUS = {
   spell_needs_target: 400,
   no_save_data: 400,
   spell_too_long_for_combat: 400,
+  not_prepared: 400,
+  not_a_ritual: 400,
 } as const;
 const REASON_MESSAGE = {
   not_found: "Fiche de personnage introuvable ou sans ruleset résolvable.",
@@ -177,6 +179,8 @@ const REASON_MESSAGE = {
   spell_needs_target: "Sur qui ? Choisis la cible du sort parmi les présents.",
   no_save_data: "Ce sort ne dit pas quelle sauvegarde il demande : il ne se joue pas encore.",
   spell_too_long_for_combat: "Ce sort demande une minute ou plus d'incantation : il ne se lance pas pendant un combat.",
+  not_prepared: "Ce sort est dans ton grimoire, mais pas parmi tes sorts préparés. Un rituel peut se lancer sans le préparer : écris « en rituel ».",
+  not_a_ritual: "Ce sort ne porte pas l'étiquette Rituel : il demande un emplacement.",
 } as const;
 
 export async function POST(request: NextRequest) {

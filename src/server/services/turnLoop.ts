@@ -37,6 +37,8 @@ import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/rep
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { hasSpellbook, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
@@ -457,7 +459,9 @@ async function applyResolvedTurn(
           }
         }
       }
-      const minutes = sommeil ? sommeil.minutes : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesForTurn(scene));
+      // V3.2-219 : le temps d'incantation d'un sort (une minute, une heure, dix de plus en rituel) avance l'horloge.
+      const minutesDuSort = (record.detail.spell as { minutes?: number } | undefined)?.minutes ?? null;
+      const minutes = sommeil ? sommeil.minutes : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? minutesDuSort ?? minutesForTurn(scene));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -522,7 +526,7 @@ async function applyResolvedTurn(
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
       }
-      if ((explicite || sommeil || pause) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
+      if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
       if (sommeil?.repos === "applique") scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
     }
     // V3.1-216 — la reaction se paie ici, et pas avant : `startTurn` vient de
@@ -593,6 +597,16 @@ async function applyResolvedTurn(
       // Le tour passe d'abord : la détection se redira au prochain.
       console.error("Détection de la magie non relue", e);
     }
+    // V3.2-219 — la préparation des sorts : ouverte par le repos long de ce tour, refermée par l'action suivante.
+    if (params.choiceKind !== null) {
+      try {
+        const prep = await preparationDuTour(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, dort: sommeil?.repos === "applique", grimoire: hasSpellbook(ctx.spellcastingData) });
+        scene = prep;
+      } catch (e) {
+        // Le tour passe d'abord : la préparation se refermera au prochain.
+        console.error("Préparation des sorts non refermée", e);
+      }
+    }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
   }
 
@@ -661,6 +675,35 @@ async function applyResolvedTurn(
     narration: null,
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
   };
+}
+
+/**
+ * V3.2-219 — esquisse A du grimoire : au réveil, les étoiles du grimoire se
+ * rouvrent jusqu'à l'action suivante. Le repos long met la clé dans les choix
+ * rouverts (`takeLongRest`) ; ici, le tour du repos inscrit le magicien dans la
+ * scène, et le tour suivant retire la clé. Coût : aucune lecture hors de ce
+ * tour suivant ; alors une lecture et une écriture de l'état de jeu.
+ */
+async function preparationDuTour(
+  supabase: TypedClient,
+  p: { scene: SceneState; entityId: string; campaignId: string; dort: boolean; grimoire: boolean }
+): Promise<SceneState> {
+  const ouverts = p.scene.preparationOuverte ?? [];
+  const autres = ouverts.filter((id) => id !== p.entityId);
+  if (p.dort && p.grimoire) return { ...p.scene, preparationOuverte: [...autres, p.entityId] };
+  if (!ouverts.includes(p.entityId)) return p.scene;
+  const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
+  if (etat.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY)) {
+    await applyRuntimeStateChange(supabase, {
+      entityId: p.entityId,
+      campaignId: p.campaignId,
+      patch: { choices_to_refresh: withoutRefresh(etat.choices_to_refresh, PREPARED_SPELLS_REFRESH_KEY) },
+      note: "Sorts préparés : la liste est arrêtée",
+      sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
+      actor: "system",
+    });
+  }
+  return { ...p.scene, preparationOuverte: autres.length > 0 ? autres : undefined };
 }
 
 /**

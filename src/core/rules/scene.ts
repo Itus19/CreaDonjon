@@ -165,6 +165,11 @@ export interface SceneState {
    */
   lastLongRestEnd?: Record<string, GameTime>;
   /**
+   * V3.2-219 — les magiciens dont la préparation des sorts est ouverte depuis
+   * leur repos long : l'action suivante la referme. Facultative.
+   */
+  preparationOuverte?: string[];
+  /**
    * V3.2-213 — un sort de détection tenu par concentration (Détection de la
    * magie), par entité : le sort et l'heure où il cesse. Tant qu'il tient, le
    * moteur redit à chaque tour ce qui rayonne autour du personnage. Facultative
@@ -311,6 +316,7 @@ export const zSceneState = z.object({
     .max(40)
     .optional(),
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
+  preparationOuverte: z.array(z.string().min(1)).max(20).optional(),
   detection: z.record(z.string(), z.object({ spellKey: z.string().min(1), until: zGameTime })).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
