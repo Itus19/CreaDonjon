@@ -29,29 +29,35 @@ if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error("L
 const world = { ...base, seed };
 let villesAnnees = 0;
 const ecartParAnnee: number[] = [];
+const popParAnnee: number[] = [];
+const vivantesParAnnee: number[] = [];
 const t0 = performance.now();
 const sim = runSimulation(world, {
   years,
   onYear: (state) => {
     for (const site of state.sites) if (site.founded) villesAnnees += 1;
     ecartParAnnee.push(state.climat.global);
+    let pop = 0;
+    let vivantes = 0;
+    state.sites.forEach((site, i) => {
+      if (!site.founded) return;
+      pop += state.population.pop[i];
+      vivantes += 1;
+    });
+    popParAnnee.push(pop);
+    vivantesParAnnee.push(vivantes);
   },
 });
 const ms = Math.round(performance.now() - t0);
 
-// Le temps par couche : la simulation sans elle, retranchée (V3.2-187).
-const chrono = (couches: readonly Couche[]) => {
-  const t = performance.now();
-  runSimulation(world, { years, couches });
-  return performance.now() - t;
-};
-const noyau = chrono(["fondations", "regnes", "guerres"]);
-const avecClimat = chrono(["climat", "fondations", "regnes", "guerres"]);
-const avecCatastrophes = chrono(["climat", "catastrophes", "fondations", "regnes", "guerres"]);
-const tout = chrono(COUCHES);
+// Le temps par couche, mesuré dans le pas lui-même, sur une deuxième simulation (la première chauffe le moteur).
+const chrono: Partial<Record<Couche, number>> = {};
+const t1 = performance.now();
+runSimulation(world, { years, chrono });
+const chaud = Math.round(performance.now() - t1);
 
 console.log(`${world.sites.length} villes, ${world.states.length} États, ${years} ans (graine ${seed}) : ${sim.journal.length} événements en ${ms} ms.`);
-console.log(`Temps : noyau ${Math.round(noyau)} ms, climat ${Math.round(avecClimat - noyau)} ms, catastrophes ${Math.round(avecCatastrophes - avecClimat)} ms, récoltes ${Math.round(tout - avecCatastrophes)} ms.\n`);
+console.log(`Temps (moteur chaud, ${chaud} ms en tout) : ${COUCHES.map((c) => `${c} ${Math.round(chrono[c] ?? 0)} ms`).join(", ")}.\n`);
 console.log("  Siècle          Total  Fondations  Guerres  Fins de règne  Écart °C  Sécheresses  Famines  Éruptions  Crues  Séismes  Incendies  Sauterelles  Tempêtes  Épidémies");
 for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
   const k = row.byKind;
@@ -59,6 +65,15 @@ for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYe
   const ecart = tranche.reduce((a, b) => a + b, 0) / Math.max(1, tranche.length);
   console.log(
     `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(row.total).padStart(5)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.war ?? 0).padStart(7)}  ${String(k.ruler_death ?? 0).padStart(13)}  ${ecart.toFixed(2).padStart(8)}  ${String(k.drought ?? 0).padStart(11)}  ${String(k.famine ?? 0).padStart(7)}  ${String(k.eruption ?? 0).padStart(9)}  ${String(k.flood ?? 0).padStart(5)}  ${String(k.earthquake ?? 0).padStart(7)}  ${String(k.fire ?? 0).padStart(9)}  ${String(k.locusts ?? 0).padStart(11)}  ${String(k.storm ?? 0).padStart(8)}  ${String(k.epidemic ?? 0).padStart(9)}`,
+  );
+}
+
+console.log("\n  Siècle          Population  Villes vivantes  Fondations  Refondations  Ruines  Exodes");
+for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
+  const fin = Math.min(popParAnnee.length - 1, row.to - sim.startYear);
+  const k = row.byKind;
+  console.log(
+    `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(Math.round(popParAnnee[fin] ?? 0)).padStart(10)}  ${String(vivantesParAnnee[fin] ?? 0).padStart(15)}  ${String(k.founding ?? 0).padStart(10)}  ${String(k.refounding ?? 0).padStart(12)}  ${String(k.ruin ?? 0).padStart(6)}  ${String(k.exodus ?? 0).padStart(6)}`,
   );
 }
 
@@ -74,6 +89,23 @@ console.log(`Âges froids ou doux : ${eres.length} — ${eres.map((e) => (e.kind
 console.log(`Éruptions par volcan : ${volcans === 0 ? "pas de volcan" : (sim.journal.filter((e) => e.kind === "eruption").length / volcans).toFixed(1)}`);
 const grandes = sim.journal.filter((e) => e.kind === "epidemic" && e.siteCount > world.sites.length / 10).length;
 console.log(`Grandes épidémies (plus d'une ville sur dix) par siècle : ${((grandes * 100) / years).toFixed(2)} (cible 0,5 à 1,5) ; ${sim.journal.filter((e) => e.kind === "epidemic").length} épidémies en tout`);
+const libres = new Set((world.freeSites ?? []).map((f) => f.id));
+const enRuine = sim.state.sites.filter((site, i) => !site.founded && sim.state.population.ruinee[i] !== null).length;
+const carteEnRuine = sim.state.sites.filter((site, i) => !site.founded && sim.state.population.ruinee[i] !== null && !libres.has(site.id)).length;
+const carte = world.sites.length;
+const K = sim.state.population.nbParts;
+const melees = world.sites.filter((s) => {
+  const i = sim.state.sites.findIndex((x) => x.id === s.id);
+  if (!sim.state.sites[i]?.founded) return false;
+  const parts = sim.state.population.parts.slice(i * K, i * K + K).sort((a, b) => b - a);
+  return (parts[1] ?? 0) > 0.1;
+}).length;
+let pireChute = 0;
+for (let y = 100; y < popParAnnee.length; y++) if (popParAnnee[y - 100] > 0) pireChute = Math.max(pireChute, 1 - popParAnnee[y] / popParAnnee[y - 100]);
+const horsCarteVivantes = sim.state.sites.filter((s) => s.founded && libres.has(s.id)).length;
+console.log(`Ruines au présent : ${enRuine}, soit ${Math.round((100 * enRuine) / carte)} % des villes de la carte (cible 3 à 8 % à 300 ans, 20 à 40 % à 2 000), dont ${carteEnRuine} villes de la carte ; villes hors carte encore vivantes : ${horsCarteVivantes}`);
+console.log(`Villes à plusieurs peuples (minorité de plus de 10 %) : ${Math.round((100 * melees) / carte)} % (cible 5 à 15 % à 300 ans, 30 à 60 % à 2 000)`);
+console.log(`Pire chute de la population du monde en un siècle : ${Math.round(100 * pireChute)} % (cible moins de 35 %)`);
 const chronique = simulateHistory(world, { years });
 console.log(`Chronique plafonnée : ${chronique.events.length} événements, dont ${chronique.events.filter((e) => e.kind === "founding").length} fondations.`);
 

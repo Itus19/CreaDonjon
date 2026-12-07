@@ -36,9 +36,31 @@ export const CLIMAT_DU_BIOME: Readonly<Record<Biome, { T: number; P: number }>> 
 /** La capacité d'une ville de la carte : ce que sa terre et ses routes nourrissent (spec §12.3). */
 export const CAPACITE_PAR_HABITANT = 1.15;
 
+/** V3.2-189 — la capacité d'une ville hors carte, petite et fragile, selon son biome (300 à 2 000). */
+export const CAPACITE_HORS_CARTE: Readonly<Record<Biome, number>> = {
+  marine: 300,
+  hot_desert: 300,
+  cold_desert: 400,
+  savanna: 1_200,
+  grassland: 2_000,
+  tropical_seasonal_forest: 1_500,
+  temperate_deciduous_forest: 1_800,
+  tropical_rainforest: 900,
+  temperate_rainforest: 1_500,
+  taiga: 700,
+  tundra: 300,
+  glacier: 300,
+  wetland: 800,
+};
+
 export interface MondeSim {
-  /** Identifiant de chaque ville, par indice (trié). */
+  /** Identifiant de chaque ville, par indice (trié) : celles de la carte et les emplacements libres (V3.2-189). */
   siteIds: readonly string[];
+  /** V3.2-189 — 1 : un emplacement libre, une ville que la carte ne connaît pas. */
+  horsCarte: Uint8Array;
+  /** V3.2-189 — le peuple de chaque ville (indice dans `peupleIds`), `peupleIds.length` pour aucun. */
+  peuple: Int32Array;
+  peupleIds: readonly string[];
   /** Température moyenne (°C) et précipitations (0 à 100) de chaque ville. */
   T: Float64Array;
   P: Float64Array;
@@ -63,15 +85,15 @@ export interface MondeSim {
   cotiere: Uint8Array;
   port: Uint8Array;
   menaceVolcan: Uint8Array;
-  /** Ce que mange chaque ville en un an (bouches-années) ; la population de la carte tant que V3.2-189 ne la fait pas bouger. */
-  besoin: Float64Array;
-  /** Ce que la ville récolte une année normale (bouches-années). */
+  /** La population de la carte (0 pour un emplacement libre) : ce que la ville atteint au présent. */
+  popCarte: Float64Array;
+  /** Ce que la ville récolte une année ordinaire (bouches-années), et la population qu'elle peut nourrir. */
   capacite: Float64Array;
 }
 
-/** Les identifiants des villes, triés : l'indice d'une ville est son rang (spec §12.2). */
+/** Les identifiants des villes et des emplacements libres, triés : l'indice d'une ville est son rang (spec §12.2). */
 export function siteIdsOf(world: AbstractWorld): string[] {
-  return world.sites.map((s) => s.id).sort();
+  return [...world.sites.map((s) => s.id), ...(world.freeSites ?? []).map((f) => f.id)].sort();
 }
 
 export function indexerMonde(world: AbstractWorld): MondeSim {
@@ -81,29 +103,39 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const byId = new Map(world.sites.map((s) => [s.id, s]));
   const provinces = new Set((world.regions ?? []).map((r) => r.id));
 
+  const free = new Map((world.freeSites ?? []).map((f) => [f.id, f]));
+  const peupleIds = world.cultures.map((c) => c.id).sort();
+  const peupleIndice = new Map(peupleIds.map((id, k) => [id, k]));
+
   const T = new Float64Array(n);
   const P = new Float64Array(n);
   const riviere = new Uint8Array(n);
-  const besoin = new Float64Array(n);
+  const popCarte = new Float64Array(n);
+  const capacite = new Float64Array(n);
   const altitude = new Float64Array(n);
   const cotiere = new Uint8Array(n);
   const port = new Uint8Array(n);
-  const capacite = new Float64Array(n);
+  const horsCarte = new Uint8Array(n);
+  const peuple = new Int32Array(n);
   const regionOfSite: string[] = [];
   siteIds.forEach((id, i) => {
     const site = byId.get(id);
-    if (!site) return;
-    const repli = CLIMAT_DU_BIOME[site.settlement.biome];
-    T[i] = site.settlement.climate?.mean_temp_c ?? repli.T;
-    P[i] = site.settlement.climate?.precipitation ?? repli.P;
-    riviere[i] = site.river ? 1 : 0;
-    altitude[i] = site.settlement.climate?.elevation_m ?? 0;
-    port[i] = site.settlement.townFeatures?.port ? 1 : 0;
-    cotiere[i] = site.settlement.climate?.coastal || port[i] ? 1 : 0;
-    const population = Math.max(1, site.settlement.population);
-    besoin[i] = population;
-    capacite[i] = CAPACITE_PAR_HABITANT * population;
-    regionOfSite.push(site.regionId ?? site.id);
+    const libre = free.get(id);
+    const biome = site?.settlement.biome ?? libre?.biome ?? "grassland";
+    const climate = site?.settlement.climate ?? libre?.climate;
+    const repli = CLIMAT_DU_BIOME[biome];
+    T[i] = climate?.mean_temp_c ?? repli.T;
+    P[i] = climate?.precipitation ?? repli.P;
+    riviere[i] = (site?.river ?? libre?.river) ? 1 : 0;
+    altitude[i] = climate?.elevation_m ?? 0;
+    port[i] = site?.settlement.townFeatures?.port ? 1 : 0;
+    cotiere[i] = climate?.coastal || port[i] ? 1 : 0;
+    horsCarte[i] = site ? 0 : 1;
+    popCarte[i] = site ? site.settlement.population : 0;
+    capacite[i] = site ? CAPACITE_PAR_HABITANT * Math.max(1, site.settlement.population) : CAPACITE_HORS_CARTE[biome];
+    const cultureId = site?.cultureId ?? libre?.cultureId ?? null;
+    peuple[i] = cultureId === null ? peupleIds.length : (peupleIndice.get(cultureId) ?? peupleIds.length);
+    regionOfSite.push(site?.regionId ?? libre?.regionId ?? id);
   });
 
   const regionIds = [...new Set(regionOfSite)].sort();
@@ -118,7 +150,8 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
 
   // Les liens de chaque ville, triés par indice de la voisine : [voisine, km, mer].
   const liens: Array<Array<[number, number, number]>> = siteIds.map(() => []);
-  for (const link of world.links) {
+  const tousLesLiens = [...world.links, ...(world.freeSites ?? []).map((f) => ({ a: f.id, b: f.link.siteId, distanceKm: f.link.distanceKm, kind: "road" as const }))];
+  for (const link of tousLesLiens) {
     const a = indice.get(link.a);
     const b = indice.get(link.b);
     if (a === undefined || b === undefined || a === b) continue;
@@ -140,6 +173,9 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
 
   return {
     siteIds,
+    horsCarte,
+    peuple,
+    peupleIds,
     T,
     P,
     riviere,
@@ -155,7 +191,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     cotiere,
     port,
     menaceVolcan,
-    besoin,
+    popCarte,
     capacite,
   };
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import PersonalityRadar from "@/components/entities/psyche/PersonalityRadar";
 import WorldviewRadar from "@/components/entities/psyche/WorldviewRadar";
@@ -6,20 +6,21 @@ import { CentresInteret } from "@/components/entities/psyche/CentresInteret";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS, type PersonalityPoleKey, type WorldviewPoleKey } from "@/src/core/psyche/keys";
 import { orientationText } from "@/src/core/psyche/orientation";
 import type { PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
-import type { WorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
 import { PERSONALITY_POLES_FR, WORLDVIEW_POLES_FR } from "@/src/i18n/fr";
 import { penchantIntime, polesMarques } from "@/lib/ui/synthesePsyche";
 
-const BOUTON = "rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover";
-const BOUTON_DISCRET = "rounded-full border border-edge px-4 py-2 text-sm text-ink transition-colors hover:bg-panel-raised";
+/** Ce que la synthèse lit d'une personnalité : l'aperçu du questionnaire n'a ni identifiants d'aspiration ni souvenirs. */
+export type PersonnaliteSynthese = Pick<PersonalityBlockData, "poles" | "priority" | "interests" | "intimacy"> & { aspirations: { horizon: "life" | "arc" | "session"; text: string }[] };
 const TITRE = "text-xs font-semibold uppercase tracking-wider text-ink-muted";
 const HORIZONS = ["life", "arc", "session"] as const;
 
 /**
- * V3.2-134 — la synthèse qui clôt le questionnaire de psyché : le caractère
+ * V3.2-134, V3.2-212 — la synthèse du questionnaire de psyché : le caractère
  * (identité de la fiche), le tempérament et les convictions en radars et en
  * bandes nommées, les aspirations, les centres d'intérêt et l'intimité, sur
  * un seul écran. Lecture seule : tout se corrige ensuite sur la fiche.
+ * V3.2-212 : elle montre ce que le questionnaire ÉCRIRA, avant d'appliquer ;
+ * les boutons (appliquer, recommencer…) sont donnés en `children`.
  *
  * Réservé à qui peut modifier la fiche (la page le vérifie) : l'intimité et
  * les vraies valeurs des intérêts y figurent, comme dans l'éditeur.
@@ -30,18 +31,14 @@ export default function SynthesePsyche({
   identite,
   personnalite,
   convictions,
-  suiteHref,
-  ficheHref,
-  suiteEstFiche,
+  children,
 }: {
   nom: string;
   /** Espèce, classes, historique, pronoms : déjà résolus en libellés. */
   identite: string[];
-  personnalite: PersonalityBlockData | null;
-  convictions: WorldviewBlockData | null;
-  suiteHref: string;
-  ficheHref: string;
-  suiteEstFiche: boolean;
+  personnalite: PersonnaliteSynthese | null;
+  convictions: { poles: { key: WorldviewPoleKey; value: number }[] } | null;
+  children?: ReactNode;
 }) {
   const t = useTranslations("fiche.psyche.synthese");
   const tq = useTranslations("fiche.psyche.questionnaire");
@@ -126,16 +123,7 @@ export default function SynthesePsyche({
       )}
 
       <p className="text-xs text-ink-muted">{t("corriger")}</p>
-      <div className="flex flex-wrap gap-2">
-        <Link href={suiteHref} className={BOUTON}>
-          {t("continuer")}
-        </Link>
-        {!suiteEstFiche && (
-          <Link href={ficheHref} className={BOUTON_DISCRET}>
-            {t("ouvrirFiche")}
-          </Link>
-        )}
-      </div>
+      {children}
     </section>
   );
 }

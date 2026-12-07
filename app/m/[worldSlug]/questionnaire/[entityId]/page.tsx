@@ -12,6 +12,7 @@ import { canUserEditEntityById } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import QuestionnairePsyche from "@/components/entities/psyche/QuestionnairePsyche";
+import { lignesIdentite } from "@/lib/questionnaire/identite";
 import { destinationApresQuestionnaire, lireSuite } from "@/lib/questionnaire/suite";
 
 /**
@@ -25,8 +26,13 @@ import { destinationApresQuestionnaire, lireSuite } from "@/lib/questionnaire/su
  * intimes permises dans la partie solo et un âge connu d'au moins 18 ans
  * (specs/vie-du-monde.md §10.2).
  *
+ * V3.2-212 : l'aperçu final est aussi la synthèse (l'ancienne page `synthese`
+ * est supprimée) ; il montre l'identité de la fiche, d'où la lecture des noms
+ * de règles citées par le bloc « character ».
+ *
  * Lectures (docs/CABLAGE.md, C1) : le monde, la fiche, le droit d'écrire,
- * son bloc « character », la campagne et ses réglages, une fois par passage.
+ * son bloc « character », la campagne et ses réglages, puis les noms des
+ * règles citées (ruleset du monde), une fois par passage.
  */
 export default async function QuestionnairePage({ params, searchParams }: { params: Promise<{ worldSlug: string; entityId: string }>; searchParams: Promise<{ suite?: string }> }) {
   const [{ worldSlug, entityId }, { suite }] = await Promise.all([params, searchParams]);
@@ -43,6 +49,7 @@ export default async function QuestionnairePage({ params, searchParams }: { para
   const intimateScenesAllowed = solo ? parseTableSettings(await getCampaignTableSettingsRaw(supabase, solo.id)).recit.scenes_intimes : false;
   const sexualite = sexualityAllowed({ romancesActive: true, intimateScenesAllowed, isAdult: isAdultAge(typeof age === "number" ? age : null) });
 
+  const identite = await lignesIdentite(supabase, world, characterBlocks[0]?.data);
   const suiteFinale = lireSuite(suite);
   return (
     // Cette route est directement sous AppShell (`overflow-hidden`, ADR 0025) : elle porte son propre défilement.
@@ -56,6 +63,7 @@ export default async function QuestionnairePage({ params, searchParams }: { para
           questionsIntimes={drawIntimacyQuestions(serverRng.nextInt(0x7fffffff), { desire: sexualite })}
           sexualite={sexualite}
           suite={suiteFinale}
+          identite={identite}
           passerHref={destinationApresQuestionnaire(worldSlug, entity.slug, suiteFinale)}
         />
       </div>

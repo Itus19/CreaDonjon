@@ -12,10 +12,35 @@ import { LENT_ECART_TYPE } from "./climat";
 
 export interface SiteSim {
   id: string;
+  /** L'État de la carte (`null` : ville libre, ou emplacement hors carte). */
   stateId: string | null;
-  /** Année de fondation prévue (plan des fondations). */
-  plannedYear: number;
+  /** La ville est habitée (fondée et pas en ruine). */
   founded: boolean;
+}
+
+/**
+ * V3.2-189 (spec §5.4) — la population, par ville (indices du monde indexé,
+ * emplacements hors carte compris). Les parts de peuples sont à plat,
+ * `nbParts` par ville (le dernier rang : aucun peuple connu), somme 1.
+ */
+export interface PopulationSim {
+  pop: number[];
+  nbParts: number;
+  parts: number[];
+  /** Année de fondation (ou de refondation) ; `null` : jamais fondée. */
+  fondeeEn: (number | null)[];
+  /** Année où la ville a été désertée, et pourquoi ; `null` : jamais. */
+  ruinee: (number | null)[];
+  causeDeRuine: (string | null)[];
+  /** Ce qui a le plus pesé sur la ville la dernière fois qu'elle a perdu du monde. */
+  dernierFleau: (string | null)[];
+  popMax: number[];
+  popMaxAnnee: (number | null)[];
+  /** Le plan des fondations : la date à partir de laquelle la ville peut naître, et celle où elle naît de toute façon (`null` : pas de date limite). */
+  ouverture: (number | null)[];
+  limite: (number | null)[];
+  /** L'indice de récolte lissé, qui règle le plafond de la croissance. */
+  recolteLissee: number[];
 }
 
 /**
@@ -147,7 +172,7 @@ export function retenirFleau(memoire: Fleau[], fleau: Fleau): void {
 export interface StateSim {
   id: string;
   capitalSiteId: string;
-  plannedYear: number;
+  /** L'État existe : sa capitale est fondée (V3.2-189). */
   founded: boolean;
   /** Numéro du règne en cours (1 pour le premier). */
   reignOrdinal: number;
@@ -167,6 +192,7 @@ export interface WorldSimState {
   climat: ClimatSim;
   recoltes: RecoltesSim;
   catastrophes: CatastrophesSim;
+  population: PopulationSim;
   /** V3.2-188 — les huit fléaux les plus graves de chaque ville (indice). */
   fleaux: Fleau[][];
 }
@@ -174,8 +200,6 @@ export interface WorldSimState {
 /** Les greniers de départ : une demi-année de besoin. */
 const STOCK_DE_DEPART = 0.5;
 
-/** Les capitales naissent dans les premiers 15 % de la période. */
-const CAPITAL_WINDOW = 0.15;
 
 export function pairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
@@ -191,39 +215,23 @@ export function overlaps(state: WorldSimState, key: string, from: number, to: nu
 }
 
 /**
- * L'état de départ, avec le plan des fondations : chaque État naît avec sa
- * capitale tôt, avant sa première guerre imposée ; les autres villes après
- * leur capitale, les plus peuplées d'abord, toutes avant le présent. Les
- * colons de V3.2-189 remplaceront ce plan.
+ * L'état de départ. Le plan des fondations et les populations de départ
+ * viennent de la couche population (`planPopulation`, V3.2-189) : une ville
+ * qui existe au départ y est déjà fondée, et l'État dont elle est la
+ * capitale aussi.
  */
-export function initialState(world: AbstractWorld, years: number, monde: MondeSim): WorldSimState {
+export function initialState(world: AbstractWorld, years: number, monde: MondeSim, population: PopulationSim): WorldSimState {
   const presentYear = world.presentYear;
   const startYear = presentYear - years;
-  const rng = rngOf(world.seed, "fondations", "plan");
   const imposed = world.anchors.filter((a) => a.startYear >= startYear);
-
-  const states: StateSim[] = world.states.map((s) => {
-    let year = startYear + rng.nextInt(Math.max(1, Math.floor(years * CAPITAL_WINDOW)));
-    for (const war of imposed) {
-      if (war.attackers.includes(s.id) || war.defenders.includes(s.id)) year = Math.min(year, war.startYear - 1);
-    }
-    return { id: s.id, capitalSiteId: s.capitalSiteId, plannedYear: Math.max(startYear, year), founded: false, reignOrdinal: 1, reignEnd: null };
-  });
-  const stateYear = new Map(states.map((s) => [s.id, s.plannedYear]));
-  const capitals = new Map(states.map((s) => [s.capitalSiteId, s.plannedYear]));
-
-  const others = world.sites
-    .filter((s) => !capitals.has(s.id))
-    .sort((a, b) => b.settlement.population - a.settlement.population || a.id.localeCompare(b.id));
-  const planned = new Map<string, number>();
-  others.forEach((site, rank) => {
-    const earliest = site.stateId === null ? startYear : (stateYear.get(site.stateId) ?? startYear) + 1;
-    const latest = presentYear - 1;
-    const span = Math.max(0, latest - earliest);
-    const base = earliest + Math.floor((span * 0.8 * rank) / Math.max(1, others.length));
-    const year = Math.min(latest, base + rng.nextInt(Math.floor(span * 0.2) + 1));
-    planned.set(site.id, Math.max(earliest, year));
-  });
+  const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const states: StateSim[] = world.states.map((s) => ({
+    id: s.id,
+    capitalSiteId: s.capitalSiteId,
+    founded: population.fondeeEn[indice.get(s.capitalSiteId) ?? -1] != null,
+    reignOrdinal: 1,
+    reignEnd: null,
+  }));
 
   const siteById = new Map(world.sites.map((s) => [s.id, s]));
   const state: WorldSimState = {
@@ -232,14 +240,15 @@ export function initialState(world: AbstractWorld, years: number, monde: MondeSi
     presentYear,
     states,
     // Les villes dans l'ordre de leurs indices (identifiants triés, spec §12.2).
-    sites: monde.siteIds.map((id) => {
+    sites: monde.siteIds.map((id, i) => {
       const s = siteById.get(id);
-      return { id, stateId: s?.stateId ?? null, plannedYear: capitals.get(id) ?? planned.get(id) ?? startYear, founded: false };
+      return { id, stateId: s?.stateId ?? null, founded: population.fondeeEn[i] != null };
     }),
     busy: new Map(),
     climat: climatDeDepart(world, startYear, monde),
-    recoltes: recoltesDeDepart(monde),
+    recoltes: recoltesDeDepart(monde, population),
     catastrophes: catastrophesDeDepart(monde),
+    population,
     fleaux: monde.siteIds.map(() => []),
   };
   for (const war of imposed) {
@@ -270,11 +279,11 @@ function climatDeDepart(world: AbstractWorld, startYear: number, monde: MondeSim
   };
 }
 
-function recoltesDeDepart(monde: MondeSim): RecoltesSim {
+function recoltesDeDepart(monde: MondeSim, population: PopulationSim): RecoltesSim {
   const n = monde.siteIds.length;
   const regions = monde.regionIds.length;
   return {
-    stock: Array.from(monde.besoin, (b) => STOCK_DE_DEPART * b),
+    stock: population.pop.map((p) => STOCK_DE_DEPART * p),
     indice: new Array<number>(n).fill(1),
     manque: new Array<number>(n).fill(0),
     volcan: new Array<number>(n).fill(0),
@@ -306,4 +315,18 @@ function catastrophesDeDepart(monde: MondeSim): CatastrophesSim {
     epidemies: [],
     precPrecedente: new Array<number>(monde.regionIds.length).fill(0),
   };
+}
+
+/** V3.2-188, 189 — les États en guerre cette année, dans `out` (vidé, pas recréé). */
+export function etatsEnGuerre(state: WorldSimState, year: number, out: Set<string>): void {
+  out.clear();
+  for (const [key, periodes] of state.busy) {
+    for (const [f, t] of periodes) {
+      if (year < f || year > t) continue;
+      const bar = key.indexOf("|");
+      out.add(key.slice(0, bar));
+      out.add(key.slice(bar + 1));
+      break;
+    }
+  }
 }

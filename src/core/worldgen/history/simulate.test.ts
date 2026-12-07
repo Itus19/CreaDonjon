@@ -35,14 +35,11 @@ describe("simulateHistory — couche 1", () => {
     for (const e of foundings(c.events)) expect(e.year).toBeLessThan(354);
   });
 
-  it("fonde la capitale d'un État avant ses autres villes, et la marque comme naissance de l'État", () => {
+  it("marque la fondation de chaque capitale comme naissance de son État, une seule fois (V3.2-189 : un État de la carte peut naître après certaines de ses villes)", () => {
     for (let seed = 0; seed < 30; seed++) {
       const c = simulateHistory({ ...MONDE_ESSAI, seed }, { years: 300 });
-      const year = (siteId: string) => foundings(c.events).find((e) => e.kind === "founding" && e.siteId === siteId)?.year ?? NaN;
-      expect(year("v-hornver")).toBeLessThan(year("v-berton"));
-      expect(year("v-ostral")).toBeLessThan(year("v-pellemont"));
-      const capitale = foundings(c.events).find((e) => e.kind === "founding" && e.siteId === "v-hornver");
-      expect(capitale).toMatchObject({ stateId: "s-grania", isStateFounding: true });
+      const naissances = foundings(c.events).filter((e) => e.kind === "founding" && e.isStateFounding);
+      expect(naissances.map((e) => (e.kind === "founding" ? `${e.siteId}:${e.stateId}` : "")).sort()).toEqual(["v-hornver:s-grania", "v-ostral:s-vriia"]);
     }
   });
 

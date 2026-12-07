@@ -61,7 +61,13 @@ export type HistoryEvent =
    * grandes villes touchées, `siteCount` : toutes ; `deaths` : les morts
    * (personnes) ; `endYear` `null` : elle court encore au présent.
    */
-  | { kind: "epidemic"; year: number; endYear: number | null; originSiteId: string; siteIds: string[]; siteCount: number; deaths: number };
+  | { kind: "epidemic"; year: number; endYear: number | null; originSiteId: string; siteIds: string[]; siteCount: number; deaths: number }
+  /** V3.2-189 — une ville de la carte désertée puis refondée. */
+  | { kind: "refounding"; year: number; siteId: string; stateId: string | null }
+  /** V3.2-189 — une ville désertée (moins de cent âmes) : sa raison (`reason`), l'État qui la tenait, sa fondation. */
+  | { kind: "ruin"; year: number; siteId: string; stateId: string | null; reason: string; foundedYear: number | null }
+  /** V3.2-189 — un exode : des gens quittent une région pour une même cause, l'année dite ; `people` : combien. */
+  | { kind: "exodus"; year: number; regionId: string; reason: string; people: number; toSiteIds: string[] };
 
 export interface Chronicle {
   startYear: number;
@@ -96,8 +102,11 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   famine: 8,
   epidemic: 9,
   founding: 10,
-  war: 11,
-  ruler_death: 12,
+  refounding: 11,
+  exodus: 12,
+  ruin: 13,
+  war: 14,
+  ruler_death: 15,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

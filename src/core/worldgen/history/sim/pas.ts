@@ -6,6 +6,8 @@ import { importanceOf, type Cause, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
 import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
 import { indexerMonde, type MondeSim } from "./monde";
+import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
+import { travailMigrations } from "./migrations";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
 /**
@@ -32,6 +34,8 @@ export interface SimulationOptions {
   couches?: readonly Couche[];
   /** Appelé à la fin de chaque année simulée ; pour les tests et l'aperçu. */
   onYear?: (state: WorldSimState, year: number) => void;
+  /** V3.2-189 — si fourni, reçoit le temps passé dans chaque couche (ms) ; pour l'aperçu. */
+  chrono?: Partial<Record<Couche, number>>;
 }
 
 export interface Simulation {
@@ -51,27 +55,11 @@ interface Context {
   monde: MondeSim;
   travail: TravailRecoltes;
   travailCatastrophes: TravailCatastrophes;
+  travailPopulation: TravailPopulation;
   emit: (event: HistoryEvent, cause?: Cause) => void;
 }
 
 type Step = (state: WorldSimState, year: number, ctx: Context) => void;
-
-const fondations: Step = (state, year, { emit }) => {
-  for (const s of state.states) {
-    if (!s.founded && s.plannedYear === year) {
-      s.founded = true;
-      const capital = state.sites.find((site) => site.id === s.capitalSiteId);
-      if (capital) capital.founded = true;
-      emit({ kind: "founding", year, siteId: s.capitalSiteId, stateId: s.id, isStateFounding: true });
-    }
-  }
-  for (const site of state.sites) {
-    if (!site.founded && site.plannedYear === year) {
-      site.founded = true;
-      emit({ kind: "founding", year, siteId: site.id, stateId: site.stateId, isStateFounding: false });
-    }
-  }
-};
 
 const regnes: Step = (state, year, { world, emit }) => {
   const rng = rngOf(world.seed, "regnes", year);
@@ -118,7 +106,9 @@ const recoltes: Step = (state, year, { world, monde, travail, emit }) =>
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, fondations, regnes, guerres };
+const population: Step = (state, year, { monde, travailPopulation: travail, emit }) => stepPopulation(state, year, monde, travail, emit);
+
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, regnes, guerres };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -135,7 +125,7 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   }
   const actives = new Set(options.couches ?? COUCHES);
   const monde = indexerMonde(world);
-  const state = initialState(world, years, monde);
+  const state = initialState(world, years, monde, planPopulation(world, monde, years));
   const journal: SimEvent[] = [];
   const neighbors = stateNeighbors(world);
   const ctx: Context = {
@@ -143,6 +133,7 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     monde,
     travail: travailRecoltes(monde),
     travailCatastrophes: travailCatastrophes(monde),
+    travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts)),
     pairs: [...new Set([...neighbors].flatMap(([a, set]) => [...set].map((b) => pairKey(a, b))))].sort(),
     emit: (event, cause) => {
       journal.push(cause === undefined ? { ...event, importance: importanceOf(event) } : { ...event, importance: importanceOf(event), cause });
@@ -152,7 +143,17 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   const startYear = state.startYear;
   for (let year = startYear; year < state.presentYear; year++) {
     ancres(year, ctx, startYear);
-    for (const couche of COUCHES) if (actives.has(couche)) STEPS[couche](state, year, ctx);
+    const chrono = options.chrono;
+    for (const couche of COUCHES) {
+      if (!actives.has(couche)) continue;
+      if (chrono === undefined) {
+        STEPS[couche](state, year, ctx);
+        continue;
+      }
+      const t = performance.now();
+      STEPS[couche](state, year, ctx);
+      chrono[couche] = (chrono[couche] ?? 0) + performance.now() - t;
+    }
     state.year = year + 1;
     options.onYear?.(state, year);
   }

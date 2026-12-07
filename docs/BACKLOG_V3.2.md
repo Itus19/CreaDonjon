@@ -95,9 +95,9 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [`06-jet-ou-pas/`](backlog-v3.2/06-jet-ou-pas/00-contexte.md) | Faut-il un jet ? L'IA classe, le moteur fixe le DD (V3.2-22 à 24, ADR 0113) |
 | [`07-vie-du-monde/`](backlog-v3.2/07-vie-du-monde/00-contexte.md) | La vie du monde : routines, régime, événements, psyché (V3.2-29 à 40, ADR 0115) |
 | [`08-fiche-pnj/`](backlog-v3.2/08-fiche-pnj/00-contexte.md) | La fiche allégée des PNJ, les indices, les jets des PNJ (V3.2-46 à 52, 54, ADR 0118) |
-| [`09-ecran-de-jeu/`](backlog-v3.2/09-ecran-de-jeu/00-contexte.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne, date, combat, fin de partie, petits correctifs (V3.2-55 à 78, 99, 103, 214, 215, ADR 0120) |
+| [`09-ecran-de-jeu/`](backlog-v3.2/09-ecran-de-jeu/00-contexte.md) | L'écran de jeu : rail de jeu, volet de consultation, volet d'une personne, date, combat, fin de partie, petits correctifs (V3.2-55 à 78, 99, 103, 214 à 216, ADR 0120) |
 | [`10-correctifs-moteur/`](backlog-v3.2/10-correctifs-moteur/00-contexte.md) | Les trois correctifs du moteur : contexte de scène, oracle, sortie JSON (V3.2-100 à 102, ADR 0125) |
-| [`11-debut-de-partie/`](backlog-v3.2/11-debut-de-partie/00-contexte.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106, 174, 183, 184, 202, 210, 213) |
+| [`11-debut-de-partie/`](backlog-v3.2/11-debut-de-partie/00-contexte.md) | Le début d'une partie solo : un monde par partie, la graine, l'écran de nouvelle partie, la carte importée, la scène d'ouverture (V3.2-88 à 93, 104 à 106, 174, 183, 184, 202, 210 à 213) |
 | [`12-quetes-et-sorts/`](backlog-v3.2/12-quetes-et-sorts/00-contexte.md) | Les quêtes et les sorts en solo, et leurs chiffres de fin de partie (V3.2-94 à 98, 116 à 119) |
 | [`13-intrigues/`](backlog-v3.2/13-intrigues/00-contexte.md) | Les intrigues à étapes, leurs réglages de densité et de destinée, le fil rouge (V3.2-107 à 115, 121, 144 à 146) |
 | [`14-plans-d-espace/`](backlog-v3.2/14-plans-d-espace/00-contexte.md) | Les plans d'espace : le plan d'une pièce tiré à graine fixe, positions, fouille, combat, plan de ville (V3.2-122 à 132, ADR 0132) |
@@ -114,6 +114,8 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 | [V3.2-215](backlog-v3.2/09-ecran-de-jeu/215-la-saison-une-seule-fois-dans-le-bandeau.md) | ☑ | Sonnet | sans | La saison une seule fois dans le bandeau |
 | [V3.2-214](backlog-v3.2/09-ecran-de-jeu/214-la-carte-scene-ne-double-plus-le-bandeau.md) | ☑ | Sonnet | sans | La carte « Scène » ne double plus le bandeau |
 | [V3.2-213](backlog-v3.2/11-debut-de-partie/213-un-texte-d-ouverture-meme-sans-ia.md) | ☑ | Opus | **avec** | Un texte qui raconte le début de l'histoire, même quand l'IA se tait |
+| [V3.2-216](backlog-v3.2/09-ecran-de-jeu/216-le-volet-personnage-ouvert-garde-son-cadre.md) | ☑ | Sonnet | sans | Le volet personnage ouvert garde son cadre et sa jauge de charge |
+| [V3.2-212](backlog-v3.2/11-debut-de-partie/212-fusionner-apercu-et-synthese-du-questionnaire.md) | ☑ | Sonnet | sans | Fusionner l'aperçu et la synthèse du questionnaire de psyché |
 | [V3.2-211](backlog-v3.2/11-debut-de-partie/211-faire-defiler-le-questionnaire-de-psyche.md) | ☑ | Sonnet | sans | Faire défiler le questionnaire de psyché et sa synthèse |
 | [V3.2-210](backlog-v3.2/11-debut-de-partie/210-presenter-l-historique-et-l-espece-a-la-creation.md) | ☑ | Sonnet | sans | Présenter chaque historique et chaque espèce par son paragraphe, à la création |
 | [V3.2-209](backlog-v3.2/18-animations-interface/209-un-curseur-dessine-par-nos-jetons.md) | ☑ | Sonnet | sans | Un curseur dessiné par nos jetons, à la piste qui se remplit |
@@ -317,7 +319,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-186](backlog-v3.2/20-histoire-du-monde/186-le-pas-annuel-et-l-etat-du-monde.md) | ☑ | Opus | sans | Le noyau : l'état du monde simulé, le pas annuel et le journal |
 | [V3.2-187](backlog-v3.2/20-histoire-du-monde/187-le-climat-et-les-recoltes.md) | ☑ | Opus | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
 | [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☑ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
-| [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☐ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
+| [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☑ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
 | [V3.2-190](backlog-v3.2/20-histoire-du-monde/190-l-economie.md) | ☐ | Opus | sans | L'économie : production, commerce par les routes, trésors, âges d'or et crises |
 | [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☐ | Opus | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |
 | [V3.2-192](backlog-v3.2/20-histoire-du-monde/192-tenir-le-present-de-la-carte.md) | ☐ | Opus | sans | Tenir le présent de la carte : convergence et règlement final |

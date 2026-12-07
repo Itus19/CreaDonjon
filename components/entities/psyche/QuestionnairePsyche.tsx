@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CentresInteret } from "@/components/entities/psyche/CentresInteret";
 import IntimiteQuestions from "@/components/entities/psyche/IntimiteQuestions";
 import { intimacyFromAnswers, withDesire, type IntimacyQuestion } from "@/src/core/psyche/intimacyQuestionnaire";
 import { EMPTY_ORIENTATION, type Orientation } from "@/src/core/psyche/orientation";
@@ -21,9 +20,8 @@ import {
   type DilemmaAnswer,
 } from "@/src/core/psyche/questionnaire";
 import type { PersonalityIntimacy } from "@/src/core/schemas/blocks/personality";
-import { PERSONALITY_POLES_FR, WORLDVIEW_POLES_FR } from "@/src/i18n/fr";
 import type { SuiteQuestionnaire } from "@/lib/questionnaire/suite";
-import { polesMarques } from "@/lib/ui/synthesePsyche";
+import SynthesePsyche from "@/components/entities/psyche/SynthesePsyche";
 import { appliquerQuestionnaireAction } from "@/app/m/[worldSlug]/questionnaire/[entityId]/actions";
 
 type Etape = { kind: "dilemme"; index: number } | { kind: "aspirations" } | { kind: "interets" } | { kind: "intimite" } | { kind: "apercu" };
@@ -52,6 +50,7 @@ export default function QuestionnairePsyche({
   questionsIntimes,
   sexualite,
   suite,
+  identite,
   passerHref,
 }: {
   worldSlug: string;
@@ -63,6 +62,8 @@ export default function QuestionnairePsyche({
   /** La sexualité peut-elle être proposée (romances, scènes intimes, âge) ? */
   sexualite: boolean;
   suite: SuiteQuestionnaire;
+  /** V3.2-212 : espèce, classes, historique, pronoms de la fiche, déjà en libellés. */
+  identite: string[];
   passerHref: string;
 }) {
   const t = useTranslations("fiche.psyche.questionnaire");
@@ -102,7 +103,7 @@ export default function QuestionnairePsyche({
     setEtape({ kind: "apercu" });
   }
 
-  async function appliquer() {
+  async function appliquer(ouvrirFiche: boolean) {
     setEnvoi(true);
     setErreur(null);
     const res = await appliquerQuestionnaireAction(worldSlug, entityId, suite, {
@@ -112,7 +113,7 @@ export default function QuestionnairePsyche({
       aspirations: ASPIRATION_QUESTIONS.flatMap((q) => (aspirations[q.horizon]?.trim() ? [{ horizon: q.horizon, text: aspirations[q.horizon].trim() }] : [])),
       interests: interets,
       intimacy: intimite,
-    });
+    }, ouvrirFiche);
     // Une redirection ne rend rien : seul un refus revient ici.
     if (res?.error) {
       setErreur(res.error);
@@ -250,32 +251,34 @@ export default function QuestionnairePsyche({
       )}
 
       {etape.kind === "apercu" && (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-ink-soft">{t("apercuIntro")}</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("temperament")}</dt>
-            <dd className="text-ink">{polesMarques(PERSONALITY_POLE_KEYS, PERSONALITY_POLES_FR, poles.personality).join(", ") || t("rienDeMarque")}</dd>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("convictions")}</dt>
-            <dd className="text-ink">{polesMarques(WORLDVIEW_POLE_KEYS, WORLDVIEW_POLES_FR, poles.worldview).join(", ") || t("rienDeMarque")}</dd>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("aspirations")}</dt>
-            <dd className="text-ink">
-              {ASPIRATION_QUESTIONS.map((q) => aspirations[q.horizon]?.trim())
-                .filter(Boolean)
-                .join(" · ") || t("rienDeMarque")}
-            </dd>
-          </dl>
-          <CentresInteret entries={interets} />
+        <SynthesePsyche
+          nom={entityName}
+          identite={identite}
+          personnalite={{
+            poles: PERSONALITY_POLE_KEYS.map((key) => ({ key, value: poles.personality[key] })),
+            priority: priorityFromResult(poles.personality),
+            aspirations: ASPIRATION_QUESTIONS.flatMap((q) => (aspirations[q.horizon]?.trim() ? [{ horizon: q.horizon, text: aspirations[q.horizon].trim() }] : [])),
+            interests: interets,
+            intimacy: intimite,
+          }}
+          convictions={{ poles: WORLDVIEW_POLE_KEYS.map((key) => ({ key, value: poles.worldview[key] })) }}
+        >
           <p className="text-xs text-ink-muted">{t("ecrase")}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={appliquer} disabled={envoi} className={BOUTON}>
-              {t("appliquer")}
+            <button type="button" onClick={() => appliquer(false)} disabled={envoi} className={BOUTON}>
+              {suite === "fiche" ? t("appliquer") : t("appliquerEtContinuer")}
             </button>
+            {suite !== "fiche" && (
+              <button type="button" onClick={() => appliquer(true)} disabled={envoi} className={BOUTON_DISCRET}>
+                {t("appliquerEtOuvrir")}
+              </button>
+            )}
             <button type="button" onClick={() => setEtape({ kind: "dilemme", index: 0 })} disabled={envoi} className={BOUTON_DISCRET}>
               {t("recommencer")}
             </button>
             {envoi && <span className="text-xs text-ink-muted">{t("attente")}</span>}
           </div>
-        </div>
+        </SynthesePsyche>
       )}
 
       {erreur && <p className="text-sm text-danger">{erreur}</p>}
