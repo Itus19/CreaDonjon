@@ -19,6 +19,8 @@ export interface RondRail {
   zone: keyof typeof ORDRE_ZONES;
   perception: PerceptionPercue | null;
   esquisse: boolean;
+  /** V3.2-268 : le personnage ignore son nom. */
+  inconnu: boolean;
 }
 
 export function rondsDuRail(
@@ -27,8 +29,8 @@ export function rondsDuRail(
   max: number = VISAGES_MAX
 ): { visibles: RondRail[]; autres: number } {
   const tous: RondRail[] = [
-    ...present.map((p) => ({ id: p.entityId, nom: p.name, zone: p.zone, perception: p.perception ?? null, esquisse: false })),
-    ...sketches.map((s) => ({ id: s.id, nom: s.name, zone: s.zone, perception: null, esquisse: true })),
+    ...present.map((p) => ({ id: p.entityId, nom: p.name, zone: p.zone, perception: p.perception ?? null, esquisse: false, inconnu: p.inconnu === true })),
+    ...sketches.map((s) => ({ id: s.id, nom: s.name, zone: s.zone, perception: null, esquisse: true, inconnu: s.inconnu })),
   ];
   // `sort` est stable : l'ordre de la scène départage deux personnes de la même zone.
   const ranges = [...tous].sort((a, b) => ORDRE_ZONES[a.zone] - ORDRE_ZONES[b.zone] || Number(a.esquisse) - Number(b.esquisse));

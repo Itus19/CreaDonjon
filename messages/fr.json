@@ -1749,6 +1749,7 @@
     "bandeMonde": {
       "presentsAria": "Les personnes présentes",
       "sansFiche": "sans fiche",
+      "inconnu": "inconnu·e",
       "zones": {
         "engaged": "au contact",
         "near": "proche",
@@ -3496,6 +3497,17 @@
     }
   },
   "frise": {
+    "legende": "Familles d'événements : toucher une famille la montre ou la cache",
+    "familles": {
+      "guerres": "guerres",
+      "catastrophes": "catastrophes",
+      "migrations": "migrations",
+      "economie": "économie",
+      "politique": "politique",
+      "climat": "climat et récoltes",
+      "fondations": "fondations et ruines",
+      "personnes": "personnes"
+    },
     "titre": "Chronologie",
     "frise": "Frise chronologique du monde",
     "aucun": "Aucun événement ne correspond à ces filtres.",
@@ -4280,5 +4292,14 @@
     "chutes": "chutes",
     "fleaux": "fléaux",
     "caseSiecle": "Siècle {siecle} : {fondations} fondations, {guerres} guerres, {chutes} chutes, {fleaux} fléaux"
+  },
+  "carteADate": {
+    "curseur": "Année de la carte",
+    "an": "an {annee}",
+    "lire": "Lire",
+    "pause": "Pause",
+    "present": "Présent",
+    "tombe": "{nom} (tombé en {annee})",
+    "approximation": "Frontières approchées : chaque terre prend le maître de sa ville la plus proche à cette date. Une croix marque une ville en ruine."
   }
 }

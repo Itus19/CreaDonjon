@@ -3,6 +3,9 @@ import type { CalendarConfig, CalendarEra } from "@/src/core/calendar/types";
 import type { TimelineEntryKind, TimelineScope } from "@/src/core/schemas/blocks/timeline";
 import { clampSpan, MIN_SPAN, VIEW_MARGIN, type TimelinePoint, type View, type WorldExtent } from "@/src/core/timeline/view";
 import type { WorldTimelineEntry } from "@/src/server/services/timeline";
+import { FAMILLES_DE_FRISE, familleDuGenre, type FamilleDeFrise } from "@/lib/ui/axeBande";
+
+export { FAMILLES_DE_FRISE, familleDuGenre, type FamilleDeFrise } from "@/lib/ui/axeBande";
 
 /**
  * La frise horizontale de la Chronologie (V3.1-98) : la présentation pure.
@@ -25,9 +28,11 @@ export type FiltresFrise = {
   /** `null` : toutes les fiches ; sinon l'id de la fiche d'où vient la date. */
   fiche: string | null;
   recherche: string;
+  /** V3.2-198 : les familles éteintes dans la légende (vide : toutes montrées). */
+  famillesCachees: readonly FamilleDeFrise[];
 };
 
-export const FILTRES_VIERGES: FiltresFrise = { genre: null, fiche: null, recherche: "" };
+export const FILTRES_VIERGES: FiltresFrise = { genre: null, fiche: null, recherche: "", famillesCachees: [] };
 
 function normaliser(texte: string): string {
   return texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -38,6 +43,7 @@ export function filtrerEntrees(entries: readonly WorldTimelineEntry[], filtres: 
   const mot = normaliser(filtres.recherche.trim());
   return entries.filter((e) => {
     if (filtres.genre !== null && e.entry.kind !== filtres.genre) return false;
+    if (filtres.famillesCachees.length > 0 && filtres.famillesCachees.includes(familleDuGenre(e.entry.kind))) return false;
     if (filtres.fiche !== null && e.sourceEntityId !== filtres.fiche) return false;
     if (mot === "") return true;
     return normaliser(`${e.entry.title} ${e.entry.summary} ${e.sourceEntityName}`).includes(mot);
@@ -144,4 +150,15 @@ export function teinteEre(rang: number): string {
 /** Valeur du paramètre d'URL `?vue=` : seule « joueurs » compte (le serveur refuse tout autre que le MJ). */
 export function estVueJoueurs(param: string | string[] | undefined): boolean {
   return param === "joueurs";
+}
+
+/** V3.2-198 — les familles présentes dans le flux, dans l'ordre de la légende. */
+export function famillesDuFlux(entries: readonly WorldTimelineEntry[]): FamilleDeFrise[] {
+  const vues = new Set(entries.map((e) => familleDuGenre(e.entry.kind)));
+  return FAMILLES_DE_FRISE.filter((f) => vues.has(f));
+}
+
+/** V3.2-198 — éteint ou rallume une famille de la légende. */
+export function basculerFamille(cachees: readonly FamilleDeFrise[], famille: FamilleDeFrise): FamilleDeFrise[] {
+  return cachees.includes(famille) ? cachees.filter((f) => f !== famille) : [...cachees, famille];
 }

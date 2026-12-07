@@ -8,13 +8,15 @@ import Dropdown from "@/components/shared/Dropdown";
 import FriseCarte, { POINT_PAR_TEINTE, TIGE } from "@/components/shell/frise/FriseCarte";
 import FriseEres from "@/components/shell/frise/FriseEres";
 import FriseEvenementForm from "@/components/shell/frise/FriseEvenementForm";
-import { signeGenre, teinteGenre } from "@/lib/ui/axeBande";
+import { genreRepresentant, signeGenre, teinteGenre } from "@/lib/ui/axeBande";
 import {
   centreApresGlisser,
   fichesAvecChronologie,
   fichesDuFlux,
   FILTRES_VIERGES,
   filtrerEntrees,
+  famillesDuFlux,
+  basculerFamille,
   type FiltresFrise,
   facteurPincement,
   gesteMolette,
@@ -98,6 +100,7 @@ export default function WorldTimelineView({
 
   const [filtres, setFiltres] = useState<FiltresFrise>(FILTRES_VIERGES);
   const filtrees = useMemo(() => filtrerEntrees(entries, filtres), [entries, filtres]);
+  const familles = useMemo(() => famillesDuFlux(entries), [entries]);
   const points = useMemo(() => pointsDeFrise(filtrees, calendrier), [filtrees, calendrier]);
   // L'étendue du monde ne bouge pas avec les filtres : on ne perd pas sa place en cherchant.
   const monde = useMemo(
@@ -449,6 +452,30 @@ export default function WorldTimelineView({
             );
           })}
         </div>
+
+        {/* V3.2-198 (esquisse C) : la légende des familles, qui filtre aussi. Filtrer n'est jamais cacher (règle 6). */}
+        {familles.length > 0 && (
+          <div role="group" aria-label={t("legende")} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {familles.map((f) => {
+              const montree = !filtres.famillesCachees.includes(f);
+              const genre = genreRepresentant(f);
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={montree}
+                  onClick={() => setFiltres((x) => ({ ...x, famillesCachees: basculerFamille(x.famillesCachees, f) }))}
+                  className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-1.5 text-xs transition-opacity ${montree ? "text-ink-soft" : "text-ink-muted line-through opacity-50"}`}
+                >
+                  <span aria-hidden className={`grid h-4 w-4 place-items-center rounded-full text-[0.625rem] font-bold leading-none text-panel-sunken ${POINT_PAR_TEINTE[teinteGenre(genre)]}`}>
+                    {signeGenre(genre)}
+                  </span>
+                  {t(`familles.${f}`)}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="flex flex-wrap justify-center gap-1.5 md:hidden">{preregles}</div>
 

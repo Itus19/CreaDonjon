@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarConfig } from "@/src/core/calendar/types";
-import type { TimelineEntry } from "@/src/core/schemas/blocks/timeline";
+import { TIMELINE_ENTRY_KINDS, type TimelineEntry } from "@/src/core/schemas/blocks/timeline";
 import type { WorldTimelineEntry } from "@/src/server/services/timeline";
 import { summarizeView } from "@/src/core/timeline/view";
 import {
+  basculerFamille,
+  FAMILLES_DE_FRISE,
+  familleDuGenre,
+  famillesDuFlux,
   centreApresGlisser,
   estModifiable,
   estVueJoueurs,
@@ -197,5 +201,27 @@ describe("estVueJoueurs", () => {
     expect(estVueJoueurs("mj")).toBe(false);
     expect(estVueJoueurs(undefined)).toBe(false);
     expect(estVueJoueurs(["joueurs"])).toBe(false);
+  });
+});
+
+describe("V3.2-198 — la légende qui filtre", () => {
+  const flux2 = [
+    { entry: { kind: "war", title: "Guerre", summary: "" }, sourceEntityId: "a", sourceEntityName: "A" },
+    { entry: { kind: "epidemic", title: "Peste", summary: "" }, sourceEntityId: "a", sourceEntityName: "A" },
+    { entry: { kind: "town_taken", title: "Prise", summary: "" }, sourceEntityId: "a", sourceEntityName: "A" },
+  ] as unknown as Parameters<typeof filtrerEntrees>[0];
+
+  it("éteindre une famille retire tous ses genres, et seulement eux", () => {
+    const cachees = basculerFamille([], "guerres");
+    expect(filtrerEntrees(flux2, { ...FILTRES_VIERGES, famillesCachees: cachees }).map((e) => e.entry.kind)).toEqual(["epidemic"]);
+    expect(basculerFamille(cachees, "guerres")).toEqual([]);
+  });
+
+  it("la légende ne montre que les familles présentes, dans son ordre", () => {
+    expect(famillesDuFlux(flux2)).toEqual(["guerres", "catastrophes"]);
+  });
+
+  it("chaque genre a une famille", () => {
+    for (const k of TIMELINE_ENTRY_KINDS) expect(FAMILLES_DE_FRISE).toContain(familleDuGenre(k));
   });
 });

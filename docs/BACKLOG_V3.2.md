@@ -94,10 +94,10 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-262](backlog-v3.2/24-restes-des-backlogs-v3/262-le-journal-de-personnage.md) | ☐ | Opus | **avec** | Le carnet du personnage : ce qu'il a appris, promis, refusé |
 | [V3.2-263](backlog-v3.2/24-restes-des-backlogs-v3/263-rappel-la-derniere-fois.md) | ☐ | Sonnet | **avec** | Reprendre une partie : un rappel « la dernière fois » |
 | [V3.2-264](backlog-v3.2/24-restes-des-backlogs-v3/264-un-test-saute-se-voit.md) | ☑ | Opus | sans | Un test sauté se voit à la fin de la suite |
-| [V3.2-265](backlog-v3.2/24-restes-des-backlogs-v3/265-le-registre-des-migrations-dit-la-verite.md) | ☐ | Opus | sans | Le registre des migrations dit la vérité |
+| [V3.2-265](backlog-v3.2/24-restes-des-backlogs-v3/265-le-registre-des-migrations-dit-la-verite.md) | ☑ | Opus | sans | Le registre des migrations dit la vérité |
 | [V3.2-266](backlog-v3.2/24-restes-des-backlogs-v3/266-le-solo-fait-apparaitre-un-figurant.md) | ☑ | Opus | **avec** | Le solo fait apparaître un figurant, ou se tait |
 | [V3.2-267](backlog-v3.2/24-restes-des-backlogs-v3/267-une-question-dans-la-fiction.md) | ☑ | Sonnet | sans | Une question dans la fiction n'est pas une question au MJ |
-| [V3.2-268](backlog-v3.2/24-restes-des-backlogs-v3/268-les-presents-montrent-les-inconnus.md) | ☐ | Opus | sans | « Présents » montre les inconnus, avec ce qu'on en voit |
+| [V3.2-268](backlog-v3.2/24-restes-des-backlogs-v3/268-les-presents-montrent-les-inconnus.md) | ☑ | Opus | sans | « Présents » montre les inconnus, avec ce qu'on en voit |
 | [V3.2-269](backlog-v3.2/24-restes-des-backlogs-v3/269-le-d20-au-plancher.md) | ☑ | Opus | sans | Le d20 au plancher : « un naturel au plus N compte comme N » |
 | [V3.2-270](backlog-v3.2/24-restes-des-backlogs-v3/270-la-conversion-assistee.md) | ☐ | Opus | **avec** | La conversion assistée : du texte aux briques |
 | [V3.2-271](backlog-v3.2/24-restes-des-backlogs-v3/271-sous-classes-des-quatre-joueuses.md) | ☐ | Haiku | sans | Vérifier les sous-classes des quatre joueuses actives |
@@ -345,7 +345,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☑ | Opus | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
 | [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☑ | Opus | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
 | [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☑ | Opus | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
-| [V3.2-198](backlog-v3.2/20-histoire-du-monde/198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Opus | sans | La frise filtrée par genre, et la carte à une date |
+| [V3.2-198](backlog-v3.2/20-histoire-du-monde/198-la-frise-filtree-et-la-carte-a-une-date.md) | ☑ | Opus | sans | La frise filtrée par genre, et la carte à une date |
 | [V3.2-199](backlog-v3.2/20-histoire-du-monde/199-religions-legendes-et-artefacts.md) | ☐ | Opus | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
 | [V3.2-200](backlog-v3.2/20-histoire-du-monde/200-les-figures-de-l-histoire.md) | ☐ | Opus | sans | Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros |
 | [V3.2-201](backlog-v3.2/20-histoire-du-monde/201-le-rattrapage-a-l-arrivee-dans-une-ville.md) | ☑ | Opus | sans | Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation |

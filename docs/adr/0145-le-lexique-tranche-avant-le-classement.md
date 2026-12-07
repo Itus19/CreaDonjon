@@ -1,7 +1,7 @@
 # 0145 — Le lexique tranche d'abord ; le modèle ne classe que les phrases ambiguës
 
 **Date :** 2026-12-07
-**Statut :** proposée (V3.2-272) ; amende l'ADR 0113 §1 et §7
+**Statut :** acceptée le 7 décembre 2026 (fusion de V3.2-272 décidée par l'auteur) ; amende l'ADR 0113 §1 et §7. Le palier « moyen » du point 2 est provisoire : l'auteur veut un DD fin, calculé par le moteur d'après la difficulté réelle (ticket à venir).
 
 ## Contexte
 

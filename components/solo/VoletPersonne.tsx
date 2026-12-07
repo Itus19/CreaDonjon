@@ -4,7 +4,7 @@ import { useState } from "react";
 import { revelerImage } from "@/components/shared/revelerImage";
 import type { WoundState } from "@/src/core/rules/combatPlayerView";
 
-import { AvatarPresent, libellePerception } from "@/components/solo/RondsPresents";
+import { AvatarPresent, NomVu, libellePerception } from "@/components/solo/RondsPresents";
 import { ZONE_LABELS } from "@/components/solo/ScenePanel";
 import VoletLecture from "@/components/solo/VoletLecture";
 import EnversToi from "@/components/solo/EnversToi";
@@ -38,11 +38,11 @@ const BLESSURE: Record<WoundState, { mot: string; couleur: string }> = {
 };
 
 /** Le grand anneau, avec le portrait du wiki dedans quand la fiche en a un (les initiales restent dessous tant qu'il charge, ou s'il manque). */
-function GrandAnneau({ id, nom, perception, esquisse, portrait }: { id: string | null; nom: string; perception: SceneView["present"][number]["perception"]; esquisse: boolean; portrait: boolean }) {
+function GrandAnneau({ id, nom, perception, esquisse, inconnu, portrait }: { id: string | null; nom: string; perception: SceneView["present"][number]["perception"]; esquisse: boolean; inconnu: boolean; portrait: boolean }) {
   const [echec, setEchec] = useState(false);
   return (
     <div className="relative size-[116px]">
-      <AvatarPresent nom={nom} perception={perception ?? null} esquisse={esquisse} taille={116} />
+      <AvatarPresent nom={nom} perception={perception ?? null} esquisse={esquisse} inconnu={inconnu} taille={116} />
       {portrait && id && !echec && (
         // Le cercle intérieur de l'anneau : r = 14 sur 44, soit 74 px sur 116.
         // eslint-disable-next-line @next/next/no-img-element
@@ -73,6 +73,7 @@ export default function VoletPersonne({
   enCombat?: boolean;
 }) {
   const nom = personne?.name ?? esquisse?.name ?? "";
+  const inconnu = personne?.inconnu === true || esquisse?.inconnu === true;
   const perception = personne?.perception ?? null;
   const zone = personne?.zone ?? esquisse?.zone ?? "near";
   const humeur = personne?.disposition ?? esquisse?.disposition ?? null;
@@ -86,8 +87,8 @@ export default function VoletPersonne({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2 text-center">
-        <GrandAnneau key={personne?.entityId ?? nom} id={personne?.entityId ?? null} nom={nom} perception={perception} esquisse={esquisse !== undefined} portrait={personne?.hasPortrait === true} />
-        <span className="font-chrome text-lg font-semibold text-ink">{nom}</span>
+        <GrandAnneau key={personne?.entityId ?? nom} id={personne?.entityId ?? null} nom={nom} perception={perception} esquisse={esquisse !== undefined} inconnu={inconnu} portrait={personne?.hasPortrait === true} />
+        <NomVu nom={nom} inconnu={inconnu} className="font-chrome text-lg font-semibold text-ink" />
         <span className="text-xs text-ink-muted">{ZONE_LABELS[zone]}</span>
         {(personne?.etat || humeur) && (
           <ul className="flex flex-wrap justify-center gap-1.5" aria-label="État visible">

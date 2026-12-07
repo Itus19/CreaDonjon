@@ -3,7 +3,7 @@ import { cibleDepuisAdresse, rondsDuRail } from "./railJeu";
 
 type Zone = "engaged" | "near" | "far";
 const p = (id: string, zone: Zone) => ({ entityId: id, name: id, zone });
-const s = (id: string, zone: Zone) => ({ id, name: id, trait: "", zone });
+const s = (id: string, zone: Zone) => ({ id, name: id, trait: "", zone, inconnu: false });
 
 describe("rondsDuRail (V3.2-55)", () => {
   it("range par distance, les fiches avant les esquisses d'une même zone", () => {
