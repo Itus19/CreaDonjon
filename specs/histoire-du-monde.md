@@ -1,6 +1,6 @@
 # Spécification — Le moteur d'histoire du monde
 
-**Statut :** proposée le 7 décembre 2026 (V3.2-185). Trois choix de l'auteur attendus (§2). Décision d'architecture : [ADR 0137](../docs/adr/0137-un-moteur-d-histoire-a-couches.md).
+**Statut :** choix de l'auteur faits le 7 décembre 2026 (§2 : A, c, 2) ; détail à valider à la relecture (V3.2-185). Décision d'architecture : [ADR 0137](../docs/adr/0137-un-moteur-d-histoire-a-couches.md).
 **Lien :** prolonge `specs/generation-du-monde.md` §9 (couches 1 à 3 déjà construites) et l'ADR 0135 (le monde vit pendant l'absence). Respecte l'[ADR 0104](../docs/adr/0104-le-cap-du-mode-solo.md) §7 : la **méthode** de Dwarf Fortress, pas son contenu.
 
 ---
@@ -37,10 +37,10 @@ Ce que la carte Azgaar contient déjà et que l'import ne lit pas encore : la te
 | N° | Question | Options | Recommandation |
 |---|---|---|---|
 | H1 | Que devient le présent de la carte ? | **A.** Le passé est libre, le présent est tenu : les frontières bougent, des royaumes naissent et meurent, mais la simulation aboutit aux États et aux villes de la carte. **B.** Le monde est libre : la simulation redessine les États sur le relief d'Azgaar, la carte ne garde que le terrain et les villes. **C.** À rebours : on part du présent et on remonte le temps. | **A** : la carte que l'auteur a faite reste vraie, et l'histoire a quand même ses conquêtes, ses effondrements et ses ruines. **Choisi par l'auteur le 7 décembre.** |
-| H2 | Que reçoit le wiki ? | **a.** La frise seule. **b.** La frise, une section « Histoire » (MJ) sur les pages des États et des villes, et des pages pour les royaumes disparus et les ruines, nées à la découverte. **c.** b, plus des figures (généraux, héros, fondateurs) avec leur page. | **b** : les ruines et les royaumes disparus sont les meilleures accroches d'aventure ; les figures attendent la couche 4. |
+| H2 | Que reçoit le wiki ? | **a.** La frise seule. **b.** La frise, une section « Histoire » (MJ) sur les pages des États et des villes, et des pages pour les royaumes disparus et les ruines, nées à la découverte. **c.** b, plus des figures (généraux, héros, fondateurs) avec leur page. | **b** : les ruines et les royaumes disparus sont les meilleures accroches d'aventure ; les figures attendent la couche 4. L'auteur a choisi **c** le 7 décembre : les figures aussi (V3.2-200). |
 | H3 | Le moteur tourne-t-il après le présent ? | **1.** Seulement pendant l'absence entre deux personnages (comme aujourd'hui). **2.** Aussi en cours de partie : à chaque année de jeu écoulée, le même moteur fait passer un an au monde. | **2** : un seul moteur pour le passé, l'absence et la partie ; le monde ne se fige pas. **Choisi par l'auteur le 7 décembre.** |
 
-La suite de la spec décrit l'option recommandée (A, b, 2). §8 dit ce qui change avec les autres.
+La suite de la spec décrit les options choisies par l'auteur (A, c, 2).
 
 ## 3. Les principes
 
@@ -128,6 +128,8 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 
 `lineages.ts` reste la source des maisons, des souverains, des usurpations et des exils. Il lit désormais les vrais vainqueurs et vaincus des guerres (§5.6) au lieu de les tirer après coup, et les nouveaux États (sécessions) fondent leur maison.
 
+Au-delà des souverains (option c, V3.2-200), le moteur fait naître des **figures** quand un événement en appelle une : le général qui gagne ou perd une bataille décisive, le chef d'une révolte, le fondateur d'une ville ou d'un État, le héros ou le saint d'une catastrophe, le meneur d'une migration. Une figure a un nom (tiré de son peuple), une maison quand elle en a une, ses dates, les événements où elle paraît ; on ne simule jamais sa vie au jour le jour (méthode de Dwarf Fortress : des figures historiques, pas des individus simulés). Le tamis garde les plus marquantes.
+
 ### 5.8 Plus tard : religions, légendes, artefacts (couche 4)
 
 Les religions d'Azgaar se répandent avec les peuples et les conquêtes, se divisent (schismes) ; les faits les plus marquants deviennent des légendes, certains objets des artefacts. Un ticket à part (V3.2-199), après les autres.
@@ -173,6 +175,8 @@ Le détail complet n'est pas stocké : il se **recalcule** à l'identique depuis
 - **Les royaumes disparus** ont leur page (type faction, bloc `timeline`), créée à la découverte : la première fois qu'un PNJ, une ruine ou un livre les nomme.
 - **Les ruines** naissent à la découverte comme les lieux de la carte (V3.2-155) : quand le personnage passe à portée ou qu'on les nomme. Une ruine est un lieu avec son histoire ; c'est une accroche de donjon.
 
+- **Les figures** (option c) ont leur page de personnage (bloc `character` avec naissance et mort, liens `relations` vers leur maison, leur État, leurs batailles), réservée au MJ et créée à la découverte, comme les royaumes disparus. Une figure encore vivante au présent devient un PNJ de la ville où elle vit.
+
 ### 7.4 La carte
 
 - Les frontières du présent restent celles de la carte (option A).
@@ -197,7 +201,6 @@ Le même pas annuel sert après le présent, mais sans convergence : le présent
 - **En cours de partie** : chaque fois que l'horloge de la scène franchit une année du calendrier, le moteur fait passer un an au monde de la partie, depuis l'état gardé dans `generated_world`. Le résultat s'écrit en une fois (frise, monde généré, pages des villes connues), comme pour l'absence.
 - Ce qui a été simulé après le présent est public quand le personnage peut l'avoir appris (une guerre, un avènement), réservé au MJ sinon.
 
-**Avec les autres options.** H1-B : pas de convergence (§6) ; les États du présent sont ceux de la simulation, et l'import réécrit les frontières des cellules d'Azgaar. H1-C : un moteur à rebours, sans le pas annuel commun avec l'après-présent. H2-a : pas de V3.2-194. H2-c : V3.2-194 crée aussi des pages de figures. H3-1 : V3.2-196 se limite à l'absence.
 
 ## 9. Où il tourne, et combien il coûte
 
@@ -215,4 +218,4 @@ Le même pas annuel sert après le présent, mais sans convergence : le présent
 
 ## 11. Les tickets
 
-Dans `docs/backlog-v3.2/20-histoire-du-monde/`, V3.2-185 à 199. L'ordre : 185 (cette spec), 186 (le noyau), puis 187 à 191 (les couches), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki et présent du jeu), 196 (après le présent), 197 (le calcul dans un Web Worker), 198 (frise filtrée et carte à une date), 199 (couche 4).
+Dans `docs/backlog-v3.2/20-histoire-du-monde/`, V3.2-185 à 200. L'ordre : 185 (cette spec), 186 (le noyau), puis 187 à 191 (les couches), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki et présent du jeu), 196 (après le présent), 197 (le calcul dans un Web Worker), 198 (frise filtrée et carte à une date), 199 (couche 4), 200 (les figures, après 191 et 194).

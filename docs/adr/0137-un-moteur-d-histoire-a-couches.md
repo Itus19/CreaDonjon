@@ -1,6 +1,6 @@
 # ADR 0137 — Un moteur d'histoire à couches, pas à pas annuel
 
-**Statut** : proposée (7 décembre 2026, V3.2-185). Trois choix de l'auteur attendus (`specs/histoire-du-monde.md` §2). Prolonge l'ADR 0109 (la génération du monde démarre) et l'ADR 0135 (le monde vit pendant l'absence).
+**Statut** : acceptée (7 décembre 2026, V3.2-185). Choix de l'auteur : présent tenu (A), le wiki reçoit l'histoire avec ses figures (c), le moteur tourne aussi à chaque année de jeu (2) ; `specs/histoire-du-monde.md` §2. Prolonge l'ADR 0109 (la génération du monde démarre) et l'ADR 0135 (le monde vit pendant l'absence).
 
 ## Contexte
 
@@ -12,9 +12,9 @@ L'auteur veut une histoire du monde vraiment simulée sur l'âge choisi (300 à 
 - **Monde libre (B).** Même pas annuel, sans convergence ; la simulation redessine les États sur le relief d'Azgaar.
 - **À rebours (C).** On part du présent et on remonte : le présent est garanti, mais les causes se lisent mal et rien n'est partagé avec l'après-présent.
 
-## Décision (sous réserve des choix de l'auteur)
+## Décision
 
-1. Un **état du monde numérique** (régions, villes, États, peuples, fléaux) avance **année par année** ; les couches passent dans un ordre fixe : climat, récoltes, catastrophes, population et migrations, économie, politique et guerre, figures (`lineages.ts`).
+1. Un **état du monde numérique** (régions, villes, États, peuples, fléaux) avance **année par année** ; les couches passent dans un ordre fixe : climat, récoltes, catastrophes, population et migrations, économie, politique et guerre, figures (`lineages.ts`, puis généraux, chefs de révolte, fondateurs, héros, V3.2-200).
 2. **Une graine par couche et par année** (`deriveSeed(seed, "history:<couche>", année)`) : une couche ajoutée ne change pas les autres.
 3. **Le tamis** choisit ce que la frise garde, avec une couverture par siècle ; le reste se recalcule depuis la graine, jamais stocké. Pas de table nouvelle : la frise et le bloc `generated_world`.
 4. **Le même pas** sert après le présent (absence, puis année de jeu), sans convergence ; il remplace `guerresApres.ts`.

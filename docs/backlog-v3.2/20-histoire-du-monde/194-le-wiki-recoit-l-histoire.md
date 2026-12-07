@@ -2,7 +2,7 @@
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
-**Objectif.** Option b (si l'auteur la choisit). L'histoire ne vit que dans la frise : la page d'une ville ne dit pas qu'elle a été prise deux fois, et une ruine n'existe nulle part.
+**Objectif.** Options b et c, choisies par l'auteur le 7 décembre (les figures viennent avec V3.2-200). L'histoire ne vit que dans la frise : la page d'une ville ne dit pas qu'elle a été prise deux fois, et une ruine n'existe nulle part.
 
 Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · ADR 0137.
 

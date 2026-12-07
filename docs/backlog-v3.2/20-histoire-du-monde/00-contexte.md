@@ -17,9 +17,11 @@ Demande de l'auteur (7 décembre, fil « Régler l'âge, le calendrier et l'âge
 - Noyau pur et déterministe (règle 19) ; jamais lancé dans une route (ADR 0109, G3).
 - L'histoire est réservée au MJ : la personne qui joue la découvre en jouant (règle 5, ADR 0104 §3).
 
-## Choix de l'auteur attendus
+## Choix de l'auteur (7 décembre)
 
-H1 (le présent de la carte : passé libre et présent tenu, monde libre, ou à rebours), H2 (ce que reçoit le wiki), H3 (le moteur après le présent). Voir la spec §2.
+- **H1 : A**, le passé est libre, le présent de la carte est tenu (convergence, V3.2-192).
+- **H2 : c**, la frise, une section « Histoire » des pages, les royaumes disparus et les ruines, et des figures avec leur page (V3.2-194, V3.2-200).
+- **H3 : 2**, le même moteur tourne pendant l'absence et à chaque année de jeu (V3.2-196).
 
 ## Tickets de ce thème
 
@@ -40,3 +42,4 @@ H1 (le présent de la carte : passé libre et présent tenu, monde libre, ou à 
 | [V3.2-197](197-simuler-dans-un-web-worker.md) | ☐ | Sonnet | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
 | [V3.2-198](198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Sonnet | sans | La frise filtrée par genre, et la carte à une date |
 | [V3.2-199](199-religions-legendes-et-artefacts.md) | ☐ | Opus | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
+| [V3.2-200](200-les-figures-de-l-histoire.md) | ☐ | Opus | sans | Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros |
