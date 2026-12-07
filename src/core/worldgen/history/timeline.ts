@@ -43,7 +43,7 @@ function yearDate(year: number, endYear: number | null = null): GameDate {
 }
 
 export function chronicleToTimelineEntries(chronicle: Chronicle, world: AbstractWorld): TimelineEntry[] {
-  const siteName = new Map(world.sites.map((s) => [s.id, s.name]));
+  const siteName = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
   const site = new Map(world.sites.map((s) => [s.id, s]));
   const stateName = new Map(world.states.map((s) => [s.id, s.name]));
   const nameOf = (id: string) => stateName.get(id) ?? id;
@@ -159,6 +159,39 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: `Elle touche ${listNames(villes.slice(0, 5))}${villes.length > 5 || autres > 0 ? ` et ${event.siteCount - Math.min(5, villes.length)} autres villes` : ""}.`,
         visibility,
         scope: event.siteCount >= 10 ? "major" : "notable",
+      };
+    }
+    if (event.kind === "refounding") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "founding",
+        title: `Refondation de ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: "",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "ruin") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `${siteName.get(event.siteId) ?? event.siteId} est désertée`,
+        summary: "",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "exodus") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "custom",
+        title: `Exode ${regionLabel(event.regionId, event.toSiteIds)}`,
+        summary: "",
+        visibility,
+        scope: event.people >= 5_000 ? "notable" : "detail",
       };
     }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);

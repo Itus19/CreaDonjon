@@ -1,4 +1,4 @@
-# ☐ V3.2-189 — La population et les migrations : croissance, réfugiés, peuples mêlés, ruines · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-189 — La population et les migrations : croissance, réfugiés, peuples mêlés, ruines · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -48,10 +48,23 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Une guerre ou une famine fait partir des gens vers les voisins (test).
-- [ ] Une ville frontalière a plusieurs peuples après des siècles de migrations (test sur le monde d'essai).
-- [ ] Un monde de 2 000 ans a plus de ruines qu'un monde de 300 ans, à graine égale (test).
+- [x] Une guerre ou une famine fait partir des gens vers les voisins (test).
+- [x] Une ville frontalière a plusieurs peuples après des siècles de migrations (test sur le monde d'essai).
+- [x] Un monde de 2 000 ans a plus de ruines qu'un monde de 300 ans, à graine égale (test).
 
 **Dépend de.** V3.2-187, V3.2-188.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre).
+- `world.ts` : `freeSites` (facultatif, 2 000 au plus), validé (identifiants uniques avec les villes, ville reliée connue). `azgaar/import.ts` : les cellules habitées sans ville, à 40 km au moins de toute ville, une pour trois villes, reliées à la plus proche, nommées par `nameBases` (sinon un nom assemblé). Anteau : 227 emplacements libres.
+- `sim/population.ts` : le plan (`planPopulation` : graines, dates limites telles que chaque ville ait une voisine fondée avant elle, ouvertures), croissance, morts des catastrophes et de la famine, fondations et refondations, ruines, déclin des villes hors carte dans la fenêtre de convergence (ébauche de V3.2-192). `sim/migrations.ts` : départs, arrivées en deux passes, parts de peuples, assimilation, exodes agrégés par région, année et cause.
+- La couche `fondations` disparaît : la population fonde. Une capitale fondée fait naître son État. Événements `refounding`, `ruin`, `exodus` ; frise et plafond (famille « population »).
+- Aperçu : population, villes vivantes, fondations, refondations, ruines et exodes par siècle ; ruines au présent, villes à plusieurs peuples, pire chute ; le temps de chaque couche mesuré dans le pas (option `chrono`), moteur chaud.
+- Mesures sur Anteau : à 2 000 ans, le monde se peuple en 1 500 ans environ (20 villes au départ, 450 à mi-chemin), 32 % de ruines au présent, 27 à 35 % de villes mêlées, pire chute séculaire 9 % ; à 300 ans, 6 % de ruines, 17 % de villes mêlées. Grandes épidémies : 1,15 par siècle (elles étaient tombées à 0,2 avec des villes plus petites, avant le réglage de la colonisation).
+- **Écarts aux lignes directrices** :
+  - Une ville existe au départ quand son délai de croissance dépasse **45 %** de l'âge du monde (et non 100 %) : avec la formule du délai, un monde de 300 ans commençait vide, alors que les lignes directrices y veulent les villes de plus de 10 000 âmes (140 ans de délai).
+  - Le plafond est `capacité / 1,15 × récolte lissée` : au plafond `capacité × récolte`, une ville n'a plus de surplus (3 famines par ville et par siècle) ; elle tend ainsi vers sa population de la carte.
+  - Une ville mère dépasse 60 % de sa capacité **comptée au plus à 600 âmes**, et les colons viennent de **200 km** par la route (toujours d'une voisine directe) ; une mère de leur peuple compte triple ; les ouvertures sont tirées tôt (`u⁶`). Sans cela, le front de colonisation n'avançait pas : 570 villes fondées à leur date limite le dernier siècle.
+  - Une colonie prend 90 % des parts de sa mère et **10 % du peuple de sa cellule**, pour qu'une ville de la carte fondée par un autre peuple garde trace du sien.
+  - **Échanges ordinaires** : 0,2 % de chaque ville s'installe chaque année dans une ville reliée (calculés tous les cinq ans, comme l'assimilation) ; sans eux, 1 % de villes mêlées.
+  - Un emplacement libre ne sert qu'avec une chance de `âge / 2 000 ans` (sinon 33 % de ruines dès 300 ans).
+- **Reste à régler** : la couche population prend 210 à 240 ms sur Anteau à 2 000 ans, moteur chaud (budget §12.9 : 150 ms ; le tout fait 550 ms, sous les 1,5 s) : le mélange des parts de peuples pendant les fléaux en est le gros. Les villes mêlées à 300 ans (17 %) dépassent un peu la cible (5 à 15 %). Les ruines de villes de la carte restent rares tant que les guerres (V3.2-191) ne tuent pas.

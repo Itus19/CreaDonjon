@@ -1,7 +1,7 @@
 import type { SeededRng } from "../../../dice/rng";
 import * as Co from "./couches";
 import * as Cl from "./climat";
-import { pairKey, overlaps, retenirFleau, type EpidemieSim, type WorldSimState } from "./etat";
+import { etatsEnGuerre, pairKey, overlaps, retenirFleau, type EpidemieSim, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
@@ -142,22 +142,8 @@ function enGuerre(state: WorldSimState, a: string | null, b: string | null, year
   return a !== null && b !== null && a !== b && overlaps(state, pairKey(a, b), year, year);
 }
 
-/** Les États en guerre cette année, dans `travail.enGuerre` (vidé, pas recréé). */
-function etatsEnGuerre(state: WorldSimState, year: number, travail: TravailCatastrophes): void {
-  travail.enGuerre.clear();
-  for (const [key, periodes] of state.busy) {
-    for (const [f, t] of periodes) {
-      if (year < f || year > t) continue;
-      const bar = key.indexOf("|");
-      travail.enGuerre.add(key.slice(0, bar));
-      travail.enGuerre.add(key.slice(bar + 1));
-      break;
-    }
-  }
-}
-
 function ecrireEpidemie(state: WorldSimState, monde: MondeSim, e: EpidemieSim, fin: number | null, emit: Emit): void {
-  const grandes = [...e.villes].sort((a, b) => monde.besoin[b] - monde.besoin[a] || a - b).slice(0, EPIDEMIE_NOMMEES);
+  const grandes = [...e.villes].sort((a, b) => state.population.pop[b] - state.population.pop[a] || a - b).slice(0, EPIDEMIE_NOMMEES);
   emit(
     {
       kind: "epidemic",
@@ -231,7 +217,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
   for (let i = 0; i < n; i++) {
     const r = monde.region[i];
     const secheresse = c.secheresseReste[r] > 0;
-    if (!fondee[i] || !conditions.incendie(monde.besoin[i], secheresse, precipitationOf(c, r))) continue;
+    if (!fondee[i] || !conditions.incendie(state.population.pop[i], secheresse, precipitationOf(c, r))) continue;
     if (tirage(graine, i, RANG.incendie) >= chanceSur(INCENDIE_CHANCE, 1)) continue;
     const richesse = 0.15 + 0.25 * tirage(graine, i, RANG.incendieRichesse);
     const morts = 0.02 * tirage(graine, i, RANG.incendieMorts);
@@ -282,7 +268,7 @@ function infecter(state: WorldSimState, year: number, graine: number, monde: Mon
   travail.infecteeCetteAnnee[i] = 1;
   epidemie.villes.push(i);
   epidemie.malades += 1;
-  epidemie.morts += monde.besoin[i] * epidemie.virulence;
+  epidemie.morts += state.population.pop[i] * epidemie.virulence;
   tuer(state, i, epidemie.virulence);
   retenirFleau(state.fleaux[i], [epidemie.debut, "epidemic", epidemie.virulence]);
 }
@@ -302,7 +288,7 @@ function stepEpidemies(state: WorldSimState, year: number, graine: number, monde
       if (!fondee[j] || k.maladeJusqua[j] !== null || (k.immuniseJusqua[j] ?? -Infinity) >= year) continue;
       const km = monde.voisinsMer[i][v] ? EPIDEMIE_MER_KM : monde.voisinsKm[i][v];
       const guerre = enGuerre(state, state.sites[i].stateId, state.sites[j].stateId, year);
-      if (tirage(graine, j, RANG.contagion + i) < chanceDeContagion(monde.besoin[i], monde.besoin[j], km, guerre)) infecter(state, year, graine, monde, travail, j, k.epidemieDe[i]);
+      if (tirage(graine, j, RANG.contagion + i) < chanceDeContagion(state.population.pop[i], state.population.pop[j], km, guerre)) infecter(state, year, graine, monde, travail, j, k.epidemieDe[i]);
     }
   }
 
@@ -318,10 +304,10 @@ function stepEpidemies(state: WorldSimState, year: number, graine: number, monde
   }
 
   // Naître : dans une grande ville dense, plus souvent en famine ou en guerre.
-  etatsEnGuerre(state, year, travail);
+  etatsEnGuerre(state, year, travail.enGuerre);
   for (let i = 0; i < n; i++) {
-    if (!fondee[i] || !conditions.epidemie(monde.besoin[i]) || k.maladeJusqua[i] !== null || (k.immuniseJusqua[i] ?? -Infinity) >= year) continue;
-    const densite = monde.besoin[i] / monde.capacite[i];
+    if (!fondee[i] || !conditions.epidemie(state.population.pop[i]) || k.maladeJusqua[i] !== null || (k.immuniseJusqua[i] ?? -Infinity) >= year) continue;
+    const densite = state.population.pop[i] / monde.capacite[i];
     const famine = state.recoltes.famineDebut[i] !== null ? 2 : 0;
     const stateId = state.sites[i].stateId;
     const guerre = stateId !== null && travail.enGuerre.has(stateId) ? 1 : 0;

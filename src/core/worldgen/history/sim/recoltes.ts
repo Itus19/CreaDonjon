@@ -280,7 +280,7 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
   }
 
   // 3. Manger, secourir, borner les greniers.
-  bilanAlimentaire(rec.stock, recolte, monde.besoin, monde.voisins, fondee, rec.manque);
+  bilanAlimentaire(rec.stock, recolte, state.population.pop, monde.voisins, fondee, rec.manque);
 
   // 4. Les famines : celle de chaque ville, et celle de sa région, qui s'écrira à sa fin.
   for (let i = 0; i < n; i++) {

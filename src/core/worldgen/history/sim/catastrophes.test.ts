@@ -50,10 +50,16 @@ describe("la couche catastrophes : jamais hors de ses conditions (V3.2-188)", ()
     }
   });
 
-  it("un incendie ne frappe qu'une ville de plus de 8 000 âmes", () => {
-    const villes = lieux("fire");
-    expect(villes.size).toBeGreaterThan(0);
-    for (const id of villes) expect(["v-hornver", "v-ostral"]).toContain(id);
+  it("un incendie ne frappe qu'une ville de plus de 8 000 âmes (sa population de l'année d'avant, V3.2-189)", () => {
+    const pops = new Map<number, number[]>();
+    const sim = runSimulation(MONDE_ESSAI, { years: 2000, onYear: (s, y) => pops.set(y, [...s.population.pop]) });
+    const feux = sim.journal.filter((e) => e.kind === "fire");
+    expect(feux.length).toBeGreaterThan(0);
+    for (const e of feux) {
+      if (e.kind !== "fire") continue;
+      const i = sim.state.sites.findIndex((s) => s.id === e.siteId);
+      expect(pops.get(e.year - 1)?.[i] ?? 0, e.siteId).toBeGreaterThan(8_000);
+    }
   });
 
   it("le monde d'essai, sans fleuve, côte, relief ni climat chaud, n'a ni crue, ni séisme, ni sauterelles, ni tempête", () => {
