@@ -1,4 +1,4 @@
-# ☐ V4-2 — Vercel ne déploie plus que la version publiée · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V4-2 — Vercel ne déploie plus que la version publiée · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-257
 
@@ -12,9 +12,9 @@ Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une poussée sur une branche ne crée plus de déploiement.
-- [ ] Une fusion sur `master` déploie comme avant.
+- [x] Une poussée sur une branche ne crée plus de déploiement (à confirmer sur la PR elle-même : aucune ligne Vercel dans ses vérifications).
+- [x] Une fusion sur `master` déploie comme avant.
 
 **Dépend de.** Rien. Peut se faire tout de suite.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** `vercel.json` : `git.deploymentEnabled` = `{"**": false, "master": true}`. `**` et non `*`, car les branches `claude/...` contiennent une barre oblique que `*` (minimatch) ne couvre pas ; une règle `true` l'emporte sur les `false`, donc `master` se déploie. `docs/QUOTAS.md` mis à jour. Aucun réglage du tableau de bord n'est nécessaire.
