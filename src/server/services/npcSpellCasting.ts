@@ -111,7 +111,8 @@ export function sortsJouables(
   return incantation.sorts.flatMap((s) => {
     const m = mecaniques.get(s.key);
     if (!m) return [];
-    const jouable = (m.genre === "save" && m.sauvegarde !== null && incantation.dd !== null) || (m.genre === "attack" && incantation.bonusAttaque !== null);
+    // V3.2-221 : un sort de dégâts sans jet (Projectile magique) se joue aussi : il touche d'office.
+    const jouable = (m.genre === "save" && m.sauvegarde !== null && incantation.dd !== null) || (m.genre === "attack" && incantation.bonusAttaque !== null) || m.genre === "damage";
     const formule = jouable ? formuleAuNiveau(m, s.niveauLance ?? m.niveau) : null;
     const { ennemis: touches, allies } = m.zone ? touchesPour(m, s.niveauLance ?? m.niveau) : { ennemis: 1, allies: 0 };
     return [
@@ -187,6 +188,12 @@ export function resoudreSortDePnj(p: {
       degats,
       niveau,
     };
+  }
+  // V3.2-221 : sans jet d'attaque ni sauvegarde, les dégâts portent d'office (Projectile magique).
+  if (m.genre === "damage") {
+    const total = lancer(false);
+    if (total > 0) degats.set(premiere.id, total);
+    return { faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : le sort touche d'office.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`], degats, niveau };
   }
   const sauvegarde = m.sauvegarde!;
   const dd = p.incantation.dd!;

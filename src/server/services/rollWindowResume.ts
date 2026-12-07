@@ -182,7 +182,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       callerId: params.callerId,
       pcEntityId: r.pcEntityId,
       locale: params.locale,
-      reprise: { pnjParticipantId: r.pnjParticipantId, touche: outcomeOf(roll) !== "miss", bonusCaPj: roll.acBonus },
+      // Projectile magique : Bouclier ne fait pas rater, il immunise ; un coup d'arme, lui, rate ou touche selon la CA relevée.
+      reprise: { pnjParticipantId: r.pnjParticipantId, touche: scene.npcEnPause.parBouclier ? roll.acBonus === 0 : outcomeOf(roll) !== "miss", bonusCaPj: roll.acBonus },
     });
     return { origin: "solo_npc_turn", result: { faits } };
   }

@@ -69,6 +69,9 @@ const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
  * plus les facettes des lanceurs ; par sort lancé, une écriture de sa ligne
  * (usages) et, s'il est vu, une écriture groupée de facettes (V3.2-147).
  */
+/** V3.2-221 — le sort que Bouclier pare (« ou que le sort Projectile magique vous cible »). */
+const PROJECTILE_MAGIQUE = "magic-missile";
+
 export async function jouerTourDesPnj(
   supabase: TypedClient,
   params: {
@@ -186,7 +189,8 @@ export async function jouerTourDesPnj(
       if (pnj.id !== enAttente.pnjParticipantId) continue;
       aSauter = false;
       const touche = params.reprise!.touche;
-      faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
+      if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
+      else faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
       if (touche && enAttente.degats > 0) {
         effets.push({ action: "deal_damage", who: `participant:${pj.id}`, amount: enAttente.degats });
         pv.set(pj.id, Math.max(0, (pv.get(pj.id) ?? 0) - enAttente.degats));
@@ -344,7 +348,47 @@ export async function jouerTourDesPnj(
           nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
           modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
         });
-        faits.push(...lance.faits);
+        // V3.2-221 — Projectile magique sur le personnage : Bouclier peut le parer (immunité tant qu'il dure).
+        const surPj = lance.degats.get(pj.id);
+        if (sort.key === PROJECTILE_MAGIQUE && surPj !== undefined && pj.entity_id) {
+          if (bonusCaPj > 0) {
+            lance.degats.delete(pj.id);
+            faits.push(`${pnj.label} lance ${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort"} sur ${pj.label} : Bouclier arrête les projectiles, aucun dégât.`);
+          } else {
+            const fenetre = await fenetreSurAttaqueDePnj(supabase, {
+              campaignId: params.campaignId,
+              callerId: params.callerId,
+              locale: params.locale ?? "fr",
+              pcEntityId: pj.entity_id,
+              pnjParticipantId: pnj.id,
+              label: `${pnj.label} lance ${mecanique.nom} sur ${pj.label}`,
+              // Un sort qui touche d'office : un « jet » à hauteur de la CA, que Bouclier annule (immunité).
+              natural: null,
+              total: pj.ac ?? 10,
+              ac: pj.ac ?? 10,
+              critRange: 20,
+            });
+            if (fenetre.kind === "window") {
+              pause = {
+                combatId: combat.id,
+                pnjParticipantId: pnj.id,
+                ...(avantLePjSeulement ? { avantLePj: true } : {}),
+                naturel: 0,
+                total: pj.ac ?? 10,
+                degats: surPj,
+                critique: false,
+                ca: pj.ac ?? 10,
+                phrase: `${pnj.label} lance ${mecanique.nom} sur ${pj.label}`,
+                types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
+                parBouclier: true,
+              };
+              if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [`spell:${sort.key}`]: (utilises[`spell:${sort.key}`] ?? 0) + 1 });
+              faits.push(`${pnj.label} lance ${mecanique.nom} sur ${pj.label}… ${pj.label} peut réagir.`);
+              break;
+            }
+          }
+        }
+        if (!(sort.key === PROJECTILE_MAGIQUE && bonusCaPj > 0 && surPj !== undefined)) faits.push(...lance.faits);
         if (prises.epargnes.length > 0) {
           const noms = prises.epargnes.map((id) => lignes.find((p) => p.id === id)!.label);
           faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);

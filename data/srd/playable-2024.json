@@ -1686,15 +1686,6 @@
           "token": null
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "ou que le sort projectile magique vous cible",
-          "missing": "Le déclenchement par Projectile magique et l'immunité à ses dégâts attendent les restrictions de ciblage (V3.1-138).",
-          "brick": "target_filter"
-        }
-      ]
     }
   },
   "draconic-breath-weapon-acid": {

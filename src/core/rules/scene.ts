@@ -183,7 +183,7 @@ export interface SceneState {
    * jet déjà lancé et la phrase du coup. La reprise le reprend sans relancer
    * de dé. Facultative.
    */
-  npcEnPause?: { combatId: string; pnjParticipantId: string; avantLePj?: boolean; naturel: number; total: number; degats: number; critique: boolean; ca: number; phrase: string; types: string };
+  npcEnPause?: { combatId: string; pnjParticipantId: string; avantLePj?: boolean; naturel: number; total: number; degats: number; critique: boolean; ca: number; phrase: string; types: string; parBouclier?: boolean };
   /**
    * V3.2-213 — un sort de détection tenu par concentration (Détection de la
    * magie), par entité : le sort et l'heure où il cesse. Tant qu'il tient, le
@@ -345,6 +345,7 @@ export const zSceneState = z.object({
       ca: z.number().int(),
       phrase: z.string().max(400),
       types: z.string().max(120),
+      parBouclier: z.boolean().optional(),
     })
     .optional(),
   familiers: z

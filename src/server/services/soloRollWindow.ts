@@ -176,7 +176,8 @@ export async function fenetreSurAttaqueDePnj(
     pcEntityId: string;
     pnjParticipantId: string;
     label: string;
-    natural: number;
+    /** `null` : un sort qui touche d'office (Projectile magique), sans dé à montrer. */
+    natural: number | null;
     total: number;
     ac: number;
     critRange: number;
