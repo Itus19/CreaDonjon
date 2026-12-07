@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { DEFAULT_CALENDAR } from "@/src/core/calendar/defaultCalendar";
+import { yearLength } from "@/src/core/calendar/sortKey";
+import { emptyScene, type SceneState } from "@/src/core/rules/scene";
+import { nouvellesNonDites, phraseDeNouvelle, type SceneLife } from "@/src/core/rules/sceneLife";
+import { buildTurnContext, type TurnContextInput } from "@/src/core/ai/turnContext";
+import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
+import { simulateHistory } from "@/src/core/worldgen/history/simulate";
+import { compresserInstantane, decompresserInstantane } from "@/src/core/worldgen/history/sim/instantane";
+
+/**
+ * V3.2-201 (PR 2) — la ville où le personnage arrive rattrape ses saisons, et
+ * le récit de l'arrivée reçoit ce qui a changé depuis la dernière visite. La
+ * base est simulée en mémoire, avec la version de chaque bloc : une écriture
+ * qui part d'une version périmée est refusée, comme `updateBlockContent`.
+ */
+
+const chronique = simulateHistory(MONDE_ESSAI, { years: 300, instantane: true });
+const simulation = await compresserInstantane(chronique.instantane!);
+// Un calendrier à l'année : la saison est le quart de l'année écoulé.
+const calendrier = { ...DEFAULT_CALENDAR, currentDate: { year: 354, month: null, day: null, precision: "year" as const, end: null, label: null } };
+const AN = yearLength(calendrier) || 365;
+
+interface Bloc {
+  id: string;
+  entity_id: string;
+  block_type: string;
+  version: number;
+  display: unknown;
+  visibility_level: string;
+  visibility_scope_id: null;
+  data: unknown;
+}
+const base = new Map<string, Bloc>();
+const ecritures: string[] = [];
+let lectures = 0;
+const lire = (id: string) => structuredClone(base.get(id)!);
+
+function remplir() {
+  base.clear();
+  const bloc = (id: string, block_type: string, data: unknown): Bloc => ({ id, entity_id: "frise", block_type, version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data });
+  base.set("gen", bloc("gen", "generated_world", { __v: 1, world: MONDE_ESSAI, places: [], factions: [], history: chronique.summary, simulation }));
+  base.set("bloc-frise", bloc("bloc-frise", "timeline", { __v: 1, entries: [], groupBy: "none" }));
+}
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => calendrier }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 7 }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByKinds: async () => [{ id: "frise" }] }));
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => {
+    lectures += 1;
+    return [...base.keys()].map(lire).filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type));
+  },
+}));
+vi.mock("@/src/server/services/blocks", () => ({
+  updateBlockContent: async (_s: unknown, p: { id: string; expectedVersion: number; data: unknown }) => {
+    const bloc = base.get(p.id)!;
+    if (bloc.version !== p.expectedVersion) return { ok: false, reason: "conflict" };
+    base.set(p.id, { ...bloc, version: bloc.version + 1, data: p.data });
+    ecritures.push(p.id);
+    return { ok: true };
+  },
+}));
+
+const { rattraperLaVilleDeLaScene } = await import("./rattrapageDeLaVille");
+const supabase = {} as SupabaseClient<Database>;
+const SITE = "v-hornver";
+const vie = (): SceneLife =>
+  ({ locationId: "page-hornver", placeType: "inn", settlement: { ...MONDE_ESSAI.sites[0]!.settlement, siteId: SITE }, workers: [], agenda: [], regime: null, cityId: "page-hornver", computed: [], news: [] }) as SceneLife;
+const scene = (day: number, extra: Partial<SceneState> = {}): SceneState => ({ ...emptyScene("page-hornver", { day, hour: 9, minute: 0 }), life: vie(), ...extra });
+const arriver = (s: SceneState) => rattraperLaVilleDeLaScene(supabase, { campaignId: "c", worldId: "w", userId: "u", scene: s });
+const faitJusqua = async () => {
+  const garde = (base.get("gen")!.data as { simulation: Parameters<typeof decompresserInstantane>[0] }).simulation;
+  const etat = (await decompresserInstantane(garde)).etat as unknown as { sites: { id: string }[]; rattrapage?: { faitJusqua: number[] } };
+  return etat.rattrapage?.faitJusqua[etat.sites.findIndex((s) => s.id === SITE)] ?? 0;
+};
+const HIVER = Math.floor(AN * 0.8);
+
+beforeEach(() => {
+  ecritures.length = 0;
+  lectures = 0;
+  remplir();
+});
+
+describe("rattraperLaVilleDeLaScene (V3.2-201)", () => {
+  it("première arrivée en hiver : la ville rattrape trois saisons sous verrou, la visite est gardée, rien à comparer", async () => {
+    const apres = await arriver(scene(HIVER));
+    expect(ecritures[0]).toBe("gen");
+    expect(await faitJusqua()).toBe(354 * 4 + 3);
+    expect(apres.visitesDesVilles?.[SITE]?.quand).toBe(354 * 4 + 3);
+    expect(apres.life?.news).toEqual([]);
+    expect(apres.retourEnVille).toBeUndefined();
+  });
+
+  it("revenir dans la même saison ne lit ni n'écrit rien", async () => {
+    const premiere = await arriver(scene(HIVER));
+    ecritures.length = 0;
+    lectures = 0;
+    const retour = await arriver({ ...premiere, time: { ...premiere.time, day: HIVER + 1 } });
+    expect(lectures).toBe(0);
+    expect(ecritures).toEqual([]);
+    expect(retour.visitesDesVilles).toEqual(premiere.visitesDesVilles);
+  });
+
+  it("deux arrivées qui lisent la même version : la seconde est refusée et ne raconte rien", async () => {
+    const [a, b] = await Promise.all([arriver(scene(HIVER)), arriver(scene(HIVER))]);
+    expect(ecritures.filter((e) => e === "gen")).toHaveLength(1);
+    expect([a.visitesDesVilles?.[SITE], b.visitesDesVilles?.[SITE]].filter(Boolean)).toHaveLength(1);
+  });
+
+  it("le récit de l'arrivée reçoit les changements visibles ; chiffres et causes vont au MJ seul (contexte du tour)", async () => {
+    // La dernière visite, au printemps, voyait une ville deux fois plus peuplée, saine.
+    const avant = { quand: 354 * 4, population: 1_000_000, maitre: null, famine: false, malade: false, murailles: false, fleaux: [] };
+    const apres = await arriver(scene(HIVER, { visitesDesVilles: { [SITE]: avant } }));
+    const faits = nouvellesNonDites(apres).map((n) => phraseDeNouvelle(n.name!, n.change));
+    expect(faits.some((f) => f.includes("s'est vidée"))).toBe(true);
+    expect(apres.retourEnVille?.secret).toMatch(/population 1000000 →/);
+
+    const contexte = buildTurnContext({
+      locationName: "L'auberge de Hornver",
+      player: { name: "Perrin" },
+      addressedNpcId: null,
+      time: apres.time,
+      lighting: "bright",
+      npcs: [],
+      quests: [],
+      facts: faits,
+      changes: [],
+      hints: [],
+      playerAction: "j'entre en ville",
+      recentNarrations: [],
+      locationDescription: null,
+      weather: null,
+      recentPlayerActions: [],
+      addressedIsQuestion: false,
+      moveTargets: [],
+      rooms: [],
+      currentRoom: null,
+      secrets: [{ name: apres.retourEnVille!.nom, text: apres.retourEnVille!.secret }],
+    } satisfies TurnContextInput);
+    const bloc = /<donnee source="secrets-du-mj">[\s\S]*?<\/donnee>/.exec(contexte)?.[0] ?? "";
+    const horsSecrets = contexte.replace(bloc, "");
+    expect(horsSecrets).toContain("s'est vidée");
+    expect(horsSecrets).not.toContain("1000000");
+    expect(bloc).toContain("population 1000000 →");
+  });
+
+  it("hors de la ville du retour, le secret du MJ s'efface", async () => {
+    const ailleurs = { ...scene(HIVER), locationId: "route", retourEnVille: { cityId: "page-hornver", nom: "Hornver", secret: "x" } };
+    expect((await arriver(ailleurs)).retourEnVille).toBeUndefined();
+  });
+});
