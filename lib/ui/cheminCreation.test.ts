@@ -117,6 +117,20 @@ describe("les étapes (V3.1-49)", () => {
     expect(avec.aFaire).toBe(sans.aFaire + 1);
   });
 
+  it("V3.2-202 : une étape dont le choix principal manque n'est pas faite, même sans sous-étape", () => {
+    const sans = chemin([], {});
+    const avec = chemin([], {}, { principalesAFaire: ["espece", "classe", "histo"] });
+    for (const cle of ["espece", "classe", "histo"] as const) {
+      expect(sans.etapes.find((e) => e.cle === cle)?.aFaire).toBe(0);
+      expect(avec.etapes.find((e) => e.cle === cle)?.aFaire).toBe(1);
+    }
+    expect(avec.aFaire).toBe(sans.aFaire + 3);
+  });
+
+  it("V3.2-202 : une étape absente du parcours ne compte rien (les points de vie sans montée)", () => {
+    expect(chemin([], {}, { principalesAFaire: ["pv"] }).aFaire).toBe(chemin([], {}).aFaire);
+  });
+
   it("les langues du personnage vivent sous Identité", () => {
     expect(sousDe(chemin([], {}), "ident")).toEqual(["character.languages"]);
   });

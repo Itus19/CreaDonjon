@@ -204,11 +204,13 @@ Seul écart réel : **`rounded` nu, 36 usages**, tous sur des champs de saisie �
 **Transitions** — `transition-colors` sur tout ce qui a un survol, et rien d'autre par défaut. `prefers-reduced-motion` est déjà traité globalement dans `tokens.css` ; ne pas le réimplémenter.
 
 **Animations communes** (V3.2-175 à 180, choisies sur esquisses le 7 décembre) — toutes posées une fois dans `app/globals.css`, à ne pas réécrire composant par composant :
-- **Survol d'un bouton en pilule** : une ombre portée s'ajoute au changement de fond de la recette, sans déplacement. Curseur en main sur tout bouton actif, interdit sur un bouton désactivé.
+- **Survol** (V3.2-207, à la place du relief de V3.2-175) : un contour ambre (bord et anneau de 1 px) autour d'un bouton ou d'un lien en pilule et d'une carte cliquable (`rounded-lg`, `rounded-xl`) ; une barre ambre à gauche d'une ligne du rail (`ligne-rail`). Les éléments de menu, de liste et les onglets gardent leur changement de fond. Curseur en main sur tout bouton actif, interdit sur un bouton désactivé.
 - **Clic** : un anneau d'accent part du bord et s'efface (220 ms), posé par `PulseAuClic` (un seul écouteur dans le layout racine). Jamais de `transform` : un bouton centré par `translate` ne doit pas bouger.
 - **Carte qui s'agrandit** : `useAgrandissement` (`components/shared/`), par l'API View Transitions ; le style `styleBloc` sur le bloc, `styleVue` sur la vue agrandie.
 - **Icônes qui apparaissent** : les `svg aria-hidden` d'un `[role="menu"]` ou d'un conteneur `.apparition-icones` passent du flou au net en cascade, à l'ouverture seulement. Jamais de flou au survol.
 - **Portrait, illustration** : `revelerImage` (ref) ou `ImageRevelee` (composant serveur) les fait sortir d'une brume une fois chargés. Pas pour une icône ni une vignette.
+- **Champ de fichier** (V3.2-208) : son bouton prend la forme du bouton secondaire, sans classe à poser. Un champ caché derrière un vrai bouton reste possible.
+- **Curseur** (V3.2-209) : dessiné par `app/globals.css` (piste remplie d'ambre jusqu'à la pastille ronde), plus par le navigateur ; `RemplissageCurseurs` tient la part remplie à jour. Ne plus compter sur `accent-accent`.
 - **Voile d'une fenêtre** : ajouter `voile-floute` à côté de `bg-scrim` (flou de 4 px, fondu d'entrée). Pas plus fort : il coûte cher par-dessus la carte.
 
 **Focus** — ne jamais écrire `outline-none` sans reposer un anneau visible. `:focus-visible` est défini une fois pour toute l'application dans `app/globals.css` ; le `outline-none` des champs ci-dessus ne retire que le contour permanent, pas celui du focus clavier.

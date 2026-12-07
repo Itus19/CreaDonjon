@@ -9,6 +9,7 @@ import { getOwnProfile } from "@/src/server/repos/account";
 import { resolveBackgroundSelection } from "@/src/server/services/backgroundImages";
 import ViewAsBanner from "@/components/shell/ViewAsBanner";
 import PulseAuClic from "@/components/shared/PulseAuClic";
+import RemplissageCurseurs from "@/components/shared/RemplissageCurseurs";
 import { MusicPlaybackProvider } from "@/components/shell/MusicPlaybackContext";
 import { LEGACY_VIEW_AS_COOKIE, VIEW_AS_RETURN_COOKIE } from "@/src/server/services/viewAs";
 import "./globals.css";
@@ -127,6 +128,7 @@ export default async function RootLayout({
           aria-hidden="true"
         />
         <PulseAuClic />
+        <RemplissageCurseurs />
         <NextIntlClientProvider locale={locale} messages={messages}>
           <MusicPlaybackProvider>
             {viewingAsAdminUid && user && <ViewAsBanner viewingAsEmail={profile?.display_name || user.email || ""} />}
