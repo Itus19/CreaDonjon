@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { SceneWeatherView } from "@/lib/solo/types";
+import type { SceneView, SceneWeatherView } from "@/lib/solo/types";
+import { LIGHTING_LABELS } from "@/components/solo/ScenePanel";
 
 /**
  * ME-5 (specs/meteo.md §9) — la météo de la scène en une ligne : la
@@ -11,7 +12,8 @@ import type { SceneWeatherView } from "@/lib/solo/types";
  *
  * Tout vient du moteur (règle absolue 8) ; ce composant ne fait que libeller.
  */
-export default function MeteoScene({ weather, className }: { weather: SceneWeatherView; className?: string }) {
+/** `lumiere` (V3.2-214) : la lumière de la scène, avant la saison ; elle vivait dans la carte « Scène », retirée du fil. */
+export default function MeteoScene({ weather, lumiere, className }: { weather: SceneWeatherView; lumiere?: SceneView["lighting"]; className?: string }) {
   const t = useTranslations("solo.meteo");
   const principale =
     weather.precipitation !== "none" ? t(`precipitation.${weather.precipitation}`) : weather.fog ? t("brouillard") : t(`ciel.${weather.sky}`);
@@ -24,7 +26,7 @@ export default function MeteoScene({ weather, className }: { weather: SceneWeath
       : weather.exposure === "indoor"
         ? t("dehors", { condition: enMinuscule })
         : t("abri", { condition: enMinuscule });
-  const morceaux = [texte, t("temperature", { n: weather.temperatureC }), weather.season ? t(`saison.${weather.season}`) : null].filter(
+  const morceaux = [texte, t("temperature", { n: weather.temperatureC }), lumiere ? LIGHTING_LABELS[lumiere] : null, weather.season ? t(`saison.${weather.season}`) : null].filter(
     (p): p is string => p !== null
   );
   return (

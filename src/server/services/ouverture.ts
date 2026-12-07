@@ -3,7 +3,7 @@ import { minutesJusquAuLendemain } from "@/src/core/rules/releve";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { advanceSceneTime } from "@/src/core/rules/scene";
-import { choisirOuverture, faitsDOuverture, type Moment } from "@/src/core/rules/ouverture";
+import { OPENING_SOURCE, choisirOuverture, consigneDOuverture, faitsDOuverture, type Moment } from "@/src/core/rules/ouverture";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { narrerTourSoloSansFaillir } from "@/src/server/ai/soloNarration";
@@ -15,9 +15,6 @@ import { recevoirHeritage } from "@/src/server/services/soloHeritage";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 
 type TypedClient = SupabaseClient<Database>;
-
-/** La source du journal : le premier tour d'une partie, que la chronique et la narration relisent. */
-export const OPENING_SOURCE = "opening";
 
 /** Le nom du lieu posé dans un monde qui n'en a aucun (un monde vierge) ; la personne qui joue le renomme dans le wiki. */
 const LIEU_PAR_DEFAUT = "Le Carrefour";
@@ -87,7 +84,8 @@ export async function ouvrirLaPartie(
     payload: {
       __v: 1,
       source: OPENING_SOURCE,
-      opening: { location_id: ouverture.lieu.id, hour: ouverture.heure, hook: ouverture.accroche.id },
+      // V3.2-213 : le nom du lieu, pour que le fil écrive la mise en contexte sans relire la fiche ; `after_absence` pour la redemander telle quelle.
+      opening: { location_id: ouverture.lieu.id, location_name: ouverture.lieu.name, hour: ouverture.heure, hook: ouverture.accroche.id, after_absence: Boolean(absence) },
       changes_text: faits,
       hints_text: [],
       ignored_text: [],
@@ -100,9 +98,7 @@ export async function ouvrirLaPartie(
     playerEntityId: params.playerEntityId,
     userId: params.userId,
     fromEventId: evenement.id,
-    playerAction: absence
-      ? "Ouverture de la partie : dis d'abord, en quelques phrases, le temps passé et ce qui a changé d'après les faits ci-dessus (rien d'autre), puis raconte la première scène, au lieu, à l'heure et d'après l'accroche, et laisse la main au personnage."
-      : "Ouverture de la partie : raconte la première scène, au lieu, à l'heure et d'après l'accroche ci-dessus, puis laisse la main au personnage.",
+    playerAction: consigneDOuverture(Boolean(absence)),
     facts: faits,
     changes: [],
     hints: [],

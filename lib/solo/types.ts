@@ -312,6 +312,13 @@ export type FilItem =
       actionText: string | null;
     }
   | { id: string; seq: number; createdAt: string; kind: "rule_application"; changes: string[]; hints: string[]; ignored: string[] }
+  /**
+   * V3.2-213 — l'ouverture de la partie : la mise en contexte écrite par le
+   * moteur (`texteDOuverture`), toujours là ; `narrated` : l'IA l'a déjà
+   * racontée (sinon le fil propose de la redemander) ; `others` : les autres
+   * faits du premier tour (des années passées, un héritage).
+   */
+  | { id: string; seq: number; createdAt: string; kind: "opening"; text: string; narrated: boolean; others: string[] }
   | { id: string; seq: number; createdAt: string; kind: "world_update"; note: string }
   | { id: string; seq: number; createdAt: string; kind: "note"; question: string; answer: string }
   /**

@@ -232,3 +232,39 @@ describe("V3.2-68 — la carte « Ordre d'initiative »", () => {
     expect((items[2] as Extract<(typeof items)[number], { kind: "roll" }>).actionText).toBeNull();
   });
 });
+
+describe("V3.2-213 — l'ouverture, une mise en contexte plutôt que « 2 changements »", () => {
+  const ouverture = (payload: Record<string, unknown> = {}) =>
+    row({
+      id: "o",
+      seq: 1,
+      kind: "rule_application",
+      actor: "system",
+      actor_user_id: null,
+      payload: {
+        __v: 1,
+        source: "opening",
+        opening: { location_id: "lieu", hour: 8, hook: "reveil" },
+        changes_text: ["Il s'est passé trois ans.", "Ouverture de la partie à Paignter, jour 1, 8 h.", "Accroche (Réveil à l'auberge) : Le personnage se réveille…"],
+        ...payload,
+      },
+    });
+
+  it("le moteur écrit le texte, même sans narration ; les faits qui ne le répètent pas restent à part", () => {
+    const items = withTurnSummaries([ouverture()], null);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "opening", narrated: false, others: ["Il s'est passé trois ans."] });
+    expect(items[0]!.kind === "opening" && items[0]!.text).toContain("Tu te réveilles dans une chambre louée à Paignter");
+  });
+
+  it("une narration qui la raconte la marque comme racontée", () => {
+    const items = withTurnSummaries([ouverture(), row({ id: "n", seq: 2, kind: "narration", actor: "ai", payload: { from_event: "o", text: "Le jour filtre." } })], null);
+    expect(items.map((i) => i.kind)).toEqual(["opening", "narration"]);
+    expect(items[0]).toMatchObject({ narrated: true });
+  });
+
+  it("une autre application de règles reste une ligne de changements", () => {
+    const items = withTurnSummaries([row({ kind: "rule_application", actor: "system", payload: { changes_text: ["Repos long"] } })], null);
+    expect(items[0]!.kind).toBe("rule_application");
+  });
+});

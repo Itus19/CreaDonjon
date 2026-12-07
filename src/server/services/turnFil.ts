@@ -9,6 +9,7 @@ import { summarizeTurns, timeChipText } from "@/src/core/rules/turnSummary";
 import { etatDesOffres, type EtatOffre } from "@/src/core/rules/soloQuests";
 import { recompensesNegociees } from "@/src/core/rules/questReward";
 import type { GameTime } from "@/src/core/rules/scene";
+import { lireOuverture, texteDOuverture } from "@/src/core/rules/ouverture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -94,6 +95,19 @@ function mapRuleApplication(base: { id: string; seq: number; createdAt: string }
     hints: (payload.hints_text as string[] | undefined) ?? [],
     ignored: (payload.ignored_text as string[] | undefined) ?? [],
   };
+}
+
+/**
+ * V3.2-213 — l'ouverture, rendue comme une mise en contexte plutôt que comme
+ * « 2 changements » : le texte du moteur, et les faits qui ne la répètent pas
+ * (lieu, heure et accroche y sont déjà). `null` : ce n'est pas une ouverture.
+ */
+export function mapOpening(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>, narrated: boolean): FilItem | null {
+  const ouverture = lireOuverture(payload);
+  if (!ouverture) return null;
+  const faits = ((payload.changes_text as unknown[] | undefined) ?? []).filter((f): f is string => typeof f === "string");
+  const others = faits.filter((f) => !f.startsWith("Ouverture de la partie à ") && !f.startsWith("Accroche ("));
+  return { ...base, kind: "opening", text: texteDOuverture(ouverture), narrated, others };
 }
 
 function mapWorldUpdate(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>): FilItem {
@@ -182,13 +196,18 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
   const parFin = new Map(resumes.map((r) => [r.afterEventId, r]));
   // Le début du premier tour : avant lui, rien n'est replié.
   const premierTour = events.find((e) => e.id === resumes[0]?.startEventId)?.seq ?? Infinity;
+  // V3.2-213 : les événements déjà racontés, pour savoir si l'ouverture l'est.
+  const racontes = new Set(events.filter((e) => e.kind === "narration").map((e) => (e.payload as { from_event?: unknown } | null)?.from_event));
   const items: FilItem[] = [];
   for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
     const base = { id: e.id, seq: e.seq, createdAt: e.created_at };
     const offre = e.kind === "world_update" ? mapQuestOffer(base, (e.payload as Record<string, unknown> | null) ?? {}, offres.get(e.id), negociees) : null;
     const replie = e.seq >= premierTour && (e.kind === "rule_application" || e.kind === "world_update");
     // Une carte d'offre reste dans le fil, même dans un tour : on y répond.
+    const ouverture = e.kind === "rule_application" ? mapOpening(base, (e.payload as Record<string, unknown> | null) ?? {}, racontes.has(e.id)) : null;
     if (offre) items.push(offre);
+    // L'ouverture précède toute action : jamais repliée dans un tour.
+    else if (ouverture) items.push(ouverture);
     else if (!replie) items.push(mapSessionEventToFilItem(e));
     // V3.2-68 : sous le jet d'initiative, la carte de l'ordre.
     const ordre = e.kind === "roll" ? mapInitiativeOrder(base, (e.payload as Record<string, unknown> | null) ?? {}) : null;
