@@ -1,4 +1,4 @@
-# ☐ V3.2-201 — Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☐ V3.2-201 — Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -12,6 +12,20 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) §8 �
 - Les faits du monde (guerres, frontières, règnes) restent annuels : le rattrapage les lit sans les décider.
 - Le pas annuel suivant part de ce que le rattrapage a écrit pour cette ville, sans le retirer.
 - Ce qui a changé depuis la dernière visite passe au récit de l'arrivée, dans la limite des sens du personnage (règles 5 et 11).
+
+**Lignes directrices (Fable, 7 décembre).** Règles communes : spec §12, surtout §12.7 (la fraction d'année), et §8. Ce ticket ne crée pas de règles : il rejoue, pour une ville et par saison, les fonctions par ville que les couches locales exposent déjà.
+
+- **Une fonction** : `rattraper(instantané, monde, ville, date)` rend le nouvel instantané (seule la ville, sa région et les flux avec ses voisines ont changé) et la liste de ce qui a changé. Pure, dans le noyau.
+- **Les saisons** : quatre par an, d'après le calendrier de la partie ; `faitJusqua` (année, saison) par ville, dans l'instantané. On rattrape les saisons entières écoulées depuis `faitJusqua` jusqu'à la date d'arrivée ; la saison en cours n'est pas faite.
+- **Le climat de l'année** : s'il n'est pas encore tiré pour l'année en cours, le rattrapage fait passer la couche climat de cette année (§12.7) ; le pas annuel la trouvera faite.
+- **Les tirages** : `tirage(graine de la couche et de l'année, ville, saison)` (§12.4) : même ville, même date, même résultat ; revenir le lendemain ne tire rien de neuf.
+- **Les voisines** : le rattrapage **lit** l'état des villes reliées tel que le dernier pas annuel l'a laissé (malade, en famine, en guerre). Une ville voisine malade à la fin de l'année passée peut contaminer la ville à une saison de l'année en cours. Les migrants qui partent de la ville sont **notés** (`fluxEnAttente` vers chaque voisine) et versés aux voisines au pas annuel suivant : le rattrapage ne modifie jamais une autre ville, sinon il faudrait la rattraper aussi.
+- **Les faits du monde** (guerre, maître, règne) : lus, jamais décidés. Si la ville est prise pendant l'année en cours, c'est le pas annuel qui le dira, à la fin de l'année.
+- **Pas de contradiction** : le pas annuel de l'année `Y`, pour une ville déjà rattrapée de `k` saisons, ne fait que le reste (`dt = (4 − k) / 4`), saute la récolte si l'automne est passé, et ne retire aucun fléau que le rattrapage a écrit. Les événements écrits par le rattrapage portent leur saison et gardent leur identifiant stable ; le pas annuel ne les réécrit pas.
+- **L'arrivée** : dans `setScene`, à côté du rattrapage hebdomadaire (V3.2-35), dans la même transaction. Coût : une lecture et une écriture de l'instantané, déjà chargé pour le tour ; le dire dans `docs/QUOTAS.md`. Si le personnage reste dans une ville, elle est rattrapée à chaque changement de saison.
+- **Ce que le récit reçoit** : la liste des changements **visibles** depuis la dernière visite, structurée (population en hausse ou en baisse de plus de 15 %, famine, épidémie, incendie, crue, réfugiés, murailles abattues), filtrée par ce que le personnage peut voir ou entendre (règles 5 et 11) ; ce que seul le MJ sait (la cause lointaine) va dans la partie réservée du contexte (ADR 0117). Première visite : rien à comparer, on ne dit que l'état présent.
+
+*Tests.* Ceux du ticket, plus : rattraper saison par saison jusqu'à la fin de l'année, puis passer l'année, laisse à la ville la même population (à 1 % près) et les mêmes fléaux que passer l'année sans rattrapage sur une ville isolée ; le rattrapage ne modifie aucune autre ville ; la somme des flux en attente est versée une seule fois.
 
 **Sous-tâches Haiku** : rien.
 

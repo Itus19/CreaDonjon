@@ -9,7 +9,7 @@ La différence avec la V3.1 : celle-ci recueillait les rugosités de l'outil (le
 
 **Comment c'est rangé** (depuis le 6 décembre, V3.2-156). Ce fichier est l'**index** : l'ordre recommandé, ce qui reste à vérifier, et la table de tous les tickets. **Chaque ticket a son fichier**, dans le dossier de son thème (`backlog-v3.2/NN-theme/NNN-titre.md`) : l'objectif, ce qu'il faut faire, les critères d'acceptation, puis ce qui a été fait. Le contexte commun d'un thème (ce qui existe, les décisions, les lots) est dans le `00-contexte/` du dossier. Un nouveau ticket part du gabarit [`backlog-v3.2/00-gabarit-ticket.md`](backlog-v3.2/00-gabarit-ticket.md), prend le numéro suivant et ajoute sa ligne ici et dans le contexte de son thème.
 
-**Lire la table.** **État** : ☑ terminé, c'est-à-dire code fusionné et critères vérifiables par les tests cochés (ce qui ne se vérifie qu'en jouant, à l'écran ou avec le modèle local est listé plus bas, « À vérifier par l'auteur ») ; ☐ il reste du code à écrire. **Claude** : le modèle conseillé pour le coder (Fable, réservé à ce qui demande beaucoup de réflexion d'un coup : la conception d'un moteur avec sa spec et son ADR, des couches de simulation qui s'enchaînent, un bug tenace que les autres modèles ne trouvent pas ; Opus conçoit et touche au noyau, à l'IA, au schéma ou à la sécurité ; Sonnet code un ticket bien spécifié ; Haiku fait les gestes mécaniques) ; un astérisque signale un modèle déduit du texte du ticket, faute d'être écrit dans son titre ; « — » : non indiqué. **IA du jeu** : s'il faut un fournisseur d'IA joignable (LM Studio) pour coder ou vérifier.
+**Lire la table.** **État** : ☑ terminé, c'est-à-dire code fusionné et critères vérifiables par les tests cochés (ce qui ne se vérifie qu'en jouant, à l'écran ou avec le modèle local est listé plus bas, « À vérifier par l'auteur ») ; ☐ il reste du code à écrire. **Claude** : le modèle conseillé pour le coder (Fable ne code pas : il conçoit ce qui demande beaucoup de réflexion d'un coup, un moteur avec sa spec et son ADR, les lignes directrices de couches de simulation qui s'enchaînent, ou il cherche un bug tenace que les autres modèles ne trouvent pas ; un ticket dont les lignes directrices viennent de Fable le dit dans son titre ; Opus conçoit et touche au noyau, à l'IA, au schéma ou à la sécurité ; Sonnet code un ticket bien spécifié ; Haiku fait les gestes mécaniques) ; un astérisque signale un modèle déduit du texte du ticket, faute d'être écrit dans son titre ; « — » : non indiqué. **IA du jeu** : s'il faut un fournisseur d'IA joignable (LM Studio) pour coder ou vérifier.
 
 ---
 
@@ -306,18 +306,18 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 | [V3.2-184](backlog-v3.2/11-debut-de-partie/184-choisir-le-calendrier-et-l-age-du-monde.md) | ☑ | Opus | sans | Choisir le calendrier et l'âge du monde avant de jouer |
 | [V3.2-185](backlog-v3.2/20-histoire-du-monde/185-spec-et-adr-du-moteur-d-histoire.md) | ☐ | Opus | sans | Concevoir le moteur d'histoire : spec et ADR |
 | [V3.2-186](backlog-v3.2/20-histoire-du-monde/186-le-pas-annuel-et-l-etat-du-monde.md) | ☑ | Opus | sans | Le noyau : l'état du monde simulé, le pas annuel et le journal |
-| [V3.2-187](backlog-v3.2/20-histoire-du-monde/187-le-climat-et-les-recoltes.md) | ☐ | Fable | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
-| [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☐ | Fable | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
-| [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☐ | Fable | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
-| [V3.2-190](backlog-v3.2/20-histoire-du-monde/190-l-economie.md) | ☐ | Fable | sans | L'économie : production, commerce par les routes, trésors, âges d'or et crises |
-| [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☐ | Fable | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |
-| [V3.2-192](backlog-v3.2/20-histoire-du-monde/192-tenir-le-present-de-la-carte.md) | ☐ | Fable | sans | Tenir le présent de la carte : convergence et règlement final |
-| [V3.2-193](backlog-v3.2/20-histoire-du-monde/193-le-tamis-et-la-frise.md) | ☐ | Fable | sans | Le tamis et la frise : ce qu'on raconte, siècle par siècle |
-| [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☐ | Fable | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |
-| [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☐ | Fable | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
-| [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☐ | Fable | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
-| [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☐ | Fable | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
-| [V3.2-198](backlog-v3.2/20-histoire-du-monde/198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Fable | sans | La frise filtrée par genre, et la carte à une date |
-| [V3.2-199](backlog-v3.2/20-histoire-du-monde/199-religions-legendes-et-artefacts.md) | ☐ | Fable | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
-| [V3.2-200](backlog-v3.2/20-histoire-du-monde/200-les-figures-de-l-histoire.md) | ☐ | Fable | sans | Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros |
-| [V3.2-201](backlog-v3.2/20-histoire-du-monde/201-le-rattrapage-a-l-arrivee-dans-une-ville.md) | ☐ | Fable | sans | Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation |
+| [V3.2-187](backlog-v3.2/20-histoire-du-monde/187-le-climat-et-les-recoltes.md) | ☐ | Opus | sans | Le climat et les récoltes : siècles froids, sécheresses, hivers volcaniques |
+| [V3.2-188](backlog-v3.2/20-histoire-du-monde/188-les-catastrophes.md) | ☐ | Opus | sans | Les catastrophes : crues, séismes, éruptions, incendies, épidémies qui voyagent |
+| [V3.2-189](backlog-v3.2/20-histoire-du-monde/189-la-population-et-les-migrations.md) | ☐ | Opus | sans | La population et les migrations : croissance, réfugiés, peuples mêlés, ruines |
+| [V3.2-190](backlog-v3.2/20-histoire-du-monde/190-l-economie.md) | ☐ | Opus | sans | L'économie : production, commerce par les routes, trésors, âges d'or et crises |
+| [V3.2-191](backlog-v3.2/20-histoire-du-monde/191-la-politique-et-les-guerres.md) | ☐ | Opus | sans | La politique : guerres aux effets réels, révoltes, sécessions, effondrements |
+| [V3.2-192](backlog-v3.2/20-histoire-du-monde/192-tenir-le-present-de-la-carte.md) | ☐ | Opus | sans | Tenir le présent de la carte : convergence et règlement final |
+| [V3.2-193](backlog-v3.2/20-histoire-du-monde/193-le-tamis-et-la-frise.md) | ☐ | Opus | sans | Le tamis et la frise : ce qu'on raconte, siècle par siècle |
+| [V3.2-194](backlog-v3.2/20-histoire-du-monde/194-le-wiki-recoit-l-histoire.md) | ☐ | Opus | sans | Le wiki reçoit l'histoire : section Histoire, royaumes disparus, ruines |
+| [V3.2-195](backlog-v3.2/20-histoire-du-monde/195-le-present-du-jeu-herite-de-l-histoire.md) | ☐ | Opus | sans | Le présent du jeu hérite de l'histoire : richesse, fléaux, peuples, climat |
+| [V3.2-196](backlog-v3.2/20-histoire-du-monde/196-le-meme-moteur-apres-le-present.md) | ☐ | Opus | sans | Le même moteur après le présent : pendant l'absence et à chaque année de jeu |
+| [V3.2-197](backlog-v3.2/20-histoire-du-monde/197-simuler-dans-un-web-worker.md) | ☐ | Opus | sans | La simulation tourne dans un Web Worker, avec une barre d'avancement |
+| [V3.2-198](backlog-v3.2/20-histoire-du-monde/198-la-frise-filtree-et-la-carte-a-une-date.md) | ☐ | Opus | sans | La frise filtrée par genre, et la carte à une date |
+| [V3.2-199](backlog-v3.2/20-histoire-du-monde/199-religions-legendes-et-artefacts.md) | ☐ | Opus | sans | Couche 4 : religions qui se répandent, légendes, artefacts |
+| [V3.2-200](backlog-v3.2/20-histoire-du-monde/200-les-figures-de-l-histoire.md) | ☐ | Opus | sans | Les figures de l'histoire : généraux, chefs de révolte, fondateurs, héros |
+| [V3.2-201](backlog-v3.2/20-histoire-du-monde/201-le-rattrapage-a-l-arrivee-dans-une-ville.md) | ☐ | Opus | sans | Arriver dans une ville rattrape ce qu'elle a vécu depuis la dernière simulation |
