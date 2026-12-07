@@ -84,6 +84,13 @@ export interface CampaignTableSettings {
    * partie. Absente du schéma d'écriture, comme la graine.
    */
   source_world_id: string | null;
+  /**
+   * V3.2-239 (ADR 0140) — la version de la dernière sauvegarde reprise dans
+   * cette base : l'en-tête des sauvegardes suivantes la porte comme « version
+   * dont elle part ». `null` : partie née ici. Écrite par l'import seul,
+   * absente du schéma d'écriture, comme la graine.
+   */
+  save_base: { turn: number; head: string | null } | null;
 }
 
 /** Decides par l'auteur le 4 octobre : etats et inspiration au MJ, le reste a la joueuse. */
@@ -103,6 +110,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   solo_destiny: DEFAULT_DESTINY,
   world_seed: GAME_SEED_NONE,
   source_world_id: null,
+  save_base: null,
 };
 
 /** Une campagne compte quelques PJ : la borne protège seulement la colonne d'une écriture démesurée. */
@@ -165,8 +173,11 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     solo_destiny: z.enum(DESTINIES).safeParse(source.solo_destiny).data ?? DEFAULT_DESTINY,
     world_seed: isGameSeed(source.world_seed) ? source.world_seed : GAME_SEED_NONE,
     source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
+    save_base: zSaveBase.safeParse(source.save_base).data ?? null,
   };
 }
+
+const zSaveBase = z.object({ turn: z.number().int().min(0), head: z.string().uuid().nullable() }).strict();
 
 function lireReserve(valeur: unknown): string[] {
   if (!Array.isArray(valeur)) return [];
@@ -199,6 +210,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     solo_destiny: patch.solo_destiny ?? current.solo_destiny,
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,
+    save_base: current.save_base,
   };
 }
 

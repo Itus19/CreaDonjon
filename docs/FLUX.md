@@ -117,7 +117,7 @@ Ce que le schéma montre :
 - **Tout passe par `proxy.ts`**, qui vérifie la session auprès de Supabase Auth ; la route la vérifie ensuite une seconde fois. C'est un choix de sécurité écrit (`CABLAGE.md`, C7) : chaque appel `/api` coûte donc au moins deux allers-retours avant sa première lecture utile. Ce coût fixe multiplie celui de tout sondage.
 - **Les services sont le nœud central** : pages, routes et actions y convergent. Les 261 routes se répartissent surtout en trois familles : `campaigns/:id` (73), `entities/:id` (57), `worlds/:monde` (45).
 - **L'IA n'est appelée que par le serveur** (règle 12). Une IA locale (LM Studio) n'est donc joignable que si le serveur Next tourne lui aussi sur la machine : l'app hébergée sur Vercel ne peut pas l'atteindre. En local, chaque requête à la base traverse en revanche Internet jusqu'à Supabase : chaque **vague** se paie au prix de cette latence.
-- **Le temps réel ne sert pas le solo.** Il porte le chat, les dés, le combat à table, les sauvegardes et le jeu à distance. L'écran solo, lui, sonde (§5).
+- **Le temps réel ne sert pas le solo.** Il porte le chat, les dés, le combat à table, les sauvegardes et le jeu à distance. L'écran solo, lui, relit après chaque geste, sans sonder (V3.2-245).
 
 ## 3. L'ouverture de l'écran solo
 
@@ -217,13 +217,11 @@ Ce qui consomme sans geste de la personne. C'est ici que se jouent les quotas (`
 
 | Écran | Mécanisme | Quoi | Rythme | S'arrête onglet caché ? |
 |---|---|---|---|---|
-| Solo | sondage (`SoloScreen`) | `GET /fil?apres=` : session, scène, événements du dernier tour seulement (V3.2-244) | 4 s | oui (V3.2-243) |
-| Solo | sondage (`FicheJouableSolo`) | `GET /sheet` : contexte du personnage recalculé (ruleset, fiche dérivée) | 4 s | oui (V3.2-243) |
-| Solo, onglet Changements ouvert | sondage (`OngletChangements`) | `GET /consequences` | 8 s | oui (V3.2-243) |
+| Solo | plus rien (V3.2-245) | `GET /fil?apres=`, `GET /sheet` et, onglet Changements ouvert, `GET /consequences` ne partent qu'à l'ouverture, après un geste et au retour sur l'onglet | au geste | sans objet |
 | Jeu à distance | temps réel (`useTableADistance`) | un canal par écran, relecture du fil regroupée sur 300 ms | au signal | oui |
 | Monde (MJ et joueurs) | temps réel | chat, messages non lus, dés, combat, sauvegardes | au signal | sans objet |
 
-Un écran solo ouvert et visible fait **30 appels par minute**, soit 1 800 par heure de jeu. Depuis V3.2-243, un onglet caché n'appelle plus rien (`lib/ui/sondageVisible.ts`), et revenir dessus relit une fois ; avant, un onglet oublié faisait 43 200 appels par jour. Le quota Vercel est de 1 000 000 d'appels par mois.
+Un écran solo ouvert et laissé sans y toucher n'appelle plus rien (V3.2-245). Avant V3.2-243, il faisait **30 appels par minute**, soit 1 800 par heure de jeu, et un onglet oublié 43 200 appels par jour ; le quota Vercel est de 1 000 000 d'appels par mois. Un geste coûte désormais la lecture de ce qu'il touche : le fil (sa fin seulement, V3.2-244) et la fiche.
 
 ## 6. Les nœuds et les goulets
 
@@ -232,9 +230,9 @@ Classés du plus rentable au plus engageant. « Constat » = ce que le code mont
 | # | Goulet | Constat | Piste |
 |---|---|---|---|
 | G1 | **Les sondages du solo ne s'arrêtent jamais** | Aucun des trois `setInterval` de `components/solo/` ne regarde `document.visibilityState`, contrairement à la règle Q2 de `QUOTAS.md` (le jeu à distance, lui, le fait). | Suspendre les trois sondages quand l'onglet est caché, relire une fois au retour. |
-| G2 | **Le solo sonde alors que rien ne change sans la personne** | En solo, tout changement vient d'un geste de la personne qui joue, et chaque geste relit déjà la fiche et le fil (`apresGeste`). Le sondage date de l'époque où les deux colonnes ne se parlaient pas ; `SoloContexte` les relie depuis. | Retirer les sondages du solo et s'en tenir à la relecture après geste (à vérifier : le tour des PNJ et les jets suspendus). |
+| G2 | **Le solo sonde alors que rien ne change sans la personne** (réglé par V3.2-245) | En solo, tout changement vient d'un geste de la personne qui joue, et chaque geste relit déjà la fiche et le fil (`apresGeste`). Le sondage date de l'époque où les deux colonnes ne se parlaient pas ; `SoloContexte` les relie depuis. | Fait : plus de sondage. Le tour des PNJ part dans la requête du tour ; un jet suspendu se reprend depuis le bandeau de réaction, qui signale son geste (`lib/ui/signalGeste.ts`). Inventaire dans le ticket V3.2-245. |
 | G3 | **`/fil` relit toute la partie** (réglé par V3.2-244) | `listSessionEvents` n'a ni borne ni curseur : chaque tick transporte tout le fil, qui grandit à chaque tour (sortie réseau Supabase, 5 Go par mois). | Fait : `?apres=` repart du début du tour qui contient le dernier `seq` connu (`buildFilApres`) ; annuler un tour, répondre à une offre, raconter l'ouverture et revenir de la mort relisent tout. |
-| G4 | **`/sheet` recalcule tout** | Chaque tick refait l'assemblage du ruleset et la fiche dérivée : c'est le temps CPU Vercel (4 h par mois). | Réglé par G2 ; sinon, une lecture légère du seul état de jeu pour le sondage. |
+| G4 | **`/sheet` recalcule tout** (réglé par V3.2-245 pour le sondage) | Chaque tick refait l'assemblage du ruleset et la fiche dérivée : c'est le temps CPU Vercel (4 h par mois). | Fait par G2 : `/sheet` ne part plus qu'après un geste. Chaque lecture recalcule encore tout (à mesurer par V3.2-246). |
 | G5 | **L'ouverture du solo est une longue série** | Une douzaine de vagues côté page, puis le contexte du personnage calculé une seconde fois par `/sheet`, et le fil chargé après affichage. En local, chaque vague traverse Internet jusqu'à la base. | Mesurer (`CABLAGE.md` §2), puis : lectures de tête ensemble, fiche et fil initiaux portés par la page (C1), contexte du personnage calculé une fois. |
 | G6 | **Le tour est une seule longue requête** | Étapes d'après-tour en série, scène relue jusqu'à quatre fois, jusqu'à trois appels d'IA à 45 s, rien d'affiché avant la fin. | D'abord chronométrer chaque étape ; ensuite regrouper les étapes indépendantes, et répondre en deux temps (le résultat mécanique tout de suite, le récit ensuite). Le second point change le contrat de la route : ADR. |
 | G7 | **Deux vérifications de session par appel** | `proxy.ts` puis la route. Choix de sécurité écrit (C7). | Ne pas y toucher ; c'est une raison de plus de réduire le nombre d'appels. |

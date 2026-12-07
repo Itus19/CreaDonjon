@@ -328,6 +328,7 @@ export default function OutilDes({
       const sortie = (await res.json()) as SortieJet;
       setResultat({ jet: jetDepuisSortie(sortie), contexte, relance });
       if (relance) actif?.apresRelance?.();
+      else actif?.apresJet?.();
     } catch (e) {
       console.error("Jet de dés non lancé", e);
       setErreur(t("erreurJet"));

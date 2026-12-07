@@ -873,6 +873,8 @@ RLS de `roll_windows` : lecture par l'auteur, les répondants (`choices[].user_i
 
 **C'est la sauvegarde.** Le PDD §15 demande de « reprendre une partie à un état cohérent » : c'est ce journal qui le permet.
 
+**La sauvegarde en un fichier (V3.2-237 à 239, ADR 0140).** Une partie solo s'enregistre dans un fichier : un en-tête (partie, nombre d'actions, dernier événement du journal, version dont elle part) et les lignes exactes de 43 tables, dont la liste, l'ordre d'écriture et les tables laissées dehors vivent dans `src/core/saves/tables.ts` (un test la confronte aux types de la base). La reprise passe par `import_game_save(p_world_id, p_game_id, p_tables jsonb)` (migration `20261208090000_reprendre_une_partie`) : `security invoker`, une transaction, suppression du monde puis réécriture de chaque table sous la RLS de l'appelant. La version dont la partie part est retenue dans `campaigns.table_settings.save_base` (`{ turn, head }`), écrite par la reprise seule.
+
 ```sql
 create table sessions (
   id          uuid primary key default gen_random_uuid(),

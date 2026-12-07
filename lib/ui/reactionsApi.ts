@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RollWindowAction } from "@/lib/rollWindows/schemas";
+import { signalerGeste } from "@/lib/ui/signalGeste";
 
 /**
  * V3.1-161 (ADR 0075) — répondre à une fenêtre de réaction, « Continuer » (le
@@ -76,6 +77,8 @@ export async function agirSurFenetre(campaignId: string, windowId: string, actio
     if (!lue.success) return { ok: false, erreur: erreurReseau };
     const reprise = issueDe(lue.data.resumed);
     if (reprise === "illisible") return { ok: false, erreur: erreurReseau };
+    // V3.2-245 : la reprise a pu jouer le tour ou la suite du tour des PNJ ; l'écran solo, qui ne sonde plus, se relit.
+    signalerGeste();
     return { ok: true, reponse: { closed: lue.data.closed === true, reprise } };
   } catch (erreur: unknown) {
     console.error("Réponse à la fenêtre de réaction non envoyée", erreur);
