@@ -222,3 +222,14 @@ Dans un tour libre, **le contexte du personnage (ruleset assemblé, fiche dériv
 Cause relevée sur la machine : la mémoire. Le serveur de LM Studio ne gardait que 3,1 des 6,3 Go du modèle ; 40 jetons demandés en direct prennent 12 à 19 s à 8192 de contexte, 47 s à 32 768, et 37 de ces 40 jetons partent en « réflexion ». **Avec un modèle local sur cette machine, l'IA fait plus de 90 % de la durée d'un tour**, et la base (avec la base en ligne, 10 s depuis le cloud) le reste.
 
 **Ce que la mesure contredit dans la lecture de `FLUX.md`** : les lectures de tête de l'ouverture sont légères (17 requêtes) et ne valent pas un ticket ; la scène relue jusqu'à quatre fois pèse peu ; le vrai poids est le contexte du personnage, calculé deux à trois fois par geste, et, avec un modèle local, les deux appels d'IA en série.
+
+**Après V3.2-274 (la fiche calculée une fois par geste, 7 décembre) : attendu, pas encore rejoué.** Le conteneur du ticket n'avait ni les clés de la base hébergée ni le compte de mesure ; les chiffres ci-dessous se déduisent du tableau précédent (une fiche ≈ 29 requêtes, ≈ 1,5 s depuis le cloud) et sont à confirmer en rejouant `MESURE_ECRANS=solo`.
+
+| Geste | Fiches calculées avant → après | Requêtes avant | Requêtes attendues |
+|---|---|---|---|
+| Tour libre sans jet | 2 → 1 (`playTurn` la passe à `executeIntent` puis à `applyResolvedTurn`) | 131 | ≈ 102 |
+| Pose d'un jet | 2 → 1 (`proposeIntentRequest` la passe à la barre) | 86 | ≈ 57 |
+| Encaissement d'un jet | 2 → 1 (la résolution la rend, l'application la reprend) | 124 | ≈ 95 |
+| Sommeil (repos long du récit) | 3 → 1 (le repos reçoit la fiche du tour) | 180 | ≈ 122 |
+
+Un échange, un sort ou une attaque d'arme relisent la fiche avant l'application, comme avant : ils écrivent dans ce qu'elle dérive (le sac, un effet qui dure). Les tours des PNJ (`soloNpcTurns.ts`) et les jets d'arme (`rollWeaponAttack`) gardent leur propre lecture : hors du périmètre du ticket.
