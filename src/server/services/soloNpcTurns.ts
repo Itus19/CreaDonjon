@@ -1,4 +1,6 @@
 import "server-only";
+import { fenetreSurAttaqueDePnj } from "@/src/server/services/soloRollWindow";
+import { faitDAide } from "@/src/core/rules/familier";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type ZoneCombat } from "@/src/core/rules/npcRolls";
@@ -13,7 +15,10 @@ import { bonusDeFicheAllegee, chargerSortsDesPnj, resoudreSortDePnj, sortsJouabl
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
-import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
+import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
+import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { readTableSettings } from "@/src/server/services/tableSettings";
 import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
@@ -67,6 +72,9 @@ const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
  * plus les facettes des lanceurs ; par sort lancé, une écriture de sa ligne
  * (usages) et, s'il est vu, une écriture groupée de facettes (V3.2-147).
  */
+/** V3.2-221 — le sort que Bouclier pare (« ou que le sort Projectile magique vous cible »). */
+const PROJECTILE_MAGIQUE = "magic-missile";
+
 export async function jouerTourDesPnj(
   supabase: TypedClient,
   params: {
@@ -76,6 +84,11 @@ export async function jouerTourDesPnj(
     locale?: Locale;
     /** V3.2-68 : au premier round, seuls ceux qui précèdent le personnage dans l'ordre jouent, et le round ne change pas. */
     avantLePjSeulement?: boolean;
+    /**
+     * V3.2-221 : la reprise après la fenêtre de réaction. Ceux qui avaient déjà joué sont passés ; le coup en
+     * attente (`scene.npcEnPause`) est tranché par `touche` ; `bonusCaPj` (Bouclier) vaut pour le reste du tour.
+     */
+    reprise?: { pnjParticipantId: string; touche: boolean; bonusCaPj: number };
   }
 ): Promise<string[]> {
   const scene = await getSceneState(supabase, params.campaignId);
@@ -83,12 +96,15 @@ export async function jouerTourDesPnj(
   const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
   if (!combat || combat.status !== "running") return [];
 
+  // V3.2-221 : à la reprise, on saute ceux qui ont déjà joué, jusqu'au PNJ dont le coup attendait la réaction.
+  const enAttente = params.reprise && scene.npcEnPause?.combatId === combat.id && scene.npcEnPause.pnjParticipantId === params.reprise.pnjParticipantId ? scene.npcEnPause : null;
+  const avantLePjSeulement = params.avantLePjSeulement ?? enAttente?.avantLePj ?? false;
   const ordre = orderParticipants(lignes);
   const rangPj = ordre.findIndex((p) => p.entity_id === params.pcEntityId);
   if (rangPj < 0) return [];
   const pj = ordre[rangPj]!;
   // Ceux qui suivent le personnage dans l'ordre, puis ceux d'avant : un tour de table, jusqu'à lui.
-  const suite = params.avantLePjSeulement ? ordre.slice(0, rangPj) : [...ordre.slice(rangPj + 1), ...ordre.slice(0, rangPj)];
+  const suite = avantLePjSeulement ? ordre.slice(0, rangPj) : [...ordre.slice(rangPj + 1), ...ordre.slice(0, rangPj)];
 
   const entites = suite.map((p) => p.entity_id).filter((id): id is string => id !== null);
   const fiches = new Map<string, ReturnType<typeof npcAttacks>>();
@@ -119,6 +135,36 @@ export async function jouerTourDesPnj(
           listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [...incantations.keys()], userId: params.callerId }),
         ])
       : [new Map<string, MecaniqueSort>(), new Map<string, Set<string>>()];
+  // V3.2-222 : le sac des lanceurs (ce qu'ils tiennent, leurs composantes) et le réglage « Composantes coûteuses ».
+  // Deux lectures de plus, seulement quand un PNJ du combat lance des sorts.
+  const sacs = new Map<string, { row: BlockRow; avant: InventoryBlockData; data: InventoryBlockData }>();
+  let couteuses = false;
+  if (incantations.size > 0) {
+    const [blocsSac, reglages] = await Promise.all([listBlocksByTypeForEntities(supabase, [...incantations.keys()], "inventory"), readTableSettings(supabase, params.campaignId)]);
+    for (const b of blocsSac) {
+      const lu = zInventoryBlockData.safeParse(b.data);
+      if (lu.success) sacs.set(b.entity_id, { row: b, avant: lu.data, data: lu.data });
+      else console.error("V3.2-222 : sac de PNJ illisible, ses composantes ne sont pas vérifiées", b.entity_id, lu.error.issues);
+    }
+    couteuses = reglages !== "not_found" && reglages.solo_costly_components;
+  }
+  /** V3.2-222 — le contrôle des composantes d'un sort pour ce PNJ : ses états, ce qu'il tient, son sac. */
+  const composantesDuPnj = (p: CombatParticipantRow, m: MecaniqueSort, incantation: IncantationPnj) => {
+    const items = p.entity_id ? (sacs.get(p.entity_id)?.data.items ?? []) : [];
+    const nom = (i: InventoryBlockData["items"][number]) => ("label" in i ? i.label : i.ref.kind === "rule" ? i.ref.key : "");
+    const tenus: ObjetTenu[] = items.filter(tenuEnMain).map((i) => (estFocalisation(nom(i)) ? { focalisation: true } : i.slot === "two_hands" ? { arme: { deuxMains: true } } : {}));
+    const traits = p.entity_id ? (statblocks.get(p.entity_id)?.traits ?? []) : [];
+    return verifierComposantes({
+      composantes: m.composantes ?? [],
+      material: m.material,
+      etats: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
+      tenus,
+      mageDeGuerre: traits.some((t) => /war caster|mage de guerre/i.test(t.name)),
+      couteuses,
+      sansMateriel: incantation.sansMateriel === true,
+      objets: items.map((i) => ({ id: i.id, nom: nom(i), qty: i.qty, valeurPo: null })),
+    });
+  };
   /** Les usages dépensés par participant (`resources_used`), et les sorts vus par le personnage, par PNJ. */
   const usagesApres = new Map<string, Record<string, number>>();
   const sortsVus = new Map<string, Set<string>>();
@@ -163,8 +209,28 @@ export async function jouerTourDesPnj(
   const auCombat = (p: { id: string; entity_id: string | null }) => (pv.get(p.id) ?? 0) > 0 && etat(p) === "combat";
   const campAgresseur = lignes.find((p) => p.entity_id === minds?.agresseurId)?.is_ally ?? pj.is_ally;
   let espritsChanges = false;
+  // V3.2-220 : les familiers au combat (entité -> son maître) ; ils aident, n'attaquent jamais, et disparaissent à 0 PV.
+  const maitreDuFamilier = new Map(Object.entries(scene.familiers ?? {}).flatMap(([maitre, f]) => (f.absent ? [] : [[f.entityId, maitre] as const])));
+  let aideRecue = scene.aideRecue ?? [];
+  let aideChangee = false;
+  let aSauter = enAttente !== null;
+  const bonusCaPj = params.reprise?.bonusCaPj ?? 0;
+  let pause: NonNullable<typeof scene.npcEnPause> | null = null;
 
   for (const pnj of suite) {
+    if (aSauter && enAttente) {
+      if (pnj.id !== enAttente.pnjParticipantId) continue;
+      aSauter = false;
+      const touche = params.reprise!.touche;
+      if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
+      else faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
+      if (touche && enAttente.degats > 0) {
+        effets.push({ action: "deal_damage", who: `participant:${pj.id}`, amount: enAttente.degats });
+        pv.set(pj.id, Math.max(0, (pv.get(pj.id) ?? 0) - enAttente.degats));
+        coupsSurPj.push(enAttente.degats);
+      }
+      continue;
+    }
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
     if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
@@ -172,6 +238,18 @@ export async function jouerTourDesPnj(
     const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : []);
     if (empeche) {
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
+      continue;
+    }
+    const maitre = maitreDuFamilier.get(pnj.entity_id);
+    if (maitre !== undefined) {
+      const ligneMaitre = lignes.find((p) => p.entity_id === maitre);
+      if (ligneMaitre && auCombat(ligneMaitre)) {
+        faits.push(faitDAide(pnj.label, ligneMaitre.label));
+        if (!aideRecue.includes(maitre)) {
+          aideRecue = [...aideRecue, maitre];
+          aideChangee = true;
+        }
+      } else faits.push(`${pnj.label} prend l'action Esquiver.`);
       continue;
     }
     const surLePlan = plan !== null && at[pnj.id] !== undefined;
@@ -266,8 +344,10 @@ export async function jouerTourDesPnj(
         const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
         return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
       };
+      // V3.2-222 : bâillonné, les mains prises, ou sans sa composante coûteuse, un sort ne part pas.
+      const permise = { ...incantation, sorts: incantation.sorts.filter((s) => { const m = mecaniques.get(s.key); return !m || composantesDuPnj(pnj, m, incantation).ok; }) };
       const cle = sortDuTour({
-        sorts: sortsJouables(incantation, mecaniques, utilises, (m, niveau) => {
+        sorts: sortsJouables(permise, mecaniques, utilises, (m, niveau) => {
           const { cibles } = ciblesPour(m, niveau);
           return { ennemis: cibles.filter((id) => !sesAllies.has(id)).length, allies: cibles.filter((id) => sesAllies.has(id)).length };
         }),
@@ -277,6 +357,14 @@ export async function jouerTourDesPnj(
       const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
       const mecanique = cle ? mecaniques.get(cle) : undefined;
       if (sort && mecanique) {
+        // V3.2-222 : la composante que le sort consume quitte son sac (écrit en fin de tour ; « Annuler ce tour » le rend).
+        const controle = composantesDuPnj(pnj, mecanique, incantation);
+        const sac = sacs.get(pnj.entity_id);
+        if (controle.ok && controle.consume && sac) {
+          const objet = sac.data.items.find((i) => i.id === controle.consume)!;
+          const reste = objet.qty - 1;
+          sac.data = { ...sac.data, items: reste > 0 ? sac.data.items.map((i) => (i.id === objet.id ? { ...i, qty: reste } : i)) : sac.data.items.filter((i) => i.id !== objet.id) };
+        }
         const cibles: CibleDeSort[] = [];
         const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
         for (const id of prises.cibles) {
@@ -303,7 +391,47 @@ export async function jouerTourDesPnj(
           nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
           modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
         });
-        faits.push(...lance.faits);
+        // V3.2-221 — Projectile magique sur le personnage : Bouclier peut le parer (immunité tant qu'il dure).
+        const surPj = lance.degats.get(pj.id);
+        if (sort.key === PROJECTILE_MAGIQUE && surPj !== undefined && pj.entity_id) {
+          if (bonusCaPj > 0) {
+            lance.degats.delete(pj.id);
+            faits.push(`${pnj.label} lance ${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort"} sur ${pj.label} : Bouclier arrête les projectiles, aucun dégât.`);
+          } else {
+            const fenetre = await fenetreSurAttaqueDePnj(supabase, {
+              campaignId: params.campaignId,
+              callerId: params.callerId,
+              locale: params.locale ?? "fr",
+              pcEntityId: pj.entity_id,
+              pnjParticipantId: pnj.id,
+              label: `${pnj.label} lance ${mecanique.nom} sur ${pj.label}`,
+              // Un sort qui touche d'office : un « jet » à hauteur de la CA, que Bouclier annule (immunité).
+              natural: null,
+              total: pj.ac ?? 10,
+              ac: pj.ac ?? 10,
+              critRange: 20,
+            });
+            if (fenetre.kind === "window") {
+              pause = {
+                combatId: combat.id,
+                pnjParticipantId: pnj.id,
+                ...(avantLePjSeulement ? { avantLePj: true } : {}),
+                naturel: 0,
+                total: pj.ac ?? 10,
+                degats: surPj,
+                critique: false,
+                ca: pj.ac ?? 10,
+                phrase: `${pnj.label} lance ${mecanique.nom} sur ${pj.label}`,
+                types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
+                parBouclier: true,
+              };
+              if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [`spell:${sort.key}`]: (utilises[`spell:${sort.key}`] ?? 0) + 1 });
+              faits.push(`${pnj.label} lance ${mecanique.nom} sur ${pj.label}… ${pj.label} peut réagir.`);
+              break;
+            }
+          }
+        }
+        if (!(sort.key === PROJECTILE_MAGIQUE && bonusCaPj > 0 && surPj !== undefined)) faits.push(...lance.faits);
         if (prises.epargnes.length > 0) {
           const noms = prises.epargnes.map((id) => lignes.find((p) => p.id === id)!.label);
           faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);
@@ -368,10 +496,35 @@ export async function jouerTourDesPnj(
       bonusAbri = bonus;
     }
 
-    const ca = cible.ac === null ? null : cible.ac + bonusAbri;
+    const ca = cible.ac === null ? null : cible.ac + bonusAbri + (cible.id === pj.id ? bonusCaPj : 0);
     const jet = resoudreAttaquePnj(action.attack, ca, serverRng);
     const types = [...new Set(action.attack.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
+    // V3.2-221 : le personnage touché peut réagir (Bouclier) ; le tour s'arrête et lui demande, avant tout dégât.
+    if (cible.id === pj.id && jet.touche && ca !== null && pj.entity_id) {
+      const phrase = `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu}`;
+      const fenetre = await fenetreSurAttaqueDePnj(supabase, {
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        locale: params.locale ?? "fr",
+        pcEntityId: pj.entity_id,
+        pnjParticipantId: pnj.id,
+        label: `${pnj.label} attaque ${cible.label} : ${jet.total}`,
+        natural: jet.naturel,
+        total: jet.total,
+        ac: ca,
+        critRange: 20,
+      });
+      if (fenetre.kind === "window") {
+        pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: jet.naturel, total: jet.total, degats: jet.degats, critique: jet.critique, ca, phrase, types };
+        faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel}), le coup porte… ${cible.label} peut réagir.`);
+        break;
+      }
+      if (!fenetre.touche) {
+        faits.push(`${phrase} — raté (réaction).`);
+        continue;
+      }
+    }
     const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
     faits.push(
       `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
@@ -385,13 +538,22 @@ export async function jouerTourDesPnj(
     }
   }
 
+  // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
+  let familiers = scene.familiers;
+  for (const l of lignes) {
+    const maitre = l.entity_id ? maitreDuFamilier.get(l.entity_id) : undefined;
+    if (maitre === undefined || (pv.get(l.id) ?? 0) > 0 || !familiers?.[maitre]) continue;
+    faits.push(`${l.label} tombe à 0 point de vie et disparaît.`);
+    present = present.filter((p) => p.entityId !== l.entity_id);
+    familiers = { ...familiers, [maitre]: { ...familiers[maitre]!, absent: true } };
+  }
   // ADR 0122, point 5 : plus aucun ennemi du personnage ne veut ou ne peut se battre.
   const gagne = lignes.some((p) => p.is_ally !== pj.is_ally) && lignes.filter((p) => p.is_ally !== pj.is_ally).every((p) => !auCombat(p));
   // Ou bien le personnage est à terre et personne ne se bat plus de son côté.
   const perdu = !gagne && (pv.get(pj.id) ?? 0) <= 0 && lignes.filter((p) => p.is_ally === pj.is_ally && p.id !== pj.id).every((p) => !auCombat(p));
-  const fini = gagne || perdu;
-  if (gagne) faits.push("Le combat est terminé.");
-  if (perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
+  const fini = pause === null && (gagne || perdu);
+  if (fini && gagne) faits.push("Le combat est terminé.");
+  if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
   if (faits.length === 0) return [];
 
   // Les PV : le même cœur que la table, qui écrit la ligne du participant et l'état de jeu du personnage.
@@ -415,13 +577,27 @@ export async function jouerTourDesPnj(
   }
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).
-  faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0) })));
+  if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0) })));
 
   const inventairesAvant: { entity_id: string; inventory: unknown }[] = [];
+  // V3.2-222 : les sacs des PNJ dont un sort a consumé une composante, une écriture chacun ; le relevé d'avant va au journal.
+  for (const [entityId, sac] of sacs) {
+    if (sac.data === sac.avant) continue;
+    const ecrit = await updateBlockWithVersionCheck(supabase, {
+      id: sac.row.id,
+      expectedVersion: sac.row.version,
+      display: sac.row.display,
+      data: sac.data as unknown as Json,
+      visibilityLevel: sac.row.visibility_level,
+      visibilityScopeId: sac.row.visibility_scope_id,
+    });
+    if (ecrit) inventairesAvant.push({ entity_id: entityId, inventory: sac.avant });
+    else console.error("V3.2-222 : le sac du PNJ a changé entre-temps, sa composante consumée n'est pas retirée", entityId);
+  }
   let capture: { gardeEntityId: string; gardeLabel: string; pjEntityId: string; pjLabel: string } | null = null;
   // ADR 0123, après les dégâts (un achevé ne doit pas les annuler) : ce que les vainqueurs font de lui, selon leur but.
   // Un personnage déjà mort n'a plus rien à craindre.
-  if (perdu && pj.entity_id && !(etatPj && etatPj.death_saves.fail >= 3)) {
+  if (fini && perdu && pj.entity_id && !(etatPj && etatPj.death_saves.fail >= 3)) {
     const vainqueurs = lignes.filter((p) => p.is_ally !== pj.is_ally && auCombat(p) && p.entity_id && esprits.has(p.entity_id));
     const { sort, par } = sortDuVaincu(vainqueurs.map((p) => esprits.get(p.entity_id!)!));
     if (par !== null) {
@@ -439,11 +615,14 @@ export async function jouerTourDesPnj(
   }
   // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
   for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
-  if (!params.avantLePjSeulement) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
-  if (present !== scene.present || espritsChanges || fini) {
+  // V3.2-221 : en pause, le round n'est pas fini ; la reprise le finira.
+  if (!avantLePjSeulement && pause === null) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
+  const pauseChangee = pause !== null || scene.npcEnPause !== undefined;
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee) {
+    // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
-      const state = { ...apres, present };
+      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined, npcEnPause: pause ?? undefined };
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });
@@ -468,7 +647,7 @@ export async function jouerTourDesPnj(
       combat_id: combat.id,
       ...(fini ? { combat_fini: true } : {}),
       // V3.2-68 : ceux qui jouent avant le personnage au premier round : ce tour ne ferme pas de round.
-      ...(params.avantLePjSeulement ? { avant_le_pj: true } : {}),
+      ...(avantLePjSeulement ? { avant_le_pj: true } : {}),
       changes_text: [...faits, ...changes],
       hints_text: [],
       ignored_text: [],

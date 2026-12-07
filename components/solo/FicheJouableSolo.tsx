@@ -19,6 +19,8 @@ import { useReferenceChips, refIdentity } from "@/components/blocks/useReference
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import ActionsTab, { type PreparedSpellView } from "@/components/blocks/ActionsTab";
+import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
+import { PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import MagicTab, { type KnownSpellView } from "@/components/blocks/MagicTab";
 import TraitsTab from "@/components/blocks/TraitsTab";
 import MasteriesTab from "@/components/blocks/MasteriesTab";
@@ -308,6 +310,14 @@ export default function FicheJouableSolo({
     saveCharDependent("spellcasting", spellcastingBlock, { ...spellcasting, prepared });
   }
 
+  /** V3.2-219 — après une préparation du grimoire : l'état de jeu et le bloc `spellcasting` ont changé côté serveur. */
+  async function apresPreparation() {
+    await reloadRemote();
+    const bloc = await relireBlocIncantation(entityId);
+    // La version aussi : la prochaine sauvegarde du bloc se ferait sinon contre une version périmée.
+    if (bloc) setBlocks((prev) => (Array.isArray(prev) ? prev.map((b) => (b.id === bloc.id ? { ...b, data: bloc.data, version: bloc.version } : b)) : prev));
+  }
+
   /** Bootstrap-si-absent (même motif que `ParticipantCharacterSheet.tsx`) : l'onglet Sac/Magie s'affiche toujours, même sans bloc encore créé. */
   async function saveCharDependent(blockType: "inventory" | "spellcasting", block: BlockItem | undefined, data: unknown) {
     if (block) {
@@ -561,7 +571,21 @@ export default function FicheJouableSolo({
           )}
 
           {tab === "magie" && spellcasting && (
-            <MagicTab worldSlug={worldSlug} sortedKnownSpells={sortedKnownSpells} spellChips={spellChips} spellcasting={spellcasting} grantedSpells={sheet.grantedSpells} onTogglePrepared={togglePrepared} />
+            <MagicTab
+              worldSlug={worldSlug}
+              sortedKnownSpells={sortedKnownSpells}
+              spellChips={spellChips}
+              spellcasting={spellcasting}
+              grantedSpells={sheet.grantedSpells}
+              onTogglePrepared={togglePrepared}
+              preparation={{
+                entityId,
+                campaignId,
+                ouverte: (remote?.runtimeState.state.choices_to_refresh ?? []).includes(PREPARED_SPELLS_REFRESH_KEY),
+                character,
+                onApres: apresPreparation,
+              }}
+            />
           )}
 
           {tab === "traits" && <TraitsTab worldSlug={worldSlug} traits={traits} traitChips={traitChips} traitSourceLabel={traitSourceLabel} />}

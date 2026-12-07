@@ -3717,6 +3717,16 @@
       "categorie": "Category: {nom}"
     },
     "magie": {
+      "verrouille": "Locked until the next long rest",
+      "bandeau": "Long rest finished: choose your {budget} prepared spells. The stars freeze at your next action.",
+      "compteur": "Prepared {prepares}/{budget}",
+      "depasse": "You cannot prepare more than {budget} spells.",
+      "erreur": "The preparation could not be saved.",
+      "remplacerTitre": "Swap a cantrip",
+      "remplacerUneFois": "Once per long rest: pick the cantrip to drop, then the wizard cantrip that replaces it.",
+      "remplacerAction": "Swap",
+      "remplacerAnnuler": "Cancel",
+      "remplacerFait": "Cantrip swapped.",
       "accordes": "Granted spells",
       "toujoursPrepare": "always prepared",
       "source": "Source: {source}"
@@ -3748,6 +3758,13 @@
       "aucuneClasse": "None of the chosen classes casts spells at this level.",
       "sortsMineurs": "Cantrips",
       "sortsPrepares": "Prepared spells ({classe}, max level {max})",
+      "grimoireCompteurs": "Spellbook {grimoire}/{tailleGrimoire} · Prepared {prepares}/{budgetPrepares}",
+      "grimoireAide": "▤ writes the spell in your spellbook; ★ prepares it. Only spellbook spells can be prepared.",
+      "grimoirePlein": "spellbook full",
+      "marqueGrimoire": "In the spellbook",
+      "marquePrepare": "Prepared",
+      "prepareSeulementInscrit": "Write the spell in your spellbook first",
+      "rituel": "Ritual",
       "dejaPrisPar": "Already taken by {source}",
       "parClasse": "your class"
     },
@@ -4180,6 +4197,13 @@
       "routes": "Road events",
       "routesAide": "The world sets each road's danger; this setting multiplies it. Also applies to nights outdoors.",
       "routesNiveaux": { "calm": "Peaceful", "normal": "Normal", "perilous": "Perilous" }
+    },
+    "magie": {
+      "titre": "Magic",
+      "composantes": "Costly components",
+      "composantesCoupees": "Off: spells are cast without owning the priced item they call for (a 50 gp diamond, incense…).",
+      "composantesActives": "On: a spell calling for a priced item requires it in the inventory, and removes it when the spell consumes it.",
+      "toujours": "Always checked: a free hand for gestures, a free mouth for words (not Gagged, no Silence)."
     },
     "nouvelle": {
       "titre": "New game",

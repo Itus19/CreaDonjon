@@ -9,7 +9,9 @@ import { parseCustomTableFields, parseSpellClasses, parseSpellLevel, type Custom
 import { useWorldRuleEntries } from "../useWorldRuleEntries";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "../useRuleEntryBlocks";
 import SelecteurSorts, { type CandidatSort } from "../characterCreator/SelecteurSorts";
+import SelecteurGrimoire from "../characterCreator/SelecteurGrimoire";
 import FicheSort from "../characterCreator/FicheSort";
+import { SPELLBOOK_CLASSES, spellbookKeys, spellbookSize } from "@/src/core/rules/spellbook";
 import { zSubclassSpellcastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { subclassSpellBudget } from "@/src/core/rules/subclassSpellcasting";
 import { budgetDeSortsDeClasse, type ClassSpellBudget } from "@/src/core/rules/budgetSorts";
@@ -130,6 +132,36 @@ export default function SpellSelectionStep({
     });
   }
 
+  /** V3.2-219 : ▤ inscrit (ou retire) un sort du grimoire, `origin: "spellbook"`, sans le préparer ; retirer le sort retire aussi son étoile. */
+  function toggleGrimoire(budget: ClassSpellBudget, spellKey: string) {
+    const inscrit = spellbookKeys(spellcasting).includes(spellKey);
+    if (inscrit) {
+      onUpdateSpellcasting({
+        ...spellcasting,
+        known: spellcasting.known.filter((k) => !(k.ref.kind === "rule" && k.ref.key === spellKey)),
+        prepared: spellcasting.prepared.filter((k) => k !== spellKey),
+      });
+      return;
+    }
+    if (dejaPris?.has(spellKey)) return;
+    const niveau = character.classes.find((c) => c.class.kind === "rule" && c.class.key === budget.classKey)?.level ?? 1;
+    if (spellbookKeys(spellcasting).length >= spellbookSize(niveau)) return;
+    const sources = budgets.map((b) => ({ class: b.classKey, ability: b.ability as SpellcastingBlockData["sources"][number]["ability"] }));
+    onUpdateSpellcasting({ ...spellcasting, sources, known: [...spellcasting.known, { ref: { kind: "rule", key: spellKey }, origin: "spellbook" }] });
+  }
+
+  /** V3.2-219 : ★ prépare un sort déjà inscrit au grimoire, dans la limite du budget de la classe. */
+  function togglePrepare(budget: ClassSpellBudget, spellKey: string) {
+    if (spellcasting.prepared.includes(spellKey)) {
+      onUpdateSpellcasting({ ...spellcasting, prepared: spellcasting.prepared.filter((k) => k !== spellKey) });
+      return;
+    }
+    const grimoire = spellbookKeys(spellcasting);
+    if (!grimoire.includes(spellKey)) return;
+    if (spellcasting.prepared.filter((k) => grimoire.includes(k)).length >= budget.spellsAllowed) return;
+    onUpdateSpellcasting({ ...spellcasting, prepared: [...spellcasting.prepared, spellKey] });
+  }
+
   if (budgets.length === 0) {
     return <p className="text-sm text-ink-muted">{t("aucuneClasse")}</p>;
   }
@@ -175,7 +207,24 @@ export default function SpellSelectionStep({
             {/* Le budget reste un seul total combiné (le SRD ne compte jamais
                 les sorts connus par niveau, cf. `computeBudget`) : un sélecteur
                 pour tous les niveaux, filtrable par niveau. */}
-            {budget.spellsAllowed > 0 && (
+            {budget.spellsAllowed > 0 && SPELLBOOK_CLASSES.has(budget.classKey) && (
+              <SelecteurGrimoire
+                titre={t("sortsPrepares", { classe: budget.className, max: budget.maxSpellLevel })}
+                candidats={candidats(spellPool, (key) => spellClassesAndLevel(blocksByKey[key]).level)}
+                blocs={blocksByKey}
+                grimoire={spellbookKeys(spellcasting).filter((k) => spellPool.some((p) => p.key === k))}
+                prepares={spellcasting.prepared.filter((k) => spellbookKeys(spellcasting).includes(k))}
+                tailleGrimoire={spellbookSize(character.classes.find((c) => c.class.kind === "rule" && c.class.key === budget.classKey)?.level ?? 1)}
+                budgetPrepares={budget.spellsAllowed}
+                onGrimoire={(key) => toggleGrimoire(budget, key)}
+                onPrepare={(key) => togglePrepare(budget, key)}
+                touche={touche}
+                onToucher={setTouche}
+                dejaPris={dejaPris}
+              />
+            )}
+
+            {budget.spellsAllowed > 0 && !SPELLBOOK_CLASSES.has(budget.classKey) && (
               <SelecteurSorts
                 worldSlug={worldSlug}
                 titre={t("sortsPrepares", { classe: budget.className, max: budget.maxSpellLevel })}

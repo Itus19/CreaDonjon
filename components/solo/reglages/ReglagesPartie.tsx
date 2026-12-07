@@ -20,7 +20,7 @@ import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/co
 /** Ce que l'écran règle : tout ce qui se change aussi en cours de partie (V3.2-105). */
 export type ValeursReglagesPartie = Pick<
   CampaignTableSettings,
-  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger"
+  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger"
 >;
 
 /**
@@ -126,6 +126,18 @@ export default function ReglagesPartie({
           occupe={occupe}
           onChange={(d) => onChange({ solo_road_danger: d })}
         />
+      </Section>
+
+      {/* V3.2-222 (esquisse B) — la magie à part : l'interrupteur des composantes coûteuses, et le rappel de ce qui est toujours vérifié. */}
+      <Section titre={t("magie.titre")}>
+        <Interrupteur
+          actif={valeurs.solo_costly_components}
+          disabled={occupe}
+          onChange={() => onChange({ solo_costly_components: !valeurs.solo_costly_components })}
+          titre={t("magie.composantes")}
+          aide={valeurs.solo_costly_components ? t("magie.composantesActives") : t("magie.composantesCoupees")}
+        />
+        <p className="text-xs text-ink-muted">{t("magie.toujours")}</p>
       </Section>
 
       {/* V3.2-113 — densité d'intrigues et destinée : valent dès la semaine suivante, sans supprimer d'intrigue en cours. */}
