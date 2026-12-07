@@ -1,6 +1,7 @@
-import { stateNeighbors, type AbstractWorld } from "../../world";
+import type { AbstractWorld } from "../../world";
 import { COUCHES, graineDeLAnnee, rngOf, type Couche } from "./couches";
-import { initialState, overlaps, pairKey, reserve, type WorldSimState } from "./etat";
+import { initialState, type WorldSimState } from "./etat";
+import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from "./guerres";
 import type { HistoryEvent } from "../simulate";
 import { importanceOf, type Cause, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
@@ -24,10 +25,6 @@ import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type Travail
 /** Un règne dure de 5 à 40 ans. */
 const REIGN_MIN = 5;
 const REIGN_SPREAD = 36;
-/** Chaque année, une paire d'États voisins en paix entre en guerre avec une chance sur 80 (réglage de la couche 1, revu par V3.2-191). */
-const WAR_ODDS = 80;
-/** Une guerre inventée dure de 1 à 8 ans. */
-const WAR_SPREAD = 8;
 
 export interface SimulationOptions {
   /** Durée simulée, de 10 à 2 000 ans. */
@@ -53,8 +50,6 @@ export interface Simulation {
 
 interface Context {
   world: AbstractWorld;
-  /** Paires d'États voisins, triées : l'ordre des tirages en dépend. */
-  pairs: string[];
   /** V3.2-187 — le monde indexé (villes, régions, volcans, voisinages), calculé une fois. */
   monde: MondeSim;
   travail: TravailRecoltes;
@@ -62,6 +57,7 @@ interface Context {
   travailPopulation: TravailPopulation;
   travailEconomie: TravailEconomie;
   travailPolitique: TravailPolitique;
+  travailGuerres: TravailGuerres;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -82,29 +78,9 @@ const regnes: Step = (state, year, { world, emit }) => {
   }
 };
 
-const guerres: Step = (state, year, { world, pairs, emit }) => {
-  const rng = rngOf(world.seed, "guerres", year);
-  const founded = new Set(state.states.filter((s) => s.founded).map((s) => s.id));
-  for (const key of pairs) {
-    const [a, b] = key.split("|");
-    if (!founded.has(a) || !founded.has(b)) continue;
-    if (overlaps(state, key, year, year)) continue;
-    if (rng.nextInt(WAR_ODDS) !== 0) continue;
-    const endYear = year + rng.nextInt(WAR_SPREAD);
-    const attackerFirst = rng.nextInt(2) === 0;
-    if (endYear >= state.presentYear || overlaps(state, key, year, endYear)) continue;
-    reserve(state, a, b, year, endYear);
-    emit({
-      kind: "war",
-      year,
-      endYear,
-      attackers: [attackerFirst ? a : b],
-      defenders: [attackerFirst ? b : a],
-      name: null,
-      imposed: false,
-    }, { kind: "voisinage" });
-  }
-};
+// V3.2-191 : les guerres se déclarent, se jouent année par année et finissent par une paix qui a des effets.
+const guerres: Step = (state, year, { world, monde, travailPolitique, travailGuerres, emit }) =>
+  stepGuerres(state, year, graineDeLAnnee(world.seed, "guerres", year), monde, travailPolitique, travailGuerres, emit);
 
 const climat: Step = (state, year, { world, monde, emit }) => stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
 
@@ -143,7 +119,6 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   const plan = planPopulation(world, monde, years);
   const state = initialState(world, years, monde, plan, planPolitique(world, monde, years, plan));
   const journal: SimEvent[] = [];
-  const neighbors = stateNeighbors(world);
   const ctx: Context = {
     world,
     monde,
@@ -152,9 +127,9 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
     travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts)),
     travailEconomie: travailEconomie(state, monde),
     travailPolitique: travailPolitique(state, monde),
+    travailGuerres: travailGuerres(world, state, monde),
     avecEconomie: actives.has("economie"),
     avecRecoltes: actives.has("recoltes"),
-    pairs: [...new Set([...neighbors].flatMap(([a, set]) => [...set].map((b) => pairKey(a, b))))].sort(),
     emit: (event, cause) => {
       journal.push(cause === undefined ? { ...event, importance: importanceOf(event) } : { ...event, importance: importanceOf(event), cause });
     },
@@ -181,5 +156,6 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
   if (actives.has("catastrophes")) finishCatastrophes(state, monde, ctx.emit);
   if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
   if (actives.has("economie")) finishEconomie(state, ctx.emit);
+  if (actives.has("guerres")) finishGuerres(state, ctx.emit);
   return { startYear, stepped: state.presentYear - startYear, state, journal, monde };
 }

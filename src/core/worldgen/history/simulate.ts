@@ -13,9 +13,10 @@ import type { SettlementWealth } from "../../schemas/blocks/settlement";
  *
  * **Le présent est fixé.** La chronique aboutit au monde tel qu'il est :
  * chaque État existe à la fin, sa capitale est fondée avant ses autres
- * villes, les guerres imposées sont gardées telles quelles. Les guerres
- * inventées ne changent aucune frontière : les conquêtes viendront avec la
- * couche 3, qui saura les faire aboutir au présent.
+ * villes, les guerres imposées sont gardées telles quelles. Depuis
+ * V3.2-191, les guerres inventées se jouent et leur paix cède des villes ;
+ * la convergence vers la carte (V3.2-192) fera aboutir ces frontières au
+ * présent.
  *
  * Pur et déterministe : même monde, même durée, même chronique. Depuis
  * V3.2-186 (ADR 0137), les années passent une à une dans le pas annuel
@@ -31,7 +32,7 @@ export type HistoryEvent =
   | {
       kind: "war";
       year: number;
-      /** `null` : toujours en cours au présent (seulement pour une guerre imposée). */
+      /** `null` : toujours en cours au présent. */
       endYear: number | null;
       attackers: string[];
       defenders: string[];
@@ -73,7 +74,29 @@ export type HistoryEvent =
   /** V3.2-190 — un âge d'or ou une crise d'un État, écrit à sa fin ; `endYear` `null` : il dure encore au présent. */
   | { kind: "economic_era"; year: number; endYear: number | null; stateId: string; tone: "age_d_or" | "crise" }
   /** V3.2-191 — un État naît en cours d'histoire dans une ville qui existait déjà (`fromStateId` : l'État qui la tenait, ou personne). */
-  | { kind: "state_birth"; year: number; stateId: string; capitalSiteId: string; fromStateId: string | null };
+  | { kind: "state_birth"; year: number; stateId: string; capitalSiteId: string; fromStateId: string | null }
+  /**
+   * V3.2-191 — la paix d'une guerre commencée en `warYear` : le camp vainqueur
+   * (`null` : paix blanche), les villes cédées au vainqueur, le tribut, la
+   * vassalité du vaincu. Les lignées y lisent qui a perdu.
+   */
+  | {
+      kind: "war_end";
+      year: number;
+      warYear: number;
+      attackers: string[];
+      defenders: string[];
+      winner: "attackers" | "defenders" | null;
+      siteIds: string[];
+      tribute: boolean;
+      vassal: boolean;
+    }
+  /** V3.2-191 — une ville prise au siège (l'année du siège), gardée à la paix. */
+  | { kind: "town_taken"; year: number; siteId: string; fromStateId: string; toStateId: string }
+  /** V3.2-191 — un État qui a perdu sa capitale s'installe dans sa plus grande ville. */
+  | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string }
+  /** V3.2-191 — un État disparaît (`reason` : `conquete` ; la troisième partie ajoute l'effondrement). */
+  | { kind: "state_fall"; year: number; stateId: string; reason: string };
 
 export interface Chronicle {
   startYear: number;
@@ -116,9 +139,13 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   exodus: 12,
   ruin: 13,
   war: 14,
-  state_birth: 15,
-  economic_era: 16,
-  ruler_death: 17,
+  town_taken: 15,
+  war_end: 16,
+  capital_moved: 17,
+  state_fall: 18,
+  state_birth: 19,
+  economic_era: 20,
+  ruler_death: 21,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

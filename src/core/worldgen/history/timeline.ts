@@ -210,6 +210,61 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "major",
       };
     }
+    if (event.kind === "war_end") {
+      const vainqueurs = event.winner === "attackers" ? event.attackers : event.winner === "defenders" ? event.defenders : [];
+      const vaincus = event.winner === "attackers" ? event.defenders : event.winner === "defenders" ? event.attackers : [];
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const clauses = [
+        villes.length > 0 ? `${listNames(vaincus.slice(0, 1).map(nameOf))} cède ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""}.` : "",
+        event.tribute ? "Un tribut est versé." : "",
+        event.vassal ? `${listNames(vaincus.slice(0, 1).map(nameOf))} devient vassal ${de(nameOf(vainqueurs[0] ?? ""))}.` : "",
+      ].filter((c) => c !== "");
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "oath",
+        title:
+          vainqueurs.length === 0
+            ? `Paix blanche entre ${listNames(event.attackers.map(nameOf))} et ${listNames(event.defenders.map(nameOf))}`
+            : `Paix : victoire ${de(listNames(vainqueurs.map(nameOf)))} sur ${listNames(vaincus.map(nameOf))}`,
+        summary: clauses.join(" "),
+        visibility,
+        scope: event.siteIds.length > 0 || event.vassal ? "major" : "notable",
+      };
+    }
+    if (event.kind === "town_taken") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "battle",
+        title: `Siège de ${siteName.get(event.siteId) ?? event.siteId}, prise ${de(nameOf(event.toStateId))}`,
+        summary: `La ville est enlevée ${de(nameOf(event.fromStateId))}.`,
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "capital_moved") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "custom",
+        title: `La capitale ${de(nameOf(event.stateId))} passe à ${siteName.get(event.toSiteId) ?? event.toSiteId}`,
+        summary: `${siteName.get(event.fromSiteId) ?? event.fromSiteId} est perdue.`,
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "state_fall") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `Chute ${de(nameOf(event.stateId))}`,
+        summary: event.reason === "conquete" ? "Ses dernières villes sont conquises." : "",
+        visibility,
+        scope: "major",
+      };
+    }
     if (event.kind === "economic_era") {
       return {
         id: `history:${idOf(event)}`,

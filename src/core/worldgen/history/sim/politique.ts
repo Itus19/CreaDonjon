@@ -11,8 +11,8 @@ import { debutDeLaConvergence } from "./population";
  * directrices du ticket) — La politique : qui existe au départ (États anciens
  * de la carte, États du passé), le maître de chaque ville et sa mémoire, la
  * stabilité de chaque État et sa cause, les relations entre États voisins.
- * Les guerres jouées et la paix (deuxième partie), les révoltes, sécessions
- * et effondrements (troisième partie) viennent ensuite.
+ * Les guerres jouées et la paix (deuxième partie) sont dans `guerres.ts` ;
+ * les révoltes, sécessions et effondrements (troisième partie) viennent ensuite.
  */
 
 const tirage = Co.tirage;
@@ -33,6 +33,8 @@ const RELATION_GUERRE = -1;
 const RELATION_PAIX = -0.5;
 const RELATION_ENNEMI_COMMUN = 0.02;
 const RELATION_COMMERCE = 0.01;
+/** Une défaite pèse sur la stabilité pendant dix ans. */
+const DEFAITE_DUREE = 10;
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
@@ -329,7 +331,7 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
   // ou dont la date prévue est venue (sa capitale existait déjà, tenue par un autre ou libre).
   for (let e = 0; e < S; e++) {
     const etat = state.states[e];
-    if (etat.founded && etat.naissance === null) naitre(state, e, year, monde, t, "colonie", emit);
+    if (etat.founded && etat.naissance === null && etat.mort === null) naitre(state, e, year, monde, t, "colonie", emit);
     else if (!etat.founded && pol.naissancePrevue[e] === year && t.capitale[e] >= 0 && state.sites[t.capitale[e]].founded) naitre(state, e, year, monde, t, "secession", emit);
   }
 
@@ -421,7 +423,7 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
       richesse: state.economie.richesseEtat[e],
       famine: t.affamees[e] / t.villes[e],
       malades: t.malades[e] / t.villes[e],
-      defaite: false,
+      defaite: state.guerres.defaiteEn[e] !== null && year - (state.guerres.defaiteEn[e] ?? 0) < DEFAITE_DUREE,
       anneesDeDette: pol.detteDepuis[e],
       autrePeuple: t.autres[e] / Math.max(1, t.pop[e]),
       loin: t.loin[e] / t.villes[e],

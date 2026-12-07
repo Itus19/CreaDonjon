@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runSimulation } from "./sim/pas";
 import { simulateHistory, type HistoryEvent } from "./simulate";
 import { MONDE_ESSAI } from "./mondeEssai";
 import type { AbstractWorld } from "../world";
@@ -56,19 +57,27 @@ describe("simulateHistory — couche 1", () => {
     });
   });
 
-  it("n'invente des guerres qu'entre États voisins déjà fondés, finies avant le présent et sans chevaucher une autre guerre de la même paire", () => {
+  it("V3.2-191 : n'invente des guerres qu'entre États vivants à leur date, et jamais deux à la fois entre les deux mêmes chefs", () => {
     for (let seed = 0; seed < 30; seed++) {
-      const c = simulateHistory({ ...MONDE_ESSAI, seed }, { years: 600 });
-      const foundedAt = (stateId: string) =>
-        foundings(c.events).find((e) => e.kind === "founding" && e.isStateFounding && e.stateId === stateId)?.year ?? Infinity;
-      const wars = c.events.filter((e) => e.kind === "war");
+      const sim = runSimulation({ ...MONDE_ESSAI, seed }, { years: 600 });
+      const etat = new Map(sim.state.states.map((s) => [s.id, s]));
+      const wars = sim.journal.flatMap((e) => (e.kind === "war" && !e.imposed ? [e] : []));
       for (const w of wars) {
-        if (w.kind !== "war") continue;
-        for (const s of [...w.attackers, ...w.defenders]) expect(foundedAt(s)).toBeLessThanOrEqual(w.year);
-        if (!w.imposed) expect(w.endYear).toBeLessThan(354);
+        for (const s of [...w.attackers, ...w.defenders]) {
+          const e = etat.get(s);
+          expect(e?.naissance ?? Infinity).toBeLessThanOrEqual(w.year);
+          expect(e?.mort ?? Infinity).toBeGreaterThanOrEqual(w.endYear ?? w.year);
+        }
       }
-      const sorted = wars.flatMap((w) => (w.kind === "war" ? [w] : [])).sort((a, b) => a.year - b.year);
-      for (let i = 1; i < sorted.length; i++) expect(sorted[i].year).toBeGreaterThan(sorted[i - 1].endYear ?? Infinity);
+      const parPaire = new Map<string, typeof wars>();
+      for (const w of wars) {
+        const cle = [w.attackers[0], w.defenders[0]].sort().join("|");
+        parPaire.set(cle, [...(parPaire.get(cle) ?? []), w]);
+      }
+      for (const liste of parPaire.values()) {
+        liste.sort((x, y) => x.year - y.year);
+        for (let i = 1; i < liste.length; i++) expect(liste[i].year).toBeGreaterThan(liste[i - 1].endYear ?? Infinity);
+      }
     }
   });
 
