@@ -43,7 +43,7 @@ import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
-import { eventPhrase, type CityEvent } from "@/src/core/worldgen/events";
+import { eventPhrase, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
 import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
@@ -199,7 +199,7 @@ export async function faireVivreLesIntrigues(
   const regimeParsed = city.regime ? zRegimeBlockData.safeParse(city.regime.data) : null;
   // V3.2-35 — d'abord les événements de la semaine passés loin du personnage (ou la semaine qui vient de passer) : leurs effets sur le régime pèsent sur ce qui suit.
   const semaines = rattraperLaVille({
-    city: { seed: settlement.seed, population: settlement.population, zone: settlement.zone },
+    city: villeDEvenements(settlement),
     settlement,
     regime: regimeParsed?.success ? regimeParsed.data : null,
     lastWeek,
