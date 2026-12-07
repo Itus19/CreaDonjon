@@ -30,5 +30,5 @@ V3.2-88 (réclamer la fiche : c'est le détour d'aujourd'hui, et c'est petit) et
 | [V3.2-104](104-le-personnage-se-decrit-a-la.md) | ☑ | Sonnet | sans | Le personnage se décrit à la création, et l'IA le lit |
 | [V3.2-105](105-les-reglages-de-la-partie-depuis.md) | ☑ | Sonnet | sans | Les réglages de la partie, depuis l'écran solo |
 | [V3.2-106](106-la-faim-et-la-soif.md) | ☑ | Opus | sans | La faim et la soif |
-| [V3.2-155](155-les-lieux-alentour-naissent-pendant.md) | ☐ | Opus | sans | Les lieux alentour naissent pendant la partie |
+| [V3.2-155](155-les-lieux-alentour-naissent-pendant.md) | ☑ | Opus | sans | Les lieux alentour naissent pendant la partie |
 | [V3.2-174](174-un-ton-preregle-pour-chaque-contenu.md) | ☑ | Opus | **avec** | Un ton préréglé pour chaque contenu mature |
