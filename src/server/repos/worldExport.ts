@@ -155,11 +155,13 @@ export async function listMechanicalRevisionsForEntities(
 
 export async function insertImportedWorld(
   supabase: TypedClient,
-  params: { ownerId: string; name: string; slug: string; calendar: Json }
+  params: { ownerId: string; name: string; slug: string; calendar: Json; defaultRulesetId: string }
 ): Promise<{ id: string }> {
   const { data, error } = await supabase
     .from("worlds")
-    .insert({ owner_id: params.ownerId, name: params.name, slug: params.slug, calendar: params.calendar })
+    // V3.2-202 : le ruleset actif du monde, le même que celui de sa campagne. Sans lui, l'onglet Règles et
+    // l'assistant de création (`listRuleEntriesForWorld`) ne trouvaient aucune entrée : pas d'espèce à choisir.
+    .insert({ owner_id: params.ownerId, name: params.name, slug: params.slug, calendar: params.calendar, default_ruleset_id: params.defaultRulesetId })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
