@@ -1,7 +1,7 @@
 # 0142 — L'app s'installe sur le poste du MJ ; en ligne, la base et le portail des joueurs
 
 **Date :** 2026-12-07
-**Statut :** acceptée le 7 décembre 2026 pour la direction (choix de l'auteur : « la solution B pour préparer la solution C », fil « Préparer la sauvegarde de partie solo »). **Le point 4 (la dépendance d'enrobage) attend l'accord explicite de l'auteur** (`docs/SECURITE.md` §6). Suit les ADR 0140 et 0141, qu'elle ne modifie pas.
+**Statut :** acceptée le 7 décembre 2026 pour la direction (choix de l'auteur : « la solution B pour préparer la solution C », fil « Préparer la sauvegarde de partie solo »). Le point 4 (la dépendance d'enrobage) est tranché le même jour : **Electron**, choisi par l'auteur. Suit les ADR 0140 et 0141, qu'elle ne modifie pas.
 
 ## Contexte
 
@@ -20,7 +20,7 @@ Constats : le dépôt est public sur GitHub ; Vercel a atteint le 7 décembre sa
 1. **Une seule base de code, deux façons de la faire tourner** : « le poste » (l'app installée chez un MJ) et « le portail » (la même app sur Vercel, pour les joueurs). Pas de second client, pas de moteur dupliqué (ADR 0140, point 1).
 2. **Le poste ne contient aucun secret du serveur.** Il ne porte que l'adresse de la base et sa clé publique, celles que tout navigateur reçoit déjà ; la RLS reste la barrière. Ce qui exige la clé service-role (liens de partage, et ce que `accountAuth` et `accountProvisioning` en font) reste servi par le portail, ou est demandé au portail par le poste. Règles absolues 1 et 2 inchangées.
 3. **Les clés de fournisseur d'IA d'un poste ne dépendent pas du secret du portail.** Un poste ne peut pas connaître `AI_SECRETS_KEY`. La façon de garder ces clés sur la machine se conçoit dans V3.2-254.
-4. **L'enrobage** : recommandation Electron (licence MIT) plutôt que Tauri (MIT et Apache 2.0). Un installateur complet doit embarquer Node pour le serveur de l'app : Electron l'a déjà, dans le langage du projet, avec un installateur et une mise à jour automatique éprouvés ; Tauri demanderait d'embarquer Node à part et du Rust, pour un écart de mémoire devenu faible. **À confirmer par l'auteur avant tout code.**
+4. **L'enrobage : Electron** (licence MIT), choisi par l'auteur le 7 décembre, plutôt que Tauri (MIT et Apache 2.0). Un installateur complet doit embarquer Node pour le serveur de l'app : Electron l'a déjà, dans le langage du projet, avec un installateur et une mise à jour automatique éprouvés ; Tauri demanderait d'embarquer Node à part et du Rust, pour un écart de mémoire devenu faible. L'outil d'empaquetage et de mise à jour qui l'accompagne reste à nommer, avec sa licence et sa taille, par le ticket V3.2-251 avant de l'ajouter.
 5. **Les mises à jour passent par GitHub** : chaque version publiée y dépose l'installateur ; le lanceur demande au démarrage s'il y a plus récent ; le portail n'affiche qu'un lien vers la dernière version. Le travail sur le code ne dépend pas de Vercel.
 6. **Vercel ne déploie plus que la version publiée** : plus d'aperçu par branche.
 7. **Vers (C)** : un essai court dit si les services de Supabase tournent sous Windows sans Docker, pour chiffrer la base embarquée avant de s'y engager. L'installateur, la mise à jour et la fenêtre de jeu resservent tels quels.
