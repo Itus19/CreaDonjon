@@ -12,6 +12,7 @@
     "test:core": "vitest run src/core",
     "test:unit": "vitest run --project unit --reporter=dot --reporter=./src/server/testUtils/sautes/rapporteur.ts",
     "ticket": "node scripts/ticket.mjs",
+    "migrations:registre": "node scripts/registre-migrations.mjs",
     "catalogue:sommaire": "node scripts/catalogue/sommaire.mjs",
     "catalogue:section": "node scripts/catalogue/sommaire.mjs",
     "test:watch": "vitest",
