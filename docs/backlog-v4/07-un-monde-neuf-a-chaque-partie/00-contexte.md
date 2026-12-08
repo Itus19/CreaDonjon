@@ -4,7 +4,7 @@ But à long terme de l'auteur (8 décembre 2026) : chaque nouvelle partie génè
 
 Ce qui existe (`src/core/worldgen/history/sim/`, `specs/histoire-du-monde.md`) : climat, récoltes, catastrophes, population, migrations, économie, politique, guerres, révoltes, religions, figures et lignées, légendes, artefacts, et le tamis qui choisit ce qui se raconte. Chaque événement a une cause dans une autre couche (spec §12.6).
 
-Ce que ce thème ajoute : les mœurs, des réponses variées aux crises, des langues de nommage, une carte générée, et la société (classes, institutions).
+Ce que ce thème ajoute : les mœurs, des réponses variées aux crises, des langues de nommage, une carte générée, la société (classes, institutions), et le poids du milieu de vie.
 
 ## Les règles qui tiennent
 
@@ -28,3 +28,4 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-37](37-une-langue-de-nommage-par-peuple.md) | ☐ | Opus | sans | Une langue de nommage par peuple |
 | [V4-38](38-generer-la-carte.md) | ☐ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix |
 | [V4-39](39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs |
+| [V4-40](40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☐ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple |

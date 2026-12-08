@@ -38,7 +38,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`04-le-moteur-prepare-l-ia-raconte/`](backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md) | Le solo jouable avec un petit modèle local : le moteur décide avant, l'IA raconte en texte simple (V4-15 à 29, V4-31) |
 | [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30 et suivants) |
 | [`06-l-heredite-des-traits/`](backlog-v4/06-l-heredite-des-traits/00-contexte.md) | Des traits physiques qui suivent les peuples et les familles (V4-32 à 34), hors du chemin critique |
-| [`07-un-monde-neuf-a-chaque-partie/`](backlog-v4/07-un-monde-neuf-a-chaque-partie/00-contexte.md) | Le but à long terme : mœurs, réponses variées aux crises, langues de nommage, carte générée, société (V4-35 à 39), hors du chemin critique |
+| [`07-un-monde-neuf-a-chaque-partie/`](backlog-v4/07-un-monde-neuf-a-chaque-partie/00-contexte.md) | Le but à long terme : mœurs, réponses variées aux crises, langues de nommage, carte générée, société (V4-35 à 40), hors du chemin critique |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -79,6 +79,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-37](backlog-v4/07-un-monde-neuf-a-chaque-partie/37-une-langue-de-nommage-par-peuple.md) | ☐ | Opus | sans | Une langue de nommage par peuple | — |
 | [V4-38](backlog-v4/07-un-monde-neuf-a-chaque-partie/38-generer-la-carte.md) | ☐ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix | — |
 | [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs | — |
+| [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☐ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
 
 ---
 
