@@ -12,12 +12,12 @@ Ce que ce thème ajoute : les mœurs, des réponses variées aux crises, des lan
 - **Jamais « telle cause, donc tel effet »** : une crise ouvre plusieurs réponses possibles, pondérées par l'état de la société (V4-36).
 - **Par populations au loin, par individus de près.** Les trois focales existent déjà : le monde lointain avance par année, une ville se rattrape à la saison quand on y arrive (V3.2-201), la scène vit à l'heure avec ses individus (vie du monde). Ce thème nourrit les trois ; il n'en crée pas une quatrième.
 - Tout vit dans `src/core`, à graine fixe, tests d'abord ; le budget de temps de la spec §12.9 tient.
-- Les contenus durs (cannibalisme, lois cruelles) existent dans l'histoire ; le récit les montre selon les réglages de contenu de la partie.
+- Les contenus durs (cannibalisme, lois cruelles, violences) et l'intime existent dans l'histoire ; le récit les montre selon les réglages de contenu de la partie. L'intime ne concerne que des adultes.
 - **Hors du chemin critique** (`docs/CAP.md` §4) : après le récit pour un petit modèle et les règles jouables, sauf demande de l'auteur. Fable rédige d'abord les lignes directrices de chaque ticket.
 
 ## Ordre
 
-V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (société). V4-38 (la carte) est une étude : elle peut se faire à tout moment. Puis, d'après le choix de l'auteur du 8 décembre (« toutes »), dans l'ordre de ce qu'elles apportent au jeu : V4-41 (longévité des espèces), V4-42 (monstres et magie), V4-43 (lieux d'aventure), puis V4-44 à 48.
+V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (société). V4-38 (la carte) est une étude : elle peut se faire à tout moment. Puis, d'après le choix de l'auteur du 8 décembre (« toutes »), dans l'ordre de ce qu'elles apportent au jeu : V4-41 (longévité des espèces), V4-42 (monstres et magie), V4-43 (lieux d'aventure), puis V4-44 à 48. Demande de l'auteur du même jour : l'intime (V4-49) et la violence (V4-50) des sociétés, juste après les mœurs dont ils dépendent.
 
 **Écarté** : une démographie fine par âge et par sexe, les techniques une à une, les arts (beaucoup de calcul pour peu de choses visibles en jeu).
 
@@ -39,3 +39,5 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-46](46-la-vitesse-des-nouvelles.md) | ☐ | Opus | sans | Les nouvelles voyagent à la vitesse des routes |
 | [V4-47](47-la-loi-et-le-crime.md) | ☐ | Opus | sans | La loi et le crime |
 | [V4-48](48-la-monnaie-et-la-dette.md) | ☐ | Opus | sans | La monnaie et la dette |
+| [V4-49](49-l-intime-dans-les-societes.md) | ☐ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes |
+| [V4-50](50-la-violence-des-societes.md) | ☐ | Opus | sans | La violence des sociétés : admise, punie ou tue |
