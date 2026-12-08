@@ -86,7 +86,7 @@ Les tickets vivent dans `docs/backlog-v3/`, un fichier par lot. **Ne lis que le 
 | V3-D5 | ☑ | sans | La colonne droite : la fiche jouable | [`termines.md`](backlog-v3/termines.md) |
 | V3-D6 | ☑ | sans | Ce qui vient d'où | [`termines.md`](backlog-v3/termines.md) |
 | V3-E1 | ☐ | **avec** | Résumé de scène | [`05-memoire.md`](backlog-v3/05-memoire.md) |
-| V3-E2 | ☐ | **avec** | RAG sur le wiki | [`05-memoire.md`](backlog-v3/05-memoire.md) |
+| V3-E2 | ☑ | **avec** | RAG sur le wiki (fait en V3.2-261) | [`05-memoire.md`](backlog-v3/05-memoire.md) |
 | V3-E3 | ☐ | **avec** | Le journal de personnage | [`05-memoire.md`](backlog-v3/05-memoire.md) |
 | V3-F1 | ☐ | **avec** | Reprendre une partie | [`06-partie-qui-dure.md`](backlog-v3/06-partie-qui-dure.md) |
 | V3-F2 | ☑ | sans | Annuler un tour | [`06-partie-qui-dure.md`](backlog-v3/06-partie-qui-dure.md) |

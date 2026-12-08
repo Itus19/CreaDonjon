@@ -105,7 +105,6 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-270](backlog-v3.2/24-restes-des-backlogs-v3/270-la-conversion-assistee.md) | ☑ | Opus | **avec** | La conversion assistée : du texte aux briques |
 | [V3.2-271](backlog-v3.2/24-restes-des-backlogs-v3/271-sous-classes-des-quatre-joueuses.md) | ☐ | Haiku | sans | Vérifier les sous-classes des quatre joueuses actives |
 | [V3.2-236](backlog-v3.2/22-sauvegarde-de-partie/236-concevoir-la-sauvegarde-de-partie.md) | ☑ | Fable | sans | Concevoir la sauvegarde de partie : étude, ADR et tickets |
-| [V3.2-181](backlog-v3.2/19-wiki-visuel/181-le-reseau-en-constellation-de-verre.md) | ◐ | Sonnet | sans | Le réseau d'une fiche en constellation de verre, qu'on peut réarranger |
 | [V3.2-237](backlog-v3.2/22-sauvegarde-de-partie/237-le-format-du-fichier-de-sauvegarde.md) | ☑ | Opus | sans | Le format du fichier de sauvegarde |
 | [V3.2-238](backlog-v3.2/22-sauvegarde-de-partie/238-enregistrer-une-partie-dans-un-fichier.md) | ☑ | Opus | sans | Enregistrer une partie dans un fichier |
 | [V3.2-239](backlog-v3.2/22-sauvegarde-de-partie/239-reprendre-une-partie-depuis-un-fichier.md) | ☑ | Opus | sans | Reprendre une partie depuis un fichier |
@@ -165,6 +164,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-181](backlog-v3.2/19-wiki-visuel/181-le-reseau-en-constellation-de-verre.md) | ☑ | Sonnet | sans | Le réseau d'une fiche en constellation de verre, qu'on peut réarranger |
 | [V3.2-279](backlog-v3.2/25-defauts-de-l-essai-local/279-le-de-de-la-pastille-sans-erreur-d-hydratation.md) | ☑ | Sonnet | sans | Le dé de la pastille ne fait plus d'erreur d'hydratation |
 | [V3.2-280](backlog-v3.2/25-defauts-de-l-essai-local/280-une-route-d-api-sans-session-repond-401.md) | ☑ | Opus | sans | Une route d'API sans session répond 401, plus une page HTML |
 | [V3.2-281](backlog-v3.2/25-defauts-de-l-essai-local/281-la-fiche-n-affiche-plus-0-sur-0-pv.md) | ☑ | Sonnet | sans | La fiche n'affiche plus 0/0 PV avant la première action |
