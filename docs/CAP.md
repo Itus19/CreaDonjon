@@ -59,7 +59,7 @@ Le wiki reste le centre : c'est **la mémoire du monde**, et le changement de ca
 - **La personne qui joue le consulte comme ses archives.** Elle n'y voit que ce que son personnage sait (ouï-dire d'abord, puis ce qu'il a vu), et les pages s'enrichissent au fil de l'aventure.
 - **L'IA en reçoit des extraits, choisis par le moteur**, pour raconter juste : la description du lieu, ce qu'on sait des présents, un fait passé qui compte ce tour. Elle ne lit pas le wiki elle-même et n'y écrit rien.
 
-Ce qui change avec l'IA conteuse : le wiki ne sert plus à « remplir le contexte » d'un modèle qui devrait tout garder en tête. La cohérence est tenue par le moteur ; le wiki en est la trace lisible. Un point reste ouvert : la **prose** des pages nées en cours de partie (assemblée par le moteur, donc sobre, ou habillée une fois par l'IA et marquée comme récit, jamais relue comme un fait).
+Ce qui change avec l'IA conteuse : le wiki ne sert plus à « remplir le contexte » d'un modèle qui devrait tout garder en tête. La cohérence est tenue par le moteur ; le wiki en est la trace lisible. **La prose des pages** (choix de l'auteur, 8 décembre : des pages écrites, pas une fiche froide). Le moteur tire les **faits** (pour une personne : stature, cheveux, yeux, signes particuliers), et l'IA en écrit une fois un paragraphe romancé, rangé comme **récit**. La personne qui joue lit le récit ; le moteur et les tours suivants ne relisent que les faits (V4-31).
 
 ## 3. Les quatre piliers, et où ils en sont
 
