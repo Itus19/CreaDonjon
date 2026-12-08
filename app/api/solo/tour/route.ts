@@ -20,17 +20,10 @@ import type { Locale } from "@/src/i18n/request";
 // pour verifier cet ORDRE plutot que l'absence totale de ces imports).
 import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
-import { anchorSketchesNamedInText } from "@/src/server/services/sceneSketches";
-import { ensureNpcSheetsForPresents } from "@/src/server/services/npcSheet";
+import { jouerApresTour } from "@/src/server/services/apresTour";
 import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
-import { revealAcFromAttack, revealCluesFromCheck } from "@/src/server/services/checkClues";
-import { ouvrirQuetesDIntrigue } from "@/src/server/services/intrigues";
-import { observePcAtSight } from "@/src/server/services/npcKnowledge";
-import { entendreParlerDuPersonnage } from "@/src/server/services/reputation";
-import { applyPcConcealment } from "@/src/server/services/pcConcealment";
-import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
-import { abandonnerQueteParLaPhrase, aUneOffreEnAttente, constaterLesEchecs, ddPourNegocier, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
-import { abandonDansLaPhrase, reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
+import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
+import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
 import { decideClassement } from "@/src/core/rules/classementDuTour";
 import { CATALOGUE_DES_TESTS_FR } from "@/src/i18n/testsDeLaFiche";
@@ -351,217 +344,24 @@ export async function POST(request: NextRequest) {
   if (parsed.data.campaignId && result.record.eventId) {
     const sessionId = await getOrOpenSessionForCampaign(supabase, parsed.data.campaignId);
 
-    // V3-C2 — « le joueur l'a nommée explicitement » : vérifié sur SON
-    // propre texte, avant la narration, pour qu'une esquisse tout juste
-    // ancrée y participe déjà comme une vraie fiche. Best-effort, même
-    // raison que la narration ci-dessous : jamais un tour cassé pour ça.
-    try {
-      await anchorSketchesNamedInText(supabase, {
-        campaignId: parsed.data.campaignId,
-        worldId: world.id,
-        sessionId,
-        callerId: user.id,
-        text: parsed.data.text,
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : le tour ci-dessus est déjà acquis.
-      console.error("Mémorisation de l'esquisse du tour impossible", erreur);
-    }
-    marque("session et esquisses nommées");
-
-    // V3.2-47 — rattrapage : les présents sans fiche allégée en reçoivent une
-    // (Mabelle, ancrée avant que la fiche existe). Même discipline : best-effort.
-    try {
-      await ensureNpcSheetsForPresents(supabase, {
-        campaignId: parsed.data.campaignId,
-        worldId: world.id,
-        actorEntityId: parsed.data.entityId,
-        callerId: user.id,
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : le tour ci-dessus est déjà acquis ; retenté au tour suivant.
-      console.error("Rattrapage des fiches allégées impossible", erreur);
-    }
-    marque("fiches allégées des présents");
-
-    // V3.2-94 — la réponse à l'offre, APRÈS le premier événement du tour : « Annuler ce tour » la défait.
-    if (reponseQuete && !aTerre) {
-      try {
-        const reponse = await repondreAOffreDeQuete(supabase, {
-          campaignId: parsed.data.campaignId,
-          sessionId,
-          callerId: user.id,
-          decision: reponseQuete.decision,
-          blockId: reponseQuete.blockId,
-        });
-        if (reponse.ok) {
-          result.record.facts.push(reponse.fait);
-          // Acceptée, la quête entre dans la colonne Quêtes, rendue par la page : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
-          if (reponseQuete.decision === "accept") {
-            const view = await loadSceneView(supabase, { campaignId: parsed.data.campaignId, worldId: world.id });
-            if (view) result.scene = view;
-          }
-        }
-        else console.warn(`Réponse à l'offre de quête non appliquée (${reponse.raison})`);
-      } catch (erreur) {
-        console.error("Réponse à l'offre de quête impossible", erreur);
-      }
-    }
-
-    // V3.2-95 — « j'abandonne la quête », puis les échecs que le moteur constate (donneur mort, délai passé).
-    // Dans ce tour, pour qu'« Annuler ce tour » les défasse ; la narration les reçoit comme faits établis.
-    // V3.2-116 — le pire jet atteignait le DD : la négociation réussit de justesse, sans dé (marge nulle).
-    if (ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique") {
-      try {
-        const negociee = await negocierRecompense(supabase, { worldId: world.id, campaignId: parsed.data.campaignId, sessionId, callerId: user.id, playerEntityId: parsed.data.entityId, marge: 0 });
-        if (negociee.ok) result.record.facts.push(negociee.fait);
-        else console.warn(`Négociation de quête non appliquée (${negociee.raison})`);
-      } catch (erreur) {
-        console.error("Négociation de quête impossible", erreur);
-      }
-    }
-
-    let queteChangee = false;
-    if (!reponseQuete && !aTerre && abandonDansLaPhrase(parsed.data.text)) {
-      try {
-        const abandon = await abandonnerQueteParLaPhrase(supabase, { worldId: world.id, campaignId: parsed.data.campaignId, sessionId, callerId: user.id, phrase: parsed.data.text });
-        if (abandon.ok) {
-          result.record.facts.push(abandon.fait);
-          queteChangee = true;
-        } else console.warn(`Abandon de quête non appliqué (${abandon.raison})`);
-      } catch (erreur) {
-        console.error("Abandon de quête impossible", erreur);
-      }
-    }
-    try {
-      const echecs = await constaterLesEchecs(supabase, { worldId: world.id, campaignId: parsed.data.campaignId, sessionId, callerId: user.id });
-      result.record.facts.push(...echecs);
-      if (echecs.length > 0) queteChangee = true;
-    } catch (erreur) {
-      console.error("Échecs de quête impossibles à constater", erreur);
-    }
-    marque("quêtes (réponse, négociation, abandon, échecs)");
-    // La colonne Quêtes a changé : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
-    if (queteChangee && !result.scene) {
-      try {
-        const view = await loadSceneView(supabase, { campaignId: parsed.data.campaignId, worldId: world.id });
-        if (view) result.scene = view;
-      } catch (erreur) {
-        console.error("Relecture de la scène après un changement de quête impossible", erreur);
-      }
-    }
-
-    // V3.2-50 — un jet réussi sur un PNJ fait découvrir des indices ; la narration les reçoit comme faits établis.
-    let indices = 0;
-    try {
-      const clues = await revealCluesFromCheck(supabase, {
-        campaignId: parsed.data.campaignId,
-        world: { id: world.id, slug: world.slug },
-        locale,
-        actorEntityId: parsed.data.entityId,
-        callerId: user.id,
-        eventId: result.record.eventId,
-        detail: result.record.detail,
-        text: common.text,
-      });
-      indices = clues.revealed;
-      result.record.facts.push(...clues.facts);
-      // V3.2-112 — l'indice d'une intrigue ouvre une quête liée (une annonce, sans nom ni coupable).
-      const pistesDIntrigue = [...(clues.intrigueClues ?? []), ...indicesRemarques];
-      if (pistesDIntrigue.length > 0) {
-        const pistes = await ouvrirQuetesDIntrigue(supabase, {
-          worldId: world.id,
-          campaignId: parsed.data.campaignId,
-          sessionId,
-          sessionEventId: result.record.eventId,
-          callerId: user.id,
-          playerEntityId: parsed.data.entityId,
-          clues: pistesDIntrigue,
-        });
-        result.record.facts.push(...pistes);
-        if (pistes.length > 0 && !result.scene) {
-          const view = await loadSceneView(supabase, { campaignId: parsed.data.campaignId, worldId: world.id });
-          if (view) result.scene = view;
-        }
-      }
-    } catch (erreur) {
-      console.error("Indices du jet impossibles à révéler", erreur);
-    }
-    marque("indices du jet");
-
-    // V3.2-62 — une attaque contre un PNJ montre sa CA (le fait la dit déjà) : la fiche découverte la retient.
-    try {
-      await revealAcFromAttack(supabase, {
-        campaignId: parsed.data.campaignId,
-        worldId: world.id,
-        actorEntityId: parsed.data.entityId,
-        callerId: user.id,
-        eventId: result.record.eventId,
-        detail: result.record.detail,
-      });
-    } catch (erreur) {
-      console.error("CA de la cible impossible à retenir", erreur);
-    }
-    marque("CA de la cible");
-
-    // V3.2-80 — « je cache ma dague sous ma cape » : un jet réussi la cache, avec son total pour DD secret. Avant que les PNJ regardent.
-    try {
-      const cache = await applyPcConcealment(supabase, {
-        world: { id: world.id, slug: world.slug },
-        locale,
-        pcEntityId: parsed.data.entityId,
-        callerId: user.id,
-        text: parsed.data.text,
-        detail: result.record.detail,
-        sessionId,
-      });
-      if (cache) result.record.facts.push(cache);
-    } catch (erreur) {
-      console.error("Geste de dissimulation impossible", erreur);
-    }
-    marque("dissimulation");
-
-    // V3.2-80 — dans l'autre sens, les PNJ de la pièce voient ce que le personnage porte à découvert. Secret du MJ, best-effort.
-    try {
-      await observePcAtSight(supabase, {
-        campaignId: parsed.data.campaignId,
-        world: { id: world.id, slug: world.slug },
-        locale,
-        pcEntityId: parsed.data.entityId,
-        callerId: user.id,
-        sessionEventId: result.record.eventId,
-      });
-    } catch (erreur) {
-      console.error("Observation du personnage par les PNJ impossible", erreur);
-    }
-    marque("observation par les PNJ");
-
-    // V3.2-168 — les PNJ de la pièce ont peut-être entendu parler de lui (rumeurs de leur ville, de leurs factions). Secret du MJ, best-effort.
-    try {
-      await entendreParlerDuPersonnage(supabase, {
-        worldId: world.id,
-        campaignId: parsed.data.campaignId,
-        pcEntityId: parsed.data.entityId,
-        callerId: user.id,
-      });
-    } catch (erreur) {
-      console.error("Rumeurs sur le personnage non tirées", erreur);
-    }
-    marque("rumeurs");
-
-    // V3.2-53 — ceux qui partagent la pièce sont vus : leur fiche entre au Wiki.
-    try {
-      const decouverts = (await discoverWhoIsHere(supabase, { campaignId: parsed.data.campaignId, callerId: user.id })) + indices;
-      // L'écran ne relit le Wiki qu'avec une scène dans la réponse (`router.refresh`, docs/CABLAGE.md C5) :
-      // sans elle, la fiche découverte n'apparaissait qu'au rechargement de la page.
-      if (decouverts > 0) {
-        const view = await loadSceneView(supabase, { campaignId: parsed.data.campaignId, worldId: world.id });
-        if (view) result.scene = view;
-      }
-    } catch (erreur) {
-      console.error("Découverte des présents du tour impossible", erreur);
-    }
-    marque("découverte des présents");
+    // V3.2-276 : les suites du tour (esquisses, fiches, quêtes, indices, CA, dissimulation, rumeurs, découverte)
+    // partent ensemble là où elles ne dépendent pas l'une de l'autre ; l'ordre réel est écrit dans `apresTour.ts`.
+    await jouerApresTour(supabase, {
+      campaignId: parsed.data.campaignId,
+      world: { id: world.id, slug: world.slug },
+      locale,
+      callerId: user.id,
+      entityId: parsed.data.entityId,
+      text: parsed.data.text,
+      sessionId,
+      result,
+      eventId: result.record.eventId,
+      reponseQuete,
+      aTerre: Boolean(aTerre),
+      negociationAutomatique: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique",
+      indicesRemarques,
+      marque,
+    });
 
     // V3.1-224 (ADR 0103) : le fournisseur de CE compte ; sans lui, le tour reste joué, muet.
     let provider: AiProvider | null;
