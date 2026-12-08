@@ -65,6 +65,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const world = await getWorldBySlug(supabase, parsed.data.worldSlug);
   if (!world) {
+    // V3.2-278 : chaque 404 de cette route dit, dans la console du serveur, quelle étape a refusé.
+    console.warn("Récit du jet refusé : monde introuvable", { eventId, worldSlug: parsed.data.worldSlug });
     return NextResponse.json({ error: "Monde introuvable." }, { status: 404 });
   }
 
@@ -75,6 +77,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const tour = await reconstructTurnForNarration(supabase, sessionId, eventId);
   if (!tour.ok) {
+    console.warn("Récit du jet refusé : tour introuvable", { eventId, sessionId, raison: tour.reason });
     return NextResponse.json({ error: tour.reason }, { status: 404 });
   }
 

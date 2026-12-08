@@ -30,6 +30,8 @@ export interface CharacterSheetContext {
   ruleset: ResolvedRuleset;
   /** Les regles resolues sont arrivees (V3.1-26). Tant que c'est faux, `sheet` est calcule sur des regles VIDES (CA 11, jamais la vraie) : a ne pas afficher. */
   rulesetPret: boolean;
+  /** V3.2-281 : la lecture des regles a echoue ; `sheet` reste calcule sur des regles vides, a ne pas afficher non plus. */
+  rulesetEchec: boolean;
   remainingChoices: RemainingChoiceView[];
   proficiencies: TraitGrantView[];
   languages: TraitGrantView[];
@@ -154,6 +156,7 @@ export function useCharacterSheetContext(
     currencySystem,
     artefacts,
     pret: rulesetPret,
+    echec: rulesetEchec,
   } = useResolvedRuleset(worldSlug, selection);
   const backgroundAbilityScores = (rawBackgroundAbilityScores as Ability[] | null) ?? null;
 
@@ -390,6 +393,7 @@ export function useCharacterSheetContext(
   return {
     ruleset,
     rulesetPret,
+    rulesetEchec,
     remainingChoices,
     // V3.1-50 : un outil choisi (le jeu du Soldat) est une maîtrise comme une autre.
     proficiencies: [...proficiencies, ...grantedChoices.tools.map((tool) => ({ key: tool.key, name: tool.key, source: tool.source }))],
