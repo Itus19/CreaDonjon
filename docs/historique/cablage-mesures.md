@@ -223,13 +223,13 @@ Cause relevée sur la machine : la mémoire. Le serveur de LM Studio ne gardait 
 
 **Ce que la mesure contredit dans la lecture de `FLUX.md`** : les lectures de tête de l'ouverture sont légères (17 requêtes) et ne valent pas un ticket ; la scène relue jusqu'à quatre fois pèse peu ; le vrai poids est le contexte du personnage, calculé deux à trois fois par geste, et, avec un modèle local, les deux appels d'IA en série.
 
-**Après V3.2-274 (la fiche calculée une fois par geste, 7 décembre) : attendu, pas encore rejoué.** Le conteneur du ticket n'avait ni les clés de la base hébergée ni le compte de mesure ; les chiffres ci-dessous se déduisent du tableau précédent (une fiche ≈ 29 requêtes, ≈ 1,5 s depuis le cloud) et sont à confirmer en rejouant `MESURE_ECRANS=solo`.
+**Après V3.2-274 (la fiche calculée une fois par geste), rejoué le 7 décembre au soir.** Mêmes conditions que ci-dessus (mode développement, serveur dans le cloud, base hébergée, partie « test claude », connexion au compte de l'auteur par lien à usage unique avec son accord), une chauffe puis un passage ; journal par étape, `analyse-mesure.ts <journal> -`. Le sommeil est rejoué une fois le délai de 16 h passé, pour que le repos long s'applique vraiment.
 
-| Geste | Fiches calculées avant → après | Requêtes avant | Requêtes attendues |
-|---|---|---|---|
-| Tour libre sans jet | 2 → 1 (`playTurn` la passe à `executeIntent` puis à `applyResolvedTurn`) | 131 | ≈ 102 |
-| Pose d'un jet | 2 → 1 (`proposeIntentRequest` la passe à la barre) | 86 | ≈ 57 |
-| Encaissement d'un jet | 2 → 1 (la résolution la rend, l'application la reprend) | 124 | ≈ 95 |
-| Sommeil (repos long du récit) | 3 → 1 (le repos reçoit la fiche du tour) | 180 | ≈ 122 |
+| Geste | Fiches calculées | Requêtes avant → après | Temps avant → après | Ce qui a changé |
+|---|---|---|---|---|
+| Tour libre sans jet | 2 → 1 | 131 → **103** | 10,4 → 10,0 s | la fiche une fois dans `playTurn` (30 req.), `executeIntent` 47 → 17, l'application 29 → 0 |
+| Pose d'un jet (Perception) | 2 → 1 | 86 → **51** | 7,1 → 4,8 s | pose de la demande 77 → 48 |
+| Encaissement du jet | 2 → 1 | 124 → **98** | 9,3 → 9,2 s | l'application reprend la fiche de la résolution |
+| Sommeil (repos long appliqué) | 3 → 1 | 180 → **117** | 13,5 → 11,4 s | repos long 49 → 19 |
 
-Un échange, un sort ou une attaque d'arme relisent la fiche avant l'application, comme avant : ils écrivent dans ce qu'elle dérive (le sac, un effet qui dure). Les tours des PNJ (`soloNpcTurns.ts`) et les jets d'arme (`rollWeaponAttack`) gardent leur propre lecture : hors du périmètre du ticket.
+Les temps bougent peu d'un passage à l'autre depuis le cloud (≈ 140 ms par aller-retour) : le gain sûr est dans les nombres, 26 à 63 requêtes de moins par geste. Un échange, un sort ou une attaque d'arme relisent la fiche avant l'application, comme avant : ils écrivent dans ce qu'elle dérive (le sac, un effet qui dure). Les tours des PNJ (`soloNpcTurns.ts`) et les jets d'arme (`rollWeaponAttack`) gardent leur propre lecture, hors du périmètre du ticket.
