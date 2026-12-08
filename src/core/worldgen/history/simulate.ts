@@ -2,6 +2,7 @@ import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
 import { legendeEnResume, legendesOf, type Legende } from "./legendes";
+import { artefactEnResume, artefactsOf, type Artefact } from "./artefacts";
 import { toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
@@ -139,6 +140,8 @@ export interface Chronicle {
   figures?: Figure[];
   /** V3.2-199 — les légendes : les grands faits anciens, déformés (sans prose). */
   legends?: Legende[];
+  /** V3.2-199 — les artefacts nés des faits (épées, reliques, couronnes), avec leur dernier lieu connu. */
+  artefacts?: Artefact[];
   /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
   climate: { globalAnomalyC: number; centuryTrendC: number };
   /** V3.2-193 — le résumé compact de l'histoire (spec §7.2), gardé dans le bloc `generated_world`. */
@@ -247,6 +250,21 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
   });
 
+  const pastStates = sim.state.states
+    .filter((s) => s.passe)
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      cultureId: s.cultureId,
+      capitalSiteId: s.capitales[0]?.[1] ?? s.capitalSiteId,
+      foundedYear: s.naissance,
+      endYear: s.mort,
+      endCause: s.causeDeMort,
+      capitals: s.capitales.map(([year, siteId]) => ({ year, siteId })),
+      peakYear: s.etendueMaxAnnee,
+      peakSiteIds: [...s.etendueMaxVilles],
+    }));
+  const artefacts = artefactsOf(figures, pastStates);
   return {
     startYear: sim.startYear,
     presentYear,
@@ -257,22 +275,10 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume) },
+    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume) },
     wealth: richessesDuPresent(sim.state, sim.monde),
-    pastStates: sim.state.states
-      .filter((s) => s.passe)
-      .map((s) => ({
-        id: s.id,
-        name: s.name,
-        cultureId: s.cultureId,
-        capitalSiteId: s.capitales[0]?.[1] ?? s.capitalSiteId,
-        foundedYear: s.naissance,
-        endYear: s.mort,
-        endCause: s.causeDeMort,
-        capitals: s.capitales.map(([year, siteId]) => ({ year, siteId })),
-        peakYear: s.etendueMaxAnnee,
-        peakSiteIds: [...s.etendueMaxVilles],
-      })),
+    pastStates,
+    artefacts,
     ...(sim.instantane ? { instantane: versInstantane(sim.instantane) } : {}),
   };
 }

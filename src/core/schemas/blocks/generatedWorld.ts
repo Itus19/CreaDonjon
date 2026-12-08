@@ -29,6 +29,8 @@ export const zGeneratedWorldBlockData = z
     fallenStates: z.array(z.object({ stateId: z.string().min(1).max(120), entity: zEntityRef })).max(2_000).optional(),
     /** V3.2-200 — les figures de l'histoire déjà nées en page (par leur identifiant `figure:…`) : une figure n'en reçoit jamais deux. */
     figurePages: z.array(z.object({ figureId: z.string().min(1).max(220), entity: zEntityRef })).max(2_000).optional(),
+    /** V3.2-199 — les artefacts déjà nés en page (par leur identifiant `artefact:…`) : un artefact n'en reçoit jamais deux. */
+    artefactPages: z.array(z.object({ artefactId: z.string().min(1).max(240), entity: zEntityRef })).max(2_000).optional(),
     /** V3.2-193 — le résumé compact de l'histoire simulée (spec §7.2) ; absent pour un monde créé avant. */
     history: zHistorySummary.optional(),
     /**

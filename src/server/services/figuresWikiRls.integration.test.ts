@@ -6,7 +6,7 @@ import type { Database } from "@/src/types/database";
 import { azgaarFileToWorldExport } from "@/src/core/worldgen/azgaar/toWorldExport";
 import { petiteCarte } from "@/src/core/worldgen/azgaar/petiteCarte";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
-import type { ResumeFigure } from "@/src/core/schemas/blocks/historySummary";
+import type { ResumeArtefact, ResumeFigure } from "@/src/core/schemas/blocks/historySummary";
 import { importWorld } from "./worldExport";
 import { listVisibleBlocks } from "./blocks";
 import { lireLaCarte } from "./lieuxAlentour";
@@ -31,7 +31,9 @@ function carteAvecUneFigure() {
   const hornver = data.world.sites.find((s) => s.name === "Hornver")!;
   const history = data.history!;
   const figure: ResumeFigure = ["Dalord Dary", 0, 0, null, null, hornver.stateId, hornver.id, history.presentYear - 60, null, [`war_end:${history.presentYear - 10}:x+y`], 8];
-  const avec: GeneratedWorldBlockData = { ...data, history: { ...history, figures: [figure] } };
+  // V3.2-199 — son épée, gardée là où elle vit.
+  const epee: ResumeArtefact = [0, "Épée de Dalord Dary", hornver.id, history.presentYear - 10, `figure:war_end:${history.presentYear - 10}:x+y`, hornver.stateId];
+  const avec: GeneratedWorldBlockData = { ...data, history: { ...history, figures: [figure], artefacts: [epee] } };
   return { carte: { ...carte, blocks: carte.blocks.map((b) => (b === bloc ? { ...b, data: avec } : b)) }, hornverId: hornver.id };
 }
 
@@ -65,8 +67,14 @@ describe.skipIf(!hasCreds)("les figures de l'histoire dans le wiki (integration,
     };
 
     const premier = await passer();
-    expect(premier.ok && premier.created.map((c) => c.name)).toEqual(["Dalord Dary"]);
+    expect(premier.ok && premier.created.map((c) => c.name)).toEqual(["Dalord Dary", "Épée de Dalord Dary"]);
     const page = premier.ok ? premier.created[0]! : null;
+    const epee = premier.ok ? premier.created[1]! : null;
+    // L'artefact : infobox et « Histoire » au MJ, rien pour la personne qui joue ; la figure le possède.
+    expect((await listVisibleBlocks(client, world.id, epee!.id, gm.id)).map((b) => b.blockType).sort()).toEqual(["infobox", "text"]);
+    expect(await listVisibleBlocks(player.client as SupabaseClient<Database>, world.id, epee!.id, player.id)).toEqual([]);
+    const { data: possede } = await client.from("relations").select("relation_type").eq("source_entity_id", page!.id).eq("target_entity_id", epee!.id);
+    expect(possede?.map((r) => r.relation_type)).toEqual(["owns"]);
 
     const mj = await listVisibleBlocks(client, world.id, page!.id, gm.id);
     expect(mj.map((b) => b.blockType).sort()).toEqual(["infobox", "inventory", "statblock", "text"]);
@@ -82,5 +90,6 @@ describe.skipIf(!hasCreds)("les figures de l'histoire dans le wiki (integration,
     expect(second.ok && second.created).toEqual([]);
     const lue = (await lireLaCarte(client, world.id))!;
     expect(lue.map.figurePages?.map((f) => f.figureId)).toEqual([`figure:war_end:${lue.map.history!.presentYear - 10}:x+y`]);
+    expect(lue.map.artefactPages?.map((a) => a.artefactId)).toEqual([`artefact:epee:figure:war_end:${lue.map.history!.presentYear - 10}:x+y`]);
   });
 });

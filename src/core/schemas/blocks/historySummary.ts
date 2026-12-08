@@ -136,6 +136,20 @@ export const zResumeLegende = z.tuple([
 ]);
 export type ResumeLegende = z.infer<typeof zResumeLegende>;
 
+/**
+ * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne), nom,
+ * dernier lieu connu (une ville ou une ruine), année du fait, figure, État.
+ */
+export const zResumeArtefact = z.tuple([
+  z.number().int().min(0).max(2),
+  z.string().min(1).max(300),
+  zId,
+  zAnnee,
+  z.string().min(1).max(220).nullable(),
+  zId.nullable(),
+]);
+export type ResumeArtefact = z.infer<typeof zResumeArtefact>;
+
 export const zHistorySummary = z.object({
   __v: z.literal(1),
   startYear: zAnnee,
@@ -151,6 +165,8 @@ export const zHistorySummary = z.object({
   figures: z.array(zResumeFigure).max(1_000).optional(),
   /** V3.2-199 — les légendes ; absentes d'un résumé écrit avant ce ticket. */
   legends: z.array(zResumeLegende).max(500).optional(),
+  /** V3.2-199 — les artefacts ; absents d'un résumé écrit avant ce ticket. */
+  artefacts: z.array(zResumeArtefact).max(200).optional(),
 });
 export type HistorySummary = z.infer<typeof zHistorySummary>;
 export type ResumeVille = z.infer<typeof zResumeVille>;

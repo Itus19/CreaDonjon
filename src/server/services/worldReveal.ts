@@ -8,6 +8,7 @@ import { royaumesNommesParLesRuines, sitesToReveal } from "@/src/core/worldgen/r
 import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetHistoire } from "@/src/core/worldgen/history/histoire";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
+import { artefactsANaitre, histoireDArtefact, infoboxDArtefact } from "@/src/core/worldgen/history/artefacts";
 import { ARCHETYPE_DE_FIGURE, figuresANaitre, histoireDeFigure, infoboxDeFigure } from "@/src/core/worldgen/history/pagesDesFigures";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
@@ -82,6 +83,11 @@ export async function revealPlacesAround(
  * infobox et « Histoire » réservées au MJ, lien vers l'État qu'elles ont
  * servi ou fondé. Une figure vivante au présent reçoit sa fiche allégée et
  * son équipement (ADR 0118) et le lien vers sa ville : un PNJ de cette ville.
+ *
+ * V3.2-199 — les artefacts dont le dernier lieu connu est l'un de ces lieux
+ * naissent aussi (`ARTEFACTS_PAR_ARRIVEE` au plus) : page d'objet masquée,
+ * infobox et « Histoire » réservées au MJ, lien vers leur lieu, et la figure
+ * dont ils naissent les possède. Aucun chiffre de jeu (règles, pas l'IA).
  */
 export async function creerLesPagesDesVilles(
   supabase: TypedClient,
@@ -116,7 +122,10 @@ export async function creerLesPagesDesVilles(
     : [];
   const figuresNees = new Set((map.figurePages ?? []).map((f) => f.figureId));
   const figures = resume ? figuresANaitre(resume, [...(params.figureSiteIds ?? []), ...sites.map((s) => s.id), ...ruines.map((r) => r[0])], figuresNees) : [];
-  if (sites.length === 0 && ruines.length === 0 && figures.length === 0) return { ok: true, created: [] };
+  // V3.2-199 — les artefacts dont le dernier lieu connu naît (ou est celui où l'on arrive).
+  const artefactsNes = new Set((map.artefactPages ?? []).map((a) => a.artefactId));
+  const artefacts = resume ? artefactsANaitre(resume, [...(params.figureSiteIds ?? []), ...sites.map((s) => s.id), ...ruines.map((r) => r[0])], artefactsNes) : [];
+  if (sites.length === 0 && ruines.length === 0 && figures.length === 0 && artefacts.length === 0) return { ok: true, created: [] };
 
   const created = await createImportedEntities(supabase, {
     worldId: params.worldId,
@@ -126,6 +135,7 @@ export async function creerLesPagesDesVilles(
       ...ruines.map((r) => ({ entityKind: "location", name: r[1], aliases: [] })),
       ...royaumes.map((k) => ({ entityKind: "faction", name: k.name, aliases: [] })),
       ...figures.map((f) => ({ entityKind: "character", name: f.name, aliases: [] })),
+      ...artefacts.map((a) => ({ entityKind: "item", name: a.name, aliases: [] })),
     ],
     freshWorld: false,
   });
@@ -133,6 +143,9 @@ export async function creerLesPagesDesVilles(
   const pageDeRuine = (k: number) => created[sites.length + k];
   const pageDeRoyaume = (k: number) => created[sites.length + ruines.length + k];
   const pageDeFigure = (k: number) => created[sites.length + ruines.length + royaumes.length + k];
+  const pageDArtefact = (k: number) => created[sites.length + ruines.length + royaumes.length + figures.length + k];
+  // Le nom d'un lieu de la carte ou d'une ruine, pour dire où un artefact a été vu la dernière fois.
+  const nomDuLieu = new Map([...map.world.sites, ...(map.world.freeSites ?? [])].map((s) => [s.id, s.name]));
 
   // V3.2-194 : chaque page naît avec sa section « Histoire » (réservée au MJ), tirée du résumé et de la frise du monde.
   type Bloc = Parameters<typeof insertImportedBlocks>[1][number];
@@ -152,6 +165,11 @@ export async function creerLesPagesDesVilles(
     figures.forEach((f, k) => {
       const lignes = histoireDeFigure(f, entries);
       blocsHistoire.push({ entityId: pageDeFigure(k).id, blockType: "text", display: defaultBlockDisplay("text", TITRE_HISTOIRE) as unknown as Json, data: blocHistoire(lignes) as unknown as Json, displayOrder: 5, visibilityLevel: "gm", createdBy: params.userId });
+    });
+    const nomDeFigure = new Map((resume.figures ?? []).map((f) => [`figure:${f[9][0]}`, f[0]]));
+    artefacts.forEach((a, k) => {
+      const lignes = histoireDArtefact(a, nomDuLieu.get(a.siteId) ?? a.siteId, a.figureId ? (nomDeFigure.get(a.figureId) ?? null) : null);
+      blocsHistoire.push({ entityId: pageDArtefact(k).id, blockType: "text", display: defaultBlockDisplay("text", TITRE_HISTOIRE) as unknown as Json, data: blocHistoire(lignes) as unknown as Json, displayOrder: 5, visibilityLevel: "gm", createdBy: params.userId });
     });
     royaumes.forEach((roy, k) => {
       const entityId = pageDeRoyaume(k).id;
@@ -187,11 +205,25 @@ export async function creerLesPagesDesVilles(
           createdBy: params.userId,
         }))
       : []),
+    // V3.2-199 — l'infobox de chaque artefact, réservée au MJ ; aucun chiffre de jeu (ceux d'un objet viennent des règles).
+    ...artefacts.map((a, k) => ({
+      entityId: pageDArtefact(k).id,
+      blockType: "infobox",
+      display: defaultBlockDisplay("infobox", "Artefact") as unknown as Json,
+      data: infoboxDArtefact(a, nomDuLieu.get(a.siteId) ?? a.siteId) as unknown as Json,
+      displayOrder: 0,
+      visibilityLevel: "gm",
+      createdBy: params.userId,
+    })),
   ]);
 
   const factionOf = new Map(map.factions.map((f) => [f.stateId, f.entity.id]));
   const pageDeVilleDe = new Map(map.places.map((pl) => [pl.siteId, pl.entity.id]));
   sites.forEach((s, k) => pageDeVilleDe.set(s.id, pageDeVille(k).id));
+  const pageDeRuineDe = new Map((map.ruinPages ?? []).map((r) => [r.siteId, r.entity.id]));
+  ruines.forEach((r, k) => pageDeRuineDe.set(r[0], pageDeRuine(k).id));
+  const pageDeFigureDe = new Map((map.figurePages ?? []).map((f) => [f.figureId, f.entity.id]));
+  figures.forEach((f, k) => pageDeFigureDe.set(f.id, pageDeFigure(k).id));
   royaumes.forEach((roy, k) => royaumesNes.set(roy.stateId, pageDeRoyaume(k).id));
   await insertImportedRelations(supabase, [
     ...sites.flatMap((s, k) => {
@@ -217,6 +249,15 @@ export async function creerLesPagesDesVilles(
       const ville = f.deathYear === null && f.siteId !== null ? pageDeVilleDe.get(f.siteId) : undefined;
       return ville ? [{ worldId: params.worldId, sourceEntityId: pageDeFigure(k).id, targetEntityId: ville, relationType: "located_in", visibilityLevel: "gm", createdBy: params.userId }] : [];
     }),
+    // V3.2-199 — un artefact est dans son dernier lieu connu (une ville ou une ruine qui a sa page) ; la figure dont il naît le possède.
+    ...artefacts.flatMap((a, k) => {
+      const lieu = pageDeVilleDe.get(a.siteId) ?? pageDeRuineDe.get(a.siteId);
+      return lieu ? [{ worldId: params.worldId, sourceEntityId: pageDArtefact(k).id, targetEntityId: lieu, relationType: "located_in", visibilityLevel: "gm", createdBy: params.userId }] : [];
+    }),
+    ...artefacts.flatMap((a, k) => {
+      const figure = a.figureId ? pageDeFigureDe.get(a.figureId) : undefined;
+      return figure ? [{ worldId: params.worldId, sourceEntityId: figure, targetEntityId: pageDArtefact(k).id, relationType: "owns", visibilityLevel: "gm", createdBy: params.userId }] : [];
+    }),
   ]);
 
   // Les pages existent : la carte doit le retenir. Si un autre geste l'a
@@ -226,6 +267,7 @@ export async function creerLesPagesDesVilles(
   const newRuins = ruines.map((r, k) => ({ siteId: r[0], entity: ref(pageDeRuine(k).id) }));
   const newFallen = royaumes.map((roy, k) => ({ stateId: roy.stateId, entity: ref(pageDeRoyaume(k).id) }));
   const newFigures = figures.map((f, k) => ({ figureId: f.id, entity: ref(pageDeFigure(k).id) }));
+  const newArtefacts = artefacts.map((a, k) => ({ artefactId: a.id, entity: ref(pageDArtefact(k).id) }));
   let current = block;
   for (let attempt = 0; attempt < 3; attempt++) {
     const base = attempt === 0 ? map : zGeneratedWorldBlockData.parse(current.data);
@@ -233,12 +275,14 @@ export async function creerLesPagesDesVilles(
     const knownRuins = new Set((base.ruinPages ?? []).map((p) => p.siteId));
     const knownFallen = new Set((base.fallenStates ?? []).map((p) => p.stateId));
     const knownFigures = new Set((base.figurePages ?? []).map((p) => p.figureId));
+    const knownArtefacts = new Set((base.artefactPages ?? []).map((p) => p.artefactId));
     const next: GeneratedWorldBlockData = {
       ...base,
       places: [...base.places, ...newPlaces.filter((p) => !known.has(p.siteId))],
       ...(newRuins.length > 0 ? { ruinPages: [...(base.ruinPages ?? []), ...newRuins.filter((p) => !knownRuins.has(p.siteId))] } : {}),
       ...(newFallen.length > 0 ? { fallenStates: [...(base.fallenStates ?? []), ...newFallen.filter((p) => !knownFallen.has(p.stateId))] } : {}),
       ...(newFigures.length > 0 ? { figurePages: [...(base.figurePages ?? []), ...newFigures.filter((p) => !knownFigures.has(p.figureId))] } : {}),
+      ...(newArtefacts.length > 0 ? { artefactPages: [...(base.artefactPages ?? []), ...newArtefacts.filter((p) => !knownArtefacts.has(p.artefactId))] } : {}),
     };
     const saved = await updateBlockContent(supabase, {
       id: current.id,
