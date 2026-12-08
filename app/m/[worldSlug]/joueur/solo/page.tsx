@@ -5,6 +5,8 @@ import { getWorldBySlug, getCalendar } from "@/src/server/services/worlds";
 import { listCampaigns } from "@/src/server/services/campaigns";
 import { getCampaignTableSettingsRaw, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { chargerFicheAvecPage } from "@/src/server/services/ficheAvecPage";
 import { buildIntentBarData } from "@/src/server/services/turnIntent";
 import { listSceneChoices, loadSceneView, sceneDateLabel } from "@/src/server/services/soloScene";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
@@ -70,12 +72,11 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   }
 
   const locale = (await getLocale()) as Locale;
-  const data = await buildIntentBarData(supabase, {
-    entityId,
-    campaignId: campaign.id,
-    world: { id: world.id, slug: world.slug },
-    locale,
-  });
+  // V3.2-275 : la fiche se calcule une fois ; la barre d'intention la reçoit (V3.2-274) et la colonne de droite aussi.
+  const ctx = await resolveCharacterActionContext(supabase, entityId, campaign.id, locale);
+  const data = ctx
+    ? await buildIntentBarData(supabase, { entityId, campaignId: campaign.id, world: { id: world.id, slug: world.slug }, locale, ctx })
+    : null;
   marque("barre d'intention (contexte du personnage)");
 
   if (!data) {
@@ -89,6 +90,26 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
     );
   }
 
+  // V3.2-275 (ADR 0056, CABLAGE C1) : la fiche dérivée et le ruleset résolu partent avec la page, sans être attendus ;
+  // la colonne de droite les adopte au lieu d'appeler `/sheet` et `/resolved-ruleset` à l'ouverture.
+  // Même client Supabase (RLS) et mêmes droits que les deux routes ; la fiche déjà calculée n'est pas refaite.
+  if (!ctx) throw new Error("Contexte du personnage absent alors que la barre d'intention est construite");
+  const ficheAvecPage = chargerFicheAvecPage(supabase, {
+    worldId: world.id,
+    entityId,
+    userId: user.id,
+    campaignId: campaign.id,
+    locale,
+    character: ctx.characterData,
+    inventory: ctx.inventoryData,
+    spellcasting: ctx.spellcastingData,
+    ctx,
+  });
+  const blocsDeLaFiche = [
+    { blockType: "character", data: ctx.characterData },
+    ...(ctx.inventoryData ? [{ blockType: "inventory", data: ctx.inventoryData }] : []),
+    ...(ctx.spellcastingData ? [{ blockType: "spellcasting", data: ctx.spellcastingData }] : []),
+  ];
   const viewer = await buildViewerForWorld(supabase, world.id, user.id);
   const t = await getTranslations("shell");
   const [scene, choices, calendar, wiki, quests, nonJouables, reglages] = await Promise.all([
@@ -173,6 +194,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             worldSlug={worldSlug}
             entityId={entityId}
             campaignId={campaign.id}
+            ficheAvecPage={ficheAvecPage}
+            blocsDeLaFiche={blocsDeLaFiche}
             entityName={data.actor.name}
             // V3.2-106 : coupée, la survie ne s'affiche pas ; allumée sans rien compté encore, la journée commence nourrie.
             survie={reglagesPartie.solo_hunger_thirst ? (scene?.survival ?? { faim: "apaisee", soif: "etanchee" }) : null}
