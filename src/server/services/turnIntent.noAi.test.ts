@@ -91,6 +91,22 @@ describe("la route du tour appelle l'IA, mais jamais avant playTurn", () => {
   });
 });
 
+describe("V3.2-273 (ADR 0146) : le tour part avant le récit", () => {
+  for (const [file, narration] of [
+    ["app/api/solo/tour/route.ts", "narrateSoloTurn("],
+    ["app/api/solo/tour/encaisser/route.ts", "narrerTourSoloSansFaillir("],
+  ] as const) {
+    it(`${file} écrit le tour en première ligne, puis appelle la narration dans le second temps`, () => {
+      const lines = codeLines(sourceOf(file));
+      const premiereLigne = lines.findIndex((line) => line.includes("reponseEnDeuxTemps(result,"));
+      expect(premiereLigne, "la réponse en deux temps doit porter le tour joué").toBeGreaterThanOrEqual(0);
+      const appel = lines.findIndex((line) => line.includes(narration));
+      expect(appel, `${narration} doit venir après la première ligne`).toBeGreaterThan(premiereLigne);
+      expect(lines.some((line) => line.includes("export const maxDuration")), "la durée permise est déclarée").toBe(true);
+    });
+  }
+});
+
 describe("le classement (V3.2-23) ne touche jamais au tour", () => {
   const TURN_MARKERS = ["playTurn(", "executeIntent(", "applyRuntimeStateChange(", "insertSessionEvent(", "putSceneState(", "advanceTime("];
 

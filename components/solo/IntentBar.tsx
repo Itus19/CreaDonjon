@@ -10,12 +10,13 @@ import { interpretTrade, tradeOffersFromPriceList, type TradeDirection, type Tra
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { AdvantageState } from "@/src/core/rules/action";
 import { defaultSlotLevel, spellNeedsTarget, type SpellCost } from "@/src/core/rules/spellCast";
-import type { EncashedTurnResponse, IntentBarData, PendingRequest, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnResponse, IntentBarData, NarrationTourResponse, PendingRequest, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
 import DieIcon from "@/components/shared/DieIcon";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { ErreurLancer, type SortieJet } from "@/lib/ui/outilDes";
 import { preReglageDepuisDemande, sortieAttenteReactions, sortieJetDepuisTour } from "@/lib/ui/solo";
 import { encaisserDepuisFiche, raconterTour } from "@/lib/ui/soloApi";
+import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
 
 const JET_CONTRE_LA_MORT = "Jet contre la mort";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
@@ -347,6 +348,20 @@ export default function IntentBar({
   }
 
   /**
+   * V3.2-273 (ADR 0146) — le tour est déjà au fil ; la barre reste occupée (les
+   * trois points du fil restent visibles) jusqu'au récit, puis le fil est relu
+   * une seconde fois pour l'afficher. Une réponse en un temps n'a rien à attendre.
+   */
+  async function attendreLeRecit(recit: Promise<NarrationTourResponse | null>) {
+    const r = await recit;
+    if (r === null) return;
+    onNarration?.(r.narration !== null ? null : (r.sansNarration ?? "echec"), r.narration !== null ? undefined : r.sansNarrationDetail);
+    if (r.time) definirHeure(r.time);
+    if (r.scene) onSceneMoved?.(r.scene);
+    onActed?.();
+  }
+
+  /**
    * Après un échec qui n'est pas un refus (5xx, délai, réseau) : le tour est
    * peut-être arrivé quand même. S'il est au fil, la phrase a fait son office —
    * le champ se vide et aucune erreur ne s'affiche (rend `true`). Sinon, l'appelant
@@ -412,7 +427,8 @@ export default function IntentBar({
       // vide, comme le fait déjà la question au MJ (un refus, lui, sort plus haut et
       // rend sa phrase au joueur). `changeText` remet aussi la correction à zéro.
       if (phraseToutePrete === undefined) changeText("");
-      const body = (await res.json()) as TurnOutcome | PendingTurnResponse;
+      // V3.2-273 (ADR 0146) : le tour arrive d'abord, le récit ensuite, dans la même réponse.
+      const { tour: body, recit } = await enDeuxPromesses<TurnOutcome | PendingTurnResponse>(res);
       // V3-B5 — un choix mecanique en campagne ne rend plus un tour joue :
       // il rend la demande posee, en attente du de annonce (`encash`).
       // L'action libre, elle, garde son aller simple d'avant ce ticket.
@@ -420,15 +436,16 @@ export default function IntentBar({
       if ("pending" in body) {
         onPendingChange(body.pending);
       } else {
-        // V3.2-3 : un tour joué sans narration dit pourquoi (V3.1-223) ; sans raison
-        // donnée par le serveur, c'est un échec générique.
-        onNarration?.(body.narration !== null ? null : (body.sansNarration ?? "echec"), body.narration !== null ? undefined : body.sansNarrationDetail);
+        // V3.2-3 : un tour joué sans narration dit pourquoi (V3.1-223). En deux
+        // temps, la raison n'est connue qu'avec le récit (`attendreLeRecit`).
+        if (body.narration !== null || body.sansNarration) onNarration?.(body.narration !== null ? null : (body.sansNarration ?? "echec"), body.narration !== null ? undefined : body.sansNarrationDetail);
         if (body.time) definirHeure(body.time);
         if (body.scene) onSceneMoved?.(body.scene);
         onPendingChange(null);
         setDc("");
       }
       onActed?.();
+      await attendreLeRecit(recit);
     } catch {
       if (!(await arriveQuandMeme(verifier))) setError("Le serveur n'a pas répondu.");
     } finally {
@@ -466,7 +483,8 @@ export default function IntentBar({
       }
       // V3.2-4 : le dé annoncé est encaissé, le champ se libère pour la suite.
       changeText("");
-      const outcome = (await res.json()) as EncashedTurnResponse;
+      // V3.2-273 (ADR 0146) : le jet joué d'abord, son récit ensuite.
+      const { tour: outcome, recit } = await enDeuxPromesses<EncashedTurnResponse>(res);
       // V3.1-216 : même attente que ci-dessus, pour le dé annoncé à la main.
       if ("fenetre" in outcome) return;
       if (outcome.time) definirHeure(outcome.time);
@@ -474,6 +492,7 @@ export default function IntentBar({
       onPendingChange(outcome.chained);
       if (outcome.chained === null) setDc("");
       onActed?.();
+      await attendreLeRecit(recit);
     } catch {
       setError("Le serveur n'a pas répondu.");
     } finally {

@@ -10,6 +10,10 @@ import { narrerTourSoloSansFaillir } from "@/src/server/ai/soloNarration";
 import type { ResumedRoll } from "@/src/server/services/rollWindowResume";
 import type { Locale } from "@/src/i18n/request";
 
+// V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
+// la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).
+export const maxDuration = 300;
+
 const zParams = z.object({ campaignId: z.string().uuid(), windowId: z.string().uuid() });
 
 /**

@@ -9,8 +9,13 @@ import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
 import { negocierRecompense } from "@/src/server/services/soloQuests";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import type { Locale } from "@/src/i18n/request";
-import type { EncashedTurnOutcome, FenetreReactionResponse } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, FenetreReactionResponse, NarrationTourResponse } from "@/lib/solo/types";
+import { recitManque, reponseEnDeuxTemps } from "@/lib/solo/tourEnDeuxTemps";
 import { chronometre } from "@/lib/mesure/chrono";
+
+// V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
+// la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).
+export const maxDuration = 300;
 
 const bodySchema = z.object({
   entityId: z.string().uuid(),
@@ -139,35 +144,30 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // La narration : TOUJOURS apres, TOUJOURS best-effort — meme raison et
-  // meme forme qu'en `POST /api/solo/tour` (specs/cible-locale-et-ia.md
-  // §4 : aucune fonction essentielle ne depend du succes d'un appel).
   marque("négociation");
-  if (result.record.eventId) {
+  if (!result.record.eventId) return NextResponse.json(result, { status: 200 });
+  const eventId = result.record.eventId;
+
+  // V3.2-273 (ADR 0146) : le jet joué part MAINTENANT, en première ligne ; le
+  // récit suit dans la même réponse. La narration, TOUJOURS après et TOUJOURS
+  // best-effort, même raison qu'en `POST /api/solo/tour` (specs/cible-locale-et-ia.md
+  // §4 : aucune fonction essentielle ne dépend du succès d'un appel).
+  return reponseEnDeuxTemps(result, async (): Promise<NarrationTourResponse> => {
     const narre = await narrerTourSoloSansFaillir(supabase, {
       worldId: world.id,
       campaignId: parsed.data.campaignId,
       playerEntityId: parsed.data.entityId,
       userId: user.id,
-      fromEventId: result.record.eventId,
+      fromEventId: eventId,
       playerAction: intentText,
       facts: result.record.facts,
       changes: result.changes,
       hints: result.hints,
       playerHpMax: result.actorHpMax ?? null,
     });
-    if (narre.ok) {
-      result.narration = { text: narre.text, npcReaction: narre.npcReaction };
-      // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête.
-      if (narre.time) result.time = narre.time;
-      if (narre.scene) result.scene = narre.scene;
-    }
-    else {
-    result.sansNarration = narre.raison;
-    result.sansNarrationDetail = narre.detail;
-  }
-  }
-
-  marque("narration (contexte et IA)");
-  return NextResponse.json(result, { status: 200 });
+    marque("narration (contexte et IA)");
+    if (!narre.ok) return recitManque(narre.raison, narre.detail);
+    // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête.
+    return { narration: { text: narre.text, npcReaction: narre.npcReaction }, time: narre.time, ...(narre.scene ? { scene: narre.scene } : {}) };
+  });
 }

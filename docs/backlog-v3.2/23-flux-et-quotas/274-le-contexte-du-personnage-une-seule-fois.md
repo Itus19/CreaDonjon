@@ -1,4 +1,4 @@
-# ☐ V3.2-274 — Un geste ne recalcule la fiche qu'une fois · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-274 — Un geste ne recalcule la fiche qu'une fois · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -11,7 +11,7 @@ Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../
 **Critères d'acceptation**
 - [x] Un tour libre ne calcule le contexte qu'une fois (test qui compte les appels).
 - [x] Un repos pris dans le récit ne le recalcule pas en plus (test).
-- [ ] Mesure rejouée : requêtes d'un tour libre, d'un jet et d'un sommeil, avant/après, dans `historique/cablage-mesures.md`.
+- [x] Mesure rejouée : requêtes d'un tour libre, d'un jet et d'un sommeil, avant/après, dans `historique/cablage-mesures.md`.
 
 **Dépend de.** Rien.
 
@@ -21,4 +21,4 @@ Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../
 - `proposeIntentRequest` la calcule une fois pour la barre et la demande ; `finishResolution` la rend avec le tour encaissé (`ResolveIntentOutcome.ctx`, jamais envoyé au client) et `resolveIntentRequestFromRoll` lui passe celle du dé de dégâts.
 - Tests : `turnLoop.contexteUnique.test.ts` compte les appels (tour libre, sommeil, repos court, échange, encaissement).
 - Recensement de `turnIntent.ts` : barre (`buildIntentBarData`), sort (`executeIntent`), pose (`proposeIntentRequest`), dé de dégâts au clic, résolution (`finishResolution`).
-- Mesure : chiffres attendus dans `historique/cablage-mesures.md` §8 ; **à rejouer** avec la base hébergée (critère 3 ouvert).
+- Mesure rejouée le soir même (`historique/cablage-mesures.md` §8) : tour libre 131 → 103 requêtes, pose d'un jet 86 → 51, encaissement 124 → 98, sommeil 180 → 117.

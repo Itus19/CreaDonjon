@@ -8,6 +8,10 @@ import { AiRateLimitError } from "@/src/server/ai/callAi";
 import { renderGeneratorTemplate } from "@/src/core/generators/render";
 import { serverRng } from "@/src/server/services/rng";
 
+// V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
+// la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).
+export const maxDuration = 300;
+
 /**
  * Tirage sur un bloc `generator` (V1-E2/V2-J1, specs/outils-mj.md §3) —
  * `serverRng` (jamais `Math.random()` cote client, CLAUDE.md regle 6), meme
