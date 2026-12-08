@@ -1,6 +1,7 @@
 import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
+import { legendeEnResume, legendesOf, type Legende } from "./legendes";
 import { toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
@@ -136,6 +137,8 @@ export interface Chronicle {
   lineages: Lineages;
   /** V3.2-200 — les figures de l'histoire (généraux, chefs, fondateurs, héros, guides), tirées après coup du journal gardé. */
   figures?: Figure[];
+  /** V3.2-199 — les légendes : les grands faits anciens, déformés (sans prose). */
+  legends?: Legende[];
   /** V3.2-187 — le climat du présent, pour la météo (V3.2-195) : l'écart de la dernière année et son évolution sur un siècle, en °C. */
   climate: { globalAnomalyC: number; centuryTrendC: number };
   /** V3.2-193 — le résumé compact de l'histoire (spec §7.2), gardé dans le bloc `generated_world`. */
@@ -234,6 +237,15 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     mondeDesFigures(world, sim.state.states, lineages),
     kept.length,
   );
+  // V3.2-199 — les légendes, après coup : la religion de chaque ville et de chaque État au présent.
+  const religionDeVille = new Map(world.sites.flatMap((s) => (s.religionId ? [[s.id, s.religionId] as const] : [])));
+  const legends = legendesOf(sim.journal, {
+    seed: world.seed,
+    presentYear,
+    religionDeVille,
+    religionDEtat: new Map(world.states.flatMap((s) => (religionDeVille.has(s.capitalSiteId) ? [[s.id, religionDeVille.get(s.capitalSiteId)!] as const] : []))),
+    figures,
+  });
 
   return {
     startYear: sim.startYear,
@@ -243,8 +255,9 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     notes: notesDeCause(sim.journal, gardes, presentYear),
     lineages,
     figures,
+    legends,
     climate,
-    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume) },
+    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume) },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates: sim.state.states
       .filter((s) => s.passe)
