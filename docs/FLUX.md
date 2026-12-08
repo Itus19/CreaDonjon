@@ -148,8 +148,7 @@ sequenceDiagram
     par Au montage, depuis le navigateur
         N->>P: GET /api/entities/:id/blocks
     and
-        N->>P: GET /api/entities/:id/sheet
-        Note over P,DB: refait les vagues 5 et 6 (même contexte de personnage)
+        Note over N,P: /sheet et /resolved-ruleset ne partent plus (V3.2-275) :<br/>la page les porte en promesse, calculés d'après le contexte déjà fait
     and
         N->>P: GET /api/campaigns/:id/fil
         Note over P,DB: session et scène, puis TOUS les événements de la session (à l'ouverture ; ensuite `?apres=` ne relit que le dernier tour, V3.2-244)
@@ -158,6 +157,8 @@ sequenceDiagram
     end
     P-->>N: la fiche et le fil se remplissent
 ```
+
+**Depuis V3.2-275**, la fiche dérivée et le ruleset résolu partent avec la page (promesse non attendue, `chargerFicheAvecPage`, ADR 0056), calculés d'après le contexte du personnage que la page a déjà fait pour la barre d'intention : le navigateur n'appelle plus `/sheet` ni `resolved-ruleset` à l'ouverture. Seules les relectures après un geste restent. (Le schéma ci-dessus garde la forme d'avant, pour la lecture des mesures.)
 
 À retenir : une douzaine de vagues en série côté page, sans compter les layouts, puis quatre appels au montage dont deux refont un travail déjà fait par la page (le contexte du personnage) ou que la page pourrait porter (le fil). C'est la forme que `CABLAGE.md` appelle « chargement après affichage » (C1).
 
@@ -237,6 +238,6 @@ Classés du plus rentable au plus engageant. « Constat » = ce que le code mont
 | G3 | **`/fil` relit toute la partie** (réglé par V3.2-244) | `listSessionEvents` n'a ni borne ni curseur : chaque tick transporte tout le fil, qui grandit à chaque tour (sortie réseau Supabase, 5 Go par mois). | Fait : `?apres=` repart du début du tour qui contient le dernier `seq` connu (`buildFilApres`) ; annuler un tour, répondre à une offre, raconter l'ouverture et revenir de la mort relisent tout. |
 | G4 | **`/sheet` recalcule tout** (réglé par V3.2-245 pour le sondage) | Chaque tick refait l'assemblage du ruleset et la fiche dérivée : c'est le temps CPU Vercel (4 h par mois). | Fait par G2 : `/sheet` ne part plus qu'après un geste. Chaque lecture recalcule encore tout : 45 requêtes, 2,9 s (mesuré par V3.2-246). |
 | G5 | **L'ouverture du solo est une longue série** | Mesuré (V3.2-246) : 24 vagues côté page, ≈ 60 en tout ; le ruleset et la fiche assemblés **trois fois** (page 47 requêtes, `/sheet` 45, `resolved-ruleset` 30), soit 61 % des ≈ 196 requêtes d'une ouverture. Le fil (4) pèse peu. | Mesurer (`CABLAGE.md` §2), puis : lectures de tête ensemble, fiche et fil initiaux portés par la page (C1), contexte du personnage calculé une fois. |
-| G6 | **Le tour est une seule longue requête** | Mesuré (V3.2-246), sans IA : 10 s et 131 requêtes pour un tour libre, dont le contexte du personnage calculé deux fois (76 requêtes) ; étapes d'après-tour 2,4 s en série ; la scène relue pèse peu. Jusqu'à trois appels d'IA à 45 s, rien d'affiché avant la fin. | D'abord chronométrer chaque étape ; ensuite regrouper les étapes indépendantes, et répondre en deux temps (le résultat mécanique tout de suite, le récit ensuite). Le second point change le contrat de la route : ADR. |
+| G6 | **Le tour est une seule longue requête** | Mesuré (V3.2-246), sans IA : 10 s et 131 requêtes pour un tour libre, dont le contexte du personnage calculé deux fois (76 requêtes) ; étapes d'après-tour 2,4 s en série (regroupées par V3.2-276 : `apresTour.ts`, trois phases, une seule relecture de la scène) ; la scène relue pèse peu. Jusqu'à trois appels d'IA à 45 s, rien d'affiché avant la fin. | D'abord chronométrer chaque étape ; ensuite regrouper les étapes indépendantes, et répondre en deux temps (le résultat mécanique tout de suite, le récit ensuite). Le second point change le contrat de la route : ADR. |
 | G7 | **Deux vérifications de session par appel** | `proxy.ts` puis la route. Choix de sécurité écrit (C7). | Ne pas y toucher ; c'est une raison de plus de réduire le nombre d'appels. |
 | G8 | **Les déploiements d'aperçu** | Chaque poussée sur une branche construit un aperçu Vercel (100 par jour, un à la fois) ; plusieurs fils Claude poussent en parallèle. | Ne construire que `master`, ou ignorer les branches `claude/*` (réglage Vercel, à vérifier dans sa documentation). |
