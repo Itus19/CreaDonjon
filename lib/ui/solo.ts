@@ -97,6 +97,21 @@ export function jaugesBande(entree: {
   };
 }
 
+/**
+ * V3.2-281 — de quelle fiche la bande tire ses chiffres. Constaté à l'essai du
+ * 7 décembre (V4-8) : avant la première action, la fiche montrait 0/0 PV et
+ * aucune arme, parce qu'elle affichait la fiche calculée côté navigateur sur
+ * des règles pas encore arrivées (ou dont la lecture avait échoué).
+ *
+ * Les règles arrivées : la fiche calculée ici (elle suit les modifications à
+ * la main). Sinon, celle que le serveur a calculée (`/sheet`). Ni l'une ni
+ * l'autre : `null`, et l'écran dit « Chargement… » au lieu d'un faux 0/0.
+ */
+export function ficheAAfficher<T>(entree: { calculee: T; rulesetPret: boolean; rulesetEchec: boolean; serveur: T | null }): T | null {
+  if (entree.rulesetPret && !entree.rulesetEchec) return entree.calculee;
+  return entree.serveur;
+}
+
 const CLES_JAUGES: (keyof JaugesBande)[] = [
   "ac", "hpCurrent", "hpMax", "pctPv", "level", "exhaustion", "pctEpuisement",
   "chargeKg", "capaciteKg", "pctCharge", "encombre", "xpDansNiveau", "xpVersSuivant", "pctXp", "aTerre", "mort",

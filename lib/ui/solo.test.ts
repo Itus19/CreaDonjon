@@ -5,6 +5,7 @@ import {
   deDeLaDemande,
   filtrerWiki,
   jaugesBande,
+  ficheAAfficher,
   jaugesEgales,
   memeDemande,
   preReglageDepuisDemande,
@@ -256,5 +257,27 @@ describe("memeDemande", () => {
     expect(memeDemande(demande(), demande({ chips: [{ label: "FOR", value: 4 }] }))).toBe(false);
     expect(memeDemande(null, demande())).toBe(false);
     expect(memeDemande(demande(), null)).toBe(false);
+  });
+});
+
+describe("ficheAAfficher (V3.2-281)", () => {
+  const calculee = { pv: 0 };
+  const serveur = { pv: 12 };
+
+  it("les règles arrivées : la fiche calculée dans le navigateur", () => {
+    expect(ficheAAfficher({ calculee, rulesetPret: true, rulesetEchec: false, serveur })).toBe(calculee);
+  });
+
+  it("les règles pas encore là : la fiche du serveur, jamais la fiche vide (le 0/0 de l'essai V4-8)", () => {
+    expect(ficheAAfficher({ calculee, rulesetPret: false, rulesetEchec: false, serveur })).toBe(serveur);
+  });
+
+  it("la lecture des règles a échoué : la fiche du serveur aussi", () => {
+    expect(ficheAAfficher({ calculee, rulesetPret: true, rulesetEchec: true, serveur })).toBe(serveur);
+  });
+
+  it("ni règles ni fiche du serveur : rien, et l'écran attend", () => {
+    expect(ficheAAfficher({ calculee, rulesetPret: false, rulesetEchec: false, serveur: null })).toBeNull();
+    expect(ficheAAfficher({ calculee, rulesetPret: true, rulesetEchec: true, serveur: null })).toBeNull();
   });
 });

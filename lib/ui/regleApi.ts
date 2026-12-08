@@ -67,6 +67,52 @@ export async function enregistrerBriques(worldSlug: string, corps: Record<string
   };
 }
 
+/** V3.2-270 — la proposition de briques du modèle : son identifiant et ses blocs (`resources`, `activation`, `coverage`). */
+export type ResultatProposition =
+  | { ok: true; proposalId: string; blocs: { blockType: string; data: unknown }[] }
+  | { ok: false; message: string; problemes: string[] };
+
+/** « Proposer depuis le texte » : un ou deux appels de modèle côté serveur, au clic seulement. Rien n'est écrit dans le ruleset. */
+export async function proposerBriques(worldSlug: string, entryKey: string): Promise<ResultatProposition> {
+  const res = await fetch(`/api/worlds/${worldSlug}/rules/playable/propose`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ entryKey }),
+  });
+  const corps = (await res.json().catch(() => null)) as { proposalId?: unknown; blocks?: Record<string, unknown>; error?: unknown; problems?: unknown } | null;
+  if (res.ok && typeof corps?.proposalId === "string" && corps.blocks) {
+    const blocs = Object.entries(corps.blocks)
+      .filter(([, data]) => data !== undefined && data !== null)
+      .map(([blockType, data]) => ({ blockType, data }));
+    return { ok: true, proposalId: corps.proposalId, blocs };
+  }
+  return {
+    ok: false,
+    message: typeof corps?.error === "string" ? corps.error : "Impossible d'obtenir une proposition.",
+    problemes: Array.isArray(corps?.problems) ? corps.problems.filter((x): x is string => typeof x === "string") : [],
+  };
+}
+
+/** Relecture d'une proposition : `apply` écrit les briques relues dans la variante, `reject` la classe sans rien écrire. */
+export async function relireProposition(
+  worldSlug: string,
+  proposalId: string,
+  corps: { action: "apply"; entryKey: string } & Record<string, unknown> | { action: "reject"; entryKey: string }
+): Promise<ResultatBriques> {
+  const res = await fetch(`/api/worlds/${worldSlug}/rules/playable/proposals/${proposalId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corps),
+  });
+  if (res.ok) return { ok: true };
+  const erreur = (await res.json().catch(() => null)) as { error?: unknown; reason?: unknown } | null;
+  return {
+    ok: false,
+    sansVariante: res.status === 409 && erreur?.reason === "no_variant",
+    message: typeof erreur?.error === "string" ? erreur.error : "Impossible d'enregistrer la proposition.",
+  };
+}
+
 /**
  * V3.1-202 — « Rendre jouable » une aptitude de sous-classe : crée (ou
  * retrouve) sa fiche à briques dans la variante active du monde et rend sa

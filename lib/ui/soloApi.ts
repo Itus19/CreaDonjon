@@ -35,8 +35,9 @@ export async function raconterTour(eventId: string, corps: { entityId: string; c
       body: JSON.stringify(corps),
     });
     if (!res.ok) {
+      // V3.2-278 : un corps qui n'est pas du JSON (page 404 de Next, et non le refus de la route) laisse au moins son statut à l'écran.
       const corpsErreur = (await res.json().catch(() => null)) as { error?: string } | null;
-      return { narration: null, time: null, sansNarration: "echec", sansNarrationDetail: corpsErreur?.error };
+      return { narration: null, time: null, sansNarration: "echec", sansNarrationDetail: corpsErreur?.error ?? `Le serveur a répondu ${res.status}.` };
     }
     return (await res.json()) as NarrationTourResponse;
   } catch (erreur) {

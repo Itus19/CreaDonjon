@@ -48,6 +48,21 @@ function estUnLienDePartage(path: string): boolean {
   return path.startsWith("/partage/");
 }
 
+/**
+ * V3.2-280 — une route `/api/*` sans session répond 401 en JSON, jamais une
+ * redirection vers `/login`. Constaté à l'essai du 7 décembre (V4-8) :
+ * « Fiche non rechargée », du HTML reçu au lieu de JSON. `fetch` suit la
+ * redirection sans rien dire, reçoit la page de connexion (ou l'accueil, si
+ * la session est revenue entre-temps) avec un statut 200, et l'écran tente
+ * de la lire comme du JSON. Le commentaire de `isPublicPage` le disait déjà :
+ * rediriger un appel d'API vers du HTML est incorrect pour toute méthode.
+ *
+ * Les pages, elles, gardent la redirection : c'est une personne qui navigue.
+ */
+export function estUneRouteApi(path: string): boolean {
+  return path === "/api" || path.startsWith("/api/");
+}
+
 export async function updateSession(request: NextRequest) {
   // Sortie AVANT la construction du client, et c'est ce qui rend l'economie
   // reelle : construire le client ne coute rien, c'est `getUser()` qui part sur
@@ -155,6 +170,9 @@ export async function updateSession(request: NextRequest) {
     /^\/api\/blocks\/[^/]+\/image$/.test(path);
 
   if (!user && !isPublicPage) {
+    if (estUneRouteApi(path)) {
+      return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+    }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

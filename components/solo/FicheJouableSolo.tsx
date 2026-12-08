@@ -31,7 +31,7 @@ import FicheJouableEnTete, { CaracteristiquesEtCompetences } from "./FicheJouabl
 import FicheJouableSac from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
-import { jaugesBande } from "@/lib/ui/solo";
+import { ficheAAfficher, jaugesBande } from "@/lib/ui/solo";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
@@ -204,7 +204,9 @@ export default function FicheJouableSolo({
     inscrireRecharge(() => {
       fetch(`/api/entities/${entityId}/sheet?campaignId=${campaignId}`)
         .then(async (res) => {
+          // V3.2-280 : un refus se dit par son statut, jamais par un corps HTML lu comme du JSON.
           if (res.ok) setRemote(await res.json());
+          else console.error("Fiche non rechargée", res.status);
         })
         .catch((erreur: unknown) => console.error("Fiche non rechargée", erreur));
     });
@@ -266,6 +268,8 @@ export default function FicheJouableSolo({
 
   const {
     sheet,
+    rulesetPret,
+    rulesetEchec,
     traits,
     traitChips,
     traitSourceLabel,
@@ -306,22 +310,24 @@ export default function FicheJouableSolo({
     .filter((s) => s.known.ref.kind === "rule" && (spellcasting?.prepared ?? []).includes(s.known.ref.key))
     .map((s) => ({ ref: s.known.ref, label: s.label, level: s.level }));
 
+  // V3.2-281 : jamais la fiche calculée sur des règles vides (0/0 PV, aucune arme) ; celle du serveur en attendant, sinon « Chargement… ».
+  const ficheBande = ficheAAfficher({ calculee: sheet, rulesetPret, rulesetEchec, serveur: remote?.sheet ?? null });
   const jauges = useMemo(() => {
-    if (!character) return null;
-    const hpMaxBande = remote?.runtimeState.hpMax ?? sheet.hitPoints.max;
+    if (!character || !ficheBande) return null;
+    const hpMaxBande = remote?.runtimeState.hpMax ?? ficheBande.hitPoints.max;
     return jaugesBande({
-      ac: sheet.ac.value,
+      ac: ficheBande.ac.value,
       hpCurrent: remote?.runtimeState.state.hp.current ?? hpMaxBande,
       hpMax: hpMaxBande,
       level: niveauTotal(character),
       exhaustion: remote?.runtimeState.state.exhaustion ?? 0,
-      carriedLb: sheet.encumbrance.carried,
-      capacityLb: sheet.encumbrance.capacity,
-      encumbered: sheet.encumbrance.tier !== "none",
+      carriedLb: ficheBande.encumbrance.carried,
+      capacityLb: ficheBande.encumbrance.capacity,
+      encumbered: ficheBande.encumbrance.tier !== "none",
       xp: remote?.runtimeState.state.xp ?? 0,
       ...(remote ? { deathSaves: remote.runtimeState.state.death_saves } : {}),
     });
-  }, [character, sheet, remote]);
+  }, [character, ficheBande, remote]);
 
   useEffect(() => {
     publier(jauges);
@@ -440,7 +446,8 @@ export default function FicheJouableSolo({
   }
 
   if (replie) return <BandeFiche jauges={jauges} variante="colonne" />;
-  if (blocks === "loading" || jauges === null) return <p className="text-sm text-ink-muted">Chargement…</p>;
+  // V3.2-281 : le corps de la fiche (armes, jets, sorts) se calcule sur les règles ; il attend qu'elles arrivent.
+  if (blocks === "loading" || jauges === null || !rulesetPret) return <p className="text-sm text-ink-muted">Chargement…</p>;
   if (blocks === "error" || !character) {
     return <p className="text-sm text-ink-muted">Aucune fiche de personnage — ouvre l&apos;onglet Personnage pour la créer.</p>;
   }
