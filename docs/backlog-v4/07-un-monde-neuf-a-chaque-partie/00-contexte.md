@@ -17,7 +17,7 @@ Ce que ce thème ajoute : les mœurs, des réponses variées aux crises, des lan
 
 ## Ordre
 
-V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (société). V4-38 (la carte) est une étude : elle peut se faire à tout moment. Puis, d'après le choix de l'auteur du 8 décembre (« toutes »), dans l'ordre de ce qu'elles apportent au jeu : V4-41 (longévité des espèces), V4-42 (monstres et magie), V4-43 (lieux d'aventure), puis V4-44 à 48. Demande de l'auteur du même jour : l'intime (V4-49) et la violence (V4-50) des sociétés, juste après les mœurs dont ils dépendent.
+V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (société). V4-38 (la carte) est une étude : elle peut se faire à tout moment. Puis, d'après le choix de l'auteur du 8 décembre (« toutes »), dans l'ordre de ce qu'elles apportent au jeu : V4-41 (longévité des espèces), V4-42 (monstres et magie), V4-43 (lieux d'aventure), puis V4-44 à 48. Demande de l'auteur du même jour : l'intime (V4-49) et la violence (V4-50) des sociétés, juste après les mœurs dont ils dépendent. Puis les artefacts jouables (V4-51, après les objets magiques de V4-30) et les courants religieux (V4-52).
 
 **Écarté** : une démographie fine par âge et par sexe, les techniques une à une, les arts (beaucoup de calcul pour peu de choses visibles en jeu).
 
@@ -41,3 +41,5 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-48](48-la-monnaie-et-la-dette.md) | ☐ | Opus | sans | La monnaie et la dette |
 | [V4-49](49-l-intime-dans-les-societes.md) | ☐ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes |
 | [V4-50](50-la-violence-des-societes.md) | ☐ | Opus | sans | La violence des sociétés : admise, punie ou tue |
+| [V4-51](51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités |
+| [V4-52](52-les-religions-se-ramifient.md) | ☐ | Opus | sans | Les religions se ramifient en courants qui durent |
