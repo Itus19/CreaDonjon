@@ -609,7 +609,7 @@ L'opération existe déjà (`set_natural`, que Coup de chance emploie pour 20) ;
 - [ ] Noyau : un test à 7 naturel devient 10 ; un 11 n'est pas touché ; le seuil et la valeur exacte ne se cumulent pas (tests).
 - [ ] Après réimport, Athlète accompli et Savoir-faire passent « jouable » (ou « partielle » pour le seul saut), et le rapport de couverture le montre.
 
-### ☐ V3.1-140 — La conversion assistée : du texte aux briques · `L` · **avec modèle IA** — **après la fondation**
+### ☑ V3.1-140 — La conversion assistée : du texte aux briques · `L` · **avec modèle IA** — **après la fondation**
 Le modèle lit le texte d'une fiche et propose des blocs (`resources`, `activation`, `coverage`), par `ai_proposals` : Zod, validation métier, relecture par l'auteur, application. Jamais d'écriture directe (règle absolue 9). Le texte de la règle entre dans le prompt comme donnée encadrée (règle 10).
 
 ### ☑ V3.1-141 — Le système monétaire en données : pièces courantes, réserve, pièces maison · `M` · sans modèle IA — **conçu (ADR 0102), découpé en 217 à 220**
