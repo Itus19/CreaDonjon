@@ -139,4 +139,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0143](0143-la-dimension-des-embeddings.md) | La dimension des embeddings : 1024, bge-m3 en local, un modèle par monde | acceptée |
 | [0144](0144-les-inconnus-de-la-scene.md) | Les inconnus de la scène : un titre vu, le vrai nom secret jusqu'au récit (figurants et fiches du wiki) | acceptée |
 | [0145](0145-le-lexique-tranche-avant-le-classement.md) | Le lexique tranche d'abord ; le modèle ne classe que les phrases ambiguës, sans réflexion | acceptée |
-| [0147](0147-le-dd-vient-de-la-chose-et-de-la-scene.md) | Le DD d'un jet vient de la chose visée (cachette, serrure, mur, porte), puis des conditions de la scène | proposée |
+| [0147](0147-le-dd-vient-de-la-chose-et-de-la-scene.md) | Le DD d'un jet vient de la chose visée (cachette, serrure, mur, porte), puis des conditions de la scène | acceptée |

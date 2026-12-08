@@ -1,7 +1,7 @@
 # 0147 — Le DD d'un jet vient de la chose visée, puis de la scène
 
 **Date :** 2026-12-07
-**Statut :** proposée (V3.2-277) ; prolonge l'ADR 0113 et remplace le palier provisoire de l'ADR 0145 §2.
+**Statut :** acceptée le 8 décembre 2026 (V3.2-277) ; prolonge l'ADR 0113 et remplace le palier provisoire de l'ADR 0145 §2.
 
 ## Contexte
 
