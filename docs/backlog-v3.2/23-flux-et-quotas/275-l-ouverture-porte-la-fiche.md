@@ -1,4 +1,4 @@
-# ☐ V3.2-275 — L'écran solo s'ouvre avec la fiche déjà remplie · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V3.2-275 — L'écran solo s'ouvre avec la fiche déjà remplie · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -15,4 +15,4 @@ Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../
 
 **Dépend de.** Plus simple après V3.2-274.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** La page solo calcule le contexte du personnage une fois (`resolveCharacterActionContext`) et le donne à la barre d'intention (V3.2-274) et à `chargerFicheAvecPage` (nouveau paramètre `ctx`, jamais recalculé). La promesse (fiche dérivée + ruleset résolu) part sans être attendue ; `FicheJouableSolo` l'adopte par `useAmorcerFicheAvecPage` et sa première lecture passe par `chargerFicheCalculee` (le jeu à distance, qui n'amorce rien, appelle la route comme avant). Mêmes droits que les routes (client Supabase de l'appelant). Relectures après un geste inchangées. Cliquet `lib/cablage.test.ts` inchangé (aucun fichier chargeur de plus). **Reste à mesurer par l'auteur** (écran et base en ligne) : `MESURE_ECRANS=solo`, requêtes et écran stable avant/après (voir « à vérifier par l'auteur », fin de `docs/BACKLOG_V4.md`).
