@@ -145,11 +145,11 @@ sa partie, avec « avec modèle IA » ou « sans modèle IA » dans son titre, e
 | V3.1-9 | ☑ | sans | Bouton « Prochaine session » mal calibré selon l'écran | [`termines.md`](backlog-v3.1/termines.md) |
 | V3.1-10 | ☑ | sans | Connexion par identifiant/mot de passe plutôt que lien à retrouver | [`termines.md`](backlog-v3.1/termines.md) |
 | V3.1-11 | ☑ | sans | Onglet « Solo » visible même avec un MJ humain déjà présent | [`termines.md`](backlog-v3.1/termines.md) |
-| V3.1-229 | ☐ | sans | Un test sauté ne se voit pas | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
-| V3.1-228 | ☐ | sans | Le registre des migrations ne dit plus la vérité | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
-| V3.1-225 | ☐ | **avec** | Le solo ne peut pas faire apparaître un figurant | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
-| V3.1-226 | ☐ | sans | Une question dans la fiction n'est pas une question au MJ | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
-| V3.1-227 | ☐ | sans | « Présents » doit montrer les inconnus | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
+| V3.1-229 | ☑ | sans | Un test sauté ne se voit pas | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
+| V3.1-228 | ☑ | sans | Le registre des migrations ne dit plus la vérité | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
+| V3.1-225 | ☑ | **avec** | Le solo ne peut pas faire apparaître un figurant | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
+| V3.1-226 | ☑ | sans | Une question dans la fiction n'est pas une question au MJ | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
+| V3.1-227 | ☑ | sans | « Présents » doit montrer les inconnus | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
 | V3.1-224 | ☑ | sans | L'IA, un réglage du compte : sa machine ou sa clé | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
 | V3.1-223 | ☐ | sans | Un tour sans narration doit le dire | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
 | V3.1-222 | ☑ | sans | « Rejoindre » un monde solo ouvre le jeu, pas l'atelier | [`01-rugosites.md`](backlog-v3.1/01-rugosites.md) |
@@ -308,8 +308,8 @@ sa partie, avec « avec modèle IA » ou « sans modèle IA » dans son titre, e
 | V3.1-213 | ☑ | sans | Les lacunes étiquetées | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
 | V3.1-214 | ☑ | sans | Le rapport de couverture | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
 | V3.1-215 | ☑ | sans | La vue du MJ étendue | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
-| V3.1-140 | ☐ | **avec** | La conversion assistée : du texte aux briques | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
-| V3.1-221 | ☐ | sans | Le d20 au plancher : « un naturel au plus N compte comme N » | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
+| V3.1-140 | ☐ | **avec** | La conversion assistée : du texte aux briques (doublon : V3.2-270) | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
+| V3.1-221 | ☑ | sans | Le d20 au plancher : « un naturel au plus N compte comme N » | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
 | V3.1-141 | ☑ | sans | Le système monétaire en données : pièces courantes, réserve, pièces maison | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
 | V3.1-217 | ☑ | sans | Le noyau paramétré : le système monétaire en paramètre | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |
 | V3.1-218 | ☑ | sans | Le bloc sur la fiche « Pièces de monnaie », lu par le service | [`12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md) |

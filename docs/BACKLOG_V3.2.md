@@ -102,7 +102,6 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-270](backlog-v3.2/24-restes-des-backlogs-v3/270-la-conversion-assistee.md) | ☐ | Opus | **avec** | La conversion assistée : du texte aux briques |
 | [V3.2-271](backlog-v3.2/24-restes-des-backlogs-v3/271-sous-classes-des-quatre-joueuses.md) | ☐ | Haiku | sans | Vérifier les sous-classes des quatre joueuses actives |
 | [V3.2-236](backlog-v3.2/22-sauvegarde-de-partie/236-concevoir-la-sauvegarde-de-partie.md) | ☑ | Fable | sans | Concevoir la sauvegarde de partie : étude, ADR et tickets |
-| [V3.2-181](backlog-v3.2/19-wiki-visuel/181-le-reseau-en-constellation-de-verre.md) | ◐ | Sonnet | sans | Le réseau d'une fiche en constellation de verre, qu'on peut réarranger |
 | [V3.2-237](backlog-v3.2/22-sauvegarde-de-partie/237-le-format-du-fichier-de-sauvegarde.md) | ☑ | Opus | sans | Le format du fichier de sauvegarde |
 | [V3.2-238](backlog-v3.2/22-sauvegarde-de-partie/238-enregistrer-une-partie-dans-un-fichier.md) | ☑ | Opus | sans | Enregistrer une partie dans un fichier |
 | [V3.2-239](backlog-v3.2/22-sauvegarde-de-partie/239-reprendre-une-partie-depuis-un-fichier.md) | ☑ | Opus | sans | Reprendre une partie depuis un fichier |
@@ -162,6 +161,7 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-181](backlog-v3.2/19-wiki-visuel/181-le-reseau-en-constellation-de-verre.md) | ☑ | Sonnet | sans | Le réseau d'une fiche en constellation de verre, qu'on peut réarranger |
 | [V3.2-231](backlog-v3.2/21-voyages/231-raconter-le-voyage.md) | ☑ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-1](backlog-v3.2/01-ecran-du-solo/001-qui-parle-et-quand-les-bulles.md) | ☑ | — | sans | Qui parle, et quand : les bulles du fil |
 | [V3.2-2](backlog-v3.2/01-ecran-du-solo/002-le-contour-de-que-fais-tu.md) | ☑ | — | sans | Le contour de « Que fais-tu ? » |
