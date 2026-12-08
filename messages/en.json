@@ -1183,7 +1183,8 @@
       "ajouter": "Add an image",
       "retirer": "Delete this image",
       "echecEnvoi": "Upload failed.",
-      "echecSuppression": "Deletion failed."
+      "echecSuppression": "Deletion failed.",
+      "fondRetireRepli": "That image was the chosen background: it falls back to “{fond}”."
     },
     "compte": {
       "titre": "Account",

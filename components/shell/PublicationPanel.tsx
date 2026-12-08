@@ -29,6 +29,13 @@ interface FondLocal {
   availableModes: readonly string[];
 }
 
+/** V3.1-144 : un état complet du fond, l'enregistré ou celui qu'un envoi vise. */
+interface EtatFond {
+  fond: FondLocal | null;
+  mode: ThemeMode;
+  blur: number;
+}
+
 /**
  * Message d'accueil du wiki public (V2-G2, extension) : remplace le gros
  * titre de la page d'accueil du lien de partage. Vide = la page publique
@@ -117,6 +124,15 @@ export default function PublicationPanel({ worldSlug, publication }: { worldSlug
   const [blur, setBlur] = useState(wikiBackground?.blur ?? 0);
   const [annonce, setAnnonce] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  /**
+   * V3.1-144 — ce que le serveur a vraiment enregistré. Un envoi qui échoue
+   * ramène l'aperçu, le mode, le flou et la vignette choisie sur cet état :
+   * l'écran ne montre jamais un fond que le wiki public n'a pas.
+   */
+  const enregistre = useRef<EtatFond>({ fond, mode, blur });
+  const [refEnregistree, setRefEnregistree] = useState(wikiBackground?.ref ?? "");
+  const [revisionChoix, setRevisionChoix] = useState(0);
+  const fondRef = useRef(fond);
 
   // Les dernières valeurs, pour que la minuterie du flou n'enregistre pas un mode périmé.
   const modeRef = useRef(mode);
@@ -133,28 +149,45 @@ export default function PublicationPanel({ worldSlug, publication }: { worldSlug
   // jamais arriver avant le choix du fond qui le précède, sinon il réglerait
   // l'ancien fond.
   const file = useRef<Promise<void>>(Promise.resolve());
-  function enregistrer(corps: WikiBackgroundInput) {
+  function enregistrer(corps: WikiBackgroundInput, vise: EtatFond) {
     file.current = file.current.then(async () => {
       setErreur(null);
-      setErreur(await enregistrerFondWiki(worldSlug, corps, t("fond.echec")));
+      const echec = await enregistrerFondWiki(worldSlug, corps, t("fond.echec"));
+      setErreur(echec);
+      if (echec === null) {
+        enregistre.current = vise;
+        setRefEnregistree(vise.fond?.ref ?? "");
+        return;
+      }
+      const retour = enregistre.current;
+      setFond(retour.fond);
+      fondRef.current = retour.fond;
+      setMode(retour.mode);
+      modeRef.current = retour.mode;
+      setBlur(retour.blur);
+      blurRef.current = retour.blur;
+      setAnnonce(null);
+      setRevisionChoix((r) => r + 1);
     });
   }
 
   function choisirFond(selection: BackgroundSelection) {
     const suite = modeApresChoixDeFond(mode, selection.availableModes);
     const nouveauMode = suite.mode as ThemeMode;
-    setFond({ ...selection, imageUrl: selection.backdropUrl });
+    const nouveauFond: FondLocal = { ...selection, imageUrl: selection.backdropUrl };
+    setFond(nouveauFond);
+    fondRef.current = nouveauFond;
     setMode(nouveauMode);
     modeRef.current = nouveauMode;
     setAnnonce(suite.bascule ? ts("theme.bascule", { fond: selection.libelle, apres: ts(`theme.${nouveauMode}`) }) : null);
-    enregistrer(wikiBackgroundInputFromRef(selection.ref, nouveauMode, blur));
+    enregistrer(wikiBackgroundInputFromRef(selection.ref, nouveauMode, blurRef.current), { fond: nouveauFond, mode: nouveauMode, blur: blurRef.current });
   }
 
   function choisirMode(nouveau: ThemeMode) {
     setMode(nouveau);
     modeRef.current = nouveau;
     setAnnonce(null);
-    enregistrer({ source: "keep", mode: nouveau, blur: blurRef.current });
+    enregistrer({ source: "keep", mode: nouveau, blur: blurRef.current }, { fond: fondRef.current, mode: nouveau, blur: blurRef.current });
   }
 
   function changerFlou(valeur: number) {
@@ -163,7 +196,7 @@ export default function PublicationPanel({ worldSlug, publication }: { worldSlug
     if (minuterie.current) clearTimeout(minuterie.current);
     minuterie.current = setTimeout(() => {
       minuterie.current = null;
-      enregistrer({ source: "keep", mode: modeRef.current, blur: blurRef.current });
+      enregistrer({ source: "keep", mode: modeRef.current, blur: blurRef.current }, { fond: fondRef.current, mode: modeRef.current, blur: blurRef.current });
     }, DELAI_FLOU_MS);
   }
 
@@ -201,7 +234,7 @@ export default function PublicationPanel({ worldSlug, publication }: { worldSlug
             <h2 className="text-sm font-semibold text-ink">{t("fond.titre")}</h2>
             <p className="text-xs text-ink-muted">{t("fond.aide")}</p>
           </div>
-          <BackgroundPicker currentRef={wikiBackground?.ref ?? ""} onSelectionChange={choisirFond} />
+          <BackgroundPicker currentRef={refEnregistree} revision={revisionChoix} onSelectionChange={choisirFond} />
           <div className="flex flex-wrap items-center gap-2.5 text-sm text-ink">
             <span className="shrink-0">{t("fond.modes")}</span>
             <Tabs value={mode} items={modeItems} onChange={choisirMode} aria-label={t("fond.modes")} />

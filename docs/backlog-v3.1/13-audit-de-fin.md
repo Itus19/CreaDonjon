@@ -9,7 +9,7 @@ une seule session de vérification au navigateur, des retouches cohérentes
 entre elles. Un défaut qu'un ticket à venir touche de toute façon va dans ce
 ticket-là, pas ici.
 
-### ☐ V3.1-144 — Audit de fin de V3.1 : les retouches d'affichage · `M` · sans modèle IA — **à faire en dernier**
+### ☑ V3.1-144 — Audit de fin de V3.1 : les retouches d'affichage · `M` · sans modèle IA — **à faire en dernier**
 
 **Modèle conseillé : Sonnet** pour les retouches, une fois la liste triée par
 Opus ; vérification au navigateur par Opus.
@@ -51,8 +51,8 @@ combats qui suit l'état sans recharger (V3.1-38) ; les dés doublés au
 critique d'un jet ciblé (un 20 naturel).
 
 **Critères d'acceptation**
-- [ ] Chaque point ci-dessus est corrigé, ou écarté avec sa raison.
-- [ ] Vérifié au navigateur, ordinateur et 390 px.
+- [x] Chaque point ci-dessus est corrigé, ou écarté avec sa raison.
+- [ ] Vérifié au navigateur, ordinateur et 390 px. *Reporté en fin de [BACKLOG_V4.md](../BACKLOG_V4.md), « Vérifications de l'auteur » (8 décembre) : il faut un combat monté contre la vraie base.*
 
 ---
 
@@ -70,3 +70,16 @@ critique d'un jet ciblé (un 20 naturel).
 - *V3.1-42, Cahier* : **une page partagée se supprime enfin.** C'était le seul défaut fonctionnel de la liste, pas une retouche : aucune route ne retirait l'entité `shared_note`, l'écran n'offrait même pas le bouton, et une page repassée en privée restait elle aussi indéboulonnable. `deleteSharedNotebookPage` retire l'entité (la RLS tranche, `app.soft_delete_entity`) **puis** le lien du cahier — dans cet ordre : l'inverse laisserait une page lisible de la table que son autrice ne retrouverait plus. Route `POST …/notes/delete-shared`, bouton en mode « partagée », et une confirmation qui dit ce qui disparaît vraiment (« ET de Partagées à la table, pour tout le monde »). Le garde-fou reste pour une page qui en **contient** une partagée. Vérifié : `sharedNoteDelete.integration.test.ts` (3 cas : une autre joueuse est refusée, l'autrice supprime et plus personne ne la lit, supprimer deux fois ne casse rien).
 
 **Reste de cette liste** : les noms tronqués de l'initiative au téléphone, le volet de dés qui s'ouvre par-dessus la fiche après l'initiative, la bascule silencieuse du fond de wiki à la suppression d'une image, et les deux parcours « à rejouer en direct ». Tous se jugent à l'écran, avec un combat monté.
+
+## Passe du 8 décembre — le reste
+
+**Corrigés (code, sans vérification à l'écran encore).**
+- *V3.1-38, volet de dés après l'initiative* : la cause était l'abonnement aux jets en direct, qui ouvre l'outil de dés (ou, au téléphone, la notification) pour **tout** jet inséré, y compris la ligne `dice_rolls` de l'initiative que la joueuse vient de lancer. Le fournisseur `DiceRollProvider` offre maintenant `retenirJetsEnDirect()` : tant que l'invitation d'initiative est montée, un jet en direct rejoint l'historique sans rien ouvrir. Un compteur dans une ref, pas un état : aucun rendu de plus, aucune requête de plus.
+- *V3.1-60, fond du wiki supprimé depuis la galerie* : le repli sur « Artwork C » se dit, sous la grille (« Cette image était le fond choisi : le fond revient à « Artwork C ». »). Même message dans Personnalisation, qui partage le sélecteur.
+- *V3.1-60, enregistrement du fond qui échoue* : `PublicationPanel` garde ce que le serveur a vraiment enregistré ; un envoi refusé ramène l'aperçu, le mode, le flou **et** la vignette choisie sur cet état, et le message d'erreur reste affiché. Le sélecteur reçoit une `revision` qui, seule, ramène sa sélection (ajustée pendant le rendu, pas dans un effet).
+- *V3.1-38, noms tronqués au téléphone* : le nom d'origine (« Gobelin chef de guerre » sous un nom donné par le MJ) cède sa place au nom d'abord (`shrink-[8]`), sans disparaître (2,5 rem au moins). Mesuré sur une maquette de la ligne à 390 px : le nom passe de 71 à 88 px. Les colonnes CA, PV et anneau gardent leur largeur fixe (choix du dessin, pour l'alignement d'une ligne à l'autre). Si c'est encore trop court à l'écran, la suite est un choix de dessin (nom d'origine seulement dans la ligne dépliée), avec esquisses.
+
+**À rejouer en direct** : la fin de combat confirmée, la liste des combats qui suit l'état, et les dés doublés au critique d'un jet ciblé rejoignent la vérification à l'écran en fin de V4. Les dés doublés sont déjà couverts par des tests (`src/core/rules/action.test.ts`, `resolveDamageRoll` au critique ; `targetedRoll.integration.test.ts`, dégâts avec `critical: true`).
+
+**Inchangé** : *V3.1-57, `::details-content`*, écarté le 18 novembre (raison plus haut).
+

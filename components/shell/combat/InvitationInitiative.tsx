@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ZoneResultatDuJet } from "@/components/shell/OutilDes";
+import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { useMatchMedia } from "@/components/shell/useMatchMedia";
 import type { JetAffiche } from "@/lib/ui/outilDes";
 import {
@@ -101,6 +102,11 @@ export default function InvitationInitiative({
   const [saisie, setSaisie] = useState("");
   const [inclus, setInclus] = useState(false);
   const [decompte, setDecompte] = useState(DECOMPTE_VALIDATION_S);
+
+  // V3.1-144 : l'invitation montre déjà le résultat ; le jet qui arrive en direct
+  // (la ligne `dice_rolls` de l'initiative) ne doit pas ouvrir l'outil de dés par-dessus la fiche.
+  const { retenirJetsEnDirect } = useDiceRoll();
+  useEffect(() => retenirJetsEnDirect(), [retenirJetsEnDirect]);
 
   const natural = naturelDepuisSaisie(saisie);
   const saisieOk = saisieValide(natural, inclus);

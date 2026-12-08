@@ -130,8 +130,9 @@ export default function LigneParticipant({
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex items-baseline gap-1.5">
               <IconeGenre genre={p.source_kind} />
-              <b className="truncate text-sm font-semibold text-ink">{p.label}</b>
-              {nomOrigine && <small className="truncate text-xs font-normal text-ink-muted">{nomOrigine}</small>}
+              {/* V3.1-144 : au téléphone, le nom d'origine cède sa place avant le nom (« Mons… » sinon), sans disparaître (2,5 rem au moins). */}
+              <b className="min-w-0 truncate text-sm font-semibold text-ink">{p.label}</b>
+              {nomOrigine && <small className="min-w-10 shrink-[8] truncate text-xs font-normal text-ink-muted">{nomOrigine}</small>}
             </span>
             {repereLigne && (
               <span className="flex flex-wrap gap-1 pt-0.5">
