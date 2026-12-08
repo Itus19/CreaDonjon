@@ -1,4 +1,4 @@
-# ☐ V3.2-199 — Couche 4 : religions qui se répandent, légendes, artefacts · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V3.2-199 — Couche 4 : religions qui se répandent, légendes, artefacts · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [20-histoire-du-monde](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -24,8 +24,8 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 **Sous-tâches Haiku** : rien
 
 **Critères d'acceptation**
-- [ ] Une religion s'étend avec une conquête et peut connaître un schisme (test).
-- [ ] Une légende cite des faits réels du journal (test).
+- [x] Une religion s'étend avec une conquête et peut connaître un schisme (test) : `sim/religions.test.ts`.
+- [x] Une légende cite des faits réels du journal (test) : `legendes.test.ts`.
 
 **Dépend de.** V3.2-191.
 
@@ -35,3 +35,5 @@ Spec : [`specs/histoire-du-monde.md`](../../../specs/histoire-du-monde.md) · AD
 - Écarts : glissement et prosélytisme tous les cinq ans, cinq années d'un coup (comme l'assimilation des peuples), pour tenir la couche sous 110 ms à 2 000 ans ; les entrées de frise des religions prennent le genre « Autre » (`custom`) : un genre propre demanderait une esquisse ; une religion de la carte ne naît pas d'un schisme (elles existent toutes dès le départ).
 - *Deuxième partie (légendes, 7 décembre)* : `src/core/worldgen/history/legendes.ts` (`legendesOf`, graine `history:legendes` par fait), après la simulation ; `Chronicle.legends` ; tuples `zResumeLegende` dans le résumé (`legends`, relus par `legendeDuResume`). Une légende garde l'identifiant du fait et une déformation structurée : chiffres grossis (×1,5 à ×6, plus le fait est vieux), vainqueur magnifié ou inversé (guerres), religion qui en est la cause (une fois sur deux, celle de la ville ou de l'État du fait au présent), figure au centre (V3.2-200), années décalées (au plus un dixième de l'âge). Anteau : 5 légendes à 300 ans, 15 à 1 000 ans, 33 à 2 000 ans ; ≈ 3 ko dans le résumé.
 - Écart : seules les épidémies (qui comptent leurs morts) passent le seuil d'importance 8 sur Anteau ; aucun genre ne prend plus de 40 % des 60 places, et les faits d'importance 6 et plus des autres genres complètent (à 2 000 ans, 24 épidémies et 9 soulèvements). Le récit ne raconte pas encore les légendes : c'est le travail de la narration, qui lira le résumé.
+- *Troisième partie (artefacts, 8 décembre)* : `src/core/worldgen/history/artefacts.ts` (`artefactsOf`, `artefactsANaitre`, `infoboxDArtefact`, `histoireDArtefact`) : l'épée du général d'une victoire nette, la relique du héros d'un fléau (leur dernier lieu : la ville de la figure), la couronne d'un royaume disparu (sa dernière capitale, souvent une ruine), douze au plus de chaque genre ; tuples `zResumeArtefact` dans le résumé (`artefacts`). `creerLesPagesDesVilles` les fait naître avec leur lieu (quatre au plus par arrivée) : page d'objet masquée, infobox et « Histoire » au MJ, `located_in` vers leur lieu, `owns` depuis leur figure ; `generated_world.artefactPages`. Anteau : 36 artefacts, ≈ 3 ko. Test d'intégration `figuresWikiRls` étendu.
+- Écart : un artefact n'a encore aucun bloc mécanique ; ses chiffres viendront d'une fiche d'objet des règles (SRD ou maison), à choisir par l'auteur, jamais de l'IA.
