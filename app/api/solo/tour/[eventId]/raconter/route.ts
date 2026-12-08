@@ -7,6 +7,10 @@ import { hasEventFromEvent } from "@/src/server/repos/sessions";
 import { narrerTourSoloSansFaillir, reconstructTurnForNarration } from "@/src/server/ai/soloNarration";
 import type { NarrationTourResponse } from "@/lib/solo/types";
 
+// V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
+// la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).
+export const maxDuration = 300;
+
 const paramsSchema = z.object({ eventId: z.string().uuid() });
 const bodySchema = z.object({
   entityId: z.string().uuid(),

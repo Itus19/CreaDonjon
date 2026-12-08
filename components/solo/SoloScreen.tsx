@@ -15,7 +15,7 @@ import PastilleJet from "@/components/solo/PastilleJet";
 import EcranDeFin from "@/components/solo/EcranDeFin";
 import { raconterTour } from "@/lib/ui/soloApi";
 import OngletChangements from "@/components/solo/OngletChangements";
-import type { EncashedTurnOutcome, FilItem, IntentBarData, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
@@ -273,18 +273,32 @@ export default function SoloScreen({
     await apresGeste(true); // l'ouverture, plus ancienne que le dernier tour, passe à « racontée »
   }
 
-  /** V3.2-24 : « Changer » a posé une autre demande, ou « Sans jet » a joué le tour (récit compris). */
-  async function apresRejeu(reponse: TurnOutcome | PendingTurnResponse) {
+  /**
+   * V3.2-24 : « Changer » a posé une autre demande, ou « Sans jet » a joué le tour.
+   * V3.2-273 (ADR 0146) : le tour s'affiche aussitôt, le récit arrive ensuite avec l'attente visible du fil.
+   */
+  async function apresRejeu(reponse: TurnOutcome | PendingTurnResponse, recitAVenir: Promise<NarrationTourResponse | null>) {
     if ("pending" in reponse) {
       setPending(reponse.pending);
       await apresGeste();
       return;
     }
     setPending(null);
-    setNarrationEtat(reponse.narration !== null ? "repond" : (reponse.sansNarration ?? "echec"));
-    setNarrationDetail(reponse.narration !== null ? undefined : reponse.sansNarrationDetail);
+    if (reponse.narration !== null || reponse.sansNarration) {
+      setNarrationEtat(reponse.narration !== null ? "repond" : (reponse.sansNarration ?? "echec"));
+      setNarrationDetail(reponse.narration !== null ? undefined : reponse.sansNarrationDetail);
+    }
     if (reponse.time) definirHeure(reponse.time);
     if (reponse.scene) apresChangementDeScene(reponse.scene);
+    void apresGeste();
+    setTourEnCours(true);
+    const recit = await recitAVenir;
+    setTourEnCours(false);
+    if (recit === null) return;
+    setNarrationEtat(recit.narration !== null ? "repond" : (recit.sansNarration ?? "echec"));
+    setNarrationDetail(recit.narration !== null ? undefined : recit.sansNarrationDetail);
+    if (recit.time) definirHeure(recit.time);
+    if (recit.scene) apresChangementDeScene(recit.scene);
     await apresGeste();
   }
 
@@ -458,7 +472,7 @@ export default function SoloScreen({
                 worldSlug={worldSlug}
                 actions={data.catalog.actions}
                 onEncaisse={(tour) => void apresJet(tour)}
-                onRejoue={(reponse) => void apresRejeu(reponse)}
+                onRejoue={(reponse, recit) => void apresRejeu(reponse, recit)}
               />
             </div>
           )}

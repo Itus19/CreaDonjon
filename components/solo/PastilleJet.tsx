@@ -7,7 +7,7 @@ import Dropdown from "@/components/shared/Dropdown";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { CarreDe, useBruit } from "@/components/shared/DeAnime";
 import { DIE_SHAPES, type DieSides } from "@/src/core/dice/dieSides";
-import type { EncashedTurnOutcome, PendingRequest, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, NarrationTourResponse, PendingRequest, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { attenteMinimale, mouvementReduit } from "@/lib/ui/animationDe";
 import { deDeLaDemande, sortieJetDepuisTour } from "@/lib/ui/solo";
 import { encaisserDepuisFiche, rejouerDemande } from "@/lib/ui/soloApi";
@@ -71,7 +71,7 @@ export default function PastilleJet({
   /** V3.2-24 : les tests de la fiche, pour « Changer ». */
   actions: IntentAction[];
   /** V3.2-24 : « Sans jet » a joué le tour, ou « Changer » a posé une autre demande. */
-  onRejoue: (reponse: TurnOutcome | PendingTurnResponse) => void;
+  onRejoue: (reponse: TurnOutcome | PendingTurnResponse, recit: Promise<NarrationTourResponse | null>) => void;
 }) {
   const t = useTranslations("solo.jet");
   const [etat, setEtat] = useState<Etat>({ kind: "pret" });
@@ -101,7 +101,8 @@ export default function PastilleJet({
     setRejoue(true);
     setErreur(null);
     try {
-      onRejoue(await rejouerDemande({ entityId, campaignId, worldSlug, text: demande.player_action_text ?? demande.what, choice }));
+      const { tour, recit } = await rejouerDemande({ entityId, campaignId, worldSlug, text: demande.player_action_text ?? demande.what, choice });
+      onRejoue(tour, recit);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : t("echec"));
     } finally {

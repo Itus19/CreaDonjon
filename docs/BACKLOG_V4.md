@@ -98,6 +98,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 
 **Hors V3.2, dans V3.1 (toujours ☐)** : V3.1-223 (un tour sans narration : la mention à l'écran), V3.1-12 (« Voir comme » : vérifier le chemin superadmin), V3.1-17 (le catalogue : une vérification en direct).
 - Un seul appel d'IA par tour : V3.2-272 (ADR 0145 ; avec LM Studio, rejouer les cinq tours types sous `CREADONJON_MESURE=1` : « je fouille la pièce » pose la pastille sans attendre le modèle, « je dors huit heures » ne fait plus que la narration ; dans le journal de LM Studio, la réponse arrive sans bloc de réflexion. Si le modèle réfléchit encore, essayer un modèle sans réflexion ou le gabarit avec `enable_thinking = false`).
+- Le résultat avant le récit : V3.2-273 (ADR 0146 ; sur l'app en ligne avec LM Studio, jouer « je fouille la pièce » puis lancer la pastille, et un tour libre de parole : le jet et l'heure s'affichent en quelques secondes, les trois points restent jusqu'au récit, la barre ne permet pas de rejouer avant. Couper LM Studio pendant l'attente : le tour reste, la pastille d'état de l'IA dit pourquoi le récit manque).
 
 ---
 

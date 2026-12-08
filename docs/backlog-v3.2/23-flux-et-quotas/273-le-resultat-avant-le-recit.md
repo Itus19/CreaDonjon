@@ -1,4 +1,4 @@
-# ☐ V3.2-273 — Le résultat du tour s'affiche avant le récit · `L` · **avec modèle IA** · Modèle conseillé : Opus
+# ☑ V3.2-273 — Le résultat du tour s'affiche avant le récit · `L` · **avec modèle IA** · Modèle conseillé : Opus
 
 Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -10,10 +10,10 @@ Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../
 - Déclarer `maxDuration` des routes qui appellent l'IA.
 
 **Critères d'acceptation**
-- [ ] Le résultat du tour (faits, changements, heure) est rendu sans attendre la narration (test de la route).
-- [ ] Le récit arrive ensuite dans le fil, et un échec de narration le dit sans casser le tour (test).
-- [ ] `docs/FLUX.md` §4 redessiné.
+- [x] Le résultat du tour (faits, changements, heure) est rendu sans attendre la narration (test de la route).
+- [x] Le récit arrive ensuite dans le fil, et un échec de narration le dit sans casser le tour (test).
+- [x] `docs/FLUX.md` §4 redessiné.
 
 **Dépend de.** Rien ; plus utile encore si V3.2-272 n'a pas suffi.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** ADR 0146 : une requête, deux temps. `POST /api/solo/tour` et `.../encaisser` répondent en JSON par ligne (`application/x-ndjson`) : le tour joué en première ligne, puis le récit (ou la raison de son absence). Écriture et lecture dans `lib/solo/tourEnDeuxTemps.ts` (tests : le tour arrive avant que le récit soit prêt, échec et coupure rendent un récit manqué). Barre, pastille (« Sans jet », « Changer ») et carte de quête affichent le tour puis attendent le récit, la barre restant occupée. `maxDuration = 300` sur les routes qui attendent un modèle. Verrou de la règle 8 étendu (`turnIntent.noAi.test.ts`). Reste : la reprise après une fenêtre de réaction raconte encore en un temps ; vérification avec le modèle local au bloc de fin du backlog V4.

@@ -1,6 +1,7 @@
 import type { EncashedTurnResponse, NarrationTourResponse, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { ErreurLancer } from "@/lib/ui/outilDes";
 import { messageErreur, posterJet } from "@/lib/ui/outilDesApi";
+import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
 
 /**
  * Appels réseau de l'écran solo qui partent d'un geste (V3.1-36), sortis des
@@ -59,12 +60,13 @@ export async function rejouerDemande(corps: {
   choice:
     | { kind: "free"; sansJet: true }
     | { kind: "skill_check" | "ability_check" | "saving_throw"; actionId: string; targetId: string | null; advantage: "normal" | "advantage" | "disadvantage"; dc: number | null };
-}): Promise<TurnOutcome | PendingTurnResponse> {
+}): Promise<{ tour: TurnOutcome | PendingTurnResponse; recit: Promise<NarrationTourResponse | null> }> {
   const res = await fetch("/api/solo/tour", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...corps, corrected: true }),
   });
   if (!res.ok) throw new ErreurLancer(await messageErreur(res, "Le tour n'a pas pu être joué."));
-  return (await res.json()) as TurnOutcome | PendingTurnResponse;
+  // V3.2-273 (ADR 0146) : le tour tout de suite, le récit quand le modèle a fini.
+  return enDeuxPromesses<TurnOutcome | PendingTurnResponse>(res);
 }
