@@ -1045,3 +1045,28 @@ describe("modificateurs d'un objet équipable (AG-19)", () => {
     expect(erreurs).toHaveLength(1);
   });
 });
+
+describe("brouillonDepuisProposition (V3.2-270)", () => {
+  const couverture = { blockType: "coverage", data: { gaps: [{ text: "un passage", missing: "une brique" }] } };
+  const ressources = {
+    blockType: "resources",
+    data: { resources: [{ key: "rage", label: { fr: "Rage" }, max: { op: "num", value: 2 }, recharge: "long_rest" }] },
+  };
+
+  it("met les blocs proposés à la place de ceux de la fiche et garde les autres", async () => {
+    const { brouillonDepuisProposition } = await import("./briquesRegle");
+    const b = brouillonDepuisProposition([couverture], [ressources]);
+    expect(b.ressources.map((r) => r.label)).toEqual(["Rage"]);
+    expect(b.lacunes.map((l) => l.texte)).toEqual(["un passage"]);
+  });
+
+  it("garde `existait` de la fiche : une brique proposée retirée n'envoie rien", async () => {
+    const { brouillonDepuisProposition, brouillonVersBlocs, corpsEnregistrement } = await import("./briquesRegle");
+    const b = brouillonDepuisProposition([], [ressources]);
+    expect(b.existait.resources).toBe(false);
+    const vide = { ...b, ressources: [] };
+    const r = brouillonVersBlocs(vide, {});
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(corpsEnregistrement(vide, r)).toEqual({});
+  });
+});

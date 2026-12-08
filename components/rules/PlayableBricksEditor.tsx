@@ -17,6 +17,7 @@ import {
   apercuBouton,
   avecGenreCible,
   blocsVersBrouillon,
+  brouillonDepuisProposition,
   brouillonVersBlocs,
   citationDepuisSelection,
   cleDepuisLibelle,
@@ -46,7 +47,7 @@ import {
   type RechargeRegle,
   type TypeAction,
 } from "@/lib/ui/briquesRegle";
-import { chargerRessourcesDeclarees, enregistrerBriques, type RessourceDeclaree } from "@/lib/ui/regleApi";
+import { chargerRessourcesDeclarees, enregistrerBriques, proposerBriques, relireProposition, type RessourceDeclaree } from "@/lib/ui/regleApi";
 import ChampFormule from "@/components/rules/briques/ChampFormule";
 import ConditionEquipement from "@/components/rules/briques/ConditionEquipement";
 import ReactionEditeur from "@/components/rules/briques/BriqueReaction";
@@ -99,6 +100,9 @@ export default function PlayableBricksEditor({
   const [enCours, setEnCours] = useState(false);
   const [erreurs, setErreurs] = useState<string[]>([]);
   const [messageServeur, setMessageServeur] = useState<string | null>(null);
+  /** V3.2-270 : la proposition du modèle en cours de relecture ; le brouillon en vient. */
+  const [proposition, setProposition] = useState<string | null>(null);
+  const [propositionEnCours, setPropositionEnCours] = useState(false);
   const texteRef = useRef<HTMLDivElement>(null);
   const regles = useWorldRuleEntries(worldSlug);
 
@@ -182,18 +186,61 @@ export default function PlayableBricksEditor({
     }
     setErreurs([]);
     const corps = corpsEnregistrement(brouillon, r);
-    if (Object.keys(corps).length === 0) {
+    if (Object.keys(corps).length === 0 && !proposition) {
       onDone();
       return;
     }
     setEnCours(true);
-    const res = await enregistrerBriques(worldSlug, { entryKey: entry.entryKey, ...corps });
+    // Une proposition relue s'enregistre par sa propre route : elle passe « appliquée » avec ce qui est réellement écrit.
+    const res = proposition
+      ? await relireProposition(worldSlug, proposition, { action: "apply", entryKey: entry.entryKey, ...corps })
+      : await enregistrerBriques(worldSlug, { entryKey: entry.entryKey, ...corps });
     setEnCours(false);
     if (!res.ok) {
       setMessageServeur(res.sansVariante ? t("sansVariante") : res.message);
       return;
     }
     onDone();
+  }
+
+  /** V3.2-270 : le modèle lit la règle et propose ses briques ; rien n'est écrit avant « Enregistrer ». */
+  async function proposer() {
+    setMessageServeur(null);
+    setErreurs([]);
+    setPropositionEnCours(true);
+    const res = await proposerBriques(worldSlug, entry.entryKey);
+    setPropositionEnCours(false);
+    if (!res.ok) {
+      setMessageServeur(res.message);
+      if (res.problemes.length > 0) setErreurs(res.problemes);
+      return;
+    }
+    setBrouillon(brouillonDepuisProposition(entry.blocks, res.blocs));
+    setProposition(res.proposalId);
+  }
+
+  /** « Rejeter » : la proposition est classée, le brouillon revient à la fiche. */
+  async function rejeter() {
+    if (!proposition) return;
+    setMessageServeur(null);
+    const res = await relireProposition(worldSlug, proposition, { action: "reject", entryKey: entry.entryKey });
+    if (!res.ok) {
+      setMessageServeur(res.message);
+      return;
+    }
+    setProposition(null);
+    setErreurs([]);
+    setBrouillon(blocsVersBrouillon(entry.blocks));
+  }
+
+  /** Annuler pendant une relecture classe aussi la proposition : elle ne reste pas en attente sans écran pour la relire. */
+  function annuler() {
+    if (proposition) {
+      void relireProposition(worldSlug, proposition, { action: "reject", entryKey: entry.entryKey }).then((r) => {
+        if (!r.ok) console.error("Proposition de briques non classée", r.message);
+      });
+    }
+    onCancel();
   }
 
   const majActivation = (i: number, a: BrouillonActivation) => setBrouillon({ ...brouillon, activations: remplacerA(brouillon.activations, i, a) });
@@ -204,9 +251,19 @@ export default function PlayableBricksEditor({
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-base font-semibold text-ink">{t("titreEditeur", { nom: entry.name })}</h2>
           <span className="flex-1" />
+          {!officielle && texte !== "" && !proposition && (
+            <button
+              type="button"
+              onClick={() => void proposer()}
+              disabled={propositionEnCours || enCours}
+              className="rounded-full border border-link-rule px-4 py-2 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50"
+            >
+              {propositionEnCours ? t("proposition") : t("proposer")}
+            </button>
+          )}
           <button
             type="button"
-            onClick={onCancel}
+            onClick={annuler}
             className="rounded-full border border-edge px-4 py-2 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50"
           >
             {t("annuler")}
@@ -221,6 +278,19 @@ export default function PlayableBricksEditor({
           </button>
         </div>
 
+        {proposition && (
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-link-rule bg-link-rule/10 px-3 py-2 text-sm text-ink">
+            <p className="min-w-0 flex-1">{t("bandeauProposition")}</p>
+            <button
+              type="button"
+              onClick={() => void rejeter()}
+              disabled={enCours}
+              className="rounded-full border border-edge px-3 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50"
+            >
+              {t("rejeter")}
+            </button>
+          </div>
+        )}
         {officielle && (
           <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">
             {t("sansVariante")}

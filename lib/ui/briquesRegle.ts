@@ -1172,6 +1172,23 @@ export function blocsVersBrouillon(blocs: readonly { blockType: string; data: un
   return b;
 }
 
+/**
+ * V3.2-270 — le brouillon d'une proposition du modèle : les blocs de la fiche,
+ * ceux que la proposition apporte (`resources`, `activation`, `coverage`) mis à
+ * leur place. `existait` reste celui de la FICHE : retirer une brique proposée
+ * qui n'existait pas n'envoie rien, comme pour une brique saisie à la main.
+ */
+export function brouillonDepuisProposition(
+  blocsFiche: readonly { blockType: string; data: unknown }[],
+  blocsProposes: readonly { blockType: string; data: unknown }[]
+): Brouillon {
+  const proposes = new Set(blocsProposes.map((b) => b.blockType));
+  const b = blocsVersBrouillon([...blocsFiche.filter((x) => !proposes.has(x.blockType)), ...blocsProposes]);
+  const a = (t: string) => blocsFiche.some((x) => x.blockType === t);
+  b.existait = { resources: a("resources"), activation: a("activation"), coverage: a("coverage"), forced_save_failures: a("forced_save_failures"), modifiers: a("modifiers") };
+  return b;
+}
+
 // --- Brouillon -> blocs ------------------------------------------------------
 
 export type ResultatBlocs =
