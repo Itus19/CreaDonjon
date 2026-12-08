@@ -1,0 +1,43 @@
+# Backlog V4 — 4. Le moteur prépare, l'IA raconte
+
+Cible de l'auteur (8 décembre 2026) : le plus petit modèle local non censuré possible sur le poste, un moteur qui porte les données et la simulation, une IA qui ne fait que raconter. Ce thème rend le solo jouable avec un modèle de 3 à 4 milliards de paramètres sur une machine de 16 Go sans carte graphique.
+
+Relecture d'origine : `docs/audit/2026-12-08-petit-modele-local.md` (inventaire, budget, choix à trancher). Décision : ADR 0148 (**proposée** : aucun ticket de code de ce thème ne part avant que l'auteur l'ait acceptée, sauf V4-16, qui ne fait que mesurer).
+
+## Les règles qui tiennent
+
+- **Le moteur décide avant, l'IA raconte après** (règle 8). En rôle « conteuse », aucun outil, aucun schéma : du texte simple.
+- **Le texte du récit n'est jamais relu pour en tirer une donnée** (ADR 0148, point 4).
+- **Tout tirage est à graine fixe** et vit dans `src/core`, tests d'abord (règle 19) : rejouer un tour donne le même tirage.
+- **Le budget** : consigne stable de 600 jetons au plus, contexte du tour de 900 au plus, du plus stable au plus changeant.
+- **Le rôle complet ne régresse pas** : une famille reprise par le moteur sert les deux rôles.
+- **Interface** : tout changement d'écran passe par des esquisses, choisies par l'auteur avant de coder.
+
+## Ordre
+
+```
+V4-16 (mesure) ─▶ V4-20 ─▶ V4-17 ─▶ V4-18 ─▶ V4-19 ─▶ V4-16 rejoué
+                                           └─▶ V4-21, 22, 23, 24 (une par une) · V4-25 · V4-26
+V4-27 (essai du RAG) après V4-16 · V4-28 (essai d'un moteur d'IA du poste) après V4-5
+```
+
+V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « conteuse ».
+
+## Tickets de ce thème
+
+| Ticket | État | Claude | IA du jeu | Titre |
+|---|---|---|---|---|
+| [V4-15](15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets |
+| [V4-16](16-mesurer-le-tour-avec-un-petit-modele.md) | ☐ | Sonnet | **avec** | Mesurer ce que pèse un tour pour un petit modèle, sur la Surface |
+| [V4-17](17-le-role-de-l-ia-se-regle-par-partie.md) | ☐ | Opus | **avec** | Le rôle de l'IA se règle par partie : « conteuse » ou « force de proposition » |
+| [V4-18](18-le-recit-s-ecrit-sous-les-yeux.md) | ☐ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux |
+| [V4-19](19-un-contexte-de-tour-court.md) | ☐ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) |
+| [V4-20](20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☐ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée |
+| [V4-21](21-ce-que-les-presents-font-et-montrent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents font et montrent |
+| [V4-22](22-ce-que-les-presents-savent-et-disent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents savent et disent |
+| [V4-23](23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☐ | Opus | sans | Le moteur reconnaît les gestes du personnage |
+| [V4-24](24-les-quetes-sans-l-ia.md) | ☐ | Opus | sans | Les quêtes s'offrent et avancent sans l'IA |
+| [V4-25](25-une-phrase-que-le-lexique-ne-lit-pas.md) | ☐ | Opus | sans | Une phrase que le lexique ne lit pas : le moteur demande |
+| [V4-26](26-une-seule-demande-a-la-fois.md) | ☐ | Opus | **avec** | Une seule demande à la fois vers le modèle local, le récit d'abord |
+| [V4-27](27-le-rappel-du-wiki-sans-second-modele.md) | ☐ | Opus | **avec** | Le rappel du wiki tient-il à côté du modèle de récit ? Essai, puis décision |
+| [V4-28](28-essayer-un-moteur-d-ia-lance-par-le-poste.md) | ☐ | Opus | **avec** | Essayer un moteur d'IA lancé par le poste, à la place de LM Studio |

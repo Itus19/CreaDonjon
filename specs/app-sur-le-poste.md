@@ -87,6 +87,8 @@ Mesurés sur la Surface de l'auteur (15,8 Go, i5-1145G7), LM Studio allumé. **L
 
 Le temps d'un tour solo dépend surtout de l'IA et de la base en ligne : il se mesure par V3.2-246, pas ici.
 
+**Ajout du 8 décembre (V4-15).** La cible de l'auteur est le plus petit modèle local possible : un modèle de 3 à 4 milliards de paramètres en Q4 (2,5 à 3 Go, fenêtre de contexte de 8 192 au plus), et non plus les 6,3 Go de l'essai. Le budget de mémoire, la taille du prompt et les délais se lisent dans `docs/audit/2026-12-08-petit-modele-local.md` §2 ; V4-16 les mesure.
+
 ## 7. Versions et mises à jour
 
 - Une version publiée est une étiquette `vX.Y.Z` posée sur `master` par l'auteur, ou à sa demande. Une fusion ordinaire ne publie rien.
@@ -119,6 +121,7 @@ V4-8 (à conclure) ─▶ V4-10 ─▶ V4-11 ─▶ V4-12 ─▶ V4-13 ─▶ V4
 | V4-9 Essai sans Docker | Opus | Aucun code livré, aucune dépendance ajoutée. Rend une estimation par voie et une recommandation |
 | V4-10 à V4-13 | Opus, Sonnet pour le script | Attendent V4-9, sauf demande de l'auteur. V4-10 touche à la règle 14 : arrêt et demande |
 | V4-14 Wiki hors ligne | Fable | Spécification et tickets, quand V4-12 et V4-13 sont en place |
+| V4-16 à V4-28 Le moteur prépare, l'IA raconte | voir chaque ticket | Lire `docs/backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md` et l'ADR 0148 (proposée). Aucun code avant son acceptation, sauf la mesure V4-16. Tout tirage vit dans `src/core`, à graine fixe, tests d'abord. Ce thème n'attend pas l'installateur et ne le retarde pas |
 
 ## 9. Grille de relecture d'une PR V4
 

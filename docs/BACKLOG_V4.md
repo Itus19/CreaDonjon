@@ -1,6 +1,6 @@
 # Backlog V4 — L'app sur le poste
 
-**Version :** 1.0 — 7 décembre 2026
+**Version :** 1.1 — 8 décembre 2026 (thème 4 ajouté après la relecture V4-15)
 **Ouvert à la demande de l'auteur** (fil « Préparer la sauvegarde de partie solo ») : transformer l'app en un programme installé sur l'ordinateur du MJ est « une version à part entière ». Ce backlog réunit donc tous les tickets de ce changement, sortis du backlog V3.2 où ils étaient nés le même jour.
 
 **Le nom.** « V4 » désigne ici **l'app sur le poste**. Deux documents plus anciens emploient le même mot pour autre chose, et gardent leur sens propre : `docs/PDD.md` (« V4, Collaboration et immersion ») et `specs/generation-du-monde.md` (« V4 Simulation », dont les tickets vivent dans le backlog V3.2). Quand on dit « un ticket V4 », c'est un ticket de ce fichier.
@@ -11,7 +11,7 @@
 
 Un exécutable installe l'app sur l'ordinateur du MJ, l'ouvre dans sa propre fenêtre et vérifie les mises à jour. En ligne ne restent que la base de données et le portail des joueurs, avec le wiki ; les joueurs restent dans leur navigateur. L'app se télécharge depuis le portail. À terme, le solo et la préparation marchent hors ligne, avec une base sur le poste.
 
-Décisions : ADR 0140 (la sauvegarde de partie en un fichier, la plus récente gagne), ADR 0141 (le wiki de la table hors ligne, comparaison bloc par bloc et arbitrage), ADR 0142 (l'app s'installe sur le poste ; Electron). Étude : https://claude.ai/artifact/Xk6yez7wCFux8j5fsmte8e
+Décisions : ADR 0140 (la sauvegarde de partie en un fichier, la plus récente gagne), ADR 0141 (le wiki de la table hors ligne, comparaison bloc par bloc et arbitrage), ADR 0142 (l'app s'installe sur le poste ; Electron), ADR 0148 (**proposée** : le moteur prépare, l'IA raconte). Étude : https://claude.ai/artifact/Xk6yez7wCFux8j5fsmte8e
 
 Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 240), déjà en grande partie codée, dont la V4 se sert.
 
@@ -25,6 +25,8 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 4. **La base sur le poste** (« solution C ») : V4-10 et V4-11 servent dans tous les cas ; V4-12 (le lanceur avec Docker) est à revoir d'après V4-8 et V4-9 ; les tickets de la base embarquée s'écriront d'après V4-9. Puis V4-13, l'échange des sauvegardes.
 5. **V4-14**, le wiki de la table hors ligne, en dernier.
 
+**Ajout du 8 décembre (relecture V4-15, à valider par l'auteur).** Cible de l'auteur : le plus petit modèle local non censuré possible, un moteur qui porte les données et la simulation, une IA qui ne fait que raconter. Le thème 4 (V4-16 à 28) avance **à côté** de l'installateur, sans le retarder : V4-16 (la mesure) dès que V4-3 est fait ; les tickets de code attendent que l'auteur accepte l'ADR 0148. Note : `docs/audit/2026-12-08-petit-modele-local.md`.
+
 ## Où trouver un ticket
 
 | Dossier | Contenu |
@@ -32,6 +34,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 | [`01-le-poste-et-l-installateur/`](backlog-v4/01-le-poste-et-l-installateur/00-contexte.md) | L'app installée : sans secret du serveur, l'installateur, les mises à jour, le téléchargement, Vercel sans aperçus (V4-1 à 7) |
 | [`02-la-base-sur-le-poste/`](backlog-v4/02-la-base-sur-le-poste/00-contexte.md) | Le hors ligne : les essais, une base neuve qui se monte, le lanceur avec Docker, l'échange des sauvegardes (V4-8 à 13) |
 | [`03-le-wiki-hors-ligne/`](backlog-v4/03-le-wiki-hors-ligne/00-contexte.md) | Le wiki de la table hors ligne, avec arbitrage (V4-14) |
+| [`04-le-moteur-prepare-l-ia-raconte/`](backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md) | Le solo jouable avec un petit modèle local : le moteur décide avant, l'IA raconte en texte simple (V4-15 à 28) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -53,6 +56,20 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-12](backlog-v4/02-la-base-sur-le-poste/12-le-lanceur-local-complet.md) | ☐ | Sonnet | sans | Un double-clic lance le jeu en local : base, app et fenêtre de jeu | V3.2-250 |
 | [V4-13](backlog-v4/02-la-base-sur-le-poste/13-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V3.2-242 |
 | [V4-14](backlog-v4/03-le-wiki-hors-ligne/14-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets | V3.2-252 |
+| [V4-15](backlog-v4/04-le-moteur-prepare-l-ia-raconte/15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets | — |
+| [V4-16](backlog-v4/04-le-moteur-prepare-l-ia-raconte/16-mesurer-le-tour-avec-un-petit-modele.md) | ☐ | Sonnet | **avec** | Mesurer ce que pèse un tour pour un petit modèle, sur la Surface | — |
+| [V4-17](backlog-v4/04-le-moteur-prepare-l-ia-raconte/17-le-role-de-l-ia-se-regle-par-partie.md) | ☐ | Opus | **avec** | Le rôle de l'IA se règle par partie : « conteuse » ou « force de proposition » | — |
+| [V4-18](backlog-v4/04-le-moteur-prepare-l-ia-raconte/18-le-recit-s-ecrit-sous-les-yeux.md) | ☐ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux | — |
+| [V4-19](backlog-v4/04-le-moteur-prepare-l-ia-raconte/19-un-contexte-de-tour-court.md) | ☐ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) | — |
+| [V4-20](backlog-v4/04-le-moteur-prepare-l-ia-raconte/20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☐ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée | — |
+| [V4-21](backlog-v4/04-le-moteur-prepare-l-ia-raconte/21-ce-que-les-presents-font-et-montrent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents font et montrent | — |
+| [V4-22](backlog-v4/04-le-moteur-prepare-l-ia-raconte/22-ce-que-les-presents-savent-et-disent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents savent et disent | — |
+| [V4-23](backlog-v4/04-le-moteur-prepare-l-ia-raconte/23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☐ | Opus | sans | Le moteur reconnaît les gestes du personnage | — |
+| [V4-24](backlog-v4/04-le-moteur-prepare-l-ia-raconte/24-les-quetes-sans-l-ia.md) | ☐ | Opus | sans | Les quêtes s'offrent et avancent sans l'IA | — |
+| [V4-25](backlog-v4/04-le-moteur-prepare-l-ia-raconte/25-une-phrase-que-le-lexique-ne-lit-pas.md) | ☐ | Opus | sans | Une phrase que le lexique ne lit pas : le moteur demande | — |
+| [V4-26](backlog-v4/04-le-moteur-prepare-l-ia-raconte/26-une-seule-demande-a-la-fois.md) | ☐ | Opus | **avec** | Une seule demande à la fois vers le modèle local, le récit d'abord | — |
+| [V4-27](backlog-v4/04-le-moteur-prepare-l-ia-raconte/27-le-rappel-du-wiki-sans-second-modele.md) | ☐ | Opus | **avec** | Le rappel du wiki tient-il à côté du modèle de récit ? Essai, puis décision | — |
+| [V4-28](backlog-v4/04-le-moteur-prepare-l-ia-raconte/28-essayer-un-moteur-d-ia-lance-par-le-poste.md) | ☐ | Opus | **avec** | Essayer un moteur d'IA lancé par le poste, à la place de LM Studio | — |
 
 ---
 
