@@ -50,6 +50,17 @@ La table menée par une personne (wiki, jeu à distance) a posé les bases et re
 
 Les étapes 2 à 4 existent et sont testées sans modèle. L'étape 1 existe pour les actions courantes. Les étapes 5 et 6 sont à refaire : aujourd'hui l'IA raconte **et** propose 28 sortes de données (`docs/audit/2026-12-08-petit-modele-local.md`).
 
+## 2 bis. La place du wiki
+
+Le wiki reste le centre : c'est **la mémoire du monde**, et le changement de cap le renforce. Il a trois usages, et un seul auteur en cours de partie.
+
+- **Le moteur le lit pour simuler.** La psyché d'un PNJ, ses liens, ce qu'il possède, l'état d'une ville, l'histoire du monde : tout ce que le moteur décide part de ces pages (une entité a une facette narrative et une facette mécanique, dans le même modèle).
+- **Le moteur l'écrit quand quelque chose arrive.** Une personne rencontrée, un lieu découvert, un secret percé, une mort, un changement de règne : la page naît ou se met à jour. C'est le moteur qui écrit, jamais l'IA.
+- **La personne qui joue le consulte comme ses archives.** Elle n'y voit que ce que son personnage sait (ouï-dire d'abord, puis ce qu'il a vu), et les pages s'enrichissent au fil de l'aventure.
+- **L'IA en reçoit des extraits, choisis par le moteur**, pour raconter juste : la description du lieu, ce qu'on sait des présents, un fait passé qui compte ce tour. Elle ne lit pas le wiki elle-même et n'y écrit rien.
+
+Ce qui change avec l'IA conteuse : le wiki ne sert plus à « remplir le contexte » d'un modèle qui devrait tout garder en tête. La cohérence est tenue par le moteur ; le wiki en est la trace lisible. Un point reste ouvert : la **prose** des pages nées en cours de partie (assemblée par le moteur, donc sobre, ou habillée une fois par l'IA et marquée comme récit, jamais relue comme un fait).
+
 ## 3. Les quatre piliers, et où ils en sont
 
 | Pilier | Ce qui existe | Ce qui manque |
