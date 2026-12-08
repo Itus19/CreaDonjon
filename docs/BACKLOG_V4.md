@@ -25,7 +25,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 4. **La base sur le poste** (« solution C ») : V4-10 et V4-11 servent dans tous les cas ; V4-12 (le lanceur avec Docker) est à revoir d'après V4-8 et V4-9 ; les tickets de la base embarquée s'écriront d'après V4-9. Puis V4-13, l'échange des sauvegardes.
 5. **V4-14**, le wiki de la table hors ligne, en dernier.
 
-**Ajout du 8 décembre (relecture V4-15, à valider par l'auteur).** Cible de l'auteur : le plus petit modèle local non censuré possible, un moteur qui porte les données et la simulation, une IA qui ne fait que raconter. Le thème 4 (V4-16 à 28) avance **à côté** de l'installateur, sans le retarder : V4-16 (la mesure) dès que V4-3 est fait ; les tickets de code attendent que l'auteur accepte l'ADR 0148. Note : `docs/audit/2026-12-08-petit-modele-local.md`.
+**Ajout du 8 décembre (relecture V4-15, à valider par l'auteur).** Cible de l'auteur : le plus petit modèle local non censuré possible, un moteur qui porte les données et la simulation, une IA qui ne fait que raconter. Le thème 4 (V4-16 à 29) avance **à côté** de l'installateur, sans le retarder : V4-16 (la mesure) dès que V4-3 est fait ; les tickets de code attendent que l'auteur accepte l'ADR 0148. Note : `docs/audit/2026-12-08-petit-modele-local.md`.
 
 ## Où trouver un ticket
 
@@ -34,7 +34,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 | [`01-le-poste-et-l-installateur/`](backlog-v4/01-le-poste-et-l-installateur/00-contexte.md) | L'app installée : sans secret du serveur, l'installateur, les mises à jour, le téléchargement, Vercel sans aperçus (V4-1 à 7) |
 | [`02-la-base-sur-le-poste/`](backlog-v4/02-la-base-sur-le-poste/00-contexte.md) | Le hors ligne : les essais, une base neuve qui se monte, le lanceur avec Docker, l'échange des sauvegardes (V4-8 à 13) |
 | [`03-le-wiki-hors-ligne/`](backlog-v4/03-le-wiki-hors-ligne/00-contexte.md) | Le wiki de la table hors ligne, avec arbitrage (V4-14) |
-| [`04-le-moteur-prepare-l-ia-raconte/`](backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md) | Le solo jouable avec un petit modèle local : le moteur décide avant, l'IA raconte en texte simple (V4-15 à 28) |
+| [`04-le-moteur-prepare-l-ia-raconte/`](backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md) | Le solo jouable avec un petit modèle local : le moteur décide avant, l'IA raconte en texte simple (V4-15 à 29) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -70,6 +70,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-26](backlog-v4/04-le-moteur-prepare-l-ia-raconte/26-une-seule-demande-a-la-fois.md) | ☐ | Opus | **avec** | Une seule demande à la fois vers le modèle local, le récit d'abord | — |
 | [V4-27](backlog-v4/04-le-moteur-prepare-l-ia-raconte/27-le-rappel-du-wiki-sans-second-modele.md) | ☐ | Opus | **avec** | Le rappel du wiki tient-il à côté du modèle de récit ? Essai, puis décision | — |
 | [V4-28](backlog-v4/04-le-moteur-prepare-l-ia-raconte/28-essayer-un-moteur-d-ia-lance-par-le-poste.md) | ☐ | Opus | **avec** | Essayer un moteur d'IA lancé par le poste, à la place de LM Studio | — |
+| [V4-29](backlog-v4/04-le-moteur-prepare-l-ia-raconte/29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR | — |
 
 ---
 

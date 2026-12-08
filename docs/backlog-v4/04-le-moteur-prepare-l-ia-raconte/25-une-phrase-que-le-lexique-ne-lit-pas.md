@@ -9,6 +9,7 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 - Dans `src/core`, tests d'abord : les candidats viennent des familles de verbes que le lexique connaît déjà, de la cible nommée (une serrure, un présent) et de ce qui est à portée. Une parole simple ou un regard ne propose rien : le tour se joue sans jet.
 - Élargir le lexique d'après le corpus de classement (`src/core/ai/checkClassifyCorpus.ts`) : chaque phrase que le modèle classait bien et que le lexique peut apprendre.
 - Le rôle complet garde l'appel au modèle.
+- *Ajout du 8 décembre.* Si V4-29 montre qu'un petit modèle traduit vite et bien une phrase originale, la question à la personne devient le repli, et non le premier geste.
 
 **Sous-tâches Haiku** : rejouer le corpus et compter les phrases lues sans modèle, avant et après.
 
