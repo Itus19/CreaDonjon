@@ -19,7 +19,9 @@ export type AiProposalKind =
   | "set_attitude"
   /** V3.2-166 — un haut fait proposé par la narration (migration `20261207100000_hauts_faits`). */
   | "set_deed"
-  | "set_title";
+  | "set_title"
+  /** V3.2-270 — les briques jouables d'une règle, proposées depuis son texte (migration `20261208150000_briques_proposees`). */
+  | "set_rule_blocks";
 /** V3-F2 : `reverted`, une proposition défaite par l'annulation d'un tour du solo (sa ligne reste). */
 export type AiProposalStatus = "pending" | "applied" | "rejected" | "failed" | "reverted";
 

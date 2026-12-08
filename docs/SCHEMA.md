@@ -1181,7 +1181,7 @@ create table ai_proposals (
   kind             text not null check (kind in
                      ('create_entity','update_entity','create_block','update_block',
                       'create_relation','set_discovery','update_mechanical','set_agenda',
-                      'set_attitude')),
+                      'set_attitude','set_deed','set_title','set_rule_blocks')),
   target_entity_id uuid references entities(id),
   payload          jsonb not null,
   status           text not null default 'pending'
@@ -1195,6 +1195,8 @@ create table ai_proposals (
 
 create index ai_proposals_pending_idx on ai_proposals (world_id, status) where status = 'pending';
 ```
+
+**V3.2-270 — `set_rule_blocks`** (migration `20261208150000_briques_proposees`) : les briques jouables d'une règle proposées depuis son texte. `campaign_id` et `target_entity_id` nuls (une règle n'est pas une entité) ; `payload` : `{ entryKey, blocks: { resources?, activation?, coverage? }, applied? }`, `applied` étant ce que la personne a réellement écrit quand elle a corrigé. Une proposition qui n'a pas tenu après deux tentatives est rangée `failed`, ses erreurs dans `validation_errors`.
 
 Chaîne obligatoire : sortie structurée (appel d'outil) → validation Zod → validation métier → `ai_proposals` → application transactionnelle (mutation + `session_event` + `entity_revision`).
 
