@@ -14,6 +14,8 @@ import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { BlockItem } from "@/components/blocks/EntityBlocks";
+import { useAmorcerFicheAvecPage, type FicheAvecPage } from "@/components/blocks/useAmorcerFicheAvecPage";
+import { chargerFicheCalculee } from "@/components/blocks/ficheCalculee";
 import { useCharacterSheetContext } from "@/components/blocks/useCharacterSheetContext";
 import { useReferenceChips, refIdentity } from "@/components/blocks/useReferenceChips";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
@@ -98,6 +100,8 @@ export default function FicheJouableSolo({
   entityName,
   relireAuRetourOnglet = true,
   survie = null,
+  ficheAvecPage = null,
+  blocsDeLaFiche = [],
 }: {
   worldSlug: string;
   entityId: string;
@@ -112,8 +116,14 @@ export default function FicheJouableSolo({
   relireAuRetourOnglet?: boolean;
   /** V3.2-106 — la faim et la soif en mots ; `null` : la survie est coupée, rien ne s'affiche. */
   survie?: { faim: JaugeFaim; soif: JaugeSoif } | null;
+  /** V3.2-275 : la fiche calculée et le ruleset résolu, partis avec la page en promesse (ADR 0056) ; la première lecture les attend. */
+  ficheAvecPage?: Promise<FicheAvecPage> | null;
+  /** Les blocs dont la page a tiré la fiche : la clé du ruleset se recalcule dessus, comme côté serveur. */
+  blocsDeLaFiche?: readonly { blockType: string; data: unknown }[];
 }) {
   const [blocks, setBlocks] = useState<BlockItem[] | "loading" | "error">("loading");
+  // Avant tout effet des enfants : leurs lectures trouvent déjà la promesse de la page.
+  useAmorcerFicheAvecPage({ worldSlug, entityId, campaignId, blocks: blocsDeLaFiche, promesse: ficheAvecPage });
   const [remote, setRemote] = useState<SheetApiResponse | null>(null);
   const [tab, setTab] = useState<"actions" | "inventaire" | "magie" | "traits" | "maitrise">("actions");
   const [advantage, setAdvantage] = useState<AdvantageState>("normal");
@@ -172,7 +182,12 @@ export default function FicheJouableSolo({
       const res = await fetch(`/api/entities/${entityId}/sheet?campaignId=${campaignId}`);
       if (!cancelled && res.ok) setRemote(await res.json());
     }
-    void lire();
+    // V3.2-275 : la première lecture passe par le chargeur, qui adopte la fiche partie avec la page ; les relectures vont au serveur.
+    chargerFicheCalculee(entityId, campaignId)
+      .then((reponse) => {
+        if (!cancelled && reponse) setRemote(reponse);
+      })
+      .catch((erreur: unknown) => console.error("Fiche non chargée", erreur));
     const arreter = relireAuRetourOnglet ? relireAuRetour(() => void lire()) : null;
     return () => {
       cancelled = true;

@@ -120,6 +120,22 @@ export const zResumeFigure = z.tuple([
 ]);
 export type ResumeFigure = z.infer<typeof zResumeFigure>;
 
+/**
+ * V3.2-199 — une légende : l'identifiant du fait réel (`idOf`, l'année
+ * dedans), les chiffres grossis (×), le vainqueur (0 intact, 1 magnifié,
+ * 2 inversé), la religion qui en est la cause, la figure au centre, le
+ * décalage des années. Jamais de prose : le récit la raconte.
+ */
+export const zResumeLegende = z.tuple([
+  z.string().min(1).max(200),
+  z.number().min(1).max(10),
+  z.number().int().min(0).max(2),
+  zId.nullable(),
+  z.string().min(1).max(220).nullable(),
+  z.number().int(),
+]);
+export type ResumeLegende = z.infer<typeof zResumeLegende>;
+
 export const zHistorySummary = z.object({
   __v: z.literal(1),
   startYear: zAnnee,
@@ -133,6 +149,8 @@ export const zHistorySummary = z.object({
   present: zHistoryPresent.optional(),
   /** V3.2-200 — les figures de l'histoire ; absent d'un résumé écrit avant ce ticket. */
   figures: z.array(zResumeFigure).max(1_000).optional(),
+  /** V3.2-199 — les légendes ; absentes d'un résumé écrit avant ce ticket. */
+  legends: z.array(zResumeLegende).max(500).optional(),
 });
 export type HistorySummary = z.infer<typeof zHistorySummary>;
 export type ResumeVille = z.infer<typeof zResumeVille>;
