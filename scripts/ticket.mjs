@@ -12,10 +12,10 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const DOSSIERS = ["docs/backlog-v4", "docs/backlog-v3.2", "docs/backlog-v3.1", "docs/backlog-v3"];
+const DOSSIERS = ["docs/backlog-v5", "docs/backlog-v4", "docs/backlog-v3.2", "docs/backlog-v3.1", "docs/backlog-v3"];
 
 const numero = process.argv[2];
-if (!numero || !/^(V3(\.\d)?-[A-Z]?\d+|V4-\d+)$/.test(numero)) {
+if (!numero || !/^(V3(\.\d)?-[A-Z]?\d+|V[45]-\d+)$/.test(numero)) {
   console.error("Usage : npm run ticket -- V3.2-147");
   process.exit(1);
 }

@@ -109,8 +109,8 @@ Cela tient, avec peu de marge. Deux remarques : `gemma-4-e4b` n'est **pas** un �
 | V4-3 (IA locale en production) | Inchangé, et toujours le premier pas | Aucun changement |
 | V4-4 (poste sans secret) | Doit aussi dire où vit le réglage du modèle du poste | Rien à réécrire : V4-17 s'appuie dessus |
 | V4-5 (installateur) | LM Studio reste à installer et à régler à la main | V4-28 essaie un moteur d'IA lancé par le poste, après V4-5 |
-| V4-9 (base sans Docker) | Doit compter la mémoire de la base **contre** le modèle, et vérifier `vector` | Ajouté au ticket |
-| V4-13, V4-14 (sauvegardes, wiki hors ligne) | Cohérents avec les chemins B puis C. L'index du RAG (`chunks`) ne voyage pas dans une sauvegarde : il se recalcule | Une phrase à ajouter quand V4-27 aura tranché |
+| V5-1 (base sans Docker) | Doit compter la mémoire de la base **contre** le modèle, et vérifier `vector` | Ajouté au ticket |
+| V5-5, V5-6 (sauvegardes, wiki hors ligne) | Cohérents avec les chemins B puis C. L'index du RAG (`chunks`) ne voyage pas dans une sauvegarde : il se recalcule | Une phrase à ajouter quand V4-27 aura tranché |
 | Appels d'IA concurrents | Un modèle local ne sert qu'une demande à la fois ; l'habillage d'une intrigue ou un portrait peuvent passer devant le récit | V4-26 : une file, le récit d'abord, et un repli sans modèle pour chacun |
 | `ai_usage_log` (règle 13) | Chaque appel écrit en base et lit la fenêtre de débit : sur le chemin B, c'est la base en ligne | Rien à changer ; V4-16 le compte dans sa mesure |
 
@@ -125,6 +125,8 @@ Elles ne bloquent ni l'installateur ni le petit modèle. Je propose de ne pas ou
 - **Résumé de scène, carnet, rappel d'ouverture** (V3.2-259, 262, 263) : attendent des parties jouées. Avec un contexte court, le résumé de scène devient plus utile : à reprendre après V4-19.
 
 ## 4. Les choix à trancher par l'auteur
+
+**Tranché le 8 décembre** (`docs/CAP.md`, ADR 0148 acceptée) : au choix 1, l'auteur a retenu une quatrième voie, **une seule façon de jouer, l'IA conteuse, à trois crans selon la machine** ; au choix 5, l'installateur part maintenant, l'inventaire des règles jouables (V4-30) en même temps, et le hors ligne passe au backlog V5. Les choix 2, 3 et 4 gardent la recommandation en attendant les essais.
 
 1. **Le rôle de l'IA** (ADR 0148). A : « conteuse » seulement, partout. **B (recommandé) : deux rôles, réglés par partie**, « conteuse » pour un petit modèle, « conteuse et force de proposition » (le fonctionnement actuel) pour un grand. C : ne rien changer et viser une machine plus forte.
 2. **Une phrase que le lexique ne lit pas** (V4-25). **A (recommandé) : le moteur demande**, deux ou trois tests probables et « sans jet ». B : garder l'appel court au modèle.

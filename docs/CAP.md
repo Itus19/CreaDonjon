@@ -1,6 +1,6 @@
 # Le cap du projet
 
-**Statut :** proposé le 8 décembre 2026 par Fable, d'après la mise à plat demandée par l'auteur (fil « Mettre à plat la direction du projet »). Il ne vaut rien tant que l'auteur ne l'a pas validé. Validé, il se lit avant d'ouvrir un backlog ou un thème, et `CLAUDE.md` y renverra.
+**Statut :** validé par l'auteur le 8 décembre 2026 (fil « Mettre à plat la direction du projet »). Rédigé par Fable. À lire avant d'ouvrir un backlog ou un thème ; un ticket qui s'en écarte s'arrête et demande.
 
 ## 1. La cible, dans les mots de l'auteur
 
@@ -63,16 +63,17 @@ Le pilier le plus en retard est la durée, et il ne dépend pas du modèle d'IA.
 
 ## 4. Ce qui est sur le chemin, et ce qui attend
 
-**Sur le chemin**
-1. L'installateur relié à la base en ligne (V4-3 à V4-7) : décidé par l'auteur, il part maintenant.
-2. Mesurer un tour sur la Surface (V4-16).
-3. Le récit en texte simple, à trois crans (V4-17 à 19, avec V4-20 d'abord).
-4. La liberté : comprendre et résoudre une action imprévue (V4-29, puis V4-25).
-5. Le moteur donne à raconter (V4-21 à 24, V4-26).
-6. Tenir la durée : les règles jouables classe par classe, la mémoire de l'histoire, la variété. Tickets à écrire quand l'auteur aura fourni ses textes de règles.
+**Sur le chemin (backlog V4)**
+1. L'installateur complet, relié à la base en ligne : c'est l'étape B (V4-3 à V4-7). Il part maintenant. Il retire Vercel du jeu de l'auteur ; la base en ligne reste consommée jusqu'à la V5.
+2. En même temps, l'inventaire des règles jouables (V4-30) : il ne consomme presque rien.
+3. Mesurer un tour sur la Surface (V4-16).
+4. Le récit en texte simple, à trois crans (V4-20, puis V4-17 à 19).
+5. La liberté : comprendre et résoudre une action imprévue (V4-29, puis V4-25).
+6. Le moteur donne à raconter (V4-21 à 24, V4-26).
+7. Tenir la durée : toutes les règles de D&D 2024 jouables, classe par classe, sous-classes de l'auteur comprises ; puis la mémoire de l'histoire et la variété.
 
 **Ensuite**
-- **V5, le hors ligne** : la base sur le poste, l'échange des sauvegardes, puis le wiki de la table hors ligne. La base en ligne devient le portail des joueurs et le nuage des sauvegardes. Ce sont aujourd'hui V4-9 à V4-14 : à déplacer dans un backlog V5 si l'auteur le confirme.
+- **V5, le hors ligne** (`docs/BACKLOG_V5.md`) : c'est l'étape C, la base embarquée dans l'app, sans Docker, puis l'échange des sauvegardes et le wiki de la table hors ligne. La base en ligne devient le portail des joueurs et le nuage des sauvegardes.
 - **Les règles personnelles** de l'auteur : un ruleset hérité du ruleset officiel (règle 18), quand le solo D&D 2024 tient.
 
 **En attente, sans date** : toute nouveauté graphique (animations, rendu des cartes au-delà du schématique), les nouveautés du jeu à distance, les suites de l'histoire du monde qui ne servent pas le récit.
@@ -89,9 +90,8 @@ Le pilier le plus en retard est la durée, et il ne dépend pas du modèle d'IA.
 - Le SRD 5.2.1 est déjà dans le dépôt, en français (`data/srd/fr-source`, CC BY 4.0, `NOTICE.md`) : les douze classes sur vingt niveaux, une sous-classe chacune, les sorts, les monstres. Il suffit pour atteindre « jouable » sur un premier parcours complet.
 - Les autres sous-classes et le reste du manuel ne sont pas sous licence libre : ils viennent des textes que l'auteur possède et fournit, saisis comme donnée personnelle (skill `saisir-regles`, jamais dans Git).
 
-## 7. Ce que l'auteur doit encore trancher
+## 7. Ce qui a été tranché, et ce qui reste
 
-1. Valider ce cap.
-2. Le rôle de l'IA (ADR 0148) : ce cap retient **une seule façon de jouer, l'IA conteuse, à trois crans selon la machine**, plus la traduction des actions imprévues (V4-29).
-3. Déplacer le hors ligne (V4-9 à V4-14) dans un backlog V5.
-4. Par quelle classe commencer le chantier des règles jouables.
+Tranché le 8 décembre : ce cap ; une seule façon de jouer, l'IA conteuse, à trois crans selon la machine (ADR 0148) ; la V4 fait l'étape B et le hors ligne passe en V5.
+
+Reste à trancher, le moment venu : par quelle classe commencer les règles jouables (V4-30 le propose) ; les choix techniques que les essais V4-16, 27, 28 et 29 rendront.

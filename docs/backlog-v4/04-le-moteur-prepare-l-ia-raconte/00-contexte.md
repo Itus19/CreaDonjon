@@ -2,7 +2,9 @@
 
 Cible de l'auteur (8 décembre 2026) : le plus petit modèle local non censuré possible sur le poste, un moteur qui porte les données et la simulation, une IA qui ne fait que raconter. Ce thème rend le solo jouable avec un modèle de 3 à 4 milliards de paramètres sur une machine de 16 Go sans carte graphique.
 
-Relecture d'origine : `docs/audit/2026-12-08-petit-modele-local.md` (inventaire, budget, choix à trancher). Décision : ADR 0148 (**proposée** : aucun ticket de code de ce thème ne part avant que l'auteur l'ait acceptée, sauf V4-16, qui ne fait que mesurer).
+Relecture d'origine : `docs/audit/2026-12-08-petit-modele-local.md` (inventaire, budget, choix à trancher). Décision : ADR 0148, acceptée le 8 décembre avec le cap (`docs/CAP.md`) : **une seule façon de jouer, l'IA conteuse, à trois crans selon la machine**.
+
+**Lecture des tickets.** Ils ont été écrits quand deux rôles étaient proposés. Là où un ticket dit « en rôle conteuse », lis « sur le chemin en texte simple » ; « le rôle complet » désigne l'ancien appel structuré, gardé comme transition jusqu'à V4-24, pas une seconde façon de jouer.
 
 ## Les règles qui tiennent
 
@@ -10,7 +12,7 @@ Relecture d'origine : `docs/audit/2026-12-08-petit-modele-local.md` (inventaire,
 - **Le texte du récit n'est jamais relu pour en tirer une donnée** (ADR 0148, point 4).
 - **Tout tirage est à graine fixe** et vit dans `src/core`, tests d'abord (règle 19) : rejouer un tour donne le même tirage.
 - **Le budget** : consigne stable de 600 jetons au plus, contexte du tour de 900 au plus, du plus stable au plus changeant.
-- **Le rôle complet ne régresse pas** : une famille reprise par le moteur sert les deux rôles.
+- **L'ancien chemin structuré ne régresse pas** tant qu'il existe ; il disparaît famille par famille.
 - **Interface** : tout changement d'écran passe par des esquisses, choisies par l'auteur avant de coder.
 
 ## Ordre
@@ -29,7 +31,7 @@ V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « con
 |---|---|---|---|---|
 | [V4-15](15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets |
 | [V4-16](16-mesurer-le-tour-avec-un-petit-modele.md) | ☐ | Sonnet | **avec** | Mesurer ce que pèse un tour pour un petit modèle, sur la Surface |
-| [V4-17](17-le-role-de-l-ia-se-regle-par-partie.md) | ☐ | Opus | **avec** | Le rôle de l'IA se règle par partie : « conteuse » ou « force de proposition » |
+| [V4-17](17-le-recit-se-regle-par-cran.md) | ☐ | Opus | **avec** | Le récit en texte simple, réglé par un cran selon la machine |
 | [V4-18](18-le-recit-s-ecrit-sous-les-yeux.md) | ☐ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux |
 | [V4-19](19-un-contexte-de-tour-court.md) | ☐ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) |
 | [V4-20](20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☐ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée |

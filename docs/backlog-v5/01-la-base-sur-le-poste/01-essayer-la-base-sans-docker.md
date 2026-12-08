@@ -1,6 +1,6 @@
-# ☐ V4-9 — Essayer la base sur le poste sans Docker, pour chiffrer la suite · `M` · sans modèle IA · Modèle conseillé : Opus (essai, sans code livré)
+# ☐ V5-1 — Essayer la base sur le poste sans Docker, pour chiffrer la suite · `M` · sans modèle IA · Modèle conseillé : Opus (essai, sans code livré)
 
-Thème : [02-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-258
+Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md) · Ancien numéro : V3.2-258, puis V4-9
 
 **Objectif.** La suite visée (ADR 0142, point 7) est une base embarquée dans l'installateur : hors ligne pour tout le monde, sans Docker. Deux voies existent, estimées à 8 à 12 tickets et à plus de 30 : il faut un essai pour savoir laquelle est réaliste avant d'écrire ces tickets.
 

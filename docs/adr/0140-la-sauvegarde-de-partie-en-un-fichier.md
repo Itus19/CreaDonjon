@@ -19,7 +19,7 @@ Le tour solo s'orchestre côté serveur (routes `app/api/solo`, services, dépô
 2. **Une partie tient dans un fichier** : un en-tête, le monde (le format d'export existant) et l'état de la partie. Ni règles, ni valeurs dérivées, ni secrets. Ce fichier est utile dès maintenant, base en ligne comprise : copie de sécurité, point de retour, déplacement d'une partie.
 3. **Une sauvegarde garde ses identifiants.** C'est la même partie qui voyage d'une base à l'autre, pas une copie ; l'import de monde, lui, continue d'en créer de nouveaux. Seul le compte propriétaire est recalé.
 4. **La plus récente gagne, sans fusion.** L'en-tête porte le numéro du dernier tour et la version dont la sauvegarde part. Même lignée : le plus grand numéro gagne. Deux lignées parties de la même version : divergence, l'app garde les deux et demande.
-5. **(B) se décide après un essai** (V4-8) : le Supabase local demande Docker, en concurrence de mémoire avec LM Studio. L'essai est concluant, V4-13 se fait ; sinon on reste en (A) avec le fichier, et (C) se rediscute en connaissant son prix.
+5. **(B) se décide après un essai** (V4-8) : le Supabase local demande Docker, en concurrence de mémoire avec LM Studio. L'essai est concluant, V5-5 se fait ; sinon on reste en (A) avec le fichier, et (C) se rediscute en connaissant son prix.
 
 ## Conséquences
 
@@ -27,4 +27,4 @@ Le tour solo s'orchestre côté serveur (routes `app/api/solo`, services, dépô
 - La table avec MJ humain n'est pas concernée : elle reste en ligne.
 - Les règles personnelles saisies depuis des ouvrages peuvent ne jamais quitter la machine (`specs/cible-locale-et-ia.md` §4.5).
 - **Précision du 7 décembre (V3.2-237, choix de l'auteur)** : le monde n'entre pas dans le fichier par le format d'export de monde, mais en lignes exactes, table par table, identifiants compris (`src/core/saves/tables.ts`). L'export de monde renumérote, rabat les visibilités restreintes et ne porte ni cartes ni vrais noms : il ne pouvait pas tenir le point 3. La reprise passe par une seule fonction SQL `security invoker`, `import_game_save`, pour écrire en une transaction sous la RLS de l'appelant.
-- Tickets : V3.2-236 à 240, V4-8 et V4-13 (`docs/backlog-v3.2/22-sauvegarde-de-partie/`).
+- Tickets : V3.2-236 à 240, V4-8 et V5-5 (`docs/backlog-v3.2/22-sauvegarde-de-partie/`).
