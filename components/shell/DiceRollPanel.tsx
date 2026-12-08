@@ -57,6 +57,12 @@ interface DiceRollContextValue {
    * n'aurait plus de dé. `ancre` : le dé du rail, auquel le panneau s'accroche.
    */
   enregistrerDalle: (portee: PorteeDalle, ancre?: RefObject<HTMLElement | null>) => () => void;
+  /**
+   * V3.1-144 — tant qu'un écran montre lui-même le résultat d'un jet (l'invitation
+   * d'initiative), un jet en direct n'ouvre ni l'outil ni la notification : il
+   * rejoint l'historique sans rien recouvrir. Renvoie de quoi lever la retenue.
+   */
+  retenirJetsEnDirect: () => () => void;
 }
 
 /** Où le dé de la coquille vit : le rail (à partir de 768 px) ou la barre flottante (en dessous). */
@@ -133,6 +139,8 @@ export default function DiceRollProvider({
   const channelRef = useRef<RealtimeChannel | null>(null);
   const minuteurDdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ancreRef = useRef<RefObject<HTMLElement | null> | null>(null);
+  /** V3.1-144 : nombre d'écrans qui montrent eux-mêmes le résultat (une ref : aucun rendu à refaire). */
+  const retenuesRef = useRef(0);
 
   // `open` change à chaque ouverture/fermeture : une ref plutôt qu'une
   // dépendance évite de réabonner Realtime à chaque clic.
@@ -171,7 +179,7 @@ export default function DiceRollProvider({
   /** Un vrai jet EN DIRECT (Realtime) — jamais le chargement initial de l'historique, qui ne doit ni ouvrir l'outil ni notifier. */
   const surJetEnDirect = useCallback(
     (jet: JetAffiche) => {
-      if (openRef.current || enSolo) return;
+      if (openRef.current || enSolo || retenuesRef.current > 0) return;
       if (estTelephone) {
         setToast(jet);
         setTimeout(() => setToast(null), 4500);
@@ -317,6 +325,12 @@ export default function DiceRollProvider({
       if (ancre && ancreRef.current === ancre) ancreRef.current = null;
     };
   }, []);
+  const retenirJetsEnDirect = useCallback(() => {
+    retenuesRef.current += 1;
+    return () => {
+      retenuesRef.current -= 1;
+    };
+  }, []);
   // Un seul des deux cas masque le bouton sur sa portée ; les deux, partout.
   const classeMasqueDe =
     dallesMontees.ordinateur > 0 && dallesMontees.telephone > 0
@@ -328,8 +342,8 @@ export default function DiceRollProvider({
           : "";
 
   const contextValue = useMemo<DiceRollContextValue>(
-    () => ({ isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollInitiative, ouvrirVolet, enregistrerDalle }),
-    [isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollInitiative, ouvrirVolet, enregistrerDalle]
+    () => ({ isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollInitiative, ouvrirVolet, enregistrerDalle, retenirJetsEnDirect }),
+    [isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollInitiative, ouvrirVolet, enregistrerDalle, retenirJetsEnDirect]
   );
 
   const fermer = useCallback(() => setOpen(false), []);

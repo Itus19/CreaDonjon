@@ -41,9 +41,16 @@ export interface BackgroundSelection {
  */
 export default function BackgroundPicker({
   currentRef,
+  revision = 0,
   onSelectionChange,
 }: {
   currentRef: string;
+  /**
+   * V3.1-144 : changer cette valeur ramène la vignette choisie sur `currentRef`
+   * — le parent l'incrémente quand un enregistrement échoue, pour que la grille
+   * ne garde pas un choix que le serveur a refusé.
+   */
+  revision?: number;
   onSelectionChange: (selection: BackgroundSelection) => void;
 }) {
   const t = useTranslations("settings");
@@ -51,7 +58,16 @@ export default function BackgroundPicker({
   const [selectedRef, setSelectedRef] = useState(currentRef);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** V3.1-144 : dit qu'une suppression a fait changer le fond, au lieu de basculer en silence. */
+  const [avis, setAvis] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Ajuster l'état pendant le rendu (et non dans un effet) : seule une révision
+  // nouvelle ramène la sélection, pas chaque changement de `currentRef`.
+  const [revisionVue, setRevisionVue] = useState(revision);
+  if (revision !== revisionVue) {
+    setRevisionVue(revision);
+    setSelectedRef(currentRef);
+  }
 
   useEffect(() => {
     fetch("/api/settings/background")
@@ -72,6 +88,7 @@ export default function BackgroundPicker({
 
   function select(ref: string, libelle: string, backdropUrl: string, hue: number, chroma: number, availableModes: string[]) {
     setSelectedRef(ref);
+    setAvis(null);
     onSelectionChange({ ref, libelle, backdropUrl, hue, chroma, availableModes });
   }
 
@@ -113,6 +130,7 @@ export default function BackgroundPicker({
     if (selectedRef === id) {
       const fallback = BUILTIN_BACKGROUNDS.find((b) => b.slug === "artwork-c") ?? BUILTIN_BACKGROUNDS[0];
       select(`builtin:${fallback.slug}`, fallback.label, fallback.backdropUrl, fallback.hue, fallback.chroma, fallback.availableModes);
+      setAvis(t("theme.fondRetireRepli", { fond: fallback.label }));
     }
   }
 
@@ -166,6 +184,11 @@ export default function BackgroundPicker({
         </button>
         <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleUpload} className="hidden" />
       </div>
+      {avis && (
+        <p role="status" className="text-xs text-ink-muted">
+          {avis}
+        </p>
+      )}
       {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );

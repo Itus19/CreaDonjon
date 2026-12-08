@@ -1184,7 +1184,8 @@
       "ajouter": "Ajouter une image",
       "retirer": "Supprimer cette image",
       "echecEnvoi": "Échec du téléversement.",
-      "echecSuppression": "Échec de la suppression."
+      "echecSuppression": "Échec de la suppression.",
+      "fondRetireRepli": "Cette image était le fond choisi : le fond revient à « {fond} »."
     },
     "compte": {
       "titre": "Compte",
