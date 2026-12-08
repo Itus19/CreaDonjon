@@ -37,6 +37,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`02-la-base-sur-le-poste/`](backlog-v4/02-la-base-sur-le-poste/00-contexte.md) | L'essai de la base locale avec l'IA locale (V4-8, conclu). La suite est au backlog V5 |
 | [`04-le-moteur-prepare-l-ia-raconte/`](backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md) | Le solo jouable avec un petit modèle local : le moteur décide avant, l'IA raconte en texte simple (V4-15 à 29, V4-31) |
 | [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30 et suivants) |
+| [`06-l-heredite-des-traits/`](backlog-v4/06-l-heredite-des-traits/00-contexte.md) | Des traits physiques qui suivent les peuples et les familles (V4-32 à 34), hors du chemin critique |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -69,6 +70,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-29](backlog-v4/04-le-moteur-prepare-l-ia-raconte/29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR | — |
 | [V4-31](backlog-v4/04-le-moteur-prepare-l-ia-raconte/31-le-moteur-tire-les-traits-l-ia-ecrit-le-portrait.md) | ☐ | Opus | **avec** | Le moteur tire les traits physiques, l'IA écrit le portrait | — |
 | [V4-30](backlog-v4/05-toutes-les-regles-jouables/30-inventorier-les-regles-jouables.md) | ☐ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe | — |
+| [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
+| [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
+| [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
 
 ---
 
