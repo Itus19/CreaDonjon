@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { FilItem, SceneView } from "@/lib/solo/types";
+import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
 
 type Offre = Extract<FilItem, { kind: "quest_offer" }>;
 
@@ -51,8 +52,11 @@ export default function CarteQuete({ item, reponse, onRepondu }: { item: Offre; 
         return;
       }
       // Acceptée, la réponse porte la scène : l'écran relit la colonne Quêtes par le même chemin qu'un changement de scène (docs/CABLAGE.md C5).
-      const corps = (await res.json().catch(() => null)) as { scene?: SceneView } | null;
-      onRepondu(corps?.scene ?? null);
+      // V3.2-273 (ADR 0146) : la réponse jouée d'abord, puis le récit ; le fil est relu à chacun des deux temps.
+      const { tour, recit } = await enDeuxPromesses<{ scene?: SceneView }>(res);
+      onRepondu(tour.scene ?? null);
+      const suite = await recit;
+      if (suite !== null) onRepondu(suite.scene ?? null);
     } catch (e) {
       console.error("Réponse à l'offre de quête en échec", e);
       setErreur(t("erreur"));

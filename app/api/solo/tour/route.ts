@@ -27,8 +27,13 @@ import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
 import { decideClassement } from "@/src/core/rules/classementDuTour";
 import { CATALOGUE_DES_TESTS_FR } from "@/src/i18n/testsDeLaFiche";
-import type { PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
+import type { NarrationTourResponse, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
+import { recitManque, reponseEnDeuxTemps } from "@/lib/solo/tourEnDeuxTemps";
 import { chronometre } from "@/lib/mesure/chrono";
+
+// V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
+// la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).
+export const maxDuration = 300;
 
 const advantageField = z.enum(["normal", "advantage", "disadvantage"]);
 const dcField = z.number().int().min(1).max(50).nullable();
@@ -358,60 +363,78 @@ export async function POST(request: NextRequest) {
       marque,
     });
 
+    // V3.1-224 (ADR 0103) : le fournisseur de CE compte ; sans lui, le tour reste joué, muet.
+    let provider: AiProvider | null;
     try {
-      // V3.1-224 (ADR 0103) : le fournisseur de CE compte ; sans lui, le tour reste joué, muet.
-      const provider = await fournisseur();
-      if (!provider) return NextResponse.json({ ...result, sansNarration: "aucun_fournisseur" }, { status: 200 });
-      const viewer = await buildViewerForWorld(supabase, world.id, user.id);
-      marque("fournisseur et lecteur");
-      const outcome = await narrateSoloTurn(supabase, provider, {
-        worldId: world.id,
-        campaignId: parsed.data.campaignId,
-        playerEntityId: parsed.data.entityId,
-        viewer,
-        userId: user.id,
-        sessionId,
-        fromEventId: result.record.eventId,
-        playerAction: parsed.data.text,
-        facts: result.record.facts,
-        changes: result.changes,
-        hints: result.hints,
-        playerHpMax: result.actorHpMax ?? null,
-      });
-      marque("narration (contexte et IA)");
-      if (outcome.ok) {
-        result.narration = { text: outcome.narration!, npcReaction: outcome.npcReaction ?? null };
-        // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête.
-        if (outcome.time) result.time = outcome.time;
-        if (outcome.scene) result.scene = outcome.scene;
+      provider = await fournisseur();
+    } catch (erreur) {
+      console.error("Fournisseur d'IA du compte illisible", erreur);
+      result.sansNarration = raisonSansNarration(erreur);
+      result.sansNarrationDetail = detailSansNarration(erreur);
+      return NextResponse.json(result, { status: 200 });
+    }
+    if (!provider) return NextResponse.json({ ...result, sansNarration: "aucun_fournisseur" }, { status: 200 });
+    const campagne = parsed.data.campaignId;
+    const eventId = result.record.eventId;
+    const fournisseurDuTour = provider;
+
+    // V3.2-273 (ADR 0146) : le tour part MAINTENANT, en première ligne ; le récit
+    // suit dans la même réponse. La narration n'est appelée qu'une fois cette
+    // ligne écrite (règle 8), et TOUJOURS best-effort : un fournisseur
+    // injoignable, une sortie invalide ou une limite de débit ne retirent rien
+    // au tour déjà affiché (specs/cible-locale-et-ia.md §4).
+    marque("première ligne (le tour)");
+    return reponseEnDeuxTemps(result, async (): Promise<NarrationTourResponse> => {
+      try {
+        const viewer = await buildViewerForWorld(supabase, world.id, user.id);
+        marque("lecteur");
+        const outcome = await narrateSoloTurn(supabase, fournisseurDuTour, {
+          worldId: world.id,
+          campaignId: campagne,
+          playerEntityId: parsed.data.entityId,
+          viewer,
+          userId: user.id,
+          sessionId,
+          fromEventId: eventId,
+          playerAction: parsed.data.text,
+          facts: result.record.facts,
+          changes: result.changes,
+          hints: result.hints,
+          playerHpMax: result.actorHpMax ?? null,
+        });
+        marque("narration (contexte et IA)");
+        if (!outcome.ok || !outcome.narration) return recitManque("inutilisable");
         // V3.2-54 — un PNJ de la pièce sans portrait reçoit son bloc « Apparence »,
         // nourri de ce que la narration vient de montrer. Best-effort, un par tour.
         try {
-          await ensureNpcAppearancesForPresents(supabase, provider, {
+          await ensureNpcAppearancesForPresents(supabase, fournisseurDuTour, {
             world: { id: world.id, slug: world.slug },
-            campaignId: parsed.data.campaignId,
-            sessionEventId: result.record.eventId,
+            campaignId: campagne,
+            sessionEventId: eventId,
             actorEntityId: parsed.data.entityId,
             callerId: user.id,
             locale,
-            narration: outcome.narration!,
+            narration: outcome.narration,
           });
         } catch (erreur) {
           // Ignoré volontairement : la narration est acquise ; retenté au tour suivant.
           console.error("Portrait d'un PNJ impossible", erreur);
         }
         marque("portraits des présents");
-      } else {
-        result.sansNarration = "inutilisable";
+        // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête ; V3.2-19 : la scène si elle a bougé.
+        return {
+          narration: { text: outcome.narration, npcReaction: outcome.npcReaction ?? null },
+          time: outcome.time ?? null,
+          ...(outcome.scene ? { scene: outcome.scene } : {}),
+        };
+      } catch (erreur) {
+        // L'appel a échoué : le tour reste valide sans narration, jamais une
+        // erreur renvoyée au joueur pour ça — seulement sa raison (V3.1-223).
+        console.error("Narration du tour impossible", erreur);
+        marque("narration (échec)");
+        return recitManque(raisonSansNarration(erreur), detailSansNarration(erreur));
       }
-    } catch (erreur) {
-      // L'appel a echoue : le tour reste valide sans narration, jamais une
-      // erreur renvoyee au joueur pour ca — seulement sa raison (V3.1-223).
-      console.error("Narration du tour impossible", erreur);
-      marque("narration (échec)");
-      result.sansNarration = raisonSansNarration(erreur);
-      result.sansNarrationDetail = detailSansNarration(erreur);
-    }
+    });
   }
 
   marque("fin");

@@ -5,6 +5,10 @@ import { proposeWeaponFromDescription } from "@/src/server/ai/rulesEditor";
 import { getOpenAiCompatibleProviderFromEnv } from "@/src/server/ai/adapters/openAiCompatible";
 import { AiRateLimitError } from "@/src/server/ai/callAi";
 
+// V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
+// la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).
+export const maxDuration = 300;
+
 /**
  * Editeur de regle assiste (V1-F2) : propose une structure d'arme depuis
  * une description libre, jamais une ecriture en base — la creation reelle
