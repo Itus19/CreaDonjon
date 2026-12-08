@@ -17,6 +17,17 @@ import { z } from "zod";
 export const PENDING_REQUEST_KINDS = ["weapon_attack", "weapon_damage", "skill_check", "ability_check", "saving_throw", "initiative"] as const;
 export type PendingRequestKind = (typeof PENDING_REQUEST_KINDS)[number];
 
+/**
+ * V3.2-277 (ADR 0147) — le détail du DD fin : la base (la chose visée, ou le
+ * palier), chaque condition de la scène, et le total borné. Même forme que
+ * `DcDetail` (`fineDc.ts`) ; il part dans le fait du jet, jamais recalculé.
+ */
+export const zDcDetail = z.object({
+  base: z.object({ label: z.string().min(1), dc: z.number().int() }),
+  conditions: z.array(z.object({ label: z.string().min(1), delta: z.number().int().optional(), advantage: z.enum(["advantage", "disadvantage"]).optional() })),
+  total: z.number().int(),
+});
+
 const zPendingRequestBase = z.object({
   kind: z.enum(PENDING_REQUEST_KINDS),
   /** id d'objet d'inventaire pour une arme, clé de compétence/caractéristique sinon — même `action_id` que `IntentChoice`. */
@@ -62,6 +73,8 @@ const zPendingRequestBase = z.object({
   combat_opened: z.string().optional(),
   /** ADR 0121 : le combat que cette attaque a ouvert — « Annuler ce tour » le retire avec elle. */
   combat_opened_id: z.string().uuid().optional(),
+  /** V3.2-277 : le détail du DD fin, quand le moteur l'a calculé (chose visée, conditions). Absent : DD saisi, opposé, ou sans DD. */
+  dc_detail: zDcDetail.optional(),
   /** V3.2-68 : une attaque posée après le jet d'initiative qui ouvre le combat ; le fil ne remontre pas la phrase du joueur au-dessus d'elle. */
   after_initiative: z.boolean().optional(),
 });

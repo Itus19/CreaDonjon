@@ -26,6 +26,8 @@ import { putSceneState } from "@/src/server/repos/sceneStates";
 import { type IntentAction, type IntentTarget } from "@/src/core/rules/intent";
 import { testActionsFr } from "@/src/i18n/testsDeLaFiche";
 import { autoSuccess, dcForTier, type CheckTier } from "@/src/core/rules/checkDifficulty";
+import { dcDetailFr, type DcDetail } from "@/src/core/rules/fineDc";
+import { ddFinDuTest } from "@/src/server/services/fineDc";
 import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
 import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
 import { rollDice } from "@/src/core/dice/roll";
@@ -950,6 +952,10 @@ interface PendingBasis {
   die_min?: number;
   /** Combat à deux armes : l'attaque en plus d'une arme Légère, transmise aux dégâts chaînés. */
   light_extra?: boolean;
+  /** V3.2-277 : le détail du DD fin (base, conditions, total), pour le fait du jet. */
+  dc_detail?: DcDetail;
+  /** V3.2-277 : l'avantage ou le désavantage que la scène donne, combiné à celui de la barre. */
+  advantage?: AdvantageState;
 }
 
 const desDeBonus = (dice: readonly BonusDie[]) => dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label }));
@@ -1150,8 +1156,29 @@ export async function proposeIntentRequest(
       : null;
   if (aReconnaitre) basis.what = `${basis.what}, pour reconnaître le sort de ${target?.label ?? "la cible"}`;
 
-  const tierDc = oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : tier ? dcForTier(tier) : null;
-  if (!oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
+  // V3.2-277 (ADR 0147) : sans DD saisi, opposé ni sort à reconnaître, le moteur fixe un DD fin : la chose visée
+  // (chose cachée d'une fouille, serrure, mur, porte), sinon le palier, puis les conditions de la scène.
+  const fin =
+    !oppose && !aReconnaitre && (choice.kind === "skill_check" || choice.kind === "ability_check") && choice.dc === null
+      ? await ddFinDuTest(supabase, {
+          ctx,
+          worldId: params.world.id,
+          campaignId: params.campaignId,
+          check: { kind: choice.kind, actionId: choice.actionId },
+          targetId: target?.id ?? null,
+          text: params.text,
+          tier,
+        })
+      : null;
+  if (fin) {
+    basis.dc_detail = fin.detail;
+    if (fin.advantage) basis.advantage = combineAdvantage(choice.advantage, fin.advantage);
+  }
+
+  const tierDc = oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
+  // La réussite automatique (ADR 0113 §3) : le pire jet atteint le DD fixé ; jamais sous un désavantage de la scène.
+  if (fin && basis.advantage !== "disadvantage" && 1 + basis.modifier >= fin.dc) return { kind: "auto", what: basis.what, dc: fin.dc };
+  if (!fin && !oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
 
   // V3.2-127 (ADR 0132) : le mobilier entre l'attaquant et la cible l'abrite ; un abri total interdit de la viser.
   let abri: Awaited<ReturnType<typeof abriDeLaCible>> = null;
@@ -1192,7 +1219,7 @@ export async function proposeIntentRequest(
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: choice.advantage,
+    advantage: basis.advantage ?? choice.advantage,
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1550,6 +1577,8 @@ async function finishResolution(
   const facts = [
     `${pending.actor_name} — ${pending.what}${pending.target_label ? ` sur ${pending.target_label}` : ""} : ${total} (dé : ${natural})` +
       (pending.dc === null ? "" : ` contre DD ${pending.dc}`) +
+      // V3.2-277 : le détail du DD fin, pour le récit ; l'écran le retire avec le DD (`factSansIssue`).
+      (pending.dc !== null && pending.dc_detail ? ` (${dcDetailFr(pending.dc_detail)})` : "") +
       (verdict === null ? "" : verdict === "success" ? " — réussite" : " — échec") +
       ".",
   ];
@@ -1564,7 +1593,7 @@ async function finishResolution(
   const payload = {
     intent,
     facts,
-    check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace },
+    check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
     origin,
   };
   const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });

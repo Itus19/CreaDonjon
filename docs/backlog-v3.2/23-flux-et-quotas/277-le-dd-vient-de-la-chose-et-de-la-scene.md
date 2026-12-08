@@ -1,4 +1,4 @@
-# ☐ V3.2-277 — Le DD d'un jet vient de ce qu'on vise et de la scène, pas d'un 15 par défaut · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V3.2-277 — Le DD d'un jet vient de ce qu'on vise et de la scène, pas d'un 15 par défaut · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../BACKLOG_V3.2.md)
 
@@ -15,12 +15,16 @@ Thème : [23-flux-et-quotas](00-contexte.md) · Index : [BACKLOG_V3.2.md](../../
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une serrure de bonne facture donne son DD, plus 2 sous la pluie dehors, moins 2 avec des outils de voleur (test du noyau).
-- [ ] Une fouille dans une pièce où un objet est caché prend le `conceal_dc` de l'objet, plus la pénalité de pénombre (test).
-- [ ] Sans chose visée ni condition, le DD reste 15 (ou le palier du modèle pour une phrase ambiguë) : rien ne change pour ces tours (test).
-- [ ] Le fait du jet porte la base, chaque condition et le total (test).
-- [ ] Aucun appel d'IA de plus par tour (test du verrou `turnIntent.noAi`).
+- [x] Une serrure de bonne facture donne son DD, plus 2 sous la pluie dehors, moins 2 avec des outils de voleur (test du noyau).
+- [x] Une fouille dans une pièce où un objet est caché prend le `conceal_dc` de l'objet, plus la pénalité de pénombre (test).
+- [x] Sans chose visée ni condition, le DD reste 15 (ou le palier du modèle pour une phrase ambiguë) : rien ne change pour ces tours (test).
+- [x] Le fait du jet porte la base, chaque condition et le total (test).
+- [x] Aucun appel d'IA de plus par tour (test du verrou `turnIntent.noAi`).
 
 **Dépend de.** V3.2-272 (fait). ADR à écrire d'abord.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (7 décembre, ADR 0147).
+- `src/core/rules/fineDc.ts` : la chose lue dans la phrase (`readThing` : serrure pour l'Escamotage ou la Dextérité, mur ou porte et coffre à forcer pour l'Athlétisme ou la Force ; « porte » seulement après un déterminant, « force » jamais seul), sa qualité tirée à graine fixe (lieu, pièce, nom) et pondérée par la richesse de la ville, la table des DD (serrure 15/20/25, mur 10/15/20, fermeture 10/15/20), la liste fermée des conditions (pénombre, noir, pluie et averse dehors, vent, hâte, outils, aide) et le plafond 5 à 30. Aucun champ de bloc nouveau, aucune migration.
+- `src/server/services/fineDc.ts` (`ddFinDuTest`), appelé par `proposeIntentRequest` quand aucun DD n'est saisi, opposé (V3.2-82) ni tiré d'un sort à reconnaître (V3.2-147). Une fouille prend le plus petit DD des choses cachées que la révélation regardera (`ddDesChosesCachees`, même cible et même portée que `revealCluesFromCheck`, désormais partagées) ; la révélation retire les conditions du total avant de le comparer au DD propre de chaque chose.
+- Le détail (`dc_detail`) part dans la demande posée, le fait du jet (« contre DD 20 (serrure de bonne facture 20, pluie dehors +2, outils de voleur −2) ») et le journal ; `factSansIssue` le retire avec le DD quand l'issue est cachée.
+- L'aide d'un présent est connue du noyau mais pas branchée pour un test : l'aide d'un compagnon n'est posée que pour une attaque en combat.
