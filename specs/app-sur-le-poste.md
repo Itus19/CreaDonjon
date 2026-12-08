@@ -87,6 +87,8 @@ Mesurés sur la Surface de l'auteur (15,8 Go, i5-1145G7), LM Studio allumé. **L
 
 Le temps d'un tour solo dépend surtout de l'IA et de la base en ligne : il se mesure par V3.2-246, pas ici.
 
+**Ajout du 8 décembre (V4-15).** La cible de l'auteur est le plus petit modèle local possible : un modèle de 3 à 4 milliards de paramètres en Q4 (2,5 à 3 Go, fenêtre de contexte de 8 192 au plus), et non plus les 6,3 Go de l'essai. Le budget de mémoire, la taille du prompt et les délais se lisent dans `docs/audit/2026-12-08-petit-modele-local.md` §2 ; V4-16 les mesure.
+
 ## 7. Versions et mises à jour
 
 - Une version publiée est une étiquette `vX.Y.Z` posée sur `master` par l'auteur, ou à sa demande. Une fusion ordinaire ne publie rien.
@@ -97,12 +99,14 @@ Le temps d'un tour solo dépend surtout de l'IA et de la base en ligne : il se m
 
 ## 8. Ordre, dépendances et consignes par ticket
 
+**8 décembre 2026 :** les tickets du hors ligne portent désormais un numéro V5 (`docs/BACKLOG_V5.md`) et attendent la fin de la V4.
+
 ```
 V4-2 ──────────────────────────────▶ (tout de suite, seul)
 V4-3 ─┐
 V4-4 ─┴─▶ V4-5 ─▶ V4-6 ─▶ V4-7
-                └─▶ V4-9 ─▶ (tickets de la base embarquée, à écrire)
-V4-8 (à conclure) ─▶ V4-10 ─▶ V4-11 ─▶ V4-12 ─▶ V4-13 ─▶ V4-14
+                └─▶ V5-1 ─▶ (tickets de la base embarquée, à écrire)
+V4-8 (à conclure) ─▶ V5-2 ─▶ V5-3 ─▶ V5-4 ─▶ V5-5 ─▶ V5-6
 ```
 
 **Calendrier (décision de l'auteur, 7 décembre) :** seul V4-2 part maintenant ; le reste de la V4 attend la fin des tickets ouverts de la V3.2. Le moment venu, V4-3 et l'inventaire de V4-4 peuvent avancer en même temps. Un seul fil à la fois touche à `src/server/ai/resolveProvider.ts` (V4-3 puis V4-4).
@@ -116,9 +120,10 @@ V4-8 (à conclure) ─▶ V4-10 ─▶ V4-11 ─▶ V4-12 ─▶ V4-13 ─▶ V4
 | V4-6 Mises à jour | Opus | Suivre la section 7. Tester le cas sans Internet et le cas « base plus ancienne » |
 | V4-7 Téléchargement | Sonnet | Esquisses d'abord, choix de l'auteur avant de coder. Le portail n'héberge pas le fichier |
 | V4-8 Essai Docker | Fable | **Conclu le 7 décembre** : Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale (elle s'est tue aux dix tours). La mémoire est donc la contrainte première de toute la V4 |
-| V4-9 Essai sans Docker | Opus | Aucun code livré, aucune dépendance ajoutée. Rend une estimation par voie et une recommandation |
-| V4-10 à V4-13 | Opus, Sonnet pour le script | Attendent V4-9, sauf demande de l'auteur. V4-10 touche à la règle 14 : arrêt et demande |
-| V4-14 Wiki hors ligne | Fable | Spécification et tickets, quand V4-12 et V4-13 sont en place |
+| V5-1 Essai sans Docker | Opus | Aucun code livré, aucune dépendance ajoutée. Rend une estimation par voie et une recommandation |
+| V5-2 à V5-5 | Opus, Sonnet pour le script | Attendent V5-1, sauf demande de l'auteur. V5-2 touche à la règle 14 : arrêt et demande |
+| V5-6 Wiki hors ligne | Fable | Spécification et tickets, quand V5-4 et V5-5 sont en place |
+| V4-16 à V4-29 Le moteur prépare, l'IA raconte | voir chaque ticket | Lire `docs/backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md` et l'ADR 0148. Tout tirage vit dans `src/core`, à graine fixe, tests d'abord. Ce thème n'attend pas l'installateur et ne le retarde pas |
 
 ## 9. Grille de relecture d'une PR V4
 
@@ -139,6 +144,6 @@ Chaque PR V4 répond à ces questions dans sa description. Fable relit contre ce
 - Pas de version macOS ou Linux pour l'instant.
 - Pas de signature de l'exécutable.
 - Pas de second client ni de moteur dans la fenêtre.
-- Pas de base embarquée avant le résultat de V4-9.
+- Pas de base embarquée avant le résultat de V5-1.
 - Pas de migration automatique de la base en ligne par un poste.
 - Pas de fusion de sauvegardes de partie (ADR 0140) ; le wiki de la table suit l'ADR 0141, en dernier.

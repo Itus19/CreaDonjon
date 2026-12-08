@@ -14,4 +14,4 @@ Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait.** 7 décembre 2026. Choix de l'auteur : l'installateur complet avec la base en ligne d'abord, pour préparer la base embarquée. ADR 0142, tickets V4-2 à V4-7 et V4-9, puis tout le backlog V4 (`docs/BACKLOG_V4.md`), ouvert le même soir à la demande de l'auteur. Aucun code.
+**Ce qui a été fait.** 7 décembre 2026. Choix de l'auteur : l'installateur complet avec la base en ligne d'abord, pour préparer la base embarquée. ADR 0142, tickets V4-2 à V4-7 et V5-1, puis tout le backlog V4 (`docs/BACKLOG_V4.md`), ouvert le même soir à la demande de l'auteur. Aucun code.

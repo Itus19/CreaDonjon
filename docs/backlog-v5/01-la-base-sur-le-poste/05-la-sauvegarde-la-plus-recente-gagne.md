@@ -1,6 +1,6 @@
-# ☐ V4-13 — Au lancement et à la fermeture, la sauvegarde la plus récente gagne · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V5-5 — Au lancement et à la fermeture, la sauvegarde la plus récente gagne · `L` · sans modèle IA · Modèle conseillé : Opus
 
-Thème : [02-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-242
+Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md) · Ancien numéro : V3.2-242, puis V4-13
 
 **Objectif.** Une fois le ticket fait, l'app lancée sur la machine joue contre sa base locale et n'échange avec l'app en ligne qu'un fichier par partie : au lancement elle prend la sauvegarde en ligne si elle est plus récente, à la fermeture et à intervalles elle dépose la sienne.
 

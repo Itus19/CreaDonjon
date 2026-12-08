@@ -1,6 +1,6 @@
 # Backlog V4 — L'app sur le poste
 
-**Version :** 1.0 — 7 décembre 2026
+**Version :** 1.2 — 8 décembre 2026 (cap validé : thèmes 4 et 5 ajoutés, le hors ligne déplacé au backlog V5)
 **Ouvert à la demande de l'auteur** (fil « Préparer la sauvegarde de partie solo ») : transformer l'app en un programme installé sur l'ordinateur du MJ est « une version à part entière ». Ce backlog réunit donc tous les tickets de ce changement, sortis du backlog V3.2 où ils étaient nés le même jour.
 
 **Le nom.** « V4 » désigne ici **l'app sur le poste**. Deux documents plus anciens emploient le même mot pour autre chose, et gardent leur sens propre : `docs/PDD.md` (« V4, Collaboration et immersion ») et `specs/generation-du-monde.md` (« V4 Simulation », dont les tickets vivent dans le backlog V3.2). Quand on dit « un ticket V4 », c'est un ticket de ce fichier.
@@ -9,29 +9,36 @@
 
 ## La cible
 
-Un exécutable installe l'app sur l'ordinateur du MJ, l'ouvre dans sa propre fenêtre et vérifie les mises à jour. En ligne ne restent que la base de données et le portail des joueurs, avec le wiki ; les joueurs restent dans leur navigateur. L'app se télécharge depuis le portail. À terme, le solo et la préparation marchent hors ligne, avec une base sur le poste.
+Un exécutable installe l'app sur l'ordinateur du MJ, l'ouvre dans sa propre fenêtre et vérifie les mises à jour. En ligne ne restent que la base de données et le portail des joueurs, avec le wiki ; les joueurs restent dans leur navigateur. L'app se télécharge depuis le portail. À terme (backlog V5), le solo et la préparation marchent hors ligne, avec une base sur le poste.
 
-Décisions : ADR 0140 (la sauvegarde de partie en un fichier, la plus récente gagne), ADR 0141 (le wiki de la table hors ligne, comparaison bloc par bloc et arbitrage), ADR 0142 (l'app s'installe sur le poste ; Electron). Étude : https://claude.ai/artifact/Xk6yez7wCFux8j5fsmte8e
+Décisions : ADR 0140 (la sauvegarde de partie en un fichier, la plus récente gagne), ADR 0141 (le wiki de la table hors ligne, comparaison bloc par bloc et arbitrage), ADR 0142 (l'app s'installe sur le poste ; Electron), ADR 0148 (le moteur prépare, l'IA raconte, à trois crans selon la machine). Le cap : `docs/CAP.md`. Étude : https://claude.ai/artifact/Xk6yez7wCFux8j5fsmte8e
 
 Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 240), déjà en grande partie codée, dont la V4 se sert.
 
 ## Ordre recommandé
 
-**Décision de l'auteur (7 décembre au soir) : on finit d'abord les tickets ouverts des backlogs précédents.** De la V4, seul **V4-2** part maintenant. V4-3, V4-4, V4-5 et la suite attendent que le travail ouvert de la V3.2 soit terminé : le passage au poste touche la connexion et la façon dont l'app parle à la base, autant le faire sur une app stable. L'essai V4-8 est conclu.
+**Cap validé par l'auteur le 8 décembre 2026** (`docs/CAP.md`). La V4 fait l'étape B : l'installateur complet, relié à la base en ligne. Le hors ligne (étape C : la base embarquée dans l'app, sans Docker, puis le wiki de la table hors ligne) passe au **backlog V5** (`docs/BACKLOG_V5.md`).
 
-1. **V4-2** tout de suite : Vercel ne déploie plus que la version publiée (la limite de 100 déploiements par jour a été atteinte le 7 décembre).
-2. **L'installateur relié à la base en ligne** (« solution B ») : V4-3, V4-4, V4-5, puis V4-6 et V4-7.
-3. **Chiffrer la base sur le poste** : V4-8 est conclu (Docker marche, mais sur la Surface de 16 Go il ne laisse pas assez de mémoire à l'IA locale : elle s'est tue aux dix tours) ; V4-9 (essai sans Docker) décide de la suite.
-4. **La base sur le poste** (« solution C ») : V4-10 et V4-11 servent dans tous les cas ; V4-12 (le lanceur avec Docker) est à revoir d'après V4-8 et V4-9 ; les tickets de la base embarquée s'écriront d'après V4-9. Puis V4-13, l'échange des sauvegardes.
-5. **V4-14**, le wiki de la table hors ligne, en dernier.
+1. **L'installateur relié à la base en ligne** : V4-3, V4-4, V4-5, puis V4-6 et V4-7. Il part maintenant. Il retire Vercel du jeu de l'auteur ; la base en ligne reste consommée jusqu'à la V5.
+2. **En même temps, l'inventaire des règles jouables** (V4-30) : il ne consomme presque rien, les règles vivent dans le noyau.
+3. **Mesurer un tour sur la Surface** (V4-16), dès que V4-3 est fait.
+4. **Le récit pour un petit modèle** : V4-20, puis V4-17, 18, 19.
+5. **La liberté** : V4-29, puis V4-25.
+6. **Le moteur donne à raconter** : V4-21 à 24, V4-26. Les essais V4-27 et V4-28 quand leurs dépendances sont là.
+7. **Les règles jouables, classe par classe** : tickets écrits par V4-30.
+
+V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale).
 
 ## Où trouver un ticket
 
 | Dossier | Contenu |
 |---|---|
 | [`01-le-poste-et-l-installateur/`](backlog-v4/01-le-poste-et-l-installateur/00-contexte.md) | L'app installée : sans secret du serveur, l'installateur, les mises à jour, le téléchargement, Vercel sans aperçus (V4-1 à 7) |
-| [`02-la-base-sur-le-poste/`](backlog-v4/02-la-base-sur-le-poste/00-contexte.md) | Le hors ligne : les essais, une base neuve qui se monte, le lanceur avec Docker, l'échange des sauvegardes (V4-8 à 13) |
-| [`03-le-wiki-hors-ligne/`](backlog-v4/03-le-wiki-hors-ligne/00-contexte.md) | Le wiki de la table hors ligne, avec arbitrage (V4-14) |
+| [`02-la-base-sur-le-poste/`](backlog-v4/02-la-base-sur-le-poste/00-contexte.md) | L'essai de la base locale avec l'IA locale (V4-8, conclu). La suite est au backlog V5 |
+| [`04-le-moteur-prepare-l-ia-raconte/`](backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md) | Le solo jouable avec un petit modèle local : le moteur décide avant, l'IA raconte en texte simple (V4-15 à 29, V4-31) |
+| [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30 et suivants) |
+| [`06-l-heredite-des-traits/`](backlog-v4/06-l-heredite-des-traits/00-contexte.md) | Des traits physiques qui suivent les peuples et les familles (V4-32 à 34), hors du chemin critique |
+| [`07-un-monde-neuf-a-chaque-partie/`](backlog-v4/07-un-monde-neuf-a-chaque-partie/00-contexte.md) | Le but à long terme : mœurs, réponses variées aux crises, langues de nommage, carte générée, société, intime et violence (V4-35 à 52), hors du chemin critique |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -47,12 +54,44 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
 | [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
 | [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
-| [V4-9](backlog-v4/02-la-base-sur-le-poste/09-essayer-la-base-sans-docker.md) | ☐ | Opus | sans | Essayer la base sur le poste sans Docker, pour chiffrer la suite | V3.2-258 |
-| [V4-10](backlog-v4/02-la-base-sur-le-poste/10-une-base-neuve-se-monte-sans-retouche.md) | ☐ | Opus | sans | Une base neuve se monte sans retouche : deux migrations portent le même numéro | V3.2-247 |
-| [V4-11](backlog-v4/02-la-base-sur-le-poste/11-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☐ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve | V3.2-248 |
-| [V4-12](backlog-v4/02-la-base-sur-le-poste/12-le-lanceur-local-complet.md) | ☐ | Sonnet | sans | Un double-clic lance le jeu en local : base, app et fenêtre de jeu | V3.2-250 |
-| [V4-13](backlog-v4/02-la-base-sur-le-poste/13-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V3.2-242 |
-| [V4-14](backlog-v4/03-le-wiki-hors-ligne/14-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets | V3.2-252 |
+| [V4-15](backlog-v4/04-le-moteur-prepare-l-ia-raconte/15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets | — |
+| [V4-16](backlog-v4/04-le-moteur-prepare-l-ia-raconte/16-mesurer-le-tour-avec-un-petit-modele.md) | ☐ | Sonnet | **avec** | Mesurer ce que pèse un tour pour un petit modèle, sur la Surface | — |
+| [V4-17](backlog-v4/04-le-moteur-prepare-l-ia-raconte/17-le-recit-se-regle-par-cran.md) | ☐ | Opus | **avec** | Le récit en texte simple, réglé par un cran selon la machine | — |
+| [V4-18](backlog-v4/04-le-moteur-prepare-l-ia-raconte/18-le-recit-s-ecrit-sous-les-yeux.md) | ☐ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux | — |
+| [V4-19](backlog-v4/04-le-moteur-prepare-l-ia-raconte/19-un-contexte-de-tour-court.md) | ☐ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) | — |
+| [V4-20](backlog-v4/04-le-moteur-prepare-l-ia-raconte/20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☐ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée | — |
+| [V4-21](backlog-v4/04-le-moteur-prepare-l-ia-raconte/21-ce-que-les-presents-font-et-montrent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents font et montrent | — |
+| [V4-22](backlog-v4/04-le-moteur-prepare-l-ia-raconte/22-ce-que-les-presents-savent-et-disent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents savent et disent | — |
+| [V4-23](backlog-v4/04-le-moteur-prepare-l-ia-raconte/23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☐ | Opus | sans | Le moteur reconnaît les gestes du personnage | — |
+| [V4-24](backlog-v4/04-le-moteur-prepare-l-ia-raconte/24-les-quetes-sans-l-ia.md) | ☐ | Opus | sans | Les quêtes s'offrent et avancent sans l'IA | — |
+| [V4-25](backlog-v4/04-le-moteur-prepare-l-ia-raconte/25-une-phrase-que-le-lexique-ne-lit-pas.md) | ☐ | Opus | sans | Une phrase que le lexique ne lit pas : le moteur demande | — |
+| [V4-26](backlog-v4/04-le-moteur-prepare-l-ia-raconte/26-une-seule-demande-a-la-fois.md) | ☐ | Opus | **avec** | Une seule demande à la fois vers le modèle local, le récit d'abord | — |
+| [V4-27](backlog-v4/04-le-moteur-prepare-l-ia-raconte/27-le-rappel-du-wiki-sans-second-modele.md) | ☐ | Opus | **avec** | Le rappel du wiki tient-il à côté du modèle de récit ? Essai, puis décision | — |
+| [V4-28](backlog-v4/04-le-moteur-prepare-l-ia-raconte/28-essayer-un-moteur-d-ia-lance-par-le-poste.md) | ☐ | Opus | **avec** | Essayer un moteur d'IA lancé par le poste, à la place de LM Studio | — |
+| [V4-29](backlog-v4/04-le-moteur-prepare-l-ia-raconte/29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR | — |
+| [V4-31](backlog-v4/04-le-moteur-prepare-l-ia-raconte/31-le-moteur-tire-les-traits-l-ia-ecrit-le-portrait.md) | ☐ | Opus | **avec** | Le moteur tire les traits physiques, l'IA écrit le portrait | — |
+| [V4-30](backlog-v4/05-toutes-les-regles-jouables/30-inventorier-les-regles-jouables.md) | ☐ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe | — |
+| [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
+| [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
+| [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
+| [V4-35](backlog-v4/07-un-monde-neuf-a-chaque-partie/35-les-moeurs-des-peuples.md) | ☐ | Opus | sans | Les mœurs des peuples : tirées au hasard, elles dérivent et s'influencent | — |
+| [V4-36](backlog-v4/07-un-monde-neuf-a-chaque-partie/36-plusieurs-reponses-a-une-crise.md) | ☐ | Opus | sans | Une crise a plusieurs réponses possibles, selon la société qui la traverse | — |
+| [V4-37](backlog-v4/07-un-monde-neuf-a-chaque-partie/37-une-langue-de-nommage-par-peuple.md) | ☐ | Opus | sans | Une langue de nommage par peuple | — |
+| [V4-38](backlog-v4/07-un-monde-neuf-a-chaque-partie/38-generer-la-carte.md) | ☐ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix | — |
+| [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs | — |
+| [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☐ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
+| [V4-41](backlog-v4/07-un-monde-neuf-a-chaque-partie/41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☐ | Opus | sans | Les espèces ne vivent pas le même temps | — |
+| [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☐ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
+| [V4-43](backlog-v4/07-un-monde-neuf-a-chaque-partie/43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☐ | Opus | sans | Les lieux d'aventure naissent de l'histoire | — |
+| [V4-44](backlog-v4/07-un-monde-neuf-a-chaque-partie/44-les-regles-de-succession.md) | ☐ | Opus | sans | Les règles de succession et de famille | — |
+| [V4-45](backlog-v4/07-un-monde-neuf-a-chaque-partie/45-la-memoire-et-le-mensonge.md) | ☐ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version | — |
+| [V4-46](backlog-v4/07-un-monde-neuf-a-chaque-partie/46-la-vitesse-des-nouvelles.md) | ☐ | Opus | sans | Les nouvelles voyagent à la vitesse des routes | — |
+| [V4-47](backlog-v4/07-un-monde-neuf-a-chaque-partie/47-la-loi-et-le-crime.md) | ☐ | Opus | sans | La loi et le crime | — |
+| [V4-48](backlog-v4/07-un-monde-neuf-a-chaque-partie/48-la-monnaie-et-la-dette.md) | ☐ | Opus | sans | La monnaie et la dette | — |
+| [V4-49](backlog-v4/07-un-monde-neuf-a-chaque-partie/49-l-intime-dans-les-societes.md) | ☐ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes | — |
+| [V4-50](backlog-v4/07-un-monde-neuf-a-chaque-partie/50-la-violence-des-societes.md) | ☐ | Opus | sans | La violence des sociétés : admise, punie ou tue | — |
+| [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
+| [V4-52](backlog-v4/07-un-monde-neuf-a-chaque-partie/52-les-religions-se-ramifient.md) | ☐ | Opus | sans | Les religions se ramifient en courants qui durent | — |
 
 ---
 

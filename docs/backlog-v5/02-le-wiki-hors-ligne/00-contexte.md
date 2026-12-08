@@ -1,4 +1,4 @@
-# Backlog V4 — 3. Le wiki de la table hors ligne
+# Backlog V5 — 2. Le wiki de la table hors ligne
 
 L'auteur prépare rarement sans Internet mais veut en avoir l'option : modifier le wiki de la table hors ligne, puis comparer au retour avec ce que les joueurs ont modifié en ligne, bloc par bloc, et arbitrer les vrais conflits (ADR 0141). C'est le chantier le plus coûteux de la V4 ; il vient en dernier.
 
@@ -14,4 +14,4 @@ L'auteur prépare rarement sans Internet mais veut en avoir l'option : modifier 
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V4-14](14-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets |
+| [V5-6](06-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets |

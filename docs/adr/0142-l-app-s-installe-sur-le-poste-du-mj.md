@@ -11,7 +11,7 @@ Constats : le dépôt est public sur GitHub ; Vercel a atteint le 7 décembre sa
 
 ## Options
 
-(A) Le hors ligne d'abord, par Docker, sur la seule machine de l'auteur (V4-10 à V4-12). (B) Un installateur complet d'abord, qui parle à la base en ligne. (C) Un installateur avec sa base embarquée, hors ligne pour tout le monde, d'emblée.
+(A) Le hors ligne d'abord, par Docker, sur la seule machine de l'auteur (V5-2 à V5-4). (B) Un installateur complet d'abord, qui parle à la base en ligne. (C) Un installateur avec sa base embarquée, hors ligne pour tout le monde, d'emblée.
 
 ## Décision
 
@@ -31,4 +31,4 @@ Constats : le dépôt est public sur GitHub ; Vercel a atteint le 7 décembre sa
 - Un exécutable non signé déclenche un avertissement de Windows à l'installation. Un certificat de signature est payant : pas maintenant.
 - Les migrations de la base en ligne restent appliquées à la main par l'auteur ; un poste plus récent que la base doit le dire clairement au lieu d'échouer.
 - Un futur MJ utilise la base en ligne de l'auteur avec son propre compte ; la RLS sépare déjà les mondes.
-- Tickets : le backlog V4 (`docs/BACKLOG_V4.md`), V4-1 à V4-14.
+- Tickets : le backlog V4 (`docs/BACKLOG_V4.md`), V4-1 à V5-6.
