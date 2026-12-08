@@ -46,6 +46,7 @@ Trois défauts de la même séance vivent dans la V3.1, parce qu'ils y ont été
 16. **Les animations de l'interface** (`18-animations-interface/`, demande du 7 décembre) : esquisses d'abord, puis V3.2-175 (survol des boutons) et 176 (pulse au clic), qui touchent tous les écrans ; 180 (fond flouté) ; 177 (carte qui s'agrandit) ; 178 (icônes) et 179 (images révélées).
 17. **L'histoire du monde simulée** (`20-histoire-du-monde/`, demande du 7 décembre) : V3.2-185 (spec et ADR, après les choix de l'auteur), puis 186 (le noyau), 187 à 191 (climat, catastrophes, population, économie, politique), 192 (tenir le présent), 193 (tamis et frise), 194 et 195 (wiki, présent du jeu), 196 (après le présent), 201 (le rattrapage à l'arrivée), 197 et 198 (écrans, esquisses d'abord), 199 plus tard, 200 (les figures).
 18. **Les flux et les quotas** (`23-flux-et-quotas/`, demande du 7 décembre, carte `docs/FLUX.md`) : V3.2-243 (les sondages s'arrêtent onglet caché), 244 (le fil ne relit que le nouveau), 245 (plus de sondage en solo), puis 246 (mesurer l'ouverture et le tour avant de les corriger) ; d'après ses chiffres, 272 à 276 (un seul appel d'IA, le résultat avant le récit, la fiche calculée une fois, l'ouverture porte la fiche, l'après-tour en parallèle) ; 277 (le DD vient de la chose visée et de la scène, choix de l'auteur du 7 décembre).
+19. **Les défauts de l'essai local** (`25-defauts-de-l-essai-local/`, demande du 8 décembre, essai V4-8) : V3.2-279 (le dé de la pastille), 280 (le 401 des routes d'API), 281 (la fiche sans 0/0) sont faits ; 278 (le récit d'un jet en 404) attend le prochain essai local.
 
 ---
 
@@ -83,11 +84,13 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [`22-sauvegarde-de-partie/`](backlog-v3.2/22-sauvegarde-de-partie/00-contexte.md) | La sauvegarde de partie en un fichier : le format, enregistrer, reprendre, l'écran (V3.2-236 à 240, ADR 0140). La suite (app installée, base sur le poste, hors ligne) est au **backlog V4** : [`BACKLOG_V4.md`](BACKLOG_V4.md), où sont passés les anciens V3.2-241, 242 et 247 à 258 |
 | [`23-flux-et-quotas/`](backlog-v3.2/23-flux-et-quotas/00-contexte.md) | Les flux et les quotas : sondages du solo, fil borné, mesure de l'ouverture et du tour, puis ses corrections (V3.2-243 à 246, 272 à 277, `docs/FLUX.md`) |
 | [`24-restes-des-backlogs-v3/`](backlog-v3.2/24-restes-des-backlogs-v3/00-contexte.md) | Les restes des backlogs V3 et V3.1 encore codables : résumé de scène, RAG, journal, reprise, tests, migrations, figurants, questions, inconnus, d20, conversion (V3.2-259 à 271) |
+| [`25-defauts-de-l-essai-local/`](backlog-v3.2/25-defauts-de-l-essai-local/00-contexte.md) | Les défauts vus à l'essai local du 7 décembre (V4-8) : le récit d'un jet en 404, l'hydratation du dé, le HTML au lieu de JSON, la fiche à 0/0 PV (V3.2-278 à 281) |
 
 **Ouverts** (☐). Les tickets terminés sont dans la table « Terminés », en fin de fichier. Pour lire un ticket : ouvre son lien, ou `npm run ticket -- V3.2-NN`.
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-278](backlog-v3.2/25-defauts-de-l-essai-local/278-le-recit-d-un-jet-ne-repond-plus-404.md) | ☐ | Opus | sans | Le récit d'un jet ne répond plus 404 sans dire pourquoi |
 | [V3.2-259](backlog-v3.2/24-restes-des-backlogs-v3/259-concevoir-le-resume-de-scene.md) | ☐ | Opus | **avec** | Concevoir le résumé de scène : ADR après trois séances jouées |
 | [V3.2-260](backlog-v3.2/24-restes-des-backlogs-v3/260-adr-sur-la-dimension-d-embedding.md) | ☑ | Opus | sans | Figer la dimension d'embedding : ADR avant toute indexation |
 | [V3.2-261](backlog-v3.2/24-restes-des-backlogs-v3/261-rag-sur-le-wiki.md) | ☑ | Opus | **avec** | RAG sur le wiki : indexer, chercher, encadrer ce qui entre dans le prompt |
@@ -162,6 +165,9 @@ Tickets ☑, gardés pour mémoire ; ce qui reste à vérifier à l'écran ou en
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
+| [V3.2-279](backlog-v3.2/25-defauts-de-l-essai-local/279-le-de-de-la-pastille-sans-erreur-d-hydratation.md) | ☑ | Sonnet | sans | Le dé de la pastille ne fait plus d'erreur d'hydratation |
+| [V3.2-280](backlog-v3.2/25-defauts-de-l-essai-local/280-une-route-d-api-sans-session-repond-401.md) | ☑ | Opus | sans | Une route d'API sans session répond 401, plus une page HTML |
+| [V3.2-281](backlog-v3.2/25-defauts-de-l-essai-local/281-la-fiche-n-affiche-plus-0-sur-0-pv.md) | ☑ | Sonnet | sans | La fiche n'affiche plus 0/0 PV avant la première action |
 | [V3.2-231](backlog-v3.2/21-voyages/231-raconter-le-voyage.md) | ☑ | Opus | **avec** | La narration raconte le chemin sans rien en décider |
 | [V3.2-1](backlog-v3.2/01-ecran-du-solo/001-qui-parle-et-quand-les-bulles.md) | ☑ | — | sans | Qui parle, et quand : les bulles du fil |
 | [V3.2-2](backlog-v3.2/01-ecran-du-solo/002-le-contour-de-que-fais-tu.md) | ☑ | — | sans | Le contour de « Que fais-tu ? » |
