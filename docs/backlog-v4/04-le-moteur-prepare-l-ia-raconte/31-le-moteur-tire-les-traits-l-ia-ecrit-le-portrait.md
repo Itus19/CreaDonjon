@@ -6,6 +6,7 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 
 **À faire.**
 - Dans `src/core`, tests d'abord : un tirage des traits physiques à graine fixe (stature, corpulence, cheveux, yeux, teint, un ou deux signes particuliers, allure), d'après l'espèce, l'âge, le métier et la région. Ce sont des **faits**, rangés en données sur la fiche, avec leur visibilité (un tatouage caché reste au MJ, à découvrir).
+- **Prévoir l'hérédité sans la faire** (souhait de l'auteur, 8 décembre) : chaque trait est une valeur dans une liste fermée, tirée d'une **répartition par peuple et par lieu** (tant de cheveux noirs, tant de roux), et non d'une table unique. Plus tard, cette répartition pourra suivre les migrations de l'histoire du monde, et un enfant tirer ses traits de ses parents ; ce ticket ne fait ni l'un ni l'autre.
 - L'IA reçoit ces traits et l'équipement visible, et écrit **un paragraphe romancé** en texte simple. Il est rangé sur la page comme **récit** : la personne qui joue le lit, le moteur ne le relit jamais comme un fait.
 - Le récit d'un tour reçoit les traits (quelques mots), pas le paragraphe : c'est plus court, et une tournure inventée ne se propage pas.
 - Un contrôle simple : si le paragraphe contredit un trait tiré (une autre couleur de cheveux ou d'yeux nommée), il est refusé et refait une fois ; sinon le repli s'applique.
