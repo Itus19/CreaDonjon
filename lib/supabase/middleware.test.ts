@@ -85,6 +85,39 @@ describe("updateSession sur le logo de l'application (V3.1-84)", () => {
 
   it("une autre route d'API reste fermée à un visiteur anonyme", async () => {
     const reponse = await updateSession(requete("/api/app-identity/autre"));
-    expect(reponse.headers.get("location")).toContain("/login");
+    // V3.2-280 : fermée par un 401 en JSON, plus par une redirection vers la page de connexion.
+    expect(reponse.status).toBe(401);
+  });
+});
+
+describe("updateSession sans session sur une route d'API (V3.2-280)", () => {
+  it("répond 401 en JSON, sans rediriger vers /login (le « HTML au lieu de JSON » de l'essai V4-8)", async () => {
+    const reponse = await updateSession(requete("/api/entities/une-fiche/sheet?campaignId=c"));
+    expect(reponse.status).toBe(401);
+    expect(reponse.headers.get("location")).toBeNull();
+    expect(reponse.headers.get("content-type")).toContain("application/json");
+    expect(await reponse.json()).toEqual({ error: "Non authentifié." });
+  });
+
+  it("vaut pour un POST du tour solo aussi : fetch suivrait la redirection jusqu'à une page HTML", async () => {
+    const r = new NextRequest("http://localhost:3100/api/solo/tour/encaisser-fiche", { method: "POST" });
+    const reponse = await updateSession(r);
+    expect(reponse.status).toBe(401);
+  });
+
+  it("une page garde la redirection vers /login : c'est une personne qui navigue", async () => {
+    const reponse = await updateSession(requete("/m/un-monde/joueur/solo"));
+    expect(reponse.status).toBe(307);
+    expect(new URL(reponse.headers.get("location") ?? "").pathname).toBe("/login");
+  });
+
+  it("une route d'API publique reste servie sans session", async () => {
+    const reponse = await updateSession(requete("/api/assets/une-image"));
+    expect(reponse.status).toBe(200);
+  });
+
+  it("ne prend pas pour une API un chemin qui commence par les mêmes lettres", async () => {
+    const reponse = await updateSession(requete("/apiculture"));
+    expect(reponse.status).toBe(307);
   });
 });

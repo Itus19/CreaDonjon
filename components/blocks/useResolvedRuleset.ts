@@ -130,7 +130,7 @@ async function chargerRulesetResolu(worldSlug: string, dedupeKey: string, body: 
  * recalcule a chaque rendu a partir du dernier resultat en cache, sans
  * refetch (`characterSheet()` est pure et instantanee, §4.5).
  */
-export function useResolvedRuleset(worldSlug: string, selection: RulesetSelection): ResolvedRulesetView & { pret: boolean } {
+export function useResolvedRuleset(worldSlug: string, selection: RulesetSelection): ResolvedRulesetView & { pret: boolean; echec: boolean } {
   const dedupeKey = selectionKey(selection);
   // V3.1-26 : l'etat de depart est TOUJOURS `EMPTY`, jamais lu dans le cache.
   // Il lisait `lireSiPret` ici : le serveur (sans cache) rendait la fiche avec
@@ -140,6 +140,8 @@ export function useResolvedRuleset(worldSlug: string, selection: RulesetSelectio
   // cache les rend dans la foulee de l'effet, sans nouvelle requete).
   const [data, setData] = useState<ResolvedRulesetView>(EMPTY);
   const [pret, setPret] = useState(false);
+  // V3.2-281 : la lecture a échoué ; `pret` passe quand même (la fiche se calcule sur des règles vides), mais l'écran sait que ces valeurs sont fausses.
+  const [echec, setEchec] = useState(false);
   /**
    * L'equipement se resout independamment du personnage (V1-C18) : le poids
    * et le cout d'un objet SRD ne dependent pas de qui le porte — un bloc
@@ -157,6 +159,7 @@ export function useResolvedRuleset(worldSlug: string, selection: RulesetSelectio
       .then((resultat) => {
         if (cancelled) return;
         setData(resultat);
+        setEchec(false);
         setPret(true);
       })
       .catch((erreur: unknown) => {
@@ -164,6 +167,7 @@ export function useResolvedRuleset(worldSlug: string, selection: RulesetSelectio
         console.error("Ruleset resolu non charge", erreur);
         if (cancelled) return;
         setData(EMPTY);
+        setEchec(true);
         setPret(true);
       });
     return () => {
@@ -172,5 +176,5 @@ export function useResolvedRuleset(worldSlug: string, selection: RulesetSelectio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [worldSlug, dedupeKey]);
 
-  return { ...data, pret };
+  return { ...data, pret, echec };
 }
