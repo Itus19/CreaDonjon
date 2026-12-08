@@ -17,7 +17,9 @@ Ce que ce thème ajoute : les mœurs, des réponses variées aux crises, des lan
 
 ## Ordre
 
-V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (société). V4-38 (la carte) est une étude : elle peut se faire à tout moment.
+V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (société). V4-38 (la carte) est une étude : elle peut se faire à tout moment. Puis, d'après le choix de l'auteur du 8 décembre (« toutes »), dans l'ordre de ce qu'elles apportent au jeu : V4-41 (longévité des espèces), V4-42 (monstres et magie), V4-43 (lieux d'aventure), puis V4-44 à 48.
+
+**Écarté** : une démographie fine par âge et par sexe, les techniques une à une, les arts (beaucoup de calcul pour peu de choses visibles en jeu).
 
 ## Tickets de ce thème
 
@@ -29,3 +31,11 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-38](38-generer-la-carte.md) | ☐ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix |
 | [V4-39](39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs |
 | [V4-40](40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☐ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple |
+| [V4-41](41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☐ | Opus | sans | Les espèces ne vivent pas le même temps |
+| [V4-42](42-les-monstres-et-la-magie-font-l-histoire.md) | ☐ | Opus | sans | Les monstres et la magie font aussi l'histoire |
+| [V4-43](43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☐ | Opus | sans | Les lieux d'aventure naissent de l'histoire |
+| [V4-44](44-les-regles-de-succession.md) | ☐ | Opus | sans | Les règles de succession et de famille |
+| [V4-45](45-la-memoire-et-le-mensonge.md) | ☐ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version |
+| [V4-46](46-la-vitesse-des-nouvelles.md) | ☐ | Opus | sans | Les nouvelles voyagent à la vitesse des routes |
+| [V4-47](47-la-loi-et-le-crime.md) | ☐ | Opus | sans | La loi et le crime |
+| [V4-48](48-la-monnaie-et-la-dette.md) | ☐ | Opus | sans | La monnaie et la dette |

@@ -87,7 +87,7 @@ Le pilier le plus en retard est la durée, et il ne dépend pas du modèle d'IA.
 - **V5, le hors ligne** (`docs/BACKLOG_V5.md`) : c'est l'étape C, la base embarquée dans l'app, sans Docker, puis l'échange des sauvegardes et le wiki de la table hors ligne. La base en ligne devient le portail des joueurs et le nuage des sauvegardes.
 - **Les règles personnelles** de l'auteur : un ruleset hérité du ruleset officiel (règle 18), quand le solo D&D 2024 tient.
 
-- **Un monde neuf à chaque partie** (but à long terme de l'auteur) : une carte générée et des siècles d'histoire émergente, avec des mœurs qui dérivent et s'influencent, des crises aux réponses multiples, des langues de nommage, des classes et des institutions (V4-35 à 40), et des traits qui suivent les peuples (V4-32 à 34). Après le récit et les règles jouables.
+- **Un monde neuf à chaque partie** (but à long terme de l'auteur) : une carte générée et des siècles d'histoire émergente, avec des mœurs qui dérivent et s'influencent, des crises aux réponses multiples, des langues de nommage, des classes et des institutions (V4-35 à 48), et des traits qui suivent les peuples (V4-32 à 34). Après le récit et les règles jouables.
 
 **En attente, sans date** : toute nouveauté graphique (animations, rendu des cartes au-delà du schématique), les nouveautés du jeu à distance, les suites de l'histoire du monde qui ne servent pas le récit.
 
