@@ -1,7 +1,7 @@
 # 0146 — Le résultat du tour avant le récit : une réponse en deux temps
 
 **Date :** 2026-12-07
-**Statut :** proposée (V3.2-273) ; la forme a été retenue sans attendre l'auteur, qui la valide à la fusion. Complète l'ADR 0145 et `docs/FLUX.md` §4 (goulot G6).
+**Statut :** acceptée le 8 décembre 2026 (fusion de V3.2-273 décidée par l'auteur, attente du récit : option A, les trois points). Complète l'ADR 0145 et `docs/FLUX.md` §4 (goulot G6).
 
 ## Contexte
 
