@@ -9,7 +9,9 @@ import {
   masteryOnAttack,
   parseMasteryMarker,
   studiedAttackMark,
+  pousseePossible,
   tacticalMasteryFromText,
+  vitesseRalentie,
 } from "./weaponMastery";
 
 const NAIVARA = "11111111-1111-4111-8111-111111111111";
@@ -41,10 +43,41 @@ describe("les bottes d'armes maîtrisées (V3.1-148, SRD 5.2.1)", () => {
     expect(masteryOnAttack({ ...base, mastery: "topple", verdict: "hit" }).toppleSave).toEqual({ ability: "con", dc: 13 });
   });
 
-  it("les bottes que le moteur ne joue pas encore (position, attaque de plus) se disent à la table", () => {
-    const r = masteryOnAttack({ mastery: "push", verdict: "hit", targetKey: "participant:w", sourceId: NAIVARA, round: 1, abilityMod: 3, proficiencyBonus: 2, damageType: null });
+  it("Poussée : touché, le moteur repousse de 3 m (la table garde l'indication) ; raté, rien", () => {
+    const base = { mastery: "push", targetKey: "participant:w", sourceId: NAIVARA, round: 1, abilityMod: 3, proficiencyBonus: 2, damageType: null };
+    const r = masteryOnAttack({ ...base, verdict: "hit" });
     expect(r.effects).toEqual([]);
+    expect(r.push).toEqual({ metres: 3 });
     expect(r.hints[0]).toMatch(/Poussée/);
+    expect(masteryOnAttack({ ...base, verdict: "miss" }).push).toBeUndefined();
+  });
+
+  it("Poussée : une créature de taille G au plus ; TG et Gig ne bougent pas ; taille inconnue, Moyenne", () => {
+    expect(pousseePossible("large")).toBe(true);
+    expect(pousseePossible("tiny")).toBe(true);
+    expect(pousseePossible("huge")).toBe(false);
+    expect(pousseePossible("gargantuan")).toBe(false);
+    expect(pousseePossible(null)).toBe(true);
+  });
+
+  it("Ralentissement (V4-119) : touché, la cible porte la marque ; elle perd 3 m, sans cumul ; jamais sous 0", () => {
+    const base = { mastery: "slow", targetKey: "participant:w", sourceId: NAIVARA, round: 2, abilityMod: 3, proficiencyBonus: 2, damageType: null };
+    const marque = masteryMarker("slow", NAIVARA, 2);
+    expect(masteryOnAttack({ ...base, verdict: "hit" }).effects).toEqual([{ action: "apply_condition", who: "participant:w", key: marque }]);
+    expect(masteryOnAttack({ ...base, verdict: "miss" }).effects).toEqual([]);
+    expect(parseMasteryMarker(marque)).toEqual({ kind: "slow", source: NAIVARA, round: 2 });
+    expect(vitesseRalentie(9, [])).toBe(9);
+    expect(vitesseRalentie(9, [marque])).toBe(6);
+    // Deux attaquants, deux marques : la Vitesse ne baisse qu'une fois.
+    expect(vitesseRalentie(9, [marque, masteryMarker("slow", WORG, 2)])).toBe(6);
+    expect(vitesseRalentie(1.5, [marque])).toBe(0);
+  });
+
+  it("Ralentissement : la marque tombe au début du prochain tour de son auteur, et se lit « Ralenti »", () => {
+    const marque = masteryMarker("slow", NAIVARA, 2);
+    expect(expiredMasteryMarkers([marque], { startingSource: WORG, endingSource: NAIVARA, round: 3 })).toEqual([]);
+    expect(expiredMasteryMarkers([marque], { startingSource: NAIVARA, endingSource: null, round: 3 })).toEqual([marque]);
+    expect(conditionLabel(marque)).toBe("Ralenti");
   });
 
   it("le prochain jet d'attaque : sapé → désavantage ; vexé par cet attaquant → avantage ; les deux s'annulent ; la marque est consommée", () => {

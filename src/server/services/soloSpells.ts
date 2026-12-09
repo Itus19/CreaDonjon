@@ -277,6 +277,11 @@ export async function castSoloSpell(
     targets?: readonly IntentTargetDetail[];
     /** V3.2-213 : la phrase du joueur, où il nomme un choix du sort (« orbe chromatique de feu »). */
     text?: string;
+    /**
+     * V4-67 : le sort préparé (Se tenir prêt) que la réaction libère : son emplacement a été dépensé à la
+     * préparation, au niveau `choice.slotLevel` ; aucun n'est repris ici.
+     */
+    dejaPaye?: boolean;
   }
 ): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
   const { ctx, choice } = params;
@@ -285,7 +290,7 @@ export async function castSoloSpell(
   const castable = spell !== undefined && canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId);
   if (!spell || !castable) return { error: "spell_not_known" };
   // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
-  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key);
+  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true;
   const mode = granted0
     ? ({ ok: true, ritual: false } as const)
     : slotCastMode({
@@ -299,7 +304,7 @@ export async function castSoloSpell(
   if (!mode.ok) return { error: mode.reason };
   const rituel = mode.ritual;
   const slotLevel = spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
-  if (!rituel) {
+  if (!rituel && params.dejaPaye !== true) {
     const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
     if (!check.ok) return { error: check.reason };
   }
@@ -378,7 +383,7 @@ export async function castSoloSpell(
   const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
-  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale, ...(rituel ? { free: true } : {}) };
+  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale, ...(rituel || params.dejaPaye ? { free: true } : {}) };
   const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
   if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {

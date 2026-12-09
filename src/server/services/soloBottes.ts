@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Advantage } from "@/src/core/rules/weaponMastery";
-import { advantageFromMarkers, effectiveMastery, isWeaponMastered, masteryOnAttack, studiedAttackMark, tacticalMasteryFromText, type TacticalMastery } from "@/src/core/rules/weaponMastery";
+import { advantageFromMarkers, effectiveMastery, pousseePossible, isWeaponMastered, masteryOnAttack, studiedAttackMark, tacticalMasteryFromText, type TacticalMastery } from "@/src/core/rules/weaponMastery";
 import { weaponAttackAbilityMod } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -13,6 +13,8 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
 import { serverRng } from "@/src/server/services/rng";
+import { deplacerDeForce, metresFr, type DeplacementForceEcrit } from "@/src/server/services/deplacementForceSolo";
+import { tailleDe } from "@/src/core/rules/lutte";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -26,8 +28,9 @@ type TypedClient = SupabaseClient<Database>;
  *    Botte tactique se lit dans la phrase ;
  * 2. **à la résolution** (`bottesALaResolution`) : les marques utilisées
  *    tombent, la botte de l'arme s'applique (marque, Écorchure, Renversement
- *    joué par le serveur contre la fiche allégée), et Attaques avisées pose sa
- *    marque sur un raté.
+ *    joué par le serveur contre la fiche allégée ; V4-119 : Ralentissement
+ *    par sa marque, Poussée par le déplacement forcé), et Attaques avisées
+ *    pose sa marque sur un raté.
  *
  * La fin des marques au fil des tours est dans le tour des PNJ (`soloNpcTurns.ts`).
  * Coût (docs/QUOTAS.md) : à la pose, la scène, le combat et ses lignes (trois
@@ -90,7 +93,7 @@ async function lignesDeLAttaque(
 export async function bottesALaResolution(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; pending: PendingRequest; verdict: "hit" | "miss" | null }
-): Promise<{ effects: ResolvedEffect[]; facts: string[] }> {
+): Promise<{ effects: ResolvedEffect[]; facts: string[]; zone?: DeplacementForceEcrit["zone"] }> {
   const effects: ResolvedEffect[] = (p.pending.marks_used ?? []).map((m) => ({ action: "remove_condition", who: m.who, key: m.key }));
   if (p.verdict === null) return { effects, facts: [] };
   // L'attaque qui ouvre le combat a été posée avant lui (avec le jet d'initiative) : ses lignes se lisent maintenant.
@@ -132,9 +135,34 @@ export async function bottesALaResolution(
     damageType: arme.damageType,
   });
   effects.push(...issue.effects);
-  facts.push(...issue.hints);
+  // V4-119 : la Poussée est jouée ici ; son indication ne sert qu'à la table.
+  facts.push(...(issue.push ? issue.hints.filter((h) => !h.startsWith("Poussée")) : issue.hints));
+  if (issue.push) {
+    const poussee = await pousser(supabase, { campaignId: p.campaignId, attaquantId: ref.attacker, cibleId: ref.target, metres: issue.push.metres });
+    facts.push(...poussee.facts);
+    if (poussee.zone) return { effects, facts, zone: poussee.zone };
+  }
   if (issue.toppleSave) facts.push(...(await renversement(supabase, { cibleId: ref.target, dc: issue.toppleSave.dc, effects })));
   return { effects, facts };
+}
+
+/**
+ * V4-119 — Poussée : la cible (taille G au plus, lue sur sa fiche allégée)
+ * recule de 3 m en ligne droite, par le déplacement forcé (brique C11) : sur
+ * le plan, sa place ; sinon sa zone. Pas d'attaque d'opportunité.
+ */
+async function pousser(supabase: TypedClient, p: { campaignId: string; attaquantId: string; cibleId: string; metres: number }): Promise<{ facts: string[]; zone?: DeplacementForceEcrit["zone"] }> {
+  const scene = await getSceneState(supabase, p.campaignId);
+  if (!scene?.activeCombatId) return { facts: [] };
+  const lignes = await listCombatParticipants(supabase, scene.activeCombatId);
+  const cible = lignes.find((l) => l.id === p.cibleId);
+  if (!cible || (cible.hp_current ?? 1) <= 0) return { facts: [] };
+  const [bloc] = cible.entity_id ? await listBlocksByTypeForEntities(supabase, [cible.entity_id], "statblock") : [];
+  const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+  if (!pousseePossible(tailleDe(fiche?.success ? fiche.data.size : null))) return { facts: [`Poussée : ${cible.label} est bien trop grand pour reculer.`] };
+  const force = await deplacerDeForce(supabase, { scene, lignes, sourceId: p.attaquantId, cible, metres: p.metres, sens: "eloigner" });
+  if (force.metres === 0) return { facts: [`Poussée : ${cible.label} bute contre un obstacle et ne recule pas.`] };
+  return { facts: [`Poussée : ${cible.label} est repoussé de ${metresFr(force.metres)}.`], ...(force.zone ? { zone: force.zone } : {}) };
 }
 
 /** Renversement : la cible fait son jet de Constitution, lancé par le serveur (règle 8) avec sa fiche allégée. */

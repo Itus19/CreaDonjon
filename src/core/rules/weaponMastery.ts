@@ -10,8 +10,11 @@ import type { ResolvedEffect } from "./triggers";
  * nom d'un joueur.
  */
 
-/** `study` : la marque d'Attaques avisées (Guerrier 13, V4-70), qui vit et finit comme Vexation. */
-export type MasteryMarkerKind = "sap" | "vex" | "study";
+/**
+ * `study` : la marque d'Attaques avisées (Guerrier 13, V4-70), qui vit et finit comme Vexation.
+ * `slow` : Ralentissement (V4-119), qui finit comme la Sape, au début du prochain tour de son auteur.
+ */
+export type MasteryMarkerKind = "sap" | "vex" | "study" | "slow";
 export type Advantage = "normal" | "advantage" | "disadvantage";
 
 export function masteryMarker(kind: MasteryMarkerKind, source: string, round: number): string {
@@ -19,7 +22,7 @@ export function masteryMarker(kind: MasteryMarkerKind, source: string, round: nu
 }
 
 export function parseMasteryMarker(condition: string): { kind: MasteryMarkerKind; source: string; round: number } | null {
-  const m = /^botte:(sap|vex|study):([^:]+):(\d+)$/.exec(condition);
+  const m = /^botte:(sap|vex|study|slow):([^:]+):(\d+)$/.exec(condition);
   return m ? { kind: m[1] as MasteryMarkerKind, source: m[2]!, round: Number(m[3]) } : null;
 }
 
@@ -33,6 +36,12 @@ export interface MasteryOutcome {
   hints: string[];
   /** Renversement : la cible fait ce jet de sauvegarde ; échoué, elle est À terre. */
   toppleSave?: { ability: "con"; dc: number };
+  /**
+   * V4-119 — Poussée : le moteur repousse la cible de ces mètres (déplacement
+   * forcé, brique C11, `deplacementForce.ts`), si sa taille le permet
+   * (`pousseePossible`). L'indication reste pour la table, où le MJ déplace le jeton.
+   */
+  push?: { metres: number };
 }
 
 const AIDES: Record<string, string> = {
@@ -41,6 +50,24 @@ const AIDES: Record<string, string> = {
   cleave: "Enchaînement : une attaque de plus contre une autre créature à 1,5 m de la cible, une fois par tour, sans votre modificateur aux dégâts.",
   nick: "Coup double : l'attaque de l'arme légère en plus se fait pendant l'action d'attaque, pas en action bonus.",
 };
+
+/** Poussée et Ralentissement : 3 m (10 pieds) dans le SRD 5.2.1. */
+const POUSSEE_METRES = 3;
+const RALENTISSEMENT_METRES = 3;
+
+/** Poussée : « une créature de taille Grande ou moins ». Taille inconnue : Moyenne, comme le personnage par défaut (`lutte.ts`). */
+export function pousseePossible(taille: string | null): boolean {
+  return taille !== "huge" && taille !== "gargantuan";
+}
+
+/**
+ * V4-119 — Ralentissement : la Vitesse baisse de 3 m tant que la cible porte
+ * une marque, « sans cumul » au-delà de 3 m même si plusieurs attaquants l'ont posée.
+ */
+export function vitesseRalentie(vitesseMetres: number, conditions: readonly string[]): number {
+  const ralenti = conditions.some((c) => parseMasteryMarker(c)?.kind === "slow");
+  return ralenti ? Math.max(0, vitesseMetres - RALENTISSEMENT_METRES) : vitesseMetres;
+}
 
 /** Ce que la botte de l'arme fait après un jet d'attaque. `mastery` : la clé de botte de l'arme, si elle est maîtrisée. */
 export function masteryOnAttack(p: {
@@ -72,8 +99,10 @@ export function masteryOnAttack(p: {
         : vide;
     case "topple":
       return p.verdict === "hit" ? { effects: [], hints: [], toppleSave: { ability: "con", dc: 8 + p.abilityMod + p.proficiencyBonus } } : vide;
-    case "push":
     case "slow":
+      return p.verdict === "hit" ? { effects: [{ action: "apply_condition", who: p.targetKey, key: masteryMarker("slow", p.sourceId, p.round) }], hints: [AIDES.slow!] } : vide;
+    case "push":
+      return p.verdict === "hit" ? { effects: [], hints: [AIDES.push!], push: { metres: POUSSEE_METRES } } : vide;
     case "cleave":
       return p.verdict === "hit" ? { effects: [], hints: [AIDES[p.mastery]!] } : vide;
     case "nick":
@@ -132,7 +161,7 @@ export function advantageFromMarkers(p: {
 }
 
 /**
- * Au changement de tour : Sape expire au début du prochain tour de son auteur ; Vexation (et « Étudié ») à la fin de son prochain tour.
+ * Au changement de tour : Sape et Ralentissement expirent au début du prochain tour de son auteur ; Vexation (et « Étudié ») à la fin de son prochain tour.
  * V4-66 : l'esquive (`dodging`) tombe au début du tour de son porteur (`bearer`, la ligne qui la porte).
  */
 export function expiredMasteryMarkers(conditions: readonly string[], p: { startingSource: string | null; endingSource: string | null; round: number; bearer?: string }): string[] {
@@ -142,7 +171,7 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
     if (aide) return aide.aidant === p.startingSource;
     const m = parseMasteryMarker(c);
     if (!m) return false;
-    if (m.kind === "sap") return m.source === p.startingSource;
+    if (m.kind === "sap" || m.kind === "slow") return m.source === p.startingSource;
     return m.source === p.endingSource && p.round > m.round;
   });
 }
@@ -153,7 +182,7 @@ export function conditionLabel(condition: string): string {
   if (parseAideMarker(condition)) return "Aidé";
   const m = parseMasteryMarker(condition);
   if (!m) return condition;
-  return m.kind === "sap" ? "Sapé" : m.kind === "vex" ? "Vexé" : "Étudié";
+  return m.kind === "sap" ? "Sapé" : m.kind === "vex" ? "Vexé" : m.kind === "slow" ? "Ralenti" : "Étudié";
 }
 
 /**

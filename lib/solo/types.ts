@@ -293,6 +293,15 @@ export interface FenetreReactionResponse {
 export type EncashedTurnResponse = EncashedTurnOutcome | FenetreReactionResponse;
 
 /**
+ * V4-119 (esquisse B) — le d20 est tombé et le personnage a l'Inspiration
+ * héroïque : la pastille s'arrête sur le dé avec « Relancer » et « Garder ».
+ * Rien n'est joué ; la réponse part à `POST /api/solo/tour/inspiration`.
+ */
+export interface OffreInspirationResponse {
+  inspiration: { natural: number; total: number };
+}
+
+/**
  * V3.2-20 — la narration d'un jet déjà encaissé, demandée à part
  * (`POST /api/solo/tour/[eventId]/raconter`) pour que le dé s'affiche sans
  * attendre le modèle. Mêmes champs que dans `TurnOutcome`.

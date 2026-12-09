@@ -85,6 +85,12 @@ const zPendingRequestBase = z.object({
   combat_ref: z.object({ attacker: z.string().uuid(), target: z.string().uuid(), round: z.number().int().min(0) }).optional(),
   /** V4-70 : Botte tactique, choisie par la phrase (« pour le repousser ») ; la résolution vérifie que l'arme est maîtrisée. */
   tactical_mastery: z.enum(["push", "sap", "slow"]).optional(),
+  /**
+   * V4-119 (esquisse B) : le d20 vient de tomber, le personnage a l'Inspiration
+   * héroïque ; le tour attend « Relancer » ou « Garder ». Le naturel et le total
+   * (dés de bonus compris, déjà lancés) sont gardés ici, rien n'est encore écrit.
+   */
+  inspiration_offer: z.object({ natural: z.number().int().min(1).max(20), total: z.number().int() }).optional(),
 });
 
 /**

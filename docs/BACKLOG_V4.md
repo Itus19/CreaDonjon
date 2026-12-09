@@ -88,7 +88,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-64](backlog-v4/05-toutes-les-regles-jouables/64-le-tour-solo-en-plusieurs-gestes.md) | ☑ | Opus | sans | Le tour du personnage en solo, en plusieurs gestes : action, action bonus, déplacement, Attaque supplémentaire | — |
 | [V4-65](backlog-v4/05-toutes-les-regles-jouables/65-attaques-d-opportunite-et-reactions-des-pnj.md) | ☑ | Opus | sans | Les attaques d'opportunité et les réactions des PNJ et des monstres | — |
 | [V4-66](backlog-v4/05-toutes-les-regles-jouables/66-esquiver-se-desengager-foncer-aider.md) | ☑ | Opus | sans | Esquiver, Se désengager, Foncer et Aider, jouées par le moteur | — |
-| [V4-67](backlog-v4/05-toutes-les-regles-jouables/67-se-tenir-pret.md) | ☐ | Opus | sans | Se tenir prêt | — |
+| [V4-67](backlog-v4/05-toutes-les-regles-jouables/67-se-tenir-pret.md) | ☑ | Opus | sans | Se tenir prêt | — |
 | [V4-68](backlog-v4/05-toutes-les-regles-jouables/68-la-lutte-et-la-bousculade.md) | ☑ | Opus | sans | La lutte et la bousculade, et l'état Empoigné | — |
 | [V4-69](backlog-v4/05-toutes-les-regles-jouables/69-trier-les-aptitudes-venues-de-2014.md) | ☑ | Opus | sans | Trier les fiches d'aptitude venues de la base 2014 | — |
 | [V4-70](backlog-v4/05-toutes-les-regles-jouables/70-le-guerrier-complet.md) | ☑ | Opus | sans | Le guerrier complet, niveaux 1 à 20, Champion compris | — |
@@ -116,7 +116,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) | ☐ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain | — |
 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) | ☑ | Opus | sans | Les créatures convoquées dont le profil suit le niveau | — |
 | [V4-118](backlog-v4/05-toutes-les-regles-jouables/118-les-cas-uniques-en-briques.md) | ☐ | Opus | sans | Les cas uniques en briques étroites | — |
-| [V4-119](backlog-v4/05-toutes-les-regles-jouables/119-repousser-ralentir-et-inspiration-en-solo.md) | ☐ | Opus | sans | Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo | — |
+| [V4-119](backlog-v4/05-toutes-les-regles-jouables/119-repousser-ralentir-et-inspiration-en-solo.md) | ☑ | Opus | sans | Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo | — |
 | [V4-120](backlog-v4/05-toutes-les-regles-jouables/120-le-sort-joue-par-l-executeur-unique.md) | ☐ | Opus | sans | Le sort joué par l'exécuteur d'effets unique | — |
 | [V4-121](backlog-v4/05-toutes-les-regles-jouables/121-les-convocations-du-manuel-jouables.md) | ☐ | Opus | sans | Les convocations du Manuel jouables : huit sorts, huit esprits, leurs variantes | — |
 | [V4-122](backlog-v4/05-toutes-les-regles-jouables/122-appel-de-familier-une-forme-du-wiki.md) | ☐ | Opus | sans | Appel de familier : une forme choisie parmi les bêtes du wiki | — |
