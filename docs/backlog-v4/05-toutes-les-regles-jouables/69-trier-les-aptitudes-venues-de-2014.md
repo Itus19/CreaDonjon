@@ -17,4 +17,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** Rien. Utile avant V4-57 (fiches de classe standard).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre 2026, en cours : la base en ligne attend le go de l'auteur).
+- Tableau des 257 fiches : `docs/audit/2026-12-09-fiches-2014-triees.md` (187 doublons, 41 retirées en 2024, 29 options gardées).
+- `SUPERSEDED_2014_INDICES` (`scripts/ingest-srd.ts`) exclut 333 index d'origine (`Features`) et 17 niveaux de sous-classe périmés (`Levels`) ; essai à blanc de l'import contre un faux serveur : il ne reste que les 29 options 2014 dans les aptitudes, aucune référence cassée.
+- `scripts/retirer-fiches-2014.ts` (essai à blanc par défaut) retire les 227 fiches de la base, puis `npx tsx scripts/ingest-srd.ts --only=Features,Feats,Classes` réécrit les aptitudes, le don `ability-score-improvement` et les progressions de classe.

@@ -1083,7 +1083,7 @@ Aptitudes de la classe et de sa sous-classe du SRD, au niveau où elles s'obtien
 
 aptitudes : 5 jouable(s) sur 24
 
-Hors du compte : 17 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 17 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1109,7 +1109,7 @@ Hors du compte : 17 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 
-Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1143,7 +1143,7 @@ Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 2 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 
-Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1177,7 +1177,7 @@ Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 2 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
 
-Hors du compte : 24 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 24 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1212,7 +1212,7 @@ Hors du compte : 24 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 12 jouable(s) sur 20
 
-Hors du compte : 23 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 23 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1235,7 +1235,7 @@ Hors du compte : 23 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 3 jouable(s) sur 24
 
-Hors du compte : 22 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 22 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1260,7 +1260,7 @@ Hors du compte : 22 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 5 jouable(s) sur 21 ; sorts : 4 jouable(s) sur 34
 
-Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1292,7 +1292,7 @@ Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 4 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
 
-Hors du compte : 27 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 27 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1324,7 +1324,7 @@ Hors du compte : 27 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 8 jouable(s) sur 23
 
-Hors du compte : 18 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 18 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1348,7 +1348,7 @@ Hors du compte : 18 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 3 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 130
 
-Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1380,7 +1380,7 @@ Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 3 jouable(s) sur 14 ; sorts : 17 jouable(s) sur 67
 
-Hors du compte : 49 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 49 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1413,7 +1413,7 @@ Hors du compte : 49 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 6 jouable(s) sur 14 ; sorts : 56 jouable(s) sur 214
 
-Hors du compte : 11 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 11 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
