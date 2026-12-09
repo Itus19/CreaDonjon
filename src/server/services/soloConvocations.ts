@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { attaquesDuConvoque, convocationsDeLActivation, creatureProfile, nomsDuConvoque, ordreAuConvoque } from "@/src/core/rules/convocation";
+import { attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { ConvoqueEnScene, SceneState } from "@/src/core/rules/scene";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
@@ -38,14 +38,14 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function convoquerEnSolo(
   supabase: TypedClient,
-  params: { ctx: CharacterActionContext; spellKey: string; spellLabel: string; slotLevel: number; campaignId: string | null; worldId: string; locale: Locale; callerId: string },
+  params: { ctx: CharacterActionContext; spellKey: string; spellLabel: string; slotLevel: number; campaignId: string | null; worldId: string; locale: Locale; callerId: string; text: string },
 ): Promise<{ facts: string[]; poses: boolean } | null> {
   const { ctx } = params;
   const resolu = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
   const activation = zActivationBlockData.safeParse(resolu?.blocksByType.get("activation"));
   if (!activation.success) return null;
   const refs = { ...actorNumbersFor(ctx, params.spellKey), "slot.level": params.slotLevel };
-  const convocations = convocationsDeLActivation(activation.data.activations, refs);
+  const convocations = convocationsDeLActivation(activation.data.activations, refs, params.text);
   if (convocations.length === 0) return null;
 
   const running = params.campaignId ? ((await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running") ?? null) : null;
@@ -65,11 +65,15 @@ export async function convoquerEnSolo(
       facts.push(`La fiche de « ${c.creature} » manque au ruleset : ${params.spellLabel} ne convoque rien.`);
       continue;
     }
-    const profil = creatureProfile(stat.data, refs);
+    // V4-121 : la variante choisie (nommée dans la phrase, sinon la première) change le profil, les actions et le nom.
+    const variante = varianteDuProfil(stat.data, c.variant);
+    const profil = creatureProfile(stat.data, refs, c.variant);
     const actions = zActionsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "actions")?.data);
-    const { attaques, parTour } = attaquesDuConvoque(actions.success ? actions.data.actions : [], profil, refs);
+    const { attaques, parTour } = attaquesDuConvoque(entreesDeLaVariante(actions.success ? actions.data.actions : [], stat.data, c.variant), profil, refs, variante);
+    const nom = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : fiche.name;
+    if (variante && c.varianteParDefaut) facts.push(`Aucune forme nommée pour ${params.spellLabel} : le moteur prend la première, ${variante.label.toLowerCase()}.`);
     for (let i = 0; i < c.count; i++) {
-      const label = c.count > 1 ? `${fiche.name} ${i + 1}` : fiche.name;
+      const label = c.count > 1 ? `${nom} ${i + 1}` : nom;
       const id = randomUUID();
       await insertSummonedParticipant(supabase, { id, summoner: pj, ruleKey: c.creature, label, ac: profil.armor_class, hpMax: profil.hit_points, controlledBy: null, sourceRuleKey: params.spellKey });
       // Elle partage l'initiative de son maître et joue juste après lui (l'ordre d'affichage départage).
@@ -77,7 +81,7 @@ export async function convoquerEnSolo(
       nouveaux.push({ combatId: running.id, participantId: id, maitreId: ctx.entityId, noms: nomsDuConvoque(label, params.spellLabel).slice(0, 10), attaques: attaques.slice(0, 6), parTour: Math.min(10, parTour) });
     }
     const jeu = attaques.length > 0 ? `${parTour > 1 ? `${parTour} × ` : ""}${attaques[0]!.name} (+${attaques[0]!.attackBonus})` : "aucune attaque que le moteur sache jouer";
-    facts.push(`${c.count > 1 ? `${c.count} × ` : ""}${fiche.name} apparaît aux côtés de ${pj.label} : CA ${profil.armor_class}, ${profil.hit_points} PV, ${jeu}. Elle agit juste après ${pj.label}, selon ses ordres (sans ordre, elle esquive).`);
+    facts.push(`${c.count > 1 ? `${c.count} × ` : ""}${nom} apparaît aux côtés de ${pj.label} : CA ${profil.armor_class}, ${profil.hit_points} PV, ${jeu}. Elle agit juste après ${pj.label}, selon ses ordres (sans ordre, elle esquive).`);
   }
   if (nouveaux.length > 0) {
     const scene = await getSceneState(supabase, params.campaignId);
