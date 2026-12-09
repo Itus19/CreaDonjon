@@ -50,7 +50,7 @@ Une couture à régler à la fusion de la PR 265 : V4-77 écrit que la potion de
 - Les artefacts n'ont pas de ligne dans la table : ils ne se fabriquent pas.
 - **Rien de dérivé n'est stocké** (règle 16) : le coût et le nombre de jours se recalculent. Ce qui se garde est l'état de l'ouvrage : l'objet visé, les jours faits, les matières payées, les aides.
 
-*Où garder l'ouvrage en cours.* Recommandation : un champ facultatif sur le bloc `inventory` du personnage (une liste d'ouvrages en cours), sans migration, comme les autres champs facultatifs de bloc (`docs/SCHEMA.md` §7). Relire la section avant de coder ; si une table ou une colonne s'avère nécessaire, s'arrêter et demander (CLAUDE.md, « Quand t'arrêter »).
+*Où garder l'ouvrage en cours.* Choix retenu : un champ facultatif sur le bloc `inventory` du personnage (une liste d'ouvrages en cours), sans migration, comme les autres champs facultatifs de bloc (`docs/SCHEMA.md` §7). Relire la section avant de coder ; si une table ou une colonne s'avère nécessaire, s'arrêter et demander (CLAUDE.md, « Quand t'arrêter »).
 
 *Les matières premières.*
 - Elles se paient en pièces, au départ de l'ouvrage, auprès d'un commerce du lieu (ADR 0110). Pas de marchand, pas de matières : le moteur le dit.
@@ -70,7 +70,7 @@ Une couture à régler à la fusion de la PR 265 : V4-77 écrit que la potion de
 
 *Le relevé.* La ligne « Fabriquer » de `docs/couverture-regles-generales.md` est mise à jour.
 
-**Choix à confirmer par l'auteur avant de coder** (une recommandation chacun) :
+**Choix retenus** (recommandations présentées à l'auteur le 9 décembre, acceptées avec son « go » sur la PR 266 ; il peut revenir sur l'un d'eux avant le code) :
 1. **L'ouvrage en cours** se garde dans le bloc `inventory` du personnage (recommandé), plutôt que dans une table nouvelle.
 2. **Une journée interrompue ne compte pas** (recommandé, plus simple et fidèle aux « 8 heures par jour »), plutôt que des heures qui se cumulent.
 3. **Tout objet magique du ruleset peut se fabriquer** dès que les conditions sont remplies, comme le dit le SRD (recommandé), plutôt qu'exiger de connaître d'abord une recette.
