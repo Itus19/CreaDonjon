@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { zDurableEffect, type DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import {
-  effetsDeFicheDesEtats,
   empecheDAgir,
+  estAuContact,
   ETATS_EN_ATTENTE,
   interditParEtats,
   peutSApprocher,
@@ -150,11 +150,14 @@ describe("D9 — les jets subis", () => {
     const p = profilDEtats({ conditions: [], effets: [{ sourceId: "barbare", rolls: { attacks_against: [{ roll: "advantage", range: "any" }] } }] });
     expect(contre(p, false).avantage).toBe("advantage");
   });
+});
 
-  it("les modificateurs d'un état passent sur la fiche d'un PJ, en couche 7 (Empoisonné : désavantage aux attaques)", () => {
-    const fx = effetsDeFicheDesEtats(["poisoned", "inconnu"]);
-    expect(fx).toHaveLength(1);
-    expect(fx[0]!.modifiers.some((m) => m.target === "attack" && m.op === "disadvantage" && m.layer === 7)).toBe(true);
+describe("au contact", () => {
+  it("sur le plan, à 1,5 m ou moins ; sans plan, une attaque au corps à corps", () => {
+    expect(estAuContact({ assaillant: { x: 0, y: 0 }, cible: { x: 1.5, y: 0 }, corpsACorps: false })).toBe(true);
+    expect(estAuContact({ assaillant: { x: 0, y: 0 }, cible: { x: 3, y: 0 }, corpsACorps: true })).toBe(false);
+    expect(estAuContact({ assaillant: null, cible: { x: 3, y: 0 }, corpsACorps: true })).toBe(true);
+    expect(estAuContact({ corpsACorps: false })).toBe(false);
   });
 });
 

@@ -2,7 +2,6 @@ import type { ActionRestriction, DurableEffect, RollsBrick, SaveOutcome, SourceL
 import type { Modifier as DeclaredModifier } from "../schemas/rule-blocks/primitives";
 import { ABILITIES, type Ability } from "./abilities";
 import { SPELL_DAMAGE_TYPES } from "./homebrewSpell";
-import { resolveDeclaredModifiers, type ActiveEffect } from "./sheet";
 import type { TurnBudget, TurnSpend } from "./turnBudget";
 
 /**
@@ -297,7 +296,7 @@ export interface SituationDAttaque {
  * Ce que les états de l'assaillant et de la cible font à UNE attaque.
  * `cibleIds` : les identifiants de la cible (entité, instance de combat),
  * comparés aux sources des liens. `jetsPropres` : faux quand la fiche de
- * l'assaillant porte déjà ses modificateurs (un PJ, `effetsDeFicheDesEtats`),
+ * l'assaillant porte déjà ses modificateurs sur sa fiche (aujourd'hui, aucune fiche ne lit ses états),
  * pour ne pas les compter deux fois. Un avantage et un désavantage, quel
  * qu'en soit le nombre, s'annulent (règles 2024).
  */
@@ -377,21 +376,6 @@ export function sauvegardeSelonEtats(profil: ProfilDEtats, ability: Ability): "f
   return etat === "normal" ? null : etat;
 }
 
-/**
- * Les modificateurs des états, en effets actifs de la fiche d'un PJ (couche
- * 7, comme un effet qui dure) : ses propres jets (Empoisonné, Entravé…)
- * passent ainsi par `characterSheet()`, jamais figés (règle 16).
- */
-export function effetsDeFicheDesEtats(conditions: readonly string[], definitions: Readonly<Record<string, DurableEffect>> = SRD_CONDITION_EFFECTS): ActiveEffect[] {
-  const profil = profilDEtats({ conditions: conditions.map((key) => ({ key, sourceId: null })), definitions });
-  return profil.etats.flatMap((key) => {
-    const def = definitions[key];
-    if (!def || def.modifiers.length === 0) return [];
-    const label = def.label.fr ?? key;
-    return [{ key: `condition:${key}`, label, modifiers: resolveDeclaredModifiers(def.modifiers, `condition:${key}`, label, 7) }];
-  });
-}
-
 // ---------------------------------------------------------------------------
 // D10 — le lien à la source.
 // ---------------------------------------------------------------------------
@@ -405,3 +389,33 @@ export function peutSApprocher(profil: ProfilDEtats, creatureIds: readonly strin
 export function peutNuireA(profil: ProfilDEtats, creatureIds: readonly string[]): boolean {
   return !profil.liens.some((l) => l.lien.no_harm && creatureIds.includes(l.sourceId));
 }
+
+/**
+ * L'assaillant est-il « au contact » (1,5 m ou moins) ? Sur le plan, par la
+ * distance des deux jetons ; sans plan, une attaque au corps à corps l'est
+ * (elle se fait à allonge), une attaque à distance non.
+ */
+export function estAuContact(p: { assaillant?: { x: number; y: number } | null; cible?: { x: number; y: number } | null; corpsACorps: boolean }): boolean {
+  if (p.assaillant && p.cible) return Math.hypot(p.assaillant.x - p.cible.x, p.assaillant.y - p.cible.y) <= 1.5 + 1e-9;
+  return p.corpsACorps;
+}
+
+/**
+ * Ce que le moteur ne joue pas encore d'un état écrit en briques : la
+ * couverture (`coverage.ts`) le montre en lacune, l'état passe « en partie ».
+ * Un état absent de cette liste (et écrit en briques) est joué en entier.
+ */
+const NEUTRALISE = ["Ne peut pas parler : pas encore signalé", "Le désavantage à l'Initiative quand il est neutralisé"];
+export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
+  charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
+  frightened: ["Le désavantage aux tests tant que la source est en vue", "Le personnage joueur qui s'approche de sa source n'est pas encore signalé"],
+  grappled: ["Être traîné par qui l'empoigne (V4-68)"],
+  incapacitated: NEUTRALISE,
+  paralyzed: NEUTRALISE,
+  stunned: NEUTRALISE,
+  petrified: [...NEUTRALISE, "Ne vieillit plus (V4-110)", "L'immunité à l'état Empoisonné"],
+  poisoned: ["Le désavantage aux tests (ni la fiche d'un PJ ni les jets d'un PNJ ne lisent encore ses états)"],
+  prone: ["Ramper, se relever pour la moitié de la Vitesse (V4-68)"],
+  restrained: ["Le désavantage aux sauvegardes de Dextérité d'un PJ contre un sort de PNJ"],
+  unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
+};

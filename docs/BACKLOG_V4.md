@@ -102,7 +102,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-96](backlog-v4/05-toutes-les-regles-jouables/96-les-pieges.md) | ☐ | Opus | sans | Les pièges : les remarquer, les désamorcer, les subir | — |
 | [V4-97](backlog-v4/05-toutes-les-regles-jouables/97-train-de-vie-gages-et-sorts-payants.md) | ☐ | Opus | sans | Train de vie, personnes à gages et sorts payants | — |
 | [V4-104](backlog-v4/05-toutes-les-regles-jouables/104-l-attaque-comme-effet-et-la-multiattaque.md) | ☑ | Opus | sans | L'attaque comme effet, la multiattaque et les usages des créatures | — |
-| [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) | ☐ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source | — |
+| [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) | ☑ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source | — |
 | [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) | ☐ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source | — |
 | [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) | ☐ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau | — |
 | [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) | ☐ | Opus | sans | Les zones qui durent et les effets de chaque tour | — |

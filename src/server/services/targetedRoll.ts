@@ -15,7 +15,9 @@ import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
-import { conditionsWithSource, isCharmedBy, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { critiqueSelonEtats, estAuContact, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
+import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -72,6 +74,10 @@ import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } f
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 
 type TypedClient = SupabaseClient<Database>;
+
+/** V4-105 (D10) : les états du SRD dont l'effet dépend de leur source. */
+const ETATS_LIES_A_LA_SOURCE = new Set(["charmed", "frightened", "grappled"]);
+const nomDEtat = (key: string) => SRD_CONDITION_EFFECTS[key]?.label.fr ?? key;
 
 /**
  * V3.1-105 (ADR 0042) — le cœur commun de résolution.
@@ -274,6 +280,7 @@ export async function applyResolvedEffects(
   }
 
   const applied = applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects);
+  const hintsRompues: string[] = [];
 
   const persisted: string[] = [];
   const signes: EngineChangeLine[] = [];
@@ -366,6 +373,22 @@ export async function applyResolvedEffects(
     }
   }
 
+  // V4-105 (D8) : un état qui rompt la concentration (Neutralisé, et ce qui l'inclut) vient d'être posé sur un PJ : elle tombe.
+  // Lu seulement quand un état est posé ; seul le MJ, ou la joueuse sur son propre PJ, l'écrit (la concentration d'un monstre reste au MJ).
+  for (const c of applied.changes) {
+    if (c.kind !== "condition" || !c.added) continue;
+    if (!rompLaConcentration(profilDEtats({ conditions: [{ key: c.key, sourceId: null }] }))) continue;
+    const entite = c.who.startsWith("participant:") ? (participants.find((p) => `participant:${p.id}` === c.who)?.entity_id ?? null) : c.who;
+    if (!entite || !(pcEntityIds.has(entite) || entite === params.actor?.entityId)) continue;
+    if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) continue;
+    try {
+      const rompue = await breakConcentration(supabase, { entityId: entite, campaignId: params.campaignId, actorUserId: params.callerId });
+      if (rompue.broken) hintsRompues.push(`${names[c.who] ?? entite} perd sa concentration (${nomDEtat(c.key)}).`);
+    } catch (err) {
+      console.error("Concentration non rompue après un état", entite, err);
+    }
+  }
+
   const nameOf = (id: string) => names[id] ?? id;
   // V3.1-107 (ADR 0069) : un joueur ne lit jamais les PV d'un adversaire, ni ici ni dans le journal.
   const pourJoueur = (who: string) => {
@@ -384,9 +407,10 @@ export async function applyResolvedEffects(
     ...applied.changes.filter((c): c is Extract<TurnChange, { kind: "ignored" }> => c.kind === "ignored").map((c) => c.reason),
     ...nonSignables,
   ];
-  const hints = applied.changes
-    .filter((c): c is Extract<TurnChange, { kind: "hint" }> => c.kind === "hint")
-    .map((c) => c.text);
+  const hints = [
+    ...applied.changes.filter((c): c is Extract<TurnChange, { kind: "hint" }> => c.kind === "hint").map((c) => c.text),
+    ...hintsRompues,
+  ];
 
   let applicationEventId: string | null = null;
   if (applied.changes.length > 0) {
@@ -774,7 +798,32 @@ export async function resolveTargetedRoll(
           combat, rows: tousParticipants, attacker: attaquant, target, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, pcEntityIds, ...(ctx ? { loaded: [ctx] } : {}),
         })
       : null;
-    const avantage = vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage;
+    // V3.1-199, V4-105 (D10) : les liens à la source de l'assaillant (Charmé, Effrayé, Empoigné) demandent la source de
+    // l'état ; lue seulement s'il en porte un (aucune lecture de plus sinon), et pour le MJ (les effets d'un monstre lui sont réservés).
+    const cles = [targetKey, ...(target.entity_id ? [target.entity_id] : [])];
+    const lies = etats(attaquant).filter((c) => ETATS_LIES_A_LA_SOURCE.has(c));
+    const effetsAttaquant =
+      attaquant && !joueur && lies.length > 0
+        ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: attaquant.entity_id ? [attaquant.entity_id] : [], participantIds: [attaquant.id] })
+        : [];
+    // V4-105 (D9, D10) : ce que les états font à l'attaque. Aveuglé et Invisible restent à la perception quand elle est calculée.
+    const situation = situationDAttaque({
+      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null }),
+      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null }),
+      cibleIds: cles,
+      auContact: estAuContact({
+        assaillant: attaquant && attaquant.pos_x !== null && attaquant.pos_y !== null ? { x: attaquant.pos_x, y: attaquant.pos_y } : null,
+        cible: target.pos_x !== null && target.pos_y !== null ? { x: target.pos_x, y: target.pos_y } : null,
+        corpsACorps:
+          action.kind === "weapon"
+            ? !(armeDuJet && ctx?.weaponByKey[armeDuJet.key]?.isRanged)
+            : action.kind === "monster_action" && !/ranged attack|attaque à distance/i.test(monsterAction?.description ?? ""),
+      }),
+      // Ni un PJ ni un monstre ne porte encore les modificateurs de ses états sur sa fiche : ils sont lus ici.
+      jetsPropres: true,
+    });
+    const avantage = combineAdvantage(vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage, situation.avantage);
+    if (situation.avantage !== "normal") hintsBefore.push(`États : ${situation.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
     if (vue?.attackerSees === "unseen") hintsBefore.push(`${target.label} n'est pas vu : désavantage.`);
     if (vue?.targetSees === "unseen") hintsBefore.push(`${target.label} ne voit pas l'attaquant : avantage.`);
     // Attaquer révèle un Caché.
@@ -784,17 +833,7 @@ export async function resolveTargetedRoll(
     if (attaquant) for (const key of marques.removeFromAttacker) effects.push({ action: "remove_condition", who: `participant:${attaquant.id}`, key });
     for (const key of marques.removeFromTarget) effects.push({ action: "remove_condition", who: targetKey, key });
     hintsBefore.push(...marques.notes);
-    // V3.1-199 : un charmé n'attaque pas celle qui le charme. Le moteur le dit, le MJ tranche ; lu seulement
-    // si l'attaquant est charmé (aucune lecture de plus sinon), et pour le MJ (les effets d'un monstre lui sont réservés).
-    if (attaquant && !joueur && etats(attaquant).includes("charmed")) {
-      const effetsAttaquant = await listFeatureEffectsForBearers(supabase, {
-        campaignId: params.campaignId,
-        entityIds: attaquant.entity_id ? [attaquant.entity_id] : [],
-        participantIds: [attaquant.id],
-      });
-      const cles = [targetKey, ...(target.entity_id ? [target.entity_id] : [])];
-      if (isCharmedBy(etats(attaquant), effetsAttaquant, cles)) hintsBefore.push(`${actorName} est charmé par ${target.label} : en règle, il ne peut pas l'attaquer. Le MJ tranche.`);
-    }
+    if (situation.interdite) hintsBefore.push(`${actorName} est charmé par ${target.label} : en règle, il ne peut pas l'attaquer. Le MJ tranche.`);
     let critRange = 20;
     let acBonus = 0;
     let attaqueRatee = false;
@@ -835,7 +874,8 @@ export async function resolveTargetedRoll(
         ...(enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         callerIsGm: !joueur,
       });
-      if (budget?.over) {
+      if (budget?.interdit) hintsBefore.push(`${actorName} ne peut pas attaquer (${budget.interdit}) : le MJ tranche.`);
+      else if (budget?.over) {
         hintsBefore.push(
           enPlus
             ? `${actorName} : l'attaque en plus suit une attaque avec une arme Légère, une fois par tour, en action Bonus. Le MJ tranche.`
@@ -898,6 +938,14 @@ export async function resolveTargetedRoll(
     const caEffective = target.ac === null ? null : target.ac + acBonus;
     // V3.1-207 : sauvegarde de l'assaillant ratée : l'attaque rate, quoi qu'en dise le dé.
     verdict = attaqueRatee ? "miss" : attackVerdict(attack, caEffective);
+    // V4-105 (D9) : un coup qui touche au contact d'un Paralysé, d'un Inconscient, est un critique ; jamais contre une armure en adamantium.
+    if (verdict !== null) {
+      const critique = critiqueSelonEtats(verdict === "hit", attack.isCritical, situation);
+      if (critique !== attack.isCritical && verdict === "hit") {
+        hintsBefore.push(critique ? `${target.label} est sans défense au contact : le coup est un critique.` : `${target.label} ne subit pas de critique : coup normal.`);
+        attack = { ...attack, isCritical: critique };
+      }
+    }
     if (attaqueRatee) fait(`${actorName} rate sa sauvegarde : l'attaque rate.`);
     fait(
       `${actorName} attaque ${target.label} (${label}) : ${attack.total}` +
@@ -1098,6 +1146,11 @@ export async function resolveTargetedRoll(
           casterConditions: conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key),
         });
       }
+      // V4-105 (D9) : les états de la cible changent sa sauvegarde (Paralysé, Étourdi : Force et Dextérité ratées d'office ;
+      // Entravé : désavantage en Dextérité). L'échec l'emporte ; un avantage et un désavantage s'annulent.
+      const parSesEtats = ability in ABILITY_LABELS ? sauvegardeSelonEtats(profilDEtats({ conditions: (Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : []).map((key) => ({ key, sourceId: null })) }), ability as Ability) : null;
+      if (parSesEtats === "fail") issueImposee = "fail";
+      else if (issueImposee !== "fail" && parSesEtats === "disadvantage") issueImposee = "disadvantage";
       if (issueImposee === "disadvantage") {
         pendingSave = { ...pendingSave, label: `${pendingSave.label} · désavantage`, effect: { ...pendingSave.effect, roll_mode: "disadvantage" } };
       }

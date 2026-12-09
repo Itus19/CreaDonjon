@@ -91,7 +91,10 @@ describe("coverageOf : un état par le moteur", () => {
   it("un état que le moteur joue est jouable ; les autres ne sont pas évalués", () => {
     expect(coverageOf({ category: "condition", key: "blinded" }).state).toBe("playable");
     expect(coverageOf({ category: "condition", key: "invisible" }).state).toBe("playable");
-    expect(coverageOf({ category: "condition", key: "petrified" }).state).toBe("unevaluated");
+    // V4-105 : écrit en briques, joué en partie (il ne vieillit plus : V4-110).
+    expect(coverageOf({ category: "condition", key: "petrified" }).state).toBe("partial");
+    expect(coverageOf({ category: "condition", key: "exhaustion" }).state).toBe("unevaluated");
+    expect(coverageOf({ category: "condition", key: "deafened" }).state).toBe("unevaluated");
   });
 });
 

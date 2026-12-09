@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -90,9 +90,9 @@
 | D5 | Zone qui agit | zone qui dure : à l'entrée ou au début du tour d'une créature, dégâts, sauvegarde, état ; fixe, qui suit sa source, ou qu'on déplace | manque | — | 5 | Toile d'araignée, Esprits gardiens, Mur de feu | V4-108 |
 | D6 | Zone qui change la scène | obscurité (magique ou non), lumière, silence, brouillard, terrain difficile, mur qui bloque ; aujourd'hui la lumière émise seule | partielle | — | 5 | Toile d'araignée, Esprits gardiens, Ténèbres | V4-108 |
 | D7 | Activation répétable tant que l'effet dure | frapper de nouveau, déplacer la marque ou la zone, sans limite d'usages ; le jeton a un nombre d'usages fixe | partielle | bonus ou Magie | 6 | Arme spirituelle, Marque du chasseur, Image silencieuse | V4-107 |
-| D8 | Restrictions d'actions | ne peut pas agir, réagir, se déplacer, parler, lancer de sort, garder sa concentration ; « une seule chose par tour » | manque | — | 10 | Rage, Technique de la paume, Neutralisé | V4-105 |
-| D9 | Jets subis | les jets contre le porteur ont l'avantage ou le désavantage, critique d'office au contact, critique annulé ; l'échec d'office aux JS existe (`forced_save_failures`) | partielle | — | 15 | Témérité, Frappe étourdissante, Tactiques défensives | V4-105 |
-| D10 | Lien à la source | ne peut s'approcher de la source, ne peut attaquer le charmeur, désavantage tant que la source est en vue | manque | — | 6 | Charme-personne, Vampire, Charmé | V4-105 |
+| D8 | Restrictions d'actions | `restrictions` de l'effet qui dure : ne peut pas agir, réagir, se déplacer, parler, lancer de sort, garder sa concentration ; « une seule chose par tour » | existe | — | 10 | Rage, Technique de la paume, Neutralisé | — |
+| D9 | Jets subis | `rolls` de l'effet qui dure : les jets contre le porteur ont l'avantage ou le désavantage (selon la distance), critique d'office au contact, critique annulé ; ses sauvegardes ratées d'office, de la même forme que `forced_save_failures` | existe | — | 15 | Témérité, Frappe étourdissante, Tactiques défensives | — |
+| D10 | Lien à la source | `source_link` de l'effet qui dure : ne peut s'approcher de la source, ne peut nuire au charmeur, désavantage tant que la source est en vue, désavantage contre une autre cible que la source | existe | — | 6 | Charme-personne, Vampire, Charmé | — |
 | D11 | Effet périodique | dégâts ou soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure | manque | — | 4 | Troll, Vampire, Cube gélatineux | V4-108 |
 
 ### E — Valeurs et modificateurs permanents
@@ -182,9 +182,9 @@
 | D5 | Zone qui agit | manque | 4 | 1 | 5 | — |
 | D6 | Zone qui change la scène | partielle | 5 | 0 | 5 | — |
 | D7 | Activation répétable tant que l'effet dure | partielle | 3 | 3 | 6 | bonus ou Magie |
-| D8 | Restrictions d'actions | manque | 8 | 2 | 10 | — |
-| D9 | Jets subis | partielle | 14 | 1 | 15 | — |
-| D10 | Lien à la source | manque | 5 | 1 | 6 | — |
+| D8 | Restrictions d'actions | existe | 8 | 2 | 10 | — |
+| D9 | Jets subis | existe | 14 | 1 | 15 | — |
+| D10 | Lien à la source | existe | 5 | 1 | 6 | — |
 | D11 | Effet périodique | manque | 4 | 0 | 4 | — |
 | E1 | Modificateur permanent | existe | 33 | 6 | 39 | aucune |
 | E2 | Défenses | existe | 16 | 3 | 19 | aucune |
