@@ -29,7 +29,7 @@ Ce ticket ne convertit aucune famille : chaque ticket de V4-55 à V4-60 converti
 **Sous-tâches Haiku** : régénérer `docs/couverture-srd.md` avant et après ; lister les fichiers du noyau qui appliquent un effet aujourd'hui.
 
 **Critères d'acceptation**
-- [ ] L'ADR est accepté par l'auteur.
+- [x] L'ADR est accepté par l'auteur (9 décembre).
 - [ ] Les types communs existent dans `src/core`, avec leurs tests.
 - [ ] Un effet du vocabulaire commun n'a qu'une fonction qui l'applique ; la liste des doublons restants (sorts, monstres, objets) est écrite, avec le ticket qui retire chacun.
 - [ ] Le mécanisme de relecture par version existe, testé sur une fiche du SRD.

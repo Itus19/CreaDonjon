@@ -1,7 +1,7 @@
 # 0152 — Un seul vocabulaire d'effets : celui des aptitudes, étendu
 
 **Date :** 2026-12-09
-**Statut :** proposée (V4-61). Prolonge les ADR 0060 (la fondation des règles jouables), 0073 (effets par instance de combat) et 0100 (la couverture). Lignes directrices : `specs/editeur-de-fiche.md` §2 et §3.
+**Statut :** acceptée par l'auteur le 9 décembre 2026 (V4-61). Prolonge les ADR 0060 (la fondation des règles jouables), 0073 (effets par instance de combat) et 0100 (la couverture). Lignes directrices : `specs/editeur-de-fiche.md` §2 et §3.
 
 ## Contexte
 

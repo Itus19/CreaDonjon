@@ -73,7 +73,7 @@ Les blocs propres à une famille (`spell_casting`, `item_properties`, `weapon`, 
 | Monstre : `traits` | `modifiers`, `triggers` ou effet qui dure, selon le trait |
 | État : `condition_effects` | un effet qui dure, nommé, sans durée propre : modificateurs et restrictions |
 
-### 2.3 Le cas du sort — tranché par l'ADR 0152 (V4-61) : option 1, sous réserve de l'accord de l'auteur
+### 2.3 Le cas du sort — tranché par l'ADR 0152 (V4-61) : option 1, acceptée par l'auteur le 9 décembre
 
 Un sort a déjà son coût et sa portée dans `spell_casting`. Les réécrire dans une activation ferait deux sources. Deux options :
 
