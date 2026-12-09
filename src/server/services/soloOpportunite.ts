@@ -65,7 +65,7 @@ async function frapperAuPassage(
   supabase: TypedClient,
   p: { campaignId: string; callerId: string; locale: Locale; combat: CombatRow; pj: CombatParticipantRow & { entity_id: string }; pnj: CombatParticipantRow; lignes: CombatParticipantRow[]; scene: SceneState }
 ): Promise<string[]> {
-  await depenserReaction(supabase, p.pj, p.combat);
+  await depenserReaction(supabase, p.pj, p.combat, p.callerId);
   const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.pnj.label, ac: p.pnj.ac } });
   const faits = [coup.phrase];
   if (coup.degats > 0) {

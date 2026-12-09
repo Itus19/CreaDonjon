@@ -30,6 +30,27 @@ export function sortDeLAllonge(p: { avant: number; apres: number; allonge: numbe
   return p.avant <= p.allonge + EPS && p.apres > p.allonge + EPS;
 }
 
+/**
+ * Sur le plan, tout le pas compte, pas seulement son arrivée : on le suit en
+ * ligne droite, par pas de 25 cm, et il provoque dès qu'un point dans
+ * l'allonge est suivi d'un point dehors (partir de l'allonge, ou la traverser
+ * sans s'y arrêter). Le trajet réel contourne parfois le mobilier : la ligne
+ * droite en est l'approximation.
+ */
+export function sortDeLAllongeEnChemin(p: { depuis: Point; vers: Point; ennemi: Point; allonge: number }): boolean {
+  const longueur = distance(p.depuis, p.vers);
+  const pas = Math.max(1, Math.ceil(longueur / 0.25));
+  let dedans = distance(p.depuis, p.ennemi) <= p.allonge + EPS;
+  for (let i = 1; i <= pas; i++) {
+    const t = i / pas;
+    const q = { x: p.depuis.x + (p.vers.x - p.depuis.x) * t, y: p.depuis.y + (p.vers.y - p.depuis.y) * t };
+    const ici = distance(q, p.ennemi) <= p.allonge + EPS;
+    if (dedans && !ici) return true;
+    dedans = ici;
+  }
+  return false;
+}
+
 /** Sans plan : quitter « au contact ». */
 export function sortDuContact(avant: Zone, apres: Zone): boolean {
   return avant === "engaged" && apres !== "engaged";

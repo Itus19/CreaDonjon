@@ -27,7 +27,7 @@ import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
-import { reactionLibreCeRound, sortDeLAllonge } from "@/src/core/rules/opportunite";
+import { reactionLibreCeRound, sortDeLAllongeEnChemin } from "@/src/core/rules/opportunite";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
@@ -303,7 +303,7 @@ export async function jouerTourDesPnj(
   }
   /**
    * V4-65 : sur le plan, ce pas l'emmène hors de l'allonge du personnage, qui peut le frapper au passage
-   * (un ennemi seulement, le personnage libre de réagir). Seul le point d'arrivée compte, pas le trajet.
+   * (un ennemi seulement, le personnage libre de réagir). Tout le pas compte, suivi en ligne droite.
    */
   const quitteLAllongeDuPj = (pnj: CombatParticipantRow, vers: Point): boolean =>
     pjPeutFrapper &&
@@ -311,7 +311,7 @@ export async function jouerTourDesPnj(
     pnj.is_ally !== pj.is_ally &&
     at[pnj.id] !== undefined &&
     at[pj.id] !== undefined &&
-    sortDeLAllonge({ avant: distance(at[pnj.id]!, at[pj.id]!), apres: distance(vers, at[pj.id]!), allonge: CONTACT_METRES });
+    sortDeLAllongeEnChemin({ depuis: at[pnj.id]!, vers, ennemi: at[pj.id]!, allonge: CONTACT_METRES });
   /** Le bonus d'abri de sa cible sur le plan (`null` : entièrement à l'abri). Les créatures debout sur la ligne donnent un demi-abri ; une créature à terre ne fait pas écran. */
   const abriContre = (pnj: CombatParticipantRow, cible: CombatParticipantRow): number | null => {
     const autres = Object.entries(at).filter(([id]) => id !== pnj.id && id !== cible.id && (pv.get(id) ?? 0) > 0).map(([, p]) => p);
