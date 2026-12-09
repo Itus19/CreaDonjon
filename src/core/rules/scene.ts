@@ -231,6 +231,18 @@ export interface SceneState {
      * (sa fuite, ou les attaques de `suite` contre `cibleId`).
      */
     pret?: { declencheur: "approche" | "attaque" | "sort" | "sortie"; cibles: string[] };
+    /**
+     * V4-109 (esquisse A, choix de l'auteur) — le personnage peut réagir à ce que fait ce PNJ : contrer le sort
+     * qu'il lance (`contresort` : le sort déjà résolu attend, ses dégâts par ligne et ses phrases, appliqués
+     * seulement s'il passe), ou lui rendre le coup reçu (`represailles` : la reprise joue ensuite les attaques de
+     * `suite` contre le personnage). La règle de la fiche qui réagit, et son nom.
+     */
+    reactionPj?: {
+      kind: "contresort" | "represailles";
+      regle: string;
+      label: string;
+      sort?: { nom: string; cle: string; degats: Record<string, number>; faits: string[]; usage: boolean; concentration?: string };
+    };
   };
   /**
    * V3.2-213 — un sort de détection tenu par concentration (Détection de la
@@ -425,6 +437,23 @@ export const zSceneState = z.object({
       suite: z.array(z.string().min(1).max(80)).max(12).optional(),
       abri: z.number().int().min(0).max(10).optional(),
       pret: z.object({ declencheur: z.enum(["approche", "attaque", "sort", "sortie"]), cibles: z.array(z.string().min(1)).max(20) }).optional(),
+      reactionPj: z
+        .object({
+          kind: z.enum(["contresort", "represailles"]),
+          regle: z.string().min(1).max(120),
+          label: z.string().min(1).max(120),
+          sort: z
+            .object({
+              nom: z.string().min(1).max(120),
+              cle: z.string().min(1).max(120),
+              degats: z.record(z.string(), z.number().int().min(0)),
+              faits: z.array(z.string().max(800)).max(16),
+              usage: z.boolean(),
+              concentration: z.string().max(120).optional(),
+            })
+            .optional(),
+        })
+        .optional(),
     })
     .optional(),
   familiers: z

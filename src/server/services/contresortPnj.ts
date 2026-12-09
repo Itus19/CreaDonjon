@@ -33,7 +33,7 @@ export interface Contresort {
  */
 export async function contresortDesPnj(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string; casterEntityId: string; casterName: string; spellLabel: string; niveauDuSort: number; composantes: readonly string[]; bonusCon: number; callerId: string }
+  p: { campaignId: string; combatId: string; casterEntityId: string; casterName: string; spellLabel: string; niveauDuSort: number; composantes: readonly string[]; /** Lu seulement si un PNJ contre. */ bonusCon: () => number; callerId: string }
 ): Promise<Contresort> {
   const rien: Contresort = { annule: false, faits: [] };
   if (p.niveauDuSort < 1 || p.composantes.length === 0) return rien;
@@ -71,7 +71,7 @@ export async function contresortDesPnj(
     await depenserReaction(supabase, e, combat, p.callerId);
     if (sort.usages !== null) await updateCombatParticipant(supabase, e.id, { resourcesUsed: { ...utilises, [`spell:${CONTRESORT}`]: deja + 1 } as unknown as Json });
     const d20 = serverRng.nextInt(20) + 1;
-    const issue = annulationParSauvegarde({ op: "cancel", save: { ability: "con", dc: { op: "num", value: incantation.dd } } }, { dc: incantation.dd, d20, bonus: p.bonusCon });
+    const issue = annulationParSauvegarde({ op: "cancel", save: { ability: "con", dc: { op: "num", value: incantation.dd } } }, { dc: incantation.dd, d20, bonus: p.bonusCon() });
     const jet = issue.jet!;
     return {
       annule: issue.annule,

@@ -20,6 +20,8 @@ let naturels: number[] = [];
 let combatEnCours: { id: string; status: string; round: number } | null = null;
 /** V3.2-127 : l'abri que le plan donne à chaque cible ; absent, aucun plan. */
 let abri: { level: string; bonus: number | null } | null = null;
+/** V4-109 : ce que les PNJ du combat font du sort (Contresort). */
+let contre: { annule: boolean; faits: string[] } = { annule: false, faits: [] };
 const effetsPoses: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -73,6 +75,8 @@ vi.mock("@/src/server/services/soloCombatOpening", () => ({
     return { combatId: "combat-1", cibleAc: 13, fait: "Le combat s'ouvre." };
   },
 }));
+// V4-109 : aucun PNJ ne contre dans ces tests (le Contresort des PNJ a les siens).
+vi.mock("@/src/server/services/contresortPnj", () => ({ contresortDesPnj: async () => contre }));
 vi.mock("@/src/server/services/scenePlan", () => ({ abriDeLaCible: async () => abri }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? naturelPnj) - 1 } }));
 vi.mock("@/src/server/services/characterActions", () => ({
@@ -313,6 +317,20 @@ describe("l'abri du plan (V3.2-127)", () => {
     if ("error" in r) throw new Error(r.error);
     expect(r.detail.save).toEqual({ ability: "dex", dc: 13, passed: true });
     expect(r.facts.join(" ")).toContain("sauvegarde réussie (abri : +5)");
+  });
+});
+
+describe("V4-109 — un PNJ contre le sort", () => {
+  it("dissipé : aucun dé, aucun emplacement, aucun effet ; le fait le dit", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 1 };
+    contre = { annule: true, faits: ["La mage lance Contresort contre Orbe chromatique de Lyra : sauvegarde de Constitution 9 (dé : 7) contre DD 14, échec. Le sort se dissipe sans effet ; l'emplacement n'est pas dépensé."] };
+    const r = await lancer("chromatic-orb", gobelin, 1, undefined, "orbe de froid");
+    contre = { annule: false, faits: [] };
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual([]);
+    expect(r.effects).toEqual([]);
+    expect(r.detail.countered).toBe(true);
+    expect(r.facts.at(-1)).toContain("Le sort se dissipe");
   });
 });
 

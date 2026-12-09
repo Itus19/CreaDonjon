@@ -1746,6 +1746,19 @@
       "erreur": "La réponse n'a pas pu être envoyée.",
       "aria": "Quête proposée : {titre}"
     },
+    "reaction": {
+      "contresort": "{nom} lance {sort} : {label} ?",
+      "represailles": "{nom} te frappe : {label} ?",
+      "reagirContresort": "{label}",
+      "reagirRepresailles": "Frapper {nom}",
+      "laisserContresort": "Laisser faire",
+      "laisserRepresailles": "Laisser",
+      "reagi": "Réaction jouée",
+      "laisse": "Laissé faire",
+      "erreur": "La réponse n'a pas pu être envoyée.",
+      "aria": "Réaction possible à {nom}",
+      "unSort": "un sort"
+    },
     "opportunite": {
       "question": "{nom} quitte ton allonge : attaque d'opportunité ?",
       "frapper": "Frapper au passage",

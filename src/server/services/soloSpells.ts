@@ -390,7 +390,7 @@ export async function castSoloSpell(
       spellLabel: spell.label,
       niveauDuSort: spell.level,
       composantes,
-      bonusCon: ctx.sheet.savingThrows.con.mod,
+      bonusCon: () => ctx.sheet.savingThrows.con.mod,
       callerId: params.callerId,
     });
     facts.push(...contre.faits);

@@ -106,6 +106,8 @@ function summarizeForAnnounce(item: FilItem): string {
       return `${item.pnjLabel} quitte ton allonge : attaque d'opportunité ?`;
     case "ready_offer":
       return `${item.pnjLabel} déclenche ton action prête.`;
+    case "event_reaction_offer":
+      return item.reaction === "contresort" ? `${item.pnjLabel} lance ${item.sort ?? "un sort"} : ${item.label} ?` : `${item.pnjLabel} te frappe : ${item.label} ?`;
     case "turn_summary":
     case "other":
       return "";

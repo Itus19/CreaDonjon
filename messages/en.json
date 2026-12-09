@@ -1745,6 +1745,19 @@
       "erreur": "The answer could not be sent.",
       "aria": "Quest offered: {titre}"
     },
+    "reaction": {
+      "contresort": "{nom} casts {sort}: {label}?",
+      "represailles": "{nom} hits you: {label}?",
+      "reagirContresort": "{label}",
+      "reagirRepresailles": "Strike {nom}",
+      "laisserContresort": "Let it happen",
+      "laisserRepresailles": "Let it go",
+      "reagi": "Reaction used",
+      "laisse": "Let it happen",
+      "erreur": "The answer could not be sent.",
+      "aria": "Possible reaction to {nom}",
+      "unSort": "a spell"
+    },
     "opportunite": {
       "question": "{nom} leaves your reach: opportunity attack?",
       "frapper": "Strike as they go",
