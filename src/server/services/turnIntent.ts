@@ -1196,7 +1196,7 @@ export async function proposeIntentRequest(
   // du palier. Un DD saisi à la main l'emporte. Réussite automatique seulement si le pire jet atteint son total.
   const oppose =
     choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
-      ? await ddOpposeDuPnj(supabase, { npcId: target.id.slice("entity:".length), skill: choice.actionId })
+      ? await ddOpposeDuPnj(supabase, { npcId: target.id.slice("entity:".length), skill: choice.actionId, campaignId: params.campaignId })
       : null;
   if (oppose) {
     const what = `${basis.what}, contre la ${oppose.label} de ${target?.label ?? "la cible"}`;

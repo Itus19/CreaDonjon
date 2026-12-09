@@ -3,6 +3,7 @@ import type { Modifier as DeclaredModifier } from "../schemas/rule-blocks/primit
 import { ABILITIES, type Ability } from "./abilities";
 import { SPELL_DAMAGE_TYPES } from "./homebrewSpell";
 import type { TurnBudget, TurnSpend } from "./turnBudget";
+import { distance, type Point } from "./geometry";
 
 /**
  * V4-105 — les ÉTATS en briques, en fonctions pures.
@@ -461,6 +462,22 @@ export function peutNuireA(profil: ProfilDEtats, creatureIds: readonly string[])
 }
 
 /**
+ * Les créatures dont un pas de `avant` à `apres` rapproche le porteur alors
+ * qu'il ne peut pas s'en approcher volontairement (Effrayé par elles, D10).
+ * Rend leur premier identifiant, dans l'ordre reçu. Un pas qui garde la même
+ * distance, ou qui s'éloigne, ne compte pas.
+ */
+export function approchesInterdites(
+  profil: ProfilDEtats,
+  p: { avant: Point; apres: Point; creatures: readonly { ids: readonly string[]; pos: Point }[] }
+): string[] {
+  if (!profil.liens.some((l) => l.lien.no_approach)) return [];
+  return p.creatures
+    .filter((c) => c.ids.length > 0 && !peutSApprocher(profil, c.ids) && distance(p.apres, c.pos) < distance(p.avant, c.pos) - 1e-9)
+    .map((c) => c.ids[0]!);
+}
+
+/**
  * L'assaillant est-il « au contact » (1,5 m ou moins) ? Sur le plan, par la
  * distance des deux jetons ; sans plan, une attaque au corps à corps l'est
  * (elle se fait à allonge), une attaque à distance non.
@@ -478,7 +495,7 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
 const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
-  frightened: ["Posé à la main, sans source connue : ni le désavantage aux tests ni l'interdiction d'approcher", "Le personnage joueur qui s'approche de sa source n'est pas encore signalé"],
+  frightened: ["Posé à la main, sans source connue : ni le désavantage aux tests ni l'interdiction d'approcher"],
   grappled: ["Être traîné par qui l'empoigne (V4-68)"],
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,

@@ -404,11 +404,13 @@ export function jetOppose(skill: Skill): JetPnj | null {
 export function ddOppose(
   fiche: Parameters<typeof modificateurJetPnj>[0],
   skill: Skill,
-  rng: { nextInt(max: number): number }
+  rng: { nextInt(max: number): number },
+  /** V4-105 : l'avantage ou le désavantage que ses états donnent à ce test (`testSelonEtats`). */
+  avantage: "normal" | "advantage" | "disadvantage" = "normal"
 ): number | null {
   const jet = jetOppose(skill);
   if (!jet) return null;
-  return rng.nextInt(20) + 1 + modificateurJetPnj(fiche, jet);
+  return resoudreJetPnj(modificateurJetPnj(fiche, jet), 0, rng, avantage).total;
 }
 
 /** V3.2-118, repris par V4-105 : lu dans le profil d'états (`etats.ts`, brique D8). */
