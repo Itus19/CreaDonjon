@@ -15,7 +15,7 @@ Deux points de méthode, purement architecturaux :
 
 **Structure la mécanique, et mets le texte entier.** Les valeurs, formules, propriétés et effets vont dans les blocs typés. Le texte complet de la règle va dans le bloc `description` : décision de l'auteur du 9 décembre 2026 (`specs/ruleset-personnel.md` §1.0), la table lit les fiches livres fermés. Il va **en base**, jamais dans Git.
 
-**Pour un lot** (plusieurs fiches d'un livre) : écris un fichier JSON dans `data/personnel/` (ou dans le dossier du projet `regles-personnelles/`), au format de `data/srd/srd-2024.json` (familles `Feats`, `Spells`, `Monsters`, `Magic-Items`, `Subclasses`, entrées à `index`, `name`, `name_en`, `source`), puis lance `scripts/importer-regles-personnelles.ts --ruleset=<id> --dossier=<chemin>` : simulation d'abord, `--write` ensuite. Le script refuse les doublons du SRD et des fiches maison, et liste les fiches incomplètes.
+**Pour un lot** (plusieurs fiches d'un livre) : écris un fichier JSON dans `data/personnel/` (ou dans le dossier du projet `regles-personnelles/`), au format de `data/srd/srd-2024.json` (familles `Feats`, `Spells`, `Monsters`, `Magic-Items`, `Subclasses`, `Backgrounds`, `Species` et `Traits` — les traits d'une espèce sont des fiches à part qu'elle référence —, entrées à `index`, `name`, `name_en`, `source`), puis lance `scripts/importer-regles-personnelles.ts --ruleset=<id> --dossier=<chemin>` : simulation d'abord, `--write` ensuite. Le script refuse les doublons du SRD et des fiches maison, et liste les fiches incomplètes.
 
 Une fiche créée ainsi appartient à un ruleset `personal_reference`, jamais à une base officielle (règle absolue 18).
 
