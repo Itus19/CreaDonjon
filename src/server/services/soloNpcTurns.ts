@@ -3,7 +3,13 @@ import { fenetreSurAttaqueDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
+import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
+import { moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
+import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
+import type { RuleResource } from "@/src/core/schemas/rule-blocks/playable";
+import { CONDITION_LABELS_FR, COVER_LABEL_FR } from "@/src/i18n/fr";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { sortDuVaincu, aSecourir, declencheursDeMoral, jetDeSecours, testDeMoral, type EtatDeCombat, type EspritDeCombat } from "@/src/core/rules/combatMinds";
 import { abilityModifier } from "@/src/core/rules/combat";
@@ -27,7 +33,6 @@ import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
-import { COVER_LABEL_FR } from "@/src/i18n/fr";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
@@ -122,11 +127,27 @@ export async function jouerTourDesPnj(
   /** V3.2-161 : les fiches allégées entières (sauvegardes d'une cible de sort) et les sorts de ceux qui en lancent. */
   const statblocks = new Map<string, StatblockBlockData>();
   const incantations = new Map<string, IncantationPnj>();
+  /** V4-104 : la multiattaque, les usages (recharge 5-6, x par jour) et les capacités à sauvegarde qu'ils bornent, par fiche. */
+  const multiattaques = new Map<string, Multiattack>();
+  const ressources = new Map<string, RuleResource[]>();
+  const capacites = new Map<string, NpcSaveAction[]>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
     fiches.set(b.entity_id, npcAttacks(parsed.data.actions));
     statblocks.set(b.entity_id, parsed.data);
+    // V4-104 : sa multiattaque (F2), ses usages bornés (A6) et les actions à sauvegarde qu'ils bornent.
+    const multi = multiattaqueDesActions(parsed.data.actions);
+    if (multi) multiattaques.set(b.entity_id, multi);
+    const usages = creatureResourcesFrom(parsed.data.actions);
+    if (usages.length > 0) {
+      ressources.set(b.entity_id, usages);
+      const bornees = parsed.data.actions.flatMap((a) => {
+        const lue = usages.some((r) => r.key === abilityKey(a.name)) ? npcSaveActionFromAction(a) : null;
+        return lue ? [lue] : [];
+      });
+      if (bornees.length > 0) capacites.set(b.entity_id, bornees);
+    }
     const incantation = incantationDuPnj(parsed.data.actions);
     if (incantation && incantation.sorts.some((s) => s.usages !== null)) incantations.set(b.entity_id, incantation);
     vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
@@ -241,6 +262,106 @@ export async function jouerTourDesPnj(
     faits.push(`${oubliee.label} s'enfuit.`);
     present = present.filter((p) => p.entityId !== oubliee.entity_id);
   }
+  /** V4-104 : le bonus de sauvegarde d'un participant (le personnage par sa fiche, un PNJ par sa fiche allégée ; sinon +0). */
+  const sauvegardeDe = async (ligne: CombatParticipantRow, ability: Ability): Promise<number> => {
+    if (ligne.id === pj.id && pj.entity_id) {
+      ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      return ficheDuPj?.sheet.savingThrows[ability].mod ?? 0;
+    }
+    const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
+    return fiche ? bonusDeFicheAllegee(fiche)(ability) : 0;
+  };
+  const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
+  const etatsDe = (p: CombatParticipantRow) => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
+
+  /** V4-104 (F2) : les attaques qu'il enchaîne ce tour — sa multiattaque dans le mode de l'attaque choisie, sinon elle seule. */
+  const sequenceDuTour = (entityId: string, choisie: NpcAttack, zone: ZoneCombat): NpcAttack[] => {
+    const multi = multiattaques.get(entityId);
+    if (!multi) return [choisie];
+    const auContact = zone !== "far" && choisie.melee;
+    const seq = sequenceDeMultiattaque(multi, fiches.get(entityId) ?? [], (a) => (auContact ? a.melee : a.ranged));
+    return seq.length > 0 ? seq : [choisie];
+  };
+
+  /**
+   * V4-104 — ses attaques contre une cible, dans l'ordre, chacune par l'effet « jet d'attaque » (`resoudreAttaquePnj`) :
+   * dégâts, états posés à la touche, sauvegardes. S'arrête si la cible tombe. Rend `true` quand le tour se met en pause
+   * pour la réaction du personnage (V3.2-221) : les attaques qui restent attendent la reprise (`suite`).
+   */
+  const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number): Promise<boolean> => {
+    let avant = avantDepart;
+    for (const [i, attaque] of attaques.entries()) {
+      if ((pv.get(cible.id) ?? 0) <= 0) break;
+      const ca = cible.ac === null ? null : cible.ac + bonusAbri + (cible.id === pj.id ? bonusCaPj : 0);
+      const sauvegardes: Partial<Record<Ability, number>> = {};
+      for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);
+      const jet = resoudreAttaquePnj(attaque, ca, serverRng, sauvegardes);
+      const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
+      const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
+      const suites = [
+        ...jet.sauvegardes.map((s) => ` Sauvegarde de ${ABILITY_LABELS[s.ability as Ability] ?? s.ability} : ${s.total} contre DD ${s.dc} — ${s.passed ? "réussie" : "ratée"}.`),
+        ...jet.etats.map((e) => ` ${cible.label} est ${etatFr(e)}.`),
+      ].join("");
+      // V3.2-221 : le personnage touché peut réagir (Bouclier) ; le tour s'arrête et lui demande, avant tout dégât.
+      if (cible.id === pj.id && jet.touche && ca !== null && pj.entity_id) {
+        const phrase = `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu}`;
+        const fenetre = await fenetreSurAttaqueDePnj(supabase, {
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+          locale: params.locale ?? "fr",
+          pcEntityId: pj.entity_id,
+          pnjParticipantId: pnj.id,
+          label: `${pnj.label} attaque ${cible.label} : ${jet.total}`,
+          natural: jet.naturel,
+          total: jet.total,
+          ac: ca,
+          critRange: 20,
+        });
+        if (fenetre.kind === "window") {
+          const suite = attaques.slice(i + 1).map((a) => a.name);
+          pause = {
+            combatId: combat.id,
+            pnjParticipantId: pnj.id,
+            ...(avantLePjSeulement ? { avantLePj: true } : {}),
+            naturel: jet.naturel,
+            total: jet.total,
+            degats: jet.degats,
+            critique: jet.critique,
+            ca,
+            phrase,
+            types,
+            ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
+            ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
+          };
+          faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name} : ${jet.total} (dé : ${jet.naturel}), le coup porte… ${cible.label} peut réagir.`);
+          return true;
+        }
+        if (!fenetre.touche) {
+          faits.push(`${phrase} — raté (réaction).`);
+          avant = "";
+          continue;
+        }
+      }
+      const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
+      faits.push(
+        `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
+          `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
+          (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.${suites}` : "")
+      );
+      if (jet.touche) toucher(cible, jet.degats, jet.etats);
+      avant = "";
+    }
+    return false;
+  };
+  /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
+  const toucher = (cible: CombatParticipantRow, degats: number, etats: readonly string[]) => {
+    if (degats > 0) {
+      effets.push({ action: "deal_damage", who: `participant:${cible.id}`, amount: degats });
+      pv.set(cible.id, Math.max(0, (pv.get(cible.id) ?? 0) - degats));
+      if (cible.id === pj.id) coupsSurPj.push(degats);
+    }
+    for (const key of etats) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key });
+  };
 
   for (const pnj of suite) {
     if (aSauter && enAttente) {
@@ -257,16 +378,22 @@ export async function jouerTourDesPnj(
       const touche = params.reprise!.touche;
       if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
       else faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
-      if (touche && enAttente.degats > 0) {
-        effets.push({ action: "deal_damage", who: `participant:${pj.id}`, amount: enAttente.degats });
-        pv.set(pj.id, Math.max(0, (pv.get(pj.id) ?? 0) - enAttente.degats));
-        coupsSurPj.push(enAttente.degats);
-      }
+      if (touche) toucher(pj, enAttente.degats, enAttente.etats ?? []);
+      // V4-104 : le reste de sa multiattaque, après la réaction.
+      const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
+      if (restantes.length > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;
       continue;
     }
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
     if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
+    // V4-104 (A6) : au début de son tour, le d6 de chaque capacité « Recharge » dépensée, lancé par le serveur.
+    const usagesBornes = ressources.get(pnj.entity_id);
+    if (usagesBornes) {
+      const r = rechargerAuDebutDuTour(usagesBornes, usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>), serverRng);
+      if (r.rolls.length > 0) usagesApres.set(pnj.id, r.used);
+      for (const j of r.rolls.filter((x) => x.recharged)) faits.push(`${pnj.label} : ${usagesBornes.find((u) => u.key === j.key)?.label.en ?? j.key} est de nouveau prête (d6 : ${j.roll}).`);
+    }
     // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque).
     const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : []);
     if (empeche) {
@@ -490,6 +617,54 @@ export async function jouerTourDesPnj(
       }
     }
 
+    // V4-104 (A6) : une capacité bornée par ses usages (souffle, toile), quand elle vaut mieux que ses attaques.
+    const sesCapacites = capacites.get(pnj.entity_id) ?? [];
+    if (sesCapacites.length > 0 && ennemis.length > 0 && esprit?.but !== "survivre") {
+      const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+      const visee = lignes.find((p) => p.id === (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id))!;
+      const autres = lignes
+        .filter((p) => p.id !== pnj.id && (pv.get(p.id) ?? 0) > 0)
+        .map((p) => ({
+          id: p.id,
+          pos: plan ? (at[p.id] ?? null) : null,
+          ennemi: p.is_ally !== pnj.is_ally,
+          zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
+        }));
+      const valeurArmes = action.kind === "attack" ? sequenceDuTour(pnj.entity_id, action.attack, zone).reduce((s, a) => s + moyenneDegats(a), 0) : 0;
+      let choix: { cap: NpcSaveAction; cle: string; cibles: string[]; valeur: number } | null = null;
+      for (const cap of sesCapacites) {
+        const res = ressources.get(pnj.entity_id)?.find((r) => r.key === abilityKey(cap.name));
+        if (!res || usagesRestants(utilises, res) <= 0) continue;
+        // Loin, un souffle court ne l'atteint pas.
+        if (zone === "far" && cap.zone?.depuisSoi && cap.zone.size < 60) continue;
+        const cibles = ciblesDeZone({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+        const prisEnnemis = cibles.filter((id) => autres.some((o) => o.id === id && o.ennemi)).length;
+        const prisAllies = cibles.length - prisEnnemis;
+        // Un état seul (la Toile) : d'abord, tant que la cible ne le porte pas.
+        const valeur = cap.failDamage ? moyenneSauvegarde(cap) * (prisEnnemis - prisAllies) : cap.failCondition && !etatsDe(visee).includes(cap.failCondition) ? Number.POSITIVE_INFINITY : 0;
+        if (valeur > valeurArmes && (!choix || valeur > choix.valeur)) choix = { cap, cle: res.key, cibles, valeur };
+      }
+      if (choix) {
+        const { cap } = choix;
+        const prises = choix.cibles.map((id) => lignes.find((p) => p.id === id)!);
+        const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) } })));
+        const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
+        const carac = ABILITY_LABELS[cap.ability];
+        const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
+        faits.push(`${pnj.label} utilise ${abilityName(cap.name)}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
+        for (const issue of r.issues) {
+          const p = prises.find((x) => x.id === issue.id)!;
+          faits.push(
+            `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
+              `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
+          );
+          toucher(p, issue.degats, issue.etats);
+        }
+        usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
+        continue;
+      }
+    }
+
     if (action.kind === "dodge") {
       faits.push(`${pnj.label} esquive (action Esquiver).`);
       continue;
@@ -538,46 +713,8 @@ export async function jouerTourDesPnj(
       bonusAbri = bonus;
     }
 
-    const ca = cible.ac === null ? null : cible.ac + bonusAbri + (cible.id === pj.id ? bonusCaPj : 0);
-    const jet = resoudreAttaquePnj(action.attack, ca, serverRng);
-    const types = [...new Set(action.attack.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-    const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
-    // V3.2-221 : le personnage touché peut réagir (Bouclier) ; le tour s'arrête et lui demande, avant tout dégât.
-    if (cible.id === pj.id && jet.touche && ca !== null && pj.entity_id) {
-      const phrase = `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu}`;
-      const fenetre = await fenetreSurAttaqueDePnj(supabase, {
-        campaignId: params.campaignId,
-        callerId: params.callerId,
-        locale: params.locale ?? "fr",
-        pcEntityId: pj.entity_id,
-        pnjParticipantId: pnj.id,
-        label: `${pnj.label} attaque ${cible.label} : ${jet.total}`,
-        natural: jet.naturel,
-        total: jet.total,
-        ac: ca,
-        critRange: 20,
-      });
-      if (fenetre.kind === "window") {
-        pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: jet.naturel, total: jet.total, degats: jet.degats, critique: jet.critique, ca, phrase, types };
-        faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel}), le coup porte… ${cible.label} peut réagir.`);
-        break;
-      }
-      if (!fenetre.touche) {
-        faits.push(`${phrase} — raté (réaction).`);
-        continue;
-      }
-    }
-    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
-    faits.push(
-      `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
-        `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
-        (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.` : "")
-    );
-    if (jet.touche && jet.degats > 0) {
-      effets.push({ action: "deal_damage", who: `participant:${cible.id}`, amount: jet.degats });
-      pv.set(cible.id, Math.max(0, (pv.get(cible.id) ?? 0) - jet.degats));
-      if (cible.id === pj.id) coupsSurPj.push(jet.degats);
-    }
+    // V4-104 (F2) : sa multiattaque entière, dans le mode de l'attaque choisie par la tactique.
+    if (await frapper(pnj, cible, sequenceDuTour(pnj.entity_id, action.attack, zone), avant, bonusAbri)) break;
   }
 
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.

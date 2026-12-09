@@ -71,8 +71,22 @@ vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => (
 vi.mock("@/src/server/services/combats", () => ({
   orderParticipants: (rows: Ligne[]) => [...rows].sort((a, b) => b.initiative - a.initiative),
   endCombat: async () => undefined,
+  patchCombatParticipant: async (_s: unknown, p: { participantId: string; patch: { resourcesUsed?: unknown } }) => {
+    usagesEcrits.push({ id: p.participantId, resourcesUsed: p.patch.resourcesUsed });
+  },
 }));
-vi.mock("@/src/server/services/targetedRoll", () => ({ applyResolvedEffects: async () => ({ changes: [] }) }));
+const usagesEcrits: { id: string; resourcesUsed: unknown }[] = [];
+let effetsAppliques: unknown[] = [];
+vi.mock("@/src/server/services/targetedRoll", () => ({
+  applyResolvedEffects: async (_s: unknown, p: { effects: unknown[] }) => {
+    effetsAppliques = p.effects;
+    return { changes: [] };
+  },
+}));
+/** V4-104 : la fiche du personnage, pour ses sauvegardes (toutes à +0). */
+vi.mock("@/src/server/services/characterActions", () => ({
+  resolveCharacterActionContext: async () => ({ sheet: { savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) } }),
+}));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => undefined, nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
@@ -95,6 +109,8 @@ beforeEach(() => {
   roundsAvances = 0;
   enPause = undefined;
   reaction = { kind: "continue", touche: true };
+  usagesEcrits.length = 0;
+  effetsAppliques = [];
 });
 
 describe("le tour des PNJ sur le plan (V3.2-127)", () => {
@@ -164,5 +180,67 @@ describe("une réaction pendant le tour des PNJ (V3.2-221)", () => {
     expect(faits.join(" ")).toMatch(/loup .*attaque Ysolde avec Épée : 14 \(dé : 10\) contre CA 18 — raté/);
     expect(roundsAvances).toBe(1);
     expect(scenesEcrites.at(-1)?.npcEnPause).toBeUndefined();
+  });
+});
+
+/** V4-104 — la multiattaque, les états posés à la touche et les capacités bornées par leurs usages. */
+describe("la multiattaque et les usages d'une créature en solo (V4-104)", () => {
+  const ours = [
+    { name: "Multiattack", text: "The bear makes one Bite attack and one Claw attack." },
+    { name: "Bite", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage." },
+    { name: "Claw", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 5 (1d4 + 3) Slashing damage. The target has the Prone condition." },
+  ];
+
+  it("l'ours au contact joue sa Morsure puis sa Griffe, et la Griffe met le personnage À terre", async () => {
+    lignes = [pj(10, 8), pnj("ours", 11, 8)];
+    actions = { ours };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits[0]).toMatch(/^ours attaque Ysolde avec Bite : 15 \(dé : 10\) contre CA 13 — touché\. Dégâts : 13 perforants\.$/);
+    expect(faits[1]).toMatch(/^ours attaque Ysolde avec Claw : 15 \(dé : 10\) contre CA 13 — touché\. Dégâts : 13 tranchants\. Ysolde est à terre\.$/);
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "prone" });
+  });
+
+  it("une réaction sur la Morsure met le tour en pause ; la Griffe attend, puis se joue à la reprise", async () => {
+    lignes = [pj(10, 8), pnj("ours", 11, 8)];
+    actions = { ours };
+    reaction = { kind: "window", windowId: "w1" };
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    const pause = scenesEcrites.at(-1)?.npcEnPause as Record<string, unknown>;
+    expect(pause).toMatchObject({ pnjParticipantId: "p-ours", suite: ["Claw"], abri: 0 });
+
+    enPause = pause;
+    reaction = { kind: "continue", touche: true };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-ours", touche: false, bonusCaPj: 5 } });
+    expect(faits[0]).toMatch(/Bite .* — raté\.$/);
+    expect(faits[1]).toMatch(/^ours attaque Ysolde avec Claw : 15 \(dé : 10\) contre CA 18 — raté\.$/);
+  });
+
+  it("l'araignée géante tisse d'abord sa Toile (recharge 5-6) : sauvegarde ratée, Entravé, l'usage se dépense", async () => {
+    lignes = [pj(10, 8), pnj("araignee", 11, 8)];
+    actions = {
+      araignee: [
+        { name: "Bite", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage plus 7 (2d6) Poison damage." },
+        { name: "Web (Recharge 5-6)", text: "Dexterity Saving Throw: DC 13, one creature the spider can see within 60 feet. Failure: The target has the Restrained condition until the web is destroyed." },
+      ],
+    };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits[0]).toBe("araignee utilise Web.");
+    expect(faits[1]).toBe("Ysolde rate sa sauvegarde de Dextérité (10 contre DD 13) : entravé.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "restrained" });
+    expect(usagesEcrits).toEqual([{ id: "p-araignee", resourcesUsed: { web: 1 } }]);
+  });
+
+  it("la Toile dépensée : l'araignée mord, et le d6 du début de tour est lancé", async () => {
+    lignes = [pj(10, 8), { ...pnj("araignee", 11, 8), resources_used: { web: 1 } } as Ligne];
+    actions = {
+      araignee: [
+        { name: "Bite", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage plus 7 (2d6) Poison damage." },
+        { name: "Web (Recharge 6)", text: "Dexterity Saving Throw: DC 13, one creature the spider can see within 60 feet. Failure: The target has the Restrained condition until the web is destroyed." },
+      ],
+    };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    // Le dé simulé fait toujours 10 : hors de la plage « 6 », la Toile reste dépensée.
+    expect(faits[0]).toMatch(/^araignee attaque Ysolde avec Bite/);
+    expect(usagesEcrits).toEqual([{ id: "p-araignee", resourcesUsed: { web: 1 } }]);
   });
 });

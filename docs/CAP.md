@@ -61,6 +61,21 @@ Le wiki reste le centre : c'est **la mémoire du monde**, et le changement de ca
 
 Ce qui change avec l'IA conteuse : le wiki ne sert plus à « remplir le contexte » d'un modèle qui devrait tout garder en tête. La cohérence est tenue par le moteur ; le wiki en est la trace lisible. **La prose des pages** (choix de l'auteur, 8 décembre : des pages écrites, pas une fiche froide). Le moteur tire les **faits** (pour une personne : stature, cheveux, yeux, signes particuliers), et l'IA en écrit une fois un paragraphe romancé, rangé comme **récit**. La personne qui joue lit le récit ; le moteur et les tours suivants ne relisent que les faits (V4-31).
 
+## 2 ter. Une même règle pour les PNJ et les PJ
+
+Un PNJ et un personnage joué sont traités de la même façon par le moteur. C'est une règle posée par l'auteur en novembre 2026 et reprise le 9 décembre. Elle rend le monde juste et cohérent, et elle découle du cap : le moteur décide, l'IA raconte.
+
+- **Inventaire.** Un PNJ possède un inventaire d'objets, tiré une fois à la création de sa page selon son métier et son contexte. Rien n'y est ajouté ensuite par l'IA.
+- **Fiche.** Chaque PNJ a une fiche de personnage. Elle est **allégée** et sans classe pour la plupart ; elle est **complète**, avec une classe, des niveaux et des sorts, pour ceux dont le rôle ou la vie le demandent. Un même jeu de fiches de classe sert aux PJ et aux PNJ.
+- **Dés.** Quand un PNJ agit en jeu (attaquer, sauvegarder, tenter une compétence, tenir son moral), il lance ses dés de caractéristiques comme le joueur. Le serveur tire les dés, le moteur applique la règle.
+- **Savoir.** Un PNJ ne connaît ni l'équipement ni les caractéristiques du personnage joué. Il doit réussir un jet pour les découvrir. Le moteur tient, en silence, ce que chaque PNJ sait de chaque personnage.
+- **Décision.** Le moteur choisit ce qu'un PNJ tente et ce qu'il montre. L'IA ne fait que raconter ces faits.
+
+Écarts connus, à combler :
+- hors combat, l'IA propose encore ce qu'un PNJ tente (fouiller, mentir, voler) : le ticket V4-21 fait passer ces décisions au moteur, avec de vrais jets ;
+- les réactions des PNJ (attitude, fuite, marchandage) arrivent avec V4-65, en cours ;
+- un PNJ à classe complète (mage, paladin) n'a pas encore de vraie fiche de classe : les fiches standard V4-57 et V4-60 serviront aux deux, PJ comme PNJ.
+
 ## 3. Les quatre piliers, et où ils en sont
 
 | Pilier | Ce qui existe | Ce qui manque |
@@ -105,6 +120,6 @@ Le pilier le plus en retard est la durée, et il ne dépend pas du modèle d'IA.
 
 ## 7. Ce qui a été tranché, et ce qui reste
 
-Tranché le 8 décembre : ce cap ; une seule façon de jouer, l'IA conteuse, à trois crans selon la machine (ADR 0148) ; la V4 fait l'étape B et le hors ligne passe en V5.
+Tranché le 8 décembre : ce cap ; une seule façon de jouer, l'IA conteuse, à trois crans selon la machine (ADR 0148) ; la V4 fait l'étape B et le hors ligne passe en V5. Tranché le 9 décembre : la symétrie entre PNJ et PJ (section 2 ter).
 
 Reste à trancher, le moment venu : par quelle classe commencer les règles jouables (V4-30 le propose) ; les choix techniques que les essais V4-16, 27, 28 et 29 rendront.

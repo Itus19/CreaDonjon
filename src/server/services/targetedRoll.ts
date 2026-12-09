@@ -62,6 +62,7 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { serverRng } from "@/src/server/services/rng";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
+import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
 
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
@@ -845,7 +846,8 @@ export async function resolveTargetedRoll(
         campaignId: params.campaignId,
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
         kind: "attack",
-        attacksPerAction: ctx?.sheet.attacksPerAction ?? 1,
+        // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
+        attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map((a) => ({ name: a.name, text: a.description ?? "" }))) : 1),
         ...(enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         callerIsGm: !joueur,
       });

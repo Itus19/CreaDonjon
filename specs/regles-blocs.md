@@ -79,6 +79,8 @@ Ce n'est pas d'avoir les mêmes champs qui rend les blocs semblables — c'est d
 | `Grant` | `{ feature? , choice?, resource? }` | `{ "feature":"rage" }` |
 | `Localized` | `{ [locale]: string }` | `{ "fr":"Rage","en":"Rage" }` |
 
+**Portée, zone, durée (ADR 0152, V4-61).** Une seule forme chacune dans tout le code, celles du vocabulaire commun (`src/core/schemas/rule-blocks/effectVocabulary.ts`) : la portée en mètres `{ value, unit: "m" }` (`zEffectRange`), la zone géométrique `{ shape, size, width?, origin }` en mètres (`zEffectArea`), la durée d'un effet qui dure (`zEffectDuration` : `round`, `minute`, `hour`, `day`, jusqu'à la fin d'un tour, jusqu'au repos, permanente) avec sa concentration. Les formes lâches `Range`, `Area`, `Duration` de `primitives.ts` se resserrent sur elles quand un bloc de famille les emploie (V4-55). Le moteur ne relit plus de texte libre pour une grandeur.
+
 Ajouter une primitive est une décision d'architecture, à consigner en ADR. Dix primitives suffisent à décrire la 5e entière ; si la liste dérive vers trente, c'est qu'on modélise mal.
 
 **Bénéfice direct :** les unités sont toujours explicites. Le SRD est en pieds, l'interface en mètres. Stocker `45` sans unité garantit une erreur de conversion un jour ; stocker `Quantity` la rend impossible.
@@ -147,6 +149,10 @@ La valeur d'un modificateur (blocs `modifiers`, effets qui durent) est un nombre
 Pour le SRD 2024, ces trois blocs s'écrivent à la main dans `data/srd/playable-2024.json` (V3.1-133), lu et validé par `ingest-srd` comme les déclencheurs : une règle qui attend un chantier suivant y reçoit un bloc `coverage` plutôt qu'une activation incomplète.
 
 Un effet qui dure s'écrit dans `entity_active_effects` (SCHEMA.md §12.2) : par le PJ, ou par l'instance de combat pour toute autre créature (ADR 0073).
+
+**Le vocabulaire commun (ADR 0152, V4-61).** Les cibles, les effets, les effets qui durent et les variantes d'une activation forment la **charge d'effets** (`zEffectPayload`, `effectVocabulary.ts`), que toutes les familles emploieront : le bloc `effects` des sorts en prend la forme en `schema_version` 2 (V4-55), sans le coût, qui reste dans `spell_casting` ; l'action d'une créature (V4-104, V4-60) et l'objet (V4-111, V4-59) suivront. Une seule exécution, `runEffectList` (`src/core/rules/effectList.ts`). Les doublons qui restent et le ticket qui retire chacun : ADR 0152.
+
+**Relire une ancienne forme (ADR 0152 §7).** Un bloc qui change de forme déclare sa version courante et une fonction pure `vN → vN+1` dans `blockVersions.ts`. La résolution d'une fiche relit chaque bloc de base jusqu'à la version courante avant les surcharges ; un bloc d'une version inconnue est écarté et signalé (`rejectedBlocks`). Aucun bloc n'a encore de version 2.
 
 ### Système monétaire (V3.1-217, ADR 0102)
 
