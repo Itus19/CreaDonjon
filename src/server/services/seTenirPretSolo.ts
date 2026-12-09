@@ -205,5 +205,5 @@ export async function declencherPreparationDuPj(
   if (degats && typeof degats.total === "number" && degats.total > 0) {
     effets.unshift({ action: "deal_damage", who: cible.id, amount: degats.total, ...(typeof degats.damage_type === "string" ? { damage_type: degats.damage_type } : {}) });
   }
-  return { faits: [`${p.pj.label} libère le sort qu'il tenait prêt.`, ...lance.facts], effets, joue: true };
+  return { faits: [`${p.pj.label} libère son sort préparé.`, ...lance.facts], effets, joue: true };
 }

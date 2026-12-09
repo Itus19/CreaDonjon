@@ -224,6 +224,13 @@ export interface SceneState {
     /** V4-104 : les attaques de sa multiattaque qui restent après la réaction (noms), et l'abri de la cible. */
     suite?: string[];
     abri?: number;
+    /**
+     * V4-67 (esquisse B, choix de l'auteur) — le déclencheur de l'action que le personnage tenait prête vient
+     * d'arriver : le tour attend sa réponse, une des `cibles` (ids de lignes, celles que l'action atteint à cet
+     * instant) ou « Pas encore ». Vide pour un recul. La reprise achève ensuite le tour de ce PNJ
+     * (sa fuite, ou les attaques de `suite` contre `cibleId`).
+     */
+    pret?: { declencheur: "approche" | "attaque" | "sort" | "sortie"; cibles: string[] };
   };
   /**
    * V3.2-213 — un sort de détection tenu par concentration (Détection de la
@@ -417,6 +424,7 @@ export const zSceneState = z.object({
       etats: z.array(z.string().min(1).max(40)).max(8).optional(),
       suite: z.array(z.string().min(1).max(80)).max(12).optional(),
       abri: z.number().int().min(0).max(10).optional(),
+      pret: z.object({ declencheur: z.enum(["approche", "attaque", "sort", "sortie"]), cibles: z.array(z.string().min(1)).max(20) }).optional(),
     })
     .optional(),
   familiers: z

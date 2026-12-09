@@ -385,4 +385,23 @@ export type FilItem =
    * laisser partir ». Une fois répondue, la carte garde sa réponse.
    */
   | { id: string; seq: number; createdAt: string; kind: "opportunity_offer"; pnjParticipantId: string; pnjLabel: string; etat: "en_attente" | "frappe" | "laisse" }
+  /**
+   * V4-67 (esquisse B, choix de l'auteur) — l'action que le personnage tenait
+   * prête vient de se déclencher : le tour des PNJ attend. La ligne propose
+   * chaque cible que l'action atteint à cet instant (aucune pour un recul :
+   * « Reculer »), et « Pas encore ». Une fois répondue, elle garde la réponse.
+   */
+  | {
+      id: string;
+      seq: number;
+      createdAt: string;
+      kind: "ready_offer";
+      pnjParticipantId: string;
+      pnjLabel: string;
+      action: "attaque" | "sort" | "recul";
+      sort: string | null;
+      cibles: { id: string; label: string }[];
+      etat: "en_attente" | "joue" | "garde";
+      cibleLabel: string | null;
+    }
   | { id: string; seq: number; createdAt: string; kind: "other"; label: string };

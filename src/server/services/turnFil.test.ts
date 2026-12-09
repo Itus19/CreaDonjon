@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapOpportunite, mapSessionEventToFilItem, visibleInFil, withTurnSummaries } from "./turnFil";
+import { mapOpportunite, mapPret, mapSessionEventToFilItem, visibleInFil, withTurnSummaries } from "./turnFil";
 import type { SessionEventRow } from "@/src/server/repos/sessions";
 
 /**
@@ -283,5 +283,36 @@ describe("V4-65 — la carte d'une attaque d'opportunité", () => {
   });
   it("rien sans offre", () => {
     expect(mapOpportunite(base, { source: "npc_turns" }, [])).toBeNull();
+  });
+});
+
+describe("V4-67 — la carte de l'action prête (esquisse B)", () => {
+  const base = { id: "e2", seq: 5, createdAt: "" };
+  const offre = { source: "npc_turns", pret: { pnj_participant_id: "l-g", pnj_label: "le garde", action: "attaque", cibles: [{ id: "l-g", label: "le garde" }, { id: "l-c", label: "le chef" }] } };
+  it("en attente, avec toutes les cibles proposées", () => {
+    expect(mapPret(base, offre, [])).toEqual({
+      ...base,
+      id: "pret-e2",
+      kind: "ready_offer",
+      pnjParticipantId: "l-g",
+      pnjLabel: "le garde",
+      action: "attaque",
+      sort: null,
+      cibles: [{ id: "l-g", label: "le garde" }, { id: "l-c", label: "le chef" }],
+      etat: "en_attente",
+      cibleLabel: null,
+    });
+  });
+  it("jouée sur une cible, gardée pour plus tard, ou reculée, selon la reprise qui suit", () => {
+    const lu = (p: Record<string, unknown>) => {
+      const i = mapPret(base, offre, [{ seq: 6, payload: { reprise_pret: { pnj_participant_id: "l-g", ...p } } }]);
+      return i?.kind === "ready_offer" ? [i.etat, i.cibleLabel] : null;
+    };
+    expect(lu({ cible_label: "le chef" })).toEqual(["joue", "le chef"]);
+    expect(lu({ cible_label: null })).toEqual(["garde", null]);
+    expect(lu({ cible_label: null, recul: true })).toEqual(["joue", null]);
+  });
+  it("rien sans offre", () => {
+    expect(mapPret(base, { source: "npc_turns" }, [])).toBeNull();
   });
 });

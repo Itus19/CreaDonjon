@@ -1752,6 +1752,18 @@
       "erreur": "The answer could not be sent.",
       "aria": "Opportunity attack on {nom}"
     },
+    "pretOffre": {
+      "question": "{nom} triggers your readied action. Who do you target?",
+      "questionSort": "{nom} triggers your readied action: you can release {sort}. On whom?",
+      "questionRecul": "{nom} triggers your readied retreat.",
+      "reculer": "Retreat",
+      "pasEncore": "Not yet",
+      "joue": "Targeted: {nom}",
+      "recule": "Retreated",
+      "garde": "Kept for later",
+      "erreur": "The answer could not be sent.",
+      "aria": "Readied action triggered by {nom}"
+    },
     "annulerTour": {
       "bouton": "Undo this turn",
       "question": "Undo this turn? What it changed is reverted; the log keeps it.",
