@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { zAura, zEquipmentCondition, zFormulaNode, zLocalized, zModifier } from "./primitives";
-import { TRIGGER_EVENTS, zCondition, zEffect, type EffectNode } from "../../rules/triggers";
+import { zEquipmentCondition, zFormulaNode, zLocalized } from "./primitives";
+import { zCondition, type EffectNode } from "../../rules/triggers";
+import { appliedEffectIds, EFFECT_TARGET_KINDS, zDurableEffect, zEffectList, zEffectTargets, zEffectVariant, zPassage } from "./effectVocabulary";
+
+// V4-61 (ADR 0152) : le vocabulaire commun vit dans `effectVocabulary.ts` ; ces noms restent pour les appelants.
+export { zPassage, zEndsOn, zDurableEffect, type DurableEffect, type DurableEffectDuration, type DurableEffectEnd } from "./effectVocabulary";
 import { SPELL_SCHOOLS } from "../../rules/homebrewSpell";
 
 /**
@@ -12,9 +16,6 @@ import { SPELL_SCHOOLS } from "../../rules/homebrewSpell";
  */
 
 // --- resources -------------------------------------------------------------
-
-/** V3.1-132 : une citation du texte de la règle, attachée à une brique. Facultative. */
-export const zPassage = z.string().trim().min(1).max(2000);
 
 /** Même vocabulaire que les compteurs du personnage (`resourceRecharge.ts`). */
 export const RULE_RECHARGES = ["short_rest", "short_rest_one", "long_rest", "dawn", "never"] as const;
@@ -56,7 +57,7 @@ export type RuleResourcesBlockData = z.infer<typeof zRuleResourcesBlockData>;
  * V3.1-164 (ADR 0076) : `attack` remplace une attaque de l'action Attaque (Souffle).
  */
 export const ACTIVATION_COSTS = ["action", "bonus", "reaction", "magic", "free", "none", "attack"] as const;
-export const ACTIVATION_TARGET_KINDS = ["self", "creature", "ally", "enemy", "point", "area"] as const;
+export const ACTIVATION_TARGET_KINDS = EFFECT_TARGET_KINDS;
 
 const zActivationCost = z.object({
   action: z.enum(ACTIVATION_COSTS),
@@ -76,21 +77,6 @@ export const zCastOption = z.object({
   changes: z.object({ action: z.enum(["action", "bonus", "reaction", "magic"]).optional() }),
 });
 export type CastOption = z.infer<typeof zCastOption>;
-
-const zActivationTargets = z.object({
-  kind: z.enum(ACTIVATION_TARGET_KINDS),
-  /** Nombre maximal de cibles (formule). Absent : une seule. Ignoré pour `self`. */
-  count: zFormulaNode.optional(),
-  /** En mètres : se mesure aux distances réelles de l'ADR 0059, et d'ici là à leur lecture en zones. */
-  range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
-  must_see: z.boolean().optional(),
-  /** V3.1-168 (ADR 0077) : avec `kind: "area"`, la zone que pose le joueur sur le plan ; le moteur calcule qui est dedans. */
-  area: z
-    .object({ shape: z.enum(["cone", "line", "sphere", "cube"]), size: z.number().positive().max(300), width: z.number().positive().max(60).optional(), origin: z.enum(["self", "point"]) })
-    .optional(),
-}).refine((t) => (t.kind === "area") === (t.area !== undefined), { message: "Une cible « zone » décrit sa zone, et seulement elle." });
-
-const zEffectList = z.array(zEffect);
 
 // --- réactions (V3.1-159, ADR 0075) ------------------------------------------
 
@@ -187,10 +173,7 @@ export function rollOperationProblems(trigger: ActivationTrigger | undefined, op
 
 export const zActivationLimit = z.object({ per: z.enum(["turn", "round"]) });
 
-const zActivationVariant = z.object({
-  id: z.string().min(1),
-  label: zLocalized,
-  effects: zEffectList,
+const zActivationVariant = zEffectVariant.extend({
   /** Absent : le coût de l'activation. */
   cost: zActivationCost.optional(),
   /** V3.1-159 : absent, celles de l'activation. */
@@ -202,7 +185,7 @@ export const zActivation = z.object({
   label: zLocalized,
   requires: zCondition.optional(),
   cost: zActivationCost,
-  targets: zActivationTargets,
+  targets: zEffectTargets,
   effects: zEffectList,
   variants: z.array(zActivationVariant).nullable(),
   /** V3.1-159 (ADR 0075) : absent, l'activation se joue au clic ; `roll`, en réaction à un jet ; `spell_cast` (V3.1-205), proposée après un sort. */
@@ -223,59 +206,6 @@ export const zActivation = z.object({
   passages: z.record(z.string(), zPassage).optional(),
 });
 export type Activation = z.infer<typeof zActivation>;
-
-/** ADR 0060 §3. `until_turn_end` : `whose` (porteur ou source), `which` (le tour en cours ou le prochain). */
-const zDuration = z.union([
-  z.object({ unit: z.enum(["round", "minute", "hour", "day"]), amount: z.number().positive() }),
-  z.object({ unit: z.literal("until_turn_end"), whose: z.enum(["bearer", "source"]), which: z.enum(["current", "next"]) }),
-  z.object({ unit: z.literal("until_rest") }),
-  z.object({ unit: z.literal("permanent") }),
-]);
-export type DurableEffectDuration = z.infer<typeof zDuration>;
-
-/** Une fin sur événement : un événement du vocabulaire fermé, pour le porteur ou la source ; `dismissed` : au choix. */
-export const zEndsOn = z.union([
-  z.object({ event: z.enum(TRIGGER_EVENTS), subject: z.enum(["bearer", "source"]) }),
-  z.object({ event: z.literal("dismissed") }),
-]);
-export type DurableEffectEnd = z.infer<typeof zEndsOn>;
-
-export const zDurableEffect = z.object({
-  id: z.string().min(1),
-  label: zLocalized,
-  conditions: z.array(z.string().min(1)),
-  /** Modificateurs DÉCLARÉS : leurs valeurs sont recalculées par `characterSheet()` en couche 7, jamais figées. */
-  modifiers: z.array(zModifier),
-  duration: zDuration,
-  /** Lié à la concentration de la source : la rompre retire l'effet. */
-  concentration: z.boolean(),
-  ends_on: z.array(zEndsOn),
-  /** Jeton : tant que l'effet dure, son porteur dispose de l'activation `grants` ; un usage épuisé retire l'effet. */
-  token: z
-    .object({
-      uses: z.number().int().positive(),
-      grants: z.string().min(1),
-      /** V3.1-163 (ADR 0101) : des valeurs figées à la pose avec les nombres de la source (le dé du barde), lues `token.<nom>`. */
-      values: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), zFormulaNode).optional(),
-    })
-    .nullable(),
-  /** V3.1-195 : à la fin de chacun de ses tours, le porteur refait ce JS ; une réussite retire l'effet. Le DD se calcule à la pose. */
-  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode }).optional(),
-  /** V3.1-132 : le passage dont vient l'effet. */
-  passage: zPassage.optional(),
-  /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */
-  aura: zAura.optional(),
-});
-export type DurableEffect = z.infer<typeof zDurableEffect>;
-
-/** Les identifiants d'effets qu'une liste pose, branches de sauvegarde comprises. */
-function appliedEffectIds(effects: readonly EffectNode[]): string[] {
-  return effects.flatMap((e) => {
-    if (e.action === "apply_effect") return [e.effect];
-    if (e.action === "saving_throw") return [...appliedEffectIds(e.on_fail ?? []), ...appliedEffectIds(e.on_pass ?? [])];
-    return [];
-  });
-}
 
 function effectPaths(prefix: string, effects: readonly EffectNode[]): string[] {
   return effects.flatMap((e, i) => {

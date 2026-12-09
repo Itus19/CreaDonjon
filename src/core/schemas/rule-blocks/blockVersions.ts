@@ -1,0 +1,73 @@
+/**
+ * V4-61 (ADR 0152 §7) — relire un bloc écrit dans une ancienne forme.
+ *
+ * Chaque bloc de règle porte un `schema_version` (`specs/regles-blocs.md`
+ * §2). Quand un ticket change la forme d'un bloc, il ajoute ici sa version
+ * courante et une fonction PURE `vN → vN+1`, testée sur des fiches du SRD.
+ * Tout ce qui lit un bloc passe par `upgradeBlockData` (via `parseBlockData`,
+ * ou la résolution des fiches de `rules.ts`) ; tout ce qui écrit écrit
+ * `currentBlockVersion`. Pas de migration SQL : `data` est du `jsonb`.
+ *
+ * Jamais deviner : une version plus récente que le code (une sauvegarde
+ * venue d'une app plus neuve), ou un maillon manquant, est un refus nommé.
+ */
+
+/** Une relecture : la donnée en version N, rendue en version N+1. Elle peut lever ; le refus nomme alors le maillon. */
+export type BlockUpgrade = (data: unknown) => unknown;
+
+/** Par type de bloc : sa version courante, et la relecture depuis chaque version antérieure (clé : la version de départ). */
+export type BlockVersionRegistry = Readonly<Record<string, { current: number; upgrades: Readonly<Record<number, BlockUpgrade>> }>>;
+
+/**
+ * Le registre réel. Vide : aucune famille n'a encore changé de forme.
+ * V4-55 y ajoutera `effects: { current: 2, upgrades: { 1: effectsV1ToV2 } }`.
+ */
+export const BLOCK_VERSIONS: BlockVersionRegistry = {};
+
+/** La version qu'un écrivain écrit pour ce type de bloc. 1 pour un bloc qui n'a jamais changé de forme. */
+export function currentBlockVersion(blockType: string, registry: BlockVersionRegistry = BLOCK_VERSIONS): number {
+  return registry[blockType]?.current ?? 1;
+}
+
+export type UpgradeResult = { ok: true; version: number; data: unknown } | { ok: false; reason: string };
+
+export function upgradeBlockData(blockType: string, version: number, data: unknown, registry: BlockVersionRegistry = BLOCK_VERSIONS): UpgradeResult {
+  const entree = registry[blockType];
+  const courante = entree?.current ?? 1;
+  if (!Number.isInteger(version) || version < 1) return { ok: false, reason: `« ${blockType} » : version ${version} invalide.` };
+  if (version > courante) return { ok: false, reason: `« ${blockType} » en version ${version} : plus récente que ce que le code sait lire (${courante}).` };
+  let v = version;
+  let d = data;
+  while (v < courante) {
+    const relire = entree?.upgrades[v];
+    if (!relire) return { ok: false, reason: `« ${blockType} » : aucune relecture de la version ${v} vers la ${v + 1}.` };
+    try {
+      d = relire(d);
+    } catch (err) {
+      return { ok: false, reason: `« ${blockType} » v${v} → v${v + 1} : ${err instanceof Error ? err.message : String(err)}` };
+    }
+    v += 1;
+  }
+  return { ok: true, version: v, data: d };
+}
+
+/**
+ * Relit les blocs de BASE d'une fiche (lignes de `ruleset_entry_blocks`),
+ * avant les surcharges : celles-ci sont écrites contre la version courante
+ * (le script de conversion d'un ticket de famille réécrit les anciennes).
+ * Un bloc illisible est écarté et signalé, sans faire tomber la fiche.
+ * Une ligne sans `schema_version` est en version 1.
+ */
+export function upgradeBlockRows<R extends { block_type: string; schema_version?: number; data: unknown }>(
+  rows: readonly R[],
+  registry: BlockVersionRegistry = BLOCK_VERSIONS,
+): { rows: R[]; rejected: { blockType: string; reason: string }[] } {
+  const out: R[] = [];
+  const rejected: { blockType: string; reason: string }[] = [];
+  for (const row of rows) {
+    const r = upgradeBlockData(row.block_type, row.schema_version ?? 1, row.data, registry);
+    if (r.ok) out.push(r.data === row.data ? row : { ...row, data: r.data, schema_version: r.version });
+    else rejected.push({ blockType: row.block_type, reason: r.reason });
+  }
+  return { rows: out, rejected };
+}

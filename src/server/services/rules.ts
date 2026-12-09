@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAuthUser } from "@/lib/supabase/server";
 import type { Database, Json } from "@/src/types/database";
+import { currentBlockVersion, upgradeBlockRows } from "@/src/core/schemas/rule-blocks/blockVersions";
 import {
   parseBlockData,
   validateBlockData,
@@ -328,14 +329,16 @@ function resolveOneEntryBlocks(
   chain: RulesetChainLink[],
   entryKey: string,
   entry: RulesetEntryRow | undefined,
-  blockRows: { block_type: string; display: Json; data: Json; display_order: number }[],
+  blockRows: { block_type: string; schema_version?: number; display: Json; data: Json; display_order: number }[],
   overridesByRuleset: Map<string, RulesetOverrideRow[]>
 ): ResolvedEntryBlocks | null {
+  // V4-61 (ADR 0152 §7) : les blocs de base relus jusqu'à leur version courante, AVANT les surcharges.
+  const relus = upgradeBlockRows(blockRows);
   const baseEntry: ResolvableEntry | null = entry
     ? {
         entry_key: entry.entry_key,
         entry_type: entry.entry_type,
-        blocks: blockRows.map(
+        blocks: relus.rows.map(
           (row): ResolvableBlock => ({
             block_type: row.block_type,
             display: row.display,
@@ -391,12 +394,12 @@ function resolveOneEntryBlocks(
   if (!resolved || resolved.disabled) return null;
 
   const blocksByType = new Map<string, unknown>();
-  const rejectedBlocks: RejectedBlock[] = [];
+  const rejectedBlocks: RejectedBlock[] = [...relus.rejected];
   for (const block of resolved.blocks) {
     // Un bloc au type inconnu est ECARTE, pas fatal. Il n'a aucune raison de
     // faire disparaitre les autres blocs de la fiche : une surcharge mal
     // formee ou un import tiers ne doit pas rendre une entree illisible.
-    const parsed = parseBlockData(block.block_type, block.data);
+    const parsed = parseBlockData(block.block_type, block.data, currentBlockVersion(block.block_type));
     if (!parsed.ok) {
       rejectedBlocks.push({ blockType: block.block_type, reason: parsed.reason });
       continue;
@@ -906,11 +909,12 @@ export async function getRuleEntryForWorld(
     ? {
         entry_key: entry.entry_key,
         entry_type: entry.entry_type,
-        blocks: blockRows.map(
+        // V4-61 (ADR 0152 §7) : relus jusqu'à leur version courante (une traduction suit la version de sa ligne), AVANT les surcharges.
+        blocks: upgradeBlockRows(blockRows.map((row) => ({ ...row, data: translatedBlocks[row.block_type] ?? row.data }))).rows.map(
           (row): ResolvableBlock => ({
             block_type: row.block_type,
             display: row.display,
-            data: translatedBlocks[row.block_type] ?? row.data,
+            data: row.data,
             display_order: row.display_order,
           })
         ),
@@ -1006,7 +1010,7 @@ export async function getRuleEntryForWorld(
   // entiere — meme arbitrage que `resolveOneEntryBlocks`, meme fonction.
   const validated = resolved.blocks
     .flatMap((block) => {
-      const parsed = parseBlockData(block.block_type, block.data);
+      const parsed = parseBlockData(block.block_type, block.data, currentBlockVersion(block.block_type));
       return parsed.ok ? [{ block, data: parsed.data }] : [];
     })
     .map(({ block, data }) => ({
