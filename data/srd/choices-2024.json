@@ -777,5 +777,169 @@
         }
       }
     ]
+  },
+  "grappler": {
+    "_regle": "V4-56 — Lutteur : +1 en Force ou en Dextérité, maximum 20.",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Hausse de caractéristique",
+          "en": "Ability Score Increase"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "str",
+            "dex"
+          ],
+          "increase": {
+            "amount": 1
+          }
+        }
+      }
+    ]
+  },
+  "boon-of-combat-prowess": {
+    "_regle": "V4-56 — faveur épique : +1 à une caractéristique au choix, maximum 30.",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Hausse de caractéristique",
+          "en": "Ability Score Increase"
+        },
+        "from": {
+          "kind": "ability",
+          "increase": {
+            "amount": 1,
+            "max": 30
+          }
+        }
+      }
+    ]
+  },
+  "boon-of-dimensional-travel": {
+    "_regle": "V4-56 — faveur épique : +1 à une caractéristique au choix, maximum 30.",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Hausse de caractéristique",
+          "en": "Ability Score Increase"
+        },
+        "from": {
+          "kind": "ability",
+          "increase": {
+            "amount": 1,
+            "max": 30
+          }
+        }
+      }
+    ]
+  },
+  "boon-of-fate": {
+    "_regle": "V4-56 — faveur épique : +1 à une caractéristique au choix, maximum 30.",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Hausse de caractéristique",
+          "en": "Ability Score Increase"
+        },
+        "from": {
+          "kind": "ability",
+          "increase": {
+            "amount": 1,
+            "max": 30
+          }
+        }
+      }
+    ]
+  },
+  "boon-of-irresistible-offense": {
+    "_regle": "V4-56 — Faveur d’attaque irrésistible : +1 en Force ou en Dextérité, maximum 30 (texte du SRD 5.2.1 ; le JSON source dit « au choix »).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Hausse de caractéristique",
+          "en": "Ability Score Increase"
+        },
+        "from": {
+          "kind": "ability",
+          "increase": {
+            "amount": 1,
+            "max": 30
+          },
+          "options": [
+            "str",
+            "dex"
+          ]
+        }
+      }
+    ]
+  },
+  "boon-of-spell-recall": {
+    "_regle": "V4-56 — Faveur de mémoire magique : +1 en Intelligence, Sagesse ou Charisme, maximum 30 (texte du SRD 5.2.1).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Hausse de caractéristique",
+          "en": "Ability Score Increase"
+        },
+        "from": {
+          "kind": "ability",
+          "increase": {
+            "amount": 1,
+            "max": 30
+          },
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ]
+        }
+      }
+    ]
+  },
+  "boon-of-the-night-spirit": {
+    "_regle": "V4-56 — faveur épique : +1 à une caractéristique au choix, maximum 30.",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Hausse de caractéristique",
+          "en": "Ability Score Increase"
+        },
+        "from": {
+          "kind": "ability",
+          "increase": {
+            "amount": 1,
+            "max": 30
+          }
+        }
+      }
+    ]
+  },
+  "boon-of-truesight": {
+    "_regle": "V4-56 — faveur épique : +1 à une caractéristique au choix, maximum 30.",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Hausse de caractéristique",
+          "en": "Ability Score Increase"
+        },
+        "from": {
+          "kind": "ability",
+          "increase": {
+            "amount": 1,
+            "max": 30
+          }
+        }
+      }
+    ]
   }
 }

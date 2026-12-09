@@ -329,7 +329,12 @@ export async function resolveCharacterActionContext(
   const sheet = characterSheet(
     build,
     // V3.1-115 : plafond de caracteristique et charge lus dans les regles du ruleset.
-    { classes: assembled.ruleset.classes, features: { ...assembled.ruleset.features, ...choiceFeatures }, characterRules: assembled.ruleset.characterRules },
+    {
+      classes: assembled.ruleset.classes,
+      features: { ...assembled.ruleset.features, ...choiceFeatures },
+      characterRules: assembled.ruleset.characterRules,
+      proficiencyKeys: assembled.proficiencies.map((p) => p.key),
+    },
     equippedItems,
     [...activeEffectsForSheet(activeEffects, entityId), ...(options?.receivedAuras ?? [])],
     carriedWeight

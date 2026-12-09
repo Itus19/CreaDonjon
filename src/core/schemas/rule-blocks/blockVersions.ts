@@ -1,4 +1,5 @@
 import { effectsV1ToV2, spellCastingV1ToV2 } from "../../rules/spellForm";
+import { prerequisitesV1ToV2 } from "./featBlocks";
 
 /**
  * V4-61 (ADR 0152 §7) — relire un bloc écrit dans une ancienne forme.
@@ -25,10 +26,12 @@ export type BlockUpgrade = (data: unknown, siblings: ReadonlyMap<string, unknown
 /** Par type de bloc : sa version courante, et la relecture depuis chaque version antérieure (clé : la version de départ). */
 export type BlockVersionRegistry = Readonly<Record<string, { current: number; upgrades: Readonly<Record<number, BlockUpgrade>> }>>;
 
-/** Le registre réel. V4-55 : la fiche de sort (`spellForm.ts`). */
+/** Le registre réel. V4-55 : la fiche de sort (`spellForm.ts`) ; V4-56 : les prérequis. */
 export const BLOCK_VERSIONS: BlockVersionRegistry = {
   spell_casting: { current: 2, upgrades: { 1: spellCastingV1ToV2 } },
   effects: { current: 2, upgrades: { 1: effectsV1ToV2 } },
+  // V4-56 : des textes aux conditions lues par le moteur (`featBlocks.ts`).
+  prerequisites: { current: 2, upgrades: { 1: prerequisitesV1ToV2 } },
 };
 
 /** La version qu'un écrivain écrit pour ce type de bloc. 1 pour un bloc qui n'a jamais changé de forme. */

@@ -190,7 +190,7 @@ export function useCharacterSheetContext(
   // personnage (aucun aller-retour par réponse). Sans catalogue de sorts :
   // l'aperçu prend un sort choisi tel quel, le serveur le valide.
   const characterLevel = Math.max(1, characterClasses.reduce((sum, c) => sum + c.level, 0));
-  const grantedChoices = resolveChoices({
+  const grantedChoicesInput: Parameters<typeof resolveChoices>[0] = {
     sources: choiceSources,
     // V3.1-118 : un personnage d'avant, avec son +2 déjà posé, a choisi le don d'amélioration.
     choices: withImplicitAsiFeat(character?.choices ?? {}),
@@ -210,7 +210,8 @@ export function useCharacterSheetContext(
         modifiers: mapChosenSkillModifiers((character?.choices[choice.id] as string[] | undefined) ?? [], choice.id, choice.label),
       })),
     ],
-  });
+  };
+  const grantedChoices = resolveChoices(grantedChoicesInput);
   const grantedChoiceKeys = new Set(grantedChoices.open.map((c) => c.key));
 
   const choiceFeatures: Record<string, ResolvedFeature> = {};
@@ -286,11 +287,17 @@ export function useCharacterSheetContext(
   const sheet = characterSheet(
     build,
     // V3.1-115 : les regles de personnage du ruleset (plafond, charge) suivent la reponse deja chargee.
-    { classes: ruleset.classes, features: { ...ruleset.features, ...choiceFeatures }, characterRules: ruleset.characterRules },
+    { classes: ruleset.classes, features: { ...ruleset.features, ...choiceFeatures }, characterRules: ruleset.characterRules, proficiencyKeys: proficiencies.map((p) => p.key) },
     equippedItems,
     [...activeEffects],
     carriedWeight
   );
+
+  // V4-56 : les dons choisis, jugés avec ce que la fiche dit du personnage (prérequis, reprise). Un don
+  // refusé n'est pas retenu : l'étape reste à faire et dit pourquoi (`open[].refused`).
+  const judgedChoices = grantedChoices.open.some((c) => c.from.kind === "feat" && c.chosen.length > 0)
+    ? resolveChoices({ ...grantedChoicesInput, prerequisiteFacts: sheet.prerequisiteFacts })
+    : grantedChoices;
 
   const traits = Object.values(ruleset.features);
 
@@ -421,7 +428,7 @@ export function useCharacterSheetContext(
     masteredWeaponKeys,
     asiGrantedLevels,
     backgroundAbilityScores,
-    openChoices: grantedChoices.open,
+    openChoices: judgedChoices.open,
     choiceSources,
     featCatalog,
     proficientSkills: grantedChoices.proficientSkills,

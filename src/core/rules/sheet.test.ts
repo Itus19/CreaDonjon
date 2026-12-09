@@ -349,7 +349,7 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
           label: "Don : Lutteur",
           source: "feat:grappler",
           modifiers: [],
-          prerequisites: [{ kind: "ability", ability: "str", min: 13 }],
+          prerequisites: [{ kind: "ability", any: [{ ability: "str", min: 13 }] }],
         },
       },
     };
@@ -362,7 +362,7 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
       {
         kind: "unmet_prerequisite",
         featureKey: "grappler_feat",
-        message: 'Prerequis non satisfait pour "Don : Lutteur" : Force >= 13',
+        message: "Prérequis non rempli pour « Don : Lutteur » : Force 13 ou plus (Force 10)",
       },
     ]);
   });
@@ -477,7 +477,7 @@ describe("characterSheet — regles d'empilement (§B4)", () => {
     expect(sheet.speed.value).toBe(25); // base 30, plafonnee a 25
   });
 
-  it("prerequis de niveau et de fonctionnalite requise (§B5), satisfaits et non satisfaits", () => {
+  it("prerequis de niveau, de formation et de capacite (§B5, V4-56), satisfaits et non satisfaits", () => {
     const ruleset: ResolvedRuleset = {
       classes: { fighter: FIGHTER },
       features: {
@@ -487,7 +487,7 @@ describe("characterSheet — regles d'empilement (§B4)", () => {
           label: "Necessite le trait veteran",
           source: "x",
           modifiers: [],
-          prerequisites: [{ kind: "has_feature", key: "vet_trait" }],
+          prerequisites: [{ kind: "text", text: "Avoir le trait vétéran" }],
         },
         needs_ally_and_level: {
           key: "needs_ally_and_level",
@@ -496,7 +496,7 @@ describe("characterSheet — regles d'empilement (§B4)", () => {
           modifiers: [],
           prerequisites: [
             { kind: "level", min: 10 },
-            { kind: "has_feature", key: "nonexistent" },
+            { kind: "capability", any: ["spellcasting"] },
           ],
         },
       },
@@ -509,8 +509,8 @@ describe("characterSheet — regles d'empilement (§B4)", () => {
     expect(prerequis).toHaveLength(2);
     expect(prerequis.every((w) => w.featureKey === "needs_ally_and_level")).toBe(true);
     expect(prerequis.map((w) => w.message)).toEqual([
-      'Prerequis non satisfait pour "Necessite un allie et le niveau 10" : Niveau >= 10',
-      'Prerequis non satisfait pour "Necessite un allie et le niveau 10" : Possede "nonexistent"',
+      "Prérequis non rempli pour « Necessite un allie et le niveau 10 » : Niveau 10 ou plus (niveau 1)",
+      "Prérequis non rempli pour « Necessite un allie et le niveau 10 » : Capacité Sorts (absente)",
     ]);
   });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { parsePrerequisiteText } from "@/src/core/schemas/rule-blocks/featBlocks";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -242,7 +243,8 @@ export default function CreateHomebrewFeatureForm({
               {
                 block_type: "prerequisites" as const,
                 display: { label: "Prérequis", layout: "chips" },
-                data: { items: cleanPrerequisites },
+                // V4-56 : la forme 2, des conditions lues par le moteur ; une ligne non reconnue reste en texte.
+                data: { all: cleanPrerequisites.map(parsePrerequisiteText) },
               },
             ]
           : []),

@@ -7,6 +7,8 @@ import { formatFormulaNode } from "@/src/core/formula";
 import type { EffectNode } from "@/src/core/rules/triggers";
 import type { ActivationBlockData, CoverageBlockData, DurableEffect, RuleResourcesBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { libelleFr } from "@/lib/ui/briquesRegle";
+import { usagesParNiveau } from "@/src/core/rules/usageTable";
+import ProgressionTable from "@/components/rules/layouts/ProgressionTable";
 import type { FormulaNode } from "@/src/core/formula/ast";
 import type { EffectsBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { CONDITION_LABELS_FR, CREATURE_TYPE_LABELS_FR, DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
@@ -260,13 +262,32 @@ function LectureActivation({ data, t }: { data: ActivationBlockData; t: Traduire
 function LectureRessources({ data, t }: { data: RuleResourcesBlockData; t: Traduire }) {
   return (
     <div className="flex flex-col gap-2">
-      {data.resources.map((r) => (
-        <div key={r.key} className="flex flex-wrap items-center gap-3 rounded-lg border border-edge bg-panel-sunken p-3">
-          <span className="min-w-0 flex-1 text-sm font-medium text-ink">{libelleFr(r.label)}</span>
-          <span className="font-mech text-xs text-ink-soft">{t("lecture.maximum", { formule: formatFormulaNode(r.max) })}</span>
-          <Puce>{t(`recharges.${r.recharge}`)}</Puce>
-        </div>
-      ))}
+      {data.resources.map((r) => {
+        // V4-56 (esquisse A) : un maximum qui ne suit que le niveau se lit en « tableau soigné », palier de départ en or.
+        const paliers = usagesParNiveau(r.max);
+        return (
+          <div key={r.key} className="flex flex-col gap-2 rounded-lg border border-edge bg-panel-sunken p-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="min-w-0 flex-1 text-sm font-medium text-ink">{libelleFr(r.label)}</span>
+              {!paliers && <span className="font-mech text-xs text-ink-soft">{t("lecture.maximum", { formule: formatFormulaNode(r.max) })}</span>}
+              <Puce>{t(`recharges.${r.recharge}`)}</Puce>
+            </div>
+            {paliers && (
+              <ProgressionTable
+                columns={[
+                  { key: "niveau", label: t("lecture.niveau"), align: "center" },
+                  { key: "usages", label: t("lecture.usages"), align: "center" },
+                ]}
+                rows={paliers.map((p) => [
+                  { key: "niveau", value: p.level },
+                  { key: "usages", value: p.value },
+                ])}
+                highlightRow={0}
+              />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import PlayableBricksEditor from "@/components/rules/PlayableBricksEditor";
 import CurrencySystemEditor from "@/components/rules/CurrencySystemEditor";
 import AptitudesJouables from "@/components/rules/AptitudesJouables";
 import BadgeCouverture from "@/components/rules/BadgeCouverture";
+import PucesIdentite, { BLOCS_EN_PUCES } from "@/components/rules/PucesIdentite";
 import { COVERAGE_ENTRY_TYPES } from "@/src/core/rules/activationEditor";
 import { aDesBriques } from "@/lib/ui/briquesRegle";
 import ActionsMenu, { type ActionsMenuItem } from "@/components/shared/ActionsMenu";
@@ -182,6 +183,8 @@ export default function RuleEntryView({
           </div>
         </div>
         <span className="mt-0.5 text-sm font-medium text-ink-muted">{entryTypeLabels[entry.entryType] ?? entry.entryType}</span>
+        {/* V4-56 (esquisse A) : catégorie, prérequis, reprise, états inclus. */}
+        <PucesIdentite blocks={entry.blocks} worldSlug={worldSlug} />
         {entry.sourceAttribution && (
           <span className="mt-0.5 font-mech text-xs text-ink-muted">{entry.sourceAttribution}</span>
         )}
@@ -238,6 +241,8 @@ export default function RuleEntryView({
             (block) =>
               block.blockType !== "custom_table" &&
               !mergedIds?.has(block.id) &&
+              // V4-56 : montrés en puces sous le nom, sauf s'ils sont modifiés dans la variante (la bascule reste dans leur section).
+              !(BLOCS_EN_PUCES.has(block.blockType) && block.originalData === undefined) &&
               !(playerRestricted && RAW_DATA_BLOCK_TYPES.has(block.blockType))
           )
           .map((block) =>
