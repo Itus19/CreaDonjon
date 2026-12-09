@@ -253,9 +253,10 @@ describe("zActionsBlockData", () => {
 });
 
 describe("zPrerequisitesBlockData", () => {
-  it("accepte une liste de prerequis en texte court", () => {
-    const data = { items: ["Force 13 ou plus"] };
+  it("V4-56 : accepte des conditions, refuse l'ancienne liste de textes (relue avant par blockVersions)", () => {
+    const data = { all: [{ kind: "ability", any: [{ ability: "str", min: 13 }] }] };
     expect(zPrerequisitesBlockData.parse(data)).toEqual(data);
+    expect(zPrerequisitesBlockData.safeParse({ items: ["Force 13 ou plus"] }).success).toBe(false);
   });
 });
 

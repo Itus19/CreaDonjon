@@ -15,6 +15,8 @@
 
 import { wieldingAllows, type Aura, type EquipmentCondition, type Patch } from "../schemas/rule-blocks/primitives";
 import { applyPatches } from "./patches";
+import { armorTrainingsOf, capabilitiesOf, unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
+import type { Prerequisite } from "../schemas/rule-blocks/featBlocks";
 import { computeEncumbrance, encumbranceModifiers, type EncumbranceResult } from "./encumbrance";
 import type { CharacterRules, MulticlassPrerequisites } from "../schemas/rule-blocks/characterRules";
 import type { FreeCast } from "../schemas/rule-blocks/choices";
@@ -78,6 +80,8 @@ export interface Modifier {
   dice?: BonusDie[];
   /** V3.1-168 (ADR 0077) : ne s'applique que si l'équipement le permet ; `wielding` se lit au jet (`rollBonus`), selon l'arme. */
   when?: EquipmentCondition;
+  /** V4-56 : une hausse de caractéristique peut porter le score jusqu'à ce plafond, au-delà de celui du ruleset (faveur épique : 30). */
+  cap?: number;
 }
 
 /** V3.1-155 (ADR 0074) : un dé de bonus (« + 1d4 », Bénédiction), avec sa source. */
@@ -151,15 +155,6 @@ export function resolveDeclaredModifiers(
     ...(d.per_level ? { perLevel: true } : {}),
     ...(d.when ? { when: d.when } : {}),
   }));
-}
-
-// --- Prerequis (§B5) ------------------------------------------------------
-
-export interface Prerequisite {
-  kind: "ability" | "has_feature" | "level";
-  ability?: Ability;
-  min?: number;
-  key?: string;
 }
 
 /** Un sort qu'une aptitude accorde (V3.1-116 : option de lignage, sort choisi d'un don). */
@@ -272,6 +267,8 @@ export interface ResolvedRuleset {
   features: Record<string, ResolvedFeature>;
   /** V3.1-115 (ADR 0046) : les règles de personnage du ruleset (plafonds, charge…). Absentes : la fiche le signale, sans inventer de valeur. */
   characterRules?: CharacterRules;
+  /** V4-56 : les clés de maîtrise accordées hors modificateurs (« all-armor », « shields » d'une classe), pour les prérequis de formation. */
+  proficiencyKeys?: readonly string[];
 }
 
 export interface ClassLevel {
@@ -387,6 +384,8 @@ export interface PassiveResult {
 
 export interface DerivedSheet {
   abilities: Record<Ability, AbilityResult>;
+  /** V4-56 : ce que les prérequis d'un don demandent (niveau, valeurs, capacités, formations), pour juger un don à prendre. */
+  prerequisiteFacts: PrerequisiteFacts;
   proficiencyBonus: number;
   ac: { value: number; sources: Source[] };
   savingThrows: Record<Ability, SavingThrowResult>;
@@ -612,46 +611,14 @@ function computeHitPoints(
   return { max, hitDice: hitDiceParts.join(" + "), sources: [...sources, ...extra.sources] };
 }
 
-// --- Prerequis (§B5) --------------------------------------------------------
+// --- Prerequis (§B5, V4-56) -----------------------------------------------
 
-function describePrerequisite(p: Prerequisite): string {
-  if (p.kind === "ability" && p.ability && p.min !== undefined) {
-    return `${ABILITY_LABELS[p.ability]} >= ${p.min}`;
-  }
-  if (p.kind === "level" && p.min !== undefined) {
-    return `Niveau >= ${p.min}`;
-  }
-  if (p.kind === "has_feature" && p.key) {
-    return `Possede "${p.key}"`;
-  }
-  return "prerequis inconnu";
-}
-
-function checkPrerequisites(
-  feature: ResolvedFeature,
-  abilities: Record<Ability, AbilityResult>,
-  totalLevel: number,
-  grantedFeatureKeys: ReadonlySet<string>,
-): Warning[] {
-  const warnings: Warning[] = [];
-  for (const p of feature.prerequisites ?? []) {
-    let met = true;
-    if (p.kind === "ability" && p.ability && p.min !== undefined) {
-      met = abilities[p.ability].score >= p.min;
-    } else if (p.kind === "level" && p.min !== undefined) {
-      met = totalLevel >= p.min;
-    } else if (p.kind === "has_feature" && p.key) {
-      met = grantedFeatureKeys.has(p.key);
-    }
-    if (!met) {
-      warnings.push({
-        kind: "unmet_prerequisite",
-        featureKey: feature.key,
-        message: `Prerequis non satisfait pour "${feature.label}" : ${describePrerequisite(p)}`,
-      });
-    }
-  }
-  return warnings;
+function checkPrerequisites(feature: ResolvedFeature, facts: PrerequisiteFacts): Warning[] {
+  return unmetPrerequisites(feature.prerequisites ?? [], facts).map((u) => ({
+    kind: "unmet_prerequisite" as const,
+    featureKey: feature.key,
+    message: `Prérequis non rempli pour « ${feature.label} » : ${u.reason}`,
+  }));
 }
 
 // --- Fonction principale ----------------------------------------------------
@@ -856,7 +823,10 @@ export function characterSheet(
       "Valeur attribuée",
     );
     // V3.1-115 : le plafond du ruleset, sauf si un objet FIXE la valeur (« Force 19 »), qui peut le dépasser.
-    const cap = ruleset.characterRules?.ability_score_cap;
+    const rulesetCap = ruleset.characterRules?.ability_score_cap;
+    // V4-56 : une hausse qui porte son propre plafond (faveur épique : 30) le relève pour cette caractéristique.
+    const raised = allModifiers.filter((m) => m.target === `ability.${ability}` && m.cap !== undefined).map((m) => m.cap!);
+    const cap = rulesetCap !== undefined && raised.length > 0 ? Math.max(rulesetCap, ...raised) : rulesetCap;
     const fixedByItem = allModifiers.some((m) => m.target === `ability.${ability}` && m.op === "set");
     const score = cap !== undefined && !fixedByItem ? Math.min(value, cap) : value;
     abilities[ability] = { score, mod: abilityModifier(score), sources };
@@ -1022,8 +992,13 @@ export function characterSheet(
   const attacksPerAction = Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
   const bonusActionOptions = BONUS_ACTION_OPTIONS.filter((a) => allModifiers.some((m) => m.target === `action_as_bonus.${a}` && (m.value ?? 0) > 0));
 
-  const grantedFeatureKeys = new Set(build.featureKeys);
-  const warnings: Warning[] = [...features.flatMap((f) => checkPrerequisites(f, abilities, totalLevel, grantedFeatureKeys)), ...formulaWarnings];
+  const prerequisiteFacts: PrerequisiteFacts = {
+    level: totalLevel,
+    scores: Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].score])) as Record<Ability, number>,
+    capabilities: capabilitiesOf(build.classes.map((cl) => ruleset.classes[cl.key]?.spellcasting), build.featureKeys),
+    armorTrainings: armorTrainingsOf([...grantedProficiencies.map((g) => g.target), ...(ruleset.proficiencyKeys ?? [])]),
+  };
+  const warnings: Warning[] = [...features.flatMap((f) => checkPrerequisites(f, prerequisiteFacts)), ...formulaWarnings];
   if (!ruleset.characterRules) {
     warnings.push({ kind: "missing_character_rules", message: "Ce ruleset n'a pas de règles de personnage : plafond de caractéristique et charge ne sont pas appliqués." });
   }
@@ -1074,6 +1049,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, speeds, grantedProficiencies, rollModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
+    prerequisiteFacts,
   };
 }
 

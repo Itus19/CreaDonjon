@@ -24,7 +24,6 @@ import {
   mapChosenSkillModifiers,
   mapClassCore,
   mapClassSpellcastingAbility,
-  mapPrerequisites,
   mapSpeciesModifiers,
   extractLanguages,
   mapProficiencies,
@@ -751,24 +750,6 @@ describe("backgroundModifiersFromBlock / backgroundFeatKeyFromBlock (historique 
   });
 });
 
-// Fixture fidele a data/srd/srd-2014.json : Feats.grappler.prerequisites.
-describe("mapPrerequisites", () => {
-  it("lit un prerequis de caracteristique (Grappler : FOR >= 13)", () => {
-    const sourceRaw = {
-      prerequisites: [{ ability_score: { index: "str", name: "STR" }, minimum_score: 13 }],
-    };
-    expect(mapPrerequisites(sourceRaw)).toEqual([{ kind: "ability", ability: "str", min: 13 }]);
-  });
-
-  it("retourne un tableau vide si le champ est absent (la plupart des dons d'origine 2024 n'ont pas de prerequis)", () => {
-    expect(mapPrerequisites({ index: "alert", name: "Alert" })).toEqual([]);
-  });
-
-  it("retourne un tableau vide si source_raw n'est pas un objet", () => {
-    expect(mapPrerequisites(null)).toEqual([]);
-    expect(mapPrerequisites(undefined)).toEqual([]);
-  });
-});
 
 describe("mapMulticlassPrerequisites / mapSuggestedAbilities (V3.1-115)", () => {
   const ab = (index: string) => ({ ability_score: { index }, minimum_score: 13 });

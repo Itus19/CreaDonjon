@@ -1,4 +1,4 @@
-import { SKILLS, type Ability, type Modifier, type Prerequisite } from "./sheet";
+import { SKILLS, type Ability, type Modifier } from "./sheet";
 import { formatFormulaNode } from "../formula/format";
 import type {
   ActionsBlockData,
@@ -309,28 +309,6 @@ export function backgroundFeatKeyFromBlock(data: BackgroundBlockData): string | 
   return data.feat.kind === "rule" ? data.feat.key : null;
 }
 
-/**
- * Prerequis d'une entree (don, aptitude...) — lit `source_raw` tel quel
- * (objet JSON brut d'une ligne `ruleset_entries`, PAS le resultat de
- * `parseCustomTableFields`, cf. `subclassParentClassKey` dans
- * `src/server/services/rules.ts` pour le meme motif de lecture directe).
- * Seule la forme `ability_score`/`minimum_score` du SRD est geree — c'est
- * la seule presente dans les deux editions pour les dons.
- */
-export function mapPrerequisites(sourceRaw: unknown): Prerequisite[] {
-  if (!sourceRaw || typeof sourceRaw !== "object") return [];
-  const raw = (sourceRaw as Record<string, unknown>).prerequisites;
-  if (!Array.isArray(raw)) return [];
-
-  const result: Prerequisite[] = [];
-  for (const p of raw as { ability_score?: { index?: string }; minimum_score?: number }[]) {
-    const ability = p.ability_score?.index;
-    if (isAbility(ability) && typeof p.minimum_score === "number") {
-      result.push({ kind: "ability", ability, min: p.minimum_score });
-    }
-  }
-  return result;
-}
 
 /**
  * Les 16 langues standard du SRD (verifie identique contre `data/srd/srd-2014.json`

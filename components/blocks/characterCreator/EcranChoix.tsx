@@ -141,7 +141,20 @@ function Choix({
     }
 
     if (from?.kind === "feat") {
-      return <ChoixDon worldSlug={ctx.worldSlug} sous={sous} dons={ctx.dons} dejaAcquis={ctx.dejaAcquis(sous)} amelioration={ctx.amelioration} onChoisir={onChoisir} />;
+      // V4-56 : les dons pris par un autre choix, les prérequis jugés sur la fiche, le refus du moteur.
+      const prisAilleurs = new Set(ctx.ouverts.filter((o) => o.from.kind === "feat" && o.key !== sous.cle).flatMap((o) => o.chosen));
+      return (
+        <ChoixDon
+          worldSlug={ctx.worldSlug}
+          sous={sous}
+          dons={ctx.dons}
+          dejaAcquis={prisAilleurs}
+          faits={ctx.sheet.prerequisiteFacts}
+          refus={ouvert?.refused ?? []}
+          amelioration={ctx.amelioration}
+          onChoisir={onChoisir}
+        />
+      );
     }
 
     if (from?.kind === "ability" && from.spellcasting === true) {

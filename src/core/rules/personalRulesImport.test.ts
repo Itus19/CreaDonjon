@@ -15,9 +15,28 @@ describe("transformPersonalFile", () => {
     const { entry } = entries[0];
     expect(entry.entry_type).toBe("feature");
     expect(entry.source_raw.type).toBe("general");
-    expect(entry.blocks.map((b) => b.block_type)).toEqual(["description", "prerequisites", "custom_table"]);
+    expect(entry.blocks.map((b) => b.block_type)).toEqual(["description", "feat", "prerequisites", "custom_table"]);
     expect(entry.blocks[0].data).toEqual({ segments: [{ text: "**Effet.** Une phrase." }, { text: "Une autre." }] });
-    expect(entry.blocks[1].data).toEqual({ items: ["Niveau 4 ou supérieur", "Force 13"] });
+    expect(entry.blocks[1].data).toEqual({ category: "general" });
+    expect(entry.blocks[2].data).toEqual({
+      all: [
+        { kind: "level", min: 4 },
+        { kind: "ability", any: [{ ability: "str", min: 13 }] },
+      ],
+    });
+  });
+
+  it("V4-56 : écrit la hausse de caractéristique d'un don en brique, jusqu'à 30 pour une faveur épique", () => {
+    const { entries } = transformPersonalFile({
+      Feats: [
+        { index: "don-a", name: "Don A", type: "general", ability_increase: ["for", "dex"], description: "Texte." },
+        { index: "faveur-b", name: "Faveur B", type: "epic-boon", repeatable: true, ability_increase: ["for", "dex", "con", "int", "sag", "cha"], description: "Texte." },
+      ],
+    });
+    const choix = (i: number) => entries[i].entry.blocks.find((b) => b.block_type === "choices")?.data;
+    expect(choix(0)).toEqual({ grants: [{ id: "ability", label: { fr: "Hausse de caractéristique", en: "Ability Score Increase" }, from: { kind: "ability", options: ["str", "dex"], increase: { amount: 1 } } }] });
+    expect(choix(1)).toMatchObject({ grants: [{ from: { kind: "ability", increase: { amount: 1, max: 30 } } }] });
+    expect(entries[1].entry.blocks.find((b) => b.block_type === "feat")?.data).toEqual({ category: "epic-boon", repeatable: {} });
   });
 
   it("donne à un sort les listes de classes et l'école que lit la création de personnage", () => {

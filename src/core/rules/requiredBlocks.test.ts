@@ -71,4 +71,10 @@ describe("missingRequiredBlocks", () => {
   it("signale le bloc d'aptitudes manquant pour une sous-classe (V1-D7)", () => {
     expect(missingRequiredBlocks("subclass", [])).toEqual(["subclass_features"]);
   });
+
+  it("V4-56 : un don porte son bloc d'identité, une aptitude de classe non", () => {
+    expect(missingRequiredBlocks("feature", ["description"], { rawFeatCategory: "general" })).toEqual(["feat"]);
+    expect(missingRequiredBlocks("feature", ["description", "feat"], { rawFeatCategory: "origin" })).toEqual([]);
+    expect(missingRequiredBlocks("feature", ["description"], { rawFeatCategory: null })).toEqual([]);
+  });
 });

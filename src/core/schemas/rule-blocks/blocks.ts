@@ -5,7 +5,8 @@ import { zCharacterRulesBlockData, zMulticlassPrerequisites } from "./characterR
 import { zChoiceGrant, zChoicesBlockData, zGrantedSpell } from "./choices";
 import { zTrigger } from "../../rules/triggers";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
-import { SAVE_OUTCOMES } from "./effectVocabulary";
+import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
+import { zFeatBlockData, zPrerequisitesBlockData } from "./featBlocks";
 
 /**
  * Catalogue V1 des blocs de regles (specs/regles-blocs.md §5). Cinq blocs
@@ -60,6 +61,8 @@ export const BLOCK_TYPES = [
   "coverage",
   // V3.1-217 (ADR 0102) : le système monétaire, sur la fiche « Pièces de monnaie ».
   "currency_system",
+  // V4-56 : l'identité d'un don (catégorie, reprise).
+  "feat",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -343,13 +346,10 @@ export type ActionsBlockData = z.infer<typeof zActionsBlockData>;
 export const zLegendaryActionsBlockData = z.object({ actions: z.array(zActionEntry) });
 export type LegendaryActionsBlockData = z.infer<typeof zLegendaryActionsBlockData>;
 
-// --- prerequisites (layout: chips, V1-D1) -------------------------------
-// Optionnel : la plupart des dons/sous-classes n'ont pas de prerequis.
-// Texte court plutot qu'une structure — les formes varient trop (score
-// minimum, niveau, caracteristique d'incantation) pour une seule primitive
-// sans en inventer une onzieme (specs/regles-blocs.md §3, a eviter).
-export const zPrerequisitesBlockData = z.object({ items: z.array(z.string()) });
-export type PrerequisitesBlockData = z.infer<typeof zPrerequisitesBlockData>;
+// --- prerequisites (layout: chips) et feat (layout: chips), V4-56 -----------
+// V4-56 : les prérequis deviennent des conditions lues par le moteur (v2), et
+// le don reçoit son bloc d'identité (catégorie, reprise) : `featBlocks.ts`.
+export { zPrerequisitesBlockData, zFeatBlockData, type PrerequisitesBlockData, type FeatBlockData } from "./featBlocks";
 
 // --- modifiers (layout: key_values) --------------------------------------
 // Generalisation du moteur de fiche derivee (retour utilisateur : "un don
@@ -483,7 +483,15 @@ export type BackgroundBlockData = z.infer<typeof zBackgroundBlockData>;
 // n'a pas de sens, contrairement aux aptitudes de monstre qui sont
 // legitimement absentes pour beaucoup de creatures.
 export const zConditionEffectEntry = z.object({ name: z.string(), description: z.string() });
-export const zConditionEffectsBlockData = z.object({ effects: z.array(zConditionEffectEntry) });
+export const zConditionEffectsBlockData = z.object({
+  effects: z.array(zConditionEffectEntry),
+  /**
+   * V4-56 : l'état en briques communes — un effet qui dure (`zDurableEffect`,
+   * V4-105 : états inclus, restrictions D8, jets subis D9, lien à la source D10).
+   * Absent : l'état n'est que décrit (Assourdi, Épuisement : `ETATS_EN_ATTENTE`).
+   */
+  effect: zDurableEffect.optional(),
+});
 export type ConditionEffectsBlockData = z.infer<typeof zConditionEffectsBlockData>;
 
 // --- subclass_features (layout: key_values, V1-D7) -----------------------
@@ -696,6 +704,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   activation: zActivationBlockData,
   coverage: zCoverageBlockData,
   currency_system: zCurrencySystemBlockData,
+  feat: zFeatBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 /** Registre : le moteur demande le schema Zod d'un block_type et recoit une forme garantie. */

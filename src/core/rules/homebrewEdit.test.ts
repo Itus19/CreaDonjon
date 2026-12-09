@@ -241,7 +241,8 @@ describe("featureFormValues (V3.1-2)", () => {
     );
     expect(values).toEqual({
       description: "Tu as de la chance.",
-      prerequisites: ["Niveau 4"],
+      // V4-56 : relu en condition, réécrit en clair.
+      prerequisites: ["Niveau 4 ou plus"],
       modifiers: [
         { target: "ac", op: "add", value: "1" },
         { target: "save.dex", op: "proficiency", value: "1" },

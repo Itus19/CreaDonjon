@@ -1268,7 +1268,10 @@ export async function getRuleEntryForWorld(
     missingBlocks: missingRequiredBlocks(
       resolved.entry_type as EntryType,
       resolved.blocks.map((b) => b.block_type),
-      { descriptionText: descriptionTextOf(resolved.blocks.find((b) => b.block_type === "description")?.data) }
+      {
+        descriptionText: descriptionTextOf(resolved.blocks.find((b) => b.block_type === "description")?.data),
+        rawFeatCategory: ((entry?.source_raw ?? null) as { type?: unknown } | null)?.type as string | undefined,
+      }
     ),
     outgoingRefs,
     incomingRefs,
@@ -1997,6 +2000,7 @@ export const DEFAULT_BLOCK_DISPLAY: Record<BlockType, { label: string; layout: s
   actions: { label: "Actions", layout: "key_values" },
   legendary_actions: { label: "Actions légendaires", layout: "key_values" },
   prerequisites: { label: "Prérequis", layout: "chips" },
+  feat: { label: "Don", layout: "chips" },
   class_basics: { label: "Bases de classe", layout: "key_values" },
   spellcasting_progression: { label: "Incantation", layout: "key_values" },
   subclass_slot: { label: "Sous-classe", layout: "key_values" },

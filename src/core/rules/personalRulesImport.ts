@@ -11,6 +11,9 @@
 // alors sans un chemin de plus pour le contenu personnel.
 
 import { spellCastingV1ToV2 } from "./spellForm";
+import { FEAT_CATEGORIES, prerequisitesV1ToV2 } from "../schemas/rule-blocks/featBlocks";
+import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
+import { ABILITIES, type Ability } from "./abilities";
 import { z } from "zod";
 import { validateBlockData, type BlockType, type EntryType } from "../schemas/rule-blocks";
 
@@ -175,12 +178,32 @@ function base(
   };
 }
 
+const ABILITY_FR: Readonly<Record<string, Ability>> = { for: "str", dex: "dex", con: "con", int: "int", sag: "wis", cha: "cha" };
+
+/** V4-56 : « ability_increase » du fichier saisi (« for », « sag »…) en brique de hausse ; une faveur épique monte jusqu'à 30. */
+export function featAbilityIncrease(value: unknown, category: string): ChoiceGrant | null {
+  const options = strList(value).map((a) => ABILITY_FR[a] ?? (ABILITIES as readonly string[]).find((x) => x === a));
+  if (options.length === 0 || options.some((o) => o === undefined)) return null;
+  const abilities = options as Ability[];
+  return {
+    id: "ability",
+    label: { fr: "Hausse de caractéristique", en: "Ability Score Increase" },
+    from: { kind: "ability", ...(abilities.length < ABILITIES.length ? { options: abilities } : {}), increase: { amount: 1, ...(category === "epic-boon" ? { max: 30 } : {}) } },
+  };
+}
+
 function buildFeat(raw: RawRecord): Built {
   const text = str(raw.description) ?? "";
   const blocks: PersonalBlock[] = [];
   if (text) blocks.push(descriptionBlock(text));
+  // V4-56 : l'identité du don, ses prérequis en conditions et sa hausse de caractéristique en brique.
+  const type = str(raw.type);
+  const category = type && (FEAT_CATEGORIES as readonly string[]).includes(type) ? type : "general";
+  blocks.push(block("feat", "Don", "chips", { category, ...(raw.repeatable === true ? { repeatable: {} } : {}) }, 110));
   const prerequisite = str(raw.prerequisite);
-  if (prerequisite) blocks.push(block("prerequisites", "Prérequis", "chips", { items: prerequisite.split(/,\s*/) }, 150));
+  if (prerequisite) blocks.push(block("prerequisites", "Prérequis", "chips", prerequisitesV1ToV2({ items: prerequisite.split(/,\s*/) }), 150));
+  const hausse = featAbilityIncrease(raw.ability_increase, category);
+  if (hausse) blocks.push(block("choices", "Choix", "key_values", { grants: [hausse] }, 160));
   return { entry: base(raw, "feature", { ...raw }, text, blocks), incomplete: text ? null : "description absente" };
 }
 

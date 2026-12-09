@@ -123,7 +123,7 @@ C'est ce qui garantit que toutes les fiches se ressemblent sans avoir à dessine
 
 ### V2 et au-delà — à ne pas construire maintenant
 
-`class_basics`, `weapon`, `armor`, `item_properties`, `charges`, `stat_block`, `actions`, `traits`, `prerequisites`, `spellcasting_progression`, `subclass_slot`.
+`class_basics`, `weapon`, `armor`, `item_properties`, `charges`, `stat_block`, `actions`, `traits`, `spellcasting_progression`, `subclass_slot`.
 
 ### Règles de personnage (V3.1-115, ADR 0046)
 
@@ -160,6 +160,15 @@ Un effet qui dure s'écrit dans `entity_active_effects` (SCHEMA.md §12.2) : par
 
 **Les variantes d'une créature convoquée (V4-121).** Une créature qui prend une forme au choix du lanceur (air, terre, eau, feu ; démon, diable, yugoloth…) porte ses formes dans `profile_formulas.variants` : chacune a un `id`, un libellé, et peut remplacer la CA ou les PV de la formule commune, ajouter des déplacements, des résistances ou des immunités, imposer un type de dégâts, et garder pour elle les traits et les actions qu'elle nomme (une entrée qu'aucune variante ne nomme est commune ; `entreesDeLaVariante`). Le sort choisit la forme par une variante de son activation, dont l'effet `summon` porte `variant`. La carte du sort montre une rangée « Variante » au-dessus de l'emplacement (esquisse A de l'auteur, 9 décembre). En solo, la forme nommée dans la phrase l'emporte, sinon la première. Les esprits du Manuel saisis en texte passent dans cette forme par `scripts/convertir-esprits-convoques.ts` (`espritDuTexte`, lecture fermée du français des fiches ; le texte reste en base).
 
+**La fiche de don, d'aptitude et d'état standard (V4-56, ADR 0153).** Un don, une aptitude de classe, un trait d'espèce, un style de combat et une faveur épique sont des entrées `feature` ; un état est une entrée `condition`. Deux blocs nouveaux ou refondus :
+
+| Bloc | Layout | Contenu |
+|---|---|---|
+| `feat` | `chips` | l'identité d'un don : `category` (`origin`, `general`, `fighting-style`, `epic-boon`) et `repeatable` (facultatif ; `distinct_choice` nomme le choix qui doit changer à chaque prise, par exemple `list` pour l'Initié à la magie). La création de personnage lit la catégorie ici (`listFeatKeysByCategory`), plus dans le texte |
+| `prerequisites` | `chips` | v2 : `all`, une liste de conditions toutes requises — `level` (`min`), `ability` (`any` de `{ ability, min }`), `capability` (`spellcasting`, `pact_magic`, `fighting_style`), `armor_training` (`light`, `medium`, `heavy`, `shield`), et `text`, l'échappatoire que le moteur ne juge pas. La v1 (liste de textes) se relit par `prerequisitesV1ToV2` (`featBlocks.ts`) |
+
+L'augmentation de caractéristique d'un don n'est pas un bloc : c'est un choix `ability` du bloc `choices` avec `increase` (`amount` 1 ou 2, `max` jusqu'à 30), qui pose un modificateur portant un plafond (`Modifier.cap`) ; le plafond de la fiche est le plus haut entre celui du ruleset et ceux des modificateurs (les faveurs épiques montent à 30). La création de personnage juge les prérequis d'un don choisi (`unmetPrerequisites`, `prerequisites.ts`) sur la fiche calculée sans ce don, refuse aussi un don déjà pris qui ne se reprend pas, et dit chaque fois pourquoi ; la fiche du serveur, elle, avertit seulement. Un état garde `condition_effects` et y gagne `effect`, l'effet qui dure en briques D8 à D10 (V4-105) : la fiche de l'état l'affiche en phrases (`phrasesDEtat`), et le moteur le lira sur la fiche plutôt que dans `SRD_CONDITION_EFFECTS` avec V4-124. La fiche minimale : `feature` exige `feat` quand le texte d'origine nomme une catégorie de don (`requiredBlocks.ts`), rien d'autre. Une fiche maison ou une surcharge écrite avant V4-56 se relit par la v1 ; `scripts/convertir-fiches-de-don-v4-56.ts` la réécrit en base.
+
 ### Système monétaire (V3.1-217, ADR 0102)
 
 | Bloc | Layout | Contenu |
@@ -176,6 +185,7 @@ const REQUIRED_BLOCKS: Record<EntryType, BlockType[]> = {
   class: ['class_progression'],
   weapon: ['weapon'],
   monster: ['stat_block'],
+  feature: ['feat'],                 // seulement quand le texte d'origine nomme une catégorie de don (V4-56)
 };
 ```
 

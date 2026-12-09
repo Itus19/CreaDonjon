@@ -62,8 +62,12 @@ export type ChoiceFrom =
       always_prepared?: boolean;
       free_cast?: FreeCast;
     }
-  /** `spellcasting` : cette caractéristique sert aux sorts accordés par la même fiche, ou par l'option qui la porte. */
-  | { kind: "ability"; options?: Ability[]; spellcasting?: boolean }
+  /**
+   * `spellcasting` : cette caractéristique sert aux sorts accordés par la même fiche, ou par l'option qui la porte.
+   * `increase` (V4-56) : la HAUSSE de caractéristique d'un don (+1 en Force ou Dextérité). `max` : le plafond
+   * que cette hausse peut atteindre (30 pour une faveur épique) ; absent, celui du ruleset (`ability_score_cap`).
+   */
+  | { kind: "ability"; options?: Ability[]; spellcasting?: boolean; increase?: { amount: number; max?: number } }
   | { kind: "damage_type"; options?: string[] }
   | { kind: "option"; options: ChoiceOption[] };
 
@@ -119,7 +123,12 @@ export const zChoiceFrom: z.ZodType<ChoiceFrom> = z.lazy(() =>
       always_prepared: z.boolean().optional(),
       free_cast: zFreeCast.optional(),
     }),
-    z.object({ kind: z.literal("ability"), options: z.array(zAbility).min(1).optional(), spellcasting: z.boolean().optional() }),
+    z.object({
+      kind: z.literal("ability"),
+      options: z.array(zAbility).min(1).optional(),
+      spellcasting: z.boolean().optional(),
+      increase: z.object({ amount: z.number().int().min(1).max(2), max: z.number().int().min(1).max(30).optional() }).optional(),
+    }),
     z.object({ kind: z.literal("damage_type"), options: zKeyList }),
     z.object({
       kind: z.literal("option"),

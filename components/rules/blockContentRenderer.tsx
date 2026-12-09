@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { describePrerequisite } from "@/src/core/rules/prerequisites";
+import { phrasesDEtat } from "@/lib/ui/phrasesDEtat";
+import type { ChoicesBlockData } from "@/src/core/schemas/rule-blocks/choices";
 import LienRegle from "@/components/rules/LienRegle";
 import { formatFormulaNode } from "@/src/core/formula";
 import type {
@@ -1008,7 +1011,37 @@ function CurrencySystemView({ data }: { data: CurrencySystemBlockData }) {
   );
 }
 
+/**
+ * V4-56 — le bloc `choices` : la hausse de caractéristique d'un don en une
+ * ligne (« +1 : Force ou Dextérité, au choix (maximum 20) »), les autres
+ * choix par leur libellé. Avant, la section s'affichait vide.
+ */
+function Choices({ data }: { data: ChoicesBlockData }) {
+  const items = data.grants.map((g) => {
+    const from = g.from;
+    if (from.kind === "ability" && from.increase) {
+      const options = from.options ? from.options.map((a) => ABILITY_LABELS[a]) : ["une caractéristique"];
+      const liste = options.length > 1 ? `${options.slice(0, -1).join(", ")} ou ${options[options.length - 1]}` : options[0];
+      return { label: `+${from.increase.amount}`, value: `${liste}, au choix (maximum ${from.increase.max ?? 20})` };
+    }
+    return { label: g.label.fr ?? g.label.en ?? g.id, value: g.count && g.count > 1 ? `${g.count} au choix` : "au choix" };
+  });
+  return <KeyValues items={items} />;
+}
+
 function ConditionEffects({ data }: { data: ConditionEffectsBlockData }) {
+  // V4-56 (esquisse A) : un état en briques se lit en phrases tirées d'elles ; sinon, sa prose d'origine.
+  if (data.effect) {
+    const phrases = phrasesDEtat(data.effect);
+    if (phrases.length > 0)
+      return (
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink">
+          {phrases.map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
+      );
+  }
   return (
     <KeyValues
       items={data.effects.map((e, i) => ({ label: e.name, value: renderMarkdownBoldText(e.description, `effect-${i}`) }))}
@@ -1068,7 +1101,7 @@ function LegendaryActions({ data }: { data: LegendaryActionsBlockData }) {
 }
 
 function Prerequisites({ data }: { data: PrerequisitesBlockData }) {
-  return <Chips items={data.items} />;
+  return <Chips items={data.all.map(describePrerequisite)} />;
 }
 
 /**
@@ -1495,6 +1528,7 @@ export function renderBlockData(
       />
     );
   if (blockType === "condition_effects") return <ConditionEffects data={data as ConditionEffectsBlockData} />;
+  if (blockType === "choices") return <Choices data={data as ChoicesBlockData} />;
   if (blockType === "subclass_features") return <SubclassFeatures data={data as SubclassFeaturesBlockData} />;
   if (blockType === "subclass_spellcasting") return <SubclassSpellcasting data={data as SubclassSpellcastingBlockData} />;
   if (blockType === "forced_save_failures") return <ForcedSaveFailures data={data as ForcedSaveFailuresBlockData} />;

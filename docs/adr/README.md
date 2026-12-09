@@ -146,3 +146,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0150](0150-les-prix-suivent-la-rarete-des-denrees.md) | Les prix suivent la rareté des denrées, par familles ; les États peuvent les régler | acceptée |
 | [0151](0151-le-tour-solo-en-plusieurs-gestes.md) | Le tour du personnage solo, en combat, est une suite de gestes, payés sur le budget de la table | proposée |
 | [0152](0152-un-seul-vocabulaire-d-effets.md) | Un seul vocabulaire d'effets : celui des aptitudes, étendu ; le sort garde son bloc `effects` en version 2 ; relecture des blocs par version | acceptée |
+| [0153](0153-la-fiche-de-don-et-ses-prerequis.md) | La fiche de don : un bloc d'identité `feat`, des prérequis en conditions (`prerequisites` v2), la hausse de caractéristique en brique de `choices` | proposée |
