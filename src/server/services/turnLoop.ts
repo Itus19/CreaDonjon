@@ -501,7 +501,9 @@ async function applyResolvedTurn(
   const aide = commune && "aide" in commune ? commune.aide : null;
   if (scene && aide && !scene.aideRecue?.includes(aide)) scene = { ...scene, aideRecue: [...(scene.aideRecue ?? []), aide] };
   // V4-68 : repoussé hors de son contact, sans plan : la zone de la cible change.
-  if (scene && lutte?.zone) scene = { ...scene, present: scene.present.map((p) => (p.entityId === lutte.zone!.entityId ? { ...p, zone: lutte.zone!.zone } : p)) };
+  // V4-119 : de même pour la cible de la botte Poussée.
+  const zoneForcee = lutte?.zone ?? record.zoneForcee;
+  if (scene && zoneForcee) scene = { ...scene, present: scene.present.map((p) => (p.entityId === zoneForcee.entityId ? { ...p, zone: zoneForcee.zone } : p)) };
 
   // 2. Ce que ce fait reveille. Les tests et sauvegardes ont deja fait
   //    partir les leurs (`checkRolls`), qui nous les rend desormais ; une

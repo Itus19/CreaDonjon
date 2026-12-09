@@ -127,6 +127,8 @@ export type { TargetId, IntentTargetDetail, IntentBarData, TurnRecord };
  */
 export interface ResolvedTurnRecord extends TurnRecord {
   effects: ResolvedEffect[];
+  /** V4-119 : sans plan, la cible repoussée (botte Poussée) change de zone ; la boucle de tour l'écrit dans la scène. */
+  zoneForcee?: { entityId: string; zone: "engaged" | "near" | "far" };
 }
 
 function itemRef(item: InventoryItem): BlockReference | null {
@@ -1618,7 +1620,7 @@ async function finishResolution(
       await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
     }
 
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: bottes.effects }, chained, ...(ctx ? { ctx } : {}) };
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: bottes.effects, ...(bottes.zone ? { zoneForcee: bottes.zone } : {}) }, chained, ...(ctx ? { ctx } : {}) };
   }
 
   if (pending.kind === "weapon_damage") {
