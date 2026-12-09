@@ -7,8 +7,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **À faire.**
 - Régénérer `docs/couverture-srd.md` et le ventiler **par classe et par niveau** : pour chacune des douze classes, ce qui est jouable, partiel ou non évalué, sous-classe du SRD comprise.
 - **Les phases d'un tour** : vérifier dans le moteur, en solo et à la table, l'action, l'action bonus, la réaction (attaque d'opportunité, riposte, sorts de réaction ; V3.2-221 a posé la pause du tour d'un PNJ), le déplacement, l'interaction gratuite, la concentration. Dire ce qui est géré, ce qui ne l'est pas.
-- **Les briques qui manquent** : lister les mécaniques qu'aucune brique actuelle n'exprime, avec la règle qui la demande. Ce sont les tickets de moteur, à faire avant la saisie.
-- **Les sous-classes de l'auteur** : recenser ce qui est déjà saisi dans le ruleset personnel (l'Arnaqueur arcanique du Roublard, entre autres) et ce qui reste à saisir d'après le document qu'il a fourni. Demander le fichier à l'auteur s'il n'est pas retrouvé. Rien de ce contenu n'entre dans Git.
+- **Les briques qui manquent** : lister les mécaniques qu'aucune brique actuelle n'exprime, avec la règle qui la demande. Ce sont les tickets de moteur, à faire avant la saisie. Le catalogue commun à tout le corpus, contenu personnel compris, est l'objet de V4-54 : s'y reporter plutôt que d'en bâtir un second.
+- **Les sous-classes de l'auteur** : leur saisie et leur import sont l'objet de V4-53 (document fourni le 9 décembre, dossier du projet `regles-personnelles/`). Rien de ce contenu n'entre dans Git.
 - **La conversion assistée** (V3.2-270) : dire si elle aide à ce volume avec un grand modèle ou un service distant, à l'occasion.
 - Proposer un ordre (une classe complète de bout en bout d'abord, puis les autres ; les sorts par niveau ; monstres, états et objets magiques ensuite) et le soumettre à l'auteur, qui choisit la première classe.
 - Écrire les tickets, dans ce thème, avec les numéros libres suivants.

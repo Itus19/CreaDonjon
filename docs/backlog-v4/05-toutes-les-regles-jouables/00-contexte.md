@@ -4,6 +4,8 @@ Le pilier « durée » du cap (`docs/CAP.md` §3) : un jeu qui tient 100 à 300 
 
 Demande de l'auteur (8 décembre) : toutes les classes et sous-classes jouables à 100 %, les siennes comprises, et chaque phase d'un tour prise en compte (action, action bonus, réaction).
 
+Demande du 9 décembre : d'abord mettre tout le Manuel des joueurs 2024 dans la variante de la table, avec ses fiches et la création de personnage, pour jouer avec les joueuses (V4-53, le plus urgent) ; puis ramener toutes les mécaniques à des briques communes (V4-54).
+
 ## Les règles qui tiennent
 
 - **Le contenu de règles est de la donnée** : le SRD 5.2.1 en français est dans le dépôt (CC BY 4.0, `NOTICE.md`) ; ce qui vient des livres de l'auteur vit en base ou dans `data/personnel/`, jamais dans Git (skill `saisir-regles`).
@@ -16,3 +18,5 @@ Demande de l'auteur (8 décembre) : toutes les classes et sous-classes jouables 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V4-30](30-inventorier-les-regles-jouables.md) | ☐ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe |
+| [V4-53](53-les-regles-du-manuel-a-la-table.md) | ☐ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage |
+| [V4-54](54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☐ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes |

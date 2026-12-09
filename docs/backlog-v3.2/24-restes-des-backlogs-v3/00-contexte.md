@@ -24,4 +24,4 @@ Demande de l'auteur (7 décembre, fil « Trier les tickets ouverts de la V3 et V
 | [V3.2-268](backlog-v3.2/24-restes-des-backlogs-v3/268-les-presents-montrent-les-inconnus.md) | ☐ | Opus | sans | « Présents » montre les inconnus, avec ce qu'on en voit |
 | [V3.2-269](backlog-v3.2/24-restes-des-backlogs-v3/269-le-d20-au-plancher.md) | ☐ | Opus | sans | Le d20 au plancher : « un naturel au plus N compte comme N » |
 | [V3.2-270](backlog-v3.2/24-restes-des-backlogs-v3/270-la-conversion-assistee.md) | ☐ | Opus | **avec** | La conversion assistée : du texte aux briques |
-| [V3.2-271](backlog-v3.2/24-restes-des-backlogs-v3/271-sous-classes-des-quatre-joueuses.md) | ☐ | Haiku | sans | Vérifier les sous-classes des quatre joueuses actives |
+| [V3.2-271](backlog-v3.2/24-restes-des-backlogs-v3/271-sous-classes-des-quatre-joueuses.md) | ☑ | Haiku | sans | Vérifier les sous-classes des quatre joueuses actives |
