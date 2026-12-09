@@ -13,7 +13,7 @@ import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { attackVerdict } from "@/src/core/rules/targeting";
-import { critiqueSelonEtats, estAuContact, profilDEtats, situationDAttaque, type SituationDAttaque } from "@/src/core/rules/etats";
+import { cleDEtat, combinerTous, critiqueSelonEtats, estAuContact, profilDEtats, situationDAttaque, type SituationDAttaque } from "@/src/core/rules/etats";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import type { Locale } from "@/src/i18n/request";
@@ -197,7 +197,7 @@ async function etatsPourLAttaque(
   const lignes = await listCombatParticipants(supabase, ligneCible.combat_id);
   const lignePj = lignes.find((p) => p.entity_id === params.entityId);
   const cles = (row: { conditions: unknown } | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
-  const liees = cles(lignePj).some((c) => c === "charmed" || c === "frightened" || c === "grappled");
+  const liees = cles(lignePj).map(cleDEtat).some((c) => c === "charmed" || c === "frightened" || c === "grappled");
   const effets =
     liees && lignePj && params.ctx.campaignId
       ? await listFeatureEffectsForBearers(supabase, { campaignId: params.ctx.campaignId, entityIds: [params.entityId], participantIds: [lignePj.id] })
@@ -460,8 +460,8 @@ export type RollChoice = Exclude<IntentChoice, { kind: "free" } | { kind: "trade
 export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict" | "trade_refused" | "no_tab_here" | "tab_full" | "tab_services_only";
 
 /** Les raisons des deux resolveurs reutilises, sans en inventer une : `characterActions` pour les armes, `checkRolls` pour les tests. */
-/** V3.2-127 : `total_cover`, la cible est entièrement à l'abri du mobilier. */
-export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover";
+/** V3.2-127 : `total_cover`, la cible est entièrement à l'abri du mobilier. V4-105 (D10) : `charmed_by_target`, le personnage est charmé par sa cible. */
+export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target";
 
 /** La CA augmentée de l'abri ; sans CA connue, rien à augmenter. */
 function avecAbri(ac: number | null, bonus: number): number | null {
@@ -833,6 +833,8 @@ export async function executeIntent(
   if (choice.kind === "weapon_attack") {
     // V4-105 (D9, D10) : les états du personnage et d'une cible du combat changent l'attaque (À terre, Paralysé, Empoisonné…).
     const etats = await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId });
+    // Charmé par sa cible : il ne peut pas l'attaquer ; le moteur refuse, aucun dé ne roule (comme à la pose).
+    if (etats?.interdite) return { error: "charmed_by_target" };
     const attackRoll = await rollWeaponAttack(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
@@ -857,7 +859,6 @@ export async function executeIntent(
     const hit = verdictAttack === null ? null : verdictAttack === "hit";
 
     const facts: string[] = [];
-    if (etats?.interdite) facts.push(`${data.actor.name} est charmé par ${target?.label ?? "sa cible"} : en règle, il ne peut pas l'attaquer.`);
     if (etats && etats.avantage !== "normal") facts.push(`États : ${etats.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
     if (etats && attack.isCritical && !rolledAttack.isCritical) facts.push(`${target?.label ?? "La cible"} est sans défense au contact : le coup est un critique.`);
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
@@ -1276,6 +1277,12 @@ export async function proposeIntentRequest(
       : null;
   if (bottes && bottes.notes.length > 0) basis.what = `${basis.what} (${bottes.notes.join(" ")})`;
 
+  // V4-105 (D9, D10) : à la pose aussi, les états du personnage et de la cible du combat changent l'attaque (même lecture que le clic de fiche).
+  const etats = basis.kind === "weapon_attack" && target && !ouverture ? await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId }) : null;
+  if (etats?.interdite) return { error: "charmed_by_target" };
+  if (etats && etats.avantage !== "normal") basis.what = `${basis.what} (états : ${etats.avantage === "advantage" ? "avantage" : "désavantage"})`;
+  const etatsCritique = etats?.critiqueJamais ? "jamais" : etats?.critiqueAuContact ? "contact" : null;
+
   const attaque: PendingRequest = {
     ...basis,
     ...(bottes ? bottes.pending : {}),
@@ -1283,7 +1290,8 @@ export async function proposeIntentRequest(
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: bottes ? combineAdvantage(basis.advantage ?? choice.advantage, bottes.advantage) : (basis.advantage ?? choice.advantage),
+    advantage: combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal"),
+    ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1513,10 +1521,10 @@ async function finishResolution(
 
   if (pending.kind === "weapon_attack") {
     // Critique amélioré (Champion) : le critique suit la plage des règles du personnage, plus seulement le 20.
-    const isCritical = natural >= (ctx ? soloCritRange(ctx, pending) : 20);
+    const critiqueDuDe = natural >= (ctx ? soloCritRange(ctx, pending) : 20);
     const isCriticalFail = natural === 1;
     // Regles 2024 (`attackVerdict`) : le naturel decide avant le total.
-    const verdictAttack = attackVerdict({ total, isCritical, isCriticalFail }, pending.dc);
+    const verdictAttack = attackVerdict({ total, isCritical: critiqueDuDe, isCriticalFail }, pending.dc);
     let hit = verdictAttack === null ? null : verdictAttack === "hit";
     // V4-65 : la cible peut parer (réaction de son bloc de stats, Parade) ; le serveur la joue si elle fait rater le coup.
     const parade =
@@ -1533,6 +1541,8 @@ async function finishResolution(
           })
         : null;
     if (parade) hit = false;
+    // V4-105 (D9) : le critique selon les états de la cible, lus à la pose ; le verdict reste celui du dé.
+    const isCritical = critiqueSelonEtats(hit === true, critiqueDuDe, { critiqueAuContact: pending.etats_critique === "contact", critiqueJamais: pending.etats_critique === "jamais" });
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
 
     const crit = isCritical ? " — critique" : isCriticalFail ? " — échec critique" : "";
