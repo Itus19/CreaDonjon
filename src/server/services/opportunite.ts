@@ -16,7 +16,7 @@ import {
 } from "@/src/core/rules/opportunite";
 import { esquiveActive } from "@/src/core/rules/actionsCommunes";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, type NpcAttack } from "@/src/core/rules/npcRolls";
-import { EMPTY_TURN_USAGE, recordUse, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
+import { recordUse, turnStamp, turnUsageOf, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn, ownTurnStamp } from "@/src/core/rules/turnBudget";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -33,10 +33,7 @@ import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 
 type TypedClient = SupabaseClient<Database>;
 
-export const usageDe = (p: CombatParticipantRow): TurnUsage => {
-  const lu = zTurnUsage.safeParse(p.turn_usage);
-  return lu.success ? lu.data : EMPTY_TURN_USAGE;
-};
+export const usageDe = (p: CombatParticipantRow): TurnUsage => turnUsageOf(p.turn_usage);
 
 const conditionsDe = (p: CombatParticipantRow): string[] => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
 

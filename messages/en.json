@@ -2517,6 +2517,15 @@
     "laisserJoueuse": "Let it go",
     "erreur": "The answer could not be sent. Try again."
   },
+  "reactionTable": {
+    "aria": "Reaction against {source}",
+    "questionMj": "{source} just hit {reacteur} in melee: Retaliation possible.",
+    "questionJoueuse": "Reaction available: {source} just hit you",
+    "detailJoueuse": "Retaliation · your reaction this round",
+    "frapper": "Strike {source}",
+    "laisser": "Not this time",
+    "erreur": "The answer could not be sent. Try again."
+  },
   "combatJoueur": {
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { zActivationBlockData, type Activation, type EventOperation, type EventTrigger } from "../schemas/rule-blocks/playable";
-import { annulationParSauvegarde, decisionDeChute, declencheurRepond, distanceDeZone, initiativeUtile, pnjContreLeSort, reactionsAUnEvenement, robustesseDesTraits } from "./reactionsAuxEvenements";
+import { annulationParSauvegarde, decisionDeChute, declencheurRepond, distanceDeZone, initiativeUtile, offresDeReaction, pnjContreLeSort, poserOffreDeReaction, reactionsAUnEvenement, retirerOffreDeReaction, robustesseDesTraits } from "./reactionsAuxEvenements";
+import { EMPTY_TURN_USAGE } from "./rollWindow";
 import { rechargeAtInitiative, rechargeTrackers } from "./resourceRecharge";
 import { applyEffects, type TurnState } from "./turn";
 
@@ -252,5 +253,26 @@ describe("A8 — un PNJ contre le sort du personnage (règle du moteur)", () => 
     expect(pnjContreLeSort({ ...base, reactionLibre: false })).toBe(false);
     expect(pnjContreLeSort({ ...base, usagesRestants: 0 })).toBe(false);
     expect(pnjContreLeSort({ ...base, composantes: [] })).toBe(false);
+  });
+});
+
+describe("V4-109 — l'offre de réaction à la table (esquisse A)", () => {
+  it("se pose sur la ligne de qui peut réagir, datée du tour, et ne vaut que ce tour", () => {
+    const u = poserOffreDeReaction(EMPTY_TURN_USAGE, { regle: "berserker-retaliation", sourceId: "orc-1" }, "2:3");
+    expect(offresDeReaction(u.once, "2:3")).toEqual([{ regle: "berserker-retaliation", sourceId: "orc-1" }]);
+    expect(offresDeReaction(u.once, "2:4")).toEqual([]);
+  });
+  it("une offre d'un autre tour tombe quand une nouvelle se pose ; les offres d'opportunité restent", () => {
+    const vieille = poserOffreDeReaction({ ...EMPTY_TURN_USAGE, once: { "opportunite:x": "2:3" } }, { regle: "berserker-retaliation", sourceId: "orc-1" }, "2:3");
+    const u = poserOffreDeReaction(vieille, { regle: "berserker-retaliation", sourceId: "orc-2" }, "3:0");
+    expect(offresDeReaction(u.once, "3:0")).toEqual([{ regle: "berserker-retaliation", sourceId: "orc-2" }]);
+    expect(u.once["opportunite:x"]).toBe("2:3");
+  });
+  it("la réponse retire l'offre et date la réaction quand on réagit", () => {
+    const u = poserOffreDeReaction(EMPTY_TURN_USAGE, { regle: "berserker-retaliation", sourceId: "orc-1" }, "2:3");
+    const reagi = retirerOffreDeReaction(u, { regle: "berserker-retaliation", sourceId: "orc-1" }, "2:3");
+    expect(offresDeReaction(reagi.once, "2:3")).toEqual([]);
+    expect(reagi.reaction_at).toBe("2:3");
+    expect(retirerOffreDeReaction(u, { regle: "berserker-retaliation", sourceId: "orc-1" }).reaction_at).toBeNull();
   });
 });

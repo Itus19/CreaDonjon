@@ -36,6 +36,7 @@ import {
   type CharacterActionContext,
 } from "@/src/server/services/characterActions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
+import { proposerReactionsALaTable } from "@/src/server/services/reactionsTableOffre";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import {
   applySignedEngineChange,
@@ -1409,6 +1410,20 @@ export async function resolveTargetedRoll(
   const targetOutOfFight = targetAfter
     ? isOutOfFight({ isPc: targetIsPc, hpCurrent: targetAfter.hp.current, hpMax: target.hp_max })
     : false;
+
+  // V4-109 (esquisse A) : un monstre vient de toucher un personnage au contact ; Représailles s'offre sous sa ligne.
+  if (
+    !joueur &&
+    input.kind === "damage" &&
+    targetIsPc &&
+    actorParticipant &&
+    action.kind === "monster_action" &&
+    !/ranged attack|attaque à distance/i.test(monsterAction?.description ?? "") &&
+    (amount ?? 0) > 0 &&
+    (targetAfter?.hp.current ?? 0) > 0
+  ) {
+    facts.push(...(await proposerReactionsALaTable(supabase, { campaignId: params.campaignId, combat, reacteur: target, source: actorParticipant, locale: params.locale })));
+  }
 
   return {
     ok: true,

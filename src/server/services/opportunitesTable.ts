@@ -38,7 +38,7 @@ const usageDe = (p: CombatParticipantRow): TurnUsage => {
 const conditionsDe = (p: CombatParticipantRow): string[] => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
 
 /** Le compte de tour réécrit : directement par le MJ, par un changement signé pour une joueuse (ADR 0041). */
-async function ecrireComptes(supabase: TypedClient, p: { campaignId: string; callerIsGm: boolean; lignes: { id: string; usage: TurnUsage }[] }): Promise<void> {
+export async function ecrireComptes(supabase: TypedClient, p: { campaignId: string; callerIsGm: boolean; lignes: { id: string; usage: TurnUsage }[] }): Promise<void> {
   if (p.lignes.length === 0) return;
   if (p.callerIsGm) {
     for (const l of p.lignes) await updateCombatParticipant(supabase, l.id, { turnUsage: l.usage as unknown as Json });

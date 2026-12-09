@@ -1,4 +1,5 @@
 import { evaluate } from "../formula";
+import type { TurnUsage } from "./rollWindow";
 import type { Activation, EventOperation, EventTrigger, ReactionEvent } from "../schemas/rule-blocks/playable";
 
 /**
@@ -175,4 +176,37 @@ export function pnjContreLeSort(p: { peutAgir: boolean; reactionLibre: boolean; 
   if (p.usagesRestants !== null && p.usagesRestants <= 0) return false;
   if (p.niveauDuSort < 1 || p.composantes.length === 0) return false;
   return declencheurRepond(DECLENCHEUR_CONTRESORT, { event: "spell_cast", relation: "enemy", distanceM: p.distanceM });
+}
+
+/**
+ * V4-109 (esquisse A, choix de l'auteur) — l'offre d'une réaction à un événement, à la table : posée sur la
+ * ligne de qui peut réagir (`turn_usage.once`, clé `reaction:<règle>:<ligne source>`, datée du tour), comme
+ * l'attaque d'opportunité (`opportunite:`). Elle ne vaut que le tour de l'événement.
+ */
+const OFFRE_REACTION = "reaction:";
+export interface OffreDeReaction {
+  regle: string;
+  sourceId: string;
+}
+const cleDOffre = (o: OffreDeReaction) => `${OFFRE_REACTION}${o.regle}:${o.sourceId}`;
+
+export function poserOffreDeReaction(usage: TurnUsage, offre: OffreDeReaction, stamp: string): TurnUsage {
+  const gardes = Object.entries(usage.once).filter(([cle, quand]) => !cle.startsWith(OFFRE_REACTION) || quand === stamp);
+  return { ...usage, once: { ...Object.fromEntries(gardes), [cleDOffre(offre)]: stamp } };
+}
+
+/** Les offres datées du tour en cours. Une règle ne porte pas de « : » (clés kebab-case) ; la ligne source est le reste. */
+export function offresDeReaction(once: Readonly<Record<string, string>>, stamp: string): OffreDeReaction[] {
+  return Object.entries(once).flatMap(([cle, quand]) => {
+    if (!cle.startsWith(OFFRE_REACTION) || quand !== stamp) return [];
+    const reste = cle.slice(OFFRE_REACTION.length);
+    const i = reste.indexOf(":");
+    return i > 0 ? [{ regle: reste.slice(0, i), sourceId: reste.slice(i + 1) }] : [];
+  });
+}
+
+/** La réponse retire l'offre ; `reactionAt` (on réagit) date la réaction du même geste. */
+export function retirerOffreDeReaction(usage: TurnUsage, offre: OffreDeReaction, reactionAt?: string): TurnUsage {
+  const once = Object.fromEntries(Object.entries(usage.once).filter(([cle]) => cle !== cleDOffre(offre)));
+  return { ...usage, once, ...(reactionAt ? { reaction_at: reactionAt } : {}) };
 }

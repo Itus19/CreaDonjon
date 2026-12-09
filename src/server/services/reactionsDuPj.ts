@@ -3,11 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Activation } from "@/src/core/schemas/rule-blocks/playable";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
+import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { declencheurRepond, type EvenementVu } from "@/src/core/rules/reactionsAuxEvenements";
 import { slotLevelsAvailable, type SlotChoice } from "@/src/core/rules/spellCast";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
-import { usageDe } from "@/src/server/services/opportunite";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { loadSpellActivations } from "@/src/server/services/spellActivations";
 
@@ -33,7 +33,7 @@ export async function reactionsDuPj(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; combat: CombatRow; ligne: CombatParticipantRow; evenement: EvenementVu }
 ): Promise<ReactionOfferte[]> {
-  if ((p.ligne.hp_current ?? 0) <= 0 || !reactionLibreCeRound(usageDe(p.ligne), p.combat.round)) return [];
+  if ((p.ligne.hp_current ?? 0) <= 0 || !reactionLibreCeRound(turnUsageOf(p.ligne.turn_usage), p.combat.round)) return [];
   const etat = await getEntityRuntimeState(supabase, p.ctx.entityId, p.campaignId);
   const out: ReactionOfferte[] = [];
   const repond = (a: Activation) => a.trigger?.on === "event" && a.cost.action === "reaction" && declencheurRepond(a.trigger, p.evenement);
