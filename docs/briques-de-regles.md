@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; puis V4-109, A8, A10 et A13 : 46, 9 et 15).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -37,12 +37,12 @@
 | A5 | Charges d'objet rendues en nombre tiré | ressource `dawn` qui rend `1d6 + 1`, risque de destruction à la dernière charge | partielle | aucune | 5 | Baguette de projectiles magiques, Bâton de feu, Bâton de guérison | V4-111 |
 | A6 | Usages de créature : recharge 5-6, « x par jour » | ressource de créature dans le bloc `resources` commun (`recharge_roll` pour le d6 du début de tour, `long_rest` pour « x par jour ») ; l'état reste dans l'instance de combat (V4-104, `creatureRecharge.ts`) | existe | aucune | 5 | Araignée géante, Dragon rouge adulte, Ankheg | — |
 | A7 | Réaction à un jet | `trigger: roll` : le sien ou celui d'un autre, à un moment (lancé, touché, raté, naturel, critique), avec ou sans fenêtre | existe | réaction ou rien | 24 | Bouclier, Marque du chasseur, Attaque sournoise | — |
-| A8 | Réaction à un événement hors jet | une créature quitte l'allonge ou entre à portée, lance un sort, un allié est attaqué, on subit des dégâts ; peut annuler l'action qui la déclenche | manque | réaction | 8 | Contresort, Représailles, Tactiques défensives | V4-109 |
+| A8 | Réaction à un événement hors jet | `trigger: event` (une créature lance un sort à portée, quitte l'allonge ou y entre, est attaquée, on subit des dégâts) et `event_operations` (`cancel` avec sauvegarde, `weapon_attack`) : peut annuler l'action qui la déclenche (V4-109, `reactionsAuxEvenements.ts`) | existe | réaction | 8 | Contresort, Représailles, Tactiques défensives | — |
 | A9 | Déclencheur passif sur un événement | bloc `triggers` : 20 événements (début et fin de tour, touché, JS raté, repos…) | existe | aucune | 8 | Restauration magique, Athlète accompli, Ingénieux | — |
-| A10 | Chute à 0 PV | événement « tombe à 0 PV » (subi ou infligé), avec « reste à 1 PV à la place » | manque | aucune ou réaction | 4 | Bénédiction du ténébreux, Acharnement, Zombi | V4-109 |
+| A10 | Chute à 0 PV | événements `drops_to_zero` (subi) et `reduces_to_zero` (infligé) ; opération `stay_at_1` payée par une ressource ou une sauvegarde, sauf types de dégâts ou critique (V4-109) | existe | aucune ou réaction | 4 | Bénédiction du ténébreux, Acharnement, Zombi | — |
 | A11 | Une fois par tour ou par round | `limit` | existe | — | 6 | Attaque sournoise, Frappe étourdissante, Frénésie | — |
 | A12 | Proposée après un sort lancé | `trigger: spell_cast` (école, avec emplacement) | existe | aucune | 5 | Faveur de déplacement dimensionnel, Disciple de la vie, Façonneur de sorts | — |
-| A13 | Recharge à l'Initiative | la ressource revient (en tout ou en partie) quand on joue l'Initiative ; `RULE_RECHARGES` ne le connaît pas | manque | aucune | 3 | Faveur du destin, Rage persistante, Inspiration supérieure | V4-109 |
+| A13 | Recharge à l'Initiative | recharge `initiative` dans `RULE_RECHARGES` (aussi à tout repos), événement `initiative`, `restore_resource` avec `up_to` pour « en tout ou en partie » (V4-109) | existe | aucune | 3 | Faveur du destin, Rage persistante, Inspiration supérieure | — |
 
 ### B — Cibles et zones
 
@@ -144,12 +144,12 @@
 | A5 | Charges d'objet rendues en nombre tiré | partielle | 5 | 0 | 5 | aucune |
 | A6 | Usages de créature : recharge 5-6, « x par jour » | existe | 4 | 1 | 5 | aucune |
 | A7 | Réaction à un jet | existe | 21 | 3 | 24 | réaction ou rien |
-| A8 | Réaction à un événement hors jet | manque | 4 | 4 | 8 | réaction |
+| A8 | Réaction à un événement hors jet | existe | 4 | 4 | 8 | réaction |
 | A9 | Déclencheur passif sur un événement | existe | 5 | 3 | 8 | aucune |
-| A10 | Chute à 0 PV | manque | 3 | 1 | 4 | aucune ou réaction |
+| A10 | Chute à 0 PV | existe | 3 | 1 | 4 | aucune ou réaction |
 | A11 | Une fois par tour ou par round | existe | 5 | 1 | 6 | — |
 | A12 | Proposée après un sort lancé | existe | 3 | 2 | 5 | aucune |
-| A13 | Recharge à l'Initiative | manque | 3 | 0 | 3 | aucune |
+| A13 | Recharge à l'Initiative | existe | 3 | 0 | 3 | aucune |
 | B1 | Cibles | existe | 17 | 4 | 21 | — |
 | B2 | Zone géométrique | partielle | 14 | 5 | 19 | — |
 | B3 | Filtre de cible | partielle | 10 | 1 | 11 | — |

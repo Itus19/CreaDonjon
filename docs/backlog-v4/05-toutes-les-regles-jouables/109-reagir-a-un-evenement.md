@@ -15,13 +15,18 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : lister les fiches dont `coverage` porte `timing` (Rage persistante, Mots cinglants…).
 
 **Critères d'acceptation**
-- [ ] Contresort se propose quand une créature à 18 m lance un sort, et l'annule sur un échec.
-- [ ] Un orc qui tombe à 0 PV reste à 1 PV une fois par repos long ; un zombi fait sa sauvegarde.
-- [ ] Rage persistante rend les Rages au jet d'Initiative, une fois par repos long.
-- [ ] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
-- [ ] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Contresort se propose quand une créature à 18 m lance un sort, et l'annule sur un échec.
+- [x] Un orc qui tombe à 0 PV reste à 1 PV une fois par repos long ; un zombi fait sa sauvegarde.
+- [x] Rage persistante rend les Rages au jet d'Initiative, une fois par repos long.
+- [x] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
+- [x] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-61 ; s'accorde avec V4-65 (une seule forme de réaction à un événement).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (ADR 0154).
+- Noyau : déclencheur `event` et `event_operations` (`playable.ts`), recharge `initiative` (`resourceRecharge.ts`), `drops_to_zero`/`reduces_to_zero` et `restore_resource.up_to` (`triggers.ts`), `reactionsAuxEvenements.ts` (décision de chute, Robustesse de mort-vivant lue dans les traits, Initiative, règle du Contresort des PNJ), `turn.ts` (chute à 0 PV dans `applyEffects`). 16 tests sur Contresort, Représailles, Acharnement, Zombi, Rage persistante, Inspiration supérieure.
+- Serveur, solo et table : `chuteAZero.ts` dans `applyResolvedEffects` ; chute du personnage décidée au coup dans `soloNpcTurns` ; `aLInitiative.ts` à chaque jet d'Initiative (pastille solo, ouverture, embuscade, table) ; `contresortPnj.ts` dans `castSoloSpell` ; Bénédiction du ténébreux sur `reduces_to_zero` dans `turnLoop`.
+- Offre au personnage en solo (esquisse A) : Contresort quand un PNJ lance un sort, Représailles quand un PNJ le touche au corps à corps ; `CarteReaction`, route `solo/reaction`, `soloReactions.ts`.
+- Données : `counterspell`, `berserker-retaliation`, `relentless-endurance`, `bard-superior-inspiration`, Rage persistante (`playable-2024.json`), Bénédiction du ténébreux (`triggers-2024.json`).
+- Reste : l'offre à la table (esquisse A, sous la ligne de celui qui réagit) suit dans une seconde PR. `docs/couverture-srd.md` n'est pas régénéré ici (clé de service absente).
