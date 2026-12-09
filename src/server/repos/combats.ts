@@ -298,6 +298,8 @@ export interface PlayerCombatViewRow {
   /** V3.1-183 : la créature est pilotée par l'appelant ; la forme portée par un allié. */
   mine?: boolean | null;
   form?: Json | null;
+  /** V4-65 : les attaques d'opportunité offertes à un allié (`opportunite:<ligne>` → tour) ; absente avant la migration du 9 décembre 2026. */
+  opportunities?: Json | null;
 }
 
 /**

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  offresOuvertes,
+  poserOffre,
+  retirerOffre,
   allongeDuPnj,
   attaquantsDOpportunite,
   estRetraite,
@@ -140,5 +143,33 @@ describe("V4-65 — où reculer sur le plan", () => {
   it("aucune place qui éloigne : nulle part", () => {
     expect(placeDeRecul({ places: [{ x: 0, y: 1 }], depuis: { x: 1, y: 0 }, ennemis: [{ x: 0, y: 0 }], portee: 4.5 })).toBeNull();
     expect(placeDeRecul({ places, depuis: { x: 1, y: 0 }, ennemis: [], portee: 4.5 })).toBeNull();
+  });
+});
+
+describe("V4-65 (table, esquisse A) — l'offre d'attaque d'opportunité sur la ligne de qui peut frapper", () => {
+  const usage = { ...EMPTY_TURN_USAGE, once: { "regle:chance": "2:0" } };
+
+  it("se pose, datée du tour, sans toucher aux autres usages", () => {
+    const apres = poserOffre(usage, "mover-1", "2:3");
+    expect(apres.once).toEqual({ "regle:chance": "2:0", "opportunite:mover-1": "2:3" });
+    expect(apres.reaction_at).toBeNull();
+  });
+
+  it("ne vaut que pour le tour où le pas a eu lieu", () => {
+    const u = poserOffre(usage, "a", "2:3");
+    expect(offresOuvertes(u.once, "2:3")).toEqual(["a"]);
+    expect(offresOuvertes(u.once, "3:0")).toEqual([]);
+  });
+
+  it("se retire à la réponse, et la réaction se date quand il frappe", () => {
+    const u = poserOffre(usage, "a", "2:3");
+    expect(retirerOffre(u, "a").once).toEqual({ "regle:chance": "2:0" });
+    expect(retirerOffre(u, "a", "2:3")).toMatchObject({ reaction_at: "2:3", once: { "regle:chance": "2:0" } });
+  });
+
+  it("une offre neuve efface celles des tours passés", () => {
+    const u = poserOffre(poserOffre(usage, "b", "1:0"), "a", "2:3");
+    expect(offresOuvertes(u.once, "2:3")).toEqual(["a"]);
+    expect(Object.keys(u.once).filter((k) => k.startsWith("opportunite:"))).toHaveLength(1);
   });
 });

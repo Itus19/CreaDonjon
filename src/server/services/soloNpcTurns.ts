@@ -28,7 +28,7 @@ import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
-import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
+import { reactionLibreCeRound, sortDeLAllonge } from "@/src/core/rules/opportunite";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
@@ -308,10 +308,27 @@ export async function jouerTourDesPnj(
   if (reponseOpportunite) faits.push(...reponseOpportunite.faits);
   // V4-65 : une attaque d'opportunité restée sans réponse (le personnage a joué une autre phrase) : il l'a laissé partir.
   const oubliee = !enAttente && scene.npcEnPause?.opportunite && scene.npcEnPause.combatId === combat.id ? lignes.find((l) => l.id === scene.npcEnPause!.pnjParticipantId) : undefined;
-  if (oubliee && (pv.get(oubliee.id) ?? 0) > 0) {
+  // Celui qui ne faisait que se déplacer (`vers`) rejouera son tour normalement : rien à achever.
+  if (oubliee && !scene.npcEnPause?.vers && (pv.get(oubliee.id) ?? 0) > 0) {
     faits.push(`${oubliee.label} s'enfuit.`);
     present = present.filter((p) => p.entityId !== oubliee.entity_id);
   }
+  /**
+   * V4-65 : sur le plan, ce pas l'emmène hors de l'allonge du personnage, qui peut le frapper au passage
+   * (un ennemi seulement, le personnage libre de réagir). Seul le point d'arrivée compte, pas le trajet.
+   */
+  const quitteLAllongeDuPj = (pnj: CombatParticipantRow, vers: Point): boolean =>
+    pjPeutFrapper &&
+    pj.entity_id !== null &&
+    pnj.is_ally !== pj.is_ally &&
+    at[pnj.id] !== undefined &&
+    at[pj.id] !== undefined &&
+    sortDeLAllonge({ avant: distance(at[pnj.id]!, at[pj.id]!), apres: distance(vers, at[pj.id]!), allonge: CONTACT_METRES });
+  /** Le bonus d'abri de sa cible sur le plan (`null` : entièrement à l'abri). Les créatures debout sur la ligne donnent un demi-abri ; une créature à terre ne fait pas écran. */
+  const abriContre = (pnj: CombatParticipantRow, cible: CombatParticipantRow): number | null => {
+    const autres = Object.entries(at).filter(([id]) => id !== pnj.id && id !== cible.id && (pv.get(id) ?? 0) > 0).map(([, p]) => p);
+    return coverAcBonus(coverBetween(plan!, at[pnj.id]!, at[cible.id]!, autres));
+  };
   /** V4-104 : le bonus de sauvegarde d'un participant (le personnage par sa fiche, un PNJ par sa fiche allégée ; sinon +0). */
   const sauvegardeDe = async (ligne: CombatParticipantRow, ability: Ability): Promise<number> => {
     if (ligne.id === pj.id && pj.entity_id) {
@@ -443,12 +460,28 @@ export async function jouerTourDesPnj(
     if (aSauter && enAttente) {
       if (pnj.id !== enAttente.pnjParticipantId) continue;
       aSauter = false;
-      // V4-65 : la frappe au passage est jouée (ou refusée) ; s'il tient encore debout, il achève sa fuite.
+      // V4-65 : la frappe au passage est jouée (ou refusée) ; s'il tient encore debout, il achève sa fuite, ou son pas et son attaque.
       if (enAttente.opportunite) {
-        if ((pv.get(pnj.id) ?? 0) > 0) {
+        if ((pv.get(pnj.id) ?? 0) <= 0) continue;
+        if (!enAttente.vers) {
           faits.push(`${pnj.label} s'enfuit.`);
           present = present.filter((p) => p.entityId !== pnj.entity_id);
+          continue;
         }
+        deplacer(pnj, enAttente.vers);
+        const visee = lignes.find((l) => l.id === enAttente.cibleId);
+        const attaquesRestantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
+        if (!visee || attaquesRestantes.length === 0 || !at[visee.id]) {
+          // Sa cible n'est plus là : il fait son pas, sans attaque (la phrase d'ouverture « … et » se referme).
+          if (enAttente.phrase) faits.push(enAttente.phrase.startsWith(" ") ? `${pnj.label}${enAttente.phrase.replace(/ et$/, "")}.` : enAttente.phrase);
+          continue;
+        }
+        const bonus = abriContre(pnj, visee);
+        if (bonus === null) {
+          faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${visee.label}, entièrement à l'abri.`);
+          continue;
+        }
+        if (await frapper(pnj, visee, attaquesRestantes, enAttente.phrase, bonus)) break;
         continue;
       }
       const touche = params.reprise!.touche;
@@ -796,30 +829,58 @@ export async function jouerTourDesPnj(
     let bonusAbri = 0;
     if (surLePlan && at[cible.id]) {
       avant = "";
+      let vers: Point | null = null;
+      /** Il se déplace sans pouvoir frapper ce tour : ce que dit le fil. */
+      let sansAttaque: string | null = null;
       if (action.attack.melee && !action.attack.ranged) {
         // Au corps à corps : il faut d'abord le contact.
         const m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
         if (m && m.metres > 0) {
-          deplacer(pnj, m.point);
+          vers = m.point;
           avant = ` s'approche (${metresFr(m.metres)}) et`;
         }
         if (!m?.contact) {
-          if (m && m.metres > 0) faits.push(`${pnj.label} s'approche de ${cible.label} (${metresFr(m.metres)}).`);
-          else faits.push(`${pnj.label} ne trouve pas de chemin jusqu'à ${cible.label}.`);
-          continue;
+          if (!m || m.metres <= 0) {
+            faits.push(`${pnj.label} ne trouve pas de chemin jusqu'à ${cible.label}.`);
+            continue;
+          }
+          sansAttaque = `${pnj.label} s'approche de ${cible.label} (${metresFr(m.metres)}).`;
         }
       } else {
         // Un tireur à découvert gagne d'abord un abri.
         const a = seekCover(plan!, at, pnj.id, cible.id, vitesse);
         if (a) {
-          deplacer(pnj, a.point);
+          vers = a.point;
           avant = ` se met à l'abri (${COVER_LABEL_FR[a.level]}, ${metresFr(a.metres)}) et`;
         }
       }
-      // Les autres créatures debout sur la ligne donnent un demi-abri ; une créature à terre ne fait pas écran.
-      const autres = Object.entries(at).filter(([id]) => id !== pnj.id && id !== cible.id && (pv.get(id) ?? 0) > 0).map(([, p]) => p);
-      const abri = coverBetween(plan!, at[pnj.id]!, at[cible.id]!, autres);
-      const bonus = coverAcBonus(abri);
+      // V4-65 : ce pas le sort de l'allonge du personnage, sans se désengager : le tour attend sa réponse (la carte du fil).
+      if (vers && quitteLAllongeDuPj(pnj, vers)) {
+        faits.push(`${pnj.label} quitte l'allonge de ${pj.label} sans se désengager : ${pj.label} peut le frapper au passage.`);
+        pause = {
+          combatId: combat.id,
+          pnjParticipantId: pnj.id,
+          ...(avantLePjSeulement ? { avantLePj: true } : {}),
+          naturel: 0,
+          total: 0,
+          degats: 0,
+          critique: false,
+          ca: 0,
+          phrase: sansAttaque ?? avant,
+          types: "",
+          opportunite: true,
+          vers,
+          cibleId: cible.id,
+          suite: sansAttaque ? [] : sequenceDuTour(pnj.entity_id, action.attack, zone).map((a) => a.name),
+        };
+        break;
+      }
+      if (vers) deplacer(pnj, vers);
+      if (sansAttaque) {
+        faits.push(sansAttaque);
+        continue;
+      }
+      const bonus = abriContre(pnj, cible);
       if (bonus === null) {
         faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${cible.label}, entièrement à l'abri.`);
         continue;

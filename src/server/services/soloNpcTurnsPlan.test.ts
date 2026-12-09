@@ -246,3 +246,47 @@ describe("la multiattaque et les usages d'une créature en solo (V4-104)", () =>
     expect(usagesEcrits).toEqual([{ id: "p-araignee", resourcesUsed: { web: 1 } }]);
   });
 });
+
+describe("V4-65 — le PNJ qui quitte l'allonge du personnage en se déplaçant sur le plan", () => {
+  it("un tireur au contact qui gagne un abri : le tour s'arrête, le personnage peut le frapper au passage", async () => {
+    lignes = [pj(8, 5), pnj("archer", 9, 5)];
+    actions = { archer: [arc] };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits.at(-1)).toBe("archer quitte l'allonge de Ysolde sans se désengager : Ysolde peut le frapper au passage.");
+    const pause = scenesEcrites.at(-1)?.npcEnPause as Record<string, unknown>;
+    expect(pause).toMatchObject({ pnjParticipantId: "p-archer", opportunite: true, cibleId: "p-pj", suite: ["Arc court"] });
+    expect(pause.vers).toBeDefined();
+    // Rien ne bouge avant la réponse, et le round ne passe pas.
+    expect(positionsEcrites).toEqual([]);
+    expect(roundsAvances).toBe(0);
+  });
+
+  it("la reprise : il fait son pas, puis tire", async () => {
+    lignes = [pj(2, 5), pnj("archer", 3, 5)];
+    actions = { archer: [arc] };
+    enPause = { combatId: "c1", pnjParticipantId: "p-archer", naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: " se met à l'abri (abri demi, 11 m) et", types: "", opportunite: true, vers: { x: 13.5, y: 5 }, cibleId: "p-pj", suite: ["Arc court"] };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-archer", touche: false, bonusCaPj: 0, opportunite: { frappe: false, faits: [] } } });
+    expect(faits[0]).toMatch(/^archer se met à l'abri \(abri demi, 11 m\) et attaque Ysolde avec Arc court/);
+    expect(positionsEcrites).toContainEqual({ id: "p-archer", position: { x: 13.5, y: 5 } });
+    expect(scenesEcrites.at(-1)?.npcEnPause).toBeUndefined();
+  });
+
+  it("abattu par la frappe au passage : il ne bouge plus", async () => {
+    lignes = [pj(2, 5), { ...pnj("archer", 3, 5), hp_current: 0 }];
+    actions = { archer: [arc] };
+    enPause = { combatId: "c1", pnjParticipantId: "p-archer", naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: " se met à l'abri (abri demi, 11 m) et", types: "", opportunite: true, vers: { x: 13.5, y: 5 }, cibleId: "p-pj", suite: ["Arc court"] };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-archer", touche: false, bonusCaPj: 0, opportunite: { frappe: true, faits: ["Ysolde frappe archer au passage : touché."] } } });
+    expect(faits[0]).toBe("Ysolde frappe archer au passage : touché.");
+    expect(faits.join(" ")).not.toContain("attaque Ysolde");
+    expect(positionsEcrites.find((p) => p.id === "p-archer")).toBeUndefined();
+  });
+
+  it("restée sans réponse : il ne s'enfuit pas, il rejoue son tour", async () => {
+    lignes = [pj(2, 5), pnj("archer", 20, 5)];
+    actions = { archer: [arc] };
+    enPause = { combatId: "c1", pnjParticipantId: "p-archer", naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true, vers: { x: 13.5, y: 5 }, cibleId: "p-pj", suite: ["Arc court"] };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits).not.toContain("archer s'enfuit.");
+    expect(faits.join(" ")).toContain("attaque Ysolde avec Arc court");
+  });
+});

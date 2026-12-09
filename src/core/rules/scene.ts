@@ -205,6 +205,13 @@ export interface SceneState {
     parBouclier?: boolean;
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
+    /**
+     * V4-65 : sans fuir, il quitte l'allonge du personnage en se déplaçant sur le plan (un tireur qui gagne un abri,
+     * un PNJ qui change de cible). La reprise le pose à `vers`, puis il joue contre `cibleId` les attaques de `suite`
+     * (rien si `suite` est vide : `phrase` dit alors son déplacement ; sinon `phrase` ouvre celle de l'attaque).
+     */
+    vers?: { x: number; y: number };
+    cibleId?: string;
     /** V4-104 : les états que le coup pose s'il porte. */
     etats?: string[];
     /** V4-104 : les attaques de sa multiattaque qui restent après la réaction (noms), et l'abri de la cible. */
@@ -383,6 +390,8 @@ export const zSceneState = z.object({
       types: z.string().max(120),
       parBouclier: z.boolean().optional(),
       opportunite: z.literal(true).optional(),
+      vers: z.object({ x: z.number(), y: z.number() }).optional(),
+      cibleId: z.string().min(1).optional(),
       etats: z.array(z.string().min(1).max(40)).max(8).optional(),
       suite: z.array(z.string().min(1).max(80)).max(12).optional(),
       abri: z.number().int().min(0).max(10).optional(),

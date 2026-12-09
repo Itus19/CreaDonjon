@@ -2433,6 +2433,16 @@
     "validerZone": "Confirm the area",
     "annulerZone": "Cancel"
   },
+  "opportunite": {
+    "aria": "Opportunity attack on {partant}",
+    "questionMj": "{partant} leaves {attaquant}'s reach.",
+    "questionJoueuse": "{partant} leaves your reach",
+    "detailJoueuse": "Opportunity attack · your reaction this round",
+    "frapper": "Strike as it passes",
+    "laisser": "Let it go",
+    "laisserJoueuse": "Let it go",
+    "erreur": "The answer could not be sent. Try again."
+  },
   "combatJoueur": {
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",

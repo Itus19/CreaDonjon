@@ -6,6 +6,7 @@ import type { Locale } from "@/src/i18n/request";
 import { applyRollOperations, outcomeOf, recordUse, stillFailed } from "@/src/core/rules/rollWindow";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
+import { reprendreOpportunites } from "@/src/server/services/opportunite";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { targetedRollSchema } from "@/lib/combats/schemas";
@@ -44,7 +45,9 @@ export type ResumedRoll =
   /** V3.1-216 : le tour solo, repris avec le jet modifié — le tour entier est joué (effets, budget, scène, journal). */
   | { origin: "solo_turn"; entityId: string; result: EncashedTurn }
   /** V3.2-221 : la suite du tour des PNJ, après la réaction du personnage à un coup (Bouclier). */
-  | { origin: "solo_npc_turn"; result: { faits: string[] } };
+  | { origin: "solo_npc_turn"; result: { faits: string[] } }
+  /** V4-65 : une attaque d'opportunité portée pendant le tour du personnage, tranchée après sa réaction, puis celles qui restaient. */
+  | { origin: "solo_opportunity"; result: { faits: string[] } };
 
 export type RollWindowAnswerResult =
   | { ok: true; closed: boolean; resumed: ResumedRoll | null }
@@ -60,6 +63,9 @@ const zResumeTargeted = z.object({
 });
 const zResumeSave = z.object({ requestId: z.string().uuid(), input: answerSaveRequestSchema });
 const zResumeSoloPnj = z.object({ pcEntityId: z.string().uuid(), campaignId: z.string().uuid(), pnjParticipantId: z.string().uuid() });
+const zResumeOpportunite = zResumeSoloPnj.extend({
+  opportunite: z.object({ degats: z.number().int().min(0), types: z.string().max(120), critique: z.boolean(), phrase: z.string().max(400), restants: z.array(z.string().uuid()).max(20) }),
+});
 const zResumeSolo = z.object({ entityId: z.string().uuid(), campaignId: z.string().uuid(), origin: z.enum(["volet", "a_la_main", "fiche"]) });
 const zResumeCheck = z.object({
   replay: z.discriminatedUnion("fn", [
@@ -186,6 +192,18 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       reprise: { pnjParticipantId: r.pnjParticipantId, touche: scene.npcEnPause.parBouclier ? roll.acBonus === 0 : outcomeOf(roll) !== "miss", bonusCaPj: roll.acBonus },
     });
     return { origin: "solo_npc_turn", result: { faits } };
+  }
+  if (state.origin === "solo_opportunity") {
+    const r = zResumeOpportunite.parse(state.resume);
+    const faits = await reprendreOpportunites(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      locale: params.locale,
+      pcEntityId: r.pcEntityId,
+      touche: outcomeOf(roll) !== "miss",
+      opportunite: r.opportunite,
+    });
+    return { origin: "solo_opportunity", result: { faits } };
   }
   if (state.origin === "solo_turn") {
     const r = zResumeSolo.parse(state.resume);

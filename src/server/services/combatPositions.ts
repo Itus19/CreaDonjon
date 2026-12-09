@@ -8,6 +8,7 @@ import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/com
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { spendMovementFor } from "@/src/server/services/turnBudgetWrite";
 import { recomputeMasking } from "@/src/server/services/combatPerception";
+import { proposerOpportunitesALaTable } from "@/src/server/services/opportunitesTable";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -91,7 +92,18 @@ export async function moveParticipant(
     }
   }
 
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}`;
+  // V4-65 (esquisse A) : le pas sort de l'allonge d'ennemis : chacun qui peut réagir reçoit une offre sur sa ligne.
+  // Un échec ici n'annule pas le déplacement, déjà écrit : il est signalé, et le MJ peut frapper à la main.
+  let opportunites: string[] = [];
+  if (before && params.position && combat.status === "running") {
+    try {
+      opportunites = await proposerOpportunitesALaTable(supabase, { campaignId: params.campaignId, combat, moverId: params.participantId, avant: before, apres: params.position, callerIsGm });
+    } catch (e) {
+      console.error("Offres d'attaque d'opportunité impossibles après un déplacement", params.participantId, e);
+    }
+  }
+
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,

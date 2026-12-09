@@ -100,6 +100,10 @@ export const moveParticipantSchema = z
   .strict();
 export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;
 
+/** V4-65 (esquisse A) — la réponse à une attaque d'opportunité offerte : qui peut frapper, qui part, frapper ou laisser partir. */
+export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean() }).strict();
+export type OpportuniteTableInput = z.infer<typeof opportuniteTableSchema>;
+
 /** V3.1-181 (ADR 0078) — Se cacher : le participant qui se cache (le MJ : n'importe lequel ; une joueuse : son PJ). */
 export const hideParticipantSchema = z.object({ participantId: z.string().uuid() }).strict();
 

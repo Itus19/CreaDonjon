@@ -1,4 +1,6 @@
 import { zTurnBudget, type TurnBudget } from "@/src/core/rules/turnBudget";
+import { offresOuvertes } from "@/src/core/rules/opportunite";
+import { turnStamp } from "@/src/core/rules/rollWindow";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -34,8 +36,14 @@ function toConditions(value: Json): string[] {
   return Array.isArray(value) ? value.filter((c): c is string => typeof c === "string") : [];
 }
 
+/** V4-65 : les offres d'attaque d'opportunité d'un allié, celles du tour en cours seulement. */
+function opportunitesOf(value: Json | null | undefined, stamp: string): string[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return offresOuvertes(Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === "string")), stamp);
+}
+
 /** Adapte une ligne de la base (snake_case) vers le noyau ; ce qui n'est pas « allié » est traité en adversaire. */
-function toRow(row: PlayerCombatViewRow): PlayerCombatRow {
+function toRow(row: PlayerCombatViewRow, stamp: string): PlayerCombatRow {
   const ally = row.side === "ally";
   return {
     id: row.id,
@@ -50,6 +58,7 @@ function toRow(row: PlayerCombatViewRow): PlayerCombatRow {
     budget: ally ? budgetOf(row.budget) : null,
     position: row.pos_x != null && row.pos_y != null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null,
     mine: row.mine === true,
+    opportunites: ally ? opportunitesOf(row.opportunities, stamp) : [],
     formLabel: ally && row.form && typeof row.form === "object" && !Array.isArray(row.form) && typeof (row.form as { label?: unknown }).label === "string" ? (row.form as { label: string }).label : null,
   };
 }
@@ -87,6 +96,6 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
       updatedAt: combat.updated_at,
       lighting: combat.lighting,
     },
-    participants: orderPlayerCombatView(rows.map(toRow), { status: combat.status, turnIndex: combat.turn_index }),
+    participants: orderPlayerCombatView(rows.map((r) => toRow(r, turnStamp(combat.round, combat.turn_index))), { status: combat.status, turnIndex: combat.turn_index }),
   };
 }
