@@ -103,7 +103,7 @@ Déplacées à la fin de [BACKLOG_V4.md](BACKLOG_V4.md) (demande de l'auteur, 7 
 | [V3.2-268](backlog-v3.2/24-restes-des-backlogs-v3/268-les-presents-montrent-les-inconnus.md) | ☑ | Opus | sans | « Présents » montre les inconnus, avec ce qu'on en voit |
 | [V3.2-269](backlog-v3.2/24-restes-des-backlogs-v3/269-le-d20-au-plancher.md) | ☑ | Opus | sans | Le d20 au plancher : « un naturel au plus N compte comme N » |
 | [V3.2-270](backlog-v3.2/24-restes-des-backlogs-v3/270-la-conversion-assistee.md) | ☑ | Opus | **avec** | La conversion assistée : du texte aux briques |
-| [V3.2-271](backlog-v3.2/24-restes-des-backlogs-v3/271-sous-classes-des-quatre-joueuses.md) | ☐ | Haiku | sans | Vérifier les sous-classes des quatre joueuses actives |
+| [V3.2-271](backlog-v3.2/24-restes-des-backlogs-v3/271-sous-classes-des-quatre-joueuses.md) | ☑ | Haiku | sans | Vérifier les sous-classes des quatre joueuses actives |
 | [V3.2-236](backlog-v3.2/22-sauvegarde-de-partie/236-concevoir-la-sauvegarde-de-partie.md) | ☑ | Fable | sans | Concevoir la sauvegarde de partie : étude, ADR et tickets |
 | [V3.2-237](backlog-v3.2/22-sauvegarde-de-partie/237-le-format-du-fichier-de-sauvegarde.md) | ☑ | Opus | sans | Le format du fichier de sauvegarde |
 | [V3.2-238](backlog-v3.2/22-sauvegarde-de-partie/238-enregistrer-une-partie-dans-un-fichier.md) | ☑ | Opus | sans | Enregistrer une partie dans un fichier |
