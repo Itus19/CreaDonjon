@@ -15,6 +15,7 @@ import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
 import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { stepToward } from "@/src/core/rules/npcPlanMoves";
+import { walkPath } from "@/src/core/rules/planPaths";
 import { planLight, planSight } from "@/src/core/rules/planSight";
 import {
   ambientIn,
@@ -407,9 +408,9 @@ async function deplacerEnCombat(
   const next = zonesDepuis(scene, rows, { ...at, [pj.id]: pas.point }, pas.point);
   const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
   const m = String(pas.metres).replace(".", ",");
-  // V4-65 : en chemin, il peut quitter l'allonge d'un ennemi (ne compte que le point d'arrivée, pas le trajet).
+  // V4-65 : en chemin, il peut quitter l'allonge d'un ennemi ; on suit le chemin marché, qui contourne le mobilier.
   const opportunites = params.opportunite
-    ? await opportunitesContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, depart: { kind: "plan", avant: at[pj.id]!, apres: pas.point, at }, scene })
+    ? await opportunitesContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, depart: { kind: "plan", avant: at[pj.id]!, apres: pas.point, at, trajet: walkPath(lu.plan, at[pj.id]!, pas.point) }, scene })
     : [];
   return {
     scene: next,
@@ -455,7 +456,7 @@ async function reculerEnCombat(
     const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, pcId: params.pcId });
     if (!pas || pas.metres === 0) return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : ["Le personnage ne trouve pas où reculer."] };
     const next = zonesDepuis(scene, rows, { ...at, [pj.id]: pas.point }, pas.point);
-    return { scene: next, faits: [`Le personnage recule (${String(pas.metres).replace(".", ",")} m).`, ...(await opportunites({ kind: "plan", avant: at[pj.id]!, apres: pas.point, at }, next))] };
+    return { scene: next, faits: [`Le personnage recule (${String(pas.metres).replace(".", ",")} m).`, ...(await opportunites({ kind: "plan", avant: at[pj.id]!, apres: pas.point, at, trajet: walkPath(lu.plan, at[pj.id]!, pas.point) }, next))] };
   }
 
   // Sans plan : ceux du combat qui étaient au contact passent à « proche » (un familier suit son maître).
