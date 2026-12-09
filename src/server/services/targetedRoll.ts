@@ -1,4 +1,5 @@
 import "server-only";
+import { jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -47,7 +48,7 @@ import {
 } from "@/src/server/services/engineSigning";
 import { canonicalJson } from "@/src/core/rules/engineChange";
 import { randomUUID } from "node:crypto";
-import { advantageFromMarkers, conditionLabel, isWeaponMastered, masteryOnAttack } from "@/src/core/rules/weaponMastery";
+import { advantageFromMarkers, conditionLabel, effectiveMastery, isWeaponMastered, masteryOnAttack, studiedAttackMark, type TacticalMastery } from "@/src/core/rules/weaponMastery";
 import { rollDice } from "@/src/core/dice/roll";
 import { attackFactForPlayer, describeChangeForPlayer } from "@/src/core/rules/playerFacing";
 import { patchCombatParticipant } from "@/src/server/services/combats";
@@ -388,6 +389,16 @@ export async function applyResolvedEffects(
       console.error("Concentration non rompue après un état", entite, err);
     }
   }
+  // V4-65 : un PNJ ou un monstre concentré qu'un coup touche fait son jet de Constitution, comme le personnage.
+  const coupsSurPnj = applied.changes.flatMap((c) =>
+    c.kind === "hp" && c.who.startsWith("participant:") && c.to.current + c.to.temp < c.from.current + c.from.temp
+      ? [{ participantId: c.who.slice("participant:".length), degats: c.from.current + c.from.temp - (c.to.current + c.to.temp), aTerre: c.to.current <= 0 }]
+      : []
+  );
+  const concentrations =
+    coupsSurPnj.length > 0
+      ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined })
+      : { mj: [], publiques: [] };
 
   const nameOf = (id: string) => names[id] ?? id;
   // V3.1-107 (ADR 0069) : un joueur ne lit jamais les PV d'un adversaire, ni ici ni dans le journal.
@@ -398,11 +409,15 @@ export async function applyResolvedEffects(
   };
   const changes = applied.changes
     .map((c) => (params.signedWrites ? describeChangeForPlayer(c, pourJoueur) : describeChange(c, nameOf)))
-    .filter((line): line is string => line !== null);
+    .filter((line): line is string => line !== null)
+    .concat(params.signedWrites ? concentrations.publiques : concentrations.mj);
   // V3.1-149 : les phrases que lisent les joueurs au journal.
   const changesPublics = params.signedWrites
     ? changes
-    : applied.changes.map((c) => describeChangeForPlayer(c, pourJoueur)).filter((line): line is string => line !== null);
+    : applied.changes
+        .map((c) => describeChangeForPlayer(c, pourJoueur))
+        .filter((line): line is string => line !== null)
+        .concat(concentrations.publiques);
   const ignored = [
     ...applied.changes.filter((c): c is Extract<TurnChange, { kind: "ignored" }> => c.kind === "ignored").map((c) => c.reason),
     ...nonSignables,
@@ -533,6 +548,8 @@ export interface PresetAttack {
   expression: string;
   /** V3.1-207 : la sauvegarde de l'assaillant a été ratée pendant la fenêtre : l'attaque rate. */
   forcedMiss?: boolean;
+  /** V4-70 : la Botte tactique choisie dans la fenêtre. */
+  masteryOverride?: TacticalMastery;
 }
 
 function attackFromPreset(p: PresetAttack): AttackRollResult {
@@ -837,6 +854,8 @@ export async function resolveTargetedRoll(
     let critRange = 20;
     let acBonus = 0;
     let attaqueRatee = false;
+    // V4-70 : la Botte tactique jouée en réaction (fenêtre ou d'office).
+    let botteTactique: TacticalMastery | null = params.preset?.attack?.masteryOverride ?? null;
     if (params.preset?.attack) {
       attack = attackFromPreset(params.preset.attack);
       label = params.preset.attack.label;
@@ -933,6 +952,7 @@ export async function resolveTargetedRoll(
         fait(attack.total !== totalAvant ? `${noms} : le jet devient ${attack.total}.` : `Réaction : ${noms}.`);
       }
       if (r.roll.forcedMiss) attaqueRatee = true;
+      if (r.roll.masteryOverride) botteTactique = r.roll.masteryOverride;
     }
     if (params.preset?.attack?.forcedMiss) attaqueRatee = true;
     const caEffective = target.ac === null ? null : target.ac + acBonus;
@@ -963,10 +983,14 @@ export async function resolveTargetedRoll(
       const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
       const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
       const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-      if (ref?.kind === "rule" && arme?.masteryKey && isWeaponMastered(maitrises(ctx), ref.key)) {
+      const botteJouee =
+        ref?.kind === "rule" && arme
+          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: isWeaponMastered(maitrises(ctx), ref.key), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
+          : null;
+      if (ref?.kind === "rule" && arme && botteJouee) {
         const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
         const botte = masteryOnAttack({
-          mastery: arme.masteryKey,
+          mastery: botteJouee,
           verdict,
           targetKey,
           sourceId: attaquant?.id ?? ctx.entityId,
@@ -991,6 +1015,10 @@ export async function resolveTargetedRoll(
           }
         }
       }
+    }
+    // V4-70 : Attaques avisées, un raté marque la cible pour la prochaine attaque de ce guerrier.
+    if (ctx && target.ac !== null && verdict !== null) {
+      effects.push(...studiedAttackMark({ studied: ctx.sheet.features.some((f) => f.key === "fighter-studied-attacks"), verdict, targetKey, sourceId: attaquant?.id ?? ctx.entityId, round: combat.round }));
     }
     if (verdict === "hit") {
       chained = {

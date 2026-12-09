@@ -101,6 +101,33 @@ describe("les retouches d'une règle par une autre", () => {
     expect(r.find((x) => x.key === "aura")?.auras?.[0]?.radius).toBe(9);
     expect(r.find((x) => x.key === "insp")?.resources?.[0]?.recharge).toBe("short_rest");
   });
+
+  it("Décalage tactique (Guerrier 5, V4-70) ajoute un effet à Second souffle ; une retouche mal formée ne fait rien", () => {
+    const souffle: ResolvedFeature = {
+      key: "fighter-second-wind",
+      label: "Second souffle",
+      source: "class:fighter",
+      modifiers: [],
+      activation: {
+        activations: [{ id: "second-wind", label: { fr: "Second souffle" }, cost: { action: "bonus", resources: [] }, targets: { kind: "self" }, effects: [{ action: "heal", who: "self", amount: f("1d10") }], variants: null }],
+        durable_effects: [],
+      },
+    };
+    const mouvement = { action: "grant_budget", who: "self", kind: "movement", amount: { op: "div", args: [{ op: "ref", name: "speed" }, { op: "num", value: 2 }] } };
+    const decalage: ResolvedFeature = {
+      key: "fighter-tactical-shift",
+      label: "Décalage tactique",
+      source: "class:fighter",
+      modifiers: [],
+      patches: [{ rule: "fighter-second-wind", field: "activation.second-wind.effects", value: { append: [mouvement] } }],
+    };
+    const r = applyPatches([souffle, decalage]);
+    const effets = r.find((x) => x.key === "fighter-second-wind")?.activation?.activations[0]?.effects;
+    expect(effets).toHaveLength(2);
+    expect(effets?.[1]).toMatchObject({ action: "grant_budget", kind: "movement" });
+    const casse: ResolvedFeature = { ...decalage, patches: [{ rule: "fighter-second-wind", field: "activation.second-wind.effects", value: { append: [{ action: "inconnue" }] } }] };
+    expect(applyPatches([souffle, casse]).find((x) => x.key === "fighter-second-wind")?.activation?.activations[0]?.effects).toHaveLength(1);
+  });
 });
 
 describe("les conditions d'équipement", () => {

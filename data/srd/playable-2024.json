@@ -4275,5 +4275,97 @@
         }
       ]
     }
+  },
+  "fighter-tactical-master": {
+    "_regle": "Botte tactique (Guerrier 9) : quand vous attaquez avec une arme dont vous pouvez employer la botte, vous pouvez la remplacer par Poussee, Sape ou Ralentissement pour cette attaque (V4-70). A la table : trois choix dans la fenetre de reaction de votre attaque qui touche (sans cout) ; le moteur verifie que l'arme est maitrisee. En solo : la phrase choisit (« pour le repousser », « pour le ralentir », « en le sapant »), jamais une fenetre.",
+    "activation": {
+      "activations": [
+        {
+          "id": "tactical-master-sap",
+          "label": {
+            "fr": "Botte tactique : Sape",
+            "en": "Tactical Master: Sap"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "attack",
+            "subject": "self",
+            "when": "hit"
+          },
+          "roll_operations": [
+            {
+              "op": "replace_mastery",
+              "mastery": "sap"
+            }
+          ]
+        },
+        {
+          "id": "tactical-master-push",
+          "label": {
+            "fr": "Botte tactique : Poussée",
+            "en": "Tactical Master: Push"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "attack",
+            "subject": "self",
+            "when": "hit"
+          },
+          "roll_operations": [
+            {
+              "op": "replace_mastery",
+              "mastery": "push"
+            }
+          ]
+        },
+        {
+          "id": "tactical-master-slow",
+          "label": {
+            "fr": "Botte tactique : Ralentissement",
+            "en": "Tactical Master: Slow"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "attack",
+            "subject": "self",
+            "when": "hit"
+          },
+          "roll_operations": [
+            {
+              "op": "replace_mastery",
+              "mastery": "slow"
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
   }
 }

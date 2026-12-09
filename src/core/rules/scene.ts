@@ -203,6 +203,8 @@ export interface SceneState {
     phrase: string;
     types: string;
     parBouclier?: boolean;
+    /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
+    opportunite?: true;
     /** V4-104 : les états que le coup pose s'il porte. */
     etats?: string[];
     /** V4-104 : les attaques de sa multiattaque qui restent après la réaction (noms), et l'abri de la cible. */
@@ -380,6 +382,7 @@ export const zSceneState = z.object({
       phrase: z.string().max(400),
       types: z.string().max(120),
       parBouclier: z.boolean().optional(),
+      opportunite: z.literal(true).optional(),
       etats: z.array(z.string().min(1).max(40)).max(8).optional(),
       suite: z.array(z.string().min(1).max(80)).max(12).optional(),
       abri: z.number().int().min(0).max(10).optional(),

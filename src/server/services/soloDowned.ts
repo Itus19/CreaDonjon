@@ -64,7 +64,7 @@ export async function jetContreLaMortDuTour(
 
   const compte = `réussites ${jet.deathSaves.success}/3, échecs ${jet.deathSaves.fail}/3`;
   const phrase = (texte: string): TourATerre => ({ kind: "jet", phrase: texte });
-  if (jet.revived) return phrase(`Jet contre la mort : 20 naturel — se relève avec 1 PV.`);
+  if (jet.revived) return phrase(`Jet contre la mort : ${jet.natural >= 20 ? "20 naturel" : `${jet.natural}, qui vaut un 20 (Survivant)`} — se relève avec 1 PV.`);
   if (jet.dead) return phrase(`Jet contre la mort : ${jet.natural} — échec (${compte}). Mort : la partie est terminée.`);
   if (jet.stabilized) return phrase(`Jet contre la mort : ${jet.natural} — réussite (${compte}). Stabilisé·e, hors de danger mais inconscient·e.`);
   return phrase(`Jet contre la mort : ${jet.natural} — ${jet.natural >= 10 ? "réussite" : jet.natural === 1 ? "1 naturel, deux échecs" : "échec"} (${compte}).`);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyDamageWithDeath,
   applyHealing,
+  deathSaveRules,
   isDead,
   isDying,
   isStabilized,
@@ -187,5 +188,26 @@ describe("isDying", () => {
     expect(isDying(down({ success: 3, fail: 0 }))).toBe(false);
     expect(isDying(down({ success: 0, fail: 3 }))).toBe(false);
     expect(isDying(alive(1))).toBe(false);
+  });
+});
+
+describe("Survivant (Champion 18, V4-70) : défier la mort", () => {
+  it("à partir de 18 (plage de la règle), le jet vaut un 20 : 1 PV, jets remis à zéro", () => {
+    const after = rollDeathSave(down({ success: 1, fail: 2 }), 18, { critFrom: 18 });
+    expect(after.hp.current).toBe(1);
+    expect(after.deathSaves).toEqual({ success: 0, fail: 0 });
+    expect(after.conditions).not.toContain(UNCONSCIOUS);
+  });
+
+  it("sans la règle, 18 n'est qu'une réussite", () => {
+    expect(rollDeathSave(down(), 18).deathSaves).toEqual({ success: 1, fail: 0 });
+    expect(rollDeathSave(down(), 17, { critFrom: 18 }).deathSaves).toEqual({ success: 1, fail: 0 });
+  });
+
+  it("les règles du jet se lisent sur les modificateurs : avantage et plage du 20", () => {
+    const m = (target: string, op: "advantage" | "set", value?: number) => ({ target, op, ...(value !== undefined ? { value } : {}), source: "champion-survivor", label: "Survivant", layer: 3 as const });
+    expect(deathSaveRules([])).toEqual({ advantage: false, critFrom: 20 });
+    expect(deathSaveRules([m("death_save", "advantage"), m("death_save.crit_range", "set", 18)])).toEqual({ advantage: true, critFrom: 18 });
+    expect(deathSaveRules([m("death_save.crit_range", "set", 19), m("death_save.crit_range", "set", 18), m("attack", "advantage")])).toEqual({ advantage: false, critFrom: 18 });
   });
 });

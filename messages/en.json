@@ -344,10 +344,13 @@
           "add_damage": "Add damage",
           "attacker_save": "Attacker's save, or the attack misses",
           "redirect": "Interpose (the attack targets the reactor)",
-          "reroll_weapon_dice": "Reroll the weapon dice, keep the best"
+          "reroll_weapon_dice": "Reroll the weapon dice, keep the best",
+          "replace_mastery": "Replace the weapon's mastery property (mastered weapon)"
         },
         "interposeAide": "The attack now targets whoever reacts. Nothing to set.",
         "relancerDesArmeAide": "The weapon's damage dice are rolled again; the engine keeps the better of the two rolls. Nothing to set.",
+        "botteDeRemplacement": "Replacement mastery",
+        "bottes": {"push": "Push", "sap": "Sap", "slow": "Slow"},
         "signe": "Direction",
         "ajoute": "Adds",
         "retranche": "Subtracts",
@@ -1711,6 +1714,15 @@
       "phraseRefuser": "I decline the quest “{titre}”.",
       "erreur": "The answer could not be sent.",
       "aria": "Quest offered: {titre}"
+    },
+    "opportunite": {
+      "question": "{nom} leaves your reach: opportunity attack?",
+      "frapper": "Strike as they go",
+      "laisser": "Let them go",
+      "frappe": "Struck as they went",
+      "laisse": "Let go",
+      "erreur": "The answer could not be sent.",
+      "aria": "Opportunity attack on {nom}"
     },
     "annulerTour": {
       "bouton": "Undo this turn",

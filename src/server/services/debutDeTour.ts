@@ -1,0 +1,114 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { Locale } from "@/src/i18n/request";
+import type { ResolvedEffect } from "@/src/core/rules/triggers";
+import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
+import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
+import { advanceCombatTurn, orderParticipants } from "@/src/server/services/combats";
+import { listCombatParticipants } from "@/src/server/repos/combats";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-70 — le début du tour d'un personnage, en combat : ses déclencheurs
+ * `turn_start` partent enfin (la bascule de la table ne connaissait que ceux
+ * des monstres, `combatTriggers.ts` ; le solo, aucun).
+ *
+ * Ce qu'ils peuvent faire ici, d'après les règles qui en portent aujourd'hui :
+ * - **Héros du champ d'honneur** (Champion 10) : l'Inspiration héroïque, si le
+ *   personnage ne l'a pas (`grant_inspiration` ; l'état du tour ne la porte
+ *   pas, ADR 0050, elle s'écrit donc ici sur l'état de jeu) ;
+ * - **Survivant, Ralliement héroïque** (Champion 18) : des PV, s'il est en sang
+ *   et a au moins 1 PV (la condition est dans la donnée).
+ * Le reste passe par le cœur commun (`applyResolvedEffects`), comme un tour.
+ *
+ * Coût (docs/QUOTAS.md) : la fiche du personnage (si l'appelant ne l'a pas
+ * déjà) et ses déclencheurs, une fois par tour de combat du personnage ; une
+ * écriture seulement si une règle change quelque chose. Une panne ne casse
+ * jamais le tour : elle se voit en console, et le tour continue.
+ */
+export async function debutDuTourDuPersonnage(
+  supabase: TypedClient,
+  params: {
+    entityId: string;
+    campaignId: string;
+    callerId: string;
+    combatId: string;
+    locale: Locale;
+    /** La table : l'appelant est le MJ (journal à deux versions). Le solo : non. */
+    gmJournal?: boolean;
+    ctx?: CharacterActionContext;
+  }
+): Promise<string[]> {
+  try {
+    const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
+    if (!ctx) return [];
+    const runtime = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    const out = await fireTriggersForCharacter(supabase, {
+      rulesetId: ctx.rulesetId,
+      subject: params.entityId,
+      sheet: ctx.sheet,
+      runtime,
+      event: { event: "turn_start", subject: params.entityId },
+    });
+    if (out.effects.length === 0) return [];
+
+    const faits: string[] = [];
+    // L'Inspiration héroïque : « quand vous commencez votre tour sans elle ». Une seule, quel que soit le plafond de la table.
+    const inspiration = out.effects.some((e) => e.action === "grant_inspiration" && e.who === params.entityId);
+    if (inspiration && runtime.inspiration < 1) {
+      await applyRuntimeStateChange(supabase, {
+        entityId: params.entityId,
+        campaignId: params.campaignId,
+        patch: { inspiration: 1 },
+        note: `Début du tour — ${ctx.entityName} : Inspiration héroïque`,
+        sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId),
+        actor: "system",
+        actorUserId: params.callerId,
+      });
+      faits.push(`${ctx.entityName} gagne l'Inspiration héroïque.`);
+    }
+
+    const reste: ResolvedEffect[] = out.effects.filter((e) => e.action !== "grant_inspiration");
+    if (reste.length > 0) {
+      const { changes } = await applyResolvedEffects(supabase, {
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        actor: { entityId: params.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
+        scene: null,
+        spend: null,
+        effects: reste,
+        note: `Début du tour — ${ctx.entityName}`,
+        fromEventId: null,
+        combatId: params.combatId,
+        ...(params.gmJournal ? { gmJournal: true } : {}),
+      });
+      faits.push(...changes);
+    }
+    return faits;
+  } catch (err) {
+    console.error("Déclencheurs du début de tour du personnage impossibles", params.entityId, err);
+    return [];
+  }
+}
+
+/**
+ * V4-70 — le tour suivant à la table, puis le début du tour du personnage qui
+ * entre (s'il en est un). Hors de `combats.ts`, qui ne peut pas dépendre du
+ * cœur d'application (`targetedRoll.ts` en dépend déjà). Coût : les lignes du
+ * combat et les personnages de la campagne, relus après la bascule (deux
+ * lectures), puis, pour un personnage, ce que dit `debutDuTourDuPersonnage`.
+ */
+export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params: { combatId: string; actorUserId: string }) {
+  const combat = await advanceCombatTurn(supabase, params);
+  const [participants, personnages] = await Promise.all([listCombatParticipants(supabase, combat.id), listCampaignCharacters(supabase, combat.campaign_id)]);
+  const entrant = orderParticipants(participants)[combat.turn_index];
+  const pj = entrant?.entity_id ? personnages.find((c) => c.is_pc && c.entity_id === entrant.entity_id) : undefined;
+  if (pj) await debutDuTourDuPersonnage(supabase, { entityId: pj.entity_id, campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, locale: "fr", gmJournal: true });
+  return combat;
+}

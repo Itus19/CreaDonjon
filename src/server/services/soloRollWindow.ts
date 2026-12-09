@@ -92,6 +92,20 @@ export function soloCritRange(ctx: CharacterActionContext, pending: PendingReque
   return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}) }).critRange;
 }
 
+/**
+ * V4-65 — l'attaque d'arme du tour solo se fait-elle au corps à corps ? Une
+ * arme de corps à corps ou les mains nues : oui ; une arme à distance : non.
+ * Une arme lancée (Dague) compte comme au corps à corps (approximation : le
+ * solo ne sait pas encore qu'elle est lancée).
+ */
+export function attaqueAuCorpsACorps(ctx: CharacterActionContext | null | undefined, pending: PendingRequest): boolean {
+  if (pending.kind !== "weapon_attack" || !ctx) return true;
+  const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
+  const ref = item && "ref" in item ? item.ref : null;
+  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  return !weapon?.isRanged;
+}
+
 /** V3.2-269 : un test de compétence que le personnage maîtrise (Savoir-faire). Un test de caractéristique ou l'initiative n'emploie aucune maîtrise. */
 function soloUsesProficiency(ctx: CharacterActionContext, pending: PendingRequest): boolean {
   if (pending.kind !== "skill_check") return false;
@@ -115,13 +129,15 @@ export async function soloRollWindow(
 ): Promise<SoloRollWindowResult> {
   const sansReaction = { kind: "continue" as const, natural: params.natural, total: params.total, names: null };
   // Q1 : la garde la moins chère possible — sans activation à déclencheur de jet, rien n'est lu.
-  if (!params.ctx.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll"))) return sansReaction;
+  // V4-70 : Botte tactique se choisit par la phrase en solo, jamais par une fenêtre : ses réactions ne comptent pas ici.
+  const reagitEnSolo = (a: { trigger?: { on: string }; roll_operations?: readonly { op: string }[] }) => a.trigger?.on === "roll" && !(a.roll_operations ?? []).some((o) => o.op === "replace_mastery");
+  if (!params.ctx.sheet.features.some((f) => f.activation?.activations.some(reagitEnSolo))) return sansReaction;
 
   const scene = await getSceneState(supabase, params.campaignId);
   const zones: Record<string, TriggerZone> = Object.fromEntries((scene?.present ?? []).map((p) => [p.entityId, p.zone]));
   const callerIsGm = await isWorldAdmin(supabase, { worldId: params.ctx.worldId, userId: params.callerId });
   // En solo, l'auteur du jet est aussi celui qui répond : la ligne de la fenêtre est à LUI, qu'il administre le monde ou non.
-  const { pool, combat } = await selfReactorPool(supabase, {
+  const lu = await selfReactorPool(supabase, {
     campaignId: params.campaignId,
     entityId: params.ctx.entityId,
     userId: params.callerId,
@@ -130,6 +146,8 @@ export async function soloRollWindow(
     zones,
     locale: params.locale,
   });
+  const combat = lu.combat;
+  const pool = { ...lu.pool, candidates: lu.pool.candidates.filter((c) => reagitEnSolo(c.activation)) };
 
   const kind = ROLL_KIND[params.pending.kind];
   const roll: PendingRoll = {

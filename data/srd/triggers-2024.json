@@ -46,5 +46,94 @@
         ]
       }
     ]
+  },
+
+  "champion-heroic-warrior": {
+    "_regle": "Heros du champ d'honneur (Champion 10) : en combat, au debut de chacun de vos tours, vous gagnez l'Inspiration heroique si vous ne l'avez pas (V4-70). Le moteur ne l'accorde qu'a qui n'en a pas.",
+    "triggers": [
+      {
+        "id": "heroic-warrior-debut-de-tour",
+        "when": {
+          "event": "turn_start"
+        },
+        "then": [
+          {
+            "action": "grant_inspiration",
+            "who": "self"
+          }
+        ]
+      }
+    ]
+  },
+
+  "champion-survivor": {
+    "_regle": "Survivant, Ralliement heroique (Champion 18) : au debut de chacun de vos tours, si vous etes en sang (au plus la moitie de vos PV) et avez au moins 1 PV, vous regagnez 5 + modificateur de Constitution PV (V4-70). Defier la mort vit dans modifiers-2024.json.",
+    "triggers": [
+      {
+        "id": "survivor-ralliement-heroique",
+        "when": {
+          "event": "turn_start"
+        },
+        "if": {
+          "op": "and",
+          "args": [
+            {
+              "op": "gte",
+              "args": [
+                {
+                  "op": "ref",
+                  "name": "hp.current"
+                },
+                {
+                  "op": "num",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "op": "lte",
+              "args": [
+                {
+                  "op": "mul",
+                  "args": [
+                    {
+                      "op": "ref",
+                      "name": "hp.current"
+                    },
+                    {
+                      "op": "num",
+                      "value": 2
+                    }
+                  ]
+                },
+                {
+                  "op": "ref",
+                  "name": "hp.max"
+                }
+              ]
+            }
+          ]
+        },
+        "then": [
+          {
+            "action": "heal",
+            "who": "self",
+            "amount": {
+              "op": "add",
+              "args": [
+                {
+                  "op": "num",
+                  "value": 5
+                },
+                {
+                  "op": "ref",
+                  "name": "ability.con"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
   }
 }

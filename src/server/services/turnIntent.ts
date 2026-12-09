@@ -3,6 +3,7 @@ import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
 import { combineAdvantage } from "@/src/core/rules/action";
+import { bottesALaPose, bottesALaResolution } from "@/src/server/services/soloBottes";
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
@@ -78,7 +79,8 @@ import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
-import { soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
+import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
+import { paradeDuPnj } from "@/src/server/services/opportunite";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -1267,13 +1269,21 @@ export async function proposeIntentRequest(
         })
       : null;
 
+  // V4-70 : en combat, les marques des bottes (Vexé, Sapé, Étudié) changent l'avantage du d20 à lancer ; la phrase choisit la Botte tactique.
+  const bottes =
+    basis.kind === "weapon_attack" && target && !ouverture
+      ? await bottesALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, targetId: target.id, text: params.text })
+      : null;
+  if (bottes && bottes.notes.length > 0) basis.what = `${basis.what} (${bottes.notes.join(" ")})`;
+
   const attaque: PendingRequest = {
     ...basis,
+    ...(bottes ? bottes.pending : {}),
     dc: basis.kind === "weapon_attack" ? avecAbri(ouverture ? ouverture.cibleAc : (target?.ac ?? null), bonusAbri) : (tierDc ?? basis.dc),
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: basis.advantage ?? choice.advantage,
+    advantage: bottes ? combineAdvantage(basis.advantage ?? choice.advantage, bottes.advantage) : (basis.advantage ?? choice.advantage),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1507,7 +1517,21 @@ async function finishResolution(
     const isCriticalFail = natural === 1;
     // Regles 2024 (`attackVerdict`) : le naturel decide avant le total.
     const verdictAttack = attackVerdict({ total, isCritical, isCriticalFail }, pending.dc);
-    const hit = verdictAttack === null ? null : verdictAttack === "hit";
+    let hit = verdictAttack === null ? null : verdictAttack === "hit";
+    // V4-65 : la cible peut parer (réaction de son bloc de stats, Parade) ; le serveur la joue si elle fait rater le coup.
+    const parade =
+      hit === true && pending.dc !== null && pending.target_id
+        ? await paradeDuPnj(supabase, {
+            campaignId: params.campaignId,
+            targetId: pending.target_id,
+            total,
+            naturel: natural,
+            critRange: ctx ? soloCritRange(ctx, pending) : 20,
+            ca: pending.dc,
+            corpsACorps: attaqueAuCorpsACorps(ctx, pending),
+          })
+        : null;
+    if (parade) hit = false;
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
 
     const crit = isCritical ? " — critique" : isCriticalFail ? " — échec critique" : "";
@@ -1515,8 +1539,9 @@ async function finishResolution(
       ...(pending.combat_opened ? [pending.combat_opened] : []),
       `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +
-        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${hit ? "touché" : "raté"}`) +
+        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade ? "touché" : hit ? "touché" : "raté"}`) +
         `${crit}.`,
+      ...(parade ? [parade.fait] : []),
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;
@@ -1549,6 +1574,9 @@ async function finishResolution(
       // ADR 0121 : « Annuler ce tour » retire le combat que l'attaque a ouvert (`turnUndo.ts`).
       ...(pending.combat_opened_id ? { combat_opened_id: pending.combat_opened_id } : {}),
     };
+    // V4-70 : les bottes de l'arme et Attaques avisées, joués par le moteur ; leurs effets partent avec le tour.
+    const bottes = ctx ? await bottesALaResolution(supabase, { ctx, campaignId: params.campaignId, pending, verdict: hit === null ? null : hit ? "hit" : "miss" }) : { effects: [], facts: [] };
+    facts.push(...bottes.facts);
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
 
     let chained: PendingRequest | null = null;
@@ -1579,7 +1607,7 @@ async function finishResolution(
       await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
     }
 
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained, ...(ctx ? { ctx } : {}) };
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: bottes.effects }, chained, ...(ctx ? { ctx } : {}) };
   }
 
   if (pending.kind === "weapon_damage") {

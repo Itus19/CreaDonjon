@@ -230,6 +230,24 @@ export const APPROACH_VERBS_FR: string[] = [
   "je me rends",
 ];
 
+/**
+ * V4-65 — les mots du recul en combat (`estRetraite`) : le personnage quitte le
+ * contact. Sans plan, les présents au contact passent à « proche » ; ceux dont
+ * il quitte l'allonge sans s'être désengagé lui portent une attaque d'opportunité.
+ */
+export const RETREAT_VERBS_FR: string[] = [
+  "je recule",
+  "je m'eloigne",
+  "je m eloigne",
+  "je m'ecarte",
+  "je bats en retraite",
+  "je romps le contact",
+  "je prends mes distances",
+  "je prends de la distance",
+  "je me replie",
+  "je decroche",
+];
+
 /** V3.2-171 — les mots de la flânerie dans les rues (`lireFlanerie`) : un verbe de marche, puis un but. */
 export const FLANERIE_FR = {
   verbes: [
@@ -375,6 +393,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   initiative: "Initiative",
   die_min: "Plancher des dés de dégâts",
   light_extra: "Attaque en plus d'une arme Légère",
+  death_save: "Jet contre la mort",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */
@@ -390,6 +409,8 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "crit_range.weapon": "Critique à partir de — arme",
   "die_min.weapon": "Chaque dé de dégâts compte au moins — arme",
   "light_extra.ability_damage": "Modificateur aux dégâts de l'attaque en plus (arme Légère)",
+  death_save: "Jets contre la mort",
+  "death_save.crit_range": "Jet contre la mort : vaut un 20 à partir de",
   attacks_per_action: "Attaques par action Attaque",
   "action_as_bonus.dash": "Foncer en action bonus",
   "action_as_bonus.disengage": "Se désengager en action bonus",

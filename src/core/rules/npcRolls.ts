@@ -100,6 +100,7 @@ function effetsALaTouche(text: string): EffectNode[] {
 }
 
 /** V4-104 (brique C2) — l'attaque d'un PNJ comme effet du vocabulaire commun : le jet, puis ses dégâts et ce que la touche fait. */
+
 export function effetDAttaque(attack: NpcAttack): EffectNode {
   return {
     action: "attack",
@@ -238,17 +239,23 @@ export function resoudreAttaquePnj(
   ac: number | null,
   rng: { nextInt(max: number): number },
   sauvegardes: Partial<Record<Ability, number>> = {},
+  /** V4-70 : deux d20, le plus bas (Sapé) ou le plus haut ; absent, un seul. Se combine avec celui des états. */
+  avantage: "normal" | "advantage" | "disadvantage" = "normal",
   /** V4-105 (D9) : ce que les états font à cette attaque et aux sauvegardes de la cible (`situationDAttaque`, `sauvegardeSelonEtats`). */
   etats: Pick<TriggerActorState, "attacksAgainst" | "saveOutcomes"> = {},
 ): AttaquePnjResolue {
   const numbers: Record<string, number> = Object.fromEntries(Object.entries(sauvegardes).map(([k, v]) => [`save.${k}`, v]));
   if (ac !== null) numbers["ac"] = ac;
+  // L'avantage choisi (Sapé, V4-70) et celui des états (V4-105) s'annulent s'ils s'opposent ; l'effet `attack` lance les deux d20.
+  const desEtats = etats.attacksAgainst?.advantage ?? "normal";
+  const combine = avantage === "normal" ? desEtats : desEtats === "normal" || desEtats === avantage ? avantage : "normal";
+  const attacksAgainst = { critOnHit: false, noCrit: false, ...etats.attacksAgainst, advantage: combine };
   const r = runEffectList({
     effects: [effetDAttaque(attack)],
     durableEffects: [],
     actorId: "pnj",
     targetIds: ["cible"],
-    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers, ...etats } } },
+    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers, attacksAgainst, ...(etats.saveOutcomes ? { saveOutcomes: etats.saveOutcomes } : {}) } } },
     originId: attack.name,
     currentTurn: null,
     round: null,

@@ -214,22 +214,22 @@ describe("le moteur applique les briques : l'attaque, la sauvegarde, l'effet qui
   it("une attaque au contact contre une cible Paralysée : deux d20 (le meilleur), et le coup qui touche est un critique", () => {
     const paralyse = profilDEtats({ conditions: [{ key: "paralyzed", sourceId: null }] });
     // d20 : 4 et 11 → 11 ; 11 + 4 = 15 contre CA 14 : touché, critique au contact, dés doublés (3 + 4).
-    const jet = resoudreAttaquePnj(masse, 14, des(4, 11, 3, 4), {}, situation(paralyse, true));
+    const jet = resoudreAttaquePnj(masse, 14, des(4, 11, 3, 4), {}, "normal", situation(paralyse, true));
     expect(jet).toMatchObject({ naturel: 11, touche: true, critique: true, degats: 9 });
     // De loin, pas de critique d'office.
-    expect(resoudreAttaquePnj(masse, 14, des(4, 11, 3), {}, situation(paralyse, false))).toMatchObject({ naturel: 11, critique: false, degats: 5 });
+    expect(resoudreAttaquePnj(masse, 14, des(4, 11, 3), {}, "normal", situation(paralyse, false))).toMatchObject({ naturel: 11, critique: false, degats: 5 });
   });
 
   it("À terre de loin : désavantage, le pire des deux d20", () => {
     const aTerre = profilDEtats({ conditions: [{ key: "prone", sourceId: null }] });
-    expect(resoudreAttaquePnj(masse, 14, des(18, 5), {}, situation(aTerre, false))).toMatchObject({ naturel: 5, touche: false });
+    expect(resoudreAttaquePnj(masse, 14, des(18, 5), {}, "normal", situation(aTerre, false))).toMatchObject({ naturel: 5, touche: false });
   });
 
   it("une sauvegarde de Dextérité ratée d'office par une cible Étourdie, sans dé", () => {
     const toile = npcAttackFromAction({ name: "Bite", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage. Dexterity Saving Throw: DC 11. Failure: The target has the Restrained condition." });
     const etourdi = profilDEtats({ conditions: [{ key: "stunned", sourceId: null }] });
     const issue = sauvegardeSelonEtats(etourdi, "dex");
-    const jet = resoudreAttaquePnj(toile!, 10, des(15, 3, 20), { dex: 5 }, { saveOutcomes: issue ? { dex: issue } : {} });
+    const jet = resoudreAttaquePnj(toile!, 10, des(15, 3, 20), { dex: 5 }, "normal", { saveOutcomes: issue ? { dex: issue } : {} });
     expect(jet.sauvegardes).toEqual([{ ability: "dex", dc: 11, total: 0, passed: false }]);
   });
 

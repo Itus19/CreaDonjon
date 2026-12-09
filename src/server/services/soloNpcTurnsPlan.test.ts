@@ -11,6 +11,8 @@ import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
  */
 
 vi.mock("server-only", () => ({}));
+// V4-70 : le début du tour du personnage a ses propres lectures, hors de ce que ces tests simulent.
+vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
 
 const glyph = { char: "=", ink: "#a0703c", ground: "#2b1d12" };
 /** Une cour de 30 × 10 m ; un muret (abri demi) au milieu. */

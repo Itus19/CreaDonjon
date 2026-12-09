@@ -345,10 +345,13 @@
           "add_damage": "Ajouter des dégâts",
           "attacker_save": "Sauvegarde de l'assaillant, sinon l'attaque rate",
           "redirect": "S'interposer (l'attaque vise celui qui réagit)",
-          "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur"
+          "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
+          "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)"
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
+        "botteDeRemplacement": "Botte de remplacement",
+        "bottes": {"push": "Poussée", "sap": "Sape", "slow": "Ralentissement"},
         "signe": "Sens",
         "ajoute": "Ajoute",
         "retranche": "Retranche",
@@ -1712,6 +1715,15 @@
       "phraseRefuser": "Je refuse la quête « {titre} ».",
       "erreur": "La réponse n'a pas pu être envoyée.",
       "aria": "Quête proposée : {titre}"
+    },
+    "opportunite": {
+      "question": "{nom} quitte ton allonge : attaque d'opportunité ?",
+      "frapper": "Frapper au passage",
+      "laisser": "Le laisser partir",
+      "frappe": "Frappé au passage",
+      "laisse": "Laissé partir",
+      "erreur": "La réponse n'a pas pu être envoyée.",
+      "aria": "Attaque d'opportunité sur {nom}"
     },
     "annulerTour": {
       "bouton": "Annuler ce tour",

@@ -20,7 +20,7 @@ describe("playedByEngineCode : les aptitudes que le moteur joue sans brique", ()
   it("la maîtrise des armes de chaque classe et le choix de la sous-classe, rien d'autre", () => {
     for (const k of ["barbarian-weapon-mastery", "fighter-weapon-mastery", "paladin-weapon-mastery", "ranger-weapon-mastery", "rogue-weapon-mastery"]) expect(playedByEngineCode(k)).toBe(true);
     for (const k of ["barbarian-subclass", "fighter-subclass", "warlock-subclass", "wizard-subclass"]) expect(playedByEngineCode(k)).toBe(true);
-    for (const k of ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar"]) expect(playedByEngineCode(k)).toBe(true);
+    for (const k of ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar", "fighter-studied-attacks"]) expect(playedByEngineCode(k)).toBe(true);
     for (const k of ["fighter-tactical-mind", "weapon-mastery", "fighter-subclass-x", "my-subclass", "martial-archetype"]) expect(playedByEngineCode(k)).toBe(false);
   });
 });
