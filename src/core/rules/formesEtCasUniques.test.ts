@@ -46,7 +46,7 @@ describe("les effets nouveaux : se transformer, invoquer, regagner", () => {
     );
     expect(r).toEqual([
       { action: "transform", who: "druide", form: "wolf", mode: "overlay" },
-      { action: "summon", who: "druide", creature: "owl", count: 2 },
+      { action: "summon", who: "druide", creature: "owl", count: 2, caster_numbers: { "class.level": 4, proficiency: 2 } },
       { action: "temp_hp", who: "druide", amount: 4 },
     ]);
   });

@@ -160,7 +160,7 @@ function monsterSkillLabel(raw: string): string {
  * etendue ici a des champs de texte libre (`speed`/`senses`/`languages` du
  * `stat_block`) plutot qu'a une `Quantity` structuree.
  */
-function metricizeFeet(text: string): string {
+export function metricizeFeet(text: string): string {
   return text.replace(/(\d+(?:\.\d+)?)\s*ft\.?/gi, (_, n: string) => `${ftToM(Number(n))} m`);
 }
 

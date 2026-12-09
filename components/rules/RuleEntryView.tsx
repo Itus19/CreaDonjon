@@ -7,6 +7,7 @@ import type { RuleEntryDetail } from "@/src/server/services/rules";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import RuleBlockRenderer from "@/components/rules/RuleBlockRenderer";
 import { MonsterCard } from "@/components/rules/blockContentRenderer";
+import CarteCreatureConvoquee, { ProfilEnFormules } from "@/components/rules/CarteCreatureConvoquee";
 import MissingBlocksBanner from "@/components/rules/MissingBlocksBanner";
 import RuleRefsPanel from "@/components/rules/RuleRefsPanel";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -243,6 +244,7 @@ export default function RuleEntryView({
             statBlockEntry && block.id === statBlockEntry.id ? (
               <div key={block.id} className="border-b border-edge/60 py-4 first:pt-0 last:border-b-0">
                 <h3 className="block-title mb-2">{block.display.label}</h3>
+                <ProfilEnFormules statBlock={block.data} />
                 <MonsterCard
                   statBlock={block.data as StatBlockBlockData}
                   traits={traitsEntry?.data as TraitsBlockData | undefined}
@@ -254,6 +256,10 @@ export default function RuleEntryView({
               <RuleBlockRenderer key={block.id} block={block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted} />
             )
           )}
+        {/* V4-117 (esquisse A) : la carte de chaque créature que la fiche convoque. */}
+        {(entry.summons ?? []).map((c) => (
+          <CarteCreatureConvoquee key={c.entryKey} creature={c} worldSlug={worldSlug} />
+        ))}
         {/* V3.1-202 : une sous-classe maison rend chacune de ses aptitudes jouable. */}
         {!playerRestricted && entry.entryType === "subclass" && entry.isHomebrew && (
           <AptitudesJouables worldSlug={worldSlug} subclassKey={entry.entryKey} data={entry.blocks.find((b) => b.blockType === "subclass_features")?.data} />
