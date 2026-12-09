@@ -186,6 +186,12 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
         state = true;
       }
     }
+    // V4-64 (ADR 0151) : le compte du tour du personnage en combat revient à celui d'avant son premier geste
+    // (sauf si le combat part avec le tour) ; sinon, annuler au milieu d'un tour laisserait l'action dépensée.
+    const usage = tour.before.turn_usage;
+    if (usage && !combatsDuTour.has(usage.combat_id)) {
+      await updateCombatParticipant(supabase, usage.participant_id, { turnUsage: (usage.turn_usage ?? {}) as Json });
+    }
     const sceneAvant = zSceneState.safeParse(tour.before.scene);
     if (sceneAvant.success) {
       await putSceneState(supabase, { campaignId: params.campaignId, state: sceneAvant.data, updatedBy: params.callerId });

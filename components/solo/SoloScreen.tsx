@@ -8,6 +8,7 @@ import BandeFiche from "@/components/solo/BandeFiche";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import ScenePanel from "@/components/solo/ScenePanel";
 import IntentBar from "@/components/solo/IntentBar";
+import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
@@ -15,6 +16,7 @@ import PastilleJet from "@/components/solo/PastilleJet";
 import EcranDeFin from "@/components/solo/EcranDeFin";
 import { raconterTour } from "@/lib/ui/soloApi";
 import OngletChangements from "@/components/solo/OngletChangements";
+import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
@@ -142,6 +144,8 @@ export default function SoloScreen({
   // V3.2-230 : la phrase d'une réponse rapide de la ligne de voyage, jouée par la barre comme une action libre.
   const [texteAEnvoyer, setTexteAEnvoyer] = useState<{ id: number; texte: string } | null>(null);
   const [filItems, setFilItems] = useState<FilItem[] | null>(null);
+  /** V4-64 (ADR 0151) : en combat, le compte du tour du personnage, relu avec le fil ; `null` hors combat. */
+  const [tourDuPj, setTourDuPj] = useState<TurnBudget | null>(null);
   // V3.2-14 : le PNJ qui a parlé au dernier tour (sa réplique la plus récente), pour le halo de la bande du Monde.
   const interlocuteur = useMemo(() => {
     for (let i = (filItems?.length ?? 0) - 1; i >= 0; i--) {
@@ -180,9 +184,11 @@ export default function SoloScreen({
   async function lireFil(complet: boolean): Promise<FilItem[] | null> {
     const connus = filRef.current;
     const apres = !complet && connus && connus.length > 0 ? connus[connus.length - 1]!.seq : null;
-    const res = await fetch(`/api/campaigns/${campaignId}/fil${apres === null ? "" : `?apres=${apres}`}`);
+    // V4-64 : `pj` — en combat, le fil rend aussi le compte du tour du personnage (le bandeau du tour).
+    const res = await fetch(`/api/campaigns/${campaignId}/fil?pj=${entityId}${apres === null ? "" : `&apres=${apres}`}`);
     if (!res.ok) return null;
-    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null };
+    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null; tourDuPj?: TurnBudget | null };
+    setTourDuPj(body.tourDuPj ?? null);
     const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
     filRef.current = items;
     setFilItems(items);
@@ -500,6 +506,13 @@ export default function SoloScreen({
           recouvre jamais, elle n'a donc pas besoin d'un fond (il dessinait une
           bande sombre au-dessus du cadre de saisie). */}
       <div className="sticky bottom-0 shrink-0 pb-1 pt-1">
+        {/* V4-64 (ADR 0151) : en combat, ce qui reste du tour et « Finir le tour ». */}
+        <BandeauDuTour
+          tour={pending !== null || mort ? null : tourDuPj}
+          vitesseMetres={donneesBarre.actor.vitesseMetres}
+          occupe={tourEnCours || pending !== null}
+          onFinir={() => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte: t("bandeauTour.phraseFin") }))}
+        />
         {/* V3.2-230 : pendant un voyage, où l'on en est et trois réponses rapides. */}
         <LigneDeVoyage
           voyage={sceneView?.voyage}

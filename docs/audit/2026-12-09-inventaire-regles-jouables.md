@@ -1,5 +1,7 @@
 # Inventaire des règles jouables, classe par classe (V4-30)
 
+> Les briques de règles, leur état et les tickets de moteur sont dans [`docs/briques-de-regles.md`](../briques-de-regles.md) (V4-54).
+
 9 décembre 2026. Lecture seule du moteur et de la base (SRD 5.2.1 en ligne), aucun code de jeu modifié. Le relevé détaillé est généré : [`docs/couverture-srd.md`](../couverture-srd.md), section « Par classe et par niveau ». Ce document en tire les conclusions, relève les phases d'un tour et les actions communes, et propose un ordre.
 
 « Jouable » au sens de l'ADR 0100 : le moteur applique la règle seul, sans que la table ou le MJ la recalcule.

@@ -1462,6 +1462,17 @@
     "echec": "error — {message}"
   },
   "solo": {
+    "bandeauTour": {
+      "aria": "What is left of your turn",
+      "titre": "Your turn:",
+      "action": "Action",
+      "attaques": "{n, plural, one {# attack} other {# attacks}}",
+      "bonus": "Bonus action",
+      "metres": "{metres, number} m",
+      "depensee": "spent",
+      "finir": "End turn",
+      "phraseFin": "je finis mon tour"
+    },
     "voyage": {
       "aria": "Journey in progress",
       "vers": "To {destination} · {km} km · ~{jours, plural, one {# day} other {# days}} · {moyen}",

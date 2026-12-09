@@ -20,6 +20,8 @@ Relecture du 9 décembre (Fable, `docs/audit/2026-12-09-relecture-regles-jouable
 
 Inventaire V4-30 (9 décembre, `docs/audit/2026-12-09-inventaire-regles-jouables.md`) : en solo un tour n'est qu'un geste ; V4-64 (le tour en plusieurs gestes), puis V4-65 à V4-68 (réactions, actions communes) passent **avant** toute classe complète. V4-69 trie les fiches 2014 restées dans le ruleset. Ordre des classes proposé : guerrier, roublard, magicien, puis les autres ; l'auteur a choisi le guerrier en premier (V4-70).
 
+Catalogue des briques V4-54 (9 décembre, `docs/briques-de-regles.md`) : 70 briques pour un échantillon de 213 règles, dont 22 manquent et 12 sont partielles. Les tickets de moteur V4-104 à V4-117 les construisent, classés par le nombre de règles qu'ils touchent ; V4-61 passe avant eux. Ordre validé par l'auteur le 9 décembre : V4-104 (attaque comme effet, multiattaque), V4-105 (états), V4-106 (avantage selon la situation), V4-107 (filtres, marque, frapper de nouveau), V4-108 (zones qui durent), puis V4-109 à V4-117.
+
 Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du récit, une famille à la fois ; le texte entier des règles personnelles va en base ; le vocabulaire commun est celui des aptitudes, étendu ; les fiches d'abord, l'outil de création ensuite.
 
 ## Les règles qui tiennent
@@ -35,7 +37,7 @@ Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du réc
 |---|---|---|---|---|
 | [V4-30](30-inventorier-les-regles-jouables.md) | ☑ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe |
 | [V4-53](53-les-regles-du-manuel-a-la-table.md) | ☐ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage |
-| [V4-54](54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☐ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes |
+| [V4-54](54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☑ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes |
 | [V4-55](55-une-fiche-de-sort-standard-et-son-outil.md) | ☐ | Opus | sans | Une fiche de sort standard, en peu de blocs |
 | [V4-56](56-des-fiches-de-dons-et-d-aptitudes-standard.md) | ☐ | Opus | sans | Des fiches de dons, d'aptitudes et d'états standard |
 | [V4-57](57-des-fiches-de-classes-et-sous-classes-standard.md) | ☐ | Opus | sans | Des fiches de classes et de sous-classes standard |
@@ -61,3 +63,17 @@ Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du réc
 | [V4-95](95-maledictions-et-identifier-un-objet.md) | ☐ | Opus | sans | Malédictions, objets maudits, et identifier un objet magique |
 | [V4-96](96-les-pieges.md) | ☐ | Opus | sans | Les pièges : les remarquer, les désamorcer, les subir |
 | [V4-97](97-train-de-vie-gages-et-sorts-payants.md) | ☐ | Opus | sans | Train de vie, personnes à gages et sorts payants |
+| [V4-104](104-l-attaque-comme-effet-et-la-multiattaque.md) | ☐ | Opus | sans | L'attaque comme effet, la multiattaque et les usages des créatures |
+| [V4-105](105-les-etats-en-briques.md) | ☐ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source |
+| [V4-106](106-l-avantage-selon-la-situation.md) | ☐ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source |
+| [V4-107](107-filtrer-marquer-frapper-de-nouveau.md) | ☐ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau |
+| [V4-108](108-les-zones-qui-durent.md) | ☐ | Opus | sans | Les zones qui durent et les effets de chaque tour |
+| [V4-109](109-reagir-a-un-evenement.md) | ☐ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative |
+| [V4-110](110-les-capacites-de-monde.md) | ☐ | Opus | sans | Les capacités de monde |
+| [V4-111](111-les-charges-d-objet.md) | ☐ | Opus | sans | Les charges d'objet |
+| [V4-112](112-reveler-relever-dissiper.md) | ☐ | Opus | sans | Révéler, relever un mort, dissiper |
+| [V4-113](113-pousser-attirer-teleporter.md) | ☐ | Opus | sans | Pousser, attirer, téléporter |
+| [V4-114](114-imposer-une-conduite.md) | ☐ | Opus | sans | Imposer une conduite, tirer sur une table |
+| [V4-115](115-legendaires-et-regeneration.md) | ☐ | Opus | sans | Créatures légendaires et régénération |
+| [V4-116](116-le-monde-repond-aux-sorts.md) | ☐ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain |
+| [V4-117](117-les-convocations-en-formules.md) | ☐ | Opus | sans | Les créatures convoquées dont le profil suit le niveau |

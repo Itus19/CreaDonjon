@@ -60,7 +60,8 @@ function sceneAvant(e: JournalEvent): { time: GameTime | null; combat: boolean }
   return { time: heureDe(before.scene.time), combat };
 }
 
-const commenceUnTour = (e: JournalEvent): boolean => e.actor === "player" && (e.kind === "player_action" || e.kind === "roll");
+// V4-64 (ADR 0151) : une ligne par tour du personnage ; un geste qui continue son tour en combat (`suite_du_tour`) s'y range.
+const commenceUnTour = (e: JournalEvent): boolean => e.actor === "player" && (e.kind === "player_action" || e.kind === "roll") && e.payload.suite_du_tour !== true;
 
 /**
  * V3.2-69 — La demande de jet effacée une fois le jet joué (`clearPendingRequest`,

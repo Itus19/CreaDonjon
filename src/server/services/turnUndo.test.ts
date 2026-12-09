@@ -6,7 +6,7 @@ import type { Database } from "@/src/types/database";
 
 const suppressions: { table: string; eventIds: readonly string[] }[] = [];
 const remis: unknown[][] = [];
-const journal = [
+const journal: { id: string; seq: number; kind: string; actor: string; payload: Record<string, unknown>; created_at: string }[] = [
   { id: "a0", seq: 1, kind: "narration", actor: "ai", payload: {}, created_at: "2026-11-28T08:00:00Z" },
   { id: "a1", seq: 2, kind: "player_action", actor: "player", payload: {}, created_at: "2026-11-28T09:00:00Z" },
   { id: "a2", seq: 3, kind: "rule_application", actor: "system", payload: { source: "pc_concealment", block_id: "b", segment_id: "s", before: null }, created_at: "2026-11-28T09:00:01Z" },
@@ -142,5 +142,23 @@ describe("undoLastSoloTurn — V3.2-91, la mort définitive", () => {
   it("revenir permis (par défaut) : même mort, le tour s'annule", async () => {
     partie.echecsDeMort = 3;
     expect(await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" })).toMatchObject({ ok: true });
+  });
+});
+
+describe("undoLastSoloTurn — V4-64, le tour en plusieurs gestes", () => {
+  it("annuler rend tout le tour : les gestes suivants, et le compte du tour du personnage d'avant le premier", async () => {
+    const avant = { reaction_at: null, once: {}, budget: { at: "0:0", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0 } };
+    const premier = journal[1]!;
+    const payloadAvant = premier.payload;
+    premier.payload = { undo_before: { entity_id: "pj", runtime: null, scene: null, turn_usage: { participant_id: "l-pj", combat_id: "k1", turn_usage: avant } } };
+    journal.push({ id: "a6", seq: 7, kind: "roll", actor: "player", payload: { suite_du_tour: true }, created_at: "2026-11-28T09:00:05Z" });
+    try {
+      const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
+      expect(r).toMatchObject({ ok: true, undoneEventIds: ["a1", "a2", "a3", "a4", "a5", "a6"] });
+      expect(lignesRemises).toContainEqual({ id: "l-pj", patch: { turnUsage: avant } });
+    } finally {
+      premier.payload = payloadAvant;
+      journal.pop();
+    }
   });
 });

@@ -1,4 +1,4 @@
-# ☐ V4-54 — Relire toutes les mécaniques et les ramener à des briques communes · `L` · sans modèle IA · Modèle conseillé : Opus (analyse et tickets, sans code livré)
+# ☑ V4-54 — Relire toutes les mécaniques et les ramener à des briques communes · `L` · sans modèle IA · Modèle conseillé : Opus (analyse et tickets, sans code livré)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -34,11 +34,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : compter les règles par brique ; vérifier que `docs/briques-de-regles.md` ne cite aucune règle hors SRD.
 
 **Critères d'acceptation**
-- [ ] Chaque règle de l'échantillon est découpée en briques. Une règle qu'aucune brique n'exprime est listée avec la raison. L'échantillon couvre toutes les familles.
-- [ ] `docs/briques-de-regles.md` existe, sans contenu hors SRD, avec les comptes par brique.
-- [ ] Le nombre de briques reste petit devant le nombre de règles. Le document donne le rapport.
-- [ ] Les tickets de moteur sont écrits et classés. L'auteur a validé l'ordre.
+- [x] Chaque règle de l'échantillon est découpée en briques. Une règle qu'aucune brique n'exprime est listée avec la raison. L'échantillon couvre toutes les familles.
+- [x] `docs/briques-de-regles.md` existe, sans contenu hors SRD, avec les comptes par brique.
+- [x] Le nombre de briques reste petit devant le nombre de règles. Le document donne le rapport.
+- [x] Les tickets de moteur sont écrits et classés. L'auteur a validé l'ordre (9 décembre, V4-104 à V4-117 dans l'ordre du catalogue §6).
 
 **Dépend de.** V4-53 pour la part personnelle de l'échantillon ; la part SRD peut commencer tout de suite. Partage du travail avec V4-30 : là-bas le relevé par classe, les phases d'un tour et les actions communes ; ici les briques, et les tickets de moteur. Alimente V4-61 (le vocabulaire unique dans le noyau), qui passe avant V4-55.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre 2026, fil « Ramener les mécaniques à des briques communes »).
+- `docs/briques-de-regles.md` : 70 briques en sept groupes (coût et déclenchement, cibles, effets immédiats, effets qui durent, modificateurs, créatures, monde), avec leur forme, leur état dans le moteur (36 existent, 12 partielles, 22 manquent), leur phase et leurs comptes ; échantillon de 213 règles (178 SRD, 35 personnelles), sept familles, découpé règle par règle au §9 pour le SRD ; 13 règles gardent un morceau décrit (§7) ; rapport : une brique pour une trentaine de règles du corpus.
+- Le vocabulaire retenu par l'auteur est confirmé par les comptes (§4) : aucune brique ne demande un cinquième vocabulaire ; 25 types d'effet au lieu de 18.
+- Hors de Git : `regles-personnelles/decoupage-briques.md` dans le dossier du projet (le poste de l'auteur n'a pas de `data/personnel/`).
+- Tickets de moteur V4-104 à V4-117, classés au §6 du catalogue ; la zone géométrique sans plan reste à V4-61, les plusieurs gestes par tour à V4-64.
+- Comptes faits par un script jetable sur l'échantillon (non versionné) ; vérification qu'aucune règle personnelle n'est nommée dans le catalogue, faite à la main contre les fichiers du dossier du projet.
