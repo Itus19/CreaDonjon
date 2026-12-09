@@ -368,4 +368,10 @@ export type FilItem =
    * depuis lui. Jamais une créature cachée. Lue dans le payload du jet.
    */
   | { id: string; seq: number; createdAt: string; kind: "initiative_order"; round: number; rangs: { label: string; initiative: number | null; soi: boolean; camp: "allie" | "adverse" }[] }
+  /**
+   * V4-65 (esquisse B) — l'attaque d'opportunité offerte au personnage : un PNJ
+   * fuit son allonge, le tour des PNJ attend « Frapper au passage » ou « Le
+   * laisser partir ». Une fois répondue, la carte garde sa réponse.
+   */
+  | { id: string; seq: number; createdAt: string; kind: "opportunity_offer"; pnjParticipantId: string; pnjLabel: string; etat: "en_attente" | "frappe" | "laisse" }
   | { id: string; seq: number; createdAt: string; kind: "other"; label: string };

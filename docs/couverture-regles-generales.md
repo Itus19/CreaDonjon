@@ -20,7 +20,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Inspiration héroïque | Jouée | gain et relance (`restEffects.ts`, `checkRolls.ts`) | — |
 | Initiative, surprise | Jouée | ADR 0121 | — |
 | Action, action bonus, déplacement, Attaque supplémentaire | En partie | en solo un tour n'est qu'un geste | V4-64 |
-| Réactions, attaques d'opportunité | En partie | solo : les PNJ frappent le personnage qui recule sans se désengager, Parade et les réactions « +N à la CA » jouées par le serveur, concentration d'un PNJ touché (`opportunite.ts`) ; reste l'attaque d'opportunité du personnage et celle de la table (esquisses à choisir) | V4-65 |
+| Réactions, attaques d'opportunité | En partie | solo : les PNJ frappent le personnage qui recule sans se désengager, Parade et les réactions « +N à la CA » jouées par le serveur, concentration d'un PNJ touché (`opportunite.ts`), attaque d'opportunité du personnage sur un PNJ qui fuit (carte du fil) ; reste la table | V4-65 |
 | Esquiver, Se désengager, Foncer, Aider | En partie | | V4-66 |
 | Se tenir prêt | Rien | | V4-67 |
 | Lutte, bousculade, attaque à mains nues | En partie | | V4-68 |

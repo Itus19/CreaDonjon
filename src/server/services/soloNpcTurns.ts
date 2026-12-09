@@ -20,7 +20,9 @@ import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
-import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
+import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
@@ -87,7 +89,13 @@ export async function jouerTourDesPnj(
      * V3.2-221 : la reprise après la fenêtre de réaction. Ceux qui avaient déjà joué sont passés ; le coup en
      * attente (`scene.npcEnPause`) est tranché par `touche` ; `bonusCaPj` (Bouclier) vaut pour le reste du tour.
      */
-    reprise?: { pnjParticipantId: string; touche: boolean; bonusCaPj: number };
+    reprise?: {
+      pnjParticipantId: string;
+      touche: boolean;
+      bonusCaPj: number;
+      /** V4-65 : la réponse à l'attaque d'opportunité offerte, et ce que la frappe a donné (déjà appliqué). */
+      opportunite?: { frappe: boolean; faits: string[] };
+    };
   }
 ): Promise<string[]> {
   const scene = await getSceneState(supabase, params.campaignId);
@@ -196,6 +204,7 @@ export async function jouerTourDesPnj(
     }
   }
   const bouges = new Set<string>();
+  const surLePlanPnj = (p: CombatParticipantRow) => plan !== null && at[p.id] !== undefined && at[pj.id] !== undefined;
   const deplacer = (pnj: CombatParticipantRow, point: Point) => {
     at[pnj.id] = point;
     bouges.add(pnj.id);
@@ -218,10 +227,33 @@ export async function jouerTourDesPnj(
   const bonusCaPj = params.reprise?.bonusCaPj ?? 0;
   let pause: NonNullable<typeof scene.npcEnPause> | null = null;
 
+  // V4-65 : le personnage peut-il frapper au passage celui qui fuit son allonge ? Conscient, libre d'agir, sa réaction libre ce round.
+  const usagePj = zTurnUsage.safeParse(pj.turn_usage);
+  const pjPeutFrapper =
+    (pv.get(pj.id) ?? 0) > 0 &&
+    empecheDAgir(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []) === null &&
+    reactionLibreCeRound(usagePj.success ? usagePj.data : EMPTY_TURN_USAGE, combat.round);
+  const reponseOpportunite = enAttente?.opportunite ? (params.reprise?.opportunite ?? { frappe: false, faits: [] }) : null;
+  if (reponseOpportunite) faits.push(...reponseOpportunite.faits);
+  // V4-65 : une attaque d'opportunité restée sans réponse (le personnage a joué une autre phrase) : il l'a laissé partir.
+  const oubliee = !enAttente && scene.npcEnPause?.opportunite && scene.npcEnPause.combatId === combat.id ? lignes.find((l) => l.id === scene.npcEnPause!.pnjParticipantId) : undefined;
+  if (oubliee && (pv.get(oubliee.id) ?? 0) > 0) {
+    faits.push(`${oubliee.label} s'enfuit.`);
+    present = present.filter((p) => p.entityId !== oubliee.entity_id);
+  }
+
   for (const pnj of suite) {
     if (aSauter && enAttente) {
       if (pnj.id !== enAttente.pnjParticipantId) continue;
       aSauter = false;
+      // V4-65 : la frappe au passage est jouée (ou refusée) ; s'il tient encore debout, il achève sa fuite.
+      if (enAttente.opportunite) {
+        if ((pv.get(pnj.id) ?? 0) > 0) {
+          faits.push(`${pnj.label} s'enfuit.`);
+          present = present.filter((p) => p.entityId !== pnj.entity_id);
+        }
+        continue;
+      }
       const touche = params.reprise!.touche;
       if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
       else faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
@@ -253,7 +285,7 @@ export async function jouerTourDesPnj(
       } else faits.push(`${pnj.label} prend l'action Esquiver.`);
       continue;
     }
-    const surLePlan = plan !== null && at[pnj.id] !== undefined;
+    const surLePlan = surLePlanPnj(pnj);
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     const vitesse = vitesses.get(pnj.entity_id) ?? speedInMetres("");
@@ -278,6 +310,13 @@ export async function jouerTourDesPnj(
         espritsChanges = true;
         const lu = `moral : ${jet.total} (dé : ${jet.naturel}) contre DD ${jet.dd}`;
         if (apres.etat === "fuite") {
+          // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
+          const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
+          if (pjPeutFrapper && auContactDuPj && pj.entity_id) {
+            faits.push(`${pnj.label} perd courage (${lu}) et tourne les talons : il quitte l'allonge de ${pj.label}, qui peut le frapper au passage.`);
+            pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true };
+            break;
+          }
           faits.push(`${pnj.label} perd courage (${lu}) et s'enfuit.`);
           present = present.filter((p) => p.entityId !== pnj.entity_id);
           continue;
@@ -659,6 +698,10 @@ export async function jouerTourDesPnj(
       ...(fini ? { combat_fini: true } : {}),
       // V3.2-68 : ceux qui jouent avant le personnage au premier round : ce tour ne ferme pas de round.
       ...(avantLePjSeulement ? { avant_le_pj: true } : {}),
+      // V4-65 : l'attaque d'opportunité offerte au personnage (la carte du fil), puis la réponse qu'il y a faite.
+      ...(pause?.opportunite ? { opportunite: { pnj_participant_id: pause.pnjParticipantId, pnj_label: lignes.find((l) => l.id === pause!.pnjParticipantId)?.label ?? "" } } : {}),
+      ...(reponseOpportunite && enAttente ? { reprise_opportunite: { pnj_participant_id: enAttente.pnjParticipantId, frappe: reponseOpportunite.frappe } } : {}),
+      ...(oubliee ? { reprise_opportunite: { pnj_participant_id: oubliee.id, frappe: false } } : {}),
       changes_text: [...faits, ...changes],
       hints_text: [],
       ignored_text: [],

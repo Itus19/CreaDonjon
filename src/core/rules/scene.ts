@@ -191,7 +191,21 @@ export interface SceneState {
    * jet déjà lancé et la phrase du coup. La reprise le reprend sans relancer
    * de dé. Facultative.
    */
-  npcEnPause?: { combatId: string; pnjParticipantId: string; avantLePj?: boolean; naturel: number; total: number; degats: number; critique: boolean; ca: number; phrase: string; types: string; parBouclier?: boolean };
+  npcEnPause?: {
+    combatId: string;
+    pnjParticipantId: string;
+    avantLePj?: boolean;
+    naturel: number;
+    total: number;
+    degats: number;
+    critique: boolean;
+    ca: number;
+    phrase: string;
+    types: string;
+    parBouclier?: boolean;
+    /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
+    opportunite?: true;
+  };
   /**
    * V3.2-213 — un sort de détection tenu par concentration (Détection de la
    * magie), par entité : le sort et l'heure où il cesse. Tant qu'il tient, le
@@ -363,6 +377,7 @@ export const zSceneState = z.object({
       phrase: z.string().max(400),
       types: z.string().max(120),
       parBouclier: z.boolean().optional(),
+      opportunite: z.literal(true).optional(),
     })
     .optional(),
   familiers: z

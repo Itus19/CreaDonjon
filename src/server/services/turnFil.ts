@@ -144,6 +144,30 @@ export function mapInitiativeOrder(base: { id: string; seq: number; createdAt: s
   return { ...base, id: `initiative-${base.id}`, kind: "initiative_order", round: typeof o.round === "number" ? o.round : 1, rangs };
 }
 
+/**
+ * V4-65 — la carte d'une attaque d'opportunité offerte par un tour des PNJ, et
+ * son état : la réponse est le tour des PNJ suivant qui la reprend
+ * (`reprise_opportunite`). `null` si le payload n'en offre pas.
+ */
+export function mapOpportunite(
+  base: { id: string; seq: number; createdAt: string },
+  payload: Record<string, unknown>,
+  suivants: readonly { seq: number; payload: Record<string, unknown> }[]
+): FilItem | null {
+  const o = payload.opportunite as { pnj_participant_id?: unknown; pnj_label?: unknown } | undefined;
+  if (!o || typeof o.pnj_participant_id !== "string") return null;
+  const reponse = suivants.find((e) => e.seq > base.seq && (e.payload.reprise_opportunite as { pnj_participant_id?: unknown } | undefined)?.pnj_participant_id === o.pnj_participant_id);
+  const frappe = (reponse?.payload.reprise_opportunite as { frappe?: unknown } | undefined)?.frappe === true;
+  return {
+    ...base,
+    id: `opportunite-${base.id}`,
+    kind: "opportunity_offer",
+    pnjParticipantId: o.pnj_participant_id,
+    pnjLabel: typeof o.pnj_label === "string" ? o.pnj_label : "",
+    etat: !reponse ? "en_attente" : frappe ? "frappe" : "laisse",
+  };
+}
+
 /** V3-D4 — la reponse du MJ a une question posee hors du temps de jeu (`askSoloGm`, `src/server/ai/soloGmQuestion.ts`). */
 function mapNote(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>): FilItem {
   return { ...base, kind: "note", question: String(payload.question ?? ""), answer: String(payload.answer ?? "") };
@@ -222,6 +246,11 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
   const premierTour = events.find((e) => e.id === resumes[0]?.startEventId)?.seq ?? Infinity;
   // V3.2-213 : les événements déjà racontés, pour savoir si l'ouverture l'est.
   const racontes = new Set(events.filter((e) => e.kind === "narration").map((e) => (e.payload as { from_event?: unknown } | null)?.from_event));
+  // V4-65 : les reprises du tour des PNJ, où se lisent les réponses aux attaques d'opportunité.
+  const reprises = events.flatMap((e) => {
+    const payload = (e.payload as Record<string, unknown> | null) ?? {};
+    return e.kind === "rule_application" && payload.reprise_opportunite ? [{ seq: e.seq, payload }] : [];
+  });
   const items: FilItem[] = [];
   for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
     const base = { id: e.id, seq: e.seq, createdAt: e.created_at };
@@ -233,6 +262,9 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     // L'ouverture précède toute action : jamais repliée dans un tour.
     else if (ouverture) items.push(ouverture);
     else if (!replie) items.push(mapSessionEventToFilItem(e));
+    // V4-65 : sous le tour des PNJ, l'attaque d'opportunité offerte ; elle reste visible, même dans un tour : on y répond.
+    const opportunite = e.kind === "rule_application" ? mapOpportunite(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
+    if (opportunite) items.push(opportunite);
     // V3.2-68 : sous le jet d'initiative, la carte de l'ordre.
     const ordre = e.kind === "roll" ? mapInitiativeOrder(base, (e.payload as Record<string, unknown> | null) ?? {}) : null;
     if (ordre) items.push(ordre);

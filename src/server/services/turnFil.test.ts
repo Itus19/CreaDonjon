@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapSessionEventToFilItem, visibleInFil, withTurnSummaries } from "./turnFil";
+import { mapOpportunite, mapSessionEventToFilItem, visibleInFil, withTurnSummaries } from "./turnFil";
 import type { SessionEventRow } from "@/src/server/repos/sessions";
 
 /**
@@ -266,5 +266,22 @@ describe("V3.2-213 — l'ouverture, une mise en contexte plutôt que « 2 change
   it("une autre application de règles reste une ligne de changements", () => {
     const items = withTurnSummaries([row({ kind: "rule_application", actor: "system", payload: { changes_text: ["Repos long"] } })], null);
     expect(items[0]!.kind).toBe("rule_application");
+  });
+});
+
+describe("V4-65 — la carte d'une attaque d'opportunité", () => {
+  const base = { id: "e1", seq: 5, createdAt: "" };
+  const offre = { source: "npc_turns", opportunite: { pnj_participant_id: "l-b", pnj_label: "le brigand" } };
+  it("en attente tant qu'aucune reprise ne lui répond", () => {
+    expect(mapOpportunite(base, offre, [])).toEqual({ ...base, id: "opportunite-e1", kind: "opportunity_offer", pnjParticipantId: "l-b", pnjLabel: "le brigand", etat: "en_attente" });
+  });
+  it("frappé ou laissé partir, selon la reprise qui suit", () => {
+    const etat = (i: ReturnType<typeof mapOpportunite>) => (i?.kind === "opportunity_offer" ? i.etat : null);
+    expect(etat(mapOpportunite(base, offre, [{ seq: 6, payload: { reprise_opportunite: { pnj_participant_id: "l-b", frappe: true } } }]))).toBe("frappe");
+    expect(etat(mapOpportunite(base, offre, [{ seq: 6, payload: { reprise_opportunite: { pnj_participant_id: "l-b", frappe: false } } }]))).toBe("laisse");
+    expect(etat(mapOpportunite(base, offre, [{ seq: 4, payload: { reprise_opportunite: { pnj_participant_id: "l-b", frappe: true } } }]))).toBe("en_attente");
+  });
+  it("rien sans offre", () => {
+    expect(mapOpportunite(base, { source: "npc_turns" }, [])).toBeNull();
   });
 });

@@ -37,7 +37,7 @@ const usageDe = (p: CombatParticipantRow): TurnUsage => {
 const conditionsDe = (p: CombatParticipantRow): string[] => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
 
 /** Sa réaction est dépensée : la date du round sur sa ligne (`reaction_at`, ADR 0075). Une écriture. */
-async function depenserReaction(supabase: TypedClient, p: CombatParticipantRow, combat: CombatRow): Promise<void> {
+export async function depenserReaction(supabase: TypedClient, p: CombatParticipantRow, combat: CombatRow): Promise<void> {
   const usage = recordUse(usageDe(p), { key: null, reaction: true, stamp: turnStamp(combat.round, combat.turn_index) });
   await updateCombatParticipant(supabase, p.id, { turnUsage: usage as unknown as Json });
 }
@@ -198,3 +198,4 @@ export async function paradeDuPnj(
   const ca = params.ca + reaction.bonus;
   return { fait: `${cible.label} réagit (${reaction.nom} : +${reaction.bonus} à la CA, ${ca}) : le coup est paré.`, ca };
 }
+
