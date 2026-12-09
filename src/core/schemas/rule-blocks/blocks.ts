@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { upgradeBlockData } from "./blockVersions";
 import { zFormulaNode, zLocalized, zModifier, zQuantity, zReference, zAura, zPatch } from "./primitives";
 import { zCharacterRulesBlockData, zMulticlassPrerequisites } from "./characterRules";
 import { zChoiceGrant, zChoicesBlockData, zGrantedSpell } from "./choices";
@@ -727,10 +728,14 @@ export function dataSchemaForBlockType(blockType: BlockType): z.ZodTypeAny | und
  */
 export function parseBlockData(
   blockType: string,
-  data: unknown
+  data: unknown,
+  /** V4-61 (ADR 0152 §7) : la version écrite en base ; la donnée est relue jusqu'à la version courante avant d'être validée. */
+  schemaVersion = 1
 ): { ok: true; blockType: BlockType; data: unknown } | { ok: false; reason: string } {
   if (!isBlockType(blockType)) return { ok: false, reason: "type de bloc inconnu" };
-  const parsed = dataSchemaForBlockType(blockType)!.safeParse(data);
+  const relu = upgradeBlockData(blockType, schemaVersion, data);
+  if (!relu.ok) return { ok: false, reason: relu.reason };
+  const parsed = dataSchemaForBlockType(blockType)!.safeParse(relu.data);
   if (parsed.success) return { ok: true, blockType, data: parsed.data };
   return {
     ok: false,

@@ -35,7 +35,7 @@ import {
   duplicateKeys,
   findConflicts,
   PERSONAL_FAMILIES,
-  referencedSpellKeys,
+  referencedRuleKeys,
   transformPersonalFile,
   type ExistingEntry,
   type IncompleteEntry,
@@ -217,8 +217,10 @@ async function main(): Promise<void> {
   }
 
   const knownKeys = new Set([...official.map((e) => e.key), ...entries.map((e) => e.entry_key), ...homebrew, ...alreadyImported]);
-  const unknownSpells = referencedSpellKeys(toWrite.map((t) => t.entry)).filter((k) => !knownKeys.has(k));
-  if (unknownSpells.length > 0) console.log(`\nSorts cités par une sous-classe mais introuvables dans la chaîne : ${unknownSpells.join(", ")}`);
+  const unknownRefs = referencedRuleKeys(toWrite.map((t) => t.entry)).filter((k) => !knownKeys.has(k));
+  if (unknownRefs.length > 0) {
+    console.log(`\nFiches citées (sorts d'une sous-classe, don ou objet d'un historique, trait d'une espèce) mais introuvables dans la chaîne : ${unknownRefs.join(", ")}`);
+  }
 
   if (!WRITE) {
     console.log("\nSimulation terminée : rien n'a été écrit.");

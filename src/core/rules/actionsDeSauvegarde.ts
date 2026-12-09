@@ -1,0 +1,135 @@
+import type { Rng } from "../dice/rng";
+import { evaluate } from "../formula/evaluate";
+import type { Ability } from "./abilities";
+import { runEffectList } from "./effectList";
+import { formuleDeDegats, type NpcDamage } from "./npcRolls";
+import type { ZoneDeSort } from "./npcSpells";
+import type { EffectNode } from "./triggers";
+
+/**
+ * V4-104 — les actions de créature à sauvegarde (souffles, toiles, crachats),
+ * lues dans le texte du SRD 2024 comme les attaques (`npcAttackFromAction`) :
+ * « Dexterity Saving Throw: DC 13, each creature in a 15-foot Cone.
+ * Failure: 22 (4d10) Fire damage. Success: Half damage. »
+ *
+ * Elles sont surtout celles qu'une ressource de créature borne (recharge 5-6,
+ * « x par jour », brique A6) : sans elles, la ressource ne servait à rien en
+ * solo. Elles s'exécutent par la charge d'effets commune (`runEffectList`,
+ * ADR 0152 §2), une sauvegarde par cible, les dés du serveur (règle 8). Les
+ * dégâts se lancent UNE fois pour toutes les cibles, comme le veulent les
+ * règles d'une zone. Ce qui ne se lit pas sans doute (« First Failure »,
+ * durées en tours, sauvegarde répétée) n'est pas joué : `null`.
+ */
+
+export interface NpcSaveAction {
+  name: string;
+  ability: Ability;
+  dc: number;
+  /** La zone, en pieds (lue par `ciblesDeZone`) ; `null` : une seule créature. */
+  zone: ZoneDeSort | null;
+  /** Les dégâts d'un échec ; `null` : aucun. */
+  failDamage: NpcDamage | null;
+  /** L'état d'un échec (clé SRD), sans durée en tours ; `null` : aucun. */
+  failCondition: string | null;
+  /** « Success: Half damage ». */
+  halfOnSuccess: boolean;
+}
+
+const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
+const TETE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+),\s*([\s\S]+?)\.\s+Failure:\s*([\s\S]+?)(?:\s+Success:\s*([\s\S]+?))?(?:\s+Failure or Success:[\s\S]*)?$/i;
+const ZONE = /(\d+)-foot(?:-long|-radius)?(?:,\s*\d+-foot-?\s*wide)?\s+(Cone|Line|Sphere|Cube|Emanation|Cylinder)\b/i;
+const DEGATS = /^\d+\s+\((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)\s+([A-Za-z]+) damage/i;
+const ETAT = /the target has the (\w+) condition/i;
+
+export function npcSaveActionFromAction(action: { name: string; text: string }): NpcSaveAction | null {
+  const m = TETE.exec(action.text.trim());
+  if (!m) return null;
+  const echec = m[4]!;
+  // Échec en deux temps, sauvegarde répétée, durée en tours : l'effet qui dure le dira (V4-105), pas une lecture à moitié.
+  if (/repeats the save|until the end of|first failure/i.test(action.text)) return null;
+  const z = ZONE.exec(m[3]!);
+  const type = z ? z[2]!.toLowerCase() : null;
+  const zone: ZoneDeSort | null = z ? { type: type === "emanation" ? "sphere" : type!, size: Number(z[1]), depuisSoi: type === "cone" || type === "line" || type === "emanation" } : null;
+  const d = DEGATS.exec(echec);
+  const signe = d && (d[3] === "-" || d[3] === "−") ? -1 : 1;
+  const failDamage: NpcDamage | null = d ? { count: Number(d[1]), faces: Number(d[2]), bonus: d[4] ? signe * Number(d[4]) : 0, type: d[5]!.toLowerCase() } : null;
+  const etat = ETAT.exec(echec);
+  const failCondition = etat ? etat[1]!.toLowerCase() : null;
+  if (!failDamage && !failCondition) return null;
+  return {
+    name: action.name,
+    ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
+    dc: Number(m[2]),
+    zone,
+    failDamage,
+    failCondition,
+    halfOnSuccess: /^half damage/i.test((m[5] ?? "").trim()),
+  };
+}
+
+/** Les dégâts moyens d'un échec, pour la tactique (0 sans dégâts). */
+export function moyenneSauvegarde(a: NpcSaveAction): number {
+  const d = a.failDamage;
+  return d ? (d.count * (d.faces + 1)) / 2 + d.bonus : 0;
+}
+
+/** La charge d'effets de l'action, dégâts déjà lancés (`degats`) : une sauvegarde, ses deux branches. */
+export function effetsDeSauvegarde(a: NpcSaveAction, degats: number): EffectNode[] {
+  const dommage = (n: number): EffectNode[] => (a.failDamage && n > 0 ? [{ action: "deal_damage", who: "target", amount: { op: "num", value: n }, damage_type: a.failDamage.type }] : []);
+  return [
+    {
+      action: "saving_throw",
+      who: "target",
+      ability: a.ability,
+      dc: { op: "num", value: a.dc },
+      on_fail: [...dommage(degats), ...(a.failCondition ? [{ action: "apply_condition" as const, who: "target", key: a.failCondition }] : [])],
+      on_pass: a.halfOnSuccess ? dommage(Math.floor(degats / 2)) : [],
+    },
+  ];
+}
+
+export interface IssueDeSauvegarde {
+  id: string;
+  total: number;
+  passed: boolean;
+  degats: number;
+  etats: string[];
+}
+
+/**
+ * Joue l'action contre ses cibles : les dégâts lancés une fois, puis une
+ * sauvegarde par cible avec son bonus (`sauvegardes`, absents : +0).
+ */
+export function resoudreSauvegardePnj(
+  a: NpcSaveAction,
+  cibles: readonly { id: string; sauvegardes: Partial<Record<Ability, number>> }[],
+  rng: Rng,
+): { degatsLances: number; issues: IssueDeSauvegarde[] } {
+  const degatsLances = a.failDamage ? Math.max(0, evaluate(formuleDeDegats(a.failDamage), {}, rng, "roll").value) : 0;
+  const actors = Object.fromEntries(
+    cibles.map((c) => [c.id, { conditions: [], features: [], numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])) }]),
+  );
+  const r = runEffectList({
+    effects: effetsDeSauvegarde(a, degatsLances),
+    durableEffects: [],
+    actorId: "pnj",
+    targetIds: cibles.map((c) => c.id),
+    ctx: { actors: { ...actors, pnj: { conditions: [], features: [], numbers: {} } } },
+    originId: a.name,
+    currentTurn: null,
+    round: null,
+    rng,
+  });
+  if (!r.ok) throw new Error(`Action de PNJ « ${a.name} » : ${r.detail}`);
+  const issues = cibles.map((c): IssueDeSauvegarde => {
+    const jet = r.effects.find((e) => e.action === "saving_throw" && e.who === c.id);
+    return {
+      id: c.id,
+      total: jet?.action === "saving_throw" ? jet.total : 0,
+      passed: jet?.action === "saving_throw" ? jet.passed : false,
+      degats: r.effects.reduce((s, e) => s + (e.action === "deal_damage" && e.who === c.id ? e.amount : 0), 0),
+      etats: r.effects.flatMap((e) => (e.action === "apply_condition" && e.who === c.id ? [e.key] : [])),
+    };
+  });
+  return { degatsLances, issues };
+}

@@ -121,9 +121,9 @@ describe("resoudreAttaquePnj (règles 2024)", () => {
   });
 
   it("V4-70 : sapé, le PNJ attaque avec le désavantage (le plus bas des deux d20) ; avec l'avantage, le plus haut", () => {
-    expect(resoudreAttaquePnj(masse, 14, des(15, 4), "disadvantage")).toMatchObject({ naturel: 4, touche: false });
-    expect(resoudreAttaquePnj(masse, 14, des(4, 15, 3), "advantage")).toMatchObject({ naturel: 15, touche: true, degats: 5 });
-    expect(resoudreAttaquePnj(masse, 14, des(10, 3), "normal")).toMatchObject({ naturel: 10, degats: 5 });
+    expect(resoudreAttaquePnj(masse, 14, des(15, 4), {}, "disadvantage")).toMatchObject({ naturel: 4, touche: false });
+    expect(resoudreAttaquePnj(masse, 14, des(4, 15, 3), {}, "advantage")).toMatchObject({ naturel: 15, touche: true, degats: 5 });
+    expect(resoudreAttaquePnj(masse, 14, des(10, 3), {}, "normal")).toMatchObject({ naturel: 10, degats: 5 });
   });
 });
 

@@ -4,6 +4,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Objectif.** Une fois le ticket fait, chaque monstre, PNJ et créature convoquée suit la même fiche. Ses traits et ses actions s'écrivent avec les briques communes. Le corpus compte 316 monstres au SRD, plus 11 créatures personnelles, dont 8 esprits de convocation dont le profil suit le niveau du sort.
 
+**Symétrie PNJ et PJ** (`docs/CAP.md` §2 ter) : un PNJ suit la même fiche de créature ou de personnage que le joueur, avec ses dés de caractéristiques pour ses actions. Les fiches standard de ce ticket et de V4-57 servent aux deux.
+
 **Décision de l'auteur du 9 décembre** : on restructure d'abord les fiches de toutes les familles (V4-55 à V4-60), et l'outil de création vient ensuite, en une fois, quand toutes les formes sont connues ([V4-63](63-l-editeur-de-fiche-unique.md)). Ce ticket ne livre donc aucun éditeur.
 
 **Ce qui existe, relevé le 9 décembre.**

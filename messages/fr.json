@@ -770,6 +770,10 @@
         "effetQuiDure": "effet qui dure",
         "siEchec": "si la cible échoue",
         "siReussite": "si la cible réussit",
+        "attaque": "Jet d'attaque {source, select, spell {de sort} other {d'arme}} {portee, select, ranged {à distance} other {au corps à corps}}",
+        "bonusAttaque": "bonus = {bonus}",
+        "siTouche": "si l'attaque touche (dés doublés au critique)",
+        "siRate": "si l'attaque rate",
         "visibles": "visibles",
         "effetsSurCible": "Effets, sur chaque cible, dans l'ordre",
         "variante": "Variante : {nom}",
@@ -1711,6 +1715,15 @@
       "phraseRefuser": "Je refuse la quête « {titre} ».",
       "erreur": "La réponse n'a pas pu être envoyée.",
       "aria": "Quête proposée : {titre}"
+    },
+    "opportunite": {
+      "question": "{nom} quitte ton allonge : attaque d'opportunité ?",
+      "frapper": "Frapper au passage",
+      "laisser": "Le laisser partir",
+      "frappe": "Frappé au passage",
+      "laisse": "Laissé partir",
+      "erreur": "La réponse n'a pas pu être envoyée.",
+      "aria": "Attaque d'opportunité sur {nom}"
     },
     "annulerTour": {
       "bouton": "Annuler ce tour",

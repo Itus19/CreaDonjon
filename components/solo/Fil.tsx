@@ -8,6 +8,7 @@ import type { FilItem, SceneView } from "@/lib/solo/types";
 import { factSansIssue } from "@/src/core/rules/rollFactDisplay";
 import AnnulerTour from "@/components/solo/AnnulerTour";
 import CarteQuete, { type ContexteReponseQuete } from "@/components/solo/CarteQuete";
+import CarteOpportunite from "@/components/solo/CarteOpportunite";
 import { lierRecit, type FicheConnue } from "@/src/core/linker/recit";
 
 /**
@@ -431,6 +432,8 @@ export default function Fil({
               return <CarteQuete key={filRowKey(item)} item={item} reponse={reponseQuete} onRepondu={onQueteRepondue} />;
             case "initiative_order":
               return <OrdreInitiativeRow key={filRowKey(item)} item={item} />;
+            case "opportunity_offer":
+              return <CarteOpportunite key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
             case "other":
               return null;
           }

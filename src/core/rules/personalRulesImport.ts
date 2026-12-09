@@ -33,7 +33,7 @@ export interface PersonalEntry {
   refs: never[];
 }
 
-export type PersonalFamily = "Feats" | "Spells" | "Monsters" | "Magic-Items" | "Subclasses";
+export type PersonalFamily = "Feats" | "Spells" | "Monsters" | "Magic-Items" | "Subclasses" | "Backgrounds" | "Species" | "Traits";
 
 export const PERSONAL_FAMILIES: Record<PersonalFamily, { entryType: EntryType; label: string }> = {
   Feats: { entryType: "feature", label: "dons" },
@@ -41,6 +41,11 @@ export const PERSONAL_FAMILIES: Record<PersonalFamily, { entryType: EntryType; l
   Monsters: { entryType: "monster", label: "créatures" },
   "Magic-Items": { entryType: "magic_item", label: "objets magiques" },
   Subclasses: { entryType: "subclass", label: "sous-classes" },
+  // V4-62 : un historique et une espèce ; les traits d'une espèce sont des
+  // aptitudes à part, comme au SRD, que la fiche de l'espèce référence.
+  Backgrounds: { entryType: "background", label: "historiques" },
+  Species: { entryType: "species", label: "espèces" },
+  Traits: { entryType: "feature", label: "traits d'espèce" },
 };
 
 /** Une fiche importée mais à compléter : elle entre en base avec son nom, et le script la liste. */
@@ -359,12 +364,126 @@ function buildSubclass(raw: RawRecord): Built {
   return { entry: base(raw, "subclass", { ...raw, class: { index: classKey, name: CLASS_NAMES[classKey] ?? classKey } }, text, blocks), incomplete };
 }
 
+// --------------------------------------------------------------------
+// Historiques, espèces et traits (V4-62)
+// --------------------------------------------------------------------
+
+const zAbility = z.enum(["str", "dex", "con", "int", "wis", "cha"]);
+const zEquipmentOption = z.object({
+  label: z.string().min(1),
+  items: z.array(z.object({ label: z.string().min(1), quantity: z.number().int().positive(), key: zSlug.optional() })),
+  gold: z.number().int().nonnegative().optional(),
+});
+const zBackgroundFields = z.object({
+  ability_scores: z.array(zAbility).length(3, "un historique porte exactement trois caractéristiques"),
+  feat: z.object({ index: zSlug, name: z.string().optional(), note: z.string().optional() }, { error: "don d'origine absent (champ feat.index)" }),
+  skills: z.array(zSlug),
+  tool: z.object({ index: z.string().regex(/^tool-[a-z0-9-]+$/), name: z.string().min(1) }).optional(),
+  tool_choice: z.string().min(1).optional(),
+  equipment: z.array(zEquipmentOption).min(1, "équipement de départ absent (au moins une option)"),
+  /** Réponses imposées à un choix d'une autre fiche, comme l'Acolyte du SRD : `{"magic-initiate.list": ["druid"]}`. */
+  presets: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)).optional(),
+});
+
+/**
+ * Forme SRD de `source_raw` (ce que lisent `mapBackgroundModifiers`,
+ * `extractBackgroundFeat`, `extractBackgroundAbilityScores` et
+ * `mapProficiencies` via la table brute), plus le bloc `background` pour
+ * l'affichage et les personnages tirés. Un outil au choix reste un choix
+ * (`proficiency_choices`), jamais une maîtrise fixe inventée.
+ */
+function buildBackground(raw: RawRecord): Built {
+  const fields = zBackgroundFields.parse(raw);
+  const text = str(raw.description) ?? "";
+  const proficiencies = [
+    ...fields.skills.map((skill) => ({ index: `skill-${skill}`, name: `Skill: ${skill}` })),
+    ...(fields.tool ? [fields.tool] : []),
+  ];
+  const { feat } = fields;
+  const sourceRaw: Record<string, unknown> = {
+    ...raw,
+    ability_scores: fields.ability_scores.map((a) => ({ index: a, name: a.toUpperCase() })),
+    feat: { index: feat.index, ...(feat.name ? { name: feat.name } : {}), ...(feat.note ? { note: feat.note } : {}) },
+    proficiencies,
+    ...(fields.tool_choice ? { proficiency_choices: [{ desc: fields.tool_choice, choose: 1, type: "proficiencies" }] } : {}),
+  };
+  const equipmentOptions = fields.equipment.map((opt) => ({
+    label: opt.label,
+    items: opt.items.map((it) => ({ ...(it.key ? { ref: { kind: "rule" as const, key: it.key } } : {}), label: it.label, quantity: it.quantity })),
+    ...(opt.gold !== undefined ? { gold: { value: opt.gold, unit: "gp" } } : {}),
+  }));
+  const blocks: PersonalBlock[] = [];
+  if (text) blocks.push(descriptionBlock(text));
+  blocks.push(
+    block(
+      "background",
+      "Historique",
+      "key_values",
+      {
+        ability_scores: fields.ability_scores,
+        feat: { kind: "rule", key: feat.index },
+        skill_proficiencies: fields.skills.map((s) => s.replace(/-/g, "_")),
+        tool_proficiency: fields.tool?.name ?? fields.tool_choice,
+        equipment_options: equipmentOptions,
+      },
+      150
+    )
+  );
+  if (fields.presets) blocks.push(block("choices", "Choix", "key_values", { grants: [], presets: fields.presets }, 170));
+  return { entry: base(raw, "background", sourceRaw, text, blocks), incomplete: text ? null : "description absente" };
+}
+
+const zSpeciesFields = z.object({
+  type: z.string().optional(),
+  size: z.string().optional(),
+  sizes: z.array(z.object({ label: z.string().min(1), range: z.string().optional() })).optional(),
+  speed: z.number().positive({ error: "vitesse absente (en pieds, comme le SRD)" }),
+  lifespan: z.string().optional(),
+  traits: z.array(zSlug),
+});
+
+/** Une espèce : ses traits sont des fiches à part (famille `Traits`, ou officielles comme `darkvision-60`), référencées. */
+function buildSpecies(raw: RawRecord): Built {
+  const fields = zSpeciesFields.parse(raw);
+  const text = str(raw.description) ?? "";
+  const sourceRaw: Record<string, unknown> = { ...raw, speed: fields.speed, traits: fields.traits.map((index) => ({ index })) };
+  const blocks: PersonalBlock[] = [];
+  if (text) blocks.push(descriptionBlock(text));
+  blocks.push(
+    block(
+      "species_traits",
+      "Traits",
+      "key_values",
+      {
+        creature_type: fields.type?.toLowerCase(),
+        sizes: fields.sizes,
+        speed: { value: fields.speed, unit: "ft" },
+        lifespan: fields.lifespan,
+        traits: fields.traits.map((key) => ({ kind: "rule", key })),
+      },
+      150
+    )
+  );
+  return { entry: base(raw, "species", sourceRaw, text, blocks), incomplete: fields.traits.length > 0 ? null : "aucun trait" };
+}
+
+/** Un trait d'espèce : une aptitude sans `type` de don (elle n'entre donc pas au catalogue des dons), rattachée à son espèce. */
+function buildTrait(raw: RawRecord): Built {
+  const text = str(raw.description) ?? "";
+  const species = strList(raw.species).map((index) => ({ index }));
+  const blocks: PersonalBlock[] = text ? [descriptionBlock(text)] : [];
+  return { entry: base(raw, "feature", { ...raw, species }, text, blocks), incomplete: text ? null : "description absente" };
+}
+
 const BUILDERS: Record<PersonalFamily, (raw: RawRecord) => Built> = {
   Feats: buildFeat,
   Spells: buildSpell,
   Monsters: buildMonster,
   "Magic-Items": buildMagicItem,
   Subclasses: buildSubclass,
+  Backgrounds: buildBackground,
+  Species: buildSpecies,
+  Traits: buildTrait,
 };
 
 function isFamily(key: string): key is PersonalFamily {
@@ -398,7 +517,7 @@ export function transformPersonalFile(content: unknown): PersonalFileResult {
       const index = (item as { index?: unknown })?.index;
       const label = { entryKey: typeof index === "string" ? index : "?", name: typeof name === "string" ? name : "?" };
       if (!family) {
-        result.rejected.push({ family: null, ...label, message: "Famille inconnue : le fichier n'a ni Feats, ni Spells, ni Monsters, ni Magic-Items, ni Subclasses." });
+        result.rejected.push({ family: null, ...label, message: `Famille inconnue : le fichier n'a aucune de ces clés : ${Object.keys(PERSONAL_FAMILIES).join(", ")}.` });
         continue;
       }
       try {
@@ -522,14 +641,26 @@ export function duplicateKeys(entries: readonly PersonalEntry[]): string[] {
   return [...dup];
 }
 
-/** Clés de sort citées par les sous-classes (sorts toujours préparés) : le script vérifie qu'elles existent. */
-export function referencedSpellKeys(entries: readonly PersonalEntry[]): string[] {
+/**
+ * Clés de fiche citées par le lot : sorts toujours préparés d'une
+ * sous-classe, don et objets d'un historique, traits d'une espèce. Le
+ * script vérifie qu'elles existent dans la chaîne.
+ */
+export function referencedRuleKeys(entries: readonly PersonalEntry[]): string[] {
   const keys = new Set<string>();
   for (const e of entries) {
     for (const b of e.blocks) {
-      if (b.block_type !== "subclass_features") continue;
-      const data = b.data as { features: { spells?: { key: string }[] }[] };
-      for (const f of data.features) for (const s of f.spells ?? []) keys.add(s.key);
+      if (b.block_type === "subclass_features") {
+        const data = b.data as { features: { spells?: { key: string }[] }[] };
+        for (const f of data.features) for (const s of f.spells ?? []) keys.add(s.key);
+      } else if (b.block_type === "background") {
+        const data = b.data as { feat: { key: string }; equipment_options: { items: { ref?: { key: string } }[] }[] };
+        keys.add(data.feat.key);
+        for (const o of data.equipment_options) for (const it of o.items) if (it.ref) keys.add(it.ref.key);
+      } else if (b.block_type === "species_traits") {
+        const data = b.data as { traits: { key: string }[] };
+        for (const t of data.traits) keys.add(t.key);
+      }
     }
   }
   return [...keys];

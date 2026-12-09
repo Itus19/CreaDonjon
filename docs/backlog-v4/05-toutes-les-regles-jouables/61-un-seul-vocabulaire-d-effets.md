@@ -1,4 +1,4 @@
-# ☐ V4-61 — Un seul vocabulaire d'effets dans le noyau : l'ADR, les schémas, la lecture des anciennes fiches · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-61 — Un seul vocabulaire d'effets dans le noyau : l'ADR, les schémas, la lecture des anciennes fiches · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -29,13 +29,16 @@ Ce ticket ne convertit aucune famille : chaque ticket de V4-55 à V4-60 converti
 **Sous-tâches Haiku** : régénérer `docs/couverture-srd.md` avant et après ; lister les fichiers du noyau qui appliquent un effet aujourd'hui.
 
 **Critères d'acceptation**
-- [ ] L'ADR est accepté par l'auteur.
-- [ ] Les types communs existent dans `src/core`, avec leurs tests.
-- [ ] Un effet du vocabulaire commun n'a qu'une fonction qui l'applique ; la liste des doublons restants (sorts, monstres, objets) est écrite, avec le ticket qui retire chacun.
-- [ ] Le mécanisme de relecture par version existe, testé sur une fiche du SRD.
-- [ ] La couverture ne baisse pas ; aucune règle jouable ne cesse de l'être (les tests existants passent sans être affaiblis).
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] L'ADR est accepté par l'auteur (9 décembre).
+- [x] Les types communs existent dans `src/core`, avec leurs tests.
+- [x] Un effet du vocabulaire commun n'a qu'une fonction qui l'applique ; la liste des doublons restants (sorts, monstres, objets) est écrite, avec le ticket qui retire chacun.
+- [x] Le mécanisme de relecture par version existe, testé sur une fiche du SRD.
+- [x] La couverture ne baisse pas ; aucune règle jouable ne cesse de l'être (les tests existants passent sans être affaiblis).
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-54, pour les comptes qui confirment le vocabulaire. Passe avant V4-55.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre 2026).
+- ADR 0152 : le `zEffect` des aptitudes, étendu ; le sort garde son bloc `effects`, en v2, avec la charge d'effets commune (option 1) ; portée, zone, durée en une forme chacune ; `grant`, `repeat_save`, `described`, `detect`, `damage_type_choice`, `leap` rangés ; la zone sans plan suit la règle déjà jouée par les PNJ ; la liste des doublons et le ticket qui retire chacun.
+- Noyau : `effectVocabulary.ts` (`zEffectTargets`, `zEffectList`, `zDurableEffect`, `zEffectPayload`), employé par `activation` ; `effectList.ts` (`runEffectList`), appelé par `planActivation` ; `blockVersions.ts` (`upgradeBlockData`, `upgradeBlockRows`, `currentBlockVersion`), branché sur `parseBlockData` et la résolution des fiches de `rules.ts`, testé sur Simulacre de vie (SRD).
+- Aucun comportement changé : aucune donnée ni aucun bloc ne change, la couverture du SRD ne peut pas bouger (le relevé se calcule sur les blocs en base, inchangés).

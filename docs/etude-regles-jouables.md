@@ -1,5 +1,7 @@
 # Étude — des fiches de règles qui se jouent
 
+> **9 décembre 2026** : le catalogue des briques vit désormais dans [`briques-de-regles.md`](briques-de-regles.md) (V4-54), le seul tenu à jour. Cette étude reste l'étude d'origine.
+
 **Statut :** échantillon fixé et découpé le 13 octobre 2026 · **objectif relevé à 100 % jouable**, distances réelles et échappatoire en données : [ADR 0059](adr/0059-toute-regle-est-jouable-par-le-moteur.md) · fondation : [ADR 0060](adr/0060-la-fondation-des-regles-jouables.md) · tickets V3.1-129 à 140 ([`backlog-v3.1/12-regles-jouables.md`](backlog-v3.1/12-regles-jouables.md))
 **Esquisse visuelle :** planches « Esquisse · Règle jouable » (fiche terminée, éditeur de briques, onglet Actions en jeu) sur le canevas de la refonte https://claude.ai/artifact/EzWpfdYv6xP9H9gMp6L8Lm, sous le titre « Règles jouables »
 

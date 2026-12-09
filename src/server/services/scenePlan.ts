@@ -4,7 +4,10 @@ import type { Database, Json } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import { esquissesIci, pieceCourante, presentsIci } from "@/src/core/rules/scenePresence";
 import { refreshPositions } from "@/src/core/rules/scenePlacement";
-import { approach, approachVerbAt, deLandmark, landmarkFor, readApproach } from "@/src/core/rules/scenePositions";
+import { approach, approachVerbAt, deLandmark, freePlaces, landmarkFor, readApproach } from "@/src/core/rules/scenePositions";
+import { estRetraite, placeDeRecul } from "@/src/core/rules/opportunite";
+import { opportunitesContreLePj, type DepartDuPj } from "@/src/server/services/opportunite";
+import type { Locale } from "@/src/i18n/request";
 import { idDePiece, trouverPiece } from "@/src/core/rules/rooms";
 import { zRoomsBlockData, type Room, type RoomExposure, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
@@ -35,7 +38,7 @@ import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTempl
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { gabaritDuTroncon, rueDuPlanCourant, sortiesDuTroncon, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
-import { APPROACH_VERBS_FR, SEARCH_ROOM_WORDS_FR } from "@/src/i18n/fr";
+import { APPROACH_VERBS_FR, RETREAT_VERBS_FR, SEARCH_ROOM_WORDS_FR } from "@/src/i18n/fr";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -259,9 +262,15 @@ export async function placerDansLePlan(
     remarquer?: { sens: SensDuPj; campaignId: string; worldId: string; callerId: string; eventId: string | null };
     /** V3.2-127 — la vitesse du personnage, en mètres : en combat, il ne va pas plus loin en un tour. */
     vitesse?: number;
+    /** V4-65 — de quoi jouer les attaques d'opportunité quand le personnage quitte une allonge, en combat. */
+    opportunite?: { campaignId: string; callerId: string; locale: Locale };
   },
 ): Promise<{ scene: SceneState; faits: string[]; remarques: { seed: number; text: string }[] }> {
   if (scene.activeCombatId) {
+    if (params.opportunite && estRetraite(params.text, RETREAT_VERBS_FR)) {
+      const recul = await reculerEnCombat(supabase, scene, { ...params, opportunite: params.opportunite, combatId: scene.activeCombatId });
+      return { ...recul, remarques: [] };
+    }
     const bouge = await deplacerEnCombat(supabase, scene, { ...params, combatId: scene.activeCombatId });
     return { ...bouge, remarques: [] };
   }
@@ -375,7 +384,7 @@ async function deplacer(
 async function deplacerEnCombat(
   supabase: TypedClient,
   scene: SceneState,
-  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; combatId: string },
+  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; combatId: string; opportunite?: { campaignId: string; callerId: string; locale: Locale } },
 ): Promise<{ scene: SceneState; faits: string[] }> {
   const rien = { scene, faits: [] };
   if (approachVerbAt(params.text, APPROACH_VERBS_FR) === -1) return rien;
@@ -398,13 +407,68 @@ async function deplacerEnCombat(
   const next = zonesDepuis(scene, rows, { ...at, [pj.id]: pas.point }, pas.point);
   const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
   const m = String(pas.metres).replace(".", ",");
+  // V4-65 : en chemin, il peut quitter l'allonge d'un ennemi (ne compte que le point d'arrivée, pas le trajet).
+  const opportunites = params.opportunite
+    ? await opportunitesContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, depart: { kind: "plan", avant: at[pj.id]!, apres: pas.point, at }, scene })
+    : [];
   return {
     scene: next,
     faits: [
       pas.reached
         ? `Le personnage se déplace près ${deLandmark(vers)} (${m} m).`
         : `Le personnage se déplace vers ${vers} (${m} m) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
+      ...opportunites,
     ],
+  };
+}
+
+/**
+ * V4-65 — « je recule », « je m'éloigne », « je bats en retraite » en combat
+ * (`RETREAT_VERBS_FR`). Sur le plan, le personnage gagne la place libre qui
+ * l'éloigne le plus de l'ennemi le plus proche, au plus du mouvement qui lui
+ * reste (`placeDeRecul`, `pasDuPjEnCombat`) ; sans plan, ceux qui étaient au
+ * contact passent à « proche ». Quitter l'allonge d'un ennemi sans s'être
+ * désengagé lui donne une attaque d'opportunité (`opportunitesContreLePj`).
+ *
+ * Coût : seulement sur une phrase de recul en combat ; les lignes du combat,
+ * le plan s'il y en a un (une écriture de la ligne du personnage), puis ce
+ * que coûtent les attaques d'opportunité.
+ */
+async function reculerEnCombat(
+  supabase: TypedClient,
+  scene: SceneState,
+  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; combatId: string; opportunite: { campaignId: string; callerId: string; locale: Locale } },
+): Promise<{ scene: SceneState; faits: string[] }> {
+  const rows = await listCombatParticipants(supabase, params.combatId);
+  const pj = rows.find((r) => r.entity_id === params.pcId);
+  if (!pj) return { scene, faits: [] };
+  const at = positionsDuCombat(rows);
+  const lu = at[pj.id] ? (params.lu ?? (await planDeLaPiece(supabase, scene))) : null;
+  const opportunites = (depart: DepartDuPj, apres: SceneState) =>
+    opportunitesContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, depart, scene: apres });
+
+  if (lu && at[pj.id]) {
+    const vitesse = params.vitesse ?? 9;
+    const ennemis = rows.filter((r) => r.is_ally !== pj.is_ally && (r.hp_current ?? 0) > 0 && at[r.id]).map((r) => at[r.id]!);
+    const dest = placeDeRecul({ places: freePlaces(lu.plan, at, pj.id), depuis: at[pj.id]!, ennemis, portee: vitesse });
+    if (!dest) return { scene, faits: ["Le personnage ne trouve pas où reculer."] };
+    const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, pcId: params.pcId });
+    if (!pas || pas.metres === 0) return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : ["Le personnage ne trouve pas où reculer."] };
+    const next = zonesDepuis(scene, rows, { ...at, [pj.id]: pas.point }, pas.point);
+    return { scene: next, faits: [`Le personnage recule (${String(pas.metres).replace(".", ",")} m).`, ...(await opportunites({ kind: "plan", avant: at[pj.id]!, apres: pas.point, at }, next))] };
+  }
+
+  // Sans plan : ceux du combat qui étaient au contact passent à « proche » (un familier suit son maître).
+  const duCombat = new Set(rows.flatMap((r) => (r.entity_id && r.entity_id !== params.pcId ? [r.entity_id] : [])));
+  const avant = new Map(scene.present.map((p) => [p.entityId, p.zone] as const));
+  const quittes = scene.present.filter((p) => duCombat.has(p.entityId) && p.zone === "engaged" && p.disposition !== "familier");
+  if (quittes.length === 0) return { scene, faits: ["Le personnage recule : personne n'était à son contact."] };
+  const ids = new Set(quittes.map((p) => p.entityId));
+  const next: SceneState = { ...scene, present: scene.present.map((p) => (ids.has(p.entityId) ? { ...p, zone: "near" } : p)) };
+  const noms = rows.filter((r) => r.entity_id && ids.has(r.entity_id)).map((r) => r.label);
+  return {
+    scene: next,
+    faits: [`Le personnage recule : il n'est plus au contact de ${noms.join(", ")}.`, ...(await opportunites({ kind: "zones", avant, apres: new Map(next.present.map((p) => [p.entityId, p.zone] as const)) }, next))],
   };
 }
 

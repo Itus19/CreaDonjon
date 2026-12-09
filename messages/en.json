@@ -768,6 +768,10 @@
         "sansEmplacement": "without a spell slot",
         "effetQuiDure": "lasting effect",
         "siEchec": "if the target fails",
+        "attaque": "{source, select, spell {Spell} other {Weapon}} attack roll, {portee, select, ranged {ranged} other {melee}}",
+        "bonusAttaque": "bonus = {bonus}",
+        "siTouche": "if the attack hits (dice doubled on a critical)",
+        "siRate": "if the attack misses",
         "siReussite": "if the target succeeds",
         "visibles": "visible",
         "effetsSurCible": "Effects, on each target, in order",
@@ -1710,6 +1714,15 @@
       "phraseRefuser": "I decline the quest “{titre}”.",
       "erreur": "The answer could not be sent.",
       "aria": "Quest offered: {titre}"
+    },
+    "opportunite": {
+      "question": "{nom} leaves your reach: opportunity attack?",
+      "frapper": "Strike as they go",
+      "laisser": "Let them go",
+      "frappe": "Struck as they went",
+      "laisse": "Let go",
+      "erreur": "The answer could not be sent.",
+      "aria": "Opportunity attack on {nom}"
     },
     "annulerTour": {
       "bouton": "Undo this turn",

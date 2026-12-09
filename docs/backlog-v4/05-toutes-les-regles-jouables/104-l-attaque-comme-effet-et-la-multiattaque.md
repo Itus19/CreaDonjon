@@ -1,0 +1,32 @@
+# ☑ V4-104 — L'attaque comme effet, la multiattaque et les usages des créatures · `L` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
+
+**Objectif.** Le catalogue de V4-54 classe ce ticket premier : environ 260 règles du SRD l'emploient. Aujourd'hui une attaque n'existe que dans le bloc des sorts et dans le bloc d'actions d'un monstre (un bonus et des dés, rien à la touche) ; le vocabulaire commun n'a pas d'effet « jet d'attaque ». 171 monstres sur 316 ont une multiattaque, 79 posent un état à la touche, 69 ont une recharge 5-6 et 59 un « x par jour » : aucun de ces morceaux n'est joué. Une fois le ticket fait, une attaque s'écrit comme un effet à branches, un monstre enchaîne ses attaques et ses capacités se rechargent.
+
+**À faire.**
+- **Lire d'abord** : `docs/briques-de-regles.md` (les lignes des briques du ticket, §1, et la règle des trois, §4), `specs/editeur-de-fiche.md` §2, l'ADR de V4-61, `.claude/rules/noyau.md`.
+- **Noyau pur, tests d'abord** (`src/core`). Les dés viennent du serveur, le moteur arbitre, l'IA raconte (règle 8, ADR 0148). Une brique est de la donnée Zod dans le vocabulaire commun, jamais un champ propre à une fiche (`specs/editeur-de-fiche.md` §2.4).
+- **C2, le jet d'attaque comme effet** : un type d'effet de plus dans `zEffect` (`src/core/rules/triggers.ts`) : attaque de corps à corps ou à distance, d'arme ou de sort, bonus en formule, branches `on_hit` et `on_miss` qui portent d'autres effets (dégâts, état, sauvegarde). Le critique double les dés comme aujourd'hui. Les attaques des sorts (bloc `effects`) et des monstres (bloc `actions`) passent par lui dans V4-55 et V4-60 ; ce ticket fournit l'effet et son exécution.
+- **F2, la multiattaque** : une activation de créature qui enchaîne des attaques nommées (« deux Griffes et une Morsure », « trois attaques de Dague »), avec ses variantes (« ou une attaque de Toile à la place de la Morsure »). Le tour d'un PNJ ou d'un monstre la joue d'un bloc, en solo (`soloNpcTurns.ts`) comme à la table.
+- **A6, les usages d'une créature** : une ressource de créature, recharge 5-6 (aujourd'hui lue dans le texte par `creatureRecharge.ts`) ou « x par jour », dans le même bloc `resources` que celles d'un personnage. L'état reste dans l'instance de combat.
+- Exemples à faire passer en test : Loup (Morsure, À terre si taille M ou moins), Goule (Griffes, Paralysé, sauvegarde répétée), Araignée géante (Toile, recharge), Ours brun (multiattaque), Rayon de givre (attaque de sort, vitesse réduite).
+
+**Sous-tâches Haiku** : recenser dans `data/srd/srd-2024.json` les monstres à multiattaque et les états posés à la touche, pour la liste de tests.
+
+**Critères d'acceptation**
+- [x] Un effet « jet d'attaque » à branches existe dans `zEffect` et s'exécute par la même fonction que les autres effets.
+- [x] Un monstre à multiattaque joue toutes ses attaques dans son tour, en solo comme à la table.
+- [x] Une capacité « recharge 5-6 » et une « 3/jour » se dépensent et se rechargent par une ressource de créature.
+- [x] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
+- [x] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas. — Catalogue fait ; la couverture se régénère hors du cloud (voir Limites).
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
+
+**Dépend de.** V4-61 (les types communs). Prépare V4-60 (fiches de créatures) et V4-55 (sorts d'attaque). Profite de V4-105 (les états posés à la touche ont leurs effets).
+
+**Ce qui a été fait** (9 décembre 2026).
+- **C2, l'effet « jet d'attaque »** : `{ action: "attack", who, reach, source, bonus, on_hit?, on_miss? }` dans `zEffect` (`triggers.ts`), résolu par le même `resolveEffect` que les autres effets, donc par `runEffectList` et par les déclencheurs. Le bonus se lit chez l'attaquant, la CA chez la cible (`ac`) ; un 20 naturel touche et double les dés des dégâts de la branche (sous-branches de sauvegarde comprises, `doubleDiceCounts` déplacé dans `src/core/formula/doubleDice.ts`), un 1 rate ; sans CA connue, aucun verdict. Il émet `attack_hit` / `attack_miss` pour l'attaquant. `effectBranches` parcourt les branches d'une sauvegarde comme d'une attaque (éditeur, conversion assistée, effets qui durent posés). La lecture des fiches l'affiche ; l'éditeur le garde tel quel (sa saisie viendra avec V4-63). Tests : `attaqueEffet.test.ts` (Loup, Goule, Rayon de givre, critique, CA inconnue).
+- **Les attaques des PNJ passent par lui** : `resoudreAttaquePnj` construit l'effet (`effetDAttaque`) et l'exécute par `runEffectList`. Ce que la touche fait en plus des dégâts se lit dans le texte quand il est sans condition ni durée (« The target has the Grappled condition », une sauvegarde simple) : `onHit`. Un effet « si la cible est de taille G ou moins » (92 phrases du SRD) attend le filtre de cible de V4-107 et n'est pas joué.
+- **F2, la multiattaque** : la brique `zMultiattack` (variantes, remplacement, usages nommés) et sa lecture dans le texte du SRD (`multiattaque.ts`) : 170 des 171 multiattaques se lisent ; l'Hydre (« autant que de têtes ») garde une attaque. En solo, le PNJ joue sa séquence entière dans le mode de l'attaque que la tactique a choisie, la meilleure arme à chaque pas ; si le personnage réagit au milieu (Bouclier), les attaques restantes attendent la reprise (`npcEnPause.suite`). À la table, le budget d'attaques d'un monstre suit sa multiattaque.
+- **A6, les usages d'une créature** : `recharge_roll` dans `zRuleResource` ; `creatureResourcesFrom` lit « (Recharge 5–6) » et « (3/Day) » en ressources du bloc commun. En solo, le d6 se lance au début du tour du PNJ ; une capacité à sauvegarde bornée par ses usages (souffle, toile : `actionsDeSauvegarde.ts`) se joue quand elle vaut mieux que ses attaques, une sauvegarde par cible, les dégâts lancés une fois pour la zone, et l'usage se dépense sur la ligne de combat.
+- **Limites** : un texte d'action en français ne se lit pas encore (la fiche garde une attaque) ; les capacités à sauvegarde sans borne d'usage ne sont pas jouées par le PNJ ; les effets à durée en tours (Paralysé jusqu'à la fin de son prochain tour) attendent V4-105 ; `docs/couverture-srd.md` n'a pas été régénéré (pas de clé de service dans l'environnement cloud), aucune donnée n'a changé.

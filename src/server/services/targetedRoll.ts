@@ -1,4 +1,5 @@
 import "server-only";
+import { jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -61,6 +62,7 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { serverRng } from "@/src/server/services/rng";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
+import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
 
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
@@ -365,6 +367,17 @@ export async function applyResolvedEffects(
     }
   }
 
+  // V4-65 : un PNJ ou un monstre concentré qu'un coup touche fait son jet de Constitution, comme le personnage.
+  const coupsSurPnj = applied.changes.flatMap((c) =>
+    c.kind === "hp" && c.who.startsWith("participant:") && c.to.current + c.to.temp < c.from.current + c.from.temp
+      ? [{ participantId: c.who.slice("participant:".length), degats: c.from.current + c.from.temp - (c.to.current + c.to.temp), aTerre: c.to.current <= 0 }]
+      : []
+  );
+  const concentrations =
+    coupsSurPnj.length > 0
+      ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined })
+      : { mj: [], publiques: [] };
+
   const nameOf = (id: string) => names[id] ?? id;
   // V3.1-107 (ADR 0069) : un joueur ne lit jamais les PV d'un adversaire, ni ici ni dans le journal.
   const pourJoueur = (who: string) => {
@@ -374,11 +387,15 @@ export async function applyResolvedEffects(
   };
   const changes = applied.changes
     .map((c) => (params.signedWrites ? describeChangeForPlayer(c, pourJoueur) : describeChange(c, nameOf)))
-    .filter((line): line is string => line !== null);
+    .filter((line): line is string => line !== null)
+    .concat(params.signedWrites ? concentrations.publiques : concentrations.mj);
   // V3.1-149 : les phrases que lisent les joueurs au journal.
   const changesPublics = params.signedWrites
     ? changes
-    : applied.changes.map((c) => describeChangeForPlayer(c, pourJoueur)).filter((line): line is string => line !== null);
+    : applied.changes
+        .map((c) => describeChangeForPlayer(c, pourJoueur))
+        .filter((line): line is string => line !== null)
+        .concat(concentrations.publiques);
   const ignored = [
     ...applied.changes.filter((c): c is Extract<TurnChange, { kind: "ignored" }> => c.kind === "ignored").map((c) => c.reason),
     ...nonSignables,
@@ -833,7 +850,8 @@ export async function resolveTargetedRoll(
         campaignId: params.campaignId,
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
         kind: "attack",
-        attacksPerAction: ctx?.sheet.attacksPerAction ?? 1,
+        // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
+        attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map((a) => ({ name: a.name, text: a.description ?? "" }))) : 1),
         ...(enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         callerIsGm: !joueur,
       });

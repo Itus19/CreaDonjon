@@ -1,4 +1,5 @@
 import type { Rng } from "../dice/rng";
+import type { RuleResource } from "../schemas/rule-blocks/playable";
 import { slugify } from "../slug/slug";
 
 /**
@@ -33,9 +34,17 @@ export function readRecharge(text: string): RechargeRule | null {
   return { min, max };
 }
 
-/** Clé stable d'une capacité, tirée de son nom sans la mention de recharge : « Souffle empoisonné (Recharge 5–6) » → `souffle-empoisonne`. */
+/** La mention d'usage d'un nom d'action : « (Recharge 5–6) », « (3/Day) », « (1/Day; Requires Soul Bag) », « (2/jour) ». */
+const MENTION_D_USAGE = /\(\s*(?:recharge[^)]*|\d+\s*\/\s*(?:day|jour)[^)]*)\)/i;
+
+/** Le nom d'une capacité sans sa mention d'usage. */
+export function abilityName(name: string): string {
+  return name.replace(MENTION_D_USAGE, "").replace(/\s+/g, " ").trim();
+}
+
+/** Clé stable d'une capacité, tirée de son nom sans la mention d'usage : « Souffle empoisonné (Recharge 5–6) » → `souffle-empoisonne`. */
 export function abilityKey(name: string): string {
-  return slugify(name.replace(/\(\s*recharge[^)]*\)/i, "").trim());
+  return slugify(abilityName(name));
 }
 
 export function isSpent(used: Readonly<Record<string, number>>, key: string): boolean {
@@ -76,7 +85,64 @@ export function rechargeAbilitiesFrom(entries: readonly { name: string; text: st
     const recharge = readRecharge(`${e.name} ${e.text}`);
     if (!recharge) continue;
     const key = abilityKey(e.name);
-    if (key && !out.some((a) => a.key === key)) out.push({ key, name: e.name.replace(/\s*\(\s*recharge[^)]*\)\s*/i, "").trim(), recharge });
+    if (key && !out.some((a) => a.key === key)) out.push({ key, name: abilityName(e.name), recharge });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// V4-104 (brique A6) — les usages d'une créature dans le bloc `resources` commun
+// ---------------------------------------------------------------------------
+
+/**
+ * Les usages d'une liste d'actions de créature, en ressources du vocabulaire
+ * commun (`zRuleResource`, celui des personnages) : « (Recharge 5–6) » → une
+ * utilisation, regagnée au repos court et par le d6 du début de tour
+ * (`recharge_roll`) ; « (3/Day) » → trois, regagnées au repos long. V4-60 les
+ * écrira dans la fiche de créature ; d'ici là, elles se lisent dans le nom.
+ */
+export function creatureResourcesFrom(entries: readonly { name: string; text: string }[]): RuleResource[] {
+  const out: RuleResource[] = [];
+  for (const e of entries) {
+    const key = abilityKey(e.name);
+    if (!key || out.some((r) => r.key === key)) continue;
+    const label = { en: abilityName(e.name) };
+    const recharge = readRecharge(e.name);
+    if (recharge) {
+      out.push({ key, label, max: { op: "num", value: 1 }, recharge: "short_rest", recharge_roll: { min: recharge.min, max: recharge.max } });
+      continue;
+    }
+    const parJour = /\(\s*(\d+)\s*\/\s*(?:day|jour)\b/i.exec(e.name);
+    if (parJour && Number(parJour[1]) >= 1) out.push({ key, label, max: { op: "num", value: Number(parJour[1]) }, recharge: "long_rest" });
+  }
+  return out;
+}
+
+/** Le maximum d'utilisations d'une ressource de créature : un nombre fixe (une formule de personnage ne la concerne pas). */
+function maximum(r: RuleResource): number {
+  return r.max.op === "num" ? r.max.value : 1;
+}
+
+/** Les utilisations qui restent à cette créature (état de son instance de combat). */
+export function usagesRestants(used: Readonly<Record<string, number>>, r: RuleResource): number {
+  return Math.max(0, maximum(r) - (used[r.key] ?? 0));
+}
+
+/** Dépense une utilisation. */
+export function depenserUsage(used: Readonly<Record<string, number>>, key: string): Record<string, number> {
+  return { ...used, [key]: (used[key] ?? 0) + 1 };
+}
+
+/**
+ * Au début du tour de la créature, le d6 de chaque ressource à `recharge_roll`
+ * dépensée (au moins une utilisation consommée) ; dans la plage, elle est de
+ * nouveau entière. Les autres (« x par jour ») ne bougent pas.
+ */
+export function rechargerAuDebutDuTour(
+  resources: readonly RuleResource[],
+  used: Readonly<Record<string, number>>,
+  rng: Rng,
+): ReturnType<typeof rollRechargesAtTurnStart> {
+  const abilities = resources.flatMap((r) => (r.recharge_roll ? [{ key: r.key, recharge: r.recharge_roll }] : []));
+  return rollRechargesAtTurnStart(abilities, used, rng);
 }

@@ -361,7 +361,7 @@ function parClasse(rows: readonly ReportRow[]): string[] {
     out.push(`aptitudes : ${t.playable} jouable(s) sur ${t.total}${sorts.length > 0 ? ` ; sorts : ${coverageTally(sorts.map((r) => r.result)).playable} jouable(s) sur ${sorts.length}` : ""}`);
     if (fantomes > 0) {
       out.push("");
-      out.push(`Hors du compte : ${fantomes} fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.`);
+      out.push(`Hors du compte : ${fantomes} fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).`);
     }
     out.push("");
     if (aptitudes.length > 0) {

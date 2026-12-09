@@ -1,0 +1,150 @@
+import { normalizeForMatching } from "../linker/normalize";
+import { CONTACT_METRES, distance, feetToPlanMetres, type Point } from "./geometry";
+import type { TurnUsage } from "./rollWindow";
+
+/**
+ * V4-65 — l'attaque d'opportunité et les réactions de bloc de stats, en
+ * fonctions PURES (règles SRD 5.2.1).
+ *
+ * Attaque d'opportunité : une créature qui sort de l'allonge d'un ennemi
+ * qu'elle voit, sans s'être désengagée ni être déplacée de force, subit de
+ * sa part une attaque au corps à corps, payée sur sa réaction (une par
+ * round). Sur le plan (ADR 0132), les distances réelles disent qui sort de
+ * l'allonge ; sans plan, le passage de « au contact » à « proche » ou
+ * « loin » en tient lieu (zones de l'ADR 0059).
+ *
+ * Réaction de bloc de stats : une réaction dont la réponse ajoute un nombre à
+ * la CA contre l'attaque qui touche (Parade, Parade-riposte) se lit dans son
+ * texte (anglais ou français du SRD), sans nom codé en dur : toute créature
+ * qui porte ce texte la joue. Les dés sont ceux du serveur (règle 8) ; ces
+ * fonctions ne tirent rien.
+ */
+
+export type Zone = "engaged" | "near" | "far";
+
+/** Une petite tolérance : une créature posée pile au bord de l'allonge (diagonales arrondies) est dedans. */
+const EPS = 0.01;
+
+/** Sur le plan : dans l'allonge avant le pas, dehors après. */
+export function sortDeLAllonge(p: { avant: number; apres: number; allonge: number }): boolean {
+  return p.avant <= p.allonge + EPS && p.apres > p.allonge + EPS;
+}
+
+/** Sans plan : quitter « au contact ». */
+export function sortDuContact(avant: Zone, apres: Zone): boolean {
+  return avant === "engaged" && apres !== "engaged";
+}
+
+const ALLONGE_PIEDS = /reach\s+(\d+)\s*ft/i;
+const ALLONGE_METRES = /allonge\s*(?:de\s*)?(\d+(?:[,.]\d+)?)\s*m/i;
+
+/** L'allonge d'un PNJ, en mètres : la plus longue de ses attaques au contact, 1,5 m par défaut. */
+export function allongeDuPnj(actions: readonly { name: string; text: string }[]): number {
+  let allonge = CONTACT_METRES;
+  for (const a of actions) {
+    const pieds = ALLONGE_PIEDS.exec(a.text);
+    const metres = ALLONGE_METRES.exec(a.text);
+    const m = pieds ? feetToPlanMetres(Number(pieds[1])) : metres ? Number(metres[1]!.replace(",", ".")) : null;
+    if (m !== null && m > allonge) allonge = m;
+  }
+  return allonge;
+}
+
+/**
+ * La réaction d'un participant est-elle libre ce round ? `reaction_at`
+ * (`turn_usage`, ADR 0075) date la dernière dépensée ; en solo, le round
+ * avance après le tour des PNJ, et `turn_index` ne bouge pas : seul le round
+ * compte. Une par round.
+ */
+export function reactionLibreCeRound(usage: TurnUsage, round: number): boolean {
+  if (usage.reaction_at === null) return true;
+  return usage.reaction_at.split(":")[0] !== String(round);
+}
+
+export interface MenaceDOpportunite {
+  id: string;
+  /** La créature qui part quitte son allonge. */
+  sortDeSonAllonge: boolean;
+  reactionLibre: boolean;
+  /** Ni Neutralisé, ni en fuite, ni rendu, ni à 0 PV. */
+  peutAgir: boolean;
+  aUneAttaqueAuContact: boolean;
+  /** Voit-il celle qui part ? Absent : oui (les états de vue viennent plus tard). */
+  voit?: boolean;
+}
+
+/** Ceux qui portent une attaque d'opportunité à la créature qui part. */
+export function attaquantsDOpportunite(p: { menaces: readonly MenaceDOpportunite[]; desengage: boolean; deplaceDeForce?: boolean }): string[] {
+  if (p.desengage || p.deplaceDeForce) return [];
+  return p.menaces.filter((m) => m.sortDeSonAllonge && m.reactionLibre && m.peutAgir && m.aUneAttaqueAuContact && m.voit !== false).map((m) => m.id);
+}
+
+export interface ReactionDeCa {
+  nom: string;
+  bonus: number;
+  /** « hit by a melee attack » : contre le corps à corps seulement. */
+  corpsACorpsSeulement: boolean;
+  /** « while holding a weapon » : il lui faut une arme en main. */
+  armeEnMain: boolean;
+}
+
+const BONUS_CA = [/adds?\s+(\d+)\s+to\s+(?:its|his|her|their)\s+AC/i, /ajoute\s+(\d+)\s+(?:à|a)\s+sa\s+CA/i];
+const CORPS_A_CORPS = /melee attack|corps\s+(?:à|a)\s+corps/i;
+const ARME_EN_MAIN = /holding a weapon|tient une arme/i;
+
+/** La première réaction du bloc dont la réponse ajoute à la CA contre l'attaque ; `null` s'il n'y en a pas. */
+export function reactionDeCa(reactions: readonly { name: string; text: string }[]): ReactionDeCa | null {
+  for (const r of reactions) {
+    const texte = r.text.replace(/\s+/g, " ");
+    const m = BONUS_CA.map((re) => re.exec(texte)).find((x) => x !== null);
+    if (!m) continue;
+    return { nom: r.name, bonus: Number(m[1]), corpsACorpsSeulement: CORPS_A_CORPS.test(texte), armeEnMain: ARME_EN_MAIN.test(texte) };
+  }
+  return null;
+}
+
+/** Le bonus fait-il rater un coup qui touchait ? Un critique touche quoi qu'il arrive (règles 2024). */
+export function paradeRetourneLeCoup(p: { total: number; naturel: number; critRange: number; ca: number; bonus: number }): boolean {
+  if (p.naturel >= p.critRange) return false;
+  return p.total >= p.ca && p.total < p.ca + p.bonus;
+}
+
+/** Ce qui ouvre une hypothèse : « si je recule… » n'est pas un geste. */
+const HYPOTHESE = /(?:^|[\s,;])(si|au cas ou|imaginons)\s/;
+
+/** La phrase fait-elle reculer le personnage (`RETREAT_VERBS_FR`) ? */
+export function estRetraite(texte: string, verbes: readonly string[]): boolean {
+  const t = normalizeForMatching(texte.replace(/’/g, "'"));
+  for (const v of verbes) {
+    const i = t.indexOf(normalizeForMatching(v));
+    if (i === -1) continue;
+    const apres = t[i + v.length] ?? " ";
+    if (/[a-z0-9]/.test(apres)) continue;
+    const avant = t.slice(0, i);
+    const clause = avant.slice(Math.max(avant.lastIndexOf("."), avant.lastIndexOf("!"), avant.lastIndexOf("?")) + 1);
+    if (HYPOTHESE.test(` ${clause}`)) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Sur le plan, où reculer : parmi les places libres à portée de son
+ * mouvement, celle qui l'éloigne le plus de l'ennemi le plus proche ; à
+ * égalité, la plus proche de lui. `null` sans place ni ennemi.
+ */
+export function placeDeRecul(p: { places: readonly Point[]; depuis: Point; ennemis: readonly Point[]; portee: number }): Point | null {
+  if (p.ennemis.length === 0) return null;
+  const marge = (q: Point) => Math.min(...p.ennemis.map((e) => distance(q, e)));
+  const aPortee = p.places.filter((q) => distance(q, p.depuis) <= p.portee + EPS);
+  let mieux: Point | null = null;
+  for (const q of aPortee) {
+    if (mieux === null) {
+      mieux = q;
+      continue;
+    }
+    const d = marge(q) - marge(mieux);
+    if (d > EPS || (Math.abs(d) <= EPS && distance(q, p.depuis) < distance(mieux, p.depuis))) mieux = q;
+  }
+  return mieux !== null && marge(mieux) > marge(p.depuis) + EPS ? mieux : null;
+}

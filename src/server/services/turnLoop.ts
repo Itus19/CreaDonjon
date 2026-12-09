@@ -3,7 +3,8 @@ import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
-import { FLANERIE_FR } from "@/src/i18n/fr";
+import { FLANERIE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
+import { estRetraite } from "@/src/core/rules/opportunite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -805,7 +806,9 @@ async function applyResolvedTurn(
     // V3.2-171 — dans la rue, une phrase de flânerie (« je descends la rue vers le sud ») change de tronçon avant
     // de poser les positions : le récit reçoit déjà la rue d'arrivée. Ceux qui marchent au contact suivent.
     const surLaRoute = route !== null && route.minutes !== null;
-    const flanerie = params.choiceKind !== null && !surLaRoute && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
+    // V4-65 : en combat, « je m'éloigne » est un recul dans la mêlée (attaques d'opportunité), pas une flânerie.
+    const reculEnCombat = scene.activeCombatId !== null && estRetraite(params.text, RETREAT_VERBS_FR);
+    const flanerie = params.choiceKind !== null && !surLaRoute && !reculEnCombat && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
     if (flanerie) {
       try {
         const pas = await flanerDansLaScene(supabase, {
@@ -833,6 +836,7 @@ async function applyResolvedTurn(
           text: params.text,
           lu: planDuTour,
           vitesse: feetToPlanMetres(ctx.sheet.speed.value),
+          opportunite: { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale },
           remarquer: {
             sens: {
               passive: ctx.sheet.passives.perception.value,
