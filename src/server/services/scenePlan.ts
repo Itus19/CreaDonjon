@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import { esquissesIci, pieceCourante, presentsIci } from "@/src/core/rules/scenePresence";
+import { vitesseRalentie } from "@/src/core/rules/weaponMastery";
 import { refreshPositions } from "@/src/core/rules/scenePlacement";
 import { approach, approachVerbAt, deLandmark, freePlaces, landmarkFor, readApproach } from "@/src/core/rules/scenePositions";
 import { estRetraite, placeDeRecul } from "@/src/core/rules/opportunite";
@@ -535,6 +536,8 @@ export async function pasDuPjEnCombat(
   const etatsPj = (Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
   const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })) }), "movement", EMPTY_TURN_BUDGET);
   if (immobile) return { point: at[pj.id]!, metres: 0, reached: false, reste: 0, immobile: SRD_CONDITION_EFFECTS[immobile]?.label.fr ?? "un effet" };
+  // V4-119 : Ralenti (botte Ralentissement), 3 m de moins, sans cumul.
+  const vitesse = vitesseRalentie(params.vitesse, Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []);
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat) return null;
   const ordre = orderParticipants(params.rows as LigneDeCombat[]);
@@ -542,7 +545,7 @@ export async function pasDuPjEnCombat(
   const lu = zTurnUsage.safeParse(pj.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
   const budget = budgetForTurn(usage.budget, stamp);
-  const reste = Math.max(0, params.vitesse + (budget.extraMovement ?? 0) - (budget.moved ?? 0));
+  const reste = Math.max(0, vitesse + (budget.extraMovement ?? 0) - (budget.moved ?? 0));
   // V4-68 : à terre, il rampe ; s'il traîne sa prise (empoignée par lui), elle le ralentit : chaque mètre en coûte un de plus, pour chacun.
   const prises = (await empoignadesTenues(supabase, { campaignId: combat.campaign_id, lignes: params.rows })).filter((x) => x.sourceId === pj.id);
   const traines = prises.flatMap((x) => {
@@ -555,11 +558,11 @@ export async function pasDuPjEnCombat(
     const size = bloc && typeof bloc.data === "object" && bloc.data !== null && !Array.isArray(bloc.data) ? bloc.data.size : undefined;
     return tailleDe(typeof size === "string" ? size : null);
   };
-  const ralentit = traines.some((r) => vitesseEnTrainant(params.vitesse, TAILLE_PJ_PAR_DEFAUT, tailleDuTraine(r)) < params.vitesse);
+  const ralentit = traines.some((r) => vitesseEnTrainant(vitesse, TAILLE_PJ_PAR_DEFAUT, tailleDuTraine(r)) < vitesse);
   const facteur = 1 + (etatsPj.includes("prone") ? 1 : 0) + (ralentit ? 1 : 0);
   const pas = stepToward(params.plan, at, pj.id, params.dest, reste / facteur);
   if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, reached: pas?.reached ?? false, reste };
-  const depense = spendMovement(budget, pas.metres * facteur, params.vitesse);
+  const depense = spendMovement(budget, pas.metres * facteur, vitesse);
   await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
   // Sa prise le suit, à son contact : la place libre la plus proche de là où elle était par rapport à lui.
   const ici = { ...at, [pj.id]: pas.point };

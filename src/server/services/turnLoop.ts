@@ -30,6 +30,9 @@ import {
   executeIntent,
   resolveIntentRequest,
   resolveIntentRequestFromRoll,
+  resolveIntentRequestFromRollOrOffer,
+  decideHeroicInspiration,
+  type InspirationOffer,
   resumeIntentRequest,
   type RollOrigin,
   type IntentChoice,
@@ -337,9 +340,24 @@ export async function playEncashedTurn(
  */
 export async function playEncashedTurnFromRoll(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string; callerId: string; locale: Locale }
-): Promise<EncashedTurn> {
-  const outcome = await resolveIntentRequestFromRoll(supabase, params);
+  /** V4-119 : `offrirInspiration`, la pastille du jet propose la relance par l'Inspiration héroïque (esquisse B). */
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; offrirInspiration?: boolean }
+): Promise<EncashedTurn | InspirationOffer> {
+  const outcome = params.offrirInspiration ? await resolveIntentRequestFromRollOrOffer(supabase, params) : await resolveIntentRequestFromRoll(supabase, params);
+  if ("error" in outcome || "window" in outcome || "inspiration" in outcome) return outcome;
+  return finishEncashedTurn(supabase, params, outcome, []);
+}
+
+/**
+ * V4-119 (esquisse B) — « Relancer » ou « Garder » après l'offre d'Inspiration
+ * héroïque : le jet tranché, le tour se joue comme un encaissement ordinaire
+ * (une réaction peut encore ouvrir sa fenêtre).
+ */
+export async function playHeroicInspirationDecision(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; relancer: boolean }
+): Promise<EncashedTurn | { error: "no_inspiration" }> {
+  const outcome = await decideHeroicInspiration(supabase, params);
   if ("error" in outcome || "window" in outcome) return outcome;
   return finishEncashedTurn(supabase, params, outcome, []);
 }
@@ -509,7 +527,9 @@ async function applyResolvedTurn(
   const aide = commune && "aide" in commune ? commune.aide : null;
   if (scene && aide && !scene.aideRecue?.includes(aide)) scene = { ...scene, aideRecue: [...(scene.aideRecue ?? []), aide] };
   // V4-68 : repoussé hors de son contact, sans plan : la zone de la cible change.
-  if (scene && lutte?.zone) scene = { ...scene, present: scene.present.map((p) => (p.entityId === lutte.zone!.entityId ? { ...p, zone: lutte.zone!.zone } : p)) };
+  // V4-119 : de même pour la cible de la botte Poussée.
+  const zoneForcee = lutte?.zone ?? record.zoneForcee;
+  if (scene && zoneForcee) scene = { ...scene, present: scene.present.map((p) => (p.entityId === zoneForcee.entityId ? { ...p, zone: zoneForcee.zone } : p)) };
   if (scene && prete) scene = { ...scene, actionsPreparees: prete.scene.actionsPreparees };
 
   // 2. Ce que ce fait reveille. Les tests et sauvegardes ont deja fait

@@ -1,4 +1,4 @@
-import type { EncashedTurnResponse, NarrationTourResponse, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnResponse, NarrationTourResponse, OffreInspirationResponse, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { ErreurLancer } from "@/lib/ui/outilDes";
 import { messageErreur, posterJet } from "@/lib/ui/outilDesApi";
 import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
@@ -19,6 +19,24 @@ import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
 export async function encaisserDepuisFiche(corps: { entityId: string; campaignId: string; worldSlug: string; narrer?: boolean }): Promise<EncashedTurnResponse> {
   const res = await posterJet("/api/solo/tour/encaisser-fiche", corps);
   if (!res.ok) throw new ErreurLancer(await messageErreur(res, "Le jet n'a pas pu être encaissé."));
+  return (await res.json()) as EncashedTurnResponse;
+}
+
+/**
+ * V4-119 (esquisse B) — le jet de la pastille : comme `encaisserDepuisFiche`
+ * sans récit, mais le serveur peut s'arrêter sur le dé pour proposer la
+ * relance par l'Inspiration héroïque (`inspiration`).
+ */
+export async function encaisserDepuisPastille(corps: { entityId: string; campaignId: string; worldSlug: string }): Promise<EncashedTurnResponse | OffreInspirationResponse> {
+  const res = await posterJet("/api/solo/tour/encaisser-fiche", { ...corps, narrer: false, offrirInspiration: true });
+  if (!res.ok) throw new ErreurLancer(await messageErreur(res, "Le jet n'a pas pu être encaissé."));
+  return (await res.json()) as EncashedTurnResponse | OffreInspirationResponse;
+}
+
+/** V4-119 (esquisse B) — « Relancer » (le serveur dépense l'inspiration et relance) ou « Garder ». Le récit se demande ensuite, comme après un jet. */
+export async function deciderInspiration(corps: { entityId: string; campaignId: string; worldSlug: string; relancer: boolean }): Promise<EncashedTurnResponse> {
+  const res = await posterJet("/api/solo/tour/inspiration", corps);
+  if (!res.ok) throw new ErreurLancer(await messageErreur(res, "Le jet n'a pas pu être joué."));
   return (await res.json()) as EncashedTurnResponse;
 }
 

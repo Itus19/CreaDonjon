@@ -1,4 +1,4 @@
-# ☐ V4-119 — Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-119 — Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -12,11 +12,15 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Inspiration héroïque en solo** : la personne qui joue la dépense pour relancer un dé d'un test d20 de son tour (la règle 2024), à la fenêtre de jet déjà ouverte ou par une phrase (« j'utilise mon inspiration »). Le moteur relance, garde le nouveau résultat, remet l'inspiration à 0. **Interface : esquisses d'abord**, choix de l'auteur avant tout code.
 
 **Critères d'acceptation**
-- [ ] Un PNJ ralenti avance de 3 m de moins à son tour, et retrouve sa vitesse au début du tour suivant du personnage.
-- [ ] Un PNJ repoussé s'éloigne de 3 m (ou d'une zone), sans attaque d'opportunité ; une créature TG ou plus ne bouge pas.
-- [ ] En solo, dépenser l'Inspiration héroïque relance un d20 raté ; sans inspiration, la demande est refusée avec une phrase claire.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un PNJ ralenti avance de 3 m de moins à son tour, et retrouve sa vitesse au début du tour suivant du personnage.
+- [x] Un PNJ repoussé s'éloigne de 3 m (ou d'une zone), sans attaque d'opportunité ; une créature TG ou plus ne bouge pas.
+- [x] En solo, dépenser l'Inspiration héroïque relance un d20 raté ; sans inspiration, la demande est refusée avec une phrase claire.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-70. La Poussée dépend de V4-113.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre 2026).
+- **Ralentissement** : la botte pose la marque `botte:slow:<source>:<round>` (`weaponMastery.ts`), qui tombe au début du prochain tour de son auteur comme la Sape et se lit « Ralenti ». `vitesseRalentie` retire 3 m, sans cumul, jamais sous 0 ; elle est lue par le déplacement des PNJ en solo (`soloNpcTurns.ts`), le pas du personnage en solo (`pasDuPjEnCombat`) et le déplacement d'un PJ à la table (`combatPositions.ts`). La marque se pose aussi à la table, par le même `masteryOnAttack`.
+- **Poussée** : V4-113 n'est pas fait, mais V4-68 a déjà posé la brique C11 (`deplacementForce.ts`, une seule fonction). La botte rend `push: { metres: 3 }` ; en solo, `soloBottes.ts` lit la taille de la cible (TG et Gig ne bougent pas, taille inconnue lue Moyenne) et la repousse par `deplacerDeForce` (`deplacementForceSolo.ts`), désormais partagé avec la bousculade de V4-68 : sur le plan sa place, sinon sa zone, que la boucle de tour reporte dans la scène (`zoneForcee`). Aucune attaque d'opportunité. À la table, l'indication reste : le MJ déplace le jeton.
+- **Inspiration héroïque** (esquisse B choisie par l'auteur) : la pastille du jet demande `offrirInspiration` ; quand le personnage a l'Inspiration et que le d20 d'une attaque, d'un test ou d'une sauvegarde tombe (sauf un 20), le serveur s'arrête, garde le dé dans `pending_request.inspiration_offer` (aucune migration : champ JSON facultatif) et la pastille montre « Relancer · Inspiration » et « Garder ». `POST /api/solo/tour/inspiration` tranche (`decideHeroicInspiration`, logique pure dans `inspirationHeroique.ts`) : relancer retire le point et relance le d20 au serveur, le nouveau est gardé même pire ; sans inspiration, « Tu n'as pas d'Inspiration héroïque à dépenser. ». Les réactions peuvent encore intervenir ensuite. Recharger la page ne relance pas gratuitement : l'offre posée est rendue telle quelle.
+- **Limites** : les PNJ n'ont pas de bottes (rien ne ralentit ni ne pousse le personnage en solo, sauf une marque posée à la main) ; la taille du personnage reste Moyenne ; « Annuler ce tour » ne rend pas l'Inspiration dépensée ; la phrase « j'utilise mon inspiration » n'est pas lue (l'esquisse B passe par les boutons) ; l'outil de dés et les boutons de la fiche n'offrent pas la relance, seule la pastille le fait.
