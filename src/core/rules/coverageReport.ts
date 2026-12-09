@@ -34,6 +34,16 @@ export interface ReportRow {
   result: CoverageResult;
   /** Niveau de la règle (sort, aptitude de classe), quand on sait le lire. */
   level?: number;
+  /** V4-30 — la classe d'une aptitude, ou les classes dont la liste porte un sort (vide sinon). */
+  classes: string[];
+  /** V4-30 — la sous-classe d'une aptitude de sous-classe. */
+  subclass?: string;
+  /**
+   * V4-30 — une aptitude venue de la base 2014 que la fusion n'a pas remplacée : souvent un doublon
+   * dont la clé a changé en 2024 (`rage` contre `barbarian-rage`), parfois une option gardée
+   * (manifestation occulte). Hors du compte par classe, comptée à part.
+   */
+  edition2014: boolean;
 }
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -53,6 +63,24 @@ export function levelOfEntry(sourceRaw: unknown, blocks: readonly { block_type: 
   const sort = blocks.find((b) => b.block_type === "spell_casting")?.data;
   if (estObjet(sort) && typeof sort.level === "number") return sort.level;
   return undefined;
+}
+
+/**
+ * V4-30 — les classes d'une fiche : `class.index` pour une aptitude de classe,
+ * `classes[].index` pour un sort (listes de sorts telles que l'import les a lues). Triées, sans doublon.
+ */
+export function classesOfEntry(sourceRaw: unknown): string[] {
+  if (!estObjet(sourceRaw)) return [];
+  const out = new Set<string>();
+  if (estObjet(sourceRaw.class)) {
+    const c = chaine(sourceRaw.class.index);
+    if (c) out.add(c);
+  }
+  for (const c of liste(sourceRaw.classes)) {
+    const i = estObjet(c) ? chaine(c.index) : undefined;
+    if (i) out.add(i);
+  }
+  return [...out].sort();
 }
 
 function lacunesDe(data: unknown): RawGap[] {
@@ -139,6 +167,9 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
     category,
     result,
     level: levelOfEntry(e.sourceRaw, e.blocks),
+    classes: classesOfEntry(e.sourceRaw),
+    subclass: subclassIndexOf(e.sourceRaw),
+    edition2014: category === "feature" && estObjet(e.sourceRaw) && (chaine(e.sourceRaw.url) ?? "").startsWith("/api/2014/"),
   });
 
   const blocSousClasse = new Map(tries.filter((e) => coverageCategoryOf(e.type) === "subclass").map((e) => [e.key, blocDe(e, "subclass_features")]));
@@ -278,5 +309,86 @@ export function formatCoverageReport(rows: readonly ReportRow[], date: string, c
   };
   liste1("Aptitudes non jouables, niveaux 1 à 5", frequentes("feature", 1, 5));
   liste1("Sorts non jouables, niveaux 0 à 3", frequentes("spell", 0, 3));
+  out.push(...parClasse(triees));
   return out.join("\n").replace(/\n+$/, "\n");
+}
+
+/** V4-30 — les douze classes du SRD, dans l'ordre du livre, avec leur nom français. */
+const CLASSES: { key: string; label: string }[] = [
+  { key: "barbarian", label: "Barbare" },
+  { key: "bard", label: "Barde" },
+  { key: "cleric", label: "Clerc" },
+  { key: "druid", label: "Druide" },
+  { key: "fighter", label: "Guerrier" },
+  { key: "monk", label: "Moine" },
+  { key: "paladin", label: "Paladin" },
+  { key: "ranger", label: "Rôdeur" },
+  { key: "rogue", label: "Roublard" },
+  { key: "sorcerer", label: "Ensorceleur" },
+  { key: "warlock", label: "Occultiste" },
+  { key: "wizard", label: "Magicien" },
+];
+
+/**
+ * V4-30 — la section « Par classe et par niveau » : pour chaque classe, ses aptitudes
+ * (sous-classe du SRD comprise) ventilées par niveau, les règles qui ne sont pas jouables
+ * nommées (c'est la liste que reçoit V4-54), puis les sorts de sa liste par niveau de sort.
+ * Une aptitude qui revient à plusieurs niveaux (amélioration de caractéristique) compte une fois,
+ * au premier niveau où elle apparaît.
+ */
+function parClasse(rows: readonly ReportRow[]): string[] {
+  const out: string[] = [];
+  const nomsSousClasses = new Map(rows.filter((r) => r.category === "subclass").map((r) => [r.key, r.name]));
+  out.push("## Par classe et par niveau");
+  out.push("");
+  out.push(
+    "Aptitudes de la classe et de sa sous-classe du SRD, au niveau où elles s'obtiennent ; « À rendre jouable » nomme celles qui ne le sont pas, sous-classe entre parenthèses. Sorts : la liste de la classe telle que l'import l'a lue. Les fiches d'aptitude venues de la base 2014 sont comptées à part.",
+  );
+  out.push("");
+  for (const { key, label } of CLASSES) {
+    const deLaClasse = rows.filter((r) => r.category === "feature" && r.classes.includes(key));
+    const aptitudes = deLaClasse.filter((r) => !r.edition2014);
+    const fantomes = deLaClasse.length - aptitudes.length;
+    const sorts = rows.filter((r) => r.category === "spell" && r.classes.includes(key));
+    const t = coverageTally(aptitudes.map((r) => r.result));
+    out.push(`### ${label}`);
+    out.push("");
+    if (aptitudes.length === 0 && sorts.length === 0) {
+      out.push("Aucune fiche de cette classe dans le ruleset.");
+      out.push("");
+      continue;
+    }
+    out.push(`aptitudes : ${t.playable} jouable(s) sur ${t.total}${sorts.length > 0 ? ` ; sorts : ${coverageTally(sorts.map((r) => r.result)).playable} jouable(s) sur ${sorts.length}` : ""}`);
+    if (fantomes > 0) {
+      out.push("");
+      out.push(`Hors du compte : ${fantomes} fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.`);
+    }
+    out.push("");
+    if (aptitudes.length > 0) {
+      out.push("| Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |");
+      out.push("|---:|---:|---:|---:|---|");
+      const niveaux = [...new Set(aptitudes.map((r) => r.level ?? 0))].sort((a, b) => a - b);
+      for (const n of niveaux) {
+        const ici = aptitudes.filter((r) => (r.level ?? 0) === n);
+        const tn = coverageTally(ici.map((r) => r.result));
+        const manque = ici
+          .filter((r) => r.result.state !== "playable")
+          .map((r) => cellule(r.subclass ? `${r.name} (${nomsSousClasses.get(r.subclass) ?? r.subclass})` : r.name))
+          .join(", ");
+        out.push(`| ${n === 0 ? "?" : n} | ${tn.playable} | ${tn.partial} | ${tn.unevaluated} | ${manque || "–"} |`);
+      }
+      out.push("");
+    }
+    if (sorts.length > 0) {
+      out.push("| Niveau de sort | Jouables | Total | % jouable |");
+      out.push("|---:|---:|---:|---:|");
+      const niveaux = [...new Set(sorts.map((r) => r.level ?? -1))].sort((a, b) => a - b);
+      for (const n of niveaux) {
+        const tn = coverageTally(sorts.filter((r) => (r.level ?? -1) === n).map((r) => r.result));
+        out.push(`| ${n < 0 ? "?" : n} | ${tn.playable} | ${tn.total} | ${pct(tn.playable, tn.total)} |`);
+      }
+      out.push("");
+    }
+  }
+  return out;
 }

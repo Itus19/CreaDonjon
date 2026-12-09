@@ -1,6 +1,6 @@
 # Backlog V4 — L'app sur le poste
 
-**Version :** 1.6 — 9 décembre 2026 (relecture de V4-53 à V4-60 par Fable : `docs/audit/2026-12-09-relecture-regles-jouables.md`, lignes directrices `specs/editeur-de-fiche.md`, tickets V4-61 à V4-63, décisions de l'auteur du même jour)
+**Version :** 1.7 — 9 décembre 2026 (inventaire V4-30 : `docs/audit/2026-12-09-inventaire-regles-jouables.md`, tickets V4-64 à V4-70 ; avant : relecture de V4-53 à V4-60 par Fable : `docs/audit/2026-12-09-relecture-regles-jouables.md`, lignes directrices `specs/editeur-de-fiche.md`, tickets V4-61 à V4-63, décisions de l'auteur du même jour)
 **Ouvert à la demande de l'auteur** (fil « Préparer la sauvegarde de partie solo ») : transformer l'app en un programme installé sur l'ordinateur du MJ est « une version à part entière ». Ce backlog réunit donc tous les tickets de ce changement, sortis du backlog V3.2 où ils étaient nés le même jour.
 
 **Le nom.** « V4 » désigne ici **l'app sur le poste**. Deux documents plus anciens emploient le même mot pour autre chose, et gardent leur sens propre : `docs/PDD.md` (« V4, Collaboration et immersion ») et `specs/generation-du-monde.md` (« V4 Simulation », dont les tickets vivent dans le backlog V3.2). Quand on dit « un ticket V4 », c'est un ticket de ce fichier.
@@ -26,7 +26,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 4. **Le récit pour un petit modèle** : V4-20, puis V4-17, 18, 19.
 5. **La liberté** : V4-29, puis V4-25.
 6. **Le moteur donne à raconter** : V4-21 à 24, V4-26. Les essais V4-27 et V4-28 quand leurs dépendances sont là.
-7. **Les règles jouables** : V4-54 (le catalogue de briques, sur un échantillon de chaque famille), V4-61 (un seul vocabulaire d'effets dans le noyau), puis une famille de fiches à la fois : V4-55 (sorts), V4-56 (dons, aptitudes, états), puis V4-57, V4-58, V4-59 et V4-60 ; ensuite V4-63 (l'éditeur de fiche unique), et les tickets écrits par V4-30 et V4-54. Lignes directrices : `specs/editeur-de-fiche.md`. **Choix de l'auteur du 9 décembre : ce chantier avance en parallèle des étapes 3 à 6**, dans un fil à part, une famille à la fois.
+7. **Les règles jouables** : V4-54 (le catalogue de briques, sur un échantillon de chaque famille), V4-61 (un seul vocabulaire d'effets dans le noyau), puis une famille de fiches à la fois : V4-55 (sorts), V4-56 (dons, aptitudes, états), puis V4-57, V4-58, V4-59 et V4-60 ; ensuite V4-63 (l'éditeur de fiche unique), et les tickets écrits par V4-54. Les tickets écrits par V4-30 (V4-64 à V4-68 : le tour solo en plusieurs gestes, les réactions, les actions communes) passent avant toute classe complète ; V4-69 trie les fiches 2014 restées dans le ruleset. Lignes directrices : `specs/editeur-de-fiche.md`. **Choix de l'auteur du 9 décembre : ce chantier avance en parallèle des étapes 3 à 6**, dans un fil à part, une famille à la fois.
 
 V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale).
 
@@ -37,7 +37,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`01-le-poste-et-l-installateur/`](backlog-v4/01-le-poste-et-l-installateur/00-contexte.md) | L'app installée : sans secret du serveur, l'installateur, les mises à jour, le téléchargement, Vercel sans aperçus (V4-1 à 7) |
 | [`02-la-base-sur-le-poste/`](backlog-v4/02-la-base-sur-le-poste/00-contexte.md) | L'essai de la base locale avec l'IA locale (V4-8, conclu). La suite est au backlog V5 |
 | [`04-le-moteur-prepare-l-ia-raconte/`](backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md) | Le solo jouable avec un petit modèle local : le moteur décide avant, l'IA raconte en texte simple (V4-15 à 29, V4-31) |
-| [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30, V4-53 à V4-63 et suivants) |
+| [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30, V4-53 à V4-70 et suivants) |
 | [`06-l-heredite-des-traits/`](backlog-v4/06-l-heredite-des-traits/00-contexte.md) | Des traits physiques qui suivent les peuples et les familles (V4-32 à 34), hors du chemin critique |
 | [`07-un-monde-neuf-a-chaque-partie/`](backlog-v4/07-un-monde-neuf-a-chaque-partie/00-contexte.md) | Le but à long terme : mœurs, réponses variées aux crises, langues de nommage, carte générée, société, intime et violence (V4-35 à 52), hors du chemin critique |
 
@@ -71,7 +71,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-28](backlog-v4/04-le-moteur-prepare-l-ia-raconte/28-essayer-un-moteur-d-ia-lance-par-le-poste.md) | ☐ | Opus | **avec** | Essayer un moteur d'IA lancé par le poste, à la place de LM Studio | — |
 | [V4-29](backlog-v4/04-le-moteur-prepare-l-ia-raconte/29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR | — |
 | [V4-31](backlog-v4/04-le-moteur-prepare-l-ia-raconte/31-le-moteur-tire-les-traits-l-ia-ecrit-le-portrait.md) | ☐ | Opus | **avec** | Le moteur tire les traits physiques, l'IA écrit le portrait | — |
-| [V4-30](backlog-v4/05-toutes-les-regles-jouables/30-inventorier-les-regles-jouables.md) | ☐ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe | — |
+| [V4-30](backlog-v4/05-toutes-les-regles-jouables/30-inventorier-les-regles-jouables.md) | ☑ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe | — |
 | [V4-53](backlog-v4/05-toutes-les-regles-jouables/53-les-regles-du-manuel-a-la-table.md) | ☑ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage | — |
 | [V4-54](backlog-v4/05-toutes-les-regles-jouables/54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☐ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes | — |
 | [V4-55](backlog-v4/05-toutes-les-regles-jouables/55-une-fiche-de-sort-standard-et-son-outil.md) | ☐ | Opus | sans | Une fiche de sort standard, en peu de blocs | — |
@@ -83,6 +83,13 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-61](backlog-v4/05-toutes-les-regles-jouables/61-un-seul-vocabulaire-d-effets.md) | ☐ | Opus | sans | Un seul vocabulaire d'effets dans le noyau : l'ADR, les schémas, la lecture des anciennes fiches (lignes directrices : Fable) | — |
 | [V4-62](backlog-v4/05-toutes-les-regles-jouables/62-le-reste-du-manuel.md) | ☐ | Opus | sans | Le reste du Manuel 2024 dans la variante de la table : 24 sous-classes, 12 historiques, l'aasimar | — |
 | [V4-63](backlog-v4/05-toutes-les-regles-jouables/63-l-editeur-de-fiche-unique.md) | ☐ | Opus | sans | L'éditeur de fiche unique : créer et modifier ses règles, toutes familles (lignes directrices : Fable) | — |
+| [V4-64](backlog-v4/05-toutes-les-regles-jouables/64-le-tour-solo-en-plusieurs-gestes.md) | ☐ | Opus | sans | Le tour du personnage en solo, en plusieurs gestes : action, action bonus, déplacement, Attaque supplémentaire | — |
+| [V4-65](backlog-v4/05-toutes-les-regles-jouables/65-attaques-d-opportunite-et-reactions-des-pnj.md) | ☐ | Opus | sans | Les attaques d'opportunité et les réactions des PNJ et des monstres | — |
+| [V4-66](backlog-v4/05-toutes-les-regles-jouables/66-esquiver-se-desengager-foncer-aider.md) | ☐ | Opus | sans | Esquiver, Se désengager, Foncer et Aider, jouées par le moteur | — |
+| [V4-67](backlog-v4/05-toutes-les-regles-jouables/67-se-tenir-pret.md) | ☐ | Opus | sans | Se tenir prêt | — |
+| [V4-68](backlog-v4/05-toutes-les-regles-jouables/68-la-lutte-et-la-bousculade.md) | ☐ | Opus | sans | La lutte et la bousculade, et l'état Empoigné | — |
+| [V4-69](backlog-v4/05-toutes-les-regles-jouables/69-trier-les-aptitudes-venues-de-2014.md) | ☐ | Opus | sans | Trier les fiches d'aptitude venues de la base 2014 | — |
+| [V4-70](backlog-v4/05-toutes-les-regles-jouables/70-le-guerrier-complet.md) | ☐ | Opus | sans | Le guerrier complet, niveaux 1 à 20, Champion compris | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
