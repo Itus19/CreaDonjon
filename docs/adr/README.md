@@ -142,3 +142,5 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0146](0146-le-resultat-du-tour-avant-le-recit.md) | Le résultat du tour avant le récit : une requête, deux temps (le tour, puis le récit) | acceptée |
 | [0147](0147-le-dd-vient-de-la-chose-et-de-la-scene.md) | Le DD d'un jet vient de la chose visée (cachette, serrure, mur, porte), puis des conditions de la scène | acceptée |
 | [0148](0148-le-moteur-prepare-l-ia-raconte.md) | Le moteur prépare, l'IA raconte : une IA conteuse en texte simple, à trois crans selon la machine | acceptée |
+| [0149](0149-la-nature-en-reserves-par-contree.md) | La nature en réserves par contrée, sur les treize biomes ; l'espèce naît à la découverte | acceptée |
+| [0150](0150-les-prix-suivent-la-rarete-des-denrees.md) | Les prix suivent la rareté des denrées, par familles ; les États peuvent les régler | acceptée |
