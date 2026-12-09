@@ -82,7 +82,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-58](backlog-v4/05-toutes-les-regles-jouables/58-des-fiches-d-especes-et-d-historiques-standard.md) | ☐ | Opus | sans | Des fiches d'espèces et d'historiques standard | — |
 | [V4-59](backlog-v4/05-toutes-les-regles-jouables/59-des-fiches-d-objets-standard.md) | ☐ | Opus | sans | Des fiches d'objets magiques et d'équipement standard (dont le parchemin de sort) | — |
 | [V4-60](backlog-v4/05-toutes-les-regles-jouables/60-des-fiches-de-creatures-standard.md) | ☐ | Opus | sans | Des fiches de créatures standard | — |
-| [V4-61](backlog-v4/05-toutes-les-regles-jouables/61-un-seul-vocabulaire-d-effets.md) | ☐ | Opus | sans | Un seul vocabulaire d'effets dans le noyau : l'ADR, les schémas, la lecture des anciennes fiches (lignes directrices : Fable) | — |
+| [V4-61](backlog-v4/05-toutes-les-regles-jouables/61-un-seul-vocabulaire-d-effets.md) | ☑ | Opus | sans | Un seul vocabulaire d'effets dans le noyau : l'ADR, les schémas, la lecture des anciennes fiches (lignes directrices : Fable) | — |
 | [V4-62](backlog-v4/05-toutes-les-regles-jouables/62-le-reste-du-manuel.md) | ☑ | Opus | sans | Le reste du Manuel 2024 dans la variante de la table : 22 sous-classes, 12 historiques, l'aasimar | — |
 | [V4-63](backlog-v4/05-toutes-les-regles-jouables/63-l-editeur-de-fiche-unique.md) | ☐ | Opus | sans | L'éditeur de fiche unique : créer et modifier ses règles, toutes familles (lignes directrices : Fable) | — |
 | [V4-64](backlog-v4/05-toutes-les-regles-jouables/64-le-tour-solo-en-plusieurs-gestes.md) | ☑ | Opus | sans | Le tour du personnage en solo, en plusieurs gestes : action, action bonus, déplacement, Attaque supplémentaire | — |
