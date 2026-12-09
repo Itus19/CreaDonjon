@@ -16,7 +16,7 @@ import type { ButDeCombat } from "./combatMinds";
 import { SKILL_ABILITIES, type Ability, type Skill } from "./abilities";
 import type { FormulaNode } from "../formula/ast";
 import { runEffectList } from "./effectList";
-import type { EffectNode, ResolvedEffect } from "./triggers";
+import type { EffectNode, ResolvedEffect, TriggerActorState } from "./triggers";
 
 export interface NpcDamage {
   /** 0 avec `faces` 0 : des dégâts fixes (« Hit: 1 Bludgeoning damage »). */
@@ -238,6 +238,8 @@ export function resoudreAttaquePnj(
   ac: number | null,
   rng: { nextInt(max: number): number },
   sauvegardes: Partial<Record<Ability, number>> = {},
+  /** V4-105 (D9) : ce que les états font à cette attaque et aux sauvegardes de la cible (`situationDAttaque`, `sauvegardeSelonEtats`). */
+  etats: Pick<TriggerActorState, "attacksAgainst" | "saveOutcomes"> = {},
 ): AttaquePnjResolue {
   const numbers: Record<string, number> = Object.fromEntries(Object.entries(sauvegardes).map(([k, v]) => [`save.${k}`, v]));
   if (ac !== null) numbers["ac"] = ac;
@@ -246,7 +248,7 @@ export function resoudreAttaquePnj(
     durableEffects: [],
     actorId: "pnj",
     targetIds: ["cible"],
-    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers } } },
+    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers, ...etats } } },
     originId: attack.name,
     currentTurn: null,
     round: null,
@@ -388,19 +390,5 @@ export function ddOppose(
   return rng.nextInt(20) + 1 + modificateurJetPnj(fiche, jet);
 }
 
-/**
- * V3.2-118 — les états qui retirent son tour à une créature (règles 2024 :
- * Neutralisé ne permet ni action ni réaction, et Paralysé, Étourdi, Inconscient
- * et Pétrifié l'incluent). Rend le nom de l'état pour le récit, ou `null`.
- */
-const ETATS_SANS_TOUR: readonly (readonly [string, string])[] = [
-  ["paralyzed", "paralysie"],
-  ["stunned", "étourdissement"],
-  ["unconscious", "inconscience"],
-  ["petrified", "pétrification"],
-  ["incapacitated", "neutralisation"],
-];
-
-export function empecheDAgir(conditions: readonly string[]): string | null {
-  return ETATS_SANS_TOUR.find(([cle]) => conditions.includes(cle))?.[1] ?? null;
-}
+/** V3.2-118, repris par V4-105 : lu dans le profil d'états (`etats.ts`, brique D8). */
+export { empecheDAgir } from "./etats";
