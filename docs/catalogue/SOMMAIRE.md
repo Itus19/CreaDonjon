@@ -81,7 +81,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (337 Ko, 25 sections)
+## OutilsMJ.dc.html (339 Ko, 25 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -107,11 +107,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `cahier` | Cahier (bloc-notes) | components/shell/notebook/ · lib/ui/cahier.ts | 4 |
 | `publication` | Publication | PublicationPanel.tsx · ApercuVisiteur.tsx · ShareLinkPanel.tsx · lib/ui/publication.ts | 3 |
 | `regles-actives` | Règles actives | ReglesActivesPanel.tsx · RulesetSelector.tsx · Interrupteur.tsx · lib/ui/reglesActives.ts | 11 |
-| `editeur-briques` | Éditeur de briques | PlayableBricksEditor.tsx · briques/ · BriquesLecture.tsx · BadgeCouverture.tsx · ReglesNonJouables.tsx · AvertissementReglesNonJouables.tsx · lib/ui/briquesRegle.ts · ChampFormule.tsx · BriqueReaction.tsx · CurrencySystemEditor.tsx | 30 |
+| `editeur-briques` | Éditeur de briques | PlayableBricksEditor.tsx · briques/ · BriquesLecture.tsx · BadgeCouverture.tsx · ReglesNonJouables.tsx · AvertissementReglesNonJouables.tsx · lib/ui/briquesRegle.ts · ChampFormule.tsx · BriqueReaction.tsx · CurrencySystemEditor.tsx | 32 |
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (143 Ko, 22 sections)
+## Solo.dc.html (146 Ko, 23 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -121,10 +121,10 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `solo-fiche` | Fiche compacte du mode solo | FicheJouableEnTete.tsx | 6 |
 | `fil` | Fil du mode solo | components/solo/Fil.tsx | 7 |
 | `pastille-jet` | Pastille de jet dans le fil | components/solo/PastilleJet.tsx · SoloScreen.tsx · shared/DeAnime.tsx (CarreDe) · V3.2-20, V3.2-24 | 6 |
-| `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · BandeauDuTour.tsx · V3.2-230, V4-64 | 28 |
+| `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · V3.2-230 | 30 |
 | `echange` | Échange compris par le moteur | components/solo/IntentBar.tsx · V3.2-10 | 7 |
 | `ailes` | Ailes d'ordinateur | SoloShell.tsx · BandeMonde.tsx · BandeFiche.tsx | 4 |
-| `ronds-presents` | Ronds des présents | RondsPresents.tsx · ColonneMonde.tsx | 1 |
+| `ronds-presents` | Ronds des présents | RondsPresents.tsx · ColonneMonde.tsx | 3 |
 | `rail-de-jeu` | Rail de jeu et volet de consultation | PlayerShell.tsx · RailJeu.tsx · SoloShell.tsx · VoletLecture.tsx · ADR 0120 · V3.2-55 à 57 | 2 |
 | `volet-combat` | Le combat dans le rail | RailJeu.tsx · VoletCombat.tsx · SoloShell.tsx · Fil.tsx · src/core/rules/combatSoloVue.ts · derouleCombat.ts · ADR 0120 §3 · V3.2-67, 68 | 5 |
 | `volet-reputation` | Ta réputation | RailJeu.tsx · VoletReputation.tsx · ColonneMonde.tsx · V3.2-169 | 2 |
@@ -133,6 +133,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `reglage-recit` | Réglage « Récit » | components/shell/RecitPanel.tsx · Gestion de campagne · V3.2-5 | 3 |
 | `ligne-du-tour` | Ligne du tour et onglet « Changements » | components/solo/Fil.tsx (TurnSummaryRow) · AnnulerTour.tsx · OngletChangements.tsx · V3.2-27, ADR 0114 | 4 |
 | `carte-quete` | Carte d'une quête proposée | components/solo/CarteQuete.tsx · Fil.tsx · V3.2-94, ADR 0128 | 3 |
+| `carte-opportunite` | Attaque d'opportunité offerte | components/solo/CarteOpportunite.tsx · Fil.tsx · V4-65 (esquisse B) | 2 |
 | `sauvegarde-solo` | Onglet « Sauvegarde » d'une partie solo | components/solo/PanneauSauvegarde.tsx · components/shell/HomeScreen.tsx · V3.2-240, ADR 0140 | 6 |
 | `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · components/carte/PlanDeVille.tsx · lib/carte/dessinCarte.ts · V3.2-142, V3.2-132, V3.2-163, ADR 0133 | 5 |
 | `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, ADR 0133 | 2 |

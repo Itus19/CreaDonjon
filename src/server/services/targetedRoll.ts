@@ -1,4 +1,5 @@
 import "server-only";
+import { jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -366,6 +367,17 @@ export async function applyResolvedEffects(
     }
   }
 
+  // V4-65 : un PNJ ou un monstre concentré qu'un coup touche fait son jet de Constitution, comme le personnage.
+  const coupsSurPnj = applied.changes.flatMap((c) =>
+    c.kind === "hp" && c.who.startsWith("participant:") && c.to.current + c.to.temp < c.from.current + c.from.temp
+      ? [{ participantId: c.who.slice("participant:".length), degats: c.from.current + c.from.temp - (c.to.current + c.to.temp), aTerre: c.to.current <= 0 }]
+      : []
+  );
+  const concentrations =
+    coupsSurPnj.length > 0
+      ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined })
+      : { mj: [], publiques: [] };
+
   const nameOf = (id: string) => names[id] ?? id;
   // V3.1-107 (ADR 0069) : un joueur ne lit jamais les PV d'un adversaire, ni ici ni dans le journal.
   const pourJoueur = (who: string) => {
@@ -375,11 +387,15 @@ export async function applyResolvedEffects(
   };
   const changes = applied.changes
     .map((c) => (params.signedWrites ? describeChangeForPlayer(c, pourJoueur) : describeChange(c, nameOf)))
-    .filter((line): line is string => line !== null);
+    .filter((line): line is string => line !== null)
+    .concat(params.signedWrites ? concentrations.publiques : concentrations.mj);
   // V3.1-149 : les phrases que lisent les joueurs au journal.
   const changesPublics = params.signedWrites
     ? changes
-    : applied.changes.map((c) => describeChangeForPlayer(c, pourJoueur)).filter((line): line is string => line !== null);
+    : applied.changes
+        .map((c) => describeChangeForPlayer(c, pourJoueur))
+        .filter((line): line is string => line !== null)
+        .concat(concentrations.publiques);
   const ignored = [
     ...applied.changes.filter((c): c is Extract<TurnChange, { kind: "ignored" }> => c.kind === "ignored").map((c) => c.reason),
     ...nonSignables,

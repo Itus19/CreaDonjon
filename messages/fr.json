@@ -1713,6 +1713,15 @@
       "erreur": "La réponse n'a pas pu être envoyée.",
       "aria": "Quête proposée : {titre}"
     },
+    "opportunite": {
+      "question": "{nom} quitte ton allonge : attaque d'opportunité ?",
+      "frapper": "Frapper au passage",
+      "laisser": "Le laisser partir",
+      "frappe": "Frappé au passage",
+      "laisse": "Laissé partir",
+      "erreur": "La réponse n'a pas pu être envoyée.",
+      "aria": "Attaque d'opportunité sur {nom}"
+    },
     "annulerTour": {
       "bouton": "Annuler ce tour",
       "question": "Annuler ce tour ? Ce qu'il a changé est défait ; le journal le garde.",

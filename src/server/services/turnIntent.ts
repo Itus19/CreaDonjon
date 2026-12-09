@@ -75,7 +75,8 @@ import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
-import { soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
+import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
+import { paradeDuPnj } from "@/src/server/services/opportunite";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -1462,7 +1463,21 @@ async function finishResolution(
     const isCriticalFail = natural === 1;
     // Regles 2024 (`attackVerdict`) : le naturel decide avant le total.
     const verdictAttack = attackVerdict({ total, isCritical, isCriticalFail }, pending.dc);
-    const hit = verdictAttack === null ? null : verdictAttack === "hit";
+    let hit = verdictAttack === null ? null : verdictAttack === "hit";
+    // V4-65 : la cible peut parer (réaction de son bloc de stats, Parade) ; le serveur la joue si elle fait rater le coup.
+    const parade =
+      hit === true && pending.dc !== null && pending.target_id
+        ? await paradeDuPnj(supabase, {
+            campaignId: params.campaignId,
+            targetId: pending.target_id,
+            total,
+            naturel: natural,
+            critRange: ctx ? soloCritRange(ctx, pending) : 20,
+            ca: pending.dc,
+            corpsACorps: attaqueAuCorpsACorps(ctx, pending),
+          })
+        : null;
+    if (parade) hit = false;
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
 
     const crit = isCritical ? " — critique" : isCriticalFail ? " — échec critique" : "";
@@ -1470,8 +1485,9 @@ async function finishResolution(
       ...(pending.combat_opened ? [pending.combat_opened] : []),
       `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +
-        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${hit ? "touché" : "raté"}`) +
+        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade ? "touché" : hit ? "touché" : "raté"}`) +
         `${crit}.`,
+      ...(parade ? [parade.fait] : []),
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;

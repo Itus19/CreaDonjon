@@ -1712,6 +1712,15 @@
       "erreur": "The answer could not be sent.",
       "aria": "Quest offered: {titre}"
     },
+    "opportunite": {
+      "question": "{nom} leaves your reach: opportunity attack?",
+      "frapper": "Strike as they go",
+      "laisser": "Let them go",
+      "frappe": "Struck as they went",
+      "laisse": "Let go",
+      "erreur": "The answer could not be sent.",
+      "aria": "Opportunity attack on {nom}"
+    },
     "annulerTour": {
       "bouton": "Undo this turn",
       "question": "Undo this turn? What it changed is reverted; the log keeps it.",

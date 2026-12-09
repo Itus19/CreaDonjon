@@ -230,6 +230,24 @@ export const APPROACH_VERBS_FR: string[] = [
   "je me rends",
 ];
 
+/**
+ * V4-65 — les mots du recul en combat (`estRetraite`) : le personnage quitte le
+ * contact. Sans plan, les présents au contact passent à « proche » ; ceux dont
+ * il quitte l'allonge sans s'être désengagé lui portent une attaque d'opportunité.
+ */
+export const RETREAT_VERBS_FR: string[] = [
+  "je recule",
+  "je m'eloigne",
+  "je m eloigne",
+  "je m'ecarte",
+  "je bats en retraite",
+  "je romps le contact",
+  "je prends mes distances",
+  "je prends de la distance",
+  "je me replie",
+  "je decroche",
+];
+
 /** V3.2-171 — les mots de la flânerie dans les rues (`lireFlanerie`) : un verbe de marche, puis un but. */
 export const FLANERIE_FR = {
   verbes: [

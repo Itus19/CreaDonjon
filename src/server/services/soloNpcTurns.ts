@@ -26,7 +26,9 @@ import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
-import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
+import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
@@ -37,8 +39,7 @@ import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/serv
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
-import { concentrationCheck } from "@/src/core/rules/spellCast";
-import { breakConcentration } from "@/src/server/services/concentration";
+import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
@@ -93,7 +94,13 @@ export async function jouerTourDesPnj(
      * V3.2-221 : la reprise après la fenêtre de réaction. Ceux qui avaient déjà joué sont passés ; le coup en
      * attente (`scene.npcEnPause`) est tranché par `touche` ; `bonusCaPj` (Bouclier) vaut pour le reste du tour.
      */
-    reprise?: { pnjParticipantId: string; touche: boolean; bonusCaPj: number };
+    reprise?: {
+      pnjParticipantId: string;
+      touche: boolean;
+      bonusCaPj: number;
+      /** V4-65 : la réponse à l'attaque d'opportunité offerte, et ce que la frappe a donné (déjà appliqué). */
+      opportunite?: { frappe: boolean; faits: string[] };
+    };
   }
 ): Promise<string[]> {
   const scene = await getSceneState(supabase, params.campaignId);
@@ -189,6 +196,8 @@ export async function jouerTourDesPnj(
   /** Les usages dépensés par participant (`resources_used`), et les sorts vus par le personnage, par PNJ. */
   const usagesApres = new Map<string, Record<string, number>>();
   const sortsVus = new Map<string, Set<string>>();
+  /** V4-65 : la concentration qu'un sort de PNJ vient de poser, par participant. */
+  const concentrationsApres = new Map<string, { label: string }>();
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
 
   // Le personnage à terre : mourant (un allié peut le stabiliser), stabilisé ou mort. Lu seulement s'il est à 0 PV.
@@ -216,6 +225,7 @@ export async function jouerTourDesPnj(
     }
   }
   const bouges = new Set<string>();
+  const surLePlanPnj = (p: CombatParticipantRow) => plan !== null && at[p.id] !== undefined && at[pj.id] !== undefined;
   const deplacer = (pnj: CombatParticipantRow, point: Point) => {
     at[pnj.id] = point;
     bouges.add(pnj.id);
@@ -238,6 +248,20 @@ export async function jouerTourDesPnj(
   const bonusCaPj = params.reprise?.bonusCaPj ?? 0;
   let pause: NonNullable<typeof scene.npcEnPause> | null = null;
 
+  // V4-65 : le personnage peut-il frapper au passage celui qui fuit son allonge ? Conscient, libre d'agir, sa réaction libre ce round.
+  const usagePj = zTurnUsage.safeParse(pj.turn_usage);
+  const pjPeutFrapper =
+    (pv.get(pj.id) ?? 0) > 0 &&
+    empecheDAgir(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []) === null &&
+    reactionLibreCeRound(usagePj.success ? usagePj.data : EMPTY_TURN_USAGE, combat.round);
+  const reponseOpportunite = enAttente?.opportunite ? (params.reprise?.opportunite ?? { frappe: false, faits: [] }) : null;
+  if (reponseOpportunite) faits.push(...reponseOpportunite.faits);
+  // V4-65 : une attaque d'opportunité restée sans réponse (le personnage a joué une autre phrase) : il l'a laissé partir.
+  const oubliee = !enAttente && scene.npcEnPause?.opportunite && scene.npcEnPause.combatId === combat.id ? lignes.find((l) => l.id === scene.npcEnPause!.pnjParticipantId) : undefined;
+  if (oubliee && (pv.get(oubliee.id) ?? 0) > 0) {
+    faits.push(`${oubliee.label} s'enfuit.`);
+    present = present.filter((p) => p.entityId !== oubliee.entity_id);
+  }
   /** V4-104 : le bonus de sauvegarde d'un participant (le personnage par sa fiche, un PNJ par sa fiche allégée ; sinon +0). */
   const sauvegardeDe = async (ligne: CombatParticipantRow, ability: Ability): Promise<number> => {
     if (ligne.id === pj.id && pj.entity_id) {
@@ -343,6 +367,14 @@ export async function jouerTourDesPnj(
     if (aSauter && enAttente) {
       if (pnj.id !== enAttente.pnjParticipantId) continue;
       aSauter = false;
+      // V4-65 : la frappe au passage est jouée (ou refusée) ; s'il tient encore debout, il achève sa fuite.
+      if (enAttente.opportunite) {
+        if ((pv.get(pnj.id) ?? 0) > 0) {
+          faits.push(`${pnj.label} s'enfuit.`);
+          present = present.filter((p) => p.entityId !== pnj.entity_id);
+        }
+        continue;
+      }
       const touche = params.reprise!.touche;
       if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
       else faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
@@ -380,7 +412,7 @@ export async function jouerTourDesPnj(
       } else faits.push(`${pnj.label} prend l'action Esquiver.`);
       continue;
     }
-    const surLePlan = plan !== null && at[pnj.id] !== undefined;
+    const surLePlan = surLePlanPnj(pnj);
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     const vitesse = vitesses.get(pnj.entity_id) ?? speedInMetres("");
@@ -405,6 +437,13 @@ export async function jouerTourDesPnj(
         espritsChanges = true;
         const lu = `moral : ${jet.total} (dé : ${jet.naturel}) contre DD ${jet.dd}`;
         if (apres.etat === "fuite") {
+          // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
+          const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
+          if (pjPeutFrapper && auContactDuPj && pj.entity_id) {
+            faits.push(`${pnj.label} perd courage (${lu}) et tourne les talons : il quitte l'allonge de ${pj.label}, qui peut le frapper au passage.`);
+            pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true };
+            break;
+          }
           faits.push(`${pnj.label} perd courage (${lu}) et s'enfuit.`);
           present = present.filter((p) => p.entityId !== pnj.entity_id);
           continue;
@@ -565,6 +604,8 @@ export async function jouerTourDesPnj(
           faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);
         }
         if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [`spell:${sort.key}`]: (utilises[`spell:${sort.key}`] ?? 0) + 1 });
+        // V4-65 : un sort de concentration la pose sur sa ligne (et remplace la précédente) ; un coup pourra la rompre.
+        if (mecanique.concentration) concentrationsApres.set(pnj.id, { label: mecanique.nom });
         // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
         if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(pnj.entity_id, new Set([...(sortsVus.get(pnj.entity_id) ?? []), sort.key]));
         for (const [id, montant] of lance.degats) {
@@ -748,8 +789,16 @@ export async function jouerTourDesPnj(
     }
   }
   // V3.2-161 : les usages de sorts dépensés, sur la ligne de combat (relevée avant : « Annuler ce tour » les rend).
-  for (const [participantId, resourcesUsed] of usagesApres) {
-    await patchCombatParticipant(supabase, { participantId, patch: { resourcesUsed }, actorUserId: params.callerId, note: "Sort lancé par un PNJ" });
+  // V4-65 : et la concentration posée, dans la même écriture.
+  for (const participantId of new Set([...usagesApres.keys(), ...concentrationsApres.keys()])) {
+    const resourcesUsed = usagesApres.get(participantId);
+    const concentration = concentrationsApres.get(participantId);
+    await patchCombatParticipant(supabase, {
+      participantId,
+      patch: { ...(resourcesUsed ? { resourcesUsed } : {}), ...(concentration ? { concentration } : {}) },
+      actorUserId: params.callerId,
+      note: "Sort lancé par un PNJ",
+    });
   }
   // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
   for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
@@ -786,6 +835,10 @@ export async function jouerTourDesPnj(
       ...(fini ? { combat_fini: true } : {}),
       // V3.2-68 : ceux qui jouent avant le personnage au premier round : ce tour ne ferme pas de round.
       ...(avantLePjSeulement ? { avant_le_pj: true } : {}),
+      // V4-65 : l'attaque d'opportunité offerte au personnage (la carte du fil), puis la réponse qu'il y a faite.
+      ...(pause?.opportunite ? { opportunite: { pnj_participant_id: pause.pnjParticipantId, pnj_label: lignes.find((l) => l.id === pause!.pnjParticipantId)?.label ?? "" } } : {}),
+      ...(reponseOpportunite && enAttente ? { reprise_opportunite: { pnj_participant_id: enAttente.pnjParticipantId, frappe: reponseOpportunite.frappe } } : {}),
+      ...(oubliee ? { reprise_opportunite: { pnj_participant_id: oubliee.id, frappe: false } } : {}),
       changes_text: [...faits, ...changes],
       hints_text: [],
       ignored_text: [],
@@ -798,46 +851,6 @@ export async function jouerTourDesPnj(
     await revealFacets(supabase, { campaignId: params.campaignId, entityId: npcId, facets: [FACETTE_MAGIE, ...[...vus].map(facetteSortVu)], userId: params.callerId, sourceEventId: evenement.id });
   }
   return [...faits, ...changes];
-}
-
-/**
- * V3.2-97 (règles 2024) — chaque coup qui touche un personnage concentré
- * demande un jet de sauvegarde de Constitution, DD 10 ou la moitié des dégâts
- * (`concentrationCheck`) ; le premier raté rompt la concentration, et un
- * personnage tombé à 0 PV la perd sans jet. La rupture passe par le point
- * unique (`breakConcentration`), qui retire les effets qu'elle tenait.
- * Le serveur lance le dé, comme tous ceux d'un tour de PNJ (règle 8).
- *
- * Coût (docs/QUOTAS.md) : seulement quand un PNJ a touché le personnage,
- * l'état de jeu ; la fiche ensuite, s'il se concentre.
- */
-export async function jetsDeConcentration(
-  supabase: TypedClient,
-  params: { campaignId: string; callerId: string; pjEntityId: string; pjLabel: string; coups: readonly number[]; aTerre: boolean; locale: Locale }
-): Promise<string[]> {
-  const concentration = (await getEntityRuntimeState(supabase, params.pjEntityId, params.campaignId)).concentration;
-  if (!concentration) return [];
-  const rompre = async () => breakConcentration(supabase, { entityId: params.pjEntityId, campaignId: params.campaignId, actorUserId: params.callerId });
-  if (params.aTerre) {
-    await rompre();
-    return [`${params.pjLabel} tombe à 0 PV : sa concentration sur ${concentration.label} est rompue.`];
-  }
-  const ctx = await resolveCharacterActionContext(supabase, params.pjEntityId, params.campaignId, params.locale);
-  if (!ctx) throw new Error(`Fiche introuvable pour le jet de concentration : ${params.pjEntityId}`);
-  const sauvegarde = ctx.sheet.savingThrows.con;
-  const faits: string[] = [];
-  for (const degats of params.coups) {
-    const jet = concentrationCheck({ damage: degats, mod: sauvegarde.mod, rollState: sauvegarde.rollState }, serverRng);
-    const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
-    if (jet.kept) {
-      faits.push(`${params.pjLabel} garde sa concentration sur ${concentration.label} (${lu}).`);
-      continue;
-    }
-    await rompre();
-    faits.push(`${params.pjLabel} perd sa concentration sur ${concentration.label} (${lu}).`);
-    break;
-  }
-  return faits;
 }
 
 /**
@@ -880,3 +893,6 @@ export async function finDuRoundSolo(
   return faits;
 }
 
+
+/** Déplacé dans `concentrationDesPnj.ts` (V4-65), avec le jet des PNJ ; gardé ici pour les appelants existants. */
+export { jetsDeConcentration };
