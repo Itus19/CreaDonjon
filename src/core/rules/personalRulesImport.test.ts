@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { disambiguateKeys, duplicateKeys, findConflicts, normalizeEnglishName, referencedSpellKeys, transformPersonalFile } from "./personalRulesImport";
+import { disambiguateKeys, duplicateKeys, findConflicts, normalizeEnglishName, referencedRuleKeys, transformPersonalFile } from "./personalRulesImport";
 
 // Données inventées : aucun contenu de règle hors SRD dans le dépôt
 // (specs/ruleset-personnel.md §3.4).
@@ -92,7 +92,7 @@ describe("transformPersonalFile", () => {
     expect(entry.blocks.map((b) => b.block_type)).toEqual(["description", "subclass_features", "subclass_spellcasting", "custom_table"]);
     const features = entry.blocks[1].data as { features: { spells?: unknown[] }[] };
     expect(features.features[0].spells).toEqual([{ key: "shield", at_level: 3, always_prepared: true }]);
-    expect(referencedSpellKeys([entry])).toEqual(["shield"]);
+    expect(referencedRuleKeys([entry])).toEqual(["shield"]);
     expect(incomplete[0].reason).toContain("Inconnu");
   });
 
@@ -123,6 +123,118 @@ describe("transformPersonalFile", () => {
     });
     expect(entries.map((e) => e.entry.entry_key)).toEqual(["bon-sort"]);
     expect(rejected).toHaveLength(1);
+  });
+
+  it("donne à un historique la forme SRD que lit la création de personnage, et son bloc dédié", () => {
+    const { entries, incomplete, rejected } = transformPersonalFile({
+      Backgrounds: [
+        {
+          index: "histo-invente",
+          name: "Historique inventé",
+          name_en: "Made-up Background",
+          ability_scores: ["str", "dex", "wis"],
+          feat: { index: "magic-initiate", name: "Initié", note: "Druid" },
+          skills: ["sleight-of-hand", "perception"],
+          tool: { index: "tool-navigators-tools", name: "Instruments" },
+          equipment: [
+            { label: "A", items: [{ label: "Dague", quantity: 2, key: "dagger" }, { label: "Bibelot", quantity: 1 }], gold: 12 },
+            { label: "B", items: [], gold: 50 },
+          ],
+          presets: { "magic-initiate.list": ["druid"] },
+          description: "Une enfance inventée.",
+        },
+      ],
+    });
+    expect(rejected).toEqual([]);
+    expect(incomplete).toEqual([]);
+    const { entry } = entries[0];
+    expect(entry.entry_type).toBe("background");
+    // Les champs que relisent mapBackgroundModifiers, extractBackgroundFeat, extractBackgroundAbilityScores, mapProficiencies.
+    expect(entry.source_raw.ability_scores).toEqual([{ index: "str", name: "STR" }, { index: "dex", name: "DEX" }, { index: "wis", name: "WIS" }]);
+    expect(entry.source_raw.feat).toEqual({ index: "magic-initiate", name: "Initié", note: "Druid" });
+    expect(entry.source_raw.proficiencies).toEqual([
+      { index: "skill-sleight-of-hand", name: "Skill: sleight-of-hand" },
+      { index: "skill-perception", name: "Skill: perception" },
+      { index: "tool-navigators-tools", name: "Instruments" },
+    ]);
+    const bg = entry.blocks.find((b) => b.block_type === "background");
+    expect(bg?.data).toEqual({
+      ability_scores: ["str", "dex", "wis"],
+      feat: { kind: "rule", key: "magic-initiate" },
+      skill_proficiencies: ["sleight_of_hand", "perception"],
+      tool_proficiency: "Instruments",
+      equipment_options: [
+        { label: "A", items: [{ ref: { kind: "rule", key: "dagger" }, label: "Dague", quantity: 2 }, { label: "Bibelot", quantity: 1 }], gold: { value: 12, unit: "gp" } },
+        { label: "B", items: [], gold: { value: 50, unit: "gp" } },
+      ],
+    });
+    // La liste imposée au don, comme l'Acolyte du SRD (data/srd/choices-2024.json).
+    expect(entry.blocks.find((b) => b.block_type === "choices")?.data).toEqual({ grants: [], presets: { "magic-initiate.list": ["druid"] } });
+    expect(referencedRuleKeys([entry])).toEqual(["magic-initiate", "dagger"]);
+  });
+
+  it("garde un outil au choix comme choix de maîtrise, pas comme maîtrise fixe", () => {
+    const { entries } = transformPersonalFile({
+      Backgrounds: [
+        { index: "histo-b", name: "B", ability_scores: ["str", "int", "wis"], feat: { index: "alert" }, skills: ["athletics", "perception"], tool_choice: "Un type de boîte de jeux", equipment: [{ label: "B", items: [], gold: 50 }], description: "Texte." },
+      ],
+    });
+    const { entry } = entries[0];
+    expect(entry.source_raw.proficiencies).toEqual([
+      { index: "skill-athletics", name: "Skill: athletics" },
+      { index: "skill-perception", name: "Skill: perception" },
+    ]);
+    expect(entry.source_raw.proficiency_choices).toEqual([{ desc: "Un type de boîte de jeux", choose: 1, type: "proficiencies" }]);
+    expect((entry.blocks.find((b) => b.block_type === "background")?.data as { tool_proficiency?: string }).tool_proficiency).toBe("Un type de boîte de jeux");
+  });
+
+  it("rejette un historique sans ses trois caractéristiques ou sans don", () => {
+    const { entries, rejected } = transformPersonalFile({
+      Backgrounds: [
+        { index: "sans-don", name: "Sans don", ability_scores: ["str", "dex", "wis"], skills: [] },
+        { index: "deux-carac", name: "Deux", ability_scores: ["str", "dex"], feat: { index: "alert" }, skills: [] },
+      ],
+    });
+    expect(entries).toEqual([]);
+    expect(rejected.map((r) => r.entryKey)).toEqual(["sans-don", "deux-carac"]);
+  });
+
+  it("fait d'une espèce une fiche à traits référencés, et de chaque trait une aptitude rattachée", () => {
+    const { entries, rejected } = transformPersonalFile({
+      Species: [
+        {
+          index: "espece-inventee",
+          name: "Espèce inventée",
+          type: "Humanoid",
+          size: "Medium",
+          sizes: [{ label: "Moyenne", range: "1 à 2 m" }, { label: "Petite" }],
+          speed: 30,
+          lifespan: "200 ans",
+          traits: ["espece-inventee-ailes", "darkvision-60"],
+          description: "Un peuple inventé.",
+        },
+      ],
+      Traits: [{ index: "espece-inventee-ailes", name: "Ailes", species: ["espece-inventee"], description: "Vous volez." }],
+    });
+    expect(rejected).toEqual([]);
+    const species = entries.find((e) => e.family === "Species")!.entry;
+    expect(species.entry_type).toBe("species");
+    // `speed` nombre et `traits` en {index} : ce que lisent mapSpeciesModifiers et la fiche jouable.
+    expect(species.source_raw.speed).toBe(30);
+    expect(species.source_raw.traits).toEqual([{ index: "espece-inventee-ailes" }, { index: "darkvision-60" }]);
+    expect(species.blocks.find((b) => b.block_type === "species_traits")?.data).toEqual({
+      creature_type: "humanoid",
+      sizes: [{ label: "Moyenne", range: "1 à 2 m" }, { label: "Petite" }],
+      speed: { value: 30, unit: "ft" },
+      lifespan: "200 ans",
+      traits: [{ kind: "rule", key: "espece-inventee-ailes" }, { kind: "rule", key: "darkvision-60" }],
+    });
+    const trait = entries.find((e) => e.family === "Traits")!.entry;
+    expect(trait.entry_type).toBe("feature");
+    expect(trait.source_raw.species).toEqual([{ index: "espece-inventee" }]);
+    // Un trait n'a pas de `type` de don : il n'entre pas au catalogue des dons.
+    expect(trait.source_raw.type).toBeUndefined();
+    expect(referencedRuleKeys([species, trait])).toEqual(["espece-inventee-ailes", "darkvision-60"]);
   });
 });
 
