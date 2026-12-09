@@ -931,7 +931,9 @@ export async function getRuleEntryForWorld(
   // personal_reference — jamais une fiche purement heritee de la base
   // officielle qu'on regarde "a travers" une telle variante (une variante
   // personal_reference peut tres bien ne rien surcharger sur telle entree).
-  let personalReference = false;
+  // V4-53 : une fiche écrite directement dans un ruleset personal_reference
+  // (l'import des règles personnelles) porte aussi le badge.
+  let personalReference = Boolean(entry && chain.find((link) => link.rulesetId === entry.ruleset_id)?.contentOrigin === "personal_reference");
   const overridesByRuleset = await listOverridesAcrossRulesets(supabase, chain.map((link) => link.rulesetId), entryKey);
   // V3.1-94 (ADR 0072) : une version maison (`replace_entry`) de la variante
   // active ; seule celle de la feuille de la chaîne se modifie ici.

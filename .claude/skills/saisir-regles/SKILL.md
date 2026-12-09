@@ -13,7 +13,9 @@ Deux points de méthode, purement architecturaux :
 
 **Le contenu de règles est de la donnée, pas du code.** Il va en base, ou dans un fichier de `data/personnel/` (ignoré par Git) destiné à être importé. Jamais dans une migration, un script de seed ou un fichier suivi par Git — au même titre qu'on ne commiterait pas le contenu d'un wiki.
 
-**Structure la mécanique, référence la prose.** Les valeurs, formules, propriétés et effets vont dans les blocs typés. Pour les longues descriptions d'ambiance, préfère une référence de page (« MdJ 2024, p. 178 ») : c'est plus rapide à saisir, plus léger en base, et l'auteur a les livres à portée de main.
+**Structure la mécanique, et mets le texte entier.** Les valeurs, formules, propriétés et effets vont dans les blocs typés. Le texte complet de la règle va dans le bloc `description` : décision de l'auteur du 9 décembre 2026 (`specs/ruleset-personnel.md` §1.0), la table lit les fiches livres fermés. Il va **en base**, jamais dans Git.
+
+**Pour un lot** (plusieurs fiches d'un livre) : écris un fichier JSON dans `data/personnel/` (ou dans le dossier du projet `regles-personnelles/`), au format de `data/srd/srd-2024.json` (familles `Feats`, `Spells`, `Monsters`, `Magic-Items`, `Subclasses`, entrées à `index`, `name`, `name_en`, `source`), puis lance `scripts/importer-regles-personnelles.ts --ruleset=<id> --dossier=<chemin>` : simulation d'abord, `--write` ensuite. Le script refuse les doublons du SRD et des fiches maison, et liste les fiches incomplètes.
 
 Une fiche créée ainsi appartient à un ruleset `personal_reference`, jamais à une base officielle (règle absolue 18).
 
