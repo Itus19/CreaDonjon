@@ -46,6 +46,10 @@ export const TRIGGER_EVENTS = [
   "long_rest",
   "enters_area",
   "dies",
+  // V4-109 (brique A10, ADR 0153) : tomber à 0 PV sans être tué sur le coup, distinct de « meurt ».
+  // Les deux faces, comme `damage_taken`/`damage_dealt` : celui qui tombe, celui qui l'y fait tomber.
+  "drops_to_zero",
+  "reduces_to_zero",
 ] as const;
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 
@@ -146,7 +150,8 @@ export type EffectNode =
   /** V3.1-182 — invoquer `count` créatures (bloc de stats `creature`) ; le service les ajoute au combat, pilotées par la joueuse. */
   | { action: "summon"; who: string; creature: string; count?: FormulaNode }
   /** V3.1-182 — regagner des utilisations d'une ressource (recharge sur événement) ; `all` : toutes. */
-  | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean }
+  /** V4-109 (A13) : `up_to`, regagner jusqu'à en avoir au moins ce nombre (Inspiration supérieure : deux). */
+  | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean; up_to?: FormulaNode }
   | { action: "roll"; label: string; formula: FormulaNode }
   /** V4-55 (brique C16, forme minimale) — révéler ce qui est caché autour de `who` : la magie à `range_m` mètres (Détection de la magie). Le service fait la liste. */
   | { action: "reveal"; who: string; what: RevealKind; range_m: number }
@@ -189,7 +194,7 @@ export type ResolvedEffect =
    * (`creatureProfile`). Lus une fois par le service, jamais stockés.
    */
   | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number> }
-  | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean }
+  | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
   | { action: "roll"; label: string; value: number }
   | { action: "reveal"; who: string; what: RevealKind; range_m: number }
   | { action: "narrate_hint"; text: string };
@@ -290,8 +295,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     z.object({ action: z.literal("transform"), who: z.string().min(1), form: z.string().min(1), mode: z.enum(["overlay", "replace"]) }),
     z.object({ action: z.literal("summon"), who: z.string().min(1), creature: z.string().min(1), count: zFormulaNode.optional() }),
     z
-      .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional() })
-      .refine((e) => (e.all === true) !== (e.amount !== undefined), { message: "Regagner : un nombre, ou « tout », et seulement l'un des deux." }),
+      .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional(), up_to: zFormulaNode.optional() })
+      .refine((e) => [e.all === true, e.amount !== undefined, e.up_to !== undefined].filter(Boolean).length === 1, { message: "Regagner : un nombre, « tout » ou « jusqu'à en avoir », et seulement l'un des trois." }),
     z.object({ action: z.literal("roll"), label: z.string().min(1), formula: zFormulaNode }),
     z.object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_KINDS), range_m: z.number().positive().max(1500) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
@@ -608,7 +613,9 @@ function resolveEffect(
       return {
         resolved: effect.all
           ? { action: "restore_resource", who: effect.who, key: effect.key, all: true }
-          : { action: "restore_resource", who: effect.who, key: effect.key, amount: Math.max(0, evalNumber(effect.amount ?? { op: "num", value: 0 }, ctx, fired, rng)) },
+          : effect.up_to
+            ? { action: "restore_resource", who: effect.who, key: effect.key, up_to: Math.max(0, Math.trunc(evalNumber(effect.up_to, ctx, fired, rng))) }
+            : { action: "restore_resource", who: effect.who, key: effect.key, amount: Math.max(0, evalNumber(effect.amount ?? { op: "num", value: 0 }, ctx, fired, rng)) },
         branch: [],
       };
     case "roll":

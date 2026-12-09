@@ -18,7 +18,11 @@ import { SPELL_SCHOOLS } from "../../rules/homebrewSpell";
 // --- resources -------------------------------------------------------------
 
 /** Même vocabulaire que les compteurs du personnage (`resourceRecharge.ts`). */
-export const RULE_RECHARGES = ["short_rest", "short_rest_one", "long_rest", "dawn", "never"] as const;
+/**
+ * V4-109 (brique A13) : `initiative`, rendue en entier quand on joue l'Initiative, et à tout repos
+ * (Faveur du destin : « jusqu'à ce que vous jouiez l'Initiative ou terminiez un Repos court ou long »).
+ */
+export const RULE_RECHARGES = ["short_rest", "short_rest_one", "long_rest", "dawn", "initiative", "never"] as const;
 
 /**
  * ADR 0095 (V3.1-204) — regagner une utilisation en dépensant autre chose :
@@ -133,7 +137,80 @@ export const zSpellCastTrigger = z.object({
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 
-export const zActivationTrigger = z.union([zRollTrigger, zSpellCastTrigger]);
+/**
+ * V4-109 (briques A8, A10, A13, ADR 0153) — réagir à un ÉVÉNEMENT, hors de tout jet. La même
+ * fenêtre de réaction que les jets (V3.2-221), une seule forme pour toutes les réactions à un
+ * événement (V4-65 : l'attaque d'opportunité est `leaves_reach` + `weapon_attack`).
+ *
+ * - `spell_cast` : une créature lance un sort (Contresort) ;
+ * - `leaves_reach`, `enters_reach` : une créature quitte l'allonge ou y entre ;
+ * - `attacked` : une créature est la cible d'une attaque (un allié, pour s'interposer) ;
+ * - `damaged` : on subit des dégâts d'une créature (Représailles) ;
+ * - `drops_to_zero` : on tombe à 0 PV sans être tué sur le coup (Acharnement, Robustesse de mort-vivant) ;
+ * - `initiative` : on joue l'Initiative (Rage persistante, Inspiration supérieure).
+ *
+ * `subject` : qui fait l'événement, vu de celui qui réagit (`self` pour les trois derniers).
+ * `range` : la distance entre celui qui réagit et la créature qui fait l'événement.
+ * `automatic` : sans fenêtre, d'office (une ressource qui revient, rester à 1 PV).
+ */
+export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative"] as const;
+export type ReactionEvent = (typeof REACTION_EVENTS)[number];
+export const EVENT_SUBJECTS = ["self", "ally", "enemy", "any"] as const;
+export type EventSubject = (typeof EVENT_SUBJECTS)[number];
+/** Les événements que l'on subit soi-même : leur sujet est toujours `self`. */
+const EVENEMENTS_SUR_SOI: readonly ReactionEvent[] = ["damaged", "drops_to_zero", "initiative"];
+
+export const zEventTrigger = z
+  .object({
+    on: z.literal("event"),
+    event: z.enum(REACTION_EVENTS),
+    subject: z.enum(EVENT_SUBJECTS),
+    range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
+    automatic: z.boolean().optional(),
+  })
+  .superRefine((t, ctx) => {
+    if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
+    if (!EVENEMENTS_SUR_SOI.includes(t.event) && t.subject === "self" && t.event !== "attacked") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » est fait par une autre créature.` });
+    if ((t.event === "drops_to_zero" || t.event === "initiative") && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
+  });
+export type EventTrigger = z.infer<typeof zEventTrigger>;
+
+/**
+ * V4-109 — ce que la réaction fait à l'événement en cours, comme `roll_operations` sur un jet.
+ * - `cancel` : l'action qui déclenche est annulée, après une sauvegarde de son auteur s'il y en a une
+ *   (Contresort : Constitution contre le DD de sorts ; échec, le sort se dissipe, l'emplacement n'est pas dépensé) ;
+ * - `stay_at_1` : celui qui tombe à 0 PV reste à 1 PV, après une sauvegarde s'il y en a une (Robustesse de
+ *   mort-vivant : Constitution, DD 5 + `event.damage`), sauf certains types de dégâts ou un coup critique ;
+ * - `weapon_attack` : une attaque avec l'arme en main contre la créature qui déclenche (Représailles).
+ */
+export const zEventSave = z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode });
+export type EventSave = z.infer<typeof zEventSave>;
+export const zEventOperation = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("cancel"), save: zEventSave.optional() }),
+  z.object({
+    op: z.literal("stay_at_1"),
+    save: zEventSave.optional(),
+    unless: z.object({ damage_types: z.array(z.string().min(1)).optional(), critical: z.literal(true).optional() }).optional(),
+  }),
+  z.object({ op: z.literal("weapon_attack"), reach: z.literal("melee") }),
+]);
+export type EventOperation = z.infer<typeof zEventOperation>;
+
+/** Les événements sur lesquels une opération a un sens. */
+const OPERATION_EVENTS: Record<EventOperation["op"], readonly ReactionEvent[]> = {
+  cancel: ["spell_cast"],
+  stay_at_1: ["drops_to_zero"],
+  weapon_attack: ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged"],
+};
+
+/** V4-109 : le refus d'une opération qui n'a pas de sens sur l'événement visé (rester à 1 PV quand un sort est lancé). */
+export function eventOperationProblems(trigger: ActivationTrigger | undefined, ops: readonly EventOperation[]): string[] {
+  if (ops.length === 0) return [];
+  if (!trigger || trigger.on !== "event") return ["Une opération sur l'événement demande un déclencheur « en réaction à un événement »."];
+  return ops.filter((o) => !OPERATION_EVENTS[o.op].includes(trigger.event)).map((o) => `L'opération « ${o.op} » n'a pas de sens sur l'événement « ${trigger.event} ».`);
+}
+
+export const zActivationTrigger = z.union([zRollTrigger, zSpellCastTrigger, zEventTrigger]);
 export type ActivationTrigger = z.infer<typeof zActivationTrigger>;
 
 /** Les opérations sur le jet en cours. Les dés sont lancés par le serveur (règle 8). */
@@ -200,6 +277,8 @@ export const zActivation = z.object({
   trigger: zActivationTrigger.optional(),
   /** V3.1-159 : ce que la réaction fait au jet en cours. */
   roll_operations: z.array(zRollOperation).optional(),
+  /** V4-109 (ADR 0153) : ce que la réaction fait à l'événement en cours. */
+  event_operations: z.array(zEventOperation).optional(),
   /** V3.1-159 : une fois par tour ou par round (compté en combat seulement). */
   limit: zActivationLimit.optional(),
   /** Sens tactique : réaction à un jet raté ; si le jet rate malgré tout, son coût en ressources n'est pas dépensé. */
@@ -252,6 +331,7 @@ export const zActivationBlockData = z
       for (const ops of [a.roll_operations ?? [], ...(a.variants ?? []).map((v) => v.roll_operations ?? [])]) {
         for (const message of rollOperationProblems(a.trigger, ops)) ctx.addIssue({ code: "custom", message: `« ${a.id} » : ${message}` });
       }
+      for (const message of eventOperationProblems(a.trigger, a.event_operations ?? [])) ctx.addIssue({ code: "custom", message: `« ${a.id} » : ${message}` });
       const listes = [a.effects, ...(a.variants ?? []).map((v) => v.effects)];
       for (const id of listes.flatMap(appliedEffectIds)) {
         if (!effets.has(id)) ctx.addIssue({ code: "custom", message: `L'activation « ${a.id} » pose l'effet « ${id} », que le bloc ne décrit pas.` });

@@ -565,6 +565,7 @@
       "recharges": {
         "short_rest": "Short rest",
         "short_rest_one": "Short rest (one use)",
+        "initiative": "On Initiative (and any rest)",
         "long_rest": "Long rest",
         "dawn": "At dawn",
         "never": "Never"
@@ -1164,6 +1165,7 @@
     "recharge": {
       "short_rest": "short",
       "short_rest_one": "1 on short",
+      "initiative": "initiative",
       "long_rest": "long",
       "dawn": "dawn",
       "never": "never"
@@ -2691,6 +2693,7 @@
       "recharges": {
         "short_rest": "Short rest",
         "short_rest_one": "One per short rest",
+        "initiative": "On Initiative (and any rest)",
         "long_rest": "Long rest",
         "dawn": "At dawn",
         "never": "Never"
@@ -2729,6 +2732,7 @@
       "recharge": {
         "short_rest": "on a short rest",
         "short_rest_one": "1 on a short rest",
+        "initiative": "On Initiative (and any rest)",
         "long_rest": "on a long rest",
         "dawn": "at dawn",
         "never": "never"

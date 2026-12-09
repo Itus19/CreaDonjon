@@ -354,7 +354,10 @@ export async function activateFeature(
   let regain = false;
   for (const e of plan.plan.effects) {
     if (e.action !== "restore_resource" || e.who !== params.entityId) continue;
-    usesApres[e.key] = e.all ? 0 : Math.max(0, (usesApres[e.key] ?? 0) - (e.amount ?? 0));
+    const deja = usesApres[e.key] ?? 0;
+    // V4-109 : « jusqu'à en avoir N » — au plus `max - N` consommées, jamais plus qu'avant.
+    const max = sheet.resources.find((r) => r.key === e.key)?.max ?? 0;
+    usesApres[e.key] = e.all ? 0 : e.up_to !== undefined ? Math.min(deja, Math.max(0, max - e.up_to)) : Math.max(0, deja - (e.amount ?? 0));
     regain = true;
   }
 

@@ -129,6 +129,8 @@ function describeChange(change: TurnChange, nameOf: (id: string) => string): str
       return `${nameOf(change.who)} — ${change.key} : ${change.from} → ${change.to}`;
     case "roll":
       return `${change.label} : ${change.value}${change.note ? ` — ${change.note}` : ""}`;
+    case "drop_to_zero":
+      return change.text;
     case "hint":
     case "ignored":
       return null;

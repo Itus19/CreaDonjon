@@ -566,6 +566,7 @@
       "recharges": {
         "short_rest": "Repos court",
         "short_rest_one": "Repos court (une utilisation)",
+        "initiative": "À l'Initiative (et à tout repos)",
         "long_rest": "Repos long",
         "dawn": "À l'aube",
         "never": "Jamais"
@@ -1165,6 +1166,7 @@
     "recharge": {
       "short_rest": "court",
       "short_rest_one": "1 au court",
+      "initiative": "Initiative",
       "long_rest": "long",
       "dawn": "aube",
       "never": "jamais"
@@ -2692,6 +2694,7 @@
       "recharges": {
         "short_rest": "Repos court",
         "short_rest_one": "Une au repos court",
+        "initiative": "À l'Initiative (et à tout repos)",
         "long_rest": "Repos long",
         "dawn": "À l'aube",
         "never": "Jamais"
@@ -2730,6 +2733,7 @@
       "recharge": {
         "short_rest": "au repos court",
         "short_rest_one": "1 au repos court",
+        "initiative": "À l'Initiative (et à tout repos)",
         "long_rest": "au repos long",
         "dawn": "à l'aube",
         "never": "jamais"

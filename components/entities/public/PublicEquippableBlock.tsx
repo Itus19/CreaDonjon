@@ -7,6 +7,7 @@ const RECHARGES: Record<EquippableBlockData["actions"][number]["recharge"], stri
   short_rest_one: "une au repos court",
   long_rest: "au repos long",
   dawn: "à l'aube",
+  initiative: "à l'Initiative et à tout repos",
   never: "jamais",
 };
 
