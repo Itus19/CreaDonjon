@@ -42,6 +42,7 @@ import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/rep
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
+import { jouerLutteSolo } from "@/src/server/services/lutteSolo";
 import { actionEpuisee, estFinDeTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -474,8 +475,10 @@ async function applyResolvedTurn(
   // V4-64 (ADR 0151) : en combat, le geste se paie sur le compte du tour du personnage (le budget de la table) ;
   // le budget de scène (sa réaction) ne repart neuf qu'avec un tour neuf, pas à chaque phrase.
   // V4-66 : Esquiver, Se désengager, Foncer, Aider — une phrase libre en combat, jouée sans modèle sur le même compte.
+  // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — même compte, les dés au serveur (`lutteSolo`).
+  const lutte = sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerLutteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
   const commune =
-    sceneBefore?.activeCombatId && params.choiceKind === "free"
+    lutte ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -486,7 +489,7 @@ async function applyResolvedTurn(
           enBonusPermis: ctx.sheet.bonusActionOptions,
           attacksPerAction: ctx.sheet.attacksPerAction,
         })
-      : null;
+      : null);
   const geste = commune
     ? commune.geste
     : sceneBefore?.activeCombatId && params.choiceKind !== null
@@ -495,7 +498,10 @@ async function applyResolvedTurn(
   const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
   let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
   // V4-66 : l'allié aidé aura l'avantage à sa prochaine attaque (le tour des PNJ le consomme).
-  if (scene && commune?.aide && !scene.aideRecue?.includes(commune.aide)) scene = { ...scene, aideRecue: [...(scene.aideRecue ?? []), commune.aide] };
+  const aide = commune && "aide" in commune ? commune.aide : null;
+  if (scene && aide && !scene.aideRecue?.includes(aide)) scene = { ...scene, aideRecue: [...(scene.aideRecue ?? []), aide] };
+  // V4-68 : repoussé hors de son contact, sans plan : la zone de la cible change.
+  if (scene && lutte?.zone) scene = { ...scene, present: scene.present.map((p) => (p.entityId === lutte.zone!.entityId ? { ...p, zone: lutte.zone!.zone } : p)) };
 
   // 2. Ce que ce fait reveille. Les tests et sauvegardes ont deja fait
   //    partir les leurs (`checkRolls`), qui nous les rend desormais ; une

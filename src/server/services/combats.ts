@@ -56,7 +56,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { advanceSceneTime } from "@/src/core/rules/scene";
 import { minutesDeCombat } from "@/src/core/rules/elapsed";
-import { combinerTous, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { cleDEtat, combinerTous, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -494,15 +494,19 @@ export const beginCombat = (supabase: TypedClient, params: { combatId: string; a
  * V3.1-144 : un combat qui se termine annule ses sauvegardes encore en attente — elles n'ont plus de cible.
  * V3.2-27 : et l'horloge de la scène avance du temps qu'il a pris (6 s par round, règles 2024).
  */
+/** V4-68 : les états qui ne durent que le temps du combat : Empoigné, À terre. */
+const ETATS_DU_COMBAT_SEUL = new Set(["grappled", "prone"]);
+
 export async function endCombat(supabase: TypedClient, params: { combatId: string; actorUserId: string }): Promise<CombatRow> {
   // V4-66 : une esquive ou une aide (à la table) encore en cours n'a plus d'objet. Retirée par la ligne, l'état de jeu d'un personnage suit
   // (sinon la marque y resterait et reviendrait au combat suivant). Coût : les lignes, une écriture par esquive.
   try {
     for (const p of await listCombatParticipants(supabase, params.combatId)) {
       const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
-      const restent = etats.filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null);
+      // V4-68 : une empoignade ne survit pas au combat (sa source n'y est plus), et chacun se relève.
+      const restent = etats.filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null && !ETATS_DU_COMBAT_SEUL.has(cleDEtat(c)));
       if (restent.length === etats.length) continue;
-      await patchCombatParticipant(supabase, { participantId: p.id, patch: { conditions: restent }, actorUserId: params.actorUserId, note: "Fin de l'esquive ou de l'aide : le combat est terminé" });
+      await patchCombatParticipant(supabase, { participantId: p.id, patch: { conditions: restent }, actorUserId: params.actorUserId, note: "Fin de l'esquive, de l'aide ou de la lutte : le combat est terminé" });
     }
   } catch (erreur) {
     console.error("Esquives non retirées à la fin du combat", params.combatId, erreur);

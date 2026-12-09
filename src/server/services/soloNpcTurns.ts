@@ -4,7 +4,7 @@ import { faitDAide } from "@/src/core/rules/familier";
 import { DODGE_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
@@ -44,11 +44,13 @@ import { serverRng } from "@/src/server/services/rng";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
-import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { TAILLE_PJ_PAR_DEFAUT, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
+import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
+import { interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS, testSelonEtats } from "@/src/core/rules/etats";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { EMPTY_TURN_BUDGET } from "@/src/core/rules/turnBudget";
 import { ABILITIES } from "@/src/core/rules/abilities";
@@ -267,10 +269,11 @@ export async function jouerTourDesPnj(
   // V4-105 (D8, D9, D10) : les états de chacun, ceux posés pendant ce tour compris (un coup qui renverse compte pour le suivant),
   // et la source des états liés (Charmé, Effrayé, Empoigné), lue seulement si une ligne en porte un.
   const etatsPoses = new Map<string, string[]>();
-  const clesDEtats = (row: CombatParticipantRow) => [
-    ...(Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []),
-    ...(etatsPoses.get(row.id) ?? []),
-  ];
+  const clesDEtats = (row: CombatParticipantRow) =>
+    [
+      ...(Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []),
+      ...(etatsPoses.get(row.id) ?? []),
+    ].filter((c) => !marquesRetirees.has(`participant:${row.id}|${c}`));
   const lignesLiees = lignes.filter((l) => clesDEtats(l).some((c) => c === "charmed" || c === "frightened" || c === "grappled"));
   const effetsLies =
     lignesLiees.length > 0
@@ -283,6 +286,66 @@ export async function jouerTourDesPnj(
   const profilDe = (row: CombatParticipantRow) =>
     profilDEtats({ conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))) });
   const idsDe = (row: CombatParticipantRow) => [row.id, `participant:${row.id}`, ...(row.entity_id ? [row.entity_id] : [])];
+
+  // V4-68 : les empoignades tenues (avec leur source), lues dans les effets déjà chargés. Une prise dont l'agrippeur
+  // est tombé, neutralisé, ou n'est plus à son contact (repoussé par le personnage) cesse, avant que quiconque agisse.
+  let prises = effetsLies.flatMap((e) => {
+    const x = priseDeLEffet(e);
+    return x ? [x] : [];
+  });
+  /** Les effets d'empoignade à retirer en fin de tour, et les empoignades posées pendant ce tour (leur source, à écrire). */
+  const prisesFinies: string[] = [];
+  const prisesPosees: { cibleId: string; sourceId: string }[] = [];
+  const contactEntre = (a: CombatParticipantRow, b: CombatParticipantRow): boolean | null => {
+    if (at[a.id] && at[b.id]) return distance(at[a.id]!, at[b.id]!) <= CONTACT_METRES + 0.01;
+    if (a.id === pj.id && b.entity_id) return zones.get(b.entity_id) === "engaged";
+    if (b.id === pj.id && a.entity_id) return zones.get(a.entity_id) === "engaged";
+    return null;
+  };
+  const finirPrise = (x: { cibleId: string; effetId: string }) => {
+    const cible = lignes.find((l) => l.id === x.cibleId);
+    if (cible) retirerMarque(cible, "grappled");
+    prisesFinies.push(x.effetId);
+    prises = prises.filter((y) => y.effetId !== x.effetId);
+  };
+  for (const x of [...prises]) {
+    const source = lignes.find((l) => l.id === x.sourceId);
+    const cible = lignes.find((l) => l.id === x.cibleId);
+    if (!cible) continue;
+    if (!source || empoignadeRompue({ sourcePv: pv.get(source.id) ?? 0, sourceEtats: clesDEtats(source), auContact: contactEntre(source, cible) })) {
+      finirPrise(x);
+      faits.push(`${cible.label} n'est plus empoigné${source ? ` par ${source.label}` : ""}.`);
+    }
+  }
+  /** Le DD de lutte d'un participant : la fiche du personnage, ou la fiche allégée d'un PNJ. */
+  const ddDeLutteDe = async (ligne: CombatParticipantRow): Promise<number> => {
+    if (ligne.id === pj.id && pj.entity_id) {
+      ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      return ficheDuPj ? ddDeLutte({ forMod: ficheDuPj.sheet.abilities.str.mod, maitrise: ficheDuPj.sheet.proficiencyBonus }) : 10;
+    }
+    const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
+    return fiche ? ddDeLaFiche(fiche) : 10;
+  };
+  /** V4-68 : un PNJ empoigné tente de se dégager (son action) : Athlétisme ou Acrobaties, le meilleur, contre le DD de l'agrippeur. */
+  const seDegager = async (pnj: CombatParticipantRow, fiche: StatblockBlockData): Promise<boolean> => {
+    const x = prises.find((y) => y.cibleId === pnj.id);
+    const agrippeur = x ? lignes.find((l) => l.id === x.sourceId) : undefined;
+    const dd = agrippeur ? await ddDeLutteDe(agrippeur) : 10;
+    const profil = profilDe(pnj);
+    const choix = meilleurJet(
+      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage }))
+    );
+    const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
+    const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
+    if (!jet.reussi) {
+      faits.push(`${pnj.label} tente de se dégager${agrippeur ? ` (prise de ${agrippeur.label})` : ""} : ${lu} — raté.`);
+      return false;
+    }
+    faits.push(`${pnj.label} se dégage (${lu})${agrippeur ? ` : ${agrippeur.label} ne le tient plus` : ""}.`);
+    if (x) finirPrise(x);
+    else retirerMarque(pnj, "grappled");
+    return true;
+  };
 
   // ADR 0122 : le but et le moral fixés à l'ouverture. Un combat ouvert par le MJ n'en a pas : les PNJ veulent vaincre et ne lâchent pas.
   const minds = scene.combatMinds?.combatId === combat.id ? scene.combatMinds : null;
@@ -512,6 +575,17 @@ export async function jouerTourDesPnj(
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
       continue;
     }
+    // V4-68 : à terre, il se relève d'abord (la moitié de sa Vitesse), s'il peut bouger ; empoigné, il ne le peut pas.
+    let demiVitesse = false;
+    if (clesDEtats(pnj).includes("prone") && (pv.get(pnj.id) ?? 0) > 0) {
+      const immobile = interditParEtats(profilDe(pnj), "movement", EMPTY_TURN_BUDGET);
+      if (immobile) faits.push(`${pnj.label} reste à terre : ${SRD_CONDITION_EFFECTS[immobile]?.label.fr.toLowerCase() ?? "il ne peut pas bouger"}, il ne peut pas se relever.`);
+      else {
+        retirerMarque(pnj, "prone");
+        demiVitesse = true;
+        faits.push(`${pnj.label} se relève.`);
+      }
+    }
     const maitre = maitreDuFamilier.get(pnj.entity_id);
     if (maitre !== undefined) {
       const ligneMaitre = lignes.find((p) => p.entity_id === maitre);
@@ -530,7 +604,7 @@ export async function jouerTourDesPnj(
     const surLePlan = surLePlanPnj(pnj);
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
-    const vitesse = vitesses.get(pnj.entity_id) ?? speedInMetres("");
+    const vitesse = (vitesses.get(pnj.entity_id) ?? speedInMetres("")) / (demiVitesse ? 2 : 1);
     const allies = lignes.filter((p) => p.is_ally === pnj.is_ally && p.id !== pnj.id);
     const adversaires = lignes.filter((p) => p.is_ally !== pnj.is_ally);
 
@@ -551,6 +625,12 @@ export async function jouerTourDesPnj(
         esprits.set(pnj.entity_id, apres);
         espritsChanges = true;
         const lu = `moral : ${jet.total} (dé : ${jet.naturel}) contre DD ${jet.dd}`;
+        if (apres.etat === "fuite" && clesDEtats(pnj).includes("grappled")) {
+          // V4-68 : empoigné, il ne peut pas s'éloigner : il se débat d'abord ; dégagé, il s'enfuit.
+          faits.push(`${pnj.label} perd courage (${lu}) et veut s'enfuir, mais il est empoigné.`);
+          const fiche = statblocks.get(pnj.entity_id);
+          if (!fiche || !(await seDegager(pnj, fiche))) continue;
+        }
         if (apres.etat === "fuite") {
           // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
           const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
@@ -605,6 +685,77 @@ export async function jouerTourDesPnj(
       .filter((p) => peutNuireA(profilPnj, idsDe(p)))
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
+    const ficheDuPnj = statblocks.get(pnj.entity_id);
+    // V4-68 : empoigné, il se dégage (son action) quand la prise le gêne : il vise un autre que son agrippeur, ou ne peut l'atteindre.
+    if (ficheDuPnj && clesDEtats(pnj).includes("grappled")) {
+      const tenu = prises.find((x) => x.cibleId === pnj.id);
+      const viseeId = action.kind === "attack" ? action.targetId : null;
+      const visee = viseeId ? lignes.find((l) => l.id === viseeId) : undefined;
+      const aDistance = action.kind === "attack" && action.attack.ranged && !action.attack.melee;
+      const auContactDeSaCible = aDistance || (visee ? (contactEntre(pnj, visee) ?? zone === "engaged") : false);
+      const viseLAgrippeur = tenu !== undefined && visee?.id === tenu.sourceId;
+      if (doitSeDegager({ but: esprit?.but ?? "vaincre", fuit: false, viseLAgrippeur, auContactDeSaCible })) {
+        await seDegager(pnj, ficheDuPnj);
+        continue;
+      }
+    }
+    // V4-68 (ADR 0122) : qui veut arrêter sans tuer empoigne sa cible, puis la jette à terre ; ensuite il frappe.
+    if (ficheDuPnj && esprit?.but === "arreter" && action.kind === "attack") {
+      const cibleId = action.targetId;
+      const cible = lignes.find((l) => l.id === cibleId)!;
+      const contact = cible.id === pj.id ? zone === "engaged" || (surLePlan && distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01) : (contactEntre(pnj, cible) ?? false);
+      const zoneCible: ZoneCombat = contact ? "engaged" : cible.id === pj.id ? zone : "near";
+      const tailleCible = cible.id === pj.id ? TAILLE_PJ_PAR_DEFAUT : cible.entity_id ? tailleDe(statblocks.get(cible.entity_id)?.size) : null;
+      const geste = tactiqueDeLutte({
+        but: esprit.but,
+        peutEmpoigner: aDesMains(ficheDuPnj.creature_type) && empoignadePossible({ tailleSoi: tailleDe(ficheDuPnj.size) ?? "medium", tailleCible, mainLibre: true, geste: "grapple" }).ok,
+        zone: zoneCible,
+        cibleEmpoigneeParSoi: prises.some((x) => x.cibleId === cible.id && x.sourceId === pnj.id),
+        cibleATerre: clesDEtats(cible).includes("prone"),
+      });
+      const immobile = interditParEtats(profilPnj, "movement", EMPTY_TURN_BUDGET) !== null;
+      let atteint = contact;
+      let approche = "";
+      if (geste && !contact && !immobile) {
+        if (surLePlan && at[cible.id]) {
+          const m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+          // Un pas qui sort de l'allonge du personnage : le chemin habituel (et son attaque d'opportunité) s'en charge.
+          if (m && m.metres > 0 && !quitteLAllongeDuPj(pnj, m.point)) {
+            deplacer(pnj, m.point);
+            approche = ` s'approche (${metresFr(m.metres)}) et`;
+            atteint = m.contact;
+            if (!m.contact) {
+              faits.push(`${pnj.label} s'approche de ${cible.label} (${metresFr(m.metres)}).`);
+              continue;
+            }
+          }
+        } else if (!surLePlan && cible.id === pj.id && zone === "near") {
+          present = present.map((x) => (x.entityId === pnj.entity_id ? { ...x, zone: "engaged" } : x));
+          approche = " s'approche et";
+          atteint = true;
+        }
+      }
+      if (geste && atteint) {
+        const dd = ddDeLaFiche(ficheDuPnj);
+        const profilCible = profilDe(cible);
+        const issues = issuesAvecEsquive({ str: sauvegardeSelonEtats(profilCible, "str") ?? undefined, dex: sauvegardeSelonEtats(profilCible, "dex") ?? undefined }, etatsActuels(cible));
+        const choix = meilleurJet(await Promise.all((["str", "dex"] as const).map(async (a) => ({ cle: a, bonus: await sauvegardeDe(cible, a), issue: issues[a] ?? null }))));
+        const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
+        const verbe = geste === "grapple" ? "empoigner" : "jeter à terre";
+        const tente = `${pnj.label}${approche} tente ${verbe === "empoigner" ? "d'" : "de "}${verbe} ${cible.label} : sauvegarde de ${ABILITY_LABELS[choix.cle]} (${jet.automatique ? "ratée d'office" : `${jet.total} contre DD ${dd}`})`;
+        if (jet.reussi) faits.push(`${tente} — réussie.`);
+        else if (geste === "grapple") {
+          faits.push(`${tente} — ratée : ${cible.label} est empoigné par ${pnj.label}.`);
+          toucher(cible, 0, ["grappled"]);
+          prisesPosees.push({ cibleId: cible.id, sourceId: pnj.id });
+          prises = [...prises, { cibleId: cible.id, sourceId: pnj.id, effetId: "" }];
+        } else {
+          faits.push(`${tente} — ratée : ${cible.label} tombe à terre.`);
+          toucher(cible, 0, ["prone"]);
+        }
+        continue;
+      }
+    }
     const versQui = action.kind === "attack" ? action.targetId : action.kind === "approach" ? (ennemis.find((e) => e.joueur) ?? ennemis[0])?.id : undefined;
     const ligneVisee = versQui ? lignes.find((p) => p.id === versQui) : undefined;
     const doitApprocher = (action.kind === "attack" && action.approche) || action.kind === "approach";
@@ -934,6 +1085,13 @@ export async function jouerTourDesPnj(
         combatId: combat.id,
       })
     : { changes: [] as string[] };
+
+  // V4-68 : les empoignades posées ce tour gardent leur source ; celles qui ont cessé perdent leur effet.
+  for (const x of prisesPosees) {
+    const source = lignes.find((l) => l.id === x.sourceId);
+    if (source) await poserEtatAvecSource(supabase, { campaignId: params.campaignId, ligneId: x.cibleId, etat: "grappled", source: { id: source.id, label: source.label }, round: combat.round });
+  }
+  for (const id of prisesFinies) if (id !== "") await deleteFeatureEffect(supabase, id);
 
   // V3.2-97 : touché pendant qu'il se concentre, le personnage fait un jet de Constitution par coup ; à 0 PV, la concentration tombe d'office.
   if (coupsSurPj.length > 0 && pj.entity_id) {

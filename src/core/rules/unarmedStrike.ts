@@ -3,8 +3,8 @@
  * sans arme équipée. Jet d'attaque avec la Force et le bonus de maîtrise ;
  * dégâts contondants égaux à 1 + le modificateur de Force, sans dé (un
  * critique ne double donc rien). Les deux autres usages de la frappe,
- * empoigner et pousser (sauvegarde contre 8 + Force + maîtrise), viendront
- * avec le combat en solo (V3.2-66).
+ * empoigner et pousser (sauvegarde contre 8 + Force + maîtrise), sont joués
+ * par la lutte (`lutte.ts`, V4-68).
  *
  * Fonction pure : la fiche dérivée fournit les deux nombres (règle 16).
  */

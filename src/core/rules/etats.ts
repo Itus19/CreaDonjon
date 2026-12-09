@@ -510,11 +510,9 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
 const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
-  grappled: ["Être traîné par qui l'empoigne (V4-68)"],
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,
   stunned: NEUTRALISE,
   petrified: [...NEUTRALISE, "Ne vieillit plus (V4-110)", "L'immunité à l'état Empoisonné"],
-  prone: ["Ramper, se relever pour la moitié de la Vitesse (V4-68)"],
   unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
 };

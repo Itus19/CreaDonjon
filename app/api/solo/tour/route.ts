@@ -13,6 +13,7 @@ import type { AiProvider } from "@/src/server/ai/provider";
 import { playTurn, type ServerTurnOutcome } from "@/src/server/services/turnLoop";
 import { estFinDeTour } from "@/src/core/rules/tourSolo";
 import { actionCommuneEnCombat } from "@/src/server/services/actionsCommunesSolo";
+import { lutteEnCombat } from "@/src/server/services/lutteSolo";
 import { jetContreLaMortDuTour } from "@/src/server/services/soloDowned";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -260,8 +261,10 @@ export async function POST(request: NextRequest) {
     campaignId &&
     !parsed.data.corrected &&
     (received.kind === "free" || (received.kind === "skill_check" && received.actionId === "acrobatics" && received.dc === null)) &&
-    (await actionCommuneEnCombat(supabase, { campaignId, text: parsed.data.text }))
+    ((await lutteEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
+      (await actionCommuneEnCombat(supabase, { campaignId, text: parsed.data.text })))
   ) {
+    // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — le moteur joue la lutte, les dés au serveur.
     // V4-66 : Esquiver, Se désengager, Foncer, Aider en combat — rien à classer, aucun jet ; la boucle du tour les joue.
     choice = { kind: "free" };
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
