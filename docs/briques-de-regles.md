@@ -68,7 +68,7 @@
 | C8 | Budget d'action accordé | `grant_budget` | existe | — | 3 | Sursaut d'action, Poussée d'adrénaline | — |
 | C9 | Lancer un sort | `cast_spell` (gratuit ou payé) | existe | — | 9 | Initié à la magie, Lignage elfique, Lignage gnome | — |
 | C10 | Dépenser ou rendre une ressource | `spend_resource`, `restore_resource` | existe | — | 1 | Ressourcement | — |
-| C11 | Déplacement forcé | pousser ou attirer de X m, en ligne droite ; aujourd'hui la botte Poussée seule, `move` ne connaît que les trois zones | partielle | — | 5 | Lutteur, Technique de la paume, Agrippé | V4-113 |
+| C11 | Déplacement forcé | pousser ou attirer de X m, en ligne droite ; la fonction existe (`deplacementForce.ts`, V4-68 : la bousculade) ; reste à en faire la forme de l'effet `move` et à y brancher la botte Poussée (V4-119) | partielle | — | 5 | Lutteur, Technique de la paume, Agrippé | V4-113 |
 | C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ; échange de places | manque | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | V4-113 |
 | C13 | Transformation | `transform` : profil recouvert ou remplacé | existe | — | 4 | Métamorphose, Forme sauvage, Vampire | — |
 | C14 | Invocation | `summon` : une créature alliée pilotée par le moteur | existe | — | 3 | Convocation de dragon, Sac à malices | — |

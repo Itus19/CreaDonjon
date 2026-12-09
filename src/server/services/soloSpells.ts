@@ -539,7 +539,7 @@ export async function castSoloSpell(
 const WAR_CASTER = "war-caster";
 
 /** V3.2-222 — ce que le lanceur tient en main : armes (deux mains selon la propriété ou l'emplacement), bouclier, focalisation, le reste. */
-function objetsTenus(ctx: CharacterActionContext): ObjetTenu[] {
+export function objetsTenus(ctx: CharacterActionContext): ObjetTenu[] {
   return (ctx.inventoryData?.items ?? []).filter(tenuEnMain).map((item) => {
     const cle = "ref" in item && item.ref.kind === "rule" ? item.ref.key : null;
     const arme = cle ? ctx.weaponByKey[cle] : null;
