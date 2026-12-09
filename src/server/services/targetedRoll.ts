@@ -9,6 +9,7 @@ import { budgetOf, type SceneState } from "@/src/core/rules/scene";
 import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
+import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { attackSightFor, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
@@ -199,6 +200,8 @@ export interface ApplyEffectsOutcome {
   hints: string[];
   ignored: string[];
   applicationEventId: string | null;
+  /** V4-109 : les acteurs tombés à 0 PV dans ce lot (clés du tour). */
+  tombes: string[];
 }
 
 /**
@@ -282,7 +285,13 @@ export async function applyResolvedEffects(
     actors[params.actor.entityId] = { ...actors[params.actor.entityId], budget: spend.budget };
   }
 
-  const applied = applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects);
+  // V4-109 (A10) : un passage à blanc dit qui tombe à 0 PV ; seules leurs règles de chute sont lues (Acharnement,
+  // Robustesse de mort-vivant), puis les effets s'appliquent pour de bon, la chute tranchée coup par coup.
+  const aBlanc = applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects);
+  const tombants = [...new Set(aBlanc.changes.flatMap((c) => (c.kind === "hp" && c.from.current > 0 && c.to.current === 0 ? [c.who] : [])))];
+  const regles = tombants.length > 0 ? await reglesDeChute(supabase, { keys: tombants, participants, pcEntityIds, campaignId: params.campaignId, locale: "fr" }) : {};
+  for (const [who, chute] of Object.entries(regles)) if (actors[who]) actors[who] = { ...actors[who], chuteAZero: chute };
+  const applied = Object.keys(regles).length > 0 ? applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects) : aBlanc;
   const hintsRompues: string[] = [];
 
   const persisted: string[] = [];
@@ -352,6 +361,27 @@ export async function applyResolvedEffects(
       actorUserId: params.callerId,
     });
     persisted.push(names[who] ?? who);
+  }
+
+  // V4-109 (A10) : la ressource qui a payé la chute (Acharnement), sur l'état de jeu du personnage.
+  for (const c of applied.changes) {
+    if (c.kind !== "drop_to_zero" || !c.depense) continue;
+    const entite = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who)?.entity_id : c.who;
+    if (!entite || !(pcEntityIds.has(entite) || entite === params.actor?.entityId)) continue;
+    if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) {
+      nonSignables.push(`${names[c.who] ?? entite} : ${c.depense} dépensé, à décompter par le MJ.`);
+      continue;
+    }
+    const etat = await getEntityRuntimeState(supabase, entite, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: entite,
+      campaignId: params.campaignId,
+      patch: { resources: { ...etat.resources, [c.depense]: (etat.resources[c.depense] ?? 0) + 1 } },
+      note: `${params.note} : ${c.depense} −1 (reste à 1 PV)`,
+      sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId),
+      actor: "system",
+      actorUserId: params.callerId,
+    });
   }
 
   if (signes.length > 0) {
@@ -472,7 +502,9 @@ export async function applyResolvedEffects(
     if (combat) await recomputeMasking(supabase, { campaignId: params.campaignId, combat, callerIsGm: !params.signedWrites, locale: "fr" });
   }
 
-  return { applied, persisted, changes, hints, ignored, applicationEventId };
+  // V4-109 (A10) : ceux qui finissent à 0 PV après en avoir eu, pour « faire tomber à 0 PV » (Bénédiction du ténébreux).
+  const tombes = Object.keys(actors).filter((k) => actors[k].hp.current > 0 && applied.state.actors[k]?.hp.current === 0);
+  return { applied, persisted, changes, hints, ignored, applicationEventId, tombes };
 }
 
 /**

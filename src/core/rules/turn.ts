@@ -209,7 +209,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
           effect.action === "deal_damage" ? damageActor(actor, ajuste.amount, effect.critical === true) : healActor(actor, effect.amount);
         // V4-109 (A10) : tombé à 0 PV sans être tué sur le coup — sa règle tranche, une fois par coup.
         const tueSurLeCoup = updated.deathSaves !== undefined && updated.deathSaves.fail >= 3;
-        if (effect.action === "deal_damage" && actor.chuteAZero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
+        if (effect.action === "deal_damage" && effect.at_zero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
+          const tranche = effect.at_zero;
+          if (tranche.stays) updated = { ...actor, hp: { ...updated.hp, current: 1 } };
+          changes.push({ kind: "drop_to_zero", who: effect.who, stayed: tranche.stays, text: tranche.text, depense: tranche.depense });
+        } else if (effect.action === "deal_damage" && actor.chuteAZero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           const chute = actor.chuteAZero;
           const d20 = chute.sauvegarde?.d20s[0];
           const decision = decisionDeChute(chute.op, {

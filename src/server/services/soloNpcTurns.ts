@@ -40,6 +40,8 @@ import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
+import { reglesDeChute } from "@/src/server/services/chuteAZero";
+import { decisionDeChute } from "@/src/core/rules/reactionsAuxEvenements";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
@@ -666,16 +668,51 @@ export async function jouerTourDesPnj(
           `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
           (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.${suites}` : "")
       );
-      if (jet.touche) toucher(cible, jet.degats, jet.etats);
+      if (jet.touche) await toucher(cible, jet.degats, jet.etats);
       avant = "";
     }
     return false;
   };
+  /**
+   * V4-109 (A10) — des dégâts sur une ligne. Le personnage qui tomberait à 0 PV voit sa règle de chute
+   * (Acharnement) tranchée ICI, coup par coup, pour que la suite du tour des PNJ le sache debout ; la
+   * décision part avec l'effet (`at_zero`), que le cœur commun suit sans trancher deux fois.
+   */
+  let chuteDuPj: Awaited<ReturnType<typeof reglesDeChute>>[string] | null | undefined;
+  const coupPorte = async (id: string, degats: number): Promise<ResolvedEffect> => {
+    const avant = pv.get(id) ?? 0;
+    const apres = Math.max(0, avant - degats);
+    const effet: ResolvedEffect = { action: "deal_damage", who: `participant:${id}`, amount: degats };
+    if (id === pj.id && avant > 0 && apres === 0 && pj.entity_id) {
+      if (chuteDuPj === undefined) {
+        chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr" }))[`participant:${pj.id}`] ?? null;
+      }
+      // Tué sur le coup (les dégâts restants atteignent les PV max) : aucune règle ne joue.
+      if (chuteDuPj && degats - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
+        const d20 = chuteDuPj.sauvegarde?.d20s[0];
+        const decision = decisionDeChute(chuteDuPj.op, {
+          label: chuteDuPj.label,
+          qui: chuteDuPj.nom,
+          degats,
+          critique: false,
+          types: [],
+          ...(chuteDuPj.ressource ? { ressource: chuteDuPj.ressource } : {}),
+          ...(chuteDuPj.sauvegarde && d20 !== undefined ? { sauvegarde: { d20, bonus: chuteDuPj.sauvegarde.bonus } } : {}),
+        });
+        if (decision.depense && chuteDuPj.ressource) chuteDuPj = { ...chuteDuPj, ressource: { ...chuteDuPj.ressource, disponible: false } };
+        if (decision.jet && chuteDuPj.sauvegarde) chuteDuPj = { ...chuteDuPj, sauvegarde: { ...chuteDuPj.sauvegarde, d20s: chuteDuPj.sauvegarde.d20s.slice(1) } };
+        if (decision.fait) faits.push(decision.fait);
+        pv.set(id, decision.reste ? 1 : 0);
+        return { ...effet, at_zero: { stays: decision.reste, text: decision.fait, depense: decision.depense } };
+      }
+    }
+    pv.set(id, apres);
+    return effet;
+  };
   /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
-  const toucher = (cible: CombatParticipantRow, degats: number, etats: readonly string[]) => {
+  const toucher = async (cible: CombatParticipantRow, degats: number, etats: readonly string[]) => {
     if (degats > 0) {
-      effets.push({ action: "deal_damage", who: `participant:${cible.id}`, amount: degats });
-      pv.set(cible.id, Math.max(0, (pv.get(cible.id) ?? 0) - degats));
+      effets.push(await coupPorte(cible.id, degats));
       if (cible.id === pj.id) coupsSurPj.push(degats);
     }
     for (const key of etats) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key });
@@ -737,7 +774,7 @@ export async function jouerTourDesPnj(
       const touche = params.reprise!.touche;
       if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
       else faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
-      if (touche) toucher(pj, enAttente.degats, enAttente.etats ?? []);
+      if (touche) await toucher(pj, enAttente.degats, enAttente.etats ?? []);
       // V4-104 : le reste de sa multiattaque, après la réaction.
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
       if (restantes.length > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;
@@ -941,12 +978,12 @@ export async function jouerTourDesPnj(
         if (jet.reussi) faits.push(`${tente} — réussie.`);
         else if (geste === "grapple") {
           faits.push(`${tente} — ratée : ${cible.label} est empoigné par ${pnj.label}.`);
-          toucher(cible, 0, ["grappled"]);
+          await toucher(cible, 0, ["grappled"]);
           prisesPosees.push({ cibleId: cible.id, sourceId: pnj.id });
           prises = [...prises, { cibleId: cible.id, sourceId: pnj.id, effetId: "" }];
         } else {
           faits.push(`${tente} — ratée : ${cible.label} tombe à terre.`);
-          toucher(cible, 0, ["prone"]);
+          await toucher(cible, 0, ["prone"]);
         }
         continue;
       }
@@ -1090,8 +1127,7 @@ export async function jouerTourDesPnj(
         // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
         if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(pnj.entity_id, new Set([...(sortsVus.get(pnj.entity_id) ?? []), sort.key]));
         for (const [id, montant] of lance.degats) {
-          effets.push({ action: "deal_damage", who: `participant:${id}`, amount: montant });
-          pv.set(id, Math.max(0, (pv.get(id) ?? 0) - montant));
+          effets.push(await coupPorte(id, montant));
           if (id === pj.id) coupsSurPj.push(montant);
         }
         // V4-67 : il vient de lancer un sort ; le personnage peut lâcher ce qu'il tenait prêt.
@@ -1141,7 +1177,7 @@ export async function jouerTourDesPnj(
             `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
               `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
           );
-          toucher(p, issue.degats, issue.etats);
+          await toucher(p, issue.degats, issue.etats);
         }
         usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
         continue;

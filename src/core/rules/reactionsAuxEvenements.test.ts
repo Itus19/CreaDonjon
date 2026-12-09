@@ -229,3 +229,13 @@ describe("A10 — dans l'application des effets du tour", () => {
     expect(mort.changes.some((c) => c.kind === "drop_to_zero")).toBe(false);
   });
 });
+
+describe("A10 — une chute déjà tranchée par le tour des PNJ", () => {
+  it("le tour suit la décision portée par l'effet, sans relire de règle", () => {
+    const scene = { __v: 4, locationId: "x", present: [], time: { day: 1, hour: 8, minute: 0 }, lighting: "bright", zones: {}, budgets: {} } as unknown as TurnState["scene"];
+    const etat: TurnState = { scene, actors: { o: { hp: { current: 4, max: 20, temp: 0 }, conditions: [], resources: {}, budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 }, deathSaves: { success: 0, fail: 0 } } } };
+    const r = applyEffects(etat, [{ action: "deal_damage", who: "o", amount: 9, at_zero: { stays: true, text: "Grosh tombe à 0 PV : Acharnement, reste à 1 PV.", depense: "relentless-endurance" } }]);
+    expect(r.state.actors.o).toMatchObject({ hp: { current: 1 }, conditions: [] });
+    expect(r.changes.find((c) => c.kind === "drop_to_zero")).toMatchObject({ stayed: true, depense: "relentless-endurance" });
+  });
+});
