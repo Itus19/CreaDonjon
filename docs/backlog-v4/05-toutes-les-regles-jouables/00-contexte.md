@@ -1,6 +1,6 @@
 # Backlog V4 — 5. Toutes les règles jouables
 
-Le pilier « durée » du cap (`docs/CAP.md` §3) : un jeu qui tient 100 à 300 heures demande que le moteur applique seul **toutes** les règles de D&D 2024, à tous les niveaux (ADR 0059, ADR 0100). Le relevé des fiches (`docs/couverture-srd.md`) en est loin ; les règles générales, elles, sont suivies dans `docs/couverture-regles-generales.md`. Les fiches en sont loin : 7 % des aptitudes et dons, 22 % des sorts, aucun objet magique, 17 % des monstres, 13 % des états.
+Le pilier « durée » du cap (`docs/CAP.md` §3) : un jeu qui tient 100 à 300 heures demande que le moteur applique seul **toutes** les règles de D&D 2024, à tous les niveaux (ADR 0059, ADR 0100). Le relevé des fiches (`docs/couverture-srd.md`) en est loin : 7 % des aptitudes et dons, 22 % des sorts, aucun objet magique, 17 % des monstres, 13 % des états. Les règles générales (déplacements, dangers, pièges, fabrication…) sont suivies à part, dans `docs/couverture-regles-generales.md`.
 
 Demande de l'auteur (8 décembre) : toutes les classes et sous-classes jouables à 100 %, les siennes comprises, et chaque phase d'un tour prise en compte (action, action bonus, réaction).
 
