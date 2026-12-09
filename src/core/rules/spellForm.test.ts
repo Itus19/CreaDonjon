@@ -14,6 +14,7 @@ import {
   parseRange,
   spellCastingV1ToV2,
   spellMeta,
+  upgradeSpellBlockList,
 } from "./spellForm";
 
 /** V4-55 — relire la forme 1 d'un sort (textes du SRD, en anglais ; des fiches personnelles, en français). */
@@ -219,5 +220,30 @@ describe("le texte français de la v2 se relit à l'identique (formulaire maison
       expect(parseDuration(formatDuration(d))).toEqual(d);
       expect(parseDuration(formatDuration(d, true))).toEqual(d);
     }
+  });
+});
+
+describe("upgradeSpellBlockList (conversion des fiches en base)", () => {
+  it("passe incantation et effets en v2 avec leurs voisins, laisse le reste et ce qui est déjà en v2", () => {
+    const s = SPELLS.get("fireball")!;
+    const blocs = [
+      { block_type: "description", data: { segments: [] } },
+      { block_type: "spell_casting", data: v1Casting(s) },
+      { block_type: "custom_table", data: rawTable(s) },
+      { block_type: "effects", data: { effects: [{ id: "e1", damage_type: "Fire", formula: parseFormula("8d6"), save: { ability: "dex", effect_on_success: "half" } }] } },
+    ];
+    const r = upgradeSpellBlockList(blocs);
+    expect(r.errors).toEqual([]);
+    expect(r.changed).toBe(2);
+    expect(r.blocks[0]).toBe(blocs[0]);
+    expect(zSpellCastingBlockData.parse(r.blocks[1]!.data).classes).toEqual(["sorcerer", "wizard"]);
+    expect(zEffectsBlockData.safeParse(r.blocks[3]!.data).success).toBe(true);
+    expect(upgradeSpellBlockList(r.blocks).changed).toBe(0);
+  });
+
+  it("signale un bloc illisible sans le toucher", () => {
+    const r = upgradeSpellBlockList([{ block_type: "effects", data: { n_importe: "quoi" } }]);
+    expect(r.errors).toHaveLength(1);
+    expect(r.blocks[0]!.data).toEqual({ n_importe: "quoi" });
   });
 });

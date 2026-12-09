@@ -392,3 +392,28 @@ export function spellMeta(blocks: Siblings): { level: number; classes: string[];
   if (!lu.success) return null;
   return { level: lu.data.level, classes: [...lu.data.classes], school: lu.data.school.toLowerCase() };
 }
+
+/**
+ * V4-55 — passe en v2 les blocs `spell_casting` et `effects` d'une liste de
+ * blocs (fiche personnelle, version maison, fiche maison), chacun relu avec
+ * ses voisins. Les autres blocs sont rendus tels quels. `errors` nomme un
+ * bloc illisible, laissé intact pour que la personne qui convertit le voie.
+ */
+export function upgradeSpellBlockList<B extends { block_type: string; data: unknown }>(blocks: readonly B[]): { blocks: B[]; changed: number; errors: string[] } {
+  const siblings = new Map<string, unknown>(blocks.map((b) => [b.block_type, b.data]));
+  const errors: string[] = [];
+  let changed = 0;
+  const out = blocks.map((b) => {
+    if (b.block_type !== "spell_casting" && b.block_type !== "effects") return b;
+    const deja = b.block_type === "spell_casting" ? zSpellCastingBlockData.safeParse(b.data).success : zEffectsBlockData.safeParse(b.data).success;
+    if (deja) return b;
+    const lu = readUnversionedSpellBlock(b.block_type, b.data, siblings);
+    if (lu === null) {
+      errors.push(`${b.block_type} : ni v1 ni v2`);
+      return b;
+    }
+    changed++;
+    return { ...b, data: lu };
+  });
+  return { blocks: out, changed, errors };
+}
