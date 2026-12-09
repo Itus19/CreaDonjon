@@ -1,8 +1,10 @@
-# ☐ V4-59 — Des fiches d'objets magiques et d'équipement standard, et leur création · `L` · sans modèle IA · Modèle conseillé : Opus ; écran : Sonnet, après esquisses
+# ☐ V4-59 — Des fiches d'objets magiques et d'équipement standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
-**Objectif.** Une fois le ticket fait, un objet magique, une arme, une armure, un objet d'aventure et une monture suivent la même fiche. Ce qu'un objet fait s'écrit avec les briques communes, et l'éditeur unique crée un objet. Le corpus compte 262 objets magiques et 206 pièces d'équipement au SRD, plus 101 objets magiques personnels du Guide du Maître 2024 (V4-53, `objets-magiques-mdm-2024.json`).
+**Objectif.** Une fois le ticket fait, un objet magique, une arme, une armure, un objet d'aventure et une monture suivent la même fiche. Ce qu'un objet fait s'écrit avec les briques communes. Le corpus compte 262 objets magiques et 206 pièces d'équipement au SRD, plus 109 objets magiques personnels du Guide du Maître 2024 (V4-53, `objets-magiques-mdm-2024.json` ; un dixième de plus, Vague, attend son texte).
+
+**Décision de l'auteur du 9 décembre** : on restructure d'abord les fiches de toutes les familles (V4-55 à V4-60), et l'outil de création vient ensuite, en une fois, quand toutes les formes sont connues ([V4-63](63-l-editeur-de-fiche-unique.md)). Ce ticket ne livre donc aucun éditeur.
 
 **Ce qui existe, relevé le 9 décembre.**
 - `item_properties` porte le poids, le coût, la rareté et l'harmonisation, mais aussi ses propres `damage` et `save` : un quatrième vocabulaire d'effet, à côté de celui des sorts, des aptitudes et des monstres.
@@ -11,7 +13,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Le **parchemin de sort** est dans les données (`spell-scroll`, une fiche au SRD 2024, onze au SRD 2014), mais ce n'est que du texte. Sa règle : lancer le sort écrit sans le connaître ni le préparer, s'il est sur la liste de sa classe, sans composante matérielle. Le parchemin part en poussière. Pour un sort de niveau trop haut, il faut un test (DD 10 + niveau). Le DD et l'attaque dépendent du niveau du sort.
 - 0 % des objets magiques sont jouables. Le seul formulaire de création est `CreateHomebrewWeaponForm`.
 
-**Ce que disent les 101 objets personnels**, relevé le 9 décembre, pour orienter les briques. Les familles reviennent souvent :
+**Ce que disent les objets personnels**, relevé le 9 décembre sur les 101 premiers saisis (à refaire sur les 109 pendant le découpage), pour orienter les briques. Les familles reviennent souvent :
 - une utilisation limitée « une fois par aube » ou par repos : 31 objets ;
 - un lien : 31 objets, dont 11 réservés à une classe ;
 - une sauvegarde à DD fixe : 18 ;
@@ -30,11 +32,12 @@ Beaucoup d'objets courants n'ont aucun effet chiffré (« ne se salit jamais »)
 **À faire.**
 
 **Méthode commune**, celle de [V4-55](55-une-fiche-de-sort-standard-et-son-outil.md). L'auteur l'a demandée le 9 décembre, pour harmoniser les fiches du wiki et pouvoir créer ses propres règles :
-- découper toutes les fiches de la famille, du SRD comme du contenu personnel, avec les briques communes de V4-54 ; le découpage personnel reste dans `data/personnel/decoupage-briques.md` ;
-- fixer la fiche minimale dans un ADR, avec le nombre de fiches qu'elle couvre entièrement ;
-- remettre tout le corpus dans cette forme : l'import SRD, le script de V4-53, et tout ce qui lit l'ancienne forme (création de personnage, fiche, moteur) ;
+- lire d'abord `specs/editeur-de-fiche.md` : §2, §3, §4 et la ligne de la famille au §5 ;
+- découper toutes les fiches de la famille, du SRD comme du contenu personnel, avec les briques communes de V4-54, et compléter le catalogue `docs/briques-de-regles.md` ; le découpage personnel reste dans `data/personnel/decoupage-briques.md` ;
+- fixer la fiche minimale : `REQUIRED_BLOCKS` et `specs/regles-blocs.md` §5, avec le nombre de fiches qu'elle couvre entièrement. Un ADR seulement pour un bloc ou une primitive nouvelle ;
+- remettre tout le corpus dans cette forme : l'import SRD, le script de V4-53, tout ce qui lit l'ancienne forme (création de personnage, fiche, moteur), et les variantes, surcharges et sauvegardes (`specs/editeur-de-fiche.md` §3) ;
 - afficher toutes les fiches de la famille de la même façon, avec les six mises en page existantes ;
-- brancher la famille dans l'éditeur de fiche unique de V4-55, au lieu de lui faire un formulaire propre. Faire des esquisses d'abord pour tout écran nouveau.
+- l'outil de création attend V4-63. D'ici là, l'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme ; on ne lui ajoute rien. Faire des esquisses d'abord pour tout écran nouveau (l'affichage de la fiche).
 
 En plus pour cette famille :
 - une brique « lance un sort », avec sa source (charges, usage unique, une fois par aube), sa caractéristique ou un DD et une attaque fixes, et les conditions (sur la liste de la classe ou non) ;
@@ -44,14 +47,16 @@ En plus pour cette famille :
 - un parchemin par sort, sans 391 fiches : une seule fiche « Parchemin de sort », qui reçoit le sort au moment où on l'obtient. On rejoint ici l'Utilisation d'objets magiques du Voleur (`thief-use-magic-device`).
 
 **Critères d'acceptation**
-- [ ] L'ADR fixe la fiche minimale et dit combien de fiches elle couvre entièrement.
+- [ ] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
+- [ ] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
+- [ ] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
 - [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
 - [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
-- [ ] L'éditeur unique crée et modifie une fiche de la famille dans la variante d'un monde, sans JSON, jamais dans l'officielle (règle 18).
+- [ ] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
 - [ ] Aucun texte hors SRD n'entre dans Git.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 - [ ] Un personnage lance un sort depuis un parchemin de sort, en solo et à la table : le parchemin est consommé, le DD et l'attaque sont ceux du tableau, et le test de niveau trop haut est lancé par le serveur.
 
-**Dépend de.** V4-55, dont la brique « lance un sort » réutilise la fiche de sort. Dépend aussi de V4-54.
+**Dépend de.** V4-55, dont la brique « lance un sort » réutilise la fiche de sort. Dépend aussi de V4-54 et de V4-61. Peut se faire en même temps que V4-57 ou V4-58 : elle ne touche pas les mêmes blocs. V4-51 (les artefacts de l'histoire deviennent jouables) attend ce ticket.
 
 **Ce qui a été fait** (à remplir à la clôture).

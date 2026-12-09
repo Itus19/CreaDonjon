@@ -17,7 +17,7 @@ Ce que ce thème ajoute : les mœurs, des réponses variées aux crises, des lan
 
 ## Ordre
 
-V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (société). V4-38 (la carte) est une étude : elle peut se faire à tout moment. Puis, d'après le choix de l'auteur du 8 décembre (« toutes »), dans l'ordre de ce qu'elles apportent au jeu : V4-41 (longévité des espèces), V4-42 (monstres et magie), V4-43 (lieux d'aventure), puis V4-44 à 48. Demande de l'auteur du même jour : l'intime (V4-49) et la violence (V4-50) des sociétés, juste après les mœurs dont ils dépendent. Puis les artefacts jouables (V4-51, après les objets magiques de V4-30) et les courants religieux (V4-52).
+V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (société). V4-38 (la carte) est une étude : elle peut se faire à tout moment. Puis, d'après le choix de l'auteur du 8 décembre (« toutes »), dans l'ordre de ce qu'elles apportent au jeu : V4-41 (longévité des espèces), V4-42 (monstres et magie), V4-43 (lieux d'aventure), puis V4-44 à 48. Demande de l'auteur du même jour : l'intime (V4-49) et la violence (V4-50) des sociétés, juste après les mœurs dont ils dépendent. Puis les artefacts jouables (V4-51, après les objets magiques de V4-59) et les courants religieux (V4-52).
 
 **Écarté** : une démographie fine par âge et par sexe, les techniques une à une, les arts (beaucoup de calcul pour peu de choses visibles en jeu).
 

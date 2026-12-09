@@ -333,6 +333,10 @@ alter table ruleset_entries drop column structured_data;
 **Coût du changement maintenant :** aucune ligne de code n'existe. Une table à écrire différemment.
 **Coût dans trois mois :** réécrire l'import SRD, migrer deux mille entrées, refaire l'éditeur.
 
+## 11 bis. Un seul vocabulaire d'effets, un seul éditeur (9 décembre 2026)
+
+Le catalogue du §5 a grandi famille par famille, et « ce qu'une règle fait » s'y écrit de quatre façons (`effects`, `activation` et `triggers`, `actions`, `item_properties`). Les lignes directrices pour revenir à un seul vocabulaire et à un seul éditeur de fiche sont dans `specs/editeur-de-fiche.md` (V4-61, V4-55 à V4-60).
+
 ## 12. Ce qui reste ouvert
 
 | Question | Recommandation |
