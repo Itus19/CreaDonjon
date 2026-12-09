@@ -1,0 +1,37 @@
+# ☐ V4-58 — Des fiches d'espèces et d'historiques standard, et leur création · `M` · sans modèle IA · Modèle conseillé : Opus ; écran : Sonnet, après esquisses
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Une fois le ticket fait, une espèce et un historique suivent chacun une fiche fixe, et l'éditeur unique en crée de nouveaux. Le corpus compte 9 espèces et 4 historiques au SRD, plus l'aasimar et 12 historiques personnels.
+
+**Ce qui existe, relevé le 9 décembre.**
+- `species_traits` donne le type, les tailles, la vitesse et la longévité, puis renvoie à des traits (fiches `feature`, voir V4-56).
+- Les lignages (`Subspecies`) et les choix d'espèce passent par `choices`.
+- `background` est déjà typé : trois caractéristiques, un don, des compétences, un outil et l'équipement.
+- 3 % des espèces sont jouables. Les formulaires de création sont `CreateHomebrewBackgroundForm`, et aucun n'existe pour une espèce.
+
+**À faire.**
+
+**Méthode commune**, celle de [V4-55](55-une-fiche-de-sort-standard-et-son-outil.md). L'auteur l'a demandée le 9 décembre, pour harmoniser les fiches du wiki et pouvoir créer ses propres règles :
+- découper toutes les fiches de la famille, du SRD comme du contenu personnel, avec les briques communes de V4-54 ; le découpage personnel reste dans `data/personnel/decoupage-briques.md` ;
+- fixer la fiche minimale dans un ADR, avec le nombre de fiches qu'elle couvre entièrement ;
+- remettre tout le corpus dans cette forme : l'import SRD, le script de V4-53, et tout ce qui lit l'ancienne forme (création de personnage, fiche, moteur) ;
+- afficher toutes les fiches de la famille de la même façon, avec les six mises en page existantes ;
+- brancher la famille dans l'éditeur de fiche unique de V4-55, au lieu de lui faire un formulaire propre. Faire des esquisses d'abord pour tout écran nouveau.
+
+En plus pour cette famille :
+- les lignages et les sous-espèces sous une seule forme ;
+- les sorts d'espèce par niveau, avec la brique de V4-57 ;
+- la taille et la vision dans le noir comme valeurs lues par le moteur.
+
+**Critères d'acceptation**
+- [ ] L'ADR fixe la fiche minimale et dit combien de fiches elle couvre entièrement.
+- [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
+- [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
+- [ ] L'éditeur unique crée et modifie une fiche de la famille dans la variante d'un monde, sans JSON, jamais dans l'officielle (règle 18).
+- [ ] Aucun texte hors SRD n'entre dans Git.
+- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+
+**Dépend de.** V4-56 (traits) et V4-55.
+
+**Ce qui a été fait** (à remplir à la clôture).

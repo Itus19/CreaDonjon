@@ -1,0 +1,39 @@
+# ☐ V4-57 — Des fiches de classes et de sous-classes standard, et leur création · `L` · sans modèle IA · Modèle conseillé : Opus ; écran : Sonnet, après esquisses
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Une fois le ticket fait, une classe et une sous-classe se lisent toujours de la même façon : table de niveaux, aptitudes, incantation, sorts toujours préparés. L'auteur peut créer sa propre sous-classe, ou plus tard sa propre classe, avec l'éditeur unique. Le corpus compte 12 classes et 12 sous-classes au SRD, plus 37 sous-classes personnelles.
+
+**Ce qui existe, relevé le 9 décembre.**
+- La classe porte `class_progression`, `class_basics`, `subclass_slot`, `spellcasting_progression` et `class_equipment`.
+- La sous-classe porte `subclass_features` (des renvois vers des fiches `feature`) et `subclass_spellcasting`.
+- Les sorts toujours préparés d'une sous-classe (domaine, serment, cercle) n'ont pas de bloc. Ils sont « non évalués » dans `docs/couverture-srd.md`.
+- Les tables propres à une sous-classe (manœuvres, dés psioniques, Bouffée de sorcellerie sauvage) n'ont que `custom_table`.
+- Les sous-classes sont jouables à 0 %. Le formulaire de création est `CreateHomebrewSubclassForm`, et il n'y a pas d'outil pour créer une classe.
+
+**À faire.**
+
+**Méthode commune**, celle de [V4-55](55-une-fiche-de-sort-standard-et-son-outil.md). L'auteur l'a demandée le 9 décembre, pour harmoniser les fiches du wiki et pouvoir créer ses propres règles :
+- découper toutes les fiches de la famille, du SRD comme du contenu personnel, avec les briques communes de V4-54 ; le découpage personnel reste dans `data/personnel/decoupage-briques.md` ;
+- fixer la fiche minimale dans un ADR, avec le nombre de fiches qu'elle couvre entièrement ;
+- remettre tout le corpus dans cette forme : l'import SRD, le script de V4-53, et tout ce qui lit l'ancienne forme (création de personnage, fiche, moteur) ;
+- afficher toutes les fiches de la famille de la même façon, avec les six mises en page existantes ;
+- brancher la famille dans l'éditeur de fiche unique de V4-55, au lieu de lui faire un formulaire propre. Faire des esquisses d'abord pour tout écran nouveau.
+
+En plus pour cette famille :
+- une brique « liste de sorts toujours préparés, par niveau », partagée avec les dons qui donnent des sorts ;
+- une forme commune pour une colonne propre à la classe, qui alimente une ressource (dés de supériorité, points de sorcellerie) ;
+- décider si créer une classe entière entre dans ce ticket ou attend.
+
+**Critères d'acceptation**
+- [ ] L'ADR fixe la fiche minimale et dit combien de fiches elle couvre entièrement.
+- [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
+- [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
+- [ ] L'éditeur unique crée et modifie une fiche de la famille dans la variante d'un monde, sans JSON, jamais dans l'officielle (règle 18).
+- [ ] Aucun texte hors SRD n'entre dans Git.
+- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [ ] Une sous-classe créée dans l'éditeur se choisit à la création de personnage, et ses aptitudes apparaissent au bon niveau.
+
+**Dépend de.** V4-56, puisque les aptitudes sont des fiches `feature`, et V4-55.
+
+**Ce qui a été fait** (à remplir à la clôture).
