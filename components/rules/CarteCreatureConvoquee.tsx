@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
-import { creatureProfile, slotLevelsOfProfile } from "@/src/core/rules/convocation";
+import { creatureProfile, entreesDeLaVariante, slotLevelsOfProfile, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { SummonedCreatureView } from "@/src/server/services/rules";
 import { formuleAuNiveau, texteFormuleProfil, type MotsDuProfil } from "@/lib/ui/convocation";
 import { metricizeFeet } from "@/components/rules/blockContentRenderer";
 import LienRegle from "@/components/rules/LienRegle";
 import { CREATURE_TYPE_LABELS_FR, SIZE_LABELS_FR, SPEED_LABELS_FR } from "@/src/i18n/fr";
+import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
 
 /**
  * V4-117 — la carte compacte d'une créature convoquée dans la fiche du sort
@@ -17,6 +18,11 @@ import { CREATURE_TYPE_LABELS_FR, SIZE_LABELS_FR, SPEED_LABELS_FR } from "@/src/
  * vers la fiche entière. Le calcul est celui du moteur (`creatureProfile`) ;
  * ce qui dépend du lanceur reste écrit en mots (« votre bonus d'attaque des
  * sorts »), jamais inventé.
+ *
+ * V4-121 — une créature à variantes (air, terre…) montre une rangée
+ * « Variante » au-dessus de l'emplacement (esquisse A choisie par l'auteur) :
+ * la carte se recalcule pour le couple choisi, et les traits et actions
+ * propres aux autres variantes disparaissent.
  */
 export default function CarteCreatureConvoquee({ creature, worldSlug }: { creature: SummonedCreatureView; worldSlug: string }) {
   const t = useTranslations("regles.convocation");
@@ -24,21 +30,32 @@ export default function CarteCreatureConvoquee({ creature, worldSlug }: { creatu
   const actions = zActionsBlockData.safeParse(creature.blocks.find((b) => b.blockType === "actions")?.data);
   const niveaux = stat.success ? slotLevelsOfProfile(stat.data) : [];
   const [niveau, setNiveau] = useState<number | null>(niveaux[0] ?? null);
+  const variantes = stat.success ? (stat.data.profile_formulas?.variants ?? []) : [];
+  const [varianteId, setVarianteId] = useState<string | null>(variantes[0]?.id ?? null);
   if (!stat.success) return null;
 
   const s = stat.data;
   const pf = s.profile_formulas;
+  const variante = varianteDuProfil(s, varianteId);
   const mots: MotsDuProfil = { niv: t("niv"), refs: { proficiency: t("refMaitrise"), spell_attack_bonus: t("refBonusAttaque"), spell_save_dc: t("refDd") } };
-  const profil = niveau !== null ? creatureProfile(s, { "slot.level": niveau }) : null;
-  const vitesse = Object.entries(s.speed)
+  const profil = niveau !== null ? creatureProfile(s, { "slot.level": niveau }, varianteId) : null;
+  const formuleCa = variante?.armor_class ?? pf?.armor_class;
+  const formulePv = variante?.hit_points ?? pf?.hit_points;
+  const resistances = [...(s.damage_resistances ?? []), ...(variante?.damage_resistances ?? [])];
+  const immunites = [...(s.damage_immunities ?? []), ...(s.condition_immunities ?? []), ...(variante?.damage_immunities ?? []), ...(variante?.condition_immunities ?? [])];
+  const enMots = (liste: string[]) => liste.map((x) => DAMAGE_TYPE_LABELS_FR[x.toLowerCase()] ?? x).join(", ");
+  const vitesse = Object.entries({ ...s.speed, ...(variante?.speed ?? {}) })
     .map(([k, v]) => `${k === "walk" ? "" : `${SPEED_LABELS_FR[k] ?? k} `}${metricizeFeet(v)}`)
     .join(", ");
   const nature = [SIZE_LABELS_FR[s.size] ?? s.size, CREATURE_TYPE_LABELS_FR[s.creature_type] ?? s.creature_type].join(" · ");
 
   const lignes: { cle: string; libelle: string; valeur: string; formule?: string }[] = [
-    { cle: "ca", libelle: t("ca"), valeur: String(profil?.armor_class ?? s.armor_class), ...(pf?.armor_class ? { formule: texteFormuleProfil(pf.armor_class, mots) } : {}) },
-    { cle: "pv", libelle: t("pv"), valeur: String(profil?.hit_points ?? s.hit_points), ...(pf?.hit_points ? { formule: texteFormuleProfil(pf.hit_points, mots) } : {}) },
+    { cle: "ca", libelle: t("ca"), valeur: String(profil?.armor_class ?? s.armor_class), ...(formuleCa ? { formule: texteFormuleProfil(formuleCa, mots) } : {}) },
+    { cle: "pv", libelle: t("pv"), valeur: String(profil?.hit_points ?? s.hit_points), ...(formulePv ? { formule: texteFormuleProfil(formulePv, mots) } : {}) },
     { cle: "vitesse", libelle: t("vitesse"), valeur: vitesse },
+    ...(resistances.length > 0 ? [{ cle: "res", libelle: t("resistances"), valeur: enMots(resistances) }] : []),
+    ...(immunites.length > 0 ? [{ cle: "imm", libelle: t("immunites"), valeur: enMots(immunites) }] : []),
+    ...(variante?.damage_type ? [{ cle: "degats", libelle: t("degats"), valeur: enMots([variante.damage_type]) }] : []),
     ...(pf?.multiattack_count
       ? [{ cle: "multi", libelle: t("attaquesMultiples"), valeur: profil?.multiattack_count != null ? t("attaques", { n: profil.multiattack_count }) : "", formule: texteFormuleProfil(pf.multiattack_count, mots) }]
       : []),
@@ -54,6 +71,23 @@ export default function CarteCreatureConvoquee({ creature, worldSlug }: { creatu
           <h4 className="font-display text-base text-ink">{creature.name}</h4>
           <p className="text-xs text-ink-muted">{nature}</p>
         </div>
+        <div className="flex flex-col items-end gap-1">
+          {variantes.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("variante")}>
+              <span className="mr-1 text-xs text-ink-muted">{t("variante")}</span>
+              {variantes.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-pressed={v.id === varianteId}
+                  onClick={() => setVarianteId(v.id)}
+                  className={`rounded border px-1.5 py-0.5 text-sm ${v.id === varianteId ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink-muted hover:bg-panel-raised"}`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
         {niveaux.length > 1 && (
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("emplacement")}>
             <span className="mr-1 text-xs text-ink-muted">{t("emplacement")}</span>
@@ -70,6 +104,7 @@ export default function CarteCreatureConvoquee({ creature, worldSlug }: { creatu
             ))}
           </div>
         )}
+        </div>
       </header>
 
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
@@ -86,7 +121,7 @@ export default function CarteCreatureConvoquee({ creature, worldSlug }: { creatu
 
       {actions.success && (
         <ul className="mt-2 flex flex-col gap-1 text-sm">
-          {actions.data.actions.map((a) => (
+          {entreesDeLaVariante(actions.data.actions, s, varianteId).map((a) => (
             <li key={a.name} className="text-ink">
               <span className="font-semibold">{a.name}.</span>{" "}
               <span className="text-ink-muted">{a.description}</span>

@@ -239,7 +239,11 @@
       "refMaitrise": "your proficiency",
       "refBonusAttaque": "your spell attack bonus",
       "refDd": "your spell save DC",
-      "auNiveau": "Values at spell level {n}; they follow the slot level:"
+      "auNiveau": "Values at spell level {n}; they follow the slot level:",
+      "variante": "Variant",
+      "resistances": "Resistances",
+      "immunites": "Immunities",
+      "degats": "Damage"
     },
     "copie": "Copy",
     "miseAJour": {

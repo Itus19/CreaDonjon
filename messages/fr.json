@@ -240,7 +240,11 @@
       "refMaitrise": "votre maîtrise",
       "refBonusAttaque": "votre bonus d'attaque des sorts",
       "refDd": "votre DD des sorts",
-      "auNiveau": "Nombres au niveau {n} du sort ; ils suivent le niveau de l’emplacement :"
+      "auNiveau": "Nombres au niveau {n} du sort ; ils suivent le niveau de l’emplacement :",
+      "variante": "Variante",
+      "resistances": "Résistances",
+      "immunites": "Immunités",
+      "degats": "Dégâts"
     },
     "copie": "Copie",
     "miseAJour": {

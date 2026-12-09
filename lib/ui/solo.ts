@@ -255,6 +255,26 @@ export function sortieJetDepuisTour(demande: PendingRequest, tour: EncashedTurnO
  * verdict (`rollWindowId`) jusqu'à la reprise. Même forme que le jet ciblé
  * de la table (`sortieDepuisJetCible`).
  */
+/**
+ * V4-119 (esquisse B) — le dé lancé depuis l'outil s'est arrêté pour l'Inspiration héroïque : l'outil montre le dé
+ * tombé, sans verdict, et renvoie au fil, où la pastille propose « Relancer » ou « Garder ».
+ */
+export function sortieAttenteInspiration(demande: PendingRequest, offre: { natural: number; total: number }): SortieJet {
+  return {
+    who: demande.actor_name,
+    what: `${demande.what} · relancer ou garder, dans le fil`,
+    chips: [],
+    total: offre.total,
+    dc: null,
+    verdict: null,
+    hidden: false,
+    trace: [{ text: "dé tombé", value: offre.natural }],
+    pair: null,
+    naturalD20: offre.natural,
+    dcPrivate: false,
+  };
+}
+
 export function sortieAttenteReactions(demande: PendingRequest, fenetreId: string): SortieJet {
   return {
     who: demande.actor_name,

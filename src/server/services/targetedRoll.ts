@@ -65,6 +65,9 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { serverRng } from "@/src/server/services/rng";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
+import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/rules/bottesDesPnj";
+import { maitriseDuFp } from "@/src/core/rules/lutte";
+import { armesAvecBottes } from "@/src/server/services/bottesDesPnj";
 
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
@@ -1007,6 +1010,40 @@ export async function resolveTargetedRoll(
           abilityMod: mod,
           proficiencyBonus: ctx.sheet.proficiencyBonus,
           damageType: arme.damageType,
+        });
+        effects.push(...botte.effects);
+        hintsBefore.push(...botte.hints);
+        if (botte.toppleSave) {
+          if (targetIsPc) {
+            hintsBefore.push(`Renversement : ${target.label} fait un jet de sauvegarde de Constitution DD ${botte.toppleSave.dc}, ou tombe À terre.`);
+          } else {
+            const { bonus } = await targetSaveBonus(supabase, { target, isPc: false, ability: "con", campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+            const jet = rollDice(1, 20, serverRng).rolls[0]! + bonus;
+            const renverse = jet < botte.toppleSave.dc;
+            const issue = `Renversement : ${target.label} ${renverse ? "rate" : "réussit"} sa sauvegarde de Constitution`;
+            const suite = `${renverse ? " et tombe À terre" : ""}.`;
+            fait(`${issue} (${jet} contre DD ${botte.toppleSave.dc})${suite}`, `${issue}${suite}`);
+            if (renverse) effects.push({ action: "apply_condition", who: targetKey, key: "prone" });
+          }
+        }
+      }
+    }
+    // V4-119 : la même botte pour une créature qui porte le trait « Maîtrise des armes » (choix de l'auteur), d'après
+    // l'arme du SRD que nomme son attaque. Le ruleset n'est lu que pour elle. La Poussée reste une indication : le MJ
+    // déplace le pion à la table.
+    if (action.kind === "monster_action" && monsterAction?.attack_bonus !== undefined && monster && maitriseLesArmes(monster.traits) && target.ac !== null && verdict !== null) {
+      const botteDuPnj = botteDeLAttaque(action.name, await armesAvecBottes(supabase, params.campaignId));
+      if (botteDuPnj) {
+        const fp = monster.statBlock?.challenge_rating ?? null;
+        const botte = masteryOnAttack({
+          mastery: botteDuPnj,
+          verdict,
+          targetKey,
+          sourceId: attaquant?.id ?? actorParticipant?.id ?? "",
+          round: combat.round,
+          abilityMod: modDeLAttaquePnj({ attackBonus: monsterAction.attack_bonus, cr: fp }),
+          proficiencyBonus: maitriseDuFp(fp),
+          damageType: monsterAction.damage?.[0]?.type ?? null,
         });
         effects.push(...botte.effects);
         hintsBefore.push(...botte.hints);

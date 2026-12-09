@@ -14,8 +14,8 @@ import type { EncashedTurnResponse, IntentBarData, NarrationTourResponse, Pendin
 import DieIcon from "@/components/shared/DieIcon";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { ErreurLancer, type SortieJet } from "@/lib/ui/outilDes";
-import { preReglageDepuisDemande, sortieAttenteReactions, sortieJetDepuisTour } from "@/lib/ui/solo";
-import { encaisserDepuisFiche, raconterTour } from "@/lib/ui/soloApi";
+import { preReglageDepuisDemande, sortieAttenteInspiration, sortieAttenteReactions, sortieJetDepuisTour } from "@/lib/ui/solo";
+import { encaisserDepuisPastille, raconterTour } from "@/lib/ui/soloApi";
 import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
 
 const JET_CONTRE_LA_MORT = "Jet contre la mort";
@@ -333,7 +333,12 @@ export default function IntentBar({
   async function lancerDansOutil(demande: PendingRequest): Promise<SortieJet | null> {
     if (campaignId === null) throw new ErreurLancer("Sans campagne, il n'y a pas de tour à jouer.");
     // V3.2-20 : le dé d'abord, le récit ensuite (`raconterApres`), pour que l'outil n'attende pas le modèle.
-    const outcome = await encaisserDepuisFiche({ entityId, campaignId, worldSlug, narrer: false });
+    // V4-119 : avec l'Inspiration, le dé peut s'arrêter ; la pastille du fil propose alors « Relancer » ou « Garder ».
+    const outcome = await encaisserDepuisPastille({ entityId, campaignId, worldSlug });
+    if ("inspiration" in outcome) {
+      onPendingChange({ ...demande, inspiration_offer: outcome.inspiration });
+      return sortieAttenteInspiration(demande, outcome.inspiration);
+    }
     // V3.1-216 : une réaction peut intervenir — le tour n'est pas joué, la
     // demande reste posée, et le bandeau de réaction prend la main. L'outil
     // n'affiche ni total ni verdict jusqu'à la reprise.

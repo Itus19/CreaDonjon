@@ -38,6 +38,8 @@ import { deciderInspiration, encaisserDepuisPastille, rejouerDemande } from "@/l
  * l'Inspiration héroïque, le serveur s'arrête sur le d20 tombé ; la pastille le
  * montre avec « Relancer · Inspiration » et « Garder », et le tour attend. Un
  * appel de plus, seulement ce jour-là : le serveur relance, jamais le client.
+ * Un dé lancé depuis un bouton de la fiche ou l'outil de dés s'arrête de même :
+ * la demande revient avec son offre, et c'est la pastille qui la montre.
  */
 
 const GROUPES: Partial<Record<IntentAction["kind"], string>> = {
@@ -80,7 +82,10 @@ export default function PastilleJet({
   onRejoue: (reponse: TurnOutcome | PendingTurnResponse, recit: Promise<NarrationTourResponse | null>) => void;
 }) {
   const t = useTranslations("solo.jet");
-  const [etat, setEtat] = useState<Etat>({ kind: "pret" });
+  // V4-119 : un dé déjà tombé qui attend sa décision (lancé depuis la fiche ou l'outil de dés, ou page rechargée).
+  const [etat, setEtat] = useState<Etat>(() =>
+    demande.inspiration_offer ? { kind: "inspiration", naturel: demande.inspiration_offer.natural, total: demande.inspiration_offer.total, decide: false } : { kind: "pret" }
+  );
   const [erreur, setErreur] = useState<string | null>(null);
   const minuterie = useRef<ReturnType<typeof setTimeout> | null>(null);
   const faces = Number(deDeLaDemande(demande.die_max).slice(1));
