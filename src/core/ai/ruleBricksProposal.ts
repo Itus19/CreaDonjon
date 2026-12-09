@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData, type ActivationBlockData, type CoverageBlockData, type RuleResourcesBlockData } from "../schemas/rule-blocks/playable";
-import type { EffectNode } from "../rules/triggers";
+import { effectBranches, type EffectNode } from "../rules/triggers";
 
 /**
  * V3.2-270 (reprend V3.1-140) — la conversion assistée : un modèle lit le
@@ -65,10 +65,7 @@ export function proposalCitations(p: RuleBricksProposal): { where: string; text:
 function walkEffects(effects: readonly EffectNode[], visit: (e: EffectNode) => void): void {
   for (const e of effects) {
     visit(e);
-    if (e.action === "saving_throw") {
-      walkEffects(e.on_fail ?? [], visit);
-      walkEffects(e.on_pass ?? [], visit);
-    }
+    for (const branche of effectBranches(e)) walkEffects(branche, visit);
   }
 }
 

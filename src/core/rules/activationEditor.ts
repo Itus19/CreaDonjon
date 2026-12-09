@@ -1,5 +1,5 @@
 import { brickPaths, type ActivationBlockData, type RuleResourcesBlockData } from "../schemas/rule-blocks/playable";
-import type { EffectNode } from "./triggers";
+import { effectBranches, type EffectNode } from "./triggers";
 import { coverageState, type CoverageState } from "./activation";
 
 export { brickPaths };
@@ -51,8 +51,7 @@ export function coverageSummary(blocks: readonly { blockType: string; data: unkn
 function posedIds(effects: readonly EffectNode[]): string[] {
   return effects.flatMap((e) => {
     if (e.action === "apply_effect") return [e.effect];
-    if (e.action === "saving_throw") return [...posedIds(e.on_fail ?? []), ...posedIds(e.on_pass ?? [])];
-    return [];
+    return effectBranches(e).flatMap(posedIds);
   });
 }
 

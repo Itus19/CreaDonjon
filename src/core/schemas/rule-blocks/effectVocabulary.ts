@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zAura, zFormulaNode, zLocalized, zModifier } from "./primitives";
-import { TRIGGER_EVENTS, zEffect, type EffectNode } from "../../rules/triggers";
+import { effectBranches, TRIGGER_EVENTS, zEffect, type EffectNode } from "../../rules/triggers";
 
 /**
  * V4-61 (ADR 0152) — LE vocabulaire commun de « ce que la règle fait en jeu ».
@@ -121,8 +121,7 @@ export const zEffectVariant = z.object({
 export function appliedEffectIds(effects: readonly EffectNode[]): string[] {
   return effects.flatMap((e) => {
     if (e.action === "apply_effect") return [e.effect];
-    if (e.action === "saving_throw") return [...appliedEffectIds(e.on_fail ?? []), ...appliedEffectIds(e.on_pass ?? [])];
-    return [];
+    return effectBranches(e).flatMap(appliedEffectIds);
   });
 }
 

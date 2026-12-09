@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent**.
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -35,7 +35,7 @@
 | A3 | Emplacement de sort et niveau dépensé | `cost.slot`, `slot.level` dans les formules, montée en puissance | existe | celle du sort | 35 | Projectile magique, Boule de feu, Soins | — |
 | A4 | Objet consommé | `cost.consume_item` (fiole, munition, composante coûteuse) | existe | celle de l'activation | 6 | Rappel à la vie, Restauration suprême, Potion de soins | — |
 | A5 | Charges d'objet rendues en nombre tiré | ressource `dawn` qui rend `1d6 + 1`, risque de destruction à la dernière charge | partielle | aucune | 5 | Baguette de projectiles magiques, Bâton de feu, Bâton de guérison | V4-111 |
-| A6 | Usages de créature : recharge 5-6, « x par jour » | ressource de créature ; aujourd'hui la recharge 5-6 se lit dans le texte, « 3/jour » n'existe que pour les sorts de PNJ | partielle | aucune | 5 | Araignée géante, Dragon rouge adulte, Ankheg | V4-104 |
+| A6 | Usages de créature : recharge 5-6, « x par jour » | ressource de créature dans le bloc `resources` commun (`recharge_roll` pour le d6 du début de tour, `long_rest` pour « x par jour ») ; l'état reste dans l'instance de combat (V4-104, `creatureRecharge.ts`) | existe | aucune | 5 | Araignée géante, Dragon rouge adulte, Ankheg | — |
 | A7 | Réaction à un jet | `trigger: roll` : le sien ou celui d'un autre, à un moment (lancé, touché, raté, naturel, critique), avec ou sans fenêtre | existe | réaction ou rien | 24 | Bouclier, Marque du chasseur, Attaque sournoise | — |
 | A8 | Réaction à un événement hors jet | une créature quitte l'allonge ou entre à portée, lance un sort, un allié est attaqué, on subit des dégâts ; peut annuler l'action qui la déclenche | manque | réaction | 8 | Contresort, Représailles, Tactiques défensives | V4-109 |
 | A9 | Déclencheur passif sur un événement | bloc `triggers` : 20 événements (début et fin de tour, touché, JS raté, repos…) | existe | aucune | 8 | Restauration magique, Athlète accompli, Ingénieux | — |
@@ -59,7 +59,7 @@
 | Code | Brique | Forme | État | Phase | Règles (échantillon) | Exemples du SRD | Ticket |
 |---|---|---|---|---|---:|---|---|
 | C1 | Jet de sauvegarde à branches | `saving_throw` : `on_fail`, `on_pass`, moitié | existe | — | 35 | Boule de feu, Fléau, Mains brûlantes | — |
-| C2 | Jet d'attaque comme effet | attaque de sort ou de créature, branches touché / raté, effets à la touche ; existe dans les blocs des sorts et des monstres, pas dans `zEffect` | partielle | — | 16 | Rayon de givre, Arme spirituelle, Déviation d'assaut | V4-104 |
+| C2 | Jet d'attaque comme effet | `attack` dans `zEffect` : corps à corps ou à distance, d'arme ou de sort, bonus en formule, branches `on_hit` / `on_miss`, dés doublés au critique (V4-104) ; les sorts y passent en V4-55, les fiches de monstres en V4-60 | existe | — | 16 | Rayon de givre, Arme spirituelle, Déviation d'assaut | — |
 | C3 | Dégâts typés | `deal_damage`, formule | existe | — | 27 | Projectile magique, Boule de feu, Mains brûlantes | — |
 | C4 | Soins | `heal` | existe | — | 11 | Soins, Second souffle, Imposition des mains | — |
 | C5 | PV temporaires | `temp_hp` | existe | — | 6 | Métamorphose, Forme sauvage, Bénédiction du ténébreux | — |
@@ -117,7 +117,7 @@
 | Code | Brique | Forme | État | Phase | Règles (échantillon) | Exemples du SRD | Ticket |
 |---|---|---|---|---|---:|---|---|
 | F1 | Attaque de créature chiffrée | `actions` : bonus d'attaque, dés de dégâts | existe | action | 22 | Gobelin guerrier, Loup, Ogre | — |
-| F2 | Multiattaque | une action qui enchaîne des attaques nommées | manque | action | 11 | Troll, Goule, Dragon rouge adulte | V4-104 |
+| F2 | Multiattaque | une action qui enchaîne des attaques nommées, avec variantes et remplacement (`zMultiattack`, `multiattaque.ts`, V4-104) ; lue dans 170 des 171 multiattaques du SRD (l'Hydre reste à une attaque) | existe | action | 11 | Troll, Goule, Dragon rouge adulte | — |
 | F3 | Actions et résistance légendaires | budget hors tour rendu à son tour ; un échec devient une réussite, 3 par jour | manque | hors tour | 3 | Dragon rouge adulte, Liche, Vampire | V4-115 |
 | F4 | Incantation de PNJ | sorts à volonté et par jour (V3.2-161) | existe | action | 3 | Dragon rouge adulte, Liche, Mage | — |
 | F5 | Exception sur les dégâts subis | « sauf s'il a subi des dégâts de feu ou radiants » : mémoire des types subis depuis son dernier tour | manque | aucune | 3 | Zombi, Troll, Vampire | V4-115 |
@@ -142,7 +142,7 @@
 | A3 | Emplacement de sort et niveau dépensé | existe | 29 | 6 | 35 | celle du sort |
 | A4 | Objet consommé | existe | 5 | 1 | 6 | celle de l'activation |
 | A5 | Charges d'objet rendues en nombre tiré | partielle | 5 | 0 | 5 | aucune |
-| A6 | Usages de créature : recharge 5-6, « x par jour » | partielle | 4 | 1 | 5 | aucune |
+| A6 | Usages de créature : recharge 5-6, « x par jour » | existe | 4 | 1 | 5 | aucune |
 | A7 | Réaction à un jet | existe | 21 | 3 | 24 | réaction ou rien |
 | A8 | Réaction à un événement hors jet | manque | 4 | 4 | 8 | réaction |
 | A9 | Déclencheur passif sur un événement | existe | 5 | 3 | 8 | aucune |
@@ -156,7 +156,7 @@
 | B4 | Restriction par étiquette | existe | 1 | 0 | 1 | — |
 | B5 | Marque sur une cible | manque | 1 | 2 | 3 | — |
 | C1 | Jet de sauvegarde à branches | existe | 25 | 10 | 35 | — |
-| C2 | Jet d'attaque comme effet | partielle | 12 | 4 | 16 | — |
+| C2 | Jet d'attaque comme effet | existe | 12 | 4 | 16 | — |
 | C3 | Dégâts typés | existe | 20 | 7 | 27 | — |
 | C4 | Soins | existe | 7 | 4 | 11 | — |
 | C5 | PV temporaires | existe | 4 | 2 | 6 | — |
@@ -199,7 +199,7 @@
 | E11 | Sorts accordés ou toujours préparés | existe | 8 | 2 | 10 | aucune |
 | E12 | Capacité de monde | manque | 11 | 2 | 13 | aucune |
 | F1 | Attaque de créature chiffrée | existe | 20 | 2 | 22 | action |
-| F2 | Multiattaque | manque | 9 | 2 | 11 | action |
+| F2 | Multiattaque | existe | 9 | 2 | 11 | action |
 | F3 | Actions et résistance légendaires | manque | 3 | 0 | 3 | hors tour |
 | F4 | Incantation de PNJ | existe | 3 | 0 | 3 | action |
 | F5 | Exception sur les dégâts subis | manque | 3 | 0 | 3 | aucune |
@@ -269,9 +269,9 @@ Croisé avec l'inventaire de V4-30 (`docs/audit/2026-12-09-inventaire-regles-jou
 
 | Phase | Briques qui la demandent | Ce que le moteur sait faire aujourd'hui | Ce qui manque |
 |---|---|---|---|
-| Action | A1 (coût `action`, `magic`), F1, F2, F4 | une action par tour, en solo comme à la table | la multiattaque des créatures (F2, V4-104) |
+| Action | A1 (coût `action`, `magic`), F1, F2, F4 | une action par tour, en solo comme à la table ; la multiattaque d'une créature s'y joue d'un bloc (V4-104) | — |
 | Action bonus | A1 (coût `bonus`), D7, E5 | à la table seulement ; **en solo, un tour n'est qu'un geste** | V4-64 (en cours) : action, action bonus et déplacement dans le même tour |
-| Plusieurs attaques | E5 (Attaque supplémentaire), F2 | sur la fiche du personnage | V4-64 pour le personnage, V4-104 pour les créatures |
+| Plusieurs attaques | E5 (Attaque supplémentaire), F2 | sur la fiche du personnage ; les créatures par leur multiattaque (V4-104) | V4-64 pour le personnage |
 | Réaction à un jet | A7 | fenêtre de réaction du personnage (V3.2-221) | les réactions des PNJ et des monstres (V4-65) |
 | Réaction à un événement | A8 | rien | V4-109 (la brique), V4-65 (l'attaque d'opportunité, qui s'en sert) |
 | Hors tour | F3 (actions légendaires) | rien | V4-115 |
@@ -283,7 +283,7 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 
 | Rang | Ticket | Briques | Touchées (corpus) | Jouables grâce à lui seul | Indices dans le SRD |
 |---:|---|---|---:|---:|---|
-| 1 | [V4-104](backlog-v4/05-toutes-les-regles-jouables/104-l-attaque-comme-effet-et-la-multiattaque.md) L'attaque comme effet, la multiattaque et les usages des créatures | C2, F2, A6 | ≈ 260 | ≈ 85 | 171 monstres sur 316 ont une multiattaque, 79 un état à la touche, 69 une recharge, 59 un « x par jour » ; 19 sorts d'attaque |
+| 1 | ☑ [V4-104](backlog-v4/05-toutes-les-regles-jouables/104-l-attaque-comme-effet-et-la-multiattaque.md) L'attaque comme effet, la multiattaque et les usages des créatures | C2, F2, A6 | ≈ 260 | ≈ 85 | 171 monstres sur 316 ont une multiattaque, 79 un état à la touche, 69 une recharge, 59 un « x par jour » ; 19 sorts d'attaque |
 | 2 | [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) Les états en briques : restrictions d'actions, jets subis, lien à la source | D8, D9, D10 | ≈ 110 | ≈ 60 | 13 états sur 15 ; et chaque sort ou monstre qui pose un état (72 sorts, 79 monstres) n'est jouable qu'avec lui |
 | 3 | [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) L'avantage selon la situation, la sauvegarde contre une source | E6, E7 | ≈ 160 | ≈ 45 | Résistance à la magie (34 monstres), Tactique de meute (16), Sensibilité au soleil (8) ; Ascendance féerique, Brave, Résistance naine |
 | 4 | [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) Filtrer les cibles, marquer une cible, frapper de nouveau | B3, B5, D7 | ≈ 140 | ≈ 45 | 22 sorts se rejouent à un tour suivant ; filtres de type dans 5 aptitudes déjà relevées par `couverture-srd.md` |

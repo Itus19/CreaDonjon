@@ -35,6 +35,8 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
   switch (e.action) {
     case "saving_throw":
       return { titre: t("lecture.sauvegarde", { carac: ABILITY_LABELS[e.ability as Ability] ?? e.ability }), detail: t("lecture.dd", { dd: formatFormulaNode(e.dc) }) };
+    case "attack":
+      return { titre: t("lecture.attaque", { source: e.source, portee: e.reach }), detail: t("lecture.bonusAttaque", { bonus: formatFormulaNode(e.bonus) }) };
     case "deal_damage":
       return { titre: t("lecture.degats", { montant: formatFormulaNode(e.amount) }), detail: e.damage_type };
     case "heal":
@@ -93,6 +95,10 @@ function numeroter(listes: readonly (readonly EffectNode[])[]): Map<EffectNode, 
         parcourir(e.on_fail ?? []);
         parcourir(e.on_pass ?? []);
       }
+      if (e.action === "attack") {
+        parcourir(e.on_hit ?? []);
+        parcourir(e.on_miss ?? []);
+      }
     }
   };
   listes.forEach(parcourir);
@@ -145,6 +151,19 @@ function ListeLecture({
               <div className="ml-6 flex flex-col gap-2 border-l-2 border-dashed border-edge pl-4">
                 <Etiquette>{t("lecture.siReussite")}</Etiquette>
                 <ListeLecture effets={e.on_pass} numeros={numeros} durables={durables} t={t} noms={noms} />
+              </div>
+            )}
+            {/* V4-104 : les branches d'un jet d'attaque, à la même place que celles d'une sauvegarde. */}
+            {e.action === "attack" && e.on_hit && e.on_hit.length > 0 && (
+              <div className="ml-6 flex flex-col gap-2 border-l-2 border-dashed border-edge pl-4">
+                <Etiquette>{t("lecture.siTouche")}</Etiquette>
+                <ListeLecture effets={e.on_hit} numeros={numeros} durables={durables} t={t} noms={noms} />
+              </div>
+            )}
+            {e.action === "attack" && e.on_miss && e.on_miss.length > 0 && (
+              <div className="ml-6 flex flex-col gap-2 border-l-2 border-dashed border-edge pl-4">
+                <Etiquette>{t("lecture.siRate")}</Etiquette>
+                <ListeLecture effets={e.on_miss} numeros={numeros} durables={durables} t={t} noms={noms} />
               </div>
             )}
           </div>
