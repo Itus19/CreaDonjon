@@ -14,13 +14,18 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Écran** : ce qui reste du tour (action, action bonus, mètres, attaques) et la fin du tour. Esquisses d'abord, choix de l'auteur, puis `dev-sonnet`.
 
 **Critères d'acceptation**
-- [ ] Un guerrier de niveau 5 attaque deux fois dans le même tour, les PNJ jouent après la seconde.
-- [ ] Une attaque puis une attaque en plus (Légère) se font dans le même tour.
-- [ ] Une activation en action bonus et une action se font dans le même tour ; une seconde action est signalée hors budget.
-- [ ] Un geste hors combat reste un tour, comme avant.
-- [ ] Annuler ce tour rend tout le tour.
-- [ ] Tests du noyau d'abord ; `turnLoop.contexteUnique.test.ts` et `turnIntent.noAi.test.ts` passent.
+- [x] Un guerrier de niveau 5 attaque deux fois dans le même tour, les PNJ jouent après la seconde.
+- [x] Une attaque puis une attaque en plus (Légère) se font dans le même tour.
+- [x] Une activation en action bonus et une action se font dans le même tour ; une seconde action est signalée hors budget.
+- [x] Un geste hors combat reste un tour, comme avant.
+- [x] Annuler ce tour rend tout le tour.
+- [x] Tests du noyau d'abord ; `turnLoop.contexteUnique.test.ts` et `turnIntent.noAi.test.ts` passent.
 
 **Dépend de.** Rien. Prérequis de V4-65 à V4-67 et de toute classe complète en solo.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+- Moteur (ADR 0151) : en combat, chaque phrase est un geste payé sur `turn_usage.budget` de la ligne du personnage (le budget de la table, que les boutons de la fiche et le déplacement dépensaient déjà) ; `src/core/rules/tourSolo.ts` (coût d'un geste, fin du tour, ce qui reste, « je finis mon tour »). Le tour finit sur demande, à terre, sans adversaire debout, ou quand l'action est dépensée sans action bonus utile ; les PNJ jouent alors. Tant qu'il continue, une ligne du fil dit ce qui reste.
+- « Annuler ce tour » : le premier geste relève `turn_usage` ; les suivants portent `suite_du_tour` (`turnUndo.ts`, `turnSummary.ts`).
+- Le volet Combat lit l'action et l'action bonus sur ce budget (même affichage).
+- Tests : `tourSolo.test.ts`, `turnLoop.gestes.test.ts`, ajouts à `turnUndo.test.ts` (noyau et service) et `turnSummary.test.ts`.
+- **Reste** : l'écran (ce qui reste du tour, bouton « Finir le tour »), esquisses `/mnt/project-files/tour-en-plusieurs-gestes/esquisses.html`, en attente du choix de l'auteur, puis `dev-sonnet`.

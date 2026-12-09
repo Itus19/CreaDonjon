@@ -6,7 +6,12 @@ import { sortByInitiative } from "@/src/core/rules/combat";
 import { derouleDuCombat, type RoundDeCombat } from "@/src/core/rules/derouleCombat";
 import type { JournalEvent } from "@/src/core/rules/turnUndo";
 import { presentsIci } from "@/src/core/rules/scenePresence";
-import { getActiveCombatForCampaign, getCombatById, listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
+import { getActiveCombatForCampaign, getCombatById, listCombatParticipants, listCombatsForCampaign, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { orderParticipants } from "@/src/server/services/combats";
+import { budgetForTurn, ownTurnStamp } from "@/src/core/rules/turnBudget";
+import { zTurnUsage } from "@/src/core/rules/rollWindow";
+import { actionEpuisee } from "@/src/core/rules/tourSolo";
+import type { ActionBudget } from "@/src/core/rules/actionBudget";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { listSessionEvents } from "@/src/server/repos/sessions";
 import { personnageDuJoueur } from "@/src/server/services/soloFin";
@@ -73,7 +78,7 @@ export async function lireCombatsDuVolet(supabase: TypedClient, params: { campai
       round: actif.round,
       participants,
       initiativeLancee: initiativeDuPjLancee(vues, qui.entityId),
-      economie: economieEnPastilles(scene?.budgets[qui.entityId] ?? null),
+      economie: economieEnPastilles(economieDuTour(scene?.budgets[qui.entityId] ?? null, lignes, actif, qui.entityId)),
     };
   }
   const passes = tous
@@ -81,6 +86,28 @@ export async function lireCombatsDuVolet(supabase: TypedClient, params: { campai
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map((c) => ({ id: c.id, nom: c.name, rounds: c.round, date: c.created_at }));
   return { actif: vueActive, passes };
+}
+
+/**
+ * V4-64 (ADR 0151) — en combat, l'action et l'action bonus du personnage se
+ * comptent sur le budget de la table (`turn_usage.budget` de sa ligne, daté de
+ * son tour) ; la réaction et le déplacement restent ceux du budget de scène.
+ * Aucune lecture de plus : les lignes sont déjà lues.
+ */
+function economieDuTour(
+  scene: ActionBudget | null,
+  lignes: CombatParticipantRow[],
+  combat: { round: number; turn_index: number },
+  pcEntityId: string,
+): ActionBudget | null {
+  const ligne = lignes.find((l) => l.entity_id === pcEntityId);
+  if (!ligne) return scene;
+  const ordre = orderParticipants(lignes);
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id)));
+  const lu = zTurnUsage.safeParse(ligne.turn_usage);
+  const tour = budgetForTurn(lu.success ? lu.data.budget : undefined, stamp);
+  const base = scene ?? { action: 1, bonus: 1, reaction: 1, movement: 0, free: 1 };
+  return { ...base, action: actionEpuisee(tour) ? 0 : 1, bonus: tour.bonus };
 }
 
 /**
