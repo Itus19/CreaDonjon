@@ -4,13 +4,14 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
-import { castingCost, checkSpellCast, slotLevelsAvailable, spellAreaFromRaw, spellDurationRounds, spellGenre, spellNeedsTarget, type SpellCastRefusal } from "@/src/core/rules/spellCast";
+import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
+import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { attackVerdict, damageAfterSave } from "@/src/core/rules/targeting";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
-import { zCustomTableBlockData, zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { spellExplicitTermsFr } from "@/src/i18n/fr";
 import type { IntentAction } from "@/src/core/rules/intent";
@@ -34,7 +35,6 @@ import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
-import type { EffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 
@@ -85,7 +85,6 @@ export async function loadSpellBook(
     if (!casting.success) continue;
     const effects = zEffectsBlockData.safeParse(blocks?.blocksByType.get("effects"));
     const level = casting.data.level;
-    const raw = zCustomTableBlockData.safeParse(blocks?.blocksByType.get("custom_table"));
     out.push({
       key,
       label: names.get(key) ?? blocks?.name ?? key,
@@ -100,7 +99,7 @@ export async function loadSpellBook(
         pactUsed: params.state?.pact_slots_used ?? 0,
       }),
       cost: castingCost(casting.data.casting_time),
-      area: spellAreaFromRaw(raw.success ? raw.data : undefined),
+      area: casting.data.area ?? null,
       durationRounds: spellDurationRounds(casting.data.duration),
       ritual: casting.data.ritual,
       castingTime: casting.data.casting_time,
@@ -303,7 +302,7 @@ export async function castSoloSpell(
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
   // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
-  const premierEffet = spell.genre === "attack" || spell.genre === "described" ? await firstEffectOf(supabase, ctx.rulesetId, spell.key) : null;
+  const premierEffet = spell.genre === "attack" || spell.genre === "described" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
   const saveDc = granted?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
@@ -375,7 +374,7 @@ export async function castSoloSpell(
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
   const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale, ...(rituel ? { free: true } : {}) };
-  const minutes = castingMinutes(spell.castingTime ?? "", rituel);
+  const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
   if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {
     spell: {
@@ -396,9 +395,9 @@ export async function castSoloSpell(
   let cast: Awaited<ReturnType<typeof castSpell>>;
   if (spell.genre === "attack") {
     // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
-    const choix = premierEffet?.damage_type_choice;
+    const choix = premierEffet?.summary.damageTypeChoices;
     const energie = choix && target ? chooseDamageType(choix, params.text ?? "", await knownDefensesOf(supabase, target)) : null;
-    const typeDegats = energie?.type ?? premierEffet?.damage_type?.toLowerCase();
+    const typeDegats = energie?.type ?? premierEffet?.summary.damageType;
     if (energie) facts.push(`${spell.label} : énergie ${DAMAGE_TYPE_FR[energie.type] ?? energie.type}${energie.by === "engine" ? " (choisie par le moteur, faute d'énergie nommée)" : ""}.`);
     const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale });
     if ("error" in rolled) return { error: spellError(rolled.error) };
@@ -512,7 +511,7 @@ export async function castSoloSpell(
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}${sur}.`);
-    if (premierEffet?.described) facts.push(`Ce que ${spell.label} permet (aucun effet de règle, à raconter selon la phrase du joueur, sans rien y ajouter) : ${premierEffet.described.fr}`);
+    if (premierEffet?.summary.described) facts.push(`Ce que ${spell.label} permet (aucun effet de règle, à raconter selon la phrase du joueur, sans rien y ajouter) : ${premierEffet.summary.described}`);
     detail.described_effect = true;
   } else {
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
@@ -571,7 +570,7 @@ async function composanteExigee(
   supabase: TypedClient,
   ctx: CharacterActionContext,
   campaignId: string | null,
-  material: string | undefined
+  material: SpellMaterial | undefined
 ): Promise<{ itemId: string } | "manquante" | null> {
   const couteuse = composanteCouteuse(material);
   if (!couteuse || !campaignId) return null;
@@ -625,11 +624,11 @@ const DAMAGE_TYPE_FR: Record<string, string> = {
   psychic: "psychique",
 };
 
-/** V3.2-213 — le premier effet du sort résolu (surcharges de la variante comprises), là où vivent ses briques. */
-async function firstEffectOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<EffectsBlockData["effects"][number] | null> {
+/** V3.2-213, V4-55 — ce que dit la charge d'effets du sort résolu (surcharges de la variante comprises), et son rebond (H14). */
+async function summaryOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<{ summary: SpellSummary; leap: { range_m: number } | null } | null> {
   const resolved = await resolveEntryBlocksInRuleset(supabase, rulesetId, spellKey);
   const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
-  return effets.success ? (effets.data.effects[0] ?? null) : null;
+  return effets.success ? { summary: spellSummary(effets.data), leap: effets.data.leap ?? null } : null;
 }
 
 /** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseMaterial } from "./spellForm";
 import { composanteCouteuse, estFocalisation, verifierComposantes, mainsOccupees, refusComposantes, tenuEnMain, trouverComposante } from "./composantes";
 
 describe("les composantes des sorts (V3.2-222)", () => {
@@ -34,15 +35,15 @@ describe("les composantes des sorts (V3.2-222)", () => {
   });
 
   it("lit une composante coûteuse ou consumée dans le texte du SRD", () => {
-    expect(composanteCouteuse("a diamond worth 50+ GP")).toMatchObject({ coutPo: 50, consumee: false });
-    expect(composanteCouteuse("a diamond worth 50+ GP")?.mots).toContain("diamant");
-    expect(composanteCouteuse("burning incense worth 10+ GP, which the spell consumes")).toMatchObject({ coutPo: 10, consumee: true });
-    expect(composanteCouteuse("a bit of fleece")).toBeNull();
+    expect(composanteCouteuse(parseMaterial("a diamond worth 50+ GP"))).toMatchObject({ coutPo: 50, consumee: false });
+    expect(composanteCouteuse(parseMaterial("a diamond worth 50+ GP"))?.mots).toContain("diamant");
+    expect(composanteCouteuse(parseMaterial("burning incense worth 10+ GP, which the spell consumes"))).toMatchObject({ coutPo: 10, consumee: true });
+    expect(composanteCouteuse(parseMaterial("a bit of fleece"))).toBeNull();
     expect(composanteCouteuse(undefined)).toBeNull();
   });
 
   it("trouve l'objet du sac qui tient lieu de composante", () => {
-    const diamant = composanteCouteuse("a diamond worth 50+ GP")!;
+    const diamant = composanteCouteuse(parseMaterial("a diamond worth 50+ GP"))!;
     const sac = [
       { id: "a", nom: "Corde de chanvre", qty: 1, valeurPo: 1 },
       { id: "b", nom: "Petit diamant", qty: 1, valeurPo: 20 },
@@ -55,7 +56,7 @@ describe("les composantes des sorts (V3.2-222)", () => {
   });
 
   it("contrôle tout un sort pour un PNJ : dispense de matériel, composante trouvée et consumée", () => {
-    const base = { composantes: ["V", "S", "M"], material: "burning incense worth 10+ GP, which the spell consumes", etats: [], tenus: [], mageDeGuerre: false, couteuses: true, sansMateriel: false, objets: [] };
+    const base = { composantes: ["V", "S", "M"], material: parseMaterial("burning incense worth 10+ GP, which the spell consumes"), etats: [], tenus: [], mageDeGuerre: false, couteuses: true, sansMateriel: false, objets: [] };
     expect(verifierComposantes(base)).toEqual({ ok: false, raison: "composante" });
     expect(verifierComposantes({ ...base, sansMateriel: true })).toEqual({ ok: true, consume: null });
     expect(verifierComposantes({ ...base, couteuses: false })).toEqual({ ok: true, consume: null });

@@ -101,7 +101,7 @@ describe("sortAReconnaitre — V3.2-147", () => {
 });
 
 describe("ciblesDeZone — V3.2-162", () => {
-  const boule = { type: "sphere", size: 20, depuisSoi: false };
+  const boule = { shape: "sphere" as const, size: 6, origin: "point" as const };
   const autres = [
     { id: "pj", pos: { x: 10, y: 0 }, ennemi: true, zone: "engaged" as const },
     { id: "ami", pos: { x: 11, y: 0 }, ennemi: true, zone: "engaged" as const },
@@ -118,7 +118,7 @@ describe("ciblesDeZone — V3.2-162", () => {
   });
 
   it("sur le plan : un cône part du lanceur, vers la cible, sans le prendre", () => {
-    const cone = { type: "cone", size: 15, depuisSoi: true };
+    const cone = { shape: "cone" as const, size: 4.5, origin: "self" as const };
     const proches = [
       { id: "pj", pos: { x: 3, y: 0 }, ennemi: true, zone: "engaged" as const },
       { id: "derriere", pos: { x: -3, y: 0 }, ennemi: true, zone: "near" as const },

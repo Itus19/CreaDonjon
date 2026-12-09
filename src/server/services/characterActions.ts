@@ -77,6 +77,7 @@ import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffect
 import { applyDamageWithDeath, applyHealing, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
 import { grantTempHp, type TempHpChoice } from "@/src/core/rules/tempHp";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { spellSummary } from "@/src/core/rules/spellCast";
 import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -689,13 +690,15 @@ export async function castSpell(
     const scalingData = resolved.blocksByType.get("scaling");
     const scalingBlock = scalingData === undefined ? undefined : { data: scalingData };
     const effectsData = resolved.blocksByType.get("effects") as EffectsBlockData | undefined;
-    const baseFormula = effectsData?.effects[0]?.formula;
+    // V4-55 : la formule principale de la charge d'effets v2 (celle d'un échec, de la touche, du soin).
+    const summary = spellSummary(effectsData);
+    const baseFormula = summary.formula ?? undefined;
     if (baseFormula && params.rollDamage !== false) {
       const formulaText = scalingBlock
         ? resolveScaledFormulaText(scalingBlock.data as unknown as ScalingBlockData, params.slotLevel, effectsData, baseFormula)
         : formatFormulaNode(baseFormula);
       // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
-      const damageType = params.damageType ?? effectsData?.effects[0]?.damage_type;
+      const damageType = params.damageType ?? summary.damageType;
       const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}) });
       // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
       const spellMod = ctx.sheet.spellcasting ? ctx.sheet.abilities[ctx.sheet.spellcasting.ability].mod : 0;
@@ -770,19 +773,19 @@ export async function readSpellMechanics(
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
   if (!resolved) return null;
-  const effectsData = resolved.blocksByType.get("effects") as EffectsBlockData | undefined;
-  const first = effectsData?.effects[0];
+  const summary = spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined);
   return {
-    save: first?.save ? { ability: first.save.ability, effectOnSuccess: first.save.effect_on_success } : null,
-    hasFormula: Boolean(first?.formula),
-    // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`).
-    target: first?.target ?? null,
+    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none" } : null,
+    hasFormula: summary.formula !== null,
+    // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`) ; V4-55 : le filtre de la charge, et les états qu'elle impose.
+    target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,
     // V3.2-118 : la cible refait sa sauvegarde à la fin de chacun de ses tours.
-    repeatSave: first?.repeat_save === "turn_end",
+    repeatSave: summary.repeatSave,
   };
 }
 
-type EffectTarget = NonNullable<EffectsBlockData["effects"][number]["target"]>;
+/** V3.1-110 (ADR 0044) : qui le sort peut viser, et les états qu'il impose (une immunité protège). */
+type EffectTarget = { creature_types?: string[]; exclude_creature_types?: string[]; immune_conditions_block?: string[] };
 
 /** `sheet.spellcasting.slots` est deja le resultat combine (characterSheet(), V1-B1) : rien a recombiner ici. */
 function availableSlotsAt(ctx: CharacterActionContext, slotLevel: number): number {

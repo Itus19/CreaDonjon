@@ -56,8 +56,11 @@ let tracesDegats: { text: string; value: number }[][] = [];
 const typesDegats: (string | undefined)[] = [];
 vi.mock("@/src/server/services/rules", () => ({
   resolveEntryBlocksInRulesetBatch: async () => new Map(),
-  resolveEntryBlocksInRuleset: async (_s: unknown, _r: string, key: string) =>
-    premiersEffets.has(key) ? { blocksByType: new Map([["effects", { effects: [{ id: "e1", ...premiersEffets.get(key) }] }]]) } : null,
+  // V4-55 : la résolution rend la charge d'effets v2 ; le test l'écrit en v1 et la relit comme la résolution le fait.
+  resolveEntryBlocksInRuleset: async (_s: unknown, _r: string, key: string) => {
+    const { effectsV1ToV2 } = await import("@/src/core/rules/spellForm");
+    return premiersEffets.has(key) ? { blocksByType: new Map([["effects", effectsV1ToV2({ effects: [{ id: "e1", ...premiersEffets.get(key) }] })]]) } : null;
+  },
 }));
 vi.mock("@/src/server/services/spellDetection", () => ({
   aurasMagiquesAPortee: async () => [{ bearer: "Le marchand", kind: "item" }],
@@ -105,14 +108,14 @@ const unEmplacement = [{ level: 1, remaining: 1, pool: "slots" as const }];
 const SORTS: SpellOption[] = [
   { key: "fire-bolt", label: "Trait de feu", level: 0, genre: "attack", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
   { key: "light", label: "Lumière", level: 0, genre: "narrative", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
-  { key: "burning-hands", label: "Mains brûlantes", level: 1, genre: "save", concentration: false, slots: unEmplacement, cost: "action", area: { type: "cone", size: 15 }, durationRounds: null },
+  { key: "burning-hands", label: "Mains brûlantes", level: 1, genre: "save", concentration: false, slots: unEmplacement, cost: "action", area: { shape: "cone", size: 4.5, origin: "self" }, durationRounds: null },
   { key: "cure-wounds", label: "Soins", level: 1, genre: "heal", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
   { key: "magic-missile", label: "Projectile magique", level: 1, genre: "damage", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
   { key: "hold-person", label: "Immobilisation de personne", level: 1, genre: "save", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 10 },
   { key: "alarm", label: "Alarme", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "long", area: null, durationRounds: null },
   { key: "chromatic-orb", label: "Orbe chromatique", level: 1, genre: "attack", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
   { key: "false-life", label: "Simulacre de vie", level: 1, genre: "temp_hp", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
-  { key: "detect-magic", label: "Détection de la magie", level: 1, genre: "detect", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 100, ritual: true, castingTime: "1 action" },
+  { key: "detect-magic", label: "Détection de la magie", level: 1, genre: "detect", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 100, ritual: true, castingTime: { unit: "action", amount: 1 } },
   { key: "elementalism", label: "Élémentalisme", level: 0, genre: "described", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
   { key: "sleep", label: "Sommeil", level: 1, genre: "narrative", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 10 },
 ];
@@ -405,8 +408,8 @@ describe("V3.2-219 — le grimoire, les sorts préparés et les rituels", () => 
 });
 
 describe("les composantes du sort (V3.2-222)", () => {
-  const orbe: SpellOption = { ...SORTS.find((x) => x.key === "chromatic-orb")!, components: ["V", "S", "M"], material: "a diamond worth 50+ GP" };
-  const appel: SpellOption = { key: "find-familiar", label: "Appel de familier", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null, components: ["V", "S", "M"], material: "burning incense worth 10+ GP, which the spell consumes" };
+  const orbe: SpellOption = { ...SORTS.find((x) => x.key === "chromatic-orb")!, components: ["V", "S", "M"], material: { text: "a diamond worth 50+ GP", cost_gp: 50, consumed: false } };
+  const appel: SpellOption = { key: "find-familiar", label: "Appel de familier", level: 1, genre: "narrative", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null, components: ["V", "S", "M"], material: { text: "burning incense worth 10+ GP, which the spell consumes", cost_gp: 10, consumed: true } };
   const inline = (id: string, label: string, extra: Record<string, unknown> = {}) => ({ id, label, qty: 1, ...extra });
   function avec(items: unknown[], extra: Record<string, unknown> = {}) {
     const c = {

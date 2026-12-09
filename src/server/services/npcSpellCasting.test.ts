@@ -1,3 +1,4 @@
+import { effectsV1ToV2 } from "@/src/core/rules/spellForm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IncantationPnj } from "@/src/core/rules/npcSpells";
 
@@ -28,11 +29,11 @@ const bouleDeFeu: Mecanique = {
   sauvegarde: { caracteristique: "dex", surReussite: "half damage" },
   typeDegats: "fire",
   impose: false,
-  effets: { effects: [{ id: "e1", damage_type: "fire", formula: { op: "dice", count: 8, faces: 6 }, save: { ability: "dex", effect_on_success: "half damage" } }] },
+  effets: effectsV1ToV2({ effects: [{ id: "e1", damage_type: "fire", formula: { op: "dice", count: 8, faces: 6 }, save: { ability: "dex", effect_on_success: "half" } }] }),
   scaling: { axis: "slot_level", base: 3, rule: null, table: { "3": "8d6", "4": "9d6" } },
-  zone: { type: "sphere", size: 20, depuisSoi: false },
+  zone: { shape: "sphere", size: 6, origin: "point" },
 };
-const immobiliser: Mecanique = { ...bouleDeFeu, key: "hold-person", nom: "Immobilisation de personne", niveau: 2, typeDegats: undefined, impose: true, effets: { effects: [{ id: "e1", save: { ability: "wis" } }] }, scaling: undefined, zone: null };
+const immobiliser: Mecanique = { ...bouleDeFeu, key: "hold-person", nom: "Immobilisation de personne", niveau: 2, typeDegats: undefined, impose: true, effets: effectsV1ToV2({ effects: [{ id: "e1", save: { ability: "wis" } }] }), scaling: undefined, zone: null };
 const lumiere: Mecanique = { ...bouleDeFeu, key: "light", nom: "Lumière", niveau: 0, genre: "narrative", sauvegarde: null, typeDegats: undefined, effets: undefined, scaling: undefined, zone: null };
 const mecaniques = new Map([
   ["fireball", bouleDeFeu],
@@ -100,7 +101,7 @@ describe("resoudreSortDePnj — V3.2-221, un sort qui touche d'office", () => {
     genre: "damage",
     sauvegarde: null,
     typeDegats: "force",
-    effets: { effects: [{ id: "e1", damage_type: "force", formula: { op: "add", args: [{ op: "dice", count: 3, faces: 4 }, { op: "num", value: 3 }] } }] },
+    effets: effectsV1ToV2({ effects: [{ id: "e1", damage_type: "force", formula: { op: "add", args: [{ op: "dice", count: 3, faces: 4 }, { op: "num", value: 3 }] } }] }),
     scaling: undefined,
     zone: null,
   };

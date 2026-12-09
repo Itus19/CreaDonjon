@@ -139,7 +139,7 @@ export function parseMaterial(text: string | null | undefined): SpellMaterial | 
   if (!brut) return undefined;
   const t = sansAccents(brut);
   const prix = /([\d][\d,. ]*)\+?\s*(gp|po)\b/.exec(t);
-  const consumed = /\bconsume|consum[ee]/.test(t);
+  const consumed = /consum|detrui/.test(t);
   return { text: brut, ...(prix ? { cost_gp: Number(prix[1]!.replace(/[,. ]/g, "")) } : {}), consumed };
 }
 
