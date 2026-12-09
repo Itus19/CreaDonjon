@@ -106,6 +106,21 @@ const CLE_PAR_LIBELLE: ReadonlyMap<string, string> = new Map([
   ["epuisement", "exhaustion"],
 ]);
 
+/** Les états qui ont une source (D10) : Charmé, Effrayé, Empoigné. Posés à la main, le MJ dit par qui (esquisse A, 9 décembre 2026). */
+export const ETATS_A_SOURCE: ReadonlySet<string> = new Set(
+  Object.values(SRD_CONDITION_EFFECTS)
+    .filter((d) => d.source_link !== undefined)
+    .map((d) => d.id)
+);
+
+/** Cet état (clé ou nom lisible) a-t-il une source à demander ? */
+export function demandeUneSource(etat: string): boolean {
+  return ETATS_A_SOURCE.has(cleDEtat(etat));
+}
+
+/** La clé de l'effet qui tient un état posé à la main avec sa source, sur une ligne de combat. */
+export const CLE_ETAT_POSE = (etat: string) => `etat_pose:${cleDEtat(etat)}`;
+
 /**
  * La clé d'un état tel qu'il est stocké : l'état d'un personnage est écrit
  * par NOM lisible (« Empoisonné », « Poisoned ») ou par clé (« poisoned »)
@@ -495,7 +510,6 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
 const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
-  frightened: ["Posé à la main, sans source connue : ni le désavantage aux tests ni l'interdiction d'approcher"],
   grappled: ["Être traîné par qui l'empoigne (V4-68)"],
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,

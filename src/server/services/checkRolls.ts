@@ -26,7 +26,10 @@ import { insertDiceRoll, type DiceRollVisibility } from "@/src/server/repos/dice
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
-import { combinerTous, profilDEtats, raisonsDeSauvegarde, sauvegardeSelonEtats, testSelonEtats, type ProfilDEtats } from "@/src/core/rules/etats";
+import { combinerTous, demandeUneSource, profilDEtats, raisonsDeSauvegarde, sauvegardeSelonEtats, testSelonEtats, type ProfilDEtats } from "@/src/core/rules/etats";
+import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
+import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 
 type TypedClient = SupabaseClient<Database>;
@@ -324,11 +327,19 @@ async function recordAndBuildOutcome(
  * la main ou par le combat, synchronisés avec sa ligne d'initiative) et ceux
  * que posent ses effets qui durent, avec leur source. Les modificateurs des
  * effets eux-mêmes passent déjà par la fiche : seuls ceux des ÉTATS se lisent
- * ici, jamais deux fois. Coût : une lecture de l'état de jeu.
+ * ici, jamais deux fois. Coût : une lecture de l'état de jeu ; trois de plus
+ * seulement s'il porte Charmé, Effrayé ou Empoigné en combat.
  */
 async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionContext): Promise<ProfilDEtats> {
   const state = await getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId);
-  return profilDEtats({ conditions: state.conditions.map((key) => ({ key, sourceId: null })), effets: ctx.activeEffects.map(briquesDeLEffet) });
+  // Un état à source posé à la main (« par qui ? ») vit sur la ligne de combat : seulement alors, on la relit pour connaître la source.
+  let surLaLigne: { payload: unknown }[] = [];
+  if (ctx.campaignId && state.conditions.some(demandeUneSource)) {
+    const enCours = (await listCombatsForCampaign(supabase, ctx.campaignId)).find((c) => c.status === "running");
+    const ligne = enCours ? (await listCombatParticipants(supabase, enCours.id)).find((l) => l.entity_id === ctx.entityId) : undefined;
+    if (ligne) surLaLigne = await listFeatureEffectsForBearers(supabase, { campaignId: ctx.campaignId, entityIds: [], participantIds: [ligne.id] });
+  }
+  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet) });
 }
 
 /** « (désavantage : Empoisonné) » pour le libellé du jet ; vide quand les états ne changent rien. */

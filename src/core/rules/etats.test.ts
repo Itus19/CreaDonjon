@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { zDurableEffect, type DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import {
   approchesInterdites,
+  CLE_ETAT_POSE,
   cleDEtat,
+  demandeUneSource,
+  ETATS_A_SOURCE,
   combinerTous,
   raisonsDeSauvegarde,
   empecheDAgir,
@@ -340,5 +343,15 @@ describe("V4-105 (suite) — s'approcher de ce qui l'effraie", () => {
   it("sans source connue (posé à la main), rien n'est interdit", () => {
     const sansSource = profilDEtats({ conditions: [{ key: "frightened", sourceId: null }] });
     expect(approchesInterdites(sansSource, { avant: { x: 0, y: 0 }, apres: { x: 3, y: 0 }, creatures: [dragon] })).toEqual([]);
+  });
+});
+
+describe("V4-105 (suite) — les états qui ont une source", () => {
+  it("Charmé, Effrayé, Empoigné demandent par qui, sous leur clé ou leur nom ; les autres non", () => {
+    expect([...ETATS_A_SOURCE].sort()).toEqual(["charmed", "frightened", "grappled"]);
+    expect(demandeUneSource("Effrayé")).toBe(true);
+    expect(demandeUneSource("grappled")).toBe(true);
+    expect(demandeUneSource("À terre")).toBe(false);
+    expect(CLE_ETAT_POSE("Effrayé")).toBe("etat_pose:frightened");
   });
 });

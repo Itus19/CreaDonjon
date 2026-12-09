@@ -57,6 +57,8 @@ export const patchParticipantSchema = z.object({
   hpCurrent: z.number().int().nonnegative().optional(),
   tempHp: z.number().int().nonnegative().optional(),
   conditions: z.array(z.string()).optional(),
+  /** V4-105 (esquisse A) : l'état à source qu'on vient de poser (Effrayé…) et la ligne qui en est la source ; `null` : personne en particulier. */
+  sourceDEtat: z.object({ etat: z.string().trim().min(1).max(80), sourceId: z.string().uuid().nullable() }).optional(),
   concentration: z.object({ label: z.string().trim().min(1) }).nullable().optional(),
   /** V3.1-129 : usages consommés de l'instance (capacité à recharge : 1 = dépensée), remplacés en entier. Clés en slug. */
   resourcesUsed: z
