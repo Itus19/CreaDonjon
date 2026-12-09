@@ -6,7 +6,7 @@ import { getWorldBySlug } from "@/src/server/services/worlds";
 import { playEncashedTurnFromRoll } from "@/src/server/services/turnLoop";
 import { narrerTourSoloSansFaillir } from "@/src/server/ai/soloNarration";
 import type { Locale } from "@/src/i18n/request";
-import type { EncashedTurnOutcome, FenetreReactionResponse } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, FenetreReactionResponse, OffreInspirationResponse } from "@/lib/solo/types";
 
 // V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
 // la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).
@@ -22,6 +22,8 @@ const bodySchema = z.object({
    * narration part dans la même requête, comme avant.
    */
   narrer: z.boolean().optional(),
+  /** V4-119 (esquisse B) : la pastille du jet sait proposer la relance par l'Inspiration héroïque. */
+  offrirInspiration: z.boolean().optional(),
 });
 
 /**
@@ -102,6 +104,7 @@ export async function POST(request: NextRequest) {
     campaignId: parsed.data.campaignId,
     callerId: user.id,
     locale,
+    offrirInspiration: parsed.data.offrirInspiration === true,
   });
 
   if ("error" in outcome) {
@@ -112,6 +115,12 @@ export async function POST(request: NextRequest) {
   if ("window" in outcome) {
     const attente: FenetreReactionResponse = { fenetre: outcome.window };
     return NextResponse.json(attente, { status: 200 });
+  }
+
+  // V4-119 : le dé est tombé, la pastille propose de le relancer ; rien n'est joué.
+  if ("inspiration" in outcome) {
+    const offre: OffreInspirationResponse = { inspiration: outcome.inspiration };
+    return NextResponse.json(offre, { status: 200 });
   }
 
   const result: EncashedTurnOutcome = outcome;

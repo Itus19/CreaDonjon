@@ -1675,7 +1675,10 @@
       "reglageEchec": "Le réglage n'a pas pu être changé.",
       "sansJet": "Sans jet",
       "changer": "Changer de test",
-      "rejoue": "Un instant…"
+      "rejoue": "Un instant…",
+      "relancerInspiration": "Relancer · Inspiration",
+      "garder": "Garder",
+      "inspirationOffre": "Tu as l'Inspiration héroïque : relancer ce dé ?"
     },
     "enCours": "Le récit s'écrit…",
     "iaRepond": "Fournisseur d'IA : le dernier tour a été raconté",

@@ -58,7 +58,7 @@ import { interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeS
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { EMPTY_TURN_BUDGET } from "@/src/core/rules/turnBudget";
 import { ABILITIES } from "@/src/core/rules/abilities";
-import { advantageFromMarkers, expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
+import { advantageFromMarkers, expiredMasteryMarkers, vitesseRalentie } from "@/src/core/rules/weaponMastery";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 
 type TypedClient = SupabaseClient<Database>;
@@ -697,7 +697,8 @@ export async function jouerTourDesPnj(
     const surLePlan = surLePlanPnj(pnj);
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
-    const vitesse = (vitesses.get(pnj.entity_id) ?? speedInMetres("")) / (demiVitesse ? 2 : 1);
+    // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
+    const vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
     const allies = lignes.filter((p) => p.is_ally === pnj.is_ally && p.id !== pnj.id);
     const adversaires = lignes.filter((p) => p.is_ally !== pnj.is_ally);
 
