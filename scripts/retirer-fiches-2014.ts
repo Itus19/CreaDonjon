@@ -90,10 +90,19 @@ async function main() {
     console.log(`Sauvegarde écrite : ${sauvegarde} (${copie.blocs.length} blocs, ${copie.traductions.length} traductions).`);
   }
 
-  for (let i = 0; i < aRetirer.length; i += 100) {
-    const { error } = await supabase.from("ruleset_entries").delete().in("id", aRetirer.slice(i, i + 100).map((e) => e.id));
-    if (error) throw new Error(`suppression : ${error.message}`);
+  // Une fiche officielle ne se supprime pas en direct (garde de la base) : on passe par la même fonction
+  // que la purge de l'import, qui supprime tout ce qui n'est PAS dans la liste de clés à garder.
+  const aSupprimer = new Set(aRetirer.map((e) => e.entry_key));
+  const aGarder: string[] = [];
+  for (let page = 0; ; page++) {
+    const { data, error } = await supabase.from("ruleset_entries").select("entry_key").eq("ruleset_id", rulesetId).range(page * 500, page * 500 + 499);
+    if (error) throw new Error(error.message);
+    for (const e of data) if (!aSupprimer.has(e.entry_key)) aGarder.push(e.entry_key);
+    if (data.length < 500) break;
   }
+  const { data: supprimees, error } = await supabase.rpc("import_prune_stale_entries", { p_ruleset_id: rulesetId, p_valid_keys: aGarder });
+  if (error) throw new Error(`suppression : ${error.message}`);
+  if (supprimees !== aRetirer.length) throw new Error(`${supprimees} fiche(s) supprimée(s) au lieu de ${aRetirer.length} : à vérifier`);
   console.log(`${aRetirer.length} fiche(s) retirée(s) (blocs, traductions et renvois suivent en cascade).`);
 }
 

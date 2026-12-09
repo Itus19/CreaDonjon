@@ -1,4 +1,4 @@
-# ☐ V4-69 — Trier les fiches d'aptitude venues de la base 2014 · `M` · sans modèle IA · Modèle conseillé : Opus (tri ; la purge se fait par l'import)
+# ☑ V4-69 — Trier les fiches d'aptitude venues de la base 2014 · `M` · sans modèle IA · Modèle conseillé : Opus (tri ; la purge se fait par l'import)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -11,13 +11,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Regénérer le relevé.
 
 **Critères d'acceptation**
-- [ ] Un tableau des 257 fiches : clé, classe, verdict, équivalent 2024.
-- [ ] Les doublons exclus de l'import ; aucune fiche de personnage cassée.
-- [ ] Le relevé régénéré ne compte plus que les options légitimes à part.
+- [x] Un tableau des 257 fiches : clé, classe, verdict, équivalent 2024.
+- [x] Les doublons exclus de l'import ; aucune fiche de personnage cassée.
+- [x] Le relevé régénéré ne compte plus que les options légitimes à part.
 
 **Dépend de.** Rien. Utile avant V4-57 (fiches de classe standard).
 
-**Ce qui a été fait** (9 décembre 2026, en cours : la base en ligne attend le go de l'auteur).
+**Ce qui a été fait** (9 décembre 2026).
 - Tableau des 257 fiches : `docs/audit/2026-12-09-fiches-2014-triees.md` (187 doublons, 41 retirées en 2024, 29 options gardées).
 - `SUPERSEDED_2014_INDICES` (`scripts/ingest-srd.ts`) exclut 333 index d'origine (`Features`) et 17 niveaux de sous-classe périmés (`Levels`) ; essai à blanc de l'import contre un faux serveur : il ne reste que les 29 options 2014 dans les aptitudes, aucune référence cassée.
 - `scripts/retirer-fiches-2014.ts` (essai à blanc par défaut) retire les 227 fiches de la base, puis `npx tsx scripts/ingest-srd.ts --only=Features,Feats,Classes` réécrit les aptitudes, le don `ability-score-improvement` et les progressions de classe.
+
+- Base en ligne, avec le go de l'auteur : 227 fiches retirées (copie complète dans `regles-personnelles/sauvegardes/sauvegarde-fiches-2014-v4-69.json` des fichiers du projet), import ciblé `--only=Features,Feats,Classes` rejoué, relevé régénéré : il ne reste que 29 aptitudes 2014 (8 en Ensorceleur, 21 en Occultiste), toutes gardées exprès. Le don `ability-score-improvement` a repris sa clé.
+- Une fiche officielle ne se supprime pas en direct (garde de la base) : le script passe par `import_prune_stale_entries`, avec la liste des clés à garder, et vérifie que le nombre supprimé est exactement 227.
+- Reste, hors de ce ticket : les tableaux de progression de classe comptent encore 23 à 25 lignes (les niveaux de sous-classe 2024 y sont rangés avec ceux de la classe) ; les aptitudes d'espèce 2014 et les propriétés d'armes 2014 restent à trier.
