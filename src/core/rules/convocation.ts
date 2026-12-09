@@ -1,6 +1,7 @@
-import { evaluate, UnknownReferenceError, type FormulaNode } from "@/src/core/formula";
+import { additiveTerms, evaluate, UnknownReferenceError, type FormulaNode } from "@/src/core/formula";
 import type { Rng } from "@/src/core/dice/rng";
 import type { StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import type { NpcAttack, NpcDamage } from "./npcRolls";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée, calculé au lancer
@@ -103,4 +104,131 @@ export function summonedCreatureKeys(blocks: readonly { blockType: string; data:
   };
   for (const b of blocks) visiter(b.data);
   return out;
+}
+
+/** Une action de la fiche d'une créature (bloc `actions`), telle que la lit le moteur. */
+export interface ActionDeConvoque {
+  name: string;
+  description: string;
+  attack_bonus?: number;
+  damage?: readonly { dice: FormulaNode; type?: string }[];
+}
+
+const SAUVEGARDE_DANS_LE_TEXTE = /\b(?:JS|Saving Throw|sauvegarde)\b/i;
+const A_DISTANCE = /\b(?:distance|ranged)\b/i;
+const AU_CONTACT = /\b(?:corps à corps|melee)\b/i;
+
+/** Un nombre de la formule, évalué sans dé avec les nombres du lancer ; `null` s'il en manque un. */
+function nombre(node: number | FormulaNode, refs: Readonly<Record<string, number>>): number | null {
+  if (typeof node === "number") return node;
+  const v = valeur(node, refs);
+  return v === undefined ? null : v;
+}
+
+/** `1d6 + 4 + {slot.level}` au niveau 6 → 1d6 + 10 ; `null` si la formule a deux dés ou un nombre absent. */
+function degatsDeConvoque(dice: FormulaNode, type: string | undefined, refs: Readonly<Record<string, number>>): NpcDamage | null {
+  let count = 0;
+  let faces = 0;
+  let bonus = 0;
+  for (const terme of additiveTerms(dice)) {
+    if (terme.op === "dice") {
+      if (count > 0 || terme.keep) return null;
+      const c = nombre(terme.count, refs);
+      const fa = nombre(terme.faces, refs);
+      if (c === null || fa === null) return null;
+      count = c;
+      faces = fa;
+    } else {
+      const v = nombre(terme, refs);
+      if (v === null) return null;
+      bonus += v;
+    }
+  }
+  return { count, faces, bonus, type: (type ?? "").toLowerCase() };
+}
+
+/**
+ * V4-123 — les attaques qu'une créature convoquée joue à son tour, depuis les
+ * actions de sa fiche et son profil du lancer : une action qui inflige des
+ * dégâts sans jet de sauvegarde est une attaque ; son bonus vient de l'action
+ * ou du profil (`attack_bonus`, souvent celui du lanceur). Sans bonus connu,
+ * aucune attaque n'est inventée. `parTour` : la multiattaque du profil, sinon 1.
+ * Une action à sauvegarde (le Souffle) n'est pas jouée ici.
+ */
+export function attaquesDuConvoque(
+  actions: readonly ActionDeConvoque[],
+  profil: CreatureProfile,
+  refs: Readonly<Record<string, number>>,
+): { attaques: NpcAttack[]; parTour: number } {
+  const attaques: NpcAttack[] = [];
+  for (const action of actions) {
+    if (!action.damage || action.damage.length === 0) continue;
+    if (SAUVEGARDE_DANS_LE_TEXTE.test(action.description)) continue;
+    const attackBonus = action.attack_bonus ?? profil.attack_bonus;
+    if (attackBonus === null) continue;
+    const damage = action.damage.map((d) => degatsDeConvoque(d.dice, d.type, refs));
+    if (damage.some((d) => d === null)) continue;
+    const ranged = A_DISTANCE.test(action.description);
+    const melee = AU_CONTACT.test(action.description) || !ranged;
+    attaques.push({ name: action.name, melee, ranged, attackBonus, damage: damage as NpcDamage[] });
+  }
+  return { attaques, parTour: Math.max(1, profil.multiattack_count ?? 1) };
+}
+
+/** Minuscules sans accents ni apostrophe courbe, pour comparer des noms. */
+function plat(s: string): string {
+  return s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’`]/g, "'").toLowerCase();
+}
+
+function echappe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** La première position d’un des noms dans le texte, en mot entier ; `null` sinon. */
+function positionDuNom(texte: string, noms: readonly string[]): { index: number; fin: number } | null {
+  let meilleur: { index: number; fin: number } | null = null;
+  for (const nom of noms) {
+    const n = plat(nom).trim();
+    if (!n) continue;
+    const m = new RegExp(`(?<![\\p{L}\\d])${echappe(n)}(?![\\p{L}\\d])`, "u").exec(texte);
+    if (m && (!meilleur || m.index < meilleur.index)) meilleur = { index: m.index, fin: m.index + m[0].length };
+  }
+  return meilleur;
+}
+
+const DETERMINANT = "(?:(?:le|la|les|mon|ma|mes|notre|l')\\s*)?";
+const ORDONNER = "(?:j'|je\\s+)?(?:ordonne|commande|demande|crie|dis)\\s+(?:a|au|aux)\\s+";
+
+/**
+ * V4-123 — la phrase donne-t-elle un ordre à une créature convoquée ? Le
+ * convoqué est le sujet (« Le dragon attaque le garde », « Dragon, frappe ! »)
+ * ou celui à qui l'on ordonne (« J'ordonne à l'esprit de frapper… »), et un
+ * verbe suit son nom. La cible est le premier adversaire nommé après lui ;
+ * sans cible, le convoqué se protège (il esquive). Une phrase du personnage
+ * qui nomme le convoqué en complément (« Je soigne le dragon ») n'est pas un
+ * ordre. Le moteur lit, l'IA n'interprète rien (règle 8).
+ */
+export function ordreAuConvoque(
+  text: string,
+  convoques: readonly { id: string; noms: readonly string[] }[],
+  cibles: readonly { id: string; noms: readonly string[] }[],
+): { convoqueId: string; cibleId: string | null } | null {
+  const texte = plat(text).trim();
+  for (const convoque of convoques) {
+    const pos = positionDuNom(texte, convoque.noms);
+    if (!pos) continue;
+    const avant = texte.slice(0, pos.index);
+    const enSujet = new RegExp(`^${DETERMINANT}$`).test(avant);
+    const enDestinataire = new RegExp(`^${ORDONNER}${DETERMINANT}$`).test(avant);
+    if (!enSujet && !enDestinataire) continue;
+    const reste = texte.slice(pos.fin);
+    if (!/\p{L}/u.test(reste)) continue;
+    let cible: { id: string; index: number } | null = null;
+    for (const c of cibles) {
+      const p = positionDuNom(reste, c.noms);
+      if (p && (!cible || p.index < cible.index)) cible = { id: c.id, index: p.index };
+    }
+    return { convoqueId: convoque.id, cibleId: cible?.id ?? null };
+  }
+  return null;
 }
