@@ -113,8 +113,8 @@ C'est ce qui garantit que toutes les fiches se ressemblent sans avoir à dessine
 | Bloc | Layout | Contenu |
 |---|---|---|
 | `description` | `prose` | segments narratifs, visibilité par segment |
-| `spell_casting` | `key_values` | niveau, école, temps, portée, zone, composantes, durée, concentration, rituel |
-| `effects` | `formula_list` | liste d'effets : déclencheur, cibles, sauvegarde, dégâts, conditions |
+| `spell_casting` | `key_values` | v2 (V4-55) : niveau, école, classes, temps (`unit`, `amount`, `trigger`), portée (`kind`, mètres), zone (`EffectArea`, mètres), composantes, matériau (`text`, `cost_gp`, `consumed`), durée (`unit`, `amount`), concentration, rituel |
+| `effects` | `formula_list` | v2 (V4-55) : la charge d'effets commune (ADR 0152) — cibles, effets, effets qui durent, variantes |
 | `scaling` | `progression_table` | montée en puissance (§6) |
 | `class_progression` | `progression_table` | table de niveaux (§7) |
 | `custom_table` | `table` | **l'échappatoire** — colonnes et lignes libres |
@@ -152,7 +152,11 @@ Un effet qui dure s'écrit dans `entity_active_effects` (SCHEMA.md §12.2) : par
 
 **Le vocabulaire commun (ADR 0152, V4-61).** Les cibles, les effets, les effets qui durent et les variantes d'une activation forment la **charge d'effets** (`zEffectPayload`, `effectVocabulary.ts`), que toutes les familles emploieront : le bloc `effects` des sorts en prend la forme en `schema_version` 2 (V4-55), sans le coût, qui reste dans `spell_casting` ; l'action d'une créature (V4-104, V4-60) et l'objet (V4-111, V4-59) suivront. Une seule exécution, `runEffectList` (`src/core/rules/effectList.ts`). Les doublons qui restent et le ticket qui retire chacun : ADR 0152.
 
-**Relire une ancienne forme (ADR 0152 §7).** Un bloc qui change de forme déclare sa version courante et une fonction pure `vN → vN+1` dans `blockVersions.ts`. La résolution d'une fiche relit chaque bloc de base jusqu'à la version courante avant les surcharges ; un bloc d'une version inconnue est écarté et signalé (`rejectedBlocks`). Aucun bloc n'a encore de version 2.
+**Relire une ancienne forme (ADR 0152 §7).** Un bloc qui change de forme déclare sa version courante et une fonction pure `vN → vN+1` dans `blockVersions.ts`, qui reçoit aussi les autres blocs bruts de la fiche (une donnée de la v2 peut venir d'un voisin en v1). La résolution d'une fiche relit chaque bloc de base jusqu'à la version courante avant les surcharges ; un bloc d'une version inconnue est écarté et signalé (`rejectedBlocks`). `spell_casting` et `effects` sont en version 2 depuis V4-55.
+
+**La fiche de sort standard (V4-55).** Quatre blocs au plus : `description` (le texte entier), `spell_casting` v2 (le coût et le cadre, données typées en mètres, classes comprises : la création de personnage ne lit plus `custom_table`), `effects` v2 (la charge d'effets), `scaling` (affiché en « tableau soigné » : palier de base en or, ajout et moyenne de chaque palier). Conventions propres au sort, vérifiées par le schéma : la portée et la zone ne se répètent pas dans `targets` (elles vivent dans `spell_casting`) ; `targets.filter` porte les types de créature visés ou exclus (brique B3, partielle) ; le DD est la référence `spell_save_dc` et le bonus d'attaque `spell_attack_bonus`, lus dans les nombres du lanceur. Seule exception à « aucun champ pour un seul sort » : `leap` (Orbe chromatique, brique étroite H14). L'effet `reveal` (C16, forme minimale `what: "magic"`) sert la Détection de la magie. Une fiche maison ou une surcharge écrite avant V4-55 se relit par `readUnversionedSpellBlock` ; `scripts/convertir-fiches-de-sort-v2.ts` la réécrit en base. L'import SRD passe par une fonction Postgres qui ne pose pas `schema_version` : la relecture laisse donc passer telle quelle une donnée déjà en forme 2.
+
+**La créature convoquée (V4-117, brique C15).** Une créature qu'un sort ou une aptitude convoque est une fiche de créature à part (type `monster`, bloc `stat_block`), citée par l'effet `summon` ; le sort n'en recopie rien. Quand ses nombres suivent le niveau du sort ou ceux du lanceur, `stat_block.profile_formulas` les porte en formules (`armor_class`, `hit_points`, `proficiency_bonus`, `attack_bonus`, `save_dc`, `multiattack_count`), avec `base_level`, le niveau auquel valent les nombres fixes de la fiche. `creatureProfile` (noyau) les évalue au lancer avec `slot.level` et les nombres du lanceur, que l'effet `summon` résolu transporte (`caster_numbers`) ; les dés comptent leur moyenne. Le résultat ne vit que sur la ligne de combat de la créature (règle 16). La fiche du sort en montre une carte compacte avec un sélecteur d'emplacement et un lien vers la fiche entière (esquisse A de l'auteur, 9 décembre). Au SRD : l'esprit draconique (Convocation de dragon) et la monture d'outre-monde (Appel de destrier), dans `data/srd/summoned-creatures-2024.json`.
 
 ### Système monétaire (V3.1-217, ADR 0102)
 
@@ -166,7 +170,7 @@ C'est ce qui répond à « n'oublier aucune information ». Chaque `entry_type` 
 
 ```ts
 const REQUIRED_BLOCKS: Record<EntryType, BlockType[]> = {
-  spell: ['spell_casting', 'effects'],
+  spell: ['spell_casting'],          // `effects` seulement quand le texte décrit une mécanique (requiredBlocks.ts)
   class: ['class_progression'],
   weapon: ['weapon'],
   monster: ['stat_block'],

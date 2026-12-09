@@ -13,7 +13,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Le coût : grimper, nager et ramper coûtent un mètre de plus par mètre, sauf vitesse d'escalade ou de nage ; le terrain difficile aussi ; les coûts se cumulent.
 - Sauter : longueur et hauteur d'après la Force, avec ou sans élan ; le saut prend sur le déplacement.
 - Voler : vitesse de vol, vol stationnaire ; une créature jetée à terre ou immobilisée en vol tombe (la chute est dans V4-92).
-- Se relever coûte la moitié de la vitesse ; traverser l'espace d'une créature (alliée, ennemie, selon la taille) ; ne pas finir dans un espace occupé.
+- Se relever coûte la moitié de la vitesse : **fait par V4-68** (solo, personnage et PNJ ; ramper aussi) ; traverser l'espace d'une créature (alliée, ennemie, selon la taille) ; ne pas finir dans un espace occupé.
 - Sur un plan, le mobilier et le sol disent où le terrain est difficile ; sans plan, le moteur le déduit du lieu (marais, éboulis, neige).
 - Le DD d'une escalade ou d'une nage difficile reste celui de `fineDc.ts`.
 

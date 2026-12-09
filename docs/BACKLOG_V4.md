@@ -76,7 +76,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-30](backlog-v4/05-toutes-les-regles-jouables/30-inventorier-les-regles-jouables.md) | ☑ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe | — |
 | [V4-53](backlog-v4/05-toutes-les-regles-jouables/53-les-regles-du-manuel-a-la-table.md) | ☑ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage | — |
 | [V4-54](backlog-v4/05-toutes-les-regles-jouables/54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☑ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes | — |
-| [V4-55](backlog-v4/05-toutes-les-regles-jouables/55-une-fiche-de-sort-standard-et-son-outil.md) | ☐ | Opus | sans | Une fiche de sort standard, en peu de blocs | — |
+| [V4-55](backlog-v4/05-toutes-les-regles-jouables/55-une-fiche-de-sort-standard-et-son-outil.md) | ☑ | Opus | sans | Une fiche de sort standard, en peu de blocs | — |
 | [V4-56](backlog-v4/05-toutes-les-regles-jouables/56-des-fiches-de-dons-et-d-aptitudes-standard.md) | ☐ | Opus | sans | Des fiches de dons, d'aptitudes et d'états standard | — |
 | [V4-57](backlog-v4/05-toutes-les-regles-jouables/57-des-fiches-de-classes-et-sous-classes-standard.md) | ☐ | Opus | sans | Des fiches de classes et de sous-classes standard | — |
 | [V4-58](backlog-v4/05-toutes-les-regles-jouables/58-des-fiches-d-especes-et-d-historiques-standard.md) | ☐ | Opus | sans | Des fiches d'espèces et d'historiques standard | — |
@@ -89,7 +89,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-65](backlog-v4/05-toutes-les-regles-jouables/65-attaques-d-opportunite-et-reactions-des-pnj.md) | ☑ | Opus | sans | Les attaques d'opportunité et les réactions des PNJ et des monstres | — |
 | [V4-66](backlog-v4/05-toutes-les-regles-jouables/66-esquiver-se-desengager-foncer-aider.md) | ☑ | Opus | sans | Esquiver, Se désengager, Foncer et Aider, jouées par le moteur | — |
 | [V4-67](backlog-v4/05-toutes-les-regles-jouables/67-se-tenir-pret.md) | ☑ | Opus | sans | Se tenir prêt | — |
-| [V4-68](backlog-v4/05-toutes-les-regles-jouables/68-la-lutte-et-la-bousculade.md) | ☐ | Opus | sans | La lutte et la bousculade, et l'état Empoigné | — |
+| [V4-68](backlog-v4/05-toutes-les-regles-jouables/68-la-lutte-et-la-bousculade.md) | ☑ | Opus | sans | La lutte et la bousculade, et l'état Empoigné | — |
 | [V4-69](backlog-v4/05-toutes-les-regles-jouables/69-trier-les-aptitudes-venues-de-2014.md) | ☑ | Opus | sans | Trier les fiches d'aptitude venues de la base 2014 | — |
 | [V4-70](backlog-v4/05-toutes-les-regles-jouables/70-le-guerrier-complet.md) | ☑ | Opus | sans | Le guerrier complet, niveaux 1 à 20, Champion compris | — |
 | [V4-89](backlog-v4/05-toutes-les-regles-jouables/89-fabriquer-des-objets.md) | ☐ | Opus | sans | Fabriquer des objets : objets ordinaires, potions de guérison, parchemins de sort, objets magiques (lignes directrices : Fable) | — |
@@ -114,9 +114,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) | ☐ | Opus | sans | Imposer une conduite, tirer sur une table | — |
 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) | ☐ | Opus | sans | Créatures légendaires et régénération | — |
 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) | ☐ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain | — |
-| [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) | ☐ | Opus | sans | Les créatures convoquées dont le profil suit le niveau | — |
+| [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) | ☑ | Opus | sans | Les créatures convoquées dont le profil suit le niveau | — |
 | [V4-118](backlog-v4/05-toutes-les-regles-jouables/118-les-cas-uniques-en-briques.md) | ☐ | Opus | sans | Les cas uniques en briques étroites | — |
 | [V4-119](backlog-v4/05-toutes-les-regles-jouables/119-repousser-ralentir-et-inspiration-en-solo.md) | ☐ | Opus | sans | Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo | — |
+| [V4-120](backlog-v4/05-toutes-les-regles-jouables/120-le-sort-joue-par-l-executeur-unique.md) | ☐ | Opus | sans | Le sort joué par l'exécuteur d'effets unique | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

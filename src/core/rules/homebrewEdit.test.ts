@@ -55,10 +55,11 @@ describe("spellFormValues (V3.1-2)", () => {
   it("vérification V3.1-2 (17 nov.) : un type de dégâts stocké avec une majuscule (« Psychic ») revient en clé du schéma ; un type inconnu reste tel quel", () => {
     const avec = (type: string) =>
       asBlocks(buildHomebrewSpellEntry(input).blocks).map((b) =>
-        b.blockType === "effects" ? { ...b, data: { effects: [{ ...(b.data as { effects: object[] }).effects[0], damage_type: type }] } } : b
+        // V4-55 : une fiche maison écrite en v1 (avant la fiche standard) se rouvre aussi ; la relecture met le type en minuscules.
+        b.blockType === "effects" ? { ...b, data: { effects: [{ id: "e1", formula: { op: "dice", count: 3, faces: 6 }, save: { ability: "dex", effect_on_success: "half" }, damage_type: type }] } } : b
       );
     expect(spellFormValues(avec("Psychic")).effect?.damageType).toBe("psychic");
-    expect(spellFormValues(avec("Ombre")).effect?.damageType).toBe("Ombre");
+    expect(spellFormValues(avec("Ombre")).effect?.damageType).toBe("ombre");
   });
 
   it("relit exactement ce que le formulaire avait ecrit", () => {
@@ -66,7 +67,7 @@ describe("spellFormValues (V3.1-2)", () => {
     expect(values).toEqual({
       level: 1,
       school: "Evocation",
-      castingTime: "1 action",
+      castingTime: "Action",
       range: "36 m",
       components: ["V", "S", "M"],
       material: "un charbon",

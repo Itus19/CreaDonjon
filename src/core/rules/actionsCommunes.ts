@@ -56,10 +56,21 @@ function normaliser(texte: string): string {
  * qui suit la tournure, normalisé (le nom de l'allié aidé).
  */
 export function lireActionCommune(texte: string, lexique: Readonly<Record<ActionCommune, readonly string[]>>): { action: ActionCommune; reste: string } | null {
+  const lue = premiereTournure(texte, lexique, ACTIONS_COMMUNES);
+  return lue ? { action: lue.cle, reste: lue.reste } : null;
+}
+
+/**
+ * Le lecteur commun des lexiques fermés du combat (V4-66, repris par la lutte
+ * de V4-68) : la tournure la plus tôt dans la phrase, en mots entiers, hors
+ * hypothèse ; à la même place, la plus longue (« je le pousse a terre » plutôt
+ * que « je le pousse »). `reste` : ce qui suit, normalisé.
+ */
+export function premiereTournure<K extends string>(texte: string, lexique: Readonly<Record<K, readonly string[]>>, cles: readonly K[]): { cle: K; reste: string } | null {
   const t = normaliser(texte);
-  let mieux: { action: ActionCommune; reste: string; i: number } | null = null;
-  for (const action of ACTIONS_COMMUNES) {
-    for (const tournure of lexique[action]) {
+  let mieux: { cle: K; reste: string; i: number; n: number } | null = null;
+  for (const cle of cles) {
+    for (const tournure of lexique[cle]) {
       const v = normaliser(tournure);
       let depuis = 0;
       for (;;) {
@@ -72,15 +83,15 @@ export function lireActionCommune(texte: string, lexique: Readonly<Record<Action
         const avant = t.slice(0, i);
         const clause = avant.slice(Math.max(avant.lastIndexOf("."), avant.lastIndexOf("!"), avant.lastIndexOf("?")) + 1);
         if (HYPOTHESE.test(` ${clause}`)) continue;
-        if (!mieux || i < mieux.i) {
+        if (!mieux || i < mieux.i || (i === mieux.i && v.length > mieux.n)) {
           const reste = t.slice(i + v.length).replace(/[.!?…]+\s*$/, "").trim();
-          mieux = { action, reste, i };
+          mieux = { cle, reste, i, n: v.length };
         }
         break;
       }
     }
   }
-  return mieux ? { action: mieux.action, reste: mieux.reste } : null;
+  return mieux ? { cle: mieux.cle, reste: mieux.reste } : null;
 }
 
 /**

@@ -1069,6 +1069,7 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "grant_inspiration":
     // V4-104 : le jet d'attaque ne se saisit pas encore dans le formulaire (V4-63) ; il est conservé tel quel.
     case "attack":
+    case "reveal":
       return { ...base, who: e.who, type: "opaque", effet: e };
   }
 }

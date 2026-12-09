@@ -102,6 +102,9 @@ export type ConditionNode =
 
 /** V4-104 (brique C2) : corps à corps ou à distance ; d'arme ou de sort. */
 export const ATTACK_REACHES = ["melee", "ranged"] as const;
+/** V4-55 — ce qu'un effet `reveal` peut révéler ; une seule valeur tant qu'un deuxième sort n'en demande pas d'autre (règle des trois). */
+export const REVEAL_KINDS = ["magic"] as const;
+export type RevealKind = (typeof REVEAL_KINDS)[number];
 export const ATTACK_SOURCES = ["weapon", "spell"] as const;
 export type AttackReach = (typeof ATTACK_REACHES)[number];
 export type AttackSource = (typeof ATTACK_SOURCES)[number];
@@ -145,6 +148,8 @@ export type EffectNode =
   /** V3.1-182 — regagner des utilisations d'une ressource (recharge sur événement) ; `all` : toutes. */
   | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean }
   | { action: "roll"; label: string; formula: FormulaNode }
+  /** V4-55 (brique C16, forme minimale) — révéler ce qui est caché autour de `who` : la magie à `range_m` mètres (Détection de la magie). Le service fait la liste. */
+  | { action: "reveal"; who: string; what: RevealKind; range_m: number }
   | { action: "narrate_hint"; text: string };
 
 /** Ce que l'evaluateur RESTITUE : le meme effet, formules deja resolues en nombres. L'appelant applique, il ne calcule plus. */
@@ -178,9 +183,15 @@ export type ResolvedEffect =
   | { action: "apply_effect"; who: string; effect: string }
   | { action: "cast_spell"; who: string; spell: string; free: boolean }
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
-  | { action: "summon"; who: string; creature: string; count: number }
+  /**
+   * V4-117 : `caster_numbers`, les nombres du lanceur au moment du lancer
+   * (`slot.level` compris), pour le profil en formules de la créature
+   * (`creatureProfile`). Lus une fois par le service, jamais stockés.
+   */
+  | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number> }
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean }
   | { action: "roll"; label: string; value: number }
+  | { action: "reveal"; who: string; what: RevealKind; range_m: number }
   | { action: "narrate_hint"; text: string };
 
 export interface Trigger {
@@ -282,6 +293,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional() })
       .refine((e) => (e.all === true) !== (e.amount !== undefined), { message: "Regagner : un nombre, ou « tout », et seulement l'un des deux." }),
     z.object({ action: z.literal("roll"), label: z.string().min(1), formula: zFormulaNode }),
+    z.object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_KINDS), range_m: z.number().positive().max(1500) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
   ]),
 );
@@ -583,7 +595,13 @@ function resolveEffect(
       return { resolved: { action: "grant_inspiration", who: effect.who }, branch: [] };
     case "summon":
       return {
-        resolved: { action: "summon", who: effect.who, creature: effect.creature, count: Math.max(1, Math.trunc(effect.count ? evalNumber(effect.count, ctx, fired, rng) : 1)) },
+        resolved: {
+          action: "summon",
+          who: effect.who,
+          creature: effect.creature,
+          count: Math.max(1, Math.trunc(effect.count ? evalNumber(effect.count, ctx, fired, rng) : 1)),
+          caster_numbers: refContext(ctx, fired),
+        },
         branch: [],
       };
     case "restore_resource":

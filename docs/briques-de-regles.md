@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -50,7 +50,7 @@
 |---|---|---|---|---|---:|---|---|
 | B1 | Cibles | `targets` : soi, créature, allié, ennemi, point ; nombre en formule ; portée en mètres ; doit voir | existe | — | 21 | Projectile magique, Soins, Bénédiction | — |
 | B2 | Zone géométrique | `targets.area` : cône, ligne, sphère, cube ; posée sur un plan, lue en zones abstraites sans plan (à trancher par V4-61) | partielle | — | 19 | Boule de feu, Mains brûlantes, Toile d'araignée | V4-61 |
-| B3 | Filtre de cible | type de créature, taille, « blessée », « a une tête », exclure des créatures choisies d'une zone | partielle | — | 11 | Immobilisation de personne, Esprits gardiens, Métamorphose | V4-107 |
+| B3 | Filtre de cible | type de créature, taille, « blessée », « a une tête », exclure des créatures choisies d'une zone ; depuis V4-55, `targets.filter` (types visés ou exclus) dans la charge d'effets | partielle | — | 11 | Immobilisation de personne, Esprits gardiens, Métamorphose | V4-107 |
 | B4 | Restriction par étiquette | `untargetable.*`, `immune.spell.*` (M15) | existe | — | 1 | Amulette d'antidétection | — |
 | B5 | Marque sur une cible | condition « porte l'effet X que j'ai posé » ; la règle de la source la lit | manque | — | 3 | Marque du chasseur | V4-107 |
 
@@ -68,12 +68,12 @@
 | C8 | Budget d'action accordé | `grant_budget` | existe | — | 3 | Sursaut d'action, Poussée d'adrénaline | — |
 | C9 | Lancer un sort | `cast_spell` (gratuit ou payé) | existe | — | 9 | Initié à la magie, Lignage elfique, Lignage gnome | — |
 | C10 | Dépenser ou rendre une ressource | `spend_resource`, `restore_resource` | existe | — | 1 | Ressourcement | — |
-| C11 | Déplacement forcé | pousser ou attirer de X m, en ligne droite ; aujourd'hui la botte Poussée seule, `move` ne connaît que les trois zones | partielle | — | 5 | Lutteur, Technique de la paume, Agrippé | V4-113 |
+| C11 | Déplacement forcé | pousser ou attirer de X m, en ligne droite ; la fonction existe (`deplacementForce.ts`, V4-68 : la bousculade) ; reste à en faire la forme de l'effet `move` et à y brancher la botte Poussée (V4-119) | partielle | — | 5 | Lutteur, Technique de la paume, Agrippé | V4-113 |
 | C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ; échange de places | manque | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | V4-113 |
 | C13 | Transformation | `transform` : profil recouvert ou remplacé | existe | — | 4 | Métamorphose, Forme sauvage, Vampire | — |
 | C14 | Invocation | `summon` : une créature alliée pilotée par le moteur | existe | — | 3 | Convocation de dragon, Sac à malices | — |
-| C15 | Profil de créature en formules | PV, CA, attaques, nombre d'attaques selon le niveau de l'emplacement ou de la classe | manque | — | 4 | Convocation de dragon | V4-117 |
-| C16 | Révéler | détecter la magie, les morts-vivants, le poison, une présence, dans un rayon ; lire les pensées ; aujourd'hui un champ `detect` propre aux sorts | partielle | — | 3 | Détection de la magie, Doppelganger | V4-112 |
+| C15 | Profil de créature en formules | PV, CA, maîtrise, bonus d'attaque, DD et nombre d'attaques selon le niveau de l'emplacement ou les nombres du lanceur (`stat_block.profile_formulas`, `creatureProfile`, V4-117) ; calculé au lancer, posé sur la ligne de combat | existe | — | 4 | Convocation de dragon, Appel de destrier | — |
+| C16 | Révéler | détecter la magie, les morts-vivants, le poison, une présence, dans un rayon ; lire les pensées ; depuis V4-55, l'effet commun `reveal` en forme minimale (`what: "magic"`, `range_m`), à élargir par V4-112 | partielle | — | 3 | Détection de la magie, Doppelganger | V4-112 |
 | C17 | Relever un mort | rappel à la vie : délai maximal, PV rendus, malus qui s'efface | manque | — | 1 | Rappel à la vie | V4-112 |
 | C18 | Imposer une conduite | le prochain tour de la cible pris dans une liste fermée (approcher, fuir, lâcher, s'arrêter), « ne vous attaque pas », duel | manque | — | 5 | Suggestion, Injonction, Confusion | V4-114 |
 | C19 | Effet seulement décrit | `narrate_hint` et une ligne `coverage` : l'échappatoire, comptée comme lacune | existe | — | 0 | — | — |
@@ -169,7 +169,7 @@
 | C12 | Téléportation | manque | 3 | 0 | 3 | — |
 | C13 | Transformation | existe | 4 | 0 | 4 | — |
 | C14 | Invocation | existe | 2 | 1 | 3 | — |
-| C15 | Profil de créature en formules | manque | 1 | 3 | 4 | — |
+| C15 | Profil de créature en formules | existe | 1 | 3 | 4 | — |
 | C16 | Révéler | partielle | 2 | 1 | 3 | — |
 | C17 | Relever un mort | manque | 1 | 0 | 1 | — |
 | C18 | Imposer une conduite | manque | 4 | 1 | 5 | — |
@@ -296,7 +296,7 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 | 11 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) Imposer une conduite, tirer sur une table | C18, G4 | ≈ 55 | ≈ 20 | 41 sorts de charme ou d'ordre ; Confusion, Sac à malices |
 | 12 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) Créatures légendaires et régénération | F3, F5 | ≈ 65 | 0 seul | 32 monstres ont la Résistance légendaire ; Régénération, Robustesse de mort-vivant |
 | 13 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) Le monde répond aux sorts : objets, illusions, voyage lointain | G1, G2, G3 | ≈ 70 | ≈ 35 | 21 sorts d'illusion, 19 de voyage entre plans ou lieux |
-| 14 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) Les créatures convoquées dont le profil suit le niveau | C15 | ≈ 10 au SRD | ≈ 10 | Convocation de dragon, Appel de destrier ; **17 fiches personnelles** (9 sorts de convocation, 8 esprits) |
+| 14 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) Les créatures convoquées dont le profil suit le niveau | C15 | ≈ 10 au SRD | ≈ 10 | Convocation de dragon, Appel de destrier ; **17 fiches personnelles** (9 sorts de convocation, 8 esprits) ; **fait** (le profil ; les fiches personnelles restent à saisir) |
 
 **L'ordre suit les comptes, avec deux écarts.** Les états passent deuxièmes alors qu'ils touchent moins de règles que l'avantage selon la situation : toute règle qui pose un état (une sauvegarde ratée contre Immobilisation de personne, la morsure d'un loup) n'est jouée qu'à moitié tant que l'état n'a pas ses effets. Les convocations sont dernières au SRD, mais elles portent dix-sept fiches personnelles : si la table de l'auteur s'en sert, ce ticket peut remonter sans rien casser, il ne dépend que de V4-61.
 
@@ -321,6 +321,7 @@ Règles de l'échantillon dont un morceau n'entre dans aucune brique commune. Se
 | H7 | Cible de modificateur `size` (taille de la créature) | Forme de géant | la taille, la durée |
 | H8 | Sauvegarde répétée qui aggrave sur un échec | Basilic | l'état de départ, l'état suivant, le nombre de jets |
 | H9 | État à niveaux | Épuisement | le malus par niveau, le niveau fatal, la perte au repos |
+| H14 | Rebond sur dés identiques (`leap` du bloc `effects` v2, V4-55) | Orbe chromatique | la portée du rebond, en mètres |
 
 S'y ajoutent, dans le contenu personnel, quatre briques étroites du même genre, nommées ici sans leur règle : **H10** ignorer l'abri d'une cible, **H11** apprendre pour un temps un sort pris à une créature, **H12** une malédiction qui empêche de lâcher un objet, **H13** un jeu de cartes dont chaque carte porte ses propres effets (table tirée G4 et un effet par entrée). Le découpage nominatif est dans `regles-personnelles/decoupage-briques.md`, hors de Git.
 
@@ -368,7 +369,7 @@ Les codes en **gras** manquent, les codes en *italique* sont partiels. « Brique
 | 21 | Suggestion | Sort 2 | A1 A3 B1 C1 C18 D1 | **C18** | brique manquante |
 | 22 | Mur de feu | Sort 4 | A1 A3 B2 D5 D6 D1 C1 C3 | *B2* **D5** *D6* | brique manquante |
 | 23 | Métamorphose | Sort 4 | A1 A3 B1 B3 C1 C13 C5 D1 | *B3* | à compléter |
-| 24 | Convocation de dragon | Sort 5 | A1 A3 C14 C15 D1 | **C15** | brique manquante |
+| 24 | Convocation de dragon | Sort 5 | A1 A3 C14 C15 D1 | — | exprimable (V4-117) |
 | 25 | Injonction | Sort 1 | A1 A3 B1 C1 C18 | **C18** | brique manquante |
 | 26 | Restauration suprême | Sort 5 | A1 A3 A4 B1 C6 C20 | **C20** | brique manquante |
 | 27 | Image silencieuse | Sort 1 | A1 A3 G2 D1 D7 | **G2** *D7* | brique manquante |

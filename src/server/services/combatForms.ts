@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { creatureProfile } from "@/src/core/rules/convocation";
 import { deleteCombatParticipant, insertSummonedParticipant, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
@@ -70,8 +71,11 @@ export async function playFormsAndSummons(
       continue;
     }
     const stat = zStatBlockBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "stat_block")?.data);
-    const ca = stat.success ? stat.data.armor_class : null;
-    const pv = stat.success ? stat.data.hit_points : null;
+    // V4-117 : une convocation au profil en formules (« CA 14 + niveau du sort ») se calcule ici, une fois,
+    // avec les nombres du lanceur ; le résultat ne vit que sur la ligne de combat (règle 16).
+    const profil = stat.success ? creatureProfile(stat.data, e.caster_numbers) : null;
+    const ca = profil ? profil.armor_class : null;
+    const pv = profil ? profil.hit_points : null;
     const pilote = pjs.find((c) => c.entity_id === ligne.entity_id && c.is_pc)?.user_id ?? null;
     for (let i = 0; i < e.count; i++) {
       const nom = e.count > 1 ? `${fiche.name} ${i + 1}` : fiche.name;

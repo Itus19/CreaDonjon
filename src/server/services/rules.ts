@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAuthUser } from "@/lib/supabase/server";
 import type { Database, Json } from "@/src/types/database";
 import { currentBlockVersion, upgradeBlockRows } from "@/src/core/schemas/rule-blocks/blockVersions";
+import { summonedCreatureKeys } from "@/src/core/rules/convocation";
 import {
   parseBlockData,
   validateBlockData,
@@ -526,6 +527,18 @@ export interface RuleEntryDetail {
   tableRule: boolean;
   /** V3.1-132 : l'état de couverture (aptitude, sort, objet magique) ; `null` pour les autres types. Calculé, jamais stocké. */
   coverage: CoverageSummary | null;
+  /**
+   * V4-117 (esquisse A) : les créatures que la fiche convoque (effet `summon`),
+   * lues pour la carte compacte de la page. Seulement par `getRuleEntryPageData`.
+   */
+  summons?: SummonedCreatureView[];
+}
+
+export interface SummonedCreatureView {
+  entryKey: string;
+  name: string;
+  /** Les blocs de la fiche de créature (stat_block, traits, actions), déjà traduits. */
+  blocks: { blockType: string; data: unknown }[];
 }
 
 function maxLevelForAxis(axis: ScalingBlockData["axis"]): number {
@@ -1718,8 +1731,16 @@ export async function getRuleEntryPageData(
 ): Promise<RuleEntryDetail | null> {
   const world = await getWorldBySlug(supabase, worldSlug);
   if (!world) return null;
-  const entry = await getRuleEntryForWorld(supabase, world.id, entryKey, locale);
-  if (!entry) return null;
+  const lue = await getRuleEntryForWorld(supabase, world.id, entryKey, locale);
+  if (!lue) return null;
+  // V4-117 : la carte de chaque créature convoquée. Coût (QUOTAS) : une lecture de fiche par créature citée,
+  // seulement pour une fiche qui convoque (Convocation de dragon : une).
+  const cles = summonedCreatureKeys(lue.blocks).filter((k) => k !== entryKey);
+  const creatures = await Promise.all(cles.map((k) => getRuleEntryForWorld(supabase, world.id, k, locale)));
+  const summons: SummonedCreatureView[] = creatures.flatMap((c) =>
+    c ? [{ entryKey: c.entryKey, name: c.name, blocks: c.blocks.filter((b) => ["stat_block", "traits", "actions"].includes(b.blockType)).map((b) => ({ blockType: b.blockType, data: b.data })) }] : []
+  );
+  const entry: RuleEntryDetail = summons.length > 0 ? { ...lue, summons } : lue;
   // V3.1-95 (règle 5) : un joueur ne reçoit ni données brutes, ni donnée
   // d'avant la variante, ni marques du MJ — filtré ici, avant l'envoi, pour la
   // page comme pour la fenêtre (`/regles/[cle]/window`, lue aussi par la fiche
@@ -2535,16 +2556,20 @@ export async function createHouseVersion(
   const translated = (translation?.blocks ?? {}) as Record<string, unknown>;
   const rows = await listBlocksForRulesetEntry(supabase, entry.id);
 
+  // V4-55 : une traduction peut garder l'ancienne forme d'un bloc (incantation en v1) ; relue d'abord jusqu'à sa version courante.
+  const relus = upgradeBlockRows(rows.map((row) => ({ ...row, data: translated[row.block_type] ?? row.data })));
+  if (relus.rejected.length > 0) return { ok: false, reason: "invalid", message: relus.rejected[0]!.reason };
+
   let payload: HouseVersionPayload;
   try {
     payload = zHouseVersionPayload.parse({
       entry_key: params.entryKey,
       entry_type: entry.entry_type,
       name: detail.name,
-      blocks: rows.map((row) => ({
+      blocks: relus.rows.map((row) => ({
         block_type: row.block_type,
         display: row.display,
-        data: validateBlockData(row.block_type as BlockType, translated[row.block_type] ?? row.data),
+        data: validateBlockData(row.block_type as BlockType, row.data),
         display_order: row.display_order,
       })),
     });

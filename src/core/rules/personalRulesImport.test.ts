@@ -48,7 +48,7 @@ describe("transformPersonalFile", () => {
     expect(entry.source_raw.school).toEqual({ index: "evocation", name: "Evocation" });
     expect(entry.source_attribution).toBe("Livre 2024");
     const casting = entry.blocks.find((b) => b.block_type === "spell_casting");
-    expect(casting?.data).toMatchObject({ level: 2, school: "Evocation", components: ["V", "S", "M"], material: "une plume" });
+    expect(casting?.data).toMatchObject({ level: 2, school: "Evocation", classes: ["bard", "wizard"], components: ["V", "S", "M"], material: { text: "une plume", consumed: false } });
     // La table brute garde les champs que relit `parseCustomTableFields`.
     const table = entry.blocks.find((b) => b.block_type === "custom_table")?.data as { rows: { field: string; value: string }[] };
     expect(JSON.parse(table.rows.find((r) => r.field === "classes")!.value)).toEqual([{ index: "bard", name: "Bard" }, { index: "wizard", name: "Wizard" }]);

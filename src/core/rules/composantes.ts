@@ -1,3 +1,4 @@
+import type { SpellMaterial } from "../schemas/rule-blocks/spellBlocks";
 /**
  * V3.2-222 — les composantes des sorts (décision de l'auteur, 7 décembre) :
  * - **toujours** : une composante somatique (S) demande une main libre, une
@@ -92,18 +93,22 @@ const MOTS_FR: Readonly<Record<string, readonly string[]>> = {
   water: ["eau"],
 };
 
-export function composanteCouteuse(material: string | undefined): ComposanteCouteuse | null {
+/**
+ * V4-55 : le prix et la consommation viennent de la fiche v2 (`material`
+ * typé) ; seuls les mots qui reconnaissent l'objet dans le sac se lisent dans
+ * son texte, jamais une règle.
+ */
+export function composanteCouteuse(material: SpellMaterial | undefined): ComposanteCouteuse | null {
   if (!material) return null;
-  const t = sansAccents(material);
-  const prix = /worth (?:at least )?([\d,]+)\+?\s*gp/.exec(t) ?? /([\d,]+)\+?\s*gp/.exec(t);
-  const consumee = /\bconsume/.test(t);
-  if (!prix && !consumee) return null;
-  const avant = (prix ? t.slice(0, prix.index) : t).replace(/\bworth\b.*$/, "");
+  if (material.cost_gp === undefined && !material.consumed) return null;
+  const t = sansAccents(material.text);
+  const prix = /([\d][\d,. ]*)\+?\s*(gp|po)\b/.exec(t);
+  const avant = (prix ? t.slice(0, prix.index) : t).replace(/\b(worth|valant|d.une valeur)\b.*$/, "");
   const mots = [...new Set(avant.match(/[a-z]{4,}/g)?.filter((m) => !["which", "with", "that", "least", "worth", "spell", "consumes", "powdered", "crushed"].includes(m)) ?? [])];
   return {
-    texte: material,
-    coutPo: prix ? Number(prix[1]!.replace(/,/g, "")) : null,
-    consumee,
+    texte: material.text,
+    coutPo: material.cost_gp ?? null,
+    consumee: material.consumed,
     mots: [...new Set(mots.flatMap((m) => [m, ...(MOTS_FR[m] ?? [])]))],
   };
 }
@@ -131,7 +136,7 @@ export function trouverComposante(
  */
 export function verifierComposantes(p: {
   composantes: readonly string[];
-  material: string | undefined;
+  material: SpellMaterial | undefined;
   etats: readonly string[];
   tenus: readonly ObjetTenu[];
   mageDeGuerre: boolean;

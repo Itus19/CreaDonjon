@@ -4,6 +4,7 @@ import type { Ability } from "./abilities";
 import { runEffectList } from "./effectList";
 import { formuleDeDegats, type NpcDamage } from "./npcRolls";
 import type { ZoneDeSort } from "./npcSpells";
+import { feetToMeters } from "./spellForm";
 import type { EffectNode } from "./triggers";
 
 /**
@@ -49,7 +50,12 @@ export function npcSaveActionFromAction(action: { name: string; text: string }):
   if (/repeats the save|until the end of|first failure/i.test(action.text)) return null;
   const z = ZONE.exec(m[3]!);
   const type = z ? z[2]!.toLowerCase() : null;
-  const zone: ZoneDeSort | null = z ? { type: type === "emanation" ? "sphere" : type!, size: Number(z[1]), depuisSoi: type === "cone" || type === "line" || type === "emanation" } : null;
+  // V4-55 : la zone est une `EffectArea` en mètres, comme celle d'un sort.
+  const shape = type as ZoneDeSort["shape"] | null;
+  const zone: ZoneDeSort | null =
+    z && shape
+      ? { shape, size: feetToMeters(Number(z[1])), origin: shape === "cone" || shape === "line" || shape === "emanation" ? "self" : "point", ...(shape === "line" ? { width: 1.5 } : {}) }
+      : null;
   const d = DEGATS.exec(echec);
   const signe = d && (d[3] === "-" || d[3] === "−") ? -1 : 1;
   const failDamage: NpcDamage | null = d ? { count: Number(d[1]), faces: Number(d[2]), bonus: d[4] ? signe * Number(d[4]) : 0, type: d[5]!.toLowerCase() } : null;

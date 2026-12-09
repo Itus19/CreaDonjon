@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "../../formula/parser";
 import { BLOCK_VERSIONS, currentBlockVersion, upgradeBlockData, upgradeBlockRows, type BlockVersionRegistry } from "./blockVersions";
-import { parseBlockData, zEffectsBlockData } from "./blocks";
+import { parseBlockData } from "./blocks";
+import { zEffectsV1 } from "../../rules/spellForm";
 import { zEffectPayload } from "./effectVocabulary";
 
 /**
@@ -15,13 +16,13 @@ import { zEffectPayload } from "./effectVocabulary";
 const SRD = JSON.parse(readFileSync(new URL("../../../../data/srd/spell-effects-2024.json", import.meta.url), "utf8")) as Record<string, { effect: { formula: string; grant?: string } }>;
 
 /** Le bloc `effects` v1 de Simulacre de vie, tel que l'import SRD l'écrit (`mergeSpellEffects`). */
-const SIMULACRE_V1 = zEffectsBlockData.parse({
+const SIMULACRE_V1 = zEffectsV1.parse({
   effects: [{ id: "false-life", formula: parseFormula(SRD["false-life"].effect.formula), grant: SRD["false-life"].effect.grant }],
 });
 
 /** Une relecture d'exemple : `grant: temp_hp` devient l'effet `temp_hp` du vocabulaire commun. */
 function effetsV1VersV2(data: unknown): unknown {
-  const v1 = zEffectsBlockData.parse(data);
+  const v1 = zEffectsV1.parse(data);
   const premier = v1.effects[0];
   if (!premier?.formula || premier.grant !== "temp_hp") throw new Error("exemple limité aux PV temporaires");
   return { targets: { kind: "self" }, effects: [{ action: "temp_hp", who: "self", amount: premier.formula }] };
@@ -65,16 +66,18 @@ describe("upgradeBlockData", () => {
 });
 
 describe("le registre réel", () => {
-  it("aucune famille n'a encore de version 2 (V4-55 à V4-60 ajoutent la leur)", () => {
-    expect(BLOCK_VERSIONS).toEqual({});
-    expect(currentBlockVersion("effects")).toBe(1);
+  it("V4-55 : la fiche de sort est en version 2", () => {
+    expect(currentBlockVersion("spell_casting")).toBe(2);
+    expect(currentBlockVersion("effects")).toBe(2);
+    expect(currentBlockVersion("weapon")).toBe(1);
   });
 
-  it("parseBlockData relit avant de valider : une fiche du SRD en v1 passe comme avant", () => {
-    expect(parseBlockData("effects", SIMULACRE_V1, 1)).toEqual({ ok: true, blockType: "effects", data: SIMULACRE_V1 });
-    expect(parseBlockData("effects", SIMULACRE_V1)).toEqual({ ok: true, blockType: "effects", data: SIMULACRE_V1 });
-    const r = parseBlockData("effects", SIMULACRE_V1, 2);
-    expect(r.ok).toBe(false);
+  it("parseBlockData relit avant de valider : Simulacre de vie en v1 se lit en v2, une v1 donnée pour une v2 est refusée", () => {
+    const r = parseBlockData("effects", SIMULACRE_V1, 1);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect((r.data as { effects: unknown[] }).effects).toEqual([{ action: "temp_hp", who: "self", amount: SIMULACRE_V1.effects[0].formula }]);
+    expect(parseBlockData("effects", SIMULACRE_V1, 2).ok).toBe(false);
+    expect(Object.keys(BLOCK_VERSIONS).sort()).toEqual(["effects", "spell_casting"]);
   });
 });
 

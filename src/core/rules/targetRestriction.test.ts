@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { creatureTypeOf, isValidTarget, type TargetProfile } from "./targetRestriction";
-import { zEffectData } from "../schemas/rule-blocks/blocks";
+import { zEffectV1 as zEffectData } from "./spellForm";
 
 /** V3.1-110 (ADR 0044) — qui un effet peut viser, avant toute demande de sauvegarde. */
 const charmPerson = { id: "e1", target: { creature_types: ["humanoid"], immune_conditions_block: ["charmed"] } };

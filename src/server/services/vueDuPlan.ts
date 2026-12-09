@@ -213,9 +213,10 @@ async function deplacerEnCombatAuToucher(
   const pas = await pasDuPjEnCombat(supabase, { combatId: combat.id, rows: combat.rows, plan: ctx.lu.plan, dest: visee.point, vitesse, pcId: ctx.pcId });
   if (!pas) return { ok: false, reason: "no_place" };
   if (pas.metres === 0) return pas.reste <= 0 ? { ok: false, reason: "no_movement" } : { ok: false, reason: "no_place" };
-  const ici = { ...at, [pj.id]: pas.point };
+  // V4-68 : ceux qu'il traîne ont bougé avec lui.
+  const ici = { ...at, ...pas.suivent, [pj.id]: pas.point };
   const scene = zonesDepuis(ctx.scene, combat.rows, ici, pas.point);
   await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.userId });
-  const rows = combat.rows.map((r) => (r.id === pj.id ? { ...r, pos_x: pas.point.x, pos_y: pas.point.y } : r));
+  const rows = combat.rows.map((r) => (r.id === pj.id ? { ...r, pos_x: pas.point.x, pos_y: pas.point.y } : pas.suivent?.[r.id] ? { ...r, pos_x: pas.suivent[r.id]!.x, pos_y: pas.suivent[r.id]!.y } : r));
   return { ok: true, view: await vueDepuis(supabase, params.campaignId, { ...ctx, scene, combat: { id: combat.id, rows } }, fiche) };
 }

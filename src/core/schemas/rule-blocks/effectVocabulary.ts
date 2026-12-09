@@ -24,7 +24,8 @@ export const zPassage = z.string().trim().min(1).max(2000);
 // --- qui est visé ------------------------------------------------------------
 
 export const EFFECT_TARGET_KINDS = ["self", "creature", "ally", "enemy", "point", "area"] as const;
-export const AREA_SHAPES = ["cone", "line", "sphere", "cube"] as const;
+/** V4-55 : `cylinder` (rayon `size`, hauteur `height`) et `emanation` (autour de la source, qui la suit) rejoignent les quatre formes des aptitudes. */
+export const AREA_SHAPES = ["cone", "line", "sphere", "cube", "cylinder", "emanation"] as const;
 
 /**
  * La zone géométrique d'une fiche, en mètres (ADR 0152 §4 et §6) : posée sur
@@ -35,6 +36,8 @@ export const zEffectArea = z.object({
   shape: z.enum(AREA_SHAPES),
   size: z.number().positive().max(300),
   width: z.number().positive().max(60).optional(),
+  /** V4-55 : la hauteur d'un cylindre, en mètres, quand la fiche la donne. */
+  height: z.number().positive().max(300).optional(),
   origin: z.enum(["self", "point"]),
 });
 export type EffectArea = z.infer<typeof zEffectArea>;
@@ -51,6 +54,18 @@ export const zEffectTargets = z
     must_see: z.boolean().optional(),
     /** V3.1-168 (ADR 0077) : avec `kind: "area"`, la zone que pose le joueur sur le plan ; le moteur calcule qui est dedans. */
     area: zEffectArea.optional(),
+    /**
+     * V4-55 (brique B3, partielle : V4-107 la complète) — qui peut être visé,
+     * par type de créature, en minuscules (`humanoid`, `undead`). Une cible
+     * immunisée à un état que la liste impose est refusée sans champ de plus :
+     * l'état se lit dans les effets (`imposedConditions`).
+     */
+    filter: z
+      .object({
+        creature_types: z.array(z.string().min(1)).min(1).optional(),
+        exclude_creature_types: z.array(z.string().min(1)).min(1).optional(),
+      })
+      .optional(),
   })
   .refine((t) => (t.kind === "area") === (t.area !== undefined), { message: "Une cible « zone » décrit sa zone, et seulement elle." });
 export type EffectTargets = z.infer<typeof zEffectTargets>;

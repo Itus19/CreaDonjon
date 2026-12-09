@@ -15,8 +15,12 @@ import { zRoomsBlockData, type Room, type RoomExposure, type RoomsBlockData } fr
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
 import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
-import { distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { stepToward } from "@/src/core/rules/npcPlanMoves";
+import { cleDEtat, interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
+import { TAILLE_PJ_PAR_DEFAUT, tailleDe, vitesseEnTrainant } from "@/src/core/rules/lutte";
+import { empoignadesTenues } from "@/src/server/services/etatsPosesAvecSource";
+import { walkPath } from "@/src/core/rules/planPaths";
 import { planLight, planSight } from "@/src/core/rules/planSight";
 import {
   ambientIn,
@@ -34,7 +38,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { orderParticipants } from "@/src/server/services/combats";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
-import { budgetForTurn, ownTurnStamp, spendMovement } from "@/src/core/rules/turnBudget";
+import { EMPTY_TURN_BUDGET, budgetForTurn, ownTurnStamp, spendMovement } from "@/src/core/rules/turnBudget";
 import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, zSpacePlanBlockData, type PlanEdit } from "@/src/core/worldgen/spacePlanEdits";
 import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTemplates";
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
@@ -408,15 +412,17 @@ async function deplacerEnCombat(
     if (peur.length > 0) return { scene, faits: [`Effrayé par ${peur.join(", ")}, le personnage ne peut pas s'en approcher : il reste où il est.`] };
   }
   const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, pcId: params.pcId });
+  if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas bouger (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
   if (!pas || pas.metres === 0) {
     return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : [] };
   }
-  const next = zonesDepuis(scene, rows, { ...at, [pj.id]: pas.point }, pas.point);
+  const next = zonesDepuis(scene, rows, { ...at, ...pas.suivent, [pj.id]: pas.point }, pas.point);
+  const trainant = pas.traines ? ` en traînant ${pas.traines.join(", ")}` : "";
   const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
   const m = String(pas.metres).replace(".", ",");
-  // V4-65 : en chemin, il peut quitter l'allonge d'un ennemi (ne compte que le point d'arrivée, pas le trajet).
+  // V4-65 : en chemin, il peut quitter l'allonge d'un ennemi ; on suit le chemin marché, qui contourne le mobilier.
   const opportunites = params.opportunite
-    ? await opportunitesContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, depart: { kind: "plan", avant: at[pj.id]!, apres: pas.point, at }, scene })
+    ? await opportunitesContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, depart: { kind: "plan", avant: at[pj.id]!, apres: pas.point, at: { ...at, ...pas.suivent }, trajet: walkPath(lu.plan, at[pj.id]!, pas.point) }, scene })
     : [];
   // V4-67 : il entre dans l'allonge d'un PNJ qui se tenait prêt ; celui-ci frappe avec sa réaction.
   const prets = params.opportunite
@@ -427,8 +433,8 @@ async function deplacerEnCombat(
     scene: apresPrets,
     faits: [
       pas.reached
-        ? `Le personnage se déplace près ${deLandmark(vers)} (${m} m).`
-        : `Le personnage se déplace vers ${vers} (${m} m) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
+        ? `Le personnage se déplace près ${deLandmark(vers)}${trainant} (${m} m).`
+        : `Le personnage se déplace vers ${vers}${trainant} (${m} m) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
       ...opportunites,
       ...prets.faits,
     ],
@@ -466,13 +472,23 @@ async function reculerEnCombat(
     const dest = placeDeRecul({ places: freePlaces(lu.plan, at, pj.id), depuis: at[pj.id]!, ennemis, portee: vitesse });
     if (!dest) return { scene, faits: ["Le personnage ne trouve pas où reculer."] };
     const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, pcId: params.pcId });
+    if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
     if (!pas || pas.metres === 0) return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : ["Le personnage ne trouve pas où reculer."] };
-    const next = zonesDepuis(scene, rows, { ...at, [pj.id]: pas.point }, pas.point);
-    return { scene: next, faits: [`Le personnage recule (${String(pas.metres).replace(".", ",")} m).`, ...(await opportunites({ kind: "plan", avant: at[pj.id]!, apres: pas.point, at }, next))] };
+    const next = zonesDepuis(scene, rows, { ...at, ...pas.suivent, [pj.id]: pas.point }, pas.point);
+    return { scene: next, faits: [`Le personnage recule${pas.traines ? ` en traînant ${pas.traines.join(", ")}` : ""} (${String(pas.metres).replace(".", ",")} m).`, ...(await opportunites({ kind: "plan", avant: at[pj.id]!, apres: pas.point, at: { ...at, ...pas.suivent }, trajet: walkPath(lu.plan, at[pj.id]!, pas.point) }, next))] };
   }
 
   // Sans plan : ceux du combat qui étaient au contact passent à « proche » (un familier suit son maître).
-  const duCombat = new Set(rows.flatMap((r) => (r.entity_id && r.entity_id !== params.pcId ? [r.entity_id] : [])));
+  // V4-68 : empoigné, il ne recule pas ; ceux qu'il empoigne le suivent (il les traîne), et restent à son contact.
+  const etatsPj = (Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
+  const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })) }), "movement", EMPTY_TURN_BUDGET);
+  if (immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${(SRD_CONDITION_EFFECTS[immobile]?.label.fr ?? "un effet").toLowerCase()} : Vitesse 0).`] };
+  const tenus = new Set(
+    (await empoignadesTenues(supabase, { campaignId: params.opportunite.campaignId, lignes: rows }))
+      .filter((x) => x.sourceId === pj.id)
+      .flatMap((x) => rows.find((r) => r.id === x.cibleId)?.entity_id ?? [])
+  );
+  const duCombat = new Set(rows.flatMap((r) => (r.entity_id && r.entity_id !== params.pcId && !tenus.has(r.entity_id) ? [r.entity_id] : [])));
   const avant = new Map(scene.present.map((p) => [p.entityId, p.zone] as const));
   const quittes = scene.present.filter((p) => duCombat.has(p.entityId) && p.zone === "engaged" && p.disposition !== "familier");
   if (quittes.length === 0) return { scene, faits: ["Le personnage recule : personne n'était à son contact."] };
@@ -511,10 +527,14 @@ export function zonesDepuis(scene: SceneState, rows: readonly LigneDeCombat[], a
 export async function pasDuPjEnCombat(
   supabase: TypedClient,
   params: { combatId: string; rows: readonly LigneDeCombat[]; plan: SpacePlan; dest: Point; vitesse: number; pcId: string },
-): Promise<{ point: Point; metres: number; reached: boolean; reste: number } | null> {
+): Promise<{ point: Point; metres: number; reached: boolean; reste: number; immobile?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
   const pj = params.rows.find((r) => r.entity_id === params.pcId);
   const at = positionsDuCombat(params.rows);
   if (!pj || !at[pj.id]) return null;
+  // V4-68 : Vitesse 0 (empoigné, entravé…) : il ne bouge pas.
+  const etatsPj = (Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
+  const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })) }), "movement", EMPTY_TURN_BUDGET);
+  if (immobile) return { point: at[pj.id]!, metres: 0, reached: false, reste: 0, immobile: SRD_CONDITION_EFFECTS[immobile]?.label.fr ?? "un effet" };
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat) return null;
   const ordre = orderParticipants(params.rows as LigneDeCombat[]);
@@ -523,11 +543,40 @@ export async function pasDuPjEnCombat(
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
   const budget = budgetForTurn(usage.budget, stamp);
   const reste = Math.max(0, params.vitesse + (budget.extraMovement ?? 0) - (budget.moved ?? 0));
-  const pas = stepToward(params.plan, at, pj.id, params.dest, reste);
+  // V4-68 : à terre, il rampe ; s'il traîne sa prise (empoignée par lui), elle le ralentit : chaque mètre en coûte un de plus, pour chacun.
+  const prises = (await empoignadesTenues(supabase, { campaignId: combat.campaign_id, lignes: params.rows })).filter((x) => x.sourceId === pj.id);
+  const traines = prises.flatMap((x) => {
+    const r = params.rows.find((l) => l.id === x.cibleId);
+    return r && at[r.id] ? [r] : [];
+  });
+  const fiches = traines.length > 0 ? await listBlocksByTypesForEntities(supabase, traines.flatMap((r) => (r.entity_id ? [r.entity_id] : [])), ["statblock"]) : [];
+  const tailleDuTraine = (r: LigneDeCombat) => {
+    const bloc = fiches.find((b) => b.entity_id === r.entity_id);
+    const size = bloc && typeof bloc.data === "object" && bloc.data !== null && !Array.isArray(bloc.data) ? bloc.data.size : undefined;
+    return tailleDe(typeof size === "string" ? size : null);
+  };
+  const ralentit = traines.some((r) => vitesseEnTrainant(params.vitesse, TAILLE_PJ_PAR_DEFAUT, tailleDuTraine(r)) < params.vitesse);
+  const facteur = 1 + (etatsPj.includes("prone") ? 1 : 0) + (ralentit ? 1 : 0);
+  const pas = stepToward(params.plan, at, pj.id, params.dest, reste / facteur);
   if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, reached: pas?.reached ?? false, reste };
-  const depense = spendMovement(budget, pas.metres, params.vitesse);
+  const depense = spendMovement(budget, pas.metres * facteur, params.vitesse);
   await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
-  return { ...pas, reste: Math.max(0, reste - pas.metres) };
+  // Sa prise le suit, à son contact : la place libre la plus proche de là où elle était par rapport à lui.
+  const ici = { ...at, [pj.id]: pas.point };
+  const suivis: string[] = [];
+  const suivent: Record<string, Point> = {};
+  for (const r of traines) {
+    const vise = { x: pas.point.x + (at[r.id]!.x - at[pj.id]!.x), y: pas.point.y + (at[r.id]!.y - at[pj.id]!.y) };
+    const place = freePlaces(params.plan, ici, r.id)
+      .filter((q) => distance(q, pas.point) <= CONTACT_METRES + 1e-6)
+      .sort((a, b) => distance(a, vise) - distance(b, vise))[0];
+    if (!place) continue;
+    ici[r.id] = place;
+    suivent[r.id] = place;
+    await updateCombatParticipant(supabase, r.id, { position: place });
+    suivis.push(r.label);
+  }
+  return { ...pas, reste: Math.max(0, reste - pas.metres * facteur), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}) };
 }
 
 /**

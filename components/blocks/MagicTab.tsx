@@ -1,5 +1,6 @@
 "use client";
 
+import { formatArea, formatCastingTime, formatComponents, formatDuration, formatRange } from "@/src/core/rules/spellText";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { GrantedSpell } from "@/src/core/rules/sheet";
@@ -76,10 +77,12 @@ function SpellCard({
   // courtes façon proprietes d'arme, jamais une deuxieme liste key/value.
   const tags = casting
     ? [
-        casting.casting_time,
-        casting.range,
-        casting.concentration ? `${casting.duration} (concentration)` : casting.duration,
-        casting.material ? `${casting.components.join(", ")} (${casting.material})` : casting.components.join(", "),
+        // V4-55 : des valeurs typées, dites en français par `spellText.ts`.
+        formatCastingTime(casting.casting_time),
+        formatRange(casting.range),
+        ...(casting.area ? [formatArea(casting.area)] : []),
+        formatDuration(casting.duration, casting.concentration),
+        formatComponents(casting.components, casting.material),
         ...(casting.ritual ? ["Rituel"] : []),
       ]
     : [];

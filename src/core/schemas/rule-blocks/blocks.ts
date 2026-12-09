@@ -80,64 +80,9 @@ export const zDescriptionBlockData = z.object({
 });
 export type DescriptionBlockData = z.infer<typeof zDescriptionBlockData>;
 
-// --- spell_casting (layout: key_values) ---------------------------------
-export const zSpellCastingBlockData = z.object({
-  level: z.number().int().min(0),
-  school: z.string(),
-  casting_time: z.string(),
-  range: z.string(),
-  components: z.array(z.enum(["V", "S", "M"])),
-  material: z.string().optional(),
-  duration: z.string(),
-  concentration: z.boolean(),
-  ritual: z.boolean(),
-});
-export type SpellCastingBlockData = z.infer<typeof zSpellCastingBlockData>;
-
-// --- effects (layout: formula_list) -------------------------------------
-export const zEffectData = z.object({
-  id: z.string(),
-  trigger: z.string().optional(),
-  damage_type: z.string().optional(),
-  formula: zFormulaNode.optional(),
-  save: z.object({ ability: z.string(), effect_on_success: z.string().optional() }).optional(),
-  // Jet d'attaque de sort (retour utilisateur, boutons d'action des sorts) —
-  // exclusif avec `save` (le SRD ne pose jamais les deux sur un meme sort :
-  // verifie sur les 339 sorts de la 5.2.1). `range` distingue melee/distance
-  // comme `WeaponData.isRanged`, meme motif que les armes : determine la
-  // caracteristique employee jamais separement du sort lui-meme.
-  attack: z.object({ range: z.enum(["melee", "ranged"]) }).optional(),
-  // V3.1-110 (ADR 0044) — qui l'effet peut viser. Les types de creature sont
-  // en minuscules (`humanoid`, `undead`) ; `immune_conditions_block` liste les
-  // etats que l'effet impose : une cible immunisee a l'un d'eux est refusee.
-  target: z
-    .object({
-      creature_types: z.array(z.string().min(1)).optional(),
-      exclude_creature_types: z.array(z.string().min(1)).optional(),
-      immune_conditions_block: z.array(z.string().min(1)).optional(),
-    })
-    .optional(),
-  // V3.2-118 — la cible refait la sauvegarde du sort à la fin de chacun de ses
-  // tours, et s'en libère à la réussite (Immobilisation de personne).
-  repeat_save: z.literal("turn_end").optional(),
-  // V3.2-213 — ce qu'il fallait aux sorts du magicien de niveau 1 (ADR 0059).
-  // `grant` : la formule donne des points de vie temporaires au lanceur (Simulacre de vie), pas des soins.
-  grant: z.literal("temp_hp").optional(),
-  // Le type de dégâts se choisit au lancer parmi cette liste (Orbe chromatique) ; `damage_type` reste vide.
-  damage_type_choice: z.array(z.string().min(1)).min(2).optional(),
-  // Deux dés de dégâts identiques : le sort rebondit vers une autre cible à `range_m` mètres de la
-  // précédente, au plus autant de fois que le niveau de l'emplacement, jamais deux fois sur la même.
-  leap: z.object({ on: z.literal("matching_dice"), range_m: z.number().positive() }).optional(),
-  // Aucune conséquence mécanique (Élémentalisme, Réparation) : le moteur paie le coût et donne au récit
-  // ce que le sort permet, mot pour mot ; le récit raconte, sans rien trancher.
-  described: z.object({ fr: z.string().min(1).max(2000), en: z.string().min(1).max(2000).optional() }).optional(),
-  // Le moteur dit ce qui porte de la magie à portée (Détection de la magie) : objets, sorts en cours.
-  detect: z.object({ what: z.literal("magic"), range_m: z.number().positive() }).optional(),
-});
-export const zEffectsBlockData = z.object({
-  effects: z.array(zEffectData),
-});
-export type EffectsBlockData = z.infer<typeof zEffectsBlockData>;
+// --- spell_casting et effects (V4-55, version 2) : `spellBlocks.ts` ---------
+export { zSpellCastingBlockData, zEffectsBlockData, type SpellCastingBlockData, type EffectsBlockData } from "./spellBlocks";
+import { zSpellCastingBlockData, zEffectsBlockData } from "./spellBlocks";
 
 // --- scaling (layout: progression_table, specs/regles-blocs.md §6) -----
 export const zScalingRule = z.object({
@@ -293,6 +238,28 @@ export const zStatBlockAbilities = z.object({
   wis: z.number().int(),
   cha: z.number().int(),
 });
+/**
+ * V4-117 (brique C15, ADR 0152) — le profil d'une créature convoquée dont les
+ * nombres suivent le niveau de l'emplacement ou ceux du lanceur : « CA 14 +
+ * niveau du sort », « bonus égal à votre modificateur d'attaque des sorts ».
+ * Formules du parser fermé (règle 7), lues par `creatureProfile` au lancer ;
+ * le résultat ne vit que dans la ligne de combat (règle 16). Les nombres fixes
+ * de la fiche valent au niveau `base_level`, pour tout lecteur qui ignore ce
+ * champ.
+ */
+export const zCreatureProfileFormulas = z
+  .object({
+    base_level: z.number().int().min(0).max(9),
+    armor_class: zFormulaNode.optional(),
+    hit_points: zFormulaNode.optional(),
+    proficiency_bonus: zFormulaNode.optional(),
+    attack_bonus: zFormulaNode.optional(),
+    save_dc: zFormulaNode.optional(),
+    multiattack_count: zFormulaNode.optional(),
+  })
+  .strict();
+export type CreatureProfileFormulas = z.infer<typeof zCreatureProfileFormulas>;
+
 export const zStatBlockBlockData = z.object({
   size: z.string(),
   creature_type: z.string(),
@@ -317,6 +284,7 @@ export const zStatBlockBlockData = z.object({
   // — le SRD porte cette valeur pour chaque monstre, elle manquait a
   // l'affichage). Jamais une valeur inventee si absente de la source.
   xp: z.number().optional(),
+  profile_formulas: zCreatureProfileFormulas.optional(),
 });
 export type StatBlockBlockData = z.infer<typeof zStatBlockBlockData>;
 

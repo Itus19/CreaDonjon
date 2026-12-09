@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "../formula";
-import { zEffectData, zScalingBlockData } from "../schemas/rule-blocks/blocks";
+import { zScalingBlockData } from "../schemas/rule-blocks/blocks";
+import { effectsV1ToV2, zEffectV1 as zEffectData } from "./spellForm";
 import { spellGenre } from "./spellCast";
 
 /**
@@ -37,7 +38,7 @@ describe("les briques des sorts SRD 2024 écrites à la main", () => {
   });
 
   it("chaque sort a le genre que le moteur sait jouer", () => {
-    const genres = Object.fromEntries(SAISIES.map(([k, s]) => [k, spellGenre({ effects: [effetDe(s)] })]));
+    const genres = Object.fromEntries(SAISIES.map(([k, s]) => [k, spellGenre(effectsV1ToV2({ effects: [effetDe(s)] }))]));
     expect(genres).toEqual({ "chromatic-orb": "attack", "false-life": "temp_hp", "detect-magic": "detect", elementalism: "described", mending: "described" });
   });
 });

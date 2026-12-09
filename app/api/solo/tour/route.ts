@@ -14,6 +14,7 @@ import { playTurn, type ServerTurnOutcome } from "@/src/server/services/turnLoop
 import { estFinDeTour } from "@/src/core/rules/tourSolo";
 import { actionCommuneEnCombat } from "@/src/server/services/actionsCommunesSolo";
 import { seTenirPretEnCombat } from "@/src/server/services/seTenirPretSolo";
+import { lutteEnCombat } from "@/src/server/services/lutteSolo";
 import { jetContreLaMortDuTour } from "@/src/server/services/soloDowned";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -144,6 +145,7 @@ const REASON_STATUS = {
   item_not_found: 404,
   not_a_weapon: 400,
   total_cover: 409,
+  charmed_by_target: 409,
   not_a_spellcaster: 400,
   // V3.2-10 : les refus d'un échange (turnIntent.ts, `TradeErrorReason`).
   offer_not_found: 404,
@@ -173,6 +175,7 @@ const REASON_MESSAGE = {
   item_not_found: "Cet objet n'est plus dans l'inventaire.",
   not_a_weapon: "Cet objet n'est pas une arme.",
   total_cover: "La cible est entièrement à l'abri : on ne peut pas la viser d'ici.",
+  charmed_by_target: "Charmé par cette cible, le personnage ne peut pas l\'attaquer.",
   not_a_spellcaster: "Cette fiche ne lance pas de sorts.",
   offer_not_found: "Cette offre n'est plus à la carte du lieu.",
   no_resale_price: "Cet objet n'a pas de prix connu : il ne se vend pas au prix de la table.",
@@ -259,8 +262,11 @@ export async function POST(request: NextRequest) {
     campaignId &&
     !parsed.data.corrected &&
     (received.kind === "free" || (received.kind === "skill_check" && received.actionId === "acrobatics" && received.dc === null)) &&
-    ((await actionCommuneEnCombat(supabase, { campaignId, text: parsed.data.text })) || (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })))
+    ((await lutteEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
+      (await actionCommuneEnCombat(supabase, { campaignId, text: parsed.data.text })) ||
+      (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })))
   ) {
+    // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — le moteur joue la lutte, les dés au serveur.
     // V4-66 : Esquiver, Se désengager, Foncer, Aider en combat — rien à classer, aucun jet ; la boucle du tour les joue.
     // V4-67 : Se tenir prêt aussi (son déclencheur est lu par le lexique, jamais par un modèle).
     choice = { kind: "free" };

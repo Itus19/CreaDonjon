@@ -10,7 +10,7 @@ import {
   paradeRetourneLeCoup,
   reactionDeCa,
   reactionLibreCeRound,
-  sortDeLAllongeEnChemin,
+  sortDeLAllongeSurLeTrajet,
   sortDuContact,
   type Zone,
 } from "@/src/core/rules/opportunite";
@@ -73,7 +73,7 @@ function peutReagir(p: CombatParticipantRow, scene: SceneState | null): boolean 
 
 /** Comment le personnage est parti : sur le plan (sa place avant et après), ou d'une zone à l'autre, par présent. */
 export type DepartDuPj =
-  | { kind: "plan"; avant: Point; apres: Point; at: Readonly<Record<string, Point>> }
+  | { kind: "plan"; avant: Point; apres: Point; at: Readonly<Record<string, Point>>; /** Le chemin marché, qui contourne le mobilier (`walkPath`) ; à défaut, la ligne droite. */ trajet?: readonly Point[] }
   | { kind: "zones"; avant: ReadonlyMap<string, Zone>; apres: ReadonlyMap<string, Zone> };
 
 /**
@@ -120,7 +120,7 @@ export async function opportunitesContreLePj(
   const quitte = (p: CombatParticipantRow, fiche: StatblockBlockData): boolean => {
     if (params.depart.kind === "plan") {
       const ou = params.depart.at[p.id];
-      return ou !== undefined && sortDeLAllongeEnChemin({ depuis: params.depart.avant, vers: params.depart.apres, ennemi: ou, allonge: allongeDuPnj(fiche.actions) });
+      return ou !== undefined && sortDeLAllongeSurLeTrajet({ trajet: params.depart.trajet ?? [params.depart.avant, params.depart.apres], ennemi: ou, allonge: allongeDuPnj(fiche.actions) });
     }
     const avant = params.depart.avant.get(p.entity_id!);
     const apres = params.depart.apres.get(p.entity_id!);

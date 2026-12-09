@@ -17,8 +17,8 @@ import type { SpacePlan } from "../worldgen/spacePlan";
 const STEP = PLACE_STEP_METRES;
 const DIAG = STEP * Math.SQRT2;
 
-/** Les distances à pied depuis `from` : une fonction qui rend celle d'un point du plan, `Infinity` s'il est hors d'atteinte. */
-export function walkDistances(plan: SpacePlan, from: Point): (p: Point) => number {
+/** Le Dijkstra sur la trame des places depuis `from` : distances et prédécesseurs par case. */
+function parcours(plan: SpacePlan, from: Point) {
   const cols = Math.max(1, Math.ceil(plan.width / STEP));
   const rows = Math.max(1, Math.ceil(plan.depth / STEP));
   const blocked = new Uint8Array(cols * rows);
@@ -39,6 +39,7 @@ export function walkDistances(plan: SpacePlan, from: Point): (p: Point) => numbe
   const center = (i: number): Point => ({ x: ((i % cols) + 0.5) * STEP, y: (Math.floor(i / cols) + 0.5) * STEP });
 
   const dist = new Float64Array(cols * rows).fill(Number.POSITIVE_INFINITY);
+  const prev = new Int32Array(cols * rows).fill(-1);
   const start = cellOf(from);
   blocked[start] = 0;
   dist[start] = distance(from, center(start));
@@ -61,16 +62,38 @@ export function walkDistances(plan: SpacePlan, from: Point): (p: Point) => numbe
         const nd = d + (dr !== 0 && dc !== 0 ? DIAG : STEP);
         if (nd < dist[j]!) {
           dist[j] = nd;
+          prev[j] = i;
           heap.push(j, nd);
         }
       }
     }
   }
+  return { dist, prev, start, cellOf, center };
+}
+
+/** Les distances à pied depuis `from` : une fonction qui rend celle d'un point du plan, `Infinity` s'il est hors d'atteinte. */
+export function walkDistances(plan: SpacePlan, from: Point): (p: Point) => number {
+  const { dist, cellOf, center } = parcours(plan, from);
   return (p: Point) => {
     const i = cellOf(p);
     const d = dist[i]!;
     return d === Number.POSITIVE_INFINITY ? d : d + distance(center(i), p);
   };
+}
+
+/**
+ * V4-65 — le tracé du plus court chemin à pied de `from` à `to` : le départ,
+ * le centre de chaque case traversée, l'arrivée. Hors d'atteinte : la ligne
+ * droite, faute de mieux. Sert à savoir par où un pas passe (l'allonge qu'il
+ * quitte), pas seulement où il finit.
+ */
+export function walkPath(plan: SpacePlan, from: Point, to: Point): Point[] {
+  const { dist, prev, start, cellOf, center } = parcours(plan, from);
+  const fin = cellOf(to);
+  if (dist[fin] === Number.POSITIVE_INFINITY) return [from, to];
+  const cases: Point[] = [];
+  for (let i = prev[fin]!; i !== -1 && i !== start; i = prev[i]!) cases.push(center(i));
+  return [from, ...cases.reverse(), to];
 }
 
 /** Un tas binaire minimal (indice de case, distance). */

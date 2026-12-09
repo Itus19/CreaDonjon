@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  sortDeLAllongeSurLeTrajet,
   sortDeLAllongeEnChemin,
   offresOuvertes,
   poserOffre,
@@ -189,5 +190,15 @@ describe("V4-65 — le trajet du pas, pas seulement son arrivée", () => {
   });
   it("passer loin : non", () => {
     expect(sortDeLAllongeEnChemin({ depuis: { x: 0, y: 0 }, vers: { x: 10, y: 0 }, ennemi, allonge: 1.5 })).toBe(false);
+  });
+});
+
+describe("V4-65 — le trajet qui contourne le mobilier", () => {
+  const ennemi = { x: 5, y: 5 };
+  it("un détour qui passe dans l'allonge puis en ressort : oui, même si départ et arrivée sont loin", () => {
+    expect(sortDeLAllongeSurLeTrajet({ trajet: [{ x: 0, y: 8 }, { x: 5, y: 6 }, { x: 10, y: 8 }], ennemi, allonge: 1.5 })).toBe(true);
+  });
+  it("le même départ et la même arrivée, par un détour loin de lui : non", () => {
+    expect(sortDeLAllongeSurLeTrajet({ trajet: [{ x: 0, y: 8 }, { x: 5, y: 10 }, { x: 10, y: 8 }], ennemi, allonge: 1.5 })).toBe(false);
   });
 });

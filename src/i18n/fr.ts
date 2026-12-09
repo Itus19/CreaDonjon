@@ -283,6 +283,28 @@ export const SE_TENIR_PRET_FR = {
   },
 } as const;
 
+/**
+ * V4-68 — les tournures de la lutte en combat (`lireGesteDeLutte`, ADR 0145) :
+ * empoigner, pousser, jeter à terre, s'échapper, se relever, lâcher prise.
+ * Normalisées sans accents ; à la même place, la plus longue l'emporte
+ * (« je le pousse a terre » plutôt que « je le pousse »).
+ */
+export const LUTTE_FR = {
+  grapple: [
+    "je l'empoigne", "j'empoigne", "je l'agrippe", "j'agrippe", "je le saisis", "je la saisis", "je saisis", "je le ceinture", "je la ceinture",
+    "je l'attrape", "j'attrape", "je l'immobilise", "j'immobilise", "je prends l'action empoigner", "je tente de l'empoigner", "j'essaie de l'empoigner",
+  ],
+  shove_prone: [
+    "je le pousse a terre", "je la pousse a terre", "je le fais tomber", "je la fais tomber", "je le jette a terre", "je la jette a terre",
+    "je le renverse", "je la renverse", "je le plaque au sol", "je la plaque au sol", "je le mets a terre", "je la mets a terre",
+    "je lui fais un croc-en-jambe", "je lui fais un croche-pied", "je le fauche", "je la fauche", "je pousse a terre",
+  ],
+  shove_away: ["je le pousse", "je la pousse", "je le repousse", "je la repousse", "je le bouscule", "je la bouscule", "je pousse", "je repousse", "je bouscule"],
+  escape: ["je me degage de", "je me degage", "je m'echappe", "je me libere", "je me debats", "je me degage de son etreinte", "je brise son etreinte", "je me tortille pour me liberer"],
+  stand: ["je me releve", "je me remets debout", "je me redresse", "je me remets sur pied", "je me remets sur mes pieds"],
+  release: ["je le lache", "je la lache", "je relache", "je lache prise", "je le relache", "je la relache"],
+} as const;
+
 /** V3.2-171 — les mots de la flânerie dans les rues (`lireFlanerie`) : un verbe de marche, puis un but. */
 export const FLANERIE_FR = {
   verbes: [

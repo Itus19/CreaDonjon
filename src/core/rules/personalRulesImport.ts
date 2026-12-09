@@ -10,6 +10,7 @@
 // règles, catalogue des dons par catégorie, sorts d'une classe) fonctionne
 // alors sans un chemin de plus pour le contenu personnel.
 
+import { spellCastingV1ToV2 } from "./spellForm";
 import { z } from "zod";
 import { validateBlockData, type BlockType, type EntryType } from "../schemas/rule-blocks";
 
@@ -207,17 +208,21 @@ function buildSpell(raw: RawRecord): Built {
       "spell_casting",
       "Incantation",
       "key_values",
-      {
-        level,
-        school: SCHOOL_NAMES[school] ?? school,
-        casting_time: str(raw.casting_time) ?? "",
-        range: str(raw.range) ?? "",
-        components,
-        material: str(raw.material),
-        duration: str(raw.duration) ?? "",
-        concentration: raw.concentration === true,
-        ritual: raw.ritual === true,
-      },
+      // V4-55 : la fiche v2, par la même relecture que la base (textes français compris) ; classes et zone viennent du tableau brut.
+      spellCastingV1ToV2(
+        {
+          level,
+          school: SCHOOL_NAMES[school] ?? school,
+          casting_time: str(raw.casting_time) ?? "",
+          range: str(raw.range) ?? "",
+          components,
+          material: str(raw.material),
+          duration: str(raw.duration) ?? "",
+          concentration: raw.concentration === true,
+          ritual: raw.ritual === true,
+        },
+        new Map([["custom_table", customTableBlock(sourceRaw).data]])
+      ),
       200
     )
   );

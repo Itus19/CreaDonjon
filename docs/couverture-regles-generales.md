@@ -23,7 +23,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Réactions, attaques d'opportunité | Jouée | solo : les PNJ frappent le personnage qui sort de leur allonge (tout le pas compte), Parade et les réactions « +N à la CA » jouées par le serveur, Bouclier contre une attaque d'opportunité, concentration d'un PNJ touché (`opportunite.ts`), attaque d'opportunité du personnage sur un PNJ qui fuit ou sort de son allonge (carte du fil) ; table : la question sous la ligne de qui peut frapper (`opportunitesTable.ts`) ; une annulation rend la réaction | V4-65 |
 | Esquiver, Se désengager, Foncer, Aider | Jouée | solo : les quatre phrases reconnues sans modèle en combat, payées sur le tour (action, ou action bonus par la Ruse) ; Esquiver = marque `dodging` (désavantage aux attaques, avantage aux sauvegardes de Dextérité, jusqu'au début de son tour), aussi pour les PNJ ; un allié aidé attaque avec l'avantage, un PNJ allié sans attaque aide le personnage (`actionsCommunes.ts`) ; table : boutons de la joueuse et menu du MJ, Aider = marque `aide:<aidant>` sur l'allié | V4-66 |
 | Se tenir prêt | Jouée | solo : « je me tiens prêt à… » lu sans modèle en combat (déclencheur en liste fermée : approche, attaque, sort, sortie ; action : attaque, recul, sort), l'action payée, un sort préparé dépense son emplacement et tient par la concentration ; le tour des PNJ surveille et joue la réaction ; perdue au début du tour suivant ; un garde qui défend se tient prêt et frappe le personnage qui entre dans son allonge (`actionPreparee.ts`) ; table : bouton « Se tenir prêt… » et rappel au MJ « frapper / pas encore » (`sePreparerTable.ts`) | V4-67 |
-| Lutte, bousculade, attaque à mains nues | En partie | | V4-68 |
+| Lutte, bousculade, attaque à mains nues | Jouée | solo : « je l'empoigne », « je le pousse (à terre) », « je me dégage », « je me relève », « je le lâche », reconnus sans modèle en combat ; sauvegarde de Force ou de Dextérité (la meilleure) contre 8 + Force + maîtrise, dés du serveur ; Empoigné garde sa source ; traîner sa prise à demi-vitesse, ramper à terre ; un garde qui veut arrêter empoigne puis jette à terre, un PNJ empoigné se dégage, un PNJ à terre se relève (`lutte.ts`, `lutteSolo.ts`) ; table : états posés à la main par le MJ | V4-68 |
 | Attaquer, Magie, Chercher | Jouée | | — |
 | Se cacher | En partie | hors combat en solo ; pas en combat | **V4-90** |
 | Influencer | En partie | test de Charisme ; pas la règle 2024 (l'attitude fixe le DD) | **V4-90** |
@@ -46,8 +46,8 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Briser un objet (CA, PV, seuil de dégâts) | Rien | seul le DD pour forcer une porte existe (`fineDc.ts`) | **V4-93** |
 | Sauter, grimper, nager, ramper, terrain difficile | Rien | grimper et nager sont de simples tests | **V4-91** |
 | Voler, vol stationnaire, chuter en vol | Rien | la vitesse de vol est sur la fiche | **V4-91** |
-| Se relever, espace occupé, traverser l'espace d'une créature | Rien de trouvé | | **V4-91** |
-| Les quinze états | 2 jouées sur 15 | Aveuglé, Invisible ; À terre posé par une botte | V4-56 (V4-68 pour Empoigné) |
+| Se relever, espace occupé, traverser l'espace d'une créature | En partie | se relever et ramper joués en solo (V4-68) ; l'espace occupé, non | **V4-91** |
+| Les quinze états | En briques (V4-105) | Empoigné et À terre joués en entier (V4-68) | V4-56 |
 | Épuisement | En partie | le niveau se compte (faim, route, repos) ; son effet sur les jets est à vérifier | V4-56 |
 | Concentration | Jouée pour le personnage | absente pour les PNJ lanceurs | V4-60 |
 | Sorts : emplacements, composantes, rituels, zones, durée | En partie | | V4-55 |

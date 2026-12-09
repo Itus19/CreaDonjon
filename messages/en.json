@@ -214,6 +214,23 @@
     "maitrisesAccordees": "Granted by a rule"
   },
   "regles": {
+    "convocation": {
+      "titre": "Summoned creature",
+      "emplacement": "Slot",
+      "ca": "AC",
+      "pv": "HP",
+      "vitesse": "Speed",
+      "attaquesMultiples": "Multiattack",
+      "attaques": "{n, plural, one {# attack} other {# attacks}}",
+      "bonusAttaque": "Attack bonus",
+      "dd": "DC",
+      "voirFiche": "See the “{nom}” sheet",
+      "niv": "lvl",
+      "refMaitrise": "your proficiency",
+      "refBonusAttaque": "your spell attack bonus",
+      "refDd": "your spell save DC",
+      "auNiveau": "Values at spell level {n}; they follow the slot level:"
+    },
     "copie": "Copy",
     "miseAJour": {
       "titre": "Update available",
@@ -731,6 +748,14 @@
         "aide": "The game does not apply them on its own: the GM or you play them by hand. Open an entry to see what stays as text."
       },
       "lecture": {
+        "ddSorts": "against the caster's spell save DC",
+        "seulement": "{types} only",
+        "sauf": "no effect on: {types}",
+        "auChoix": "Damage type of your choice: {options}",
+        "revele": "Reveals magic within {m} m",
+        "moitieDe": "half of {montant}",
+        "aucunEffet": "No effect the engine can play: the story tells the spell.",
+        "rebond": "Two matching damage dice: the spell leaps to another target within {m} m.",
         "duree": {
           "round": "{n, plural, one {# round} other {# rounds}}",
           "minute": "{n, plural, one {# minute} other {# minutes}}",

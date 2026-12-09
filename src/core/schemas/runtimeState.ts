@@ -69,6 +69,8 @@ const zPendingRequestBase = z.object({
   die_min: z.number().int().min(2).max(20).optional(),
   /** Combat à deux armes : l'attaque en plus d'une arme Légère, et ses dégâts chaînés (le modificateur ne s'ajoute pas, sauf don ou négatif). */
   light_extra: z.boolean().optional(),
+  /** V4-105 (D9) : ce que les états de la cible font au critique de cette attaque, lu à la pose : d'office au contact (Paralysé, Inconscient), ou jamais. */
+  etats_critique: z.enum(["contact", "jamais"]).optional(),
   /** ADR 0121 : l'attaque qui a ouvert le combat en solo porte son fait (qui contre qui, qui est surpris), rejoué en tête des faits du jet. */
   combat_opened: z.string().optional(),
   /** ADR 0121 : le combat que cette attaque a ouvert — « Annuler ce tour » le retire avec elle. */

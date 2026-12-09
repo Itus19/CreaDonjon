@@ -17,6 +17,8 @@ import { coverageSummary } from "./activationEditor";
 type Entree = { _regle?: unknown; resources?: unknown; activation?: unknown; coverage?: unknown };
 const RAW = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, Entree>;
 const SRD = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/srd-2024.json"), "utf-8")) as Record<string, unknown[]>;
+/** V4-117 : l'import complète le JSON 2024 par les sorts 2014 qu'il n'a pas (`buildMergedDataset`) ; Appel de destrier en est un. */
+const SORTS_2014 = (JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/srd-2014.json"), "utf-8")) as Record<string, { index?: string }[]>).Spells ?? [];
 const FR = readFileSync(resolve(process.cwd(), "data/srd/fr-source/srd-5.2.1-fr.txt"), "utf-8");
 
 const entrees = Object.entries(RAW).filter(([k]) => !k.startsWith("_"));
@@ -82,6 +84,7 @@ describe("les règles jouables du SRD écrites à la main", () => {
     }
     // V3.1-167 : une aptitude que l'import fusionne entre classes (même nom, même texte : « Extra Attack ») se vise par sa clé fusionnée.
     for (const k of clesFusionnees()) connues.add(k);
+    for (const e of SORTS_2014) if (e.index) connues.add(e.index);
     for (const [key] of entrees) expect(connues.has(key), `clé inconnue du SRD : ${key}`).toBe(true);
   });
 

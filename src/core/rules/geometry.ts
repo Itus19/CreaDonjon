@@ -10,7 +10,8 @@ export interface Point {
   y: number;
 }
 
-export type AreaShape = "cone" | "line" | "sphere" | "cube";
+/** V4-55 : un cylindre se lit sur le plan comme un disque (son rayon), une émanation comme une sphère autour de sa source. */
+export type AreaShape = "cone" | "line" | "sphere" | "cube" | "cylinder" | "emanation";
 
 export interface AreaSpec {
   shape: AreaShape;
@@ -53,7 +54,7 @@ const EPS = 1e-9;
  * distance. Ni un cône ni une ligne ne contiennent leur origine.
  */
 export function inArea(area: AreaSpec, origin: Point, aim: Point, p: Point): boolean {
-  if (area.shape === "sphere") return distance(origin, p) <= area.size + EPS;
+  if (area.shape === "sphere" || area.shape === "cylinder" || area.shape === "emanation") return distance(origin, p) <= area.size + EPS;
   if (area.shape === "cube") return Math.abs(p.x - origin.x) <= area.size / 2 + EPS && Math.abs(p.y - origin.y) <= area.size / 2 + EPS;
   const dx = aim.x - origin.x;
   const dy = aim.y - origin.y;

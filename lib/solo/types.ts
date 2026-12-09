@@ -9,7 +9,9 @@ import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 export type { RaisonSansNarration };
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
 import type { TraceStep } from "@/src/core/formula/evaluate";
-import type { SlotChoice, SpellArea, SpellCost, SpellGenre } from "@/src/core/rules/spellCast";
+import type { SlotChoice, SpellCost, SpellGenre } from "@/src/core/rules/spellCast";
+import type { EffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import type { SpellCastingTime, SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 
 export type { PendingRequest };
 
@@ -50,16 +52,16 @@ export interface SpellOption {
   slots: SlotChoice[];
   /** V3.2-97 : ce que le sort prend dans un round, d'après son temps d'incantation (`long` : une minute ou plus, hors combat seulement). */
   cost: SpellCost;
-  /** V3.2-97 : sa zone (cône, sphère…), `null` pour un sort à une cible ; une zone touche tous les présents nommés. */
-  area: SpellArea | null;
+  /** V3.2-97 : sa zone (cône, sphère…, en mètres : V4-55), `null` pour un sort à une cible ; une zone touche tous les présents nommés. */
+  area: EffectArea | null;
   /** V3.2-118 : sa durée en rounds (1 minute = 10), `null` pour un sort instantané ou sans durée chiffrée. */
   durationRounds: number | null;
-  /** V3.2-219 : l'étiquette Rituel, et le temps d'incantation tel que la fiche l'écrit (« 1 hour »). Absents : pas un rituel, une action. */
+  /** V3.2-219 : l'étiquette Rituel, et le temps d'incantation de la fiche (V4-55 : typé). Absents : pas un rituel, une action. */
   ritual?: boolean;
-  castingTime?: string;
-  /** V3.2-222 : ses composantes (V, S, M) et le texte SRD de la composante matérielle. Absentes : aucune vérifiée. */
+  castingTime?: SpellCastingTime;
+  /** V3.2-222 : ses composantes (V, S, M) et la composante matérielle (V4-55 : prix et consommation typés). Absentes : aucune vérifiée. */
   components?: ("V" | "S" | "M")[];
-  material?: string;
+  material?: SpellMaterial;
 }
 
 export interface IntentBarData {

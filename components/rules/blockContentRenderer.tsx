@@ -12,13 +12,11 @@ import type {
   CurrencySystemBlockData,
   CustomTableBlockData,
   DescriptionBlockData,
-  EffectsBlockData,
   LegendaryActionsBlockData,
   ModifiersBlockData,
   TriggersBlockData,
   PrerequisitesBlockData,
   ScalingBlockData,
-  SpellCastingBlockData,
   SpellcastingProgressionBlockData,
   StatBlockBlockData,
   SubclassFeaturesBlockData,
@@ -62,10 +60,14 @@ import type {
   RuleRefView,
 } from "@/src/server/services/rules";
 import Chips from "./layouts/Chips";
-import FormulaList from "./layouts/FormulaList";
 import KeyValues from "./layouts/KeyValues";
 import Prose, { renderMarkdownBoldText } from "./layouts/Prose";
 import ProgressionTable from "./layouts/ProgressionTable";
+import { LectureEffetsDeSort } from "./BriquesLecture";
+import { readUnversionedSpellBlock } from "@/src/core/rules/spellForm";
+import { formatArea, formatCastingTime, formatComponents, formatDuration, formatRange } from "@/src/core/rules/spellText";
+import { scalingTableRows } from "@/src/core/rules/scaling";
+import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import Table from "./layouts/Table";
 
 /** `str`/`dex`/... -> abreviation FR (V1-D1). Concern d'affichage local a ce fichier, pas une donnee de domaine partagee — pas de raison de la faire vivre ailleurs. */
@@ -158,7 +160,7 @@ function monsterSkillLabel(raw: string): string {
  * etendue ici a des champs de texte libre (`speed`/`senses`/`languages` du
  * `stat_block`) plutot qu'a une `Quantity` structuree.
  */
-function metricizeFeet(text: string): string {
+export function metricizeFeet(text: string): string {
   return text.replace(/(\d+(?:\.\d+)?)\s*ft\.?/gi, (_, n: string) => `${ftToM(Number(n))} m`);
 }
 
@@ -236,66 +238,65 @@ function cellValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function SpellCasting({ data }: { data: SpellCastingBlockData }) {
+/**
+ * V4-55, esquisse A choisie par l'auteur : la carte d'incantation lit le
+ * bloc `spell_casting` v2 (champs typés, mètres) et le remet en phrases
+ * françaises par les formateurs du noyau. Une donnée encore en v1 (version
+ * maison sans `schema_version`) est relue par la conversion tolérante.
+ */
+function SpellCasting({ data }: { data: unknown }) {
+  const lu = zSpellCastingBlockData.safeParse(readUnversionedSpellBlock("spell_casting", data));
+  if (!lu.success) return <p className="text-sm text-ink-muted">Fiche d&apos;incantation illisible.</p>;
+  const c = lu.data;
+  const ecole = MAGIC_SCHOOL_LABELS_FR[c.school] ?? c.school;
   const items = [
-    { label: "Niveau", value: data.level === 0 ? "Tour de magie" : String(data.level) },
-    { label: "École", value: MAGIC_SCHOOL_LABELS_FR[data.school] ?? data.school },
-    { label: "Temps d'incantation", value: data.casting_time },
-    { label: "Portée", value: data.range },
-    {
-      label: "Composantes",
-      value: data.material ? `${data.components.join(", ")} (${data.material})` : data.components.join(", "),
-    },
-    { label: "Durée", value: data.concentration ? `${data.duration} (concentration)` : data.duration },
-    { label: "Rituel", value: data.ritual ? "Oui" : "Non" },
+    { label: "Niveau", value: c.level === 0 ? `Sort mineur · ${ecole}` : `${c.level} · ${ecole}` },
+    ...(c.classes.length > 0 ? [{ label: "Classes", value: c.classes.map((k) => LISTES_DE_SORTS_FR[k] ?? k).join(", ") }] : []),
+    { label: "Temps d'incantation", value: formatCastingTime(c.casting_time) },
+    { label: "Portée", value: formatRange(c.range) },
+    ...(c.area ? [{ label: "Zone", value: formatArea(c.area) }] : []),
+    { label: "Composantes", value: formatComponents(c.components, c.material) },
+    { label: "Durée", value: formatDuration(c.duration, c.concentration) },
+    ...(c.ritual ? [{ label: "Rituel", value: "Oui" }] : []),
   ];
   return <KeyValues items={items} />;
 }
 
-/** V3.1-110 (ADR 0044) : la restriction de cible d'un effet, en une phrase. */
-function targetRestrictionText(target: EffectsBlockData["effects"][number]["target"]): string | undefined {
-  if (!target) return undefined;
-  const typeLabel = (t: string) => CREATURE_TYPE_LABELS_FR[t] ?? t;
-  const parts: string[] = [];
-  if (target.creature_types?.length) parts.push(`Cible : ${target.creature_types.map(typeLabel).join(", ")} seulement`);
-  if (target.exclude_creature_types?.length) parts.push(`Sans effet sur : ${target.exclude_creature_types.map(typeLabel).join(", ")}`);
-  // Les états sont stockés en minuscules ; la table des libellés a leur nom SRD (« Charmed »).
-  const stateLabel = (c: string) => conditionLabel(c.charAt(0).toUpperCase() + c.slice(1));
-  if (target.immune_conditions_block?.length) parts.push(`Une immunité à ${target.immune_conditions_block.map(stateLabel).join(", ")} protège`);
-  return parts.length > 0 ? parts.join(" · ") : undefined;
+/** V4-55 : les effets d'un sort, lus brique par brique comme les autres fiches jouables. */
+function Effects({ data }: { data: unknown }) {
+  const lu = zEffectsBlockData.safeParse(readUnversionedSpellBlock("effects", data));
+  if (!lu.success) return <p className="text-sm text-ink-muted">Effets illisibles.</p>;
+  return <LectureEffetsDeSort data={lu.data} />;
 }
 
-function Effects({ data }: { data: EffectsBlockData }) {
-  const items = data.effects.map((effect) => ({
-    target: targetRestrictionText(effect.target),
-    id: effect.id,
-    trigger: effect.trigger,
-    damageType: effect.damage_type ? damageTypeLabel(effect.damage_type) : undefined,
-    formulaText: effect.formula ? formatFormulaNode(effect.formula) : undefined,
-    save: effect.save
-      ? {
-          ability: abilityLabel(effect.save.ability),
-          effectOnSuccess: effect.save.effect_on_success ? effectOnSuccessLabel(effect.save.effect_on_success) : undefined,
-        }
-      : undefined,
-  }));
-  return <FormulaList items={items} />;
-}
+const SCALING_AXIS_FR: Record<ScalingBlockData["axis"], string> = {
+  slot_level: "Emplacement",
+  character_level: "Niveau",
+  uses: "Utilisations",
+  custom: "Palier",
+};
 
+/** V4-55, « tableau soigné » choisi par l'auteur : palier de base en or, ajout de chaque palier et moyenne. */
 function Scaling({ data }: { data: ScalingBlockData }) {
-  const rows = Object.entries(data.table ?? {})
-    .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([level, value]) => [
-      { key: "level", value: level },
-      { key: "value", value: <span className="mech">{value}</span> },
-    ]);
+  const lignes = scalingTableRows(data.table ?? {});
+  const avecMoyenne = lignes.some((l) => l.average !== null);
+  const base = lignes.findIndex((l) => l.level === data.base);
+  const rows = lignes.map((l) => [
+    { key: "level", value: <span className="inline-block min-w-6 rounded-full bg-panel-raised px-1.5 text-center text-xs">{l.level}</span> },
+    { key: "value", value: <span className="mech">{l.value}</span> },
+    { key: "added", value: <span className="text-xs text-success">{l.added ?? "—"}</span> },
+    ...(avecMoyenne ? [{ key: "average", value: <span className="mech text-xs text-ink-muted">{l.average === null ? "—" : String(l.average).replace(".", ",")}</span> }] : []),
+  ]);
   return (
     <ProgressionTable
       columns={[
-        { key: "level", label: "Niveau", align: "center" },
-        { key: "value", label: "Valeur", align: "center" },
+        { key: "level", label: SCALING_AXIS_FR[data.axis], align: "center" },
+        { key: "value", label: "Valeur", align: "left" },
+        { key: "added", label: "Ajout", align: "left" },
+        ...(avecMoyenne ? [{ key: "average", label: "Moyenne", align: "left" as const }] : []),
       ]}
       rows={rows}
+      highlightRow={base >= 0 ? base : 0}
     />
   );
 }
@@ -1458,8 +1459,8 @@ export function renderBlockData(
     const descData = data as DescriptionBlockData;
     return <Prose segments={descData.segments} pageRef={descData.page_ref} />;
   }
-  if (blockType === "spell_casting") return <SpellCasting data={data as SpellCastingBlockData} />;
-  if (blockType === "effects") return <Effects data={data as EffectsBlockData} />;
+  if (blockType === "spell_casting") return <SpellCasting data={data} />;
+  if (blockType === "effects") return <Effects data={data} />;
   if (blockType === "scaling") return <Scaling data={data as ScalingBlockData} />;
   if (blockType === "class_progression")
     return <ClassProgression data={data as ClassProgressionBlockData} worldSlug={worldSlug} outgoingRefs={outgoingRefs} />;

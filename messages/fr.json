@@ -215,6 +215,23 @@
     "maitrisesAccordees": "Accordées par une règle"
   },
   "regles": {
+    "convocation": {
+      "titre": "Créature convoquée",
+      "emplacement": "Emplacement",
+      "ca": "CA",
+      "pv": "PV",
+      "vitesse": "Vitesse",
+      "attaquesMultiples": "Attaques multiples",
+      "attaques": "{n, plural, one {# attaque} other {# attaques}}",
+      "bonusAttaque": "Bonus d'attaque",
+      "dd": "DD",
+      "voirFiche": "Voir la fiche « {nom} »",
+      "niv": "niv.",
+      "refMaitrise": "votre maîtrise",
+      "refBonusAttaque": "votre bonus d'attaque des sorts",
+      "refDd": "votre DD des sorts",
+      "auNiveau": "Nombres au niveau {n} du sort ; ils suivent le niveau de l’emplacement :"
+    },
     "copie": "Copie",
     "miseAJour": {
       "titre": "Mise à jour disponible",
@@ -732,6 +749,14 @@
         "aide": "Le jeu ne les applique pas seul : le MJ ou toi les jouez à la main. Ouvre une fiche pour voir ce qui reste en texte."
       },
       "lecture": {
+        "ddSorts": "contre le DD de sorts du lanceur",
+        "seulement": "{types} seulement",
+        "sauf": "sans effet sur : {types}",
+        "auChoix": "Type de dégâts au choix : {options}",
+        "revele": "Révèle la magie à {m} m",
+        "moitieDe": "la moitié de {montant}",
+        "aucunEffet": "Aucun effet que le moteur sache jouer : le récit raconte le sort.",
+        "rebond": "Deux dés de dégâts identiques : le sort rebondit vers une autre cible à {m} m.",
         "duree": {
           "round": "{n, plural, one {# round} other {# rounds}}",
           "minute": "{n, plural, one {# minute} other {# minutes}}",

@@ -1,6 +1,6 @@
+import { spellSummary } from "./spellCast";
 import { describe, expect, it } from "vitest";
 import { buildHomebrewSpellEntry, HomebrewSpellError, type HomebrewSpellInput } from "./homebrewSpell";
-import { parseCustomTableFields, parseSpellClasses, parseSpellLevel, type CustomTableRow } from "./srdMapping";
 import { resolveScaledFormulaText } from "./scaling";
 import type { EffectsBlockData, ScalingBlockData } from "../schemas/rule-blocks/blocks";
 
@@ -34,13 +34,15 @@ describe("buildHomebrewSpellEntry", () => {
     const entry = buildHomebrewSpellEntry(base);
     expect(entry.name).toBe("Piqûre mentale");
     expect(entry.entry_type).toBe("spell");
+    // V4-55 : la fiche v2, coût, portée et durée typés, classes comprises.
     expect(block(entry, "spell_casting")?.data).toEqual({
       level: 0,
       school: "Enchantment",
-      casting_time: "1 action",
-      range: "18 mètres",
+      classes: ["wizard", "sorcerer"],
+      casting_time: { unit: "action", amount: 1 },
+      range: { kind: "distance", value: 18, unit: "m" },
       components: ["V"],
-      duration: "Instantanée",
+      duration: { unit: "instantaneous" },
       concentration: false,
       ritual: false,
     });
@@ -50,14 +52,13 @@ describe("buildHomebrewSpellEntry", () => {
     const withoutM = buildHomebrewSpellEntry({ ...base, material: "une plume" });
     expect(block(withoutM, "spell_casting")?.data).not.toHaveProperty("material");
     const withM = buildHomebrewSpellEntry({ ...base, components: ["V", "S", "M"], material: " une plume " });
-    expect(block(withM, "spell_casting")?.data).toMatchObject({ components: ["V", "S", "M"], material: "une plume" });
+    expect(block(withM, "spell_casting")?.data).toMatchObject({ components: ["V", "S", "M"], material: { text: "une plume", consumed: false } });
   });
 
-  it("ecrit les classes et le niveau dans la forme brute que lit l'assistant de creation", () => {
-    const table = block(buildHomebrewSpellEntry({ ...base, level: 3 }), "custom_table")?.data as { rows: CustomTableRow[] };
-    const fields = parseCustomTableFields(table.rows);
-    expect(parseSpellLevel(fields)).toBe(3);
-    expect(parseSpellClasses(fields)).toEqual(["wizard", "sorcerer"]);
+  it("V4-55 : plus de tableau brut, les classes et le niveau vivent dans spell_casting", () => {
+    const entry = buildHomebrewSpellEntry({ ...base, level: 3 });
+    expect(block(entry, "custom_table")).toBeUndefined();
+    expect(block(entry, "spell_casting")?.data).toMatchObject({ level: 3, classes: ["wizard", "sorcerer"] });
   });
 
   it("sans effet chiffre : aucun bloc effects ni scaling, comme les sorts utilitaires du SRD", () => {
@@ -72,7 +73,18 @@ describe("buildHomebrewSpellEntry", () => {
       effect: { kind: "save", ability: "int", attackRange: "ranged", formula: "1d6", damageType: "psychic", onSuccess: "none" },
     });
     expect(block(entry, "effects")?.data).toEqual({
-      effects: [{ id: "e1", damage_type: "psychic", formula: { op: "dice", count: 1, faces: 6 }, save: { ability: "int", effect_on_success: "none" } }],
+      targets: { kind: "creature" },
+      effects: [
+        {
+          action: "saving_throw",
+          who: "target",
+          ability: "int",
+          dc: { op: "ref", name: "spell_save_dc" },
+          on_fail: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 6 }, damage_type: "psychic" }],
+        },
+      ],
+      durable_effects: [],
+      variants: null,
     });
   });
 
@@ -82,7 +94,12 @@ describe("buildHomebrewSpellEntry", () => {
       effect: { kind: "save", ability: "wis", attackRange: "ranged", formula: "  ", damageType: "fire", onSuccess: "none" },
       scaling: [{ level: 3, formula: "2d6" }],
     });
-    expect(block(entry, "effects")?.data).toEqual({ effects: [{ id: "e1", save: { ability: "wis", effect_on_success: "none" } }] });
+    expect(block(entry, "effects")?.data).toEqual({
+      targets: { kind: "creature" },
+      effects: [{ action: "saving_throw", who: "target", ability: "wis", dc: { op: "ref", name: "spell_save_dc" } }],
+      durable_effects: [],
+      variants: null,
+    });
     expect(block(entry, "scaling")).toBeUndefined();
   });
 
@@ -95,9 +112,20 @@ describe("buildHomebrewSpellEntry", () => {
       ...base,
       effect: { kind: "attack", ability: "dex", attackRange: "ranged", formula: "1d10", damageType: "fire", onSuccess: "half" },
     });
-    expect(block(entry, "effects")?.data).toEqual({
-      effects: [{ id: "e1", damage_type: "fire", formula: { op: "dice", count: 1, faces: 10 }, attack: { range: "ranged" } }],
+    expect(block(entry, "effects")?.data).toMatchObject({
+      targets: { kind: "creature" },
+      effects: [
+        {
+          action: "attack",
+          who: "target",
+          reach: "ranged",
+          source: "spell",
+          bonus: { op: "ref", name: "spell_attack_bonus" },
+          on_hit: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 10 }, damage_type: "fire" }],
+        },
+      ],
     });
+    expect(JSON.stringify(block(entry, "effects")?.data)).not.toContain("saving_throw");
   });
 
   it("refuse une formule de degats illisible, avec un message", () => {
@@ -137,7 +165,7 @@ describe("buildHomebrewSpellEntry", () => {
     });
     const effects = block(entry, "effects")?.data as EffectsBlockData;
     const scaling = block(entry, "scaling")?.data as ScalingBlockData;
-    expect(resolveScaledFormulaText(scaling, 4, effects, effects.effects[0].formula!)).toBe("9d6");
+    expect(resolveScaledFormulaText(scaling, 4, effects, spellSummary(effects).formula!)).toBe("9d6");
   });
 
   it("refuse un palier sous le palier de base, ou une formule de palier illisible", () => {

@@ -11,16 +11,16 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 89 | 21 | 274 | 384 | 23 % |
-| Sorts | 88 | 0 | 251 | 339 | 26 % |
+| Sorts | 90 | 0 | 249 | 339 | 27 % |
 | Objets magiques | 1 | 0 | 302 | 303 | 0 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 1 | 7 | 5 | 13 | 8 % |
+| Sous-classes | 1 | 7 | 4 | 12 | 8 % |
 | Espèces | 1 | 16 | 16 | 33 | 3 % |
-| Monstres | 53 | 264 | 0 | 317 | 17 % |
-| États | 2 | 0 | 13 | 15 | 13 % |
-| **Ensemble** | 298 | 308 | 861 | 1467 | 20 % |
+| Monstres | 53 | 266 | 0 | 319 | 17 % |
+| États | 5 | 8 | 2 | 15 | 33 % |
+| **Ensemble** | 303 | 318 | 847 | 1468 | 21 % |
 
 ## Lacunes par brique
 
@@ -38,9 +38,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 1 |
 | `ending_event` (Événement de fin) | 2 |
-| `monster_action` (Action de monstre) | 283 |
-| `monster_trait` (Trait de monstre) | 328 |
-| `other` (Autre) | 3 |
+| `monster_action` (Action de monstre) | 287 |
+| `monster_trait` (Trait de monstre) | 330 |
+| `other` (Autre) | 14 |
 
 ## Règles concernées, par brique
 
@@ -101,7 +101,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Compagnon sauvage (`druid-wild-companion`) : disparaît lorsque vous terminez un Repos long
 - Forme sauvage (`druid-wild-shape`) : subissez l’état Neutralisé ou mourez
 
-### `monster_action` (Action de monstre) — 283
+### `monster_action` (Action de monstre) — 287
 
 - Aboleth (`aboleth`) : Multiattack
 - Aboleth (`aboleth`) : Dominate Mind
@@ -201,6 +201,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Doppelganger (`doppelganger`) : Multiattack
 - Doppelganger (`doppelganger`) : Read Thoughts
 - Doppelganger (`doppelganger`) : Unsettling Visage (Recharge 6)
+- Esprit draconique (`draconic-spirit`) : Multiattack
 - Dragon-tortue (`dragon-turtle`) : Multiattack
 - Dretch (`dretch`) : Fetid Cloud (1/Day)
 - Drider (`drider`) : Multiattack
@@ -299,6 +300,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Oni (`oni`) : Multiattack
 - Oni (`oni`) : Shape-Shift
 - Oni (`oni`) : Spellcasting
+- Monture d’outre-monde (`otherworldly-steed`) : Fell Glare (Bonus Action; Fiend Only; Recharges after a Long Rest)
+- Monture d’outre-monde (`otherworldly-steed`) : Fey Step (Bonus Action; Fey Only; Recharges after a Long Rest)
+- Monture d’outre-monde (`otherworldly-steed`) : Healing Touch (Bonus Action; Celestial Only; Recharges after a Long Rest)
 - Otyugh (`otyugh`) : Multiattack
 - Hibours (ours-hibou) (`owlbear`) : Multiattack
 - Araignée de phase (`phase-spider`) : Multiattack
@@ -387,7 +391,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon d’argent (`young-silver-dragon`) : Paralyzing Breath
 - Jeune dragon blanc (`young-white-dragon`) : Multiattack
 
-### `monster_trait` (Trait de monstre) — 328
+### `monster_trait` (Trait de monstre) — 330
 
 - Aboleth (`aboleth`) : Amphibious
 - Aboleth (`aboleth`) : Eldritch Restoration
@@ -474,6 +478,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Djinn (`djinni`) : Elemental Restoration
 - Djinn (`djinni`) : Magic Resistance
 - Djinn (`djinni`) : Wishes
+- Esprit draconique (`draconic-spirit`) : Shared Resistances
 - Dragon-tortue (`dragon-turtle`) : Amphibious
 - Drider (`drider`) : Spider Climb
 - Drider (`drider`) : Sunlight Sensitivity
@@ -605,6 +610,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Pieuvre (`octopus`) : Water Breathing
 - Ogre zombi (`ogre-zombie`) : Undead Fortitude
 - Oni (`oni`) : Regeneration
+- Monture d’outre-monde (`otherworldly-steed`) : Life Bond
 - Chouette (`owl`) : Flyby
 - Araignée de phase (`phase-spider`) : Ethereal Sight
 - Araignée de phase (`phase-spider`) : Spider Climb
@@ -718,11 +724,22 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 3
+### `other` (Autre) — 14
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
+- Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
+- Agrippé (`grappled`) : Être traîné par qui l'empoigne (V4-68)
+- Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Aura de protection (`paladin-aura-of-protection`) : Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme
+- Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
+- Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
+- Pétrifié (`petrified`) : Ne vieillit plus (V4-110)
+- Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
+- À terre (`prone`) : Ramper, se relever pour la moitié de la Vitesse (V4-68)
 - Frappe malicieuse (`rogue-cunning-strike`) : au nombre de dés d’Attaque sournoise auquel vous renoncez pour ajouter cet effet
+- Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
+- Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
+- Inconscient (`unconscious`) : Lâche ce qu'il tient
 
 ## Fréquentes d'abord
 
@@ -819,7 +836,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 5 : Mémorisation de sort (`wizard-memorize-spell`), non évaluée
 - niveau 2 : Érudition (`wizard-scholar`), non évaluée
 
-### Sorts non jouables, niveaux 0 à 3 — 137
+### Sorts non jouables, niveaux 0 à 3 — 136
 
 - niveau 2 : Aide (`aid`), non évaluée
 - niveau 1 : Alarme (`alarm`), non évaluée
@@ -857,7 +874,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Déguisement (`disguise-self`), non évaluée
 - niveau 3 : Dissipation de la magie (`dispel-magic`), non évaluée
 - niveau 1 : Murmures dissonants (`dissonant-whispers`), non évaluée
-- niveau 1 : Châtiment divin (`divine-smite-spell`), non évaluée
+- niveau 1 : divine-smite (`divine-smite`), non évaluée
 - niveau 2 : Souffle du dragon (`dragon-s-breath`), non évaluée
 - niveau 0 : Druidisme (`druidcraft`), non évaluée
 - niveau 2 : Amélioration de caractéristique (`enhance-ability`), non évaluée
@@ -869,7 +886,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Lueurs féeriques (`faerie-fire`), non évaluée
 - niveau 3 : Terreur (`fear`), non évaluée
 - niveau 1 : Feuille morte (`feather-fall`), non évaluée
-- niveau 2 : Appel de destrier (`find-steed`), non évaluée
 - niveau 2 : Détection des pièges (`find-traps`), non évaluée
 - niveau 1 : Disque flottant (`floating-disk`), non évaluée
 - niveau 3 : Vol (`fly`), non évaluée
@@ -1130,7 +1146,7 @@ aptitudes : 3 jouable(s) sur 24
 
 ### Paladin
 
-aptitudes : 5 jouable(s) sur 21 ; sorts : 4 jouable(s) sur 34
+aptitudes : 5 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1153,7 +1169,7 @@ aptitudes : 5 jouable(s) sur 21 ; sorts : 4 jouable(s) sur 34
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 1 | 3 | 13 | 23 % |
-| 2 | 1 | 8 | 13 % |
+| 2 | 2 | 8 | 25 % |
 | 3 | 0 | 6 | 0 % |
 | 4 | 0 | 4 | 0 % |
 | 5 | 0 | 3 | 0 % |
@@ -1277,7 +1293,7 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Magicien
 
-aptitudes : 6 jouable(s) sur 14 ; sorts : 56 jouable(s) sur 214
+aptitudes : 6 jouable(s) sur 14 ; sorts : 57 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1299,7 +1315,7 @@ aptitudes : 6 jouable(s) sur 14 ; sorts : 56 jouable(s) sur 214
 | 2 | 5 | 34 | 15 % |
 | 3 | 3 | 28 | 11 % |
 | 4 | 10 | 25 | 40 % |
-| 5 | 5 | 24 | 21 % |
+| 5 | 6 | 24 | 25 % |
 | 6 | 6 | 19 | 32 % |
 | 7 | 4 | 15 | 27 % |
 | 8 | 4 | 12 | 33 % |
