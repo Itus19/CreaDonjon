@@ -113,7 +113,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (147 Ko, 23 sections)
+## Solo.dc.html (150 Ko, 24 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -136,6 +136,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ligne-du-tour` | Ligne du tour et onglet « Changements » | components/solo/Fil.tsx (TurnSummaryRow) · AnnulerTour.tsx · OngletChangements.tsx · V3.2-27, ADR 0114 | 4 |
 | `carte-quete` | Carte d'une quête proposée | components/solo/CarteQuete.tsx · Fil.tsx · V3.2-94, ADR 0128 | 3 |
 | `carte-opportunite` | Attaque d'opportunité offerte | components/solo/CarteOpportunite.tsx · Fil.tsx · V4-65 (esquisse B) | 2 |
+| `carte-pret` | Action prête déclenchée | components/solo/CartePret.tsx · Fil.tsx · V4-67 (esquisse B) | 3 |
 | `sauvegarde-solo` | Onglet « Sauvegarde » d'une partie solo | components/solo/PanneauSauvegarde.tsx · components/shell/HomeScreen.tsx · V3.2-240, ADR 0140 | 6 |
 | `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · components/carte/PlanDeVille.tsx · lib/carte/dessinCarte.ts · V3.2-142, V3.2-132, V3.2-163, ADR 0133 | 5 |
 | `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, ADR 0133 | 2 |

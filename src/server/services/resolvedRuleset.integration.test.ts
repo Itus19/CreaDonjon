@@ -117,7 +117,8 @@ describe.skipIf(!hasCreds)("choix accordés du SRD 2024 (integration, base reell
 
   it("Humain Acolyte : Polyvalent ouvre les dons d'origine, l'Acolyte impose la liste du clerc, les sorts hors liste sont écartés", async () => {
     const assembled = await assembleResolvedRuleset(admin, rulesetId, { species: "human", background: "acolyte", classes: [{ key: "fighter", level: 1 }] }, "fr");
-    expect(Object.keys(assembled.featCatalog).sort()).toEqual(["alert", "magic-initiate", "savage-attacker", "skilled"]);
+    // V4-69 (PR 270, en base depuis l'import complet du 9 décembre 2026) : le Style de combat du guerrier 1 ouvre aussi ses dons.
+    expect(Object.keys(assembled.featCatalog).sort()).toEqual(["alert", "archery", "defense", "great-weapon-fighting", "magic-initiate", "savage-attacker", "skilled", "two-weapon-fighting"]);
     expect(assembled.choicePresets).toEqual({ "magic-initiate.list": ["cleric"] });
     expect(assembled.choiceSources.map((s) => s.key)).toEqual(expect.arrayContaining(["skillful", "versatile", "magic-initiate"]));
 
@@ -171,11 +172,11 @@ describe.skipIf(!hasCreds)("sous-classes du SRD 2024 (integration, base reelle)"
   });
 
   it("Druide 5 du Cercle de la Terre, terres arides : ses sorts de cercle jusqu'au niveau 5", async () => {
-    // L'import désambiguïse la clé : « circle-of-the-land » est déjà une aptitude 2014.
-    const classes = [{ key: "druid", level: 5, subclass: "circle-of-the-land-subclass" }];
+    // La sous-classe 2024 garde sa clé : l'aptitude 2014 du même nom vit dans le ruleset 2014 (import complet du 9 décembre 2026).
+    const classes = [{ key: "druid", level: 5, subclass: "circle-of-the-land" }];
     const assembled = await assembleResolvedRuleset(admin, rulesetId, { classes }, "fr");
-    expect(assembled.choiceSources.map((s) => s.key)).toContain("circle-of-the-land-subclass.circle-of-the-land-spells");
-    const resolved = await resolveCharacterChoices(admin, rulesetId, assembled, { "circle-of-the-land-subclass.circle-of-the-land-spells.land": ["arid"] }, 5, { druid: 5 });
+    expect(assembled.choiceSources.map((s) => s.key)).toContain("circle-of-the-land.circle-of-the-land-spells");
+    const resolved = await resolveCharacterChoices(admin, rulesetId, assembled, { "circle-of-the-land.circle-of-the-land-spells.land": ["arid"] }, 5, { druid: 5 });
     const build: CharacterBuild = {
       species: "",
       classes: [{ key: "druid", level: 5 }],

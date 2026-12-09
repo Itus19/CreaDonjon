@@ -168,6 +168,41 @@ export function mapOpportunite(
   };
 }
 
+/**
+ * V4-67 (esquisse B) — la carte de l'action prête déclenchée pendant un tour
+ * des PNJ, ses cibles et son état : la réponse est le tour des PNJ suivant
+ * qui la reprend (`reprise_pret`). `null` si le payload n'en offre pas.
+ */
+export function mapPret(
+  base: { id: string; seq: number; createdAt: string },
+  payload: Record<string, unknown>,
+  suivants: readonly { seq: number; payload: Record<string, unknown> }[]
+): FilItem | null {
+  const o = payload.pret as { pnj_participant_id?: unknown; pnj_label?: unknown; action?: unknown; sort?: unknown; cibles?: unknown } | undefined;
+  if (!o || typeof o.pnj_participant_id !== "string") return null;
+  const reponse = suivants.find((e) => e.seq > base.seq && (e.payload.reprise_pret as { pnj_participant_id?: unknown } | undefined)?.pnj_participant_id === o.pnj_participant_id);
+  const r = reponse?.payload.reprise_pret as { cible_label?: unknown; recul?: unknown } | undefined;
+  const cibleLabel = typeof r?.cible_label === "string" ? r.cible_label : null;
+  const cibles = Array.isArray(o.cibles)
+    ? o.cibles.flatMap((c: unknown) => {
+        const x = c as { id?: unknown; label?: unknown } | null;
+        return x && typeof x.id === "string" && typeof x.label === "string" ? [{ id: x.id, label: x.label }] : [];
+      })
+    : [];
+  return {
+    ...base,
+    id: `pret-${base.id}`,
+    kind: "ready_offer",
+    pnjParticipantId: o.pnj_participant_id,
+    pnjLabel: typeof o.pnj_label === "string" ? o.pnj_label : "",
+    action: o.action === "sort" || o.action === "recul" ? o.action : "attaque",
+    sort: typeof o.sort === "string" ? o.sort : null,
+    cibles,
+    etat: !reponse ? "en_attente" : cibleLabel !== null || r?.recul === true ? "joue" : "garde",
+    cibleLabel,
+  };
+}
+
 /** V3-D4 — la reponse du MJ a une question posee hors du temps de jeu (`askSoloGm`, `src/server/ai/soloGmQuestion.ts`). */
 function mapNote(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>): FilItem {
   return { ...base, kind: "note", question: String(payload.question ?? ""), answer: String(payload.answer ?? "") };
@@ -249,7 +284,7 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
   // V4-65 : les reprises du tour des PNJ, où se lisent les réponses aux attaques d'opportunité.
   const reprises = events.flatMap((e) => {
     const payload = (e.payload as Record<string, unknown> | null) ?? {};
-    return e.kind === "rule_application" && payload.reprise_opportunite ? [{ seq: e.seq, payload }] : [];
+    return e.kind === "rule_application" && (payload.reprise_opportunite || payload.reprise_pret) ? [{ seq: e.seq, payload }] : [];
   });
   const items: FilItem[] = [];
   for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
@@ -265,6 +300,9 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     // V4-65 : sous le tour des PNJ, l'attaque d'opportunité offerte ; elle reste visible, même dans un tour : on y répond.
     const opportunite = e.kind === "rule_application" ? mapOpportunite(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
     if (opportunite) items.push(opportunite);
+    // V4-67 (esquisse B) : l'action prête déclenchée, avec ses cibles ; visible même dans un tour, on y répond.
+    const pret = e.kind === "rule_application" ? mapPret(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
+    if (pret) items.push(pret);
     // V3.2-68 : sous le jet d'initiative, la carte de l'ordre.
     const ordre = e.kind === "roll" ? mapInitiativeOrder(base, (e.payload as Record<string, unknown> | null) ?? {}) : null;
     if (ordre) items.push(ordre);
