@@ -1429,6 +1429,64 @@ function mergeSpellEffects(category: string, entryIndex: string, baseSystem: str
 }
 
 /**
+ * V4-117 (brique C15) — Les créatures convoquées du SRD 2024 dont le profil
+ * suit le niveau du sort (`data/srd/summoned-creatures-2024.json`) : le SRD
+ * les imprime dans la fiche du sort, `srd-2024.json` ne les a pas. Ajoutées
+ * aux monstres, dans la même forme ; `profile_formulas` va dans leur bloc
+ * `stat_block`, la traduction française est posée après l'import. Propres au
+ * SRD 2024.
+ */
+interface SummonedCreatureSource {
+  record: SrdRecord;
+  profile_formulas: Record<string, string | number>;
+  fr: { name: string; blocks: { description?: unknown; traits?: { traits: { name: string; description: string }[] }; actions?: { actions: { name: string; description: string }[] } } };
+}
+const SRD_SUMMONED_CREATURES: Record<string, SummonedCreatureSource> = Object.fromEntries(
+  Object.entries(JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/summoned-creatures-2024.json"), "utf-8")) as Record<string, unknown>).filter(
+    ([key]) => !key.startsWith("_")
+  ) as [string, SummonedCreatureSource][]
+);
+
+function summonedCreatureRecords(baseSystem: string): SrdRecord[] {
+  return baseSystem === "dnd_srd_52" ? Object.values(SRD_SUMMONED_CREATURES).map((c) => c.record) : [];
+}
+
+function mergeSummonProfile(category: string, entryIndex: string, baseSystem: string, blocks: EntryBlock[]): void {
+  if (category !== "Monsters" || baseSystem !== "dnd_srd_52") return;
+  const authored = SRD_SUMMONED_CREATURES[entryIndex];
+  if (!authored) return;
+  const stat = blocks.find((b) => b.block_type === "stat_block");
+  if (!stat) throw new Error(`summoned-creatures-2024.json : ${entryIndex} sans bloc stat_block`);
+  const formulas: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(authored.profile_formulas)) {
+    if (key === "base_level") formulas[key] = value;
+    else if (typeof value === "string") formulas[key] = parseFormula(value);
+    else throw new Error(`summoned-creatures-2024.json : ${entryIndex}.${key} n'est pas une formule`);
+  }
+  stat.data = validateBlockData("stat_block", { ...(stat.data as SrdRecord), profile_formulas: formulas }) as SrdRecord;
+}
+
+/**
+ * La traduction officielle d'une créature convoquée : la traduction remplace
+ * le bloc entier à la lecture, donc les actions gardent leurs dégâts et leur
+ * bonus (ceux du bloc anglais), avec le nom et le texte français.
+ */
+function summonedCreatureTranslation(entry: TransformedEntry): { name: string; blocks: Record<string, unknown> } | null {
+  const authored = SRD_SUMMONED_CREATURES[entry.entry_key];
+  if (!authored) return null;
+  const blocks: Record<string, unknown> = {};
+  if (authored.fr.blocks.description) blocks.description = authored.fr.blocks.description;
+  if (authored.fr.blocks.traits) blocks.traits = validateBlockData("traits", authored.fr.blocks.traits);
+  const en = entry.blocks.find((b) => b.block_type === "actions")?.data as { actions: SrdRecord[] } | undefined;
+  const fr = authored.fr.blocks.actions?.actions;
+  if (en && fr) {
+    if (fr.length !== en.actions.length) throw new Error(`summoned-creatures-2024.json : ${entry.entry_key}, ${fr.length} actions en français pour ${en.actions.length}`);
+    blocks.actions = validateBlockData("actions", { actions: en.actions.map((a, i) => ({ ...a, name: fr[i].name, description: fr[i].description })) });
+  }
+  return { name: authored.fr.name, blocks };
+}
+
+/**
  * V4-55 — La fiche de sort en version 2 (ADR 0152) : une fois les briques
  * fusionnées en forme 1 (SRD, `spell-targets.json`, `spell-effects-2024.json`),
  * `spell_casting` et `effects` passent par la même relecture que la base
@@ -2526,7 +2584,12 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
     const isMapped = category === "Equipment" || category in CATEGORY_ENTRY_TYPE;
     if (!isMapped) continue;
 
-    const sourceItems = category === "Features" && featureDedup ? featureDedup.canonicalEntries : items;
+    const sourceItems =
+      category === "Features" && featureDedup
+        ? featureDedup.canonicalEntries
+        : category === "Monsters"
+          ? [...items, ...summonedCreatureRecords(config.baseSystem)]
+          : items;
 
     const transformed: TransformedEntry[] = [];
     for (const item of sourceItems) {
@@ -2549,6 +2612,7 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
         mergeClassSpellcasting(category, String(item.index), config.baseSystem, t.blocks);
         mergeStandardArray(category, String(item.index), config.baseSystem, t.blocks);
         mergeSpellEffects(category, String(item.index), config.baseSystem, t.blocks);
+        mergeSummonProfile(category, String(item.index), config.baseSystem, t.blocks);
         mergeSpellTargets(category, item, config.baseSystem, t.blocks);
         finalizeSpellBlocks(category, t.blocks);
         transformed.push(t);
@@ -2607,6 +2671,27 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
     if (error) {
       throw new Error(`import_srd_entries (${config.file}, ${category}) : ${error.message}`);
     }
+  }
+
+  // V4-117 : la traduction officielle des créatures convoquées (aussi avec `--only=Monsters`).
+  const convoquees = byCategory.flatMap((c) => c.entries).filter((e) => e.entry_type === "monster" && SRD_SUMMONED_CREATURES[e.entry_key]);
+  if (convoquees.length > 0) {
+    const { data: ids, error: idsError } = await supabase
+      .from("ruleset_entries")
+      .select("id, entry_key")
+      .eq("ruleset_id", rulesetId)
+      .in("entry_key", convoquees.map((e) => e.entry_key));
+    if (idsError) throw new Error(`creatures convoquees : ${idsError.message}`);
+    for (const e of convoquees) {
+      const id = ids?.find((r) => r.entry_key === e.entry_key)?.id;
+      const fr = summonedCreatureTranslation(e);
+      if (!id || !fr) throw new Error(`creatures convoquees : ${e.entry_key} introuvable apres import`);
+      const { error } = await supabase
+        .from("ruleset_entry_translations")
+        .upsert({ entry_id: id, locale: "fr", name: fr.name, blocks: fr.blocks, source: "official_srd" }, { onConflict: "entry_id,locale" });
+      if (error) throw new Error(`creatures convoquees (${e.entry_key}) : ${error.message}`);
+    }
+    console.log(`  creatures convoquees traduites : ${convoquees.length}`);
   }
 
   // V3.1-173 : avec `--only`, on s'arrête là — surtout pas de purge, qui

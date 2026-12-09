@@ -91,7 +91,7 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
   };
 
   it("une joueuse invoque une chouette : alliée, à côté de Mira, pilotée par elle", async () => {
-    const phrases = await jouer(a, pc.Mira, [{ action: "summon", who: pc.Mira, creature: "owl", count: 1 }]);
+    const phrases = await jouer(a, pc.Mira, [{ action: "summon", who: pc.Mira, creature: "owl", count: 1, caster_numbers: {} }]);
     expect(phrases.join(" ")).toMatch(/invoque/);
     const chouette = (await lignes()).find((r) => r.summoned_by === ligne.Mira);
     expect(chouette).toMatchObject({ controlled_by: a.id, source_rule_key: "find-familiar", is_ally: true, pos_x: 0 });
@@ -101,7 +101,7 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
   it("elle déplace sa chouette, pas le PJ d'une autre ; et n'invoque pas au nom de Brunhild", async () => {
     expect(await moveParticipant(client(a), { campaignId, combatId, userId: a.id, participantId: ligne.Chouette, position: { x: 6, y: 1.5 }, locale: "fr" })).toMatchObject({ ok: true });
     expect(await moveParticipant(client(a), { campaignId, combatId, userId: a.id, participantId: ligne.Brunhild, position: { x: 9, y: 0 }, locale: "fr" })).toMatchObject({ ok: false });
-    await expect(jouer(a, pc.Brunhild, [{ action: "summon", who: pc.Brunhild, creature: "owl", count: 1 }])).rejects.toThrow();
+    await expect(jouer(a, pc.Brunhild, [{ action: "summon", who: pc.Brunhild, creature: "owl", count: 1, caster_numbers: {} }])).rejects.toThrow();
     expect((await lignes()).filter((r) => r.summoned_by === ligne.Brunhild)).toHaveLength(0);
   }, 120000);
 

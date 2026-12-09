@@ -20,7 +20,8 @@ export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData
     proficiency: sheet.proficiencyBonus,
     // La Vitesse en mètres, celle du plan (Athlète accompli : la moitié après un critique).
     speed: feetToPlanMetres(sheet.speed.value),
-    ...(sheet.spellcasting ? { spell_save_dc: sheet.spellcasting.saveDc } : {}),
+    // V4-117 : le bonus d'attaque des sorts aussi (celui de l'effet `attack` d'un sort, et d'une créature convoquée).
+    ...(sheet.spellcasting ? { spell_save_dc: sheet.spellcasting.saveDc, spell_attack_bonus: sheet.spellcasting.attackBonus } : {}),
   };
   for (const a of ABILITIES) {
     numbers[`ability.${a}`] = sheet.abilities[a].mod;

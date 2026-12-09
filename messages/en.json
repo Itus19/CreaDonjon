@@ -214,6 +214,23 @@
     "maitrisesAccordees": "Granted by a rule"
   },
   "regles": {
+    "convocation": {
+      "titre": "Summoned creature",
+      "emplacement": "Slot",
+      "ca": "AC",
+      "pv": "HP",
+      "vitesse": "Speed",
+      "attaquesMultiples": "Multiattack",
+      "attaques": "{n, plural, one {# attack} other {# attacks}}",
+      "bonusAttaque": "Attack bonus",
+      "dd": "DC",
+      "voirFiche": "See the “{nom}” sheet",
+      "niv": "lvl",
+      "refMaitrise": "your proficiency",
+      "refBonusAttaque": "your spell attack bonus",
+      "refDd": "your spell save DC",
+      "auNiveau": "Values at spell level {n}; they follow the slot level:"
+    },
     "copie": "Copy",
     "miseAJour": {
       "titre": "Update available",

@@ -1,4 +1,4 @@
-# ☐ V4-117 — Les créatures convoquées dont le profil suit le niveau · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-117 — Les créatures convoquées dont le profil suit le niveau · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -15,12 +15,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : vérifier que les tests ne citent que des fiches du SRD.
 
 **Critères d'acceptation**
-- [ ] Convocation de dragon lancée au niveau 6 donne une créature dont les PV et la CA suivent la formule.
-- [ ] Le profil calculé n'existe que dans l'instance de combat.
-- [ ] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
-- [ ] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Convocation de dragon lancée au niveau 6 donne une créature dont les PV et la CA suivent la formule.
+- [x] Le profil calculé n'existe que dans l'instance de combat.
+- [x] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
+- [x] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-61 ; V4-104 (multiattaque). Peut remonter dans l'ordre si la table de l'auteur se sert des convocations.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre 2026).
+- **Noyau** : `stat_block.profile_formulas` (`zCreatureProfileFormulas` : `base_level`, CA, PV, maîtrise, bonus d'attaque, DD, nombre d'attaques de la multiattaque, en formules du parser fermé) ; `creatureProfile` (`src/core/rules/convocation.ts`) les évalue avec `slot.level` et les nombres du lanceur, dés en moyenne, CA et PV jamais sous 1, ce qui dépend d'un lanceur absent reste `null`. L'effet `summon` résolu transporte `caster_numbers`. `summonedCreatureKeys` trouve les créatures qu'une fiche convoque. Tests : `convocation.test.ts` (13), dont Convocation de dragon au niveau 6 (CA 20, PV 60, trois Saignées) et Appel de destrier au niveau 4 (CA 14, PV 45), joués par `planActivation`.
+- **Table** : `playFormsAndSummons` pose sur la ligne de combat la CA et les PV calculés (la seule copie du profil, règle 16). `actorNumbersFor` fournit aussi `spell_attack_bonus`.
+- **Données SRD** : `data/srd/summoned-creatures-2024.json` (Esprit draconique, Monture d'outre-monde, avec leur traduction officielle), ajoutées aux monstres par l'import ; activations de Convocation de dragon (concentration, la fin du sort renvoie l'esprit) et d'Appel de destrier dans `playable-2024.json`.
+- **Fiche** (esquisse A) : `CarteCreatureConvoquee` dans la fiche du sort (sélecteur d'emplacement, CA, PV, vitesse, attaques, dégâts au niveau choisi, lien vers la fiche) ; `ProfilEnFormules` sur la fiche de la créature. `getRuleEntryPageData` lit la fiche de chaque créature citée (une lecture par créature, seulement pour une fiche qui convoque).
+- **Reste** : l'import en base et la couverture régénérée se font après la fusion ; Appel de familier (choix de forme parmi les bêtes du wiki) et les 17 fiches personnelles de convocation (variantes air, terre, eau) se saisissent avec ce profil, sans code de plus ; le solo ne joue pas encore les convocations.

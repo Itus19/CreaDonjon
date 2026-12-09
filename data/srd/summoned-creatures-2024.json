@@ -1,0 +1,138 @@
+{
+  "_lisezmoi": [
+    "V4-117 (brique C15) — Les créatures convoquées du SRD 5.2.1 dont le profil suit le niveau du sort. Le SRD les imprime DANS la fiche du sort ; data/srd/srd-2024.json ne les a pas.",
+    "Ajoutées par l'import (ingest-srd.ts, summonedCreatureRecords) aux monstres du SRD 2024, dans la même forme que srd-2024.json ; `profile_formulas` (formules en texte, parser fermé, ADR 0004) va dans leur bloc stat_block ; `fr` est la traduction officielle (data/srd/fr-source/srd-5.2.1-fr.txt), mot pour mot.",
+    "Les nombres fixes (armor_class, hit_points) valent au niveau de base du sort (`base_level`). Le sort les cite par son effet `summon` (data/srd/playable-2024.json).",
+    "Suivi par Git parce que le SRD est sous CC-BY-4.0 (voir NOTICE.md)."
+  ],
+  "draconic-spirit": {
+    "record": {
+      "index": "draconic-spirit",
+      "name": "Draconic Spirit",
+      "size": "Large",
+      "type": "Dragon",
+      "alignment": "Neutral",
+      "armor_class": [{ "type": "natural", "value": 19 }],
+      "hit_points": 50,
+      "hit_dice": "",
+      "speed": { "walk": "30 ft.", "fly": "60 ft.", "swim": "30 ft." },
+      "strength": 19,
+      "dexterity": 14,
+      "constitution": 17,
+      "intelligence": 10,
+      "wisdom": 14,
+      "charisma": 14,
+      "proficiencies": [],
+      "damage_resistances": ["Acid", "Cold", "Fire", "Lightning", "Poison"],
+      "condition_immunities": [{ "name": "Charmed" }, { "name": "Frightened" }, { "name": "Poisoned" }],
+      "senses": { "blindsight": "30 ft.", "darkvision": "60 ft.", "passive_perception": "12" },
+      "languages": "Draconic, understands the languages you know",
+      "challenge_rating": 0,
+      "xp": 0,
+      "proficiency_bonus": 0,
+      "special_abilities": [
+        { "name": "Shared Resistances", "desc": "When you summon the spirit, choose one of its Resistances. You have Resistance to the chosen damage type until the spell ends." }
+      ],
+      "actions": [
+        { "name": "Multiattack", "desc": "The spirit makes a number of Rend attacks equal to half the spell's level (round down), and it uses Breath Weapon." },
+        {
+          "name": "Rend",
+          "desc": "Melee Attack Roll: Bonus equals your spell attack modifier, reach 10 feet. Hit: 1d6 + 4 + the spell's level Piercing damage.",
+          "damage": [{ "damage_dice": "1d6 + 4 + {slot.level}", "damage_type": { "name": "Piercing" } }]
+        },
+        {
+          "name": "Breath Weapon",
+          "desc": "Dexterity Saving Throw: DC equals your spell save DC, each creature in a 30-foot Cone. Failure: 2d6 damage of a type this spirit has Resistance to (your choice when you cast the spell). Success: Half damage.",
+          "damage": [{ "damage_dice": "2d6" }]
+        }
+      ]
+    },
+    "profile_formulas": {
+      "base_level": 5,
+      "armor_class": "14 + {slot.level}",
+      "hit_points": "50 + 10 * ({slot.level} - 5)",
+      "proficiency_bonus": "{proficiency}",
+      "attack_bonus": "{spell_attack_bonus}",
+      "save_dc": "{spell_save_dc}",
+      "multiattack_count": "floor({slot.level} / 2)"
+    },
+    "fr": {
+      "name": "Esprit draconique",
+      "blocks": {
+        "description": { "segments": [{ "text": "Esprit draconique — Dragon de taille G, Neutre. Convoqué par le sort Convocation de dragon : le niveau de l’emplacement s’applique chaque fois que le profil de jeu y fait référence. CA 14 + niveau du sort ; Pv 50 + 10 par niveau du sort au-delà du 5e. FP aucun (PX 0 ; BM égal à votre bonus de maîtrise)." }] },
+        "traits": { "traits": [{ "name": "Résistances partagées", "description": "Lorsque vous convoquez l’esprit, choisissez l’une de ses Résistances aux dégâts. Vous bénéficiez de la Résistance au type de dégâts choisi jusqu’à la fin du sort." }] },
+        "actions": {
+          "actions": [
+            { "name": "Attaques multiples", "description": "L’esprit effectue autant d’attaques de Saignée que la moitié du niveau de ce sort (arrondir à l’inférieur) et il recourt à Souffle." },
+            { "name": "Saignée", "description": "Corps à corps : Bonus égal à votre modificateur d’attaque des sorts, allonge 3 m. Touché : 1d6 + 4 + le niveau du sort dégâts perforants." },
+            { "name": "Souffle", "description": "JS Dextérité : DD égal à votre DD de sauvegarde des sorts, chaque créature dans un cône de 9 m. Échec : 2d6 dégâts d’un type auquel l’esprit a la Résistance (vous choisissez à l’incantation du sort). Réussite : 1/2 dégâts." }
+          ]
+        }
+      }
+    }
+  },
+  "otherworldly-steed": {
+    "record": {
+      "index": "otherworldly-steed",
+      "name": "Otherworldly Steed",
+      "size": "Large",
+      "type": "Celestial, Fey, or Fiend (Your Choice)",
+      "alignment": "Neutral",
+      "armor_class": [{ "type": "natural", "value": 12 }],
+      "hit_points": 25,
+      "hit_dice": "2d10",
+      "speed": { "walk": "60 ft.", "fly": "60 ft. (requires level 4+ spell)" },
+      "strength": 18,
+      "dexterity": 12,
+      "constitution": 14,
+      "intelligence": 6,
+      "wisdom": 12,
+      "charisma": 8,
+      "proficiencies": [],
+      "senses": { "passive_perception": "11" },
+      "languages": "Telepathy 1 mile (works only with you)",
+      "challenge_rating": 0,
+      "xp": 0,
+      "proficiency_bonus": 0,
+      "special_abilities": [
+        { "name": "Life Bond", "desc": "When you regain Hit Points from a level 1+ spell, the steed regains the same number of Hit Points if you're within 5 feet of it." }
+      ],
+      "actions": [
+        {
+          "name": "Otherworldly Slam",
+          "desc": "Melee Attack Roll: Bonus equals your spell attack modifier, reach 5 ft. Hit: 1d8 plus the spell's level of Radiant (Celestial), Psychic (Fey), or Necrotic (Fiend) damage.",
+          "damage": [{ "damage_dice": "1d8 + {slot.level}" }]
+        },
+        { "name": "Fell Glare (Bonus Action; Fiend Only; Recharges after a Long Rest)", "desc": "Wisdom Saving Throw: DC equals your spell save DC, one creature within 60 feet the steed can see. Failure: The target has the Frightened condition until the end of your next turn." },
+        { "name": "Fey Step (Bonus Action; Fey Only; Recharges after a Long Rest)", "desc": "The steed teleports, along with its rider, to an unoccupied space of your choice up to 60 feet away from itself." },
+        {
+          "name": "Healing Touch (Bonus Action; Celestial Only; Recharges after a Long Rest)",
+          "desc": "One creature within 5 feet of the steed regains a number of Hit Points equal to 2d8 plus the spell's level."
+        }
+      ]
+    },
+    "profile_formulas": {
+      "base_level": 2,
+      "armor_class": "10 + {slot.level}",
+      "hit_points": "5 + 10 * {slot.level}",
+      "proficiency_bonus": "{proficiency}",
+      "attack_bonus": "{spell_attack_bonus}",
+      "save_dc": "{spell_save_dc}"
+    },
+    "fr": {
+      "name": "Monture d’outre-monde",
+      "blocks": {
+        "description": { "segments": [{ "text": "Monture d’outre-monde — Céleste, Fée ou Fiélon (à votre convenance) de taille G, Neutre. Convoquée par le sort Appel de destrier : le niveau de l’emplacement de sort s’applique chaque fois que le profil de jeu y fait référence. CA 10 + 1 par niveau du sort ; Pv 5 + 10 par niveau du sort (la monture dispose d’un nombre de DV [d10] égal au niveau du sort) ; vol 18 m (sort du 4e niveau ou plus). FP aucun (PX 0 ; BM égal à votre bonus de maîtrise)." }] },
+        "traits": { "traits": [{ "name": "Lien vital", "description": "Lorsque vous récupérez des points de vie par un sort du 1er niveau ou supérieur, la monture en récupère autant si vous vous trouvez à 1,50 m ou moins d’elle." }] },
+        "actions": {
+          "actions": [
+            { "name": "Coup d’outre-monde", "description": "Corps à corps : bonus égal à votre modificateur d’attaque des sorts, allonge 1,50 m. Touché : 1d8 plus le niveau du sort dégâts radiants (Céleste), psychiques (Fée) ou nécrotiques (Fiélon)." },
+            { "name": "Regard fiélon (action Bonus ; Fiélon uniquement ; recharge après un Repos long)", "description": "JS Sagesse : votre DD de sauvegarde des sorts, une créature dans un rayon de 18 m que la monture voit. Échec : la cible subit l’état Effrayé jusqu’à la fin de votre tour suivant." },
+            { "name": "Foulée féerique (action Bonus ; Fée uniquement ; recharge après un Repos long)", "description": "La monture se téléporte avec son cavalier en un espace inoccupé de votre choix dans un rayon de 18 m." },
+            { "name": "Contact guérisseur (action Bonus ; Céleste uniquement ; recharge après un Repos long)", "description": "Une créature dans un rayon de 1,50 m de la monture récupère un nombre de points de vie égal à 2d8 + le niveau du sort." }
+          ]
+        }
+      }
+    }
+  }
+}

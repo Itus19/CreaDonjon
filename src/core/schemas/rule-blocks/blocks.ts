@@ -238,6 +238,28 @@ export const zStatBlockAbilities = z.object({
   wis: z.number().int(),
   cha: z.number().int(),
 });
+/**
+ * V4-117 (brique C15, ADR 0152) — le profil d'une créature convoquée dont les
+ * nombres suivent le niveau de l'emplacement ou ceux du lanceur : « CA 14 +
+ * niveau du sort », « bonus égal à votre modificateur d'attaque des sorts ».
+ * Formules du parser fermé (règle 7), lues par `creatureProfile` au lancer ;
+ * le résultat ne vit que dans la ligne de combat (règle 16). Les nombres fixes
+ * de la fiche valent au niveau `base_level`, pour tout lecteur qui ignore ce
+ * champ.
+ */
+export const zCreatureProfileFormulas = z
+  .object({
+    base_level: z.number().int().min(0).max(9),
+    armor_class: zFormulaNode.optional(),
+    hit_points: zFormulaNode.optional(),
+    proficiency_bonus: zFormulaNode.optional(),
+    attack_bonus: zFormulaNode.optional(),
+    save_dc: zFormulaNode.optional(),
+    multiattack_count: zFormulaNode.optional(),
+  })
+  .strict();
+export type CreatureProfileFormulas = z.infer<typeof zCreatureProfileFormulas>;
+
 export const zStatBlockBlockData = z.object({
   size: z.string(),
   creature_type: z.string(),
@@ -262,6 +284,7 @@ export const zStatBlockBlockData = z.object({
   // — le SRD porte cette valeur pour chaque monstre, elle manquait a
   // l'affichage). Jamais une valeur inventee si absente de la source.
   xp: z.number().optional(),
+  profile_formulas: zCreatureProfileFormulas.optional(),
 });
 export type StatBlockBlockData = z.infer<typeof zStatBlockBlockData>;
 

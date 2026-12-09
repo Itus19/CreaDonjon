@@ -215,6 +215,23 @@
     "maitrisesAccordees": "Accordées par une règle"
   },
   "regles": {
+    "convocation": {
+      "titre": "Créature convoquée",
+      "emplacement": "Emplacement",
+      "ca": "CA",
+      "pv": "PV",
+      "vitesse": "Vitesse",
+      "attaquesMultiples": "Attaques multiples",
+      "attaques": "{n, plural, one {# attaque} other {# attaques}}",
+      "bonusAttaque": "Bonus d'attaque",
+      "dd": "DD",
+      "voirFiche": "Voir la fiche « {nom} »",
+      "niv": "niv.",
+      "refMaitrise": "votre maîtrise",
+      "refBonusAttaque": "votre bonus d'attaque des sorts",
+      "refDd": "votre DD des sorts",
+      "auNiveau": "Nombres au niveau {n} du sort ; ils suivent le niveau de l’emplacement :"
+    },
     "copie": "Copie",
     "miseAJour": {
       "titre": "Mise à jour disponible",
