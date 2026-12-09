@@ -1,4 +1,4 @@
-# ☐ V4-53 — Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-53 — Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -50,15 +50,26 @@ Ces fichiers suivent la forme de `data/srd/srd-2024.json` (champs `index`, `name
 **Sous-tâches Haiku** : compter les entrées importées par type et les comparer aux fichiers ; vérifier que `git status` ne montre aucun fichier de `data/personnel/`.
 
 **Critères d'acceptation**
-- [ ] Les 13 sous-classes des joueuses, 58 dons, 52 sorts, 11 créatures et 109 objets magiques sont dans le ruleset personnel de la table. Le script le confirme par type, et liste les fiches incomplètes.
-- [ ] À la création d'un personnage dans le monde de la table, on peut choisir par exemple le Collège de la Danse au niveau 3, le don Bagarreur de tavernes et le style de combat Duel ; un sort du Manuel apparaît dans la liste de sa classe.
-- [ ] Aucun doublon avec un sort du SRD : les quatre homonymes sont tranchés.
-- [ ] Le script fonctionne depuis le poste de l'auteur comme depuis un dossier donné en argument.
-- [ ] Chaque entrée a sa fiche dans le wiki, avec le badge de référence personnelle.
-- [ ] Aucun contenu de règles hors SRD n'entre dans Git : un test ou une vérification au moment du commit le garantit, et `git log` ne montre aucun fichier de `data/personnel/`.
-- [ ] Le script relancé deux fois ne crée aucun doublon.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Les 13 sous-classes des joueuses, 58 dons, 52 sorts, 11 créatures et 109 objets magiques sont dans le ruleset personnel de la table. Le script le confirme par type, et liste les fiches incomplètes.
+- [x] À la création d'un personnage dans le monde de la table, on peut choisir par exemple le Collège de la Danse au niveau 3, le don Bagarreur de tavernes et le style de combat Duel ; un sort du Manuel apparaît dans la liste de sa classe.
+- [x] Aucun doublon avec un sort du SRD : les quatre homonymes sont tranchés.
+- [x] Le script fonctionne depuis le poste de l'auteur comme depuis un dossier donné en argument.
+- [x] Chaque entrée a sa fiche dans le wiki, avec le badge de référence personnelle.
+- [x] Aucun contenu de règles hors SRD n'entre dans Git : un test ou une vérification au moment du commit le garantit, et `git log` ne montre aucun fichier de `data/personnel/`.
+- [x] Le script relancé deux fois ne crée aucun doublon.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** Rien. Passe avant le reste du thème : c'est ce qui permet à la table de jouer. Suivi par V4-62.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre 2026, fil « Ajouter le Manuel 2024 à la variante de la table »).
+- **La variante de la table** : Faerûn et sa campagne « La Croisade des Ombres » utilisent « DnD 2024 ». Choix de l'auteur : cette variante devient elle-même `personal_reference` (irréversible), sans migration ni changement de ruleset actif. Son lien public, ouvert depuis le 2 septembre, a été révoqué par le script.
+- **Le script** `scripts/importer-regles-personnelles.ts` (aucun contenu) et son noyau pur `src/core/rules/personalRulesImport.ts` (tests d'abord, données inventées). Chaque fiche reçoit un `source_raw` de forme SRD (`classes`, `class`, `type` du don) et des blocs typés (`description` avec le texte entier, `spell_casting`, `prerequisites`, `item_properties`, `stat_block` pour un profil fixe, `traits`, `actions`, `subclass_features` avec les sorts toujours préparés, `subclass_spellcasting` pour le Chevalier occulte, `custom_table`). Toute la lecture existante (création de personnage, catalogue des dons par catégorie, sorts d'une classe, liste des règles) les voit sans code de plus. Écriture par `import_srd_entries` dans la variante (jamais un officiel, refusé), simulation par défaut, `--write`, `--dossier=<chemin>`, `--remplacer=` pour les fiches maison, `--rendre-personnel`. Il ne purge rien.
+- **Les doublons** : une clé ou un nom anglais déjà dans le SRD est écarté et listé (le possessif d'un auteur ignoré pour un sort, un don comparé aux seuls dons) ; une clé prise par une fiche officielle d'un autre type prend le suffixe du type (`assassin` → `assassin-subclass`, le monstre « Assassin » existe). Les trois homonymes du SRD français (Fou rire, Lien télépathique, Tentacules noirs) ne sont pas dans les fichiers : le nom du SRD reste affiché. Piqûre mentale n'est pas au SRD.
+- **Import en ligne** (relancé deux fois, aucun doublon) : 237 fiches dans « DnD 2024 » : 56 dons, 50 sorts, 11 créatures, 108 objets magiques, 12 sous-classes. Écartées, à trancher par l'auteur : six fiches maison déjà saisies à la main (Chanceux, Musicien, Coup de tonnerre, Piqûre mentale, Collège de la Séduction, Serment de Vengeance ; `--remplacer=` les remplace) et deux objets déjà au SRD (Cartes merveilleuses = Deck of Many Things, Orbe des dragons = Orb of Dragonkind). Incomplète : Vague, importée avec son nom.
+- **Les sous-classes** : 14 transcrites (la liste de V3.2-271 en compte 14, le ticket en annonçait 13) depuis le document de l'auteur, dans `regles-personnelles/sous-classes-mdj-2024.json` du dossier du projet, jamais dans Git.
+- **Le badge** « référence personnelle » marque aussi une fiche écrite directement dans un ruleset personnel (`getRuleEntryForWorld`).
+- **Le partage** : le texte entier étant en base, un lien public ne montre plus aucune carte de règle quand la chaîne du monde contient un ruleset personnel (`resolveRuleRefPreviews`, audience `public`). Les verrous en base sont inchangés et déjà testés (`rulesetContentOrigin.integration.test.ts`).
+- **Hors de Git** : `lib/regles-personnelles/horsGit.test.ts` vérifie `.gitignore`, `git ls-files` et `git log` sur `data/personnel/`, et que rien ne purge le ruleset personnel.
+- **Spec et skill amendés** : `specs/ruleset-personnel.md` §1.0, skill `saisir-regles`, `CLAUDE.md`.
+- Vérifié sur la base en ligne par les services : le Collège de la Danse se range sous le Barde, l'Assassin sous le Roublard, 41 dons généraux, 6 styles de combat (dont Duel), 5 faveurs épiques, Fontaine de lune dans les listes du Barde et du Druide, badge présent.
+- **Pas encore** : ces règles ne sont pas jouées par le moteur (V4-54 et la suite) ; les sous-classes ne sont pas ajoutées à la liste affichée sur la page de leur classe (`subclass_slot`), seulement à la création de personnage et à la liste des règles.

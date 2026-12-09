@@ -176,7 +176,16 @@ export async function resolveRuleRefPreviews(
   supabase: TypedClient,
   worldId: string,
   keys: string[],
-  locale: Locale
+  locale: Locale,
+  /**
+   * V4-53 : `public` pour un lien de partage anonyme. Le texte entier des
+   * règles personnelles est désormais en base (specs/ruleset-personnel.md
+   * §1) : une chaîne qui contient un ruleset `personal_reference` ne donne
+   * alors aucune carte, quelle que soit la règle citée. Le verrou en base
+   * refuse déjà un nouveau lien sur un tel monde ; ceci couvre un lien créé
+   * avant que sa variante devienne personnelle.
+   */
+  audience: "member" | "public" = "member"
 ): Promise<Record<string, RuleRefPreview>> {
   const refs: Record<string, RuleRefPreview> = {};
   if (keys.length === 0) return refs;
@@ -184,6 +193,7 @@ export async function resolveRuleRefPreviews(
   const chainState = await warmRuleChain(supabase, worldId);
   if (!chainState) return refs;
   const { rulesetId, chain } = chainState;
+  if (audience === "public" && chain.some((link) => link.contentOrigin === "personal_reference")) return refs;
 
   // V2.1-20 lot 5 — UNE requete pour toute la chaine, au lieu d'une par maillon
   // attendant la precedente : sur la chaine de deux maillons mesuree au lot 0,

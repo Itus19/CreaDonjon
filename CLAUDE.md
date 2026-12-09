@@ -125,7 +125,7 @@ Décisions de l'auteur, détaillées dans `docs/adr/0104-le-cap-du-mode-solo.md`
 
 ## Saisir des règles
 
-Créer ou compléter des fiches de règles (sous-classes, dons, historiques, espèces, monstres, objets) à la demande de l'auteur : charge le skill **`saisir-regles`**. En bref : le contenu de règles est de la donnée (en base ou dans `data/personnel/`, jamais dans un fichier suivi par Git), la mécanique va dans les blocs typés, la prose se référence par page, et la fiche appartient à un ruleset `personal_reference`.
+Créer ou compléter des fiches de règles (sous-classes, dons, historiques, espèces, monstres, objets) à la demande de l'auteur : charge le skill **`saisir-regles`**. En bref : le contenu de règles est de la donnée (en base ou dans `data/personnel/`, jamais dans un fichier suivi par Git), la mécanique va dans les blocs typés, le texte entier va en base (décision du 9 décembre 2026), et la fiche appartient à un ruleset `personal_reference`.
 
 ---
 
