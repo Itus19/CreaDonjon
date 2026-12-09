@@ -38,6 +38,11 @@ export const zRuleResource = z.object({
   /** Formule : `column.<clé>` (progression de la classe qui accorde la fiche), `class.level`, `level`, `ability.*`, `proficiency`. */
   max: zFormulaNode,
   recharge: z.enum(RULE_RECHARGES),
+  /**
+   * V4-104 (brique A6) : la recharge d'une capacité de créature (« Recharge 5–6 ») — au début de son tour, un d6
+   * lancé par le serveur dans cette plage rend toutes les utilisations. Facultative, sans changer de version de bloc.
+   */
+  recharge_roll: z.object({ min: z.number().int().min(1).max(6), max: z.number().int().min(1).max(6) }).refine((r) => r.min <= r.max).optional(),
   /** ADR 0095 : regagner une utilisation en dépensant autre chose. Absent : seulement au repos. */
   regain: zResourceRegain.optional(),
   /** V3.1-132 : le passage du texte de la règle dont vient la brique (surligné à côté de l'éditeur). */

@@ -130,6 +130,8 @@ export default function TriggerSandbox() {
     switch (effect.action) {
       case "saving_throw":
         return `${effect.who} — sauvegarde de ${effect.ability} : ${effect.total} contre DD ${effect.dc} → ${effect.passed ? "réussie" : "ratée"}`;
+      case "attack":
+        return `${effect.by} attaque ${effect.who} : ${effect.total} (dé : ${effect.natural})${effect.ac === null ? " — CA inconnue" : ` contre CA ${effect.ac} → ${effect.hit ? "touché" : "raté"}`}${effect.critical ? " (critique)" : ""}`;
       case "remove_condition":
         return `${effect.who} perd « ${effect.key} »`;
       case "apply_condition":

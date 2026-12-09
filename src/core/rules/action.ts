@@ -3,6 +3,7 @@ import type { FormulaNode } from "../formula/ast";
 import { evaluate, type TraceStep } from "../formula/evaluate";
 import { formatFormulaNode } from "../formula/format";
 import { parseFormula } from "../formula/parser";
+import { doubleDiceCounts } from "../formula/doubleDice";
 import type { BonusDie } from "./sheet";
 
 /** V3.1-156 (ADR 0074) : les dés de bonus de la fiche, ajoutés à l'arbre du jet — lancés par le serveur, gardés au détail et dans l'historique. */
@@ -140,29 +141,6 @@ export interface DamageRollResult {
 export function flooredRng(rng: Rng, min: number | null | undefined): Rng {
   if (!min || min <= 1) return rng;
   return { nextInt: (n) => Math.max(rng.nextInt(n), min - 1) };
-}
-
-function doubleDiceCounts(node: FormulaNode): FormulaNode {
-  switch (node.op) {
-    case "dice":
-      // V3.1-155 : un nombre de dés en formule se double aussi (Attaque sournoise au critique).
-      return { ...node, count: typeof node.count === "number" ? node.count * 2 : { op: "mul", args: [node.count, { op: "num", value: 2 }] } };
-    case "num":
-    case "ref":
-      return node;
-    case "add":
-    case "sub":
-    case "mul":
-    case "div":
-      return { ...node, args: [doubleDiceCounts(node.args[0]), doubleDiceCounts(node.args[1])] };
-    case "min":
-    case "max":
-      return { ...node, args: node.args.map(doubleDiceCounts) };
-    case "floor":
-    case "ceil":
-    case "round":
-      return { ...node, args: [doubleDiceCounts(node.args[0])] };
-  }
 }
 
 function simpleDiceOf(node: FormulaNode): { count: number; faces: number } | null {

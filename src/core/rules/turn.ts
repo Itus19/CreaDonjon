@@ -314,6 +314,16 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         });
         break;
 
+      case "attack":
+        // V4-104 : même discipline que la sauvegarde — le d20 est tombé dans le moteur, ses suites sont dans la liste.
+        changes.push({
+          kind: "roll",
+          label: effect.ac === null ? "Attaque (CA inconnue)" : `Attaque contre CA ${effect.ac}`,
+          value: effect.total,
+          ...(effect.hit === null ? {} : { note: effect.hit ? (effect.critical ? "critique" : "touché") : "raté" }),
+        });
+        break;
+
       case "narrate_hint":
         changes.push({ kind: "hint", text: effect.text });
         break;
