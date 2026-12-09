@@ -1,0 +1,23 @@
+# ☐ V4-72 — La liste des plantes, biome par biome, et les plantes magiques à choisir · `L` · sans modèle IA · Modèle conseillé : Fable
+
+Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Le jeu n'a aucune plante. L'auteur en veut pour tous les biomes de ses cartes. Une fois le ticket fait, une liste de 150 à 200 espèces réelles, relue par l'auteur, couvre les treize biomes, et une dizaine de plantes magiques maison lui sont proposées.
+
+**À faire.**
+- Rédiger la liste en tableaux, un par biome, dans `docs/nature/flore.md`, au format de `specs/faune-et-flore.md` §3.3 : nom français, nom latin, identifiant Wikidata, famille de réserve, biomes, relief, périodes, rareté, parties, usages, deux ou trois signes visibles, sosie.
+- De 12 à 20 plantes par biome ; dans chaque biome, au moins une comestible, une médicinale et une toxique par période où quelque chose pousse ; au moins trois sosies toxiques dans l'ensemble.
+- Les signes et les usages sont **écrits pour le jeu**, dans nos mots : rien n'est copié de Wikipédia (ADR 0104 §8). Wikidata ne sert qu'à l'identifiant et aux noms ; vérifier chaque identifiant.
+- Proposer une dizaine de plantes magiques maison (nom, biome, rareté, idée d'effet en une ligne, sans chiffres) : l'auteur choisit, et les effets retenus deviennent des règles dans V4-77.
+- Aucun contenu de règles sous droit (pas de plantes reprises d'un supplément de D&D).
+
+**Sous-tâches Haiku** : vérifier que chaque identifiant Wikidata répond et porte bien le nom latin de la ligne.
+
+**Critères d'acceptation**
+- [ ] Les treize biomes ont leur tableau ; `glacier` et `marine` peuvent être courts, et le disent.
+- [ ] Chaque ligne a tous ses champs ; chaque identifiant Wikidata est vérifié.
+- [ ] L'auteur a relu la liste et choisi ses plantes magiques.
+
+**Dépend de.** Le choix 1 de l'auteur (spec §8) : liste rédigée ou import automatique.
+
+**Ce qui a été fait** (à remplir à la clôture).

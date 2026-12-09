@@ -1,0 +1,156 @@
+# La faune et la flore
+
+**Statut :** note de conception, rédigée par Fable le 9 décembre 2026 (V4-71), à la demande de l'auteur (« j'aimerais des plantes de plusieurs biomes, et pas seulement l'Europe tempérée »). Décision : ADR 0149 (proposée). Tickets : `docs/backlog-v4/08-la-faune-et-la-flore/`.
+
+Le cap tient (`docs/CAP.md`) : **le moteur simule, l'IA raconte**. Aucun animal, aucune plante, aucun chiffre ne vient du modèle.
+
+## 1. Ce qui existe, et ce qui manque
+
+| Sujet | Aujourd'hui | Manque |
+|---|---|---|
+| Biomes | Les 13 biomes d'Azgaar (`src/core/worldgen/biomes.ts`), portés par chaque ville (`settlement.biome`) et chaque cellule de la carte | Rien |
+| Terrains de route | 8 terrains du SRD avec leur DD de cueillette (`src/core/voyage/terrain.ts`) | Rien |
+| Chercher à manger | Une heure, Survie contre le DD du terrain, d6 + Sagesse livres de nourriture et autant d'eau (`src/core/voyage/cueillette.ts`, V3.2-233) | La même « nourriture » partout, en toute saison, sans fin. Chasser, cueillir et pêcher sont un seul geste |
+| Bêtes de la route | Une table maison par terrain, 8 listes (`FAUNE` dans `src/core/voyage/rencontre.ts`) : le SRD ne donne pas d'habitat | Des listes par biome (la jungle, la taïga et la forêt tempérée partagent aujourd'hui la même) ; un lien avec le gibier |
+| Faune du SRD | 85 bêtes sur 316 créatures (`data/srd/srd-2024.json`) : loup, cerf, ours, élan, sanglier, lion, tigre, éléphant, chameau, crocodile, ours polaire, mammouth, requins… | Le petit gibier (lièvre, perdrix, canard), absent du SRD, et un habitat pour chacune |
+| Flore | Rien. Le SRD n'a que des objets (potion de soins, antitoxine, poisons) | Tout le catalogue |
+| Climat et saison | La météo se calcule par lieu et par date (`src/core/weather/`, ADR 0116) ; l'histoire a un climat et des récoltes par année (`sim/climat.ts`, `sim/recoltes.ts`, ADR 0137) | La nature sauvage n'en dépend pas |
+| Catalogue du monde | Prévu (`specs/generation-du-monde.md` §6, ticket G-5 « limité au biome tempéré »), jamais commencé | Voir §3 : la limite au tempéré est levée |
+
+**Pourquoi « Europe tempérée » ?** C'était la limite du vieux ticket G-5, écrite pour commencer petit quand le solo ne connaissait qu'une auberge. Elle n'a plus de raison : une carte d'Azgaar a ses treize biomes, et un voyage les traverse. Le catalogue couvre donc **tous les biomes dès le départ**.
+
+## 2. Les principes
+
+1. **Par réserves au loin, par espèces de près.** On ne simule ni un cerf ni un buisson. Chaque contrée a un **niveau** par grande famille ; l'espèce précise naît au moment où le personnage cherche (ADR 0104, « matérialisés par tirage à graine fixe quand on les découvre »).
+2. **Rien n'est stocké qui se recalcule** (règle 16). Le niveau d'une réserve se déduit du biome, du climat du lieu à cette date, de la météo récente et de l'année. On ne garde que **la pression** : ce qui a été prélevé, là où quelqu'un a prélevé.
+3. **Aucune carte fixe.** Tout part du biome, du climat et du relief que porte la carte de la partie, quelle qu'elle soit. La saison se lit dans le climat du lieu (température et pluie du mois), jamais dans un nom de mois ni dans un hémisphère supposé.
+4. **Les chiffres viennent des règles.** Une plante ne porte pas ses propres dégâts : « toxique » renvoie à un gabarit de poison des règles, « comestible » à des kilos de nourriture, « médicinale » à un ingrédient d'une recette existante.
+5. **Ce que le personnage ignore reste caché.** Une plante jamais vue s'affiche par ce qu'on en voit (« des baies noires et luisantes ») jusqu'à ce qu'elle soit reconnue, comme les inconnus de la scène (ADR 0144).
+6. **Chercher et ne rien trouver se disent pareil.** Un jet raté et une réserve vide répondent tous deux « tu n'as rien trouvé » (décision de l'auteur sur les fouilles).
+
+## 3. Le catalogue
+
+### 3.1 D'où viennent les données
+
+- **La faune** : les bêtes et monstres du SRD gardent leur fiche. On leur ajoute, à part, un **habitat** (biomes, relief, rôle) : contenu maison, puisque le SRD n'en donne pas. Le petit gibier absent du SRD entre au catalogue **sans fiche de combat** : on ne se bat pas contre une perdrix.
+- **La flore** : des espèces réelles. Wikidata (source déjà choisie, données CC0) fournit **l'identifiant, le nom français, le nom latin et la famille botanique**. Il ne fournit pas de façon fiable le biome, la saison ni les usages : ces champs sont **rédigés pour le jeu** (contenu maison, écrit dans nos mots, jamais copié de Wikipédia). Les faits botaniques eux-mêmes ne sont la propriété de personne.
+- **Les plantes magiques** : une poignée, maison, proposées à l'auteur et choisies par lui (V4-72).
+
+Des espèces de continents différents peuvent partager un biome (un figuier de Barbarie à côté d'un dattier) : le monde est imaginaire, seul le biome compte.
+
+### 3.2 La taille
+
+De 12 à 20 plantes par biome, soit **150 à 200 espèces** au total (beaucoup vivent dans plusieurs biomes), plus une dizaine de plantes magiques. Assez pour que cent heures ne répètent pas toujours la même baie ; assez peu pour que l'auteur relise la liste.
+
+### 3.3 Le format d'une entrée
+
+Identifiants en anglais (règle 15), libellés en français dans la donnée.
+
+| Champ | Contenu |
+|---|---|
+| `key`, `name`, `latin`, `wikidata` | Clé stable, nom français, nom latin, identifiant Wikidata (absent pour une plante magique ou maison) |
+| `family` | La famille de réserve (§4.1) |
+| `biomes` | Un ou plusieurs des 13 biomes |
+| `relief` | Facultatif : `hill`, `mountain`, `coast`, `river` |
+| `periods` | Quand on la trouve : `spring`, `summer`, `autumn`, `winter` (climats à quatre saisons), `wet`, `dry` (climats tropicaux), ou `all_year` |
+| `rarity` | `common`, `uncommon`, `rare` |
+| `parts` | Ce qu'on récolte : baie, fruit, noix, feuille, racine, écorce, sève, chapeau… |
+| `uses` | Liste fermée : `edible`, `medicinal`, `toxic`, `timber`, `fiber`, `dye`, `aromatic`, `fodder`, `magic` ; chaque usage peut pointer une règle |
+| `signs` | Deux ou trois traits visibles, courts, écrits pour le jeu : ce que voit quelqu'un qui ne la connaît pas, et ce que le récit peut dire |
+| `lookalike` | Facultatif : la clé d'une plante avec laquelle on la confond (cèpe et bolet de Satan, ail des ours et colchique) |
+| `source` | `wikidata`, `srd` ou `homebrew` |
+
+Une entrée d'animal garde les mêmes champs utiles, avec `role` (`small_game`, `big_game`, `predator`, `fish`, `mount`, `vermin`) et, quand elle existe, la clé de sa fiche du SRD.
+
+### 3.4 Où vit la donnée
+
+Dans le dépôt, sous `data/nature/` (flore, faune, habitats), comme le SRD : c'est une donnée libre, pas une règle personnelle. Le noyau la lit directement ; **aucune migration**. La page du wiki d'une plante naît dans le wiki de la partie quand le personnage la découvre. Le type de fiche « élément du monde » prévu par G-5 attend qu'on ait besoin d'éditer une plante à l'écran (ADR 0149).
+
+### 3.5 Les treize biomes, en exemples
+
+Ces exemples montrent l'esprit ; la vraie liste est l'objet de V4-72 (plantes) et V4-73 (animaux), relues par l'auteur.
+
+| Biome | Plantes | Gibier | Prédateurs et dangers |
+|---|---|---|---|
+| `marine` (côtes, mer) | laminaire, dulse, salicorne, criste marine | poissons, crabe, coquillages, phoque | requins, pieuvre géante |
+| `hot_desert` | dattier, figuier de Barbarie, acacia, aloès, coloquinte (toxique) | gazelle, lièvre du désert, chameau sauvage | chacal, hyène, scorpion géant, serpents |
+| `cold_desert` | saxaoul, armoise, éphédra, rhubarbe sauvage | saïga, gerboise, chameau | loup, panthère des neiges |
+| `savanna` | baobab, karité, tamarinier, acacia gommier, sorgho sauvage | antilope, phacochère, éléphant, rhinocéros | lion, hyène, chacal |
+| `grassland` | ortie, pissenlit, oseille, achillée, ciguë (toxique) | lièvre, perdrix, cheval sauvage | loup |
+| `tropical_seasonal_forest` | teck, manguier, bambou, curcuma, noix vomique (toxique) | cerf, sanglier, singes | tigre, panthère, serpent constricteur |
+| `temperate_deciduous_forest` | chêne, noisetier, ronce, cèpe, ail des ours, belladone (toxique) | cerf, sanglier, lièvre | loup, ours brun |
+| `tropical_rainforest` | cacaoyer, hévéa, vanillier, igname, liane à curare (toxique) | tapir, pécari, singes | panthère, serpent constricteur géant |
+| `temperate_rainforest` | thuya géant, fougère, airelle, chanterelle, if (toxique) | wapiti, saumon | ours noir, puma |
+| `taiga` | épicéa, bouleau, myrtille, airelle rouge, chaga, lédon | élan, lièvre variable, tétras | loup, ours brun, lynx |
+| `tundra` | lichen des rennes, plaquebière, saule nain, camarine | renne, lagopède, lemming | ours polaire, loup, mammouth |
+| `glacier` | presque rien : quelques lichens | phoque et poisson sur les bords | ours polaire |
+| `wetland` | roseau, massette, cresson, canneberge, saule, ciguë aquatique (toxique) | canard, grenouille, castor | crocodile, grenouille géante, serpents |
+
+## 4. La réserve d'une contrée
+
+### 4.1 Les familles
+
+Liste fermée : `small_game` (petit gibier), `big_game` (gros gibier), `predators` (prédateurs), `fish` (poisson et coquillages), `fruits` (baies, fruits, noix), `roots` (racines, tubercules, pousses), `mushrooms` (champignons), `herbs` (herbes médicinales et aromatiques), `wood` (bois et fibres).
+
+### 4.2 La contrée
+
+Une **contrée** est le pays autour d'un site de la carte (ville, bourg ou hameau du monde abstrait, `WorldSite`). Un tronçon de route appartient à la contrée du site le plus proche ; il garde son propre relief (colline, montagne). Le mot « zone » est déjà pris ailleurs : on dit « contrée ».
+
+### 4.3 Le niveau
+
+Cinq niveaux, dits en mots : **rien, rare, ordinaire, abondant, foisonnant**. Le calcul, pur et à graine fixe :
+
+```
+niveau = base(biome, relief, famille)
+       × saison(climat du lieu, mois, famille)    le climat vient de src/core/weather
+       × météo récente(famille)                   pluie → champignons ; gel, neige → racines, herbes
+       × année(climat et récolte de la région)    sim/climat.ts, sim/recoltes.ts
+       − pression(contrée, famille)               la seule valeur gardée
+```
+
+- `base` est une table maison, 13 biomes × 9 familles.
+- La **pression de fond** vient de la population : autour d'une grande ville, le gibier est rare sans que personne n'ait rien stocké (elle se déduit de `settlement.population`).
+- La **pression gardée** naît des prélèvements du personnage et des grands événements de l'histoire (une famine vide les bois). Elle **s'efface avec le temps**, à un rythme par famille : des semaines pour les herbes et les champignons, une saison pour le petit gibier, des années pour le gros gibier, des décennies pour le bois. Elle se rattrape à la lecture, comme une ville à l'arrivée (V3.2-201).
+
+### 4.4 Ce que le niveau change
+
+- **Le DD** : celui du terrain du SRD, moins 2 par cran d'abondance, plus 2 par cran de rareté.
+- **Le rendement** : celui d'aujourd'hui, multiplié selon le niveau.
+- **Les rencontres** : des prédateurs nombreux et un gibier rare font des bêtes affamées, plus hardies près des routes et des villages.
+- **Les étals** : ce que vend une ville suit la saison et le pays ; le prix monte quand la réserve baisse.
+- **Le récit** : le moteur donne un ou deux détails de nature vrais (ce qui fleurit, ce qui manque).
+
+## 5. En jeu
+
+- **Chercher** se précise : cueillir (fruits, racines, champignons, herbes), poser des collets ou chasser le petit gibier, pêcher, ramasser du bois. La phrase écrite choisit la famille ; « je cherche de quoi manger » prend la meilleure du lieu.
+- **Ce qu'on trouve a un nom.** L'espèce est tirée parmi celles du biome, du relief et de la période, pondérée par la rareté, avec une graine faite de la partie, de la contrée, du jour et de la famille : au même endroit le même jour, on trouve les mêmes plantes.
+- **Reconnaître** : un test de Nature (Intelligence), plus facile pour une plante commune ou du pays d'origine du personnage, dit le nom et les usages. Sinon la plante reste « inconnue », avec ses signes. Un sosie toxique se confond sur un échec. Une herboriste peut la nommer.
+- **S'en servir** : manger (nourriture, ou poison si on s'est trompé), vendre, et fabriquer avec les règles existantes (matériel d'herboriste : potion de soins, antitoxine ; matériel d'empoisonneur : poison). Les recettes viennent des règles d'objets (V4-59), jamais du catalogue.
+- **La traque du gros gibier** réutilise le moteur : Survie pour trouver la piste, Discrétion pour approcher, puis une attaque qui ouvre un combat contre la fiche du SRD (ADR 0121). La carcasse donne des kilos de viande et une peau.
+- **Le wiki de la partie** : la page d'une plante ou d'une bête naît à la découverte, avec ce que le personnage en sait ; la page d'un lieu liste ce qu'il y a déjà trouvé.
+
+## 6. Dans l'histoire du monde
+
+Une couche « nature », annuelle, par ville, dans `src/core/worldgen/history/sim/` (règles communes de `specs/histoire-du-monde.md` §12) : deux indices, le gibier et les prédateurs du pays. Elle **réagit** aux autres couches et n'ajoute aucun dé nu (§12.6) :
+
+- une année froide ou sèche fait baisser le gibier ;
+- une famine pousse à chasser : le gibier s'effondre, ce qui aggrave l'année suivante ;
+- une guerre ou une épidémie vide les campagnes : le gibier revient, les loups aussi ;
+- un gibier effondré avec beaucoup de prédateurs donne un « hiver des loups » aux portes des villages ;
+- une réponse possible d'un État (V4-36) : mettre une forêt en défens, ce qui crée le braconnage (V4-47).
+
+Au présent de la partie, ces indices deviennent la pression de départ des contrées. Le budget de temps de la spec (§12.9) se mesure avant et après.
+
+## 7. Ce qu'on ne fait pas
+
+- Suivre des animaux ou des plantes un par un, hors de la scène.
+- Une chaîne alimentaire complète, des cycles de reproduction, des maladies des plantes.
+- L'agriculture : les champs restent la « récolte » de l'histoire du monde.
+- Laisser l'IA nommer une plante, lui donner un effet ou en inventer une.
+- Du contenu de règles sous droit dans le dépôt : seuls le SRD, Wikidata (CC0) et le contenu maison y entrent.
+
+## 8. Choix de l'auteur
+
+1. **La source des plantes** : une liste rédigée et relue, ancrée sur Wikidata (recommandé), ou un import automatique depuis de grandes bases botaniques (plus d'espèces, mais des milliers de lignes à trier et une licence à vérifier).
+2. **Les noms** : les vrais noms (recommandé : « ortie », « belladone »), ou des noms inventés par monde, plus tard, avec les langues de nommage (V4-37).
+3. **Le moment** : les deux listes tout de suite (V4-72, V4-73 : de la rédaction, sans code), et le code après le récit et les règles jouables, comme le reste du monde neuf (recommandé).
