@@ -1,4 +1,4 @@
-# ☐ V4-83 — Les familles de denrées : la famille de chaque objet, la production de chaque biome · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-83 — Les familles de denrées : la famille de chaque objet, la production de chaque biome · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -18,8 +18,8 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Critères d'acceptation**
 - [x] Chaque objet d'équipement du SRD a une famille.
 - [x] Chaque famille est produite par au moins un biome ou un relief.
-- [ ] L'auteur a relu les deux tables.
+- [x] L'auteur a relu les deux tables.
 
 **Dépend de.** V4-72 pour les plantes cultivées.
 
-**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/economie/denrees.md` : seize familles, production 13 biomes × 16 familles, corrections du relief, famille des 206 objets d'équipement du SRD (vérifié par script), rubriques de la carte des prix, dix denrées nommées (gardées par l'auteur), correspondance avec les 71 biens de l'export Anteau, objets magiques sur un marché de connaisseurs (choix de l'auteur, V4-102). **Reste** : la relecture de l'auteur ; le ticket se coche alors.
+**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/economie/denrees.md` : seize familles, production 13 biomes × 16 familles, corrections du relief, famille des 206 objets d'équipement du SRD (vérifié par script), rubriques de la carte des prix, dix denrées nommées (gardées par l'auteur), correspondance avec les 71 biens de l'export Anteau, objets magiques sur un marché de connaisseurs (choix de l'auteur, V4-102). Liste relue et validée par l'auteur le 9 décembre 2026.

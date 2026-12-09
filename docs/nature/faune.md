@@ -1,6 +1,6 @@
 # La faune, biome par biome
 
-**Statut :** liste rédigée par Fable le 9 décembre 2026 (V4-73), **à relire par l'auteur**. Ce document est la source de `data/nature/faune.json` et `abondance.json` (V4-74). Le SRD ne donne aucun habitat : tout ce qui suit est du contenu maison.
+**Statut :** liste rédigée par Fable le 9 décembre 2026 (V4-73), relue et validée par l'auteur le même jour. Ce document est la source de `data/nature/faune.json` et `abondance.json` (V4-74). Le SRD ne donne aucun habitat : tout ce qui suit est du contenu maison.
 
 ## 1. Les 85 bêtes du SRD 2024
 
@@ -126,7 +126,7 @@ Choix de l'auteur (9 décembre 2026) : comme les plantes, une bête peut avoir u
 | Hippocampe | `giant-sea-horse` |
 | Requin | `giant-shark` |
 | Vautour | `giant-vulture` |
-| Ours | `owlbear`, à confirmer par l'auteur |
+| Ours | `owlbear`, validé par l'auteur |
 
 Les autres bêtes (cerf, élan, lion, tigre…) n'ont pas de fiche altérée au SRD : elles attendent les traits tirés des fiches de créatures standard (V4-60). Une bête altérée laisse une peau, des os ou un organe recherchés par les connaisseurs.
 

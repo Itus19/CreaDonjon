@@ -1,4 +1,4 @@
-# ☐ V4-73 — La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-73 — La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,8 +16,8 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 **Critères d'acceptation**
 - [x] Les 85 bêtes du SRD ont un habitat, ou une mention « domestique » ou « hors nature ».
 - [x] Chaque biome terrestre a au moins trois petits gibiers, deux gros gibiers et deux prédateurs ; `glacier` peut en avoir moins.
-- [ ] L'auteur a relu les deux tables.
+- [x] L'auteur a relu les deux tables.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/nature/faune.md` : les 85 bêtes du SRD (clés vérifiées par script), les 19 monstres de la table `FAUNE`, 21 petits gibiers, 16 gros gibiers avec leur fiche modèle, le poisson, la table d'abondance 13 × 9 et les corrections du relief. Choix de l'auteur du même jour : terres perdues et fossiles (V4-101), bêtes altérées (V4-100, table ajoutée). **Reste** : la relecture de l'auteur ; le ticket se coche alors.
+**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/nature/faune.md` : les 85 bêtes du SRD (clés vérifiées par script), les 19 monstres de la table `FAUNE`, 21 petits gibiers, 16 gros gibiers avec leur fiche modèle, le poisson, la table d'abondance 13 × 9 et les corrections du relief. Choix de l'auteur du même jour : terres perdues et fossiles (V4-101), bêtes altérées (V4-100, table ajoutée). Liste relue et validée par l'auteur le 9 décembre 2026.
