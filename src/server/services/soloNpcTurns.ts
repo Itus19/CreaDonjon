@@ -648,7 +648,8 @@ export async function jouerTourDesPnj(
           } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
             bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
           }
-          cibles.push({ id: ligne.id, label: ligne.label, ac: ligne.ac, bonusSauvegarde });
+          const profilCibleDuSort = profilDe(ligne);
+          cibles.push({ id: ligne.id, label: ligne.label, ac: ligne.ac, bonusSauvegarde, selonEtats: (c) => sauvegardeSelonEtats(profilCibleDuSort, c) });
         }
         const fiche = statblocks.get(pnj.entity_id)!;
         const connu = connuDuPj.get(pnj.entity_id) ?? new Set<string>();
