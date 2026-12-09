@@ -12,7 +12,7 @@ import { spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { damageAfterSave } from "@/src/core/rules/targeting";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
-import { zCustomTableBlockData, zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
