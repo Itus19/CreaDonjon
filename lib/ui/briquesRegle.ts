@@ -313,6 +313,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "redirect" }
   /** Sauvagerie martiale : les dés de l'arme relancés, le meilleur gardé. */
   | { op: "reroll_weapon_dice" }
+  /** V4-70 (Botte tactique) : la botte de l'arme remplacée pour cette attaque. */
+  | { op: "replace_mastery"; botte: "push" | "sap" | "slow" }
 );
 export type GenreOperation = RollOperation["op"];
 
@@ -630,6 +632,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "attacker_save", ability: "cha", dc: { op: "num", value: 10 } },
   { op: "redirect" },
   { op: "reroll_weapon_dice" },
+  { op: "replace_mastery", mastery: "sap" },
 ];
 
 /** Les opérations qui ont un sens sur le jet visé (le noyau en décide : `rollOperationProblems`). */
@@ -669,6 +672,8 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
     case "redirect":
     case "reroll_weapon_dice":
       return { ...base, op };
+    case "replace_mastery":
+      return { ...base, op, botte: "sap" };
   }
 }
 
@@ -943,6 +948,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "redirect" };
     case "reroll_weapon_dice":
       return { ...base, op: "reroll_weapon_dice" };
+    case "replace_mastery":
+      return { ...base, op: "replace_mastery", botte: o.mastery };
   }
 }
 
@@ -1372,6 +1379,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "redirect" };
     case "reroll_weapon_dice":
       return { op: "reroll_weapon_dice" };
+    case "replace_mastery":
+      return { op: "replace_mastery", mastery: o.botte };
   }
 }
 

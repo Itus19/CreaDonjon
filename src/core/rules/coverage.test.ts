@@ -20,7 +20,7 @@ describe("playedByEngineCode : les aptitudes que le moteur joue sans brique", ()
   it("la maîtrise des armes de chaque classe et le choix de la sous-classe, rien d'autre", () => {
     for (const k of ["barbarian-weapon-mastery", "fighter-weapon-mastery", "paladin-weapon-mastery", "ranger-weapon-mastery", "rogue-weapon-mastery"]) expect(playedByEngineCode(k)).toBe(true);
     for (const k of ["barbarian-subclass", "fighter-subclass", "warlock-subclass", "wizard-subclass"]) expect(playedByEngineCode(k)).toBe(true);
-    for (const k of ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar"]) expect(playedByEngineCode(k)).toBe(true);
+    for (const k of ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar", "fighter-studied-attacks"]) expect(playedByEngineCode(k)).toBe(true);
     for (const k of ["fighter-tactical-mind", "weapon-mastery", "fighter-subclass-x", "my-subclass", "martial-archetype"]) expect(playedByEngineCode(k)).toBe(false);
   });
 });
@@ -91,7 +91,10 @@ describe("coverageOf : un état par le moteur", () => {
   it("un état que le moteur joue est jouable ; les autres ne sont pas évalués", () => {
     expect(coverageOf({ category: "condition", key: "blinded" }).state).toBe("playable");
     expect(coverageOf({ category: "condition", key: "invisible" }).state).toBe("playable");
-    expect(coverageOf({ category: "condition", key: "petrified" }).state).toBe("unevaluated");
+    // V4-105 : écrit en briques, joué en partie (il ne vieillit plus : V4-110).
+    expect(coverageOf({ category: "condition", key: "petrified" }).state).toBe("partial");
+    expect(coverageOf({ category: "condition", key: "exhaustion" }).state).toBe("unevaluated");
+    expect(coverageOf({ category: "condition", key: "deafened" }).state).toBe("unevaluated");
   });
 });
 

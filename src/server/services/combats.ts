@@ -735,6 +735,7 @@ export async function rollParticipantRecharges(
   return jets;
 }
 
+/** Le tour suivant. V4-70 : le début du tour d'un personnage (ses déclencheurs) suit, par `advanceCombatTurnWithPcStart` (debutDeTour.ts). */
 export const advanceCombatTurn = (supabase: TypedClient, params: { combatId: string; actorUserId: string }) =>
   moveTurn(supabase, { ...params, direction: "next" });
 export const retreatCombatTurn = (supabase: TypedClient, params: { combatId: string; actorUserId: string }) =>

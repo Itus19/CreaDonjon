@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+
+/**
+ * V4-65 — les attaques d'opportunité contre le personnage qui recule, la
+ * Parade d'un PNJ, et la concentration d'un PNJ touché. Les lectures, les
+ * écritures et le dé sont simulés : on vérifie qui frappe, qui pare, et que
+ * le serveur le fait seul (règle 8).
+ */
+
+const ligne = (p: Partial<CombatParticipantRow> & { id: string }): CombatParticipantRow =>
+  ({
+    combat_id: "c",
+    source_kind: "entity",
+    entity_id: null,
+    rule_key: null,
+    label: p.id,
+    initiative: 10,
+    ac: 12,
+    hp_max: 10,
+    hp_current: 10,
+    temp_hp: 0,
+    conditions: [],
+    concentration: null,
+    resources_used: {},
+    turn_usage: { reaction_at: null, once: {} },
+    is_ally: false,
+    display_order: 0,
+    created_at: "",
+    pos_x: null,
+    pos_y: null,
+    hidden_from_players: false,
+    stealth_total: null,
+    form: null,
+    summoned_by: null,
+    controlled_by: null,
+    source_rule_key: null,
+    ...p,
+  }) as CombatParticipantRow;
+
+const BANDIT = {
+  __v: 1,
+  size: "Medium",
+  creature_type: "humanoid",
+  ac: { value: 12 },
+  hp: { value: 11 },
+  legendary_actions: [],
+  abilities: { str: 11, dex: 12, con: 12, int: 10, wis: 10, cha: 10 },
+  speed: "30 ft.",
+  actions: [{ name: "Cimeterre", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 4 (1d6 + 1) Slashing damage." }],
+  reactions: [{ name: "Parade", text: "Trigger: The bandit is hit by a melee attack roll while holding a weapon. Response: The bandit adds 2 to its AC against that attack, possibly causing it to miss." }],
+  traits: [],
+};
+
+let lignes: CombatParticipantRow[] = [];
+let naturels: number[] = [];
+const ecritures: { id: string; turnUsage?: unknown }[] = [];
+const effets: unknown[] = [];
+const patchs: { participantId: string; patch: unknown }[] = [];
+let scene: Record<string, unknown> = {};
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/repos/combats", () => ({
+  getCombatById: async () => ({ id: "c", status: "running", round: 2, turn_index: 0 }),
+  listCombatParticipants: async () => lignes,
+  updateCombatParticipant: async (_s: unknown, id: string, patch: { turnUsage?: unknown }) => {
+    ecritures.push({ id, ...patch });
+    return lignes.find((l) => l.id === id);
+  },
+}));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => ids.map((entity_id) => ({ entity_id, data: { ...BANDIT, saving_throws: { con: 1 } } })),
+}));
+vi.mock("@/src/server/services/combats", () => ({
+  orderParticipants: (l: CombatParticipantRow[]) => l,
+  patchCombatParticipant: async (_s: unknown, p: { participantId: string; patch: unknown }) => {
+    patchs.push(p);
+  },
+}));
+vi.mock("@/src/server/services/targetedRoll", () => ({
+  applyResolvedEffects: async (_s: unknown, p: { effects: unknown[] }) => {
+    effets.push(...p.effects);
+    return { changes: [] };
+  },
+}));
+vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }) }));
+vi.mock("@/src/server/services/concentration", () => ({ breakConcentration: async () => undefined }));
+vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => null }));
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
+
+const { opportunitesContreLePj, paradeDuPnj } = await import("./opportunite");
+const { jetsDeConcentrationDesPnj } = await import("./concentrationDesPnj");
+const supabase = {} as SupabaseClient<Database>;
+
+const pj = () => ligne({ id: "lpj", entity_id: "pj", label: "Kaëlis", is_ally: true, ac: 14, hp_current: 20 });
+const bandit = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "lb", entity_id: "b", label: "le brigand", ...p });
+
+function reculer(avant: "engaged" | "near", turnUsagePj?: unknown) {
+  if (turnUsagePj) lignes = lignes.map((l) => (l.id === "lpj" ? { ...l, turn_usage: turnUsagePj as CombatParticipantRow["turn_usage"] } : l));
+  return opportunitesContreLePj(supabase, {
+    campaignId: "camp",
+    callerId: "u",
+    combatId: "c",
+    pcEntityId: "pj",
+    locale: "fr",
+    depart: { kind: "zones", avant: new Map([["b", avant]]), apres: new Map([["b", "near"]]) },
+  });
+}
+
+beforeEach(() => {
+  lignes = [pj(), bandit()];
+  naturels = [];
+  ecritures.length = 0;
+  effets.length = 0;
+  patchs.length = 0;
+  scene = { activeCombatId: "c", present: [] };
+});
+
+describe("V4-65 — le personnage recule sans se désengager", () => {
+  it("le PNJ au contact frappe, le serveur lance tout, sa réaction est dépensée", async () => {
+    naturels = [15, 4];
+    const faits = await reculer("engaged");
+    expect(faits[0]).toBe("Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14 — touché. Dégâts : 5 tranchants.");
+    expect(effets).toEqual([{ action: "deal_damage", who: "participant:lpj", amount: 5 }]);
+    expect(ecritures).toEqual([{ id: "lb", turnUsage: { reaction_at: "2:0", once: {} } }]);
+  });
+
+  it("désengagé (V4-66), rien", async () => {
+    expect(await reculer("engaged", { reaction_at: null, once: {}, budget: { at: "2:0", action: 0, bonus: 1, attacks: 0, extraNotMagic: 0, disengaged: true } })).toEqual([]);
+  });
+
+  it("un PNJ qui n'était pas au contact, ou qui a déjà réagi ce round, ne frappe pas", async () => {
+    expect(await reculer("near")).toEqual([]);
+    lignes = [pj(), bandit({ turn_usage: { reaction_at: "2:0", once: {} } })];
+    expect(await reculer("engaged")).toEqual([]);
+  });
+
+  it("un PNJ qui s'est rendu ne frappe pas", async () => {
+    scene = { activeCombatId: "c", present: [], combatMinds: { combatId: "c", esprits: { b: { etat: "rendu" } } } };
+    expect(await reculer("engaged")).toEqual([]);
+  });
+});
+
+describe("V4-65 — Parade, une fois par round", () => {
+  const parer = (total: number, naturel = 12, corpsACorps = true) =>
+    paradeDuPnj(supabase, { campaignId: "camp", targetId: "entity:b", total, naturel, critRange: 20, ca: 12, corpsACorps });
+
+  it("pare un coup qui touchait de peu, et dépense sa réaction", async () => {
+    expect(await parer(13)).toEqual({ fait: "le brigand réagit (Parade : +2 à la CA, 14) : le coup est paré.", ca: 14 });
+    expect(ecritures).toEqual([{ id: "lb", turnUsage: { reaction_at: "2:0", once: {} } }]);
+  });
+
+  it("ne gaspille pas sa réaction quand elle ne change rien, ni contre un tir", async () => {
+    expect(await parer(16)).toBeNull();
+    expect(await parer(13, 12, false)).toBeNull();
+    expect(ecritures).toEqual([]);
+  });
+
+  it("a déjà réagi ce round : ne pare plus", async () => {
+    lignes = [pj(), bandit({ turn_usage: { reaction_at: "2:0", once: {} } })];
+    expect(await parer(13)).toBeNull();
+  });
+});
+
+describe("V4-65 — la concentration d'un PNJ touché", () => {
+  const toucher = (degats: number, aTerre = false, joueur = false) =>
+    jetsDeConcentrationDesPnj(supabase, { participants: lignes, coups: [{ participantId: "lb", degats, aTerre }], pcEntityIds: new Set(["pj"]), callerId: "u", joueur });
+
+  it("rien sans concentration", async () => {
+    expect(await toucher(5)).toEqual({ mj: [], publiques: [] });
+  });
+
+  it("un jet raté la rompt sur sa ligne ; les joueurs ne lisent que l'issue", async () => {
+    lignes = [pj(), bandit({ concentration: { label: "Toile d'araignée" } })];
+    naturels = [3];
+    const r = await toucher(6);
+    expect(r.mj).toEqual(["le brigand perd sa concentration sur Toile d'araignée (Constitution : 4 (dé : 3) contre DD 10)."]);
+    expect(r.publiques).toEqual(["le brigand perd sa concentration sur Toile d'araignée."]);
+    expect(patchs).toEqual([{ participantId: "lb", patch: { concentration: null }, actorUserId: "u", note: "Concentration rompue" }]);
+  });
+
+  it("un jet réussi la garde ; à 0 PV elle tombe sans jet", async () => {
+    lignes = [pj(), bandit({ concentration: { label: "Toile d'araignée" } })];
+    naturels = [15];
+    expect((await toucher(6)).publiques).toEqual(["le brigand garde sa concentration sur Toile d'araignée."]);
+    expect(patchs).toEqual([]);
+    expect((await toucher(12, true)).publiques).toEqual(["le brigand tombe à 0 PV : sa concentration sur Toile d'araignée est rompue."]);
+  });
+
+  it("un joueur qui frappe à la table laisse le jet au MJ", async () => {
+    lignes = [pj(), bandit({ concentration: { label: "Toile d'araignée" } })];
+    expect((await toucher(22, false, true)).publiques).toEqual(["le brigand est touché pendant sa concentration sur Toile d'araignée : jet de Constitution DD 11 à faire par le MJ."]);
+    expect(patchs).toEqual([]);
+  });
+});

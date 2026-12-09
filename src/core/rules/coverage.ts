@@ -1,5 +1,6 @@
 import { COVERAGE_BRICKS, type CoverageBrick } from "../schemas/rule-blocks/playable";
 import { MECHANICAL_BLOCK_TYPES } from "./activation";
+import { ECARTS_DES_ETATS, SRD_CONDITION_EFFECTS } from "./etats";
 
 /**
  * V3.1-212 (ADR 0100) — ce que « jouable » veut dire, par catégorie de fiche.
@@ -52,9 +53,9 @@ export type CoverageFacts =
 
 /**
  * Les états que le moteur joue en entier : Aveuglé et Invisible changent
- * l'avantage d'une attaque (perception, ADR 0078). Les autres sont affichés,
- * ou joués en partie seulement (À terre par les bottes, Inconscient par les
- * jets contre la mort) : ils restent non évalués jusqu'à leur ticket.
+ * l'avantage d'une attaque (perception, ADR 0078). Depuis V4-105, les autres
+ * s'écrivent en briques (`etats.ts`) : joués, et « en partie » tant qu'il leur
+ * reste un écart (`ECARTS_DES_ETATS`) ; l'Épuisement et Assourdi attendent.
  */
 export const ENGINE_CONDITIONS: readonly string[] = ["blinded", "invisible"];
 
@@ -87,8 +88,11 @@ export function playedByEngineCode(key: string): boolean {
  *   préparés seuls lancés par emplacement, changement au repos long.
  * - **Appel de familier** (`find-familiar`, V3.2-220) : page du wiki, suit le
  *   personnage, Aider en combat, disparaît à 0 PV, éclaireur (`soloFamilier.ts`).
+ * - **Attaques avisées** (`fighter-studied-attacks`, V4-70) : un raté pose la
+ *   marque « Étudié », qui donne l'avantage à la prochaine attaque contre la
+ *   cible (`studiedAttackMark`, `advantageFromMarkers`), au solo et à la table.
  */
-const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar"];
+const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar", "fighter-studied-attacks"];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
   feature: "feature",
@@ -115,8 +119,13 @@ export function coverageOf(f: CoverageFacts): CoverageResult {
   switch (f.category) {
     case "out_of_scope":
       return { state: "out_of_scope", gaps: [] };
-    case "condition":
-      return { state: ENGINE_CONDITIONS.includes(f.key) ? "playable" : "unevaluated", gaps: [] };
+    case "condition": {
+      if (ENGINE_CONDITIONS.includes(f.key)) return { state: "playable", gaps: [] };
+      // V4-105 : un état écrit en briques est joué ; ce qui en reste à jouer est une lacune.
+      if (!SRD_CONDITION_EFFECTS[f.key]) return { state: "unevaluated", gaps: [] };
+      const gaps = (ECARTS_DES_ETATS[f.key] ?? []).map((text) => ({ brick: "other" as const, text }));
+      return { state: gaps.length > 0 ? "partial" : "playable", gaps };
+    }
     case "monster": {
       const gaps: CoverageGapOf[] = [
         ...f.actions.filter((a) => !a.attack && !a.damage).map((a) => ({ brick: "monster_action" as const, text: a.name })),

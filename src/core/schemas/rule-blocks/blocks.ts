@@ -5,6 +5,7 @@ import { zCharacterRulesBlockData, zMulticlassPrerequisites } from "./characterR
 import { zChoiceGrant, zChoicesBlockData, zGrantedSpell } from "./choices";
 import { zTrigger } from "../../rules/triggers";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
+import { SAVE_OUTCOMES } from "./effectVocabulary";
 
 /**
  * Catalogue V1 des blocs de regles (specs/regles-blocs.md §5). Cinq blocs
@@ -500,7 +501,8 @@ export const zForcedSaveFailuresBlockData = z.object({
         target_condition: z.string().min(1).optional(),
         caster_condition: z.string().min(1).optional(),
         imposed_by_caster: z.boolean(),
-        outcome: z.enum(["fail", "disadvantage"]).optional(),
+        /** V4-105 : la même forme que les sauvegardes changées d'office d'un état (brique D9, `SAVE_OUTCOMES`). */
+        outcome: z.enum(SAVE_OUTCOMES).optional(),
       })
       .refine((r) => r.target_condition !== undefined || r.caster_condition !== undefined, { message: "Une condition est requise : un état de la cible ou de la lanceuse." })
   ),

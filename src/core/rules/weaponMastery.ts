@@ -9,7 +9,8 @@ import type { ResolvedEffect } from "./triggers";
  * nom d'un joueur.
  */
 
-export type MasteryMarkerKind = "sap" | "vex";
+/** `study` : la marque d'Attaques avisées (Guerrier 13, V4-70), qui vit et finit comme Vexation. */
+export type MasteryMarkerKind = "sap" | "vex" | "study";
 export type Advantage = "normal" | "advantage" | "disadvantage";
 
 export function masteryMarker(kind: MasteryMarkerKind, source: string, round: number): string {
@@ -17,7 +18,7 @@ export function masteryMarker(kind: MasteryMarkerKind, source: string, round: nu
 }
 
 export function parseMasteryMarker(condition: string): { kind: MasteryMarkerKind; source: string; round: number } | null {
-  const m = /^botte:(sap|vex):([^:]+):(\d+)$/.exec(condition);
+  const m = /^botte:(sap|vex|study):([^:]+):(\d+)$/.exec(condition);
   return m ? { kind: m[1] as MasteryMarkerKind, source: m[2]!, round: Number(m[3]) } : null;
 }
 
@@ -93,22 +94,30 @@ export function advantageFromMarkers(p: { attackerSource: string; attackerCondit
   notes: string[];
 } {
   const sape = p.attackerConditions.find((c) => parseMasteryMarker(c)?.kind === "sap");
-  const vexe = p.targetConditions.find((c) => {
-    const m = parseMasteryMarker(c);
-    return m?.kind === "vex" && m.source === p.attackerSource;
-  });
-  const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0);
+  const deCetAttaquant = (kind: MasteryMarkerKind) =>
+    p.targetConditions.find((c) => {
+      const m = parseMasteryMarker(c);
+      return m?.kind === kind && m.source === p.attackerSource;
+    });
+  const vexe = deCetAttaquant("vex");
+  // V4-70 : Attaques avisées, l'avantage à la prochaine attaque contre la cible ratée.
+  const etudie = deCetAttaquant("study");
+  const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0) + (etudie ? 1 : 0);
   const desavantages = (p.chosen === "disadvantage" ? 1 : 0) + (sape ? 1 : 0);
   const advantage: Advantage = avantages > 0 && desavantages > 0 ? "normal" : avantages > 0 ? "advantage" : desavantages > 0 ? "disadvantage" : "normal";
   return {
     advantage,
     removeFromAttacker: sape ? [sape] : [],
-    removeFromTarget: vexe ? [vexe] : [],
-    notes: [...(sape ? ["Sapé : désavantage à ce jet."] : []), ...(vexe ? ["Cible vexée : avantage à ce jet."] : [])],
+    removeFromTarget: [...(vexe ? [vexe] : []), ...(etudie ? [etudie] : [])],
+    notes: [
+      ...(sape ? ["Sapé : désavantage à ce jet."] : []),
+      ...(vexe ? ["Cible vexée : avantage à ce jet."] : []),
+      ...(etudie ? ["Attaques avisées : avantage à ce jet."] : []),
+    ],
   };
 }
 
-/** Au changement de tour : Sape expire au début du prochain tour de son auteur ; Vexation à la fin de son prochain tour. */
+/** Au changement de tour : Sape expire au début du prochain tour de son auteur ; Vexation (et « Étudié ») à la fin de son prochain tour. */
 export function expiredMasteryMarkers(conditions: readonly string[], p: { startingSource: string | null; endingSource: string | null; round: number }): string[] {
   return conditions.filter((c) => {
     const m = parseMasteryMarker(c);
@@ -118,9 +127,50 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
   });
 }
 
-/** Le nom d'un état à l'écran : une marque de botte se lit « Sapé » ou « Vexé », un autre état reste tel quel. */
+/** Le nom d'un état à l'écran : une marque de botte se lit « Sapé », « Vexé » ou « Étudié », un autre état reste tel quel. */
 export function conditionLabel(condition: string): string {
   const m = parseMasteryMarker(condition);
   if (!m) return condition;
-  return m.kind === "sap" ? "Sapé" : "Vexé";
+  return m.kind === "sap" ? "Sapé" : m.kind === "vex" ? "Vexé" : "Étudié";
+}
+
+/**
+ * V4-70 — Attaques avisées (Guerrier 13) : « si vous ratez une attaque contre
+ * une créature, vous avez l'avantage à votre prochain jet d'attaque contre
+ * elle avant la fin de votre prochain tour ». Une marque comme Vexation, posée
+ * sur un raté ; `advantageFromMarkers` la lit et la consomme.
+ */
+export function studiedAttackMark(p: { studied: boolean; verdict: "hit" | "miss"; targetKey: string; sourceId: string; round: number }): ResolvedEffect[] {
+  if (!p.studied || p.verdict !== "miss") return [];
+  return [{ action: "apply_condition", who: p.targetKey, key: masteryMarker("study", p.sourceId, p.round) }];
+}
+
+/** Botte tactique (Guerrier 9) : les trois bottes qui peuvent remplacer celle de l'arme. */
+export const TACTICAL_MASTERIES = ["push", "sap", "slow"] as const;
+export type TacticalMastery = (typeof TACTICAL_MASTERIES)[number];
+
+/**
+ * V4-70 — en solo, la phrase choisit la botte tactique (les choix passent par
+ * le texte du tour, jamais par un écran) : « pour le repousser », « je le
+ * pousse », « pour le ralentir », « en le sapant ». Rien de reconnu : `null`,
+ * la botte de l'arme s'applique.
+ */
+export function tacticalMasteryFromText(text: string): TacticalMastery | null {
+  const t = text.toLowerCase();
+  if (/\b(re)?pouss(e|er|ant|es|ez)\b/.test(t)) return "push";
+  if (/\bralenti(r|ssant|s|t)?\b/.test(t)) return "slow";
+  if (/\bsap(e|er|ant|es|ez)\b/.test(t)) return "sap";
+  return null;
+}
+
+/**
+ * La botte jouée par une attaque : celle de l'arme si elle est maîtrisée ;
+ * avec Botte tactique, une des trois bottes permises la remplace (« quand vous
+ * attaquez avec une arme dont vous pouvez employer la botte »). Arme non
+ * maîtrisée, ou sans botte : aucune.
+ */
+export function effectiveMastery(p: { weaponMastery: string | null; mastered: boolean; override: TacticalMastery | null; tacticalMaster: boolean }): string | null {
+  if (!p.mastered || !p.weaponMastery) return null;
+  if (p.override && p.tacticalMaster && (TACTICAL_MASTERIES as readonly string[]).includes(p.override)) return p.override;
+  return p.weaponMastery;
 }

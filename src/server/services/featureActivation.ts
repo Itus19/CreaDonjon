@@ -170,6 +170,10 @@ export async function activateFeature(
   const lu = zActivationBlockData.safeParse(resolved?.blocksByType.get("activation"));
   if (!lu.success) return { ok: false, reason: "no_activation_block" };
   let block: ActivationBlockData = lu.data;
+  // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
+  // (Décalage tactique ajoute du mouvement à Second souffle) ; les effets qui durent restent ceux de la base.
+  const retouchee = possede ? ctx.sheet.features.find((f) => f.key === params.ruleKey)?.activation : undefined;
+  if (retouchee) block = { ...block, activations: block.activations.map((a) => retouchee.activations.find((r) => r.id === a.id) ?? a) };
   const found = block.activations.find((a) => a.id === params.activationId);
   if (!found) return { ok: false, reason: "unknown_activation" };
   // V3.1-197 : accordée par un jeton (la réaction de Majesté souveraine, l'Injonction de Mante de majesté) :
@@ -541,7 +545,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...outcome.changes, ...phrasesFormes, ...lances, ...(budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...outcome.changes, ...phrasesFormes, ...lances, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

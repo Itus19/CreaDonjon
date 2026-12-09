@@ -3,6 +3,7 @@ import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
 import { combineAdvantage } from "@/src/core/rules/action";
+import { bottesALaPose, bottesALaResolution } from "@/src/server/services/soloBottes";
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
@@ -12,6 +13,9 @@ import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { attackVerdict } from "@/src/core/rules/targeting";
+import { critiqueSelonEtats, estAuContact, profilDEtats, situationDAttaque, type SituationDAttaque } from "@/src/core/rules/etats";
+import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import type { Locale } from "@/src/i18n/request";
 import {
   ABILITY_LABELS,
@@ -75,7 +79,8 @@ import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
-import { soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
+import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
+import { paradeDuPnj } from "@/src/server/services/opportunite";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -175,6 +180,40 @@ function pluralFr(word: string): string {
  * personne a viser et ne se jouerait pas. On lit donc les deux, le combat
  * en premier parce qu'il est le seul a donner une CA.
  */
+/**
+ * V4-105 (D9, D10) — ce que les états font à une attaque du personnage solo
+ * contre une ligne du combat : lus sur les deux lignes (le personnage et sa
+ * cible), et la source d'un Charmé, d'un Effrayé ou d'un Empoigné dans ses
+ * effets, seulement s'il en porte un. `null` hors combat ou sans cible du
+ * combat. Coût : deux lectures, une troisième pour un lien à la source.
+ */
+async function etatsPourLAttaque(
+  supabase: TypedClient,
+  params: { entityId: string; target: IntentTargetDetail | null; ctx: CharacterActionContext; itemId: string },
+): Promise<SituationDAttaque | null> {
+  if (!params.target?.id.startsWith("participant:")) return null;
+  const ligneCible = await getCombatParticipantById(supabase, params.target.id.slice("participant:".length));
+  if (!ligneCible) return null;
+  const lignes = await listCombatParticipants(supabase, ligneCible.combat_id);
+  const lignePj = lignes.find((p) => p.entity_id === params.entityId);
+  const cles = (row: { conditions: unknown } | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
+  const liees = cles(lignePj).some((c) => c === "charmed" || c === "frightened" || c === "grappled");
+  const effets =
+    liees && lignePj && params.ctx.campaignId
+      ? await listFeatureEffectsForBearers(supabase, { campaignId: params.ctx.campaignId, entityIds: [params.entityId], participantIds: [lignePj.id] })
+      : [];
+  const objet = params.ctx.inventoryData?.items.find((i) => i.id === params.itemId) as { ref?: { kind: string; key?: string } } | undefined;
+  const arme = objet?.ref?.kind === "rule" && objet.ref.key ? params.ctx.weaponByKey[objet.ref.key] : null;
+  return situationDAttaque({
+    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj), effets) }),
+    cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })) }),
+    cibleIds: [`participant:${ligneCible.id}`, ligneCible.id, ...(ligneCible.entity_id ? [ligneCible.entity_id] : [])],
+    auContact: estAuContact({ corpsACorps: !arme?.isRanged }),
+    // La fiche du personnage ne porte pas encore les modificateurs de ses états : ils sont lus ici.
+    jetsPropres: true,
+  });
+}
+
 async function loadTargets(
   supabase: TypedClient,
   params: { campaignId: string | null; actorEntityId: string; scene: SceneState | null }
@@ -792,16 +831,20 @@ export async function executeIntent(
   }
 
   if (choice.kind === "weapon_attack") {
+    // V4-105 (D9, D10) : les états du personnage et d'une cible du combat changent l'attaque (À terre, Paralysé, Empoisonné…).
+    const etats = await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId });
     const attackRoll = await rollWeaponAttack(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
       itemId: choice.actionId,
-      advantage: choice.advantage,
+      advantage: etats ? combineAdvantage(choice.advantage, etats.avantage) : choice.advantage,
       locale: params.locale,
     });
     if ("error" in attackRoll) return { error: attackRoll.error };
-    const attack = attackRoll.attack;
-    if (!attack) return { error: "not_a_weapon" };
+    const rolledAttack = attackRoll.attack;
+    if (!rolledAttack) return { error: "not_a_weapon" };
+    const touchePresumee = attackVerdict(rolledAttack, target?.ac ?? null) === "hit";
+    const attack = etats ? { ...rolledAttack, isCritical: critiqueSelonEtats(touchePresumee, rolledAttack.isCritical, etats) } : rolledAttack;
 
     // Sans CA connue, il n'y a pas de verdict — et on ne l'invente pas. Le
     // jet reste un fait complet ; c'est la table qui tranche, comme sur un
@@ -809,10 +852,14 @@ export async function executeIntent(
     const ac = target?.ac ?? null;
     // Regles 2024, meme verdict que la table (`attackVerdict`, ADR 0042) : un
     // 20 naturel touche, un 1 naturel rate, quelle que soit la CA.
-    const verdictAttack = attackVerdict(attack, ac);
+    // Le verdict sur le dé lancé : un 20 naturel touche même quand un état lui retire le critique.
+    const verdictAttack = attackVerdict(rolledAttack, ac);
     const hit = verdictAttack === null ? null : verdictAttack === "hit";
 
     const facts: string[] = [];
+    if (etats?.interdite) facts.push(`${data.actor.name} est charmé par ${target?.label ?? "sa cible"} : en règle, il ne peut pas l'attaquer.`);
+    if (etats && etats.avantage !== "normal") facts.push(`États : ${etats.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
+    if (etats && attack.isCritical && !rolledAttack.isCritical) facts.push(`${target?.label ?? "La cible"} est sans défense au contact : le coup est un critique.`);
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
       `${data.actor.name} attaque ${target ? target.label : "sans cible désignée"} avec ${attackRoll.weaponLabel}` +
@@ -1222,13 +1269,21 @@ export async function proposeIntentRequest(
         })
       : null;
 
+  // V4-70 : en combat, les marques des bottes (Vexé, Sapé, Étudié) changent l'avantage du d20 à lancer ; la phrase choisit la Botte tactique.
+  const bottes =
+    basis.kind === "weapon_attack" && target && !ouverture
+      ? await bottesALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, targetId: target.id, text: params.text })
+      : null;
+  if (bottes && bottes.notes.length > 0) basis.what = `${basis.what} (${bottes.notes.join(" ")})`;
+
   const attaque: PendingRequest = {
     ...basis,
+    ...(bottes ? bottes.pending : {}),
     dc: basis.kind === "weapon_attack" ? avecAbri(ouverture ? ouverture.cibleAc : (target?.ac ?? null), bonusAbri) : (tierDc ?? basis.dc),
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: basis.advantage ?? choice.advantage,
+    advantage: bottes ? combineAdvantage(basis.advantage ?? choice.advantage, bottes.advantage) : (basis.advantage ?? choice.advantage),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1462,7 +1517,21 @@ async function finishResolution(
     const isCriticalFail = natural === 1;
     // Regles 2024 (`attackVerdict`) : le naturel decide avant le total.
     const verdictAttack = attackVerdict({ total, isCritical, isCriticalFail }, pending.dc);
-    const hit = verdictAttack === null ? null : verdictAttack === "hit";
+    let hit = verdictAttack === null ? null : verdictAttack === "hit";
+    // V4-65 : la cible peut parer (réaction de son bloc de stats, Parade) ; le serveur la joue si elle fait rater le coup.
+    const parade =
+      hit === true && pending.dc !== null && pending.target_id
+        ? await paradeDuPnj(supabase, {
+            campaignId: params.campaignId,
+            targetId: pending.target_id,
+            total,
+            naturel: natural,
+            critRange: ctx ? soloCritRange(ctx, pending) : 20,
+            ca: pending.dc,
+            corpsACorps: attaqueAuCorpsACorps(ctx, pending),
+          })
+        : null;
+    if (parade) hit = false;
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
 
     const crit = isCritical ? " — critique" : isCriticalFail ? " — échec critique" : "";
@@ -1470,8 +1539,9 @@ async function finishResolution(
       ...(pending.combat_opened ? [pending.combat_opened] : []),
       `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +
-        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${hit ? "touché" : "raté"}`) +
+        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade ? "touché" : hit ? "touché" : "raté"}`) +
         `${crit}.`,
+      ...(parade ? [parade.fait] : []),
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;
@@ -1504,6 +1574,9 @@ async function finishResolution(
       // ADR 0121 : « Annuler ce tour » retire le combat que l'attaque a ouvert (`turnUndo.ts`).
       ...(pending.combat_opened_id ? { combat_opened_id: pending.combat_opened_id } : {}),
     };
+    // V4-70 : les bottes de l'arme et Attaques avisées, joués par le moteur ; leurs effets partent avec le tour.
+    const bottes = ctx ? await bottesALaResolution(supabase, { ctx, campaignId: params.campaignId, pending, verdict: hit === null ? null : hit ? "hit" : "miss" }) : { effects: [], facts: [] };
+    facts.push(...bottes.facts);
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
 
     let chained: PendingRequest | null = null;
@@ -1534,7 +1607,7 @@ async function finishResolution(
       await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
     }
 
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained, ...(ctx ? { ctx } : {}) };
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: bottes.effects }, chained, ...(ctx ? { ctx } : {}) };
   }
 
   if (pending.kind === "weapon_damage") {

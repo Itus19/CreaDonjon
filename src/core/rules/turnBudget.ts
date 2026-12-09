@@ -26,6 +26,8 @@ export const zTurnBudget = z.object({
   lightAttack: z.boolean().optional(),
   /** V4-64 (ADR 0151) : les gestes du personnage solo déjà joués dans ce tour (absent : aucun). La table ne s'en sert pas. */
   gestures: z.number().int().min(0).optional(),
+  /** V4-65 : la créature s'est désengagée ce tour (posé par V4-66) : quitter une allonge ne provoque pas d'attaque d'opportunité. */
+  disengaged: z.boolean().optional(),
 });
 export type TurnBudget = z.infer<typeof zTurnBudget>;
 

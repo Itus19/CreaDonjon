@@ -74,7 +74,7 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffects";
-import { applyDamageWithDeath, applyHealing, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
+import { applyDamageWithDeath, applyHealing, deathSaveRules, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
 import { grantTempHp, type TempHpChoice } from "@/src/core/rules/tempHp";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { spellSummary } from "@/src/core/rules/spellCast";
@@ -1423,8 +1423,10 @@ export async function rollDeathSaveForCharacter(
   let expression: string;
   let ast: unknown;
   let trace: Json;
+  // V4-70 (Survivant) : l'avantage, et un 18 qui vaut un 20, d'après les règles du personnage.
+  const regles = deathSaveRules(ctx.sheet.rollModifiers);
   if (params.natural === null) {
-    const roll = resolveCheckRoll({ modifier: 0, advantage: "normal" }, serverRng);
+    const roll = resolveCheckRoll({ modifier: 0, advantage: regles.advantage ? "advantage" : "normal" }, serverRng);
     natural = roll.total;
     expression = roll.expression;
     ast = roll.ast;
@@ -1435,7 +1437,7 @@ export async function rollDeathSaveForCharacter(
     ast = parseFormula(String(natural));
     trace = [{ text: "annoncé", value: natural }] as unknown as Json;
   }
-  const after = rollDeathSave(before, natural);
+  const after = rollDeathSave(before, natural, { critFrom: regles.critFrom });
   const reussi = natural >= 10;
 
   const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;

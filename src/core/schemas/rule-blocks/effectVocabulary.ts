@@ -95,6 +95,67 @@ export const zEndsOn = z.union([
 ]);
 export type DurableEffectEnd = z.infer<typeof zEndsOn>;
 
+// --- les briques des états (V4-105 : D8, D9, D10) -----------------------------
+
+/**
+ * D8 — ce que le porteur ne peut plus faire, en liste FERMÉE. Lue par le
+ * compte du tour (`etats.ts` : `interditParEtats`), par la concentration et
+ * par le tour des PNJ. « Une seule chose par tour » (Lenteur) : l'action ou
+ * l'action Bonus, pas les deux.
+ */
+export const ACTION_RESTRICTIONS = [
+  "no_action",
+  "no_bonus_action",
+  "no_reaction",
+  "no_movement",
+  "no_speech",
+  "no_spellcasting",
+  "no_concentration",
+  "one_thing_per_turn",
+] as const;
+export type ActionRestriction = (typeof ACTION_RESTRICTIONS)[number];
+
+/** « Au contact » : l'assaillant à 1,5 m ou moins (5 pieds), la zone « engagé » sans plan. */
+export const ATTACK_RANGES = ["any", "contact", "beyond_contact"] as const;
+
+/** Une sauvegarde changée d'office : la forme de `forced_save_failures` (V3.1-207), ramenée ici. */
+export const SAVE_OUTCOMES = ["fail", "disadvantage"] as const;
+export type SaveOutcome = (typeof SAVE_OUTCOMES)[number];
+
+/**
+ * D9 — les jets que subit le porteur : les attaques CONTRE lui (avantage ou
+ * désavantage, selon la distance pour À terre), le critique d'office au
+ * contact (Paralysé, Inconscient) ou jamais (Armure en adamantium), et ses
+ * sauvegardes ratées d'office (Paralysé : Force et Dextérité).
+ */
+export const zRollsBrick = z
+  .object({
+    attacks_against: z.array(z.object({ roll: z.enum(["advantage", "disadvantage"]), range: z.enum(ATTACK_RANGES) })).optional(),
+    critical_against: z.enum(["auto_on_contact", "never"]).optional(),
+    saves: z.array(z.object({ abilities: z.array(z.enum(["str", "dex", "con", "int", "wis", "cha"])).min(1), outcome: z.enum(SAVE_OUTCOMES) })).optional(),
+  })
+  .refine((r) => (r.attacks_against?.length ?? 0) > 0 || r.critical_against !== undefined || (r.saves?.length ?? 0) > 0, { message: "Des jets subis sans aucun jet." });
+export type RollsBrick = z.infer<typeof zRollsBrick>;
+
+/**
+ * D10 — le lien à la créature qui a posé l'effet (sa source) : ne peut s'en
+ * approcher (Effrayé), ne peut lui nuire (Charmé), désavantage tant qu'elle
+ * est en vue (Effrayé), désavantage contre toute autre cible (Empoigné), et
+ * la source a l'avantage aux tests sociaux contre le porteur (Charmé).
+ */
+export const zSourceLinkBrick = z
+  .object({
+    no_approach: z.boolean().optional(),
+    no_harm: z.boolean().optional(),
+    disadvantage_in_sight: z.array(z.enum(["attack", "check"])).optional(),
+    others_attack_disadvantage: z.boolean().optional(),
+    source_social_advantage: z.boolean().optional(),
+  })
+  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_social_advantage, {
+    message: "Un lien à la source sans aucun effet.",
+  });
+export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;
+
 export const zDurableEffect = z.object({
   id: z.string().min(1),
   label: zLocalized,
@@ -120,6 +181,12 @@ export const zDurableEffect = z.object({
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */
   aura: zAura.optional(),
+  /** V4-105 (D8) : ce que le porteur ne peut plus faire tant qu'il dure. */
+  restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
+  /** V4-105 (D9) : les jets contre le porteur, ses sauvegardes changées d'office. */
+  rolls: zRollsBrick.optional(),
+  /** V4-105 (D10) : le lien du porteur à la source de l'effet. */
+  source_link: zSourceLinkBrick.optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 

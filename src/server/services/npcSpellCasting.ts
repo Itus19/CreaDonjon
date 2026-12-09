@@ -50,6 +50,8 @@ export interface MecaniqueSort {
   /** V3.2-222 — ses composantes (V, S, M) et la composante matérielle (V4-55 : typée). */
   composantes?: ("V" | "S" | "M")[];
   material?: SpellMaterial;
+  /** V4-65 — un sort de concentration : le lanceur se concentre, et un coup peut la rompre. */
+  concentration?: boolean;
 }
 
 /** La formule de dégâts du sort au niveau où il est lancé ; `null` sans dégâts. */
@@ -98,6 +100,7 @@ export async function chargerSortsDesPnj(
       ecole: casting.data.school.toLowerCase(),
       composantes: casting.data.components,
       ...(casting.data.material ? { material: casting.data.material } : {}),
+      ...(casting.data.concentration ? { concentration: true } : {}),
     });
   }
   return out;

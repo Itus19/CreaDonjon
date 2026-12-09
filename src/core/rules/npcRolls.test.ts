@@ -119,6 +119,12 @@ describe("resoudreAttaquePnj (règles 2024)", () => {
   it("sans CA connue, pas de verdict", () => {
     expect(resoudreAttaquePnj(masse, null, des(10))).toMatchObject({ touche: null, degats: 0 });
   });
+
+  it("V4-70 : sapé, le PNJ attaque avec le désavantage (le plus bas des deux d20) ; avec l'avantage, le plus haut", () => {
+    expect(resoudreAttaquePnj(masse, 14, des(15, 4), {}, "disadvantage")).toMatchObject({ naturel: 4, touche: false });
+    expect(resoudreAttaquePnj(masse, 14, des(4, 15, 3), {}, "advantage")).toMatchObject({ naturel: 15, touche: true, degats: 5 });
+    expect(resoudreAttaquePnj(masse, 14, des(10, 3), {}, "normal")).toMatchObject({ naturel: 10, degats: 5 });
+  });
 });
 
 describe("empecheDAgir (V3.2-118) — un état qui retire son tour au PNJ", () => {
