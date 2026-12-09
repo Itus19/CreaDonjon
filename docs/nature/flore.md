@@ -6,6 +6,7 @@
 - Les noms sont les noms réels : en jeu, chaque monde tire son propre nom, et la page garde le rappel « Dans notre monde : … » (spec §3.7).
 - Les signes et les usages sont écrits pour le jeu, dans nos mots. Un usage ne porte aucun chiffre : les effets viennent des règles (V4-77).
 - Une plante est rangée sous son premier biome ; la colonne « Aussi dans » dit les autres. « Climat » restreint une plante aux contrées chaudes, tempérées ou froides quand le biome ne suffit pas (un marais peut être tropical ou glacé).
+- La magie n'ajoute pas d'espèces : chaque plante peut avoir une variante altérée (dernière section).
 - **À vérifier par l'auteur en priorité** : les sosies toxiques, les raretés, et ce qui lui semble manquer pour un biome.
 
 ## Vue d'ensemble
@@ -363,21 +364,42 @@ Elles ne se cueillent pas dans la nature : elles disent ce que la campagne d'une
 | Sésame | *Sesamum indicum* | Q2763698 | savane, désert chaud, forêt tropicale à saison sèche |  | fruits et légumes | petites graines à huile des pays chauds |
 | Pavot | *Papaver somniferum* | Q131584 | prairie, désert froid |  | remèdes | graines pour le pain ; le suc de la capsule endort la douleur, et rend esclave |
 
-## Les plantes magiques (propositions, à choisir par l'auteur)
+## Les propriétés altérées
 
-Contenu maison, inventé pour ce jeu. Une ligne d'idée, **sans chiffres** : pour chaque plante retenue, l'effet deviendra une règle dans le vocabulaire commun (V4-77, avec esquisses). Les noms sont provisoires ; chaque monde leur donnera aussi le sien.
+Choix de l'auteur (9 décembre 2026) : pas de plantes magiques à part. **Chaque plante de ce document peut avoir une variante altérée**, qui n'apparaît que dans une terre marquée par la magie (`specs/faune-et-flore.md` §3.8). Sa propriété est fixe par monde et par espèce.
 
-| Nom provisoire | Où | Rareté | Signes | Idée d'effet |
-|---|---|---|---|---|
-| Larme-de-lune | clairières de la forêt tempérée et de la taïga | rare | fleur blanche fermée le jour, ouverte et pâlement lumineuse les nuits de pleine lune | renforce un remède de soins préparé avec elle |
-| Sangreline | prairies et ruines, là où le sang a coulé | rare | liane rouge sombre aux feuilles en fer de lance, qui pousse sur les champs de bataille | posée sur une blessure mortelle, elle stabilise un mourant |
-| Givrelle | glaciers et toundra | rare | mousse bleutée, froide au toucher même au soleil | protège un moment du feu ; garde la viande fraîche |
-| Braisier | désert chaud | peu commune | arbuste noueux dont l'écorce reste tiède toute la nuit | protège un moment du froid ; une branche tient lieu de braise sans flamme |
-| Veilleuse | forêts humides, tropicales et tempérées, grottes | peu commune | petit champignon qui luit d'un vert doux dans le noir | une lumière faible, sans feu, pendant des heures |
-| Songe-creux | marais | peu commune | baies violettes sous des feuilles grasses, odeur sucrée | un sommeil profond ; à forte dose, un poison qui endort |
-| Herbe-aux-menteurs | prairie | rare | herbe grise à épis argentés ; sa fumée fait tourner la tête | qui la respire ment mal : aide à percer un mensonge |
-| Racine-écho | savane | rare | tubercule creux qui bourdonne dans la main quand l'orage approche | vibre près d'une magie active |
-| Sourdine | taïga | peu commune | mousse épaisse et noire où les pas ne font aucun bruit | garnie dans des bottes, elle aide un moment à passer sans bruit |
-| Algue-souffle | côtes | rare | algue à vésicules nacrées qui pétillent sous la dent | permet de respirer sous l'eau quelques minutes |
-| Épine-de-fer | désert froid | rare | ronce au bois gris, si dur qu'il émousse une lame | fait des pointes de flèche et des aiguilles qui valent le métal |
-| Liane-mère | forêt tropicale humide | rare | liane épaisse dont la sève rouge coagule comme du sang | referme une plaie ouverte en quelques instants, au prix d'une grande fatigue |
+### Le cas courant : l'usage de base, en mieux
+
+| Usage de la plante | Sa variante altérée |
+|---|---|
+| comestible | nourrit bien plus : une poignée vaut un repas |
+| médicinale | le remède préparé avec elle est d'un cran plus fort |
+| toxique | le poison est d'un cran plus fort |
+| bois | plus dur et plus léger ; ne pourrit pas |
+| fibre | une corde ou une toile bien plus solide |
+| teinture | une couleur vive qui ne passe jamais |
+| aromatique | un parfum qui tient des jours ; recherché en cuisine et en parfumerie |
+| fourrage | une bête qui en mange marche plus longtemps |
+
+Sous une empreinte `death` ou `shadow`, la plante peut au contraire se **gâter** : une comestible devient toxique.
+
+### Le cas rare : une propriété tirée
+
+Les douze propositions que l'auteur a aimées deviennent la table du tirage. Une ligne d'idée, **sans chiffres** : chaque effet deviendra une règle dans le vocabulaire commun (V4-99, avec esquisses). La teinte de l'empreinte pèse sur le tirage. Le nom est celui que la propriété donne à la variante, en attendant le nom du monde.
+
+| Propriété | Teinte favorable | Signe en plus sur la plante | Idée d'effet |
+|---|---|---|---|
+| Larme-de-lune | `light`, `life` | elle luit pâlement les nuits de pleine lune | renforce un remède de soins préparé avec elle |
+| Sangreline | `life`, `death` | sa sève est rouge et coagule comme du sang | posée sur une blessure mortelle, elle stabilise un mourant |
+| Givrelle | `cold` | froide au toucher, même en plein soleil | protège un moment du feu ; garde la viande fraîche |
+| Braisier | `fire` | tiède toute la nuit | protège un moment du froid ; tient lieu de braise sans flamme |
+| Veilleuse | `light` | elle luit d'un vert doux dans le noir | une lumière faible, sans feu, pendant des heures |
+| Songe-creux | `mind`, `shadow` | une odeur sucrée qui alourdit les paupières | un sommeil profond ; à forte dose, un poison qui endort |
+| Herbe-aux-menteurs | `mind` | sa fumée fait tourner la tête | qui la respire ment mal : aide à percer un mensonge |
+| Racine-écho | `storm` | elle bourdonne dans la main quand l'orage approche | vibre près d'une magie active |
+| Sourdine | `shadow` | autour d'elle, les bruits s'étouffent | garnie dans des bottes, elle aide un moment à passer sans bruit |
+| Algue-souffle | `storm`, `life` | elle pétille sous la dent | permet de respirer sous l'eau quelques minutes |
+| Épine-de-fer | `fire`, `cold` | si dure qu'elle émousse une lame | des pointes de flèche et des aiguilles qui valent le métal |
+| Liane-mère | `life` | une blessure faite à la plante se referme à vue d'œil | referme une plaie ouverte en quelques instants, au prix d'une grande fatigue |
+
+La table peut grandir : chaque ligne nouvelle demande sa règle.

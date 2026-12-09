@@ -1,6 +1,6 @@
 # Backlog V4 — L'app sur le poste
 
-**Version :** 1.8 — 9 décembre 2026 (faune, flore et économie des denrées : `specs/faune-et-flore.md`, `specs/economie-des-denrees.md`, ADR 0149 et 0150 proposées, tickets V4-71 à V4-88, listes à relire `docs/nature/flore.md`, `docs/nature/faune.md`, `docs/economie/denrees.md` ; avant : inventaire V4-30 : `docs/audit/2026-12-09-inventaire-regles-jouables.md`, tickets V4-64 à V4-70 ; avant : relecture de V4-53 à V4-60 par Fable : `docs/audit/2026-12-09-relecture-regles-jouables.md`, lignes directrices `specs/editeur-de-fiche.md`, tickets V4-61 à V4-63, décisions de l'auteur du même jour)
+**Version :** 1.8 — 9 décembre 2026 (faune, flore et économie des denrées : `specs/faune-et-flore.md`, `specs/economie-des-denrees.md`, ADR 0149 et 0150 proposées, tickets V4-71 à V4-103, listes à relire `docs/nature/flore.md`, `docs/nature/faune.md`, `docs/economie/denrees.md` ; avant : inventaire V4-30 : `docs/audit/2026-12-09-inventaire-regles-jouables.md`, tickets V4-64 à V4-70 ; avant : relecture de V4-53 à V4-60 par Fable : `docs/audit/2026-12-09-relecture-regles-jouables.md`, lignes directrices `specs/editeur-de-fiche.md`, tickets V4-61 à V4-63, décisions de l'auteur du même jour)
 **Ouvert à la demande de l'auteur** (fil « Préparer la sauvegarde de partie solo ») : transformer l'app en un programme installé sur l'ordinateur du MJ est « une version à part entière ». Ce backlog réunit donc tous les tickets de ce changement, sortis du backlog V3.2 où ils étaient nés le même jour.
 
 **Le nom.** « V4 » désigne ici **l'app sur le poste**. Deux documents plus anciens emploient le même mot pour autre chose, et gardent leur sens propre : `docs/PDD.md` (« V4, Collaboration et immersion ») et `specs/generation-du-monde.md` (« V4 Simulation », dont les tickets vivent dans le backlog V3.2). Quand on dit « un ticket V4 », c'est un ticket de ce fichier.
@@ -40,8 +40,8 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30, V4-53 à V4-70 et suivants) |
 | [`06-l-heredite-des-traits/`](backlog-v4/06-l-heredite-des-traits/00-contexte.md) | Des traits physiques qui suivent les peuples et les familles (V4-32 à 34), hors du chemin critique |
 | [`07-un-monde-neuf-a-chaque-partie/`](backlog-v4/07-un-monde-neuf-a-chaque-partie/00-contexte.md) | Le but à long terme : mœurs, réponses variées aux crises, langues de nommage, carte générée, société, intime et violence (V4-35 à 52), hors du chemin critique |
-| [`08-la-faune-et-la-flore/`](backlog-v4/08-la-faune-et-la-flore/00-contexte.md) | Des plantes et des bêtes pour les treize biomes, des réserves qui suivent la saison et s'épuisent, l'espèce qui naît à la découverte (V4-71 à 81), hors du chemin critique sauf les listes |
-| [`09-l-economie-des-denrees/`](backlog-v4/09-l-economie-des-denrees/00-contexte.md) | Une denrée rare ici et commune là, des prix qui suivent, des États qui les règlent (V4-82 à 88), hors du chemin critique sauf la liste |
+| [`08-la-faune-et-la-flore/`](backlog-v4/08-la-faune-et-la-flore/00-contexte.md) | Des plantes et des bêtes pour les treize biomes, des réserves qui suivent la saison et s'épuisent, l'espèce qui naît à la découverte, des variantes altérées par la magie (V4-71 à 81, V4-98 à 92), hors du chemin critique sauf les listes |
+| [`09-l-economie-des-denrees/`](backlog-v4/09-l-economie-des-denrees/00-contexte.md) | Une denrée rare ici et commune là, des prix qui suivent, des États qui les règlent, un marché de connaisseurs pour les objets magiques (V4-82 à 88, V4-102 et 94), hors du chemin critique sauf la liste |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -131,6 +131,12 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-86](backlog-v4/09-l-economie-des-denrees/86-acheter-ici-vendre-la-bas.md) | ☐ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce | — |
 | [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☐ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
 | [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande | — |
+| [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☐ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
+| [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☐ | Opus | sans | Les plantes altérées par la magie | — |
+| [V4-100](backlog-v4/08-la-faune-et-la-flore/100-les-betes-alterees.md) | ☐ | Opus | sans | Les bêtes altérées par la magie | — |
+| [V4-101](backlog-v4/08-la-faune-et-la-flore/101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles | — |
+| [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☐ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
+| [V4-103](backlog-v4/09-l-economie-des-denrees/103-les-denrees-alterees.md) | ☐ | Opus | sans | Les denrées altérées par la magie | — |
 
 ---
 

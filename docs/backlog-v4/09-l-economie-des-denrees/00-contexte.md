@@ -14,7 +14,7 @@ Conception : `specs/economie-des-denrees.md`, ADR 0150. Ce qui existe : richesse
 
 ## Ordre
 
-V4-83 (la liste, Fable), puis V4-84 (l'abondance), V4-85 (les prix), V4-86 (le commerce du personnage), V4-87 (les États), V4-88 (le marché noir).
+V4-83 (la liste, Fable), puis V4-84 (l'abondance), V4-85 (les prix), V4-86 (le commerce du personnage), V4-87 (les États), V4-88 (le marché noir), puis V4-102 (le marché des connaisseurs) et V4-103 (les denrées altérées).
 
 ## Tickets de ce thème
 
@@ -27,3 +27,5 @@ V4-83 (la liste, Fable), puis V4-84 (l'abondance), V4-85 (les prix), V4-86 (le c
 | [V4-86](86-acheter-ici-vendre-la-bas.md) | ☐ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce |
 | [V4-87](87-les-etats-reglent-les-prix.md) | ☐ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) |
 | [V4-88](88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande |
+| [V4-102](102-le-marche-des-connaisseurs.md) | ☐ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares |
+| [V4-103](103-les-denrees-alterees.md) | ☐ | Opus | sans | Les denrées altérées par la magie |

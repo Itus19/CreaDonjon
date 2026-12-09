@@ -34,13 +34,13 @@ Le cap tient (`docs/CAP.md`) : **le moteur simule, l'IA raconte**. Aucun animal,
 
 - **La faune** : les bêtes et monstres du SRD gardent leur fiche. On leur ajoute, à part, un **habitat** (biomes, relief, rôle) : contenu maison, puisque le SRD n'en donne pas. Le petit gibier absent du SRD entre au catalogue **sans fiche de combat** : on ne se bat pas contre une perdrix.
 - **La flore** : des espèces réelles. Wikidata (source déjà choisie, données CC0) fournit **l'identifiant, le nom français, le nom latin et la famille botanique**. Il ne fournit pas de façon fiable le biome, la saison ni les usages : ces champs sont **rédigés pour le jeu** (contenu maison, écrit dans nos mots, jamais copié de Wikipédia). Les faits botaniques eux-mêmes ne sont la propriété de personne.
-- **Les plantes magiques** : une poignée, maison, proposées à l'auteur et choisies par lui (V4-72).
+- **La magie** : pas d'espèces magiques posées à la main. Chaque plante et chaque bête du catalogue peut avoir une **variante altérée**, qui n'apparaît que dans une terre marquée par la magie (§3.8, choix de l'auteur du 9 décembre).
 
 Des espèces de continents différents peuvent partager un biome (un figuier de Barbarie à côté d'un dattier) : le monde est imaginaire, seul le biome compte.
 
 ### 3.2 La taille
 
-De 12 à 20 plantes par biome, soit **150 à 200 espèces** au total (beaucoup vivent dans plusieurs biomes), plus une dizaine de plantes magiques. Assez pour que cent heures ne répètent pas toujours la même baie ; assez peu pour que l'auteur relise la liste.
+De 12 à 20 plantes par biome, soit **150 à 200 espèces** au total (beaucoup vivent dans plusieurs biomes), chacune avec sa variante altérée possible. Assez pour que cent heures ne répètent pas toujours la même baie ; assez peu pour que l'auteur relise la liste.
 
 ### 3.3 Le format d'une entrée
 
@@ -101,6 +101,42 @@ Choix de l'auteur : chaque monde donne **son propre nom** à chaque espèce, et 
 - Un réglage de partie choisit : vrais noms, ou noms du monde avec le rappel (comme tout réglage, modifiable en cours de partie).
 - Le récit reçoit le nom du monde et les signes ; il ne reçoit le nom réel que si le réglage est sur « vrais noms ».
 - Les animaux suivent la même règle, sauf les créatures du SRD, qui gardent leur nom de règle.
+
+### 3.8 L'empreinte magique et les variantes altérées
+
+Choix de l'auteur (9 décembre 2026) : toute plante et toute bête peut avoir une variante magique, qui dépend d'une **longue exposition à la magie**.
+
+**L'empreinte magique d'une contrée.** Quatre niveaux : nulle, faible, nette, forte. Elle se **recalcule** d'après le monde et son histoire (règle 16) :
+
+- une **source naturelle** de magie, tirée à graine fixe à la création du monde (quelques-unes par carte, d'après le relief) ;
+- les **faits de l'histoire** : guerre de mages, catastrophe magique, puissance installée (dragon, archimage), artefact resté longtemps au même endroit, lieu maudit ou sacré (les « terres marquées » de V4-42) ;
+- le **temps** : l'empreinte monte en décennies d'exposition et s'efface en siècles ; elle déborde un peu sur les contrées voisines.
+
+Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fire`, `cold`, `storm`, `life`, `death`, `mind`, `shadow`, `light`. Une source naturelle tire la sienne ; un fait d'histoire la donne (une guerre de feu laisse `fire`).
+
+**Les plantes altérées.** Dans une contrée marquée, une cueillette a une petite chance, selon le niveau, de trouver un pied altéré de l'espèce tirée. Sa propriété se décide en deux temps, à graine fixe (monde, espèce) :
+
+1. **Le cas courant : ce que la plante fait déjà, en mieux.** Comestible : elle nourrit plus. Médicinale : le remède est d'un cran plus fort. Toxique : le poison d'un cran plus fort. Bois : plus dur. Fibre : plus solide. Teinture : une couleur qui ne passe pas.
+2. **Le cas rare : une propriété tirée** dans une table fermée (`docs/nature/flore.md`, « Les propriétés altérées »), pondérée par la teinte de l'empreinte.
+
+- **Fixe par monde et par espèce** : dans un monde donné, l'ortie altérée a toujours la même propriété. Le personnage l'apprend une fois, le wiki la garde ; un autre monde en tire une autre.
+- **Rare et lente** : au plus une trouvaille sur dix dans une terre à forte empreinte ; un pied altéré met des années à revenir (pression propre), pour qu'un remède puissant ne se cueille pas à volonté.
+- **Reconnaître** : un test d'Arcanes (Intelligence), pas de Nature ; sans lui, la plante passe pour l'espèce ordinaire, avec un signe en plus (une lueur, une tiédeur, une odeur d'orage).
+- **Les chiffres viennent des règles** : « un cran plus fort » et chaque propriété tirée pointent une règle du vocabulaire d'effets commun (V4-61) ; le catalogue ne porte aucun chiffre.
+- **L'envers** : une empreinte `death` ou `shadow` peut aussi **gâter** : une comestible altérée devient toxique. Le tirage le dit, et le personnage ne le sait qu'en la reconnaissant.
+
+**Les bêtes altérées.** Même mécanisme, et le SRD a déjà les fiches : les formes géantes et sanguinaires sont les formes altérées des bêtes ordinaires (loup → loup sanguinaire, sanglier → sanglier géant, araignée → araignée géante ; table dans `docs/nature/faune.md`). Elles vivent surtout dans les terres marquées. Aucun chiffre n'est inventé. Les traits tirés (une résistance, un souffle) attendent les fiches de créatures standard (V4-60). Une bête altérée laisse une peau, des os ou un organe qui valent cher et servent d'ingrédient.
+
+**Les denrées altérées** : `specs/economie-des-denrees.md` §3.2.
+
+**Dans l'histoire du monde.** Une terre à forte empreinte attire (mages, cueilleurs, convoitises) ou repousse (terre gâtée) : ce sont des causes pour les autres couches, pas des dés.
+
+### 3.9 Les terres perdues et les fossiles
+
+Choix de l'auteur (9 décembre 2026).
+
+- **Les terres perdues** : les dinosaures du SRD (tricératops, tyrannosaure, plésiosaure) ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune.
+- **Les fossiles** : des os de ces bêtes affleurent dans certains coins (falaises, carrières, déserts, berges ravinées), tirés à graine fixe d'après le relief. On les trouve en fouillant (Investigation ou Nature). Les peuples voisins les ont expliqués à leur façon, dragons ou géants : une source de légendes (`history/legendes.ts`) et de noms de lieux. Un beau fossile se vend aux connaisseurs (`specs/economie-des-denrees.md` §6.1).
 
 ## 4. La réserve d'une contrée
 
@@ -170,4 +206,6 @@ Au présent de la partie, ces indices deviennent la pression de départ des cont
 1. **La source des plantes** : une liste rédigée et relue par l'auteur, ancrée sur Wikidata. Pas d'import automatique.
 2. **Les plantes cultivées entrent dans la liste** (blé, orge, riz, millet, maïs, vigne, olivier, lin, coton…), une trentaine, par biome : elles disent ce qu'une région cultive, ce qu'on y mange, et nourrissent l'économie des denrées (§3.6).
 3. **Les noms** : un nom inventé par monde, avec le rappel de la plante réelle (§3.7).
-4. **Le moment** : les listes tout de suite (V4-72, V4-73 : de la rédaction, sans code), le code après le récit et les règles jouables, comme le reste du monde neuf.
+4. **La magie** : pas d'espèces magiques à part ; une variante altérée possible pour chaque plante et chaque bête, d'après l'empreinte magique de la contrée (§3.8). Les 12 propositions de plantes magiques deviennent la table des propriétés tirées.
+5. **Les dinosaures** vivent dans des terres perdues ; des fossiles affleurent ailleurs (§3.9).
+6. **Le moment** : les listes tout de suite (V4-72, V4-73 : de la rédaction, sans code), le code après le récit et les règles jouables, comme le reste du monde neuf.

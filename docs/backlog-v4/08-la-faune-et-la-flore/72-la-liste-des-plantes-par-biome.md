@@ -18,7 +18,7 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 **Critères d'acceptation**
 - [x] Les treize biomes ont leur tableau ; `glacier` et `marine` peuvent être courts, et le disent.
 - [x] Chaque ligne a tous ses champs ; chaque identifiant Wikidata est vérifié.
-- [ ] L'auteur a relu la liste et choisi ses plantes magiques.
+- [ ] L'auteur a relu la liste. (Plantes magiques : choix fait le 9 décembre, les 12 propositions deviennent la table des propriétés altérées, V4-99.)
 
 **Dépend de.** Rien (l'auteur a choisi la liste rédigée, 9 décembre).
 

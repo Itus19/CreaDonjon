@@ -22,4 +22,4 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-72 pour les plantes cultivées.
 
-**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/economie/denrees.md` : seize familles, production 13 biomes × 16 familles, corrections du relief, famille des 206 objets d'équipement du SRD (vérifié par script), rubriques de la carte des prix, dix denrées nommées proposées, correspondance avec les 71 biens de l'export Anteau, objets magiques proposés hors marché. **Reste** : la relecture de l'auteur ; le ticket se coche alors.
+**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/economie/denrees.md` : seize familles, production 13 biomes × 16 familles, corrections du relief, famille des 206 objets d'équipement du SRD (vérifié par script), rubriques de la carte des prix, dix denrées nommées (gardées par l'auteur), correspondance avec les 71 biens de l'export Anteau, objets magiques sur un marché de connaisseurs (choix de l'auteur, V4-102). **Reste** : la relecture de l'auteur ; le ticket se coche alors.

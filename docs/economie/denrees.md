@@ -87,9 +87,9 @@ Les 206 objets de `data/srd/srd-2024.json` ont tous leur famille (vérifié par 
 
 Pour que la carte sache d'où vient un plat, chaque offre tirée devra porter sa famille (V4-85).
 
-## 5. Les denrées nommées (propositions, à choisir par l'auteur)
+## 5. Les denrées nommées (gardées par l'auteur le 9 décembre 2026)
 
-Une dizaine au plus pour commencer. Chacune a son propre niveau d'abondance (spec §3.1). Les noms sont génériques : chaque monde donnera le sien.
+Une dizaine pour commencer. Chacune a son propre niveau d'abondance (spec §3.1). Les noms sont génériques : chaque monde donnera le sien.
 
 | Denrée | Famille | Où elle se produit |
 |---|---|---|
@@ -106,7 +106,9 @@ Une dizaine au plus pour commencer. Chacune a son propre niveau d'abondance (spe
 
 ## 6. Les objets magiques
 
-Proposition : **hors marché**. Un objet magique ne suit pas l'abondance d'une famille ; il se trouve, se reçoit ou se commande. Son prix, quand quelqu'un en vend un, vient des règles (rareté de l'objet), avec les seuls effets de la monnaie (V4-48) et des politiques d'État (un interdit sur la magie, V4-87). Les parchemins de sort suivent la même règle. **Choix de l'auteur.**
+Choix de l'auteur (9 décembre 2026) : **un marché de connaisseurs, comme l'art** (`specs/economie-des-denrees.md` §6.1). Un objet magique n'appartient à aucune famille : pas de prix affiché, une estimation tirée des règles d'après sa rareté, connue de quelques collectionneurs, sages et marchands d'art par monde. Les parchemins de sort, les fossiles et les pièces des bêtes altérées passent par les mêmes mains.
+
+Les **denrées altérées** (un vin, un fer, un bois touché par la magie) sont des denrées nommées de plus, tirées par monde près des terres à forte empreinte magique (spec §3.2) ; elles ne se listent pas ici.
 
 ## 7. Avec une carte d'Azgaar qui porte des biens
 
@@ -135,6 +137,4 @@ Un bien que la table ne connaît pas est ignoré, sans erreur. L'export contient
 ## 8. À relire par l'auteur
 
 1. La liste des seize familles : en manque-t-il une, ou deux peuvent-elles fusionner ?
-2. Les denrées nommées (§5) : lesquelles garder, lesquelles ajouter.
-3. Les objets magiques hors marché (§6).
-4. La table de production (§2) : c'est elle qui dira « ici, le fer est rare ».
+2. La table de production (§2) : c'est elle qui dira « ici, le fer est rare ».

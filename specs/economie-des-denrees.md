@@ -35,6 +35,10 @@ Une famille suffit pour presque tout. Quelques denrées ont leur propre ligne, q
 
 Les plantes cultivées du catalogue de la nature (`specs/faune-et-flore.md` §3.6) disent ce que produit la famille `grain`, `produce` ou `drink` d'une ville : du riz ici, du blé là.
 
+### 3.2 Les denrées altérées
+
+Une ville dont les champs, la forêt ou la mine touchent une terre à forte empreinte magique (`specs/faune-et-flore.md` §3.8) produit une **denrée nommée altérée** : un vin, un grain, un fer, un bois à part. Tirée à graine fixe par monde, une par ville au plus, peu de villes par monde. Elle suit les calculs d'une denrée nommée ; sa propriété vient de la même table que les plantes altérées, avec les chiffres des règles. Dans l'histoire, elle enrichit la ville et attire les convoitises : une cause de guerres, de monopoles (§6) et de contrebande.
+
 ## 4. L'abondance d'une denrée dans une ville
 
 Cinq niveaux, dits en mots : **pénurie, rare, ordinaire, abondant, surabondant**.
@@ -73,6 +77,18 @@ Une liste fermée de politiques, par État et par famille de denrées :
 - **Au présent** : la page d'un État liste ses politiques connues ; le moteur les applique aux prix et aux étals.
 - **Le marché noir** est un lieu ou une personne à trouver (réputation, Investigation, contacts), avec ses risques ; le détail dépend de la loi et du crime (V4-47).
 
+### 6.1 Les objets magiques : un marché de connaisseurs
+
+Choix de l'auteur (9 décembre 2026) : les objets magiques ne suivent pas l'abondance d'une famille. Ils ont leur marché à part, **comme l'art**.
+
+- **Pas de prix affiché.** Chaque objet a une **estimation**, tirée des règles d'après sa rareté ; personne ne la lit sur une étiquette.
+- **Les connaisseurs** : quelques personnes par monde (collectionneurs, sages, marchands d'art, prêtres, mages), surtout dans les villes grandes et riches, tirées à graine fixe et nées au wiki à la découverte. Elles savent estimer, achètent près de l'estimation, vendent rarement, et peuvent chercher une pièce sur commande.
+- **Ailleurs** : un marchand ordinaire n'y voit qu'une épée, ou en offre une misère ; il peut aussi se faire rouler. Le personnage estime lui-même par un test d'Arcanes ou d'Histoire.
+- **Ce qui fait monter le prix** : la légende de l'objet (un artefact de l'histoire vaut plus qu'un objet sans passé, V4-51), sa rareté, et la rivalité : deux connaisseurs qui le veulent enchérissent.
+- **Ce qui le fait baisser ou le cache** : un interdit sur la magie (§6) pousse tout ce marché dans l'ombre ; une provenance douteuse (volé, pillé dans une tombe) fait fuir les uns et attire les autres.
+- Les fossiles, les pièces des bêtes altérées et les œuvres d'art passent par les mêmes connaisseurs.
+- La monnaie (V4-48) pèse sur l'estimation comme sur tout prix.
+
 ## 7. Ce qu'on ne fait pas
 
 - Suivre chaque objet, chaque caravane ou chaque marchand au loin.
@@ -83,4 +99,6 @@ Une liste fermée de politiques, par État et par famille de denrées :
 ## 8. Choix de l'auteur (9 décembre 2026)
 
 1. **Le grain** : des familles de denrées par défaut, plus **quelques denrées nommées** suivies à part quand elles comptent (§3.1). Pas de suivi objet par objet.
-2. **Le moment** : la liste des familles tout de suite (V4-83, de la rédaction), le code après le récit et les règles jouables, avec la monnaie (V4-48) et la loi (V4-47).
+2. **Les dix denrées nommées** proposées dans `docs/economie/denrees.md` §5 sont gardées ; des denrées altérées naissent près des terres à forte empreinte magique (§3.2).
+3. **Les objets magiques** : un marché de connaisseurs, comme l'art (§6.1).
+4. **Le moment** : la liste des familles tout de suite (V4-83, de la rédaction), le code après le récit et les règles jouables, avec la monnaie (V4-48) et la loi (V4-47).

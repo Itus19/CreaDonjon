@@ -15,7 +15,7 @@ Conception : `specs/faune-et-flore.md`, ADR 0149. À lire avant tout ticket de c
 
 ## Ordre
 
-V4-72 et V4-73 (les listes, Fable, relues par l'auteur), puis V4-74 (la donnée), V4-75 (la réserve), V4-76 (chercher), V4-77 (reconnaître et s'en servir), V4-78 (les bêtes), V4-80 (les étals), V4-81 (le récit). V4-79 (l'histoire du monde) peut venir à tout moment après V4-75.
+V4-72 et V4-73 (les listes, Fable, relues par l'auteur), puis V4-74 (la donnée), V4-75 (la réserve), V4-76 (chercher), V4-77 (reconnaître et s'en servir), V4-78 (les bêtes), V4-80 (les étals), V4-81 (le récit). V4-79 (l'histoire du monde) peut venir à tout moment après V4-75. La magie ensuite : V4-98 (l'empreinte), V4-99 (plantes altérées), V4-100 (bêtes altérées), V4-101 (terres perdues et fossiles).
 
 ## Tickets de ce thème
 
@@ -32,3 +32,7 @@ V4-72 et V4-73 (les listes, Fable, relues par l'auteur), puis V4-74 (la donnée)
 | [V4-79](79-la-nature-dans-l-histoire-du-monde.md) | ☐ | Opus | sans | La nature dans l'histoire du monde : gibier, prédateurs, hivers des loups (lignes directrices : Fable) |
 | [V4-80](80-les-etals-suivent-la-saison-et-le-pays.md) | ☐ | Sonnet | sans | Les étals et les menus suivent la saison et le pays |
 | [V4-81](81-donner-la-nature-a-raconter.md) | ☐ | Opus | **avec** | Le moteur donne la nature à raconter |
+| [V4-98](98-l-empreinte-magique-d-une-contree.md) | ☐ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) |
+| [V4-99](99-les-plantes-alterees.md) | ☐ | Opus | sans | Les plantes altérées par la magie |
+| [V4-100](100-les-betes-alterees.md) | ☐ | Opus | sans | Les bêtes altérées par la magie |
+| [V4-101](101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles |

@@ -19,6 +19,7 @@ L'auteur demande si la simulation porte une économie où une denrée est rare i
 2. **L'abondance d'une famille dans une ville se recalcule** (production du milieu, besoin, apports des routes, présent de l'histoire) ; rien n'est stocké (règle 16). Les familles sauvages lisent les réserves de la nature (ADR 0149).
 3. **Le prix d'un objet = son prix de base des règles × le facteur de sa famille dans ce lieu**, borné de 0,5 à 3 ; les prix de base ne changent jamais (règles 8 et 18).
 4. **Un État peut régler une famille** par une politique d'une liste fermée (prix fixé, monopole, taxe, interdit, réquisition), choisie d'après son régime, son trésor et la crise, avec sa cause au journal.
+4 bis. **Les objets magiques ont un marché de connaisseurs**, comme l'art : pas de prix affiché, une estimation tirée des règles, connue de quelques personnes par monde ; le prix suit la légende et la rivalité, pas l'abondance. Une ville qui touche une terre à forte empreinte magique peut produire une denrée nommée altérée (ADR 0149).
 5. Les biens d'Azgaar affinent la production quand la carte en porte ; aucune carte n'est supposée.
 
 ## Conséquences

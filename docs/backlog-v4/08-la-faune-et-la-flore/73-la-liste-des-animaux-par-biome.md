@@ -20,4 +20,4 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/nature/faune.md` : les 85 bêtes du SRD (clés vérifiées par script), les 19 monstres de la table `FAUNE`, 21 petits gibiers, 16 gros gibiers avec leur fiche modèle, le poisson, la table d'abondance 13 × 9 et les corrections du relief. Question ouverte : les « terres perdues » pour les dinosaures. **Reste** : la relecture de l'auteur ; le ticket se coche alors.
+**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/nature/faune.md` : les 85 bêtes du SRD (clés vérifiées par script), les 19 monstres de la table `FAUNE`, 21 petits gibiers, 16 gros gibiers avec leur fiche modèle, le poisson, la table d'abondance 13 × 9 et les corrections du relief. Choix de l'auteur du même jour : terres perdues et fossiles (V4-101), bêtes altérées (V4-100, table ajoutée). **Reste** : la relecture de l'auteur ; le ticket se coche alors.

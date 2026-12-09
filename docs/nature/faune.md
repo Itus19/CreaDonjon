@@ -96,7 +96,39 @@ Les clés sont celles de `data/srd/srd-2024.json` ; les 85 y sont, vérifié par
 
 Rôles : `big_game` gros gibier, `small_game` petit gibier, `predator` prédateur ou danger, `fish` poisson et coquillages, `mount` monture qu'on peut capturer, `vermin` sans intérêt pour la chasse, `domestic` hors nature. La viande est un ordre de grandeur de ce qu'une personne en tire, à ajuster ; 0 veut dire « ne se chasse pas pour sa viande ».
 
-**Les terres perdues.** Le tricératops, le tyrannosaure et le plésiosaure n'ont leur place dans aucun biome ordinaire. Proposition : ils n'apparaissent que si le monde a une région marquée « terres perdues » (une île, une vallée fermée), tirée ou non à la création du monde. **Choix de l'auteur** : les garder ainsi, ou les sortir de la nature.
+**Les terres perdues et les fossiles** (choix de l'auteur, 9 décembre 2026). Le tricératops, le tyrannosaure et le plésiosaure ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune. Ailleurs, leurs **os fossiles** affleurent dans certains coins (falaises, carrières, déserts, berges ravinées) : les peuples voisins y voient des dragons ou des géants, et les connaisseurs les achètent (`specs/faune-et-flore.md` §3.9).
+
+### Les bêtes altérées
+
+Choix de l'auteur (9 décembre 2026) : comme les plantes, une bête peut avoir une forme altérée par une longue exposition à la magie (`specs/faune-et-flore.md` §3.8). Le SRD a déjà les fiches : aucune n'est inventée. Ces formes vivent surtout dans les contrées à empreinte magique ; leurs biomes restent ceux de la table ci-dessus.
+
+| Bête ordinaire | Forme altérée (clé du SRD) |
+|---|---|
+| Loup | `dire-wolf` ; sous une empreinte `cold` : `winter-wolf` ; sous `shadow` : `worg` |
+| Sanglier | `giant-boar` |
+| Blaireau | `giant-badger` |
+| Belette | `giant-weasel` |
+| Chèvre | `giant-goat` |
+| Hyène | `giant-hyena` |
+| Grand singe | `giant-ape` |
+| Chauve-souris | `giant-bat` |
+| Rat | `giant-rat` |
+| Araignée | `giant-spider`, `giant-wolf-spider` |
+| Scorpion | `giant-scorpion` |
+| Mille-pattes, scarabée, guêpe | `giant-centipede`, `giant-fire-beetle`, `giant-wasp` |
+| Grenouille | `giant-frog`, `giant-toad` |
+| Lézard | `giant-lizard` |
+| Serpent venimeux | `giant-poisonous-snake` |
+| Serpent constricteur | `giant-constrictor-snake` |
+| Crocodile | `giant-crocodile` |
+| Crabe | `giant-crab` |
+| Pieuvre | `giant-octopus` |
+| Hippocampe | `giant-sea-horse` |
+| Requin | `giant-shark` |
+| Vautour | `giant-vulture` |
+| Ours | `owlbear`, à confirmer par l'auteur |
+
+Les autres bêtes (cerf, élan, lion, tigre…) n'ont pas de fiche altérée au SRD : elles attendent les traits tirés des fiches de créatures standard (V4-60). Une bête altérée laisse une peau, des os ou un organe recherchés par les connaisseurs.
 
 ## 2. Les monstres sauvages de la route
 
@@ -220,6 +252,6 @@ De 0 (rien) à 4 (foisonnant), avant la saison, la météo, l'année et la press
 
 ## 5. À relire par l'auteur
 
-1. Les terres perdues pour les dinosaures (§1).
+1. La table des bêtes altérées (§1) : en particulier, faut-il que les formes géantes ne vivent **que** dans les terres marquées, ou seulement qu'elles y soient plus nombreuses ? Proposé : plus nombreuses, et rares ailleurs.
 2. Les fiches modèles du gros gibier (§3) : simples, mais un phoque avec la fiche d'un sanglier peut te gêner.
 3. La table d'abondance (§4) : c'est elle qui fera dire au jeu « ici, le gibier foisonne ».
