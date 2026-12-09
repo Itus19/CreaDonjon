@@ -10,7 +10,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 83 | 21 | 507 | 611 | 14 % |
+| Aptitudes et dons | 80 | 21 | 283 | 384 | 21 % |
 | Sorts | 88 | 0 | 251 | 339 | 26 % |
 | Objets magiques | 1 | 0 | 302 | 303 | 0 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 1 | 16 | 16 | 33 | 3 % |
 | Monstres | 53 | 264 | 0 | 317 | 17 % |
 | États | 2 | 0 | 13 | 15 | 13 % |
-| **Ensemble** | 291 | 308 | 1094 | 1693 | 17 % |
+| **Ensemble** | 288 | 308 | 870 | 1466 | 20 % |
 
 ## Lacunes par brique
 
@@ -726,136 +726,56 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 206
+### Aptitudes non jouables, niveaux 1 à 5 — 92
 
-- niveau 4 : Amélioration de caractéristique (`ability-score-improvement`), non évaluée
-- niveau 4 : Amélioration de caractéristique (`ability-score-improvement-2`), non évaluée
-- niveau 4 : Amélioration de caractéristique (`ability-score-improvement-3`), non évaluée
-- niveau 4 : Amélioration de caractéristique (`ability-score-improvement-feature`), non évaluée
-- niveau 2 : Fougue (une utilisation) (`action-surge-1-use`), non évaluée
-- niveau 1 : Restauration magique (`arcane-recovery`), non évaluée
-- niveau 2 : Sous-classe de Magicien (`arcane-tradition`), non évaluée
 - niveau 2 : Sens du danger (`barbarian-danger-sense`), non évaluée
 - niveau 5 : Déplacement rapide (`barbarian-fast-movement`), non évaluée
 - niveau 3 : Savoir primal (`barbarian-primal-knowledge`), non évaluée
 - niveau 1 : Rage (`barbarian-rage`), partielle
 - niveau 2 : Témérité (`barbarian-reckless-attack`), non évaluée
 - niveau 1 : Inspiration bardique (`bard-bardic-inspiration`), partielle
-- niveau 3 : Sous-classe de Barde (`bard-college`), non évaluée
 - niveau 2 : Expertise (`bard-expertise`), non évaluée
 - niveau 5 : Source d’inspiration (`bard-font-of-inspiration`), non évaluée
 - niveau 1 : Incantation (`bard-spellcasting`), non évaluée
 - niveau 3 : Frénésie (`berserker-frenzy`), non évaluée
-- niveau 2 : Sort mineur bonus (`bonus-cantrip`), non évaluée
-- niveau 3 : Maîtrises supplémentaires (`bonus-proficiencies`), non évaluée
-- niveau 1 : Maîtrise supplémentaire (`bonus-proficiency`), non évaluée
-- niveau 3 : Conduit divin (`channel-divinity`), non évaluée
-- niveau 2 : Conduit divin : Préservation de la vie (`channel-divinity-preserve-life`), non évaluée
-- niveau 3 : Arme sacrée (`channel-divinity-sacred-weapon`), non évaluée
-- niveau 3 : Conduit divin : Répression des impies (`channel-divinity-turn-the-unholy`), non évaluée
-- niveau 2 : Conduit divin : Renvoi des morts-vivants (`channel-divinity-turn-undead`), non évaluée
-- niveau 2 : Cercle de la Terre (`circle-of-the-land`), non évaluée
-- niveau 2 : Arctique (`circle-of-the-land-arctic`), non évaluée
-- niveau 2 : Littoral (`circle-of-the-land-coast`), non évaluée
-- niveau 2 : Désert (`circle-of-the-land-desert`), non évaluée
-- niveau 2 : Forêt (`circle-of-the-land-forest`), non évaluée
-- niveau 2 : Plaine (`circle-of-the-land-grassland`), non évaluée
-- niveau 2 : Montagne (`circle-of-the-land-mountain`), non évaluée
-- niveau 2 : Marais (`circle-of-the-land-swamp`), non évaluée
-- niveau 3 : Sorts de cercle (`circle-spells`), non évaluée
 - niveau 2 : Conduit divin (`cleric-channel-divinity`), partielle
 - niveau 1 : Ordre divin (`cleric-divine-order`), non évaluée
 - niveau 5 : Calcination de Mort-vivant (`cleric-sear-undead`), non évaluée
 - niveau 1 : Incantation (`cleric-spellcasting`), non évaluée
-- niveau 2 : Ruse (`cunning-action`), non évaluée
-- niveau 3 : Mots cinglants (`cutting-words`), non évaluée
-- niveau 2 : Sens du danger (`danger-sense`), non évaluée
-- niveau 1 : Bénédiction du ténébreux (`dark-ones-blessing`), non évaluée
-- niveau 3 : Déviation de projectiles (`deflect-missiles`), non évaluée
 - niveau 3 : Sorts du Serment de Dévotion (`devotion-oath-of-devotion-spells`), non évaluée
 - niveau 3 : Arme sacrée (`devotion-sacred-weapon`), partielle
-- niveau 1 : Disciple de la Vie (`disciple-of-life`), non évaluée
-- niveau 1 : Sous-classe de Clerc (`divine-domain`), non évaluée
-- niveau 2 : Sous-classe de Clerc (`divine-domain-feature`), non évaluée
-- niveau 3 : Vertu divine (`divine-health`), non évaluée
-- niveau 1 : Perception divine (`divine-sense`), non évaluée
-- niveau 2 : Châtiment divin (`divine-smite`), non évaluée
-- niveau 1 : Sorts de domaine (`domain-spells`), non évaluée
-- niveau 1 : Résistance draconique (`draconic-resilience`), non évaluée
 - niveau 3 : Résistance draconique (`draconic-sorcery-draconic-resilience`), non évaluée
 - niveau 3 : Sorts draconiques (`draconic-sorcery-draconic-spells`), non évaluée
-- niveau 2 : Sous-classe de Druide (`druid-circle`), non évaluée
 - niveau 1 : Druidique (`druid-druidic`), non évaluée
 - niveau 1 : Ordre primitif (`druid-primal-order`), non évaluée
 - niveau 1 : Incantation (`druid-spellcasting`), non évaluée
 - niveau 2 : Compagnon sauvage (`druid-wild-companion`), partielle
 - niveau 5 : Regain sauvage (`druid-wild-resurgence`), non évaluée
 - niveau 2 : Forme sauvage (`druid-wild-shape`), partielle
-- niveau 1 : Druidique (`druidic`), non évaluée
 - niveau 2 : Décharge déchirante (`eldritch-invocation-agonizing-blast`), non évaluée
 - niveau 2 : Armure d’ombres (`eldritch-invocation-armor-of-shadows`), non évaluée
-- niveau 2 : Invocation occulte : Langage des bêtes (`eldritch-invocation-beast-speech`), non évaluée
-- niveau 2 : Invocation occulte : Influence trompeuse (`eldritch-invocation-beguiling-influence`), non évaluée
-- niveau 2 : Invocation occulte : Grimoire des secrets anciens (`eldritch-invocation-book-of-ancient-secrets`), non évaluée
 - niveau 2 : Vision du diable (`eldritch-invocation-devils-sight`), non évaluée
-- niveau 2 : Invocation occulte : Vision occulte (`eldritch-invocation-eldritch-sight`), non évaluée
 - niveau 2 : Lance occulte (`eldritch-invocation-eldritch-spear`), non évaluée
-- niveau 2 : Invocation occulte : Yeux du gardien des runes (`eldritch-invocation-eyes-of-the-rune-keeper`), non évaluée
 - niveau 2 : Vigueur fiélonne (`eldritch-invocation-fiendish-vigor`), non évaluée
 - niveau 2 : Perception transférée (`eldritch-invocation-gaze-of-two-minds`), non évaluée
 - niveau 2 : Mille visages (`eldritch-invocation-mask-of-many-faces`), non évaluée
-- niveau 5 : Invocation occulte : Enlisement de l’esprit (`eldritch-invocation-mire-the-mind`), non évaluée
 - niveau 2 : Visions embrumées (`eldritch-invocation-misty-visions`), non évaluée
 - niveau 5 : Maître des ombres (`eldritch-invocation-one-with-shadows`), non évaluée
 - niveau 2 : Décharge répulsive (`eldritch-invocation-repelling-blast`), non évaluée
-- niveau 5 : Invocation occulte : Signe de mauvais augure (`eldritch-invocation-sign-of-ill-omen`), non évaluée
-- niveau 2 : Invocation occulte : Voleuse des cinq destins (`eldritch-invocation-thief-of-five-fates`), non évaluée
 - niveau 5 : Lame assoiffée (`eldritch-invocation-thirsting-blade`), non évaluée
-- niveau 2 : Invocation occulte : Voix du maître des chaînes (`eldritch-invocation-voice-of-the-chain-master`), non évaluée
-- niveau 2 : Manifestations occultes (`eldritch-invocations`), non évaluée
-- niveau 2 : Évocateur érudit (`evocation-savant`), non évaluée
 - niveau 3 : Sort mineur appuyé (`evoker-potent-cantrip`), non évaluée
-- niveau 3 : Expertise (`expertise`), non évaluée
-- niveau 1 : Expertise (`expertise-2`), non évaluée
-- niveau 5 : Attaque supplémentaire (`extra-attack-1`), non évaluée
-- niveau 3 : Mains lestes (`fast-hands`), non évaluée
-- niveau 5 : Déplacement rapide (`fast-movement`), non évaluée
-- niveau 1 : Ennemi juré (`favored-enemy-1-type`), non évaluée
 - niveau 3 : Bénédiction du ténébreux (`fiend-patron-dark-ones-blessing`), non évaluée
 - niveau 3 : Sorts du Fiélon (`fiend-patron-fiend-spells`), non évaluée
-- niveau 1 : Armes à deux mains (`fighter-fighting-style-great-weapon-fighting`), non évaluée
 - niveau 5 : Décalage tactique (`fighter-tactical-shift`), non évaluée
-- niveau 1 : Archerie (`fighting-style-archery`), non évaluée
-- niveau 1 : Défense (`fighting-style-defense-2`), non évaluée
-- niveau 1 : Style de combat : Duel (`fighting-style-dueling-2`), non évaluée
-- niveau 2 : Armes à deux mains (`fighting-style-great-weapon-fighting`), non évaluée
-- niveau 1 : Protection (`fighting-style-protection-2`), non évaluée
-- niveau 1 : Combat à deux armes (`fighting-style-two-weapon-fighting`), non évaluée
-- niveau 2 : Incantation flexible : Conversion d’emplacement de sort (`flexible-casting-converting-spell-slot`), non évaluée
-- niveau 2 : Création d’emplacements de sort (`flexible-casting-creating-spell-slots`), non évaluée
-- niveau 2 : Déluge de coups (`flurry-of-blows`), non évaluée
-- niveau 5 : Source d’inspiration (`font-of-inspiration`), non évaluée
-- niveau 2 : Réserve arcanique (`font-of-magic`), non évaluée
-- niveau 3 : Frénésie (`frenzy`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
 - niveau 3 : Proie du chasseur (`hunter-hunters-prey`), non évaluée
-- niveau 3 : Proie du chasseur (`hunters-prey`), non évaluée
-- niveau 3 : Goût du sang (`hunters-prey-colossus-slayer`), non évaluée
-- niveau 3 : Proie du chasseur : Tueur de géants (`hunters-prey-giant-killer`), non évaluée
-- niveau 3 : Briseur de hordes (`hunters-prey-horde-breaker`), non évaluée
-- niveau 2 : Touche-à-tout (`jack-of-all-trades`), non évaluée
-- niveau 2 : Ki (`ki`), non évaluée
 - niveau 3 : Sorts du Cercle de la Terre (`land-circle-of-the-land-spells`), non évaluée
 - niveau 3 : Aval de la terre (`land-lands-aid`), non évaluée
-- niveau 1 : Imposition des mains (`lay-on-hands`), non évaluée
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
 - niveau 3 : Sorts du Domaine de la Vie (`life-domain-spells`), non évaluée
 - niveau 3 : Survivance (`life-preserve-life`), non évaluée
 - niveau 3 : Maîtrises supplémentaires (`lore-bonus-proficiencies`), non évaluée
 - niveau 3 : Mots cinglants (`lore-cutting-words`), partielle
-- niveau 3 : Sous-classe de Guerrier (`martial-archetype`), non évaluée
-- niveau 1 : Arts martiaux (`martial-arts`), non évaluée
-- niveau 3 : Métamagie (`metamagic`), non évaluée
 - niveau 3 : Sort prévenant (`metamagic-careful-spell`), non évaluée
 - niveau 3 : Sort ample (`metamagic-distant-spell`), non évaluée
 - niveau 3 : Sort renforcé (`metamagic-empowered-spell`), non évaluée
@@ -864,7 +784,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Sort accéléré (`metamagic-quickened-spell`), non évaluée
 - niveau 3 : Sort subtil (`metamagic-subtle-spell`), non évaluée
 - niveau 3 : Sort jumeau (`metamagic-twinned-spell`), non évaluée
-- niveau 3 : Sous-classe de Moine (`monastic-tradition`), non évaluée
 - niveau 3 : Déviation d’assaut (`monk-deflect-attacks`), non évaluée
 - niveau 1 : Arts martiaux (`monk-martial-arts`), non évaluée
 - niveau 2 : Credo du Moine (`monk-monks-focus`), non évaluée
@@ -872,12 +791,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 5 : Frappe étourdissante (`monk-stunning-strike`), non évaluée
 - niveau 2 : Déplacement sans armure (`monk-unarmored-movement`), non évaluée
 - niveau 2 : Métabolisme surnaturel (`monk-uncanny-metabolism`), non évaluée
-- niveau 2 : Ressourcement (`natural-recovery`), non évaluée
-- niveau 3 : Sorts de serment (`oath-spells`), non évaluée
 - niveau 3 : Technique de la Paume (`open-hand-technique`), non évaluée
-- niveau 1 : Sous-classe d’Occultiste (`otherworldly-patron`), non évaluée
-- niveau 3 : Pacte (`pact-boon`), non évaluée
-- niveau 1 : Magie de pacte (`pact-magic`), non évaluée
 - niveau 3 : Pacte de la lame (`pact-of-the-blade`), non évaluée
 - niveau 3 : Pacte de la chaîne (`pact-of-the-chain`), non évaluée
 - niveau 3 : Pacte du grimoire (`pact-of-the-tome`), non évaluée
@@ -886,52 +800,24 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Style de combat (`paladin-fighting-style`), non évaluée
 - niveau 2 : Châtiment de paladin (`paladin-paladins-smite`), non évaluée
 - niveau 1 : Incantation (`paladin-spellcasting`), non évaluée
-- niveau 2 : Défense patiente (`patient-defense`), non évaluée
-- niveau 3 : Sous-classe de Barbare (`primal-path`), non évaluée
-- niveau 3 : Conscience primitive (`primeval-awareness`), non évaluée
-- niveau 1 : Rage (`rage`), non évaluée
-- niveau 3 : Sous-classe de Rôdeur (`ranger-archetype`), non évaluée
 - niveau 2 : Fin explorateur (`ranger-deft-explorer`), non évaluée
 - niveau 1 : Ennemi juré (`ranger-favored-enemy`), non évaluée
 - niveau 2 : Style de combat (`ranger-fighting-style`), non évaluée
 - niveau 1 : Incantation (`ranger-spellcasting`), non évaluée
-- niveau 2 : Témérité (`reckless-attack`), non évaluée
 - niveau 5 : Frappe malicieuse (`rogue-cunning-strike`), partielle
 - niveau 1 : Attaque sournoise (`rogue-sneak-attack`), partielle
 - niveau 3 : Visée appliquée (`rogue-steady-aim`), non évaluée
 - niveau 5 : Esquive instinctive (`rogue-uncanny-dodge`), partielle
-- niveau 3 : Sous-classe de Roublard (`roguish-archetype`), non évaluée
-- niveau 3 : Sous-classe de Paladin (`sacred-oath`), non évaluée
-- niveau 2 : Façonneur de sorts (`sculpt-spells`), non évaluée
-- niveau 3 : Monte-en-l’air (`second-story-work`), non évaluée
-- niveau 1 : Second souffle (`second-wind`), non évaluée
-- niveau 4 : Chute ralentie (`slow-fall`), non évaluée
-- niveau 1 : Attaque sournoise (`sneak-attack`), non évaluée
 - niveau 2 : Réserve arcanique (`sorcerer-font-of-magic`), partielle
 - niveau 1 : Sorcellerie innée (`sorcerer-innate-sorcery`), non évaluée
 - niveau 2 : Métamagie (`sorcerer-metamagic`), partielle
 - niveau 5 : Restauration ensorcelée (`sorcerer-sorcerous-restoration`), non évaluée
 - niveau 1 : Incantation (`sorcerer-spellcasting`), non évaluée
-- niveau 1 : Sous-classe d’Ensorceleur (`sorcerous-origin`), non évaluée
-- niveau 1 : Sorts (`spellcasting-bard`), non évaluée
-- niveau 1 : Sorts (`spellcasting-cleric`), non évaluée
-- niveau 1 : Sorts (`spellcasting-druid`), non évaluée
-- niveau 2 : Sorts (`spellcasting-paladin`), non évaluée
-- niveau 2 : Sorts (`spellcasting-ranger`), non évaluée
-- niveau 1 : Sorts (`spellcasting-sorcerer`), non évaluée
-- niveau 1 : Sorts (`spellcasting-wizard`), non évaluée
-- niveau 2 : Porté par le vent (`step-of-the-wind`), non évaluée
-- niveau 5 : Frappe étourdissante (`stunning-strike`), non évaluée
 - niveau 3 : Mains lestes (`thief-fast-hands`), non évaluée
 - niveau 3 : Monte-en-l’air (`thief-second-story-work`), non évaluée
-- niveau 1 : Argot des voleurs (`thieves-cant`), non évaluée
-- niveau 2 : Déplacement sans armure (`unarmored-movement`), non évaluée
-- niveau 5 : Esquive instinctive (`uncanny-dodge`), non évaluée
 - niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), non évaluée
 - niveau 2 : Rouerie magique (`warlock-magical-cunning`), non évaluée
 - niveau 1 : Magie de pacte (`warlock-pact-magic`), non évaluée
-- niveau 4 : Forme sauvage (`wild-shape-cr-1-2-or-below-no-flying-speed`), non évaluée
-- niveau 2 : Forme sauvage (`wild-shape-cr-1-4-or-below-no-flying-or-swim-speed`), non évaluée
 - niveau 5 : Mémorisation de sort (`wizard-memorize-spell`), non évaluée
 - niveau 2 : Érudition (`wizard-scholar`), non évaluée
 
@@ -1083,8 +969,6 @@ Aptitudes de la classe et de sa sous-classe du SRD, au niveau où elles s'obtien
 
 aptitudes : 5 jouable(s) sur 24
 
-Hors du compte : 17 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
-
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 2 | 1 | 0 | Rage |
@@ -1108,8 +992,6 @@ Hors du compte : 17 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 ### Barde
 
 aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
-
-Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1143,8 +1025,6 @@ Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 2 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 
-Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
-
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 0 | 0 | 2 | Ordre divin, Incantation |
@@ -1176,8 +1056,6 @@ Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 ### Druide
 
 aptitudes : 2 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
-
-Hors du compte : 24 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1212,8 +1090,6 @@ Hors du compte : 24 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 12 jouable(s) sur 20
 
-Hors du compte : 23 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
-
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 3 | 0 | 0 | – |
@@ -1234,8 +1110,6 @@ Hors du compte : 23 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 ### Moine
 
 aptitudes : 3 jouable(s) sur 24
-
-Hors du compte : 22 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1259,8 +1133,6 @@ Hors du compte : 22 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 ### Paladin
 
 aptitudes : 5 jouable(s) sur 21 ; sorts : 4 jouable(s) sur 34
-
-Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1292,8 +1164,6 @@ Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 4 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
 
-Hors du compte : 27 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
-
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 1 | 0 | 2 | Ennemi juré, Incantation |
@@ -1324,8 +1194,6 @@ Hors du compte : 27 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 8 jouable(s) sur 23
 
-Hors du compte : 18 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
-
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 3 | 1 | 0 | Attaque sournoise |
@@ -1348,7 +1216,7 @@ Hors du compte : 18 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 3 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 130
 
-Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1380,7 +1248,7 @@ Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 
 aptitudes : 3 jouable(s) sur 14 ; sorts : 17 jouable(s) sur 67
 
-Hors du compte : 49 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
+Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1412,8 +1280,6 @@ Hors du compte : 49 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la b
 ### Magicien
 
 aptitudes : 6 jouable(s) sur 14 ; sorts : 56 jouable(s) sur 214
-
-Hors du compte : 11 fiche(s) d'aptitude héritée(s) du SRD 2014, venues de la base 2014 que la fusion n'a pas remplacées (doublons d'aptitudes 2024 à la clé changée, ou options gardées comme des manifestations occultes) : à trier.
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
