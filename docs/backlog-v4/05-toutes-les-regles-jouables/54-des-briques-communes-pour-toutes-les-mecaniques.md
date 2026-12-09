@@ -23,7 +23,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - une liste de sorts toujours préparés ;
   - un choix qui change au repos ;
   - une forme qui se transforme.
-  Chaque nouvelle brique doit servir à plusieurs règles. Suivre la règle des trois (`CLAUDE.md`) : on ne crée une brique qu'au troisième cas concret, sinon la règle reste un choix contraint ou une table.
+  Chaque nouvelle brique doit servir à plusieurs règles. Suivre la règle des trois (`CLAUDE.md`) : une brique commune naît au troisième cas concret ; en dessous, le morceau devient une brique étroite réglable (ADR 0059 ; corrigé le 9 décembre, voir V4-118).
 - **Les phases d'un tour** : noter pour chaque brique si elle demande une action, une action bonus, une réaction ou rien. Croiser avec l'état des phases relevé par V4-30.
 - **Ce qui va dans Git, et ce qui n'y va pas** :
   - Dans Git, un document `docs/briques-de-regles.md` : chaque brique, sa forme, l'état du moteur (existe, partielle, manque), le nombre de règles qui l'utilisent, et des exemples tirés du SRD seulement. C'est **le seul catalogue** : `docs/etude-regles-jouables.md` reste l'étude d'origine, et le relevé de V4-30 y renvoie.

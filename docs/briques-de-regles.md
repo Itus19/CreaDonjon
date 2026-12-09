@@ -8,16 +8,16 @@
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
 - **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent**.
-- Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique ne dit : elles restent des cas uniques (§7), sous la règle des trois.
+- Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
-- Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25, sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
+- Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
 - **14 tickets de moteur** (V4-104 à V4-117) couvrent les 34 briques partielles ou manquantes, sauf deux déjà portées ailleurs : la zone géométrique sans plan (V4-61) et les plusieurs gestes par tour (V4-64). Ils sont classés au §6 par le nombre de règles qu'ils touchent.
 
 ## Comment ce catalogue a été fait
 
 1. **Les briques de départ** : le vocabulaire du moteur relevé dans le code le 9 décembre (`src/core/rules/triggers.ts` pour les effets et les 20 événements, `src/core/schemas/rule-blocks/playable.ts` pour les activations, ressources, réactions, effets qui durent et opérations sur un jet, `primitives.ts` pour les modificateurs, les auras et les conditions d'équipement, `modifierTargets.ts` pour les cibles de modificateur), et les briques manquantes de l'étude d'octobre, dont la plupart ont été construites depuis (V3.1-129 à V3.1-212).
 2. **L'échantillon** : une trentaine de fiches par famille, choisies pour leur variété plutôt que pour leur fréquence (sorts de tous niveaux et de toutes formes, aptitudes de toutes les classes, monstres de FP 1/8 à 21, tous les états), puis quelques fiches du contenu personnel par famille (sorts, dons, sous-classes, l'aasimar, objets, créatures de convocation).
-3. **Le découpage** : chaque règle est écrite comme une suite de briques, selon la méthode de l'étude (déclenchement, coût, cibles, effets, durée, recharge). Une brique nouvelle n'est créée qu'au **troisième cas concret** du corpus (`CLAUDE.md`, `specs/editeur-de-fiche.md` §2.4) ; en dessous, la règle garde un morceau décrit, listé au §7.
+3. **Le découpage** : chaque règle est écrite comme une suite de briques, selon la méthode de l'étude (déclenchement, coût, cibles, effets, durée, recharge). Une brique **commune** (groupes A à G) sert au moins trois règles du corpus. Un morceau qui n'en a pas encore trois devient quand même une brique de données, **étroite** et réglable (ADR 0059 : la règle des trois décide *quand* on généralise, jamais *si* une mécanique est prise en charge) ; ces briques étroites forment le groupe H, au §7.
 4. **Les comptes** : le nombre de règles de l'échantillon qui emploient chaque brique, puis une estimation sur le corpus SRD (part de l'échantillon de chaque famille, rapportée au nombre de fiches de la famille), recoupée par des recherches dans le texte du SRD (multiattaques, effets à la touche, résistance à la magie, zones qui agissent…).
 
 **État d'une brique** : *existe* (le moteur l'exécute aujourd'hui), *partielle* (une partie existe, ou elle existe hors du vocabulaire commun), *manque*. « Exprimable » veut dire que toutes les briques de la règle existent : la fiche peut s'écrire aujourd'hui, même si elle ne l'est pas encore (les fiches du SRD sont écrites à la main dans `data/srd/playable-2024.json`, ou par V4-55 à V4-60). La couverture réelle des fiches reste celle de `docs/couverture-srd.md`.
@@ -210,7 +210,7 @@
 
 ## 3. La couverture de l'échantillon
 
-| Famille (SRD) | Règles | Exprimables aujourd'hui | À compléter (brique partielle) | Brique manquante | Dont un reste en cas unique |
+| Famille (SRD) | Règles | Exprimables aujourd'hui | À compléter (brique partielle) | Brique manquante | Dont une brique étroite (§7) |
 |---|---:|---:|---:|---:|---:|
 | Sorts | 31 | 5 (16 %) | 9 (29 %) | 17 (55 %) | 0 |
 | Aptitudes et dons | 31 | 16 (52 %) | 6 (19 %) | 9 (29 %) | 3 |
@@ -221,7 +221,7 @@
 | États | 15 | 2 (13 %) | 3 (20 %) | 10 (67 %) | 1 |
 | **Ensemble** | 178 | 72 (40 %) | 34 (19 %) | 72 (40 %) | 9 |
 
-| Famille (SRD et personnel) | Règles | Exprimables aujourd'hui | À compléter (brique partielle) | Brique manquante | Dont un reste en cas unique |
+| Famille (SRD et personnel) | Règles | Exprimables aujourd'hui | À compléter (brique partielle) | Brique manquante | Dont une brique étroite (§7) |
 |---|---:|---:|---:|---:|---:|
 | Sorts | 38 | 7 (18 %) | 10 (26 %) | 21 (55 %) | 0 |
 | Aptitudes et dons | 37 | 17 (46 %) | 7 (19 %) | 13 (35 %) | 4 |
@@ -252,7 +252,7 @@ Aucune brique ne demande un vocabulaire à part. **La décision de l'auteur tien
 
 **Les briques qui vivent ailleurs que dans le `zEffect`** : les restrictions d'actions, les jets subis et le lien à la source (D8, D9, D10) vont dans l'effet qui dure, comme les modificateurs et l'aura ; les zones qui agissent ou qui changent la scène (D5, D6) sont un effet qui dure posé sur un lieu au lieu d'une créature ; la multiattaque et les actions légendaires (F2, F3) sont des formes de coût et de budget, comme l'action bonus.
 
-**La règle des trois, brique par brique.** Toutes les briques nouvelles servent au moins trois règles du corpus. Quatre en servent moins de trois **dans l'échantillon**, et passent la règle sur le corpus :
+**La règle des trois, brique par brique.** Toutes les briques communes nouvelles servent au moins trois règles du corpus ; ce qui en sert moins devient une brique étroite (§7), pas un texte décrit. Quatre en servent moins de trois **dans l'échantillon**, et passent la règle sur le corpus :
 
 | Brique | Échantillon | Corpus SRD, au moins |
 |---|---:|---|
@@ -306,30 +306,32 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 
 **L'ordre avec les tickets de famille.** V4-61 passe avant tout ticket de moteur : il pose les types communs sur lesquels ceux-ci s'écrivent. Ensuite un ticket de moteur et le ticket de famille qui l'emploie le plus peuvent se suivre : V4-104 avant V4-60 (créatures), V4-105 avec V4-56 (états), V4-108 avant V4-55 (sorts) si possible, V4-111 avant V4-59 (objets).
 
-## 7. Ce qu'aucune brique n'exprime
+## 7. Les briques étroites (groupe H)
 
-Règles de l'échantillon dont un morceau reste décrit, faute d'un troisième cas concret. Chacune garde une ligne `coverage` (ADR 0100) ; le jour où un troisième cas apparaît, le morceau devient une brique.
+Règles de l'échantillon dont un morceau n'entre dans aucune brique commune. Selon l'ADR 0059, chacun devient quand même une **brique de données**, étroite mais réglable : la règle est jouée par le moteur, et l'auteur peut écrire une règle maison qui reprend la même mécanique avec d'autres valeurs (une autre réserve, une autre durée, un autre état). Le jour où un troisième cas concret apparaît, la brique étroite se fond dans une brique commune, sans changer les fiches qui l'emploient (lecture tolérante par `schema_version`, `specs/editeur-de-fiche.md` §2.2). Ticket : **V4-118**.
 
-| Règle | Famille | Ce qui reste décrit |
-|---|---|---|
-| Esquive totale | Aptitudes et dons | la moitié des dégâts devient zéro sur une sauvegarde de Dextérité réussie, et la moitié sur un échec : deux règles au SRD (roublard, moine), forme propre jusqu'au troisième cas |
-| Décharge déchirante | Aptitudes et dons | un bonus aux dégâts d'un seul sort nommé : la cible de modificateur `damage.spell.<clé>` n'existe que par type de dégâts |
-| Vigilant | Aptitudes et dons | échanger son initiative avec un allié consentant : cas unique |
-| Survivance | Sous-classes | répartir une réserve de soins entre plusieurs cibles : cas unique (la quantité choisie vaut pour une cible) |
-| Sort mineur appuyé | Sous-classes | un sort mineur réussi fait quand même la moitié des dégâts : la retouche porte sur la branche `on_pass`, champ absent de `zPatch` |
-| Lignage gnome | Espèces et historiques | le petit mécanisme du gnome des roches (jouet, briquet, boîte à musique) : cas unique, reste décrit |
-| Forme de géant | Espèces et historiques | la taille G n'est pas une cible de modificateur (place occupée, lutte) |
-| Basilic | Créatures | la pétrification en deux temps (Entravé, puis Pétrifié si le second jet rate) : la sauvegarde répétée ne fait que retirer l'effet |
-| Épuisement | États | un état à niveaux (−2 par niveau aux jets de d20, mort au sixième) : seul cas du SRD, forme propre |
+| Code | Brique étroite | Règle du SRD | Ce qui se règle |
+|---|---|---|---|
+| H1 | Issue de sauvegarde retouchée (réussite → rien, échec → moitié) | Esquive totale (roublard, moine) | la caractéristique, les deux issues |
+| H2 | Modificateur des dégâts d'un sort nommé (`damage.spell.<clé>`) | Décharge déchirante | le sort visé, la formule |
+| H3 | Échanger l'initiative avec une créature consentante | Vigilant | qui peut être choisi, quand |
+| H4 | Répartir une quantité choisie entre plusieurs cibles | Survivance | la réserve, le nombre de cibles, le plafond par cible |
+| H5 | Retouche de la branche `on_pass` d'une sauvegarde (`zPatch`) | Sort mineur appuyé | les sorts visés, l'effet sur une réussite |
+| H6 | Petit objet fabriqué, à variantes | Lignage gnome | la liste des variantes, la durée, le nombre |
+| H7 | Cible de modificateur `size` (taille de la créature) | Forme de géant | la taille, la durée |
+| H8 | Sauvegarde répétée qui aggrave sur un échec | Basilic | l'état de départ, l'état suivant, le nombre de jets |
+| H9 | État à niveaux | Épuisement | le malus par niveau, le niveau fatal, la perte au repos |
 
-S'y ajoutent, dans le contenu personnel, quatre règles du même genre (apprendre un sort volé, une malédiction qui lie une arme à son porteur, ignorer les abris, un jeu de cartes aux effets tous différents) : aucune n'appelle une brique de plus.
+S'y ajoutent, dans le contenu personnel, quatre briques étroites du même genre, nommées ici sans leur règle : **H10** ignorer l'abri d'une cible, **H11** apprendre pour un temps un sort pris à une créature, **H12** une malédiction qui empêche de lâcher un objet, **H13** un jeu de cartes dont chaque carte porte ses propres effets (table tirée G4 et un effet par entrée). Le découpage nominatif est dans `regles-personnelles/decoupage-briques.md`, hors de Git.
+
+Les briques étroites ne comptent pas dans les 70 briques communes des §1 et §2 : elles servent une ou deux règles chacune. Elles n'ajoutent que deux types d'effet (H3 échanger l'initiative, H11 apprendre un sort pour un temps) : le total passe à 27, sous le plafond de trente. Les autres sont des champs ou des cibles de modificateur.
 
 ## 8. Compléter le catalogue
 
 Chaque ticket de famille (V4-55 à V4-60) découpe **toute** sa famille avec ces briques, et met à jour ce document dans la même PR :
 
 1. ajouter ses comptes à la colonne « Règles » du §1 et au tableau du §2 (sur le corpus entier, la colonne « échantillon » devient « famille entière ») ;
-2. une règle qu'aucune brique n'exprime va au §7, avec la raison ; au troisième cas concret, la brique est ajoutée au §1 avec son code suivant dans son groupe, et un ticket de moteur l'accompagne ;
+2. un morceau qu'aucune brique commune n'exprime reçoit une brique étroite au §7 (code H suivant), jamais un texte décrit ; au troisième cas concret, il devient une brique commune au §1 avec son code suivant dans son groupe, et un ticket de moteur l'accompagne ;
 3. un exemple cité ici vient du SRD seulement ; le découpage du contenu personnel va dans `regles-personnelles/decoupage-briques.md`, dans le dossier du projet, hors de Git ;
 4. une brique qui passe de *manque* à *existe* change d'état ici dans la PR du ticket de moteur qui la livre.
 
@@ -337,7 +339,7 @@ Les codes de brique sont stables : on les cite dans les tickets et les fiches. U
 
 ## 9. Le découpage de l'échantillon SRD
 
-Les codes en **gras** manquent, les codes en *italique* sont partiels. « Reste un cas » : un morceau de la règle va au §7.
+Les codes en **gras** manquent, les codes en *italique* sont partiels. « Brique étroite » : un morceau de la règle emploie une brique du groupe H (§7).
 
 ### Sorts (31 règles)
 
@@ -393,15 +395,15 @@ Les codes en **gras** manquent, les codes en *italique* sont partiels. « Reste 
 | 12 | Déluge de coups | Moine 2 | A1 A2 E5 | *E5* | à compléter |
 | 13 | Déviation d'assaut | Moine 3 | A7 A2 C2 | *C2* | à compléter |
 | 14 | Frappe étourdissante | Moine 5 | A7 A11 A2 C1 C6 D1 D9 | *D9* | à compléter |
-| 15 | Esquive totale | Roublard 7 | A7 | — | exprimable · reste un cas |
-| 16 | Décharge déchirante | Occultiste, invocation | E1 E10 | — | exprimable · reste un cas |
+| 15 | Esquive totale | Roublard 7 | A7 | — | exprimable · brique étroite |
+| 16 | Décharge déchirante | Occultiste, invocation | E1 E10 | — | exprimable · brique étroite |
 | 17 | Attaque supplémentaire | Guerrier 5 | E5 | *E5* | à compléter |
 | 18 | Sursaut d'action | Guerrier 2 | A1 A2 C8 | — | exprimable |
 | 19 | Indomptable | Guerrier 9 | A7 A2 | — | exprimable |
 | 20 | Restauration magique | Magicien 1 | A9 A2 | — | exprimable |
 | 21 | Métamagie : sort accéléré | Ensorceleur 2 | E10 A2 | — | exprimable |
 | 22 | Défense sans armure | Barbare 1 | E4 | — | exprimable |
-| 23 | Vigilant | Don | E1 | — | exprimable · reste un cas |
+| 23 | Vigilant | Don | E1 | — | exprimable · brique étroite |
 | 24 | Faveur du destin | Don épique | A7 A2 A13 | **A13** | brique manquante |
 | 25 | Rage persistante | Barbare 15 | A13 A2 E9 | **A13** | brique manquante |
 | 26 | Inspiration supérieure | Barde 18 | A13 A2 | **A13** | brique manquante |
@@ -411,11 +413,11 @@ Les codes en **gras** manquent, les codes en *italique* sont partiels. « Reste 
 | 30 | Faveur de l'esprit nocturne | Don épique | A1 E12 E7 E2 | **E12** **E7** | brique manquante |
 | 31 | Lutteur | Don | E7 C11 C6 | **E7** *C11* | brique manquante |
 
-Ce qu'aucune brique n'exprime :
+Briques étroites (§7) :
 
-- **Esquive totale** : la moitié des dégâts devient zéro sur une sauvegarde de Dextérité réussie, et la moitié sur un échec : deux règles au SRD (roublard, moine), forme propre jusqu'au troisième cas.
-- **Décharge déchirante** : un bonus aux dégâts d'un seul sort nommé : la cible de modificateur `damage.spell.<clé>` n'existe que par type de dégâts.
-- **Vigilant** : échanger son initiative avec un allié consentant : cas unique.
+- **Esquive totale** (H1) : la moitié des dégâts devient zéro sur une sauvegarde de Dextérité réussie, et la moitié sur un échec : deux règles au SRD (roublard, moine).
+- **Décharge déchirante** (H2) : un bonus aux dégâts d'un seul sort nommé : la cible de modificateur `damage.spell.<clé>` n'existe que par type de dégâts.
+- **Vigilant** (H3) : échanger son initiative avec un allié consentant.
 
 ### Sous-classes (24 règles)
 
@@ -425,7 +427,7 @@ Ce qu'aucune brique n'exprime :
 | 2 | Représailles | Berserker 14 | A8 C2 | **A8** *C2* | brique manquante |
 | 3 | Découvertes magiques | Savoir 6 | E10 E11 | — | exprimable |
 | 4 | Disciple de la vie | Vie 3 | A12 C4 B1 | — | exprimable |
-| 5 | Survivance | Vie 3 | A1 A2 B2 C4 | *B2* | à compléter · reste un cas |
+| 5 | Survivance | Vie 3 | A1 A2 B2 C4 | *B2* | à compléter · brique étroite |
 | 6 | Sorts de cercle | Terre 3 | E10 E11 | — | exprimable |
 | 7 | Ressourcement | Terre 6 | A2 C10 | — | exprimable |
 | 8 | Critique amélioré | Champion 3 | E1 | — | exprimable |
@@ -443,13 +445,13 @@ Ce qu'aucune brique n'exprime :
 | 20 | Bénédiction du ténébreux | Fiélon 3 | A10 C5 | **A10** | brique manquante |
 | 21 | Chance du ténébreux | Fiélon 6 | A7 A2 | — | exprimable |
 | 22 | Façonneur de sorts | Évocateur 6 | A12 B3 | *B3* | à compléter |
-| 23 | Sort mineur appuyé | Évocateur 3 | E9 | — | exprimable · reste un cas |
+| 23 | Sort mineur appuyé | Évocateur 3 | E9 | — | exprimable · brique étroite |
 | 24 | Défense de chasseur supérieure | Chasseur 15 | A7 D1 E2 | — | exprimable |
 
-Ce qu'aucune brique n'exprime :
+Briques étroites (§7) :
 
-- **Survivance** : répartir une réserve de soins entre plusieurs cibles : cas unique (la quantité choisie vaut pour une cible).
-- **Sort mineur appuyé** : un sort mineur réussi fait quand même la moitié des dégâts : la retouche porte sur la branche `on_pass`, champ absent de `zPatch`.
+- **Survivance** (H4) : répartir une réserve de soins entre plusieurs cibles (la quantité choisie ne vaut aujourd'hui que pour une cible).
+- **Sort mineur appuyé** (H5) : un sort mineur réussi fait quand même la moitié des dégâts : la retouche porte sur la branche `on_pass`, champ absent de `zPatch`.
 
 ### Espèces et historiques (26 règles)
 
@@ -472,20 +474,20 @@ Ce qu'aucune brique n'exprime :
 | 15 | Résistance aux dégâts | Drakéide | E2 | — | exprimable |
 | 16 | Vol draconique | Drakéide | A1 A2 D1 E3 | — | exprimable |
 | 17 | Ruse gnome | Gnome | E1 | — | exprimable |
-| 18 | Lignage gnome | Gnome | E11 C9 | — | exprimable · reste un cas |
+| 18 | Lignage gnome | Gnome | E11 C9 | — | exprimable · brique étroite |
 | 19 | Acharnement | Orc | A10 A2 | **A10** | brique manquante |
 | 20 | Poussée d'adrénaline | Orc | A1 A2 C8 C5 | — | exprimable |
 | 21 | Héritage fiélon | Tieffelin | E2 E11 C9 A2 | — | exprimable |
-| 22 | Forme de géant | Goliath | A1 A2 D1 E1 E3 | — | exprimable · reste un cas |
+| 22 | Forme de géant | Goliath | A1 A2 D1 E1 E3 | — | exprimable · brique étroite |
 | 23 | Ascendance gigante : Endurance de la pierre | Goliath | A7 A2 | — | exprimable |
 | 24 | Acolyte | Historique | E8 E10 E11 | — | exprimable |
 | 25 | Soldat | Historique | E8 E10 A7 A11 | — | exprimable |
 | 26 | Sage | Historique | E8 E10 E11 | — | exprimable |
 
-Ce qu'aucune brique n'exprime :
+Briques étroites (§7) :
 
-- **Lignage gnome** : le petit mécanisme du gnome des roches (jouet, briquet, boîte à musique) : cas unique, reste décrit.
-- **Forme de géant** : la taille G n'est pas une cible de modificateur (place occupée, lutte).
+- **Lignage gnome** (H6) : le petit mécanisme du gnome des roches (jouet, briquet, boîte à musique).
+- **Forme de géant** (H7) : la taille G n'est pas une cible de modificateur (place occupée, lutte).
 
 ### Objets magiques (26 règles)
 
@@ -535,7 +537,7 @@ Ce qu'aucune brique n'exprime :
 | 11 | Vampire | Monstre FP 13 | F2 F1 F3 D11 F5 E3 E7 C1 C6 D10 C7 D1 C13 | **F2** **F3** **D11** **F5** **E7** **D10** | brique manquante |
 | 12 | Mimique | Monstre FP 2 | F1 C2 C6 G2 | *C2* **G2** | brique manquante |
 | 13 | Cube gélatineux | Monstre FP 2 | D5 C1 C6 D11 E12 | **D5** **D11** **E12** | brique manquante |
-| 14 | Basilic | Monstre FP 3 | C1 C6 D2 | — | exprimable · reste un cas |
+| 14 | Basilic | Monstre FP 3 | C1 C6 D2 | — | exprimable · brique étroite |
 | 15 | Ombre | Monstre FP 1/2 | F1 C2 C7 D1 E12 E7 E2 | *C2* **E12** **E7** | brique manquante |
 | 16 | Ours brun | Monstre FP 1 | F2 F1 | **F2** | brique manquante |
 | 17 | Mage | PNJ FP 6 | F2 F4 A7 | **F2** | brique manquante |
@@ -548,9 +550,9 @@ Ce qu'aucune brique n'exprime :
 | 24 | Spectre | Monstre FP 1 | F1 C2 C7 D1 E7 E2 | *C2* **E7** | brique manquante |
 | 25 | Molosse infernal | Monstre FP 3 | F1 A6 B2 C1 C3 E7 E2 | *A6* *B2* **E7** | brique manquante |
 
-Ce qu'aucune brique n'exprime :
+Briques étroites (§7) :
 
-- **Basilic** : la pétrification en deux temps (Entravé, puis Pétrifié si le second jet rate) : la sauvegarde répétée ne fait que retirer l'effet.
+- **Basilic** (H8) : la pétrification en deux temps (Entravé, puis Pétrifié si le second jet rate) : la sauvegarde répétée ne fait que retirer l'effet.
 
 ### États (15 règles)
 
@@ -559,7 +561,7 @@ Ce qu'aucune brique n'exprime :
 | 1 | Aveuglé | État | E1 D9 | *D9* | à compléter |
 | 2 | Charmé | État | D10 D9 | **D10** *D9* | brique manquante |
 | 3 | Assourdi | État | E12 | **E12** | brique manquante |
-| 4 | Épuisement | État | E1 D1 | — | exprimable · reste un cas |
+| 4 | Épuisement | État | E1 D1 | — | exprimable · brique étroite |
 | 5 | Effrayé | État | E1 D10 | **D10** | brique manquante |
 | 6 | Agrippé | État | E1 D10 C11 | **D10** *C11* | brique manquante |
 | 7 | Neutralisé | État | D8 | **D8** | brique manquante |
@@ -572,7 +574,7 @@ Ce qu'aucune brique n'exprime :
 | 14 | Étourdi | État | D8 D9 | **D8** *D9* | brique manquante |
 | 15 | Inconscient | État | D8 D9 C6 | **D8** *D9* | brique manquante |
 
-Ce qu'aucune brique n'exprime :
+Briques étroites (§7) :
 
-- **Épuisement** : un état à niveaux (−2 par niveau aux jets de d20, mort au sixième) : seul cas du SRD, forme propre.
+- **Épuisement** (H9) : un état à niveaux (−2 par niveau aux jets de d20, mort au sixième).
 
