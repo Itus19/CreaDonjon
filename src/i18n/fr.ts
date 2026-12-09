@@ -248,6 +248,18 @@ export const RETREAT_VERBS_FR: string[] = [
   "je decroche",
 ];
 
+/**
+ * V4-66 — les tournures des quatre actions communes, reconnues sans modèle en
+ * combat (`lireActionCommune`, ADR 0145). Hors combat, « j'esquive » reste un
+ * test d'Acrobaties (`INTENT_VERBS_FR`). Normalisées sans accents.
+ */
+export const ACTIONS_COMMUNES_FR = {
+  dodge: ["j'esquive", "j esquive", "je prends l'action esquiver", "je me mets sur la defensive", "je reste sur la defensive", "je me tiens sur la defensive"],
+  disengage: ["je me desengage", "je prends l'action se desengager", "je me degage prudemment"],
+  dash: ["je fonce", "je prends l'action foncer", "je cours", "je me precipite", "je sprinte"],
+  help: ["j'aide", "j aide", "je prends l'action aider", "je viens en aide a", "je prete main forte a"],
+} as const;
+
 /** V3.2-171 — les mots de la flânerie dans les rues (`lireFlanerie`) : un verbe de marche, puis un but. */
 export const FLANERIE_FR = {
   verbes: [

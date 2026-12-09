@@ -293,6 +293,8 @@ export interface TriggerActorState {
   zone?: TriggerZone;
   /** V3.1-156 (ADR 0074) : dés de bonus aux sauvegardes, par caractéristique (Bénédiction : `wis` → [1d4]). */
   saveDice?: Readonly<Record<string, readonly { count: number; faces: number }[]>>;
+  /** V4-66 : les sauvegardes jouées avec l'avantage (Esquiver : `dex`). */
+  saveAdvantage?: readonly string[];
 }
 
 export interface TriggerContext {
@@ -467,8 +469,10 @@ function resolveEffect(
     case "saving_throw": {
       const dc = evalNumber(effect.dc, ctx, fired, rng);
       // Le de est lance ICI, par le moteur. Jamais par un modele (CLAUDE.md regle 8).
-      const roll = rng.nextInt(20) + 1;
       const porteur = actor(ctx, effect.who);
+      const premier = rng.nextInt(20) + 1;
+      // V4-66 : avec l'avantage (Esquiver pour la Dextérité), deux d20, le plus haut.
+      const roll = porteur.saveAdvantage?.includes(effect.ability) ? Math.max(premier, rng.nextInt(20) + 1) : premier;
       const bonus = porteur.numbers[`save.${effect.ability}`] ?? 0;
       // V3.1-156 : les dés de bonus de la cible, lancés ici aussi par le moteur.
       let desBonus = 0;

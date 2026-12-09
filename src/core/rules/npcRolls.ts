@@ -258,6 +258,8 @@ export function resoudreAttaquePnj(
   sauvegardes: Partial<Record<Ability, number>> = {},
   /** V4-70 : deux d20, le plus bas (Sapé) ou le plus haut ; absent, un seul. */
   avantage: "normal" | "advantage" | "disadvantage" = "normal",
+  /** V4-66 : les sauvegardes de la cible jouées avec l'avantage (elle esquive : `dex`). */
+  avantageSauvegardes: readonly Ability[] = [],
 ): AttaquePnjResolue {
   const numbers: Record<string, number> = Object.fromEntries(Object.entries(sauvegardes).map(([k, v]) => [`save.${k}`, v]));
   if (ac !== null) numbers["ac"] = ac;
@@ -266,7 +268,7 @@ export function resoudreAttaquePnj(
     durableEffects: [],
     actorId: "pnj",
     targetIds: ["cible"],
-    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers } } },
+    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers, ...(avantageSauvegardes.length > 0 ? { saveAdvantage: avantageSauvegardes } : {}) } } },
     originId: attack.name,
     currentTurn: null,
     round: null,

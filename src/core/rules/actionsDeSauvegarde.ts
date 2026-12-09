@@ -102,12 +102,15 @@ export interface IssueDeSauvegarde {
  */
 export function resoudreSauvegardePnj(
   a: NpcSaveAction,
-  cibles: readonly { id: string; sauvegardes: Partial<Record<Ability, number>> }[],
+  cibles: readonly { id: string; sauvegardes: Partial<Record<Ability, number>>; /** V4-66 : sauvegardes avec l'avantage (Esquiver). */ avantage?: readonly Ability[] }[],
   rng: Rng,
 ): { degatsLances: number; issues: IssueDeSauvegarde[] } {
   const degatsLances = a.failDamage ? Math.max(0, evaluate(formuleDeDegats(a.failDamage), {}, rng, "roll").value) : 0;
   const actors = Object.fromEntries(
-    cibles.map((c) => [c.id, { conditions: [], features: [], numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])) }]),
+    cibles.map((c) => [
+      c.id,
+      { conditions: [], features: [], numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])), ...(c.avantage?.length ? { saveAdvantage: c.avantage } : {}) },
+    ]),
   );
   const r = runEffectList({
     effects: effetsDeSauvegarde(a, degatsLances),

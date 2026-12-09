@@ -21,4 +21,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-64. Se fait avec V4-65.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre 2026, partie solo et moteur commun ; le ticket reste ouvert pour le geste à la table).
+- Noyau : `src/core/rules/actionsCommunes.ts` (tests d'abord, `actionsCommunes.test.ts`) : lexique fermé `ACTIONS_COMMUNES_FR` (`src/i18n/fr.ts`), coût sur le compte du tour (`jouerActionCommune` : l'action, ou l'action bonus quand l'action est dépensée et que `bonusActionOptions` la permet), Se désengager pose `disengaged`, Foncer accorde la Vitesse en mouvement (`grantTurnBudget`).
+- Esquiver : une marque `dodging` dans les états de la ligne de combat, comme les bottes, plutôt qu'un effet de `durableEffects.ts` (qui n'a pas de fin « au début du tour du porteur »). `advantageFromMarkers` en tire le désavantage (seulement si la cible voit l'attaquant ; perdue si Neutralisée ou Vitesse à 0), `expiredMasteryMarkers` l'éteint au début du tour du porteur (paramètre `bearer`), `conditionLabel` la lit « Esquive ». Les sauvegardes de Dextérité ont l'avantage : nouveau `saveAdvantage` des acteurs de `triggers.ts`, branché sur les attaques et les capacités à sauvegarde des PNJ.
+- Solo : la route du tour reconnaît la phrase en combat avant tout classement (aucun modèle) ; `actionsCommunesSolo.ts` la joue sur le tour du personnage (V4-64) ; les attaques d'opportunité (V4-65) contre un personnage qui esquive se font au désavantage. Aider : l'allié nommé (ou le seul allié) aura l'avantage à sa première attaque du tour des PNJ ; sans allié nommé ni ennemi au contact, rien n'est payé et le fait le dit.
+- PNJ (CAP §2 ter) : l'esquive des PNJ et des familiers pose la marque ; un PNJ allié sans attaque utile aide le personnage au lieu d'esquiver (`aideDuPnjAllie`).
+- La marque du personnage passe aussi dans son état de jeu (le déclencheur `sync_combat_participants_from_runtime_state` recopie l'état de jeu sur la ligne) ; `endCombat` retire les esquives encore en cours.
+- Table : les jets ciblés (`targetedRoll.ts`) lisent déjà la marque et le changement de tour l'éteint.
+- **Reste** : un geste à la table pour jouer ces actions (esquisses à montrer à l'auteur) ; Aider pour un test de caractéristique ; l'avantage d'Aider limité à l'ennemi au contact de l'aidant ; Esquiver contre les sorts à jet d'attaque du personnage ; « Annuler ce tour » ne retire pas une esquive posée.

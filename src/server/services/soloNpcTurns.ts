@@ -1,6 +1,7 @@
 import "server-only";
 import { fenetreSurAttaqueDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
+import { DODGE_MARKER, aideDuPnjAllie, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, tactiqueDuPnj, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
@@ -221,7 +222,18 @@ export async function jouerTourDesPnj(
     marquesRetirees.add(cle);
     effets.push({ action: "remove_condition", who: `participant:${p.id}`, key });
   };
-  if (!enAttente) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: null, endingSource: pj.id, round: combat.round })) retirerMarque(l, key);
+  /** V4-66 : les esquives posées pendant ce tour des PNJ (la ligne lue n'en sait rien encore). */
+  const esquivesPosees = new Set<string>();
+  /** Les états d'un participant tels que ce tour les a laissés : sans les marques retirées, avec les esquives posées. */
+  const etatsActuels = (p: CombatParticipantRow): string[] => {
+    const restent = etatsDe(p).filter((c) => !marquesRetirees.has(`participant:${p.id}|${c}`));
+    return esquivesPosees.has(p.id) && !restent.includes(DODGE_MARKER) ? [...restent, DODGE_MARKER] : restent;
+  };
+  const esquiver = (p: CombatParticipantRow) => {
+    esquivesPosees.add(p.id);
+    effets.push({ action: "apply_condition", who: `participant:${p.id}`, key: DODGE_MARKER });
+  };
+  if (!enAttente) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: null, endingSource: pj.id, round: combat.round, bearer: l.id })) retirerMarque(l, key);
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
   let present = scene.present;
@@ -309,10 +321,19 @@ export async function jouerTourDesPnj(
       const sauvegardes: Partial<Record<Ability, number>> = {};
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);
       // V4-70 : un PNJ sapé (Sape du personnage) fait sa prochaine attaque avec le désavantage ; la marque est consommée.
-      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsDe(pnj).filter((c) => !marquesRetirees.has(`participant:${pnj.id}|${c}`)), targetConditions: [], chosen: "normal" });
+      // V4-66 : contre une cible qui esquive, le désavantage ; aidé (l'action Aider du personnage), l'avantage à sa première attaque.
+      const aide = i === 0 && pnj.entity_id !== null && aideRecue.includes(pnj.entity_id);
+      if (aide) {
+        aideRecue = aideRecue.filter((id) => id !== pnj.entity_id);
+        aideChangee = true;
+      }
+      const etatsCible = etatsActuels(cible);
+      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide ? "advantage" : "normal" });
       for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
-      const sape = marques.advantage === "disadvantage" ? " (sapé : désavantage)" : "";
-      const jet = resoudreAttaquePnj(attaque, ca, serverRng, sauvegardes, marques.advantage);
+      for (const key of marques.removeFromTarget) retirerMarque(cible, key);
+      const notes = [...(aide ? ["aidé : avantage"] : []), ...marques.notes.map((n) => n.replace(/\.$/, "").replace(/ à ce jet$/, ""))];
+      const sape = notes.length > 0 ? ` (${notes.join(" ; ")})` : "";
+      const jet = resoudreAttaquePnj(attaque, ca, serverRng, sauvegardes, marques.advantage, sauvegardesAvecAvantage(etatsCible));
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
       const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
       const suites = [
@@ -401,6 +422,8 @@ export async function jouerTourDesPnj(
       if (restantes.length > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;
       continue;
     }
+    // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
+    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER) retirerMarque(pnj, key);
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
     if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
@@ -426,7 +449,10 @@ export async function jouerTourDesPnj(
           aideRecue = [...aideRecue, maitre];
           aideChangee = true;
         }
-      } else faits.push(`${pnj.label} prend l'action Esquiver.`);
+      } else {
+        faits.push(`${pnj.label} prend l'action Esquiver.`);
+        esquiver(pnj);
+      }
       continue;
     }
     const surLePlan = surLePlanPnj(pnj);
@@ -664,7 +690,7 @@ export async function jouerTourDesPnj(
       if (choix) {
         const { cap } = choix;
         const prises = choix.cibles.map((id) => lignes.find((p) => p.id === id)!);
-        const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) } })));
+        const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) }, avantage: sauvegardesAvecAvantage(etatsActuels(p)) })));
         const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
         const carac = ABILITY_LABELS[cap.ability];
         const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
@@ -683,7 +709,21 @@ export async function jouerTourDesPnj(
     }
 
     if (action.kind === "dodge") {
-      faits.push(`${pnj.label} esquive (action Esquiver).`);
+      // V4-66 (CAP §2 ter) : un allié du personnage sans attaque utile l'aide ; sinon il esquive vraiment (la marque, jusqu'à son prochain tour).
+      const pjAuContact = lignes.some(
+        (e) => e.is_ally !== pj.is_ally && (pv.get(e.id) ?? 0) > 0 && (plan && at[e.id] && at[pj.id] ? distance(at[e.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : e.entity_id !== null && zones.get(e.entity_id) === "engaged")
+      );
+      const aider = aideDuPnjAllie({ action: "dodge", allieDuPj: pnj.is_ally === pj.is_ally, survivre: esprit?.but === "survivre", pjDebout: (pv.get(pj.id) ?? 0) > 0, pjAuContact });
+      if (aider && pj.entity_id) {
+        faits.push(faitDAide(pnj.label, pj.label));
+        if (!aideRecue.includes(pj.entity_id)) {
+          aideRecue = [...aideRecue, pj.entity_id];
+          aideChangee = true;
+        }
+        continue;
+      }
+      faits.push(`${pnj.label} esquive (action Esquiver) : les attaques contre ${pnj.label} ont le désavantage jusqu'à son prochain tour.`);
+      esquiver(pnj);
       continue;
     }
     if (action.kind === "approach") {
@@ -751,7 +791,13 @@ export async function jouerTourDesPnj(
   if (fini && gagne) faits.push("Le combat est terminé.");
   if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
   // V4-70 : le tour du personnage commence, ses Sapes posées au round d'avant tombent (« jusqu'au début de votre prochain tour »).
-  if (pause === null && !fini) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: pj.id, endingSource: null, round: combat.round })) retirerMarque(l, key);
+  // V4-66 : son esquive aussi (la marque sur sa ligne, `bearer`).
+  if (pause === null && !fini) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: pj.id, endingSource: null, round: combat.round, bearer: l.id })) retirerMarque(l, key);
+  // V4-66 : l'aide du personnage à un allié dure jusqu'au début de son prochain tour ; celle qu'il reçoit (du familier) reste pour son tour.
+  if (pause === null && aideRecue.some((id) => id !== pj.entity_id)) {
+    aideRecue = aideRecue.filter((id) => id === pj.entity_id);
+    aideChangee = true;
+  }
   if (faits.length === 0 && effets.length === 0) return [];
 
   // Les PV : le même cœur que la table, qui écrit la ligne du participant et l'état de jeu du personnage.

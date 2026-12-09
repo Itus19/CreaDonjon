@@ -14,6 +14,7 @@ import {
   sortDuContact,
   type Zone,
 } from "@/src/core/rules/opportunite";
+import { esquiveActive } from "@/src/core/rules/actionsCommunes";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, type NpcAttack } from "@/src/core/rules/npcRolls";
 import { EMPTY_TURN_USAGE, recordUse, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn, ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -123,16 +124,18 @@ export async function opportunitesContreLePj(
   const effets: ResolvedEffect[] = [];
   const coups: number[] = [];
   let pv = pj.hp_current ?? 0;
+  const esquive = esquiveActive(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []);
   for (const id of ids) {
     if (pv <= 0) break;
     const p = lignes.find((l) => l.id === id)!;
     const attaque = meilleureAuContact(fiches.get(p.entity_id!)!)!;
-    const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng);
+    // V4-66 : le personnage qui esquive (Esquiver, puis il recule) subit l'attaque au désavantage.
+    const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng, {}, esquive ? "disadvantage" : "normal");
     await depenserReaction(supabase, p, combat);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${pj.ac} — touché` : ` contre CA ${pj.ac} — raté`;
     faits.push(
-      `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}, ${jet.total} (dé : ${jet.naturel})${verdict}` +
+      `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})${verdict}` +
         `${jet.critique ? " — critique" : ""}.` +
         (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.` : "")
     );
