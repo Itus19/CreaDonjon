@@ -29,6 +29,12 @@ Liste fermée, à faire relire (V4-83) : `grain`, `meat` (viande et gibier), `fi
 
 Les familles sauvages (`meat`, `fish`, `produce`, `spices`, `timber`, `remedies`) lisent les réserves de la nature (`specs/faune-et-flore.md` §4) : un gibier rare renchérit la viande.
 
+### 3.1 Les denrées nommées
+
+Une famille suffit pour presque tout. Quelques denrées ont leur propre ligne, quand l'auteur le décide : le sel, une épice rare, un vin réputé, une teinture, une fourrure. Une denrée nommée a sa famille, ses lieux de production (biome, relief, ou une ville précise tirée à graine fixe dans le monde) et son propre niveau d'abondance ; elle suit sinon les mêmes calculs. Liste courte, une dizaine au plus pour commencer (V4-83).
+
+Les plantes cultivées du catalogue de la nature (`specs/faune-et-flore.md` §3.6) disent ce que produit la famille `grain`, `produce` ou `drink` d'une ville : du riz ici, du blé là.
+
 ## 4. L'abondance d'une denrée dans une ville
 
 Cinq niveaux, dits en mots : **pénurie, rare, ordinaire, abondant, surabondant**.
@@ -74,7 +80,7 @@ Une liste fermée de politiques, par État et par famille de denrées :
 - Changer un prix de base des règles.
 - Laisser l'IA marchander de son cru : le marchandage reste un jet, arbitré par le moteur.
 
-## 8. Choix de l'auteur
+## 8. Choix de l'auteur (9 décembre 2026)
 
-1. **Le grain** : une quinzaine de familles de denrées (recommandé), ou chaque objet suivi à part (bien plus lourd, pour peu de différence visible).
-2. **Le moment** : la liste des familles tout de suite (V4-83, de la rédaction), le code après le récit et les règles jouables, avec la monnaie (V4-48) et la loi (V4-47) (recommandé).
+1. **Le grain** : des familles de denrées par défaut, plus **quelques denrées nommées** suivies à part quand elles comptent (§3.1). Pas de suivi objet par objet.
+2. **Le moment** : la liste des familles tout de suite (V4-83, de la rédaction), le code après le récit et les règles jouables, avec la monnaie (V4-48) et la loi (V4-47).

@@ -114,7 +114,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
 | [V4-52](backlog-v4/07-un-monde-neuf-a-chaque-partie/52-les-religions-se-ramifient.md) | ☐ | Opus | sans | Les religions se ramifient en courants qui durent | — |
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
-| [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☐ | Fable | sans | La liste des plantes, biome par biome, et les plantes magiques à choisir | — |
+| [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☐ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☐ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
 | [V4-74](backlog-v4/08-la-faune-et-la-flore/74-le-catalogue-de-la-nature-en-donnees.md) | ☐ | Sonnet | sans | Le catalogue de la nature en données : schéma, fichiers, tests de couverture | — |
 | [V4-75](backlog-v4/08-la-faune-et-la-flore/75-la-reserve-d-une-contree.md) | ☐ | Opus | sans | La réserve d'une contrée : un niveau par famille, qui suit la saison et s'épuise | — |

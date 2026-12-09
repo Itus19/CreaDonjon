@@ -57,6 +57,7 @@ Identifiants en anglais (règle 15), libellés en français dans la donnée.
 | `parts` | Ce qu'on récolte : baie, fruit, noix, feuille, racine, écorce, sève, chapeau… |
 | `uses` | Liste fermée : `edible`, `medicinal`, `toxic`, `timber`, `fiber`, `dye`, `aromatic`, `fodder`, `magic` ; chaque usage peut pointer une règle |
 | `signs` | Deux ou trois traits visibles, courts, écrits pour le jeu : ce que voit quelqu'un qui ne la connaît pas, et ce que le récit peut dire |
+| `cultivated` | Facultatif : `true` pour une plante cultivée (§3.6) |
 | `lookalike` | Facultatif : la clé d'une plante avec laquelle on la confond (cèpe et bolet de Satan, ail des ours et colchique) |
 | `source` | `wikidata`, `srd` ou `homebrew` |
 
@@ -65,6 +66,21 @@ Une entrée d'animal garde les mêmes champs utiles, avec `role` (`small_game`, 
 ### 3.4 Où vit la donnée
 
 Dans le dépôt, sous `data/nature/` (flore, faune, habitats), comme le SRD : c'est une donnée libre, pas une règle personnelle. Le noyau la lit directement ; **aucune migration**. La page du wiki d'une plante naît dans le wiki de la partie quand le personnage la découvre. Le type de fiche « élément du monde » prévu par G-5 attend qu'on ait besoin d'éditer une plante à l'écran (ADR 0149).
+
+### 3.6 Les plantes cultivées
+
+Une trentaine d'espèces cultivées entrent au même catalogue, avec `cultivated: true` et les biomes où on les cultive : céréales (blé, orge, seigle, avoine, riz, millet, sorgho, maïs), racines (pomme de terre, igname, manioc, navet), fruits et boissons (vigne, olivier, pommier, dattier, bananier, canne à sucre, houblon, thé), fibres (lin, chanvre, coton). Elles ne se cueillent pas dans la nature : elles disent **ce que la campagne d'une ville cultive**, donc ce que servent ses auberges (V4-80) et ce que produisent ses familles de denrées (`specs/economie-des-denrees.md` §4). La « récolte » de l'histoire du monde reste un seul chiffre ; la culture principale d'une ville lui donne un nom (« le riz a manqué »).
+
+### 3.7 Le nom du monde et le rappel de la plante réelle
+
+Choix de l'auteur : chaque monde donne **son propre nom** à chaque espèce, et la page garde **le lien avec la plante réelle**, pour que la personne qui joue se la représente.
+
+- Le catalogue garde l'espèce réelle (`name`, `latin`, `wikidata`). Le nom du monde n'y est pas : il se **tire à graine fixe** (graine du monde, clé de l'espèce) dans la langue de nommage du peuple du lieu (V4-37). Rien n'est stocké (règle 16).
+- À l'écran et dans le récit : le nom du monde. Sur la page du wiki et au survol : une ligne hors jeu, « Dans notre monde : l'ortie ».
+- Tant que V4-37 n'existe pas, le jeu affiche les vrais noms.
+- Un réglage de partie choisit : vrais noms, ou noms du monde avec le rappel (comme tout réglage, modifiable en cours de partie).
+- Le récit reçoit le nom du monde et les signes ; il ne reçoit le nom réel que si le réglage est sur « vrais noms ».
+- Les animaux suivent la même règle, sauf les créatures du SRD, qui gardent leur nom de règle.
 
 ### 3.5 Les treize biomes, en exemples
 
@@ -145,12 +161,13 @@ Au présent de la partie, ces indices deviennent la pression de départ des cont
 
 - Suivre des animaux ou des plantes un par un, hors de la scène.
 - Une chaîne alimentaire complète, des cycles de reproduction, des maladies des plantes.
-- L'agriculture : les champs restent la « récolte » de l'histoire du monde.
+- Simuler les champs un par un : la « récolte » de l'histoire du monde reste un seul chiffre ; les plantes cultivées lui donnent seulement un nom (§3.6).
 - Laisser l'IA nommer une plante, lui donner un effet ou en inventer une.
 - Du contenu de règles sous droit dans le dépôt : seuls le SRD, Wikidata (CC0) et le contenu maison y entrent.
 
-## 8. Choix de l'auteur
+## 8. Choix de l'auteur (9 décembre 2026)
 
-1. **La source des plantes** : une liste rédigée et relue, ancrée sur Wikidata (recommandé), ou un import automatique depuis de grandes bases botaniques (plus d'espèces, mais des milliers de lignes à trier et une licence à vérifier).
-2. **Les noms** : les vrais noms (recommandé : « ortie », « belladone »), ou des noms inventés par monde, plus tard, avec les langues de nommage (V4-37).
-3. **Le moment** : les deux listes tout de suite (V4-72, V4-73 : de la rédaction, sans code), et le code après le récit et les règles jouables, comme le reste du monde neuf (recommandé).
+1. **La source des plantes** : une liste rédigée et relue par l'auteur, ancrée sur Wikidata. Pas d'import automatique.
+2. **Les plantes cultivées entrent dans la liste** (blé, orge, riz, millet, maïs, vigne, olivier, lin, coton…), une trentaine, par biome : elles disent ce qu'une région cultive, ce qu'on y mange, et nourrissent l'économie des denrées (§3.6).
+3. **Les noms** : un nom inventé par monde, avec le rappel de la plante réelle (§3.7).
+4. **Le moment** : les listes tout de suite (V4-72, V4-73 : de la rédaction, sans code), le code après le récit et les règles jouables, comme le reste du monde neuf.

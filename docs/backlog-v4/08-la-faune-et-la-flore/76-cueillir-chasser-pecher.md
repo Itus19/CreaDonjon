@@ -10,6 +10,7 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 - Réserve à « rien » : pas de jet caché différent, la réponse est la même qu'un échec, « tu n'as rien trouvé » (spec §2.6).
 - L'espèce trouvée : tirage à graine fixe (partie, contrée, jour, famille) parmi les entrées du biome, du relief et de la période, pondéré par la rareté. Les dés du jet viennent du serveur (règle 8).
 - Le butin entre dans l'inventaire sous son nom s'il est reconnu, sinon sous ses signes (V4-77 fait la reconnaissance ; d'ici là, tout ce qui est `common` est reconnu).
+- **Le nom du monde** (spec §3.7) : `nomDuMonde(graine du monde, espèce, langue du lieu)`, pur, à graine fixe, jamais stocké ; les vrais noms tant que V4-37 n'existe pas ; un réglage de partie « vrais noms / noms du monde », modifiable en cours de partie ; la page du wiki porte la ligne « Dans notre monde : … ».
 - Chaque réussite ajoute de la pression à la contrée (V4-75).
 - La page du wiki de la partie naît à la première découverte d'une espèce (le moteur l'écrit, jamais l'IA) ; la page du lieu liste ce qu'on y a trouvé.
 - Les faits du tour disent ce qui a été trouvé, en mots (« une poignée de myrtilles, deux cèpes »).
@@ -19,10 +20,11 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 **Critères d'acceptation**
 - [ ] « Je cueille des baies » en taïga l'été rend des baies de la taïga ; l'hiver, rien (test).
 - [ ] Au même endroit le même jour, deux recherches de la même famille trouvent les mêmes espèces ; la seconde rapporte moins (test).
+- [ ] Deux mondes de graines différentes donnent deux noms à la même espèce ; le même monde, toujours le même ; la page garde le rappel de la plante réelle (test).
 - [ ] Une réserve vide et un jet raté donnent la même phrase (test).
 - [ ] Les tests de V3.2-233 passent toujours, ou sont adaptés sans être affaiblis.
 - [ ] À l'écran : une page de plante apparaît dans le wiki de la partie après la première cueillette.
 
-**Dépend de.** V4-75.
+**Dépend de.** V4-75. V4-37 pour les noms du monde (sans lui : vrais noms).
 
 **Ce qui a été fait** (à remplir à la clôture).

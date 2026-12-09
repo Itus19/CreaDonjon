@@ -1,4 +1,4 @@
-# ☐ V4-72 — La liste des plantes, biome par biome, et les plantes magiques à choisir · `L` · sans modèle IA · Modèle conseillé : Fable
+# ☐ V4-72 — La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -8,6 +8,8 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 - Rédiger la liste en tableaux, un par biome, dans `docs/nature/flore.md`, au format de `specs/faune-et-flore.md` §3.3 : nom français, nom latin, identifiant Wikidata, famille de réserve, biomes, relief, périodes, rareté, parties, usages, deux ou trois signes visibles, sosie.
 - De 12 à 20 plantes par biome ; dans chaque biome, au moins une comestible, une médicinale et une toxique par période où quelque chose pousse ; au moins trois sosies toxiques dans l'ensemble.
 - Les signes et les usages sont **écrits pour le jeu**, dans nos mots : rien n'est copié de Wikipédia (ADR 0104 §8). Wikidata ne sert qu'à l'identifiant et aux noms ; vérifier chaque identifiant.
+- **Les plantes cultivées** (choix de l'auteur, 9 décembre) : une trentaine, dans un tableau à part, avec les biomes où on les cultive et la famille de denrées qu'elles nourrissent (spec §3.6).
+- Les noms sont les noms réels : le nom du monde se tire en jeu (spec §3.7, V4-76).
 - Proposer une dizaine de plantes magiques maison (nom, biome, rareté, idée d'effet en une ligne, sans chiffres) : l'auteur choisit, et les effets retenus deviennent des règles dans V4-77.
 - Aucun contenu de règles sous droit (pas de plantes reprises d'un supplément de D&D).
 
@@ -18,6 +20,6 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 - [ ] Chaque ligne a tous ses champs ; chaque identifiant Wikidata est vérifié.
 - [ ] L'auteur a relu la liste et choisi ses plantes magiques.
 
-**Dépend de.** Le choix 1 de l'auteur (spec §8) : liste rédigée ou import automatique.
+**Dépend de.** Rien (l'auteur a choisi la liste rédigée, 9 décembre).
 
 **Ce qui a été fait** (à remplir à la clôture).

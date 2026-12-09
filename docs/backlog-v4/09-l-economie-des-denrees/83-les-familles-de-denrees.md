@@ -6,6 +6,8 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **À faire.**
 - Dans `docs/economie/denrees.md` : la liste fermée des familles (`specs/economie-des-denrees.md` §3), ajustée si besoin.
+- **Les denrées nommées** (choix de l'auteur, 9 décembre ; spec §3.1) : une dizaine au plus, proposées à l'auteur, chacune avec sa famille et ses lieux de production.
+- Ce que chaque plante cultivée de V4-72 apporte à quelle famille.
 - La famille de chaque objet de l'équipement du SRD 2024 et de chaque rubrique de la carte des prix (`PRICE_LIST_GROUPS`) ; un objet composite prend sa matière principale.
 - La production par biome, 13 biomes × familles, notée de 0 à 4, et les corrections du relief (montagne, côte, fleuve).
 - La correspondance avec les biens d'Azgaar quand une carte en porte (noms relevés sur l'export Anteau, à titre d'exemple seulement).
@@ -18,6 +20,6 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Chaque famille est produite par au moins un biome ou un relief.
 - [ ] L'auteur a relu les deux tables.
 
-**Dépend de.** Le choix 1 de l'auteur (spec §8).
+**Dépend de.** V4-72 pour les plantes cultivées.
 
 **Ce qui a été fait** (à remplir à la clôture).

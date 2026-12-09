@@ -1,7 +1,7 @@
 # 0149 — La nature en réserves par contrée ; l'espèce naît à la découverte
 
 **Date :** 2026-12-09
-**Statut :** proposée (V4-71) ; lève la limite « biome tempéré » du ticket G-5 de `specs/generation-du-monde.md` et précise sa décision G5 (ADR 0109) pour la faune et la flore.
+**Statut :** acceptée sur ses choix de contenu par l'auteur le 9 décembre 2026 (liste rédigée, plantes cultivées, noms du monde avec rappel ; V4-71) ; lève la limite « biome tempéré » du ticket G-5 de `specs/generation-du-monde.md` et précise sa décision G5 (ADR 0109) pour la faune et la flore.
 
 ## Contexte
 
@@ -24,6 +24,7 @@ Pour la donnée du catalogue :
 2. **La contrée** est le pays autour d'un site de la carte. Son niveau se **recalcule** d'après le biome, le relief, le climat du lieu à la date, la météo récente et l'année de la région (règle 16). **Seule la pression** (ce qui a été prélevé) se garde, et elle s'efface avec le temps.
 3. **L'espèce** (plante, gibier) naît au moment où l'on cherche, par tirage à graine fixe dans le catalogue du biome et de la période (ADR 0104). Sa page naît dans le wiki de la partie à la découverte.
 4. **Le catalogue couvre les treize biomes** dès le départ. La flore est faite d'espèces réelles : Wikidata donne l'identifiant et les noms (CC0) ; biome, période, usages et signes sont rédigés pour le jeu. La faune est celle du SRD, avec un habitat maison, plus le petit gibier sans fiche de combat.
+4 bis. **Les plantes cultivées** entrent au même catalogue : elles nomment ce qu'une région cultive et nourrissent l'économie des denrées (ADR 0150). **Chaque monde donne son nom** à une espèce, tiré à graine fixe dans la langue de nommage du lieu (V4-37) ; la page garde le rappel de la plante réelle, et un réglage de partie permet les vrais noms.
 5. **La donnée vit sous `data/nature/`** et le noyau la lit ; pas de migration. Le type de fiche « élément du monde » attend le besoin d'éditer une plante à l'écran.
 6. **Les chiffres viennent des règles** : un usage pointe une règle existante (nourriture, gabarit de poison, recette d'objet), il ne porte pas ses propres valeurs (règle 8).
 7. **L'IA ne nomme ni n'invente** aucune espèce : le moteur lui donne un ou deux détails de nature vrais, selon le cran de la machine (ADR 0148).

@@ -1,7 +1,7 @@
 # 0150 — Les prix suivent la rareté des denrées, par familles ; les États peuvent les régler
 
 **Date :** 2026-12-09
-**Statut :** proposée (V4-82) ; prolonge V3.2-190 (économie de l'histoire) et se coordonne avec V4-40, V4-47 et V4-48.
+**Statut :** acceptée sur son grain par l'auteur le 9 décembre 2026 (familles, plus quelques denrées nommées ; V4-82) ; prolonge V3.2-190 (économie de l'histoire) et se coordonne avec V4-40, V4-47 et V4-48.
 
 ## Contexte
 
@@ -15,7 +15,7 @@ L'auteur demande si la simulation porte une économie où une denrée est rare i
 
 ## Décision
 
-1. Une **liste fermée de familles de denrées** ; chaque objet des règles appartient à une famille.
+1. Une **liste fermée de familles de denrées** ; chaque objet des règles appartient à une famille. **Quelques denrées nommées** (sel, épice rare, vin réputé…) ont leur propre ligne quand l'auteur le décide.
 2. **L'abondance d'une famille dans une ville se recalcule** (production du milieu, besoin, apports des routes, présent de l'histoire) ; rien n'est stocké (règle 16). Les familles sauvages lisent les réserves de la nature (ADR 0149).
 3. **Le prix d'un objet = son prix de base des règles × le facteur de sa famille dans ce lieu**, borné de 0,5 à 3 ; les prix de base ne changent jamais (règles 8 et 18).
 4. **Un État peut régler une famille** par une politique d'une liste fermée (prix fixé, monopole, taxe, interdit, réquisition), choisie d'après son régime, son trésor et la crise, avec sa cause au journal.
