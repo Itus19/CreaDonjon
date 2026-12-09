@@ -1,5 +1,6 @@
 import { normalizeForMatching } from "../linker/normalize";
 import type { Ability } from "./abilities";
+import { combinerAvantages } from "./etats";
 import { actionEpuisee, depenserGeste } from "./tourSolo";
 import { grantTurnBudget, type TurnBudget } from "./turnBudget";
 
@@ -107,6 +108,28 @@ export function esquiveActive(conditions: readonly string[]): boolean {
 /** Les sauvegardes que ses états jouent avec l'avantage : la Dextérité de qui esquive. */
 export function sauvegardesAvecAvantage(conditions: readonly string[]): Ability[] {
   return esquiveActive(conditions) ? ["dex"] : [];
+}
+
+type IssueDeSauvegarde = "fail" | "advantage" | "disadvantage";
+
+/**
+ * Les issues des sauvegardes selon les états (`sauvegardeSelonEtats`, V4-105),
+ * plus l'avantage de l'esquive en Dextérité (`combinerAvantages`) ; une
+ * sauvegarde ratée d'office le reste.
+ */
+export function issuesAvecEsquive(
+  issues: Readonly<Partial<Record<string, IssueDeSauvegarde>>>,
+  conditions: readonly string[],
+): Partial<Record<string, IssueDeSauvegarde>> {
+  const out: Partial<Record<string, IssueDeSauvegarde>> = { ...issues };
+  for (const a of sauvegardesAvecAvantage(conditions)) {
+    const avant = out[a];
+    if (avant === "fail") continue;
+    const apres = combinerAvantages(avant ?? "normal", "advantage");
+    if (apres === "normal") delete out[a];
+    else out[a] = apres;
+  }
+  return out;
 }
 
 /**

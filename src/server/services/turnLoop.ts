@@ -1085,7 +1085,12 @@ async function applyResolvedTurn(
   const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
-  const horsBudget = geste?.over ? [`${ctx.entityName} : ce geste dépasse ce qui reste du tour (hors budget).`] : [];
+  // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.
+  const horsBudget = geste?.interdit
+    ? [`${ctx.entityName} ne peut pas faire ce geste (${geste.interdit}) : hors règle.`]
+    : geste?.over
+      ? [`${ctx.entityName} : ce geste dépasse ce qui reste du tour (hors budget).`]
+      : [];
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
     changes: [...changes, ...extra, ...horsBudget],

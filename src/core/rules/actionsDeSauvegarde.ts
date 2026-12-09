@@ -109,7 +109,7 @@ export function resoudreSauvegardePnj(
   const actors = Object.fromEntries(
     cibles.map((c) => [
       c.id,
-      { conditions: [], features: [], numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])), ...(c.avantage?.length ? { saveAdvantage: c.avantage } : {}) },
+      { conditions: [], features: [], numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])), ...(c.avantage?.length ? { saveOutcomes: Object.fromEntries(c.avantage.map((a) => [a, "advantage" as const])) } : {}) },
     ]),
   );
   const r = runEffectList({

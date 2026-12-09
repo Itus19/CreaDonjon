@@ -149,9 +149,22 @@ export type EffectNode =
 
 /** Ce que l'evaluateur RESTITUE : le meme effet, formules deja resolues en nombres. L'appelant applique, il ne calcule plus. */
 export type ResolvedEffect =
-  | { action: "saving_throw"; who: string; ability: string; dc: number; roll: number; total: number; passed: boolean }
+  | { action: "saving_throw"; who: string; ability: string; dc: number; roll: number; total: number; passed: boolean; /** V4-105 (D9) : ratée d'office par un état (Paralysé : Force, Dextérité), sans dé. */ automatic?: boolean }
   /** `by` : l'attaquant ; `ac` et `hit` valent `null` quand la CA de la cible est inconnue (on ne l'invente pas). */
-  | { action: "attack"; who: string; by: string; reach: AttackReach; source: AttackSource; natural: number; total: number; ac: number | null; hit: boolean | null; critical: boolean }
+  | {
+      action: "attack";
+      who: string;
+      by: string;
+      reach: AttackReach;
+      source: AttackSource;
+      natural: number;
+      total: number;
+      ac: number | null;
+      hit: boolean | null;
+      critical: boolean;
+      /** V4-105 (D9) : l'avantage ou le désavantage qu'ont donné les états (absent : aucun). */
+      advantage?: "advantage" | "disadvantage";
+    }
   | { action: "apply_modifier"; who: string; modifier: Modifier }
   | { action: "apply_condition"; who: string; key: string }
   | { action: "remove_condition"; who: string; key: string }
@@ -293,8 +306,14 @@ export interface TriggerActorState {
   zone?: TriggerZone;
   /** V3.1-156 (ADR 0074) : dés de bonus aux sauvegardes, par caractéristique (Bénédiction : `wis` → [1d4]). */
   saveDice?: Readonly<Record<string, readonly { count: number; faces: number }[]>>;
-  /** V4-66 : les sauvegardes jouées avec l'avantage (Esquiver : `dex`). */
-  saveAdvantage?: readonly string[];
+  /**
+   * V4-105 (D9) : ce que les états de ce porteur et de l'assaillant font à
+   * l'attaque contre lui, calculé par l'appelant (`situationDAttaque`,
+   * `etats.ts`) : l'avantage, le critique d'office au contact, aucun critique.
+   */
+  attacksAgainst?: { advantage: "normal" | "advantage" | "disadvantage"; critOnHit: boolean; noCrit: boolean };
+  /** V4-105 (D9) : ses sauvegardes changées par ses états (`sauvegardeSelonEtats`), par caractéristique. */
+  saveOutcomes?: Readonly<Partial<Record<string, "fail" | "advantage" | "disadvantage">>>;
 }
 
 export interface TriggerContext {
@@ -458,6 +477,14 @@ function critEffects(effects: readonly EffectNode[]): EffectNode[] {
   });
 }
 
+/** Un d20 lancé par le moteur ; avec l'avantage ou le désavantage, deux, et le meilleur ou le pire. */
+function d20(rng: Rng, avantage: "normal" | "advantage" | "disadvantage"): number {
+  const a = rng.nextInt(20) + 1;
+  if (avantage === "normal") return a;
+  const b = rng.nextInt(20) + 1;
+  return avantage === "advantage" ? Math.max(a, b) : Math.min(a, b);
+}
+
 /** Resout un effet. Renvoie l'effet resolu, plus les effets a enchainer dans la FOULEE (branches d'un jet de sauvegarde). */
 function resolveEffect(
   effect: EffectNode,
@@ -470,9 +497,15 @@ function resolveEffect(
       const dc = evalNumber(effect.dc, ctx, fired, rng);
       // Le de est lance ICI, par le moteur. Jamais par un modele (CLAUDE.md regle 8).
       const porteur = actor(ctx, effect.who);
-      const premier = rng.nextInt(20) + 1;
-      // V4-66 : avec l'avantage (Esquiver pour la Dextérité), deux d20, le plus haut.
-      const roll = porteur.saveAdvantage?.includes(effect.ability) ? Math.max(premier, rng.nextInt(20) + 1) : premier;
+      const issue = porteur.saveOutcomes?.[effect.ability];
+      // V4-105 (D9) : ratée d'office, sans dé (Paralysé, Étourdi, Inconscient : Force et Dextérité).
+      if (issue === "fail") {
+        return {
+          resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll: 0, total: 0, passed: false, automatic: true },
+          branch: effect.on_fail ?? [],
+        };
+      }
+      const roll = d20(rng, issue === "advantage" || issue === "disadvantage" ? issue : "normal");
       const bonus = porteur.numbers[`save.${effect.ability}`] ?? 0;
       // V3.1-156 : les dés de bonus de la cible, lancés ici aussi par le moteur.
       let desBonus = 0;
@@ -486,13 +519,28 @@ function resolveEffect(
     }
     case "attack": {
       // Le d20 est lancé ICI, par le moteur (règle absolue 8).
-      const natural = rng.nextInt(20) + 1;
+      // V4-105 (D9) : l'avantage des états (deux d20, le meilleur ou le pire), le critique d'office au contact, ou jamais.
+      const situation = actor(ctx, effect.who).attacksAgainst;
+      const avantage = situation?.advantage ?? "normal";
+      const natural = d20(rng, avantage);
       const total = natural + evalNumber(effect.bonus, ctx, fired, rng);
       const ac = actor(ctx, effect.who).numbers["ac"];
-      const critical = natural === 20;
       const hit = natural === 20 ? true : natural === 1 ? false : ac === undefined ? null : total >= ac;
+      const critical = hit === true && !situation?.noCrit && (natural === 20 || situation?.critOnHit === true);
       return {
-        resolved: { action: "attack", who: effect.who, by: fired.subject, reach: effect.reach, source: effect.source, natural, total, ac: ac ?? null, hit, critical },
+        resolved: {
+          action: "attack",
+          who: effect.who,
+          by: fired.subject,
+          reach: effect.reach,
+          source: effect.source,
+          natural,
+          total,
+          ac: ac ?? null,
+          hit,
+          critical,
+          ...(avantage !== "normal" ? { advantage: avantage } : {}),
+        },
         branch: hit === null ? [] : hit ? (critical ? critEffects(effect.on_hit ?? []) : (effect.on_hit ?? [])) : (effect.on_miss ?? []),
       };
     }

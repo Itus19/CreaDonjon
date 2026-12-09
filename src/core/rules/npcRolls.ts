@@ -16,7 +16,7 @@ import type { ButDeCombat } from "./combatMinds";
 import { SKILL_ABILITIES, type Ability, type Skill } from "./abilities";
 import type { FormulaNode } from "../formula/ast";
 import { runEffectList } from "./effectList";
-import type { EffectNode, ResolvedEffect } from "./triggers";
+import type { EffectNode, ResolvedEffect, TriggerActorState } from "./triggers";
 
 export interface NpcDamage {
   /** 0 avec `faces` 0 : des dégâts fixes (« Hit: 1 Bludgeoning damage »). */
@@ -100,23 +100,6 @@ function effetsALaTouche(text: string): EffectNode[] {
 }
 
 /** V4-104 (brique C2) — l'attaque d'un PNJ comme effet du vocabulaire commun : le jet, puis ses dégâts et ce que la touche fait. */
-/**
- * V4-70 : l'effet `attack` lance un seul d20, le premier tiré de la liste.
- * Pour l'avantage ou le désavantage, ce premier d20 devient le meilleur ou le
- * pire de deux ; les dés suivants (dégâts) passent tels quels.
- */
-function premierD20Double(rng: { nextInt(max: number): number }, mode: "advantage" | "disadvantage"): { nextInt(max: number): number } {
-  let fait = false;
-  return {
-    nextInt(max: number) {
-      if (fait || max !== 20) return rng.nextInt(max);
-      fait = true;
-      const a = rng.nextInt(20);
-      const b = rng.nextInt(20);
-      return mode === "advantage" ? Math.max(a, b) : Math.min(a, b);
-    },
-  };
-}
 
 export function effetDAttaque(attack: NpcAttack): EffectNode {
   return {
@@ -256,23 +239,27 @@ export function resoudreAttaquePnj(
   ac: number | null,
   rng: { nextInt(max: number): number },
   sauvegardes: Partial<Record<Ability, number>> = {},
-  /** V4-70 : deux d20, le plus bas (Sapé) ou le plus haut ; absent, un seul. */
+  /** V4-70 : deux d20, le plus bas (Sapé) ou le plus haut ; absent, un seul. Se combine avec celui des états. */
   avantage: "normal" | "advantage" | "disadvantage" = "normal",
-  /** V4-66 : les sauvegardes de la cible jouées avec l'avantage (elle esquive : `dex`). */
-  avantageSauvegardes: readonly Ability[] = [],
+  /** V4-105 (D9) : ce que les états font à cette attaque et aux sauvegardes de la cible (`situationDAttaque`, `sauvegardeSelonEtats`). */
+  etats: Pick<TriggerActorState, "attacksAgainst" | "saveOutcomes"> = {},
 ): AttaquePnjResolue {
   const numbers: Record<string, number> = Object.fromEntries(Object.entries(sauvegardes).map(([k, v]) => [`save.${k}`, v]));
   if (ac !== null) numbers["ac"] = ac;
+  // L'avantage choisi (Sapé, V4-70) et celui des états (V4-105) s'annulent s'ils s'opposent ; l'effet `attack` lance les deux d20.
+  const desEtats = etats.attacksAgainst?.advantage ?? "normal";
+  const combine = avantage === "normal" ? desEtats : desEtats === "normal" || desEtats === avantage ? avantage : "normal";
+  const attacksAgainst = { critOnHit: false, noCrit: false, ...etats.attacksAgainst, advantage: combine };
   const r = runEffectList({
     effects: [effetDAttaque(attack)],
     durableEffects: [],
     actorId: "pnj",
     targetIds: ["cible"],
-    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers, ...(avantageSauvegardes.length > 0 ? { saveAdvantage: avantageSauvegardes } : {}) } } },
+    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers, attacksAgainst, ...(etats.saveOutcomes ? { saveOutcomes: etats.saveOutcomes } : {}) } } },
     originId: attack.name,
     currentTurn: null,
     round: null,
-    rng: avantage === "normal" ? rng : premierD20Double(rng, avantage),
+    rng,
   });
   // Une liste construite ici, sans référence ni effet qui dure : un refus serait un défaut du moteur.
   if (!r.ok) throw new Error(`Attaque de PNJ « ${attack.name} » : ${r.detail}`);
@@ -410,19 +397,5 @@ export function ddOppose(
   return rng.nextInt(20) + 1 + modificateurJetPnj(fiche, jet);
 }
 
-/**
- * V3.2-118 — les états qui retirent son tour à une créature (règles 2024 :
- * Neutralisé ne permet ni action ni réaction, et Paralysé, Étourdi, Inconscient
- * et Pétrifié l'incluent). Rend le nom de l'état pour le récit, ou `null`.
- */
-const ETATS_SANS_TOUR: readonly (readonly [string, string])[] = [
-  ["paralyzed", "paralysie"],
-  ["stunned", "étourdissement"],
-  ["unconscious", "inconscience"],
-  ["petrified", "pétrification"],
-  ["incapacitated", "neutralisation"],
-];
-
-export function empecheDAgir(conditions: readonly string[]): string | null {
-  return ETATS_SANS_TOUR.find(([cle]) => conditions.includes(cle))?.[1] ?? null;
-}
+/** V3.2-118, repris par V4-105 : lu dans le profil d'états (`etats.ts`, brique D8). */
+export { empecheDAgir } from "./etats";

@@ -4,6 +4,7 @@ import {
   DODGE_MARKER,
   aideDuPnjAllie,
   esquiveActive,
+  issuesAvecEsquive,
   jouerActionCommune,
   lireActionCommune,
   nomAideDans,
@@ -128,5 +129,14 @@ describe("V4-66 — Aider, côté PNJ (CAP §2 ter : les mêmes actions)", () =>
     expect(aideDuPnjAllie({ ...base, pjAuContact: false })).toBe(false);
     expect(aideDuPnjAllie({ ...base, pjDebout: false })).toBe(false);
     expect(aideDuPnjAllie({ ...base, action: "attack" })).toBe(false);
+  });
+});
+
+describe("V4-66 avec V4-105 — l'esquive et les issues des états", () => {
+  it("ajoute l'avantage en Dextérité, annule un désavantage, laisse un échec d'office", () => {
+    expect(issuesAvecEsquive({}, [DODGE_MARKER])).toEqual({ dex: "advantage" });
+    expect(issuesAvecEsquive({ dex: "disadvantage", str: "disadvantage" }, [DODGE_MARKER])).toEqual({ str: "disadvantage" });
+    expect(issuesAvecEsquive({ dex: "fail" }, [DODGE_MARKER, "stunned"])).toEqual({ dex: "fail" });
+    expect(issuesAvecEsquive({ con: "advantage" }, [])).toEqual({ con: "advantage" });
   });
 });

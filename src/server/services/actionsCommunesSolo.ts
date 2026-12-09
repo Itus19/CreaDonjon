@@ -4,13 +4,14 @@ import type { Database, Json } from "@/src/types/database";
 import { DODGE_MARKER, jouerActionCommune, lireActionCommune, nomAideDans, type ActionCommune } from "@/src/core/rules/actionsCommunes";
 import { CONTACT_METRES, distance } from "@/src/core/rules/geometry";
 import type { SceneState } from "@/src/core/rules/scene";
-import { suiteDuTour } from "@/src/core/rules/tourSolo";
+import { actionEpuisee, suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { ACTIONS_COMMUNES_FR } from "@/src/i18n/fr";
 import { updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { patchCombatParticipant } from "@/src/server/services/combats";
-import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { etatsDeLaLigne, lireTourDuPj, nomDeLInterdit, type Interdit } from "@/src/server/services/turnBudgetWrite";
+import { interditParEtats } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -43,7 +44,7 @@ function auContactDUnEnnemi(pj: CombatParticipantRow, lignes: readonly CombatPar
 
 export interface ActionCommuneJouee {
   /** Le compte du tour après le geste (le même que `depenserGesteSolo`). */
-  geste: { budget: TurnBudget; over: boolean; neuf: boolean; lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>> };
+  geste: { budget: TurnBudget; over: boolean; neuf: boolean; lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>> } & Interdit;
   /** Ce que le récit reçoit : l'action jouée, ou pourquoi elle ne sert à rien. */
   fait: string;
   /** Aider : l'entité de l'allié qui aura l'avantage à sa prochaine attaque (`scene.aideRecue`). */
@@ -84,6 +85,10 @@ export async function jouerActionCommuneSolo(
     aide = allies[i]!.entity_id;
   }
 
+  // V4-105 (D8) : un état qui interdit l'action (ou l'action bonus) : rien ne se paie, le journal le dit (`turnLoop`).
+  const enBonusVise = actionEpuisee(lu.budget) && lu.budget.bonus > 0 && params.enBonusPermis.includes(lue.action);
+  const interdit = interditParEtats(etatsDeLaLigne(pj), enBonusVise ? "bonus" : "action", lu.budget);
+  if (interdit) return { geste: { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit) }, fait: `${qui} ne peut pas prendre l'action ${NOM_FR[lue.action]}.`, aide: null };
   const r = jouerActionCommune(lu.budget, lue.action, params);
   const etats = Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : [];
   const esquive = lue.action === "dodge" && !etats.includes(DODGE_MARKER);

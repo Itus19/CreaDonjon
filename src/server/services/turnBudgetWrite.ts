@@ -6,9 +6,23 @@ import { budgetForTurn, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, sp
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { orderParticipants } from "@/src/server/services/combats";
+import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 
 type TypedClient = SupabaseClient<Database>;
+
+/** Ce que les états d'une ligne interdisent (V4-105, D8) : le nom de l'état, en clair ; « un effet » pour un effet qui dure. */
+export type Interdit = { interdit?: string };
+
+export function etatsDeLaLigne(row: CombatParticipantRow) {
+  const cles = Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : [];
+  return profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })) });
+}
+
+/** Le nom d'une origine d'interdit, pour le journal. */
+export function nomDeLInterdit(origine: string): string {
+  return SRD_CONDITION_EFFECTS[origine]?.label.fr ?? (origine === "effect" ? "un effet" : origine);
+}
 
 /**
  * V3.1-165 (ADR 0076) — compter l'économie d'action d'un participant en
@@ -31,11 +45,14 @@ export async function spendTurnBudgetFor(
     light?: "weapon" | "extra";
     callerIsGm: boolean;
   },
-): Promise<{ over: boolean; budget: TurnBudget } | null> {
+): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
   return updateTurnBudgetFor(
     supabase,
     params,
-    (initial) => {
+    (initial, ctx) => {
+      // V4-105 (D8) : un état interdit ce geste (Neutralisé : ni action, ni action Bonus). Rien n'est dépensé ; signalé, le MJ tranche.
+      const interdit = interditParEtats(ctx.profil, params.light === "extra" ? "bonus" : params.kind, initial);
+      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit) };
       let budget = initial;
       for (const g of params.grants ?? []) budget = grantTurnBudget(budget, g);
       if (params.light === "extra") return spendLightExtraAttack(budget);
@@ -82,10 +99,17 @@ async function readTurnUsage(
 export async function spendMovementFor(
   supabase: TypedClient,
   params: { campaignId: string; actor: { participantId: string }; metres: number; speedMetres: number; callerIsGm: boolean },
-): Promise<{ over: boolean; moved: number; budget: TurnBudget } | null> {
+): Promise<({ over: boolean; moved: number; budget: TurnBudget } & Interdit) | null> {
   let moved = 0;
   const r = await updateTurnBudgetFor(supabase, params, (budget, ctx) => {
     if (!ctx.ownTurn) return null;
+    // V4-105 (D8) : Vitesse 0 (Empoigné, Entravé, Paralysé…) : tout déplacement dépasse.
+    const interdit = interditParEtats(ctx.profil, "movement", budget);
+    if (interdit) {
+      const spent = spendMovement(budget, params.metres, 0);
+      moved = spent.moved;
+      return { budget: spent.budget, over: true, interdit: nomDeLInterdit(interdit) };
+    }
     const spent = spendMovement(budget, params.metres, params.speedMetres);
     moved = spent.moved;
     return spent;
@@ -97,9 +121,9 @@ export async function spendMovementFor(
 async function updateTurnBudgetFor(
   supabase: TypedClient,
   params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },
-  transform: (budget: TurnBudget, ctx: { ownTurn: boolean }) => { budget: TurnBudget; over: boolean } | null,
+  transform: (budget: TurnBudget, ctx: { ownTurn: boolean; profil: ReturnType<typeof profilDEtats> }) => ({ budget: TurnBudget; over: boolean } & Interdit) | null,
   limitKey?: string,
-): Promise<{ over: boolean; budget: TurnBudget } | null> {
+): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
   const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
   if (!combat || combat.status !== "running") return null;
   const participants = params.callerIsGm
@@ -112,7 +136,7 @@ async function updateTurnBudgetFor(
   const lu = zTurnUsage.safeParse(row.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
   const budget = budgetForTurn(usage.budget, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex));
-  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex });
+  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row) });
   if (!spent) return null;
   const next = { ...usage, budget: spent.budget, ...(limitKey ? { once: { ...usage.once, [limitKey]: turnStamp(combat.round, combat.turn_index) } } : {}) };
   if (params.callerIsGm) await updateCombatParticipant(supabase, row.id, { turnUsage: next as unknown as Json });
@@ -151,10 +175,13 @@ export async function lireTourDuPj(
 export async function depenserGesteSolo(
   supabase: TypedClient,
   params: { campaignId: string; entityId: string; cout: CoutDuGeste; attacksPerAction: number },
-): Promise<{ budget: TurnBudget; over: boolean; neuf: boolean; lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>> } | null> {
+): Promise<({ budget: TurnBudget; over: boolean; neuf: boolean; lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>> } & Interdit) | null> {
   const lu = await lireTourDuPj(supabase, params);
   if (!lu) return null;
   const neuf = !suiteDuTour(lu.budget, lu.stamp);
+  // V4-105 (D8) : un geste que ses états interdisent ne se paie pas ; l'appelant le dit au journal.
+  const interdit = interditParEtats(etatsDeLaLigne(lu.ligne), params.cout.light === "extra" ? "bonus" : params.cout.kind, lu.budget);
+  if (interdit) return { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit) };
   const spent = depenserGeste(lu.budget, params.cout, params.attacksPerAction);
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget } as unknown as Json });
   return { ...spent, neuf, lu: { ...lu, budget: spent.budget } };

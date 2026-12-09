@@ -1,0 +1,421 @@
+import type { ActionRestriction, DurableEffect, RollsBrick, SaveOutcome, SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
+import type { Modifier as DeclaredModifier } from "../schemas/rule-blocks/primitives";
+import { ABILITIES, type Ability } from "./abilities";
+import { SPELL_DAMAGE_TYPES } from "./homebrewSpell";
+import type { TurnBudget, TurnSpend } from "./turnBudget";
+
+/**
+ * V4-105 — les ÉTATS en briques, en fonctions pures.
+ *
+ * Un état s'écrit comme un effet qui dure (`zDurableEffect`) fait de briques :
+ * les états qu'il inclut (`conditions` : Paralysé inclut Neutralisé), ses
+ * modificateurs (ses propres jets), ses restrictions d'actions (D8), les jets
+ * qu'il subit (D9) et son lien à la source (D10). Le moteur lit le PROFIL
+ * qu'ils composent (`profilDEtats`) pour le compte du tour, les attaques, les
+ * sauvegardes, la concentration et le tour des PNJ, de la même façon pour un
+ * PNJ et un PJ (`docs/CAP.md` §2 ter).
+ *
+ * Les définitions des quinze états du SRD vivent ici, en briques et sans
+ * prose, tant que leurs fiches restent en prose (`condition_effects`) : V4-56
+ * les reportera sur les fiches, et le moteur lira alors la fiche d'abord.
+ * Les dés restent au serveur (règle 8) : rien ici ne lance un dé.
+ */
+
+export const SRD_CONDITION_KEYS = [
+  "blinded",
+  "charmed",
+  "deafened",
+  "exhaustion",
+  "frightened",
+  "grappled",
+  "incapacitated",
+  "invisible",
+  "paralyzed",
+  "petrified",
+  "poisoned",
+  "prone",
+  "restrained",
+  "stunned",
+  "unconscious",
+] as const;
+
+/** Les états qui ne s'écrivent pas encore en briques, et pourquoi (`docs/briques-de-regles.md` §7, V4-110). */
+export const ETATS_EN_ATTENTE: Readonly<Record<string, string>> = {
+  exhaustion: "forme propre : un niveau cumulatif qui retranche aux d20 et à la Vitesse (catalogue §7)",
+  deafened: "« rate tout test qui demande l'ouïe » attend la capacité de monde (V4-110)",
+};
+
+/** Aveuglé et Invisible changent l'avantage selon QUI VOIT QUI : la perception (ADR 0078) les lit quand elle est calculée. */
+const ETATS_DE_PERCEPTION = new Set(["blinded", "invisible"]);
+
+const defaut = { duration: { unit: "permanent" as const }, concentration: false, ends_on: [], token: null };
+const etat = (id: string, fr: string, p: Partial<DurableEffect>): DurableEffect => ({ id, label: { fr }, conditions: [], modifiers: [], ...defaut, ...p });
+const mod = (target: string, op: DeclaredModifier["op"], value?: number): DeclaredModifier => ({ target, op, ...(value !== undefined ? { value } : {}) });
+const tests = (op: "advantage" | "disadvantage") => ABILITIES.map((a) => mod(`check.${a}`, op));
+const contreAvantage = { roll: "advantage" as const, range: "any" as const };
+const echecForceDex = { abilities: ["str", "dex"] as Ability[], outcome: "fail" as const };
+
+/** Les états du SRD 5.2.1, en briques. Une règle de plus s'écrit ici en données, jamais en code dans un appelant. */
+export const SRD_CONDITION_EFFECTS: Readonly<Record<string, DurableEffect>> = {
+  blinded: etat("blinded", "Aveuglé", { modifiers: [mod("attack", "disadvantage")], rolls: { attacks_against: [contreAvantage] } }),
+  charmed: etat("charmed", "Charmé", { source_link: { no_harm: true, source_social_advantage: true } }),
+  frightened: etat("frightened", "Effrayé", { source_link: { no_approach: true, disadvantage_in_sight: ["attack", "check"] } }),
+  grappled: etat("grappled", "Empoigné", { restrictions: ["no_movement"], source_link: { others_attack_disadvantage: true } }),
+  incapacitated: etat("incapacitated", "Neutralisé", {
+    restrictions: ["no_action", "no_bonus_action", "no_reaction", "no_speech", "no_concentration"],
+    modifiers: [mod("initiative", "disadvantage")],
+  }),
+  invisible: etat("invisible", "Invisible", {
+    modifiers: [mod("attack", "advantage"), mod("initiative", "advantage")],
+    rolls: { attacks_against: [{ roll: "disadvantage", range: "any" }] },
+  }),
+  paralyzed: etat("paralyzed", "Paralysé", {
+    conditions: ["incapacitated"],
+    restrictions: ["no_movement"],
+    rolls: { attacks_against: [contreAvantage], critical_against: "auto_on_contact", saves: [echecForceDex] },
+  }),
+  petrified: etat("petrified", "Pétrifié", {
+    conditions: ["incapacitated"],
+    restrictions: ["no_movement"],
+    modifiers: [...SPELL_DAMAGE_TYPES.filter((t) => t !== "poison").map((t) => mod(`resist.${t}`, "set", 1)), mod("immune.poison", "set", 1)],
+    rolls: { attacks_against: [contreAvantage], saves: [echecForceDex] },
+  }),
+  poisoned: etat("poisoned", "Empoisonné", { modifiers: [mod("attack", "disadvantage"), ...tests("disadvantage")] }),
+  prone: etat("prone", "À terre", {
+    modifiers: [mod("attack", "disadvantage")],
+    rolls: { attacks_against: [{ roll: "advantage", range: "contact" }, { roll: "disadvantage", range: "beyond_contact" }] },
+  }),
+  restrained: etat("restrained", "Entravé", {
+    restrictions: ["no_movement"],
+    modifiers: [mod("attack", "disadvantage"), mod("save.dex", "disadvantage")],
+    rolls: { attacks_against: [contreAvantage] },
+  }),
+  stunned: etat("stunned", "Étourdi", { conditions: ["incapacitated"], rolls: { attacks_against: [contreAvantage], saves: [echecForceDex] } }),
+  unconscious: etat("unconscious", "Inconscient", {
+    conditions: ["incapacitated", "prone"],
+    restrictions: ["no_movement"],
+    rolls: { attacks_against: [contreAvantage], critical_against: "auto_on_contact", saves: [echecForceDex] },
+  }),
+};
+
+// ---------------------------------------------------------------------------
+// Le profil d'états : ce que l'ensemble des états et des effets d'un porteur lui fait.
+// ---------------------------------------------------------------------------
+
+/** Un état porté, avec la source de l'effet qui le pose (`conditionsWithSource`) ; `null` : inconnue (posé à la main). */
+export interface EtatPorte {
+  key: string;
+  sourceId: string | null;
+}
+
+/** Les briques d'un effet qui dure actif (Rage, Témérité, Lenteur…), et les états qu'il pose avec sa source. */
+export interface BriquesDEffet {
+  sourceId: string | null;
+  conditions?: readonly string[];
+  restrictions?: readonly ActionRestriction[];
+  rolls?: RollsBrick;
+  source_link?: SourceLinkBrick;
+}
+
+/** D'où vient une restriction : la clé de l'état, ou `effect` pour un effet qui dure qui n'est pas un état. */
+type Origine = string;
+
+export interface ProfilDEtats {
+  /** Les états portés, inclus compris (Paralysé → Neutralisé), sans doublon, dans l'ordre de lecture. */
+  etats: string[];
+  restrictions: ActionRestriction[];
+  /** La première origine de chaque restriction, pour le dire au journal. */
+  originesDesRestrictions: Partial<Record<ActionRestriction, Origine>>;
+  attaquesContre: NonNullable<RollsBrick["attacks_against"]>;
+  critiqueContre: { auContact: boolean; jamais: boolean };
+  sauvegardes: Partial<Record<Ability, SaveOutcome>>;
+  liens: { sourceId: string; lien: SourceLinkBrick }[];
+  /** Les modificateurs déclarés des ÉTATS (ses propres jets) : sur la fiche d'un PJ, ou lus ici pour un PNJ. */
+  modificateurs: DeclaredModifier[];
+}
+
+export function profilDEtats(p: {
+  conditions: readonly EtatPorte[];
+  effets?: readonly BriquesDEffet[];
+  /** Les définitions des états ; par défaut celles du SRD (V4-56 y mettra celles des fiches). */
+  definitions?: Readonly<Record<string, DurableEffect>>;
+  /** Vrai quand l'appelant calcule la perception (ADR 0078) : Aveuglé et Invisible ne changent pas l'attaque ici. */
+  sansPerception?: boolean;
+}): ProfilDEtats {
+  const defs = p.definitions ?? SRD_CONDITION_EFFECTS;
+  const profil: ProfilDEtats = {
+    etats: [],
+    restrictions: [],
+    originesDesRestrictions: {},
+    attaquesContre: [],
+    critiqueContre: { auContact: false, jamais: false },
+    sauvegardes: {},
+    liens: [],
+    modificateurs: [],
+  };
+  const restreindre = (rs: readonly ActionRestriction[] | undefined, origine: Origine) => {
+    for (const r of rs ?? []) {
+      if (!profil.restrictions.includes(r)) profil.restrictions.push(r);
+      profil.originesDesRestrictions[r] ??= origine;
+    }
+  };
+  const jets = (r: RollsBrick | undefined, perception: boolean) => {
+    if (!r) return;
+    if (!perception) profil.attaquesContre.push(...(r.attacks_against ?? []));
+    if (r.critical_against === "auto_on_contact") profil.critiqueContre.auContact = true;
+    if (r.critical_against === "never") profil.critiqueContre.jamais = true;
+    for (const s of r.saves ?? []) {
+      // L'échec d'office l'emporte sur le désavantage.
+      for (const a of s.abilities) if (profil.sauvegardes[a] !== "fail") profil.sauvegardes[a] = s.outcome;
+    }
+  };
+  const lier = (l: SourceLinkBrick | undefined, sourceId: string | null) => {
+    if (l && sourceId !== null) profil.liens.push({ sourceId, lien: l });
+  };
+
+  // Les états, puis ceux qu'ils incluent, avec la source de l'état qui les inclut.
+  const file: EtatPorte[] = [...p.conditions, ...(p.effets ?? []).flatMap((e) => (e.conditions ?? []).map((key) => ({ key, sourceId: e.sourceId })))];
+  const vus = new Set<string>();
+  while (file.length > 0) {
+    const { key, sourceId } = file.shift()!;
+    const def = defs[key];
+    // Un même état venu de deux sources : chaque source garde son lien.
+    if (vus.has(key)) {
+      if (def?.source_link && sourceId !== null && !profil.liens.some((l) => l.sourceId === sourceId && l.lien === def.source_link)) lier(def.source_link, sourceId);
+      continue;
+    }
+    vus.add(key);
+    profil.etats.push(key);
+    if (!def) continue;
+    const perception = p.sansPerception === true && ETATS_DE_PERCEPTION.has(key);
+    restreindre(def.restrictions, key);
+    jets(def.rolls, perception);
+    lier(def.source_link, sourceId);
+    profil.modificateurs.push(...(perception ? def.modifiers.filter((m) => !m.target.startsWith("attack")) : def.modifiers));
+    for (const inclus of def.conditions) file.push({ key: inclus, sourceId });
+  }
+  // Les briques des effets qui durent eux-mêmes (leurs modificateurs passent déjà par la fiche, `activeEffectsForSheet`).
+  for (const e of p.effets ?? []) {
+    restreindre(e.restrictions, "effect");
+    jets(e.rolls, false);
+    lier(e.source_link, e.sourceId);
+  }
+  return profil;
+}
+
+// ---------------------------------------------------------------------------
+// D8 — ce que le porteur peut encore faire.
+// ---------------------------------------------------------------------------
+
+/** Un geste du tour : une dépense du compte de tour, ou un geste hors compte. */
+export type GesteDuTour = TurnSpend | "movement" | "speech" | "concentration";
+
+/**
+ * Le geste est-il interdit par les états ? Rend l'origine de l'interdit (la
+ * clé de l'état, `effect` pour un effet qui dure), ou `null`. `budget` : le
+ * compte du tour, pour « une seule chose par tour ». Jamais bloquant pour la
+ * table (ADR 0029) : l'appelant le signale, le MJ tranche ; le moteur des PNJ,
+ * lui, s'y tient.
+ */
+export function interditParEtats(profil: ProfilDEtats, geste: GesteDuTour, budget: TurnBudget): Origine | null {
+  const r = (x: ActionRestriction) => (profil.restrictions.includes(x) ? (profil.originesDesRestrictions[x] ?? "effect") : null);
+  switch (geste) {
+    case "none":
+    case "free":
+      return null;
+    case "reaction":
+      return r("no_reaction");
+    case "movement":
+      return r("no_movement");
+    case "speech":
+      return r("no_speech");
+    case "concentration":
+      return r("no_concentration");
+    case "bonus":
+      return r("no_bonus_action") ?? (budget.action < 1 ? r("one_thing_per_turn") : null);
+    case "magic":
+      return r("no_action") ?? r("no_spellcasting") ?? (budget.bonus < 1 ? r("one_thing_per_turn") : null);
+    case "attack":
+      // Les attaques suivantes d'une action Attaque ouverte appartiennent à la même action.
+      if (budget.attacks > 0) return null;
+      return r("no_action") ?? (budget.bonus < 1 ? r("one_thing_per_turn") : null);
+    case "action":
+      return r("no_action") ?? (budget.bonus < 1 ? r("one_thing_per_turn") : null);
+  }
+}
+
+/** Ni action ni action Bonus : la créature ne fait rien de son tour (Neutralisé et ce qui l'inclut). */
+export function nePeutRienFaire(profil: ProfilDEtats): boolean {
+  return profil.restrictions.includes("no_action") && profil.restrictions.includes("no_bonus_action");
+}
+
+/** Neutralisé (et ce qui l'inclut) rompt la concentration ; la Rage l'interdit aussi. */
+export function rompLaConcentration(profil: ProfilDEtats): boolean {
+  return profil.restrictions.includes("no_concentration");
+}
+
+/** Le nom de l'état qui retire son tour, pour le récit ; le plus précis d'abord. */
+const NOMS_SANS_TOUR: readonly (readonly [string, string])[] = [
+  ["petrified", "pétrification"],
+  ["paralyzed", "paralysie"],
+  ["unconscious", "inconscience"],
+  ["stunned", "étourdissement"],
+  ["incapacitated", "neutralisation"],
+];
+
+/**
+ * V3.2-118, repris par V4-105 — les états retirent-ils son tour à la
+ * créature ? Rend le nom de l'état pour le récit, ou `null`. Lu dans le
+ * profil (D8), plus dans une liste écrite en dur.
+ */
+export function empecheDAgir(conditions: readonly string[], effets: readonly BriquesDEffet[] = []): string | null {
+  const profil = profilDEtats({ conditions: conditions.map((key) => ({ key, sourceId: null })), effets });
+  if (!nePeutRienFaire(profil)) return null;
+  return NOMS_SANS_TOUR.find(([cle]) => profil.etats.includes(cle))?.[1] ?? "un effet qui l'en empêche";
+}
+
+// ---------------------------------------------------------------------------
+// D9 — les jets subis.
+// ---------------------------------------------------------------------------
+
+export type Avantage = "normal" | "advantage" | "disadvantage";
+
+export interface SituationDAttaque {
+  avantage: Avantage;
+  /** Un coup qui touche au contact est un critique (Paralysé, Inconscient). */
+  critiqueAuContact: boolean;
+  /** Aucun critique contre la cible (Armure en adamantium) : l'emporte sur le reste. */
+  critiqueJamais: boolean;
+  /** L'assaillant ne peut pas attaquer cette cible (Charmé par elle). */
+  interdite: boolean;
+  /** Ce qui a joué, en clair, pour le journal. */
+  raisons: string[];
+}
+
+/**
+ * Ce que les états de l'assaillant et de la cible font à UNE attaque.
+ * `cibleIds` : les identifiants de la cible (entité, instance de combat),
+ * comparés aux sources des liens. `jetsPropres` : faux quand la fiche de
+ * l'assaillant porte déjà ses modificateurs sur sa fiche (aujourd'hui, aucune fiche ne lit ses états),
+ * pour ne pas les compter deux fois. Un avantage et un désavantage, quel
+ * qu'en soit le nombre, s'annulent (règles 2024).
+ */
+export function situationDAttaque(p: {
+  assaillant: ProfilDEtats;
+  cible: ProfilDEtats;
+  cibleIds: readonly string[];
+  auContact: boolean;
+  jetsPropres: boolean;
+  /** La source d'un lien est-elle en vue de l'assaillant ? Par défaut oui (sans plan, on la voit). */
+  sourceEnVue?: (sourceId: string) => boolean;
+}): SituationDAttaque {
+  let avantages = 0;
+  let desavantages = 0;
+  const raisons: string[] = [];
+  const nom = (k: string) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k;
+  for (const a of p.cible.attaquesContre) {
+    const joue = a.range === "any" || (a.range === "contact") === p.auContact;
+    if (!joue) continue;
+    if (a.roll === "advantage") avantages++;
+    else desavantages++;
+  }
+  if (p.cible.attaquesContre.length > 0) raisons.push(`états de la cible (${p.cible.etats.map(nom).join(", ")})`);
+  if (p.jetsPropres) {
+    for (const m of p.assaillant.modificateurs) {
+      if (m.target !== "attack" && m.target !== "attack.weapon") continue;
+      if (m.op === "advantage") avantages++;
+      if (m.op === "disadvantage") desavantages++;
+    }
+  }
+  let interdite = false;
+  const enVue = p.sourceEnVue ?? (() => true);
+  for (const { sourceId, lien } of p.assaillant.liens) {
+    const cEstLaSource = p.cibleIds.includes(sourceId);
+    if (lien.no_harm && cEstLaSource) interdite = true;
+    if (lien.disadvantage_in_sight?.includes("attack") && enVue(sourceId)) {
+      desavantages++;
+      raisons.push("la source de sa peur est en vue");
+    }
+    if (lien.others_attack_disadvantage && !cEstLaSource) {
+      desavantages++;
+      raisons.push("il est empoigné par une autre créature");
+    }
+  }
+  const avantage: Avantage = avantages > 0 && desavantages > 0 ? "normal" : avantages > 0 ? "advantage" : desavantages > 0 ? "disadvantage" : "normal";
+  const jamais = p.cible.critiqueContre.jamais;
+  return { avantage, critiqueAuContact: !jamais && p.cible.critiqueContre.auContact && p.auContact, critiqueJamais: jamais, interdite, raisons };
+}
+
+/** Le coup est-il critique, une fois les états lus ? Un coup raté ne l'est jamais. */
+export function critiqueSelonEtats(touche: boolean, critiqueDuDe: boolean, s: Pick<SituationDAttaque, "critiqueAuContact" | "critiqueJamais">): boolean {
+  if (!touche || s.critiqueJamais) return false;
+  return critiqueDuDe || s.critiqueAuContact;
+}
+
+/** Combine deux états d'avantage : opposés, ils s'annulent ; jamais ne s'empilent. */
+export function combinerAvantages(a: Avantage, b: Avantage): Avantage {
+  if (a === "normal") return b;
+  if (b === "normal") return a;
+  return a === b ? a : "normal";
+}
+
+/**
+ * Une sauvegarde du porteur selon ses états : ratée d'office (D9), ou avec
+ * l'avantage, le désavantage de ses modificateurs (`save`, `save.<car>`).
+ * L'échec l'emporte. `null` : rien ne change.
+ */
+export function sauvegardeSelonEtats(profil: ProfilDEtats, ability: Ability): "fail" | "advantage" | "disadvantage" | null {
+  const brique = profil.sauvegardes[ability];
+  if (brique === "fail") return "fail";
+  let etat: Avantage = brique === "disadvantage" ? "disadvantage" : "normal";
+  for (const m of profil.modificateurs) {
+    if (m.target !== "save" && m.target !== `save.${ability}`) continue;
+    if (m.op === "advantage") etat = combinerAvantages(etat, "advantage");
+    if (m.op === "disadvantage") etat = combinerAvantages(etat, "disadvantage");
+  }
+  return etat === "normal" ? null : etat;
+}
+
+// ---------------------------------------------------------------------------
+// D10 — le lien à la source.
+// ---------------------------------------------------------------------------
+
+/** Le porteur peut-il s'approcher volontairement de cette créature (ses identifiants) ? Effrayé par elle : non. */
+export function peutSApprocher(profil: ProfilDEtats, creatureIds: readonly string[]): boolean {
+  return !profil.liens.some((l) => l.lien.no_approach && creatureIds.includes(l.sourceId));
+}
+
+/** Le porteur peut-il nuire à cette créature (l'attaquer, la viser d'un effet nuisible) ? Charmé par elle : non. */
+export function peutNuireA(profil: ProfilDEtats, creatureIds: readonly string[]): boolean {
+  return !profil.liens.some((l) => l.lien.no_harm && creatureIds.includes(l.sourceId));
+}
+
+/**
+ * L'assaillant est-il « au contact » (1,5 m ou moins) ? Sur le plan, par la
+ * distance des deux jetons ; sans plan, une attaque au corps à corps l'est
+ * (elle se fait à allonge), une attaque à distance non.
+ */
+export function estAuContact(p: { assaillant?: { x: number; y: number } | null; cible?: { x: number; y: number } | null; corpsACorps: boolean }): boolean {
+  if (p.assaillant && p.cible) return Math.hypot(p.assaillant.x - p.cible.x, p.assaillant.y - p.cible.y) <= 1.5 + 1e-9;
+  return p.corpsACorps;
+}
+
+/**
+ * Ce que le moteur ne joue pas encore d'un état écrit en briques : la
+ * couverture (`coverage.ts`) le montre en lacune, l'état passe « en partie ».
+ * Un état absent de cette liste (et écrit en briques) est joué en entier.
+ */
+const NEUTRALISE = ["Ne peut pas parler : pas encore signalé", "Le désavantage à l'Initiative quand il est neutralisé"];
+export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
+  charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
+  frightened: ["Le désavantage aux tests tant que la source est en vue", "Le personnage joueur qui s'approche de sa source n'est pas encore signalé"],
+  grappled: ["Être traîné par qui l'empoigne (V4-68)"],
+  incapacitated: NEUTRALISE,
+  paralyzed: NEUTRALISE,
+  stunned: NEUTRALISE,
+  petrified: [...NEUTRALISE, "Ne vieillit plus (V4-110)", "L'immunité à l'état Empoisonné"],
+  poisoned: ["Le désavantage aux tests (ni la fiche d'un PJ ni les jets d'un PNJ ne lisent encore ses états)"],
+  prone: ["Ramper, se relever pour la moitié de la Vitesse (V4-68)"],
+  restrained: ["Le désavantage aux sauvegardes de Dextérité d'un PJ contre un sort de PNJ"],
+  unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
+};

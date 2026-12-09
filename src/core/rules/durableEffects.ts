@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { zEndsOn, type DurableEffect, type DurableEffectEnd } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
 import { resolveDeclaredModifiers, type ActiveEffect } from "./sheet";
 import type { TriggerEvent } from "./triggers";
@@ -48,6 +48,10 @@ export interface ActiveDurableEffect {
   tokenValues?: Record<string, number>;
   /** V3.1-158 : la clé de la règle qui l'a posé (`source_key`) — ses formules lisent la table de la classe qui accorde cette règle. */
   ruleKey?: string;
+  /** V4-105 (D8, D9, D10) : les briques des états que l'effet déclare lui-même (Rage, Témérité, Lenteur). */
+  restrictions?: ActionRestriction[];
+  rolls?: RollsBrick;
+  sourceLink?: SourceLinkBrick;
 }
 
 export interface RepeatSave {
@@ -108,6 +112,20 @@ export function instantiateDurableEffect(
     startedRound: at.round,
     ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
+    ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
+    ...(def.rolls ? { rolls: def.rolls } : {}),
+    ...(def.source_link ? { sourceLink: def.source_link } : {}),
+  };
+}
+
+/** V4-105 — les briques d'états d'un effet actif, pour `profilDEtats` (`etats.ts`) : ses états et ses briques, avec sa source. */
+export function briquesDeLEffet(e: ActiveDurableEffect) {
+  return {
+    sourceId: e.source,
+    conditions: e.conditions,
+    ...(e.restrictions ? { restrictions: e.restrictions } : {}),
+    ...(e.rolls ? { rolls: e.rolls } : {}),
+    ...(e.sourceLink ? { source_link: e.sourceLink } : {}),
   };
 }
 
@@ -307,6 +325,10 @@ export const zStoredEffectPayload = z.object({
   repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
   /** V3.1-163 : absent des lignes antérieures. */
   tokenValues: z.record(z.string(), z.number()).optional(),
+  /** V4-105 : absents des lignes antérieures. */
+  restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
+  rolls: zRollsBrick.optional(),
+  sourceLink: zSourceLinkBrick.optional(),
 });
 
 export interface StoredEffectRow {
@@ -337,6 +359,9 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       startedRound: e.startedRound,
       ...(e.repeatSave ? { repeatSave: e.repeatSave } : {}),
       ...(e.tokenValues ? { tokenValues: e.tokenValues } : {}),
+      ...(e.restrictions ? { restrictions: e.restrictions } : {}),
+      ...(e.rolls ? { rolls: e.rolls } : {}),
+      ...(e.sourceLink ? { sourceLink: e.sourceLink } : {}),
     },
   };
 }

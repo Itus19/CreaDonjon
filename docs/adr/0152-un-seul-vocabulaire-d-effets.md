@@ -36,7 +36,7 @@ L'auteur a retenu le 9 décembre la recommandation des lignes directrices : le v
 | Les sorts des PNJ, leur zone sans plan | `npcSpellCasting.ts`, `npcSpells.ts` (`ciblesDeZone`) | V4-55 (V4-104 pour l'attaque de sort) |
 | Les attaques des monstres sont relues dans la prose du bloc `actions` | `npcRolls.ts` (`npcAttackFromAction`) | V4-104, puis V4-60 |
 | Les dégâts, la sauvegarde et les charges d'un objet | `item_properties`, `charges` | V4-111, puis V4-59 |
-| Les états : effets écrits en dur, bloc `condition_effects` en prose | `npcRolls.ts` (`empecheDAgir`), `condition_effects` | V4-105, avec V4-56 |
+| Les états : effets écrits en dur, bloc `condition_effects` en prose | `condition_effects` ; V4-105 a écrit les quinze états en briques (`etats.ts`, `SRD_CONDITION_EFFECTS`), `empecheDAgir` les lit | V4-56 (les fiches d'états) |
 
 ## Conséquences
 
