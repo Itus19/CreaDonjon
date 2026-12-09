@@ -1,6 +1,6 @@
 # Backlog V4 — 5. Toutes les règles jouables
 
-Le pilier « durée » du cap (`docs/CAP.md` §3) : un jeu qui tient 100 à 300 heures demande que le moteur applique seul **toutes** les règles de D&D 2024, à tous les niveaux (ADR 0059, ADR 0100). Le relevé du dépôt (`docs/couverture-srd.md`) en est loin : 7 % des aptitudes et dons, 22 % des sorts, aucun objet magique, 17 % des monstres, 13 % des états.
+Le pilier « durée » du cap (`docs/CAP.md` §3) : un jeu qui tient 100 à 300 heures demande que le moteur applique seul **toutes** les règles de D&D 2024, à tous les niveaux (ADR 0059, ADR 0100). Le relevé des fiches (`docs/couverture-srd.md`) en est loin ; les règles générales, elles, sont suivies dans `docs/couverture-regles-generales.md`. Les fiches en sont loin : 7 % des aptitudes et dons, 22 % des sorts, aucun objet magique, 17 % des monstres, 13 % des états.
 
 Demande de l'auteur (8 décembre) : toutes les classes et sous-classes jouables à 100 %, les siennes comprises, et chaque phase d'un tour prise en compte (action, action bonus, réaction).
 
@@ -16,6 +16,7 @@ Relecture du 9 décembre (Fable, `docs/audit/2026-12-09-relecture-regles-jouable
 4. V4-55 (sorts), puis V4-56 (dons, aptitudes, états).
 5. V4-57, V4-58, V4-59, V4-60 : V4-59 peut se faire à côté de V4-57 ou V4-58.
 6. V4-63 : l'éditeur de fiche unique, quand toutes les fiches sont restructurées.
+7. V4-89 : la fabrication d'objets (demande de l'auteur du 9 décembre), après V4-59 dont elle lit les fiches d'objets, d'outils et le parchemin de sort. Elle n'ajoute ni fiche, ni brique, ni règle de prix. V4-90 à V4-97 : les règles générales du SRD qui n'avaient aucun ticket, d'après le relevé `docs/couverture-regles-generales.md` (9 décembre) ; chacun dit ce qu'il ne refait pas. Les numéros V4-71 à V4-88 sont pris par les thèmes « faune et flore » et « économie des denrées » (PR 265).
 
 Inventaire V4-30 (9 décembre, `docs/audit/2026-12-09-inventaire-regles-jouables.md`) : en solo un tour n'est qu'un geste ; V4-64 (le tour en plusieurs gestes), puis V4-65 à V4-68 (réactions, actions communes) passent **avant** toute classe complète. V4-69 trie les fiches 2014 restées dans le ruleset. Ordre des classes proposé : guerrier, roublard, magicien, puis les autres ; l'auteur a choisi le guerrier en premier (V4-70).
 
@@ -51,3 +52,12 @@ Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du réc
 | [V4-68](68-la-lutte-et-la-bousculade.md) | ☐ | Opus | sans | La lutte et la bousculade, et l'état Empoigné |
 | [V4-69](69-trier-les-aptitudes-venues-de-2014.md) | ☐ | Opus | sans | Trier les fiches d'aptitude venues de la base 2014 |
 | [V4-70](70-le-guerrier-complet.md) | ☐ | Opus | sans | Le guerrier complet, niveaux 1 à 20, Champion compris |
+| [V4-89](89-fabriquer-des-objets.md) | ☐ | Opus | sans | Fabriquer des objets : objets ordinaires, potions de guérison, parchemins de sort, objets magiques (lignes directrices : Fable) |
+| [V4-90](90-les-actions-qui-restent.md) | ☐ | Opus | sans | Les actions qui restent : se cacher en combat, influencer, étudier, utiliser un objet ou un outil |
+| [V4-91](91-se-deplacer-autrement.md) | ☐ | Opus | sans | Se déplacer autrement : sauter, grimper, nager, ramper, voler, le terrain difficile |
+| [V4-92](92-les-dangers-du-milieu.md) | ☐ | Opus | sans | Les dangers du milieu : chute, feu, suffocation, froid, chaleur, eau, altitude, glace, vent |
+| [V4-93](93-l-emploi-des-armes-et-des-armures.md) | ☐ | Opus | sans | L'emploi des armes et des armures, et les combats particuliers |
+| [V4-94](94-poisons-contagions-peur.md) | ☐ | Opus | sans | Poisons, contagions magiques, peur et tension mentale |
+| [V4-95](95-maledictions-et-identifier-un-objet.md) | ☐ | Opus | sans | Malédictions, objets maudits, et identifier un objet magique |
+| [V4-96](96-les-pieges.md) | ☐ | Opus | sans | Les pièges : les remarquer, les désamorcer, les subir |
+| [V4-97](97-train-de-vie-gages-et-sorts-payants.md) | ☐ | Opus | sans | Train de vie, personnes à gages et sorts payants |
