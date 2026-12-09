@@ -10,6 +10,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **C15, le profil en formules** : dans le bloc de stats d'une créature, les valeurs qui suivent le niveau (`slot.level`) ou le niveau de classe : PV (« 30 + 10 par niveau au-dessus du 3 »), CA (« 11 + niveau du sort »), nombre d'attaques de la multiattaque (« la moitié du niveau du sort », F2 de V4-104), bonus d'attaque et DD = ceux du lanceur. Calculé une fois au lancer par le parser fermé (`src/core/formula`, règle 7), jamais stocké comme dérivé (règle 16) au-delà de l'instance de combat.
 - Les variantes d'une convocation (air, terre, eau) sont un choix contraint (`variants`).
 - Exemples à faire passer en test : Convocation de dragon, Appel de destrier.
+- **Affichage choisi par l'auteur (9 décembre, esquisse A de `fiche-de-sort/esquisses-creature-convoquee.html`)** : la créature convoquée est une fiche à part (bloc de stats, type créature) que le sort cite par son effet `summon` ; le profil n'est plus noyé dans la description du sort. La fiche de sort en montre une carte compacte (CA, PV, vitesse, actions, valeurs recalculées pour l'emplacement choisi par un sélecteur de niveau) et un lien vers la fiche entière, avec la mise en page des monstres. Un choix de forme (Appel de familier) montre les formes possibles, chacune étant une fiche de bête déjà au wiki.
 
 **Sous-tâches Haiku** : vérifier que les tests ne citent que des fiches du SRD.
 
