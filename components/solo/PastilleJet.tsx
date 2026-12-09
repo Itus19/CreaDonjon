@@ -7,10 +7,10 @@ import Dropdown from "@/components/shared/Dropdown";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { CarreDe, useBruit } from "@/components/shared/DeAnime";
 import { DIE_SHAPES, type DieSides } from "@/src/core/dice/dieSides";
-import type { EncashedTurnOutcome, NarrationTourResponse, PendingRequest, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, EncashedTurnResponse, NarrationTourResponse, PendingRequest, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { attenteMinimale, mouvementReduit } from "@/lib/ui/animationDe";
 import { deDeLaDemande, sortieJetDepuisTour } from "@/lib/ui/solo";
-import { encaisserDepuisFiche, rejouerDemande } from "@/lib/ui/soloApi";
+import { deciderInspiration, encaisserDepuisPastille, rejouerDemande } from "@/lib/ui/soloApi";
 
 /**
  * V3.2-20 — le jet demandé, lancé depuis le récit (option C, choisie le
@@ -33,6 +33,11 @@ import { encaisserDepuisFiche, rejouerDemande } from "@/lib/ui/soloApi";
  * V3.2-24 (ADR 0113) : sous un test (pas une attaque ni des dégâts), deux
  * gestes rattrapent un classement du modèle qui se trompe. « Sans jet » joue
  * la phrase sans dé ; le menu change de test, au même DD. Un appel chacun.
+ *
+ * V4-119 (esquisse B, choisie le 9 décembre) : quand le personnage a
+ * l'Inspiration héroïque, le serveur s'arrête sur le d20 tombé ; la pastille le
+ * montre avec « Relancer · Inspiration » et « Garder », et le tour attend. Un
+ * appel de plus, seulement ce jour-là : le serveur relance, jamais le client.
  */
 
 const GROUPES: Partial<Record<IntentAction["kind"], string>> = {
@@ -47,6 +52,7 @@ type Etat =
   | { kind: "pret" }
   | { kind: "roule" }
   | { kind: "reactions" }
+  | { kind: "inspiration"; naturel: number; total: number; decide: boolean }
   | { kind: "fait"; naturel: number | null; total: number; dc: number | null; verdict: "success" | "fail" | null };
 
 const PASTILLE = "inline-flex min-h-11 items-center gap-2 rounded-full border bg-panel-raised py-1 pl-1.5 pr-4 text-sm font-medium text-ink";
@@ -118,30 +124,86 @@ export default function PastilleJet({
   }
   const seuil = montrerIssue && demande.dc !== null ? ` · ${attaque ? "CA" : "DD"} ${demande.dc}` : "";
 
+  const reduitIci = () => mouvementReduit(typeof window === "undefined" ? undefined : window.matchMedia.bind(window));
+
+  /** Le tour joué (ou la fenêtre de réaction ouverte) : le dé se fige, puis le fil prend le relais. */
+  function conclure(reponse: EncashedTurnResponse, reduit: boolean) {
+    // V3.1-216 : une réaction peut intervenir ; le tour n'est pas joué, la demande reste posée.
+    if ("fenetre" in reponse) {
+      setEtat({ kind: "reactions" });
+      return;
+    }
+    const sortie = sortieJetDepuisTour(demande, reponse);
+    // V4-119 : après une relance, le dé gardé est le dernier de la trace.
+    const relance = sortie.trace.find((pas) => pas.text.startsWith("relance"));
+    const naturel = relance?.value ?? sortie.trace[0]?.value ?? null;
+    setEtat({ kind: "fait", naturel, total: sortie.total, dc: sortie.dc, verdict: sortie.verdict });
+    minuterie.current = setTimeout(() => onEncaisse(reponse), reduit ? 0 : PAUSE_RESULTAT_MS);
+  }
+
   async function lancer() {
     if (etat.kind !== "pret") return;
     setErreur(null);
     setEtat({ kind: "roule" });
     const debut = Date.now();
-    const reduit = mouvementReduit(typeof window === "undefined" ? undefined : window.matchMedia.bind(window));
+    const reduit = reduitIci();
     try {
       // V3.2-20 : le dé d'abord, sans attendre le récit, que le parent demande ensuite.
-      const reponse = await encaisserDepuisFiche({ entityId, campaignId, worldSlug, narrer: false });
+      const reponse = await encaisserDepuisPastille({ entityId, campaignId, worldSlug });
       const reste = attenteMinimale(reduit) - (Date.now() - debut);
       if (reste > 0) await new Promise((r) => setTimeout(r, reste));
-      // V3.1-216 : une réaction peut intervenir ; le tour n'est pas joué, la demande reste posée.
-      if ("fenetre" in reponse) {
-        setEtat({ kind: "reactions" });
+      // V4-119 : le dé est tombé, l'Inspiration héroïque peut le relancer ; le tour attend.
+      if ("inspiration" in reponse) {
+        setEtat({ kind: "inspiration", naturel: reponse.inspiration.natural, total: reponse.inspiration.total, decide: false });
         return;
       }
-      const sortie = sortieJetDepuisTour(demande, reponse);
-      const naturel = sortie.trace[0]?.value ?? null;
-      setEtat({ kind: "fait", naturel, total: sortie.total, dc: sortie.dc, verdict: sortie.verdict });
-      minuterie.current = setTimeout(() => onEncaisse(reponse), reduit ? 0 : PAUSE_RESULTAT_MS);
+      conclure(reponse, reduit);
     } catch (e) {
       setEtat({ kind: "pret" });
       setErreur(e instanceof Error ? e.message : t("echec"));
     }
+  }
+
+  async function decider(relancer: boolean) {
+    if (etat.kind !== "inspiration" || etat.decide) return;
+    const avant = etat;
+    setErreur(null);
+    setEtat(relancer ? { kind: "roule" } : { ...etat, decide: true });
+    const debut = Date.now();
+    const reduit = reduitIci();
+    try {
+      const reponse = await deciderInspiration({ entityId, campaignId, worldSlug, relancer });
+      const reste = relancer ? attenteMinimale(reduit) - (Date.now() - debut) : 0;
+      if (reste > 0) await new Promise((r) => setTimeout(r, reste));
+      conclure(reponse, reduit);
+    } catch (e) {
+      // Refusé (plus d'inspiration…) : le dé tombé reste, « Garder » aussi.
+      setEtat(avant);
+      setErreur(e instanceof Error ? e.message : t("echec"));
+    }
+  }
+
+  if (etat.kind === "inspiration") {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <p className={`${PASTILLE} border-accent`} role="status">
+          <CarreDe faces={faces} valeur={etat.naturel} bruit={undefined} petit />
+          <span>
+            {demande.what} : {etat.total}
+          </span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2 pl-1 text-xs" role="group" aria-label={t("inspirationOffre")}>
+          <button type="button" onClick={() => void decider(true)} disabled={etat.decide} className="rounded-full border border-accent px-3 py-1 text-accent transition-colors hover:bg-panel-raised disabled:opacity-50">
+            {t("relancerInspiration")}
+          </button>
+          <button type="button" onClick={() => void decider(false)} disabled={etat.decide} className="rounded-full border border-edge px-3 py-1 text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">
+            {t("garder")}
+          </button>
+          {etat.decide && <span className="text-ink-muted">{t("rejoue")}</span>}
+        </div>
+        {erreur && <p className="text-xs text-danger">{erreur}</p>}
+      </div>
+    );
   }
 
   if (etat.kind === "fait") {

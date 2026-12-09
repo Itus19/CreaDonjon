@@ -1686,7 +1686,10 @@
       "reglageEchec": "The setting could not be changed.",
       "sansJet": "No roll",
       "changer": "Change check",
-      "rejoue": "One moment…"
+      "rejoue": "One moment…",
+      "relancerInspiration": "Reroll · Inspiration",
+      "garder": "Keep",
+      "inspirationOffre": "You have Heroic Inspiration: reroll this die?"
     },
     "enCours": "Writing the story…",
     "iaRepond": "AI provider: the last turn was narrated",
@@ -1760,6 +1763,18 @@
       "laisse": "Let go",
       "erreur": "The answer could not be sent.",
       "aria": "Opportunity attack on {nom}"
+    },
+    "pretOffre": {
+      "question": "{nom} triggers your readied action. Who do you target?",
+      "questionSort": "{nom} triggers your readied action: you can release {sort}. On whom?",
+      "questionRecul": "{nom} triggers your readied retreat.",
+      "reculer": "Retreat",
+      "pasEncore": "Not yet",
+      "joue": "Targeted: {nom}",
+      "recule": "Retreated",
+      "garde": "Kept for later",
+      "erreur": "The answer could not be sent.",
+      "aria": "Readied action triggered by {nom}"
     },
     "annulerTour": {
       "bouton": "Undo this turn",
@@ -4409,5 +4424,36 @@
     "present": "Present",
     "tombe": "{nom} (fell in {annee})",
     "approximation": "Approximate borders: each land takes the ruler of its nearest town at that date. A cross marks a town in ruins."
+  },
+  "pret": {
+    "bouton": "Ready…",
+    "boutonPour": "Ready: {nom}",
+    "formulaire": "Ready an action for {nom}",
+    "quoi": "What",
+    "quand": "When",
+    "preparer": "Ready",
+    "action": {
+      "attaque": "an attack",
+      "recul": "a move",
+      "sort": "a spell"
+    },
+    "declencheur": {
+      "approche": "an enemy comes within reach",
+      "attaque": "an enemy attacks",
+      "sort": "an enemy casts a spell",
+      "sortie": "an enemy leaves or flees"
+    },
+    "prepare": "Ready: {action}, when {declencheur}.",
+    "prepareHorsBudget": "Ready (over budget): {action}, when {declencheur}.",
+    "interdit": "Cannot take the Ready action ({etat}).",
+    "erreur": "The readied action could not be sent. Try again.",
+    "rappelAria": "{nom}'s readied action",
+    "rappel": "{nom} is ready: {action}, when {declencheur}.",
+    "jouer": {
+      "attaque": "{cible} triggers it: {nom} strikes",
+      "recul": "{cible} triggers it: {nom} moves",
+      "sort": "{cible} triggers it: {nom} releases the spell"
+    },
+    "pasEncore": "Not yet"
   }
 }

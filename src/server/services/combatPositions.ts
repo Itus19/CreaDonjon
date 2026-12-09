@@ -11,6 +11,7 @@ import { spendMovementFor } from "@/src/server/services/turnBudgetWrite";
 import { recomputeMasking } from "@/src/server/services/combatPerception";
 import { proposerOpportunitesALaTable } from "@/src/server/services/opportunitesTable";
 import type { Locale } from "@/src/i18n/request";
+import { vitesseRalentie } from "@/src/core/rules/weaponMastery";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -53,6 +54,8 @@ export async function moveParticipant(
   let before: Point | null;
   let entityId: string | null;
   let label: string;
+  /** V4-119 : ses états, pour Ralenti. */
+  let etats: unknown;
   let written: { before: unknown; after: unknown };
 
   if (callerIsGm) {
@@ -61,6 +64,7 @@ export async function moveParticipant(
     before = row.pos_x !== null && row.pos_y !== null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null;
     entityId = row.entity_id;
     label = row.label;
+    etats = row.conditions;
     const after = await updateCombatParticipant(supabase, row.id, { position: params.position });
     written = { before: row, after };
   } else {
@@ -76,6 +80,7 @@ export async function moveParticipant(
     before = row.pos_x != null && row.pos_y != null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null;
     entityId = row.entity_id;
     label = row.label;
+    etats = row.conditions;
     const r = await setOwnPosition(supabase, { participantId: row.id, x: params.position.x, y: params.position.y });
     if (!r) return { ok: false, reason: "refused" };
     written = r;
@@ -87,7 +92,8 @@ export async function moveParticipant(
     const metres = distance(before, params.position);
     const ctx = metres > 0 ? await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale) : null;
     if (ctx) {
-      const speed = feetToPlanMetres(ctx.sheet.speed.value);
+      // V4-119 : Ralenti par une botte, 3 m de moins jusqu'au début du prochain tour de son auteur.
+      const speed = vitesseRalentie(feetToPlanMetres(ctx.sheet.speed.value), Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []);
       const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: speed, callerIsGm });
       if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : speed, over: spent.over };
     }

@@ -1,0 +1,146 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { ConvoqueEnScene } from "@/src/core/rules/scene";
+
+/**
+ * V4-123 — une créature convoquée au tour des PNJ (sans plan, par zones). La
+ * base est simulée. Elle joue juste après son maître : l'ordre reçu (attaquer
+ * le garde), sinon l'action Esquiver ; à 0 PV, sa ligne quitte le combat.
+ */
+
+type Ligne = { id: string; entity_id: string | null; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: null; pos_y: null };
+let lignes: Ligne[] = [];
+const zone: "engaged" | "near" = "engaged";
+const but = "vaincre";
+const effetsEnBase: never[] = [];
+const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
+const effetsRetires: string[] = [];
+let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
+let convoques: ConvoqueEnScene[] = [];
+let sceneEcrite: { convoques?: unknown } | null = null;
+const supprimees: string[] = [];
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
+
+vi.mock("@/src/server/repos/sceneStates", () => ({
+  getSceneState: async () => ({
+    activeCombatId: "c1",
+    locationId: "cour",
+    present: lignes.filter((l) => !l.is_ally && l.entity_id).map((l) => ({ entityId: l.entity_id, zone })),
+    time: { day: 1, hour: 12, minute: 0 },
+    combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally && l.entity_id).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
+    convoques,
+  }),
+  putSceneState: async (_s: unknown, p: { state: { convoques?: unknown } }) => {
+    sceneEcrite = p.state;
+  },
+}));
+vi.mock("@/src/server/services/soloRollWindow", () => ({ fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }) }));
+vi.mock("@/src/server/repos/combats", () => ({
+  getCombatById: async () => ({ id: "c1", status: "running", round: 1 }),
+  listCombatParticipants: async () => lignes,
+  updateCombat: async () => undefined,
+  updateCombatParticipant: async () => ({}),
+  deleteCombatParticipant: async (_s: unknown, id: string) => {
+    supprimees.push(id);
+  },
+}));
+const epee = { name: "Épée", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 5 (1d6 + 2) slashing damage." };
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
+    ids.filter((id) => id !== "pj" && id !== null).map((id) => ({
+      entity_id: id,
+      data: {
+        __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 11 }, speed: "9 m",
+        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits: [], actions: [epee], reactions: [], legendary_actions: [],
+      },
+    })),
+  updateBlockWithVersionCheck: async () => true,
+}));
+vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => null }));
+vi.mock("@/src/server/services/combats", () => ({
+  orderParticipants: (rows: Ligne[]) => [...rows].sort((a, b) => b.initiative - a.initiative),
+  endCombat: async () => undefined,
+  patchCombatParticipant: async () => undefined,
+}));
+vi.mock("@/src/server/services/targetedRoll", () => ({
+  applyResolvedEffects: async (_s: unknown, p: { effects: typeof effetsAppliques }) => {
+    effetsAppliques = p.effects;
+    return { changes: [] };
+  },
+}));
+/** La fiche du personnage : Force +0, maîtrise +2 (DD de lutte 10), sauvegardes à +0. */
+vi.mock("@/src/server/services/characterActions", () => ({
+  resolveCharacterActionContext: async () => ({
+    sheet: {
+      proficiencyBonus: 2,
+      abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+      savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+    },
+  }),
+}));
+vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
+vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "e1" }), nextEventSeq: async () => 1 }));
+vi.mock("@/src/server/repos/activeEffects", () => ({
+  listFeatureEffectsForBearers: async () => effetsEnBase,
+  insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: unknown }) => {
+    effetsPoses.push(p);
+  },
+  deleteFeatureEffect: async (_s: unknown, id: string) => {
+    effetsRetires.push(id);
+  },
+}));
+vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
+vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
+vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
+vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
+/** Un dé qui fait toujours 10. */
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
+
+const { jouerTourDesPnj } = await import("./soloNpcTurns");
+const supabase = {} as SupabaseClient<Database>;
+
+const pj: Ligne = { id: "p-pj", entity_id: "pj", label: "Ysolde", is_ally: true, initiative: 20, display_order: 0, hp_current: 20, hp_max: 20, ac: 13, conditions: [], pos_x: null, pos_y: null };
+const esprit = (hp = 60): Ligne => ({ id: "p-esprit", entity_id: null, label: "Esprit draconique", is_ally: true, initiative: 20, display_order: 0.5, hp_current: hp, hp_max: 60, ac: 20, conditions: [], pos_x: null, pos_y: null });
+const garde: Ligne = { id: "p-garde", entity_id: "garde", label: "le garde", is_ally: false, initiative: 10, display_order: 1, hp_current: 100, hp_max: 100, ac: 12, conditions: [], pos_x: null, pos_y: null };
+const saignee = { name: "Saignée", melee: true, ranged: false, attackBonus: 8, damage: [{ count: 1, faces: 6, bonus: 10, type: "piercing" }] };
+const convoque = (ordre?: { cibleId: string | null }): ConvoqueEnScene => ({ combatId: "c1", participantId: "p-esprit", maitreId: "pj", noms: ["Esprit draconique", "dragon"], attaques: [saignee], parTour: 3, ...(ordre ? { ordre } : {}) });
+
+beforeEach(() => {
+  effetsPoses.length = 0;
+  effetsRetires.length = 0;
+  supprimees.length = 0;
+  effetsAppliques = [];
+  sceneEcrite = null;
+});
+
+describe("V4-123 — la créature convoquée au tour des PNJ", () => {
+  it("avec l'ordre d'attaquer le garde, elle fait ses trois Saignées à +8, juste après son maître", async () => {
+    lignes = [pj, esprit(), garde];
+    convoques = [convoque({ cibleId: "p-garde" })];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    const saignees = faits.filter((f) => f.startsWith("Esprit draconique attaque le garde avec Saignée : 18 (dé : 10) contre CA 12 — touché."));
+    expect(saignees).toHaveLength(3);
+    expect(faits.findIndex((f) => f.startsWith("Esprit draconique"))).toBeLessThan(faits.findIndex((f) => f.startsWith("le garde")));
+    expect(effetsAppliques.filter((e) => e.action === "deal_damage" && e.who === "participant:p-garde")).toHaveLength(3);
+  });
+
+  it("sans ordre, elle prend l'action Esquiver", async () => {
+    lignes = [pj, esprit(), garde];
+    convoques = [convoque()];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits).toContain("Esprit draconique, sans ordre, prend l'action Esquiver.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-esprit", key: "dodging" });
+  });
+
+  it("à 0 PV, elle disparaît : sa ligne est supprimée, la scène l'oublie", async () => {
+    lignes = [pj, esprit(0), garde];
+    convoques = [convoque({ cibleId: "p-garde" })];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits).toContain("Esprit draconique tombe à 0 point de vie et disparaît.");
+    expect(supprimees).toEqual(["p-esprit"]);
+    expect(sceneEcrite?.convoques).toBeUndefined();
+  });
+});

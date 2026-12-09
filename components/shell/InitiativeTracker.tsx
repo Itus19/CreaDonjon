@@ -30,6 +30,8 @@ import { useCombatTempsReel } from "./initiative/useCombatTempsReel";
 import PlanCombat from "./combat/PlanCombat";
 import OffreOpportunite from "./combat/OffreOpportunite";
 import { offresDuCombat } from "@/lib/ui/offresOpportunite";
+import RappelPret from "./combat/RappelPret";
+import { pretsARappeler } from "@/lib/ui/pretsTable";
 import { jetonsDepuisLignes, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
 
@@ -104,6 +106,23 @@ export default function InitiativeTracker({
       setErreur(e instanceof Error ? e.message : t("erreurLecture"));
     });
   };
+  /** V4-67 (esquisse A) : les actions préparées à rappeler, pendant le tour d'un ennemi de qui les tient. */
+  const prets = combat ? pretsARappeler(participants, combat) : [];
+  const pretUI = (r: (typeof prets)[number]) =>
+    combat && actif ? (
+      <RappelPret
+        key={`${r.holderId}:${actif.id}:${combat.round}`}
+        campaignId={campaignId}
+        combatId={combat.id}
+        holderId={r.holderId}
+        holder={r.holder}
+        cibleId={actif.id}
+        cible={actif.label}
+        declencheur={r.declencheur}
+        action={r.action}
+        onJoue={relireApresOffre}
+      />
+    ) : null;
   const offreUI = (o: (typeof offres)[number]) =>
     combat ? (
       <OffreOpportunite
@@ -536,6 +555,7 @@ export default function InitiativeTracker({
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
           <PlanCombat jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable />
           {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map(offreUI)}</div>}
+          {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map(pretUI)}</div>}
         </section>
       )}
 
@@ -575,6 +595,7 @@ export default function InitiativeTracker({
                   }}
                 />
                 {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map(offreUI)}</li>}
+                {prets.some((r) => r.holderId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{prets.filter((r) => r.holderId === p.id).map(pretUI)}</li>}
               </Fragment>
             ))}
           </ul>

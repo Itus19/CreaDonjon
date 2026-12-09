@@ -63,7 +63,7 @@ vi.mock("@/src/server/services/engineSigning", () => ({
     signes.push(...p.changes);
   },
 }));
-vi.mock("@/src/server/services/soloOpportunite", () => ({ jetAuPassageDuPj: async () => ({ phrase: "Kaëlis frappe le gobelin au passage (attaque d'opportunité) avec Épée longue : 17 (dé : 12) contre CA 15 — touché. Dégâts : 8.", degats: 8 }) }));
+vi.mock("@/src/server/services/jetDuPjEnReaction", () => ({ jetAuPassageDuPj: async () => ({ phrase: "Kaëlis frappe le gobelin au passage (attaque d'opportunité) avec Épée longue : 17 (dé : 12) contre CA 15 — touché. Dégâts : 8.", degats: 8 }) }));
 vi.mock("@/src/server/services/targetedRoll", () => ({
   applyResolvedEffects: async (_s: unknown, p: { effects: unknown[] }) => {
     effets.push(...p.effects);

@@ -6,6 +6,7 @@ import type { CalendarConfig, GameDate } from "../calendar/types";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
+import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
 import { CARTE_PROCHE_MAX, type LieuDeLaCarte } from "../worldgen/reveal";
@@ -90,6 +91,26 @@ export interface SceneTabLine {
   /** Le nom de la personne qui a servi, si la phrase la désignait ; sinon dû « au lieu ». */
   creditor: string | null;
 }
+
+/** V4-123 — une attaque d'une créature convoquée, chiffrée au lancer (la forme de `NpcAttack`). */
+const zAttaqueDeConvoque = z.object({
+  name: z.string().min(1).max(80),
+  melee: z.boolean(),
+  ranged: z.boolean(),
+  attackBonus: z.number().int(),
+  damage: z.array(z.object({ count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), type: z.string().max(40) })).max(6),
+});
+export const zConvoqueEnScene = z.object({
+  combatId: z.string().min(1),
+  participantId: z.string().min(1),
+  maitreId: z.string().min(1),
+  noms: z.array(z.string().min(1).max(80)).max(10),
+  attaques: z.array(zAttaqueDeConvoque).max(6),
+  parTour: z.number().int().min(1).max(10),
+  /** L'ordre reçu : attaquer `cibleId` (une ligne de combat), ou se protéger (`null`). Il tient jusqu'au prochain. */
+  ordre: z.object({ cibleId: z.string().min(1).nullable() }).optional(),
+});
+export type ConvoqueEnScene = z.infer<typeof zConvoqueEnScene>;
 
 export interface SceneState {
   /**
@@ -186,6 +207,21 @@ export interface SceneState {
   /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
   aideRecue?: string[];
   /**
+   * V4-123 — les créatures convoquées en combat solo (Convocation de dragon…),
+   * par ligne de combat : leur maître, les noms qui les désignent dans une
+   * phrase, leurs attaques chiffrées au lancer (le profil suit le niveau du
+   * sort, règle 16 : rien sur la fiche) et l'ordre reçu. Sans ordre, elles
+   * esquivent (règles 2024). Une entrée dont la ligne a disparu est ignorée.
+   * Facultative.
+   */
+  convoques?: ConvoqueEnScene[];
+  /**
+   * V4-67 — les actions préparées (Se tenir prêt) qui attendent leur
+   * déclencheur, une par participant du combat (`actionPreparee.ts`).
+   * Perdue au début du tour suivant de celui qui la tient. Facultative.
+   */
+  actionsPreparees?: Preparation[];
+  /**
    * V3.2-221 — le tour des PNJ arrêté sur une attaque qui touche le
    * personnage, le temps qu'il réponde à la fenêtre de réaction : le PNJ, son
    * jet déjà lancé et la phrase du coup. La reprise le reprend sans relancer
@@ -217,6 +253,13 @@ export interface SceneState {
     /** V4-104 : les attaques de sa multiattaque qui restent après la réaction (noms), et l'abri de la cible. */
     suite?: string[];
     abri?: number;
+    /**
+     * V4-67 (esquisse B, choix de l'auteur) — le déclencheur de l'action que le personnage tenait prête vient
+     * d'arriver : le tour attend sa réponse, une des `cibles` (ids de lignes, celles que l'action atteint à cet
+     * instant) ou « Pas encore ». Vide pour un recul. La reprise achève ensuite le tour de ce PNJ
+     * (sa fuite, ou les attaques de `suite` contre `cibleId`).
+     */
+    pret?: { declencheur: "approche" | "attaque" | "sort" | "sortie"; cibles: string[] };
   };
   /**
    * V3.2-213 — un sort de détection tenu par concentration (Détection de la
@@ -376,6 +419,22 @@ export const zSceneState = z.object({
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   preparationOuverte: z.array(z.string().min(1)).max(20).optional(),
   aideRecue: z.array(z.string().min(1)).max(20).optional(),
+  convoques: z.array(zConvoqueEnScene).max(12).optional(),
+  actionsPreparees: z
+    .array(
+      z.object({
+        combatId: z.string().min(1),
+        participantId: z.string().min(1),
+        declencheur: z.enum(["approche", "attaque", "sort", "sortie"]),
+        action: z.enum(["attaque", "recul", "sort"]),
+        round: z.number().int(),
+        sortKey: z.string().min(1).max(120).optional(),
+        sortLabel: z.string().min(1).max(120).optional(),
+        slotLevel: z.number().int().min(0).max(9).optional(),
+      })
+    )
+    .max(20)
+    .optional(),
   npcEnPause: z
     .object({
       combatId: z.string().min(1),
@@ -395,6 +454,7 @@ export const zSceneState = z.object({
       etats: z.array(z.string().min(1).max(40)).max(8).optional(),
       suite: z.array(z.string().min(1).max(80)).max(12).optional(),
       abri: z.number().int().min(0).max(10).optional(),
+      pret: z.object({ declencheur: z.enum(["approche", "attaque", "sort", "sortie"]), cibles: z.array(z.string().min(1)).max(20) }).optional(),
     })
     .optional(),
   familiers: z

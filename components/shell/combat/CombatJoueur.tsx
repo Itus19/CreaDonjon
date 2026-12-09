@@ -23,6 +23,7 @@ import { useCombatJoueur } from "./useCombatJoueur";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import PlanCombat from "./PlanCombat";
 import OffreOpportunite from "./OffreOpportunite";
+import SeTenirPret from "./SeTenirPret";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
 import { jouerActionCommune, seCacher, type ActionCommune, type ReponseActionCommune, type ReponseSeCacher } from "@/lib/ui/initiativeApi";
@@ -166,6 +167,8 @@ function ModeCombat({
               {t(CLE_ACTION[a])}
             </button>
           ))}
+          {/* V4-67 (esquisse A) : Se tenir prêt, deux listes fermées ; le MJ reçoit le rappel au bon moment. */}
+          <SeTenirPret campaignId={campaignId} combatId={combat.id} participantId={moi.id} nom={moi.label} taille="md" classeBouton={BOUTON_GESTE} onPrepare={onApresAction} />
           {allies.length > 0 && (
             <Dropdown
               value=""

@@ -293,6 +293,15 @@ export interface FenetreReactionResponse {
 export type EncashedTurnResponse = EncashedTurnOutcome | FenetreReactionResponse;
 
 /**
+ * V4-119 (esquisse B) — le d20 est tombé et le personnage a l'Inspiration
+ * héroïque : la pastille s'arrête sur le dé avec « Relancer » et « Garder ».
+ * Rien n'est joué ; la réponse part à `POST /api/solo/tour/inspiration`.
+ */
+export interface OffreInspirationResponse {
+  inspiration: { natural: number; total: number };
+}
+
+/**
  * V3.2-20 — la narration d'un jet déjà encaissé, demandée à part
  * (`POST /api/solo/tour/[eventId]/raconter`) pour que le dé s'affiche sans
  * attendre le modèle. Mêmes champs que dans `TurnOutcome`.
@@ -376,4 +385,23 @@ export type FilItem =
    * laisser partir ». Une fois répondue, la carte garde sa réponse.
    */
   | { id: string; seq: number; createdAt: string; kind: "opportunity_offer"; pnjParticipantId: string; pnjLabel: string; etat: "en_attente" | "frappe" | "laisse" }
+  /**
+   * V4-67 (esquisse B, choix de l'auteur) — l'action que le personnage tenait
+   * prête vient de se déclencher : le tour des PNJ attend. La ligne propose
+   * chaque cible que l'action atteint à cet instant (aucune pour un recul :
+   * « Reculer »), et « Pas encore ». Une fois répondue, elle garde la réponse.
+   */
+  | {
+      id: string;
+      seq: number;
+      createdAt: string;
+      kind: "ready_offer";
+      pnjParticipantId: string;
+      pnjLabel: string;
+      action: "attaque" | "sort" | "recul";
+      sort: string | null;
+      cibles: { id: string; label: string }[];
+      etat: "en_attente" | "joue" | "garde";
+      cibleLabel: string | null;
+    }
   | { id: string; seq: number; createdAt: string; kind: "other"; label: string };

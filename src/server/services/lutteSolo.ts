@@ -4,7 +4,6 @@ import type { Database, Json } from "@/src/types/database";
 import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
 import { issuesAvecEsquive } from "@/src/core/rules/actionsCommunes";
 import { mainsOccupees } from "@/src/core/rules/composantes";
-import { pousserSurLePlan, zoneApresDeplacementForce } from "@/src/core/rules/deplacementForce";
 import { cleDEtat, interditParEtats, profilDEtats, sauvegardeSelonEtats, testSelonEtats } from "@/src/core/rules/etats";
 import { CONTACT_METRES, distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
 import {
@@ -32,8 +31,8 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { patchCombatParticipant } from "@/src/server/services/combats";
 import { empoignadesTenues, poserEtatAvecSource } from "@/src/server/services/etatsPosesAvecSource";
+import { deplacerDeForce, metresFr } from "@/src/server/services/deplacementForceSolo";
 import { serverRng } from "@/src/server/services/rng";
-import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { objetsTenus } from "@/src/server/services/soloSpells";
 import { etatsDeLaLigne, lireTourDuPj, nomDeLInterdit, type Interdit } from "@/src/server/services/turnBudgetWrite";
 
@@ -278,20 +277,7 @@ async function jouerEmpoignadeOuPoussee(
     return fini(`${tente} — ratée : ${cible.label} tombe à terre (avantage au contact contre lui, se relever lui coûte la moitié de sa Vitesse).`);
   }
   // Repoussé de 1,5 m : sur le plan par les places, sinon par les zones (brique C11, sans attaque d'opportunité).
-  const at: Record<string, Point> = {};
-  for (const l of lu.lignes) {
-    const q = pos(l);
-    if (q) at[l.id] = q;
-  }
-  if (p.scene && at[pj.id] && at[cible.id]) {
-    const plan = (await planDeLaPiece(supabase, p.scene))?.plan ?? null;
-    const r = plan ? pousserSurLePlan({ plan, at, sourceId: pj.id, cibleId: cible.id, metres: 1.5, sens: "eloigner" }) : null;
-    if (r) {
-      if (r.metres > 0) await updateCombatParticipant(supabase, cible.id, { position: r.point });
-      return fini(`${tente} — ratée : ${r.metres > 0 ? `${cible.label} est repoussé de ${String(r.metres).replace(".", ",")} m` : `${cible.label} bute contre un obstacle et ne recule pas`}.`);
-    }
-  }
-  const zone = p.scene?.present.find((x) => x.entityId === cible.entity_id)?.zone;
-  const apres = zone === "engaged" || zone === "near" || zone === "far" ? zoneApresDeplacementForce(zone, 1.5, "eloigner") : null;
-  return fini(`${tente} — ratée : ${cible.label} est repoussé de 1,5 m, hors de son contact.`, apres && cible.entity_id ? { entityId: cible.entity_id, zone: apres } : undefined);
+  const force = await deplacerDeForce(supabase, { scene: p.scene, lignes: lu.lignes, sourceId: pj.id, cible, metres: 1.5, sens: "eloigner" });
+  if (force.zone) return fini(`${tente} — ratée : ${cible.label} est repoussé de 1,5 m, hors de son contact.`, force.zone);
+  return fini(`${tente} — ratée : ${force.metres > 0 ? `${cible.label} est repoussé de ${metresFr(force.metres)}` : `${cible.label} bute contre un obstacle et ne recule pas`}.`);
 }

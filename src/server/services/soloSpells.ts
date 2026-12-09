@@ -30,6 +30,7 @@ import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
+import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { serverRng } from "@/src/server/services/rng";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
@@ -276,6 +277,11 @@ export async function castSoloSpell(
     targets?: readonly IntentTargetDetail[];
     /** V3.2-213 : la phrase du joueur, où il nomme un choix du sort (« orbe chromatique de feu »). */
     text?: string;
+    /**
+     * V4-67 : le sort préparé (Se tenir prêt) que la réaction libère : son emplacement a été dépensé à la
+     * préparation, au niveau `choice.slotLevel` ; aucun n'est repris ici.
+     */
+    dejaPaye?: boolean;
   }
 ): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
   const { ctx, choice } = params;
@@ -284,7 +290,7 @@ export async function castSoloSpell(
   const castable = spell !== undefined && canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId);
   if (!spell || !castable) return { error: "spell_not_known" };
   // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
-  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key);
+  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true;
   const mode = granted0
     ? ({ ok: true, ritual: false } as const)
     : slotCastMode({
@@ -298,7 +304,7 @@ export async function castSoloSpell(
   if (!mode.ok) return { error: mode.reason };
   const rituel = mode.ritual;
   const slotLevel = spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
-  if (!rituel) {
+  if (!rituel && params.dejaPaye !== true) {
     const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
     if (!check.ok) return { error: check.reason };
   }
@@ -377,7 +383,7 @@ export async function castSoloSpell(
   const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
-  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale, ...(rituel ? { free: true } : {}) };
+  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale, ...(rituel || params.dejaPaye ? { free: true } : {}) };
   const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
   if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {
@@ -521,9 +527,20 @@ export async function castSoloSpell(
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}${sur}.`);
-    // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.
-    facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
-    detail.narrative_effect = true;
+    // V4-123 : un sort qui convoque (son activation porte `summon`) fait entrer la créature au combat.
+    const convocation = await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId });
+    if (convocation) {
+      facts.push(...convocation.facts);
+      detail.summon = { placed: convocation.poses };
+      // La concentration tient la créature : un effet sur le lanceur, que la rupture expire (et `endFormsAndSummons` la renvoie).
+      if (convocation.poses && spell.concentration && params.campaignId) {
+        await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [], bearers: [`entity:${ctx.entityId}`], round: running?.round ?? null, repeatSave: null });
+      }
+    } else {
+      // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.
+      facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
+      detail.narrative_effect = true;
+    }
   }
 
   if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);

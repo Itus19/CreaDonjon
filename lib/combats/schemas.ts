@@ -121,6 +121,22 @@ export const commonActionSchema = z
   .refine((v) => v.allyParticipantId !== v.participantId, { message: "On n'aide pas soi-même." });
 
 /**
+ * V4-67 — Se tenir prêt à la table : préparer (déclencheur et action en listes
+ * fermées, règle 8), ou déclencher depuis le rappel du MJ, contre celui dont c'est le tour.
+ */
+export const readyActionSchema = z.discriminatedUnion("mode", [
+  z
+    .object({
+      mode: z.literal("preparer"),
+      participantId: z.string().uuid(),
+      declencheur: z.enum(["approche", "attaque", "sort", "sortie"]),
+      action: z.enum(["attaque", "recul", "sort"]),
+    })
+    .strict(),
+  z.object({ mode: z.literal("declencher"), participantId: z.string().uuid(), cibleId: z.string().uuid() }).strict(),
+]);
+
+/**
  * V3.1-105 (ADR 0042) — un jet ciblé contre un participant du combat en cours.
  * L'acteur : un personnage (sa fiche) ou un participant (un monstre et son
  * bloc de stats). L'action : une arme de l'inventaire, un sort connu, ou une
