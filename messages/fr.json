@@ -4371,5 +4371,36 @@
     "present": "Présent",
     "tombe": "{nom} (tombé en {annee})",
     "approximation": "Frontières approchées : chaque terre prend le maître de sa ville la plus proche à cette date. Une croix marque une ville en ruine."
+  },
+  "pret": {
+    "bouton": "Se tenir prêt…",
+    "boutonPour": "Se tenir prêt : {nom}",
+    "formulaire": "Préparer une action pour {nom}",
+    "quoi": "Quoi",
+    "quand": "Quand",
+    "preparer": "Préparer",
+    "action": {
+      "attaque": "une attaque",
+      "recul": "un déplacement",
+      "sort": "un sort"
+    },
+    "declencheur": {
+      "approche": "un ennemi arrive à portée",
+      "attaque": "un ennemi attaque",
+      "sort": "un ennemi lance un sort",
+      "sortie": "un ennemi sort ou s'enfuit"
+    },
+    "prepare": "Action prête : {action}, quand {declencheur}.",
+    "prepareHorsBudget": "Action prête (hors budget) : {action}, quand {declencheur}.",
+    "interdit": "Impossible de se tenir prêt ({etat}).",
+    "erreur": "L'action préparée n'a pas pu partir. Réessaie.",
+    "rappelAria": "Action préparée de {nom}",
+    "rappel": "{nom} tient une action prête : {action}, quand {declencheur}.",
+    "jouer": {
+      "attaque": "{cible} déclenche : {nom} frappe",
+      "recul": "{cible} déclenche : {nom} se déplace",
+      "sort": "{cible} déclenche : {nom} libère son sort"
+    },
+    "pasEncore": "Pas encore"
   }
 }

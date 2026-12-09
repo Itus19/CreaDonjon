@@ -97,3 +97,14 @@ describe("pnjSeTientPret (V4-67, symétrie)", () => {
     expect(pnjSeTientPret({ ...garde, but: "vaincre" })).toBe(false);
   });
 });
+
+describe("la préparation à la table, dans turn_usage.once (V4-67)", () => {
+  it("posée, lue tant que son tour est le dernier des siens, perdue ensuite", async () => {
+    const { poserPret, pretOuvert, retirerPret } = await import("./actionPreparee");
+    const once = poserPret({ "opportunite:x": "2:1", "pret:sort:sort": "1:0" }, "approche", "attaque", "2:0");
+    expect(once).toEqual({ "opportunite:x": "2:1", "pret:approche:attaque": "2:0" });
+    expect(pretOuvert(once, "2:0")).toEqual({ declencheur: "approche", action: "attaque" });
+    expect(pretOuvert(once, "3:0")).toBeNull();
+    expect(retirerPret(once)).toEqual({ "opportunite:x": "2:1" });
+  });
+});

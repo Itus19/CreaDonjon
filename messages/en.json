@@ -4371,5 +4371,36 @@
     "present": "Present",
     "tombe": "{nom} (fell in {annee})",
     "approximation": "Approximate borders: each land takes the ruler of its nearest town at that date. A cross marks a town in ruins."
+  },
+  "pret": {
+    "bouton": "Ready…",
+    "boutonPour": "Ready: {nom}",
+    "formulaire": "Ready an action for {nom}",
+    "quoi": "What",
+    "quand": "When",
+    "preparer": "Ready",
+    "action": {
+      "attaque": "an attack",
+      "recul": "a move",
+      "sort": "a spell"
+    },
+    "declencheur": {
+      "approche": "an enemy comes within reach",
+      "attaque": "an enemy attacks",
+      "sort": "an enemy casts a spell",
+      "sortie": "an enemy leaves or flees"
+    },
+    "prepare": "Ready: {action}, when {declencheur}.",
+    "prepareHorsBudget": "Ready (over budget): {action}, when {declencheur}.",
+    "interdit": "Cannot take the Ready action ({etat}).",
+    "erreur": "The readied action could not be sent. Try again.",
+    "rappelAria": "{nom}'s readied action",
+    "rappel": "{nom} is ready: {action}, when {declencheur}.",
+    "jouer": {
+      "attaque": "{cible} triggers it: {nom} strikes",
+      "recul": "{cible} triggers it: {nom} moves",
+      "sort": "{cible} triggers it: {nom} releases the spell"
+    },
+    "pasEncore": "Not yet"
   }
 }

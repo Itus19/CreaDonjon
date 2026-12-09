@@ -225,7 +225,7 @@ async function porterLesCoups(
     await depenserReaction(supabase, p, combat, base.callerId);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const phrase = ctx.preparee
-      ? `${pj.label} arrive à la portée de ${p.label}, qui se tenait prêt : il frappe avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`
+      ? `${pj.label} arrive à la portée de ${p.label}, qui tenait une attaque prête : coup avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`
       : `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`;
     let touche = jet.touche;
     // Touché : le personnage peut-il réagir (Bouclier) ? Le serveur demande, il ne lance pas d'office (décision du 7 décembre).

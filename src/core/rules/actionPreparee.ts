@@ -204,3 +204,39 @@ export const DECLENCHEUR_FR: Record<Declencheur, string> = {
   sort: "dès qu'un ennemi lance un sort",
   sortie: "dès qu'un ennemi quitte la pièce ou s'enfuit",
 };
+
+/**
+ * À la table (esquisse A, choix de l'auteur), l'action préparée vit sur la
+ * ligne de celui qui la tient, dans ses usages « une fois par tour »
+ * (`turn_usage.once`), comme l'offre d'attaque d'opportunité : la clé
+ * `pret:<déclencheur>:<action>`, datée du tour de sa préparation (son propre
+ * tour). Elle ne vaut que tant que ce tour-là est le dernier des siens : au
+ * début de son tour suivant, la date ne correspond plus, elle est perdue.
+ * Aucune colonne neuve.
+ */
+const PRET = "pret:";
+
+export function clePret(declencheur: Declencheur, action: ActionPrepareeKind): string {
+  return `${PRET}${declencheur}:${action}`;
+}
+
+/** Pose la préparation : elle remplace celle d'avant (une seule à la fois). */
+export function poserPret(once: Readonly<Record<string, string>>, declencheur: Declencheur, action: ActionPrepareeKind, stamp: string): Record<string, string> {
+  const gardes = Object.entries(once).filter(([cle]) => !cle.startsWith(PRET));
+  return { ...Object.fromEntries(gardes), [clePret(declencheur, action)]: stamp };
+}
+
+/** La préparation encore valable (datée de son dernier tour, `stampDeSonTour`), ou `null`. */
+export function pretOuvert(once: Readonly<Record<string, string>>, stampDeSonTour: string): { declencheur: Declencheur; action: ActionPrepareeKind } | null {
+  for (const [cle, quand] of Object.entries(once)) {
+    if (!cle.startsWith(PRET) || quand !== stampDeSonTour) continue;
+    const [declencheur, action] = cle.slice(PRET.length).split(":");
+    if (DECLENCHEURS.includes(declencheur as Declencheur) && (action === "attaque" || action === "recul" || action === "sort")) return { declencheur: declencheur as Declencheur, action };
+  }
+  return null;
+}
+
+/** Retire la préparation (jouée, ou laissée tomber). */
+export function retirerPret(once: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(Object.entries(once).filter(([cle]) => !cle.startsWith(PRET)));
+}

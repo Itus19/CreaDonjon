@@ -97,7 +97,7 @@ export async function preparerSolo(
 
   const geste = await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: { kind: "action" }, attacksPerAction: params.ctx.sheet.attacksPerAction });
   if (!geste) return null;
-  if (geste.interdit) return { geste, fait: `${qui} ne peut pas se tenir prêt (${geste.interdit}).`, scene: params.scene };
+  if (geste.interdit) return { geste, fait: `${qui} ne peut pas prendre l'action Se tenir prêt (${geste.interdit}).`, scene: params.scene };
 
   let slotLevel: number | undefined;
   if (sort) {
@@ -124,7 +124,7 @@ export async function preparerSolo(
   const hors = geste.over ? " (son action est déjà dépensée ce tour-ci)" : "";
   return {
     geste,
-    fait: `${qui} se tient prêt${hors} : ${quoi}, ${DECLENCHEUR_FR[lu.declencheur]}${defaut}. L'action est perdue au début de son prochain tour si rien ne vient.`,
+    fait: `${qui} tient une action prête${hors} : ${quoi}, ${DECLENCHEUR_FR[lu.declencheur]}${defaut}. L'action est perdue au début de son prochain tour si rien ne vient.`,
     scene: { ...params.scene, actionsPreparees: poserPreparation(params.scene.actionsPreparees, prep) },
   };
 }

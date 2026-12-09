@@ -934,7 +934,7 @@ export async function jouerTourDesPnj(
     ) {
       preparees = poserPreparation(preparees, { combatId: combat.id, participantId: pnj.id, declencheur: "approche", action: "attaque", round: combat.round });
       prepareesChangees = true;
-      faits.push(`${pnj.label} tient sa place et se tient prêt à frapper le premier qui vient à lui.`);
+      faits.push(`${pnj.label} tient sa place, une attaque prête pour le premier qui vient à lui.`);
       continue;
     }
     if (action.kind === "approach") {

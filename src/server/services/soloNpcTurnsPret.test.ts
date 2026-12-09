@@ -207,7 +207,7 @@ describe("Se tenir prêt dans le tour des PNJ (V4-67)", () => {
     actions = { garde: [epee] };
     esprits = { garde: { but: "defendre", protege: null, mod: 0, etat: "combat", testes: [] } };
     const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
-    expect(faits[0]).toBe("garde tient sa place et se tient prêt à frapper le premier qui vient à lui.");
+    expect(faits[0]).toBe("garde tient sa place, une attaque prête pour le premier qui vient à lui.");
     expect(positionsEcrites).toHaveLength(0);
     expect(derniereScene().actionsPreparees).toEqual([{ combatId: "c1", participantId: "p-garde", declencheur: "approche", action: "attaque", round: 1 }]);
   });
