@@ -105,7 +105,7 @@ function averageOf(text: string): number | null {
     // La moyenne n'appelle aucun hasard : le générateur n'est jamais lu en mode "average".
     return evaluate(parseFormula(text), {}, { nextInt: () => 0 }, "average").value;
   } catch {
-    // Une valeur de palier en texte libre (« 3 cibles ») n'a pas de moyenne : la colonne reste vide.
+    // catch-attendu : une valeur de palier en texte libre (« 3 cibles ») n'a pas de moyenne ; la colonne reste vide.
     return null;
   }
 }

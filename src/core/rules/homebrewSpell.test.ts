@@ -112,9 +112,20 @@ describe("buildHomebrewSpellEntry", () => {
       ...base,
       effect: { kind: "attack", ability: "dex", attackRange: "ranged", formula: "1d10", damageType: "fire", onSuccess: "half" },
     });
-    expect(block(entry, "effects")?.data).toEqual({
-      effects: [{ id: "e1", damage_type: "fire", formula: { op: "dice", count: 1, faces: 10 }, attack: { range: "ranged" } }],
+    expect(block(entry, "effects")?.data).toMatchObject({
+      targets: { kind: "creature" },
+      effects: [
+        {
+          action: "attack",
+          who: "target",
+          reach: "ranged",
+          source: "spell",
+          bonus: { op: "ref", name: "spell_attack_bonus" },
+          on_hit: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 10 }, damage_type: "fire" }],
+        },
+      ],
     });
+    expect(JSON.stringify(block(entry, "effects")?.data)).not.toContain("saving_throw");
   });
 
   it("refuse une formule de degats illisible, avec un message", () => {

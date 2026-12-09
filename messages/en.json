@@ -732,6 +732,7 @@
         "seulement": "{types} only",
         "sauf": "no effect on: {types}",
         "auChoix": "Damage type of your choice: {options}",
+        "revele": "Reveals magic within {m} m",
         "aucunEffet": "No effect the engine can play: the story tells the spell.",
         "rebond": "Two matching damage dice: the spell leaps to another target within {m} m.",
         "duree": {

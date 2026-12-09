@@ -62,12 +62,6 @@ function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNo
   return null;
 }
 
-/** Les branches d'un effet à branches (sauvegarde ; jet d'attaque de V4-104), lues sans dépendre de leur type exact. */
-function branch(e: EffectNode, key: "on_fail" | "on_pass" | "on_hit"): readonly EffectNode[] | undefined {
-  const v: unknown = (e as Record<string, unknown>)[key];
-  return Array.isArray(v) ? (v as EffectNode[]) : undefined;
-}
-
 export function spellSummary(effects: EffectsBlockData | undefined): SpellSummary {
   const first = effects?.effects[0];
   const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null };
@@ -76,13 +70,13 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
   const repeatSave = effects.durable_effects.some((d) => d.repeat_save !== undefined);
   const choix = effects.variants && effects.variants.length > 1 ? effects.variants.map((v) => v.id) : null;
   const common = { conditions, filter: effects.targets.filter ?? null, repeatSave, damageTypeChoices: choix };
-  const action: string = first.action;
-  if (action === "attack") {
-    const hit = amountOf(branch(first, "on_hit"));
-    const reach: unknown = (first as Record<string, unknown>).reach;
-    return { ...empty, ...common, genre: "attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: reach === "melee" ? "melee" : "ranged" };
-  }
   switch (first.action) {
+    case "attack": {
+      const hit = amountOf(first.on_hit);
+      return { ...empty, ...common, genre: "attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: first.reach };
+    }
+    case "reveal":
+      return { ...empty, ...common, genre: "detect" };
     case "saving_throw": {
       const fail = amountOf(first.on_fail);
       return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage") }, formula: fail?.formula ?? null, damageType: fail?.type };
@@ -96,7 +90,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
     case "narrate_hint":
       return { ...empty, ...common, genre: "described", described: first.text };
     default:
-      return action === "reveal" ? { ...empty, ...common, genre: "detect" } : { ...empty, ...common };
+      return { ...empty, ...common };
   }
 }
 

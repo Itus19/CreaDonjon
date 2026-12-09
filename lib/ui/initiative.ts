@@ -1,4 +1,5 @@
 import { OWN_INITIATIVE_MAX, OWN_INITIATIVE_MIN, sortByInitiative } from "@/src/core/rules/combat";
+import { readUnversionedSpellBlock } from "@/src/core/rules/spellForm";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks";
 import { spellGenre } from "@/src/core/rules/spellCast";
@@ -232,7 +233,8 @@ export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre:
   const casting = blocs?.find((b) => b.blockType === "spell_casting")?.data;
   const niveauLu = casting !== null && typeof casting === "object" ? (casting as { level?: unknown }).level : undefined;
   const niveau = typeof niveauLu === "number" && Number.isInteger(niveauLu) && niveauLu >= 0 ? niveauLu : 0;
-  const effets = zEffectsBlockData.safeParse(blocs?.find((b) => b.blockType === "effects")?.data);
+  // V4-55 : relu en v2, même une fiche maison encore écrite en v1.
+  const effets = zEffectsBlockData.safeParse(readUnversionedSpellBlock("effects", blocs?.find((b) => b.blockType === "effects")?.data));
   // V3.2-96 : le même critère que le solo (`spellGenre`) ; les dégâts sans jet et les effets au récit n'ont pas de bouton ciblé ici.
   const genre = spellGenre(effets.success ? effets.data : undefined);
   if (genre === "attack") return { genre: "spell_attack", niveau };

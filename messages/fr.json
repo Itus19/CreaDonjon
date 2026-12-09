@@ -733,6 +733,7 @@
         "seulement": "{types} seulement",
         "sauf": "sans effet sur : {types}",
         "auChoix": "Type de dégâts au choix : {options}",
+        "revele": "Révèle la magie à {m} m",
         "aucunEffet": "Aucun effet que le moteur sache jouer : le récit raconte le sort.",
         "rebond": "Deux dés de dégâts identiques : le sort rebondit vers une autre cible à {m} m.",
         "duree": {

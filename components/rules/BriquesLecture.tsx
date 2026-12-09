@@ -86,6 +86,8 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       return { titre: t("lecture.jet", { libelle: e.label }), detail: formatFormulaNode(e.formula) };
     case "narrate_hint":
       return { titre: t("lecture.indication"), detail: e.text };
+    case "reveal":
+      return { titre: t("lecture.revele", { m: e.range_m }) };
     case "spend_resource":
       return { titre: t("lecture.depense", { montant: formatFormulaNode(e.amount), cle: e.key }) };
     case "grant_inspiration":

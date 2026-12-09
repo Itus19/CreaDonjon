@@ -177,7 +177,7 @@ export function rawFields(customTable: unknown): Record<string, unknown> {
     try {
       out[row.field] = JSON.parse(v);
     } catch {
-      // Une valeur brute qui n'est pas du JSON est du texte (« 3 », « wizard ») : on la garde telle quelle.
+      // catch-attendu : une valeur brute qui n'est pas du JSON est du texte (« 3 », « wizard ») : on la garde telle quelle.
       out[row.field] = v;
     }
   }
@@ -330,17 +330,17 @@ export function effectsV1ToV2(data: unknown, siblings: Siblings = new Map()): Ef
 const EMPTY_PAYLOAD: EffectsBlockData = { targets: { kind: "creature" }, effects: [], durable_effects: [], variants: null };
 
 /** L'attaque de sort : l'effet « jet d'attaque » de V4-104, à branches. */
+/** Le bonus d'attaque des sorts du lanceur, lu dans ses nombres comme le DD (`spell_save_dc`). */
+const SPELL_ATTACK_BONUS: FormulaNode = { op: "ref", name: "spell_attack_bonus" };
+
+/** Attaque de sort (V4-104) : le d20 contre la CA de la cible, les dégâts au toucher (doublés au critique par le moteur). */
 function attackEffect(reach: "melee" | "ranged", onHit: EffectNode[]): EffectNode {
-  void reach;
-  void onHit;
-  throw new Error("l'attaque de sort attend l'effet « jet d'attaque » de V4-104");
+  return { action: "attack", who: "target", reach, source: "spell", bonus: SPELL_ATTACK_BONUS, ...(onHit.length > 0 ? { on_hit: onHit } : {}) };
 }
 
 /** Détection de la magie : l'effet « révéler » (C16), dans sa forme minimale. */
 function revealEffect(what: "magic", rangeM: number): EffectNode {
-  void what;
-  void rangeM;
-  throw new Error("la détection attend l'effet « révéler »");
+  return { action: "reveal", who: "self", what, range_m: rangeM };
 }
 
 function abilityOf(raw: string): "str" | "dex" | "con" | "int" | "wis" | "cha" {
