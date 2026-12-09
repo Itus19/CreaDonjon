@@ -84,6 +84,8 @@ V4-53 ──▶ V4-62 ──▶ V4-54 ──▶ V4-61 ──▶ V4-55 ──▶ 
 (table)   (reste)   (briques)  (noyau)   (sorts,   (dons,   ├▶ V4-58
 V4-30 ────────────────▲                  éditeur)  états)   ├▶ V4-59 (dès V4-55)
 (relevé, en parallèle)                                      └▶ V4-60
+
+Après la décision 4 de l'auteur : l'éditeur sort de V4-55 et devient V4-63, après V4-60.
 ```
 
 - V4-53 et V4-30 partent tout de suite, ensemble.
@@ -93,6 +95,10 @@ V4-30 ────────────────▲                  édit
 - Chaque ticket de famille se coupe en deux PR : données et noyau (Opus), puis écran (Sonnet) après le choix des esquisses.
 
 ## 6. Les décisions de l'auteur
+
+**Réponses de l'auteur, le 9 décembre** : 1, en parallèle ; 2, le texte entier en base ; 3, le vocabulaire recommandé ; 4, on restructure d'abord toutes les fiches, et l'outil de création vient ensuite. Cette dernière réponse sort l'éditeur de V4-55 à V4-60 : il devient V4-63, après la série. Les tickets et `specs/editeur-de-fiche.md` sont à jour.
+
+Les questions, telles qu'elles étaient posées :
 
 1. **Quand faire V4-54 à V4-61 ?** Le cap les met après le récit (étapes 3 à 6). Recommandation : en parallèle, dans un fil à part, une famille à la fois. Ils vivent dans le noyau, sans modèle d'IA et presque sans base, donc ils ne gênent ni l'installateur ni le récit.
 2. **Le texte des règles personnelles en base, ou une référence de page ?** V4-53 dit « le texte entier, la table le lit en jouant » ; la spec et le skill disent « une référence de page ». Si l'auteur confirme le texte entier, V4-53 amende la spec et le skill. Dans les deux cas rien n'entre dans Git, et les garde-fous de partage restent.

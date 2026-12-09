@@ -1,8 +1,8 @@
 # Lignes directrices — Un seul vocabulaire d'effets, un seul éditeur de fiche
 
 **Version :** 0.1 — 9 décembre 2026
-**Statut :** proposé par Fable (fil « Relire les tickets des règles jouables »). Les points marqués **à trancher** attendent l'ADR de V4-61 et le choix de l'auteur.
-**Sert à :** V4-54, V4-61, V4-55 à V4-60. Complète `specs/regles-blocs.md`, ne le remplace pas.
+**Statut :** rédigé par Fable (fil « Relire les tickets des règles jouables »), retenu par l'auteur le 9 décembre : le vocabulaire commun est le A, étendu ; on restructure d'abord toutes les fiches (V4-55 à V4-60), et l'éditeur vient ensuite, en une fois (V4-63). Les points marqués **à trancher** attendent l'ADR de V4-61.
+**Sert à :** V4-54, V4-61, V4-55 à V4-60, V4-63. Complète `specs/regles-blocs.md`, ne le remplace pas.
 
 Comment lire ce document : un ticket lit le §2 (le vocabulaire), le §3 (relire les anciennes fiches), le §4 (l'éditeur) et **sa ligne** du §5. Le §6 est la grille de relecture d'une PR.
 
@@ -154,10 +154,10 @@ Entre les deux : **un champ de saisie par primitive**, pas par fiche. Un éditeu
 
 ### 4.3 Les lignes directrices
 
-1. **On extrait, on ne réécrit pas.** La partie « ce que la règle fait » de l'éditeur est celle de `PlayableBricksEditor` : ses pièces (`components/rules/briques/`) et son modèle de brouillon (`lib/ui/briquesRegle.ts`). V4-55 commence par les sortir dans la coquille **sans changer leur comportement**, puis ajoute `spell_casting`.
+1. **On extrait, on ne réécrit pas.** La partie « ce que la règle fait » de l'éditeur est celle de `PlayableBricksEditor` : ses pièces (`components/rules/briques/`) et son modèle de brouillon (`lib/ui/briquesRegle.ts`). V4-63 commence par les sortir dans la coquille **sans changer leur comportement**, puis branche les familles dans l'ordre du §5.
 2. **Créer et modifier, c'est le même écran.** Créer écrit une entrée dans la variante active. Modifier une fiche héritée écrit une surcharge par bloc (`replace_block`, `add_block`, `remove_block`), comme aujourd'hui. Le refus d'écrire dans un ruleset officiel est vérifié par le serveur, pas seulement par l'écran (règle 18).
 3. **Une seule route d'enregistrement**, validée par Zod selon le type de fiche (règle 4), et un seul constructeur pur dans le noyau à la place des `homebrew*.ts`. Les requêtes restent dans `src/server/repos` (règle 20).
-4. **Un formulaire ancien disparaît quand sa famille est branchée.** Le ticket qui branche les sorts supprime `CreateHomebrewSpellForm` et sa route. À la fin de V4-60, il ne reste que l'éditeur.
+4. **Un formulaire ancien disparaît quand sa famille est branchée.** Pendant V4-55 à V4-60, les anciens formulaires restent et écrivent la nouvelle forme, sans rien gagner. V4-63 les supprime un à un, avec leurs routes : à la fin, il ne reste que l'éditeur.
 5. **Les citations restent.** Chaque brique peut citer le passage du texte dont elle vient (V3.1-132). C'est ce qui permet de relire une fiche contre sa règle.
 6. **« Proposer depuis le texte » reste un outil d'écriture** (V3.2-270). Le modèle remplit le brouillon, Zod le valide, la personne relit et enregistre (règles 9, 12, 13). Il n'intervient jamais pendant une partie : c'est compatible avec le cap (« l'IA ne produit aucune donnée » vaut pour le tour de jeu). L'éditeur marche entièrement sans modèle.
 7. **Le contenu personnel reste hors de Git.** L'éditeur écrit dans n'importe quelle variante, y compris `personal_reference`. Les tests, les planches du catalogue et les exemples de documentation n'emploient que des fiches du SRD ou des fiches inventées.
@@ -170,7 +170,7 @@ Entre les deux : **un champ de saisie par primitive**, pas par fiche. Un éditeu
 - Pas de septième mise en page, pas de mise en page réglable par la personne (`specs/regles-blocs.md` §4 et §12).
 - Pas de bibliothèque de blocs partagée.
 - Pas de saisie de JSON, même en repli : `custom_table` est l'échappatoire.
-- Pas de création de classe entière tant que les sous-classes de l'auteur ne sont pas faites avec lui (**à trancher**, V4-57).
+- La création d'une classe entière vient en dernier dans V4-63, après les sous-classes.
 
 ---
 
@@ -180,14 +180,14 @@ Entre les deux : **un champ de saisie par primitive**, pas par fiche. Un éditeu
 
 | Ticket | Fiches | Blocs d'identité | Ce qu'elle fait | Ce que la famille ajoute au commun |
 |---|---|---|---|---|
-| V4-55 | sorts | `spell_casting` typé (coût, `Range`, `Area`, `Duration`, composantes, rituel, classes, niveau) | `effects` v2 (§2.3), `scaling` | les champs `Range`, `Area`, `Duration` ; la coquille |
+| V4-55 | sorts | `spell_casting` typé (coût, `Range`, `Area`, `Duration`, composantes, rituel, classes, niveau) | `effects` v2 (§2.3), `scaling` | les primitives `Range`, `Area`, `Duration` employées partout |
 | V4-56 | dons, aptitudes, traits, états | catégorie de don, `prerequisites` lisibles | `modifiers`, `triggers`, `resources`, `activation`, `choices` | prérequis en conditions ; hausse de caractéristique ; l'état comme effet qui dure |
 | V4-57 | classes, sous-classes | `class_basics`, `class_progression`, `subclass_slot`, `subclass_features` | renvois vers des fiches `feature` | liste de sorts toujours préparés par niveau ; colonne qui alimente une ressource |
 | V4-58 | espèces, historiques | `species_traits`, `background` | renvois vers des fiches `feature`, `choices` | taille et sens lus par le moteur |
 | V4-59 | objets, armes, armures, montures | `item_properties`, `weapon`, `armor` | `activation`, `resources` (charges), `modifiers` | harmonisation lisible ; sort lancé par un objet ; objet consommé |
 | V4-60 | créatures | `stat_block` (vitesses typées) | `activation` pour les actions, `modifiers` et `triggers` pour les traits | valeurs du profil en formule ; recharge 5-6 |
 
-L'ordre est celui des dépendances : les sorts posent la coquille ; les dons et aptitudes posent les prérequis et les états, dont tout le reste se sert ; les classes, espèces, objets et créatures renvoient vers des sorts et des aptitudes.
+L'ordre est celui des dépendances : les sorts posent la méthode ; les dons et aptitudes posent les prérequis et les états, dont tout le reste se sert ; les classes, espèces, objets et créatures renvoient vers des sorts et des aptitudes.
 
 ---
 
@@ -198,7 +198,7 @@ L'ordre est celui des dépendances : les sorts posent la coquille ; les dons et 
 - [ ] Portée, zone, durée : les primitives, jamais du texte relu par le moteur.
 - [ ] Les quatre endroits du §3 sont traités ; le script de conversion liste ce qu'il n'a pas su convertir.
 - [ ] Les clés des fiches, des ressources et des activations n'ont pas changé.
-- [ ] La famille est branchée dans la coquille ; son ancien formulaire et sa route sont supprimés.
+- [ ] V4-55 à V4-60 : l'ancien formulaire écrit la nouvelle forme. V4-63 : la famille est branchée dans la coquille, son ancien formulaire et sa route sont supprimés.
 - [ ] `REQUIRED_BLOCKS` et `specs/regles-blocs.md` §5 sont à jour.
 - [ ] Le relevé `docs/couverture-srd.md` est régénéré ; la PR donne la couverture avant et après.
 - [ ] Aucun texte hors SRD dans le diff, les tests, les planches ni les exemples.
@@ -208,8 +208,8 @@ L'ordre est celui des dépendances : les sorts posent la coquille ; les dons et 
 
 | Question | Recommandation | Où |
 |---|---|---|
-| Le vocabulaire commun est-il le A, étendu ? | Oui | ADR de V4-61 |
+| Le vocabulaire commun est-il le A, étendu ? | Oui : retenu par l'auteur le 9 décembre | ADR de V4-61, qui l'écrit |
 | Le sort : bloc `effects` v2 ou bloc `activation` ? | `effects` v2 (§2.3, option 1) | ADR de V4-61 |
 | Les états rejoignent-ils les effets qui durent ? | Oui | V4-56 |
-| Créer une classe entière dans l'éditeur ? | Attendre | V4-57 |
+| Créer une classe entière dans l'éditeur ? | En dernier | V4-63 |
 | La fiche PNJ allégée rejoint-elle `stat_block` ? | Une seule forme de créature, la fiche allégée en est une vue | V4-60 |

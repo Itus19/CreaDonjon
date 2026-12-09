@@ -11,8 +11,8 @@ Ce ticket ne convertit aucune famille : chaque ticket de V4-55 à V4-60 converti
 
 **À faire.**
 - **Lire d'abord** : `specs/editeur-de-fiche.md` §1 à §3, le catalogue de V4-54 (`docs/briques-de-regles.md`), `specs/regles-blocs.md` §2, §3 et §8, ADR 0059, 0060, 0073 et 0100, `.claude/rules/noyau.md`.
-- **L'ADR**, soumis à l'auteur avant tout code. Il tranche :
-  - le vocabulaire commun : celui des déclencheurs et des activations (`zEffect`, `playable.ts`), étendu, comme le recommandent les lignes directrices, ou un autre, avec la raison ;
+- **L'ADR**, soumis à l'auteur avant tout code. L'auteur a déjà retenu la recommandation des lignes directrices (9 décembre) : le vocabulaire commun est celui des déclencheurs et des activations, étendu. L'ADR l'écrit, le vérifie contre les comptes de V4-54, et s'arrête pour demander si les comptes le contredisent. Il tranche :
+  - le vocabulaire commun : celui des déclencheurs et des activations (`zEffect`, `playable.ts`), étendu ;
   - la forme du sort : un bloc `effects` en version 2, ou un bloc `activation` (`specs/editeur-de-fiche.md` §2.3) ;
   - une seule forme de portée, de zone et de durée : les primitives `Range`, `Area`, `Duration` ;
   - ce que deviennent les champs propres à un sort (`leap`, `detect`, `damage_type_choice`) et l'effet seulement décrit ;

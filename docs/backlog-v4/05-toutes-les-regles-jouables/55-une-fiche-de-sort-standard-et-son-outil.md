@@ -1,11 +1,13 @@
-# ☐ V4-55 — Une fiche de sort standard, en peu de blocs, et un outil pour créer ses sorts · `L` · sans modèle IA · Modèle conseillé : Opus (données, noyau ; lignes directrices : Fable) ; écran : Sonnet, après esquisses
+# ☐ V4-55 — Une fiche de sort standard, en peu de blocs · `L` · sans modèle IA · Modèle conseillé : Opus (données, noyau ; lignes directrices : Fable) ; écran : Sonnet, après esquisses
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
 **Objectif.** Avec V4-53, la variante de la table aura 391 sorts : les 339 du SRD et les 52 du Manuel. L'auteur demande (9 décembre, fil « Compléter les règles personnelles 2024 ») de profiter de ce corpus presque complet pour standardiser la fiche de sort du wiki : un minimum de blocs qui couvre un maximum de sorts. Le but est d'en tirer un outil de création de sorts. Une fois le ticket fait :
 - tous les sorts suivent la même fiche ;
 - leur mécanique s'écrit avec les briques communes de V4-54, pas avec un champ par sort ;
-- un formulaire, bâti sur ces mêmes briques, crée ou modifie un sort dans la variante d'un monde.
+- la fiche est prête pour l'outil de création, qui vient après les autres familles (V4-63).
+
+**Décision de l'auteur du 9 décembre** : on restructure d'abord les fiches de toutes les familles (V4-55 à V4-60), et l'outil de création vient ensuite, en une fois, quand toutes les formes sont connues ([V4-63](63-l-editeur-de-fiche-unique.md)). Ce ticket ne livre donc aucun éditeur.
 
 **Ce qui existe, relevé le 9 décembre.** La fiche standard est prévue depuis la spec (`specs/regles-blocs.md` §5 : `spell_casting`, `effects`, `scaling`, `description`, `custom_table`). Elle existe dans le code, mais elle a dérivé.
 - `spell_casting` (`src/core/schemas/rule-blocks/blocks.ts`) garde le temps d'incantation, la portée et la durée en **texte libre**. Les primitives `Range`, `Duration` et `Area` de la spec (§3) n'y sont pas employées. Le moteur relit donc la zone dans un `custom_table` (`area_of_effect`, V3.2-97).
@@ -42,33 +44,20 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - les variantes, les surcharges et les sauvegardes : les quatre endroits de `specs/editeur-de-fiche.md` §3 ;
   - `castSpell` passe par le même exécuteur que les activations : un effet n'a qu'un code qui l'applique.
 - **La fiche du wiki** : toutes les fiches de sort s'affichent de la même façon, avec les six mises en page existantes (spec §4) et sans septième. Un sort sans brique jouable affiche son bloc `coverage`.
-- **L'outil de création de sorts.** Il y a aujourd'hui un formulaire par type dans `components/rules/` : `CreateHomebrewSpellForm`, `…FeatureForm`, `…SubclassForm`, `…BackgroundForm`, `…WeaponForm`, plus `PlayableBricksEditor`. On n'en ajoute pas un sixième.
-
-  Ce ticket pose **un éditeur de fiche unique**, piloté par les schémas des blocs (`specs/editeur-de-fiche.md` §4 : une coquille, un registre d'éditeurs de bloc, un champ par primitive). Il commence par sortir les pièces de `PlayableBricksEditor` dans la coquille, sans changer leur comportement. Il sert d'abord aux sorts, puis V4-56 à V4-60 y branchent leurs blocs. Pour un sort, le formulaire :
-  - remplit `spell_casting` ;
-  - ajoute des briques d'effet depuis une liste, avec leurs champs ;
-  - montre la fiche telle qu'elle sera ;
-  - enregistre dans la variante active du monde, jamais dans l'officielle (règle 18) ;
-  - modifie un sort existant en surcharge, comme l'éditeur de briques (V3.1-132) ;
-  - garde le bouton « Proposer depuis le texte » de V3.2-270, qui remplit les briques depuis la description.
-
-  **Esquisses d'abord**, et le choix de l'auteur avant tout code d'écran.
+- **L'outil de création de sorts** attend V4-63. D'ici là, `CreateHomebrewSpellForm` écrit la nouvelle forme (classes et niveau dans `spell_casting`), sans rien gagner d'autre.
 
 **Sous-tâches Haiku** : compter les sorts par brique ; lister les champs de `effects` employés par un seul sort ; vérifier qu'aucun texte hors SRD n'entre dans Git.
 
 **Critères d'acceptation**
 - [ ] La fiche de sort minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de sorts qu'elle couvre entièrement, sur 391.
 - [ ] La part des sorts jouables est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
-- [ ] `CreateHomebrewSpellForm` et sa route sont supprimés ; l'éditeur de briques existant marche comme avant dans la coquille.
+- [ ] `CreateHomebrewSpellForm` écrit la nouvelle forme ; l'éditeur de briques existant marche comme avant.
 - [ ] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
 - [ ] Aucun champ de bloc ne sert à un seul sort. Une exception, s'il en reste une, est listée avec sa raison.
 - [ ] Tous les sorts de la variante de la table, SRD et personnels, sont relus sous la nouvelle forme, et la création de personnage les propose toujours.
 - [ ] Les fiches de sort du wiki se ressemblent toutes. L'auteur a vu trois exemples à l'écran : un sort de dégâts, une convocation, un sort seulement décrit.
-- [ ] L'outil crée un sort jouable avec au moins deux briques différentes, sans écrire de JSON.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 
-**Dépend de.** V4-53, pour que les 52 sorts personnels soient dans la variante ; V4-54, pour le catalogue ; V4-61, pour le vocabulaire unique dans le noyau. Ouvre la série V4-55 à V4-60 : même méthode, même éditeur, une famille de fiches par ticket.
-
-**Deux PR conseillées** : les données et le noyau d'abord (Opus), puis l'écran (Sonnet), après le choix des esquisses.
+**Dépend de.** V4-53, pour que les 52 sorts personnels soient dans la variante ; V4-54, pour le catalogue ; V4-61, pour le vocabulaire unique dans le noyau. Ouvre la série V4-55 à V4-60 : même méthode, une famille de fiches par ticket. L'éditeur vient après la série : V4-63.
 
 **Ce qui a été fait** (à remplir à la clôture).
