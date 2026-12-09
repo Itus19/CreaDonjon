@@ -77,6 +77,12 @@ const zPendingRequestBase = z.object({
   dc_detail: zDcDetail.optional(),
   /** V3.2-68 : une attaque posée après le jet d'initiative qui ouvre le combat ; le fil ne remontre pas la phrase du joueur au-dessus d'elle. */
   after_initiative: z.boolean().optional(),
+  /** V4-70 : les marques de botte qui ont changé l'avantage de cette attaque (Vexé, Sapé, Étudié) ; elles tombent à la résolution. */
+  marks_used: z.array(z.object({ who: z.string(), key: z.string() })).optional(),
+  /** V4-70 : l'attaque d'un combat solo, ses lignes et son round, pour poser les marques des bottes à la résolution. */
+  combat_ref: z.object({ attacker: z.string().uuid(), target: z.string().uuid(), round: z.number().int().min(0) }).optional(),
+  /** V4-70 : Botte tactique, choisie par la phrase (« pour le repousser ») ; la résolution vérifie que l'arme est maîtrisée. */
+  tactical_mastery: z.enum(["push", "sap", "slow"]).optional(),
 });
 
 /**

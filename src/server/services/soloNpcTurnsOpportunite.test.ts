@@ -33,6 +33,7 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
   },
 }));
 vi.mock("@/src/server/services/soloRollWindow", () => ({ fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }) }));
+vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", status: "running", round: 2, turn_index: 0 }),
   listCombatParticipants: async () => lignes,

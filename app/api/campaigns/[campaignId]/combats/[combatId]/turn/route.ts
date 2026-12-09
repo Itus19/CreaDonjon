@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { turnSchema } from "@/lib/combats/schemas";
-import { advanceCombatTurn, retreatCombatTurn } from "@/src/server/services/combats";
+import { retreatCombatTurn } from "@/src/server/services/combats";
+import { advanceCombatTurnWithPcStart } from "@/src/server/services/debutDeTour";
 import { EmptyCombatError } from "@/src/core/rules/combat";
 
 /** Tour suivant / precedent. MJ seulement (V3.1-101). */
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   try {
-    const move = parsed.data.direction === "next" ? advanceCombatTurn : retreatCombatTurn;
+    const move = parsed.data.direction === "next" ? advanceCombatTurnWithPcStart : retreatCombatTurn;
     const combat = await move(guard.supabase, { combatId: guard.params.combatId!, actorUserId: guard.userId });
     return NextResponse.json(combat, { status: 200 });
   } catch (error) {

@@ -1,4 +1,6 @@
+import { z } from "zod";
 import type { ResolvedFeature } from "./sheet";
+import { zEffect } from "./triggers";
 
 /**
  * V3.1-168 (ADR 0077) — une règle qui en modifie une autre, par des
@@ -6,8 +8,11 @@ import type { ResolvedFeature } from "./sheet";
  * (Aura étendue), la recharge d'une ressource (Source d'inspiration), la
  * durée d'un effet qui dure, la portée d'une activation. Appliquées aux
  * aptitudes du personnage avant le calcul de la fiche ; une retouche vers une
- * règle absente, ou un champ inconnu, ne fait rien.
+ * règle absente, ou un champ inconnu, ne fait rien. V4-70 : des effets
+ * ajoutés à une activation (`activation.<id>.effects`, `{ append: [...] }`).
  */
+const zAppendEffects = z.object({ append: z.array(zEffect).min(1).max(8) });
+
 export function applyPatches(features: readonly ResolvedFeature[]): ResolvedFeature[] {
   const patches = features.flatMap((f) => f.patches ?? []);
   if (patches.length === 0) return [...features];
@@ -21,6 +26,16 @@ export function applyPatches(features: readonly ResolvedFeature[]): ResolvedFeat
         out = { ...out, resources: out.resources.map((r) => (r.key === rest[0] ? { ...r, recharge: p.value as typeof r.recharge } : r)) };
       } else if (kind === "durable_effect" && rest.length === 2 && rest[1] === "duration" && typeof p.value === "object" && out.activation) {
         out = { ...out, activation: { ...out.activation, durable_effects: out.activation.durable_effects.map((d) => (d.id === rest[0] ? { ...d, duration: p.value as typeof d.duration } : d)) } };
+      } else if (kind === "activation" && rest.length === 2 && rest[1] === "effects" && out.activation) {
+        // V4-70 : des effets ajoutés à une activation (Décalage tactique : Second souffle accorde aussi du mouvement).
+        // Lus avec le vocabulaire fermé des effets ; une liste mal formée ne retouche rien.
+        const lu = zAppendEffects.safeParse(p.value);
+        if (lu.success) {
+          out = {
+            ...out,
+            activation: { ...out.activation, activations: out.activation.activations.map((a) => (a.id === rest[0] ? { ...a, effects: [...a.effects, ...lu.data.append] } : a)) },
+          };
+        }
       } else if (kind === "activation" && rest.length === 2 && rest[1] === "range" && typeof p.value === "number" && out.activation) {
         out = {
           ...out,

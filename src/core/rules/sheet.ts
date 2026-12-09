@@ -1007,7 +1007,8 @@ export function characterSheet(
     }
   }
   // V3.1-168 : un modificateur conditionné par l'arme tenue ne vaut que pour les jets (lu par `rollBonus`).
-  const rollModifiers = allModifiers.filter((m) => /^(attack|damage|crit_range|die_min|light_extra)(\.|$)/.test(m.target));
+  // V4-70 : `death_save` (Survivant) se lit avec les autres jets, par `deathSaveRules`.
+  const rollModifiers = allModifiers.filter((m) => /^(attack|damage|crit_range|die_min|light_extra|death_save)(\.|$)/.test(m.target));
   // V3.1-168 (ADR 0077) : résistances, vulnérabilités, immunités aux types de dégâts (la Rage en pose pendant qu'elle dure).
   const defensesDe = (prefixe: string) => [...new Set(allModifiers.filter((m) => m.target.startsWith(prefixe) && (m.value ?? 1) > 0).map((m) => m.target.slice(prefixe.length)))].sort();
   // `immune.spell.<clé>` est une immunité à un SORT (M15, plus bas), pas à un type de dégâts.

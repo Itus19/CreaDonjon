@@ -745,5 +745,37 @@
         }
       }
     ]
+  },
+  "champion-additional-fighting-style": {
+    "_regle": "Style de combat supplementaire (Champion 7) : un autre don de Style de combat. Le choix vit dans subclasses-2024.json (aptitude de sous-classe, ouverte au niveau 7) ; ce bloc dit, sur la fiche de regle, que la regle est jouable (une fiche de sous-classe lue pour ses briques n'ouvre pas ses choix : pas de doublon).",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Style de combat",
+          "en": "Fighting Style feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "fighting-style"
+        }
+      }
+    ]
+  },
+  "fighter-epic-boon": {
+    "_regle": "Faveur epique (Guerrier 19) : un don de Faveur epique au choix (V4-70). « Ou un autre don auquel vous avez droit » : la liste propose les Faveurs epiques ; un autre don se prend par l'Amelioration de caracteristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
   }
 }

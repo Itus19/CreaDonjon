@@ -100,6 +100,24 @@ function effetsALaTouche(text: string): EffectNode[] {
 }
 
 /** V4-104 (brique C2) — l'attaque d'un PNJ comme effet du vocabulaire commun : le jet, puis ses dégâts et ce que la touche fait. */
+/**
+ * V4-70 : l'effet `attack` lance un seul d20, le premier tiré de la liste.
+ * Pour l'avantage ou le désavantage, ce premier d20 devient le meilleur ou le
+ * pire de deux ; les dés suivants (dégâts) passent tels quels.
+ */
+function premierD20Double(rng: { nextInt(max: number): number }, mode: "advantage" | "disadvantage"): { nextInt(max: number): number } {
+  let fait = false;
+  return {
+    nextInt(max: number) {
+      if (fait || max !== 20) return rng.nextInt(max);
+      fait = true;
+      const a = rng.nextInt(20);
+      const b = rng.nextInt(20);
+      return mode === "advantage" ? Math.max(a, b) : Math.min(a, b);
+    },
+  };
+}
+
 export function effetDAttaque(attack: NpcAttack): EffectNode {
   return {
     action: "attack",
@@ -238,6 +256,8 @@ export function resoudreAttaquePnj(
   ac: number | null,
   rng: { nextInt(max: number): number },
   sauvegardes: Partial<Record<Ability, number>> = {},
+  /** V4-70 : deux d20, le plus bas (Sapé) ou le plus haut ; absent, un seul. */
+  avantage: "normal" | "advantage" | "disadvantage" = "normal",
 ): AttaquePnjResolue {
   const numbers: Record<string, number> = Object.fromEntries(Object.entries(sauvegardes).map(([k, v]) => [`save.${k}`, v]));
   if (ac !== null) numbers["ac"] = ac;
@@ -250,7 +270,7 @@ export function resoudreAttaquePnj(
     originId: attack.name,
     currentTurn: null,
     round: null,
-    rng,
+    rng: avantage === "normal" ? rng : premierD20Double(rng, avantage),
   });
   // Une liste construite ici, sans référence ni effet qui dure : un refus serait un défaut du moteur.
   if (!r.ok) throw new Error(`Attaque de PNJ « ${attack.name} » : ${r.detail}`);

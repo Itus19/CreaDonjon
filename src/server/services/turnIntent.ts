@@ -3,6 +3,7 @@ import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
 import { combineAdvantage } from "@/src/core/rules/action";
+import { bottesALaPose, bottesALaResolution } from "@/src/server/services/soloBottes";
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
@@ -1223,13 +1224,21 @@ export async function proposeIntentRequest(
         })
       : null;
 
+  // V4-70 : en combat, les marques des bottes (Vexé, Sapé, Étudié) changent l'avantage du d20 à lancer ; la phrase choisit la Botte tactique.
+  const bottes =
+    basis.kind === "weapon_attack" && target && !ouverture
+      ? await bottesALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, targetId: target.id, text: params.text })
+      : null;
+  if (bottes && bottes.notes.length > 0) basis.what = `${basis.what} (${bottes.notes.join(" ")})`;
+
   const attaque: PendingRequest = {
     ...basis,
+    ...(bottes ? bottes.pending : {}),
     dc: basis.kind === "weapon_attack" ? avecAbri(ouverture ? ouverture.cibleAc : (target?.ac ?? null), bonusAbri) : (tierDc ?? basis.dc),
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: basis.advantage ?? choice.advantage,
+    advantage: bottes ? combineAdvantage(basis.advantage ?? choice.advantage, bottes.advantage) : (basis.advantage ?? choice.advantage),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1520,6 +1529,9 @@ async function finishResolution(
       // ADR 0121 : « Annuler ce tour » retire le combat que l'attaque a ouvert (`turnUndo.ts`).
       ...(pending.combat_opened_id ? { combat_opened_id: pending.combat_opened_id } : {}),
     };
+    // V4-70 : les bottes de l'arme et Attaques avisées, joués par le moteur ; leurs effets partent avec le tour.
+    const bottes = ctx ? await bottesALaResolution(supabase, { ctx, campaignId: params.campaignId, pending, verdict: hit === null ? null : hit ? "hit" : "miss" }) : { effects: [], facts: [] };
+    facts.push(...bottes.facts);
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
 
     let chained: PendingRequest | null = null;
@@ -1550,7 +1562,7 @@ async function finishResolution(
       await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
     }
 
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained, ...(ctx ? { ctx } : {}) };
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: bottes.effects }, chained, ...(ctx ? { ctx } : {}) };
   }
 
   if (pending.kind === "weapon_damage") {

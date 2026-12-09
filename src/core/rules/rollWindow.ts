@@ -55,6 +55,8 @@ export interface PendingRoll {
   weaponProperties?: string[];
   /** V3.2-269 : un test qui emploie une maîtrise de compétence ou d'outil (Savoir-faire) ; absent : non. */
   proficient?: boolean;
+  /** V4-70 (Botte tactique) : la botte qui remplace celle de l'arme pour cette attaque ; absent : celle de l'arme. */
+  masteryOverride?: "push" | "sap" | "slow";
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -398,6 +400,13 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
         case "redirect": {
           // V3.1-182 : celui qui réagit prend l'attaque pour lui (la CA reste celle que le service relira à la reprise).
           roll = { ...roll, target: a.actorId };
+          steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
+        case "replace_mastery": {
+          // V4-70 : l'issue ne change pas ; le service applique la botte choisie après le verdict.
+          if (roll.kind !== "attack") break;
+          roll = { ...roll, masteryOverride: op.mastery };
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }

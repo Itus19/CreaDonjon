@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { advantageFromMarkers, conditionLabel, expiredMasteryMarkers, isWeaponMastered, masteryMarker, masteryOnAttack, parseMasteryMarker } from "./weaponMastery";
+import {
+  advantageFromMarkers,
+  conditionLabel,
+  effectiveMastery,
+  expiredMasteryMarkers,
+  isWeaponMastered,
+  masteryMarker,
+  masteryOnAttack,
+  parseMasteryMarker,
+  studiedAttackMark,
+  tacticalMasteryFromText,
+} from "./weaponMastery";
 
 const NAIVARA = "11111111-1111-4111-8111-111111111111";
 const WORG = "22222222-2222-4222-8222-222222222222";
@@ -67,5 +78,51 @@ describe("les bottes d'armes maîtrisées (V3.1-148, SRD 5.2.1)", () => {
     expect(conditionLabel(masteryMarker("vex", "p1", 2))).toBe("Vexé");
     expect(conditionLabel("À terre")).toBe("À terre");
     expect(conditionLabel("botte:inconnue")).toBe("botte:inconnue");
+  });
+});
+
+describe("Attaques avisées (Guerrier 13) et Botte tactique (Guerrier 9), V4-70", () => {
+  it("Attaques avisées : un raté pose la marque « Étudié » de l'attaquant sur la cible ; un coup au but, rien ; sans l'aptitude, rien", () => {
+    const base = { targetKey: "participant:w", sourceId: NAIVARA, round: 4 };
+    expect(studiedAttackMark({ ...base, studied: true, verdict: "miss" })).toEqual([{ action: "apply_condition", who: "participant:w", key: masteryMarker("study", NAIVARA, 4) }]);
+    expect(studiedAttackMark({ ...base, studied: true, verdict: "hit" })).toEqual([]);
+    expect(studiedAttackMark({ ...base, studied: false, verdict: "miss" })).toEqual([]);
+  });
+
+  it("la marque « Étudié » donne l'avantage à la prochaine attaque de CET attaquant, et se consomme ; avec Vexation, les deux partent", () => {
+    const etudie = masteryMarker("study", NAIVARA, 4);
+    const vexe = masteryMarker("vex", NAIVARA, 4);
+    expect(advantageFromMarkers({ attackerSource: NAIVARA, attackerConditions: [], targetConditions: [etudie], chosen: "normal" })).toMatchObject({
+      advantage: "advantage",
+      removeFromTarget: [etudie],
+    });
+    expect(advantageFromMarkers({ attackerSource: WORG, attackerConditions: [], targetConditions: [etudie], chosen: "normal" }).advantage).toBe("normal");
+    expect(advantageFromMarkers({ attackerSource: NAIVARA, attackerConditions: [], targetConditions: [etudie, vexe], chosen: "normal" }).removeFromTarget).toEqual([vexe, etudie]);
+  });
+
+  it("« Étudié » finit comme Vexation, à la fin du prochain tour de l'attaquant, et se lit « Étudié »", () => {
+    const etudie = masteryMarker("study", NAIVARA, 4);
+    expect(expiredMasteryMarkers([etudie], { startingSource: WORG, endingSource: NAIVARA, round: 4 })).toEqual([]);
+    expect(expiredMasteryMarkers([etudie], { startingSource: WORG, endingSource: NAIVARA, round: 5 })).toEqual([etudie]);
+    expect(expiredMasteryMarkers([etudie], { startingSource: NAIVARA, endingSource: WORG, round: 5 })).toEqual([]);
+    expect(conditionLabel(etudie)).toBe("Étudié");
+  });
+
+  it("Botte tactique : la phrase choisit Poussée, Ralentissement ou Sape ; rien d'autre", () => {
+    expect(tacticalMasteryFromText("Je frappe le garde pour le repousser contre le mur")).toBe("push");
+    expect(tacticalMasteryFromText("je le pousse d'un coup d'épée")).toBe("push");
+    expect(tacticalMasteryFromText("J'entaille sa jambe pour le ralentir")).toBe("slow");
+    expect(tacticalMasteryFromText("je frappe en le sapant")).toBe("sap");
+    expect(tacticalMasteryFromText("Je sape sa garde")).toBe("sap");
+    expect(tacticalMasteryFromText("j'attaque le gobelin")).toBeNull();
+    expect(tacticalMasteryFromText("je me repose")).toBeNull();
+  });
+
+  it("la botte jouée : celle de l'arme, remplacée seulement par une botte tactique permise, et seulement si l'arme est maîtrisée", () => {
+    expect(effectiveMastery({ weaponMastery: "vex", mastered: true, override: "sap", tacticalMaster: true })).toBe("sap");
+    expect(effectiveMastery({ weaponMastery: "vex", mastered: true, override: "sap", tacticalMaster: false })).toBe("vex");
+    expect(effectiveMastery({ weaponMastery: "vex", mastered: false, override: "sap", tacticalMaster: true })).toBeNull();
+    expect(effectiveMastery({ weaponMastery: "vex", mastered: true, override: null, tacticalMaster: true })).toBe("vex");
+    expect(effectiveMastery({ weaponMastery: null, mastered: true, override: "push", tacticalMaster: true })).toBeNull();
   });
 });

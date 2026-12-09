@@ -384,7 +384,7 @@
     }
   },
   "champion": {
-    "_regle": "Critique ameliore : critique sur 19 ou 20 aux attaques d'arme et a mains nues (V3.1-158, ADR 0074). Athlete accompli : avantage a l'initiative et aux tests de Force (Athletisme) ; le deplacement apres un critique attend sa brique (coverage dans playable-2024.json).",
+    "_regle": "Critique ameliore : critique sur 19 ou 20 aux attaques d'arme et a mains nues (V3.1-158, ADR 0074). Athlete accompli : avantage a l'initiative et aux tests de Force (Athletisme) ; le deplacement apres un critique attend sa brique (coverage dans playable-2024.json). V4-70 : Style de combat supplementaire (niveau 7, un deuxieme don de Style), Critique superieur (niveau 15, 18-20). Heros du champ d'honneur et Survivant vivent sur leurs fiches de regle (declencheurs, modificateurs).",
     "features": {
       "Improved Critical": {
         "modifiers": [
@@ -404,6 +404,30 @@
           {
             "target": "skill.athletics",
             "op": "advantage"
+          }
+        ]
+      },
+      "Additional Fighting Style": {
+        "grants": [
+          {
+            "id": "feat",
+            "label": {
+              "fr": "Don de Style de combat",
+              "en": "Fighting Style feat"
+            },
+            "from": {
+              "kind": "feat",
+              "category": "fighting-style"
+            }
+          }
+        ]
+      },
+      "Superior Critical": {
+        "modifiers": [
+          {
+            "target": "crit_range.weapon",
+            "op": "set",
+            "value": 18
           }
         ]
       }

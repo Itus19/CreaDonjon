@@ -237,6 +237,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
               label: resume.preset?.label ?? "",
               expression: resume.preset?.expression ?? "1d20",
               ...(roll.forcedMiss ? { forcedMiss: true } : {}),
+              ...(roll.masteryOverride ? { masteryOverride: roll.masteryOverride } : {}),
             },
           },
   });
