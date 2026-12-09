@@ -70,9 +70,18 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
     return { changes: [] };
   },
 }));
+let fenetre: { kind: "window"; windowId: string } | { kind: "continue"; roll: Record<string, unknown>; automatic: unknown[] } | null = null;
+const fenetresOuvertes: Record<string, unknown>[] = [];
+vi.mock("@/src/server/services/rollWindows", () => ({
+  gatherReactors: async () => ({ candidates: [] }),
+  interveneOnRoll: async (_s: unknown, p: Record<string, unknown>) => {
+    fenetresOuvertes.push(p);
+    return fenetre ?? { kind: "continue", roll: p.roll, automatic: [] };
+  },
+}));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (n: number) => Math.min(naturel, n) - 1 } }));
 
-const { proposerOpportunitesALaTable, repondreOpportuniteALaTable } = await import("./opportunitesTable");
+const { proposerOpportunitesALaTable, repondreOpportuniteALaTable, reprendreOpportuniteTable } = await import("./opportunitesTable");
 const supabase = {} as SupabaseClient<Database>;
 
 const kaelis = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "lk", entity_id: "kaelis", label: "Kaëlis", is_ally: true, ac: 16, pos_x: 5, pos_y: 5, ...p });
@@ -87,6 +96,8 @@ beforeEach(() => {
   effets.length = 0;
   journal.length = 0;
   naturel = 15;
+  fenetre = null;
+  fenetresOuvertes.length = 0;
 });
 
 describe("V4-65 (table) — l'offre posée au déplacement d'un jeton", () => {
@@ -100,6 +111,12 @@ describe("V4-65 (table) — l'offre posée au déplacement d'un jeton", () => {
     await proposerOpportunitesALaTable(supabase, { campaignId: "camp", combat, moverId: "lk", avant: { x: 5, y: 5 }, apres: { x: 1, y: 5 }, callerIsGm: false });
     expect(ecritures).toEqual([]);
     expect(signes).toEqual([{ kind: "turn_usage", id: "lg", turn_usage: { reaction_at: null, once: { "opportunite:lk": "2:0" } } }]);
+  });
+
+  it("traverser l'allonge du gobelin sans s'y arrêter : l'offre est posée aussi", async () => {
+    lignes = [kaelis({ pos_x: 3, pos_y: 4.5 }), gobelin()];
+    await proposerOpportunitesALaTable(supabase, { campaignId: "camp", combat, moverId: "lk", avant: { x: 3, y: 4.5 }, apres: { x: 10, y: 4.5 }, callerIsGm: true });
+    expect(ecritures).toEqual([{ id: "lg", turnUsage: { reaction_at: null, once: { "opportunite:lk": "2:0" } } }]);
   });
 
   it("rien si le pas reste dans l'allonge, si sa réaction est prise, ou s'il est à terre", async () => {
@@ -154,5 +171,36 @@ describe("V4-65 (table) — la réponse", () => {
     estMj = true;
     lignes = [kaelis(), gobelin({ turn_usage: { reaction_at: null, once: { "opportunite:lk": "1:3" } } })];
     expect(await repondreOpportuniteALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "mj", reactorId: "lg", moverId: "lk", frapper: true, locale: "fr" })).toEqual({ ok: false, reason: "plus_en_attente" });
+  });
+});
+
+describe("V4-65 (table) — Bouclier contre l'attaque d'opportunité d'un monstre", () => {
+  const offert = { reaction_at: null, once: { "opportunite:lk": "2:0" } };
+
+  it("le coup touche Kaëlis : la fenêtre de réaction s'ouvre, rien n'est infligé, la réaction du gobelin est prise", async () => {
+    lignes = [kaelis(), gobelin({ turn_usage: offert })];
+    fenetre = { kind: "window", windowId: "w1" };
+    const r = await repondreOpportuniteALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "mj", reactorId: "lg", moverId: "lk", frapper: true, locale: "fr" });
+    expect(r).toEqual({ ok: true, faits: ["le gobelin frappe Kaëlis au passage (attaque d'opportunité) avec Cimeterre : 19 (dé : 15) contre CA 16 : le coup attend la réaction de Kaëlis."] });
+    expect(fenetresOuvertes[0]).toMatchObject({ origin: "table_opportunity", roll: { roller: "participant:lg", target: "kaelis", total: 19, ac: 16 }, resume: { attaquantId: "lg", partantId: "lk", degats: 8 } });
+    expect(effets).toEqual([]);
+    expect(ecritures).toEqual([{ id: "lg", turnUsage: { reaction_at: "2:0", once: {} } }]);
+  });
+
+  it("une réaction automatique fait rater le coup : rien d'infligé", async () => {
+    lignes = [kaelis(), gobelin({ turn_usage: offert })];
+    fenetre = { kind: "continue", roll: { kind: "attack", natural: 15, total: 19, critRange: 20, ac: 16, acBonus: 5, dc: null }, automatic: [] };
+    const r = await repondreOpportuniteALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "mj", reactorId: "lg", moverId: "lk", frapper: true, locale: "fr" });
+    expect(r.ok && r.faits[0]).toMatch(/— raté\.$/);
+    expect(effets).toEqual([]);
+  });
+
+  it("la reprise : Bouclier fait rater, ou le coup porte ses dégâts", async () => {
+    lignes = [kaelis(), gobelin()];
+    const reprise = { campaignId: "camp", combatId: "c", attaquantId: "lg", partantId: "lk", degats: 8, types: "tranchants", critique: false, phrase: "le gobelin frappe Kaëlis au passage (attaque d'opportunité) avec Cimeterre : 19 (dé : 15) contre CA 16" };
+    expect(await reprendreOpportuniteTable(supabase, { callerId: "mj", touche: false, reprise })).toEqual([`${reprise.phrase} — raté.`]);
+    expect(effets).toEqual([]);
+    expect(await reprendreOpportuniteTable(supabase, { callerId: "mj", touche: true, reprise })).toEqual([`${reprise.phrase} — touché. Dégâts : 8 tranchants.`]);
+    expect(effets).toEqual([{ action: "deal_damage", who: "participant:lk", amount: 8 }]);
   });
 });

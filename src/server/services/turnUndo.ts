@@ -160,6 +160,8 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
       ...(Array.isArray(b.conditions) ? { conditions: b.conditions as Json } : {}),
       ...("concentration" in b ? { concentration: (b.concentration ?? null) as Json } : {}),
       ...("resources_used" in b ? { resourcesUsed: b.resources_used as Json } : {}),
+      // V4-65 : une réaction de PNJ dépensée pendant le tour (attaque d'opportunité, Parade) est rendue.
+      ...("turn_usage" in b ? { turnUsage: b.turn_usage as Json } : {}),
     });
     participants += 1;
   }

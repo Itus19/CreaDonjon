@@ -3,9 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
-import { allongeDuPnj, offresOuvertes, poserOffre, reactionLibreCeRound, retirerOffre, sortDeLAllonge } from "@/src/core/rules/opportunite";
+import { allongeDuPnj, offresOuvertes, poserOffre, reactionLibreCeRound, retirerOffre, sortDeLAllongeEnChemin } from "@/src/core/rules/opportunite";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, type NpcAttack } from "@/src/core/rules/npcRolls";
-import { EMPTY_TURN_USAGE, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, outcomeOf, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn, ownTurnStamp } from "@/src/core/rules/turnBudget";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -14,6 +14,7 @@ import { getCombatById, listCombatParticipants, listPlayerCombatViewRows, update
 import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, orderParticipants } from "@/src/server/services/combats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { serverRng } from "@/src/server/services/rng";
+import { gatherReactors, interveneOnRoll } from "@/src/server/services/rollWindows";
 import { jetAuPassageDuPj } from "@/src/server/services/soloOpportunite";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 
@@ -47,17 +48,24 @@ async function ecrireComptes(supabase: TypedClient, p: { campaignId: string; cal
 }
 
 /** Ses actions écrites : le bloc de stats de sa fiche du wiki, ou la fiche de monstre du ruleset ; rien pour un personnage ou une saisie à la main. */
-async function actionsDe(supabase: TypedClient, p: CombatParticipantRow, campaignId: string): Promise<{ name: string; text: string }[] | null> {
+async function actionsDe(supabase: TypedClient, p: CombatParticipantRow, campaignId: string, locale: Locale = "fr"): Promise<{ name: string; text: string }[] | null> {
   if (p.source_kind === "entity" && p.entity_id) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [p.entity_id], "statblock");
     const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     return lu?.success ? lu.data.actions : null;
   }
   if (p.source_kind === "statblock" && p.rule_key) {
-    const car = await getParticipantCharacteristics(supabase, { participant: p, campaignId, locale: "fr" });
+    const car = await getParticipantCharacteristics(supabase, { participant: p, campaignId, locale });
     return car.kind === "monster" ? (car.actions?.actions ?? []).map((a) => ({ name: a.name, text: a.description })) : null;
   }
   return null;
+}
+
+/** La distance d'un point au pas (le segment de départ à arrivée). */
+function distanceAuPas(q: Point, a: Point, b: Point): number {
+  const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / l2));
+  return distance(q, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
 }
 
 const meilleureAuContact = (actions: readonly { name: string; text: string }[]): NpcAttack | null =>
@@ -95,13 +103,13 @@ export async function proposerOpportunitesALaTable(
     const usage = usageDe(p);
     if (!reactionLibreCeRound(usage, combat.round)) continue;
     const ou = { x: Number(p.pos_x), y: Number(p.pos_y) };
-    // Un premier filtre à l'allonge la plus longue du SRD courant (3 m) évite de lire les fiches de ceux qui sont loin.
-    if (distance(ou, params.avant) > 3 + 0.01) continue;
+    // Un premier filtre (allonge de 3 m au plus, le SRD courant) évite de lire les fiches de ceux que le pas ne frôle pas.
+    if (distanceAuPas(ou, params.avant, params.apres) > 3 + 0.01) continue;
     const pj = p.entity_id !== null && pjs.has(p.entity_id);
     const actions = pj ? null : await actionsDe(supabase, p, params.campaignId);
     if (!pj && (!actions || meilleureAuContact(actions) === null)) continue;
     const allonge = actions ? allongeDuPnj(actions) : CONTACT_METRES;
-    if (!sortDeLAllonge({ avant: distance(ou, params.avant), apres: distance(ou, params.apres), allonge })) continue;
+    if (!sortDeLAllongeEnChemin({ depuis: params.avant, vers: params.apres, ennemi: ou, allonge })) continue;
     offres.push({ ligne: p, usage: poserOffre(usage, partant.id, stamp) });
   }
   await ecrireComptes(supabase, { campaignId: params.campaignId, callerIsGm: params.callerIsGm, lignes: offres.map((o) => ({ id: o.ligne.id, usage: o.usage })) });
@@ -146,17 +154,41 @@ export async function repondreOpportuniteALaTable(
     faits = [`${attaquant.label} laisse partir ${partant.label}.`];
     await ecrireComptes(supabase, { campaignId: params.campaignId, callerIsGm, lignes: [{ id: attaquant.id, usage: apres }] });
   } else {
-    const actions = await actionsDe(supabase, attaquant, params.campaignId);
+    const actions = await actionsDe(supabase, attaquant, params.campaignId, params.locale);
     const attaque = actions ? meilleureAuContact(actions) : null;
     if (attaque) {
       const jet = resoudreAttaquePnj(attaque, partant.ac, serverRng);
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-      const verdict = jet.touche === null ? "" : ` contre CA ${partant.ac} — ${jet.touche ? "touché" : "raté"}`;
-      faits = [
-        `${attaquant.label} frappe ${partant.label} au passage (attaque d'opportunité) avec ${attaque.name} : ${jet.total} (dé : ${jet.naturel})${verdict}${jet.touche && jet.critique ? " — critique" : ""}.` +
-          (jet.touche !== false ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.` : ""),
-      ];
-      degats = jet.touche !== false ? jet.degats : 0;
+      const phrase = `${attaquant.label} frappe ${partant.label} au passage (attaque d'opportunité) avec ${attaque.name} : ${jet.total} (dé : ${jet.naturel})`;
+      let touche = jet.touche;
+      let enAttente = false;
+      // Touché, et la cible est un personnage : peut-il réagir (Bouclier) ? La fenêtre de réaction de la table (ADR 0075).
+      if (touche && partant.ac !== null && partant.entity_id) {
+        const pjs = (await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc);
+        if (pjs.some((c) => c.entity_id === partant.entity_id)) {
+          const r = await interveneOnRoll(supabase, {
+            callerIsGm,
+            campaignId: params.campaignId,
+            combat,
+            roll: { kind: "attack", roller: `participant:${attaquant.id}`, target: partant.entity_id, natural: jet.naturel, total: jet.total, critRange: 20, ac: partant.ac, dc: null, acBonus: 0, damage: null },
+            pool: await gatherReactors(supabase, { campaignId: params.campaignId, participants: lignes, pcs: pjs, loaded: [], locale: params.locale }),
+            label: `${attaquant.label} : attaque d'opportunité sur ${partant.label}, ${jet.total}`,
+            resume: { campaignId: params.campaignId, combatId: combat.id, attaquantId: attaquant.id, partantId: partant.id, degats: jet.degats, types, critique: jet.critique, phrase: `${phrase} contre CA ${partant.ac}` },
+            origin: "table_opportunity",
+            locale: params.locale,
+          });
+          if (r.kind === "window") enAttente = true;
+          else touche = outcomeOf(r.roll) !== "miss";
+        }
+      }
+      if (enAttente) {
+        faits = [`${phrase} contre CA ${partant.ac} : le coup attend la réaction de ${partant.label}.`];
+        degats = 0;
+      } else {
+        const verdict = touche === null ? "" : ` contre CA ${partant.ac} — ${touche ? "touché" : "raté"}`;
+        faits = [`${phrase}${verdict}${touche && jet.critique ? " — critique" : ""}.` + (touche !== false ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.` : "")];
+        degats = touche !== false ? jet.degats : 0;
+      }
     } else if (attaquant.entity_id) {
       const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: attaquant.entity_id, label: attaquant.label, cible: { label: partant.label, ac: partant.ac } });
       faits = [coup.phrase];
@@ -186,12 +218,56 @@ export async function repondreOpportuniteALaTable(
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: attaquant.id,
-    // La ligne entière : « ↶ Annuler » la relit (ses PV, ses états…), le compte de tour n'y est pas rendu.
+    // La ligne entière : « ↶ Annuler » la relit (ses PV, ses états…) et rend son compte de tour (la réaction, l'offre).
     before: attaquant,
     after: { ...attaquant, turn_usage: apres },
     note: faits.join(" "),
     actorUserId: params.userId,
     actor: callerIsGm ? "gm" : "player",
+    restoreTurnUsage: true,
   });
   return { ok: true, faits };
+}
+
+/**
+ * V4-65 — la reprise d'une attaque d'opportunité de la table suspendue par la réaction du personnage visé
+ * (origine `table_opportunity`) : le coup tranché par le jet modifié (Bouclier : +5 à la CA), ses dégâts
+ * par le cœur commun s'il porte, une ligne au journal du combat. Repris par l'auteur du jet, le MJ.
+ *
+ * Coût : le combat, ses lignes ; les écritures des PV s'il porte ; une ligne de journal.
+ */
+export async function reprendreOpportuniteTable(
+  supabase: TypedClient,
+  params: {
+    callerId: string;
+    touche: boolean;
+    reprise: { campaignId: string; combatId: string; attaquantId: string; partantId: string; degats: number; types: string; critique: boolean; phrase: string };
+  }
+): Promise<string[]> {
+  const r = params.reprise;
+  const combat = await getCombatById(supabase, r.combatId);
+  if (!combat || combat.campaign_id !== r.campaignId || combat.status !== "running") return ["Le combat n'est plus en cours : le coup n'est pas appliqué."];
+  const lignes = await listCombatParticipants(supabase, combat.id);
+  const attaquant = lignes.find((l) => l.id === r.attaquantId);
+  const faits = [`${r.phrase}${params.touche ? ` — touché${r.critique ? " — critique" : ""}. Dégâts : ${r.degats}${r.types ? ` ${r.types}` : ""}.` : " — raté."}`];
+  if (params.touche && r.degats > 0) {
+    const { changes } = await applyResolvedEffects(supabase, {
+      campaignId: r.campaignId,
+      callerId: params.callerId,
+      actor: null,
+      scene: null,
+      spend: null,
+      effects: [{ action: "deal_damage", who: `participant:${r.partantId}`, amount: r.degats }],
+      note: "Attaque d'opportunité",
+      fromEventId: null,
+      combatId: combat.id,
+      participants: lignes,
+      gmJournal: true,
+    });
+    faits.push(...changes);
+  }
+  if (attaquant) {
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: attaquant.id, before: attaquant, after: attaquant, note: faits.join(" "), actorUserId: params.callerId, actor: "gm" });
+  }
+  return faits;
 }

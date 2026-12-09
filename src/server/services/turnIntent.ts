@@ -1523,6 +1523,7 @@ async function finishResolution(
       hit === true && pending.dc !== null && pending.target_id
         ? await paradeDuPnj(supabase, {
             campaignId: params.campaignId,
+            callerId: params.callerId,
             targetId: pending.target_id,
             total,
             naturel: natural,

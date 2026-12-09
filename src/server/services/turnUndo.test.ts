@@ -14,7 +14,7 @@ const journal: { id: string; seq: number; kind: string; actor: string; payload: 
   // V3.2-94 : la réponse à une offre de quête, avec le bloc d'avant.
   { id: "a4", seq: 5, kind: "world_update", actor: "player", payload: { quest_change: { block_id: "q1", decision: "accepted" }, quest_before: { block_id: "q1", data: { state: "not_started" } } }, created_at: "2026-11-28T09:00:03Z" },
   // V3.2-119 : un sort qui blesse et paralyse un gobelin, au journal du combat.
-  { id: "a5", seq: 6, kind: "combat", actor: "gm", payload: { combatId: "k1", target: "participant", targetId: "g1", before: { id: "g1", hp_current: 7, temp_hp: 0, conditions: [], concentration: null, resources_used: {} }, after: { id: "g1", hp_current: 2, conditions: ["paralyzed"] } }, created_at: "2026-11-28T09:00:04Z" },
+  { id: "a5", seq: 6, kind: "combat", actor: "gm", payload: { combatId: "k1", target: "participant", targetId: "g1", before: { id: "g1", hp_current: 7, temp_hp: 0, conditions: [], concentration: null, resources_used: {}, turn_usage: { reaction_at: null, once: {} } }, after: { id: "g1", hp_current: 2, conditions: ["paralyzed"] } }, created_at: "2026-11-28T09:00:04Z" },
 ];
 const lignesRemises: { id: string; patch: unknown }[] = [];
 const quetesRemises: unknown[] = [];
@@ -122,7 +122,7 @@ describe("undoLastSoloTurn — V3.2-119", () => {
   it("la ligne du gobelin blessé et paralysé pendant le tour revient comme avant", async () => {
     const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
     expect(r).toMatchObject({ ok: true, reverted: { participants: 1 } });
-    expect(lignesRemises).toEqual([{ id: "g1", patch: { hpCurrent: 7, tempHp: 0, conditions: [], concentration: null, resourcesUsed: {} } }]);
+    expect(lignesRemises).toEqual([{ id: "g1", patch: { hpCurrent: 7, tempHp: 0, conditions: [], concentration: null, resourcesUsed: {}, turnUsage: { reaction_at: null, once: {} } } }]);
   });
 });
 

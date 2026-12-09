@@ -3,14 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { SceneState } from "@/src/core/rules/scene";
-import { distance, type Point } from "@/src/core/rules/geometry";
+import type { Point } from "@/src/core/rules/geometry";
 import {
   allongeDuPnj,
   attaquantsDOpportunite,
   paradeRetourneLeCoup,
   reactionDeCa,
   reactionLibreCeRound,
-  sortDeLAllonge,
+  sortDeLAllongeEnChemin,
   sortDuContact,
   type Zone,
 } from "@/src/core/rules/opportunite";
@@ -22,7 +22,7 @@ import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { orderParticipants } from "@/src/server/services/combats";
+import { journalCombatEvent, orderParticipants } from "@/src/server/services/combats";
 import { serverRng } from "@/src/server/services/rng";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
@@ -39,10 +39,23 @@ const usageDe = (p: CombatParticipantRow): TurnUsage => {
 
 const conditionsDe = (p: CombatParticipantRow): string[] => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
 
-/** Sa réaction est dépensée : la date du round sur sa ligne (`reaction_at`, ADR 0075). Une écriture. */
-export async function depenserReaction(supabase: TypedClient, p: CombatParticipantRow, combat: CombatRow): Promise<void> {
+/**
+ * Sa réaction est dépensée : la date du round sur sa ligne (`reaction_at`, ADR 0075). Une écriture, et une ligne
+ * de journal du combat avec la ligne d'avant : « Annuler ce tour » rend la réaction (V4-65).
+ */
+export async function depenserReaction(supabase: TypedClient, p: CombatParticipantRow, combat: CombatRow, callerId: string): Promise<void> {
   const usage = recordUse(usageDe(p), { key: null, reaction: true, stamp: turnStamp(combat.round, combat.turn_index) });
   await updateCombatParticipant(supabase, p.id, { turnUsage: usage as unknown as Json });
+  await journalCombatEvent(supabase, combat, {
+    target: "participant",
+    targetId: p.id,
+    before: p,
+    after: { ...p, turn_usage: usage },
+    note: `${p.label} : réaction dépensée`,
+    actorUserId: callerId,
+    actor: "player",
+    restoreTurnUsage: true,
+  });
 }
 
 /** La meilleure attaque au contact d'une fiche allégée (celle que `tactiqueDuPnj` prendrait). */
@@ -106,7 +119,7 @@ export async function opportunitesContreLePj(
   const quitte = (p: CombatParticipantRow, fiche: StatblockBlockData): boolean => {
     if (params.depart.kind === "plan") {
       const ou = params.depart.at[p.id];
-      return ou !== undefined && sortDeLAllonge({ avant: distance(ou, params.depart.avant), apres: distance(ou, params.depart.apres), allonge: allongeDuPnj(fiche.actions) });
+      return ou !== undefined && sortDeLAllongeEnChemin({ depuis: params.depart.avant, vers: params.depart.apres, ennemi: ou, allonge: allongeDuPnj(fiche.actions) });
     }
     const avant = params.depart.avant.get(p.entity_id!);
     const apres = params.depart.apres.get(p.entity_id!);
@@ -163,7 +176,7 @@ async function porterLesCoups(
     const attaque = fiche ? meilleureAuContact(fiche) : null;
     if (!p || !attaque || !peutReagir(p, scene) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
     const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng);
-    await depenserReaction(supabase, p, combat);
+    await depenserReaction(supabase, p, combat, base.callerId);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const phrase = `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}, ${jet.total} (dé : ${jet.naturel})`;
     let touche = jet.touche;
@@ -279,7 +292,7 @@ export async function reprendreOpportunites(
  */
 export async function paradeDuPnj(
   supabase: TypedClient,
-  params: { campaignId: string; targetId: string; total: number; naturel: number; critRange: number; ca: number; corpsACorps: boolean }
+  params: { campaignId: string; callerId: string; targetId: string; total: number; naturel: number; critRange: number; ca: number; corpsACorps: boolean }
 ): Promise<{ fait: string; ca: number } | null> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene?.activeCombatId) return null;
@@ -297,7 +310,7 @@ export async function paradeDuPnj(
   if (reaction.corpsACorpsSeulement && !params.corpsACorps) return null;
   if (reaction.armeEnMain && meilleureAuContact(fiche.data) === null) return null;
   if (!paradeRetourneLeCoup({ total: params.total, naturel: params.naturel, critRange: params.critRange, ca: params.ca, bonus: reaction.bonus })) return null;
-  await depenserReaction(supabase, cible, combat);
+  await depenserReaction(supabase, cible, combat, params.callerId);
   const ca = params.ca + reaction.bonus;
   return { fait: `${cible.label} réagit (${reaction.nom} : +${reaction.bonus} à la CA, ${ca}) : le coup est paré.`, ca };
 }

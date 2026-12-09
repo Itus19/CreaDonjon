@@ -182,6 +182,8 @@ interface CombatEventPayload {
   undoes?: string;
   /** V3-A2 — ce que la bascule a reveille. Absent quand rien n'est parti, c'est-a-dire presque toujours. */
   triggers?: unknown;
+  /** V4-65 : « ↶ Annuler » rend aussi le compte de tour d'avant (une réaction dépensée, une offre retirée). */
+  restore_turn_usage?: true;
 }
 
 /**
@@ -200,6 +202,8 @@ export async function journalCombatEvent(
     actorUserId: string;
     triggers?: unknown;
     actor?: "gm" | "player";
+    /** V4-65 : l'annulation rend le compte de tour de `before` (seulement pour ce qui le change exprès). */
+    restoreTurnUsage?: boolean;
   }
 ): Promise<void> {
   if (!combat.session_id) return;
@@ -212,6 +216,7 @@ export async function journalCombatEvent(
     after: params.after as Record<string, unknown>,
     note: params.note,
     ...(params.triggers ? { triggers: params.triggers } : {}),
+    ...(params.restoreTurnUsage ? { restore_turn_usage: true as const } : {}),
   };
   await insertSessionEvent(supabase, {
     sessionId: combat.session_id,
@@ -908,6 +913,8 @@ export async function undoLastCombatAction(supabase: TypedClient, combatId: stri
       ...(before.resources_used !== undefined ? { resourcesUsed: before.resources_used } : {}),
       // V3.1-169 : un déplacement sur le plan se défait aussi ; un journal d'avant les positions n'y touche pas.
       ...(before.pos_x !== undefined ? { position: before.pos_x !== null && before.pos_y !== null ? { x: Number(before.pos_x), y: Number(before.pos_y) } : null } : {}),
+      // V4-65 : une réaction rendue (attaque d'opportunité annulée).
+      ...(last.payload.restore_turn_usage && before.turn_usage !== undefined ? { turnUsage: before.turn_usage } : {}),
     });
     const participant = await getCombatParticipantById(supabase, last.payload.targetId);
     if (participant?.source_kind === "entity" && participant.entity_id) {
