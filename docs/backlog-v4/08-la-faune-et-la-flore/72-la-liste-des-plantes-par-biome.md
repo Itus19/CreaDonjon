@@ -22,4 +22,4 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 
 **Dépend de.** Rien (l'auteur a choisi la liste rédigée, 9 décembre).
 
-**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/nature/flore.md`, 200 plantes sauvages, 37 cultivées, 12 plantes magiques proposées ; 234 noms latins vérifiés sur Wikidata par la propriété « nom scientifique du taxon » ; 12 paires de sosies. Écart : `glacier` n'a aucune plante médicinale (4 espèces, voulu). **Reste** : la relecture de l'auteur et son choix des plantes magiques ; le ticket se coche alors.
+**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/nature/flore.md`, 200 plantes sauvages, 37 cultivées, 12 plantes magiques proposées ; 234 noms latins vérifiés sur Wikidata par la propriété « nom scientifique du taxon » ; 14 sosies toxiques ou confondus. Écart : `glacier` n'a aucune plante médicinale (4 espèces, voulu). **Reste** : la relecture de l'auteur et son choix des plantes magiques ; le ticket se coche alors.
