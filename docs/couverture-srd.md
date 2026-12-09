@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 80 | 21 | 283 | 384 | 21 % |
+| Aptitudes et dons | 89 | 21 | 274 | 384 | 23 % |
 | Sorts | 88 | 0 | 251 | 339 | 26 % |
 | Objets magiques | 1 | 0 | 302 | 303 | 0 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 0 | 7 | 5 | 12 | 0 % |
+| Sous-classes | 1 | 7 | 5 | 13 | 8 % |
 | Espèces | 1 | 16 | 16 | 33 | 3 % |
 | Monstres | 53 | 264 | 0 | 317 | 17 % |
 | États | 2 | 0 | 13 | 15 | 13 % |
-| **Ensemble** | 288 | 308 | 870 | 1466 | 20 % |
+| **Ensemble** | 298 | 308 | 861 | 1467 | 20 % |
 
 ## Lacunes par brique
 
@@ -726,7 +726,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 92
+### Aptitudes non jouables, niveaux 1 à 5 — 90
 
 - niveau 2 : Sens du danger (`barbarian-danger-sense`), non évaluée
 - niveau 5 : Déplacement rapide (`barbarian-fast-movement`), non évaluée
@@ -766,10 +766,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Sort mineur appuyé (`evoker-potent-cantrip`), non évaluée
 - niveau 3 : Bénédiction du ténébreux (`fiend-patron-dark-ones-blessing`), non évaluée
 - niveau 3 : Sorts du Fiélon (`fiend-patron-fiend-spells`), non évaluée
-- niveau 5 : Décalage tactique (`fighter-tactical-shift`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
 - niveau 3 : Proie du chasseur (`hunter-hunters-prey`), non évaluée
-- niveau 3 : Sorts du Cercle de la Terre (`land-circle-of-the-land-spells`), non évaluée
 - niveau 3 : Aval de la terre (`land-lands-aid`), non évaluée
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
 - niveau 3 : Sorts du Domaine de la Vie (`life-domain-spells`), non évaluée
@@ -1055,13 +1053,13 @@ aptitudes : 2 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 2 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
+aptitudes : 3 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 0 | 0 | 3 | Druidique, Ordre primitif, Incantation |
 | 2 | 0 | 2 | 0 | Compagnon sauvage, Forme sauvage |
-| 3 | 1 | 0 | 2 | Sorts du Cercle de la Terre (circle-of-the-land), Aval de la terre (circle-of-the-land) |
+| 3 | 2 | 0 | 1 | Aval de la terre (circle-of-the-land) |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 0 | 0 | 1 | Regain sauvage |
 | 6 | 0 | 0 | 1 | Ressourcement (circle-of-the-land) |
@@ -1088,7 +1086,7 @@ aptitudes : 2 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
 
 ### Guerrier
 
-aptitudes : 12 jouable(s) sur 20
+aptitudes : 20 jouable(s) sur 20
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1096,15 +1094,15 @@ aptitudes : 12 jouable(s) sur 20
 | 2 | 2 | 0 | 0 | – |
 | 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 0 | 1 | Décalage tactique |
-| 7 | 0 | 0 | 1 | Style de combat supplémentaire (Champion) |
-| 9 | 1 | 0 | 1 | Botte tactique |
-| 10 | 0 | 0 | 1 | Héros du champ d’honneur (Champion) |
+| 5 | 1 | 0 | 0 | – |
+| 7 | 1 | 0 | 0 | – |
+| 9 | 2 | 0 | 0 | – |
+| 10 | 1 | 0 | 0 | – |
 | 11 | 1 | 0 | 0 | – |
-| 13 | 0 | 0 | 1 | Attaques avisées |
-| 15 | 0 | 0 | 1 | Critique supérieur (Champion) |
-| 18 | 0 | 0 | 1 | Survivant (Champion) |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 13 | 1 | 0 | 0 | – |
+| 15 | 1 | 0 | 0 | – |
+| 18 | 1 | 0 | 0 | – |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 1 | 0 | 0 | – |
 
 ### Moine
