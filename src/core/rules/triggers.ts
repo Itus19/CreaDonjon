@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Rng } from "../dice/rng";
 import type { FormulaNode } from "../formula/ast";
 import { evaluate } from "../formula/evaluate";
+import { doubleDiceCounts } from "../formula/doubleDice";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { BUDGET_KINDS, type BudgetKind } from "./actionBudget";
 import type { Modifier } from "./sheet";
@@ -99,9 +100,22 @@ export type ConditionNode =
 // Effets
 // ---------------------------------------------------------------------------
 
+/** V4-104 (brique C2) : corps à corps ou à distance ; d'arme ou de sort. */
+export const ATTACK_REACHES = ["melee", "ranged"] as const;
+export const ATTACK_SOURCES = ["weapon", "spell"] as const;
+export type AttackReach = (typeof ATTACK_REACHES)[number];
+export type AttackSource = (typeof ATTACK_SOURCES)[number];
+
 /** Vocabulaire d'effets FERME (spec §4), meme discipline que les evenements. */
 export type EffectNode =
   | { action: "saving_throw"; who: string; ability: string; dc: FormulaNode; on_fail?: EffectNode[]; on_pass?: EffectNode[] }
+  /**
+   * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
+   * Le bonus se lit dans les nombres de l'attaquant ; la CA, dans ceux de la
+   * cible (`ac`). Un 20 naturel touche et double les dés de `on_hit`, un 1
+   * naturel rate. Sans CA connue, aucun verdict ni aucune branche.
+   */
+  | { action: "attack"; who: string; reach: AttackReach; source: AttackSource; bonus: FormulaNode; on_hit?: EffectNode[]; on_miss?: EffectNode[] }
   | { action: "apply_modifier"; who: string; modifier: Modifier }
   | { action: "apply_condition"; who: string; key: string }
   | { action: "remove_condition"; who: string; key: string }
@@ -136,6 +150,8 @@ export type EffectNode =
 /** Ce que l'evaluateur RESTITUE : le meme effet, formules deja resolues en nombres. L'appelant applique, il ne calcule plus. */
 export type ResolvedEffect =
   | { action: "saving_throw"; who: string; ability: string; dc: number; roll: number; total: number; passed: boolean }
+  /** `by` : l'attaquant ; `ac` et `hit` valent `null` quand la CA de la cible est inconnue (on ne l'invente pas). */
+  | { action: "attack"; who: string; by: string; reach: AttackReach; source: AttackSource; natural: number; total: number; ac: number | null; hit: boolean | null; critical: boolean }
   | { action: "apply_modifier"; who: string; modifier: Modifier }
   | { action: "apply_condition"; who: string; key: string }
   | { action: "remove_condition"; who: string; key: string }
@@ -209,6 +225,15 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       dc: zFormulaNode,
       on_fail: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
+    }),
+    z.object({
+      action: z.literal("attack"),
+      who: z.string().min(1),
+      reach: z.enum(ATTACK_REACHES),
+      source: z.enum(ATTACK_SOURCES),
+      bonus: zFormulaNode,
+      on_hit: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
+      on_miss: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
     }),
     z.object({ action: z.literal("apply_modifier"), who: z.string().min(1), modifier: zModifier }),
     z.object({ action: z.literal("apply_condition"), who: z.string().min(1), key: z.string().min(1) }),
@@ -322,6 +347,9 @@ function followUpEvent(effect: ResolvedEffect): FiredEvent | null {
   switch (effect.action) {
     case "deal_damage":
       return { event: "damage_taken", subject: effect.who, data: { "event.damage": effect.amount } };
+    // V4-104 : les mêmes événements qu'une attaque d'arme (`eventsForAttack`), pour l'attaquant. Sans verdict, rien.
+    case "attack":
+      return effect.hit === null ? null : { event: effect.hit ? "attack_hit" : "attack_miss", subject: effect.by, data: { "event.attack_total": effect.total, "event.natural": effect.natural } };
     case "apply_condition":
       return { event: "condition_applied", subject: effect.who };
     case "remove_condition":
@@ -407,6 +435,27 @@ function evalCondition(node: ConditionNode, ctx: TriggerContext, fired: FiredEve
   }
 }
 
+/** Les branches d'un effet (sauvegarde : échec, réussite ; attaque, V4-104 : touché, raté), pour qui parcourt une liste. */
+export function effectBranches(e: EffectNode): readonly (readonly EffectNode[])[] {
+  if (e.action === "saving_throw") return [e.on_fail ?? [], e.on_pass ?? []];
+  if (e.action === "attack") return [e.on_hit ?? [], e.on_miss ?? []];
+  return [];
+}
+
+/** V4-104 : le critique double les dés des dégâts de la branche, sous-branches comprises ; rien d'autre ne change. */
+function critEffects(effects: readonly EffectNode[]): EffectNode[] {
+  return effects.map((e): EffectNode => {
+    switch (e.action) {
+      case "deal_damage":
+        return { ...e, amount: doubleDiceCounts(e.amount) };
+      case "saving_throw":
+        return { ...e, ...(e.on_fail ? { on_fail: critEffects(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: critEffects(e.on_pass) } : {}) };
+      default:
+        return e;
+    }
+  });
+}
+
 /** Resout un effet. Renvoie l'effet resolu, plus les effets a enchainer dans la FOULEE (branches d'un jet de sauvegarde). */
 function resolveEffect(
   effect: EffectNode,
@@ -429,6 +478,18 @@ function resolveEffect(
       return {
         resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll, total, passed },
         branch: (passed ? effect.on_pass : effect.on_fail) ?? [],
+      };
+    }
+    case "attack": {
+      // Le d20 est lancé ICI, par le moteur (règle absolue 8).
+      const natural = rng.nextInt(20) + 1;
+      const total = natural + evalNumber(effect.bonus, ctx, fired, rng);
+      const ac = actor(ctx, effect.who).numbers["ac"];
+      const critical = natural === 20;
+      const hit = natural === 20 ? true : natural === 1 ? false : ac === undefined ? null : total >= ac;
+      return {
+        resolved: { action: "attack", who: effect.who, by: fired.subject, reach: effect.reach, source: effect.source, natural, total, ac: ac ?? null, hit, critical },
+        branch: hit === null ? [] : hit ? (critical ? critEffects(effect.on_hit ?? []) : (effect.on_hit ?? [])) : (effect.on_miss ?? []),
       };
     }
     case "deal_damage":

@@ -21,7 +21,7 @@ type TypedClient = SupabaseClient<Database>;
 
 export interface MonsterBlocks {
   statBlock: StatBlockBlockData | null;
-  actions: { name: string; attack_bonus?: number; damage?: { dice: Parameters<typeof formatFormulaNode>[0]; type?: string }[] }[];
+  actions: { name: string; description?: string; attack_bonus?: number; damage?: { dice: Parameters<typeof formatFormulaNode>[0]; type?: string }[] }[];
 }
 
 export async function loadMonsterBlocks(supabase: TypedClient, params: { worldId: string; ruleKey: string; locale: Locale }): Promise<MonsterBlocks | null> {

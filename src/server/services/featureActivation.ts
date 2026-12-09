@@ -7,7 +7,7 @@ import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
 import { activationUnlocked, effectFromRow, effectToRow, grantedActivations, withTokenValues, type ActiveDurableEffect, type GrantedActivation } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
-import type { EffectNode, ResolvedEffect, TriggerActorState, TriggerContext } from "@/src/core/rules/triggers";
+import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
 import { zActivationBlockData, type ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks";
 import { orderParticipants } from "@/src/server/services/combats";
@@ -98,7 +98,7 @@ function savedAbilities(effects: readonly EffectNode[]): string[] {
   return [
     ...new Set(
       effects.flatMap((e) =>
-        e.action === "saving_throw" ? [e.ability.toLowerCase(), ...savedAbilities(e.on_fail ?? []), ...savedAbilities(e.on_pass ?? [])] : []
+        [...(e.action === "saving_throw" ? [e.ability.toLowerCase()] : []), ...effectBranches(e).flatMap(savedAbilities)]
       )
     ),
   ];

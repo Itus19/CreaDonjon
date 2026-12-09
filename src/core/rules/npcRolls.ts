@@ -14,6 +14,9 @@ import type { ButDeCombat } from "./combatMinds";
  */
 
 import { SKILL_ABILITIES, type Ability, type Skill } from "./abilities";
+import type { FormulaNode } from "../formula/ast";
+import { runEffectList } from "./effectList";
+import type { EffectNode, ResolvedEffect } from "./triggers";
 
 export interface NpcDamage {
   /** 0 avec `faces` 0 : des dégâts fixes (« Hit: 1 Bludgeoning damage »). */
@@ -30,6 +33,14 @@ export interface NpcAttack {
   ranged: boolean;
   attackBonus: number;
   damage: NpcDamage[];
+  /**
+   * V4-104 — ce que la touche fait en plus des dégâts, en effets du vocabulaire
+   * commun : un état sans condition ni durée (« The target has the Grappled
+   * condition »), une sauvegarde simple. Absent : rien. Un effet sous condition
+   * (« If the target is a Large or smaller creature… ») attend le filtre de
+   * cible de V4-107 et n'est pas joué.
+   */
+  onHit?: EffectNode[];
 }
 
 const JET = /(Melee or Ranged|Melee|Ranged) Attack Roll:\s*([+\-−]\s*\d+)/i;
@@ -37,6 +48,71 @@ const DES = /\((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)\s*([A-Za-z]+) damage/gi;
 const FIXES = /Hit:\s*(\d+)\s+([A-Za-z]+) damage/i;
 
 const entier = (s: string): number => Number(s.replace(/\s/g, "").replace("−", "-"));
+
+const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
+const ETAT_SEUL = /^(?:The target|It) has the (\w+) condition(?: \(escape DC \d+\))?\.?$/;
+const SAUVEGARDE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+)\.?$/;
+const ECHEC_DEGATS = /^Failure: \d+ \((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\) ([A-Za-z]+) damage\.?$/;
+const ECHEC_ETAT = /^Failure: The target has the (\w+) condition\.?$/;
+
+/** Les dés d'une partie de dégâts, en formule : `1d6 + 2`, `4` (dégâts fixes). */
+export function formuleDeDegats(d: NpcDamage): FormulaNode {
+  const des: FormulaNode | null = d.count > 0 ? { op: "dice", count: d.count, faces: d.faces } : null;
+  if (!des) return { op: "num", value: d.bonus };
+  if (d.bonus === 0) return des;
+  return d.bonus > 0 ? { op: "add", args: [des, { op: "num", value: d.bonus }] } : { op: "sub", args: [des, { op: "num", value: -d.bonus }] };
+}
+
+/**
+ * V4-104 — les phrases qui suivent les dégâts d'un « Hit: », en effets sur la
+ * cible. Seulement ce qui se lit sans doute : un état posé sans condition ni
+ * durée, une sauvegarde dont l'échec inflige des dégâts ou pose un état sans
+ * durée. Le reste (sous condition, durées, échecs en deux temps) n'est pas joué.
+ */
+function effetsALaTouche(text: string): EffectNode[] {
+  const apres = text.split(/Hit:/i)[1];
+  if (!apres) return [];
+  const phrases = apres.split(/(?<=\.)\s+(?=[A-Z])/).slice(1).map((p) => p.trim());
+  const out: EffectNode[] = [];
+  for (let i = 0; i < phrases.length; i++) {
+    const etat = ETAT_SEUL.exec(phrases[i]!);
+    if (etat) {
+      out.push({ action: "apply_condition", who: "target", key: etat[1]!.toLowerCase() });
+      continue;
+    }
+    const sauvegarde = SAUVEGARDE.exec(phrases[i]!);
+    const suite = phrases[i + 1] ?? "";
+    if (!sauvegarde) continue;
+    const ability = ABILITY_BY_NAME[sauvegarde[1]!.toLowerCase()]!;
+    const dc: FormulaNode = { op: "num", value: Number(sauvegarde[2]) };
+    const degats = ECHEC_DEGATS.exec(suite);
+    const etatEchec = ECHEC_ETAT.exec(suite);
+    if (degats) {
+      const signe = degats[3] === "-" || degats[3] === "−" ? -1 : 1;
+      const d: NpcDamage = { count: Number(degats[1]), faces: Number(degats[2]), bonus: degats[4] ? signe * Number(degats[4]) : 0, type: degats[5]!.toLowerCase() };
+      out.push({ action: "saving_throw", who: "target", ability, dc, on_fail: [{ action: "deal_damage", who: "target", amount: formuleDeDegats(d), damage_type: d.type }] });
+    } else if (etatEchec) {
+      out.push({ action: "saving_throw", who: "target", ability, dc, on_fail: [{ action: "apply_condition", who: "target", key: etatEchec[1]!.toLowerCase() }] });
+    }
+    i++;
+  }
+  return out;
+}
+
+/** V4-104 (brique C2) — l'attaque d'un PNJ comme effet du vocabulaire commun : le jet, puis ses dégâts et ce que la touche fait. */
+export function effetDAttaque(attack: NpcAttack): EffectNode {
+  return {
+    action: "attack",
+    who: "target",
+    reach: attack.melee ? "melee" : "ranged",
+    source: "weapon",
+    bonus: { op: "num", value: attack.attackBonus },
+    on_hit: [
+      ...attack.damage.map((d): EffectNode => ({ action: "deal_damage", who: "target", amount: formuleDeDegats(d), damage_type: d.type })),
+      ...(attack.onHit ?? []),
+    ],
+  };
+}
 
 export function npcAttackFromAction(action: { name: string; text: string }): NpcAttack | null {
   const jet = JET.exec(action.text);
@@ -51,12 +127,14 @@ export function npcAttackFromAction(action: { name: string; text: string }): Npc
     const fixes = FIXES.exec(action.text);
     if (fixes) damage.push({ count: 0, faces: 0, bonus: Number(fixes[1]), type: fixes[2]!.toLowerCase() });
   }
+  const onHit = effetsALaTouche(action.text);
   return {
     name: action.name,
     melee: portee !== "ranged",
     ranged: portee !== "melee",
     attackBonus: entier(jet[2]!),
     damage,
+    ...(onHit.length > 0 ? { onHit } : {}),
   };
 }
 
@@ -140,30 +218,59 @@ export interface AttaquePnjResolue {
   degats: number;
   /** Le détail des dés, pour le journal : « 1d6+1 (4) ». */
   detail: string;
+  /** V4-104 : les états que la touche pose sur la cible (clés SRD : `grappled`, `prone`…). */
+  etats: string[];
+  /** V4-104 : les sauvegardes que la touche a imposées, pour le journal. */
+  sauvegardes: { ability: string; dc: number; total: number; passed: boolean }[];
 }
 
 /**
  * Le jet d'attaque d'un PNJ et ses dégâts, règles 2024 : un 20 naturel touche
  * et double les dés, un 1 naturel rate, quelle que soit la CA. Les dés
  * viennent de `rng` (serveur : `serverRng`) ; les dégâts ne sont jamais négatifs.
+ *
+ * V4-104 (ADR 0152 §2) : l'attaque est l'effet « jet d'attaque » (`effetDAttaque`),
+ * exécuté par `runEffectList` comme tout effet. `sauvegardes` : les bonus de la
+ * cible, pour les sauvegardes que la touche impose (absents : +0).
  */
-export function resoudreAttaquePnj(attack: NpcAttack, ac: number | null, rng: { nextInt(max: number): number }): AttaquePnjResolue {
-  const naturel = rng.nextInt(20) + 1;
-  const total = naturel + attack.attackBonus;
-  const critique = naturel === 20;
-  const touche = naturel === 20 ? true : naturel === 1 ? false : ac === null ? null : total >= ac;
-  let degats = 0;
-  const morceaux: string[] = [];
-  if (touche === true) {
-    for (const d of attack.damage) {
-      const nombre = d.count * (critique ? 2 : 1);
-      let somme = 0;
-      for (let i = 0; i < nombre; i++) somme += rng.nextInt(d.faces) + 1;
-      degats += somme + d.bonus;
-      morceaux.push(nombre > 0 ? `${nombre}d${d.faces}${d.bonus ? (d.bonus > 0 ? `+${d.bonus}` : d.bonus) : ""} (${somme + d.bonus})` : `${d.bonus}`);
-    }
-  }
-  return { naturel, total, touche, critique, degats: Math.max(0, degats), detail: morceaux.join(" + ") };
+export function resoudreAttaquePnj(
+  attack: NpcAttack,
+  ac: number | null,
+  rng: { nextInt(max: number): number },
+  sauvegardes: Partial<Record<Ability, number>> = {},
+): AttaquePnjResolue {
+  const numbers: Record<string, number> = Object.fromEntries(Object.entries(sauvegardes).map(([k, v]) => [`save.${k}`, v]));
+  if (ac !== null) numbers["ac"] = ac;
+  const r = runEffectList({
+    effects: [effetDAttaque(attack)],
+    durableEffects: [],
+    actorId: "pnj",
+    targetIds: ["cible"],
+    ctx: { actors: { pnj: { conditions: [], features: [], numbers: {} }, cible: { conditions: [], features: [], numbers } } },
+    originId: attack.name,
+    currentTurn: null,
+    round: null,
+    rng,
+  });
+  // Une liste construite ici, sans référence ni effet qui dure : un refus serait un défaut du moteur.
+  if (!r.ok) throw new Error(`Attaque de PNJ « ${attack.name} » : ${r.detail}`);
+  const jet = r.effects[0] as Extract<ResolvedEffect, { action: "attack" }>;
+  const coups = r.effects.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage");
+  const morceaux = attack.damage.map((d, i) => {
+    const nombre = d.count * (jet.critical ? 2 : 1);
+    const montant = coups[i]?.amount ?? 0;
+    return nombre > 0 ? `${nombre}d${d.faces}${d.bonus ? (d.bonus > 0 ? `+${d.bonus}` : d.bonus) : ""} (${montant})` : `${d.bonus}`;
+  });
+  return {
+    naturel: jet.natural,
+    total: jet.total,
+    touche: jet.hit,
+    critique: jet.critical,
+    degats: Math.max(0, coups.reduce((s, c) => s + c.amount, 0)),
+    detail: jet.hit ? morceaux.join(" + ") : "",
+    etats: r.effects.flatMap((e) => (e.action === "apply_condition" ? [e.key] : [])),
+    sauvegardes: r.effects.flatMap((e) => (e.action === "saving_throw" ? [{ ability: e.ability, dc: e.dc, total: e.total, passed: e.passed }] : [])),
+  };
 }
 
 /**
