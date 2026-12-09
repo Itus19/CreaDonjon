@@ -808,7 +808,7 @@ export async function getPublicEntityDetail(
   }
   const [entityExcerpts, ruleRefsByKey] = await Promise.all([
     resolveEntityRefExcerpts(supabase, [...referencedEntityIds], { kind: "anonymous" }),
-    resolveRuleRefPreviews(supabase, worldId, [...referencedRuleKeys], locale),
+    resolveRuleRefPreviews(supabase, worldId, [...referencedRuleKeys], locale, "public"),
   ]);
 
   // V3.1-147 : le repaire d'une créature ne se résout que vers une fiche

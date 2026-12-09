@@ -1,6 +1,6 @@
 # Backlog V4 — L'app sur le poste
 
-**Version :** 1.7 — 9 décembre 2026 (inventaire V4-30 : `docs/audit/2026-12-09-inventaire-regles-jouables.md`, tickets V4-64 à V4-70 ; avant : relecture de V4-53 à V4-60 par Fable : `docs/audit/2026-12-09-relecture-regles-jouables.md`, lignes directrices `specs/editeur-de-fiche.md`, tickets V4-61 à V4-63, décisions de l'auteur du même jour)
+**Version :** 1.8 — 9 décembre 2026 (faune, flore et économie des denrées : `specs/faune-et-flore.md`, `specs/economie-des-denrees.md`, ADR 0149 et 0150, tickets V4-71 à V4-88 et V4-98 à V4-103, listes à relire `docs/nature/flore.md`, `docs/nature/faune.md`, `docs/economie/denrees.md` ; avant : inventaire V4-30 : `docs/audit/2026-12-09-inventaire-regles-jouables.md`, tickets V4-64 à V4-70 ; avant : relecture de V4-53 à V4-60 par Fable : `docs/audit/2026-12-09-relecture-regles-jouables.md`, lignes directrices `specs/editeur-de-fiche.md`, tickets V4-61 à V4-63, décisions de l'auteur du même jour)
 **Ouvert à la demande de l'auteur** (fil « Préparer la sauvegarde de partie solo ») : transformer l'app en un programme installé sur l'ordinateur du MJ est « une version à part entière ». Ce backlog réunit donc tous les tickets de ce changement, sortis du backlog V3.2 où ils étaient nés le même jour.
 
 **Le nom.** « V4 » désigne ici **l'app sur le poste**. Deux documents plus anciens emploient le même mot pour autre chose, et gardent leur sens propre : `docs/PDD.md` (« V4, Collaboration et immersion ») et `specs/generation-du-monde.md` (« V4 Simulation », dont les tickets vivent dans le backlog V3.2). Quand on dit « un ticket V4 », c'est un ticket de ce fichier.
@@ -40,6 +40,8 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30, V4-53 à V4-70 et suivants) |
 | [`06-l-heredite-des-traits/`](backlog-v4/06-l-heredite-des-traits/00-contexte.md) | Des traits physiques qui suivent les peuples et les familles (V4-32 à 34), hors du chemin critique |
 | [`07-un-monde-neuf-a-chaque-partie/`](backlog-v4/07-un-monde-neuf-a-chaque-partie/00-contexte.md) | Le but à long terme : mœurs, réponses variées aux crises, langues de nommage, carte générée, société, intime et violence (V4-35 à 52), hors du chemin critique |
+| [`08-la-faune-et-la-flore/`](backlog-v4/08-la-faune-et-la-flore/00-contexte.md) | Des plantes et des bêtes pour les treize biomes, des réserves qui suivent la saison et s'épuisent, l'espèce qui naît à la découverte, des variantes altérées par la magie (V4-71 à 81, V4-98 à 92), hors du chemin critique sauf les listes |
+| [`09-l-economie-des-denrees/`](backlog-v4/09-l-economie-des-denrees/00-contexte.md) | Une denrée rare ici et commune là, des prix qui suivent, des États qui les règlent, un marché de connaisseurs pour les objets magiques (V4-82 à 88, V4-102 et 94), hors du chemin critique sauf la liste |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -72,7 +74,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-29](backlog-v4/04-le-moteur-prepare-l-ia-raconte/29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR | — |
 | [V4-31](backlog-v4/04-le-moteur-prepare-l-ia-raconte/31-le-moteur-tire-les-traits-l-ia-ecrit-le-portrait.md) | ☐ | Opus | **avec** | Le moteur tire les traits physiques, l'IA écrit le portrait | — |
 | [V4-30](backlog-v4/05-toutes-les-regles-jouables/30-inventorier-les-regles-jouables.md) | ☑ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe | — |
-| [V4-53](backlog-v4/05-toutes-les-regles-jouables/53-les-regles-du-manuel-a-la-table.md) | ☐ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage | — |
+| [V4-53](backlog-v4/05-toutes-les-regles-jouables/53-les-regles-du-manuel-a-la-table.md) | ☑ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage | — |
 | [V4-54](backlog-v4/05-toutes-les-regles-jouables/54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☐ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes | — |
 | [V4-55](backlog-v4/05-toutes-les-regles-jouables/55-une-fiche-de-sort-standard-et-son-outil.md) | ☐ | Opus | sans | Une fiche de sort standard, en peu de blocs | — |
 | [V4-56](backlog-v4/05-toutes-les-regles-jouables/56-des-fiches-de-dons-et-d-aptitudes-standard.md) | ☐ | Opus | sans | Des fiches de dons, d'aptitudes et d'états standard | — |
@@ -90,6 +92,15 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-68](backlog-v4/05-toutes-les-regles-jouables/68-la-lutte-et-la-bousculade.md) | ☐ | Opus | sans | La lutte et la bousculade, et l'état Empoigné | — |
 | [V4-69](backlog-v4/05-toutes-les-regles-jouables/69-trier-les-aptitudes-venues-de-2014.md) | ☐ | Opus | sans | Trier les fiches d'aptitude venues de la base 2014 | — |
 | [V4-70](backlog-v4/05-toutes-les-regles-jouables/70-le-guerrier-complet.md) | ☐ | Opus | sans | Le guerrier complet, niveaux 1 à 20, Champion compris | — |
+| [V4-89](backlog-v4/05-toutes-les-regles-jouables/89-fabriquer-des-objets.md) | ☐ | Opus | sans | Fabriquer des objets : objets ordinaires, potions de guérison, parchemins de sort, objets magiques (lignes directrices : Fable) | — |
+| [V4-90](backlog-v4/05-toutes-les-regles-jouables/90-les-actions-qui-restent.md) | ☐ | Opus | sans | Les actions qui restent : se cacher en combat, influencer, étudier, utiliser un objet ou un outil | — |
+| [V4-91](backlog-v4/05-toutes-les-regles-jouables/91-se-deplacer-autrement.md) | ☐ | Opus | sans | Se déplacer autrement : sauter, grimper, nager, ramper, voler, le terrain difficile | — |
+| [V4-92](backlog-v4/05-toutes-les-regles-jouables/92-les-dangers-du-milieu.md) | ☐ | Opus | sans | Les dangers du milieu : chute, feu, suffocation, froid, chaleur, eau, altitude, glace, vent | — |
+| [V4-93](backlog-v4/05-toutes-les-regles-jouables/93-l-emploi-des-armes-et-des-armures.md) | ☐ | Opus | sans | L'emploi des armes et des armures, et les combats particuliers | — |
+| [V4-94](backlog-v4/05-toutes-les-regles-jouables/94-poisons-contagions-peur.md) | ☐ | Opus | sans | Poisons, contagions magiques, peur et tension mentale | — |
+| [V4-95](backlog-v4/05-toutes-les-regles-jouables/95-maledictions-et-identifier-un-objet.md) | ☐ | Opus | sans | Malédictions, objets maudits, et identifier un objet magique | — |
+| [V4-96](backlog-v4/05-toutes-les-regles-jouables/96-les-pieges.md) | ☐ | Opus | sans | Les pièges : les remarquer, les désamorcer, les subir | — |
+| [V4-97](backlog-v4/05-toutes-les-regles-jouables/97-train-de-vie-gages-et-sorts-payants.md) | ☐ | Opus | sans | Train de vie, personnes à gages et sorts payants | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
@@ -111,6 +122,30 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-50](backlog-v4/07-un-monde-neuf-a-chaque-partie/50-la-violence-des-societes.md) | ☐ | Opus | sans | La violence des sociétés : admise, punie ou tue | — |
 | [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
 | [V4-52](backlog-v4/07-un-monde-neuf-a-chaque-partie/52-les-religions-se-ramifient.md) | ☐ | Opus | sans | Les religions se ramifient en courants qui durent | — |
+| [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
+| [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
+| [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
+| [V4-74](backlog-v4/08-la-faune-et-la-flore/74-le-catalogue-de-la-nature-en-donnees.md) | ☐ | Sonnet | sans | Le catalogue de la nature en données : schéma, fichiers, tests de couverture | — |
+| [V4-75](backlog-v4/08-la-faune-et-la-flore/75-la-reserve-d-une-contree.md) | ☐ | Opus | sans | La réserve d'une contrée : un niveau par famille, qui suit la saison et s'épuise | — |
+| [V4-76](backlog-v4/08-la-faune-et-la-flore/76-cueillir-chasser-pecher.md) | ☐ | Opus | sans | Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom | — |
+| [V4-77](backlog-v4/08-la-faune-et-la-flore/77-reconnaitre-une-plante-et-s-en-servir.md) | ☐ | Opus | sans | Reconnaître une plante et s'en servir | — |
+| [V4-78](backlog-v4/08-la-faune-et-la-flore/78-les-betes-suivent-le-biome-et-la-reserve.md) | ☐ | Opus | sans | Les bêtes de la route suivent le biome et la réserve ; traquer le gros gibier | — |
+| [V4-79](backlog-v4/08-la-faune-et-la-flore/79-la-nature-dans-l-histoire-du-monde.md) | ☐ | Opus | sans | La nature dans l'histoire du monde : gibier, prédateurs, hivers des loups (lignes directrices : Fable) | — |
+| [V4-80](backlog-v4/08-la-faune-et-la-flore/80-les-etals-suivent-la-saison-et-le-pays.md) | ☐ | Sonnet | sans | Les étals et les menus suivent la saison et le pays | — |
+| [V4-81](backlog-v4/08-la-faune-et-la-flore/81-donner-la-nature-a-raconter.md) | ☐ | Opus | **avec** | Le moteur donne la nature à raconter | — |
+| [V4-82](backlog-v4/09-l-economie-des-denrees/82-concevoir-l-economie-des-denrees.md) | ☑ | Fable | sans | Concevoir l'économie des denrées : note, ADR et tickets | — |
+| [V4-83](backlog-v4/09-l-economie-des-denrees/83-les-familles-de-denrees.md) | ☑ | Fable | sans | Les familles de denrées : la famille de chaque objet, la production de chaque biome | — |
+| [V4-84](backlog-v4/09-l-economie-des-denrees/84-l-abondance-d-une-denree-dans-une-ville.md) | ☐ | Opus | sans | L'abondance d'une denrée dans une ville : produire, consommer, recevoir par les routes | — |
+| [V4-85](backlog-v4/09-l-economie-des-denrees/85-les-prix-suivent-la-rarete.md) | ☐ | Opus | sans | Les prix suivent la rareté : le même objet ne coûte pas pareil partout | — |
+| [V4-86](backlog-v4/09-l-economie-des-denrees/86-acheter-ici-vendre-la-bas.md) | ☐ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce | — |
+| [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☐ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
+| [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande | — |
+| [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☐ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
+| [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☐ | Opus | sans | Les plantes altérées par la magie | — |
+| [V4-100](backlog-v4/08-la-faune-et-la-flore/100-les-betes-alterees.md) | ☐ | Opus | sans | Les bêtes altérées par la magie | — |
+| [V4-101](backlog-v4/08-la-faune-et-la-flore/101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles | — |
+| [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☐ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
+| [V4-103](backlog-v4/09-l-economie-des-denrees/103-les-denrees-alterees.md) | ☐ | Opus | sans | Les denrées altérées par la magie | — |
 
 ---
 

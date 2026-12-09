@@ -1,0 +1,104 @@
+# Couverture des règles générales du SRD 5.2.1
+
+**Relevé du 9 décembre 2026**, à la main, tenu à jour par les tickets qu'il cite. Demande de l'auteur : la fabrication d'objets n'avait aucun ticket, d'autres règles pouvaient être dans le même cas.
+
+`docs/couverture-srd.md` (engendré par `scripts/couverture-srd.ts`) ne compte que les **fiches** : aptitudes, dons, sorts, objets, armes, armures, classes, espèces, monstres, états. Les **règles générales**, celles des chapitres « Jouer une partie », « Équipement », « Boîte à outils » et du glossaire, n'y figurent pas. Ce document les suit, chapitre par chapitre.
+
+**Méthode et limite.** Le texte du SRD (`data/srd/en-source/srd-5.2.1-en.txt`, `data/srd/fr-source/srd-5.2.1-fr.txt`) a été parcouru en entier ; chaque règle a été cherchée dans `src/core` et `src/server` par ses mots, et dans tous les backlogs, PR 265 comprise (V4-71 à V4-88). L'état vient de cette recherche et de l'inventaire V4-30 (`docs/audit/2026-12-09-inventaire-regles-jouables.md` §3 et §4), pas d'un essai en jeu : **chaque ticket commence par vérifier l'état de ses règles** et corrige sa ligne ici.
+
+**Les états.** *Jouée* : le moteur l'applique. *En partie* : un morceau manque, dit dans la ligne. *Rien* : aucun code. La dernière colonne dit qui s'en charge ; « — » : rien à faire.
+
+Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la fabrication.
+
+## 1. Jouer une partie
+
+| Règle | État | Ce qui existe ou manque | Ticket |
+|---|---|---|---|
+| Tests de d20, avantage, maîtrise, expertise | Jouée | `action.ts`, `sheet.ts` | — |
+| DD choisi par le moteur, réussite automatique | Jouée | `fineDc.ts`, `checkDifficulty.ts` (ADR 0104) | — |
+| Perception passive | Jouée | `perception.ts`, `sheet.ts` | — |
+| Inspiration héroïque | Jouée | gain et relance (`restEffects.ts`, `checkRolls.ts`) | — |
+| Initiative, surprise | Jouée | ADR 0121 | — |
+| Action, action bonus, déplacement, Attaque supplémentaire | En partie | en solo un tour n'est qu'un geste | V4-64 |
+| Réactions, attaques d'opportunité | Rien pour les PNJ | | V4-65 |
+| Esquiver, Se désengager, Foncer, Aider | En partie | | V4-66 |
+| Se tenir prêt | Rien | | V4-67 |
+| Lutte, bousculade, attaque à mains nues | En partie | | V4-68 |
+| Attaquer, Magie, Chercher | Jouée | | — |
+| Se cacher | En partie | hors combat en solo ; pas en combat | **V4-90** |
+| Influencer | En partie | test de Charisme ; pas la règle 2024 (l'attitude fixe le DD) | **V4-90** |
+| Étudier | En partie | un test d'Intelligence comme un autre | **V4-90** |
+| Utilisation, interaction gratuite avec un objet | En partie | manger, boire, activer ; l'interaction gratuite n'est pas comptée | **V4-90** |
+| Effets simultanés (qui choisit l'ordre) | Rien | | **V4-90** |
+| Lumière vive, faible, ténèbres ; visibilité réduite ou nulle | Jouée | `perception.ts`, `planView.ts` (V3.2-139) | — |
+| Vision dans le noir, vision aveugle, perception des vibrations, vision véritable | Jouée | `perception.ts` | — |
+| Abri | En partie | calculé quand un plan existe ; sans plan, rien | **V4-93** |
+| Attaquant ou cible qu'on ne voit pas | Jouée | états Aveuglé et Invisible (`coverage.ts`) | — |
+| Coup critique, types de dégâts, résistance, vulnérabilité, immunité | Jouée | `action.ts`, `adjustDamage` | — |
+| Points de vie temporaires | Jouée | `tempHp.ts` | — |
+| 0 PV, jets contre la mort, stabilisation, mort directe | Jouée | `deathSaves.ts` | — |
+| Assommer une créature | Rien | | **V4-93** |
+| Repos court, repos long, dés de vie | Jouée | `shortRest.ts`, `sleepRest.ts`, `sleepInterrupt.ts` | — |
+| Portée normale et longue, attaque à distance au contact | Rien de trouvé | | **V4-93** |
+| Munitions, chargement, lancer, allonge | En partie | les propriétés sont sur la fiche de l'arme ; leur effet reste à vérifier | **V4-93** |
+| Arme improvisée | Rien | | **V4-93** |
+| Combat monté, combat sous l'eau | Rien | | **V4-93** |
+| Briser un objet (CA, PV, seuil de dégâts) | Rien | seul le DD pour forcer une porte existe (`fineDc.ts`) | **V4-93** |
+| Sauter, grimper, nager, ramper, terrain difficile | Rien | grimper et nager sont de simples tests | **V4-91** |
+| Voler, vol stationnaire, chuter en vol | Rien | la vitesse de vol est sur la fiche | **V4-91** |
+| Se relever, espace occupé, traverser l'espace d'une créature | Rien de trouvé | | **V4-91** |
+| Les quinze états | 2 jouées sur 15 | Aveuglé, Invisible ; À terre posé par une botte | V4-56 (V4-68 pour Empoigné) |
+| Épuisement | En partie | le niveau se compte (faim, route, repos) ; son effet sur les jets est à vérifier | V4-56 |
+| Concentration | Jouée pour le personnage | absente pour les PNJ lanceurs | V4-60 |
+| Sorts : emplacements, composantes, rituels, zones, durée | En partie | | V4-55 |
+| Téléportation, télépathie, métamorphose, illusions, possession | Selon l'effet | ce sont des effets de fiches | V4-54, V4-55, V4-60 |
+| Expérience, montée de niveau, multiclassage | Jouée | `experience.ts`, `sheet.ts` | les classes : V4-70 et suivants |
+| Alignement, langues | Sans règle chiffrée | notés sur la fiche | — |
+
+## 2. Équipement
+
+| Règle | État | Ce qui existe ou manque | Ticket |
+|---|---|---|---|
+| Pièces et monnaie | Jouée | `currency.ts` | — |
+| Acheter, vendre, revendre à moitié prix | Jouée | `trade.ts` (ADR 0110) | prix selon le lieu : V4-83 à V4-88 |
+| Armes et bottes d'arme | Jouée | `weaponMastery.ts` | — |
+| Armure : sans formation, Force minimale, désavantage en Discrétion, temps pour l'enfiler | Rien | les champs sont sur la fiche, le moteur ne les lit pas | **V4-93** |
+| Outils : test avec un outil, maîtrise, avantage si la compétence est maîtrisée, DD de l'entrée « Utilisation » | En partie | les outils de voleur et la corde changent le DD (`fineDc.ts`) | **V4-90** |
+| Capacité de charge | Jouée | `encumbrance.ts` | — |
+| Nourriture, boisson, logement | Jouée | `priceList.ts`, `survival.ts` | V4-80 |
+| Faim et soif | Jouée | `survival.ts` (V3.2-106) | — |
+| Montures et véhicules en voyage | Jouée | `src/core/voyage` (ADR 0139) | — |
+| Train de vie (dépenses par jour) | Rien | le logement suit la richesse du lieu, rien n'est prélevé | **V4-97** |
+| Personnes à gages | Rien | | **V4-97** |
+| Sorts payants | Rien | | **V4-97** |
+| Objets magiques : harmonisation, charges, « à l'aube », parchemin, objet intelligent | Rien (0 %) | | V4-59 |
+| Identifier un objet magique | Rien | | **V4-95** |
+| Fabriquer : objets ordinaires, potions de guérison, parchemins, objets magiques | Rien | | **V4-89** |
+| Babioles (table) | Rien | sans effet de règle | — |
+
+## 3. Boîte à outils
+
+| Règle | État | Ce qui existe ou manque | Ticket |
+|---|---|---|---|
+| Allure de voyage, terrain, routes | Jouée | `src/core/voyage/terrain.ts`, `vitesse.ts` | — |
+| Créer un historique | En partie | formulaire maison | V4-58, V4-63 |
+| Malédictions, créatures et objets maudits | Rien | | **V4-95** |
+| Contagions magiques (trois exemples) | Rien | les épidémies du monde existent, pas la règle sur un personnage | **V4-94** |
+| Froid et chaleur extrêmes, eau profonde, eau glaciale, altitude, glace, vent fort, fortes précipitations | Rien | la météo se calcule (`src/core/weather`), sans effet de règle | **V4-92** |
+| Chute, feu, suffocation | Rien | | **V4-92** |
+| Déshydratation, malnutrition | Jouée | `survival.ts` | — |
+| Peur et tension mentale | Rien | | **V4-94** |
+| Poisons : acheter, récolter, appliquer ; quatorze exemples | Rien | la table est dans `data/srd/srd-2024.json`, non lue | **V4-94** (plantes toxiques : V4-77) |
+| Pièges : détecter, désamorcer ; huit exemples | Rien | | **V4-96** |
+| Budget de rencontre | Jouée | `encounter.ts` (outil du MJ) | — |
+| Fabrication d'objets magiques | Rien | | **V4-89** |
+
+## 4. Monstres
+
+| Règle | État | Ce qui existe ou manque | Ticket |
+|---|---|---|---|
+| Lire un bloc de stats, recharge, attaques multiples, actions légendaires, repaire | En partie (17 % des monstres) | | V4-60, V4-65 |
+
+## 5. Les tickets nés de ce relevé
+
+V4-89 (fabriquer), V4-90 (les actions qui restent et les outils), V4-91 (se déplacer autrement), V4-92 (les dangers du milieu), V4-93 (l'emploi des armes et des armures, les combats particuliers), V4-94 (poisons, contagions, peur), V4-95 (malédictions, objets maudits, identifier un objet), V4-96 (pièges), V4-97 (train de vie, personnes à gages, sorts payants).
