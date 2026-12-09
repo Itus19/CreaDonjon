@@ -92,6 +92,20 @@ export function soloCritRange(ctx: CharacterActionContext, pending: PendingReque
   return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}) }).critRange;
 }
 
+/**
+ * V4-65 — l'attaque d'arme du tour solo se fait-elle au corps à corps ? Une
+ * arme de corps à corps ou les mains nues : oui ; une arme à distance : non.
+ * Une arme lancée (Dague) compte comme au corps à corps (approximation : le
+ * solo ne sait pas encore qu'elle est lancée).
+ */
+export function attaqueAuCorpsACorps(ctx: CharacterActionContext | null | undefined, pending: PendingRequest): boolean {
+  if (pending.kind !== "weapon_attack" || !ctx) return true;
+  const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
+  const ref = item && "ref" in item ? item.ref : null;
+  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  return !weapon?.isRanged;
+}
+
 /** V3.2-269 : un test de compétence que le personnage maîtrise (Savoir-faire). Un test de caractéristique ou l'initiative n'emploie aucune maîtrise. */
 function soloUsesProficiency(ctx: CharacterActionContext, pending: PendingRequest): boolean {
   if (pending.kind !== "skill_check") return false;

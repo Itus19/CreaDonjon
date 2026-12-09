@@ -32,8 +32,7 @@ import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/serv
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
-import { concentrationCheck } from "@/src/core/rules/spellCast";
-import { breakConcentration } from "@/src/server/services/concentration";
+import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
@@ -168,6 +167,8 @@ export async function jouerTourDesPnj(
   /** Les usages dépensés par participant (`resources_used`), et les sorts vus par le personnage, par PNJ. */
   const usagesApres = new Map<string, Record<string, number>>();
   const sortsVus = new Map<string, Set<string>>();
+  /** V4-65 : la concentration qu'un sort de PNJ vient de poser, par participant. */
+  const concentrationsApres = new Map<string, { label: string }>();
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
 
   // Le personnage à terre : mourant (un allié peut le stabiliser), stabilisé ou mort. Lu seulement s'il est à 0 PV.
@@ -437,6 +438,8 @@ export async function jouerTourDesPnj(
           faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);
         }
         if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [`spell:${sort.key}`]: (utilises[`spell:${sort.key}`] ?? 0) + 1 });
+        // V4-65 : un sort de concentration la pose sur sa ligne (et remplace la précédente) ; un coup pourra la rompre.
+        if (mecanique.concentration) concentrationsApres.set(pnj.id, { label: mecanique.nom });
         // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
         if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(pnj.entity_id, new Set([...(sortsVus.get(pnj.entity_id) ?? []), sort.key]));
         for (const [id, montant] of lance.degats) {
@@ -610,8 +613,16 @@ export async function jouerTourDesPnj(
     }
   }
   // V3.2-161 : les usages de sorts dépensés, sur la ligne de combat (relevée avant : « Annuler ce tour » les rend).
-  for (const [participantId, resourcesUsed] of usagesApres) {
-    await patchCombatParticipant(supabase, { participantId, patch: { resourcesUsed }, actorUserId: params.callerId, note: "Sort lancé par un PNJ" });
+  // V4-65 : et la concentration posée, dans la même écriture.
+  for (const participantId of new Set([...usagesApres.keys(), ...concentrationsApres.keys()])) {
+    const resourcesUsed = usagesApres.get(participantId);
+    const concentration = concentrationsApres.get(participantId);
+    await patchCombatParticipant(supabase, {
+      participantId,
+      patch: { ...(resourcesUsed ? { resourcesUsed } : {}), ...(concentration ? { concentration } : {}) },
+      actorUserId: params.callerId,
+      note: "Sort lancé par un PNJ",
+    });
   }
   // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
   for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
@@ -663,46 +674,6 @@ export async function jouerTourDesPnj(
 }
 
 /**
- * V3.2-97 (règles 2024) — chaque coup qui touche un personnage concentré
- * demande un jet de sauvegarde de Constitution, DD 10 ou la moitié des dégâts
- * (`concentrationCheck`) ; le premier raté rompt la concentration, et un
- * personnage tombé à 0 PV la perd sans jet. La rupture passe par le point
- * unique (`breakConcentration`), qui retire les effets qu'elle tenait.
- * Le serveur lance le dé, comme tous ceux d'un tour de PNJ (règle 8).
- *
- * Coût (docs/QUOTAS.md) : seulement quand un PNJ a touché le personnage,
- * l'état de jeu ; la fiche ensuite, s'il se concentre.
- */
-export async function jetsDeConcentration(
-  supabase: TypedClient,
-  params: { campaignId: string; callerId: string; pjEntityId: string; pjLabel: string; coups: readonly number[]; aTerre: boolean; locale: Locale }
-): Promise<string[]> {
-  const concentration = (await getEntityRuntimeState(supabase, params.pjEntityId, params.campaignId)).concentration;
-  if (!concentration) return [];
-  const rompre = async () => breakConcentration(supabase, { entityId: params.pjEntityId, campaignId: params.campaignId, actorUserId: params.callerId });
-  if (params.aTerre) {
-    await rompre();
-    return [`${params.pjLabel} tombe à 0 PV : sa concentration sur ${concentration.label} est rompue.`];
-  }
-  const ctx = await resolveCharacterActionContext(supabase, params.pjEntityId, params.campaignId, params.locale);
-  if (!ctx) throw new Error(`Fiche introuvable pour le jet de concentration : ${params.pjEntityId}`);
-  const sauvegarde = ctx.sheet.savingThrows.con;
-  const faits: string[] = [];
-  for (const degats of params.coups) {
-    const jet = concentrationCheck({ damage: degats, mod: sauvegarde.mod, rollState: sauvegarde.rollState }, serverRng);
-    const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
-    if (jet.kept) {
-      faits.push(`${params.pjLabel} garde sa concentration sur ${concentration.label} (${lu}).`);
-      continue;
-    }
-    await rompre();
-    faits.push(`${params.pjLabel} perd sa concentration sur ${concentration.label} (${lu}).`);
-    break;
-  }
-  return faits;
-}
-
-/**
  * V3.2-118 — ce que la bascule de tour de la table fait (`combats.ts`), pour
  * le round solo, que personne ne bascule à la main : à la fin du tour de
  * chaque PNJ, ses sauvegardes refaites (Immobilisation de personne,
@@ -742,3 +713,6 @@ export async function finDuRoundSolo(
   return faits;
 }
 
+
+/** Déplacé dans `concentrationDesPnj.ts` (V4-65), avec le jet des PNJ ; gardé ici pour les appelants existants. */
+export { jetsDeConcentration };

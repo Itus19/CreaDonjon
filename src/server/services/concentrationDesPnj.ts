@@ -1,0 +1,151 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { concentrationCheck, concentrationSaveDc } from "@/src/core/rules/spellCast";
+import type { Locale } from "@/src/i18n/request";
+import { breakConcentration } from "@/src/server/services/concentration";
+import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { patchCombatParticipant } from "@/src/server/services/combats";
+import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
+import { serverRng } from "@/src/server/services/rng";
+
+type TypedClient = SupabaseClient<Database>;
+
+/** La concentration d'une ligne de combat (`combat_participants.concentration`, `{ label }`), ou `null`. */
+export function concentrationDeLaLigne(p: Pick<CombatParticipantRow, "concentration">): string | null {
+  const c = p.concentration;
+  if (typeof c !== "object" || c === null || Array.isArray(c)) return null;
+  const label = (c as { label?: unknown }).label;
+  return typeof label === "string" && label.length > 0 ? label : null;
+}
+
+/**
+ * V4-65 (V3.2-161) — un PNJ ou un monstre concentré que l'on touche fait,
+ * comme le personnage (`jetsDeConcentration`), un jet de sauvegarde de
+ * Constitution par coup, DD 10 ou la moitié des dégâts (`concentrationCheck`) ;
+ * à 0 PV, la concentration tombe sans jet. Sa concentration vit sur sa ligne
+ * de combat (`concentration`, que le MJ pose à la table et qu'un sort de PNJ
+ * pose en solo). Le serveur lance le dé (règle 8), avec la sauvegarde de sa
+ * fiche allégée.
+ *
+ * Appelé par le cœur commun des dégâts (`applyResolvedEffects`) : la table et
+ * le solo en profitent. Un joueur qui frappe n'écrit pas la ligne d'un monstre
+ * (ADR 0041) : le jet est alors laissé au MJ, avec son DD. Un monstre sans
+ * fiche allégée connue aussi.
+ *
+ * Rend deux versions : celle du MJ (dé et total) et celle des joueurs (l'issue
+ * seulement, ADR 0118 §5).
+ *
+ * Coût (docs/QUOTAS.md) : rien sans PNJ concentré touché ; sinon une lecture
+ * des fiches allégées et une écriture par concentration rompue.
+ */
+export async function jetsDeConcentrationDesPnj(
+  supabase: TypedClient,
+  params: {
+    participants: readonly CombatParticipantRow[];
+    coups: readonly { participantId: string; degats: number; aTerre: boolean }[];
+    /** Les entités des PJ : leur concentration suit leur propre chemin. */
+    pcEntityIds: ReadonlySet<string>;
+    callerId: string;
+    /** L'appelant est un joueur (écriture signée) : il ne tranche pas pour un monstre. */
+    joueur: boolean;
+  }
+): Promise<{ mj: string[]; publiques: string[] }> {
+  const vise = params.coups.flatMap((c) => {
+    const p = params.participants.find((x) => x.id === c.participantId);
+    if (!p || (p.entity_id !== null && params.pcEntityIds.has(p.entity_id))) return [];
+    const label = concentrationDeLaLigne(p);
+    return label ? [{ ...c, p, label }] : [];
+  });
+  if (vise.length === 0) return { mj: [], publiques: [] };
+
+  const entites = [...new Set(vise.flatMap((v) => (v.p.entity_id ? [v.p.entity_id] : [])))];
+  const fiches = new Map<string, ReturnType<typeof bonusDeFicheAllegee>>();
+  if (!params.joueur && entites.length > 0) {
+    for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
+      const lu = zStatblockBlockData.safeParse(b.data);
+      if (lu.success) fiches.set(b.entity_id, bonusDeFicheAllegee(lu.data));
+    }
+  }
+
+  const mj: string[] = [];
+  const publiques: string[] = [];
+  const rompues = new Set<string>();
+  const rompre = async (participantId: string) => {
+    rompues.add(participantId);
+    await patchCombatParticipant(supabase, { participantId, patch: { concentration: null }, actorUserId: params.callerId, note: "Concentration rompue" });
+  };
+  for (const v of vise) {
+    if (rompues.has(v.p.id)) continue;
+    const bonus = v.p.entity_id ? fiches.get(v.p.entity_id) : undefined;
+    if (v.aTerre && !params.joueur) {
+      await rompre(v.p.id);
+      const phrase = `${v.p.label} tombe à 0 PV : sa concentration sur ${v.label} est rompue.`;
+      mj.push(phrase);
+      publiques.push(phrase);
+      continue;
+    }
+    if (params.joueur || !bonus) {
+      const phrase = `${v.p.label} est touché pendant sa concentration sur ${v.label} : jet de Constitution DD ${concentrationSaveDc(v.degats)} à faire par le MJ.`;
+      mj.push(phrase);
+      publiques.push(phrase);
+      continue;
+    }
+    const jet = concentrationCheck({ damage: v.degats, mod: bonus("con"), rollState: "normal" }, serverRng);
+    const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
+    if (jet.kept) {
+      mj.push(`${v.p.label} garde sa concentration sur ${v.label} (${lu}).`);
+      publiques.push(`${v.p.label} garde sa concentration sur ${v.label}.`);
+      continue;
+    }
+    await rompre(v.p.id);
+    mj.push(`${v.p.label} perd sa concentration sur ${v.label} (${lu}).`);
+    publiques.push(`${v.p.label} perd sa concentration sur ${v.label}.`);
+  }
+  return { mj, publiques };
+}
+
+/**
+ * V3.2-97 (règles 2024) — chaque coup qui touche un personnage concentré
+ * demande un jet de sauvegarde de Constitution, DD 10 ou la moitié des dégâts
+ * (`concentrationCheck`) ; le premier raté rompt la concentration, et un
+ * personnage tombé à 0 PV la perd sans jet. La rupture passe par le point
+ * unique (`breakConcentration`), qui retire les effets qu'elle tenait.
+ * Le serveur lance le dé, comme tous ceux d'un tour de PNJ (règle 8).
+ *
+ * Coût (docs/QUOTAS.md) : seulement quand un PNJ a touché le personnage,
+ * l'état de jeu ; la fiche ensuite, s'il se concentre.
+ */
+export async function jetsDeConcentration(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; pjEntityId: string; pjLabel: string; coups: readonly number[]; aTerre: boolean; locale: Locale }
+): Promise<string[]> {
+  const concentration = (await getEntityRuntimeState(supabase, params.pjEntityId, params.campaignId)).concentration;
+  if (!concentration) return [];
+  const rompre = async () => breakConcentration(supabase, { entityId: params.pjEntityId, campaignId: params.campaignId, actorUserId: params.callerId });
+  if (params.aTerre) {
+    await rompre();
+    return [`${params.pjLabel} tombe à 0 PV : sa concentration sur ${concentration.label} est rompue.`];
+  }
+  const ctx = await resolveCharacterActionContext(supabase, params.pjEntityId, params.campaignId, params.locale);
+  if (!ctx) throw new Error(`Fiche introuvable pour le jet de concentration : ${params.pjEntityId}`);
+  const sauvegarde = ctx.sheet.savingThrows.con;
+  const faits: string[] = [];
+  for (const degats of params.coups) {
+    const jet = concentrationCheck({ damage: degats, mod: sauvegarde.mod, rollState: sauvegarde.rollState }, serverRng);
+    const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
+    if (jet.kept) {
+      faits.push(`${params.pjLabel} garde sa concentration sur ${concentration.label} (${lu}).`);
+      continue;
+    }
+    await rompre();
+    faits.push(`${params.pjLabel} perd sa concentration sur ${concentration.label} (${lu}).`);
+    break;
+  }
+  return faits;
+}
+

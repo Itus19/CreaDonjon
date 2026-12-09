@@ -19,4 +19,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-64 (le tour en plusieurs gestes : le déplacement dans le tour). Se fait avec V4-66 (Se désengager).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (en cours, 9 décembre 2026).
+- Noyau `src/core/rules/opportunite.ts` (tests d'abord) : sortir de l'allonge sur le plan (`sortDeLAllonge`, allonge lue dans le texte des attaques, `allongeDuPnj`) ou de « au contact » sans plan (`sortDuContact`) ; qui frappe (`attaquantsDOpportunite` : réaction libre ce round, debout, ni rendu ni en fuite, arme au contact, pas désengagé ni déplacé de force) ; la réaction « +N à la CA » d'un bloc de stats lue dans son texte anglais ou français (`reactionDeCa`, Parade, Parade-riposte) et jouée seulement si elle fait rater le coup ; la phrase de recul (`estRetraite`, `RETREAT_VERBS_FR`) ; où reculer sur le plan (`placeDeRecul`).
+- `turn_usage.budget.disengaged` (facultatif) : Se désengager (V4-66) le posera ; il empêche l'attaque d'opportunité.
+- Solo : « je recule », « je m'éloigne », « je bats en retraite »… ou un pas sur le plan qui sort d'une allonge (`scenePlan.ts`) : chaque PNJ qui le peut frappe (`opportunitesContreLePj`, serveur, règle 8), sa réaction est datée sur sa ligne (`reaction_at`), le personnage concentré fait son jet. Parade et ses semblables sur les coups du personnage (`paradeDuPnj`, dans la résolution de l'attaque solo).
+- Concentration des PNJ : elle vit sur la ligne de combat (`combat_participants.concentration`) ; un sort de PNJ à concentration la pose ; le cœur commun des dégâts (`applyResolvedEffects`) fait le jet de Constitution d'un PNJ ou d'un monstre touché, à la table comme en solo (laissé au MJ quand un joueur frappe).
+- Reste : l'attaque d'opportunité du personnage quand un PNJ s'éloigne de lui, et la proposition à la table (choix d'esquisse de l'auteur) ; Bouclier contre une attaque d'opportunité ; seul le point d'arrivée d'un pas compte, pas le trajet.
