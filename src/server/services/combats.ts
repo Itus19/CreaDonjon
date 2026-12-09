@@ -55,6 +55,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { advanceSceneTime } from "@/src/core/rules/scene";
 import { minutesDeCombat } from "@/src/core/rules/elapsed";
+import { combinerTous, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -85,6 +86,20 @@ async function getMonsterCombatStats(
 }
 
 export async function initiativeForParticipant(
+  supabase: TypedClient,
+  participant: CombatParticipantRow,
+  campaignId: string,
+  locale: Locale
+): Promise<{ mod: number; advantage: "normal" | "advantage" | "disadvantage" }> {
+  const lu = await initiativeDeLaFiche(supabase, participant, campaignId, locale);
+  // V4-105 (suite) — les états de sa ligne, pour un PJ comme pour un PNJ (CAP §2 ter) : Neutralisé, Empoisonné (désavantage), Invisible (avantage).
+  const cles = Array.isArray(participant.conditions) ? participant.conditions.filter((c): c is string => typeof c === "string") : [];
+  if (cles.length === 0) return lu;
+  const etats = testSelonEtats(profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })) }), { ability: "dex", initiative: true });
+  return { mod: lu.mod, advantage: combinerTous(lu.advantage, etats.avantage) };
+}
+
+async function initiativeDeLaFiche(
   supabase: TypedClient,
   participant: CombatParticipantRow,
   campaignId: string,

@@ -157,6 +157,8 @@ export interface CibleDeSort {
   label: string;
   ac: number | null;
   bonusSauvegarde: BonusDeSauvegarde;
+  /** V4-105 (D9) : ce que ses états font à sa sauvegarde (`sauvegardeSelonEtats`) ; absent : rien. */
+  selonEtats?: (caracteristique: Ability) => "fail" | "advantage" | "disadvantage" | null;
 }
 
 /**
@@ -207,10 +209,10 @@ export function resoudreSortDePnj(p: {
   const dd = p.incantation.dd!;
   const jetDeDegats = lancer(false);
   const issue = (c: CibleDeSort) => {
-    const jet = resoudreJetPnj(c.bonusSauvegarde(sauvegarde.caracteristique), dd, serverRng);
+    const jet = resoudreJetPnj(c.bonusSauvegarde(sauvegarde.caracteristique), dd, serverRng, c.selonEtats?.(sauvegarde.caracteristique) ?? null);
     const subis = damageAfterSave(jetDeDegats, jet.reussi, sauvegarde.surReussite);
     if (subis > 0) degats.set(c.id, subis);
-    return `${jet.reussi ? "réussie" : "ratée"} (${jet.total}, dé : ${jet.naturel})${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
+    return `${jet.automatique ? "ratée d'office (ses états)" : `${jet.reussi ? "réussie" : "ratée"} (${jet.total}, dé : ${jet.naturel})`}${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
   };
   const entete = `${p.lanceur} lance ${quoi} sur ${p.cibles.map((c) => c.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd}`;
   if (p.cibles.length === 1) return { faits: [`${entete} — ${issue(premiere)}.`], degats, niveau };

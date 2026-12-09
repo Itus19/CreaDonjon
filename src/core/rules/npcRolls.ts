@@ -362,9 +362,23 @@ export function modificateurJetPnj(
   return modificateur(fiche.abilities[SKILL_ABILITIES[jet.key]]);
 }
 
-/** Un test de PNJ, règles 2024 : d20 + modificateur contre le DD ; ni le 20 ni le 1 ne décident seuls. */
-export function resoudreJetPnj(mod: number, dc: number, rng: { nextInt(max: number): number }): { naturel: number; total: number; reussi: boolean } {
-  const naturel = rng.nextInt(20) + 1;
+/**
+ * Un test de PNJ, règles 2024 : d20 + modificateur contre le DD ; ni le 20 ni
+ * le 1 ne décident seuls. V4-105 : `selonEtats` (`sauvegardeSelonEtats`,
+ * `testSelonEtats`) — ratée d'office sans lancer de dé (Paralysé contre une
+ * sauvegarde de Force), ou deux d20 dont on garde le meilleur, le pire.
+ */
+export function resoudreJetPnj(
+  mod: number,
+  dc: number,
+  rng: { nextInt(max: number): number },
+  selonEtats: "fail" | "advantage" | "disadvantage" | "normal" | null = null
+): { naturel: number; total: number; reussi: boolean; automatique?: true } {
+  if (selonEtats === "fail") return { naturel: 0, total: 0, reussi: false, automatique: true };
+  const premier = rng.nextInt(20) + 1;
+  const deux = selonEtats === "advantage" || selonEtats === "disadvantage";
+  const second = deux ? rng.nextInt(20) + 1 : premier;
+  const naturel = selonEtats === "advantage" ? Math.max(premier, second) : selonEtats === "disadvantage" ? Math.min(premier, second) : premier;
   const total = naturel + mod;
   return { naturel, total, reussi: total >= dc };
 }

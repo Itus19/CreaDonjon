@@ -5,7 +5,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, SKILL_ABILITIES, usesProficiency, type Ability, type BonusDie, type Skill, type Source } from "@/src/core/rules/sheet";
 import { SKILL_LABELS_FR } from "@/src/i18n/fr";
-import { combineAdvantage, resolveCheckRoll, type AdvantageState } from "@/src/core/rules/action";
+import { resolveCheckRoll, type AdvantageState } from "@/src/core/rules/action";
 import type { TraceStep } from "@/src/core/formula/evaluate";
 import type { DieType } from "@/src/core/dice/roll";
 import { advantagePairFromTrace, buildToolFormula, toolVerdict, type AdvantagePair } from "@/src/core/dice/diceTool";
@@ -26,6 +26,8 @@ import { insertDiceRoll, type DiceRollVisibility } from "@/src/server/repos/dice
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
+import { combinerTous, profilDEtats, raisonsDeSauvegarde, sauvegardeSelonEtats, testSelonEtats, type ProfilDEtats } from "@/src/core/rules/etats";
+import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -215,10 +217,14 @@ async function recordAndBuildOutcome(
     react?: { callerId: string; locale: Locale; replay: SheetCheckReplay; params: Omit<RollParams, "preset">; preset?: RollParams["preset"] };
     /** V3.2-269 : le test emploie une maîtrise de compétence (Savoir-faire) ; absent : non. */
     proficient?: boolean;
+    /** V4-105 (D9) : la sauvegarde est ratée d'office par un état (Paralysé, Étourdi…) ; son nom. Aucun dé n'est lancé. */
+    echecDOffice?: string;
   }
 ): Promise<RollOutcome> {
   const modifier = params.chips.reduce((sum, c) => sum + c.value, 0);
-  const rolled = params.react?.preset
+  const rolled = params.echecDOffice
+    ? { total: 0, ast: parseFormula("0"), expression: `ratée d'office (${params.echecDOffice})`, trace: [{ text: `ratée d'office : ${params.echecDOffice}`, value: 0 }] as TraceStep[] }
+    : params.react?.preset
     ? {
         total: params.react.preset.total,
         ast: parseFormula(String(Math.max(0, params.react.preset.total))),
@@ -230,7 +236,7 @@ async function recordAndBuildOutcome(
   const { ast, expression } = rolled;
 
   // V3.1-163 (ADR 0075) : le d20 est connu, rien n'est écrit — le personnage peut-il réagir sur son propre jet ?
-  if (params.react && !params.react.preset && params.campaignId && params.emit) {
+  if (params.react && !params.react.preset && !params.echecDOffice && params.campaignId && params.emit) {
     const natural = naturalD20FromTrace(trace) ?? null;
     const { pool, combat } = await selfReactorPool(supabase, {
       campaignId: params.campaignId,
@@ -262,7 +268,7 @@ async function recordAndBuildOutcome(
       trace = [...trace, { text: `${nomsDesReactions(pool, r.automatic)} : d20 ${r.roll.natural ?? "?"}`, value: total }];
     }
   }
-  const verdict = verdictFor(total, params.dc);
+  const verdict = params.echecDOffice ? "fail" : verdictFor(total, params.dc);
 
   // Les declencheurs partent AVANT l'enregistrement, pour que leur sortie
   // parte avec le jet dans le journal : un jet et ce qu'il a reveille se
@@ -313,6 +319,24 @@ async function recordAndBuildOutcome(
   };
 }
 
+/**
+ * V4-105 (suite) — les états du personnage : ceux de son état de jeu (posés à
+ * la main ou par le combat, synchronisés avec sa ligne d'initiative) et ceux
+ * que posent ses effets qui durent, avec leur source. Les modificateurs des
+ * effets eux-mêmes passent déjà par la fiche : seuls ceux des ÉTATS se lisent
+ * ici, jamais deux fois. Coût : une lecture de l'état de jeu.
+ */
+async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionContext): Promise<ProfilDEtats> {
+  const state = await getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId);
+  return profilDEtats({ conditions: state.conditions.map((key) => ({ key, sourceId: null })), effets: ctx.activeEffects.map(briquesDeLEffet) });
+}
+
+/** « (désavantage : Empoisonné) » pour le libellé du jet ; vide quand les états ne changent rien. */
+function mentionDesEtats(avantage: AdvantageState, raisons: readonly string[]): string {
+  if (avantage === "normal" || raisons.length === 0) return "";
+  return ` (${avantage === "advantage" ? "avantage" : "désavantage"} : ${raisons.join(", ")})`;
+}
+
 export async function rollAbilityCheck(
   supabase: TypedClient,
   params: RollParams & { ability: Ability }
@@ -325,15 +349,16 @@ export async function rollAbilityCheck(
 
   // V3.1-46 : le jet de caractéristique de la fiche (Touche-à-tout compris), pas le seul modificateur.
   const chips: Source[] = ctx.sheet.abilityChecks[params.ability].sources;
+  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx), { ability: params.ability });
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
     kind: "check",
     who: check.entity.name,
-    what: `Test de ${ABILITY_LABELS[params.ability]}` + (params.reroll ? REROLL_SUFFIX : ""),
+    what: `Test de ${ABILITY_LABELS[params.ability]}` + mentionDesEtats(etats.avantage, etats.raisons) + (params.reroll ? REROLL_SUFFIX : ""),
     chips,
     dice: ctx.sheet.abilityChecks[params.ability].dice,
-    advantage: params.advantage,
+    advantage: combinerTous(params.advantage, etats.avantage),
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,
@@ -361,16 +386,17 @@ export async function rollSkillCheck(
 
   const skillResult = ctx.sheet.skills[params.skill];
   const governingAbility = ABILITY_LABELS[SKILL_ABILITIES[params.skill]];
+  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx), { ability: SKILL_ABILITIES[params.skill] });
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
     kind: "check",
     who: check.entity.name,
-    what: `${SKILL_LABELS_FR[params.skill]} — test de ${governingAbility}` + (params.reroll ? REROLL_SUFFIX : ""),
+    what: `${SKILL_LABELS_FR[params.skill]} — test de ${governingAbility}` + mentionDesEtats(etats.avantage, etats.raisons) + (params.reroll ? REROLL_SUFFIX : ""),
     chips: skillResult.sources,
     dice: skillResult.dice,
     proficient: usesProficiency(skillResult),
-    advantage: params.advantage,
+    advantage: combinerTous(params.advantage, etats.avantage),
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,
@@ -405,15 +431,21 @@ export async function rollSavingThrow(
   if (!ctx) return { ok: false, reason: "not_found" };
 
   const saveResult = ctx.sheet.savingThrows[params.ability];
+  // V4-105 (D9) : ratée d'office (Paralysé contre Force ou Dextérité), ou avec l'avantage, le désavantage des états (Entravé : Dextérité).
+  const profil = await etatsDuPersonnage(supabase, ctx);
+  const parSesEtats = sauvegardeSelonEtats(profil, params.ability);
+  const avantageDesEtats: AdvantageState = parSesEtats === "advantage" || parSesEtats === "disadvantage" ? parSesEtats : "normal";
+  const nomsDesEtats = raisonsDeSauvegarde(profil, params.ability);
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
     kind: "save",
     who: check.entity.name,
-    what: `Sauvegarde de ${ABILITY_LABELS[params.ability]}` + (params.reroll ? REROLL_SUFFIX : ""),
+    what: `Sauvegarde de ${ABILITY_LABELS[params.ability]}` + mentionDesEtats(avantageDesEtats, nomsDesEtats) + (params.reroll ? REROLL_SUFFIX : ""),
     chips: saveResult.sources,
     dice: saveResult.dice,
-    advantage: params.advantage,
+    advantage: combinerTous(params.advantage, avantageDesEtats),
+    ...(parSesEtats === "fail" ? { echecDOffice: nomsDesEtats.join(", ") } : {}),
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,
@@ -438,15 +470,17 @@ export async function rollInitiativeCheck(supabase: TypedClient, params: RollPar
   // Un test de Dextérité, plus ce que les règles posent sur `initiative` (Athlète accompli : l'avantage, Vigilant : un bonus).
   // L'avantage de la fiche se combine à celui demandé : ils s'annulent s'ils s'opposent, jamais ne s'empilent.
   const initiative = ctx.sheet.initiative;
+  // V4-105 (suite) : un test de Dextérité, donc les états qui pèsent sur les tests (Empoisonné) et sur l'Initiative (Neutralisé, Invisible).
+  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx), { ability: "dex", initiative: true });
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
     kind: "check",
     who: check.entity.name,
-    what: "Initiative",
+    what: "Initiative" + mentionDesEtats(etats.avantage, etats.raisons),
     chips: initiative.sources,
     dice: initiative.dice,
-    advantage: combineAdvantage(params.advantage, initiative.rollState),
+    advantage: combinerTous(params.advantage, initiative.rollState, etats.avantage),
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,

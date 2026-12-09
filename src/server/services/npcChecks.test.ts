@@ -35,7 +35,10 @@ vi.mock("@/src/server/repos/sessions", () => ({
     return { id: `ev-${journal.length}` };
   },
 }));
-vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de - 1 } }));
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (des.length > 0 ? des.shift()! : de) - 1 } }));
+let des: number[] = [];
+let etatsDuPnj: string[] = [];
+vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ conditions: etatsDuPnj }) }));
 const appris: unknown[] = [];
 vi.mock("@/src/server/services/npcKnowledge", () => ({
   PC_OBSERVATION_CHECKS: { reperer: "perception" },
@@ -54,6 +57,8 @@ beforeEach(() => {
   fiche = statblock;
   journal.length = 0;
   appris.length = 0;
+  des = [];
+  etatsDuPnj = [];
 });
 
 describe("jouerJetDePnj — V3.2-52", () => {
@@ -99,6 +104,21 @@ describe("jouerJetDePnj — V3.2-52", () => {
     de = 13;
     expect(await jouerJetDePnj(supabase, { ...tonneau, onPc: { campaignId: "c", pcEntityId: "pj", pcName: "Aldric" } })).toContain("réussite");
     expect(appris).toHaveLength(0);
+  });
+});
+
+describe("jouerJetDePnj — V4-105, les états du PNJ", () => {
+  it("Empoisonnée, Mabelle soulève avec désavantage : le pire des deux d20", async () => {
+    etatsDuPnj = ["poisoned"];
+    des = [18, 5];
+    expect(await jouerJetDePnj(supabase, { ...tonneau, campaignId: "c" })).toContain("échec");
+  });
+
+  it("Paralysée, elle rate d'office sa sauvegarde de Dextérité ; sans partie, aucun état lu", async () => {
+    etatsDuPnj = ["Paralysé"];
+    de = 20;
+    expect(await jouerJetDePnj(supabase, { ...tonneau, action: "echapper", campaignId: "c" })).toContain("échec");
+    expect(await jouerJetDePnj(supabase, { ...tonneau, action: "echapper" })).toContain("réussite");
   });
 });
 

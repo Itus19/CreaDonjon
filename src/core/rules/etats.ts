@@ -98,6 +98,24 @@ export const SRD_CONDITION_EFFECTS: Readonly<Record<string, DurableEffect>> = {
   }),
 };
 
+const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+const CLE_PAR_LIBELLE: ReadonlyMap<string, string> = new Map([
+  ...Object.values(SRD_CONDITION_EFFECTS).map((d) => [sansAccents(d.label.fr ?? d.id), d.id] as const),
+  ["assourdi", "deafened"],
+  ["epuisement", "exhaustion"],
+]);
+
+/**
+ * La clé d'un état tel qu'il est stocké : l'état d'un personnage est écrit
+ * par NOM lisible (« Empoisonné », « Poisoned ») ou par clé (« poisoned »)
+ * selon l'écran qui l'a posé. Un nom inconnu (état maison) reste tel quel.
+ */
+export function cleDEtat(texte: string): string {
+  const net = sansAccents(texte);
+  if ((SRD_CONDITION_KEYS as readonly string[]).includes(net)) return net;
+  return CLE_PAR_LIBELLE.get(net) ?? texte;
+}
+
 // ---------------------------------------------------------------------------
 // Le profil d'états : ce que l'ensemble des états et des effets d'un porteur lui fait.
 // ---------------------------------------------------------------------------
@@ -177,7 +195,10 @@ export function profilDEtats(p: {
   const file: EtatPorte[] = [...p.conditions, ...(p.effets ?? []).flatMap((e) => (e.conditions ?? []).map((key) => ({ key, sourceId: e.sourceId })))];
   const vus = new Set<string>();
   while (file.length > 0) {
-    const { key, sourceId } = file.shift()!;
+    const porte = file.shift()!;
+    // « Empoisonné », « Poisoned » et « poisoned » sont le même état.
+    const key = cleDEtat(porte.key);
+    const sourceId = porte.sourceId;
     const def = defs[key];
     // Un même état venu de deux sources : chaque source garde son lien.
     if (vus.has(key)) {
@@ -352,6 +373,17 @@ export function critiqueSelonEtats(touche: boolean, critiqueDuDe: boolean, s: Pi
   return critiqueDuDe || s.critiqueAuContact;
 }
 
+/**
+ * Combine toutes les sources d'avantage d'un jet (règles 2024) : au moins un
+ * avantage ET au moins un désavantage, quel qu'en soit le nombre, donnent un
+ * jet normal. Jamais deux à deux : (avantage, désavantage, désavantage) est normal.
+ */
+export function combinerTous(...etats: readonly Avantage[]): Avantage {
+  const avec = etats.includes("advantage");
+  const sans = etats.includes("disadvantage");
+  return avec && sans ? "normal" : avec ? "advantage" : sans ? "disadvantage" : "normal";
+}
+
 /** Combine deux états d'avantage : opposés, ils s'annulent ; jamais ne s'empilent. */
 export function combinerAvantages(a: Avantage, b: Avantage): Avantage {
   if (a === "normal") return b;
@@ -367,13 +399,51 @@ export function combinerAvantages(a: Avantage, b: Avantage): Avantage {
 export function sauvegardeSelonEtats(profil: ProfilDEtats, ability: Ability): "fail" | "advantage" | "disadvantage" | null {
   const brique = profil.sauvegardes[ability];
   if (brique === "fail") return "fail";
-  let etat: Avantage = brique === "disadvantage" ? "disadvantage" : "normal";
+  const sources: Avantage[] = brique === "disadvantage" ? ["disadvantage"] : [];
   for (const m of profil.modificateurs) {
     if (m.target !== "save" && m.target !== `save.${ability}`) continue;
-    if (m.op === "advantage") etat = combinerAvantages(etat, "advantage");
-    if (m.op === "disadvantage") etat = combinerAvantages(etat, "disadvantage");
+    if (m.op === "advantage" || m.op === "disadvantage") sources.push(m.op);
   }
+  const etat = combinerTous(...sources);
   return etat === "normal" ? null : etat;
+}
+
+/** Les états qui pèsent sur une sauvegarde du porteur (ratée d'office ou avec l'avantage, le désavantage), par leur nom français. */
+export function raisonsDeSauvegarde(profil: ProfilDEtats, ability: Ability): string[] {
+  const nom = (k: string) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k;
+  return profil.etats.filter((k) => {
+    const def = SRD_CONDITION_EFFECTS[k];
+    if (!def) return false;
+    return (def.rolls?.saves ?? []).some((s) => s.abilities.includes(ability)) || def.modifiers.some((m) => m.target === "save" || m.target === `save.${ability}`);
+  }).map(nom);
+}
+
+/**
+ * Un TEST du porteur (caractéristique, compétence, Initiative) selon ses
+ * états : l'avantage ou le désavantage de leurs modificateurs (`check`,
+ * `check.<car>`, et `initiative` pour l'Initiative, qui est aussi un test de
+ * Dextérité), plus le désavantage d'Effrayé tant que la source est en vue
+ * (D10). Un avantage et un désavantage s'annulent. `raisons` : les états qui
+ * ont joué, en clair, pour le journal.
+ */
+export function testSelonEtats(
+  profil: ProfilDEtats,
+  p: { ability: Ability; initiative?: boolean; sourceEnVue?: (sourceId: string) => boolean }
+): { avantage: Avantage; raisons: string[] } {
+  const cibles = new Set(["check", `check.${p.ability}`, ...(p.initiative ? ["initiative"] : [])]);
+  const sources: Avantage[] = [];
+  const raisons = new Set<string>();
+  const nom = (k: string) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k;
+  const joue = (m: DeclaredModifier) => cibles.has(m.target) && (m.op === "advantage" || m.op === "disadvantage");
+  for (const m of profil.modificateurs) if (joue(m)) sources.push(m.op === "advantage" ? "advantage" : "disadvantage");
+  for (const k of profil.etats) if (SRD_CONDITION_EFFECTS[k]?.modifiers.some(joue)) raisons.add(nom(k));
+  const enVue = p.sourceEnVue ?? (() => true);
+  for (const { sourceId, lien } of profil.liens) {
+    if (!lien.disadvantage_in_sight?.includes("check") || !enVue(sourceId)) continue;
+    sources.push("disadvantage");
+    raisons.add("la source de sa peur est en vue");
+  }
+  return { avantage: combinerTous(...sources), raisons: [...raisons] };
 }
 
 // ---------------------------------------------------------------------------
@@ -405,17 +475,15 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
  * couverture (`coverage.ts`) le montre en lacune, l'état passe « en partie ».
  * Un état absent de cette liste (et écrit en briques) est joué en entier.
  */
-const NEUTRALISE = ["Ne peut pas parler : pas encore signalé", "Le désavantage à l'Initiative quand il est neutralisé"];
+const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
-  frightened: ["Le désavantage aux tests tant que la source est en vue", "Le personnage joueur qui s'approche de sa source n'est pas encore signalé"],
+  frightened: ["Posé à la main, sans source connue : ni le désavantage aux tests ni l'interdiction d'approcher", "Le personnage joueur qui s'approche de sa source n'est pas encore signalé"],
   grappled: ["Être traîné par qui l'empoigne (V4-68)"],
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,
   stunned: NEUTRALISE,
   petrified: [...NEUTRALISE, "Ne vieillit plus (V4-110)", "L'immunité à l'état Empoisonné"],
-  poisoned: ["Le désavantage aux tests (ni la fiche d'un PJ ni les jets d'un PNJ ne lisent encore ses états)"],
   prone: ["Ramper, se relever pour la moitié de la Vitesse (V4-68)"],
-  restrained: ["Le désavantage aux sauvegardes de Dextérité d'un PJ contre un sort de PNJ"],
   unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
 };
