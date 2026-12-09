@@ -2579,10 +2579,16 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
 
   for (const [category, items] of Object.entries(raw)) {
     if (SKIPPED_CATEGORIES.has(category)) continue;
-    if (ONLY_CATEGORIES && !ONLY_CATEGORIES.has(category)) continue;
     if (!Array.isArray(items)) continue;
     const isMapped = category === "Equipment" || category in CATEGORY_ENTRY_TYPE;
     if (!isMapped) continue;
+    if (ONLY_CATEGORIES && !ONLY_CATEGORIES.has(category)) {
+      // V4-117 : une catégorie non importée garde ses clés réservées. Sans ça, `--only=Monsters`
+      // écrivait le monstre « druid » par-dessus la classe (et `--only=Spells` le sort « shield »
+      // par-dessus l'armure) : la désambiguïsation ne voyait pas les catégories sautées.
+      for (const item of items) if (typeof item.index === "string") seenKeys.add(item.index);
+      continue;
+    }
 
     const sourceItems =
       category === "Features" && featureDedup
