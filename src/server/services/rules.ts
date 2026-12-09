@@ -2535,16 +2535,20 @@ export async function createHouseVersion(
   const translated = (translation?.blocks ?? {}) as Record<string, unknown>;
   const rows = await listBlocksForRulesetEntry(supabase, entry.id);
 
+  // V4-55 : une traduction peut garder l'ancienne forme d'un bloc (incantation en v1) ; relue d'abord jusqu'à sa version courante.
+  const relus = upgradeBlockRows(rows.map((row) => ({ ...row, data: translated[row.block_type] ?? row.data })));
+  if (relus.rejected.length > 0) return { ok: false, reason: "invalid", message: relus.rejected[0]!.reason };
+
   let payload: HouseVersionPayload;
   try {
     payload = zHouseVersionPayload.parse({
       entry_key: params.entryKey,
       entry_type: entry.entry_type,
       name: detail.name,
-      blocks: rows.map((row) => ({
+      blocks: relus.rows.map((row) => ({
         block_type: row.block_type,
         display: row.display,
-        data: validateBlockData(row.block_type as BlockType, translated[row.block_type] ?? row.data),
+        data: validateBlockData(row.block_type as BlockType, row.data),
         display_order: row.display_order,
       })),
     });

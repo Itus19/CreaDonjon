@@ -195,6 +195,11 @@ export type Siblings = ReadonlyMap<string, unknown>;
 
 /** Relecture de `spell_casting` v1 → v2. La zone et les classes viennent du `custom_table` brut de la fiche. */
 export function spellCastingV1ToV2(data: unknown, siblings: Siblings = new Map()): SpellCastingBlockData {
+  // Déjà en v2 : l'import SRD écrit par une fonction Postgres qui ne pose pas
+  // `schema_version` (la ligne garde la valeur par défaut 1), la relecture
+  // laisse donc passer telle quelle une donnée qui a déjà la forme 2.
+  const deja = zSpellCastingBlockData.safeParse(data);
+  if (deja.success) return deja.data;
   const v1 = zSpellCastingV1.parse(data);
   const fields = rawFields(siblings.get("custom_table"));
   const range = parseRange(v1.range);
@@ -250,6 +255,9 @@ function lower(t: string | undefined): string | undefined {
  * elle se relit en dégâts sur la cible, avec `attack` noté pour le lancer.
  */
 export function effectsV1ToV2(data: unknown, siblings: Siblings = new Map()): EffectsBlockData {
+  // Déjà en v2 (voir `spellCastingV1ToV2`) : laissée telle quelle.
+  const deja = zEffectsBlockData.safeParse(data);
+  if (deja.success) return deja.data;
   const v1 = zEffectsV1.parse(data);
   const e = v1.effects[0];
   if (!e) return EMPTY_PAYLOAD;
