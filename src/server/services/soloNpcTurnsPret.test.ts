@@ -121,6 +121,7 @@ vi.mock("@/src/server/services/opportunite", () => ({
 /** L'attaque préparée du personnage : 20 dégâts, de quoi abattre un garde de 11 PV. */
 let degatsPrepares = 20;
 vi.mock("@/src/server/services/jetDuPjEnReaction", () => ({
+  aUneArmeADistance: async () => false,
   jetAuPassageDuPj: async (_s: unknown, p: { cible: { label: string }; preparee?: { distance: boolean } }) => {
     if (p.preparee) coupsPrepares.push(p.preparee);
     return { phrase: `Ysolde frappe ${p.cible.label} (action préparée) — touché. Dégâts : ${degatsPrepares}.`, degats: degatsPrepares };
@@ -156,19 +157,40 @@ beforeEach(() => {
 });
 
 describe("Se tenir prêt dans le tour des PNJ (V4-67)", () => {
-  it("« je me tiens prêt à frapper le premier qui entre » : le PNJ qui s'approche subit l'attaque, la réaction est dépensée", async () => {
+  /** Le tour reprend après la réponse de la carte (esquisse B) : la pause écrite, et le garde là où son pas l'a mené. */
+  const reprendre = async (cibleId: string | null, x = 11) => {
+    enPause = derniereScene().npcEnPause as Record<string, unknown>;
+    preparees = (derniereScene().actionsPreparees as Record<string, unknown>[] | undefined) ?? [];
+    lignes = lignes.map((l) => (l.id === "p-garde" ? { ...l, pos_x: x } : l));
+    return jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: false, bonusCaPj: 0, pret: { cibleId } } });
+  };
+
+  it("« je me tiens prêt à frapper le premier qui entre » : le tour attend, la carte propose le garde, rien ne part d'office", async () => {
     lignes = [pj(10, 8), pnj("garde", 16, 8)];
     actions = { garde: [epee] };
     preparees = [prete()];
     const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
     expect(faits[0]).toMatch(/^garde s'approche \(.+ m\)\.$/);
-    expect(faits[1]).toBe("Ysolde frappe garde (action préparée) — touché. Dégâts : 20.");
-    // Abattu avant d'attaquer.
+    expect(faits[1]).toBe("garde arrive à portée : Ysolde peut lâcher son action prête.");
+    expect(faits.join(" ")).not.toContain("attaque Ysolde");
+    expect(reactions).toEqual([]);
+    expect(derniereScene().npcEnPause).toMatchObject({ pnjParticipantId: "p-garde", pret: { declencheur: "approche", cibles: ["p-garde"] }, cibleId: "p-pj", suite: ["Épée"] });
+    expect(derniereScene().actionsPreparees).toHaveLength(1);
+  });
+
+  it("la cible choisie subit l'attaque préparée, la réaction est dépensée ; abattu, le garde n'attaque pas", async () => {
+    lignes = [pj(10, 8), pnj("garde", 16, 8)];
+    actions = { garde: [epee] };
+    preparees = [prete()];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    const faits = await reprendre("p-garde");
+    expect(faits).toContain("Ysolde frappe garde (action préparée) — touché. Dégâts : 20.");
     expect(faits.join(" ")).not.toContain("attaque Ysolde");
     expect(coupsPrepares).toEqual([{ distance: false }]);
     expect(reactions).toEqual(["p-pj"]);
     expect(effetsAppliques).toContainEqual({ action: "deal_damage", who: "participant:p-garde", amount: 20 });
     expect(derniereScene().actionsPreparees).toBeUndefined();
+    expect(derniereScene().npcEnPause).toBeUndefined();
   });
 
   it("le PNJ qui survit au coup préparé frappe ensuite", async () => {
@@ -176,9 +198,59 @@ describe("Se tenir prêt dans le tour des PNJ (V4-67)", () => {
     lignes = [pj(10, 8), pnj("garde", 16, 8)];
     actions = { garde: [epee] };
     preparees = [prete()];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    const faits = await reprendre("p-garde");
+    const i = faits.findIndex((f) => f.includes("(action préparée)"));
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(faits[i + 1]).toMatch(/^garde attaque Ysolde avec Épée/);
+  });
+
+  it("toutes les cibles à portée : le chef déjà au contact est proposé aussi, et peut être choisi", async () => {
+    lignes = [pj(10, 8), pnj("garde", 16, 8), { ...pnj("chef", 11, 8), initiative: 5 }];
+    actions = { garde: [epee], chef: [epee] };
+    preparees = [prete()];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(derniereScene().npcEnPause).toMatchObject({ pret: { cibles: ["p-garde", "p-chef"] } });
+    const faits = await reprendre("p-chef");
+    expect(faits).toContain("Ysolde frappe chef (action préparée) — touché. Dégâts : 20.");
+    // Le garde, intact, frappe ensuite ; le chef est tombé.
+    expect(faits.join(" ")).toMatch(/garde attaque Ysolde avec Épée/);
+    expect(faits.join(" ")).not.toMatch(/chef attaque Ysolde/);
+  });
+
+  it("« Pas encore » : rien ne part, l'action reste prête, le garde attaque", async () => {
+    lignes = [pj(10, 8), pnj("garde", 16, 8)];
+    actions = { garde: [epee] };
+    preparees = [prete()];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    const faits = await reprendre(null);
+    expect(faits).toContain("Ysolde garde son action prête.");
+    expect(faits.join(" ")).toMatch(/garde attaque Ysolde avec Épée/);
+    expect(reactions).toEqual([]);
+    // Rien d'autre n'est venu ce round : au début du tour du personnage, elle est perdue.
+    expect(faits).toContain("Rien n'est venu : l'action que Ysolde tenait prête est perdue.");
+  });
+
+  it("la carte restée sans réponse (une autre phrase) : l'action est perdue et ne se redéclenche pas", async () => {
+    lignes = [pj(10, 8), pnj("garde", 16, 8)];
+    actions = { garde: [epee] };
+    preparees = [prete()];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    enPause = derniereScene().npcEnPause as Record<string, unknown>;
+    preparees = (derniereScene().actionsPreparees as Record<string, unknown>[] | undefined) ?? [];
     const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
-    expect(faits[1]).toContain("(action préparée)");
-    expect(faits[2]).toMatch(/^garde attaque Ysolde avec Épée/);
+    expect(faits[0]).toBe("Rien n'est venu : l'action que Ysolde tenait prête est perdue.");
+    expect(faits.join(" ")).not.toContain("peut lâcher son action prête");
+    expect(derniereScene().npcEnPause).toBeUndefined();
+  });
+
+  it("hors d'allonge, sans arme à distance, personne n'est proposé : l'action attend sans bruit", async () => {
+    lignes = [pj(1, 8), pnj("garde", 20, 8)];
+    actions = { garde: [{ name: "Arc", text: "Ranged Attack Roll: +4, range 24/96 m. Hit: 5 (1d6 + 2) piercing damage." }] };
+    preparees = [prete({ declencheur: "attaque" })];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits.join(" ")).not.toContain("peut lâcher son action prête");
+    expect(derniereScene().npcEnPause).toBeUndefined();
   });
 
   it("rien ne se déclenche : l'action est perdue au début du tour suivant", async () => {
@@ -199,6 +271,8 @@ describe("Se tenir prêt dans le tour des PNJ (V4-67)", () => {
     const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
     expect(faits).toContain("Ysolde perd sa concentration sur Projectile magique (préparé).");
     expect(faits).toContain("Projectile magique s'est dissipé avec la concentration de Ysolde : rien ne part.");
+    // Dissipé, il ne s'offre pas : aucune carte, aucune réaction.
+    expect(derniereScene().npcEnPause).toBeUndefined();
     expect(reactions).toEqual([]);
   });
 

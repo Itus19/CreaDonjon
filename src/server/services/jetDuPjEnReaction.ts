@@ -79,3 +79,18 @@ export async function jetAuPassageDuPj(
     degats: touche ? degats : 0,
   };
 }
+
+/**
+ * V4-67 (esquisse B) — le personnage a-t-il une arme à distance tenue ou équipée ? C'est ce qui décide si son
+ * attaque préparée atteint un ennemi hors d'allonge, donc quelles cibles la carte du fil lui propose.
+ * La portée de l'arme n'est pas lue (simplification, comme le tir préparé lui-même).
+ */
+export async function aUneArmeADistance(supabase: TypedClient, p: { campaignId: string; locale: Locale; entityId: string }): Promise<boolean> {
+  const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
+  if (!ctx) return false;
+  return (ctx.inventoryData?.items ?? []).some((i) => {
+    const ref = "ref" in i ? i.ref : null;
+    const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    return arme?.isRanged === true && (tenuEnMain(i) || i.equipped === true);
+  });
+}

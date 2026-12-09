@@ -104,6 +104,8 @@ function summarizeForAnnounce(item: FilItem): string {
       return `Ordre d'initiative : ${item.rangs.map((r) => r.label).join(", ")}`;
     case "opportunity_offer":
       return `${item.pnjLabel} quitte ton allonge : attaque d'opportunité ?`;
+    case "ready_offer":
+      return `${item.pnjLabel} déclenche ton action prête.`;
     case "turn_summary":
     case "other":
       return "";

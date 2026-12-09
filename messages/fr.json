@@ -1750,6 +1750,18 @@
       "erreur": "La réponse n'a pas pu être envoyée.",
       "aria": "Attaque d'opportunité sur {nom}"
     },
+    "pretOffre": {
+      "question": "{nom} déclenche ton action prête. Qui vises-tu ?",
+      "questionSort": "{nom} déclenche ton action prête : tu peux libérer {sort}. Sur qui ?",
+      "questionRecul": "{nom} déclenche ton recul préparé.",
+      "reculer": "Reculer",
+      "pasEncore": "Pas encore",
+      "joue": "Visé : {nom}",
+      "recule": "Reculé",
+      "garde": "Gardée pour plus tard",
+      "erreur": "La réponse n'a pas pu être envoyée.",
+      "aria": "Action prête déclenchée par {nom}"
+    },
     "annulerTour": {
       "bouton": "Annuler ce tour",
       "question": "Annuler ce tour ? Ce qu'il a changé est défait ; le journal le garde.",
