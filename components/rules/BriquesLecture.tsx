@@ -7,6 +7,9 @@ import { formatFormulaNode } from "@/src/core/formula";
 import type { EffectNode } from "@/src/core/rules/triggers";
 import type { ActivationBlockData, CoverageBlockData, DurableEffect, RuleResourcesBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { libelleFr } from "@/lib/ui/briquesRegle";
+import type { FormulaNode } from "@/src/core/formula/ast";
+import type { EffectsBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
+import { CONDITION_LABELS_FR, CREATURE_TYPE_LABELS_FR, DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 
 type Traduire = ReturnType<typeof useTranslations>;
 
@@ -31,20 +34,33 @@ function finTexte(f: DurableEffect["ends_on"][number], t: Traduire): string {
   return f.event === "dismissed" ? t("evenements.dismissed") : `${t(`evenements.${f.event}`)} (${t(`sujet.${f.subject}`)})`;
 }
 
+/** V4-55 : le DD de sorts se dit en mots, une formule se lit telle quelle. */
+function ddTexte(dc: FormulaNode, t: Traduire): string {
+  return dc.op === "ref" && dc.name === "spell_save_dc" ? t("lecture.ddSorts") : t("lecture.dd", { dd: formatFormulaNode(dc) });
+}
+
+/** V4-55 : un type de dégâts, un état, en français (les clés sont en minuscules, les états du SRD capitalisés). */
+function degatsTexte(type: string | undefined): string | undefined {
+  return type ? (DAMAGE_TYPE_LABELS_FR[type.toLowerCase()] ?? type) : undefined;
+}
+function etatTexte(cle: string): string {
+  return CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle;
+}
+
 function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t: Traduire, nomsUtilisations: ReadonlyMap<string, string> = new Map()): { titre: string; detail?: string; dure?: boolean } {
   switch (e.action) {
     case "saving_throw":
-      return { titre: t("lecture.sauvegarde", { carac: ABILITY_LABELS[e.ability as Ability] ?? e.ability }), detail: t("lecture.dd", { dd: formatFormulaNode(e.dc) }) };
+      return { titre: t("lecture.sauvegarde", { carac: ABILITY_LABELS[e.ability as Ability] ?? e.ability }), detail: ddTexte(e.dc, t) };
     case "deal_damage":
-      return { titre: t("lecture.degats", { montant: formatFormulaNode(e.amount) }), detail: e.damage_type };
+      return { titre: t("lecture.degats", { montant: formatFormulaNode(e.amount) }), detail: degatsTexte(e.damage_type) };
     case "heal":
       return { titre: t("lecture.soins", { montant: formatFormulaNode(e.amount) }) };
     case "temp_hp":
       return { titre: t("lecture.pvTemporaires", { montant: formatFormulaNode(e.amount) }) };
     case "apply_condition":
-      return { titre: t("lecture.appliquerEtat", { etat: e.key }) };
+      return { titre: t("lecture.appliquerEtat", { etat: etatTexte(e.key) }) };
     case "remove_condition":
-      return { titre: t("lecture.retirerEtat", { etat: e.key }) };
+      return { titre: t("lecture.retirerEtat", { etat: etatTexte(e.key) }) };
     case "apply_effect": {
       const d = durables.get(e.effect);
       if (!d) return { titre: t("lecture.appliquerEtat", { etat: e.effect }) };
@@ -53,7 +69,7 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       const js = d.repeat_save ? ` · ${t("lecture.jsRepete", { carac: ABILITY_LABELS[d.repeat_save.ability as Ability] })}` : "";
       const jeton = d.token ? ` · ${t("lecture.accorde", { utilisation: nomsUtilisations.get(d.token.grants) ?? d.token.grants })}` : "";
       return {
-        titre: t("lecture.appliquerEtat", { etat: libelleFr(d.label) }),
+        titre: t("lecture.appliquerEtat", { etat: d.conditions.length > 0 ? d.conditions.map(etatTexte).join(", ") : libelleFr(d.label) }),
         detail: `${t("lecture.dureeDe", { duree: dureeTexte(d.duration, t) })}${d.concentration ? ` · ${t("concentration")}` : ""}${fin}${js}${jeton}`,
         dure: true,
       };
@@ -237,6 +253,39 @@ function LectureCouverture({ data, t }: { data: CoverageBlockData; t: Traduire }
           <Puce pointille>{t("lecture.resteEnTexte")}</Puce>
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * V4-55 — le bloc `effects` v2 d'un sort (la charge d'effets de l'ADR 0152) :
+ * la même lecture que les effets d'une aptitude, précédée de qui est visé, des
+ * variantes et du rebond. Le coût, la portée et la zone sont dans le bloc
+ * Incantation, juste au-dessus.
+ */
+export function LectureEffetsDeSort({ data }: { data: EffectsBlockData }) {
+  const t = useTranslations("regles.briques");
+  const durables = new Map(data.durable_effects.map((d) => [d.id, d]));
+  const variantes = data.variants ?? [];
+  const numeros = numeroter([data.effects]);
+  const filtre = data.targets.filter;
+  const types = (liste: readonly string[] | undefined) => (liste ?? []).map((c) => CREATURE_TYPE_LABELS_FR[c] ?? c).join(", ");
+  return (
+    <div className="flex flex-col gap-3">
+      <span className="text-sm text-ink-soft">
+        <Etiquette>{t("cibles")}</Etiquette> {t(`genresCible.${data.targets.kind}`)}
+        {filtre?.creature_types ? ` · ${t("lecture.seulement", { types: types(filtre.creature_types) })}` : ""}
+        {filtre?.exclude_creature_types ? ` · ${t("lecture.sauf", { types: types(filtre.exclude_creature_types) })}` : ""}
+      </span>
+      {variantes.length > 1 && (
+        <span className="text-sm text-ink-soft">{t("lecture.auChoix", { options: variantes.map((v) => degatsTexte(v.id) ?? libelleFr(v.label)).join(", ") })}</span>
+      )}
+      {data.effects.length > 0 ? (
+        <ListeLecture effets={data.effects} numeros={numeros} durables={durables} t={t} />
+      ) : (
+        <span className="text-sm text-ink-muted">{t("lecture.aucunEffet")}</span>
+      )}
+      {data.leap && <span className="text-sm text-ink-soft">{t("lecture.rebond", { m: data.leap.range_m })}</span>}
     </div>
   );
 }

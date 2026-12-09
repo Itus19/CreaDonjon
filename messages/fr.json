@@ -729,6 +729,12 @@
         "aide": "Le jeu ne les applique pas seul : le MJ ou toi les jouez à la main. Ouvre une fiche pour voir ce qui reste en texte."
       },
       "lecture": {
+        "ddSorts": "contre le DD de sorts du lanceur",
+        "seulement": "{types} seulement",
+        "sauf": "sans effet sur : {types}",
+        "auChoix": "Type de dégâts au choix : {options}",
+        "aucunEffet": "Aucun effet que le moteur sache jouer : le récit raconte le sort.",
+        "rebond": "Deux dés de dégâts identiques : le sort rebondit vers une autre cible à {m} m.",
         "duree": {
           "round": "{n, plural, one {# round} other {# rounds}}",
           "minute": "{n, plural, one {# minute} other {# minutes}}",

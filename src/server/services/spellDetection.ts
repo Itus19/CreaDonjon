@@ -3,9 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import type { SceneState } from "@/src/core/rules/scene";
-import { spellSchoolFromRaw } from "@/src/core/rules/spellCast";
 import type { MagicAura } from "@/src/core/rules/spellCastChoices";
-import { zCustomTableBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
@@ -80,9 +79,6 @@ export async function aurasMagiquesAPortee(
 }
 
 function ecoleDe(blocs: ReadonlyMap<string, unknown>): { school?: string } {
-  const brute = zCustomTableBlockData.safeParse(blocs.get("custom_table"));
-  const lue = spellSchoolFromRaw(brute.success ? brute.data : undefined);
-  if (lue) return { school: lue };
   const casting = zSpellCastingBlockData.safeParse(blocs.get("spell_casting"));
   return casting.success && casting.data.school !== "unknown" ? { school: casting.data.school.toLowerCase() } : {};
 }

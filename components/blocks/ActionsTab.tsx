@@ -13,6 +13,7 @@ import type { DescriptionBlockData, EffectsBlockData, ScalingBlockData } from "@
 import { itemLabel, itemRef } from "./inventoryItem";
 import { armeFiche, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
 import { classerSort } from "@/lib/ui/initiative";
+import { spellSummary } from "@/src/core/rules/spellCast";
 import { ActionButton, ItemCard, withModifier } from "./InventoryPanel";
 import NomDeRegle from "./NomDeRegle";
 import { refIdentity, type ResolvedChipView } from "./useReferenceChips";
@@ -122,19 +123,20 @@ function PreparedSpellCard({
 
   const effectsData = findBlock<EffectsBlockData>(blocks, "effects");
   const scalingData = findBlock<ScalingBlockData>(blocks, "scaling");
-  const effect = effectsData?.effects[0];
-  const hasAttack = Boolean(effect?.attack);
-  const hasSave = Boolean(effect?.save);
-  const resolvedDamage = effect?.formula
+  // V4-55 : la charge d'effets v2, lue d'un coup (genre, sauvegarde, formule principale).
+  const resume = spellSummary(effectsData ?? undefined);
+  const hasAttack = resume.genre === "attack";
+  const hasSave = resume.save !== null;
+  const resolvedDamage = resume.formula
     ? scalingData
-      ? resolveScaledFormulaText(scalingData, castLevel, effectsData ?? undefined, effect.formula)
-      : formatFormulaNode(effect.formula)
+      ? resolveScaledFormulaText(scalingData, castLevel, effectsData ?? undefined, resume.formula)
+      : formatFormulaNode(resume.formula)
     : null;
 
   // V3.1-157 : même calcul que le serveur (`rollBonus`) pour l'attaque et les dégâts du sort.
   const sheetRolls = { rollModifiers: [...rollModifiers] };
   const bonusAttaque = rollBonus(sheetRolls, { roll: "attack", kind: "spell" });
-  const typeDegats = effect?.damage_type;
+  const typeDegats = resume.damageType;
   const bonusDegats = rollBonus(sheetRolls, { roll: "damage", kind: "spell", ...(typeDegats ? { damageType: typeDegats } : {}) });
   const critique = plageCritique(bonusAttaque.critRange);
   const attackResolved = withModifier("1d20", spellAttackBonus + bonusAttaque.value);
@@ -172,9 +174,9 @@ function PreparedSpellCard({
           <span className="w-fit rounded-full border border-edge px-1.5 py-0 text-[10px] text-ink-muted">
             {isCantrip ? "Sort mineur" : `Niv. ${level}`}
           </span>
-          {hasSave && effect?.save && (
+          {hasSave && resume.save && (
             <span className="w-fit rounded-full border border-edge px-1.5 py-0 text-[10px] text-ink-muted">
-              DD {spellSaveDc} ({(effect.save.ability ?? "").toUpperCase()})
+              DD {spellSaveDc} ({resume.save.ability.toUpperCase()})
             </span>
           )}
         </div>

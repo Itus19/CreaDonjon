@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateScalingTable, resolveScalingTarget } from "./scaling";
+import { generateScalingTable, resolveScalingTarget, scalingTableRows } from "./scaling";
 
 describe("generateScalingTable", () => {
   it("renvoie la table telle quelle quand elle est deja presente (cas de l'import SRD)", () => {
@@ -101,5 +101,29 @@ describe("resolveScalingTarget", () => {
 
   it("renvoie undefined pour une cible hors du bloc effects", () => {
     expect(resolveScalingTarget("spell_casting.level", undefined)).toBeUndefined();
+  });
+});
+
+describe("scalingTableRows (V4-55, tableau soigné)", () => {
+  it("donne l'ajout en dés et la moyenne de chaque palier, dans l'ordre", () => {
+    const rows = scalingTableRows({ "4": "9d6", "3": "8d6", "5": "10d6" });
+    expect(rows).toEqual([
+      { level: 3, value: "8d6", added: null, average: 28 },
+      { level: 4, value: "9d6", added: "+1d6", average: 31.5 },
+      { level: 5, value: "10d6", added: "+1d6", average: 35 },
+    ]);
+  });
+
+  it("retombe sur l'écart de moyenne quand les dés diffèrent", () => {
+    const rows = scalingTableRows({ "1": "1d8+3", "2": "2d8+3" });
+    expect(rows[1]?.added).toBe("+1d8");
+    const mixte = scalingTableRows({ "1": "1d6", "2": "1d10" });
+    expect(mixte[1]?.added).toBe("+2");
+  });
+
+  it("laisse sans moyenne une valeur qui n'est pas une formule", () => {
+    const rows = scalingTableRows({ "1": "3 cibles", "2": "4 cibles" });
+    expect(rows.map((r) => r.average)).toEqual([null, null]);
+    expect(rows[1]?.added).toBeNull();
   });
 });
