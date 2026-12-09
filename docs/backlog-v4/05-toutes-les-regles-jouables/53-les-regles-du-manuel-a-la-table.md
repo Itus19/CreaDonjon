@@ -7,6 +7,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - chaque règle a sa fiche dans le wiki ;
 - chaque ajout se choisit à la création de personnage, comme une règle du SRD.
 
+**Découpé à la relecture du 9 décembre**, pour que la table joue plus tôt : ce ticket livre le script d'import, tout ce qui est déjà structuré (dons, sorts, créatures, objets magiques) et les 13 sous-classes des joueuses. Le reste du document (24 sous-classes, 12 historiques, l'aasimar) passe à [V4-62](62-le-reste-du-manuel.md), avec le même script.
+
 Ce ticket ne rend pas ces règles jouables par le moteur : c'est le travail de V4-54 puis du chantier classe par classe. À la table, la MJ arbitre ce que le moteur ne sait pas encore faire.
 
 **Le contenu, déjà rassemblé** (dossier du projet `regles-personnelles/`, jamais dans Git) :
@@ -20,17 +22,18 @@ Ces fichiers suivent la forme de `data/srd/srd-2024.json` (champs `index`, `name
 
 **À faire.**
 - **Lire d'abord** : skill `saisir-regles`, `specs/ruleset-personnel.md` (§2, §3.4), `specs/regles-couche.md` (surcharge et chaîne de rulesets), et les sections de `docs/SCHEMA.md` sur `rulesets` et `ruleset_entries`.
-- **Structurer le reste du document** dans `data/personnel/`, au même format que les fichiers SRD :
-  - les 37 sous-classes : aptitudes par niveau, tables de sorts toujours préparés, tables propres (manœuvres, Bouffée de sorcellerie sauvage, dés psioniques, compagnon primitif, etc.) ;
-  - les 12 historiques ;
-  - l'aasimar.
-  La mécanique va dans les champs structurés, comme pour les sous-classes SRD de `data/srd/subclasses-2024.json`. Le texte descriptif reprend le document de l'auteur, qui est sa propre transcription d'un livre qu'il possède. Pas de référence de page à la place : la table lit ces fiches pendant la partie.
+- **Structurer les 13 sous-classes des joueuses** dans `data/personnel/`, au même format que les fichiers SRD (liste dans V3.2-271 : Roublard, Barde, Druide, Guerrier, Paladin) : aptitudes par niveau, tables de sorts toujours préparés, tables propres (manœuvres, dés psioniques, etc.). Les 24 autres, les historiques et l'aasimar : V4-62.
+  La mécanique va dans les champs structurés, comme pour les sous-classes SRD de `data/srd/subclasses-2024.json`. Le texte descriptif reprend le document de l'auteur, qui est sa propre transcription d'un livre qu'il possède. Pas de référence de page à la place : la table lit ces fiches pendant la partie. **À confirmer par l'auteur** (relecture du 9 décembre) : `specs/ruleset-personnel.md` §1 et le skill `saisir-regles` disent l'inverse (« la prose se référence par page »). Si le texte entier va en base, la spec et le skill sont amendés dans ce ticket ; les garde-fous du §3 ne changent pas.
 - **Un script d'import générique**, sans aucun contenu, par exemple `scripts/importer-regles-personnelles.ts`. Lui seul est commité.
   - Il lit les fichiers de `data/personnel/` et écrit dans le ruleset `personal_reference` de l'auteur, enfant du ruleset officiel 2024 (règle 18 : on ne touche jamais au ruleset officiel).
   - Il est idempotent : relancé, il met à jour au lieu de dupliquer.
   - Il fait une simulation par défaut, et n'écrit qu'avec `--write`, comme les scripts `write-*`.
   - Il dit ce qu'il consomme (`docs/QUOTAS.md`).
   - S'il lui faut la clé du service, il suit le modèle de `scripts/ingest-srd.ts` (hors de l'app, jamais dans `src/`).
+  - **D'où il se lance** : la table joue sur la base en ligne. Le script se lance là où sont à la fois les fichiers et les accès : le poste de l'auteur (`data/personnel/`), ou un fil du projet qui lit le dossier `regles-personnelles/` par un chemin donné en argument. Il ne suppose aucun des deux.
+  - **Les homonymes** : quatre sorts du Manuel portent un autre nom dans le SRD français (piqûre ou épine mentale, fou rire de Tasha, lien télépathique de Rary, tentacules noirs d'Evard). Le script compare les clés et les noms anglais avec le ruleset officiel et **refuse de créer un doublon** : il liste les cas, et l'auteur choisit le nom affiché.
+  - **Ce qu'il ne touche pas** : `ingest-srd` purge les entrées inconnues du ruleset officiel. Vérifier par un test qu'il ne purge rien dans le ruleset personnel.
+  - **Les fiches incomplètes** : une entrée sans texte (`description` vide, objet « Vague » sous `A-completer`) est importée avec son nom et signalée, pas ignorée en silence.
 - **La variante de la table.** Vérifier quel monde porte la table et quel ruleset il utilise. Le relevé de V3.2-271 dit Faerûn, avec le ruleset « DnD 2024 » ; les rulesets « Livres personnels (DnD 2024) » et « Valdoria — variante maison » existent aussi. Faire en sorte que la chaîne de ce monde inclue le contenu importé, et demander à l'auteur avant de changer le ruleset actif d'un monde.
 - **La création de personnage** propose les ajouts au bon moment :
   - les sous-classes au niveau prévu par chaque classe ;
@@ -42,18 +45,20 @@ Ces fichiers suivent la forme de `data/srd/srd-2024.json` (champs `index`, `name
   Vérifier que la résolution de la chaîne (`src/server/services/rules.ts`, `resolved-ruleset`) remonte bien les entrées du ruleset personnel, et corriger sinon.
 - **Les fiches du wiki.** Chaque entrée importée s'ouvre en fiche, avec le badge « référence personnelle » déjà prévu, et se trouve dans la liste des règles. Une fiche que le moteur ne sait pas jouer garde l'avertissement habituel.
 - **Le partage** : les garde-fous de `specs/ruleset-personnel.md` §3 restent en place. Les joueuses de la table y ont accès, mais aucun lien public et aucun export n'est possible. Le vérifier par un test d'intégration, s'il n'existe pas déjà.
-- **Les sous-classes des joueuses d'abord** : V3.2-271, clos le 9 décembre, a relevé les 13 sous-classes qui manquent pour les classes des joueuses et le Paladin PNJ. Les importer en premier, pour que la table puisse jouer avant la fin du reste.
+- **Ce qui date de 2014** : quatre artefacts et les modrons viennent de textes de 2014 (leur champ `source` le dit). La fiche l'affiche.
 
 **Sous-tâches Haiku** : compter les entrées importées par type et les comparer aux fichiers ; vérifier que `git status` ne montre aucun fichier de `data/personnel/`.
 
 **Critères d'acceptation**
-- [ ] Les 37 sous-classes, 12 historiques, l'aasimar, 58 dons, 52 sorts et 11 créatures sont dans le ruleset personnel de la table. Le script le confirme par type.
-- [ ] À la création d'un personnage dans le monde de la table, on peut choisir par exemple le Collège de la Danse au niveau 3, l'historique Marin et son don Bagarreur de tavernes, l'aasimar, et le style de combat Duel.
+- [ ] Les 13 sous-classes des joueuses, 58 dons, 52 sorts, 11 créatures et 109 objets magiques sont dans le ruleset personnel de la table. Le script le confirme par type, et liste les fiches incomplètes.
+- [ ] À la création d'un personnage dans le monde de la table, on peut choisir par exemple le Collège de la Danse au niveau 3, le don Bagarreur de tavernes et le style de combat Duel ; un sort du Manuel apparaît dans la liste de sa classe.
+- [ ] Aucun doublon avec un sort du SRD : les quatre homonymes sont tranchés.
+- [ ] Le script fonctionne depuis le poste de l'auteur comme depuis un dossier donné en argument.
 - [ ] Chaque entrée a sa fiche dans le wiki, avec le badge de référence personnelle.
 - [ ] Aucun contenu de règles hors SRD n'entre dans Git : un test ou une vérification au moment du commit le garantit, et `git log` ne montre aucun fichier de `data/personnel/`.
 - [ ] Le script relancé deux fois ne crée aucun doublon.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 
-**Dépend de.** Rien. Passe avant le reste du thème : c'est ce qui permet à la table de jouer.
+**Dépend de.** Rien. Passe avant le reste du thème : c'est ce qui permet à la table de jouer. Suivi par V4-62.
 
 **Ce qui a été fait** (à remplir à la clôture).

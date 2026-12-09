@@ -6,6 +6,16 @@ Demande de l'auteur (8 décembre) : toutes les classes et sous-classes jouables 
 
 Demande du 9 décembre : d'abord mettre tout le Manuel des joueurs 2024 dans la variante de la table, avec ses fiches et la création de personnage, pour jouer avec les joueuses (V4-53, le plus urgent) ; puis ramener toutes les mécaniques à des briques communes (V4-54). Le même jour, l'auteur demande de commencer par les sorts : une fiche de sort standard et un outil pour en créer (V4-55), puis la même chose pour les dons et aptitudes, les classes et sous-classes, les espèces et historiques, les objets et les créatures (V4-56 à V4-60), avec un seul éditeur de fiche pour tous.
 
+Relecture du 9 décembre (Fable, `docs/audit/2026-12-09-relecture-regles-jouables.md`) : les lignes directrices du vocabulaire unique et de l'éditeur sont dans `specs/editeur-de-fiche.md` ; V4-61 prend une fois la décision du vocabulaire, V4-62 finit le Manuel après V4-53.
+
+## L'ordre
+
+1. V4-53, tout de suite ; V4-30 en même temps.
+2. V4-62, puis V4-54 (le catalogue de briques, sur un échantillon).
+3. V4-61 (le vocabulaire unique dans le noyau).
+4. V4-55 (sorts, et l'éditeur), puis V4-56 (dons, aptitudes, états).
+5. V4-57, V4-58, V4-59, V4-60 : V4-59 peut se faire à côté de V4-57 ou V4-58.
+
 ## Les règles qui tiennent
 
 - **Le contenu de règles est de la donnée** : le SRD 5.2.1 en français est dans le dépôt (CC BY 4.0, `NOTICE.md`) ; ce qui vient des livres de l'auteur vit en base ou dans `data/personnel/`, jamais dans Git (skill `saisir-regles`).
@@ -26,3 +36,5 @@ Demande du 9 décembre : d'abord mettre tout le Manuel des joueurs 2024 dans la 
 | [V4-58](58-des-fiches-d-especes-et-d-historiques-standard.md) | ☐ | Opus | sans | Des fiches d'espèces et d'historiques standard, et leur création |
 | [V4-59](59-des-fiches-d-objets-standard.md) | ☐ | Opus | sans | Des fiches d'objets magiques et d'équipement standard, et leur création (dont le parchemin de sort) |
 | [V4-60](60-des-fiches-de-creatures-standard.md) | ☐ | Opus | sans | Des fiches de créatures standard, et leur création |
+| [V4-61](61-un-seul-vocabulaire-d-effets.md) | ☐ | Opus | sans | Un seul vocabulaire d'effets dans le noyau : l'ADR, les schémas, la lecture des anciennes fiches (lignes directrices : Fable) |
+| [V4-62](62-le-reste-du-manuel.md) | ☐ | Opus | sans | Le reste du Manuel 2024 dans la variante de la table : 24 sous-classes, 12 historiques, l'aasimar |
