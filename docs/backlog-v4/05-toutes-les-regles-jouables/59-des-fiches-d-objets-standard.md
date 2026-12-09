@@ -2,7 +2,7 @@
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
-**Objectif.** Une fois le ticket fait, un objet magique, une arme, une armure, un objet d'aventure et une monture suivent la même fiche. Ce qu'un objet fait s'écrit avec les briques communes, et l'éditeur unique crée un objet. Le corpus compte 262 objets magiques et 206 pièces d'équipement au SRD.
+**Objectif.** Une fois le ticket fait, un objet magique, une arme, une armure, un objet d'aventure et une monture suivent la même fiche. Ce qu'un objet fait s'écrit avec les briques communes, et l'éditeur unique crée un objet. Le corpus compte 262 objets magiques et 206 pièces d'équipement au SRD, plus 101 objets magiques personnels du Guide du Maître 2024 (V4-53, `objets-magiques-mdm-2024.json`).
 
 **Ce qui existe, relevé le 9 décembre.**
 - `item_properties` porte le poids, le coût, la rareté et l'harmonisation, mais aussi ses propres `damage` et `save` : un quatrième vocabulaire d'effet, à côté de celui des sorts, des aptitudes et des monstres.
@@ -10,6 +10,22 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Aucune brique ne dit « l'objet lance tel sort ». Or 65 objets magiques sur 262 lancent un sort, et 49 ont des charges.
 - Le **parchemin de sort** est dans les données (`spell-scroll`, une fiche au SRD 2024, onze au SRD 2014), mais ce n'est que du texte. Sa règle : lancer le sort écrit sans le connaître ni le préparer, s'il est sur la liste de sa classe, sans composante matérielle. Le parchemin part en poussière. Pour un sort de niveau trop haut, il faut un test (DD 10 + niveau). Le DD et l'attaque dépendent du niveau du sort.
 - 0 % des objets magiques sont jouables. Le seul formulaire de création est `CreateHomebrewWeaponForm`.
+
+**Ce que disent les 101 objets personnels**, relevé le 9 décembre, pour orienter les briques. Les familles reviennent souvent :
+- une utilisation limitée « une fois par aube » ou par repos : 31 objets ;
+- un lien : 31 objets, dont 11 réservés à une classe ;
+- une sauvegarde à DD fixe : 18 ;
+- des charges, souvent avec la règle « dernière charge : 1d20, sur 1 l'objet est détruit » : 15 ;
+- un état infligé : 14 ;
+- des dégâts en plus : 14 ;
+- un bonus de +N : 12 ;
+- un sort lancé : 10 ;
+- une créature invoquée : 7 ;
+- une table aléatoire : 6 ;
+- un focaliseur : 5 ;
+- un objet intelligent : 4.
+
+Beaucoup d'objets courants n'ont aucun effet chiffré (« ne se salit jamais ») : ils restent seulement décrits.
 
 **À faire.**
 
