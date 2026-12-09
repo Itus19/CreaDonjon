@@ -24,6 +24,8 @@ export const zTurnBudget = z.object({
   extraMovement: z.number().min(0).optional(),
   /** Une attaque de l'action Attaque faite avec une arme Légère ce tour : l'attaque en plus de la propriété Légère est ouverte (vrai), ou déjà faite (faux). */
   lightAttack: z.boolean().optional(),
+  /** V4-64 (ADR 0151) : les gestes du personnage solo déjà joués dans ce tour (absent : aucun). La table ne s'en sert pas. */
+  gestures: z.number().int().min(0).optional(),
 });
 export type TurnBudget = z.infer<typeof zTurnBudget>;
 

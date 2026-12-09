@@ -11,6 +11,7 @@ import type { CheckDetection } from "@/src/core/ai/checkClassify";
 import { classifySoloAction } from "@/src/server/ai/soloClassify";
 import type { AiProvider } from "@/src/server/ai/provider";
 import { playTurn, type ServerTurnOutcome } from "@/src/server/services/turnLoop";
+import { estFinDeTour } from "@/src/core/rules/tourSolo";
 import { jetContreLaMortDuTour } from "@/src/server/services/soloDowned";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -249,6 +250,9 @@ export async function POST(request: NextRequest) {
     choice = { kind: "free" };
   } else if (competenceNegociation && ddNegociation !== null) {
     choice = { kind: "skill_check", actionId: competenceNegociation, targetId: null, advantage: "normal", dc: ddNegociation };
+  } else if (received.kind === "free" && estFinDeTour(parsed.data.text)) {
+    // V4-64 (ADR 0151) : « je finis mon tour » n'a rien à classer ; la boucle du tour fait jouer les autres.
+    choice = { kind: "free" };
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
     // V3.2-24 : « Sans jet » — la demande posée part, tracée au journal comme toute demande abandonnée.
     const sessionId = await getOrOpenSessionForCampaign(supabase, campaignId);

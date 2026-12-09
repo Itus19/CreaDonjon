@@ -21,6 +21,13 @@ describe("summarizeTurns — la ligne de chaque tour", () => {
     expect(timeChipText(t!.time!)).toBe("Round · 6 s");
   });
 
+  it("V4-64 : les gestes d'un même tour de combat (`suite_du_tour`) font une seule ligne", () => {
+    const suite = (id: string, seq: number) => ev(id, seq, "roll", { suite_du_tour: true, undo_before: { entity_id: "pj", runtime: null, scene: scene(1, 22, 0, "combat-1") } }, "player");
+    const lignes = summarizeTurns([action("a1", 1, scene(1, 22, 0, "combat-1")), suite("r2", 2), suite("r3", 3)], { day: 1, hour: 22, minute: 0 });
+    expect(lignes).toHaveLength(1);
+    expect(lignes[0]).toMatchObject({ startEventId: "a1", afterEventId: "r3", last: true });
+  });
+
   it("rassemble les changements du moteur et du monde, sans répéter la phrase de durée", () => {
     const events = [
       action("a1", 1, scene(1, 22, 0)),

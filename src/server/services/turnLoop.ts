@@ -39,6 +39,12 @@ import {
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
+import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { actionEpuisee, estFinDeTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
+import type { TurnBudget } from "@/src/core/rules/turnBudget";
+import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
+import { loadSpellActivations } from "@/src/server/services/spellActivations";
+import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { hasSpellbook, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
@@ -114,6 +120,90 @@ function spellCost(detail: Record<string, unknown>): BudgetKind {
 }
 
 /**
+ * V4-64 (ADR 0151) — ce qu'un geste du personnage coûte à son tour de combat,
+ * dans le vocabulaire de la table (`turnBudget.ts`) : une attaque d'arme ouvre
+ * ou consomme l'action Attaque (l'attaque en plus d'une arme Légère se paie en
+ * action bonus) ; un sort, l'action Magie, l'action bonus ou la réaction de sa
+ * fiche ; un test, l'action ; une réussite sans jet d'un test, l'action aussi.
+ * Le reste (une phrase libre, un jet de sauvegarde, un échange) ne coûte rien.
+ */
+function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unknown>, ctx: CharacterActionContext): CoutDuGeste {
+  switch (kind) {
+    case "weapon_attack": {
+      const intent = detail.intent as { action_id?: unknown; light_extra?: unknown } | undefined;
+      if (intent?.light_extra === true) return { kind: "attack", light: "extra" };
+      const item = ctx.inventoryData?.items.find((i) => i.id === intent?.action_id);
+      const ref = (item as { ref?: { kind?: string; key?: string } } | undefined)?.ref;
+      const legere = ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true;
+      return legere ? { kind: "attack", light: "weapon" } : { kind: "attack" };
+    }
+    case "cast_spell": {
+      const c = spellCost(detail);
+      return { kind: c === "bonus" ? "bonus" : c === "reaction" ? "reaction" : "magic" };
+    }
+    case "skill_check":
+    case "ability_check":
+      return { kind: "action" };
+    case "free":
+      return typeof detail.resolution === "string" && detail.resolution.startsWith("sans_jet_") ? { kind: "action" } : { kind: "none" };
+    default:
+      return { kind: "none" };
+  }
+}
+
+/** Le tour du personnage tel que le geste l'a laissé : son budget, et ce qui permet de dire s'il est fini. */
+interface TourDuPj {
+  budget: TurnBudget;
+  lignes: Awaited<ReturnType<typeof listCombatParticipants>>;
+  ligneId: string;
+}
+
+/**
+ * V4-64 — les options en action bonus que le personnage connaît : deux armes
+ * Légères en main, les actions faisables en action bonus (Ruse), ses aptitudes
+ * et ses sorts en action bonus. Lu seulement quand l'action est dépensée et
+ * que l'action bonus reste : les blocs de ses aptitudes (une lecture groupée)
+ * et ceux de ses sorts.
+ */
+async function optionsBonusDuPj(supabase: TypedClient, ctx: CharacterActionContext): Promise<OptionsBonus> {
+  const legeres = (ctx.inventoryData?.items ?? []).filter((i) => {
+    // Le même tri que la barre d'intention (`buildIntentBarData`) : une arme équipée.
+    const ref = (i as { ref?: { kind?: string; key?: string } }).ref;
+    return i.equipped === true && ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true;
+  });
+  let autres = ctx.sheet.bonusActionOptions.length;
+  const cles = ctx.sheet.features.map((f) => f.key).filter((k) => !k.startsWith("choice:"));
+  const [aptitudes, sorts] = await Promise.all([resolveEntryBlocksInRulesetBatch(supabase, ctx.rulesetId, cles), loadSpellActivations(supabase, ctx)]);
+  for (const r of aptitudes.values()) {
+    const lu = zActivationBlockData.safeParse(r.blocksByType.get("activation"));
+    if (lu.success) autres += lu.data.activations.filter((a) => a.cost.action === "bonus").length;
+  }
+  for (const a of Object.values(sorts)) autres += a.activations.filter((x) => x.cost.action === "bonus").length;
+  return { attaqueEnPlus: legeres.length >= 2, autres };
+}
+
+/**
+ * V4-64 — le tour du personnage est-il fini ? Les adversaires debout : les
+ * lignes du camp d'en face à plus de 0 PV. Ce qui reste du tour, l'écran le
+ * montre (le bandeau du tour, lu avec le fil) : rien n'est écrit ici, et rien
+ * n'entre dans les indices de la narration.
+ */
+async function finDuTourDuPj(
+  supabase: TypedClient,
+  tour: TourDuPj,
+  p: { ctx: CharacterActionContext | (() => Promise<CharacterActionContext | null>); finDemandee: boolean; pjATerre?: boolean }
+): Promise<boolean> {
+  const pj = tour.lignes.find((l) => l.id === tour.ligneId);
+  const adversairesDebout = tour.lignes.filter((l) => pj && l.is_ally !== pj.is_ally && (l.hp_current ?? 0) > 0).length;
+  const sansBonus: OptionsBonus = { attaqueEnPlus: false, autres: 0 };
+  const aLire = !p.finDemandee && adversairesDebout > 0 && actionEpuisee(tour.budget) && tour.budget.bonus > 0;
+  // La fiche n'est relue (si l'appelant ne l'a pas) que lorsqu'il faut compter les options en action bonus.
+  const ctx = aLire ? (typeof p.ctx === "function" ? await p.ctx() : p.ctx) : null;
+  const bonus = ctx ? await optionsBonusDuPj(supabase, ctx) : sansBonus;
+  return tourDuPjFini(tour.budget, { finDemandee: p.finDemandee, bonus, adversairesDebout, pjATerre: p.pjATerre === true });
+}
+
+/**
  * Combien de temps prend un tour.
  *
  * En combat, l'horloge ne bouge pas : un round dure six secondes et
@@ -175,11 +265,19 @@ export async function playTurn(
     ficheEncoreJuste(params.choice.kind) ? ctx : undefined
   );
   marque("application (applyResolvedTurn)");
-  // ADR 0121 (V3.2-73) : en combat, une action sans jet (« je recule ») est aussi un tour ; les PNJ jouent ensuite.
+  const { tourDuPj, ...joue } = turn;
+  // V4-64 (ADR 0151) : en combat, le tour du personnage est une suite de gestes ; les PNJ ne jouent qu'à sa fin.
+  if (tourDuPj) {
+    // À 0 PV, la route fait de la phrase un jet contre la mort (une action libre) : une lecture de l'état de jeu, pour une phrase libre seulement.
+    const pjATerre = params.choice.kind === "free" && (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).hp.current <= 0;
+    const fin = await finDuTourDuPj(supabase, tourDuPj, { ctx, finDemandee: params.choice.kind === "free" && estFinDeTour(params.text), pjATerre });
+    if (!fin) return joue;
+  }
+  // ADR 0121 (V3.2-73) : hors d'un tour de combat suivi (un combat qui s'ouvre), la phrase est un tour ; les PNJ jouent ensuite.
   // V3.2-227 : après une embuscade, seuls ceux plus rapides que le personnage jouent avant lui (règles 2024).
-  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(turn.embuscade ? { avantLePjSeulement: true } : {}) });
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(joue.embuscade ? { avantLePjSeulement: true } : {}) });
   marque("tour des PNJ");
-  return pnj.length > 0 ? { ...turn, changes: [...turn.changes, ...pnj] } : turn;
+  return pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue;
 }
 
 /**
@@ -286,16 +384,33 @@ async function finishEncashedTurn(
     // V3.2-274 : la fiche lue par la résolution ; elle n'a rien écrit dans ce qu'elle dérive.
     outcome.ctx
   );
+  const { tourDuPj, ...joue } = turn;
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V3.2-68 (règles 2024) : l'ordre connu, ceux qui sont plus rapides que le personnage jouent avant son attaque.
     const avant = await jouerTourDesPnj(supabase, { ...pnjParams, avantLePjSeulement: true });
     const chained = outcome.chained ? await attaqueEncorePossible(supabase, params, outcome.chained) : null;
-    return { ...turn, changes: [...turn.changes, ...avant], chained };
+    return { ...joue, changes: [...joue.changes, ...avant], chained };
   }
-  // ADR 0121 (V3.2-73) : le tour du personnage fini (aucun dégât encore à lancer), les PNJ du combat jouent le leur.
-  const pnj = outcome.chained === null ? await jouerTourDesPnj(supabase, pnjParams) : [];
-  return { ...turn, changes: [...turn.changes, ...pnj], chained: outcome.chained };
+  // Des dégâts encore à lancer : le geste n'est pas fini.
+  if (outcome.chained !== null) return { ...joue, chained: outcome.chained };
+  // V4-64 (ADR 0151) : le geste fini, le tour du personnage continue-t-il ? Après des dégâts chaînés (aucune
+  // dépense), son compte se relit. Hors combat suivi (`null`), le tour est fini, comme avant.
+  const tour: TourDuPj | null = tourDuPj ?? (choiceKind === null ? await relireTourDuPj(supabase, params) : null);
+  if (tour) {
+    const fin = await finDuTourDuPj(supabase, tour, { ctx: outcome.ctx ?? (() => resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale)), finDemandee: false });
+    if (!fin) return { ...joue, chained: null };
+  }
+  // ADR 0121 (V3.2-73) : le tour du personnage fini, les PNJ du combat jouent le leur.
+  const pnj = await jouerTourDesPnj(supabase, pnjParams);
+  return { ...joue, changes: [...joue.changes, ...pnj], chained: null };
+}
+
+/** V4-64 — le compte du tour du personnage relu (après des dégâts chaînés), seulement si un geste y a été joué. */
+async function relireTourDuPj(supabase: TypedClient, params: { entityId: string; campaignId: string }): Promise<TourDuPj | null> {
+  const lu = await lireTourDuPj(supabase, params);
+  if (!lu || lu.budget.at !== lu.stamp || (lu.budget.gestures ?? 0) === 0) return null;
+  return { budget: lu.budget, lignes: lu.lignes, ligneId: lu.ligne.id };
 }
 
 /**
@@ -344,7 +459,7 @@ async function applyResolvedTurn(
    * durent que la fiche lit pour un repos.
    */
   ctxDonne?: CharacterActionContext
-): Promise<ServerTurnOutcome> {
+): Promise<ServerTurnOutcome & { tourDuPj?: TourDuPj }> {
   // V3.2-246 : le détail de l'application, sous CREADONJON_MESURE=1 seulement.
   const marque = chronometre("application");
   const ctx = ctxDonne ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
@@ -354,7 +469,14 @@ async function applyResolvedTurn(
   // 1. Le tour s'ouvre : budget neuf, et la depense de CETTE action — sauf
   //    resolution chainee, qui poursuit le tour deja ouvert par l'attaque.
   const sceneBefore = await getSceneState(supabase, params.campaignId);
-  let scene = sceneBefore ? (params.choiceKind === null ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
+  // V4-64 (ADR 0151) : en combat, le geste se paie sur le compte du tour du personnage (le budget de la table) ;
+  // le budget de scène (sa réaction) ne repart neuf qu'avec un tour neuf, pas à chaque phrase.
+  const geste =
+    sceneBefore?.activeCombatId && params.choiceKind !== null
+      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: ctx.sheet.attacksPerAction })
+      : null;
+  const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
+  let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
 
   // 2. Ce que ce fait reveille. Les tests et sauvegardes ont deja fait
   //    partir les leurs (`checkRolls`), qui nous les rend desormais ; une
@@ -432,7 +554,8 @@ async function applyResolvedTurn(
     callerId: params.callerId,
     actor: { entityId: params.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
     scene,
-    spend: params.choiceKind === "cast_spell" ? spellCost(record.detail) : params.choiceKind !== null ? BUDGET_COST[params.choiceKind] : null,
+    // V4-64 : un geste de combat est déjà payé sur le compte du tour (ci-dessus).
+    spend: geste ? null : params.choiceKind === "cast_spell" ? spellCost(record.detail) : params.choiceKind !== null ? BUDGET_COST[params.choiceKind] : null,
     effects,
     note: `Tour solo — ${params.text}`,
     fromEventId: record.eventId,
@@ -939,9 +1062,11 @@ async function applyResolvedTurn(
   marque("nuit, épuisement, survie et repos");
   const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
 
+  // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
+  const horsBudget = geste?.over ? [`${ctx.entityName} : ce geste dépasse ce qui reste du tour (hors budget).`] : [];
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
-    changes: extra.length > 0 ? [...changes, ...extra] : changes,
+    changes: [...changes, ...extra, ...horsBudget],
     hints,
     ignored,
     time: scene?.time ?? null,
@@ -953,6 +1078,7 @@ async function applyResolvedTurn(
     narration: null,
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
     ...(embuscade ? { embuscade: true as const } : {}),
+    ...(tourDuPj ? { tourDuPj } : {}),
   };
 }
 

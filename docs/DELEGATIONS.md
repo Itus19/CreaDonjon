@@ -124,3 +124,4 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-07 | V3.2-230 (ligne de voyage) | dev-sonnet | 37 369 | repris par Opus | S'est arrêté à raison : aucune soumission par texte réutilisable dans IntentBar ; sa carte du code (Choix, VoletReglages, page) a servi, Opus a codé l'option recommandée (prop texteAEnvoyer). |
 | 2026-12-07 | V3.2-230 (planches) | aide-haiku | 53 713 | accepté tel quel | Solo/barre-intention et Ecrans/nouvelle-partie, sommaire régénéré par le script. |
 | 2026-12-09 | V4-53 (14 sous-classes en JSON, hors Git) | dev-sonnet | 123 821 | accepté tel quel | Transcription fidèle du document de l'auteur, clés de sorts toutes trouvées ; contrôlée par la simulation du script (aucun sort introuvable). |
+| 2026-12-09 | V4-64 (bandeau du tour, esquisse A) | dev-sonnet | 49 147 | accepté tel quel | Composant, câblage, libellés fr/en, planche Solo/barre-intention ; canevas publié de la planche non republié. |

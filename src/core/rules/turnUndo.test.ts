@@ -28,6 +28,22 @@ describe("lastUndoableTurn", () => {
     expect(lastUndoableTurn(apres)).toMatchObject({ startId: "a1", eventIds: ["a1", "n1"] });
   });
 
+  it("V4-64 : un geste qui continue le tour du personnage (`suite_du_tour`) n'en ouvre pas un ; tout le tour s'annule", () => {
+    const usage = { participant_id: "l1", combat_id: "c1", turn_usage: { reaction_at: null, once: {} } };
+    const tour = lastUndoableTurn([
+      ev("a", 1, "roll", "player", { undo_before: { entity_id: "pj", runtime: { hp: 9 }, scene: { s: 1 }, turn_usage: usage } }),
+      ev("d", 2, "roll", "player", { suite_du_tour: true, undo_before: { entity_id: "pj", runtime: { hp: 9 }, scene: { s: 2 } } }),
+      ev("b", 3, "roll", "player", { suite_du_tour: true, undo_before: { entity_id: "pj", runtime: { hp: 9 }, scene: { s: 3 } } }),
+      ev("n", 4, "rule_application", "system"),
+    ]);
+    expect(tour).toMatchObject({ startId: "a", eventIds: ["a", "d", "b", "n"], before: { scene: { s: 1 }, turn_usage: usage } });
+  });
+
+  it("V4-64 : le compte du tour relevé est rendu tel quel, absent d'un tour hors combat", () => {
+    expect(lastUndoableTurn(journal)?.before?.turn_usage).toBeUndefined();
+    expect(lastUndoableTurn([ev("a", 1, "player_action", "player", { undo_before: { entity_id: "pj", runtime: null, scene: null, turn_usage: { pas: "valide" } } })])?.before?.turn_usage).toBeUndefined();
+  });
+
   it("V3.2-8 : rend l'inventaire relevé, y compris « pas d'inventaire » (null), et rien pour un tour d'avant", () => {
     const releve = { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 1, ep: 0, sp: 0, cp: 0 } };
     expect(lastUndoableTurn([ev("a", 1, "player_action", "player", { undo_before: { entity_id: "pj", runtime: null, scene: null, inventory: releve } })])?.before?.inventory).toEqual(releve);

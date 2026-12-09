@@ -1,3 +1,6 @@
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
+import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
 import { combineAdvantage } from "@/src/core/rules/action";
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
@@ -345,7 +348,8 @@ export async function buildIntentBarData(
   const targets: IntentTarget[] = targetDetails.map((t) => ({ id: t.id, label: t.label, terms: targetTerms(t.label) }));
 
   return {
-    actor: { entityId: ctx.entityId, name: ctx.entityName },
+    // V4-64 : la vitesse en mètres, pour le bandeau du tour en combat (les mètres qui restent).
+    actor: { entityId: ctx.entityId, name: ctx.entityName, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) },
     catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR },
     trade: buildTradeCatalog(ctx, nameOf, priceList, scene),
     targetDetails,
@@ -500,6 +504,11 @@ async function journalTurn(
     params.inventoryBefore !== undefined ? Promise.resolve(params.inventoryBefore) : readInventorySnapshot(supabase, params.entityId),
   ]);
   const runtime = ligneEtat?.state ?? null;
+  // V4-64 (ADR 0151) : en combat, le compte du tour du personnage est relevé (« annuler ce tour » le rend), et un
+  // geste qui continue son tour est marqué : il ne commence pas un tour à annuler. Deux lectures, en combat seulement.
+  const tourPj = scene?.activeCombatId ? await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: params.entityId }) : null;
+  const suite = tourPj !== null && suiteDuTour(tourPj.budget, tourPj.stamp);
+  const releveDuTour = tourPj && !suite ? { turn_usage: { participant_id: tourPj.ligne.id, combat_id: tourPj.combatId, turn_usage: tourPj.ligne.turn_usage } } : {};
   const seq = await nextEventSeq(supabase, sessionId);
   const event = await insertSessionEvent(supabase, {
     sessionId,
@@ -507,7 +516,7 @@ async function journalTurn(
     kind: params.kind,
     actor: "player",
     actorUserId: params.callerId,
-    payload: { __v: 1, ...params.payload, undo_before: { entity_id: params.entityId, runtime, scene, inventory } } as unknown as Json,
+    payload: { __v: 1, ...params.payload, ...(suite ? { suite_du_tour: true } : {}), undo_before: { entity_id: params.entityId, runtime, scene, inventory, ...releveDuTour } } as unknown as Json,
   });
   return event.id;
 }
@@ -1480,6 +1489,8 @@ async function finishResolution(
       corrected: false,
       // V3.2-68 : la phrase est déjà au-dessus du jet d'initiative ; le fil ne la répète pas.
       ...(pending.after_initiative ? { after_initiative: true } : {}),
+      // V4-64 : l'attaque en plus d'une arme Légère se paie en action bonus (`turnLoop.ts`).
+      ...(pending.light_extra ? { light_extra: true } : {}),
     };
     const payload = {
       intent,

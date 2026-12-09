@@ -63,7 +63,8 @@ export interface SpellOption {
 }
 
 export interface IntentBarData {
-  actor: { entityId: string; name: string };
+  /** V4-64 : `vitesseMetres`, la vitesse au sol en mètres (bandeau du tour en combat). */
+  actor: { entityId: string; name: string; vitesseMetres?: number };
   catalog: IntentCatalog;
   /** V3.2-10 : ce qui s'achète, se vend ou se donne ici, et la bourse — lu par `interpretTrade` dans le navigateur. */
   trade: TradeCatalog;
