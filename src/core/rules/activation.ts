@@ -3,8 +3,9 @@ import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import type { Activation, ActivationBlockData } from "../schemas/rule-blocks/playable";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
-import { instantiateDurableEffect, type ActiveDurableEffect } from "./durableEffects";
-import { resolveEffectList, type ConditionNode, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
+import type { ActiveDurableEffect } from "./durableEffects";
+import { runEffectList } from "./effectList";
+import type { ConditionNode, EffectNode, ResolvedEffect, TriggerContext } from "./triggers";
 
 /**
  * V3.1-129 (ADR 0060 §2 et §5) — jouer une règle, en fonction PURE.
@@ -74,20 +75,6 @@ class Refus extends Error {
   ) {
     super(reason);
   }
-}
-
-/** Remplace `self` et `target` par des identifiants d'acteurs, partout où un acteur est nommé. */
-function bindActors<T>(value: T, roles: Readonly<Record<string, string>>): T {
-  const swap = (v: unknown): unknown => {
-    if (Array.isArray(v)) return v.map(swap);
-    if (v === null || typeof v !== "object") return v;
-    const out: Record<string, unknown> = {};
-    for (const [key, x] of Object.entries(v)) {
-      out[key] = (key === "who" || key === "of") && typeof x === "string" && x in roles ? roles[x] : swap(x);
-    }
-    return out;
-  };
-  return swap(value) as T;
 }
 
 function nombre(node: FormulaNode, refs: Readonly<Record<string, number>>, rng: Rng): number {
@@ -226,41 +213,22 @@ export function planActivation(p: {
       overBudget = r.overBudget;
     }
 
-    // Effets : une résolution par cible. Les dés sont lancés ici, par le moteur.
-    const fired = { event: "spell_cast" as const, subject: p.actorId };
-    const resolved: ResolvedEffect[] = [];
-    for (const cible of cibles) {
-      const lies = bindActors(effects, { self: p.actorId, target: cible });
-      try {
-        resolved.push(...resolveEffectList(lies, ctxEffets, fired, p.rng));
-      } catch (err) {
-        throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
-      }
-    }
-
-    // Effets qui durent : ancrés sur leur porteur et leur source.
-    const applied: ActiveDurableEffect[] = [];
-    for (const e of resolved) {
-      if (e.action !== "apply_effect") continue;
-      const def = p.block.durable_effects.find((d) => d.id === e.effect);
-      if (!def) throw new Refus("unknown_effect", e.effect);
-      // V3.1-195 : le DD du JS répété se calcule ICI, avec les nombres de la source, et se fige.
-      const repeatSaveDc = def.repeat_save ? nombre(def.repeat_save.dc, refs, p.rng) : undefined;
-      // V3.1-163 (ADR 0101) : les valeurs du jeton aussi (le dé du barde, selon le niveau du barde).
-      const tokenValues = def.token?.values ? Object.fromEntries(Object.entries(def.token.values).map(([k, f]) => [k, nombre(f, refs, p.rng)])) : undefined;
-      applied.push(
-        instantiateDurableEffect(def, {
-          bearer: e.who,
-          source: p.actorId,
-          activationId: activation.id,
-          round: p.round,
-          currentTurn: p.currentTurn,
-          locale: p.locale,
-          ...(repeatSaveDc !== undefined ? { repeatSaveDc } : {}),
-          ...(tokenValues ? { tokenValues } : {}),
-        }),
-      );
-    }
+    // Effets : V4-61 (ADR 0152), la seule exécution d'une liste d'effets — une résolution par cible, les effets qui durent ancrés.
+    const run = runEffectList({
+      effects,
+      durableEffects: p.block.durable_effects,
+      actorId: p.actorId,
+      targetIds: cibles,
+      ctx: ctxEffets,
+      originId: activation.id,
+      currentTurn: p.currentTurn,
+      round: p.round,
+      rng: p.rng,
+      ...(p.locale !== undefined ? { locale: p.locale } : {}),
+    });
+    if (!run.ok) throw new Refus(run.reason, run.detail);
+    const resolved = run.effects;
+    const applied = run.applied;
 
     return {
       ok: true,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { zEndsOn, type DurableEffect, type DurableEffectEnd } from "../schemas/rule-blocks/playable";
+import { zEndsOn, type DurableEffect, type DurableEffectEnd } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
 import { resolveDeclaredModifiers, type ActiveEffect } from "./sheet";
 import type { TriggerEvent } from "./triggers";

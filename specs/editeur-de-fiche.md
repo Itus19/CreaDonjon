@@ -73,7 +73,7 @@ Les blocs propres à une famille (`spell_casting`, `item_properties`, `weapon`, 
 | Monstre : `traits` | `modifiers`, `triggers` ou effet qui dure, selon le trait |
 | État : `condition_effects` | un effet qui dure, nommé, sans durée propre : modificateurs et restrictions |
 
-### 2.3 Le cas du sort — **à trancher** dans l'ADR de V4-61
+### 2.3 Le cas du sort — tranché par l'ADR 0152 (V4-61) : option 1, acceptée par l'auteur le 9 décembre
 
 Un sort a déjà son coût et sa portée dans `spell_casting`. Les réécrire dans une activation ferait deux sources. Deux options :
 
@@ -209,7 +209,7 @@ L'ordre est celui des dépendances : les sorts posent la méthode ; les dons et 
 | Question | Recommandation | Où |
 |---|---|---|
 | Le vocabulaire commun est-il le A, étendu ? | Oui : retenu par l'auteur le 9 décembre | ADR de V4-61, qui l'écrit |
-| Le sort : bloc `effects` v2 ou bloc `activation` ? | `effects` v2 (§2.3, option 1) | ADR de V4-61 |
+| Le sort : bloc `effects` v2 ou bloc `activation` ? | `effects` v2 (§2.3, option 1) | ADR 0152 (V4-61) |
 | Les états rejoignent-ils les effets qui durent ? | Oui | V4-56 |
 | Créer une classe entière dans l'éditeur ? | En dernier | V4-63 |
 | La fiche PNJ allégée rejoint-elle `stat_block` ? | Une seule forme de créature, la fiche allégée en est une vue | V4-60 |
