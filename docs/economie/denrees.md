@@ -1,6 +1,6 @@
 # Les familles de denrées
 
-**Statut :** tables rédigées par Fable le 9 décembre 2026 (V4-83), **à relire par l'auteur**. Format et calculs : `specs/economie-des-denrees.md`. Ces tables sont la source des données de V4-84 et V4-85.
+**Statut :** tables rédigées par Fable le 9 décembre 2026 (V4-83), relues et validées par l'auteur le même jour. Format et calculs : `specs/economie-des-denrees.md`. Ces tables sont la source des données de V4-84 et V4-85.
 
 ## 1. Les seize familles
 

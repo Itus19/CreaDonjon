@@ -1,6 +1,6 @@
 # La flore, biome par biome
 
-**Statut :** liste rédigée par Fable le 9 décembre 2026 (V4-72), **à relire par l'auteur**. Format : `specs/faune-et-flore.md` §3.3. Ce document est la source de `data/nature/flore.json` (V4-74).
+**Statut :** liste rédigée par Fable le 9 décembre 2026 (V4-72), relue et validée par l'auteur le même jour. Format : `specs/faune-et-flore.md` §3.3. Ce document est la source de `data/nature/flore.json` (V4-74).
 
 - **200 plantes sauvages** et **37 plantes cultivées**, toutes des espèces réelles. Chaque identifiant Wikidata a été vérifié le 9 décembre 2026 par le nom latin (propriété « nom scientifique du taxon »).
 - Les noms sont les noms réels : en jeu, chaque monde tire son propre nom, et la page garde le rappel « Dans notre monde : … » (spec §3.7).
