@@ -21,6 +21,8 @@ export interface TurnBefore {
   scene: unknown;
   /** V3.2-8 : l'inventaire du personnage (`null` : il n'en avait pas). Absent d'un tour journalisé avant : rien à restaurer. */
   inventory?: unknown;
+  /** V4-64 (ADR 0151) : en combat, le compte du tour de la ligne du personnage (`turn_usage`), tel qu'avant le premier geste. Absent : hors combat. */
+  turn_usage?: { participant_id: string; combat_id: string; turn_usage: unknown };
 }
 
 export interface UndoableTurn {
@@ -71,12 +73,17 @@ export function undoneEventIds(events: readonly JournalEvent[]): Set<string> {
 }
 
 const estAnnulation = (e: JournalEvent): boolean => e.kind === "system" && estObjet(e.payload.undo_turn);
-const commenceUnTour = (e: JournalEvent): boolean => e.actor === "player" && (e.kind === "player_action" || e.kind === "roll");
+// V4-64 (ADR 0151) : un geste qui continue le tour du personnage en combat (`suite_du_tour`) n'en ouvre pas un.
+const commenceUnTour = (e: JournalEvent): boolean => e.actor === "player" && (e.kind === "player_action" || e.kind === "roll") && e.payload.suite_du_tour !== true;
 
 function avantDe(e: JournalEvent): TurnBefore | null {
   const b = e.payload.undo_before;
   if (!estObjet(b) || typeof b.entity_id !== "string") return null;
-  return { entity_id: b.entity_id, runtime: b.runtime ?? null, scene: b.scene ?? null, ...("inventory" in b ? { inventory: b.inventory ?? null } : {}) };
+  const usage = b.turn_usage;
+  const turnUsage = estObjet(usage) && typeof usage.participant_id === "string" && typeof usage.combat_id === "string" && "turn_usage" in usage
+      ? { turn_usage: { participant_id: usage.participant_id, combat_id: usage.combat_id, turn_usage: usage.turn_usage } }
+      : {};
+  return { entity_id: b.entity_id, runtime: b.runtime ?? null, scene: b.scene ?? null, ...("inventory" in b ? { inventory: b.inventory ?? null } : {}), ...turnUsage };
 }
 
 /** Le dernier tour encore annulable, ou `null`. Un second appel, après annulation, remonte d'un tour. */

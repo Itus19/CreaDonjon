@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { EMPTY_TURN_USAGE, limitAllows, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
-import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { orderParticipants } from "@/src/server/services/combats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 
@@ -117,4 +118,44 @@ async function updateTurnBudgetFor(
   if (params.callerIsGm) await updateCombatParticipant(supabase, row.id, { turnUsage: next as unknown as Json });
   else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: row.id, turn_usage: next }] });
   return spent;
+}
+
+/**
+ * V4-64 (ADR 0151) — le tour du personnage solo en combat : sa ligne, son
+ * compte de tour et la date de son tour (la même que la table, `ownTurnStamp`).
+ * En solo, `turn_index` ne bouge pas et le round avance à la fin du tour des
+ * PNJ : la date change donc à chaque tour du personnage. `null` hors combat, ou
+ * si le personnage n'est pas dans le combat. Coût : le combat, ses lignes.
+ */
+export async function lireTourDuPj(
+  supabase: TypedClient,
+  params: { campaignId: string; entityId: string },
+): Promise<{ combatId: string; ligne: CombatParticipantRow; lignes: CombatParticipantRow[]; usage: TurnUsage; budget: TurnBudget; stamp: string } | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const lignes = await listCombatParticipants(supabase, combat.id);
+  const ligne = lignes.find((p) => p.entity_id === params.entityId);
+  if (!ligne) return null;
+  const ordre = orderParticipants(lignes);
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id)));
+  const lu = zTurnUsage.safeParse(ligne.turn_usage);
+  const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+  return { combatId: combat.id, ligne, lignes, usage, budget: budgetForTurn(usage.budget, stamp), stamp };
+}
+
+/**
+ * V4-64 (ADR 0151) — dépenser un geste du personnage solo sur son compte de
+ * tour (une écriture de sa ligne ; la joueuse est la MJ de sa partie solo).
+ * `neuf` : ce geste ouvre le tour. Jamais bloquant : `over` le dit.
+ */
+export async function depenserGesteSolo(
+  supabase: TypedClient,
+  params: { campaignId: string; entityId: string; cout: CoutDuGeste; attacksPerAction: number },
+): Promise<{ budget: TurnBudget; over: boolean; neuf: boolean; lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>> } | null> {
+  const lu = await lireTourDuPj(supabase, params);
+  if (!lu) return null;
+  const neuf = !suiteDuTour(lu.budget, lu.stamp);
+  const spent = depenserGeste(lu.budget, params.cout, params.attacksPerAction);
+  await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget } as unknown as Json });
+  return { ...spent, neuf, lu: { ...lu, budget: spent.budget } };
 }

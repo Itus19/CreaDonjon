@@ -1,0 +1,90 @@
+import { spendLightExtraAttack, spendTurnBudget, type TurnBudget, type TurnSpend } from "./turnBudget";
+
+/**
+ * V4-64 (ADR 0151) — le tour du personnage en solo, en combat, devient une
+ * suite de gestes. Fonctions PURES sur le budget de la table (`turnBudget.ts`,
+ * ADR 0076) : le solo ne compte plus à part. Hors combat, une phrase reste un
+ * tour, et rien ici ne sert.
+ *
+ * Jamais bloquant (ADR 0029) : un geste hors budget est signalé, joué quand même.
+ */
+
+/** Ce qu'un geste coûte : le genre de dépense de la table, et la propriété Légère pour une attaque d'arme. */
+export interface CoutDuGeste {
+  kind: TurnSpend;
+  /** `weapon` : une attaque avec une arme Légère (elle ouvre l'attaque en plus) ; `extra` : cette attaque en plus (action bonus). */
+  light?: "weapon" | "extra";
+}
+
+/** Dépenser un geste : la dépense de la table, et un geste de plus compté dans le tour. */
+export function depenserGeste(budget: TurnBudget, cout: CoutDuGeste, attacksPerAction: number): { budget: TurnBudget; over: boolean } {
+  const r = cout.light === "extra" ? spendLightExtraAttack(budget) : spendTurnBudget(budget, cout.kind, attacksPerAction, { lightWeapon: cout.light === "weapon" });
+  return { budget: { ...r.budget, gestures: (budget.gestures ?? 0) + 1 }, over: r.over };
+}
+
+/**
+ * Ce geste continue-t-il un tour déjà commencé ? Oui quand le budget est daté
+ * de ce tour et qu'une phrase y a déjà été jouée. Une activation de la fiche
+ * dépense le budget sans compter de geste : elle ne fait pas d'une phrase une
+ * suite (elle n'est pas journalisée comme un tour, « Annuler ce tour » ne
+ * remonterait pas jusqu'à elle).
+ */
+export function suiteDuTour(budget: TurnBudget | undefined, stamp: string): boolean {
+  return budget !== undefined && budget.at === stamp && (budget.gestures ?? 0) > 0;
+}
+
+/** L'action est dépensée : plus d'action, plus d'attaque de l'action Attaque, plus d'action accordée. */
+export function actionEpuisee(budget: TurnBudget): boolean {
+  return budget.action <= 0 && budget.attacks <= 0 && budget.extraNotMagic <= 0;
+}
+
+/** Les options en action bonus que le personnage connaît (le serveur les compte). */
+export interface OptionsBonus {
+  /** Deux armes Légères en main : l'attaque en plus est possible une fois ouverte. */
+  attaqueEnPlus: boolean;
+  /** Les aptitudes et sorts en action bonus, et les actions faisables en action bonus (Ruse). */
+  autres: number;
+}
+
+/** Reste-t-il une action bonus qui serve à quelque chose ? */
+export function bonusUtile(budget: TurnBudget, options: OptionsBonus): boolean {
+  if (budget.bonus <= 0) return false;
+  return (budget.lightAttack === true && options.attaqueEnPlus) || options.autres > 0;
+}
+
+/**
+ * Le tour du personnage est-il fini ? Sur demande (« je finis mon tour »),
+ * quand il est à terre (son tour est le jet contre la mort), quand plus aucun
+ * adversaire n'est debout, ou quand l'action est dépensée et
+ * qu'aucune action bonus utile ne reste. Le mouvement restant ne retient pas
+ * le tour : se déplacer après avoir tout dépensé se dit dans la même phrase
+ * que la dernière attaque, ou avant.
+ */
+export function tourDuPjFini(budget: TurnBudget, p: { finDemandee: boolean; bonus: OptionsBonus; adversairesDebout: number; pjATerre?: boolean }): boolean {
+  // À terre, le tour du personnage est son jet contre la mort, rien d'autre (règles 2024).
+  if (p.finDemandee || p.adversairesDebout <= 0 || p.pjATerre === true) return true;
+  return actionEpuisee(budget) && !bonusUtile(budget, p.bonus);
+}
+
+/**
+ * « Je finis mon tour », « je passe », « j'attends » — la phrase entière, pas
+ * un mot dedans : « je passe derrière le comptoir » est un déplacement.
+ */
+const FIN_DE_TOUR = /^\s*(?:je\s+(?:finis|termine|passe|clos)(?:\s+(?:mon|le)\s+tour)?|fin\s+(?:de\s+mon|du)\s+tour|j['’]\s*attends(?:\s+la\s+suite)?)\s*[.!…]*\s*$/i;
+
+export function estFinDeTour(texte: string): boolean {
+  return FIN_DE_TOUR.test(texte);
+}
+
+/** Ce qui reste du tour, pour le dire au joueur. */
+export interface ResteDuTour {
+  action: boolean;
+  attaques: number;
+  bonus: boolean;
+  metres: number;
+}
+
+export function resteDuTour(budget: TurnBudget, vitesseMetres: number): ResteDuTour {
+  const metres = Math.max(0, vitesseMetres + (budget.extraMovement ?? 0) - (budget.moved ?? 0));
+  return { action: budget.action > 0 || budget.extraNotMagic > 0, attaques: Math.max(0, budget.attacks), bonus: budget.bonus > 0, metres: Math.round(metres * 100) / 100 };
+}

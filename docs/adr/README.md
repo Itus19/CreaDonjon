@@ -142,3 +142,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0146](0146-le-resultat-du-tour-avant-le-recit.md) | Le résultat du tour avant le récit : une requête, deux temps (le tour, puis le récit) | acceptée |
 | [0147](0147-le-dd-vient-de-la-chose-et-de-la-scene.md) | Le DD d'un jet vient de la chose visée (cachette, serrure, mur, porte), puis des conditions de la scène | acceptée |
 | [0148](0148-le-moteur-prepare-l-ia-raconte.md) | Le moteur prépare, l'IA raconte : une IA conteuse en texte simple, à trois crans selon la machine | acceptée |
+| [0151](0151-le-tour-solo-en-plusieurs-gestes.md) | Le tour du personnage solo, en combat, est une suite de gestes, payés sur le budget de la table | proposée |
