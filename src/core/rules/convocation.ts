@@ -1,6 +1,6 @@
 import { additiveTerms, evaluate, UnknownReferenceError, type FormulaNode } from "@/src/core/formula";
 import type { Rng } from "@/src/core/dice/rng";
-import type { StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import type { CreatureVariant, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { NpcAttack, NpcDamage } from "./npcRolls";
 
 /**
@@ -41,10 +41,31 @@ function valeur(node: FormulaNode | undefined, refs: Readonly<Record<string, num
   }
 }
 
-export function creatureProfile(stat: StatBlockBlockData, refs: Readonly<Record<string, number>>): CreatureProfile {
+/** V4-121 — la variante `id` du profil ; `null` : pas de variante de ce nom (ou aucune choisie). */
+export function varianteDuProfil(stat: StatBlockBlockData, id: string | null | undefined): CreatureVariant | null {
+  if (!id) return null;
+  return stat.profile_formulas?.variants?.find((v) => v.id === id) ?? null;
+}
+
+/**
+ * V4-121 — les traits ou actions de la variante choisie : ceux qu'elle nomme,
+ * et ceux qu'aucune variante ne nomme (communs). Sans variante choisie, tout
+ * (la carte du sort avant le choix).
+ */
+export function entreesDeLaVariante<T extends { name: string }>(entrees: readonly T[], stat: StatBlockBlockData, id: string | null | undefined): T[] {
+  const variantes = stat.profile_formulas?.variants ?? [];
+  const choisie = varianteDuProfil(stat, id);
+  if (!choisie) return [...entrees];
+  const propres = new Set(variantes.flatMap((v) => [...(v.traits ?? []), ...(v.actions ?? [])]));
+  const siennes = new Set([...(choisie.traits ?? []), ...(choisie.actions ?? [])]);
+  return entrees.filter((e) => !propres.has(e.name) || siennes.has(e.name));
+}
+
+export function creatureProfile(stat: StatBlockBlockData, refs: Readonly<Record<string, number>>, varianteId?: string | null): CreatureProfile {
   const pf = stat.profile_formulas;
-  const ca = valeur(pf?.armor_class, refs);
-  const pv = valeur(pf?.hit_points, refs);
+  const variante = varianteDuProfil(stat, varianteId);
+  const ca = valeur(variante?.armor_class ?? pf?.armor_class, refs);
+  const pv = valeur(variante?.hit_points ?? pf?.hit_points, refs);
   const pb = valeur(pf?.proficiency_bonus, refs);
   return {
     // La CA et les PV ne sont jamais inconnus : sans la formule (ou sans ses nombres), la fiche fait foi.
@@ -81,7 +102,10 @@ function refsDe(node: FormulaNode, out: Set<string>): void {
 export function profileFormulaRefs(stat: StatBlockBlockData): string[] {
   const out = new Set<string>();
   const pf = stat.profile_formulas;
-  if (pf) for (const node of [pf.armor_class, pf.hit_points, pf.proficiency_bonus, pf.attack_bonus, pf.save_dc, pf.multiattack_count]) if (node) refsDe(node, out);
+  if (pf) {
+    for (const node of [pf.armor_class, pf.hit_points, pf.proficiency_bonus, pf.attack_bonus, pf.save_dc, pf.multiattack_count]) if (node) refsDe(node, out);
+    for (const v of pf.variants ?? []) for (const node of [v.armor_class, v.hit_points]) if (node) refsDe(node, out);
+  }
   return [...out].sort();
 }
 
@@ -159,6 +183,8 @@ export function attaquesDuConvoque(
   actions: readonly ActionDeConvoque[],
   profil: CreatureProfile,
   refs: Readonly<Record<string, number>>,
+  /** V4-121 : la variante choisie impose son type de dégâts (les actions se filtrent avant, `entreesDeLaVariante`). */
+  variante: CreatureVariant | null = null,
 ): { attaques: NpcAttack[]; parTour: number } {
   const attaques: NpcAttack[] = [];
   for (const action of actions) {
@@ -166,7 +192,7 @@ export function attaquesDuConvoque(
     if (SAUVEGARDE_DANS_LE_TEXTE.test(action.description)) continue;
     const attackBonus = action.attack_bonus ?? profil.attack_bonus;
     if (attackBonus === null) continue;
-    const damage = action.damage.map((d) => degatsDeConvoque(d.dice, d.type, refs));
+    const damage = action.damage.map((d) => degatsDeConvoque(d.dice, variante?.damage_type ?? d.type, refs));
     if (damage.some((d) => d === null)) continue;
     const ranged = A_DISTANCE.test(action.description);
     const melee = AU_CONTACT.test(action.description) || !ranged;
