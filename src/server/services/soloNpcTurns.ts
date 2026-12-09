@@ -40,6 +40,8 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { advantageFromMarkers, expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
+import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -178,6 +180,18 @@ export async function jouerTourDesPnj(
   const zones = new Map(scene.present.map((p) => [p.entityId, p.zone as ZoneCombat]));
   const faits: string[] = [];
   const effets: ResolvedEffect[] = [];
+  // V4-70 : les marques des bottes (V3.1-148) en solo, comme à la bascule de la table (`combats.ts`).
+  // Le tour du personnage s'achève : ses Vexations et marques « Étudié » d'un round passé tombent.
+  const etatsDe = (p: CombatParticipantRow): string[] => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
+  /** Les marques déjà retirées dans ce tour, pour ne pas les retirer deux fois (`participant:<id>|<marque>`). */
+  const marquesRetirees = new Set<string>();
+  const retirerMarque = (p: CombatParticipantRow, key: string) => {
+    const cle = `participant:${p.id}|${key}`;
+    if (marquesRetirees.has(cle)) return;
+    marquesRetirees.add(cle);
+    effets.push({ action: "remove_condition", who: `participant:${p.id}`, key });
+  };
+  if (!enAttente) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: null, endingSource: pj.id, round: combat.round })) retirerMarque(l, key);
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
   let present = scene.present;
@@ -497,12 +511,16 @@ export async function jouerTourDesPnj(
     }
 
     const ca = cible.ac === null ? null : cible.ac + bonusAbri + (cible.id === pj.id ? bonusCaPj : 0);
-    const jet = resoudreAttaquePnj(action.attack, ca, serverRng);
+    // V4-70 : un PNJ sapé (Sape du personnage) attaque avec le désavantage, une fois ; la marque est consommée.
+    const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsDe(pnj).filter((c) => !marquesRetirees.has(`participant:${pnj.id}|${c}`)), targetConditions: [], chosen: "normal" });
+    for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
+    const sape = marques.advantage === "disadvantage" ? " (sapé : désavantage)" : "";
+    const jet = resoudreAttaquePnj(action.attack, ca, serverRng, marques.advantage);
     const types = [...new Set(action.attack.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
     // V3.2-221 : le personnage touché peut réagir (Bouclier) ; le tour s'arrête et lui demande, avant tout dégât.
     if (cible.id === pj.id && jet.touche && ca !== null && pj.entity_id) {
-      const phrase = `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu}`;
+      const phrase = `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name}${sape} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu}`;
       const fenetre = await fenetreSurAttaqueDePnj(supabase, {
         campaignId: params.campaignId,
         callerId: params.callerId,
@@ -517,7 +535,7 @@ export async function jouerTourDesPnj(
       });
       if (fenetre.kind === "window") {
         pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: jet.naturel, total: jet.total, degats: jet.degats, critique: jet.critique, ca, phrase, types };
-        faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel}), le coup porte… ${cible.label} peut réagir.`);
+        faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name}${sape} : ${jet.total} (dé : ${jet.naturel}), le coup porte… ${cible.label} peut réagir.`);
         break;
       }
       if (!fenetre.touche) {
@@ -527,7 +545,7 @@ export async function jouerTourDesPnj(
     }
     const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
     faits.push(
-      `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
+      `${pnj.label}${avant} attaque ${cible.label} avec ${action.attack.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
         `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
         (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.` : "")
     );
@@ -554,7 +572,9 @@ export async function jouerTourDesPnj(
   const fini = pause === null && (gagne || perdu);
   if (fini && gagne) faits.push("Le combat est terminé.");
   if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
-  if (faits.length === 0) return [];
+  // V4-70 : le tour du personnage commence, ses Sapes posées au round d'avant tombent (« jusqu'au début de votre prochain tour »).
+  if (pause === null && !fini) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: pj.id, endingSource: null, round: combat.round })) retirerMarque(l, key);
+  if (faits.length === 0 && effets.length === 0) return [];
 
   // Les PV : le même cœur que la table, qui écrit la ligne du participant et l'état de jeu du personnage.
   const { changes } = effets.length > 0
@@ -578,6 +598,10 @@ export async function jouerTourDesPnj(
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).
   if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0) })));
+  // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
+  if (pause === null && !fini) {
+    faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
+  }
 
   const inventairesAvant: { entity_id: string; inventory: unknown }[] = [];
   // V3.2-222 : les sacs des PNJ dont un sort a consumé une composante, une écriture chacun ; le relevé d'avant va au journal.

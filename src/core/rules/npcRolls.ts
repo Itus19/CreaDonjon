@@ -147,8 +147,16 @@ export interface AttaquePnjResolue {
  * et double les dés, un 1 naturel rate, quelle que soit la CA. Les dés
  * viennent de `rng` (serveur : `serverRng`) ; les dégâts ne sont jamais négatifs.
  */
-export function resoudreAttaquePnj(attack: NpcAttack, ac: number | null, rng: { nextInt(max: number): number }): AttaquePnjResolue {
-  const naturel = rng.nextInt(20) + 1;
+export function resoudreAttaquePnj(
+  attack: NpcAttack,
+  ac: number | null,
+  rng: { nextInt(max: number): number },
+  /** V4-70 : deux d20, le plus bas (Sapé) ou le plus haut ; absent, un seul. */
+  avantage: "normal" | "advantage" | "disadvantage" = "normal"
+): AttaquePnjResolue {
+  const premier = rng.nextInt(20) + 1;
+  const second = avantage === "normal" ? premier : rng.nextInt(20) + 1;
+  const naturel = avantage === "advantage" ? Math.max(premier, second) : avantage === "disadvantage" ? Math.min(premier, second) : premier;
   const total = naturel + attack.attackBonus;
   const critique = naturel === 20;
   const touche = naturel === 20 ? true : naturel === 1 ? false : ac === null ? null : total >= ac;

@@ -15,6 +15,8 @@ let naturels: number[] = [];
 const ruptures: string[] = [];
 
 vi.mock("server-only", () => ({}));
+// V4-70 : le début du tour du personnage a ses propres lectures, hors de ce que ces tests simulent.
+vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
 vi.mock("@/src/server/services/runtimeState", () => ({
   getEntityRuntimeState: async () => ({ concentration }),
   applyRuntimeStateChange: async () => undefined,

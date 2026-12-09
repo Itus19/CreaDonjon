@@ -75,6 +75,8 @@ const zPendingRoll = z.object({
   weaponProperties: z.array(z.string().max(40)).max(20).optional(),
   /** V3.2-269 : le test emploie une maîtrise (Savoir-faire). */
   proficient: z.boolean().optional(),
+  /** V4-70 : la Botte tactique choisie. */
+  masteryOverride: z.enum(["push", "sap", "slow"]).optional(),
 });
 
 const zWindowChoice = z.object({

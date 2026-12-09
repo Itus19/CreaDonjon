@@ -1,4 +1,5 @@
 import { applyDamageToHp, type HpPool } from "./tempHp";
+import type { Modifier } from "./sheet";
 
 /**
  * Jets contre la mort, regles 2024 (V3.1-24, ADR 0036 §8). Fonctions pures :
@@ -85,11 +86,13 @@ export function applyDamageWithDeath(state: DeathState, amount: number, options:
  * Un jet contre la mort (`d20` brut, 1 a 20). 10 ou plus reussit ; moins
  * echoue ; 1 compte deux echecs ; 20 rend 1 PV, remet les jets a zero et
  * retire Inconscient. Sans effet hors d'un personnage a 0 PV encore en jeu
- * (ni vivant, ni stabilise, ni mort).
+ * (ni vivant, ni stabilise, ni mort). `critFrom` : le plus petit d20 qui vaut
+ * un 20 (Survivant : 18).
  */
-export function rollDeathSave(state: DeathState, d20: number): DeathState {
+export function rollDeathSave(state: DeathState, d20: number, options: { critFrom?: number } = {}): DeathState {
   if (state.hp.current > 0 || isDead(state) || isStabilized(state)) return state;
-  if (d20 >= 20) {
+  // V4-70 (Survivant) : « un 18 à 20 compte comme un 20 ».
+  if (d20 >= Math.min(20, options.critFrom ?? 20)) {
     return {
       hp: { ...state.hp, current: 1 },
       conditions: withoutCondition(state.conditions, UNCONSCIOUS),
@@ -115,5 +118,18 @@ export function applyHealing(state: DeathState, amount: number): DeathState {
     hp: { ...state.hp, current: Math.min(state.hp.max, state.hp.current + amount) },
     conditions: wasDown ? withoutCondition(state.conditions, UNCONSCIOUS) : state.conditions,
     deathSaves: { success: 0, fail: 0 },
+  };
+}
+
+/**
+ * V4-70 — ce que les règles du personnage changent à ses jets contre la mort
+ * (Survivant, Champion 18) : l'avantage (`death_save`, avantage) et la plage du
+ * 20 (`death_save.crit_range`, la plus basse posée). Calculé, jamais stocké.
+ */
+export function deathSaveRules(modifiers: readonly Modifier[]): { advantage: boolean; critFrom: number } {
+  const plages = modifiers.filter((m) => m.target === "death_save.crit_range" && m.op === "set" && m.value !== undefined).map((m) => m.value!);
+  return {
+    advantage: modifiers.some((m) => m.target === "death_save" && m.op === "advantage"),
+    critFrom: Math.min(20, ...plages),
   };
 }

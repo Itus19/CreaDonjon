@@ -324,5 +324,61 @@
         }
       }
     ]
+  },
+  "champion-superior-critical": {
+    "_regle": "Critique superieur (Champion 15) : critique sur 18-20 aux attaques d'arme et a mains nues (V4-70). L'effet vit dans subclasses-2024.json (aptitude de sous-classe) ; ce bloc dit, sur la fiche de regle, que la regle est jouable (`set` : le doublon est sans effet).",
+    "modifiers": [
+      {
+        "target": "crit_range.weapon",
+        "op": "set",
+        "value": 18
+      }
+    ]
+  },
+  "champion-survivor": {
+    "_regle": "Survivant, Defier la mort (Champion 18) : avantage aux jets contre la mort, et un 18 a 20 compte comme un 20 (V4-70, `deathSaveRules`). La fiche garde ses blocs (elle porte des declencheurs) : ces modificateurs s'appliquent par elle.",
+    "modifiers": [
+      {
+        "target": "death_save",
+        "op": "advantage"
+      },
+      {
+        "target": "death_save.crit_range",
+        "op": "set",
+        "value": 18
+      }
+    ]
+  },
+  "fighter-tactical-shift": {
+    "_regle": "Decalage tactique (Guerrier 5) : quand vous activez Second souffle par une action Bonus, vous pouvez vous deplacer a concurrence de la moitie de votre Vitesse sans provoquer d'attaques d'opportunite (V4-70). Retouche : l'activation de Second souffle accorde aussi ce mouvement. « Sans attaque d'opportunite » : le moteur n'en joue pas encore (V4-65).",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "fighter-second-wind",
+        "field": "activation.second-wind.effects",
+        "value": {
+          "append": [
+            {
+              "action": "grant_budget",
+              "who": "self",
+              "kind": "movement",
+              "amount": {
+                "op": "div",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "speed"
+                  },
+                  {
+                    "op": "num",
+                    "value": 2
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
   }
 }

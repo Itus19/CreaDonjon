@@ -161,6 +161,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("redirect") }),
   /** Sauvagerie martiale : les dés de dégâts de l'arme sont relancés, le meilleur des deux jets est gardé. */
   z.object({ op: z.literal("reroll_weapon_dice") }),
+  /** V4-70 (Botte tactique) : la botte de l'arme est remplacée par celle-ci pour cette attaque (arme maîtrisée seulement). */
+  z.object({ op: z.literal("replace_mastery"), mastery: z.enum(["push", "sap", "slow"]) }),
 ]);
 export type RollOperation = z.infer<typeof zRollOperation>;
 
@@ -176,6 +178,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   attacker_save: ["attack"],
   redirect: ["attack"],
   reroll_weapon_dice: ["damage"],
+  replace_mastery: ["attack"],
 };
 
 /** V3.1-159 : le refus d'une opération qui n'a pas de sens sur le jet visé (`ac_bonus` sur une sauvegarde). */

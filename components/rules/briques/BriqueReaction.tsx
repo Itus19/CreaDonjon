@@ -144,6 +144,7 @@ export default function ReactionEditeur({ activation: a, onChange }: { activatio
 }
 
 const CARACS = ["str", "dex", "con", "int", "wis", "cha"] as const;
+const BOTTES_TACTIQUES = ["push", "sap", "slow"] as const;
 
 function ChampsOperation({ operation: o, onChange }: { operation: BrouillonOperation; onChange: (o: BrouillonOperation) => void }) {
   const t = useTranslations("regles.briques.reaction");
@@ -197,5 +198,14 @@ function ChampsOperation({ operation: o, onChange }: { operation: BrouillonOpera
       return <p className="text-xs text-ink-muted">{t("interposeAide")}</p>;
     case "reroll_weapon_dice":
       return <p className="text-xs text-ink-muted">{t("relancerDesArmeAide")}</p>;
+    case "replace_mastery":
+      return (
+        <ChampListe
+          libelle={t("botteDeRemplacement")}
+          valeur={o.botte}
+          options={BOTTES_TACTIQUES.map((b) => ({ value: b, label: t(`bottes.${b}`) }))}
+          onChange={(v) => onChange({ ...o, botte: BOTTES_TACTIQUES.find((b) => b === v) ?? o.botte })}
+        />
+      );
   }
 }

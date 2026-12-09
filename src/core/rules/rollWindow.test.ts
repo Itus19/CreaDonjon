@@ -488,3 +488,15 @@ describe("V3.2-269 — le d20 au plancher : « un naturel au plus N compte comme
     expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "self", when: "rolled" }, [{ op: "floor_natural", value: 10 }])).toHaveLength(1);
   });
 });
+
+describe("Botte tactique (Guerrier 9, V4-70) : remplacer la botte de l'arme", () => {
+  it("l'opération change la botte du jet, jamais son issue ; elle ne se dit que d'une attaque", () => {
+    const ops = [{ op: "replace_mastery" as const, mastery: "sap" as const }];
+    const r = applyRollOperations(attaque({ natural: 15, total: 20, ac: 14 }), [{ actorId: "edran", operations: ops, numbers: {} }], des(1));
+    expect(r.roll.masteryOverride).toBe("sap");
+    expect(r.roll.total).toBe(20);
+    expect(wouldChangeOutcome(attaque({ natural: 15, total: 20, ac: 14 }), ops, {})).toBe(false);
+    expect(rollOperationProblems({ on: "roll", roll: "save", subject: "self", when: "failed" }, ops)).toHaveLength(1);
+    expect(rollOperationProblems({ on: "roll", roll: "attack", subject: "self", when: "hit" }, ops)).toEqual([]);
+  });
+});

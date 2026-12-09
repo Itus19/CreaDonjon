@@ -87,8 +87,11 @@ export function playedByEngineCode(key: string): boolean {
  *   préparés seuls lancés par emplacement, changement au repos long.
  * - **Appel de familier** (`find-familiar`, V3.2-220) : page du wiki, suit le
  *   personnage, Aider en combat, disparaît à 0 PV, éclaireur (`soloFamilier.ts`).
+ * - **Attaques avisées** (`fighter-studied-attacks`, V4-70) : un raté pose la
+ *   marque « Étudié », qui donne l'avantage à la prochaine attaque contre la
+ *   cible (`studiedAttackMark`, `advantageFromMarkers`), au solo et à la table.
  */
-const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar"];
+const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar", "fighter-studied-attacks"];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
   feature: "feature",
