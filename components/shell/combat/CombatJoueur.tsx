@@ -25,10 +25,14 @@ import PlanCombat from "./PlanCombat";
 import OffreOpportunite from "./OffreOpportunite";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
-import { seCacher, type ReponseSeCacher } from "@/lib/ui/initiativeApi";
+import { jouerActionCommune, seCacher, type ActionCommune, type ReponseActionCommune, type ReponseSeCacher } from "@/lib/ui/initiativeApi";
+import { ACTIONS_SANS_CIBLE, CLE_ACTION, resultatActionCommune } from "@/lib/ui/actionsCommunes";
+import Dropdown from "@/components/shared/Dropdown";
 import CreaturePilotee from "./CreaturePilotee";
 
 const CARTE = "rounded-[18px] border border-edge bg-panel backdrop-blur-[var(--blur)]";
+/** Les gestes de la rangée « Se cacher », Esquiver, Se désengager, Foncer (V4-66) : la même pastille. */
+const BOUTON_GESTE = "min-h-11 rounded-full border border-edge px-4 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
 /**
  * V3.1-38 — l'initiative côté joueuse, autour de la fiche de Perso.
@@ -67,7 +71,7 @@ export default function CombatJoueur({
       {vue.kind === "ok" && afficheInvitation && (
         <InvitationInitiative campaignId={campaignId} combatId={vue.combat.id} onValidation={ouvrir} onTermine={fermer} onEnvoyee={reliree} />
       )}
-      {vue.kind === "ok" && modeCombat(vue) && <ModeCombat campaignId={campaignId} combat={vue.combat} participants={vue.participants} entityId={entityId} attaquesParAction={attaquesParAction} />}
+      {vue.kind === "ok" && modeCombat(vue) && <ModeCombat campaignId={campaignId} combat={vue.combat} participants={vue.participants} entityId={entityId} attaquesParAction={attaquesParAction} onApresAction={reliree} />}
       {children}
     </div>
   );
@@ -79,12 +83,15 @@ function ModeCombat({
   participants,
   entityId,
   attaquesParAction,
+  onApresAction,
 }: {
   campaignId: string;
   combat: InfosCombatJoueur;
   participants: PlayerCombatParticipant[];
   entityId: string;
   attaquesParAction: Promise<number | null> | null;
+  /** V4-66 : relire la vue après une action commune (le budget et les états viennent du serveur). */
+  onApresAction: () => void;
 }) {
   const t = useTranslations("combatJoueur");
   const moi = monParticipant(participants, entityId);
@@ -106,6 +113,23 @@ function ModeCombat({
       setOccupe(false);
     }
   }
+  const [actionJouee, setActionJouee] = useState<ReponseActionCommune | null>(null);
+  /** V4-66 (esquisse A) : Esquiver, Se désengager, Foncer, Aider un allié ; le serveur paie le tour et pose les marques. */
+  async function agir(action: ActionCommune, allyParticipantId?: string) {
+    if (!moiId) return;
+    setOccupe(true);
+    setErreurCacher(null);
+    try {
+      setActionJouee(await jouerActionCommune(campaignId, combat.id, { participantId: moiId, action, ...(allyParticipantId ? { allyParticipantId } : {}) }, t("erreurActionCommune")));
+      onApresAction();
+    } catch (e) {
+      console.error("Action commune en échec", e);
+      setErreurCacher(e instanceof Error ? e.message : t("erreurActionCommune"));
+    } finally {
+      setOccupe(false);
+    }
+  }
+  const allies = participants.filter((p) => p.side === "ally" && p.id !== moiId);
   /** V3.1-170 : la joueuse ne déplace que SON jeton ; la route le revérifie (`set_own_position`). */
   const deplacer = moiId
     ? async (id: string, position: Point | null) => (await deplacerJeton(campaignId, combat.id, id, position, t("planErreurDeplacement"))).movement
@@ -133,13 +157,33 @@ function ModeCombat({
             type="button"
             disabled={occupe}
             onClick={() => void cacher()}
-            className="min-h-11 rounded-full border border-edge px-4 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50"
+            className={BOUTON_GESTE}
           >
             {t("seCacher")}
           </button>
+          {ACTIONS_SANS_CIBLE.map((a) => (
+            <button key={a} type="button" disabled={occupe} onClick={() => void agir(a)} className={BOUTON_GESTE}>
+              {t(CLE_ACTION[a])}
+            </button>
+          ))}
+          {allies.length > 0 && (
+            <Dropdown
+              value=""
+              size="md"
+              disabled={occupe}
+              onChange={(id) => id && void agir("help", id)}
+              aria-label={t("aiderMenu")}
+              options={[{ value: "", label: t("aiderMenu") }, ...allies.map((a) => ({ value: a.id, label: t("aiderNom", { nom: a.label }) }))]}
+            />
+          )}
           {discretion && (
             <span role="status" className="text-xs text-ink-soft">
               {t(discretion.hidden ? "discretionCache" : "discretionRate", { total: discretion.total })}
+            </span>
+          )}
+          {actionJouee && (
+            <span role="status" className="text-xs text-ink-soft">
+              {t(resultatActionCommune(actionJouee).cle, { action: t(CLE_ACTION[actionJouee.action]), etat: resultatActionCommune(actionJouee).etat ?? "" })}
             </span>
           )}
           {erreurCacher && (

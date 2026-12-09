@@ -1,3 +1,4 @@
+import { DODGE_MARKER, esquiveActive, parseAideMarker } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
 
 /**
@@ -87,7 +88,14 @@ export function masteryOnAttack(p: {
  * a le désavantage ; la cible vexée PAR CET attaquant lui donne l'avantage.
  * Les deux s'annulent, avec le choix de la table aussi. La marque utilisée est consommée.
  */
-export function advantageFromMarkers(p: { attackerSource: string; attackerConditions: readonly string[]; targetConditions: readonly string[]; chosen: Advantage }): {
+export function advantageFromMarkers(p: {
+  attackerSource: string;
+  attackerConditions: readonly string[];
+  targetConditions: readonly string[];
+  chosen: Advantage;
+  /** V4-66 : la cible voit-elle l'attaquant ? Esquiver ne vaut que contre qui elle voit (absent : oui). */
+  targetSeesAttacker?: boolean;
+}): {
   advantage: Advantage;
   removeFromAttacker: string[];
   removeFromTarget: string[];
@@ -102,24 +110,36 @@ export function advantageFromMarkers(p: { attackerSource: string; attackerCondit
   const vexe = deCetAttaquant("vex");
   // V4-70 : Attaques avisées, l'avantage à la prochaine attaque contre la cible ratée.
   const etudie = deCetAttaquant("study");
-  const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0) + (etudie ? 1 : 0);
-  const desavantages = (p.chosen === "disadvantage" ? 1 : 0) + (sape ? 1 : 0);
+  // V4-66 : l'attaquant aidé (Aider, à la table) : l'avantage à cette attaque, la marque est consommée.
+  const aide = p.attackerConditions.find((c) => parseAideMarker(c) !== null);
+  const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0) + (etudie ? 1 : 0) + (aide ? 1 : 0);
+  // V4-66 : la cible esquive (et voit l'attaquant) ; la marque dure jusqu'au début de son tour, rien n'est consommé.
+  const esquive = p.targetSeesAttacker !== false && esquiveActive(p.targetConditions);
+  const desavantages = (p.chosen === "disadvantage" ? 1 : 0) + (sape ? 1 : 0) + (esquive ? 1 : 0);
   const advantage: Advantage = avantages > 0 && desavantages > 0 ? "normal" : avantages > 0 ? "advantage" : desavantages > 0 ? "disadvantage" : "normal";
   return {
     advantage,
-    removeFromAttacker: sape ? [sape] : [],
+    removeFromAttacker: [...(sape ? [sape] : []), ...(aide ? [aide] : [])],
     removeFromTarget: [...(vexe ? [vexe] : []), ...(etudie ? [etudie] : [])],
     notes: [
       ...(sape ? ["Sapé : désavantage à ce jet."] : []),
       ...(vexe ? ["Cible vexée : avantage à ce jet."] : []),
       ...(etudie ? ["Attaques avisées : avantage à ce jet."] : []),
+      ...(esquive ? ["La cible esquive : désavantage à ce jet."] : []),
+      ...(aide ? ["Aidé : avantage à ce jet."] : []),
     ],
   };
 }
 
-/** Au changement de tour : Sape expire au début du prochain tour de son auteur ; Vexation (et « Étudié ») à la fin de son prochain tour. */
-export function expiredMasteryMarkers(conditions: readonly string[], p: { startingSource: string | null; endingSource: string | null; round: number }): string[] {
+/**
+ * Au changement de tour : Sape expire au début du prochain tour de son auteur ; Vexation (et « Étudié ») à la fin de son prochain tour.
+ * V4-66 : l'esquive (`dodging`) tombe au début du tour de son porteur (`bearer`, la ligne qui la porte).
+ */
+export function expiredMasteryMarkers(conditions: readonly string[], p: { startingSource: string | null; endingSource: string | null; round: number; bearer?: string }): string[] {
   return conditions.filter((c) => {
+    if (c === DODGE_MARKER) return p.bearer !== undefined && p.bearer === p.startingSource;
+    const aide = parseAideMarker(c);
+    if (aide) return aide.aidant === p.startingSource;
     const m = parseMasteryMarker(c);
     if (!m) return false;
     if (m.kind === "sap") return m.source === p.startingSource;
@@ -129,6 +149,8 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
 
 /** Le nom d'un état à l'écran : une marque de botte se lit « Sapé », « Vexé » ou « Étudié », un autre état reste tel quel. */
 export function conditionLabel(condition: string): string {
+  if (condition === DODGE_MARKER) return "Esquive";
+  if (parseAideMarker(condition)) return "Aidé";
   const m = parseMasteryMarker(condition);
   if (!m) return condition;
   return m.kind === "sap" ? "Sapé" : m.kind === "vex" ? "Vexé" : "Étudié";

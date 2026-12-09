@@ -6,7 +6,8 @@ import Dropdown from "@/components/shared/Dropdown";
 import { MonsterCard } from "@/components/rules/blockContentRenderer";
 import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import type { CorrectifParticipant, ReponseSeCacher } from "@/lib/ui/initiativeApi";
+import type { ActionCommune, CorrectifParticipant, ReponseActionCommune, ReponseSeCacher } from "@/lib/ui/initiativeApi";
+import { CLE_ACTION, entreesDuMenu, resultatActionCommune } from "@/lib/ui/actionsCommunes";
 import {
   appliquerPv,
   concentrationDe,
@@ -46,6 +47,8 @@ export default function LigneParticipant({
   nomOrigine,
   discretion,
   onSeCacher,
+  actionCommune,
+  onActionCommune,
   etatsDisponibles,
   details,
   onBasculer,
@@ -67,6 +70,9 @@ export default function LigneParticipant({
   /** V3.1-184 : le dernier test de Discrétion rendu par le serveur. */
   discretion: ReponseSeCacher | undefined;
   onSeCacher: () => void;
+  /** V4-66 : la dernière action commune rendue par le serveur pour cette ligne. */
+  actionCommune: ReponseActionCommune | undefined;
+  onActionCommune: (action: ActionCommune, allyParticipantId?: string) => void;
   etatsDisponibles: string[];
   details: DetailsParticipant | "chargement" | "erreur" | undefined;
   onBasculer: () => void;
@@ -76,6 +82,8 @@ export default function LigneParticipant({
   apresJet: () => void;
 }) {
   const t = useTranslations("initiative");
+  // V4-66 (esquisse C) : Esquiver, Se désengager, Foncer, puis Aider chaque allié du même camp.
+  const menuActions = entreesDuMenu(p, participants);
   const [brouillon, setBrouillon] = useState<number | null>(null);
   const [tempOuvert, setTempOuvert] = useState(false);
   const [tempSaisie, setTempSaisie] = useState("");
@@ -262,6 +270,26 @@ export default function LigneParticipant({
             {discretion && (
               <span role="status" className="text-xs text-ink-soft">
                 {t(discretion.hidden ? "discretionCache" : "discretionRate", { total: discretion.total })}
+              </span>
+            )}
+            {enCours && (
+              <Dropdown
+                value=""
+                size="sm"
+                onChange={(v) => {
+                  const e = menuActions.find((x) => x.value === v);
+                  if (e) onActionCommune(e.action, e.allie?.id);
+                }}
+                aria-label={t("actionPour", { nom: p.label })}
+                options={[
+                  { value: "", label: t("actionMenu") },
+                  ...menuActions.map((e) => ({ value: e.value, label: e.allie ? t("aiderNom", { nom: e.allie.label }) : t(CLE_ACTION[e.action]) })),
+                ]}
+              />
+            )}
+            {actionCommune && (
+              <span role="status" className="text-xs text-ink-soft">
+                {t(resultatActionCommune(actionCommune).cle, { action: t(CLE_ACTION[actionCommune.action]), etat: resultatActionCommune(actionCommune).etat ?? "" })}
               </span>
             )}
             {!estUnPj(p) && (

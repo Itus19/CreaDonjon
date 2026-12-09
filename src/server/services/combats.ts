@@ -41,6 +41,7 @@ import { nextEventSeq, insertSessionEvent } from "@/src/server/repos/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
+import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
 import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rules/creatureRecharge";
 import { serverRng } from "@/src/server/services/rng";
 import { advanceTurnSkipping, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
@@ -494,6 +495,18 @@ export const beginCombat = (supabase: TypedClient, params: { combatId: string; a
  * V3.2-27 : et l'horloge de la scène avance du temps qu'il a pris (6 s par round, règles 2024).
  */
 export async function endCombat(supabase: TypedClient, params: { combatId: string; actorUserId: string }): Promise<CombatRow> {
+  // V4-66 : une esquive ou une aide (à la table) encore en cours n'a plus d'objet. Retirée par la ligne, l'état de jeu d'un personnage suit
+  // (sinon la marque y resterait et reviendrait au combat suivant). Coût : les lignes, une écriture par esquive.
+  try {
+    for (const p of await listCombatParticipants(supabase, params.combatId)) {
+      const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
+      const restent = etats.filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null);
+      if (restent.length === etats.length) continue;
+      await patchCombatParticipant(supabase, { participantId: p.id, patch: { conditions: restent }, actorUserId: params.actorUserId, note: "Fin de l'esquive ou de l'aide : le combat est terminé" });
+    }
+  } catch (erreur) {
+    console.error("Esquives non retirées à la fin du combat", params.combatId, erreur);
+  }
   const combat = await setCombatStatus(supabase, { ...params, status: "ended" });
   await cancelPendingSaveRequestsForCombat(supabase, params.combatId);
   try {
@@ -633,7 +646,8 @@ async function moveTurn(
     const bornes = { startingSource: ordre[next.turnIndex]?.id ?? null, endingSource: ordre[combat.turn_index]?.id ?? null, round: combat.round };
     for (const p of participants) {
       const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
-      const eteintes = expiredMasteryMarkers(etats, bornes);
+      // V4-66 : l'esquive tombe au début du tour de la ligne qui la porte.
+      const eteintes = expiredMasteryMarkers(etats, { ...bornes, bearer: p.id });
       if (eteintes.length === 0) continue;
       await patchCombatParticipant(supabase, {
         participantId: p.id,

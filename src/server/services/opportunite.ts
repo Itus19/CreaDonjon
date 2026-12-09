@@ -14,6 +14,7 @@ import {
   sortDuContact,
   type Zone,
 } from "@/src/core/rules/opportunite";
+import { esquiveActive } from "@/src/core/rules/actionsCommunes";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, type NpcAttack } from "@/src/core/rules/npcRolls";
 import { EMPTY_TURN_USAGE, recordUse, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn, ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -169,16 +170,18 @@ async function porterLesCoups(
     coups.push(degats);
   };
   if (dejaPorte !== null && dejaPorte > 0) blesser(dejaPorte);
+  // V4-66 : le personnage qui esquive (Esquiver, puis il recule) subit les attaques au désavantage.
+  const esquive = esquiveActive(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []);
   for (const [i, id] of ids.entries()) {
     if (pv <= 0) break;
     const p = lignes.find((l) => l.id === id);
     const fiche = p?.entity_id ? ctx.fiches.get(p.entity_id) : undefined;
     const attaque = fiche ? meilleureAuContact(fiche) : null;
     if (!p || !attaque || !peutReagir(p, scene) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
-    const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng);
+    const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng, {}, esquive ? "disadvantage" : "normal");
     await depenserReaction(supabase, p, combat, base.callerId);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-    const phrase = `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}, ${jet.total} (dé : ${jet.naturel})`;
+    const phrase = `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`;
     let touche = jet.touche;
     // Touché : le personnage peut-il réagir (Bouclier) ? Le serveur demande, il ne lance pas d'office (décision du 7 décembre).
     if (touche && pj.entity_id && pj.ac !== null) {
