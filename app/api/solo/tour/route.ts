@@ -142,6 +142,7 @@ const REASON_STATUS = {
   item_not_found: 404,
   not_a_weapon: 400,
   total_cover: 409,
+  charmed_by_target: 409,
   not_a_spellcaster: 400,
   // V3.2-10 : les refus d'un échange (turnIntent.ts, `TradeErrorReason`).
   offer_not_found: 404,
@@ -171,6 +172,7 @@ const REASON_MESSAGE = {
   item_not_found: "Cet objet n'est plus dans l'inventaire.",
   not_a_weapon: "Cet objet n'est pas une arme.",
   total_cover: "La cible est entièrement à l'abri : on ne peut pas la viser d'ici.",
+  charmed_by_target: "Charmé par cette cible, le personnage ne peut pas l\'attaquer.",
   not_a_spellcaster: "Cette fiche ne lance pas de sorts.",
   offer_not_found: "Cette offre n'est plus à la carte du lieu.",
   no_resale_price: "Cet objet n'a pas de prix connu : il ne se vend pas au prix de la table.",
