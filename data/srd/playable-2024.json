@@ -4367,5 +4367,94 @@
       ],
       "durable_effects": []
     }
+  },
+  "summon-dragon": {
+    "_regle": "Convocation de dragon (sort, niveau 5, concentration 1 heure) : action Magie ; convoque l'esprit draconique (fiche « draconic-spirit », profil en formules, V4-117), allié, qui disparaît à 0 PV ou à la fin du sort.",
+    "activation": {
+      "activations": [
+        {
+          "id": "summon-dragon",
+          "label": {
+            "fr": "Convocation de dragon",
+            "en": "Summon Dragon"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 5
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "draconic-spirit"
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "summon-dragon-spirit"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "summon-dragon-spirit",
+          "label": {
+            "fr": "Esprit draconique convoqué",
+            "en": "Draconic Spirit summoned"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "passage": "La créature disparaît quand le sort prend fin, mais également si elle tombe à 0 point de vie."
+        }
+      ]
+    }
+  },
+  "find-steed": {
+    "_regle": "Appel de destrier (sort, niveau 2, instantané) : action Magie ; convoque la monture d'outre-monde (fiche « otherworldly-steed », profil en formules, V4-117), qui reste jusqu'à 0 PV ou votre mort.",
+    "activation": {
+      "activations": [
+        {
+          "id": "find-steed",
+          "label": {
+            "fr": "Appel de destrier",
+            "en": "Find Steed"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "otherworldly-steed"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
   }
 }

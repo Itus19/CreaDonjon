@@ -183,7 +183,12 @@ export type ResolvedEffect =
   | { action: "apply_effect"; who: string; effect: string }
   | { action: "cast_spell"; who: string; spell: string; free: boolean }
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
-  | { action: "summon"; who: string; creature: string; count: number }
+  /**
+   * V4-117 : `caster_numbers`, les nombres du lanceur au moment du lancer
+   * (`slot.level` compris), pour le profil en formules de la créature
+   * (`creatureProfile`). Lus une fois par le service, jamais stockés.
+   */
+  | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number> }
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean }
   | { action: "roll"; label: string; value: number }
   | { action: "reveal"; who: string; what: RevealKind; range_m: number }
@@ -590,7 +595,13 @@ function resolveEffect(
       return { resolved: { action: "grant_inspiration", who: effect.who }, branch: [] };
     case "summon":
       return {
-        resolved: { action: "summon", who: effect.who, creature: effect.creature, count: Math.max(1, Math.trunc(effect.count ? evalNumber(effect.count, ctx, fired, rng) : 1)) },
+        resolved: {
+          action: "summon",
+          who: effect.who,
+          creature: effect.creature,
+          count: Math.max(1, Math.trunc(effect.count ? evalNumber(effect.count, ctx, fired, rng) : 1)),
+          caster_numbers: refContext(ctx, fired),
+        },
         branch: [],
       };
     case "restore_resource":
