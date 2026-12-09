@@ -1,6 +1,7 @@
+import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
-import { areaTargets, feetToPlanMetres, type AreaShape, type Point } from "./geometry";
+import { areaTargets, type Point } from "./geometry";
 import type { ZoneCombat } from "./npcRolls";
 
 /**
@@ -167,14 +168,8 @@ export function sortAReconnaitre(p: { known: ReadonlySet<string>; niveaux: Reado
   return choisi ? { ...choisi, dd: 15 + choisi.niveau } : null;
 }
 
-/** V3.2-162 — la zone d'un sort (`spellAreaFromRaw`, en pieds), et si elle part du lanceur (portée « Self »). */
-export interface ZoneDeSort {
-  type: string;
-  size: number;
-  depuisSoi: boolean;
-}
-
-const FORMES: Record<string, AreaShape> = { cone: "cone", line: "line", sphere: "sphere", cube: "cube", cylinder: "sphere" };
+/** V3.2-162 — la zone d'un sort ; V4-55 : la zone typée de sa fiche (`spell_casting.area`, en mètres), qui dit d'où elle part. */
+export type ZoneDeSort = EffectArea;
 
 /**
  * V3.2-162 — Qui un sort de PNJ touche. Sans zone : la cible seule.
@@ -200,11 +195,10 @@ export function ciblesDeZone(p: {
   autres: readonly { id: string; pos: Point | null; ennemi: boolean; zone: ZoneCombat }[];
 }): string[] {
   if (!p.zone) return [p.cible.id];
-  const forme = FORMES[p.zone.type.toLowerCase()] ?? "sphere";
   if (p.lanceur.pos && p.cible.pos) {
-    const directionnelle = forme === "cone" || forme === "line";
+    const directionnelle = p.zone.shape === "cone" || p.zone.shape === "line";
     const lu = areaTargets({
-      area: { shape: forme, size: feetToPlanMetres(p.zone.size), origin: directionnelle || p.zone.depuisSoi ? "self" : "point" },
+      area: { shape: p.zone.shape, size: p.zone.size, ...(p.zone.width ? { width: p.zone.width } : {}), origin: directionnelle || p.zone.origin === "self" ? "self" : "point" },
       caster: p.lanceur,
       point: p.cible.pos,
       aim: p.cible.pos,

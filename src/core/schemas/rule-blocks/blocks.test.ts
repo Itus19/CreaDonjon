@@ -38,51 +38,49 @@ describe("zDescriptionBlockData", () => {
   });
 });
 
-describe("zSpellCastingBlockData", () => {
-  it("accepte une fiche d'incantation complete", () => {
-    const data = {
-      level: 3,
-      school: "Evocation",
-      casting_time: "1 action",
-      range: "150 feet",
-      components: ["V", "S", "M"],
-      material: "Un peu de guano de chauve-souris et de soufre.",
-      duration: "Instantaneous",
-      concentration: false,
-      ritual: false,
-    };
-    expect(zSpellCastingBlockData.parse(data)).toEqual(data);
+describe("zSpellCastingBlockData (v2, V4-55)", () => {
+  const boule = {
+    level: 3,
+    school: "Evocation",
+    classes: ["sorcerer", "wizard"],
+    casting_time: { unit: "action", amount: 1 },
+    range: { kind: "distance", value: 45, unit: "m" },
+    area: { shape: "sphere", size: 6, origin: "point" },
+    components: ["V", "S", "M"],
+    material: { text: "Une boulette de guano de chauve-souris et de soufre.", consumed: false },
+    duration: { unit: "instantaneous" },
+    concentration: false,
+    ritual: false,
+  };
+
+  it("accepte une fiche d'incantation complete, champs typés en mètres", () => {
+    expect(zSpellCastingBlockData.parse(boule)).toEqual(boule);
   });
 
-  it("refuse un composant inconnu", () => {
-    expect(() =>
-      zSpellCastingBlockData.parse({
-        level: 1,
-        school: "Evocation",
-        casting_time: "1 action",
-        range: "self",
-        components: ["X"],
-        duration: "Instantaneous",
-        concentration: false,
-        ritual: false,
-      })
-    ).toThrow();
+  it("refuse l'ancienne forme en texte et un composant inconnu", () => {
+    expect(zSpellCastingBlockData.safeParse({ ...boule, casting_time: "1 action" }).success).toBe(false);
+    expect(zSpellCastingBlockData.safeParse({ ...boule, components: ["X"] }).success).toBe(false);
   });
 });
 
-describe("zEffectsBlockData", () => {
-  it("accepte une liste d'effets avec formule", () => {
+describe("zEffectsBlockData (v2, charge d'effets ADR 0152)", () => {
+  const dc = { op: "ref", name: "spell_save_dc" };
+  const degats = { action: "deal_damage", who: "target", amount: { op: "dice", count: 8, faces: 6 }, damage_type: "fire" };
+
+  it("accepte une sauvegarde à demi-dégâts", () => {
     const data = {
-      effects: [
-        {
-          id: "e1",
-          damage_type: "fire",
-          formula: { op: "dice", count: 8, faces: 6 },
-          save: { ability: "dex", effect_on_success: "half" },
-        },
-      ],
+      targets: { kind: "creature" },
+      effects: [{ action: "saving_throw", who: "target", ability: "dex", dc, on_fail: [degats], on_pass: [{ ...degats, amount: { op: "floor", args: [{ op: "div", args: [degats.amount, { op: "num", value: 2 }] }] } }] }],
+      durable_effects: [],
+      variants: null,
     };
-    expect(zEffectsBlockData.parse(data)).toEqual(data);
+    expect(zEffectsBlockData.safeParse(data).success).toBe(true);
+  });
+
+  it("refuse une portée ou une zone répétée dans les cibles : elles vivent dans spell_casting", () => {
+    const base = { effects: [degats], durable_effects: [], variants: null };
+    expect(zEffectsBlockData.safeParse({ ...base, targets: { kind: "area" } }).success).toBe(false);
+    expect(zEffectsBlockData.safeParse({ ...base, targets: { kind: "creature", range: { kind: "touch" } } }).success).toBe(false);
   });
 });
 

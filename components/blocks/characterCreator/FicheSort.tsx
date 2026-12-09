@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { DescriptionBlockData, SpellCastingBlockData } from "@/src/core/schemas/rule-blocks";
+import { formatCastingTime, formatDuration, formatRange } from "@/src/core/rules/spellText";
 import { MAGIC_SCHOOL_COLOR_VAR, MAGIC_SCHOOL_LABELS_FR } from "@/src/i18n/fr";
 import type { RuleEntryBlockData } from "../useRuleEntryBlocks";
 
@@ -49,9 +50,10 @@ export default function FicheSort({
   const texte = description?.segments.map((s) => s.text).join(" ") ?? "";
   const effet = texte.length > LONGUEUR_EFFET ? `${texte.slice(0, LONGUEUR_EFFET)}…` : texte;
   const lignes: { cle: string; valeur: string }[] = [
-    ...(incantation?.casting_time ? [{ cle: t("temps"), valeur: incantation.casting_time }] : []),
-    ...(incantation?.range ? [{ cle: t("portee"), valeur: incantation.range }] : []),
-    ...(incantation?.duration ? [{ cle: t("duree"), valeur: incantation.concentration ? t("concentration", { duree: incantation.duration }) : incantation.duration }] : []),
+    // V4-55 : des valeurs typées, dites en français par `spellText.ts`.
+    ...(incantation ? [{ cle: t("temps"), valeur: formatCastingTime(incantation.casting_time) }] : []),
+    ...(incantation ? [{ cle: t("portee"), valeur: formatRange(incantation.range) }] : []),
+    ...(incantation ? [{ cle: t("duree"), valeur: incantation.concentration ? t("concentration", { duree: formatDuration(incantation.duration) }) : formatDuration(incantation.duration) }] : []),
   ];
 
   return (

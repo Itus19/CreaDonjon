@@ -1,3 +1,4 @@
+import type { SpellCastingTime } from "../schemas/rule-blocks/spellBlocks";
 import type { BlockReference } from "../schemas/blocks/reference";
 
 /**
@@ -63,8 +64,7 @@ export function lancableParEmplacement(spellcasting: { known: readonly { ref: Bl
 }
 
 /** V3.2-219 — le temps d'incantation en minutes de jeu (une action : 0), dix de plus pour un rituel. */
-export function castingMinutes(castingTime: string, ritual: boolean): number {
-  const m = /(\d+)\s*(minute|hour|heure)/i.exec(castingTime);
-  const base = m ? Number(m[1]) * (/minute/i.test(m[2]!) ? 1 : 60) : 0;
+export function castingMinutes(castingTime: SpellCastingTime, ritual: boolean): number {
+  const base = castingTime.unit === "minute" ? castingTime.amount : castingTime.unit === "hour" ? castingTime.amount * 60 : 0;
   return base + (ritual ? 10 : 0);
 }

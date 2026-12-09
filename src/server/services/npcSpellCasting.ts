@@ -8,10 +8,11 @@ import { formatFormulaNode } from "@/src/core/formula";
 import { DAMAGE_TYPE_LABELS_FR, resoudreAttaquePnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
-import { spellAreaFromRaw, spellGenre, spellSchoolFromRaw, type SpellGenre } from "@/src/core/rules/spellCast";
+import { spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
+import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { damageAfterSave } from "@/src/core/rules/targeting";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
-import { zCustomTableBlockData, zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
@@ -42,20 +43,20 @@ export interface MecaniqueSort {
   impose: boolean;
   effets: EffectsBlockData | undefined;
   scaling: ScalingBlockData | undefined;
-  /** V3.2-162 — sa zone (données brutes du SRD), et si elle part du lanceur. */
+  /** V3.2-162 — sa zone ; V4-55 : la zone typée de la fiche, qui dit d'où elle part. */
   zone: ZoneDeSort | null;
   /** V3.2-164 — son école (« evocation »), pour Sculpter les sorts. */
   ecole?: string;
-  /** V3.2-222 — ses composantes (V, S, M) et le texte SRD de la composante matérielle. */
+  /** V3.2-222 — ses composantes (V, S, M) et la composante matérielle (V4-55 : typée). */
   composantes?: ("V" | "S" | "M")[];
-  material?: string;
+  material?: SpellMaterial;
   /** V4-65 — un sort de concentration : le lanceur se concentre, et un coup peut la rompre. */
   concentration?: boolean;
 }
 
 /** La formule de dégâts du sort au niveau où il est lancé ; `null` sans dégâts. */
 export function formuleAuNiveau(m: MecaniqueSort, niveau: number): string | null {
-  const base = m.effets?.effects[0]?.formula;
+  const base = spellSummary(m.effets).formula;
   if (!base || !m.typeDegats) return null;
   return m.scaling ? resolveScaledFormulaText(m.scaling, niveau, m.effets, base) : formatFormulaNode(base);
 }
@@ -83,23 +84,20 @@ export async function chargerSortsDesPnj(
     if (!casting.success) continue;
     const effets = zEffectsBlockData.safeParse(blocs?.blocksByType.get("effects"));
     const scaling = zScalingBlockData.safeParse(blocs?.blocksByType.get("scaling"));
-    const brut = zCustomTableBlockData.safeParse(blocs?.blocksByType.get("custom_table"));
-    const aire = spellAreaFromRaw(brut.success ? brut.data : undefined);
-    const ecole = spellSchoolFromRaw(brut.success ? brut.data : undefined);
-    const premier = effets.success ? effets.data.effects[0] : undefined;
-    const caracteristique = premier?.save ? caracteristiqueDe(premier.save.ability) : null;
+    const resume = spellSummary(effets.success ? effets.data : undefined);
+    const caracteristique = resume.save ? caracteristiqueDe(resume.save.ability) : null;
     out.set(key, {
       key,
       nom: noms.get(key) ?? blocs?.name ?? key,
       niveau: casting.data.level,
-      genre: spellGenre(effets.success ? effets.data : undefined),
-      sauvegarde: caracteristique ? { caracteristique, surReussite: premier?.save?.effect_on_success } : null,
-      typeDegats: premier?.damage_type,
-      impose: (premier?.target?.immune_conditions_block?.length ?? 0) > 0,
+      genre: resume.genre,
+      sauvegarde: caracteristique ? { caracteristique, surReussite: resume.save?.half ? "half" : "none" } : null,
+      typeDegats: resume.damageType,
+      impose: resume.conditions.length > 0,
       effets: effets.success ? effets.data : undefined,
       scaling: scaling.success ? scaling.data : undefined,
-      zone: aire ? { ...aire, depuisSoi: /^self|^personnel/i.test(casting.data.range.trim()) } : null,
-      ...(ecole ? { ecole } : {}),
+      zone: casting.data.area ?? null,
+      ecole: casting.data.school.toLowerCase(),
       composantes: casting.data.components,
       ...(casting.data.material ? { material: casting.data.material } : {}),
       ...(casting.data.concentration ? { concentration: true } : {}),

@@ -1,29 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { castingCost, checkSpellCast, spellDurationRounds, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellAreaFromRaw, spellGenre, spellSchoolFromRaw, spellNeedsTarget, defaultSlotLevel } from "./spellCast";
+import { castingCost, checkSpellCast, spellDurationRounds, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellGenre, spellNeedsTarget, spellSummary, defaultSlotLevel } from "./spellCast";
 import { clearedSpellSlots } from "./restEffects";
+import type { EffectNode } from "./triggers";
+import type { EffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
 
 /** Une formule « 1d10 » telle que le parser fermé la rend : seule sa présence compte ici. */
 const FORMULE = { op: "dice", count: 1, faces: 10 } as const;
 
-describe("spellGenre — ce que le moteur sait jouer d'un sort, d'après son premier effet", () => {
-  it("un jet d'attaque de sort", () => {
-    expect(spellGenre({ effects: [{ id: "e", attack: { range: "ranged" }, formula: FORMULE, damage_type: "fire" }] })).toBe("attack");
+const payload = (effects: EffectNode[], extra: Partial<EffectsBlockData> = {}): EffectsBlockData => ({ targets: { kind: "creature" }, effects, durable_effects: [], variants: null, ...extra });
+
+describe("spellGenre — ce que le moteur sait jouer d'un sort, d'après son premier effet (V4-55 : la charge d'effets v2)", () => {
+  it("une sauvegarde de la cible, avec la moitié sur une réussite", () => {
+    const p = payload([
+      { action: "saving_throw", who: "target", ability: "dex", dc: { op: "ref", name: "spell_save_dc" }, on_fail: [{ action: "deal_damage", who: "target", amount: FORMULE, damage_type: "fire" }], on_pass: [{ action: "deal_damage", who: "target", amount: FORMULE, damage_type: "fire" }] },
+    ]);
+    expect(spellGenre(p)).toBe("save");
+    expect(spellSummary(p)).toMatchObject({ save: { ability: "dex", half: true }, formula: FORMULE, damageType: "fire" });
   });
 
-  it("une sauvegarde de la cible", () => {
-    expect(spellGenre({ effects: [{ id: "e", save: { ability: "dex", effect_on_success: "half" }, formula: FORMULE, damage_type: "fire" }] })).toBe("save");
+  it("un soin, des PV temporaires, des dégâts sans jet, un effet décrit", () => {
+    expect(spellGenre(payload([{ action: "heal", who: "target", amount: FORMULE }]))).toBe("heal");
+    expect(spellGenre(payload([{ action: "temp_hp", who: "self", amount: FORMULE }]))).toBe("temp_hp");
+    expect(spellGenre(payload([{ action: "deal_damage", who: "target", amount: FORMULE, damage_type: "force" }]))).toBe("damage");
+    expect(spellSummary(payload([{ action: "narrate_hint", text: "Répare un objet." }]))).toMatchObject({ genre: "described", described: "Répare un objet." });
   });
 
-  it("une formule sans type de dégâts : un soin", () => {
-    expect(spellGenre({ effects: [{ id: "e", formula: FORMULE }] })).toBe("heal");
-  });
-
-  it("des dégâts typés sans jet (Projectile magique) : des dégâts automatiques", () => {
-    expect(spellGenre({ effects: [{ id: "e", formula: FORMULE, damage_type: "force" }] })).toBe("damage");
+  it("les états imposés par un effet qui dure, et la sauvegarde répétée", () => {
+    const p = payload([{ action: "saving_throw", who: "target", ability: "wis", dc: { op: "num", value: 13 }, on_fail: [{ action: "apply_effect", who: "target", effect: "held" }] }], {
+      durable_effects: [{ id: "held", label: { fr: "Immobilisé" }, conditions: ["paralyzed"], modifiers: [], duration: { unit: "minute", amount: 1 }, concentration: true, ends_on: [], token: null, repeat_save: { ability: "wis", dc: { op: "num", value: 13 } } }],
+    });
+    expect(spellSummary(p)).toMatchObject({ genre: "save", conditions: ["paralyzed"], repeatSave: true, formula: null });
   });
 
   it("rien de tout cela : l'effet est laissé au récit", () => {
-    expect(spellGenre({ effects: [] })).toBe("narrative");
+    expect(spellGenre(payload([]))).toBe("narrative");
     expect(spellGenre(undefined)).toBe("narrative");
   });
 });
@@ -105,47 +115,12 @@ describe("checkSpellCast — un sort refusé l'est avant tout dé, avec sa raiso
 });
 
 describe("castingCost — ce qu'un sort prend en combat (V3.2-97)", () => {
-  it("l'action, l'action bonus ou la réaction que dit sa fiche, en anglais (SRD) comme en français", () => {
-    expect(castingCost("1 action")).toBe("action");
-    expect(castingCost("1 bonus action")).toBe("bonus");
-    expect(castingCost("1 action bonus")).toBe("bonus");
-    expect(castingCost("1 reaction, which you take when you are hit by an attack")).toBe("reaction");
-    expect(castingCost("1 réaction")).toBe("reaction");
-  });
-
-  it("une minute ou plus : trop long pour un round", () => {
-    expect(castingCost("1 minute")).toBe("long");
-    expect(castingCost("10 minutes")).toBe("long");
-    expect(castingCost("1 hour")).toBe("long");
-    expect(castingCost("1 heure")).toBe("long");
-  });
-
-  it("un temps illisible compte comme une action, jamais deviné plus court", () => {
-    expect(castingCost("")).toBe("action");
-  });
-});
-
-describe("spellAreaFromRaw — la zone d'un sort, lue dans ses données brutes du SRD", () => {
-  const brut = (value: string) => ({ columns: ["field", "value"], rows: [{ field: "range", value: "Self" }, { field: "area_of_effect", value }] });
-
-  it("un cône, une sphère : le type et la taille", () => {
-    expect(spellAreaFromRaw(brut('{"type":"cone","size":15}'))).toEqual({ type: "cone", size: 15 });
-    expect(spellAreaFromRaw(brut('{"type":"sphere","size":20}'))).toEqual({ type: "sphere", size: 20 });
-  });
-
-  it("pas de zone, ou une donnée illisible : aucune zone", () => {
-    expect(spellAreaFromRaw(undefined)).toBeNull();
-    expect(spellAreaFromRaw({ columns: [], rows: [{ field: "range", value: "Touch" }] })).toBeNull();
-    expect(spellAreaFromRaw(brut("pas du json"))).toBeNull();
-  });
-});
-
-describe("spellSchoolFromRaw — V3.2-164, l'école d'un sort, lue dans ses données brutes du SRD", () => {
-  it("l'index de l'école, ou null sans école lisible", () => {
-    expect(spellSchoolFromRaw({ columns: ["field", "value"], rows: [{ field: "school", value: '{"index":"evocation","name":"Evocation"}' }] })).toBe("evocation");
-    expect(spellSchoolFromRaw({ columns: [], rows: [{ field: "range", value: "Touch" }] })).toBeNull();
-    expect(spellSchoolFromRaw({ columns: [], rows: [{ field: "school", value: "pas du json" }] })).toBeNull();
-    expect(spellSchoolFromRaw(undefined)).toBeNull();
+  it("l'action, l'action bonus ou la réaction de sa fiche ; une minute ou plus ne tient pas dans un round", () => {
+    expect(castingCost({ unit: "action", amount: 1 })).toBe("action");
+    expect(castingCost({ unit: "bonus_action", amount: 1 })).toBe("bonus");
+    expect(castingCost({ unit: "reaction", amount: 1, trigger: { en: "when you are hit by an attack" } })).toBe("reaction");
+    expect(castingCost({ unit: "minute", amount: 10 })).toBe("long");
+    expect(castingCost({ unit: "hour", amount: 1 })).toBe("long");
   });
 });
 
@@ -180,16 +155,15 @@ describe("concentrationCheck — le jet de Constitution du personnage touché", 
 
 describe("spellDurationRounds — la durée d'un sort en rounds de combat (V3.2-118)", () => {
   it("une minute vaut 10 rounds, une heure 600 ; « jusqu'à » et la concentration n'y changent rien", () => {
-    expect(spellDurationRounds("Concentration, up to 1 minute")).toBe(10);
-    expect(spellDurationRounds("1 round")).toBe(1);
-    expect(spellDurationRounds("10 minutes")).toBe(100);
-    expect(spellDurationRounds("Up to 1 hour")).toBe(600);
-    expect(spellDurationRounds("Concentration, jusqu'à 1 minute")).toBe(10);
+    expect(spellDurationRounds({ unit: "minute", amount: 1 })).toBe(10);
+    expect(spellDurationRounds({ unit: "round", amount: 1 })).toBe(1);
+    expect(spellDurationRounds({ unit: "minute", amount: 10 })).toBe(100);
+    expect(spellDurationRounds({ unit: "hour", amount: 1 })).toBe(600);
   });
 
   it("instantané, jusqu'à dissipation ou illisible : pas de durée chiffrée", () => {
-    expect(spellDurationRounds("Instantaneous")).toBeNull();
-    expect(spellDurationRounds("Until dispelled")).toBeNull();
-    expect(spellDurationRounds("")).toBeNull();
+    expect(spellDurationRounds({ unit: "instantaneous" })).toBeNull();
+    expect(spellDurationRounds({ unit: "until_dispelled" })).toBeNull();
+    expect(spellDurationRounds({ unit: "special" })).toBeNull();
   });
 });

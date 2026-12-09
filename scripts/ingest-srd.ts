@@ -21,6 +21,7 @@ import {
   validateBlockData,
 } from "../src/core/schemas/rule-blocks";
 import { parseFormula } from "../src/core/formula";
+import { effectsV1ToV2, spellCastingV1ToV2, zEffectsV1, zSpellCastingV1 } from "../src/core/rules/spellForm";
 import type { FormulaNode } from "../src/core/formula/ast";
 import { extractDerivedRefs, type DerivedRef } from "../src/core/rules/refs";
 import {
@@ -779,7 +780,7 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
     concentration: Boolean(entry.concentration),
     ritual: Boolean(entry.ritual),
   };
-  validateBlockData("spell_casting", spellCastingData);
+  zSpellCastingV1.parse(spellCastingData);
   blocks.push({
     block_type: "spell_casting",
     display: { label: "Incantation", layout: "key_values" },
@@ -824,7 +825,7 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
         },
       ],
     };
-    validateBlockData("effects", effectsData);
+    zEffectsV1.parse(effectsData);
     blocks.push({
       block_type: "effects",
       display: { label: "Effets", layout: "formula_list" },
@@ -842,7 +843,7 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
       validateBlockData("scaling", scalingData);
       blocks.push({
         block_type: "scaling",
-        display: { label: "Montee en puissance", layout: "progression_table" },
+        display: { label: "Montée en puissance", layout: "progression_table" },
         data: scalingData,
         display_order: 400,
       });
@@ -856,7 +857,7 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
       validateBlockData("scaling", scalingData);
       blocks.push({
         block_type: "scaling",
-        display: { label: "Montee en puissance", layout: "progression_table" },
+        display: { label: "Montée en puissance", layout: "progression_table" },
         data: scalingData,
         display_order: 400,
       });
@@ -868,11 +869,11 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
   const healFormula = healing ? tryParseDiceFormula(healing.baseText) : undefined;
   if (healing && healFormula) {
     const effectsData = { effects: [{ id: "e1", formula: healFormula }] };
-    validateBlockData("effects", effectsData);
+    zEffectsV1.parse(effectsData);
     blocks.push({ block_type: "effects", display: { label: "Effets", layout: "formula_list" }, data: effectsData, display_order: 300 });
     const scalingData = { axis: "slot_level" as const, base: Number(entry.level ?? 0), rule: null, table: healing.table };
     validateBlockData("scaling", scalingData);
-    blocks.push({ block_type: "scaling", display: { label: "Montee en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
+    blocks.push({ block_type: "scaling", display: { label: "Montée en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
   }
 
   return blocks;
@@ -1385,7 +1386,7 @@ function mergeSpellTargets(category: string, item: SrdRecord, baseSystem: string
   // V3.2-118 : `repeat_save` n'est pas une restriction de cible ; il va sur l'effet lui-même.
   const { repeat_save: repeatSave, ...cible } = target;
   effects[0] = { ...effects[0], target: cible, ...(repeatSave ? { repeat_save: repeatSave } : {}) };
-  validateBlockData("effects", block.data);
+  zEffectsV1.parse(block.data);
   mergedSpellTargets.add(`${baseSystem}/${entryIndex}`);
 }
 
@@ -1416,15 +1417,37 @@ function mergeSpellEffects(category: string, entryIndex: string, baseSystem: str
   }
   const effects = (block.data as { effects: Record<string, unknown>[] }).effects;
   effects[0] = effect;
-  validateBlockData("effects", block.data);
+  zEffectsV1.parse(block.data);
   if (authored.scaling) {
     const scalingData = { axis: "slot_level" as const, base: Number(Object.keys(authored.scaling)[0] ?? 1), rule: null, table: authored.scaling };
     validateBlockData("scaling", scalingData);
     const others = blocks.filter((b) => b.block_type !== "scaling");
     blocks.length = 0;
-    blocks.push(...others, { block_type: "scaling", display: { label: "Montee en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
+    blocks.push(...others, { block_type: "scaling", display: { label: "Montée en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
   }
   mergedSpellEffects.add(entryIndex);
+}
+
+/**
+ * V4-55 — La fiche de sort en version 2 (ADR 0152) : une fois les briques
+ * fusionnées en forme 1 (SRD, `spell-targets.json`, `spell-effects-2024.json`),
+ * `spell_casting` et `effects` passent par la même relecture que la base
+ * (`spellCastingV1ToV2`, `effectsV1ToV2`), avec le tableau brut et
+ * l'incantation comme blocs voisins. Une seule conversion, donc un sort
+ * importé et un sort relu ont exactement la même forme. L'attaque de sort
+ * attend l'effet `attack` (V4-104) : elle arrête l'import tant qu'il manque.
+ */
+function finalizeSpellBlocks(category: string, blocks: EntryBlock[]): void {
+  if (category !== "Spells") return;
+  const siblings = new Map<string, unknown>(blocks.map((b) => [b.block_type, b.data]));
+  const casting = blocks.find((b) => b.block_type === "spell_casting");
+  if (casting) {
+    casting.data = validateBlockData("spell_casting", spellCastingV1ToV2(casting.data, siblings));
+  }
+  const effects = blocks.find((b) => b.block_type === "effects");
+  if (effects) {
+    effects.data = validateBlockData("effects", effectsV1ToV2(effects.data, siblings));
+  }
 }
 
 function assertSpellEffectsMerged(baseSystem: string): void {
@@ -2527,6 +2550,7 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
         mergeStandardArray(category, String(item.index), config.baseSystem, t.blocks);
         mergeSpellEffects(category, String(item.index), config.baseSystem, t.blocks);
         mergeSpellTargets(category, item, config.baseSystem, t.blocks);
+        finalizeSpellBlocks(category, t.blocks);
         transformed.push(t);
         blocksTotal += t.blocks.length;
         refsTotal += t.refs.length;

@@ -50,7 +50,7 @@
 |---|---|---|---|---|---:|---|---|
 | B1 | Cibles | `targets` : soi, créature, allié, ennemi, point ; nombre en formule ; portée en mètres ; doit voir | existe | — | 21 | Projectile magique, Soins, Bénédiction | — |
 | B2 | Zone géométrique | `targets.area` : cône, ligne, sphère, cube ; posée sur un plan, lue en zones abstraites sans plan (à trancher par V4-61) | partielle | — | 19 | Boule de feu, Mains brûlantes, Toile d'araignée | V4-61 |
-| B3 | Filtre de cible | type de créature, taille, « blessée », « a une tête », exclure des créatures choisies d'une zone | partielle | — | 11 | Immobilisation de personne, Esprits gardiens, Métamorphose | V4-107 |
+| B3 | Filtre de cible | type de créature, taille, « blessée », « a une tête », exclure des créatures choisies d'une zone ; depuis V4-55, `targets.filter` (types visés ou exclus) dans la charge d'effets | partielle | — | 11 | Immobilisation de personne, Esprits gardiens, Métamorphose | V4-107 |
 | B4 | Restriction par étiquette | `untargetable.*`, `immune.spell.*` (M15) | existe | — | 1 | Amulette d'antidétection | — |
 | B5 | Marque sur une cible | condition « porte l'effet X que j'ai posé » ; la règle de la source la lit | manque | — | 3 | Marque du chasseur | V4-107 |
 
@@ -73,7 +73,7 @@
 | C13 | Transformation | `transform` : profil recouvert ou remplacé | existe | — | 4 | Métamorphose, Forme sauvage, Vampire | — |
 | C14 | Invocation | `summon` : une créature alliée pilotée par le moteur | existe | — | 3 | Convocation de dragon, Sac à malices | — |
 | C15 | Profil de créature en formules | PV, CA, attaques, nombre d'attaques selon le niveau de l'emplacement ou de la classe | manque | — | 4 | Convocation de dragon | V4-117 |
-| C16 | Révéler | détecter la magie, les morts-vivants, le poison, une présence, dans un rayon ; lire les pensées ; aujourd'hui un champ `detect` propre aux sorts | partielle | — | 3 | Détection de la magie, Doppelganger | V4-112 |
+| C16 | Révéler | détecter la magie, les morts-vivants, le poison, une présence, dans un rayon ; lire les pensées ; depuis V4-55, l'effet commun `reveal` en forme minimale (`what: "magic"`, `range_m`), à élargir par V4-112 | partielle | — | 3 | Détection de la magie, Doppelganger | V4-112 |
 | C17 | Relever un mort | rappel à la vie : délai maximal, PV rendus, malus qui s'efface | manque | — | 1 | Rappel à la vie | V4-112 |
 | C18 | Imposer une conduite | le prochain tour de la cible pris dans une liste fermée (approcher, fuir, lâcher, s'arrêter), « ne vous attaque pas », duel | manque | — | 5 | Suggestion, Injonction, Confusion | V4-114 |
 | C19 | Effet seulement décrit | `narrate_hint` et une ligne `coverage` : l'échappatoire, comptée comme lacune | existe | — | 0 | — | — |
@@ -321,6 +321,7 @@ Règles de l'échantillon dont un morceau n'entre dans aucune brique commune. Se
 | H7 | Cible de modificateur `size` (taille de la créature) | Forme de géant | la taille, la durée |
 | H8 | Sauvegarde répétée qui aggrave sur un échec | Basilic | l'état de départ, l'état suivant, le nombre de jets |
 | H9 | État à niveaux | Épuisement | le malus par niveau, le niveau fatal, la perte au repos |
+| H14 | Rebond sur dés identiques (`leap` du bloc `effects` v2, V4-55) | Orbe chromatique | la portée du rebond, en mètres |
 
 S'y ajoutent, dans le contenu personnel, quatre briques étroites du même genre, nommées ici sans leur règle : **H10** ignorer l'abri d'une cible, **H11** apprendre pour un temps un sort pris à une créature, **H12** une malédiction qui empêche de lâcher un objet, **H13** un jeu de cartes dont chaque carte porte ses propres effets (table tirée G4 et un effet par entrée). Le découpage nominatif est dans `regles-personnelles/decoupage-briques.md`, hors de Git.
 

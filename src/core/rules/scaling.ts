@@ -1,6 +1,9 @@
 import type { FormulaNode } from "../formula/ast";
 import { formatFormulaNode } from "../formula/format";
+import { evaluate } from "../formula/evaluate";
+import { parseFormula } from "../formula/parser";
 import type { EffectsBlockData, ScalingBlockData } from "../schemas/rule-blocks/blocks";
+import { spellSummary } from "./spellCast";
 
 /**
  * Engendre la table complete de paliers a partir d'un bloc scaling
@@ -47,9 +50,9 @@ export function resolveScalingTarget(
   effectsBlockData: EffectsBlockData | undefined
 ): FormulaNode | undefined {
   if (!effectsBlockData) return undefined;
-  const [blockType, effectId] = target.split(".");
-  if (blockType !== "effects") return undefined;
-  return effectsBlockData.effects.find((e) => e.id === effectId)?.formula;
+  // V4-55 : la charge d'effets v2 n'a plus d'identifiant par effet ; `effects.*` désigne sa formule principale.
+  if (target.split(".")[0] !== "effects") return undefined;
+  return spellSummary(effectsBlockData).formula ?? undefined;
 }
 
 /**
@@ -85,4 +88,51 @@ function combine(a: FormulaNode, b: FormulaNode): FormulaNode {
     return { op: "num", value: a.value + b.value };
   }
   return { op: "add", args: [a, b] };
+}
+
+/** Une ligne du « tableau soigné » de montée en puissance (V4-55, choix de l'auteur). */
+export type ScalingTableRow = { level: number; value: string; added: string | null; average: number | null };
+
+/** Les dés d'une formule réduite à `NdF` ou `NdF + constante`, sinon null. */
+function simpleDice(text: string): { count: number; faces: number; flat: number } | null {
+  const m = /^\s*(\d+)d(\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(text);
+  if (!m) return null;
+  return { count: Number(m[1]), faces: Number(m[2]), flat: m[3] ? Number(`${m[3]}${m[4]}`) : 0 };
+}
+
+function averageOf(text: string): number | null {
+  try {
+    // La moyenne n'appelle aucun hasard : le générateur n'est jamais lu en mode "average".
+    return evaluate(parseFormula(text), {}, { nextInt: () => 0 }, "average").value;
+  } catch {
+    // catch-attendu : une valeur de palier en texte libre (« 3 cibles ») n'a pas de moyenne ; la colonne reste vide.
+    return null;
+  }
+}
+
+/**
+ * Les paliers d'un bloc `scaling`, triés, avec ce que chaque palier ajoute au
+ * précédent (en dés quand seuls les dés changent, sinon l'écart de moyenne)
+ * et la moyenne. Lu par la fiche du wiki.
+ */
+export function scalingTableRows(table: Readonly<Record<string, string>>): ScalingTableRow[] {
+  const sorted = Object.entries(table).sort(([a], [b]) => Number(a) - Number(b));
+  return sorted.map(([level, value], i) => {
+    const average = averageOf(value);
+    const prev = i > 0 ? sorted[i - 1]![1] : null;
+    let added: string | null = null;
+    if (prev !== null) {
+      const a = simpleDice(prev);
+      const b = simpleDice(value);
+      if (a && b && a.faces === b.faces && a.flat === b.flat && b.count > a.count) added = `+${b.count - a.count}d${b.faces}`;
+      else {
+        const pa = averageOf(prev);
+        if (pa !== null && average !== null && average !== pa) {
+          const d = Math.round((average - pa) * 10) / 10;
+          added = d > 0 ? `+${d}` : String(d);
+        }
+      }
+    }
+    return { level: Number(level), value, added, average };
+  });
 }

@@ -4,8 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
-import type { CustomTableBlockData } from "@/src/core/schemas/rule-blocks";
-import { parseCustomTableFields, parseSpellClasses, parseSpellLevel, type CustomTableRow } from "@/src/core/rules/srdMapping";
+import { spellMeta } from "@/src/core/rules/spellForm";
 import { useWorldRuleEntries } from "../useWorldRuleEntries";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "../useRuleEntryBlocks";
 import SelecteurSorts, { type CandidatSort } from "../characterCreator/SelecteurSorts";
@@ -41,10 +40,9 @@ function computeSubclassBudget(classKey: string, className: string, level: numbe
 
 /** Exportée pour le chemin de création (V3.1-49) : un choix de sort s'y filtre par liste et par niveau. */
 export function spellClassesAndLevel(blocks: RuleEntryBlockData[] | undefined): { classes: string[]; level: number | null } {
-  const table = blocks?.find((b) => b.blockType === "custom_table");
-  if (!table) return { classes: [], level: null };
-  const fields = parseCustomTableFields((table.data as CustomTableBlockData).rows as unknown as CustomTableRow[]);
-  return { classes: parseSpellClasses(fields), level: parseSpellLevel(fields) };
+  // V4-55 : lus dans `spell_casting`, plus dans le tableau brut de l'import SRD.
+  const meta = spellMeta(new Map((blocks ?? []).map((b) => [b.blockType, b.data] as const)));
+  return meta ? { classes: meta.classes, level: meta.level } : { classes: [], level: null };
 }
 
 /**

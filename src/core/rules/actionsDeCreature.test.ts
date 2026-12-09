@@ -71,9 +71,9 @@ describe("V4-104 — les actions à sauvegarde d'une créature", () => {
 
   it("Molosse infernal, Souffle de feu : un cône de 15 pieds, moitié des dégâts sur une réussite", () => {
     const a = npcSaveActionFromAction(SOUFFLE)!;
-    expect(a).toMatchObject({ ability: "dex", dc: 12, zone: { type: "cone", size: 15, depuisSoi: true }, failDamage: { count: 5, faces: 6, bonus: 0, type: "fire" }, halfOnSuccess: true });
+    expect(a).toMatchObject({ ability: "dex", dc: 12, zone: { shape: "cone", size: 4.5, origin: "self" }, failDamage: { count: 5, faces: 6, bonus: 0, type: "fire" }, halfOnSuccess: true });
     expect(moyenneSauvegarde(a)).toBe(17.5);
-    expect(npcSaveActionFromAction(SOUFFLE_NOIR)?.zone).toEqual({ type: "line", size: 15, depuisSoi: true });
+    expect(npcSaveActionFromAction(SOUFFLE_NOIR)?.zone).toEqual({ shape: "line", size: 4.5, origin: "self", width: 1.5 });
   });
 
   it("les dégâts se lancent une fois pour toute la zone, puis une sauvegarde par cible", () => {

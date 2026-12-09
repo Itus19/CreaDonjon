@@ -1,6 +1,8 @@
 import type { FormulaNode } from "../formula/ast";
 import { parseFormula } from "../formula/parser";
 import { formatFormulaNode } from "../formula/format";
+import type { SpellCastingBlockData } from "../schemas/rule-blocks/spellBlocks";
+import { effectsV1ToV2, parseCastingTime, parseDuration, parseMaterial, parseRange } from "./spellForm";
 
 /**
  * V2-N2 — Creer un sort maison.
@@ -11,12 +13,10 @@ import { formatFormulaNode } from "../formula/format";
  * Pure — l'ecriture vit dans `createHomebrewSpell` (src/server/services/rules.ts).
  *
  * Trois choix, tous pour rester dans cette forme :
- * - **Classes et niveau vont dans un `custom_table`** (`field`/`value`, meme
- *   forme brute que l'import) : c'est aujourd'hui la seule donnee que lit
- *   `SpellSelectionStep.tsx` pour proposer un sort a la creation de
- *   personnage (`parseSpellClasses`/`parseSpellLevel`). En faire des champs
- *   types du bloc `spell_casting` obligerait a changer ce point de lecture
- *   en meme temps — un autre ticket.
+ * - **V4-55 : la fiche de sort v2.** Classes et niveau vivent dans
+ *   `spell_casting`, avec le coût, la portée et la durée typés : les champs
+ *   de texte du formulaire se relisent par `spellForm.ts` à l'écriture.
+ *   L'éditeur de V4-63 remplacera ces champs de texte.
  * - **Sans effet chiffre, pas de bloc `effects`**, comme les quatre sorts
  *   sur cinq du SRD qui n'en ont pas. La fiche affiche alors le meme
  *   avertissement de bloc manquant qu'eux.
@@ -77,7 +77,7 @@ export interface HomebrewSpellInput {
 export interface HomebrewSpellEntry {
   name: string;
   entry_type: "spell";
-  blocks: { block_type: "description" | "spell_casting" | "effects" | "scaling" | "custom_table"; display?: { label?: string; collapsed?: boolean }; data: unknown }[];
+  blocks: { block_type: "description" | "spell_casting" | "effects" | "scaling"; display?: { label?: string; collapsed?: boolean }; data: unknown }[];
 }
 
 /** Une saisie refusee, avec un message lisible par l'auteur. */
@@ -118,30 +118,32 @@ export function buildHomebrewSpellEntry(input: HomebrewSpellInput): HomebrewSpel
     });
   }
 
-  const material = input.material.trim();
+  const material = parseMaterial(input.components.includes("M") ? input.material : null);
   blocks.push({
     block_type: "spell_casting",
     data: {
       level: input.level,
       school: input.school,
-      casting_time: input.castingTime.trim(),
-      range: input.range.trim(),
-      components: input.components,
-      ...(input.components.includes("M") && material ? { material } : {}),
-      duration: input.duration.trim(),
+      classes: input.classes.map((c) => c.key),
+      casting_time: parseCastingTime(input.castingTime),
+      range: parseRange(input.range),
+      duration: parseDuration(input.duration),
       concentration: input.concentration,
+      components: input.components,
+      ...(material ? { material } : {}),
       ritual: input.ritual,
-    },
+    } satisfies SpellCastingBlockData,
   });
 
   // V3.1-198 : une sauvegarde sans dégâts (Injonction, Immobilisation de personne) : la sauvegarde seule.
+  // V4-55 : l'effet s'écrit dans la charge d'effets v2, par la même relecture que les fiches v1.
   if (input.effect && input.effect.kind === "save" && input.effect.formula.trim() === "") {
-    blocks.push({ block_type: "effects", data: { effects: [{ id: "e1", save: { ability: input.effect.ability, effect_on_success: input.effect.onSuccess } }] } });
+    blocks.push({ block_type: "effects", data: effectsV1ToV2({ effects: [{ id: "e1", save: { ability: input.effect.ability, effect_on_success: input.effect.onSuccess } }] }) });
   } else if (input.effect) {
     const formula = parseDamageFormula(input.effect.formula, "Formule de dégâts");
     blocks.push({
       block_type: "effects",
-      data: {
+      data: effectsV1ToV2({
         effects: [
           {
             id: "e1",
@@ -151,7 +153,7 @@ export function buildHomebrewSpellEntry(input: HomebrewSpellInput): HomebrewSpel
             ...(input.effect.kind === "attack" ? { attack: { range: input.effect.attackRange } } : {}),
           },
         ],
-      },
+      }),
     });
 
     const rows = input.scaling.filter((row) => row.formula.trim().length > 0);
@@ -173,18 +175,6 @@ export function buildHomebrewSpellEntry(input: HomebrewSpellInput): HomebrewSpel
       });
     }
   }
-
-  blocks.push({
-    block_type: "custom_table",
-    display: { label: "Classes et niveau", collapsed: true },
-    data: {
-      columns: ["field", "value"],
-      rows: [
-        { field: "level", value: String(input.level) },
-        { field: "classes", value: JSON.stringify(input.classes.map((c) => ({ index: c.key, name: c.name }))) },
-      ],
-    },
-  });
 
   return { name: input.name.trim(), entry_type: "spell", blocks };
 }

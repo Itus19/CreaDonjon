@@ -1,4 +1,4 @@
-# ☐ V4-55 — Une fiche de sort standard, en peu de blocs · `L` · sans modèle IA · Modèle conseillé : Opus (données, noyau ; lignes directrices : Fable) ; écran : Sonnet, après esquisses
+# ☑ V4-55 — Une fiche de sort standard, en peu de blocs · `L` · sans modèle IA · Modèle conseillé : Opus (données, noyau ; lignes directrices : Fable) ; écran : Sonnet, après esquisses
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -49,15 +49,24 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : compter les sorts par brique ; lister les champs de `effects` employés par un seul sort ; vérifier qu'aucun texte hors SRD n'entre dans Git.
 
 **Critères d'acceptation**
-- [ ] La fiche de sort minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de sorts qu'elle couvre entièrement, sur 391.
+- [x] La fiche de sort minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de sorts qu'elle couvre entièrement, sur 391.
 - [ ] La part des sorts jouables est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
-- [ ] `CreateHomebrewSpellForm` écrit la nouvelle forme ; l'éditeur de briques existant marche comme avant.
-- [ ] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
-- [ ] Aucun champ de bloc ne sert à un seul sort. Une exception, s'il en reste une, est listée avec sa raison.
-- [ ] Tous les sorts de la variante de la table, SRD et personnels, sont relus sous la nouvelle forme, et la création de personnage les propose toujours.
-- [ ] Les fiches de sort du wiki se ressemblent toutes. L'auteur a vu trois exemples à l'écran : un sort de dégâts, une convocation, un sort seulement décrit.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] `CreateHomebrewSpellForm` écrit la nouvelle forme ; l'éditeur de briques existant marche comme avant.
+- [x] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
+- [x] Aucun champ de bloc ne sert à un seul sort. Une exception, s'il en reste une, est listée avec sa raison.
+- [x] Tous les sorts de la variante de la table, SRD et personnels, sont relus sous la nouvelle forme, et la création de personnage les propose toujours.
+- [x] Les fiches de sort du wiki se ressemblent toutes. L'auteur a vu trois exemples à l'écran : un sort de dégâts, une convocation, un sort seulement décrit.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-53, pour que les 52 sorts personnels soient dans la variante ; V4-54, pour le catalogue ; V4-61, pour le vocabulaire unique dans le noyau. Ouvre la série V4-55 à V4-60 : même méthode, une famille de fiches par ticket. L'éditeur vient après la série : V4-63.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre, fil « Standardiser la fiche de sort »).
+- **Esquisses** : l'auteur a choisi la présentation A et, pour la montée en puissance, le « tableau soigné » (lignes alternées, palier de base en or, colonnes Ajout et Moyenne), à reprendre sur toutes les fiches où il a du sens : il vit dans `ProgressionTable`, partagé par les sorts et la progression de classe.
+- **Fiche minimale** (`specs/regles-blocs.md` §5) : `description`, `spell_casting` v2 (`spellBlocks.ts` : temps, portée, zone, durée, matériau typés, en mètres, avec les classes), `effects` v2 (la charge d'effets d'ADR 0152), `scaling`. `REQUIRED_BLOCKS` inchangé (`spell_casting`, et `effects` quand le texte décrit une mécanique), son commentaire de spec corrigé.
+- **Relecture** : `blockVersions.ts` passe les blocs voisins aux montées de version ; `spellForm.ts` relit la v1 (textes anglais et français) ; une donnée déjà en v2 passe telle quelle (l'import SRD ne pose pas `schema_version`).
+- **Lecteurs** : solo, table, PNJ, création de personnage (`spellMeta` : classes et niveau dans `spell_casting`, plus dans `custom_table`), formulaire maison, version maison, fiche du wiki (`LectureEffetsDeSort`).
+- **Briques** : attaque de sort sur l'effet `attack` de V4-104 (bonus `spell_attack_bonus`), effet `reveal` (C16, forme minimale), filtre de cible B3 (`targets.filter`). Exception unique à « un champ par sort » : `leap` (H14, Orbe chromatique).
+- **Corpus** : l'import SRD écrit la v2 ; `scripts/convertir-fiches-de-sort-v2.ts` (à blanc le 9 décembre : 52 sorts personnels, 4 surcharges, aucun refus) réécrit le reste après accord de l'auteur.
+- **Détaché** : le lancer par `runEffectList` (un seul code par effet, dés de zone lancés une fois, `areaTargetsInScene`) devient [V4-120](120-le-sort-joue-par-l-executeur-unique.md).
+- **Couverture** : avant, 88 sorts jouables sur 339 (`docs/couverture-srd.md` du 9 décembre) ; après, à régénérer une fois l'import fait (les blocs ne changent que de forme, le compte ne peut pas baisser).
+- **Trois exemples à l'écran** (Banc d'essai) : Boule de feu, Convocation de dragon, Réparation.

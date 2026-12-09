@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 type Column = { key: string; label: string; align?: "left" | "center"; group?: string };
 
-const HEADER_CELL = "py-1 pr-4 text-[10px] font-semibold uppercase tracking-wider text-ink-muted";
+const HEADER_CELL = "px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted";
 
 /**
  * Premiere ligne d'en-tete quand au moins une colonne porte `group` (V1-D7,
@@ -34,8 +34,20 @@ function buildGroupedHeaderRow(columns: Column[]) {
  * sous leur en-tete) optionnel par colonne, `left` par defaut : n'affecte
  * que la colonne qui le demande, les tables existantes (`class_progression`,
  * `scaling`) gardent leur alignement actuel sans y toucher.
+ *
+ * V4-55 : style « tableau soigné » choisi par l'auteur pour toutes les
+ * tables de fiche (lignes alternées, ligne de base surlignée en or).
  */
-export default function ProgressionTable({ columns, rows }: { columns: Column[]; rows: { key: string; value: ReactNode }[][] }) {
+export default function ProgressionTable({
+  columns,
+  rows,
+  highlightRow,
+}: {
+  columns: Column[];
+  rows: { key: string; value: ReactNode }[][];
+  /** V4-55 (« tableau soigné », choix de l'auteur) : la ligne surlignée en or, le palier de base d'un sort. */
+  highlightRow?: number;
+}) {
   const alignByKey = new Map(columns.map((col) => [col.key, col.align ?? "left"]));
   const hasGroups = columns.some((col) => col.group);
   const groupedRow = hasGroups ? buildGroupedHeaderRow(columns) : [];
@@ -74,15 +86,23 @@ export default function ProgressionTable({ columns, rows }: { columns: Column[];
           )}
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr key={i} className="border-b border-edge/30">
-              {row.map((cell) => (
-                <td key={cell.key} className={`py-1 pr-4 ${alignByKey.get(cell.key) === "center" ? "text-center" : ""}`}>
-                  {cell.value}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((row, i) => {
+            const base = i === highlightRow;
+            // Lignes alternées et palier de base en or (V4-55, « tableau soigné ») : la même table sert les sorts, les classes et les objets.
+            const fond = base ? "bg-accent/10 text-accent" : i % 2 === 1 ? "bg-panel-raised/40" : "";
+            return (
+              <tr key={i} className={`border-b border-edge/30 ${fond}`}>
+                {row.map((cell, j) => (
+                  <td
+                    key={cell.key}
+                    className={`px-2 py-1 ${alignByKey.get(cell.key) === "center" ? "text-center" : ""} ${base && j === 0 ? "shadow-[inset_3px_0_var(--accent)]" : ""}`}
+                  >
+                    {cell.value}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

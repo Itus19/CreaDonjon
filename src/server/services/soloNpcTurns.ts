@@ -742,7 +742,7 @@ export async function jouerTourDesPnj(
         const res = ressources.get(pnj.entity_id)?.find((r) => r.key === abilityKey(cap.name));
         if (!res || usagesRestants(utilises, res) <= 0) continue;
         // Loin, un souffle court ne l'atteint pas.
-        if (zone === "far" && cap.zone?.depuisSoi && cap.zone.size < 60) continue;
+        if (zone === "far" && cap.zone?.origin === "self" && cap.zone.size < 18) continue;
         const cibles = ciblesDeZone({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
         const prisEnnemis = cibles.filter((id) => autres.some((o) => o.id === id && o.ennemi)).length;
         const prisAllies = cibles.length - prisEnnemis;

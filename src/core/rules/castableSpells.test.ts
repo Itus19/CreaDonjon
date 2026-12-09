@@ -61,10 +61,10 @@ describe("V3.2-219 — le grimoire, les sorts préparés et les rituels", () => 
   });
 
   it("castingMinutes : le temps d'incantation en minutes de jeu, dix de plus en rituel", () => {
-    expect(castingMinutes("1 action", false)).toBe(0);
-    expect(castingMinutes("Action", true)).toBe(10);
-    expect(castingMinutes("1 minute", false)).toBe(1);
-    expect(castingMinutes("1 hour", true)).toBe(70);
-    expect(castingMinutes("10 minutes", false)).toBe(10);
+    expect(castingMinutes({ unit: "action", amount: 1 }, false)).toBe(0);
+    expect(castingMinutes({ unit: "action", amount: 1 }, true)).toBe(10);
+    expect(castingMinutes({ unit: "minute", amount: 1 }, false)).toBe(1);
+    expect(castingMinutes({ unit: "hour", amount: 1 }, true)).toBe(70);
+    expect(castingMinutes({ unit: "minute", amount: 10 }, false)).toBe(10);
   });
 });

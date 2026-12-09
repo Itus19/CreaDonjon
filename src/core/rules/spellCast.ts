@@ -1,4 +1,7 @@
-import type { EffectsBlockData } from "../schemas/rule-blocks/blocks";
+import type { FormulaNode } from "../formula/ast";
+import type { EffectNode } from "./triggers";
+import type { EffectsBlockData, SpellCastingTime, SpellDuration } from "../schemas/rule-blocks/spellBlocks";
+import { imposedConditions } from "../schemas/rule-blocks/spellBlocks";
 import type { BudgetKind } from "./actionBudget";
 
 /**
@@ -26,16 +29,69 @@ import type { BudgetKind } from "./actionBudget";
 export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "narrative";
 
 export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
+  return spellSummary(effects).genre;
+}
+
+/**
+ * V4-55 — ce que la charge d'effets d'un sort dit d'elle-même, en une lecture :
+ * son genre (le premier effet), la sauvegarde, la formule principale (celle
+ * d'un échec, ou de la touche), le type de dégâts, les états imposés, le
+ * filtre de cible, la sauvegarde répétée. Une seule lecture de la v2 pour
+ * l'écran, le solo, la table et les PNJ.
+ */
+export interface SpellSummary {
+  genre: SpellGenre;
+  save: { ability: string; half: boolean } | null;
+  formula: FormulaNode | null;
+  damageType: string | undefined;
+  conditions: string[];
+  filter: { creature_types?: string[]; exclude_creature_types?: string[] } | null;
+  repeatSave: boolean;
+  /** Le texte d'un effet seulement décrit (`narrate_hint`). */
+  described: string | null;
+  /** Les types de dégâts au choix : une variante par type (Orbe chromatique). */
+  damageTypeChoices: string[] | null;
+  attackRange: "melee" | "ranged" | null;
+}
+
+function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNode; type: string | undefined } | null {
+  for (const e of list ?? []) {
+    if (e.action === "deal_damage") return { formula: e.amount, type: e.damage_type };
+    if (e.action === "heal" || e.action === "temp_hp") return { formula: e.amount, type: undefined };
+  }
+  return null;
+}
+
+export function spellSummary(effects: EffectsBlockData | undefined): SpellSummary {
   const first = effects?.effects[0];
-  if (!first) return "narrative";
-  if (first.attack) return "attack";
-  if (first.save) return "save";
-  if (first.formula && first.grant === "temp_hp") return "temp_hp";
-  if (first.detect) return "detect";
-  if (first.formula && !first.damage_type && !first.damage_type_choice) return "heal";
-  if (first.formula) return "damage";
-  if (first.described) return "described";
-  return "narrative";
+  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null };
+  if (!effects || !first) return empty;
+  const conditions = imposedConditions(effects.effects, effects.durable_effects);
+  const repeatSave = effects.durable_effects.some((d) => d.repeat_save !== undefined);
+  const choix = effects.variants && effects.variants.length > 1 ? effects.variants.map((v) => v.id) : null;
+  const common = { conditions, filter: effects.targets.filter ?? null, repeatSave, damageTypeChoices: choix };
+  switch (first.action) {
+    case "attack": {
+      const hit = amountOf(first.on_hit);
+      return { ...empty, ...common, genre: "attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: first.reach };
+    }
+    case "reveal":
+      return { ...empty, ...common, genre: "detect" };
+    case "saving_throw": {
+      const fail = amountOf(first.on_fail);
+      return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage") }, formula: fail?.formula ?? null, damageType: fail?.type };
+    }
+    case "temp_hp":
+      return { ...empty, ...common, genre: "temp_hp", formula: first.amount };
+    case "heal":
+      return { ...empty, ...common, genre: "heal", formula: first.amount };
+    case "deal_damage":
+      return { ...empty, ...common, genre: "damage", formula: first.amount, damageType: first.damage_type };
+    case "narrate_hint":
+      return { ...empty, ...common, genre: "described", described: first.text };
+    default:
+      return { ...empty, ...common };
+  }
 }
 
 /** Un soin peut se lancer sur soi ; un effet laissé au récit n'a besoin de personne. Le reste vise quelqu'un. */
@@ -110,54 +166,20 @@ export function checkSpellCast(params: {
  */
 export type SpellCost = Extract<BudgetKind, "action" | "bonus" | "reaction"> | "long";
 
-export function castingCost(castingTime: string): SpellCost {
-  const t = castingTime.toLowerCase();
-  if (/bonus/.test(t)) return "bonus";
-  if (/r[ée]action/.test(t)) return "reaction";
-  if (/minute|hour|heure|jour|day/.test(t)) return "long";
-  return "action";
-}
-
-export interface SpellArea {
-  /** `cone`, `cube`, `sphere`, `line`, `cylinder` (SRD 5e-bits). */
-  type: string;
-  /** En pieds, comme la donnée source. */
-  size: number;
-}
-
-/**
- * V3.2-97 — la zone d'un sort. L'import du SRD n'en fait pas de bloc typé :
- * elle reste dans les données brutes (`custom_table`, champ
- * `area_of_effect`), d'où on la relit. Absente ou illisible : aucune zone.
- */
-export function spellAreaFromRaw(raw: { columns?: readonly string[]; rows: readonly Record<string, unknown>[] } | undefined): SpellArea | null {
-  const value = raw?.rows.find((r) => r.field === "area_of_effect")?.value;
-  if (typeof value !== "string") return null;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (parsed !== null && typeof parsed === "object" && "type" in parsed && "size" in parsed && typeof parsed.type === "string" && typeof parsed.size === "number") {
-      return { type: parsed.type, size: parsed.size };
-    }
-  } catch (erreur) {
-    // Une donnée brute illisible n'est pas une zone ; on le dit, sans casser la lecture du sort.
-    console.error("Zone de sort illisible dans les données brutes", value, erreur);
+export function castingCost(castingTime: SpellCastingTime): SpellCost {
+  switch (castingTime.unit) {
+    case "bonus_action":
+      return "bonus";
+    case "reaction":
+      return "reaction";
+    case "minute":
+    case "hour":
+      return "long";
+    default:
+      return "action";
   }
-  return null;
 }
 
-/** V3.2-164 — l'école d'un sort (son `index`, « evocation »), lue dans ses données brutes du SRD ; `null` sans école lisible. */
-export function spellSchoolFromRaw(raw: { columns?: readonly string[]; rows: readonly Record<string, unknown>[] } | undefined): string | null {
-  const value = raw?.rows.find((r) => r.field === "school")?.value;
-  if (typeof value !== "string") return null;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (parsed !== null && typeof parsed === "object" && "index" in parsed && typeof parsed.index === "string") return parsed.index;
-  } catch (erreur) {
-    // Une donnée brute illisible n'est pas une école ; on le dit, sans casser la lecture du sort.
-    console.error("École de sort illisible dans les données brutes", value, erreur);
-  }
-  return null;
-}
 
 /** Règles 2024 : touché en se concentrant, jet de Constitution DD 10 ou la moitié des dégâts si c'est plus, au plus 30. */
 export function concentrationSaveDc(damage: number): number {
@@ -188,10 +210,17 @@ export function concentrationCheck(
  * dissipation ou illisible : `null`, pas de durée chiffrée (l'effet ne tombe
  * alors qu'avec la concentration ou par sa propre règle).
  */
-export function spellDurationRounds(duration: string): number | null {
-  const m = /(\d+)\s*(round|minute|hour|heure)/i.exec(duration);
-  if (!m) return null;
-  const n = Number(m[1]);
-  const unit = m[2]!.toLowerCase();
-  return unit === "round" ? n : unit === "minute" ? n * 10 : n * 600;
+export function spellDurationRounds(duration: SpellDuration): number | null {
+  switch (duration.unit) {
+    case "round":
+      return duration.amount;
+    case "minute":
+      return duration.amount * 10;
+    case "hour":
+      return duration.amount * 600;
+    case "day":
+      return duration.amount * 14400;
+    default:
+      return null;
+  }
 }
