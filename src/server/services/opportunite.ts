@@ -26,6 +26,9 @@ import { orderParticipants } from "@/src/server/services/combats";
 import { serverRng } from "@/src/server/services/rng";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
+import { fenetreSurAttaqueDePnj } from "@/src/server/services/soloRollWindow";
+import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -68,8 +71,8 @@ export type DepartDuPj =
  * concentré fait son jet de Constitution (`jetsDeConcentration`).
  *
  * Se désengager (V4-66) : `disengaged` sur le budget du tour du personnage.
- * Limite : Bouclier ne s'offre pas contre une attaque d'opportunité (la
- * fenêtre du tour des PNJ ne sait pas encore reprendre un déplacement).
+ * Un coup qui touche ouvre la fenêtre de réaction du personnage (Bouclier) ;
+ * sa reprise est `reprendreOpportunites`.
  *
  * Coût (docs/QUOTAS.md) : seulement quand le personnage s'éloigne en combat ;
  * le combat, ses lignes, la scène, les fiches allégées de ceux qu'il quitte ;
@@ -118,34 +121,80 @@ export async function opportunitesContreLePj(
     }),
   });
   if (ids.length === 0) return [];
+  return porterLesCoups(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }, { combat, lignes, scene, pj, fiches }, ids, null);
+}
 
+interface ContexteDesCoups {
+  combat: CombatRow;
+  lignes: CombatParticipantRow[];
+  scene: SceneState | null;
+  pj: CombatParticipantRow;
+  fiches: ReadonlyMap<string, StatblockBlockData>;
+}
+
+/**
+ * Les attaques d'opportunité de `ids`, dans l'ordre, puis leurs dégâts d'un seul passage par le cœur commun.
+ * Un coup qui touche ouvre la fenêtre de réaction du personnage (Bouclier, V3.2-221) : les dégâts acquis
+ * jusque-là s'appliquent, ce coup et ceux qui restent attendent la reprise (`reprendreOpportunites`).
+ * `dejaPorte` : les dégâts du coup tranché par la reprise.
+ */
+async function porterLesCoups(
+  supabase: TypedClient,
+  base: { campaignId: string; callerId: string; locale: Locale },
+  ctx: ContexteDesCoups,
+  ids: readonly string[],
+  dejaPorte: number | null
+): Promise<string[]> {
+  const { combat, lignes, scene, pj } = ctx;
   const faits: string[] = [];
   const effets: ResolvedEffect[] = [];
   const coups: number[] = [];
   let pv = pj.hp_current ?? 0;
-  for (const id of ids) {
+  const blesser = (degats: number) => {
+    effets.push({ action: "deal_damage", who: `participant:${pj.id}`, amount: degats });
+    pv = Math.max(0, pv - degats);
+    coups.push(degats);
+  };
+  if (dejaPorte !== null && dejaPorte > 0) blesser(dejaPorte);
+  for (const [i, id] of ids.entries()) {
     if (pv <= 0) break;
-    const p = lignes.find((l) => l.id === id)!;
-    const attaque = meilleureAuContact(fiches.get(p.entity_id!)!)!;
+    const p = lignes.find((l) => l.id === id);
+    const fiche = p?.entity_id ? ctx.fiches.get(p.entity_id) : undefined;
+    const attaque = fiche ? meilleureAuContact(fiche) : null;
+    if (!p || !attaque || !peutReagir(p, scene) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
     const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng);
     await depenserReaction(supabase, p, combat);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${pj.ac} — touché` : ` contre CA ${pj.ac} — raté`;
-    faits.push(
-      `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}, ${jet.total} (dé : ${jet.naturel})${verdict}` +
-        `${jet.critique ? " — critique" : ""}.` +
-        (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.` : "")
-    );
-    if (jet.touche && jet.degats > 0) {
-      effets.push({ action: "deal_damage", who: `participant:${pj.id}`, amount: jet.degats });
-      pv = Math.max(0, pv - jet.degats);
-      coups.push(jet.degats);
+    const phrase = `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}, ${jet.total} (dé : ${jet.naturel})`;
+    let touche = jet.touche;
+    // Touché : le personnage peut-il réagir (Bouclier) ? Le serveur demande, il ne lance pas d'office (décision du 7 décembre).
+    if (touche && pj.entity_id && pj.ac !== null) {
+      const fenetre = await fenetreSurAttaqueDePnj(supabase, {
+        campaignId: base.campaignId,
+        callerId: base.callerId,
+        locale: base.locale,
+        pcEntityId: pj.entity_id,
+        pnjParticipantId: p.id,
+        label: `${p.label} : attaque d'opportunité`,
+        natural: jet.naturel,
+        total: jet.total,
+        ac: pj.ac,
+        critRange: 20,
+        opportunite: { degats: jet.degats, types, critique: jet.critique, phrase: `${phrase} contre CA ${pj.ac}`, restants: ids.slice(i + 1) },
+      });
+      if (fenetre.kind === "window") {
+        faits.push(`${phrase} contre CA ${pj.ac} : le coup attend la réaction de ${pj.label}.`);
+        break;
+      }
+      touche = fenetre.touche;
     }
+    faits.push(`${phrase}${verdictDuCoup({ touche, ca: pj.ac, critique: jet.critique, degats: jet.degats, types })}`);
+    if (touche && jet.degats > 0) blesser(jet.degats);
   }
   if (effets.length === 0) return faits;
   const { changes } = await applyResolvedEffects(supabase, {
-    campaignId: params.campaignId,
-    callerId: params.callerId,
+    campaignId: base.campaignId,
+    callerId: base.callerId,
     actor: null,
     scene,
     spend: null,
@@ -157,8 +206,62 @@ export async function opportunitesContreLePj(
   });
   faits.push(...changes);
   if (pj.entity_id) {
-    faits.push(...(await jetsDeConcentration(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: pj.entity_id, pjLabel: pj.label, coups, aTerre: pv <= 0, locale: params.locale })));
+    faits.push(...(await jetsDeConcentration(supabase, { campaignId: base.campaignId, callerId: base.callerId, pjEntityId: pj.entity_id, pjLabel: pj.label, coups, aTerre: pv <= 0, locale: base.locale })));
   }
+  return faits;
+}
+
+/** La fin de la phrase d'un coup : « contre CA 13 — touché — critique. Dégâts : 7 tranchants. » */
+function verdictDuCoup(c: { touche: boolean | null; ca: number | null; critique: boolean; degats: number; types: string }): string {
+  const verdict = c.touche === null ? "" : c.touche ? ` contre CA ${c.ca} — touché` : ` contre CA ${c.ca} — raté`;
+  return `${verdict}${c.touche && c.critique ? " — critique" : ""}.` + (c.touche ? ` Dégâts : ${c.degats}${c.types ? ` ${c.types}` : ""}.` : "");
+}
+
+/**
+ * V4-65 — la reprise d'une attaque d'opportunité suspendue par la réaction du personnage (origine
+ * `solo_opportunity`) : le coup tranché par le jet modifié (Bouclier : +5 à la CA), puis les attaques
+ * d'opportunité qui restaient, comme au départ. Le tout s'écrit au journal de la partie (le fil le montre).
+ *
+ * Coût : la scène, le combat, ses lignes, les fiches allégées de ceux qui restent ; puis comme au départ ;
+ * une ligne de journal.
+ */
+export async function reprendreOpportunites(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    locale: Locale;
+    pcEntityId: string;
+    touche: boolean;
+    opportunite: { degats: number; types: string; critique: boolean; phrase: string; restants: string[] };
+  }
+): Promise<string[]> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  const combatId = scene?.activeCombatId;
+  const [combat, lignes] = combatId ? await Promise.all([getCombatById(supabase, combatId), listCombatParticipants(supabase, combatId)]) : [null, []];
+  const pj = lignes.find((p) => p.entity_id === params.pcEntityId);
+  const o = params.opportunite;
+  const faits = [`${o.phrase}${params.touche ? ` — touché${o.critique ? " — critique" : ""}. Dégâts : ${o.degats}${o.types ? ` ${o.types}` : ""}.` : " — raté."}`];
+  if (combat && combat.status === "running" && pj) {
+    const fiches = new Map<string, StatblockBlockData>();
+    const restants = lignes.filter((p) => o.restants.includes(p.id) && p.entity_id !== null);
+    if (restants.length > 0) {
+      for (const b of await listBlocksByTypeForEntities(supabase, restants.map((p) => p.entity_id!), "statblock")) {
+        const lu = zStatblockBlockData.safeParse(b.data);
+        if (lu.success) fiches.set(b.entity_id, lu.data);
+      }
+    }
+    faits.push(...(await porterLesCoups(supabase, params, { combat, lignes, scene, pj, fiches }, o.restants, params.touche ? o.degats : null)));
+  }
+  const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  await insertSessionEvent(supabase, {
+    sessionId,
+    seq: await nextEventSeq(supabase, sessionId),
+    kind: "rule_application",
+    actor: "system",
+    actorUserId: null,
+    payload: { __v: 1, source: "opportunity", ...(combatId ? { combat_id: combatId } : {}), changes_text: faits, hints_text: [], ignored_text: [] } as unknown as Json,
+  });
   return faits;
 }
 

@@ -203,6 +203,11 @@ export async function fenetreSurAttaqueDePnj(
     total: number;
     ac: number;
     critRange: number;
+    /**
+     * V4-65 : le coup est une attaque d'opportunité portée pendant le tour du personnage ; la reprise
+     * (origine `solo_opportunity`) tranche ce coup puis joue celles qui restent, sans tour des PNJ.
+     */
+    opportunite?: { degats: number; types: string; critique: boolean; phrase: string; restants: string[] };
   },
 ): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; touche: boolean }> {
   const [scene, campagne] = await Promise.all([getSceneState(supabase, params.campaignId), getCampaignById(supabase, params.campaignId)]);
@@ -230,8 +235,8 @@ export async function fenetreSurAttaqueDePnj(
     roll,
     pool,
     label: params.label,
-    resume: { pcEntityId: params.pcEntityId, campaignId: params.campaignId, pnjParticipantId: params.pnjParticipantId },
-    origin: "solo_npc_turn",
+    resume: { pcEntityId: params.pcEntityId, campaignId: params.campaignId, pnjParticipantId: params.pnjParticipantId, ...(params.opportunite ? { opportunite: params.opportunite } : {}) },
+    origin: params.opportunite ? "solo_opportunity" : "solo_npc_turn",
     locale: params.locale,
   });
   if (result.kind === "window") return { kind: "window", windowId: result.windowId };
