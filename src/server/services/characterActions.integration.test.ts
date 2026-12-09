@@ -469,7 +469,7 @@ describe.skipIf(!hasCreds)("characterActions (integration, base reelle)", () => 
       __v: 1,
       species: { kind: "rule", key: "human" },
       background: null,
-      classes: [{ class: { kind: "rule", key: "druid" }, level: 3, subclass: { kind: "rule", key: "circle-of-the-land-subclass" } }],
+      classes: [{ class: { kind: "rule", key: "druid" }, level: 3, subclass: { kind: "rule", key: "circle-of-the-land" } }],
       abilities: { method: "manual", base: { str: 10, dex: 12, con: 12, int: 10, wis: 15, cha: 10 } },
       choices,
       hp_method: "fixed",

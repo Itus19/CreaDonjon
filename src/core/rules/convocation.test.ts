@@ -5,7 +5,7 @@ import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
-import { creatureProfile, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys } from "./convocation";
+import { attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée en formules.
@@ -185,5 +185,128 @@ describe("summonedCreatureKeys", () => {
       ]),
     ).toEqual(["draconic-spirit", "owl"]);
     expect(summonedCreatureKeys([{ blockType: "effects", data: { effects: [{ action: "damage" }] } }])).toEqual([]);
+  });
+});
+
+describe("V4-123 : les attaques d'une créature convoquée, depuis sa fiche", () => {
+  const actions = [
+    { name: "Attaques multiples", description: "L’esprit effectue autant d’attaques de Saignée que la moitié du niveau de ce sort." },
+    { name: "Saignée", description: "Corps à corps : Bonus égal à votre modificateur d’attaque des sorts, allonge 3 m.", damage: [{ dice: f("1d6 + 4 + {slot.level}"), type: "Piercing" }] },
+    { name: "Souffle", description: "JS Dextérité : DD égal à votre DD de sauvegarde des sorts, chaque créature dans un cône de 9 m.", damage: [{ dice: f("2d6") }] },
+  ];
+
+  it("Convocation de dragon au niveau 6 : trois Saignées à +8, 1d6 + 10 perforants ; le Souffle (une sauvegarde) n'est pas une attaque", () => {
+    const refs = { ...lanceur, "slot.level": 6 };
+    const r = attaquesDuConvoque(actions, creatureProfile(espritDraconique, refs), refs);
+    expect(r.parTour).toBe(3);
+    expect(r.attaques).toEqual([{ name: "Saignée", melee: true, ranged: false, attackBonus: 8, damage: [{ count: 1, faces: 6, bonus: 10, type: "piercing" }] }]);
+  });
+
+  it("sans bonus d'attaque connu (ni sur l'action, ni dans le profil), aucune attaque n'est inventée", () => {
+    const r = attaquesDuConvoque(actions, creatureProfile(espritDraconique, { "slot.level": 6 }), { "slot.level": 6 });
+    expect(r.attaques).toEqual([]);
+  });
+
+  it("une attaque à distance se lit dans le texte, en français comme en anglais", () => {
+    const tir = [{ name: "Trait", description: "Ranged Attack Roll: bonus equals your spell attack modifier, range 150 feet.", damage: [{ dice: f("2d8 + {slot.level}"), type: "Force" }] }];
+    const refs = { ...lanceur, "slot.level": 3 };
+    expect(attaquesDuConvoque(tir, creatureProfile(montureDOutreMonde, refs), refs).attaques[0]).toMatchObject({ melee: false, ranged: true, damage: [{ count: 2, faces: 8, bonus: 3, type: "force" }] });
+  });
+});
+
+describe("V4-123 : l'ordre donné à une créature convoquée, lu dans la phrase", () => {
+  const convoques = [{ id: "esprit", noms: ["Esprit draconique", "esprit", "dragon"] }];
+  const cibles = [
+    { id: "garde", noms: ["Garde", "garde"] },
+    { id: "capitaine", noms: ["Capitaine Varn", "capitaine"] },
+  ];
+
+  it("« le dragon attaque le garde » : un ordre au convoqué, avec sa cible", () => {
+    expect(ordreAuConvoque("Le dragon attaque le garde", convoques, cibles)).toEqual({ convoqueId: "esprit", cibleId: "garde" });
+    expect(ordreAuConvoque("J'ordonne à l'esprit de frapper le capitaine !", convoques, cibles)).toEqual({ convoqueId: "esprit", cibleId: "capitaine" });
+  });
+
+  it("« le dragon se protège » : un ordre sans cible (il esquive)", () => {
+    expect(ordreAuConvoque("le dragon recule et se protège", convoques, cibles)).toEqual({ convoqueId: "esprit", cibleId: null });
+  });
+
+  it("une phrase du personnage qui nomme le convoqué n'est pas un ordre", () => {
+    expect(ordreAuConvoque("J'attaque le garde", convoques, cibles)).toBeNull();
+    expect(ordreAuConvoque("Je soigne le dragon", convoques, cibles)).toBeNull();
+    expect(ordreAuConvoque("Le dragon", convoques, cibles)).toBeNull();
+  });
+});
+
+describe("V4-123 : les créatures d'une activation, et leurs noms dans la phrase", () => {
+  it("lit les convocations de la première activation, le nombre évalué au lancer", () => {
+    const activations = [{ effects: [{ action: "summon", creature: "draconic-spirit" }, { action: "apply_effect" }, { action: "summon", creature: "wolf", count: f("{slot.level} - 2") }] }];
+    expect(convocationsDeLActivation(activations, { "slot.level": 5 })).toEqual([
+      { creature: "draconic-spirit", count: 1 },
+      { creature: "wolf", count: 3 },
+    ]);
+    expect(convocationsDeLActivation([], {})).toEqual([]);
+  });
+
+  it("nomme le convoqué par son nom, ses mots et ceux du sort", () => {
+    expect(nomsDuConvoque("Esprit draconique", "Convocation de dragon")).toEqual(["Esprit draconique", "Esprit", "draconique", "dragon"]);
+    expect(nomsDuConvoque("Destrier d'outre-monde", "Appel de destrier")).toEqual(["Destrier d'outre-monde", "Destrier", "outre", "monde", "destrier"]);
+  });
+});
+
+describe("V4-121 : les variantes d'un profil de créature convoquée (brique commune `variants`)", () => {
+  /** Une fiche d'exemple écrite pour le test (aucune fiche du Manuel) : un esprit de l'air ou de la terre. */
+  const espritDExemple: StatBlockBlockData = zStatBlockBlockData.parse({
+    size: "Medium",
+    creature_type: "Elemental",
+    armor_class: 13,
+    hit_points: 30,
+    hit_dice: "",
+    speed: { walk: "9 m" },
+    abilities: { str: 14, dex: 14, con: 14, int: 6, wis: 10, cha: 10 },
+    challenge_rating: 0,
+    proficiency_bonus: 0,
+    profile_formulas: {
+      base_level: 3,
+      armor_class: f("10 + {slot.level}"),
+      hit_points: f("30 + 10 * ({slot.level} - 3)"),
+      attack_bonus: f("{spell_attack_bonus}"),
+      multiattack_count: f("floor({slot.level} / 2)"),
+      variants: [
+        { id: "air", label: "Air", hit_points: f("20 + 10 * ({slot.level} - 3)"), speed: { fly: "12 m" }, damage_resistances: ["lightning"], traits: ["Vol agile"], damage_type: "lightning" },
+        { id: "terre", label: "Terre", armor_class: f("12 + {slot.level}"), speed: { burrow: "9 m" }, traits: ["Peau de pierre"], actions: ["Écrasement"] },
+      ],
+    },
+  });
+  const actions = [
+    { name: "Coup", description: "Corps à corps : bonus égal à votre modificateur d’attaque des sorts.", damage: [{ dice: f("1d8 + {slot.level}"), type: "bludgeoning" }] },
+    { name: "Écrasement", description: "Corps à corps : bonus égal à votre modificateur d’attaque des sorts.", damage: [{ dice: f("2d6"), type: "bludgeoning" }] },
+  ];
+  const refs = { ...lanceur, "slot.level": 4 };
+
+  it("la variante remplace la CA ou les PV de la formule, sinon la formule commune vaut", () => {
+    expect(creatureProfile(espritDExemple, refs, "air")).toMatchObject({ armor_class: 14, hit_points: 30 });
+    expect(creatureProfile(espritDExemple, refs, "terre")).toMatchObject({ armor_class: 16, hit_points: 40 });
+    expect(creatureProfile(espritDExemple, refs)).toMatchObject({ armor_class: 14, hit_points: 40 });
+    expect(creatureProfile(espritDExemple, refs, "inconnue")).toMatchObject({ armor_class: 14, hit_points: 40 });
+  });
+
+  it("une action ou un trait nommé par une variante n'appartient qu'à elle ; le reste est commun", () => {
+    expect(entreesDeLaVariante(actions, espritDExemple, "air").map((a) => a.name)).toEqual(["Coup"]);
+    expect(entreesDeLaVariante(actions, espritDExemple, "terre").map((a) => a.name)).toEqual(["Coup", "Écrasement"]);
+    expect(entreesDeLaVariante([{ name: "Vol agile" }, { name: "Peau de pierre" }, { name: "Sens aiguisés" }], espritDExemple, "air").map((t) => t.name)).toEqual(["Vol agile", "Sens aiguisés"]);
+    // Sans variante choisie, tout est montré (la carte du sort, avant le choix).
+    expect(entreesDeLaVariante(actions, espritDExemple, null)).toHaveLength(2);
+  });
+
+  it("les attaques suivent la variante : ses actions, et son type de dégâts", () => {
+    const air = varianteDuProfil(espritDExemple, "air");
+    const r = attaquesDuConvoque(entreesDeLaVariante(actions, espritDExemple, "air"), creatureProfile(espritDExemple, refs, "air"), refs, air);
+    expect(r.attaques).toEqual([{ name: "Coup", melee: true, ranged: false, attackBonus: 8, damage: [{ count: 1, faces: 8, bonus: 4, type: "lightning" }] }]);
+    expect(r.parTour).toBe(2);
+    expect(varianteDuProfil(espritDExemple, "eau")).toBeNull();
+  });
+
+  it("les nombres lus par une variante comptent parmi ceux que le lancer doit fournir", () => {
+    expect(profileFormulaRefs(espritDExemple)).toEqual(["slot.level", "spell_attack_bonus"]);
   });
 });

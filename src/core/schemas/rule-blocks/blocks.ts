@@ -247,6 +247,30 @@ export const zStatBlockAbilities = z.object({
  * de la fiche valent au niveau `base_level`, pour tout lecteur qui ignore ce
  * champ.
  */
+/**
+ * V4-121 (brique C15, variantes) — une forme au choix du lanceur (air, terre,
+ * eau…) : elle remplace la CA ou les PV de la formule commune, ajoute des
+ * modes de déplacement, des résistances et des immunités, impose un type de
+ * dégâts, et garde pour elle les traits et actions qu'elle nomme (une entrée
+ * qu'aucune variante ne nomme est commune).
+ */
+export const zCreatureVariant = z
+  .object({
+    id: z.string().min(1).max(40),
+    label: z.string().min(1).max(80),
+    armor_class: zFormulaNode.optional(),
+    hit_points: zFormulaNode.optional(),
+    speed: z.record(z.string(), z.string()).optional(),
+    damage_resistances: z.array(z.string()).max(12).optional(),
+    damage_immunities: z.array(z.string()).max(12).optional(),
+    condition_immunities: z.array(z.string()).max(12).optional(),
+    traits: z.array(z.string().min(1)).max(12).optional(),
+    actions: z.array(z.string().min(1)).max(12).optional(),
+    damage_type: z.string().min(1).max(40).optional(),
+  })
+  .strict();
+export type CreatureVariant = z.infer<typeof zCreatureVariant>;
+
 export const zCreatureProfileFormulas = z
   .object({
     base_level: z.number().int().min(0).max(9),
@@ -256,6 +280,11 @@ export const zCreatureProfileFormulas = z
     attack_bonus: zFormulaNode.optional(),
     save_dc: zFormulaNode.optional(),
     multiattack_count: zFormulaNode.optional(),
+    variants: z
+      .array(zCreatureVariant)
+      .max(8)
+      .refine((v) => new Set(v.map((x) => x.id)).size === v.length, { message: "Deux variantes ont le même identifiant." })
+      .optional(),
   })
   .strict();
 export type CreatureProfileFormulas = z.infer<typeof zCreatureProfileFormulas>;
