@@ -59,7 +59,7 @@ export type CoverageFacts =
 export const ENGINE_CONDITIONS: readonly string[] = ["blinded", "invisible"];
 
 const CLASSES_SRD = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"] as const;
-const JOUEES_EN_CODE = new RegExp(`^(${CLASSES_SRD.join("|")})-(weapon-mastery|subclass)$`);
+const JOUEES_EN_CODE = new RegExp(`^(${CLASSES_SRD.join("|")})-(weapon-mastery|subclass|ability-score-improvement)$`);
 
 /**
  * Les aptitudes du SRD 2024 que le moteur joue en code, sans brique sur leur
@@ -70,6 +70,9 @@ const JOUEES_EN_CODE = new RegExp(`^(${CLASSES_SRD.join("|")})-(weapon-mastery|s
  * - **Sous-classe de <classe>** : le choix de la sous-classe (création et
  *   montée de niveau) ; ce qu'elle apporte se joue par ses propres aptitudes,
  *   qui ont chacune leur état.
+ * - **Amélioration de caractéristique** (V4-30) : la montée de niveau propose le
+ *   choix aux niveaux de la classe (`asiFeatSources`, `resolvedRuleset.ts`) :
+ *   +2/+1+1 ou un don général, qui a son propre état.
  * Une lacune déclarée sur la fiche l'emporte toujours (la règle reste partielle).
  */
 export function playedByEngineCode(key: string): boolean {
