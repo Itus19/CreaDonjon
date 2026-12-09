@@ -1,6 +1,7 @@
 import type { FormulaNode } from "../formula/ast";
 import { formatFormulaNode } from "../formula/format";
 import type { EffectsBlockData, ScalingBlockData } from "../schemas/rule-blocks/blocks";
+import { spellSummary } from "./spellCast";
 
 /**
  * Engendre la table complete de paliers a partir d'un bloc scaling
@@ -47,9 +48,9 @@ export function resolveScalingTarget(
   effectsBlockData: EffectsBlockData | undefined
 ): FormulaNode | undefined {
   if (!effectsBlockData) return undefined;
-  const [blockType, effectId] = target.split(".");
-  if (blockType !== "effects") return undefined;
-  return effectsBlockData.effects.find((e) => e.id === effectId)?.formula;
+  // V4-55 : la charge d'effets v2 n'a plus d'identifiant par effet ; `effects.*` désigne sa formule principale.
+  if (target.split(".")[0] !== "effects") return undefined;
+  return spellSummary(effectsBlockData).formula ?? undefined;
 }
 
 /**

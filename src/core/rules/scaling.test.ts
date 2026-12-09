@@ -85,10 +85,8 @@ describe("generateScalingTable", () => {
 });
 
 describe("resolveScalingTarget", () => {
-  it("trouve la formule de l'effet designe par son id", () => {
-    const effectsData = {
-      effects: [{ id: "e1", formula: { op: "dice" as const, count: 8, faces: 6 } }],
-    };
+  it("V4-55 : `effects.*` designe la formule principale de la charge d'effets", () => {
+    const effectsData = { targets: { kind: "creature" as const }, effects: [{ action: "deal_damage" as const, who: "target", amount: { op: "dice" as const, count: 8, faces: 6 } }], durable_effects: [], variants: null };
     expect(resolveScalingTarget("effects.e1.formula", effectsData)).toEqual({
       op: "dice",
       count: 8,
@@ -97,8 +95,7 @@ describe("resolveScalingTarget", () => {
   });
 
   it("renvoie undefined si l'effet n'existe pas ou n'a pas de formule", () => {
-    const effectsData = { effects: [{ id: "e1" }] };
-    expect(resolveScalingTarget("effects.e2.formula", effectsData)).toBeUndefined();
+    const effectsData = { targets: { kind: "creature" as const }, effects: [{ action: "narrate_hint" as const, text: "x" }], durable_effects: [], variants: null };
     expect(resolveScalingTarget("effects.e1.formula", effectsData)).toBeUndefined();
   });
 

@@ -3,6 +3,7 @@ import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import type { FormulaNode } from "../formula/ast";
 import type { EffectNode } from "./triggers";
 import type { DurableEffect, EffectArea, EffectTargets } from "../schemas/rule-blocks/effectVocabulary";
+import { zEffectsBlockData, zSpellCastingBlockData } from "../schemas/rule-blocks/spellBlocks";
 import type {
   EffectsBlockData,
   SpellCastingBlockData,
@@ -110,7 +111,7 @@ export function parseRange(text: string): SpellRange {
   if (miles) return { kind: "distance", value: nombreFr(miles[1]!) * 1500, unit: "m" };
   const km = /^([\d,.]+)\s*km\b/.exec(t);
   if (km) return { kind: "distance", value: nombreFr(km[1]!) * 1000, unit: "m" };
-  const metres = /^([\d,.]+)\s*m\b/.exec(t);
+  const metres = /^([\d,.]+)\s*(m|metres?)\b/.exec(t);
   if (metres) return { kind: "distance", value: nombreFr(metres[1]!), unit: "m" };
   return { kind: "special" };
 }
@@ -118,8 +119,8 @@ export function parseRange(text: string): SpellRange {
 /** « Instantaneous », « Up to 1 minute », « Until dispelled », « Concentration, jusqu'à 1 heure », « 8 heures ». Illisible : spéciale. */
 export function parseDuration(text: string): SpellDuration {
   const t = sansAccents(text);
-  if (/^instantan/.test(t)) return { unit: "instantaneous" };
-  if (/until dispelled|jusqu'a (sa )?dissipation|jusqu.a ce qu.il soit dissipe/.test(t)) {
+  if (/instantan/.test(t)) return { unit: "instantaneous" };
+  if (/until dispelled|jusqu.a (sa )?dissipation|jusqu.a ce qu.il soit dissipe/.test(t)) {
     return /trigger|declench/.test(t) ? { unit: "until_dispelled", or_triggered: true } : { unit: "until_dispelled" };
   }
   const m = /(\d+)\s*(round|minute|hour|heure|day|jour)/.exec(t);
@@ -349,4 +350,22 @@ function castingOf(data: unknown): { duration: SpellDuration; concentration: boo
     if (d && typeof d === "object" && "unit" in d) return { duration: d, concentration: data.concentration };
   }
   return null;
+}
+
+/**
+ * Une donnée de bloc sans numéro de version (charge d'une surcharge de
+ * variante, d'une version maison, d'une fiche maison rouverte) : la forme 2
+ * si elle s'y lit, sinon la forme 1 relue. Les deux schémas ne se recouvrent
+ * pas (la forme 1 a des textes là où la 2 a des objets), donc ce n'est pas
+ * une devinette. `null` : aucune des deux.
+ */
+export function readUnversionedSpellBlock(blockType: "spell_casting" | "effects", data: unknown, siblings: Siblings = new Map()): unknown {
+  if (blockType === "spell_casting") {
+    const v2 = zSpellCastingBlockData.safeParse(data);
+    if (v2.success) return v2.data;
+    return zSpellCastingV1.safeParse(data).success ? spellCastingV1ToV2(data, siblings) : null;
+  }
+  const v2 = zEffectsBlockData.safeParse(data);
+  if (v2.success) return v2.data;
+  return zEffectsV1.safeParse(data).success ? effectsV1ToV2(data, siblings) : null;
 }

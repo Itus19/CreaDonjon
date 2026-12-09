@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { zEffectData } from "../schemas/rule-blocks/blocks";
+import { zEffectV1 as zEffectData } from "./spellForm";
 
 /**
  * V3.1-110 — `data/srd/spell-targets.json` est de la DONNÉE relevée à la main

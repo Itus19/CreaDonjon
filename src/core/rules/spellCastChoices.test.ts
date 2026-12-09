@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { spellGenre, spellNeedsTarget } from "./spellCast";
+import { effectsV1ToV2 } from "./spellForm";
 import { chooseDamageType, detectionHolds, detectionUntil, matchingDice, nextLeapTarget, magicAurasFact, type MagicAura } from "./spellCastChoices";
 
 const FORMULE = { op: "dice", count: 3, faces: 8 } as const;
 
 describe("spellGenre — V3.2-213, les nouveaux genres", () => {
   it("des PV temporaires ne sont pas des soins (Simulacre de vie)", () => {
-    expect(spellGenre({ effects: [{ id: "e", formula: FORMULE, grant: "temp_hp" }] })).toBe("temp_hp");
+    expect(spellGenre(effectsV1ToV2({ effects: [{ id: "e", formula: FORMULE, grant: "temp_hp" }] }))).toBe("temp_hp");
   });
   it("un effet décrit, sans mécanique (Élémentalisme, Réparation)", () => {
-    expect(spellGenre({ effects: [{ id: "e", described: { fr: "Une brise se lève." } }] })).toBe("described");
+    expect(spellGenre(effectsV1ToV2({ effects: [{ id: "e", described: { fr: "Une brise se lève." } }] }))).toBe("described");
   });
   it("une détection (Détection de la magie)", () => {
-    expect(spellGenre({ effects: [{ id: "e", detect: { what: "magic", range_m: 9 } }] })).toBe("detect");
+    expect(spellGenre(effectsV1ToV2({ effects: [{ id: "e", detect: { what: "magic", range_m: 9 } }] }))).toBe("detect");
   });
   it("une attaque au type choisi reste une attaque (Orbe chromatique)", () => {
-    expect(spellGenre({ effects: [{ id: "e", attack: { range: "ranged" }, formula: FORMULE, damage_type_choice: ["acid", "fire"] }] })).toBe("attack");
+    expect(spellGenre(effectsV1ToV2({ effects: [{ id: "e", attack: { range: "ranged" }, formula: FORMULE, damage_type_choice: ["acid", "fire"] }] }))).toBe("attack");
   });
   it("aucun de ces genres ne demande de cible", () => {
     expect(spellNeedsTarget("temp_hp")).toBe(false);

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseFormula } from "../formula/parser";
 import { zEffectsBlockData, zSpellCastingBlockData } from "../schemas/rule-blocks/spellBlocks";
 import { imposedConditions } from "../schemas/rule-blocks/spellBlocks";
+import { formatCastingTime, formatDuration, formatRange } from "./spellText";
 import {
   areaFromSrd,
   effectsV1ToV2,
@@ -194,5 +195,19 @@ describe("effects v1 → v2", () => {
   it("la v2 refuse une portée ou une zone répétées dans les cibles", () => {
     expect(zEffectsBlockData.safeParse({ targets: { kind: "creature", range: { value: 9, unit: "m" } }, effects: [] }).success).toBe(false);
     expect(zEffectsBlockData.safeParse({ targets: { kind: "area", area: { shape: "sphere", size: 6, origin: "point" } }, effects: [] }).success).toBe(false);
+  });
+});
+
+describe("le texte français de la v2 se relit à l'identique (formulaire maison)", () => {
+  it("coût, portée, durée", () => {
+    const couts = [{ unit: "action", amount: 1 }, { unit: "bonus_action", amount: 1 }, { unit: "reaction", amount: 1, trigger: { fr: "quand une créature vous touche" } }, { unit: "minute", amount: 10 }, { unit: "hour", amount: 1 }] as const;
+    for (const c of couts) expect(parseCastingTime(formatCastingTime(c))).toEqual(c);
+    const portees = [{ kind: "self" }, { kind: "touch" }, { kind: "sight" }, { kind: "unlimited" }, { kind: "special" }, { kind: "distance", value: 1.5, unit: "m" }, { kind: "distance", value: 45, unit: "m" }, { kind: "distance", value: 1500, unit: "m" }] as const;
+    for (const r of portees) expect(parseRange(formatRange(r))).toEqual(r);
+    const durees = [{ unit: "instantaneous" }, { unit: "round", amount: 1 }, { unit: "minute", amount: 10 }, { unit: "hour", amount: 8 }, { unit: "day", amount: 7 }, { unit: "until_dispelled" }, { unit: "until_dispelled", or_triggered: true }, { unit: "special" }] as const;
+    for (const d of durees) {
+      expect(parseDuration(formatDuration(d))).toEqual(d);
+      expect(parseDuration(formatDuration(d, true))).toEqual(d);
+    }
   });
 });

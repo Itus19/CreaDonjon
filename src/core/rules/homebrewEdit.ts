@@ -14,6 +14,9 @@ import {
 } from "../schemas/rule-blocks/blocks";
 import type { Trigger } from "./triggers";
 import { formatFormulaNode } from "../formula/format";
+import { readUnversionedSpellBlock } from "./spellForm";
+import { spellSummary } from "./spellCast";
+import { formatCastingTime, formatDuration, formatRange } from "./spellText";
 import { SPELL_DAMAGE_TYPES, type HomebrewSpellEffectInput } from "./homebrewSpell";
 import type { HomebrewSubclassFeatureInput, HomebrewSubclassSpellcastingInput } from "./homebrewSubclass";
 
@@ -77,36 +80,23 @@ function damageTypeKey(stored: string): string {
   return (SPELL_DAMAGE_TYPES as readonly string[]).includes(key) ? key : stored;
 }
 
-/** Classes autorisees : la ligne `classes` du tableau « Classes et niveau » (`buildHomebrewSpellEntry`). */
-function spellClassKeys(blocks: readonly EditableBlock[]): string[] {
-  const table = dataOf(blocks, "custom_table") as { rows?: { field?: unknown; value?: unknown }[] } | undefined;
-  const raw = table?.rows?.find((r) => r.field === "classes")?.value;
-  if (typeof raw !== "string") return [];
-  try {
-    const list: unknown = JSON.parse(raw);
-    return Array.isArray(list) ? list.map((c) => (c as { index?: unknown }).index).filter((k): k is string => typeof k === "string") : [];
-  } catch {
-    // catch-attendu : une ligne illisible ne bloque pas la modification : le formulaire
-    // repart sans classe cochee, et l'auteur les recoche.
-    return [];
-  }
-}
-
 export function spellFormValues(blocks: readonly EditableBlock[]): SpellFormValues {
-  const casting = zSpellCastingBlockData.safeParse(dataOf(blocks, "spell_casting"));
+  // V4-55 : une fiche maison écrite avant la v2 se rouvre quand même (relecture sans numéro de version).
+  const siblings = new Map(blocks.map((b) => [b.blockType, b.data] as const));
+  const casting = zSpellCastingBlockData.safeParse(readUnversionedSpellBlock("spell_casting", dataOf(blocks, "spell_casting"), siblings));
   const c = casting.success ? casting.data : null;
-  const effects = zEffectsBlockData.safeParse(dataOf(blocks, "effects"));
-  const first = effects.success ? effects.data.effects[0] : undefined;
+  const effects = zEffectsBlockData.safeParse(readUnversionedSpellBlock("effects", dataOf(blocks, "effects"), siblings));
+  const summary = effects.success ? spellSummary(effects.data) : null;
 
   let effect: HomebrewSpellEffectInput | null = null;
-  if (first) {
+  if (summary && (summary.genre === "save" || summary.genre === "attack" || summary.formula)) {
     effect = {
-      kind: first.save ? "save" : first.attack ? "attack" : "none",
-      ability: first.save?.ability ?? "dex",
-      attackRange: first.attack?.range ?? "ranged",
-      formula: first.formula ? formatFormulaNode(first.formula) : "",
-      damageType: damageTypeKey(first.damage_type ?? "fire"),
-      onSuccess: (first.save?.effect_on_success as HomebrewSpellEffectInput["onSuccess"] | undefined) ?? "half",
+      kind: summary.genre === "save" ? "save" : summary.genre === "attack" ? "attack" : "none",
+      ability: summary.save?.ability ?? "dex",
+      attackRange: summary.attackRange ?? "ranged",
+      formula: summary.formula ? formatFormulaNode(summary.formula) : "",
+      damageType: damageTypeKey(summary.damageType ?? "fire"),
+      onSuccess: summary.save ? (summary.save.half ? "half" : "none") : "half",
     };
   }
 
@@ -123,17 +113,17 @@ export function spellFormValues(blocks: readonly EditableBlock[]): SpellFormValu
     level: c?.level ?? 1,
     // V3.1-198 : l'import FR stocke « Enchantement » ; le formulaire et son schéma parlent en clés.
     school: canonicalSchool(c?.school ?? null) ?? "Evocation",
-    castingTime: c?.casting_time ?? "",
-    range: c?.range ?? "",
+    castingTime: c ? formatCastingTime(c.casting_time) : "",
+    range: c ? formatRange(c.range) : "",
     components: c?.components ?? [],
-    material: c?.material ?? "",
-    duration: c?.duration ?? "",
+    material: c?.material?.text ?? "",
+    duration: c ? formatDuration(c.duration) : "",
     concentration: c?.concentration ?? false,
     ritual: c?.ritual ?? false,
     ...descriptionOf(blocks),
     effect,
     scaling,
-    classKeys: spellClassKeys(blocks),
+    classKeys: c?.classes ?? [],
   };
 }
 
