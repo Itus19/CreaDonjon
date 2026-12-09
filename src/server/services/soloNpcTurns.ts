@@ -49,7 +49,7 @@ import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { TAILLE_PJ_PAR_DEFAUT, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
+import { TAILLE_PJ_PAR_DEFAUT, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
@@ -58,7 +58,10 @@ import { interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeS
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { EMPTY_TURN_BUDGET } from "@/src/core/rules/turnBudget";
 import { ABILITIES } from "@/src/core/rules/abilities";
-import { advantageFromMarkers, expiredMasteryMarkers, vitesseRalentie } from "@/src/core/rules/weaponMastery";
+import { advantageFromMarkers, expiredMasteryMarkers, masteryOnAttack, parseMasteryMarker, pousseePossible, vitesseRalentie } from "@/src/core/rules/weaponMastery";
+import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/rules/bottesDesPnj";
+import { pousserSurLePlan, zoneApresDeplacementForce } from "@/src/core/rules/deplacementForce";
+import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 
 type TypedClient = SupabaseClient<Database>;
@@ -263,6 +266,8 @@ export async function jouerTourDesPnj(
   }
   const bouges = new Set<string>();
   const surLePlanPnj = (p: CombatParticipantRow) => plan !== null && at[p.id] !== undefined && at[pj.id] !== undefined;
+  /** V4-119 : les armes du ruleset et leurs bottes, lues une fois, seulement si un PNJ qui a le trait Maîtrise des armes frappe. */
+  let armesDuRuleset: ArmeAvecBotte[] | undefined;
   const deplacer = (pnj: CombatParticipantRow, point: Point) => {
     at[pnj.id] = point;
     bouges.add(pnj.id);
@@ -596,9 +601,77 @@ export async function jouerTourDesPnj(
           (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.${suites}` : "")
       );
       if (jet.touche) toucher(cible, jet.degats, jet.etats);
+      // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
+      if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
     }
     return false;
+  };
+  /**
+   * V4-119 — la botte de l'arme d'un PNJ qui a le trait « Maîtrise des armes » (`bottesDesPnj.ts`), jouée par le même
+   * `masteryOnAttack` que le personnage : marques (Sape, Vexation, Ralentissement), Écorchure, Renversement (le jet de
+   * Constitution de la cible, au serveur), Poussée (le déplacement forcé, brique C11). Enchaînement et Coup double ne
+   * changent rien seuls : ils restent une indication. Une attaque qui s'arrête pour la réaction du personnage n'en joue pas.
+   */
+  const jouerBotte = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaque: NpcAttack, touche: boolean): Promise<string[]> => {
+    const fiche = pnj.entity_id ? statblocks.get(pnj.entity_id) : undefined;
+    if (!fiche || !maitriseLesArmes(fiche.traits)) return [];
+    armesDuRuleset ??= await armesAvecBottes(supabase, params.campaignId);
+    const botte = botteDeLAttaque(attaque.name, armesDuRuleset);
+    if (!botte) return [];
+    const mod = modDeLAttaquePnj({ attackBonus: attaque.attackBonus, cr: fiche.challenge_rating });
+    const issue = masteryOnAttack({
+      mastery: botte,
+      verdict: touche ? "hit" : "miss",
+      targetKey: `participant:${cible.id}`,
+      sourceId: pnj.id,
+      round: combat.round,
+      abilityMod: mod,
+      proficiencyBonus: maitriseDuFp(fiche.challenge_rating),
+      damageType: attaque.damage[0]?.type ?? null,
+    });
+    const dits: string[] = [];
+    for (const e of issue.effects) {
+      if (e.action === "deal_damage") {
+        effets.push(e);
+        pv.set(cible.id, Math.max(0, (pv.get(cible.id) ?? 0) - e.amount));
+        if (cible.id === pj.id) coupsSurPj.push(e.amount);
+        dits.push(`Écorchure : ${cible.label} subit ${e.amount} dégâts malgré le raté.`);
+      } else if (e.action === "apply_condition") {
+        effets.push(e);
+        dits.push(botte === "sap" ? `Sape : ${cible.label} aura le désavantage à sa prochaine attaque.` : botte === "slow" ? `Ralentissement : la Vitesse de ${cible.label} baisse de 3 m.` : `Vexation : ${pnj.label} aura l'avantage à sa prochaine attaque contre ${cible.label}.`);
+      }
+    }
+    if (issue.toppleSave && (pv.get(cible.id) ?? 0) > 0) {
+      const jetCon = serverRng.nextInt(20) + 1 + (await sauvegardeDe(cible, "con"));
+      const renverse = jetCon < issue.toppleSave.dc;
+      if (renverse) toucher(cible, 0, ["prone"]);
+      dits.push(`Renversement : ${cible.label} ${renverse ? "rate sa sauvegarde de Constitution et tombe à terre" : "réussit sa sauvegarde de Constitution"}.`);
+    }
+    if (issue.push && (pv.get(cible.id) ?? 0) > 0) dits.push(pousseeDuPnj(pnj, cible, issue.push.metres));
+    return dits;
+  };
+  /** V4-119 — Poussée d'un PNJ : la cible (taille G au plus) recule en ligne droite, sur le plan ou d'une zone ; sans attaque d'opportunité. */
+  const pousseeDuPnj = (pnj: CombatParticipantRow, cible: CombatParticipantRow, metres: number): string => {
+    const taille = cible.id === pj.id ? TAILLE_PJ_PAR_DEFAUT : tailleDe(cible.entity_id ? statblocks.get(cible.entity_id)?.size : null);
+    if (!pousseePossible(taille)) return `Poussée : ${cible.label} est bien trop grand pour reculer.`;
+    if (plan && at[pnj.id] && at[cible.id]) {
+      const r = pousserSurLePlan({ plan, at, sourceId: pnj.id, cibleId: cible.id, metres, sens: "eloigner" });
+      if (!r || r.metres === 0) return `Poussée : ${cible.label} bute contre un obstacle et ne recule pas.`;
+      if (cible.id === pj.id) {
+        at[pj.id] = r.point;
+        bouges.add(pj.id);
+        present = present.map((p) => {
+          const ligne = lignes.find((l) => l.entity_id === p.entityId);
+          return ligne && at[ligne.id] ? { ...p, zone: zoneFromDistance(distance(at[ligne.id]!, r.point)) } : p;
+        });
+      } else deplacer(cible, r.point);
+      return `Poussée : ${cible.label} est repoussé de ${metresFr(r.metres)}.`;
+    }
+    // Sans plan : la zone de celui qui s'éloigne du personnage (la cible, ou le PNJ quand c'est le personnage qui recule).
+    const quiChange = cible.id === pj.id ? pnj : cible;
+    present = present.map((p) => (p.entityId === quiChange.entity_id ? { ...p, zone: zoneApresDeplacementForce(p.zone, metres, "eloigner") } : p));
+    return `Poussée : ${cible.label} est repoussé de ${metresFr(metres)}.`;
   };
   /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
   const toucher = (cible: CombatParticipantRow, degats: number, etats: readonly string[]) => {
@@ -650,6 +723,15 @@ export async function jouerTourDesPnj(
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
     for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER) retirerMarque(pnj, key);
+    // V4-119 : ses propres bottes s'éteignent sur les autres : Sape et Ralentissement au début de son tour ; Vexation à la fin
+    // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
+    for (const l of lignes) {
+      if (l.id === pnj.id) continue;
+      for (const key of etatsDe(l)) {
+        const m = parseMasteryMarker(key);
+        if (m && m.source === pnj.id && (m.kind === "sap" || m.kind === "slow" || m.round < combat.round - 1)) retirerMarque(l, key);
+      }
+    }
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
     if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
