@@ -6,6 +6,7 @@ import type { CalendarConfig, GameDate } from "../calendar/types";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
+import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
 import { CARTE_PROCHE_MAX, type LieuDeLaCarte } from "../worldgen/reveal";
@@ -185,6 +186,12 @@ export interface SceneState {
   familiers?: Record<string, { entityId: string; forme: string; absent?: boolean }>;
   /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
   aideRecue?: string[];
+  /**
+   * V4-67 — les actions préparées (Se tenir prêt) qui attendent leur
+   * déclencheur, une par participant du combat (`actionPreparee.ts`).
+   * Perdue au début du tour suivant de celui qui la tient. Facultative.
+   */
+  actionsPreparees?: Preparation[];
   /**
    * V3.2-221 — le tour des PNJ arrêté sur une attaque qui touche le
    * personnage, le temps qu'il réponde à la fenêtre de réaction : le PNJ, son
@@ -376,6 +383,21 @@ export const zSceneState = z.object({
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   preparationOuverte: z.array(z.string().min(1)).max(20).optional(),
   aideRecue: z.array(z.string().min(1)).max(20).optional(),
+  actionsPreparees: z
+    .array(
+      z.object({
+        combatId: z.string().min(1),
+        participantId: z.string().min(1),
+        declencheur: z.enum(["approche", "attaque", "sort", "sortie"]),
+        action: z.enum(["attaque", "recul", "sort"]),
+        round: z.number().int(),
+        sortKey: z.string().min(1).max(120).optional(),
+        sortLabel: z.string().min(1).max(120).optional(),
+        slotLevel: z.number().int().min(0).max(9).optional(),
+      })
+    )
+    .max(20)
+    .optional(),
   npcEnPause: z
     .object({
       combatId: z.string().min(1),

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { SceneState } from "@/src/core/rules/scene";
-import type { Point } from "@/src/core/rules/geometry";
+import { distance, type Point } from "@/src/core/rules/geometry";
 import {
   allongeDuPnj,
   attaquantsDOpportunite,
@@ -138,12 +138,55 @@ export async function opportunitesContreLePj(
   return porterLesCoups(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }, { combat, lignes, scene, pj, fiches }, ids, null);
 }
 
+/**
+ * V4-67 (CAP §2 ter) — le personnage avance sur le plan et entre dans
+ * l'allonge d'un PNJ qui se tenait prêt (`scene.actionsPreparees`, déclencheur
+ * « approche ») : celui-ci frappe avec sa réaction, comme une attaque
+ * d'opportunité (même jet serveur, même fenêtre de Bouclier). Rend les faits et
+ * les participants dont l'action est partie (l'appelant les retire de la scène).
+ *
+ * Coût : seulement quand un PNJ du combat se tient prêt et que le personnage
+ * avance ; le combat, ses lignes, les fiches allégées de ceux qui guettent ;
+ * puis ce que coûtent les coups.
+ */
+export async function pretsContreLePj(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; combatId: string; pcEntityId: string; avant: Point; apres: Point; at: Readonly<Record<string, Point>>; locale: Locale; scene: SceneState }
+): Promise<{ faits: string[]; declenches: string[] }> {
+  const guetteurs = (params.scene.actionsPreparees ?? []).filter((p) => p.combatId === params.combatId && p.declencheur === "approche" && p.action === "attaque");
+  if (guetteurs.length === 0) return { faits: [], declenches: [] };
+  const [combat, lignes] = await Promise.all([getCombatById(supabase, params.combatId), listCombatParticipants(supabase, params.combatId)]);
+  if (!combat || combat.status !== "running") return { faits: [], declenches: [] };
+  const pj = lignes.find((p) => p.entity_id === params.pcEntityId);
+  if (!pj) return { faits: [], declenches: [] };
+  const candidats = lignes.filter((p) => p.is_ally !== pj.is_ally && p.entity_id !== null && guetteurs.some((g) => g.participantId === p.id));
+  const fiches = new Map<string, StatblockBlockData>();
+  for (const b of candidats.length > 0 ? await listBlocksByTypeForEntities(supabase, candidats.map((p) => p.entity_id!), "statblock") : []) {
+    const lu = zStatblockBlockData.safeParse(b.data);
+    if (lu.success) fiches.set(b.entity_id, lu.data);
+  }
+  const ids = candidats.flatMap((p) => {
+    const fiche = fiches.get(p.entity_id!);
+    const ou = params.at[p.id];
+    if (!fiche || !ou) return [];
+    const allonge = allongeDuPnj(fiche.actions);
+    const entre = distance(params.avant, ou) > allonge + 0.01 && distance(params.apres, ou) <= allonge + 0.01;
+    const libre = peutReagir(p, params.scene) && reactionLibreCeRound(usageDe(p), combat.round) && meilleureAuContact(fiche) !== null;
+    return entre && libre ? [p.id] : [];
+  });
+  if (ids.length === 0) return { faits: [], declenches: [] };
+  const faits = await porterLesCoups(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }, { combat, lignes, scene: params.scene, pj, fiches, preparee: true }, ids, null);
+  return { faits, declenches: ids };
+}
+
 interface ContexteDesCoups {
   combat: CombatRow;
   lignes: CombatParticipantRow[];
   scene: SceneState | null;
   pj: CombatParticipantRow;
   fiches: ReadonlyMap<string, StatblockBlockData>;
+  /** V4-67 : ces coups sont des actions préparées (Se tenir prêt), pas des attaques d'opportunité. */
+  preparee?: true;
 }
 
 /**
@@ -181,7 +224,9 @@ async function porterLesCoups(
     const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng, {}, esquive ? "disadvantage" : "normal");
     await depenserReaction(supabase, p, combat, base.callerId);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-    const phrase = `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`;
+    const phrase = ctx.preparee
+      ? `${pj.label} arrive à la portée de ${p.label}, qui se tenait prêt : il frappe avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`
+      : `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`;
     let touche = jet.touche;
     // Touché : le personnage peut-il réagir (Bouclier) ? Le serveur demande, il ne lance pas d'office (décision du 7 décembre).
     if (touche && pj.entity_id && pj.ac !== null) {
@@ -191,7 +236,7 @@ async function porterLesCoups(
         locale: base.locale,
         pcEntityId: pj.entity_id,
         pnjParticipantId: p.id,
-        label: `${p.label} : attaque d'opportunité`,
+        label: ctx.preparee ? `${p.label} : action préparée` : `${p.label} : attaque d'opportunité`,
         natural: jet.naturel,
         total: jet.total,
         ac: pj.ac,
@@ -215,7 +260,7 @@ async function porterLesCoups(
     scene,
     spend: null,
     effects: effets,
-    note: "Attaque d'opportunité",
+    note: ctx.preparee ? "Action préparée" : "Attaque d'opportunité",
     fromEventId: null,
     combatId: combat.id,
     participants: lignes,

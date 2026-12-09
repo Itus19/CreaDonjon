@@ -42,6 +42,7 @@ import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/rep
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
+import { preparerSolo } from "@/src/server/services/seTenirPretSolo";
 import { actionEpuisee, estFinDeTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -487,15 +488,23 @@ async function applyResolvedTurn(
           attacksPerAction: ctx.sheet.attacksPerAction,
         })
       : null;
+  // V4-67 : Se tenir prêt — une phrase libre en combat, lue par le lexique ; l'action se paie, la préparation va dans la scène.
+  const prete =
+    !commune && sceneBefore?.activeCombatId && params.choiceKind === "free"
+      ? await preparerSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx, locale: params.locale })
+      : null;
   const geste = commune
     ? commune.geste
-    : sceneBefore?.activeCombatId && params.choiceKind !== null
+    : prete
+      ? prete.geste
+      : sceneBefore?.activeCombatId && params.choiceKind !== null
       ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: ctx.sheet.attacksPerAction })
       : null;
   const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
   let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
   // V4-66 : l'allié aidé aura l'avantage à sa prochaine attaque (le tour des PNJ le consomme).
   if (scene && commune?.aide && !scene.aideRecue?.includes(commune.aide)) scene = { ...scene, aideRecue: [...(scene.aideRecue ?? []), commune.aide] };
+  if (scene && prete) scene = { ...scene, actionsPreparees: prete.scene.actionsPreparees };
 
   // 2. Ce que ce fait reveille. Les tests et sauvegardes ont deja fait
   //    partir les leurs (`checkRolls`), qui nous les rend desormais ; une
@@ -611,7 +620,7 @@ async function applyResolvedTurn(
   marque("haut fait");
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
-  let faitsDuPlan: string[] = commune ? [commune.fait] : [];
+  let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];

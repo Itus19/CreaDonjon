@@ -15,7 +15,7 @@ import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, o
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { serverRng } from "@/src/server/services/rng";
 import { gatherReactors, interveneOnRoll } from "@/src/server/services/rollWindows";
-import { jetAuPassageDuPj } from "@/src/server/services/soloOpportunite";
+import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 
 type TypedClient = SupabaseClient<Database>;

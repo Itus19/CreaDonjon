@@ -27,8 +27,9 @@ import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
-import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
-import { reactionLibreCeRound, sortDeLAllongeEnChemin } from "@/src/core/rules/opportunite";
+import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
+import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
+import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeEnChemin } from "@/src/core/rules/opportunite";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
@@ -40,6 +41,9 @@ import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/serv
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
+import { declencherPreparationDuPj, perdrePreparationDuPj } from "@/src/server/services/seTenirPretSolo";
+import { opportunitesContreLePj } from "@/src/server/services/opportunite";
+import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
@@ -300,7 +304,7 @@ export async function jouerTourDesPnj(
 
   // V4-65 : le personnage peut-il frapper au passage celui qui fuit son allonge ? Conscient, libre d'agir, sa réaction libre ce round.
   const usagePj = zTurnUsage.safeParse(pj.turn_usage);
-  const pjPeutFrapper =
+  let pjPeutFrapper =
     (pv.get(pj.id) ?? 0) > 0 &&
     empecheDAgir(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []) === null &&
     reactionLibreCeRound(usagePj.success ? usagePj.data : EMPTY_TURN_USAGE, combat.round);
@@ -313,6 +317,93 @@ export async function jouerTourDesPnj(
     faits.push(`${oubliee.label} s'enfuit.`);
     present = present.filter((p) => p.entityId !== oubliee.entity_id);
   }
+  // V4-67 : les actions préparées (Se tenir prêt). Celle du personnage attend son déclencheur pendant ce tour.
+  let preparees = scene.actionsPreparees ?? [];
+  let prepareesChangees = false;
+  let prepPj = preparationDe(preparees, combat.id, pj.id);
+  const retirerPrep = (participantId: string) => {
+    preparees = retirerPreparation(preparees, participantId);
+    prepareesChangees = true;
+    if (participantId === pj.id) prepPj = null;
+  };
+  /** Le personnage est-il au contact de ce PNJ ? Sur le plan, la distance ; sinon sa zone. */
+  const auContactDuPjPour = (pnj: CombatParticipantRow): boolean =>
+    surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : pnj.entity_id !== null && present.find((p) => p.entityId === pnj.entity_id)?.zone === "engaged";
+  /**
+   * V4-67 — un événement du tour de ce PNJ (il approche, attaque, lance un sort, s'enfuit) : si c'est le
+   * déclencheur de l'action préparée du personnage, le moteur la joue tout de suite, avec sa réaction
+   * (`preparationDeclenchee`). Rend `true` quand elle est partie (le PNJ peut être tombé : l'appelant regarde ses PV).
+   */
+  const surveiller = async (kind: Declencheur, pnj: CombatParticipantRow): Promise<boolean> => {
+    if (!prepPj || !pj.entity_id) return false;
+    const auContact = auContactDuPjPour(pnj);
+    const evt = { kind, auteurId: pnj.id, ennemi: pnj.is_ally !== pj.is_ally };
+    const libre = { reactionLibre: pjPeutFrapper, peutAgir: pjPeutFrapper, aPortee: true };
+    if (!preparationDeclenchee(prepPj, evt, libre)) return false;
+    const prep = prepPj;
+    if (prep.action === "recul") {
+      retirerPrep(pj.id);
+      pjPeutFrapper = false;
+      faits.push(...(await reculPrepare(pnj)));
+      return true;
+    }
+    // Un coup subi avant le déclenchement : sa concentration se joue d'abord (un sort préparé peut s'y dissiper).
+    if (prep.action === "sort" && coupsSurPj.length > 0) {
+      faits.push(...(await jetsDeConcentration(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: pj.entity_id, pjLabel: pj.label, coups: coupsSurPj.splice(0), aTerre: (pv.get(pj.id) ?? 0) <= 0, locale: params.locale ?? "fr" })));
+    }
+    const r = await declencherPreparationDuPj(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      locale: params.locale ?? "fr",
+      combat,
+      pj: { ...pj, entity_id: pj.entity_id },
+      cible: pnj,
+      prep,
+      aDistance: !auContact,
+    });
+    // Hors d'allonge sans arme à distance, rien ne part : l'action attend un autre déclencheur, sans bruit.
+    if (!r.joue) return false;
+    faits.push(...r.faits);
+    retirerPrep(pj.id);
+    pjPeutFrapper = false;
+    for (const e of r.effets) {
+      effets.push(e);
+      if (e.action === "deal_damage" && e.who.startsWith("participant:")) {
+        const id = e.who.slice("participant:".length);
+        pv.set(id, Math.max(0, (pv.get(id) ?? 0) - e.amount));
+      }
+    }
+    return true;
+  };
+  /**
+   * V4-67 — le recul préparé : sur le plan, la place libre qui l'éloigne le plus de ses ennemis, au plus de sa
+   * Vitesse (`placeDeRecul`) ; sans plan, ceux du combat à son contact passent à « proche ». Quitter une allonge
+   * sans s'être désengagé provoque les attaques d'opportunité de ceux qui le peuvent (`opportunitesContreLePj`).
+   */
+  const reculPrepare = async (declencheur: CombatParticipantRow): Promise<string[]> => {
+    const opportunite = { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", combatId: combat.id, pcEntityId: params.pcEntityId };
+    if (plan && at[pj.id]) {
+      ficheDuPj ??= pj.entity_id ? await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr") : undefined;
+      const vitesse = feetToPlanMetres(ficheDuPj?.sheet.speed.value ?? 30);
+      const ennemis = lignes.filter((l) => l.is_ally !== pj.is_ally && (pv.get(l.id) ?? 0) > 0 && at[l.id]).map((l) => at[l.id]!);
+      const avant = at[pj.id]!;
+      const dest = placeDeRecul({ places: freePlaces(plan, at, pj.id), depuis: avant, ennemis, portee: vitesse });
+      if (!dest) return [`${declencheur.label} déclenche le recul que ${pj.label} tenait prêt, mais il ne trouve pas où reculer.`];
+      at[pj.id] = dest;
+      bouges.add(pj.id);
+      present = present.map((p) => {
+        const ligne = lignes.find((l) => l.entity_id === p.entityId);
+        return ligne && at[ligne.id] ? { ...p, zone: zoneFromDistance(distance(at[ligne.id]!, dest)) } : p;
+      });
+      const oa = await opportunitesContreLePj(supabase, { ...opportunite, depart: { kind: "plan", avant, apres: dest, at: { ...at } } });
+      return [`${declencheur.label} déclenche l'action préparée : ${pj.label} recule (${metresFr(Math.round(distance(avant, dest) * 100) / 100)}).`, ...oa];
+    }
+    const duCombat = new Set(lignes.flatMap((l) => (l.entity_id && l.id !== pj.id ? [l.entity_id] : [])));
+    const avant = new Map(present.map((p) => [p.entityId, p.zone] as const));
+    present = present.map((p) => (duCombat.has(p.entityId) && p.zone === "engaged" && p.disposition !== "familier" ? { ...p, zone: "near" } : p));
+    const oa = await opportunitesContreLePj(supabase, { ...opportunite, depart: { kind: "zones", avant, apres: new Map(present.map((p) => [p.entityId, p.zone] as const)) } });
+    return [`${declencheur.label} déclenche l'action préparée : ${pj.label} recule et rompt le contact.`, ...oa];
+  };
   /**
    * V4-65 : sur le plan, ce pas l'emmène hors de l'allonge du personnage, qui peut le frapper au passage
    * (un ennemi seulement, le personnage libre de réagir). Tout le pas compte, suivi en ligne droite.
@@ -505,6 +596,8 @@ export async function jouerTourDesPnj(
       if (r.rolls.length > 0) usagesApres.set(pnj.id, r.used);
       for (const j of r.rolls.filter((x) => x.recharged)) faits.push(`${pnj.label} : ${usagesBornes.find((u) => u.key === j.key)?.label.en ?? j.key} est de nouveau prête (d6 : ${j.roll}).`);
     }
+    // V4-67 : ce qu'il tenait prêt depuis son tour d'avant, et qui n'est pas parti, est perdu.
+    if (preparationDe(preparees, combat.id, pnj.id)) retirerPrep(pnj.id);
     // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque).
     const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : []);
     if (empeche) {
@@ -551,6 +644,18 @@ export async function jouerTourDesPnj(
         espritsChanges = true;
         const lu = `moral : ${jet.total} (dé : ${jet.naturel}) contre DD ${jet.dd}`;
         if (apres.etat === "fuite") {
+          // V4-67 : sa fuite déclenche ce que le personnage tenait prêt (« le premier qui s'enfuit ») ; touché à mort, il ne part pas.
+          if (prepPj?.declencheur === "sortie") {
+            faits.push(`${pnj.label} perd courage (${lu}) et tourne les talons.`);
+            if (await surveiller("sortie", pnj)) {
+              if ((pv.get(pnj.id) ?? 0) > 0) {
+                faits.push(`${pnj.label} s'enfuit.`);
+                present = present.filter((p) => p.entityId !== pnj.entity_id);
+              }
+              continue;
+            }
+            faits.pop();
+          }
           // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
           const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
           if (pjPeutFrapper && auContactDuPj && pj.entity_id) {
@@ -747,6 +852,8 @@ export async function jouerTourDesPnj(
           pv.set(id, Math.max(0, (pv.get(id) ?? 0) - montant));
           if (id === pj.id) coupsSurPj.push(montant);
         }
+        // V4-67 : il vient de lancer un sort ; ce que le personnage tenait prêt part juste après.
+        await surveiller("sort", pnj);
         continue;
       }
     }
@@ -817,11 +924,26 @@ export async function jouerTourDesPnj(
       esquiver(pnj);
       continue;
     }
+    // V4-67 (CAP §2 ter) : le garde qui défend, indemne et loin du contact, ne frappant qu'au corps à corps, tient sa place
+    // et se tient prêt à frapper le premier qui vient à lui (le personnage qui avance dans son allonge, `pretsContreLePj`).
+    const avancerait = action.kind === "approach" || (action.kind === "attack" && (action.approche || (surLePlan && action.attack.melee && !action.attack.ranged && !auContactDuPjPour(pnj))));
+    if (
+      avancerait &&
+      pnj.is_ally !== pj.is_ally &&
+      pnjSeTientPret({ but: esprit?.but ?? null, pvPleins: (pv.get(pnj.id) ?? 0) >= (pnj.hp_max ?? 0), auContactDUnEnnemi: auContactDuPjPour(pnj), contactSeulement: attaques.length > 0 && attaques.every((a) => a.melee && !a.ranged), peutAgir: true })
+    ) {
+      preparees = poserPreparation(preparees, { combatId: combat.id, participantId: pnj.id, declencheur: "approche", action: "attaque", round: combat.round });
+      prepareesChangees = true;
+      faits.push(`${pnj.label} tient sa place et se tient prêt à frapper le premier qui vient à lui.`);
+      continue;
+    }
     if (action.kind === "approach") {
       const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse) : null;
       if (m) deplacer(pnj, m.point);
       else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
       faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
+      // V4-67 : il arrive vers le personnage, qui guettait l'approche.
+      await surveiller("approche", pnj);
       continue;
     }
 
@@ -879,7 +1001,16 @@ export async function jouerTourDesPnj(
       if (vers) deplacer(pnj, vers);
       if (sansAttaque) {
         faits.push(sansAttaque);
+        await surveiller("approche", pnj);
         continue;
+      }
+      // V4-67 : son pas l'amène au personnage, qui guettait l'approche : l'action préparée part avant son attaque.
+      if (vers && prepPj?.declencheur === "approche") {
+        faits.push(`${pnj.label}${avant.replace(/ et$/, "")}.`);
+        if (await surveiller("approche", pnj)) {
+          avant = "";
+          if ((pv.get(pnj.id) ?? 0) <= 0) continue;
+        } else faits.pop();
       }
       const bonus = abriContre(pnj, cible);
       if (bonus === null) {
@@ -889,8 +1020,19 @@ export async function jouerTourDesPnj(
       bonusAbri = bonus;
     }
 
+    // V4-67 : sans plan, « s'approche et attaque » : l'approche déclenche ce que le personnage tenait prêt, avant le coup.
+    if (!surLePlan && action.approche && prepPj?.declencheur === "approche") {
+      faits.push(`${pnj.label} s'approche.`);
+      present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "engaged" } : p));
+      if (await surveiller("approche", pnj)) {
+        avant = "";
+        if ((pv.get(pnj.id) ?? 0) <= 0) continue;
+      } else faits.pop();
+    }
     // V4-104 (F2) : sa multiattaque entière, dans le mode de l'attaque choisie par la tactique.
     if (await frapper(pnj, cible, sequenceDuTour(pnj.entity_id, action.attack, zone), avant, bonusAbri)) break;
+    // V4-67 : il vient d'attaquer ; ce que le personnage tenait prêt (« s'il attaque ») part juste après.
+    await surveiller("attaque", pnj);
   }
 
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
@@ -917,7 +1059,16 @@ export async function jouerTourDesPnj(
     aideRecue = aideRecue.filter((id) => id === pj.entity_id);
     aideChangee = true;
   }
-  if (faits.length === 0 && effets.length === 0) return [];
+  // V4-67 : le combat fini, plus rien n'attend ; le tour du personnage commence, ce qu'il tenait prêt et qui n'est pas parti est perdu.
+  if (fini && preparees.some((p) => p.combatId === combat.id)) {
+    preparees = preparees.filter((p) => p.combatId !== combat.id);
+    prepareesChangees = true;
+  }
+  if (pause === null && prepPj && pj.entity_id) {
+    faits.push(await perdrePreparationDuPj(supabase, { entityId: pj.entity_id, campaignId: params.campaignId, callerId: params.callerId, label: pj.label, prep: prepPj }));
+    retirerPrep(pj.id);
+  }
+  if (faits.length === 0 && effets.length === 0 && !prepareesChangees) return [];
 
   // Les PV : le même cœur que la table, qui écrit la ligne du participant et l'état de jeu du personnage.
   const { changes } = effets.length > 0
@@ -993,11 +1144,11 @@ export async function jouerTourDesPnj(
   // V3.2-221 : en pause, le round n'est pas fini ; la reprise le finira.
   if (!avantLePjSeulement && pause === null) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   const pauseChangee = pause !== null || scene.npcEnPause !== undefined;
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee) {
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
-      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined, npcEnPause: pause ?? undefined };
+      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined, npcEnPause: pause ?? undefined, actionsPreparees: preparees.length > 0 ? preparees : undefined };
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });
