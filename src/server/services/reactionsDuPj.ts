@@ -37,7 +37,7 @@ export async function reactionsDuPj(
   const etat = await getEntityRuntimeState(supabase, p.ctx.entityId, p.campaignId);
   const out: ReactionOfferte[] = [];
   const repond = (a: Activation) => a.trigger?.on === "event" && a.cost.action === "reaction" && declencheurRepond(a.trigger, p.evenement);
-  for (const f of p.ctx.sheet.features) {
+  for (const f of p.ctx.sheet.features ?? []) {
     for (const a of f.activation?.activations ?? []) {
       if (!repond(a)) continue;
       const payable = a.cost.resources.every((c) => (etat.resources[c.key] ?? 0) + (c.amount.op === "num" ? c.amount.value : 1) <= (p.ctx.sheet.resources.find((r) => r.key === c.key)?.max ?? 0));

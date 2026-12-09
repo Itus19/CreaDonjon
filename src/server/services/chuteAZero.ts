@@ -32,7 +32,7 @@ function d20s(): number[] {
 async function chuteDuPersonnage(supabase: TypedClient, p: { entityId: string; campaignId: string; locale: Locale }): Promise<Chute | null> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) return null;
-  for (const f of ctx.sheet.features) {
+  for (const f of ctx.sheet.features ?? []) {
     for (const a of f.activation?.activations ?? []) {
       if (a.trigger?.on !== "event" || a.trigger.event !== "drops_to_zero") continue;
       const op = (a.event_operations ?? []).find((o): o is OpResterA1 => o.op === "stay_at_1");

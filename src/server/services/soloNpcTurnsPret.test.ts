@@ -112,7 +112,8 @@ vi.mock("@/src/server/services/concentrationDesPnj", () => ({
     return ["Ysolde perd sa concentration sur Projectile magique (préparé)."];
   },
 }));
-vi.mock("@/src/server/services/opportunite", () => ({
+vi.mock("@/src/server/services/opportunite", async (importOriginal) => ({
+  usageDe: (await importOriginal<typeof import("@/src/server/services/opportunite")>()).usageDe,
   depenserReaction: async (_s: unknown, p: { id: string }) => {
     reactions.push(p.id);
   },
