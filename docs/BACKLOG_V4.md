@@ -118,7 +118,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-118](backlog-v4/05-toutes-les-regles-jouables/118-les-cas-uniques-en-briques.md) | ☐ | Opus | sans | Les cas uniques en briques étroites | — |
 | [V4-119](backlog-v4/05-toutes-les-regles-jouables/119-repousser-ralentir-et-inspiration-en-solo.md) | ☐ | Opus | sans | Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo | — |
 | [V4-120](backlog-v4/05-toutes-les-regles-jouables/120-le-sort-joue-par-l-executeur-unique.md) | ☐ | Opus | sans | Le sort joué par l'exécuteur d'effets unique | — |
-| [V4-121](backlog-v4/05-toutes-les-regles-jouables/121-le-moteur-lit-les-etats-sur-leur-fiche.md) | ☐ | Opus | sans | Le moteur lit les états sur leur fiche | — |
+| [V4-124](backlog-v4/05-toutes-les-regles-jouables/124-le-moteur-lit-les-etats-sur-leur-fiche.md) | ☐ | Opus | sans | Le moteur lit les états sur leur fiche | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

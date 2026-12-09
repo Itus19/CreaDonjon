@@ -24,4 +24,4 @@ Les prérequis restent dans leur propre bloc parce qu'ils serviront à d'autres 
 - Une seule lecture des prérequis (le bloc) ; `mapPrerequisites` sur `source_raw` disparaît.
 - La création de personnage juge un don choisi (`resolveChoices` avec `prerequisiteFacts`) : prérequis manquant, don déjà pris, même réponse au choix nommé ; elle le dit. La fiche calculée signale un prérequis qui ne tient plus.
 - La liste des dons d'une catégorie se lit dans le bloc `feat` : il faut réimporter les dons du SRD et convertir les fiches personnelles (`scripts/convertir-fiches-de-don-v4-56.ts`) juste après la fusion, sinon les choix de don sont vides.
-- L'état garde son bloc `condition_effects`, qui reçoit en plus `effect` (l'effet qui dure de V4-105) ; le moteur lira la fiche d'abord dans V4-121.
+- L'état garde son bloc `condition_effects`, qui reçoit en plus `effect` (l'effet qui dure de V4-105) ; le moteur lira la fiche d'abord dans V4-124.
