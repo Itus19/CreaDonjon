@@ -1,4 +1,5 @@
 import "server-only";
+import { spellMeta } from "@/src/core/rules/spellForm";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
 import { zCharacterRulesBlockData, type CharacterRules, type MulticlassPrerequisites } from "@/src/core/schemas/rule-blocks/characterRules";
 import {
@@ -56,8 +57,6 @@ import {
   parseItemWeight,
   perUnitCost,
   perUnitWeight,
-  parseSpellClasses,
-  parseSpellLevel,
   parseWeaponData,
   SRD_LANGUAGES,
   weaponDataFromBlock,
@@ -224,6 +223,8 @@ export interface AssembledRuleset {
 interface BatchEntry {
   name: string;
   fields: Record<string, unknown>;
+  /** V4-55 : niveau, listes et école d'un sort, lus dans `spell_casting` (fiche officielle, personnelle ou maison). */
+  spell?: { level: number; classes: string[]; school: string } | null;
   progressionRows: ProgressionRow[];
   /** Present uniquement pour une fiche maison resolue via le repli ci-dessous (bloc dedie `background`, jamais de `custom_table`). */
   backgroundBlock?: BackgroundBlockData;
@@ -430,9 +431,13 @@ async function fetchEntriesBatch(
         | { rows: ProgressionRow[] }
         | undefined;
 
+      const spellCastingRow = rows.find((r) => r.block_type === "spell_casting");
       result.set(entry.entry_key, {
         name: translation?.name ?? entryNameFrom(entry),
         fields: customTableData ? parseCustomTableFields(customTableData.rows) : {},
+        spell: spellCastingRow
+          ? spellMeta(new Map<string, unknown>([["spell_casting", overrideBlocks.spell_casting ?? spellCastingRow.data], ["custom_table", customTableRow?.data]]))
+          : null,
         progressionRows: progressionData?.rows ?? [],
         traitKeys: speciesTraitKeys(overrideBlocks.species_traits ?? speciesTraitsRow?.data),
         modifiers: declaredModifiers(overrideBlocks.modifiers ?? modifiersRow?.data),
@@ -456,6 +461,7 @@ async function fetchEntriesBatch(
       result.set(key, {
         name: resolved.name,
         fields: {},
+        spell: spellMeta(resolved.blocksByType),
         progressionRows: [],
         backgroundBlock: resolved.blocksByType.get("background") as BackgroundBlockData | undefined,
         traitKeys: speciesTraitKeys(resolved.blocksByType.get("species_traits")),
@@ -639,9 +645,7 @@ export async function readSpellMeta(supabase: TypedClient, rulesetId: string, sp
   const batch = await fetchEntriesBatch(supabase, rulesetId, spellKeys, "en");
   const spells: Record<string, SpellMeta> = {};
   for (const [key, entry] of batch) {
-    const level = parseSpellLevel(entry.fields);
-    const school = (entry.fields.school as { index?: unknown } | undefined)?.index;
-    if (level !== null) spells[key] = { level, lists: parseSpellClasses(entry.fields), ...(typeof school === "string" ? { school } : {}) };
+    if (entry.spell) spells[key] = { level: entry.spell.level, lists: entry.spell.classes, school: entry.spell.school };
   }
   return spells;
 }
@@ -1278,7 +1282,7 @@ export async function resolveSpellLevels(
   rulesetId: string,
   keys: readonly string[]
 ): Promise<Record<string, number | null>> {
-  // Locale "en" : seul `fields.level` (numerique, jamais traduit) est lu
+  // Locale "en" : seul le niveau de `spell_casting` (numerique, jamais traduit) est lu
   // ici, `fetchEntriesBatch` saute alors la jointure de traduction — meme
   // comportement que l'ancien `fetchEntryFields`, qui ne l'appliquait
   // jamais non plus.
@@ -1286,7 +1290,7 @@ export async function resolveSpellLevels(
   const result: Record<string, number | null> = {};
   for (const key of keys) {
     const found = batch.get(key);
-    result[key] = found ? parseSpellLevel(found.fields) : null;
+    result[key] = found?.spell?.level ?? null;
   }
   return result;
 }

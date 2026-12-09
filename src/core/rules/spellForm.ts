@@ -369,3 +369,18 @@ export function readUnversionedSpellBlock(blockType: "spell_casting" | "effects"
   if (v2.success) return v2.data;
   return zEffectsV1.safeParse(data).success ? effectsV1ToV2(data, siblings) : null;
 }
+
+/**
+ * V4-55 : niveau, listes de classes et école d'un sort, lus dans son bloc
+ * `spell_casting` (v2, ou v1 relu par la conversion tolérante avec ses blocs
+ * voisins). C'est la seule source de la création de personnage : le tableau
+ * brut `custom_table` de l'import SRD n'est plus lu. École en minuscules
+ * (`evocation`), comme les choix de sorts l'attendent.
+ */
+export function spellMeta(blocks: Siblings): { level: number; classes: string[]; school: string } | null {
+  const raw = blocks.get("spell_casting");
+  if (raw === undefined) return null;
+  const lu = zSpellCastingBlockData.safeParse(readUnversionedSpellBlock("spell_casting", raw, blocks));
+  if (!lu.success) return null;
+  return { level: lu.data.level, classes: [...lu.data.classes], school: lu.data.school.toLowerCase() };
+}

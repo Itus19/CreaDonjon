@@ -13,6 +13,7 @@ import {
   parseMaterial,
   parseRange,
   spellCastingV1ToV2,
+  spellMeta,
 } from "./spellForm";
 
 /** V4-55 — relire la forme 1 d'un sort (textes du SRD, en anglais ; des fiches personnelles, en français). */
@@ -135,6 +136,15 @@ describe("spell_casting v1 → v2", () => {
       expect(zSpellCastingBlockData.safeParse(v2).success, String(s.index)).toBe(true);
       expect(v2.classes.length, String(s.index)).toBeGreaterThan(0);
     }
+  });
+
+  it("spellMeta lit niveau, listes et école dans spell_casting, v1 comme v2", () => {
+    const s = SPELLS.get("fireball")!;
+    const attendu = { level: 3, classes: ["sorcerer", "wizard"], school: "evocation" };
+    expect(spellMeta(new Map<string, unknown>([["spell_casting", v1Casting(s)], ["custom_table", rawTable(s)]]))).toEqual(attendu);
+    const v2 = spellCastingV1ToV2(v1Casting(s), new Map([["custom_table", rawTable(s)]]));
+    expect(spellMeta(new Map([["spell_casting", v2]]))).toEqual(attendu);
+    expect(spellMeta(new Map())).toBeNull();
   });
 
   it("sans tableau brut, la fiche se relit quand même, sans classes ni zone", () => {

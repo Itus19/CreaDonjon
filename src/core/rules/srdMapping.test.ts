@@ -32,8 +32,6 @@ import {
   parseCustomTableFields,
   parseItemCost,
   parseItemWeight,
-  parseSpellClasses,
-  parseSpellLevel,
   parseWeaponData,
   SRD_LANGUAGES,
   weaponDataFromBlock,
@@ -685,39 +683,6 @@ describe("parseItemCost", () => {
 
 // Champ verifie contre data/srd/srd-2014.json et srd-2024.json : `level`
 // (0 = tour de magie, sinon 1-9), meme forme sur les deux editions.
-describe("parseSpellLevel", () => {
-  it("lit le niveau d'un sort (0 = tour de magie)", () => {
-    expect(parseSpellLevel(parseCustomTableFields([{ field: "level", value: "0" }]))).toBe(0);
-  });
-
-  it("lit un niveau non nul", () => {
-    expect(parseSpellLevel(parseCustomTableFields([{ field: "level", value: "3" }]))).toBe(3);
-  });
-
-  it("retourne null si le champ est absent", () => {
-    expect(parseSpellLevel(parseCustomTableFields([{ field: "name", value: "Boule de feu" }]))).toBeNull();
-  });
-});
-
-// Fixture fidele a data\srd\srd-2024.json : Spells.aura-of-life.classes
-// (tableau de references {index, name, url}), meme forme sur les deux
-// editions — sert a filtrer la liste de sorts par classe a la creation.
-describe("parseSpellClasses", () => {
-  it("lit les classes qui peuvent apprendre un sort", () => {
-    const fields = parseCustomTableFields([
-      { field: "classes", value: JSON.stringify([{ index: "cleric", name: "Cleric" }, { index: "paladin", name: "Paladin" }]) },
-    ]);
-    expect(parseSpellClasses(fields)).toEqual(["cleric", "paladin"]);
-  });
-
-  it("retourne un tableau vide si le champ est absent", () => {
-    expect(parseSpellClasses(parseCustomTableFields([{ field: "level", value: "1" }]))).toEqual([]);
-  });
-});
-
-// Fixture fidele a data/srd/srd-2024.json : Backgrounds.acolyte.feat —
-// verifie present sur les 4 historiques 2024 importes, toujours une entree
-// unique (jamais un choix). Absent du SRD 2014 (aucun champ equivalent).
 describe("extractBackgroundFeat", () => {
   it("lit le don accorde par un historique (Acolyte -> Magic Initiate, SRD 2024)", () => {
     const fields = parseCustomTableFields([

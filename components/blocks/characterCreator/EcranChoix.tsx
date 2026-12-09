@@ -7,8 +7,9 @@ import { colonnesComparatives, estTableauComparatif } from "@/lib/ui/optionsAvec
 import { ABILITIES, SKILLS, type Ability, type DerivedSheet, type Skill } from "@/src/core/rules/sheet";
 import { bestSpellAbility, skillChoiceEffects, spellAbilityEffects } from "@/src/core/rules/choiceEffects";
 import type { OpenChoice } from "@/src/core/rules/choices";
-import { parseCustomTableFields, parseSpellLevel, weaponDataFromBlock, type CustomTableRow } from "@/src/core/rules/srdMapping";
-import type { CustomTableBlockData, WeaponBlockData } from "@/src/core/schemas/rule-blocks";
+import { weaponDataFromBlock } from "@/src/core/rules/srdMapping";
+import { spellMeta } from "@/src/core/rules/spellForm";
+import type { WeaponBlockData } from "@/src/core/schemas/rule-blocks";
 import { WEAPON_MASTERY_LABELS_FR } from "@/src/i18n/fr";
 import type { FeatChoiceData } from "@/src/core/rules/choices";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "../useRuleEntryBlocks";
@@ -23,9 +24,8 @@ import { ChoixCaracIncantation, ChoixCompetence, TableauOptions } from "./ChoixE
 import { aptitudesDeSousClasse, ChoixOptionAvecFiche, ChoixSousClasse } from "./ChoixSousClasse";
 
 function niveauDuSort(blocs: RuleEntryBlockData[] | undefined): number | null {
-  const table = blocs?.find((b) => b.blockType === "custom_table");
-  if (!table) return null;
-  return parseSpellLevel(parseCustomTableFields((table.data as CustomTableBlockData).rows as unknown as CustomTableRow[]));
+  // V4-55 : le niveau vient de `spell_casting`, plus du tableau brut de l'import SRD.
+  return spellMeta(new Map((blocs ?? []).map((b) => [b.blockType, b.data] as const)))?.level ?? null;
 }
 
 export interface ContexteEcranChoix {
