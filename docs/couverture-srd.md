@@ -11,16 +11,16 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 89 | 21 | 274 | 384 | 23 % |
-| Sorts | 88 | 0 | 251 | 339 | 26 % |
+| Sorts | 89 | 0 | 252 | 341 | 26 % |
 | Objets magiques | 1 | 0 | 302 | 303 | 0 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
-| Armures | 13 | 0 | 0 | 13 | 100 % |
+| Armures | 12 | 0 | 0 | 12 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 1 | 7 | 5 | 13 | 8 % |
 | Espèces | 1 | 16 | 16 | 33 | 3 % |
 | Monstres | 53 | 264 | 0 | 317 | 17 % |
-| États | 2 | 0 | 13 | 15 | 13 % |
-| **Ensemble** | 298 | 308 | 861 | 1467 | 20 % |
+| États | 5 | 8 | 2 | 15 | 33 % |
+| **Ensemble** | 301 | 316 | 851 | 1468 | 21 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 2 |
 | `monster_action` (Action de monstre) | 283 |
 | `monster_trait` (Trait de monstre) | 328 |
-| `other` (Autre) | 3 |
+| `other` (Autre) | 14 |
 
 ## Règles concernées, par brique
 
@@ -718,11 +718,22 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 3
+### `other` (Autre) — 14
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
+- Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
+- Agrippé (`grappled`) : Être traîné par qui l'empoigne (V4-68)
+- Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Aura de protection (`paladin-aura-of-protection`) : Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme
+- Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
+- Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
+- Pétrifié (`petrified`) : Ne vieillit plus (V4-110)
+- Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
+- À terre (`prone`) : Ramper, se relever pour la moitié de la Vitesse (V4-68)
 - Frappe malicieuse (`rogue-cunning-strike`) : au nombre de dés d’Attaque sournoise auquel vous renoncez pour ajouter cet effet
+- Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
+- Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
+- Inconscient (`unconscious`) : Lâche ce qu'il tient
 
 ## Fréquentes d'abord
 
@@ -819,7 +830,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 5 : Mémorisation de sort (`wizard-memorize-spell`), non évaluée
 - niveau 2 : Érudition (`wizard-scholar`), non évaluée
 
-### Sorts non jouables, niveaux 0 à 3 — 137
+### Sorts non jouables, niveaux 0 à 3 — 138
 
 - niveau 2 : Aide (`aid`), non évaluée
 - niveau 1 : Alarme (`alarm`), non évaluée
@@ -857,6 +868,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Déguisement (`disguise-self`), non évaluée
 - niveau 3 : Dissipation de la magie (`dispel-magic`), non évaluée
 - niveau 1 : Murmures dissonants (`dissonant-whispers`), non évaluée
+- niveau 1 : divine-smite (`divine-smite`), non évaluée
 - niveau 1 : Châtiment divin (`divine-smite-spell`), non évaluée
 - niveau 2 : Souffle du dragon (`dragon-s-breath`), non évaluée
 - niveau 0 : Druidisme (`druidcraft`), non évaluée
@@ -1130,7 +1142,7 @@ aptitudes : 3 jouable(s) sur 24
 
 ### Paladin
 
-aptitudes : 5 jouable(s) sur 21 ; sorts : 4 jouable(s) sur 34
+aptitudes : 5 jouable(s) sur 21 ; sorts : 4 jouable(s) sur 35
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1152,7 +1164,7 @@ aptitudes : 5 jouable(s) sur 21 ; sorts : 4 jouable(s) sur 34
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 1 | 3 | 13 | 23 % |
+| 1 | 3 | 14 | 21 % |
 | 2 | 1 | 8 | 13 % |
 | 3 | 0 | 6 | 0 % |
 | 4 | 0 | 4 | 0 % |
@@ -1212,7 +1224,7 @@ aptitudes : 8 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 3 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 130
+aptitudes : 3 jouable(s) sur 14 ; sorts : 45 jouable(s) sur 131
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1232,7 +1244,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 8 | 16 | 50 % |
-| 1 | 9 | 20 | 45 % |
+| 1 | 10 | 21 | 48 % |
 | 2 | 3 | 24 | 13 % |
 | 3 | 2 | 20 | 10 % |
 | 4 | 5 | 12 | 42 % |
@@ -1277,7 +1289,7 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Magicien
 
-aptitudes : 6 jouable(s) sur 14 ; sorts : 56 jouable(s) sur 214
+aptitudes : 6 jouable(s) sur 14 ; sorts : 57 jouable(s) sur 215
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1295,7 +1307,7 @@ aptitudes : 6 jouable(s) sur 14 ; sorts : 56 jouable(s) sur 214
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 8 | 15 | 53 % |
-| 1 | 10 | 30 | 33 % |
+| 1 | 11 | 31 | 35 % |
 | 2 | 5 | 34 | 15 % |
 | 3 | 3 | 28 | 11 % |
 | 4 | 10 | 25 | 40 % |
