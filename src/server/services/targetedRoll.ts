@@ -1,5 +1,5 @@
 import "server-only";
-import { jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
+import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -374,12 +374,21 @@ export async function applyResolvedEffects(
     }
   }
 
-  // V4-105 (D8) : un état qui rompt la concentration (Neutralisé, et ce qui l'inclut) vient d'être posé sur un PJ : elle tombe.
-  // Lu seulement quand un état est posé ; seul le MJ, ou la joueuse sur son propre PJ, l'écrit (la concentration d'un monstre reste au MJ).
+  // V4-105 (D8) : un état qui rompt la concentration (Neutralisé, et ce qui l'inclut) vient d'être posé : la concentration du porteur tombe.
+  // Lu seulement quand un état est posé ; seul le MJ, ou la joueuse sur son propre PJ, l'écrit ; celle d'un PNJ (sa ligne, V4-65), le MJ seul.
   for (const c of applied.changes) {
     if (c.kind !== "condition" || !c.added) continue;
     if (!rompLaConcentration(profilDEtats({ conditions: [{ key: c.key, sourceId: null }] }))) continue;
-    const entite = c.who.startsWith("participant:") ? (participants.find((p) => `participant:${p.id}` === c.who)?.entity_id ?? null) : c.who;
+    const ligne = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who) : undefined;
+    const entite = ligne ? ligne.entity_id : c.who;
+    // Un PNJ ou un monstre (V4-65 : sa concentration vit sur sa ligne) : le MJ l'écrit, jamais une joueuse (ADR 0041).
+    if (ligne && !(entite && pcEntityIds.has(entite))) {
+      const sur = concentrationDeLaLigne(ligne);
+      if (!sur || params.signedWrites) continue;
+      await patchCombatParticipant(supabase, { participantId: ligne.id, patch: { concentration: null }, actorUserId: params.callerId, note: "Concentration rompue" });
+      hintsRompues.push(`${ligne.label} perd sa concentration sur ${sur} (${nomDEtat(c.key)}).`);
+      continue;
+    }
     if (!entite || !(pcEntityIds.has(entite) || entite === params.actor?.entityId)) continue;
     if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) continue;
     try {
