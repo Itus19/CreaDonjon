@@ -120,7 +120,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-120](backlog-v4/05-toutes-les-regles-jouables/120-le-sort-joue-par-l-executeur-unique.md) | ☐ | Opus | sans | Le sort joué par l'exécuteur d'effets unique | — |
 | [V4-121](backlog-v4/05-toutes-les-regles-jouables/121-les-convocations-du-manuel-jouables.md) | ☐ | Opus | sans | Les convocations du Manuel jouables : huit sorts, huit esprits, leurs variantes | — |
 | [V4-122](backlog-v4/05-toutes-les-regles-jouables/122-appel-de-familier-une-forme-du-wiki.md) | ☐ | Opus | sans | Appel de familier : une forme choisie parmi les bêtes du wiki | — |
-| [V4-123](backlog-v4/05-toutes-les-regles-jouables/123-les-convocations-en-solo.md) | ☐ | Opus | sans | Les convocations en solo : une créature alliée que le moteur fait jouer | — |
+| [V4-123](backlog-v4/05-toutes-les-regles-jouables/123-les-convocations-en-solo.md) | ☑ | Opus | sans | Les convocations en solo : une créature alliée que le moteur fait jouer | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

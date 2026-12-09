@@ -26,7 +26,7 @@ import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow
 import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { readTableSettings } from "@/src/server/services/tableSettings";
-import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
 import { walkPath } from "@/src/core/rules/planPaths";
@@ -347,6 +347,9 @@ export async function jouerTourDesPnj(
     return true;
   };
 
+  // V4-123 : les créatures convoquées encore au combat, avec l'ordre reçu.
+  let convoques = (scene.convoques ?? []).filter((x) => x.combatId === combat.id && lignes.some((l) => l.id === x.participantId));
+  const convoquesAvant = scene.convoques;
   // ADR 0122 : le but et le moral fixés à l'ouverture. Un combat ouvert par le MJ n'en a pas : les PNJ veulent vaincre et ne lâchent pas.
   const minds = scene.combatMinds?.combatId === combat.id ? scene.combatMinds : null;
   const esprits = new Map<string, EspritDeCombat>(Object.entries(minds?.esprits ?? {}));
@@ -559,6 +562,38 @@ export async function jouerTourDesPnj(
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
     for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER) retirerMarque(pnj, key);
+    // V4-123 : une créature convoquée joue l'ordre de son maître : attaquer sa cible, sinon esquiver (règles 2024).
+    const convoque = convoques.find((x) => x.participantId === pnj.id);
+    if (convoque) {
+      if (!auCombat(pnj)) continue;
+      const empecheC = empecheDAgir(etatsDe(pnj));
+      if (empecheC) {
+        faits.push(`${pnj.label} ne peut pas agir (${empecheC}).`);
+        continue;
+      }
+      const cibleId = convoque.ordre?.cibleId ?? null;
+      const cible = cibleId ? lignes.find((l) => l.id === cibleId && l.is_ally !== pnj.is_ally) : undefined;
+      if (!cible || !auCombat(cible)) {
+        if (cibleId) convoques = convoques.map((x) => (x.participantId === pnj.id ? { ...x, ordre: undefined } : x));
+        faits.push(`${pnj.label}, ${cibleId ? "sa cible hors de combat" : "sans ordre"}, prend l'action Esquiver.`);
+        esquiver(pnj);
+        continue;
+      }
+      if (convoque.attaques.length === 0) {
+        faits.push(`${pnj.label} n'a aucune attaque que le moteur sache jouer : elle prend l'action Esquiver.`);
+        esquiver(pnj);
+        continue;
+      }
+      const sequence = Array.from({ length: convoque.parTour }, () => convoque.attaques[0]!);
+      const bonusC = surLePlanPnj(pnj) && at[cible.id] ? abriContre(pnj, cible) : 0;
+      if (bonusC === null) {
+        faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${cible.label}, entièrement à l'abri : elle prend l'action Esquiver.`);
+        esquiver(pnj);
+        continue;
+      }
+      if (await frapper(pnj, cible, sequence, "", bonusC)) break;
+      continue;
+    }
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
     if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
@@ -1054,6 +1089,14 @@ export async function jouerTourDesPnj(
     present = present.filter((p) => p.entityId !== l.entity_id);
     familiers = { ...familiers, [maitre]: { ...familiers[maitre]!, absent: true } };
   }
+  // V4-123 : une créature convoquée à 0 PV disparaît (sa ligne quitte le combat).
+  for (const x of [...convoques]) {
+    const l = lignes.find((y) => y.id === x.participantId);
+    if (!l || (pv.get(l.id) ?? 0) > 0) continue;
+    faits.push(`${l.label} tombe à 0 point de vie et disparaît.`);
+    await deleteCombatParticipant(supabase, l.id);
+    convoques = convoques.filter((y) => y.participantId !== l.id);
+  }
   // ADR 0122, point 5 : plus aucun ennemi du personnage ne veut ou ne peut se battre.
   const gagne = lignes.some((p) => p.is_ally !== pj.is_ally) && lignes.filter((p) => p.is_ally !== pj.is_ally).every((p) => !auCombat(p));
   // Ou bien le personnage est à terre et personne ne se bat plus de son côté.
@@ -1152,11 +1195,13 @@ export async function jouerTourDesPnj(
   // V3.2-221 : en pause, le round n'est pas fini ; la reprise le finira.
   if (!avantLePjSeulement && pause === null) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   const pauseChangee = pause !== null || scene.npcEnPause !== undefined;
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee) {
+  const convoquesChanges = JSON.stringify(convoques) !== JSON.stringify(convoquesAvant ?? []) || (fini && convoques.length > 0);
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || convoquesChanges) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
-      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined, npcEnPause: pause ?? undefined };
+      // V4-123 : le combat fini, les créatures convoquées n'ont plus de ligne : la scène les oublie.
+      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined, npcEnPause: pause ?? undefined, convoques: convoques.length > 0 && !fini ? convoques : undefined };
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });

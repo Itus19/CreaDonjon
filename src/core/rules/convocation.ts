@@ -232,3 +232,37 @@ export function ordreAuConvoque(
   }
   return null;
 }
+
+/**
+ * V4-123 — les créatures qu'une activation de sort convoque, avec leur nombre
+ * évalué au lancer (`count` peut suivre le niveau). Les effets de premier
+ * niveau seulement : une variante choisie au lancer attend V4-121.
+ */
+export function convocationsDeLActivation(
+  activations: readonly { effects: readonly { action: string; creature?: string; count?: FormulaNode }[] }[],
+  refs: Readonly<Record<string, number>>,
+): { creature: string; count: number }[] {
+  const premiere = activations[0];
+  if (!premiere) return [];
+  return premiere.effects.flatMap((e) => {
+    if (e.action !== "summon" || !e.creature) return [];
+    const n = e.count ? valeur(e.count, refs) : 1;
+    return [{ creature: e.creature, count: Math.max(1, n ?? 1) }];
+  });
+}
+
+const MOTS_VIDES = new Set(["convocation", "appel", "invocation", "esprit"]);
+
+/**
+ * V4-123 — les noms par lesquels la phrase désigne une créature convoquée :
+ * le sien (« Esprit draconique »), ses mots (« esprit », « draconique »), et
+ * ceux du sort qui la nomment (« dragon » de « Convocation de dragon »).
+ */
+export function nomsDuConvoque(label: string, sort: string): string[] {
+  const mots = (s: string, vides: boolean) =>
+    s
+      .split(/[\s'’\-,]+/)
+      .map((m) => m.trim())
+      .filter((m) => m.length >= 4 && !(vides && MOTS_VIDES.has(plat(m))));
+  return [...new Set([label, ...mots(label, false), ...mots(sort, true)])];
+}

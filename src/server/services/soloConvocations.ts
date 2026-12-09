@@ -1,0 +1,142 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { Locale } from "@/src/i18n/request";
+import { attaquesDuConvoque, convocationsDeLActivation, creatureProfile, nomsDuConvoque, ordreAuConvoque } from "@/src/core/rules/convocation";
+import type { ConvoqueEnScene, SceneState } from "@/src/core/rules/scene";
+import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { insertSummonedParticipant, listCombatParticipants, listCombatsForCampaign, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { actorNumbersFor } from "@/src/server/services/actorNumbers";
+import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import { getRuleEntryForWorld, resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
+import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { suiteDuTour } from "@/src/core/rules/tourSolo";
+import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-123 — les convocations en solo.
+ *
+ * Au lancer d'un sort dont l'activation convoque (Convocation de dragon), la
+ * créature entre au combat à côté du personnage : sa ligne porte son profil du
+ * lancer (CA, PV, brique C15), son initiative est celle du personnage (elle
+ * joue juste après lui, règles 2024), et ses attaques chiffrées vont dans la
+ * scène (`scene.convoques`). Le sort à concentration la tient : rompre la
+ * concentration la renvoie (`endFormsAndSummons`).
+ *
+ * Hors combat, rien n'est posé : le moteur ne suit pas encore une créature
+ * hors d'un combat ; le fait le dit, le récit la raconte.
+ *
+ * Coût (docs/QUOTAS.md) : au lancer seulement, la fiche du sort résolue, les
+ * combats de la partie, la fiche de la créature, puis par créature une
+ * insertion et une écriture de sa ligne ; une lecture et une écriture de la
+ * scène.
+ */
+export async function convoquerEnSolo(
+  supabase: TypedClient,
+  params: { ctx: CharacterActionContext; spellKey: string; spellLabel: string; slotLevel: number; campaignId: string | null; worldId: string; locale: Locale; callerId: string },
+): Promise<{ facts: string[]; poses: boolean } | null> {
+  const { ctx } = params;
+  const resolu = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
+  const activation = zActivationBlockData.safeParse(resolu?.blocksByType.get("activation"));
+  if (!activation.success) return null;
+  const refs = { ...actorNumbersFor(ctx, params.spellKey), "slot.level": params.slotLevel };
+  const convocations = convocationsDeLActivation(activation.data.activations, refs);
+  if (convocations.length === 0) return null;
+
+  const running = params.campaignId ? ((await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running") ?? null) : null;
+  const lignes = running ? await listCombatParticipants(supabase, running.id) : [];
+  const pj = lignes.find((l) => l.entity_id === ctx.entityId);
+  const facts: string[] = [];
+  if (!running || !pj || !params.campaignId) {
+    facts.push(`${params.spellLabel} : hors combat, le moteur ne suit pas encore la créature convoquée ; elle reste au récit.`);
+    return { facts, poses: false };
+  }
+
+  const nouveaux: ConvoqueEnScene[] = [];
+  for (const c of convocations) {
+    const fiche = await getRuleEntryForWorld(supabase, params.worldId, c.creature, params.locale);
+    const stat = zStatBlockBlockData.safeParse(fiche?.blocks.find((b) => b.blockType === "stat_block")?.data);
+    if (!fiche || !stat.success) {
+      facts.push(`La fiche de « ${c.creature} » manque au ruleset : ${params.spellLabel} ne convoque rien.`);
+      continue;
+    }
+    const profil = creatureProfile(stat.data, refs);
+    const actions = zActionsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "actions")?.data);
+    const { attaques, parTour } = attaquesDuConvoque(actions.success ? actions.data.actions : [], profil, refs);
+    for (let i = 0; i < c.count; i++) {
+      const label = c.count > 1 ? `${fiche.name} ${i + 1}` : fiche.name;
+      const id = randomUUID();
+      await insertSummonedParticipant(supabase, { id, summoner: pj, ruleKey: c.creature, label, ac: profil.armor_class, hpMax: profil.hit_points, controlledBy: null, sourceRuleKey: params.spellKey });
+      // Elle partage l'initiative de son maître et joue juste après lui (l'ordre d'affichage départage).
+      if (pj.initiative !== null) await updateCombatParticipant(supabase, id, { initiative: pj.initiative });
+      nouveaux.push({ combatId: running.id, participantId: id, maitreId: ctx.entityId, noms: nomsDuConvoque(label, params.spellLabel).slice(0, 10), attaques: attaques.slice(0, 6), parTour: Math.min(10, parTour) });
+    }
+    const jeu = attaques.length > 0 ? `${parTour > 1 ? `${parTour} × ` : ""}${attaques[0]!.name} (+${attaques[0]!.attackBonus})` : "aucune attaque que le moteur sache jouer";
+    facts.push(`${c.count > 1 ? `${c.count} × ` : ""}${fiche.name} apparaît aux côtés de ${pj.label} : CA ${profil.armor_class}, ${profil.hit_points} PV, ${jeu}. Elle agit juste après ${pj.label}, selon ses ordres (sans ordre, elle esquive).`);
+  }
+  if (nouveaux.length > 0) {
+    const scene = await getSceneState(supabase, params.campaignId);
+    if (scene) {
+      const encore = (scene.convoques ?? []).filter((x) => x.combatId === running.id && lignes.some((l) => l.id === x.participantId));
+      await putSceneState(supabase, { campaignId: params.campaignId, state: { ...scene, convoques: [...encore, ...nouveaux] }, updatedBy: params.callerId });
+    }
+  }
+  return { facts, poses: nouveaux.length > 0 };
+}
+
+/** Les convoqués de ce maître encore au combat (leur ligne existe, au même combat). */
+export function convoquesDuMaitre(scene: SceneState | null, combatId: string, lignes: readonly CombatParticipantRow[], maitreId: string): ConvoqueEnScene[] {
+  return (scene?.convoques ?? []).filter((x) => x.combatId === combatId && x.maitreId === maitreId && lignes.some((l) => l.id === x.participantId && (l.hp_current ?? 0) > 0));
+}
+
+/** Les adversaires qu'un ordre peut viser : debout, dans l'autre camp ; nommés par leur étiquette et ses mots. */
+function ciblesPossibles(lignes: readonly CombatParticipantRow[], pj: CombatParticipantRow) {
+  return lignes
+    .filter((l) => l.is_ally !== pj.is_ally && (l.hp_current ?? 0) > 0)
+    .map((l) => ({ id: l.id, noms: [l.label, ...l.label.split(/[\s'’\-,]+/).filter((m) => m.length >= 4)] }));
+}
+
+/**
+ * V4-123 — la phrase est-elle un ordre à une créature convoquée, pendant un
+ * combat ? Lexique fermé, aucun modèle (ADR 0145). Lit la scène seulement.
+ */
+export async function ordreAuxConvoquesEnCombat(supabase: TypedClient, params: { campaignId: string; entityId: string; text: string }): Promise<boolean> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return false;
+  const miens = (scene.convoques ?? []).filter((x) => x.combatId === scene.activeCombatId && x.maitreId === params.entityId);
+  if (miens.length === 0) return false;
+  return ordreAuConvoque(params.text, miens.map((x) => ({ id: x.participantId, noms: x.noms })), []) !== null;
+}
+
+/**
+ * V4-123 — donner un ordre à une créature convoquée : aucune action du
+ * personnage (règles 2024, « aucune action requise »), le tour continue.
+ * L'ordre tient jusqu'au prochain, ou jusqu'à ce que sa cible ne se batte
+ * plus ; la créature le joue à son tour (`jouerTourDesPnj`).
+ *
+ * Coût : le combat et ses lignes (déjà lus par le compte du tour).
+ */
+export async function donnerOrdreSolo(
+  supabase: TypedClient,
+  params: { campaignId: string; entityId: string; text: string; scene: SceneState },
+): Promise<(ActionCommuneJouee & { convoques: ConvoqueEnScene[] }) | null> {
+  const miens = (params.scene.convoques ?? []).filter((x) => x.combatId === params.scene.activeCombatId && x.maitreId === params.entityId);
+  if (miens.length === 0) return null;
+  const lu = await lireTourDuPj(supabase, params);
+  if (!lu) return null;
+  const vivants = miens.filter((x) => lu.lignes.some((l) => l.id === x.participantId && (l.hp_current ?? 0) > 0));
+  const ordre = ordreAuConvoque(params.text, vivants.map((x) => ({ id: x.participantId, noms: x.noms })), ciblesPossibles(lu.lignes, lu.ligne));
+  if (!ordre) return null;
+  const convoque = lu.lignes.find((l) => l.id === ordre.convoqueId)!;
+  const cible = ordre.cibleId ? lu.lignes.find((l) => l.id === ordre.cibleId) : undefined;
+  const convoques = (params.scene.convoques ?? []).map((x) => (x.participantId === ordre.convoqueId ? { ...x, ordre: { cibleId: ordre.cibleId } } : x));
+  const fait = cible
+    ? `${lu.ligne.label} ordonne à ${convoque.label} d'attaquer ${cible.label} (aucune action) : elle le fera à son tour.`
+    : `${lu.ligne.label} ordonne à ${convoque.label} de se protéger (aucune action) : à son tour, elle esquive.`;
+  return { geste: { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu }, fait, aide: null, convoques };
+}

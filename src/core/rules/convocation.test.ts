@@ -5,7 +5,7 @@ import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
-import { attaquesDuConvoque, creatureProfile, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys } from "./convocation";
+import { attaquesDuConvoque, convocationsDeLActivation, creatureProfile, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys } from "./convocation";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée en formules.
@@ -234,5 +234,21 @@ describe("V4-123 : l'ordre donné à une créature convoquée, lu dans la phrase
     expect(ordreAuConvoque("J'attaque le garde", convoques, cibles)).toBeNull();
     expect(ordreAuConvoque("Je soigne le dragon", convoques, cibles)).toBeNull();
     expect(ordreAuConvoque("Le dragon", convoques, cibles)).toBeNull();
+  });
+});
+
+describe("V4-123 : les créatures d'une activation, et leurs noms dans la phrase", () => {
+  it("lit les convocations de la première activation, le nombre évalué au lancer", () => {
+    const activations = [{ effects: [{ action: "summon", creature: "draconic-spirit" }, { action: "apply_effect" }, { action: "summon", creature: "wolf", count: f("{slot.level} - 2") }] }];
+    expect(convocationsDeLActivation(activations, { "slot.level": 5 })).toEqual([
+      { creature: "draconic-spirit", count: 1 },
+      { creature: "wolf", count: 3 },
+    ]);
+    expect(convocationsDeLActivation([], {})).toEqual([]);
+  });
+
+  it("nomme le convoqué par son nom, ses mots et ceux du sort", () => {
+    expect(nomsDuConvoque("Esprit draconique", "Convocation de dragon")).toEqual(["Esprit draconique", "Esprit", "draconique", "dragon"]);
+    expect(nomsDuConvoque("Destrier d'outre-monde", "Appel de destrier")).toEqual(["Destrier d'outre-monde", "Destrier", "outre", "monde", "destrier"]);
   });
 });

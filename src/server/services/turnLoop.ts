@@ -43,6 +43,7 @@ import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
 import { jouerLutteSolo } from "@/src/server/services/lutteSolo";
+import { donnerOrdreSolo } from "@/src/server/services/soloConvocations";
 import { actionEpuisee, estFinDeTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -476,9 +477,11 @@ async function applyResolvedTurn(
   // le budget de scène (sa réaction) ne repart neuf qu'avec un tour neuf, pas à chaque phrase.
   // V4-66 : Esquiver, Se désengager, Foncer, Aider — une phrase libre en combat, jouée sans modèle sur le même compte.
   // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — même compte, les dés au serveur (`lutteSolo`).
-  const lutte = sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerLutteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
+  // V4-123 : un ordre à une créature convoquée ne coûte rien ; le tour continue.
+  const ordre = sceneBefore?.activeCombatId && params.choiceKind === "free" ? await donnerOrdreSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, text: params.text, scene: sceneBefore }) : null;
+  const lutte = ordre ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerLutteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
   const commune =
-    lutte ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -497,6 +500,7 @@ async function applyResolvedTurn(
       : null;
   const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
   let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
+  if (scene && ordre) scene = { ...scene, convoques: ordre.convoques };
   // V4-66 : l'allié aidé aura l'avantage à sa prochaine attaque (le tour des PNJ le consomme).
   const aide = commune && "aide" in commune ? commune.aide : null;
   if (scene && aide && !scene.aideRecue?.includes(aide)) scene = { ...scene, aideRecue: [...(scene.aideRecue ?? []), aide] };
