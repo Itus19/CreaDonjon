@@ -22,6 +22,7 @@ import InvitationInitiative from "./InvitationInitiative";
 import { useCombatJoueur } from "./useCombatJoueur";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import PlanCombat from "./PlanCombat";
+import OffreOpportunite from "./OffreOpportunite";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
 import { seCacher, type ReponseSeCacher } from "@/lib/ui/initiativeApi";
@@ -116,6 +117,16 @@ function ModeCombat({
         <h2 className="mb-2 font-chrome text-sm font-semibold text-ink">{t("planTitre")}</h2>
         <PlanCombat jetons={jetonsDepuisVue(participants)} lumiere={combat.lighting} deplacables={(id) => id === moiId || participants.some((p) => p.id === id && p.mine)} onDeplacer={deplacer} moiId={moiId} />
       </div>
+      {/* V4-65 (esquisse A) : l'attaque d'opportunité offerte à son personnage, ou à la créature qu'elle pilote. */}
+      {combat.status === "running" &&
+        participants
+          .filter((p) => p.id === moiId || p.mine)
+          .flatMap((p) => p.opportunites.map((moverId) => ({ p, moverId, partant: participants.find((q) => q.id === moverId)?.label })))
+          .flatMap(({ p, moverId, partant }) =>
+            partant === undefined
+              ? []
+              : [<OffreOpportunite key={`${p.id}:${moverId}`} campaignId={campaignId} combatId={combat.id} reactorId={p.id} moverId={moverId} attaquant={p.label} partant={partant} vue="joueuse" />]
+          )}
       {moi && combat.status === "running" && (
         <div className={`${CARTE} flex flex-wrap items-center gap-3 p-3`}>
           <button

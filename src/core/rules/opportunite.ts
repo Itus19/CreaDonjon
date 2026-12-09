@@ -148,3 +148,29 @@ export function placeDeRecul(p: { places: readonly Point[]; depuis: Point; ennem
   }
   return mieux !== null && marge(mieux) > marge(p.depuis) + EPS ? mieux : null;
 }
+
+/**
+ * V4-65 (table, esquisse A, choix de l'auteur) — l'offre d'attaque
+ * d'opportunité vit sur la ligne de celui qui peut frapper, dans les usages
+ * « une fois par tour » de son compte (`turn_usage.once`), sous la clé
+ * `opportunite:<ligne de celui qui part>`, datée du tour où le pas a eu lieu.
+ * Elle ne vaut que ce tour-là ; la réponse la retire. Aucune colonne neuve.
+ */
+const OFFRE = "opportunite:";
+
+/** Pose l'offre, et retire au passage celles des tours passés (le compte ne grossit pas). */
+export function poserOffre(usage: TurnUsage, partantId: string, stamp: string): TurnUsage {
+  const gardes = Object.entries(usage.once).filter(([cle, quand]) => !cle.startsWith(OFFRE) || quand === stamp);
+  return { ...usage, once: { ...Object.fromEntries(gardes), [`${OFFRE}${partantId}`]: stamp } };
+}
+
+/** Ceux qu'il peut frapper au passage maintenant : les offres datées du tour en cours. */
+export function offresOuvertes(once: Readonly<Record<string, string>>, stamp: string): string[] {
+  return Object.entries(once).flatMap(([cle, quand]) => (cle.startsWith(OFFRE) && quand === stamp ? [cle.slice(OFFRE.length)] : []));
+}
+
+/** La réponse retire l'offre ; `reactionAt` (il frappe) date sa réaction du même geste. */
+export function retirerOffre(usage: TurnUsage, partantId: string, reactionAt?: string): TurnUsage {
+  const once = Object.fromEntries(Object.entries(usage.once).filter(([cle]) => cle !== `${OFFRE}${partantId}`));
+  return { ...usage, once, ...(reactionAt ? { reaction_at: reactionAt } : {}) };
+}

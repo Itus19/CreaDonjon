@@ -65,8 +65,38 @@ async function frapperAuPassage(
   supabase: TypedClient,
   p: { campaignId: string; callerId: string; locale: Locale; combat: CombatRow; pj: CombatParticipantRow & { entity_id: string }; pnj: CombatParticipantRow; lignes: CombatParticipantRow[]; scene: SceneState }
 ): Promise<string[]> {
-  const ctx = await resolveCharacterActionContext(supabase, p.pj.entity_id, p.campaignId, p.locale);
-  if (!ctx) throw new Error(`Fiche introuvable pour l'attaque d'opportunité : ${p.pj.entity_id}`);
+  await depenserReaction(supabase, p.pj, p.combat);
+  const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.pnj.label, ac: p.pnj.ac } });
+  const faits = [coup.phrase];
+  if (coup.degats > 0) {
+    const { changes } = await applyResolvedEffects(supabase, {
+      campaignId: p.campaignId,
+      callerId: p.callerId,
+      actor: null,
+      scene: p.scene,
+      spend: null,
+      effects: [{ action: "deal_damage", who: `participant:${p.pnj.id}`, amount: coup.degats }],
+      note: "Attaque d'opportunité",
+      fromEventId: null,
+      combatId: p.combat.id,
+      participants: p.lignes,
+    });
+    faits.push(...changes);
+  }
+  return faits;
+}
+
+/**
+ * V4-65 — les dés de l'attaque d'opportunité d'un personnage (solo et table) : l'arme de corps à corps qu'il tient,
+ * sinon une autre arme de corps à corps équipée, sinon les mains nues ; puis ses dégâts s'il touche (règle 8).
+ * Ne dépense rien et n'applique rien : l'appelant date la réaction et passe les dégâts au cœur commun.
+ */
+export async function jetAuPassageDuPj(
+  supabase: TypedClient,
+  p: { campaignId: string; locale: Locale; entityId: string; label: string; cible: { label: string; ac: number | null } }
+): Promise<{ phrase: string; degats: number }> {
+  const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
+  if (!ctx) throw new Error(`Fiche introuvable pour l'attaque d'opportunité : ${p.entityId}`);
   const items = ctx.inventoryData?.items ?? [];
   const auContact = (i: (typeof items)[number]) => {
     const ref = "ref" in i ? i.ref : null;
@@ -74,9 +104,8 @@ async function frapperAuPassage(
     return arme !== null && arme !== undefined && !arme.isRanged;
   };
   const arme = items.find((i) => auContact(i) && tenuEnMain(i)) ?? items.find((i) => auContact(i) && i.equipped === true);
-  await depenserReaction(supabase, p.pj, p.combat);
 
-  const ca = p.pnj.ac;
+  const ca = p.cible.ac;
   let total: number;
   let naturel: number;
   let critique = false;
@@ -84,7 +113,7 @@ async function frapperAuPassage(
   let nom: string;
   let degats = 0;
   if (arme) {
-    const jet = await rollWeaponAttack(supabase, { entityId: p.pj.entity_id, campaignId: p.campaignId, itemId: arme.id, advantage: "normal", locale: p.locale });
+    const jet = await rollWeaponAttack(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, advantage: "normal", locale: p.locale });
     if ("error" in jet || !jet.attack) throw new Error(`Attaque d'opportunité impossible : ${"error" in jet ? jet.error : "pas d'arme"}`);
     ({ total } = jet.attack);
     naturel = jet.attack.trace[0]?.value ?? total;
@@ -92,7 +121,7 @@ async function frapperAuPassage(
     echec = jet.attack.isCriticalFail;
     nom = jet.weaponLabel;
     if (attackVerdict(jet.attack, ca) !== "miss") {
-      const d = await rollWeaponDamage(supabase, { entityId: p.pj.entity_id, campaignId: p.campaignId, itemId: arme.id, critical: critique, versatile: false, locale: p.locale });
+      const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, critical: critique, versatile: false, locale: p.locale });
       if ("error" in d) throw new Error(`Dégâts de l'attaque d'opportunité impossibles : ${d.error}`);
       degats = d.damage?.total ?? 0;
     }
@@ -107,24 +136,11 @@ async function frapperAuPassage(
   }
   const verdict = attackVerdict({ total, isCritical: critique, isCriticalFail: echec }, ca);
   const lu = verdict === null ? "" : ` contre CA ${ca} — ${verdict === "hit" ? "touché" : "raté"}`;
-  const faits = [
-    `${p.pj.label} frappe ${p.pnj.label} au passage (attaque d'opportunité) avec ${nom} : ${total} (dé : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
-      (verdict !== "miss" && degats > 0 ? ` Dégâts : ${degats}.` : ""),
-  ];
-  if (verdict !== "miss" && degats > 0) {
-    const { changes } = await applyResolvedEffects(supabase, {
-      campaignId: p.campaignId,
-      callerId: p.callerId,
-      actor: null,
-      scene: p.scene,
-      spend: null,
-      effects: [{ action: "deal_damage", who: `participant:${p.pnj.id}`, amount: degats }],
-      note: "Attaque d'opportunité",
-      fromEventId: null,
-      combatId: p.combat.id,
-      participants: p.lignes,
-    });
-    faits.push(...changes);
-  }
-  return faits;
+  const touche = verdict !== "miss" && degats > 0;
+  return {
+    phrase:
+      `${p.label} frappe ${p.cible.label} au passage (attaque d'opportunité) avec ${nom} : ${total} (dé : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
+      (touche ? ` Dégâts : ${degats}.` : ""),
+    degats: touche ? degats : 0,
+  };
 }

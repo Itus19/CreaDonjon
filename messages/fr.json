@@ -2418,6 +2418,16 @@
     "validerZone": "Valider la zone",
     "annulerZone": "Annuler"
   },
+  "opportunite": {
+    "aria": "Attaque d'opportunité sur {partant}",
+    "questionMj": "{partant} quitte l'allonge de {attaquant}.",
+    "questionJoueuse": "{partant} quitte ton allonge",
+    "detailJoueuse": "Attaque d'opportunité · ta réaction de ce round",
+    "frapper": "Frapper au passage",
+    "laisser": "Laisser partir",
+    "laisserJoueuse": "Le laisser partir",
+    "erreur": "La réponse n'a pas pu partir. Réessaie."
+  },
   "combatJoueur": {
     "aToi": "À toi",
     "faireAgir": "Faire agir {nom}",

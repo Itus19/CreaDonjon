@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import type { CombatRow, CombatParticipantRow } from "@/src/server/repos/combats";
@@ -28,6 +28,8 @@ import LigneParticipant from "./initiative/LigneParticipant";
 import { detailsDepuisCaracteristiques, type DetailsParticipant } from "./initiative/ActionsParticipant";
 import { useCombatTempsReel } from "./initiative/useCombatTempsReel";
 import PlanCombat from "./combat/PlanCombat";
+import OffreOpportunite from "./combat/OffreOpportunite";
+import { offresDuCombat } from "@/lib/ui/offresOpportunite";
 import { jetonsDepuisLignes, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
 
@@ -91,6 +93,29 @@ export default function InitiativeTracker({
   const joueusesQuiManquent = joueusesEnAttente(participants);
   const actif = enCours && combat ? (participants[combat.turn_index] ?? null) : null;
   const finProposee = enCours && tousAdversairesVaincus(participants) && !finRefusee;
+  /** V4-65 (esquisse A) : les attaques d'opportunité ouvertes ce tour, sous la ligne de qui peut frapper. */
+  const offres = combat ? offresDuCombat(participants, combat) : [];
+  const relireApresOffre = () => {
+    if (!combat) return;
+    relire(combat.id).catch((e: unknown) => {
+      console.error("Relecture après une attaque d'opportunité en échec", e);
+      setErreur(e instanceof Error ? e.message : t("erreurLecture"));
+    });
+  };
+  const offreUI = (o: (typeof offres)[number]) =>
+    combat ? (
+      <OffreOpportunite
+        key={`${o.reactorId}:${o.moverId}`}
+        campaignId={campaignId}
+        combatId={combat.id}
+        reactorId={o.reactorId}
+        moverId={o.moverId}
+        attaquant={o.attaquant}
+        partant={o.partant}
+        vue="mj"
+        onRepondu={relireApresOffre}
+      />
+    ) : null;
 
   // ---- état local ----
 
@@ -498,6 +523,7 @@ export default function InitiativeTracker({
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
           <PlanCombat jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable />
+          {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map(offreUI)}</div>}
         </section>
       )}
 
@@ -507,33 +533,35 @@ export default function InitiativeTracker({
         ) : (
           <ul className="flex flex-col gap-1.5">
             {participants.map((p) => (
-              <LigneParticipant
-                key={p.id}
-                participant={p}
-                worldSlug={worldSlug}
-                campaignId={campaignId}
-                combatId={combat.id}
-                participants={participants}
-                actif={actif?.id === p.id}
-                ouvert={ouverts.has(p.id)}
-                enCours={enCours}
-                occupe={occupe}
-                nomOrigine={nomOrigine(p, nomsParCle)}
-                discretion={discretions[p.id]}
-                onSeCacher={() => void cacher(p)}
-                etatsDisponibles={conditions}
-                details={details[p.id]}
-                onBasculer={() => basculer(p)}
-                onModifier={(correctif, note) => modifier(p, correctif, note)}
-                onRetirer={() => void retirer(p)}
-                onRelancer={() => void relancer(p)}
-                apresJet={() => {
-                  relire(combat.id).catch((e: unknown) => {
-                    console.error("Relecture après un jet en échec", e);
-                    setErreur(e instanceof Error ? e.message : t("erreurLecture"));
-                  });
-                }}
-              />
+              <Fragment key={p.id}>
+                <LigneParticipant
+                  participant={p}
+                  worldSlug={worldSlug}
+                  campaignId={campaignId}
+                  combatId={combat.id}
+                  participants={participants}
+                  actif={actif?.id === p.id}
+                  ouvert={ouverts.has(p.id)}
+                  enCours={enCours}
+                  occupe={occupe}
+                  nomOrigine={nomOrigine(p, nomsParCle)}
+                  discretion={discretions[p.id]}
+                  onSeCacher={() => void cacher(p)}
+                  etatsDisponibles={conditions}
+                  details={details[p.id]}
+                  onBasculer={() => basculer(p)}
+                  onModifier={(correctif, note) => modifier(p, correctif, note)}
+                  onRetirer={() => void retirer(p)}
+                  onRelancer={() => void relancer(p)}
+                  apresJet={() => {
+                    relire(combat.id).catch((e: unknown) => {
+                      console.error("Relecture après un jet en échec", e);
+                      setErreur(e instanceof Error ? e.message : t("erreurLecture"));
+                    });
+                  }}
+                />
+                {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map(offreUI)}</li>}
+              </Fragment>
             ))}
           </ul>
         )}
