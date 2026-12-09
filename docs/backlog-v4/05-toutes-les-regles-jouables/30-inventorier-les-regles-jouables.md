@@ -1,4 +1,4 @@
-# ☐ V4-30 — Inventorier les règles jouables et planifier le chantier, classe par classe · `M` · sans modèle IA · Modèle conseillé : Opus (inventaire et tickets, sans code livré)
+# ☑ V4-30 — Inventorier les règles jouables et planifier le chantier, classe par classe · `M` · sans modèle IA · Modèle conseillé : Opus (inventaire et tickets, sans code livré)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,12 +17,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : régénérer le relevé ; compter par classe et par niveau.
 
 **Critères d'acceptation**
-- [ ] Un tableau par classe et par niveau, dans ce ticket ou un document lié.
-- [ ] L'état de chaque phase d'un tour, avec le fichier qui la porte.
-- [ ] L'état de chaque action commune, avec le fichier qui la porte.
-- [ ] La liste des règles non jouables par classe, remise à V4-54.
-- [ ] Un ordre de classes proposé, la première choisie par l'auteur, et les tickets des phases et des actions manquantes écrits.
+- [x] Un tableau par classe et par niveau, dans ce ticket ou un document lié.
+- [x] L'état de chaque phase d'un tour, avec le fichier qui la porte.
+- [x] L'état de chaque action commune, avec le fichier qui la porte.
+- [x] La liste des règles non jouables par classe, remise à V4-54.
+- [x] Un ordre de classes proposé, la première choisie par l'auteur, et les tickets des phases et des actions manquantes écrits.
 
 **Dépend de.** Rien. Peut avancer en même temps que l'installateur et que V4-53. Partage du travail avec V4-54 : ici le relevé par classe, les phases d'un tour et les actions communes ; là-bas les briques.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre).
+- Document : `docs/audit/2026-12-09-inventaire-regles-jouables.md` (par classe, phases d'un tour, actions communes, conversion assistée, ordre proposé).
+- Relevé régénéré (`docs/couverture-srd.md`, 17 % de l'ensemble) avec une section nouvelle « Par classe et par niveau » (`parClasse`, `classesOfEntry` dans `src/core/rules/coverageReport.ts`, testés) : c'est la liste des règles non jouables que reçoit V4-54. L'amélioration de caractéristique est comptée jouée en code (`coverage.ts`).
+- Trouvé : en solo, une phrase est un tour entier (pas d'Attaque supplémentaire, pas d'action bonus dans le même tour) ; aucune attaque d'opportunité ni réaction de PNJ ; 257 fiches d'aptitude 2014 restées dans le ruleset 5.2.1.
+- Tickets écrits : V4-64 à V4-69. Première classe choisie par l'auteur le 9 décembre : le guerrier (V4-70).

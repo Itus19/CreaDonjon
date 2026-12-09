@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coverageOf } from "./coverage";
-import { assembleCoverage, formatCoverageReport, levelOfEntry, type ReportEntry } from "./coverageReport";
+import { assembleCoverage, classesOfEntry, formatCoverageReport, levelOfEntry, type ReportEntry } from "./coverageReport";
 
 const fiche = (p: Partial<ReportEntry> & { key: string; type: string }): ReportEntry => ({
   id: p.key,
@@ -101,6 +101,7 @@ describe("assembleCoverage", () => {
       fiche({ key: "fighter-subclass", type: "feature" }),
       fiche({ key: "wizard-subclass", type: "feature" }),
       fiche({ key: "fighter-tactical-mind", type: "feature" }),
+      fiche({ key: "rogue-ability-score-improvement", type: "feature" }),
       // Une lacune déclarée l'emporte : la règle reste partielle.
       fiche({ key: "paladin-weapon-mastery", type: "feature", blocks: [{ block_type: "coverage", data: { gaps: [{ text: "x", missing: "y", brick: "other" }] } }] }),
     ]);
@@ -110,6 +111,7 @@ describe("assembleCoverage", () => {
     expect(etat("fighter-subclass")).toBe("playable");
     expect(etat("wizard-subclass")).toBe("playable");
     expect(etat("fighter-tactical-mind")).toBe("unevaluated");
+    expect(etat("rogue-ability-score-improvement")).toBe("playable");
     expect(etat("paladin-weapon-mastery")).toBe("partial");
   });
   it("un état du moteur est jouable ; un historique est hors du compte", () => {
@@ -147,5 +149,70 @@ describe("formatCoverageReport", () => {
   });
   it("est stable : même entrée, même sortie", () => {
     expect(formatCoverageReport([...rows].reverse(), "2026-11-16", "x")).toBe(formatCoverageReport(rows, "2026-11-16", "x"));
+  });
+});
+
+describe("classesOfEntry", () => {
+  it("lit la classe d'une aptitude (class.index) et les classes d'un sort (classes[].index)", () => {
+    expect(classesOfEntry({ class: { index: "rogue" } })).toEqual(["rogue"]);
+    expect(classesOfEntry({ classes: [{ index: "wizard" }, { index: "sorcerer" }] })).toEqual(["sorcerer", "wizard"]);
+  });
+  it("rend une liste vide sans classe", () => {
+    expect(classesOfEntry({})).toEqual([]);
+    expect(classesOfEntry(null)).toEqual([]);
+  });
+});
+
+describe("formatCoverageReport, par classe et par niveau (V4-30)", () => {
+  const rows = assembleCoverage([
+    fiche({ key: "rogue-sneak-attack", type: "feature", name: "Attaque sournoise", sourceRaw: { class: { index: "rogue" }, level: { index: "rogue-1" } } }),
+    fiche({
+      key: "rogue-expertise",
+      type: "feature",
+      name: "Expertise",
+      sourceRaw: { class: { index: "rogue" }, level: { index: "rogue-1" } },
+      blocks: [{ block_type: "modifiers", data: {} }],
+    }),
+    fiche({
+      key: "thief-fast-hands",
+      type: "feature",
+      name: "Mains lestes",
+      sourceRaw: { class: { index: "rogue" }, level: { index: "rogue-3" }, subclass: { index: "thief" } },
+    }),
+    fiche({ key: "thief", type: "subclass", name: "Voleur", sourceRaw: { class: { index: "rogue" } } }),
+    fiche({ key: "fire-bolt", type: "spell", name: "Trait de feu", sourceRaw: { level: 0, classes: [{ index: "wizard" }] }, blocks: [{ block_type: "effects", data: {} }] }),
+    fiche({ key: "sleep", type: "spell", name: "Sommeil", sourceRaw: { level: 1, classes: [{ index: "wizard" }, { index: "bard" }] } }),
+    fiche({ key: "alert", type: "feature", name: "Vigilant", sourceRaw: {} }),
+    // Un fantôme de la fusion 2014 → 2024 : même aptitude, clé 2014, hors du compte par classe.
+    fiche({ key: "sneak-attack", type: "feature", name: "Attaque sournoise", sourceRaw: { url: "/api/2014/features/sneak-attack", class: { index: "rogue" }, level: 1 } }),
+  ]);
+  const md = formatCoverageReport(rows, "2026-12-09", "x");
+  const section = md.split("## Par classe et par niveau")[1]?.split("\n## ")[0] ?? "";
+  const classe = (titre: string) => section.split(`### ${titre}`)[1]?.split("\n### ")[0] ?? "";
+
+  it("ouvre une section par classe, dans l'ordre du SRD, avec le total des aptitudes jouables", () => {
+    expect(section).toContain("### Roublard");
+    expect(section.indexOf("### Barde")).toBeLessThan(section.indexOf("### Roublard"));
+    expect(classe("Roublard")).toContain("aptitudes : 1 jouable(s) sur 3");
+  });
+  it("ventile les aptitudes par niveau et nomme celles qui ne sont pas jouables, sous-classe marquée", () => {
+    const r = classe("Roublard");
+    expect(r).toMatch(/\| 1 \| 1 \| 0 \| 1 \| Attaque sournoise \|/);
+    expect(r).toMatch(/\| 3 \| 0 \| 0 \| 1 \| Mains lestes \(Voleur\) \|/);
+    expect(r).not.toContain("Vigilant");
+  });
+  it("compte les sorts de la classe par niveau de sort", () => {
+    const m = classe("Magicien");
+    expect(m).toMatch(/\| 0 \| 1 \| 1 \| 100 % \|/);
+    expect(m).toMatch(/\| 1 \| 0 \| 1 \| 0 % \|/);
+    expect(classe("Barde")).toMatch(/\| 1 \| 0 \| 1 \| 0 % \|/);
+    expect(classe("Roublard")).not.toContain("Niveau de sort");
+  });
+  it("écarte les aptitudes héritées du SRD 2014 et les compte à part", () => {
+    expect(classe("Roublard")).toContain("aptitudes : 1 jouable(s) sur 3");
+    expect(classe("Roublard")).toContain("1 fiche(s) d'aptitude héritée(s) du SRD 2014");
+  });
+  it("une classe sans aucune fiche est annoncée comme telle", () => {
+    expect(classe("Moine")).toContain("Aucune fiche");
   });
 });

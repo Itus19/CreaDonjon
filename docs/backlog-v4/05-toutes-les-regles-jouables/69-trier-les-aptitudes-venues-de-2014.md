@@ -1,0 +1,20 @@
+# ☐ V4-69 — Trier les fiches d'aptitude venues de la base 2014 · `M` · sans modèle IA · Modèle conseillé : Opus (tri ; la purge se fait par l'import)
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** L'inventaire V4-30 (§2) a trouvé 257 fiches d'aptitude de classe venues de la base 2014 dans le ruleset SRD 5.2.1. L'import (`scripts/ingest-srd.ts`, `buildMergedDataset`) ne remplace une fiche 2014 que par une fiche 2024 **de même clé** ; or 2024 a changé les clés (`rage` contre `barbarian-rage`, `second-wind` contre `fighter-second-wind`). La plupart sont donc des doublons, avec une mécanique de 2014, qui apparaissent dans le wiki des règles et gonflent les comptes ; une partie est légitime (des manifestations occultes, gardées exprès, `SUPERSEDED_2014_INDICES`). Une fois le ticket fait, chaque fiche est classée, les doublons sortent du ruleset 5.2.1, et le relevé ne les compte plus.
+
+**À faire.**
+- **Lister** les 257 fiches par classe (le relevé les compte : `edition2014` dans `coverageReport.ts`), et pour chacune trouver son équivalent 2024 (clé, nom français) ou constater qu'elle n'en a pas.
+- **Classer** chaque fiche, en vérifiant dans `data/srd/fr-source/srd-5.2.1-fr.txt`, jamais par famille entière (leçon de V1-D3b) : doublon (à exclure), option légitime (à garder), retirée en 2024 (à exclure).
+- **Exclure** les doublons et les retirées par `SUPERSEDED_2014_INDICES` (`Features`) dans l'import, puis relancer `npm run ingest:srd` (l'auteur dit go : données en ligne) ; vérifier qu'aucune fiche de personnage ne pointe sur une clé exclue avant de la retirer (sinon, la remplacer par la clé 2024).
+- Regénérer le relevé.
+
+**Critères d'acceptation**
+- [ ] Un tableau des 257 fiches : clé, classe, verdict, équivalent 2024.
+- [ ] Les doublons exclus de l'import ; aucune fiche de personnage cassée.
+- [ ] Le relevé régénéré ne compte plus que les options légitimes à part.
+
+**Dépend de.** Rien. Utile avant V4-57 (fiches de classe standard).
+
+**Ce qui a été fait** (à remplir à la clôture).
