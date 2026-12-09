@@ -502,14 +502,15 @@ export async function listRulesetEntriesByKeys(
  * maison qui ne vit que dans `ruleset_overrides` n'y figure pas.
  */
 export async function listFeatKeysByCategory(supabase: TypedClient, rulesetId: string, category: string): Promise<string[]> {
+  // V4-56 : la catégorie vit dans le bloc `feat` (plus dans `source_raw.type`), saisissable et surchargeable.
   const { data, error } = await supabase
-    .from("ruleset_entries")
-    .select("entry_key")
-    .eq("ruleset_id", rulesetId)
-    .eq("entry_type", "feature")
-    .eq("source_raw->>type", category);
+    .from("ruleset_entry_blocks")
+    .select("id, ruleset_entries!inner(entry_key, ruleset_id)")
+    .eq("ruleset_entries.ruleset_id", rulesetId)
+    .eq("block_type", "feat")
+    .eq("data->>category", category);
   if (error) throw new Error(error.message);
-  return data.map((r) => r.entry_key);
+  return ((data ?? []) as unknown as { ruleset_entries: { entry_key: string } }[]).map((r) => r.ruleset_entries.entry_key);
 }
 
 export interface RulesetEntrySummaryRow {

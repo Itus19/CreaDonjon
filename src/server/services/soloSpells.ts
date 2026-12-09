@@ -31,6 +31,7 @@ import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
+import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { serverRng } from "@/src/server/services/rng";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
@@ -553,9 +554,20 @@ export async function castSoloSpell(
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}${sur}.`);
-    // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.
-    facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
-    detail.narrative_effect = true;
+    // V4-123 : un sort qui convoque (son activation porte `summon`) fait entrer la créature au combat.
+    const convocation = await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
+    if (convocation) {
+      facts.push(...convocation.facts);
+      detail.summon = { placed: convocation.poses };
+      // La concentration tient la créature : un effet sur le lanceur, que la rupture expire (et `endFormsAndSummons` la renvoie).
+      if (convocation.poses && spell.concentration && params.campaignId) {
+        await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [], bearers: [`entity:${ctx.entityId}`], round: running?.round ?? null, repeatSave: null });
+      }
+    } else {
+      // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.
+      facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
+      detail.narrative_effect = true;
+    }
   }
 
   if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);

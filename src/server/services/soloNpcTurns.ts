@@ -26,7 +26,7 @@ import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow
 import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { readTableSettings } from "@/src/server/services/tableSettings";
-import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
@@ -53,7 +53,7 @@ import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { TAILLE_PJ_PAR_DEFAUT, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
+import { TAILLE_PJ_PAR_DEFAUT, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
@@ -62,7 +62,10 @@ import { interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeS
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { EMPTY_TURN_BUDGET } from "@/src/core/rules/turnBudget";
 import { ABILITIES } from "@/src/core/rules/abilities";
-import { advantageFromMarkers, expiredMasteryMarkers, vitesseRalentie } from "@/src/core/rules/weaponMastery";
+import { advantageFromMarkers, expiredMasteryMarkers, masteryOnAttack, parseMasteryMarker, pousseePossible, vitesseRalentie } from "@/src/core/rules/weaponMastery";
+import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/rules/bottesDesPnj";
+import { pousserSurLePlan, zoneApresDeplacementForce } from "@/src/core/rules/deplacementForce";
+import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 
 type TypedClient = SupabaseClient<Database>;
@@ -279,6 +282,8 @@ export async function jouerTourDesPnj(
   }
   const bouges = new Set<string>();
   const surLePlanPnj = (p: CombatParticipantRow) => plan !== null && at[p.id] !== undefined && at[pj.id] !== undefined;
+  /** V4-119 : les armes du ruleset et leurs bottes, lues une fois, seulement si un PNJ qui a le trait Maîtrise des armes frappe. */
+  let armesDuRuleset: ArmeAvecBotte[] | undefined;
   const deplacer = (pnj: CombatParticipantRow, point: Point) => {
     at[pnj.id] = point;
     bouges.add(pnj.id);
@@ -367,6 +372,9 @@ export async function jouerTourDesPnj(
     return true;
   };
 
+  // V4-123 : les créatures convoquées encore au combat, avec l'ordre reçu.
+  let convoques = (scene.convoques ?? []).filter((x) => x.combatId === combat.id && lignes.some((l) => l.id === x.participantId));
+  const convoquesAvant = scene.convoques;
   // ADR 0122 : le but et le moral fixés à l'ouverture. Un combat ouvert par le MJ n'en a pas : les PNJ veulent vaincre et ne lâchent pas.
   const minds = scene.combatMinds?.combatId === combat.id ? scene.combatMinds : null;
   const esprits = new Map<string, EspritDeCombat>(Object.entries(minds?.esprits ?? {}));
@@ -690,6 +698,8 @@ export async function jouerTourDesPnj(
           (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.${suites}` : "")
       );
       if (jet.touche) await toucher(cible, jet.degats, jet.etats);
+      // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
+      if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
       // V4-109 (esquisse A) : touché au contact, le personnage peut rendre le coup (Représailles) ; le tour attend.
       if (jet.touche && jet.degats > 0 && cible.id === pj.id && attaque.melee && (pv.get(pj.id) ?? 0) > 0) {
@@ -753,6 +763,72 @@ export async function jouerTourDesPnj(
     }
     pv.set(id, apres);
     return effet;
+  };
+  /**
+   * V4-119 — la botte de l'arme d'un PNJ qui a le trait « Maîtrise des armes » (`bottesDesPnj.ts`), jouée par le même
+   * `masteryOnAttack` que le personnage : marques (Sape, Vexation, Ralentissement), Écorchure, Renversement (le jet de
+   * Constitution de la cible, au serveur), Poussée (le déplacement forcé, brique C11). Enchaînement et Coup double ne
+   * changent rien seuls : ils restent une indication. Une attaque qui s'arrête pour la réaction du personnage n'en joue pas.
+   */
+  const jouerBotte = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaque: NpcAttack, touche: boolean): Promise<string[]> => {
+    const fiche = pnj.entity_id ? statblocks.get(pnj.entity_id) : undefined;
+    if (!fiche || !maitriseLesArmes(fiche.traits)) return [];
+    armesDuRuleset ??= await armesAvecBottes(supabase, params.campaignId);
+    const botte = botteDeLAttaque(attaque.name, armesDuRuleset);
+    if (!botte) return [];
+    const mod = modDeLAttaquePnj({ attackBonus: attaque.attackBonus, cr: fiche.challenge_rating });
+    const issue = masteryOnAttack({
+      mastery: botte,
+      verdict: touche ? "hit" : "miss",
+      targetKey: `participant:${cible.id}`,
+      sourceId: pnj.id,
+      round: combat.round,
+      abilityMod: mod,
+      proficiencyBonus: maitriseDuFp(fiche.challenge_rating),
+      damageType: attaque.damage[0]?.type ?? null,
+    });
+    const dits: string[] = [];
+    for (const e of issue.effects) {
+      if (e.action === "deal_damage") {
+        // V4-109 : l'Écorchure peut aussi faire tomber le personnage ; sa règle de chute se tranche au coup.
+        effets.push(await coupPorte(cible.id, e.amount));
+        if (cible.id === pj.id) coupsSurPj.push(e.amount);
+        dits.push(`Écorchure : ${cible.label} subit ${e.amount} dégâts malgré le raté.`);
+      } else if (e.action === "apply_condition") {
+        effets.push(e);
+        dits.push(botte === "sap" ? `Sape : ${cible.label} aura le désavantage à sa prochaine attaque.` : botte === "slow" ? `Ralentissement : la Vitesse de ${cible.label} baisse de 3 m.` : `Vexation : ${pnj.label} aura l'avantage à sa prochaine attaque contre ${cible.label}.`);
+      }
+    }
+    if (issue.toppleSave && (pv.get(cible.id) ?? 0) > 0) {
+      const jetCon = serverRng.nextInt(20) + 1 + (await sauvegardeDe(cible, "con"));
+      const renverse = jetCon < issue.toppleSave.dc;
+      if (renverse) await toucher(cible, 0, ["prone"]);
+      dits.push(`Renversement : ${cible.label} ${renverse ? "rate sa sauvegarde de Constitution et tombe à terre" : "réussit sa sauvegarde de Constitution"}.`);
+    }
+    if (issue.push && (pv.get(cible.id) ?? 0) > 0) dits.push(pousseeDuPnj(pnj, cible, issue.push.metres));
+    return dits;
+  };
+  /** V4-119 — Poussée d'un PNJ : la cible (taille G au plus) recule en ligne droite, sur le plan ou d'une zone ; sans attaque d'opportunité. */
+  const pousseeDuPnj = (pnj: CombatParticipantRow, cible: CombatParticipantRow, metres: number): string => {
+    const taille = cible.id === pj.id ? TAILLE_PJ_PAR_DEFAUT : tailleDe(cible.entity_id ? statblocks.get(cible.entity_id)?.size : null);
+    if (!pousseePossible(taille)) return `Poussée : ${cible.label} est bien trop grand pour reculer.`;
+    if (plan && at[pnj.id] && at[cible.id]) {
+      const r = pousserSurLePlan({ plan, at, sourceId: pnj.id, cibleId: cible.id, metres, sens: "eloigner" });
+      if (!r || r.metres === 0) return `Poussée : ${cible.label} bute contre un obstacle et ne recule pas.`;
+      if (cible.id === pj.id) {
+        at[pj.id] = r.point;
+        bouges.add(pj.id);
+        present = present.map((p) => {
+          const ligne = lignes.find((l) => l.entity_id === p.entityId);
+          return ligne && at[ligne.id] ? { ...p, zone: zoneFromDistance(distance(at[ligne.id]!, r.point)) } : p;
+        });
+      } else deplacer(cible, r.point);
+      return `Poussée : ${cible.label} est repoussé de ${metresFr(r.metres)}.`;
+    }
+    // Sans plan : la zone de celui qui s'éloigne du personnage (la cible, ou le PNJ quand c'est le personnage qui recule).
+    const quiChange = cible.id === pj.id ? pnj : cible;
+    present = present.map((p) => (p.entityId === quiChange.entity_id ? { ...p, zone: zoneApresDeplacementForce(p.zone, metres, "eloigner") } : p));
+    return `Poussée : ${cible.label} est repoussé de ${metresFr(metres)}.`;
   };
   /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
   const toucher = async (cible: CombatParticipantRow, degats: number, etats: readonly string[]) => {
@@ -873,6 +949,47 @@ export async function jouerTourDesPnj(
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
     for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER) retirerMarque(pnj, key);
+    // V4-119 : ses propres bottes s'éteignent sur les autres : Sape et Ralentissement au début de son tour ; Vexation à la fin
+    // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
+    for (const l of lignes) {
+      if (l.id === pnj.id) continue;
+      for (const key of etatsDe(l)) {
+        const m = parseMasteryMarker(key);
+        if (m && m.source === pnj.id && (m.kind === "sap" || m.kind === "slow" || m.round < combat.round - 1)) retirerMarque(l, key);
+      }
+    }
+    // V4-123 : une créature convoquée joue l'ordre de son maître : attaquer sa cible, sinon esquiver (règles 2024).
+    const convoque = convoques.find((x) => x.participantId === pnj.id);
+    if (convoque) {
+      if (!auCombat(pnj)) continue;
+      const empecheC = empecheDAgir(etatsDe(pnj));
+      if (empecheC) {
+        faits.push(`${pnj.label} ne peut pas agir (${empecheC}).`);
+        continue;
+      }
+      const cibleId = convoque.ordre?.cibleId ?? null;
+      const cible = cibleId ? lignes.find((l) => l.id === cibleId && l.is_ally !== pnj.is_ally) : undefined;
+      if (!cible || !auCombat(cible)) {
+        if (cibleId) convoques = convoques.map((x) => (x.participantId === pnj.id ? { ...x, ordre: undefined } : x));
+        faits.push(`${pnj.label}, ${cibleId ? "sa cible hors de combat" : "sans ordre"}, prend l'action Esquiver.`);
+        esquiver(pnj);
+        continue;
+      }
+      if (convoque.attaques.length === 0) {
+        faits.push(`${pnj.label} n'a aucune attaque que le moteur sache jouer : elle prend l'action Esquiver.`);
+        esquiver(pnj);
+        continue;
+      }
+      const sequence = Array.from({ length: convoque.parTour }, () => convoque.attaques[0]!);
+      const bonusC = surLePlanPnj(pnj) && at[cible.id] ? abriContre(pnj, cible) : 0;
+      if (bonusC === null) {
+        faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${cible.label}, entièrement à l'abri : elle prend l'action Esquiver.`);
+        esquiver(pnj);
+        continue;
+      }
+      if (await frapper(pnj, cible, sequence, "", bonusC)) break;
+      continue;
+    }
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
     if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
@@ -1441,6 +1558,14 @@ export async function jouerTourDesPnj(
     present = present.filter((p) => p.entityId !== l.entity_id);
     familiers = { ...familiers, [maitre]: { ...familiers[maitre]!, absent: true } };
   }
+  // V4-123 : une créature convoquée à 0 PV disparaît (sa ligne quitte le combat).
+  for (const x of [...convoques]) {
+    const l = lignes.find((y) => y.id === x.participantId);
+    if (!l || (pv.get(l.id) ?? 0) > 0) continue;
+    faits.push(`${l.label} tombe à 0 point de vie et disparaît.`);
+    await deleteCombatParticipant(supabase, l.id);
+    convoques = convoques.filter((y) => y.participantId !== l.id);
+  }
   // ADR 0122, point 5 : plus aucun ennemi du personnage ne veut ou ne peut se battre.
   const gagne = lignes.some((p) => p.is_ally !== pj.is_ally) && lignes.filter((p) => p.is_ally !== pj.is_ally).every((p) => !auCombat(p));
   // Ou bien le personnage est à terre et personne ne se bat plus de son côté.
@@ -1548,11 +1673,21 @@ export async function jouerTourDesPnj(
   // V3.2-221 : en pause, le round n'est pas fini ; la reprise le finira.
   if (!avantLePjSeulement && pause === null) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   const pauseChangee = pause !== null || scene.npcEnPause !== undefined;
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees) {
+  const convoquesChanges = JSON.stringify(convoques) !== JSON.stringify(convoquesAvant ?? []) || (fini && convoques.length > 0);
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
-      const state = { ...apres, present, familiers, aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined, npcEnPause: pause ?? undefined, actionsPreparees: preparees.length > 0 ? preparees : undefined };
+      // V4-123 : le combat fini, les créatures convoquées n'ont plus de ligne : la scène les oublie.
+      const state = {
+        ...apres,
+        present,
+        familiers,
+        aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined,
+        npcEnPause: pause ?? undefined,
+        actionsPreparees: preparees.length > 0 ? preparees : undefined,
+        convoques: convoques.length > 0 && !fini ? convoques : undefined,
+      };
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });

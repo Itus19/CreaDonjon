@@ -4643,5 +4643,121 @@
       ],
       "durable_effects": []
     }
+  },
+  "grappler": {
+    "_regle": "Lutteur : la hausse vit dans choices-2024.json ; ses trois bénéfices attendent leurs briques.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez recourir simultanément aux options Dégâts et Lutte",
+          "missing": "Frappe et empoignade : les deux options de la frappe à mains nues sur le même coup, une fois par tour.",
+          "brick": "turn_restriction"
+        },
+        {
+          "text": "Vous avez l’Avantage aux jets d’attaque contre une créature à laquelle vous imposez l’état Agrippé",
+          "missing": "Avantage contre la créature qu’on agrippe soi-même : une condition sur la cible et la source de l’état.",
+          "brick": "target_filter"
+        },
+        {
+          "text": "Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé",
+          "missing": "Lutteur rapide : déplacer l’agrippé sans coût de mouvement en plus.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "boon-of-irresistible-offense": {
+    "_regle": "V4-56 — Faveur d’attaque irrésistible : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "ne sont pas affectés par la Résistance",
+          "missing": "Défenses surmontées : ignorer la Résistance aux dégâts contondants, perforants et tranchants.",
+          "brick": "other"
+        },
+        {
+          "text": "Lorsque vous obtenez un 20 au d20 d’un jet d’attaque",
+          "missing": "Frappe écrasante : dégâts en plus sur un 20 naturel, égaux à la valeur augmentée.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "boon-of-dimensional-travel": {
+    "_regle": "V4-56 — Faveur de déplacement dimensionnel : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez vous téléporter d’un maximum de 9 m",
+          "missing": "Entrechats dimensionnels : téléportation après l’action Attaque ou Magie (brique de déplacement forcé, V4-113).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "boon-of-the-night-spirit": {
+    "_regle": "V4-56 — Faveur de l’esprit nocturne : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez vous octroyer l’état Invisible par une action Bonus",
+          "missing": "Fusion avec l’ombre : Invisible dans la Lumière faible ou les Ténèbres (lumière du lieu, V4-110).",
+          "brick": "other"
+        },
+        {
+          "text": "vous avez la Résistance à tous les dégâts hormis les dégâts psychiques et radiants",
+          "missing": "Forme ombreuse : résistance selon la lumière du lieu (V4-110).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "boon-of-combat-prowess": {
+    "_regle": "V4-56 — Faveur de prouesse martiale : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez décider que cette attaque touche",
+          "missing": "Visée infaillible : changer un échec d’attaque en réussite, une fois par tour.",
+          "brick": "timing"
+        }
+      ]
+    }
+  },
+  "boon-of-spell-recall": {
+    "_regle": "V4-56 — Faveur de mémoire magique : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Si le résultat obtenu est égal au niveau de l’emplacement, celui-ci n’est pas dépensé",
+          "missing": "Incantation gratuite : 1d4 contre le niveau de l’emplacement dépensé.",
+          "brick": "spell_slots"
+        }
+      ]
+    }
+  },
+  "boon-of-truesight": {
+    "_regle": "V4-56 — Faveur de Vision lucide : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous disposez de la Vision lucide sur 18 m",
+          "missing": "Vision lucide : un sens lu par la perception (V4-110).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "boon-of-fate": {
+    "_regle": "V4-56 — Faveur du destin : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez lancer 2d4 et appliquer le total obtenu comme bonus ou malus",
+          "missing": "Destin aiguillé : réaction sur le Test d20 d’une autre créature, rechargée à l’Initiative.",
+          "brick": "timing"
+        }
+      ]
+    }
   }
 }

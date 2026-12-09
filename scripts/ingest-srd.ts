@@ -22,6 +22,9 @@ import {
 } from "../src/core/schemas/rule-blocks";
 import { parseFormula } from "../src/core/formula";
 import { effectsV1ToV2, spellCastingV1ToV2, zEffectsV1, zSpellCastingV1 } from "../src/core/rules/spellForm";
+import { FEAT_CATEGORIES, parsePrerequisiteText, type Prerequisite } from "../src/core/schemas/rule-blocks/featBlocks";
+import { ABILITIES, type Ability } from "../src/core/rules/abilities";
+import { SRD_CONDITION_EFFECTS } from "../src/core/rules/etats";
 import type { FormulaNode } from "../src/core/formula/ast";
 import { extractDerivedRefs, type DerivedRef } from "../src/core/rules/refs";
 import {
@@ -1824,51 +1827,70 @@ function conditionEffectsBlock(entry: SrdRecord): EntryBlock | null {
     .filter((e): e is { name: string; description: string } => e !== null && e.name !== "" && e.description !== "");
   if (effects.length === 0) return null;
 
-  const data = { effects };
+  // V4-56 : les briques de l'état (V4-105) rejoignent sa fiche ; la prose reste pour l'affichage détaillé.
+  const effect = SRD_CONDITION_EFFECTS[String(entry.index)];
+  const data = { effects, ...(effect ? { effect } : {}) };
   validateBlockData("condition_effects", data);
   return { block_type: "condition_effects", display: { label: "Effets", layout: "key_values" }, data, display_order: 150 };
 }
 
-/** Abreviation FR d'une caracteristique (meme vocabulaire que ABILITY_ABBR_FR dans blockContentRenderer.tsx, duplique ici : concern de generation de texte a l'import, pas d'affichage). */
-const ABILITY_ABBR_FR: Record<string, string> = { str: "FOR", dex: "DEX", con: "CON", int: "INT", wis: "SAG", cha: "CHA" };
+function isAbilityKey(value: string): value is Ability {
+  return (ABILITIES as readonly string[]).includes(value);
+}
 
 /**
- * `null` sans prerequis (l'immense majorite des dons) — jamais requis. Deux
- * formes rencontrees dans le SRD : 2014 (`[{ability_score, minimum_score}]`)
- * et 2024 (`{minimum_level?, feature_named?}`, objet unique, pas un tableau).
- *
- * Texte engendre directement en francais (V1-D3) : contrairement aux autres
- * blocs, ce texte n'est pas de la prose SRD extraite d'un PDF a verifier
- * mot pour mot — c'est un gabarit ecrit par ce script a partir de faits
- * structures (score minimum, niveau), donc le generer en francais des
- * l'import est correct et ne demande aucune ligne de
- * `ruleset_entry_translations`. `feature_named` (2024, ex. "Fighting
- * Style") reste en anglais : c'est le nom d'une autre aptitude, pas un mot
- * de vocabulaire ferme.
+ * `null` sans prerequis (l'immense majorite des dons) — jamais requis. Trois
+ * formes dans le SRD : 2014 (`[{ability_score, minimum_score}]`), 2024
+ * (`{minimum_level?, feature_named?}`) et, en plus, `prerequisite_options`
+ * (une caracteristique parmi plusieurs). V4-56 : rendues en conditions.
  */
 function prerequisitesBlock(entry: SrdRecord): EntryBlock | null {
+  // V4-56 : des conditions lues par le moteur (`prerequisites` v2), plus des textes.
   const raw = entry.prerequisites;
-  if (!raw) return null;
-  const items: string[] = [];
+  const all: Prerequisite[] = [];
+
+  const abilityOf = (p: SrdRecord): { ability: Ability; min: number } | null => {
+    const index = (p.ability_score as SrdRecord | undefined)?.index;
+    return typeof index === "string" && isAbilityKey(index) && typeof p.minimum_score === "number" ? { ability: index, min: p.minimum_score } : null;
+  };
 
   if (Array.isArray(raw)) {
+    // SRD 2014 : une liste de minimums de caractéristique, tous exigés.
     for (const p of raw as SrdRecord[]) {
-      const ability = p.ability_score as SrdRecord | undefined;
-      const abbr = typeof ability?.index === "string" ? ABILITY_ABBR_FR[ability.index] : undefined;
-      if (abbr && typeof p.minimum_score === "number") {
-        items.push(`${abbr} ${p.minimum_score} ou plus`);
-      }
+      const a = abilityOf(p);
+      if (a) all.push({ kind: "ability", any: [a] });
     }
-  } else if (typeof raw === "object") {
+  } else if (raw && typeof raw === "object") {
     const p = raw as SrdRecord;
-    if (typeof p.minimum_level === "number") items.push(`Niveau ${p.minimum_level} ou plus`);
-    if (typeof p.feature_named === "string") items.push(p.feature_named);
+    if (typeof p.minimum_level === "number") all.push({ kind: "level", min: p.minimum_level });
+    if (typeof p.feature_named === "string") all.push(parsePrerequisiteText(p.feature_named));
   }
-  if (items.length === 0) return null;
+  // SRD 2024 : « Force ou Dextérité 13 » (Lutteur), une option parmi plusieurs.
+  const options = (entry.prerequisite_options as SrdRecord | undefined)?.from as SrdRecord | undefined;
+  if (Array.isArray(options?.options)) {
+    const any = (options.options as SrdRecord[]).map(abilityOf).filter((a): a is { ability: Ability; min: number } => a !== null);
+    if (any.length > 0) all.push({ kind: "ability", any });
+  }
+  if (all.length === 0) return null;
 
-  const data = { items };
+  const data = { all };
   validateBlockData("prerequisites", data);
-  return { block_type: "prerequisites", display: { label: "Prerequis", layout: "chips" }, data, display_order: 120 };
+  return { block_type: "prerequisites", display: { label: "Prérequis", layout: "chips" }, data, display_order: 120 };
+}
+
+/** V4-56 : le choix qu'un don repris doit changer (Initié à la magie : une autre liste à chaque fois). */
+const FEAT_DISTINCT_CHOICE: Readonly<Record<string, string>> = { "magic-initiate": "list" };
+
+/** V4-56 : l'identité d'un don — sa catégorie (`type` du SRD 2024) et s'il se reprend. Le SRD 2014 ne classe pas ses dons : général. */
+function featBlock(entry: SrdRecord): EntryBlock {
+  const type = typeof entry.type === "string" ? entry.type : "general";
+  const index = String(entry.index);
+  const data = {
+    category: (FEAT_CATEGORIES as readonly string[]).includes(type) ? type : "general",
+    ...(entry.repeatable ? { repeatable: FEAT_DISTINCT_CHOICE[index] ? { distinct_choice: FEAT_DISTINCT_CHOICE[index] } : {} } : {}),
+  };
+  validateBlockData("feat", data);
+  return { block_type: "feat", display: { label: "Don", layout: "chips" }, data, display_order: 110 };
 }
 
 /** armure/arme -> `armor_proficiencies`/`weapon_proficiencies`, outil -> `tool_proficiencies` ; verifie sur les 12 classes de base, 2014 et 2024. */
@@ -2410,6 +2432,7 @@ function transformEntry(
   }
 
   if (category === "Feats") {
+    blocks.push(featBlock(entry));
     const prerequisites = prerequisitesBlock(entry);
     if (prerequisites) blocks.push(prerequisites);
   }

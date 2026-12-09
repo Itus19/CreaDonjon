@@ -215,6 +215,16 @@
     "maitrisesAccordees": "Accordées par une règle"
   },
   "regles": {
+    "identite": {
+      "categories": {
+        "origin": "Origine",
+        "general": "Général",
+        "fighting-style": "Style de combat",
+        "epic-boon": "Faveur épique"
+      },
+      "repetable": "Répétable",
+      "inclut": "Inclut"
+    },
     "convocation": {
       "titre": "Créature convoquée",
       "emplacement": "Emplacement",
@@ -230,7 +240,11 @@
       "refMaitrise": "votre maîtrise",
       "refBonusAttaque": "votre bonus d'attaque des sorts",
       "refDd": "votre DD des sorts",
-      "auNiveau": "Nombres au niveau {n} du sort ; ils suivent le niveau de l’emplacement :"
+      "auNiveau": "Nombres au niveau {n} du sort ; ils suivent le niveau de l’emplacement :",
+      "variante": "Variante",
+      "resistances": "Résistances",
+      "immunites": "Immunités",
+      "degats": "Dégâts"
     },
     "copie": "Copie",
     "miseAJour": {
@@ -804,6 +818,8 @@
         "effetsSurCible": "Effets, sur chaque cible, dans l'ordre",
         "variante": "Variante : {nom}",
         "maximum": "maximum {formule}",
+        "niveau": "Niveau",
+        "usages": "Usages",
         "resteEnTexte": "reste en texte"
       }
     },
@@ -3902,7 +3918,8 @@
         "fighting-style": "Style de combat",
         "epic-boon": "Faveur épique"
       },
-      "prerequis": "Prérequis : {liste}",
+      "repetable": "Répétable",
+      "refuse": "Pas pour ce personnage : {raisons}",
       "categorie": "Catégorie : {nom}"
     },
     "magie": {

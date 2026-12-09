@@ -6,13 +6,11 @@ import { renderBlockData } from "@/components/rules/blockContentRenderer";
 import type { SousEtape } from "@/lib/ui/cheminCreation";
 import { toggleChoice } from "@/components/blocks/characterChoiceUtils";
 import { ASI_FEAT_KEY } from "@/src/core/rules/abilityScoreImprovement";
-import type { FeatChoiceData } from "@/src/core/rules/choices";
+import type { FeatChoiceData, RefusedAnswer } from "@/src/core/rules/choices";
+import { describePrerequisite, prerequisiteMet, unmetPrerequisites, type PrerequisiteFacts } from "@/src/core/rules/prerequisites";
 import type { DerivedSheet } from "@/src/core/rules/sheet";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
-import {
-  useRuleEntryBlocks,
-  type RuleEntryBlockData,
-} from "../useRuleEntryBlocks";
+import { useRuleEntryBlocks } from "../useRuleEntryBlocks";
 import AsiStep from "../characterCreatorSteps/AsiStep";
 
 /** Ce dont le +2 / +1+1 a besoin quand le don choisi est « Amélioration de caractéristique ». */
@@ -22,14 +20,6 @@ export interface ContexteAmelioration {
   sheet: DerivedSheet;
   abilityScoreCap: number | undefined;
   nomClasse: (classKey: string) => string;
-}
-
-function prerequis(blocs: RuleEntryBlockData[] | undefined): string[] {
-  const bloc = blocs?.find((b) => b.blockType === "prerequisites");
-  const items = (bloc?.data as { items?: unknown } | undefined)?.items;
-  return Array.isArray(items)
-    ? items.filter((i): i is string => typeof i === "string" && i !== "")
-    : [];
 }
 
 /**
@@ -47,6 +37,8 @@ export default function ChoixDon({
   sous,
   dons,
   dejaAcquis,
+  faits,
+  refus,
   amelioration,
   onChoisir,
 }: {
@@ -54,6 +46,10 @@ export default function ChoixDon({
   sous: SousEtape;
   dons: Readonly<Record<string, FeatChoiceData>>;
   dejaAcquis: ReadonlySet<string>;
+  /** V4-56 : ce que le personnage a, pour colorer les prérequis et griser un don hors de portée. */
+  faits: PrerequisiteFacts;
+  /** V4-56 : le don choisi que le moteur a écarté, et pourquoi. */
+  refus: readonly RefusedAnswer[];
   amelioration: ContexteAmelioration;
   onChoisir: (valeurs: string[]) => void;
 }) {
@@ -106,10 +102,14 @@ export default function ChoixDon({
       <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
         {sous.options.map((o) => {
           const choisi = sous.choisis.includes(o.cle);
-          const acquis = !choisi && dejaAcquis.has(o.cle);
-          const bloque = acquis || (!choisi && complet && sous.nombre > 1);
-          const categorie = dons[o.cle]?.category;
-          const conditions = prerequis(blocs[o.cle]);
+          const don = dons[o.cle];
+          // V4-56 : un don déjà pris ailleurs ne se grise que s'il ne se reprend pas.
+          const acquis = !choisi && dejaAcquis.has(o.cle) && !don?.repeatable;
+          const conditions = don?.prerequisites ?? [];
+          const raisons = refus.find((r) => r.value === o.cle)?.reasons ?? unmetPrerequisites(conditions, faits).map((u) => u.reason);
+          const horsDePortee = !choisi && raisons.length > 0;
+          const bloque = acquis || horsDePortee || (!choisi && complet && sous.nombre > 1);
+          const categorie = don?.category;
           return (
             <button
               key={o.cle}
@@ -139,10 +139,24 @@ export default function ChoixDon({
                   {t("choixDon.categorie", { nom: nomCategorie(categorie) })}
                 </span>
               )}
-              {conditions.length > 0 && (
-                <span className="text-xs font-normal text-ink-muted">
-                  {t("choixDon.prerequis", { liste: conditions.join(", ") })}
+              {(conditions.length > 0 || don?.repeatable) && (
+                <span className="flex flex-wrap gap-1 text-xs font-normal">
+                  {conditions.map((c, i) => {
+                    const tient = prerequisiteMet(c, faits);
+                    return (
+                      <span
+                        key={i}
+                        className={`rounded-full border px-1.5 ${tient === true ? "border-success/60 text-success" : tient === false ? "border-danger/60 text-danger" : "border-edge text-ink-muted"}`}
+                      >
+                        {describePrerequisite(c)}
+                      </span>
+                    );
+                  })}
+                  {don?.repeatable && <span className="rounded-full border border-edge px-1.5 text-ink-muted">{t("choixDon.repetable")}</span>}
                 </span>
+              )}
+              {raisons.length > 0 && (
+                <span className="text-xs font-normal text-danger">{t("choixDon.refuse", { raisons: raisons.join(" ; ") })}</span>
               )}
               {acquis && (
                 <span className="text-xs font-normal text-ink-muted">

@@ -1,6 +1,8 @@
 import { ABILITIES, SKILLS, type Ability } from "./abilities";
 import { resolveDeclaredModifiers, type DeclaredModifier, type FeatureSpell, type Layer, type Modifier, type ResolvedFeature } from "./sheet";
 import type { ChoiceFrom, ChoiceGrant, ChoiceOption, FreeCast } from "../schemas/rule-blocks/choices";
+import type { Prerequisite } from "../schemas/rule-blocks/featBlocks";
+import { unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
 
 /**
  * Résolution des choix accordés (V3.1-116, ADR 0046). Pure : elle reçoit
@@ -46,6 +48,10 @@ export interface FeatChoiceData {
   category?: string;
   grants: readonly ChoiceGrant[];
   modifiers: readonly DeclaredModifier[];
+  /** V4-56 : ses prérequis (bloc `prerequisites` v2). Absents : aucun. */
+  prerequisites?: readonly Prerequisite[];
+  /** V4-56 : il se reprend ; `distinct_choice` doit alors changer de réponse à chaque prise. Absent : une seule prise. */
+  repeatable?: { distinct_choice?: string };
 }
 
 /** Ce que le moteur sait d'un sort pour valider un choix : son niveau et les listes de classe qui le portent. */
@@ -78,6 +84,19 @@ export interface ResolveChoicesInput {
    * rendent maîtrisée. Absent : l'expertise choisie est prise telle quelle.
    */
   otherFeatures?: readonly ResolvedFeature[];
+  /**
+   * V4-56 : ce que le personnage a, pour juger les prérequis d'un don choisi.
+   * Fourni : un don dont un prérequis manque n'est pas retenu, et le choix dit
+   * pourquoi (`refused`). Absent : les prérequis ne sont pas jugés ici (la
+   * fiche calculée les signale).
+   */
+  prerequisiteFacts?: PrerequisiteFacts;
+}
+
+/** V4-56 : une réponse écartée, et pourquoi (prérequis manquant, don déjà pris). */
+export interface RefusedAnswer {
+  value: string;
+  reasons: string[];
 }
 
 /** Un choix ouvert au personnage, répondu ou non. */
@@ -97,6 +116,8 @@ export interface OpenChoice {
   atLevel: number;
   /** V3.1-51 : la classe de la fiche, pour placer le choix sur la ligne de sa progression. */
   classKey?: string;
+  /** V4-56 : les réponses données mais écartées, avec la raison. Absent : aucune. */
+  refused?: RefusedAnswer[];
 }
 
 export interface ChosenGrant {
@@ -213,6 +234,36 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
     return undefined;
   }
 
+  /** V4-56 : les dons déjà pris, par clé, avec le préfixe de chaque prise (ordre de parcours : la première prise l'emporte). */
+  const featsTaken = new Map<string, string[]>();
+
+  /**
+   * Pourquoi ce don ne peut pas être pris ici : un prérequis manque (jugé sans
+   * la hausse que le don donne lui-même), ou il est déjà pris et ne se reprend
+   * pas, ou il se reprend mais avec la même réponse qu'avant.
+   */
+  function featRefusals(feat: FeatChoiceData, prefix: string): string[] {
+    const reasons: string[] = [];
+    const prises = featsTaken.get(feat.key) ?? [];
+    if (prises.length > 0 && !feat.repeatable) reasons.push("Don déjà pris, il ne se reprend pas");
+    const distinct = feat.repeatable?.distinct_choice;
+    if (distinct && prises.length > 0) {
+      const ici = answerOf(`${prefix}.${distinct}`).values[0];
+      if (ici !== undefined && prises.some((p) => answerOf(`${p}.${distinct}`).values[0] === ici)) reasons.push("Déjà pris avec ce même choix : il en faut un autre");
+    }
+    const facts = input.prerequisiteFacts;
+    if (facts && feat.prerequisites && feat.prerequisites.length > 0) {
+      const scores = { ...facts.scores };
+      for (const g of feat.grants) {
+        if (g.from.kind !== "ability" || !g.from.increase) continue;
+        const a = answerOf(`${prefix}.${g.id}`).values[0];
+        if (a && (ABILITIES as readonly string[]).includes(a)) scores[a as Ability] -= g.from.increase.amount;
+      }
+      reasons.push(...unmetPrerequisites(feat.prerequisites, { ...facts, scores }).map((u) => `Prérequis : ${u.reason}`));
+    }
+    return reasons;
+  }
+
   function walk(grants: readonly ChoiceGrant[], scope: Scope) {
     const level = levelOf(scope.source);
     const classKey = scope.source.classKey;
@@ -270,6 +321,20 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
         case "ability": {
           const allowed = from.options ?? ABILITIES;
           open.chosen = retain(answer.values, count, (v) => (allowed as readonly string[]).includes(v));
+          // V4-56 : la hausse de caractéristique d'un don (+1, plafond du ruleset ou le sien).
+          if (from.increase && open.chosen[0]) {
+            const increase = from.increase;
+            const modifier: Modifier = {
+              target: `ability.${open.chosen[0]}`,
+              op: "add",
+              value: increase.amount,
+              source: scope.source.key,
+              label: scope.source.label,
+              layer: scope.source.layer,
+              ...(increase.max !== undefined ? { cap: increase.max } : {}),
+            };
+            pushFeature(`choice:${key}`, scope.source.label, here, [modifier], []);
+          }
           break;
         }
         case "spell": {
@@ -298,17 +363,30 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
           break;
         }
         case "feat": {
+          const refused: RefusedAnswer[] = [];
           open.chosen = retain(answer.values, 1, (v) => {
             const feat = input.feats?.[v];
-            return feat !== undefined && (from.category === undefined || feat.category === from.category);
+            if (feat === undefined || (from.category !== undefined && feat.category !== from.category)) return false;
+            const reasons = featRefusals(feat, `${key}.${feat.key}`);
+            if (reasons.length > 0) refused.push({ value: v, reasons });
+            return reasons.length === 0;
           });
+          if (refused.length > 0) open.refused = refused;
           const feat = open.chosen[0] ? input.feats?.[open.chosen[0]] : undefined;
           if (!feat) break;
+          const prises = featsTaken.get(feat.key) ?? [];
+          prises.push(`${key}.${feat.key}`);
+          featsTaken.set(feat.key, prises);
           // Un don vit en couche 5, quelle que soit la fiche qui l'accorde.
           const featSource: ChoiceSource = { key: `${key}.${feat.key}`, label: feat.label, layer: 5, grants: feat.grants };
           const featScope: Scope = { prefix: `${key}.${feat.key}`, source: featSource, atLevel: open.atLevel };
           // Un don choisi figure parmi les traits même sans effet chiffré (Vigilant).
           pushFeature(`choice:${key}`, feat.label, featScope, resolveDeclaredModifiers(feat.modifiers, featSource.key, feat.label, 5), [], true);
+          // V4-56 : la fiche calculée signale un prérequis qui ne tient plus (une caractéristique baissée depuis).
+          if (feat.prerequisites && feat.prerequisites.length > 0) {
+            const pushed = result.features[result.features.length - 1];
+            pushed.prerequisites = [...feat.prerequisites];
+          }
           walk(feat.grants, featScope);
           break;
         }

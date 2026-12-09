@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
-import { creatureProfile } from "@/src/core/rules/convocation";
+import { creatureProfile, varianteDuProfil } from "@/src/core/rules/convocation";
 import { deleteCombatParticipant, insertSummonedParticipant, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
@@ -73,12 +73,15 @@ export async function playFormsAndSummons(
     const stat = zStatBlockBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "stat_block")?.data);
     // V4-117 : une convocation au profil en formules (« CA 14 + niveau du sort ») se calcule ici, une fois,
     // avec les nombres du lanceur ; le résultat ne vit que sur la ligne de combat (règle 16).
-    const profil = stat.success ? creatureProfile(stat.data, e.caster_numbers) : null;
+    const profil = stat.success ? creatureProfile(stat.data, e.caster_numbers, e.variant) : null;
+    // V4-121 : la variante choisie se lit dans le nom de la créature (« Esprit élémentaire (terre) »).
+    const variante = stat.success ? varianteDuProfil(stat.data, e.variant) : null;
+    const nomDeBase = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : fiche.name;
     const ca = profil ? profil.armor_class : null;
     const pv = profil ? profil.hit_points : null;
     const pilote = pjs.find((c) => c.entity_id === ligne.entity_id && c.is_pc)?.user_id ?? null;
     for (let i = 0; i < e.count; i++) {
-      const nom = e.count > 1 ? `${fiche.name} ${i + 1}` : fiche.name;
+      const nom = e.count > 1 ? `${nomDeBase} ${i + 1}` : nomDeBase;
       const id = randomUUID();
       if (params.callerIsGm) {
         await insertSummonedParticipant(supabase, { id, summoner: ligne, ruleKey: cle, label: nom, ac: ca, hpMax: pv, controlledBy: pilote, sourceRuleKey: params.ruleKey });
@@ -86,7 +89,7 @@ export async function playFormsAndSummons(
         signes.push({ kind: "summon", id, summon: { summoner_id: ligne.id, rule_key: cle, label: nom, ac: ca, hp_max: pv, source_rule_key: params.ruleKey } });
       }
     }
-    phrases.push(`${ligne.label} invoque ${e.count > 1 ? `${e.count} × ` : ""}${fiche.name}.`);
+    phrases.push(`${ligne.label} invoque ${e.count > 1 ? `${e.count} × ` : ""}${nomDeBase}.`);
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
   return phrases;

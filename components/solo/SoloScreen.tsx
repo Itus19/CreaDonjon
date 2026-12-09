@@ -471,12 +471,13 @@ export default function SoloScreen({
             raconterOuverture={raconterOuverture}
           />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
-              La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque). */}
+              La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque),
+              et V4-119 quand un dé lancé depuis la fiche ou l'outil attend « Relancer » ou « Garder ». */}
           {pending && (
             <div className="mt-2 flex flex-col items-stretch gap-2">
               {pending.player_action_text && <p className="max-w-[85%] self-end rounded-lg rounded-br-sm border border-players bg-panel-raised px-3 py-1 text-sm text-ink">{pending.player_action_text}</p>}
               <PastilleJet
-                key={`${pending.kind}:${pending.action_id}:${pending.player_action_text}`}
+                key={`${pending.kind}:${pending.action_id}:${pending.player_action_text}:${pending.inspiration_offer ? "inspiration" : ""}`}
                 demande={pending}
                 montrerIssue={montrerIssue}
                 entityId={entityId}

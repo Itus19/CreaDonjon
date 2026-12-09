@@ -77,7 +77,7 @@ describe("le registre réel", () => {
     expect(r.ok).toBe(true);
     if (r.ok) expect((r.data as { effects: unknown[] }).effects).toEqual([{ action: "temp_hp", who: "self", amount: SIMULACRE_V1.effects[0].formula }]);
     expect(parseBlockData("effects", SIMULACRE_V1, 2).ok).toBe(false);
-    expect(Object.keys(BLOCK_VERSIONS).sort()).toEqual(["effects", "spell_casting"]);
+    expect(Object.keys(BLOCK_VERSIONS).sort()).toEqual(["effects", "prerequisites", "spell_casting"]);
   });
 });
 

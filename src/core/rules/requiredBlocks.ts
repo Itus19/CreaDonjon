@@ -1,9 +1,12 @@
 import { REQUIRED_BLOCKS, type EntryType } from "../schemas/rule-blocks/entry-types";
+import { FEAT_CATEGORIES } from "../schemas/rule-blocks/featBlocks";
 
 /** Ce que le controle peut lire de l'entree en plus de ses types de blocs. */
 export interface RequiredBlocksContext {
   /** Texte brut du bloc `description` (segments mis bout a bout), s'il y en a un. */
   descriptionText?: string;
+  /** V4-56 : la catégorie de don que dit la donnée d'origine (`source_raw.type`), quand la fiche `feature` est un don. */
+  rawFeatCategory?: string | null;
 }
 
 // V3.1-1 : sur les 339 sorts du SRD 5.2.1, 66 seulement portent un effet
@@ -25,6 +28,8 @@ function descriptionNeedsEffects(text: string): boolean {
 /** Blocs requis seulement sous condition, par type d'entree. */
 const CONDITIONAL_BLOCKS: Partial<Record<EntryType, { blockType: string; when: (ctx: RequiredBlocksContext) => boolean }[]>> = {
   spell: [{ blockType: "effects", when: (ctx) => descriptionNeedsEffects(ctx.descriptionText ?? "") }],
+  // V4-56 : une fiche `feature` qui est un don (SRD ou Manuel saisi) porte son identité ; une aptitude de classe, non.
+  feature: [{ blockType: "feat", when: (ctx) => (FEAT_CATEGORIES as readonly string[]).includes(ctx.rawFeatCategory ?? "") }],
 };
 
 /**

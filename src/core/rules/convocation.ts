@@ -1,6 +1,7 @@
-import { evaluate, UnknownReferenceError, type FormulaNode } from "@/src/core/formula";
+import { additiveTerms, evaluate, UnknownReferenceError, type FormulaNode } from "@/src/core/formula";
 import type { Rng } from "@/src/core/dice/rng";
-import type { StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import type { CreatureVariant, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import type { NpcAttack, NpcDamage } from "./npcRolls";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée, calculé au lancer
@@ -40,10 +41,31 @@ function valeur(node: FormulaNode | undefined, refs: Readonly<Record<string, num
   }
 }
 
-export function creatureProfile(stat: StatBlockBlockData, refs: Readonly<Record<string, number>>): CreatureProfile {
+/** V4-121 — la variante `id` du profil ; `null` : pas de variante de ce nom (ou aucune choisie). */
+export function varianteDuProfil(stat: StatBlockBlockData, id: string | null | undefined): CreatureVariant | null {
+  if (!id) return null;
+  return stat.profile_formulas?.variants?.find((v) => v.id === id) ?? null;
+}
+
+/**
+ * V4-121 — les traits ou actions de la variante choisie : ceux qu'elle nomme,
+ * et ceux qu'aucune variante ne nomme (communs). Sans variante choisie, tout
+ * (la carte du sort avant le choix).
+ */
+export function entreesDeLaVariante<T extends { name: string }>(entrees: readonly T[], stat: StatBlockBlockData, id: string | null | undefined): T[] {
+  const variantes = stat.profile_formulas?.variants ?? [];
+  const choisie = varianteDuProfil(stat, id);
+  if (!choisie) return [...entrees];
+  const propres = new Set(variantes.flatMap((v) => [...(v.traits ?? []), ...(v.actions ?? [])]));
+  const siennes = new Set([...(choisie.traits ?? []), ...(choisie.actions ?? [])]);
+  return entrees.filter((e) => !propres.has(e.name) || siennes.has(e.name));
+}
+
+export function creatureProfile(stat: StatBlockBlockData, refs: Readonly<Record<string, number>>, varianteId?: string | null): CreatureProfile {
   const pf = stat.profile_formulas;
-  const ca = valeur(pf?.armor_class, refs);
-  const pv = valeur(pf?.hit_points, refs);
+  const variante = varianteDuProfil(stat, varianteId);
+  const ca = valeur(variante?.armor_class ?? pf?.armor_class, refs);
+  const pv = valeur(variante?.hit_points ?? pf?.hit_points, refs);
   const pb = valeur(pf?.proficiency_bonus, refs);
   return {
     // La CA et les PV ne sont jamais inconnus : sans la formule (ou sans ses nombres), la fiche fait foi.
@@ -80,7 +102,10 @@ function refsDe(node: FormulaNode, out: Set<string>): void {
 export function profileFormulaRefs(stat: StatBlockBlockData): string[] {
   const out = new Set<string>();
   const pf = stat.profile_formulas;
-  if (pf) for (const node of [pf.armor_class, pf.hit_points, pf.proficiency_bonus, pf.attack_bonus, pf.save_dc, pf.multiattack_count]) if (node) refsDe(node, out);
+  if (pf) {
+    for (const node of [pf.armor_class, pf.hit_points, pf.proficiency_bonus, pf.attack_bonus, pf.save_dc, pf.multiattack_count]) if (node) refsDe(node, out);
+    for (const v of pf.variants ?? []) for (const node of [v.armor_class, v.hit_points]) if (node) refsDe(node, out);
+  }
   return [...out].sort();
 }
 
@@ -103,4 +128,179 @@ export function summonedCreatureKeys(blocks: readonly { blockType: string; data:
   };
   for (const b of blocks) visiter(b.data);
   return out;
+}
+
+/** Une action de la fiche d'une créature (bloc `actions`), telle que la lit le moteur. */
+export interface ActionDeConvoque {
+  name: string;
+  description: string;
+  attack_bonus?: number;
+  damage?: readonly { dice: FormulaNode; type?: string }[];
+}
+
+const SAUVEGARDE_DANS_LE_TEXTE = /\b(?:JS|Saving Throw|sauvegarde)\b/i;
+const A_DISTANCE = /\b(?:distance|ranged)\b/i;
+const AU_CONTACT = /\b(?:corps à corps|melee)\b/i;
+
+/** Un nombre de la formule, évalué sans dé avec les nombres du lancer ; `null` s'il en manque un. */
+function nombre(node: number | FormulaNode, refs: Readonly<Record<string, number>>): number | null {
+  if (typeof node === "number") return node;
+  const v = valeur(node, refs);
+  return v === undefined ? null : v;
+}
+
+/** `1d6 + 4 + {slot.level}` au niveau 6 → 1d6 + 10 ; `null` si la formule a deux dés ou un nombre absent. */
+function degatsDeConvoque(dice: FormulaNode, type: string | undefined, refs: Readonly<Record<string, number>>): NpcDamage | null {
+  let count = 0;
+  let faces = 0;
+  let bonus = 0;
+  for (const terme of additiveTerms(dice)) {
+    if (terme.op === "dice") {
+      if (count > 0 || terme.keep) return null;
+      const c = nombre(terme.count, refs);
+      const fa = nombre(terme.faces, refs);
+      if (c === null || fa === null) return null;
+      count = c;
+      faces = fa;
+    } else {
+      const v = nombre(terme, refs);
+      if (v === null) return null;
+      bonus += v;
+    }
+  }
+  return { count, faces, bonus, type: (type ?? "").toLowerCase() };
+}
+
+/**
+ * V4-123 — les attaques qu'une créature convoquée joue à son tour, depuis les
+ * actions de sa fiche et son profil du lancer : une action qui inflige des
+ * dégâts sans jet de sauvegarde est une attaque ; son bonus vient de l'action
+ * ou du profil (`attack_bonus`, souvent celui du lanceur). Sans bonus connu,
+ * aucune attaque n'est inventée. `parTour` : la multiattaque du profil, sinon 1.
+ * Une action à sauvegarde (le Souffle) n'est pas jouée ici.
+ */
+export function attaquesDuConvoque(
+  actions: readonly ActionDeConvoque[],
+  profil: CreatureProfile,
+  refs: Readonly<Record<string, number>>,
+  /** V4-121 : la variante choisie impose son type de dégâts (les actions se filtrent avant, `entreesDeLaVariante`). */
+  variante: CreatureVariant | null = null,
+): { attaques: NpcAttack[]; parTour: number } {
+  const attaques: NpcAttack[] = [];
+  for (const action of actions) {
+    if (!action.damage || action.damage.length === 0) continue;
+    if (SAUVEGARDE_DANS_LE_TEXTE.test(action.description)) continue;
+    const attackBonus = action.attack_bonus ?? profil.attack_bonus;
+    if (attackBonus === null) continue;
+    const damage = action.damage.map((d) => degatsDeConvoque(d.dice, variante?.damage_type ?? d.type, refs));
+    if (damage.some((d) => d === null)) continue;
+    const ranged = A_DISTANCE.test(action.description);
+    const melee = AU_CONTACT.test(action.description) || !ranged;
+    attaques.push({ name: action.name, melee, ranged, attackBonus, damage: damage as NpcDamage[] });
+  }
+  return { attaques, parTour: Math.max(1, profil.multiattack_count ?? 1) };
+}
+
+/** Minuscules sans accents ni apostrophe courbe, pour comparer des noms. */
+function plat(s: string): string {
+  return s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’`]/g, "'").toLowerCase();
+}
+
+function echappe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** La première position d’un des noms dans le texte, en mot entier ; `null` sinon. */
+function positionDuNom(texte: string, noms: readonly string[]): { index: number; fin: number } | null {
+  let meilleur: { index: number; fin: number } | null = null;
+  for (const nom of noms) {
+    const n = plat(nom).trim();
+    if (!n) continue;
+    const m = new RegExp(`(?<![\\p{L}\\d])${echappe(n)}(?![\\p{L}\\d])`, "u").exec(texte);
+    if (m && (!meilleur || m.index < meilleur.index)) meilleur = { index: m.index, fin: m.index + m[0].length };
+  }
+  return meilleur;
+}
+
+const DETERMINANT = "(?:(?:le|la|les|mon|ma|mes|notre|l')\\s*)?";
+const ORDONNER = "(?:j'|je\\s+)?(?:ordonne|commande|demande|crie|dis)\\s+(?:a|au|aux)\\s+";
+
+/**
+ * V4-123 — la phrase donne-t-elle un ordre à une créature convoquée ? Le
+ * convoqué est le sujet (« Le dragon attaque le garde », « Dragon, frappe ! »)
+ * ou celui à qui l'on ordonne (« J'ordonne à l'esprit de frapper… »), et un
+ * verbe suit son nom. La cible est le premier adversaire nommé après lui ;
+ * sans cible, le convoqué se protège (il esquive). Une phrase du personnage
+ * qui nomme le convoqué en complément (« Je soigne le dragon ») n'est pas un
+ * ordre. Le moteur lit, l'IA n'interprète rien (règle 8).
+ */
+export function ordreAuConvoque(
+  text: string,
+  convoques: readonly { id: string; noms: readonly string[] }[],
+  cibles: readonly { id: string; noms: readonly string[] }[],
+): { convoqueId: string; cibleId: string | null } | null {
+  const texte = plat(text).trim();
+  for (const convoque of convoques) {
+    const pos = positionDuNom(texte, convoque.noms);
+    if (!pos) continue;
+    const avant = texte.slice(0, pos.index);
+    const enSujet = new RegExp(`^${DETERMINANT}$`).test(avant);
+    const enDestinataire = new RegExp(`^${ORDONNER}${DETERMINANT}$`).test(avant);
+    if (!enSujet && !enDestinataire) continue;
+    const reste = texte.slice(pos.fin);
+    if (!/\p{L}/u.test(reste)) continue;
+    let cible: { id: string; index: number } | null = null;
+    for (const c of cibles) {
+      const p = positionDuNom(reste, c.noms);
+      if (p && (!cible || p.index < cible.index)) cible = { id: c.id, index: p.index };
+    }
+    return { convoqueId: convoque.id, cibleId: cible?.id ?? null };
+  }
+  return null;
+}
+
+type EffetLu = { action: string; creature?: string; count?: FormulaNode; variant?: string };
+
+/**
+ * V4-123 — les créatures qu'une activation de sort convoque, avec leur nombre
+ * évalué au lancer (`count` peut suivre le niveau). V4-121 : quand l'activation
+ * a des variantes (air, terre…), celle que nomme la phrase, sinon la première
+ * (`varianteParDefaut` le dit, pour que le fait l'annonce).
+ */
+export function convocationsDeLActivation(
+  activations: readonly { effects: readonly EffetLu[]; variants?: readonly { id: string; label: Readonly<Record<string, string>>; effects: readonly EffetLu[] }[] | null }[],
+  refs: Readonly<Record<string, number>>,
+  texte = "",
+): { creature: string; count: number; variant?: string; varianteParDefaut?: boolean }[] {
+  const premiere = activations[0];
+  if (!premiere) return [];
+  const lire = (effets: readonly EffetLu[]) =>
+    effets.flatMap((e) => {
+      if (e.action !== "summon" || !e.creature) return [];
+      const n = e.count ? valeur(e.count, refs) : 1;
+      return [{ creature: e.creature, count: Math.max(1, n ?? 1), ...(e.variant ? { variant: e.variant } : {}) }];
+    });
+  const communes = lire(premiere.effects);
+  const variantes = premiere.variants ?? [];
+  if (variantes.length === 0) return communes;
+  const phrase = plat(texte);
+  const nommee = variantes.find((v) => [v.id, ...Object.values(v.label)].some((n) => positionDuNom(phrase, [n]) !== null));
+  const choisie = nommee ?? variantes[0]!;
+  return [...communes, ...lire(choisie.effects).map((c) => ({ ...c, varianteParDefaut: nommee === undefined }))];
+}
+
+const MOTS_VIDES = new Set(["convocation", "appel", "invocation", "esprit"]);
+
+/**
+ * V4-123 — les noms par lesquels la phrase désigne une créature convoquée :
+ * le sien (« Esprit draconique »), ses mots (« esprit », « draconique »), et
+ * ceux du sort qui la nomment (« dragon » de « Convocation de dragon »).
+ */
+export function nomsDuConvoque(label: string, sort: string): string[] {
+  const mots = (s: string, vides: boolean) =>
+    s
+      .split(/[\s'’\-,]+/)
+      .map((m) => m.trim())
+      .filter((m) => m.length >= 4 && !(vides && MOTS_VIDES.has(plat(m))));
+  return [...new Set([label, ...mots(label, false), ...mots(sort, true)])];
 }

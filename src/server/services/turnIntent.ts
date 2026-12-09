@@ -1493,6 +1493,8 @@ export async function decideHeroicInspiration(
   const pending = state.pending_request;
   const offre = pending?.inspiration_offer;
   if (!pending || !offre) return { error: "no_pending_request" };
+  // L'état d'avant la dépense, offre comprise : « Annuler ce tour » rend l'Inspiration et remontre le même dé.
+  const runtimeAvant = (await getRuntimeState(supabase, params.entityId, params.campaignId))?.state ?? null;
   const tranche = trancherRelance({ offre, inspiration: state.inspiration, relancer: params.relancer, nouveauD20: serverRng.nextInt(20) + 1 });
   if ("refus" in tranche) return { error: tranche.refus };
   const sansOffre: PendingRequest = { ...pending };
@@ -1501,7 +1503,7 @@ export async function decideHeroicInspiration(
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   await applyRuntimeStateChange(supabase, { entityId: params.entityId, campaignId: params.campaignId, patch: { pending_request: sansOffre }, note: params.relancer ? "Inspiration héroïque : relance" : "Inspiration héroïque gardée", sessionId, actor: "system" });
   if (tranche.depense) await changeInspiration(supabase, { entityId: params.entityId, campaignId: params.campaignId, delta: -1, actorUserId: params.callerId });
-  return finishResolution(supabase, params, sansOffre, tranche.natural, "fiche", undefined, undefined, tranche);
+  return finishResolution(supabase, params, sansOffre, tranche.natural, "fiche", undefined, undefined, { ...tranche, runtimeAvant });
 }
 
 /**
@@ -1535,7 +1537,7 @@ async function finishResolution(
    * lancés dans `total`) ; au contraire de `preset`, les réactions peuvent
    * encore intervenir. `avant` : le d20 relancé.
    */
-  tranche?: { natural: number; total: number; avant?: number }
+  tranche?: { natural: number; total: number; avant?: number; /** L'état de jeu d'avant la dépense de l'Inspiration, pour « Annuler ce tour ». */ runtimeAvant?: Json | null }
 ): Promise<ResolveIntentOutcome> {
   const originLabel = origin === "a_la_main" ? "annoncé" : origin === "volet" ? "volet de dés" : "depuis la fiche";
   let natural = preset?.natural ?? naturalLance;
@@ -1671,7 +1673,7 @@ async function finishResolution(
     // V4-70 : les bottes de l'arme et Attaques avisées, joués par le moteur ; leurs effets partent avec le tour.
     const bottes = ctx ? await bottesALaResolution(supabase, { ctx, campaignId: params.campaignId, pending, verdict: hit === null ? null : hit ? "hit" : "miss" }) : { effects: [], facts: [] };
     facts.push(...bottes.facts);
-    const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
+    const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
 
     let chained: PendingRequest | null = null;
     if (hit === true && pending.action_id !== UNARMED_ACTION_ID) {
@@ -1725,7 +1727,7 @@ async function finishResolution(
       weapon: pending.what,
       origin,
     };
-    const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
+    const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
     await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
     return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained: null, ...(ctx ? { ctx } : {}) };
   }
@@ -1775,7 +1777,7 @@ async function finishResolution(
     check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
     origin,
   };
-  const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload });
+  const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
   await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
   return { record: { kind: "roll", facts, eventId, detail: payload, effects: firedTriggers }, chained: null, ...(ctx ? { ctx } : {}) };
 }

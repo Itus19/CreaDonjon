@@ -214,6 +214,16 @@
     "maitrisesAccordees": "Granted by a rule"
   },
   "regles": {
+    "identite": {
+      "categories": {
+        "origin": "Origin",
+        "general": "General",
+        "fighting-style": "Fighting style",
+        "epic-boon": "Epic boon"
+      },
+      "repetable": "Repeatable",
+      "inclut": "Includes"
+    },
     "convocation": {
       "titre": "Summoned creature",
       "emplacement": "Slot",
@@ -229,7 +239,11 @@
       "refMaitrise": "your proficiency",
       "refBonusAttaque": "your spell attack bonus",
       "refDd": "your spell save DC",
-      "auNiveau": "Values at spell level {n}; they follow the slot level:"
+      "auNiveau": "Values at spell level {n}; they follow the slot level:",
+      "variante": "Variant",
+      "resistances": "Resistances",
+      "immunites": "Immunities",
+      "degats": "Damage"
     },
     "copie": "Copy",
     "miseAJour": {
@@ -803,6 +817,8 @@
         "effetsSurCible": "Effects, on each target, in order",
         "variante": "Variant: {nom}",
         "maximum": "maximum {formule}",
+        "niveau": "Level",
+        "usages": "Uses",
         "resteEnTexte": "stays as text"
       }
     },
@@ -3902,7 +3918,8 @@
         "fighting-style": "Fighting style",
         "epic-boon": "Epic boon"
       },
-      "prerequis": "Prerequisites: {liste}",
+      "repetable": "Repeatable",
+      "refuse": "Not for this character: {raisons}",
       "categorie": "Category: {nom}"
     },
     "magie": {

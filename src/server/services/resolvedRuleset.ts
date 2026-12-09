@@ -1,11 +1,14 @@
 import "server-only";
 import { spellMeta } from "@/src/core/rules/spellForm";
+import { FEAT_CATEGORIES, type FeatBlockData, type Prerequisite } from "@/src/core/schemas/rule-blocks/featBlocks";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
 import { zCharacterRulesBlockData, type CharacterRules, type MulticlassPrerequisites } from "@/src/core/schemas/rule-blocks/characterRules";
 import {
+  parseBlockData,
   zClassBasicsBlockData,
   zForcedSaveFailuresBlockData,
   zModifiersBlockData,
+  zPrerequisitesBlockData,
   zSubclassFeaturesBlockData,
   zSubclassSpellcastingBlockData,
   type ForcedSaveFailuresBlockData,
@@ -48,7 +51,6 @@ import {
   mapBackgroundModifiers,
   mapClassCore,
   mapClassSpellcastingAbility,
-  mapPrerequisites,
   mapProficiencies,
   mapSpeciesModifiers,
   parseArmorData,
@@ -247,6 +249,28 @@ interface BatchEntry {
   /** V3.1-163 : ce qu'un trait d'espèce déclare de jouable (Chance du halfelin), pour en faire une aptitude de la fiche. */
   activation?: ActivationBlockData;
   resources?: RuleResource[];
+  /** V4-56 : l'identité d'un don (bloc `feat`) et ses prérequis (bloc `prerequisites`, relu en v2). */
+  feat?: FeatBlockData;
+  prerequisites?: Prerequisite[];
+}
+
+/** V4-56 : un bloc d'identité de don, relu à sa version courante et validé ; illisible, il est écarté et journalisé. */
+function featIdentity(
+  feat: { data: unknown; schema_version?: number } | undefined,
+  prerequisites: { data: unknown; schema_version?: number } | undefined
+): Pick<BatchEntry, "feat" | "prerequisites"> {
+  const out: Pick<BatchEntry, "feat" | "prerequisites"> = {};
+  if (feat) {
+    const r = parseBlockData("feat", feat.data, feat.schema_version ?? 1);
+    if (r.ok) out.feat = r.data as FeatBlockData;
+    else console.error("Bloc feat illisible, ignoré", r.reason);
+  }
+  if (prerequisites) {
+    const r = parseBlockData("prerequisites", prerequisites.data, prerequisites.schema_version ?? 1);
+    if (r.ok) out.prerequisites = (r.data as { all: Prerequisite[] }).all;
+    else console.error("Bloc prerequisites illisible, ignoré", r.reason);
+  }
+  return out;
 }
 
 /** V3.1-207 : bloc `forced_save_failures`, validé. Mal formé : aucune règle, mais journalisé. */
@@ -447,6 +471,7 @@ async function fetchEntriesBatch(
         ...parseSubclassSpellcasting(subclassSpellcastingRow?.data),
         activation: declaredActivation(overrideBlocks.activation ?? activationRow?.data),
         resources: declaredResources(overrideBlocks.resources ?? resourcesRow?.data),
+        ...featIdentity(rows.find((r) => r.block_type === "feat"), rows.find((r) => r.block_type === "prerequisites")),
       });
       remaining.delete(entry.entry_key);
     }
@@ -472,6 +497,11 @@ async function fetchEntriesBatch(
         ...parseSubclassSpellcasting(resolved.blocksByType.get("subclass_spellcasting")),
         activation: declaredActivation(resolved.blocksByType.get("activation")),
         resources: declaredResources(resolved.blocksByType.get("resources")),
+        ...featIdentity(
+          resolved.blocksByType.has("feat") ? { data: resolved.blocksByType.get("feat"), schema_version: 1 } : undefined,
+          // La résolution a déjà relu les blocs à leur version courante.
+          resolved.blocksByType.has("prerequisites") ? { data: resolved.blocksByType.get("prerequisites"), schema_version: 2 } : undefined
+        ),
       });
       remaining.delete(key);
     }
@@ -561,7 +591,6 @@ function featCategoriesOf(grants: readonly ChoiceGrant[], into: Set<string | nul
 }
 
 /** Les catégories de don du SRD (`source_raw.type`). */
-const FEAT_CATEGORIES = ["origin", "general", "fighting-style", "epic-boon"];
 
 /**
  * V3.1-116 : les dons d'une ou plusieurs catégories, avec leurs choix et
@@ -575,7 +604,7 @@ async function fetchFeatCatalog(
   categories: Set<string | null>,
   locale: Locale
 ): Promise<Record<string, FeatChoiceData>> {
-  const wanted = categories.has(null) ? FEAT_CATEGORIES : [...categories].filter((c): c is string => c !== null);
+  const wanted = categories.has(null) ? [...FEAT_CATEGORIES] : [...categories].filter((c): c is string => c !== null);
   const chain = await walkRulesetChain(supabase, rulesetId);
   const lists = await Promise.all(
     chain.flatMap((link) => wanted.map(async (category) => ({ category, keys: await listFeatKeysByCategory(supabase, link.rulesetId, category) })))
@@ -586,7 +615,16 @@ async function fetchFeatCatalog(
   const batch = await fetchEntriesBatch(supabase, rulesetId, [...categoryByKey.keys()], locale);
   const catalog: Record<string, FeatChoiceData> = {};
   for (const [key, entry] of batch) {
-    catalog[key] = { key, label: entry.name, category: categoryByKey.get(key), grants: entry.choices?.grants ?? [], modifiers: entry.modifiers };
+    catalog[key] = {
+      key,
+      label: entry.name,
+      category: entry.feat?.category ?? categoryByKey.get(key),
+      grants: entry.choices?.grants ?? [],
+      modifiers: entry.modifiers,
+      // V4-56 : ce que la création de personnage vérifie avant d'accepter le don.
+      ...(entry.prerequisites ? { prerequisites: entry.prerequisites } : {}),
+      ...(entry.feat?.repeatable ? { repeatable: entry.feat.repeatable } : {}),
+    };
   }
   return catalog;
 }
@@ -1057,7 +1095,10 @@ export async function assembleResolvedRuleset(
       const extras = zModifiersBlockData.safeParse(resolvedFeatureBlocks.get(fk)?.blocksByType.get("modifiers"));
       const auras = extras.success ? (extras.data.auras ?? []) : [];
       const patches = extras.success ? (extras.data.patches ?? []) : [];
+      // V4-56 : les prérequis lus sur le bloc `prerequisites` résolu (v2), plus sur `source_raw`.
+      const prerequis = zPrerequisitesBlockData.safeParse(resolvedFeatureBlocks.get(fk)?.blocksByType.get("prerequisites"));
       const jouable = {
+        ...(prerequis.success ? { prerequisites: prerequis.data.all } : {}),
         ...(resources.length > 0 ? { resources } : {}),
         ...(activation ? { activation } : {}),
         ...(echecs.length > 0 ? { forcedSaveFailures: echecs } : {}),
@@ -1081,13 +1122,12 @@ export async function assembleResolvedRuleset(
         featureClassKey ? { origin: "class", classKey: featureClassKey } : { origin: source.startsWith("background:") ? "background" : "species" }
       );
       features[fk] = chip
-        ? { key: fk, label, source, modifiers, prerequisites: mapPrerequisites(chip.source_raw), ...jouable }
+        ? { key: fk, label, source, modifiers, ...jouable }
         : // Aucune ligne `ruleset_entries` : fiche maison (label resolu
           // ci-dessus) ou, plus rarement, aptitude jamais importee (label =
           // cle brute). Conservee dans les deux cas pour que
           // build.featureKeys puisse la referencer sans faire echouer
-          // characterSheet(). Pas de prerequis : ils se lisent sur
-          // `source_raw`, que seule une entree importee possede.
+          // characterSheet().
           { key: fk, label, source, modifiers, ...jouable };
     }
 

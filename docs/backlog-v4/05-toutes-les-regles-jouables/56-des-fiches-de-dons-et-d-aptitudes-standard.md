@@ -1,4 +1,4 @@
-# ☐ V4-56 — Des fiches de dons, d'aptitudes et d'états standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
+# ☑ V4-56 — Des fiches de dons, d'aptitudes et d'états standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -33,16 +33,29 @@ En plus pour cette famille :
 Trancher si `condition_effects` rejoint les briques communes.
 
 **Critères d'acceptation**
-- [ ] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
+- [x] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
 - [ ] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
-- [ ] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
-- [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
-- [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
-- [ ] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
-- [ ] Aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
-- [ ] La création de personnage refuse un don dont le prérequis n'est pas rempli, et le dit.
+- [x] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
+- [x] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
+- [x] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
+- [x] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
+- [x] Aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] La création de personnage refuse un don dont le prérequis n'est pas rempli, et le dit.
 
 **Dépend de.** V4-55, qui pose la méthode, V4-54 pour les briques et V4-61 pour le vocabulaire. C'est la famille la plus nombreuse et celle dont dépendent V4-57, V4-58 et V4-60 : elle passe juste après les sorts.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (9 décembre 2026, ADR 0153).
+- **Esquisses** : l'auteur a choisi A, « Puces en tête » (`fiche-de-don/esquisses.html` dans les fichiers du projet) : sous le nom, une ligne de puces (catégorie, prérequis en vert ou en rouge vus d'un personnage, « Répétable »), puis la fiche comme celle d'un sort ; les usages d'une ressource en « tableau soigné ».
+- **Bloc `feat`** : `category` et `repeatable.distinct_choice`. La création de personnage lit la catégorie dans ce bloc (`listFeatKeysByCategory`).
+- **`prerequisites` v2** : `all` de conditions `level`, `ability`, `capability`, `armor_training`, `text` (`featBlocks.ts`) ; la v1 se relit par `prerequisitesV1ToV2`. Les 13 dons du SRD qui ont un prérequis et les 58 dons personnels se lisent sans aucune condition `text` (niveau 46, caractéristique 16, capacité 9, armure 5 côté personnel).
+- **Hausse de caractéristique** : un choix `ability` avec `increase` dans `choices` ; `Modifier.cap` relève le plafond du ruleset (30 pour les faveurs épiques). SRD : Lutteur et les 7 faveurs (`choices-2024.json`), 46 dons personnels.
+- **Don répétable** : 3 au SRD (dont l'Initié à la magie, à liste distincte), 1 personnel.
+- **Refus à la création** : `unmetPrerequisites` sur la fiche calculée sans le don, plus le don déjà pris qui ne se reprend pas ; l'étape reste inachevée et dit pourquoi. La fiche du serveur avertit seulement.
+- **États** : `condition_effects` rejoint les briques communes en portant `effect`, l'effet qui dure de V4-105, affiché en phrases (`phrasesDEtat`). Le moteur lit encore `SRD_CONDITION_EFFECTS` : le passage à la fiche est le ticket [V4-124](124-le-moteur-lit-les-etats-sur-leur-fiche.md).
+- **Fiche minimale** : `feature` exige `feat` quand le texte d'origine nomme une catégorie de don (`requiredBlocks.ts`). Elle couvre entièrement les 17 dons du SRD et les 58 dons personnels après réimport et conversion.
+- **Corpus** : import SRD (`ingest-srd`), import personnel (`personalRulesImport`), formulaire maison (écrit la v2), et `scripts/convertir-fiches-de-don-v4-56.ts` pour les fiches maison et les surcharges en base (`patch_block` sur `prerequisites` seulement listé).
+- **Exception à « aucun champ pour une seule fiche »** : aucune ; `distinct_choice` sert l'Initié à la magie et les dons personnels du même modèle.
+- **Couverture** : avant, « Aptitudes et dons » 89/384 (23 %), « États » 5/15 (33 %). L'après se mesure après réimport en base (pas de clé de service dans le nuage) : rien ne retire de bloc mécanique, la part ne peut pas baisser.
+- **Reporté** : la table d'usages qui suit une colonne de classe va avec V4-57.
+- **Ce que l'éditeur de V4-63 devra savoir saisir** : la catégorie du don ; répétable, et le choix qui doit changer ; chaque prérequis (niveau minimum, caractéristiques au choix avec leur minimum, capacité, formation aux armures, texte libre) ; la hausse de caractéristique (caractéristiques proposées, montant, maximum) ; l'effet qui dure d'un état (restrictions, jets, lien à la source).

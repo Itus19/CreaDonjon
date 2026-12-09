@@ -14,6 +14,8 @@ import {
 } from "../schemas/rule-blocks/blocks";
 import type { Trigger } from "./triggers";
 import { formatFormulaNode } from "../formula/format";
+import { prerequisitesV1ToV2 } from "../schemas/rule-blocks/featBlocks";
+import { describePrerequisite } from "./prerequisites";
 import { readUnversionedSpellBlock } from "./spellForm";
 import { spellSummary } from "./spellCast";
 import { formatCastingTime, formatDuration, formatRange } from "./spellText";
@@ -39,6 +41,15 @@ export interface EditableBlock {
 export function blockTypesToRemove(previous: readonly string[], next: readonly string[]): string[] {
   const kept = new Set(next);
   return [...new Set(previous)].filter((blockType) => !kept.has(blockType));
+}
+
+function tryPrerequisitesV2(data: unknown): unknown {
+  try {
+    return prerequisitesV1ToV2(data);
+  } catch (err) {
+    console.error("Prérequis illisibles, ignorés dans le formulaire", err);
+    return null;
+  }
 }
 
 function dataOf(blocks: readonly EditableBlock[], blockType: string): unknown {
@@ -184,12 +195,14 @@ export interface FeatureFormValues {
 }
 
 export function featureFormValues(blocks: readonly EditableBlock[]): FeatureFormValues {
-  const prerequisites = zPrerequisitesBlockData.safeParse(dataOf(blocks, "prerequisites"));
+  // V4-56 : le formulaire garde ses lignes de texte ; il relit la forme 1 comme la 2.
+  const brut = dataOf(blocks, "prerequisites");
+  const prerequisites = brut === undefined ? { success: false as const } : zPrerequisitesBlockData.safeParse(tryPrerequisitesV2(brut));
   const modifiers = zModifiersBlockData.safeParse(dataOf(blocks, "modifiers"));
   const triggers = zTriggersBlockData.safeParse(dataOf(blocks, "triggers"));
   return {
     description: descriptionOf(blocks).description,
-    prerequisites: prerequisites.success ? prerequisites.data.items : [],
+    prerequisites: prerequisites.success ? prerequisites.data.all.map(describePrerequisite) : [],
     modifiers: modifiers.success ? modifiers.data.modifiers.map((m) => ({ target: m.target, op: m.op, value: m.value === undefined ? "1" : typeof m.value === "number" ? String(m.value) : formatFormulaNode(m.value) })) : [],
     triggers: triggers.success ? triggers.data.triggers : [],
   };

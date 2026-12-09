@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; puis V4-109, A8, A10 et A13 : 46, 9 et 15).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -72,7 +72,7 @@
 | C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ; échange de places | manque | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | V4-113 |
 | C13 | Transformation | `transform` : profil recouvert ou remplacé | existe | — | 4 | Métamorphose, Forme sauvage, Vampire | — |
 | C14 | Invocation | `summon` : une créature alliée pilotée par le moteur | existe | — | 3 | Convocation de dragon, Sac à malices | — |
-| C15 | Profil de créature en formules | PV, CA, maîtrise, bonus d'attaque, DD et nombre d'attaques selon le niveau de l'emplacement ou les nombres du lanceur (`stat_block.profile_formulas`, `creatureProfile`, V4-117) ; calculé au lancer, posé sur la ligne de combat | existe | — | 4 | Convocation de dragon, Appel de destrier | — |
+| C15 | Profil de créature en formules | PV, CA, maîtrise, bonus d'attaque, DD et nombre d'attaques selon le niveau de l'emplacement ou les nombres du lanceur (`stat_block.profile_formulas`, `creatureProfile`, V4-117) ; calculé au lancer, posé sur la ligne de combat ; ses variantes au choix (`profile_formulas.variants`, V4-121) | existe | — | 4 | Convocation de dragon, Appel de destrier, Convocation d'élémentaire (Manuel) | — |
 | C16 | Révéler | détecter la magie, les morts-vivants, le poison, une présence, dans un rayon ; lire les pensées ; depuis V4-55, l'effet commun `reveal` en forme minimale (`what: "magic"`, `range_m`), à élargir par V4-112 | partielle | — | 3 | Détection de la magie, Doppelganger | V4-112 |
 | C17 | Relever un mort | rappel à la vie : délai maximal, PV rendus, malus qui s'efface | manque | — | 1 | Rappel à la vie | V4-112 |
 | C18 | Imposer une conduite | le prochain tour de la cible pris dans une liste fermée (approcher, fuir, lâcher, s'arrêter), « ne vous attaque pas », duel | manque | — | 5 | Suggestion, Injonction, Confusion | V4-114 |
@@ -111,6 +111,9 @@
 | E10 | Choix au niveau ou au repos | `choices` (manœuvres, métamagie, formes, terrain), `refresh` | existe | aucune | 12 | Forme sauvage, Décharge déchirante, Métamagie : sort accéléré | — |
 | E11 | Sorts accordés ou toujours préparés | listes de sous-classe, d'espèce, de don | existe | aucune | 10 | Initié à la magie, Découvertes magiques, Sorts de cercle | — |
 | E12 | Capacité de monde | respirer sous l'eau, chute ralentie, marcher sur l'eau, transe, se cacher derrière plus grand, ouïe ; lue par la survie, le voyage, la scène | manque | aucune | 13 | Faveur de l'esprit nocturne, Transe, Agilité halfeline | V4-110 |
+| E13 | Prérequis | `prerequisites` v2 (V4-56, ADR 0153) : niveau, caractéristique (l'une ou l'autre), capacité (lancer des sorts, magie de pacte, style de combat), formation aux armures ; `text` en échappatoire non jugée ; jugés par la création de personnage | existe | — | 13 au SRD, 58 dons personnels | Lutteur, Faveur épique, Maître des armes lourdes | — |
+| E14 | Hausse de caractéristique | un choix `ability` avec `increase` (`amount`, `max` jusqu'à 30) ; le modificateur porte son plafond (V4-56) | existe | — | 8 au SRD, 46 dons personnels | Lutteur, Faveur de combat irrésistible, Faveur du rappel des sorts | — |
+| E15 | Identité de don | bloc `feat` : catégorie (origine, général, style de combat, faveur épique), répétable avec un choix distinct (V4-56) | existe | — | 17 au SRD, 58 dons personnels | Initié à la magie, Doué, Archerie | — |
 
 ### F — Créatures
 
@@ -198,6 +201,9 @@
 | E10 | Choix au niveau ou au repos | existe | 11 | 1 | 12 | aucune |
 | E11 | Sorts accordés ou toujours préparés | existe | 8 | 2 | 10 | aucune |
 | E12 | Capacité de monde | manque | 11 | 2 | 13 | aucune |
+| E13 | Prérequis | existe | — | — | — | — |
+| E14 | Hausse de caractéristique | existe | — | — | — | — |
+| E15 | Identité de don | existe | — | — | — | — |
 | F1 | Attaque de créature chiffrée | existe | 20 | 2 | 22 | action |
 | F2 | Multiattaque | existe | 9 | 2 | 11 | action |
 | F3 | Actions et résistance légendaires | manque | 3 | 0 | 3 | hors tour |

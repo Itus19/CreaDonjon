@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import { monsterSaveBonus } from "@/src/core/rules/targeting";
-import { zActionsBlockData, zLegendaryActionsBlockData, zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { zActionsBlockData, zLegendaryActionsBlockData, zStatBlockBlockData, zTraitsBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { formatFormulaNode } from "@/src/core/formula/format";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
@@ -22,6 +22,8 @@ type TypedClient = SupabaseClient<Database>;
 export interface MonsterBlocks {
   statBlock: StatBlockBlockData | null;
   actions: { name: string; description?: string; attack_bonus?: number; damage?: { dice: Parameters<typeof formatFormulaNode>[0]; type?: string }[] }[];
+  /** V4-119 : ses traits (le trait « Maîtrise des armes » donne les bottes), lus dans la même entrée. */
+  traits: { name: string }[];
 }
 
 export async function loadMonsterBlocks(supabase: TypedClient, params: { worldId: string; ruleKey: string; locale: Locale }): Promise<MonsterBlocks | null> {
@@ -31,7 +33,9 @@ export async function loadMonsterBlocks(supabase: TypedClient, params: { worldId
   const stat = zStatBlockBlockData.safeParse(bloc("stat_block"));
   const actions = zActionsBlockData.safeParse(bloc("actions"));
   const legendary = zLegendaryActionsBlockData.safeParse(bloc("legendary_actions"));
+  const traits = zTraitsBlockData.safeParse(bloc("traits"));
   return {
+    traits: traits.success ? traits.data.traits : [],
     statBlock: stat.success ? stat.data : null,
     actions: [...(actions.success ? actions.data.actions : []), ...(legendary.success ? legendary.data.actions : [])],
   };

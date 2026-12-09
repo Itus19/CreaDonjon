@@ -407,3 +407,93 @@ describe("le niveau et la classe d'un choix ouvert (V3.1-51)", () => {
     ]);
   });
 });
+
+describe("V4-56 — prérequis, reprise et hausse de caractéristique d'un don", () => {
+  const LUTTEUR: FeatChoiceData = {
+    key: "grappler",
+    label: "Lutteur",
+    category: "general",
+    modifiers: [],
+    prerequisites: [
+      { kind: "level", min: 4 },
+      { kind: "ability", any: [{ ability: "str", min: 13 }, { ability: "dex", min: 13 }] },
+    ],
+    grants: [{ id: "ability", label: { fr: "Hausse" }, from: { kind: "ability", options: ["str", "dex"], increase: { amount: 1 } } }],
+  };
+  const FAVEUR: FeatChoiceData = {
+    key: "boon-of-fate",
+    label: "Faveur du destin",
+    category: "epic-boon",
+    modifiers: [],
+    prerequisites: [{ kind: "level", min: 19 }],
+    grants: [{ id: "ability", label: { fr: "Hausse" }, from: { kind: "ability", increase: { amount: 1, max: 30 } } }],
+  };
+  const DOUE: FeatChoiceData = { ...SKILLED, repeatable: {} };
+  const INITIE: FeatChoiceData = { ...MAGIC_INITIATE, repeatable: { distinct_choice: "list" } };
+  const feats = { grappler: LUTTEUR, "boon-of-fate": FAVEUR, skilled: DOUE, alert: ALERT, "magic-initiate": INITIE };
+  const niveau: (n: number) => ChoiceSource = (n) => ({ key: `fighter.l${n}`, label: `Guerrier ${n}`, layer: 5, grants: [{ id: "feat", label: { fr: "Don" }, from: { kind: "feat" } }] });
+  const facts = (str: number, dex: number, level = 4) => ({
+    level,
+    scores: { str, dex, con: 12, int: 10, wis: 10, cha: 10 },
+    capabilities: new Set<never>(),
+    armorTrainings: new Set<never>(),
+  });
+
+  it("refuse un don dont un prérequis manque, et dit lequel", () => {
+    const r = resolveChoices({ sources: [niveau(4)], choices: { "fighter.l4.feat": ["boon-of-fate"] }, characterLevel: 4, feats, prerequisiteFacts: facts(14, 10) });
+    const choix = r.open.find((c) => c.key === "fighter.l4.feat")!;
+    expect(choix.chosen).toEqual([]);
+    expect(choix.refused).toEqual([{ value: "boon-of-fate", reasons: ["Prérequis : Niveau 19 ou plus (niveau 4)"] }]);
+  });
+
+  it("juge la caractéristique sans la hausse que le don donne lui-même", () => {
+    // Force 13 sur la fiche, dont +1 de Lutteur : 12 avant le don, refusé.
+    const choices = { "fighter.l4.feat": ["grappler"], "fighter.l4.feat.grappler.ability": ["str"] };
+    const refuse = resolveChoices({ sources: [niveau(4)], choices, characterLevel: 4, feats, prerequisiteFacts: facts(13, 10) });
+    expect(refuse.open[0].chosen).toEqual([]);
+    const accepte = resolveChoices({ sources: [niveau(4)], choices, characterLevel: 4, feats, prerequisiteFacts: facts(14, 10) });
+    expect(accepte.open[0].chosen).toEqual(["grappler"]);
+  });
+
+  it("verse la hausse en modificateur de couche 5, avec son plafond relevé", () => {
+    const r = resolveChoices({ sources: [niveau(19)], choices: { "fighter.l19.feat": ["boon-of-fate"], "fighter.l19.feat.boon-of-fate.ability": ["str"] }, characterLevel: 19, feats });
+    const hausse = r.features.flatMap((f) => f.modifiers).find((m) => m.target === "ability.str");
+    expect(hausse).toMatchObject({ op: "add", value: 1, layer: 5, cap: 30 });
+  });
+
+  it("sans les faits du personnage, les prérequis ne sont pas jugés mais suivent le don jusqu'à la fiche", () => {
+    const r = resolveChoices({ sources: [niveau(4)], choices: { "fighter.l4.feat": ["grappler"] }, characterLevel: 4, feats });
+    expect(r.open[0].chosen).toEqual(["grappler"]);
+    expect(r.features[0].prerequisites).toEqual(LUTTEUR.prerequisites);
+  });
+
+  it("refuse un don pris deux fois, sauf s'il se reprend", () => {
+    const sources = [niveau(4), niveau(8)];
+    const deuxVigilant = resolveChoices({ sources, choices: { "fighter.l4.feat": ["alert"], "fighter.l8.feat": ["alert"] }, characterLevel: 8, feats });
+    expect(deuxVigilant.open.find((c) => c.key === "fighter.l8.feat")!.refused?.[0].reasons).toEqual(["Don déjà pris, il ne se reprend pas"]);
+    const deuxDoue = resolveChoices({ sources, choices: { "fighter.l4.feat": ["skilled"], "fighter.l8.feat": ["skilled"] }, characterLevel: 8, feats });
+    expect(deuxDoue.open.find((c) => c.key === "fighter.l8.feat")!.chosen).toEqual(["skilled"]);
+  });
+
+  it("un don repris doit changer de réponse au choix nommé (Initié à la magie : une autre liste)", () => {
+    const sources = [niveau(4), niveau(8)];
+    const base = { "fighter.l4.feat": ["magic-initiate"], "fighter.l8.feat": ["magic-initiate"], "fighter.l4.feat.magic-initiate.list": ["cleric"] };
+    const meme = resolveChoices({ sources, choices: { ...base, "fighter.l8.feat.magic-initiate.list": ["cleric"] }, characterLevel: 8, feats });
+    expect(meme.open.find((c) => c.key === "fighter.l8.feat")!.chosen).toEqual([]);
+    const autre = resolveChoices({ sources, choices: { ...base, "fighter.l8.feat.magic-initiate.list": ["wizard"] }, characterLevel: 8, feats });
+    expect(autre.open.find((c) => c.key === "fighter.l8.feat")!.chosen).toEqual(["magic-initiate"]);
+  });
+});
+
+describe("V4-56 — le plafond relevé par une hausse", () => {
+  it("une faveur épique porte la caractéristique au-delà de 20, pas une hausse ordinaire", () => {
+    const build: CharacterBuild = { species: "", classes: [{ key: "fighter", level: 19 }], abilities: { assigned: { str: 20, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } }, featureKeys: ["a", "b"] };
+    const rules = (cap?: number): ResolvedRuleset => ({
+      classes: { fighter: { key: "fighter", label: "Guerrier", hitDie: 10, savingThrowProficiencies: [] } },
+      features: { a: { key: "a", label: "Hausse", source: "x", modifiers: [{ target: "ability.str", op: "add", value: 1, source: "a", label: "Hausse", layer: 5, ...(cap ? { cap } : {}) }] }, b: { key: "b", label: "rien", source: "x", modifiers: [] } },
+      characterRules: { level_cap: 20, ability_score_cap: 20, ability_generation: {}, encumbrance: { capacity_per_strength_lb: 15, tiers: [] }, sell_ratio: 0.5 },
+    });
+    expect(characterSheet(build, rules(), [], []).abilities.str.score).toBe(20);
+    expect(characterSheet(build, rules(30), [], []).abilities.str.score).toBe(21);
+  });
+});
