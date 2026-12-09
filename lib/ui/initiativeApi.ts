@@ -105,6 +105,8 @@ export interface CorrectifParticipant {
   hpCurrent?: number;
   tempHp?: number;
   conditions?: string[];
+  /** V4-105 (esquisse A) : l'état à source qu'on pose et la ligne qui l'inflige ; `null` : personne en particulier. */
+  sourceDEtat?: { etat: string; sourceId: string | null };
   /** Renommage d'un adversaire. */
   label?: string;
 }

@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
-import { getCombatById, getCombatParticipantById, listPlayerCombatViewRows, setOwnPosition, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, setOwnPosition, updateCombatParticipant } from "@/src/server/repos/combats";
+import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
@@ -103,7 +104,20 @@ export async function moveParticipant(
     }
   }
 
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}`;
+  // V4-105 (D10) : à la table, un pas d'une créature Effrayée vers la source de sa peur est signalé au journal, jamais bloqué (le MJ arbitre).
+  let peur: string[] = [];
+  if (before && params.position && combat.status === "running") {
+    try {
+      // Une joueuse ne lit pas `combat_participants` : sa vue filtrée suffit (ses états, les places qu'elle voit).
+      const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : ((await listPlayerCombatViewRows(supabase, combat.id)) ?? []);
+      const porteur = lignes.find((l) => l.id === params.participantId);
+      if (porteur) peur = await approcheDeSaPeur(supabase, { campaignId: params.campaignId, lignes, porteur, avant: before, apres: params.position });
+    } catch (e) {
+      console.error("Lecture de la peur impossible après un déplacement", params.participantId, e);
+    }
+  }
+
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,

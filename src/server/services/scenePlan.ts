@@ -6,6 +6,7 @@ import { esquissesIci, pieceCourante, presentsIci } from "@/src/core/rules/scene
 import { refreshPositions } from "@/src/core/rules/scenePlacement";
 import { approach, approachVerbAt, deLandmark, freePlaces, landmarkFor, readApproach } from "@/src/core/rules/scenePositions";
 import { estRetraite, placeDeRecul } from "@/src/core/rules/opportunite";
+import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
 import { opportunitesContreLePj, type DepartDuPj } from "@/src/server/services/opportunite";
 import type { Locale } from "@/src/i18n/request";
 import { idDePiece, trouverPiece } from "@/src/core/rules/rooms";
@@ -400,6 +401,11 @@ async function deplacerEnCombat(
   if (!target) return rien;
   const visee = approach(lu.plan, at, pj.id, target);
   if (!visee) return rien;
+  // V4-105 (D10) : Effrayé, il ne s'approche pas volontairement de la source de sa peur ; le moteur refuse le pas.
+  if (params.opportunite) {
+    const peur = await approcheDeSaPeur(supabase, { campaignId: params.opportunite.campaignId, lignes: rows, porteur: pj, avant: at[pj.id]!, apres: visee.point });
+    if (peur.length > 0) return { scene, faits: [`Effrayé par ${peur.join(", ")}, le personnage ne peut pas s'en approcher : il reste où il est.`] };
+  }
   const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, pcId: params.pcId });
   if (!pas || pas.metres === 0) {
     return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : [] };
