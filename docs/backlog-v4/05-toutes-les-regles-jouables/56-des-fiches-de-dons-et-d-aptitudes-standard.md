@@ -1,0 +1,43 @@
+# ☐ V4-56 — Des fiches de dons, d'aptitudes et d'états standard, et leur création · `L` · sans modèle IA · Modèle conseillé : Opus ; écran : Sonnet, après esquisses
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Une fois le ticket fait, chaque don, aptitude de classe, trait d'espèce, style de combat, faveur épique et état suit la même fiche. Elle est bâtie sur les briques communes, et on en crée une nouvelle avec l'éditeur unique. C'est la famille la plus nombreuse : 17 dons, 232 aptitudes, 67 traits et 15 états au SRD, plus 58 dons personnels.
+
+**Ce qui existe, relevé le 9 décembre.**
+- Tout passe par le type d'entrée `feature`. Un don ne se distingue d'une aptitude que par son texte : il n'a aucune catégorie typée (origine, général, style, faveur épique).
+- `prerequisites` n'est qu'une liste de textes. Le moteur ne peut pas vérifier « Force 13 » ou « niveau 4 ».
+- La mécanique se répartit sur plusieurs blocs : `modifiers`, `triggers`, `resources`, `activation`, `choices` et `coverage`. C'est déjà le vocabulaire le plus proche des briques communes.
+- Les états ont leur propre bloc, `condition_effects`.
+- L'augmentation de caractéristique d'un don (+1, maximum 20 ou 30) n'a pas de forme commune.
+- 7 % des aptitudes sont jouables (`docs/couverture-srd.md`). Le formulaire de création est `CreateHomebrewFeatureForm`.
+
+**À faire.**
+
+**Méthode commune**, celle de [V4-55](55-une-fiche-de-sort-standard-et-son-outil.md). L'auteur l'a demandée le 9 décembre, pour harmoniser les fiches du wiki et pouvoir créer ses propres règles :
+- découper toutes les fiches de la famille, du SRD comme du contenu personnel, avec les briques communes de V4-54 ; le découpage personnel reste dans `data/personnel/decoupage-briques.md` ;
+- fixer la fiche minimale dans un ADR, avec le nombre de fiches qu'elle couvre entièrement ;
+- remettre tout le corpus dans cette forme : l'import SRD, le script de V4-53, et tout ce qui lit l'ancienne forme (création de personnage, fiche, moteur) ;
+- afficher toutes les fiches de la famille de la même façon, avec les six mises en page existantes ;
+- brancher la famille dans l'éditeur de fiche unique de V4-55, au lieu de lui faire un formulaire propre. Faire des esquisses d'abord pour tout écran nouveau.
+
+En plus pour cette famille :
+- une catégorie de don typée ;
+- des prérequis lisibles par le moteur ;
+- l'augmentation de caractéristique comme brique ;
+- un don répétable.
+
+Trancher si `condition_effects` rejoint les briques communes.
+
+**Critères d'acceptation**
+- [ ] L'ADR fixe la fiche minimale et dit combien de fiches elle couvre entièrement.
+- [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
+- [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
+- [ ] L'éditeur unique crée et modifie une fiche de la famille dans la variante d'un monde, sans JSON, jamais dans l'officielle (règle 18).
+- [ ] Aucun texte hors SRD n'entre dans Git.
+- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [ ] La création de personnage refuse un don dont le prérequis n'est pas rempli, et le dit.
+
+**Dépend de.** V4-55, qui pose l'éditeur unique, et V4-54 pour les briques.
+
+**Ce qui a été fait** (à remplir à la clôture).

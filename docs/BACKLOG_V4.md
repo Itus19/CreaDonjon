@@ -1,6 +1,6 @@
 # Backlog V4 — L'app sur le poste
 
-**Version :** 1.4 — 9 décembre 2026 (V4-53 à V4-55 : le Manuel 2024 à la table, les briques communes, la fiche de sort standard)
+**Version :** 1.5 — 9 décembre 2026 (V4-53 à V4-60 : le Manuel 2024 à la table, les briques communes, des fiches standard par famille et un éditeur unique)
 **Ouvert à la demande de l'auteur** (fil « Préparer la sauvegarde de partie solo ») : transformer l'app en un programme installé sur l'ordinateur du MJ est « une version à part entière ». Ce backlog réunit donc tous les tickets de ce changement, sortis du backlog V3.2 où ils étaient nés le même jour.
 
 **Le nom.** « V4 » désigne ici **l'app sur le poste**. Deux documents plus anciens emploient le même mot pour autre chose, et gardent leur sens propre : `docs/PDD.md` (« V4, Collaboration et immersion ») et `specs/generation-du-monde.md` (« V4 Simulation », dont les tickets vivent dans le backlog V3.2). Quand on dit « un ticket V4 », c'est un ticket de ce fichier.
@@ -26,7 +26,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 4. **Le récit pour un petit modèle** : V4-20, puis V4-17, 18, 19.
 5. **La liberté** : V4-29, puis V4-25.
 6. **Le moteur donne à raconter** : V4-21 à 24, V4-26. Les essais V4-27 et V4-28 quand leurs dépendances sont là.
-7. **Les règles jouables, classe par classe** : V4-54 (les briques communes, après V4-53, avec les sorts en premier lot : V4-55), puis les tickets écrits par V4-30 et V4-54.
+7. **Les règles jouables, classe par classe** : V4-54 (les briques communes, après V4-53, avec les sorts en premier lot : V4-55, puis les autres familles de fiches V4-56 à V4-60), puis les tickets écrits par V4-30 et V4-54.
 
 V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale).
 
@@ -37,7 +37,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`01-le-poste-et-l-installateur/`](backlog-v4/01-le-poste-et-l-installateur/00-contexte.md) | L'app installée : sans secret du serveur, l'installateur, les mises à jour, le téléchargement, Vercel sans aperçus (V4-1 à 7) |
 | [`02-la-base-sur-le-poste/`](backlog-v4/02-la-base-sur-le-poste/00-contexte.md) | L'essai de la base locale avec l'IA locale (V4-8, conclu). La suite est au backlog V5 |
 | [`04-le-moteur-prepare-l-ia-raconte/`](backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md) | Le solo jouable avec un petit modèle local : le moteur décide avant, l'IA raconte en texte simple (V4-15 à 29, V4-31) |
-| [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30, V4-53 à V4-55 et suivants) |
+| [`05-toutes-les-regles-jouables/`](backlog-v4/05-toutes-les-regles-jouables/00-contexte.md) | Tenir la durée : toutes les règles de D&D 2024 jouables par le moteur, classe par classe (V4-30, V4-53 à V4-60 et suivants) |
 | [`06-l-heredite-des-traits/`](backlog-v4/06-l-heredite-des-traits/00-contexte.md) | Des traits physiques qui suivent les peuples et les familles (V4-32 à 34), hors du chemin critique |
 | [`07-un-monde-neuf-a-chaque-partie/`](backlog-v4/07-un-monde-neuf-a-chaque-partie/00-contexte.md) | Le but à long terme : mœurs, réponses variées aux crises, langues de nommage, carte générée, société, intime et violence (V4-35 à 52), hors du chemin critique |
 
@@ -75,6 +75,11 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-53](backlog-v4/05-toutes-les-regles-jouables/53-les-regles-du-manuel-a-la-table.md) | ☐ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage | — |
 | [V4-54](backlog-v4/05-toutes-les-regles-jouables/54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☐ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes | — |
 | [V4-55](backlog-v4/05-toutes-les-regles-jouables/55-une-fiche-de-sort-standard-et-son-outil.md) | ☐ | Opus | sans | Une fiche de sort standard, en peu de blocs, et un outil pour créer ses sorts | — |
+| [V4-56](backlog-v4/05-toutes-les-regles-jouables/56-des-fiches-de-dons-et-d-aptitudes-standard.md) | ☐ | Opus | sans | Des fiches de dons, d'aptitudes et d'états standard, et leur création | — |
+| [V4-57](backlog-v4/05-toutes-les-regles-jouables/57-des-fiches-de-classes-et-sous-classes-standard.md) | ☐ | Opus | sans | Des fiches de classes et de sous-classes standard, et leur création | — |
+| [V4-58](backlog-v4/05-toutes-les-regles-jouables/58-des-fiches-d-especes-et-d-historiques-standard.md) | ☐ | Opus | sans | Des fiches d'espèces et d'historiques standard, et leur création | — |
+| [V4-59](backlog-v4/05-toutes-les-regles-jouables/59-des-fiches-d-objets-standard.md) | ☐ | Opus | sans | Des fiches d'objets magiques et d'équipement standard, et leur création (dont le parchemin de sort) | — |
+| [V4-60](backlog-v4/05-toutes-les-regles-jouables/60-des-fiches-de-creatures-standard.md) | ☐ | Opus | sans | Des fiches de créatures standard, et leur création | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

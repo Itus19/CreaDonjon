@@ -43,7 +43,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - le script de V4-53 pour les sorts personnels ;
   - la création de personnage lit les classes et le niveau dans `spell_casting`, plus dans le `custom_table`.
 - **La fiche du wiki** : toutes les fiches de sort s'affichent de la même façon, avec les six mises en page existantes (spec §4) et sans septième. Un sort sans brique jouable affiche son bloc `coverage`.
-- **L'outil de création de sorts.** On reprend `CreateHomebrewSpellForm`, ou on le remplace. Le formulaire :
+- **L'outil de création de sorts.** Il y a aujourd'hui un formulaire par type dans `components/rules/` : `CreateHomebrewSpellForm`, `…FeatureForm`, `…SubclassForm`, `…BackgroundForm`, `…WeaponForm`, plus `PlayableBricksEditor`. On n'en ajoute pas un sixième.
+
+  Ce ticket pose **un éditeur de fiche unique**, piloté par les schémas des blocs. Il sert d'abord aux sorts, puis V4-56 à V4-60 y branchent leurs blocs. Pour un sort, le formulaire :
   - remplit `spell_casting` ;
   - ajoute des briques d'effet depuis une liste, avec leurs champs ;
   - montre la fiche telle qu'elle sera ;
@@ -63,6 +65,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] L'outil crée un sort jouable avec au moins deux briques différentes, sans écrire de JSON.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 
-**Dépend de.** V4-53, pour que les 52 sorts personnels soient dans la variante. C'est le premier lot de V4-54, et il peut partir avant la suite de V4-54 : les sorts forment le plus gros ensemble homogène du corpus. Rejoint V4-30, qui relève les sorts jouables.
+**Dépend de.** V4-53, pour que les 52 sorts personnels soient dans la variante. Ouvre la série V4-55 à V4-60 : même méthode, même éditeur, une famille de fiches par ticket. C'est le premier lot de V4-54, et il peut partir avant la suite de V4-54 : les sorts forment le plus gros ensemble homogène du corpus. Rejoint V4-30, qui relève les sorts jouables.
 
 **Ce qui a été fait** (à remplir à la clôture).

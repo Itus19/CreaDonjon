@@ -1,0 +1,39 @@
+# ☐ V4-60 — Des fiches de créatures standard, et leur création · `L` · sans modèle IA · Modèle conseillé : Opus ; écran : Sonnet, après esquisses
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Une fois le ticket fait, chaque monstre, PNJ et créature convoquée suit la même fiche. Ses traits et ses actions s'écrivent avec les briques communes, et l'éditeur unique crée une créature. Le corpus compte 316 monstres au SRD, plus 11 créatures personnelles, dont 8 esprits de convocation dont le profil suit le niveau du sort.
+
+**Ce qui existe, relevé le 9 décembre.**
+- `stat_block` est typé, mais `speed` y est du texte libre.
+- `traits`, `actions` et `legendary_actions` sont surtout de la prose. Seules l'attaque et les dégâts sont chiffrés. C'est un troisième vocabulaire d'effet, à côté de `effects` et de `activation`.
+- Une convocation (Esprit féerique…) n'a pas de forme pour « PV = 30 + 10 par niveau au-dessus de 3 ».
+- 17 % des monstres sont jouables.
+- Il n'y a pas de formulaire de création. La fiche PNJ allégée (`specs/` PNJ) est une autre forme, à rapprocher.
+
+**À faire.**
+
+**Méthode commune**, celle de [V4-55](55-une-fiche-de-sort-standard-et-son-outil.md). L'auteur l'a demandée le 9 décembre, pour harmoniser les fiches du wiki et pouvoir créer ses propres règles :
+- découper toutes les fiches de la famille, du SRD comme du contenu personnel, avec les briques communes de V4-54 ; le découpage personnel reste dans `data/personnel/decoupage-briques.md` ;
+- fixer la fiche minimale dans un ADR, avec le nombre de fiches qu'elle couvre entièrement ;
+- remettre tout le corpus dans cette forme : l'import SRD, le script de V4-53, et tout ce qui lit l'ancienne forme (création de personnage, fiche, moteur) ;
+- afficher toutes les fiches de la famille de la même façon, avec les six mises en page existantes ;
+- brancher la famille dans l'éditeur de fiche unique de V4-55, au lieu de lui faire un formulaire propre. Faire des esquisses d'abord pour tout écran nouveau.
+
+En plus pour cette famille :
+- les actions de monstre avec les mêmes briques que les sorts et les aptitudes : attaque, sauvegarde, zone, recharge 5-6, utilisations par jour ;
+- les valeurs d'un profil en formule du niveau du sort, pour les convocations ;
+- dire comment la fiche PNJ allégée rejoint cette forme.
+
+**Critères d'acceptation**
+- [ ] L'ADR fixe la fiche minimale et dit combien de fiches elle couvre entièrement.
+- [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
+- [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
+- [ ] L'éditeur unique crée et modifie une fiche de la famille dans la variante d'un monde, sans JSON, jamais dans l'officielle (règle 18).
+- [ ] Aucun texte hors SRD n'entre dans Git.
+- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [ ] Un sort de convocation fait apparaître en combat l'esprit au profil du niveau de l'emplacement.
+
+**Dépend de.** V4-56 (briques des actions et des traits) et V4-55.
+
+**Ce qui a été fait** (à remplir à la clôture).
