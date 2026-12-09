@@ -1,3 +1,5 @@
+import { effectsV1ToV2, spellCastingV1ToV2 } from "../../rules/spellForm";
+
 /**
  * V4-61 (ADR 0152 §7) — relire un bloc écrit dans une ancienne forme.
  *
@@ -12,17 +14,22 @@
  * venue d'une app plus neuve), ou un maillon manquant, est un refus nommé.
  */
 
-/** Une relecture : la donnée en version N, rendue en version N+1. Elle peut lever ; le refus nomme alors le maillon. */
-export type BlockUpgrade = (data: unknown) => unknown;
+/**
+ * Une relecture : la donnée en version N, rendue en version N+1. Elle peut
+ * lever ; le refus nomme alors le maillon. V4-55 : elle reçoit aussi les
+ * autres blocs de la même fiche, tels qu'écrits en base (`siblings`, par
+ * type) — la forme 1 d'un sort rangeait sa zone et ses classes ailleurs.
+ */
+export type BlockUpgrade = (data: unknown, siblings: ReadonlyMap<string, unknown>) => unknown;
 
 /** Par type de bloc : sa version courante, et la relecture depuis chaque version antérieure (clé : la version de départ). */
 export type BlockVersionRegistry = Readonly<Record<string, { current: number; upgrades: Readonly<Record<number, BlockUpgrade>> }>>;
 
-/**
- * Le registre réel. Vide : aucune famille n'a encore changé de forme.
- * V4-55 y ajoutera `effects: { current: 2, upgrades: { 1: effectsV1ToV2 } }`.
- */
-export const BLOCK_VERSIONS: BlockVersionRegistry = {};
+/** Le registre réel. V4-55 : la fiche de sort (`spellForm.ts`). */
+export const BLOCK_VERSIONS: BlockVersionRegistry = {
+  spell_casting: { current: 2, upgrades: { 1: spellCastingV1ToV2 } },
+  effects: { current: 2, upgrades: { 1: effectsV1ToV2 } },
+};
 
 /** La version qu'un écrivain écrit pour ce type de bloc. 1 pour un bloc qui n'a jamais changé de forme. */
 export function currentBlockVersion(blockType: string, registry: BlockVersionRegistry = BLOCK_VERSIONS): number {
@@ -31,7 +38,13 @@ export function currentBlockVersion(blockType: string, registry: BlockVersionReg
 
 export type UpgradeResult = { ok: true; version: number; data: unknown } | { ok: false; reason: string };
 
-export function upgradeBlockData(blockType: string, version: number, data: unknown, registry: BlockVersionRegistry = BLOCK_VERSIONS): UpgradeResult {
+export function upgradeBlockData(
+  blockType: string,
+  version: number,
+  data: unknown,
+  registry: BlockVersionRegistry = BLOCK_VERSIONS,
+  siblings: ReadonlyMap<string, unknown> = new Map()
+): UpgradeResult {
   const entree = registry[blockType];
   const courante = entree?.current ?? 1;
   if (!Number.isInteger(version) || version < 1) return { ok: false, reason: `« ${blockType} » : version ${version} invalide.` };
@@ -42,7 +55,7 @@ export function upgradeBlockData(blockType: string, version: number, data: unkno
     const relire = entree?.upgrades[v];
     if (!relire) return { ok: false, reason: `« ${blockType} » : aucune relecture de la version ${v} vers la ${v + 1}.` };
     try {
-      d = relire(d);
+      d = relire(d, siblings);
     } catch (err) {
       return { ok: false, reason: `« ${blockType} » v${v} → v${v + 1} : ${err instanceof Error ? err.message : String(err)}` };
     }
@@ -64,8 +77,9 @@ export function upgradeBlockRows<R extends { block_type: string; schema_version?
 ): { rows: R[]; rejected: { blockType: string; reason: string }[] } {
   const out: R[] = [];
   const rejected: { blockType: string; reason: string }[] = [];
+  const siblings = new Map(rows.map((row) => [row.block_type, row.data] as const));
   for (const row of rows) {
-    const r = upgradeBlockData(row.block_type, row.schema_version ?? 1, row.data, registry);
+    const r = upgradeBlockData(row.block_type, row.schema_version ?? 1, row.data, registry, siblings);
     if (r.ok) out.push(r.data === row.data ? row : { ...row, data: r.data, schema_version: r.version });
     else rejected.push({ blockType: row.block_type, reason: r.reason });
   }

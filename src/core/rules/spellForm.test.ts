@@ -1,0 +1,198 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseFormula } from "../formula/parser";
+import { zEffectsBlockData, zSpellCastingBlockData } from "../schemas/rule-blocks/spellBlocks";
+import { imposedConditions } from "../schemas/rule-blocks/spellBlocks";
+import {
+  areaFromSrd,
+  effectsV1ToV2,
+  halfOf,
+  parseCastingTime,
+  parseDuration,
+  parseMaterial,
+  parseRange,
+  spellCastingV1ToV2,
+} from "./spellForm";
+
+/** V4-55 — relire la forme 1 d'un sort (textes du SRD, en anglais ; des fiches personnelles, en français). */
+
+type Raw = Record<string, unknown>;
+const base = JSON.parse(readFileSync(new URL("../../../data/srd/srd-2014.json", import.meta.url), "utf8")) as { Spells: Raw[] };
+const over = JSON.parse(readFileSync(new URL("../../../data/srd/srd-2024.json", import.meta.url), "utf8")) as { Spells: Raw[] };
+const SPELLS = new Map<string, Raw>(base.Spells.map((s) => [String(s.index), s]));
+for (const s of over.Spells) SPELLS.set(String(s.index), { ...(SPELLS.get(String(s.index)) ?? {}), ...s });
+
+describe("les textes de la forme 1", () => {
+  it("le temps d'incantation", () => {
+    expect(parseCastingTime("1 action")).toEqual({ unit: "action", amount: 1 });
+    expect(parseCastingTime("Action")).toEqual({ unit: "action", amount: 1 });
+    expect(parseCastingTime("1 bonus action")).toEqual({ unit: "bonus_action", amount: 1 });
+    expect(parseCastingTime("Bonus Action, which you take immediately after hitting a creature with a weapon")).toEqual({
+      unit: "bonus_action",
+      amount: 1,
+      trigger: { en: "which you take immediately after hitting a creature with a weapon" },
+    });
+    expect(parseCastingTime("Action Bonus, juste après avoir touché une créature")).toEqual({ unit: "bonus_action", amount: 1, trigger: { fr: "juste après avoir touché une créature" } });
+    expect(parseCastingTime("1 reaction")).toEqual({ unit: "reaction", amount: 1 });
+    expect(parseCastingTime("10 minutes")).toEqual({ unit: "minute", amount: 10 });
+    expect(parseCastingTime("8 hours")).toEqual({ unit: "hour", amount: 8 });
+    expect(parseCastingTime("Action ou Rituel")).toEqual({ unit: "action", amount: 1 });
+    expect(parseCastingTime("")).toEqual({ unit: "action", amount: 1 });
+  });
+
+  it("la portée, en mètres comme le SRD français", () => {
+    expect(parseRange("150 feet")).toEqual({ kind: "distance", value: 45, unit: "m" });
+    expect(parseRange("5 feet")).toEqual({ kind: "distance", value: 1.5, unit: "m" });
+    expect(parseRange("1 mile")).toEqual({ kind: "distance", value: 1500, unit: "m" });
+    expect(parseRange("1,50 m")).toEqual({ kind: "distance", value: 1.5, unit: "m" });
+    expect(parseRange("18 m")).toEqual({ kind: "distance", value: 18, unit: "m" });
+    expect(parseRange("Self")).toEqual({ kind: "self" });
+    expect(parseRange("Personnelle")).toEqual({ kind: "self" });
+    expect(parseRange("Contact")).toEqual({ kind: "touch" });
+    expect(parseRange("Illimitée")).toEqual({ kind: "unlimited" });
+    expect(parseRange("Sight")).toEqual({ kind: "sight" });
+    expect(parseRange("Special")).toEqual({ kind: "special" });
+  });
+
+  it("la durée", () => {
+    expect(parseDuration("Instantaneous")).toEqual({ unit: "instantaneous" });
+    expect(parseDuration("Instantanée")).toEqual({ unit: "instantaneous" });
+    expect(parseDuration("Up to 1 minute")).toEqual({ unit: "minute", amount: 1 });
+    expect(parseDuration("Concentration, jusqu'à 1 heure")).toEqual({ unit: "hour", amount: 1 });
+    expect(parseDuration("Concentration, up to 6 rounds")).toEqual({ unit: "round", amount: 6 });
+    expect(parseDuration("10 days")).toEqual({ unit: "day", amount: 10 });
+    expect(parseDuration("Until dispelled")).toEqual({ unit: "until_dispelled" });
+    expect(parseDuration("Until dispelled or triggered")).toEqual({ unit: "until_dispelled", or_triggered: true });
+    expect(parseDuration("Special")).toEqual({ unit: "special" });
+  });
+
+  it("la composante matérielle : prix et consommation", () => {
+    expect(parseMaterial("a diamond worth 300+ GP, which the spell consumes")).toEqual({ text: "a diamond worth 300+ GP, which the spell consumes", cost_gp: 300, consumed: true });
+    expect(parseMaterial("une fleur dorée valant au moins 1 000 po")).toEqual({ text: "une fleur dorée valant au moins 1 000 po", cost_gp: 1000, consumed: false });
+    expect(parseMaterial("a bit of fleece")).toEqual({ text: "a bit of fleece", consumed: false });
+    expect(parseMaterial(null)).toBeUndefined();
+  });
+
+  it("la zone du SRD, en mètres, et d'où elle part", () => {
+    expect(areaFromSrd({ type: "sphere", size: 20 }, { kind: "distance", value: 45, unit: "m" })).toEqual({ shape: "sphere", size: 6, origin: "point" });
+    expect(areaFromSrd({ type: "cone", size: 15 }, { kind: "self" })).toEqual({ shape: "cone", size: 4.5, origin: "self" });
+    expect(areaFromSrd({ type: "line", size: 100 }, { kind: "self" })).toEqual({ shape: "line", size: 30, width: 1.5, origin: "self" });
+    expect(areaFromSrd(undefined, { kind: "self" })).toBeUndefined();
+  });
+
+  it("tout le SRD se relit sans portée, durée ni coût illisible, sauf ce que le SRD dit « spécial »", () => {
+    for (const s of SPELLS.values()) {
+      const range = parseRange(String(s.range));
+      if (range.kind === "special") expect(s.range).toBe("Special");
+      const duration = parseDuration(String(s.duration));
+      if (duration.unit === "special") expect(s.duration).toBe("Special");
+      const cost = parseCastingTime(String(s.casting_time));
+      if (/minute|hour/.test(String(s.casting_time))) expect(["minute", "hour"]).toContain(cost.unit);
+    }
+  });
+});
+
+function v1Casting(s: Raw) {
+  return {
+    level: Number(s.level),
+    school: String((s.school as Raw).name),
+    casting_time: String(s.casting_time),
+    range: String(s.range),
+    components: s.components as ("V" | "S" | "M")[],
+    ...(typeof s.material === "string" ? { material: s.material } : {}),
+    duration: String(s.duration),
+    concentration: Boolean(s.concentration),
+    ritual: Boolean(s.ritual),
+  };
+}
+
+function rawTable(s: Raw) {
+  return { columns: ["field", "value"], rows: Object.entries(s).map(([field, value]) => ({ field, value: typeof value === "string" ? value : JSON.stringify(value) })) };
+}
+
+describe("spell_casting v1 → v2", () => {
+  it("Boule de feu : classes et zone viennent du tableau brut", () => {
+    const s = SPELLS.get("fireball")!;
+    const v2 = spellCastingV1ToV2(v1Casting(s), new Map([["custom_table", rawTable(s)]]));
+    expect(zSpellCastingBlockData.parse(v2)).toEqual(v2);
+    expect(v2).toMatchObject({
+      level: 3,
+      school: "Evocation",
+      classes: ["sorcerer", "wizard"],
+      casting_time: { unit: "action", amount: 1 },
+      range: { kind: "distance", value: 45, unit: "m" },
+      area: { shape: "sphere", size: 6, origin: "point" },
+      duration: { unit: "instantaneous" },
+      concentration: false,
+      ritual: false,
+    });
+  });
+
+  it("chacun des 339 sorts du SRD se relit en une fiche v2 valide, avec ses classes", () => {
+    for (const s of SPELLS.values()) {
+      const v2 = spellCastingV1ToV2(v1Casting(s), new Map([["custom_table", rawTable(s)]]));
+      expect(zSpellCastingBlockData.safeParse(v2).success, String(s.index)).toBe(true);
+      expect(v2.classes.length, String(s.index)).toBeGreaterThan(0);
+    }
+  });
+
+  it("sans tableau brut, la fiche se relit quand même, sans classes ni zone", () => {
+    const v2 = spellCastingV1ToV2(v1Casting(SPELLS.get("fireball")!));
+    expect(v2.classes).toEqual([]);
+    expect(v2.area).toBeUndefined();
+  });
+});
+
+describe("effects v1 → v2", () => {
+  const f = (t: string) => parseFormula(t);
+
+  it("Boule de feu : sauvegarde de Dextérité, 8d6 de feu, la moitié sur une réussite", () => {
+    const v2 = effectsV1ToV2({ effects: [{ id: "e1", damage_type: "Fire", formula: f("8d6"), save: { ability: "dex", effect_on_success: "half" } }] });
+    expect(zEffectsBlockData.parse(v2)).toBeTruthy();
+    expect(v2.targets).toEqual({ kind: "creature" });
+    expect(v2.effects).toEqual([
+      {
+        action: "saving_throw",
+        who: "target",
+        ability: "dex",
+        dc: { op: "ref", name: "spell_save_dc" },
+        on_fail: [{ action: "deal_damage", who: "target", amount: f("8d6"), damage_type: "fire" }],
+        on_pass: [{ action: "deal_damage", who: "target", amount: halfOf(f("8d6")), damage_type: "fire" }],
+      },
+    ]);
+  });
+
+  it("Immobilisation de personne : l'état tenu par la concentration, la sauvegarde répétée, le filtre", () => {
+    const casting = { level: 2, school: "Enchantment", casting_time: "1 action", range: "60 feet", components: ["V", "S", "M"], duration: "Up to 1 minute", concentration: true, ritual: false };
+    const v2 = effectsV1ToV2(
+      { effects: [{ id: "e1", save: { ability: "wis" }, target: { creature_types: ["humanoid"], immune_conditions_block: ["paralyzed"] }, repeat_save: "turn_end" }] },
+      new Map([["spell_casting", casting]])
+    );
+    expect(zEffectsBlockData.parse(v2)).toBeTruthy();
+    expect(v2.targets).toEqual({ kind: "creature", filter: { creature_types: ["humanoid"] } });
+    expect(v2.durable_effects[0]).toMatchObject({
+      id: "spell_condition",
+      conditions: ["paralyzed"],
+      duration: { unit: "minute", amount: 1 },
+      concentration: true,
+      repeat_save: { ability: "wis", dc: { op: "ref", name: "spell_save_dc" } },
+    });
+    expect(imposedConditions(v2.effects, v2.durable_effects)).toEqual(["paralyzed"]);
+  });
+
+  it("Simulacre de vie, Soins, Projectile magique, un effet décrit", () => {
+    expect(effectsV1ToV2({ effects: [{ id: "e1", formula: f("2d4 + 4"), grant: "temp_hp" }] })).toMatchObject({ targets: { kind: "self" }, effects: [{ action: "temp_hp", who: "self" }] });
+    expect(effectsV1ToV2({ effects: [{ id: "e1", formula: f("2d8") }] })).toMatchObject({ effects: [{ action: "heal", who: "target" }] });
+    expect(effectsV1ToV2({ effects: [{ id: "e1", formula: f("3d4 + 3"), damage_type: "Force" }] })).toMatchObject({ effects: [{ action: "deal_damage", damage_type: "force" }] });
+    expect(effectsV1ToV2({ effects: [{ id: "e1", described: { fr: "Répare un objet." } }] })).toMatchObject({ targets: { kind: "point" }, effects: [{ action: "narrate_hint", text: "Répare un objet." }] });
+  });
+
+  it("un bloc vide se relit en une charge vide", () => {
+    expect(zEffectsBlockData.parse(effectsV1ToV2({ effects: [] })).effects).toEqual([]);
+  });
+
+  it("la v2 refuse une portée ou une zone répétées dans les cibles", () => {
+    expect(zEffectsBlockData.safeParse({ targets: { kind: "creature", range: { value: 9, unit: "m" } }, effects: [] }).success).toBe(false);
+    expect(zEffectsBlockData.safeParse({ targets: { kind: "area", area: { shape: "sphere", size: 6, origin: "point" } }, effects: [] }).success).toBe(false);
+  });
+});
