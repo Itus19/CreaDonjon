@@ -81,11 +81,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (339 Ko, 25 sections)
+## OutilsMJ.dc.html (340 Ko, 25 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
-| `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 8 |
+| `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 10 |
 | `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · lib/ui/planCombat.ts | 5 |
 | `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 6 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |

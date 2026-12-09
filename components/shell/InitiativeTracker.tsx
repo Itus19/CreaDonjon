@@ -78,6 +78,8 @@ export default function InitiativeTracker({
   const [affichage, setAffichage] = useState<"liste" | "plan">("liste");
   /** V3.1-184 : le dernier test de Discrétion de chaque ligne (rendu par le serveur). */
   const [discretions, setDiscretions] = useState<Record<string, api.ReponseSeCacher>>({});
+  /** V4-66 : la dernière action commune jouée par ligne (Esquiver, Se désengager, Foncer, Aider). */
+  const [actionsCommunes, setActionsCommunes] = useState<Record<string, api.ReponseActionCommune>>({});
 
   const phase = combat ? phaseDe(combat.status) : "draft";
   const enCours = phase === "running";
@@ -352,6 +354,16 @@ export default function InitiativeTracker({
     });
   }
 
+  /** V4-66 : une action commune pour la ligne ; le serveur paie le tour et pose les marques, puis on relit. */
+  async function agir(p: CombatParticipantRow, action: api.ActionCommune, allyParticipantId?: string) {
+    if (!combat) return;
+    await executer(async () => {
+      const r = await api.jouerActionCommune(campaignId, combat.id, { participantId: p.id, action, ...(allyParticipantId ? { allyParticipantId } : {}) }, t("erreurActionCommune"));
+      setActionsCommunes((prev) => ({ ...prev, [p.id]: r }));
+      await relire(combat.id);
+    });
+  }
+
   /** V3.1-170 : un jeton lâché (ou retiré) sur le plan ; la route répond avec le mouvement du tour. Un refus lève, le plan le montre. */
   async function deplacerSurLePlan(id: string, position: Point | null) {
     if (!combat) return null;
@@ -521,6 +533,8 @@ export default function InitiativeTracker({
                 nomOrigine={nomOrigine(p, nomsParCle)}
                 discretion={discretions[p.id]}
                 onSeCacher={() => void cacher(p)}
+                actionCommune={actionsCommunes[p.id]}
+                onActionCommune={(action, allie) => void agir(p, action, allie)}
                 etatsDisponibles={conditions}
                 details={details[p.id]}
                 onBasculer={() => basculer(p)}

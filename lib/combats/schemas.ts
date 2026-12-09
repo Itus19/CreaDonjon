@@ -103,6 +103,17 @@ export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;
 /** V3.1-181 (ADR 0078) — Se cacher : le participant qui se cache (le MJ : n'importe lequel ; une joueuse : son PJ). */
 export const hideParticipantSchema = z.object({ participantId: z.string().uuid() }).strict();
 
+/** V4-66 — Esquiver, Se désengager, Foncer, Aider à la table ; Aider nomme l'allié aidé. */
+export const commonActionSchema = z
+  .object({
+    participantId: z.string().uuid(),
+    action: z.enum(["dodge", "disengage", "dash", "help"]),
+    allyParticipantId: z.string().uuid().optional(),
+  })
+  .strict()
+  .refine((v) => v.action !== "help" || v.allyParticipantId !== undefined, { message: "Aider qui ? Choisis un allié." })
+  .refine((v) => v.allyParticipantId !== v.participantId, { message: "On n'aide pas soi-même." });
+
 /**
  * V3.1-105 (ADR 0042) — un jet ciblé contre un participant du combat en cours.
  * L'acteur : un personnage (sa fiche) ou un participant (un monstre et son

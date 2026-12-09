@@ -1,10 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { DODGE_MARKER, jouerActionCommune, lireActionCommune, nomAideDans, type ActionCommune } from "@/src/core/rules/actionsCommunes";
+import { DODGE_MARKER, enActionBonus, jouerActionCommune, lireActionCommune, nomAideDans, type ActionCommune } from "@/src/core/rules/actionsCommunes";
 import { CONTACT_METRES, distance } from "@/src/core/rules/geometry";
 import type { SceneState } from "@/src/core/rules/scene";
-import { actionEpuisee, suiteDuTour } from "@/src/core/rules/tourSolo";
+import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { ACTIONS_COMMUNES_FR } from "@/src/i18n/fr";
 import { updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
@@ -86,7 +86,7 @@ export async function jouerActionCommuneSolo(
   }
 
   // V4-105 (D8) : un état qui interdit l'action (ou l'action bonus) : rien ne se paie, le journal le dit (`turnLoop`).
-  const enBonusVise = actionEpuisee(lu.budget) && lu.budget.bonus > 0 && params.enBonusPermis.includes(lue.action);
+  const enBonusVise = enActionBonus(lu.budget, lue.action, params.enBonusPermis);
   const interdit = interditParEtats(etatsDeLaLigne(pj), enBonusVise ? "bonus" : "action", lu.budget);
   if (interdit) return { geste: { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit) }, fait: `${qui} ne peut pas prendre l'action ${NOM_FR[lue.action]}.`, aide: null };
   const r = jouerActionCommune(lu.budget, lue.action, params);

@@ -3,6 +3,7 @@ import { ACTIONS_COMMUNES_FR } from "../../i18n/fr";
 import {
   DODGE_MARKER,
   aideDuPnjAllie,
+  aideMarker,
   esquiveActive,
   issuesAvecEsquive,
   jouerActionCommune,
@@ -138,5 +139,18 @@ describe("V4-66 avec V4-105 — l'esquive et les issues des états", () => {
     expect(issuesAvecEsquive({ dex: "disadvantage", str: "disadvantage" }, [DODGE_MARKER])).toEqual({ str: "disadvantage" });
     expect(issuesAvecEsquive({ dex: "fail" }, [DODGE_MARKER, "stunned"])).toEqual({ dex: "fail" });
     expect(issuesAvecEsquive({ con: "advantage" }, [])).toEqual({ con: "advantage" });
+  });
+});
+
+describe("V4-66 — Aider à la table : la marque sur l'allié", () => {
+  it("l'allié aidé attaque avec l'avantage, et la marque est consommée", () => {
+    const r = advantageFromMarkers({ attackerSource: "garin", attackerConditions: [aideMarker("mabelle")], targetConditions: [], chosen: "normal" });
+    expect(r.advantage).toBe("advantage");
+    expect(r.removeFromAttacker).toEqual(["aide:mabelle"]);
+  });
+  it("tombe au début du prochain tour de l'aidant", () => {
+    expect(expiredMasteryMarkers([aideMarker("mabelle")], { startingSource: "mabelle", endingSource: null, round: 3 })).toEqual(["aide:mabelle"]);
+    expect(expiredMasteryMarkers([aideMarker("mabelle")], { startingSource: "garin", endingSource: "mabelle", round: 3 })).toEqual([]);
+    expect(conditionLabel(aideMarker("mabelle"))).toBe("Aidé");
   });
 });

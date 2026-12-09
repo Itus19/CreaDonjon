@@ -5,6 +5,7 @@ import { EMPTY_TURN_USAGE, limitAllows, turnStamp, zTurnUsage, type TurnUsage } 
 import { budgetForTurn, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
+import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/core/rules/actionsCommunes";
 import { orderParticipants } from "@/src/server/services/combats";
 import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
@@ -60,6 +61,27 @@ export async function spendTurnBudgetFor(
     },
     params.limitKey,
   );
+}
+
+/**
+ * V4-66 — une action commune (Esquiver, Se désengager, Foncer, Aider) jouée à
+ * la table sur le compte du tour d'un participant : l'action, ou l'action bonus
+ * quand une règle le permet ; `disengaged` ou le mouvement en plus. Un état
+ * qui interdit le geste : rien n'est dépensé, `interdit` le dit.
+ */
+export async function jouerActionCommunePour(
+  supabase: TypedClient,
+  params: { campaignId: string; actor: { participantId: string }; action: ActionCommune; vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; callerIsGm: boolean },
+): Promise<({ over: boolean; budget: TurnBudget; enBonus: boolean } & Interdit) | null> {
+  let enBonus = false;
+  const r = await updateTurnBudgetFor(supabase, params, (initial, ctx) => {
+    enBonus = enActionBonus(initial, params.action, params.enBonusPermis);
+    const interdit = interditParEtats(ctx.profil, enBonus ? "bonus" : "action", initial);
+    if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit) };
+    const joue = jouerActionCommune(initial, params.action, { ...params, compterGeste: false });
+    return { budget: joue.budget, over: joue.over };
+  });
+  return r ? { ...r, enBonus } : null;
 }
 
 /**

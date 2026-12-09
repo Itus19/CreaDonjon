@@ -2,7 +2,7 @@ import { normalizeForMatching } from "../linker/normalize";
 import type { Ability } from "./abilities";
 import { combinerAvantages } from "./etats";
 import { actionEpuisee, depenserGeste } from "./tourSolo";
-import { grantTurnBudget, type TurnBudget } from "./turnBudget";
+import { grantTurnBudget, spendTurnBudget, type TurnBudget } from "./turnBudget";
 
 /**
  * V4-66 — quatre actions communes des règles 2024 (SRD 5.2.1, « Actions »),
@@ -25,6 +25,20 @@ export const ACTIONS_COMMUNES: readonly ActionCommune[] = ["dodge", "disengage",
 
 /** La marque d'Esquiver, posée dans les états de la créature qui esquive. */
 export const DODGE_MARKER = "dodging";
+
+/**
+ * À la table, Aider pose une marque sur la ligne de l'allié aidé, `aide:<aidant>` :
+ * sa prochaine attaque a l'avantage (`advantageFromMarkers` la consomme), et la
+ * marque tombe au début du prochain tour de l'aidant. Le solo garde `scene.aideRecue`.
+ */
+export function aideMarker(aidant: string): string {
+  return `aide:${aidant}`;
+}
+
+export function parseAideMarker(condition: string): { aidant: string } | null {
+  const m = /^aide:([^:]+)$/.exec(condition);
+  return m ? { aidant: m[1]! } : null;
+}
 
 /** Neutralisée (et les états qui la contiennent), ou Vitesse à 0 : l'esquive ne vaut plus. */
 const ETATS_SANS_ESQUIVE = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious", "grappled", "restrained"] as const;
@@ -90,14 +104,20 @@ export function nomAideDans(reste: string, noms: readonly string[]): number | nu
 export function jouerActionCommune(
   budget: TurnBudget,
   action: ActionCommune,
-  p: { vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number },
+  p: { vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; /** La table ne compte pas les gestes (V4-64 : solo seulement). */ compterGeste?: boolean },
 ): { budget: TurnBudget; over: boolean; enBonus: boolean } {
-  const enBonus = actionEpuisee(budget) && budget.bonus > 0 && p.enBonusPermis.includes(action);
-  const r = depenserGeste(budget, { kind: enBonus ? "bonus" : "action" }, p.attacksPerAction);
+  const enBonus = enActionBonus(budget, action, p.enBonusPermis);
+  const cout = { kind: enBonus ? ("bonus" as const) : ("action" as const) };
+  const r = p.compterGeste === false ? spendTurnBudget(budget, cout.kind, p.attacksPerAction) : depenserGeste(budget, cout, p.attacksPerAction);
   let suite = r.budget;
   if (action === "disengage") suite = { ...suite, disengaged: true };
   if (action === "dash") suite = grantTurnBudget(suite, { kind: "movement", amount: p.vitesseMetres });
   return { budget: suite, over: r.over, enBonus };
+}
+
+/** L'action se paie-t-elle en action bonus ? L'action est dépensée, l'action bonus reste, et une règle le permet. */
+export function enActionBonus(budget: TurnBudget, action: ActionCommune, enBonusPermis: readonly string[]): boolean {
+  return actionEpuisee(budget) && budget.bonus > 0 && enBonusPermis.includes(action);
 }
 
 /** L'esquive vaut-elle ? La marque, et rien qui la fasse perdre. */

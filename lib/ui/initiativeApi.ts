@@ -201,6 +201,27 @@ export function seCacher(campaignId: string, combatId: string, participantId: st
   return post<ReponseSeCacher>(`${base(campaignId)}/${combatId}/hide`, { participantId }, parDefaut);
 }
 
+// ---- V4-66 : Esquiver, Se désengager, Foncer, Aider -------------------------------
+
+export type ActionCommune = "dodge" | "disengage" | "dash" | "help";
+
+export interface ReponseActionCommune {
+  ok: boolean;
+  participantId: string;
+  action: ActionCommune;
+  /** Payée en action bonus (Ruse). */
+  enBonus: boolean;
+  /** Hors budget : l'action était déjà prise (signalé, pas bloqué). */
+  over: boolean;
+  /** Un état interdit le geste (son nom) : rien n'a été joué. */
+  interdit: string | null;
+}
+
+/** Une action commune : le MJ pour tous, une joueuse pour son PJ. Aider nomme l'allié. */
+export function jouerActionCommune(campaignId: string, combatId: string, corps: { participantId: string; action: ActionCommune; allyParticipantId?: string }, parDefaut: string): Promise<ReponseActionCommune> {
+  return post<ReponseActionCommune>(`${base(campaignId)}/${combatId}/common-action`, corps, parDefaut);
+}
+
 /** V3.1-184 : une joueuse lit la créature qu'elle pilote (bloc de stats et actions), au geste « Faire agir ». */
 export function lireMaCreature(campaignId: string, combatId: string, participantId: string, parDefaut: string): Promise<ParticipantCharacteristics> {
   return appeler<ParticipantCharacteristics>(`${base(campaignId)}/${combatId}/participants/${participantId}/creature`, {}, parDefaut);

@@ -50,7 +50,22 @@ const zTurnUsageChange = z
         reaction_at: z.string().max(40).nullable(),
         once: z.record(z.string().max(300), z.string().max(40)),
         // V3.1-165 (ADR 0076) : le budget du tour ; la base l'accepte depuis la migration du 165.
-        budget: z.object({ at: z.string().max(40), action: z.number().int(), bonus: z.number().int(), attacks: z.number().int(), extraNotMagic: z.number().int(), moved: z.number().min(0).optional() }).strict().optional(),
+        // V4-66 : tout le budget de `zTurnBudget` (migration `20261209170000`), booléens compris.
+        budget: z
+          .object({
+            at: z.string().max(40),
+            action: z.number().int(),
+            bonus: z.number().int(),
+            attacks: z.number().int(),
+            extraNotMagic: z.number().int(),
+            moved: z.number().min(0).optional(),
+            extraMovement: z.number().min(0).optional(),
+            gestures: z.number().int().min(0).optional(),
+            lightAttack: z.boolean().optional(),
+            disengaged: z.boolean().optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict(),
   })
