@@ -843,7 +843,7 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
       validateBlockData("scaling", scalingData);
       blocks.push({
         block_type: "scaling",
-        display: { label: "Montee en puissance", layout: "progression_table" },
+        display: { label: "Montée en puissance", layout: "progression_table" },
         data: scalingData,
         display_order: 400,
       });
@@ -857,7 +857,7 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
       validateBlockData("scaling", scalingData);
       blocks.push({
         block_type: "scaling",
-        display: { label: "Montee en puissance", layout: "progression_table" },
+        display: { label: "Montée en puissance", layout: "progression_table" },
         data: scalingData,
         display_order: 400,
       });
@@ -873,7 +873,7 @@ function spellBlocks(entry: SrdRecord): EntryBlock[] {
     blocks.push({ block_type: "effects", display: { label: "Effets", layout: "formula_list" }, data: effectsData, display_order: 300 });
     const scalingData = { axis: "slot_level" as const, base: Number(entry.level ?? 0), rule: null, table: healing.table };
     validateBlockData("scaling", scalingData);
-    blocks.push({ block_type: "scaling", display: { label: "Montee en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
+    blocks.push({ block_type: "scaling", display: { label: "Montée en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
   }
 
   return blocks;
@@ -1423,7 +1423,7 @@ function mergeSpellEffects(category: string, entryIndex: string, baseSystem: str
     validateBlockData("scaling", scalingData);
     const others = blocks.filter((b) => b.block_type !== "scaling");
     blocks.length = 0;
-    blocks.push(...others, { block_type: "scaling", display: { label: "Montee en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
+    blocks.push(...others, { block_type: "scaling", display: { label: "Montée en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
   }
   mergedSpellEffects.add(entryIndex);
 }

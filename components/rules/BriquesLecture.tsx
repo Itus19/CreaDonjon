@@ -47,6 +47,15 @@ function etatTexte(cle: string): string {
   return CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle;
 }
 
+/** V4-55 : « la moitié de 8d6 » plutôt que `floor(8d6 / 2)`, la forme d'une sauvegarde réussie à demi-dégâts. */
+function montantTexte(amount: FormulaNode, t: Traduire): string {
+  if (amount.op === "floor" && amount.args.length === 1) {
+    const d = amount.args[0]!;
+    if (d.op === "div" && d.args.length === 2 && d.args[1]!.op === "num" && d.args[1]!.value === 2) return t("lecture.moitieDe", { montant: formatFormulaNode(d.args[0]!) });
+  }
+  return formatFormulaNode(amount);
+}
+
 function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t: Traduire, nomsUtilisations: ReadonlyMap<string, string> = new Map()): { titre: string; detail?: string; dure?: boolean } {
   switch (e.action) {
     case "saving_throw":
@@ -54,7 +63,7 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
     case "attack":
       return { titre: t("lecture.attaque", { source: e.source, portee: e.reach }), detail: t("lecture.bonusAttaque", { bonus: formatFormulaNode(e.bonus) }) };
     case "deal_damage":
-      return { titre: t("lecture.degats", { montant: formatFormulaNode(e.amount) }), detail: degatsTexte(e.damage_type) };
+      return { titre: t("lecture.degats", { montant: montantTexte(e.amount, t) }), detail: degatsTexte(e.damage_type) };
     case "heal":
       return { titre: t("lecture.soins", { montant: formatFormulaNode(e.amount) }) };
     case "temp_hp":
