@@ -36,6 +36,8 @@ export interface PlayerCombatRow {
   mine: boolean;
   /** V3.1-183 : le nom de la forme portée par un allié (Forme sauvage) ; `null` sinon. */
   formLabel: string | null;
+  /** V4-65 (esquisse A) : les lignes de ceux qu'il peut frapper au passage maintenant (allié seulement). */
+  opportunites: string[];
 }
 
 export interface PlayerCombatParticipant extends PlayerCombatRow {

@@ -89,9 +89,27 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }) }));
 vi.mock("@/src/server/services/concentration", () => ({ breakConcentration: async () => undefined }));
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => null }));
+/** La fenêtre de réaction du personnage touché (Bouclier) ; par défaut, aucune réaction possible. */
+let reaction: { kind: "window"; windowId: string } | { kind: "continue"; touche: boolean } = { kind: "continue", touche: true };
+const fenetres: Record<string, unknown>[] = [];
+vi.mock("@/src/server/services/soloRollWindow", () => ({
+  fenetreSurAttaqueDePnj: async (_s: unknown, p: Record<string, unknown>) => {
+    fenetres.push(p);
+    return reaction;
+  },
+}));
+const journal: Record<string, unknown>[] = [];
+vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
+vi.mock("@/src/server/repos/sessions", () => ({
+  insertSessionEvent: async (_s: unknown, e: { payload: Record<string, unknown> }) => {
+    journal.push(e.payload);
+    return { id: "e1" };
+  },
+  nextEventSeq: async () => 1,
+}));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
 
-const { opportunitesContreLePj, paradeDuPnj } = await import("./opportunite");
+const { opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
 const { jetsDeConcentrationDesPnj } = await import("./concentrationDesPnj");
 const supabase = {} as SupabaseClient<Database>;
 
@@ -117,6 +135,9 @@ beforeEach(() => {
   effets.length = 0;
   patchs.length = 0;
   scene = { activeCombatId: "c", present: [] };
+  reaction = { kind: "continue", touche: true };
+  fenetres.length = 0;
+  journal.length = 0;
 });
 
 describe("V4-65 — le personnage recule sans se désengager", () => {
@@ -194,5 +215,68 @@ describe("V4-65 — la concentration d'un PNJ touché", () => {
     lignes = [pj(), bandit({ concentration: { label: "Toile d'araignée" } })];
     expect((await toucher(22, false, true)).publiques).toEqual(["le brigand est touché pendant sa concentration sur Toile d'araignée : jet de Constitution DD 11 à faire par le MJ."]);
     expect(patchs).toEqual([]);
+  });
+});
+
+describe("V4-65 — Bouclier contre une attaque d'opportunité", () => {
+  const deux = () => [pj(), bandit(), ligne({ id: "lb2", entity_id: "b2", label: "l'autre brigand" })];
+  const reculerDeDeux = () =>
+    opportunitesContreLePj(supabase, {
+      campaignId: "camp",
+      callerId: "u",
+      combatId: "c",
+      pcEntityId: "pj",
+      locale: "fr",
+      depart: { kind: "zones", avant: new Map([["b", "engaged"], ["b2", "engaged"]]), apres: new Map([["b", "near"], ["b2", "near"]]) },
+    });
+
+  it("un coup qui touche ouvre la fenêtre : il attend, le suivant aussi, rien n'est infligé", async () => {
+    lignes = deux();
+    reaction = { kind: "window", windowId: "w1" };
+    naturels = [15, 4];
+    const faits = await reculerDeDeux();
+    expect(faits).toEqual(["Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14 : le coup attend la réaction de Kaëlis."]);
+    expect(fenetres[0]).toMatchObject({ pnjParticipantId: "lb", total: 18, ac: 14, opportunite: { degats: 5, restants: ["lb2"] } });
+    expect(effets).toEqual([]);
+    // La réaction du brigand est dépensée ; l'autre n'a pas encore frappé.
+    expect(ecritures.map((e) => e.id)).toEqual(["lb"]);
+  });
+
+  it("la réaction change le coup sans fenêtre (automatique) : raté, rien d'infligé", async () => {
+    reaction = { kind: "continue", touche: false };
+    naturels = [15];
+    const faits = await reculer("engaged");
+    expect(faits[0]).toBe("Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14 — raté.");
+    expect(effets).toEqual([]);
+  });
+
+  it("la reprise : Bouclier fait rater le coup, puis l'autre brigand frappe ; tout s'écrit au journal", async () => {
+    lignes = [pj(), bandit({ turn_usage: { reaction_at: "2:0", once: {} } }), ligne({ id: "lb2", entity_id: "b2", label: "l'autre brigand" })];
+    naturels = [16, 3];
+    const faits = await reprendreOpportunites(supabase, {
+      campaignId: "camp",
+      callerId: "u",
+      locale: "fr",
+      pcEntityId: "pj",
+      touche: false,
+      opportunite: { degats: 5, types: "tranchants", critique: false, phrase: "Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14", restants: ["lb2"] },
+    });
+    expect(faits[0]).toBe("Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14 — raté.");
+    expect(faits[1]).toMatch(/^Kaëlis quitte l'allonge de l'autre brigand : attaque d'opportunité avec Cimeterre, 19 \(dé : 16\)/);
+    expect(effets).toEqual([{ action: "deal_damage", who: "participant:lpj", amount: 4 }]);
+    expect(journal[0]).toMatchObject({ source: "opportunity", changes_text: faits });
+  });
+
+  it("la reprise sans réaction : le coup suspendu porte ses dégâts", async () => {
+    const faits = await reprendreOpportunites(supabase, {
+      campaignId: "camp",
+      callerId: "u",
+      locale: "fr",
+      pcEntityId: "pj",
+      touche: true,
+      opportunite: { degats: 5, types: "tranchants", critique: false, phrase: "Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14", restants: [] },
+    });
+    expect(faits[0]).toBe("Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14 — touché. Dégâts : 5 tranchants.");
+    expect(effets).toEqual([{ action: "deal_damage", who: "participant:lpj", amount: 5 }]);
   });
 });

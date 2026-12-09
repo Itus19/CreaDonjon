@@ -101,7 +101,7 @@ export type WindowChoice = z.infer<typeof zWindowChoice>;
 export const zRollWindowState = z.object({
   __v: z.literal(1),
   /** D'où vient le jet : la reprise rejoue ce chemin (jet ciblé, sauvegarde demandée, test ou sauvegarde de la fiche). */
-  origin: z.enum(["targeted", "save_request", "sheet_check", "solo_turn", "solo_npc_turn"]),
+  origin: z.enum(["targeted", "save_request", "sheet_check", "solo_turn", "solo_npc_turn", "solo_opportunity"]),
   campaignId: z.string().uuid(),
   combatId: z.string().uuid().nullable(),
   stamp: z.string().nullable(),

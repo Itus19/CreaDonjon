@@ -29,6 +29,7 @@ function participant(partiel: Partial<PlayerCombatParticipant>): PlayerCombatPar
     position: null,
     mine: false,
     formLabel: null,
+    opportunites: [],
     order: 1,
     isCurrent: false,
     ...partiel,
