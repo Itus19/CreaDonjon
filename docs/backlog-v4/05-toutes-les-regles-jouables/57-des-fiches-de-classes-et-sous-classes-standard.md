@@ -4,6 +4,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Objectif.** Une fois le ticket fait, une classe et une sous-classe se lisent toujours de la même façon : table de niveaux, aptitudes, incantation, sorts toujours préparés. La création d'une sous-classe, puis d'une classe, vient avec l'éditeur de V4-63. Le corpus compte 12 classes et 12 sous-classes au SRD, plus 37 sous-classes personnelles.
 
+**Symétrie PNJ et PJ** (`docs/CAP.md` §2 ter) : ces fiches de classe servent aussi aux PNJ à classe complète (un mage, un paladin), qui n'en ont pas encore de vraie aujourd'hui.
+
 **Décision de l'auteur du 9 décembre** : on restructure d'abord les fiches de toutes les familles (V4-55 à V4-60), et l'outil de création vient ensuite, en une fois, quand toutes les formes sont connues ([V4-63](63-l-editeur-de-fiche-unique.md)). Ce ticket ne livre donc aucun éditeur.
 
 **Ce qui existe, relevé le 9 décembre.**

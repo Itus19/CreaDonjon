@@ -4,6 +4,8 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 
 **Objectif.** Le récit propose aujourd'hui ce qu'un PNJ tente (`npc_check`), tient (`npc_item`), laisse voir (`observations`, `npc_facade`), et ce que la pièce contient (`room_feature`, `new_character`). Une fois le ticket fait, le moteur le tire avant le récit et le donne à raconter : « l'aubergiste essuie une chope, l'air soucieux ».
 
+**Symétrie PNJ et PJ** (`docs/CAP.md` §2 ter) : ce ticket fait passer au moteur ce qu'un PNJ tente, tient et montre, avec les mêmes dés qu'un joueur. Aujourd'hui, hors combat, c'est encore l'IA qui le propose.
+
 **À faire.**
 - Dans `src/core`, tests d'abord : un tirage par présent et par tour, à graine fixe (partie, tour, PNJ).
   - **Ce qu'il fait** : d'après sa routine de l'heure (vie du monde), son but et son attitude. Une tentative à l'issue incertaine se joue comme aujourd'hui (`jouerJetDePnj`), avant le récit.
