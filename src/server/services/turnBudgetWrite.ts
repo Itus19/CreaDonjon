@@ -6,6 +6,7 @@ import { budgetForTurn, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, sp
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/core/rules/actionsCommunes";
+import { poserPret, type ActionPrepareeKind, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { orderParticipants } from "@/src/server/services/combats";
 import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
@@ -85,6 +86,28 @@ export async function jouerActionCommunePour(
 }
 
 /**
+ * V4-67 — Se tenir prêt à la table : l'action du tour se paie, et la
+ * préparation se pose sur la ligne (`poserPret`, datée de son propre tour).
+ * Un état qui interdit l'action : rien n'est payé ni posé.
+ */
+export async function preparerPour(
+  supabase: TypedClient,
+  params: { campaignId: string; actor: { participantId: string }; declencheur: Declencheur; action: ActionPrepareeKind; attacksPerAction: number; callerIsGm: boolean },
+): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
+  return updateTurnBudgetFor(
+    supabase,
+    params,
+    (initial, ctx) => {
+      const interdit = interditParEtats(ctx.profil, "action", initial);
+      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit) };
+      return spendTurnBudget(initial, "action", params.attacksPerAction);
+    },
+    undefined,
+    (once, stampDeSonTour) => poserPret(once, params.declencheur, params.action, stampDeSonTour),
+  );
+}
+
+/**
  * Fougue (« une fois par tour ») — une activation au clic limitée par tour ou
  * par round : la limite tient-elle encore ? Hors combat, ou si l'acteur n'y est
  * pas, rien n'est compté : `true`. Même compte que les réactions (`turn_usage.once`).
@@ -145,6 +168,8 @@ async function updateTurnBudgetFor(
   params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },
   transform: (budget: TurnBudget, ctx: { ownTurn: boolean; profil: ReturnType<typeof profilDEtats> }) => ({ budget: TurnBudget; over: boolean } & Interdit) | null,
   limitKey?: string,
+  /** V4-67 : réécrire les usages « une fois » avec ce geste (Se tenir prêt y pose sa préparation). */
+  onceTransform?: (once: TurnUsage["once"], stamp: string) => TurnUsage["once"],
 ): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
   const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
   if (!combat || combat.status !== "running") return null;
@@ -160,7 +185,9 @@ async function updateTurnBudgetFor(
   const budget = budgetForTurn(usage.budget, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex));
   const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row) });
   if (!spent) return null;
-  const next = { ...usage, budget: spent.budget, ...(limitKey ? { once: { ...usage.once, [limitKey]: turnStamp(combat.round, combat.turn_index) } } : {}) };
+  const stamp = turnStamp(combat.round, combat.turn_index);
+  const avecLimite = limitKey ? { ...usage.once, [limitKey]: stamp } : usage.once;
+  const next = { ...usage, budget: spent.budget, once: onceTransform && !spent.interdit ? onceTransform(avecLimite, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)) : avecLimite };
   if (params.callerIsGm) await updateCombatParticipant(supabase, row.id, { turnUsage: next as unknown as Json });
   else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: row.id, turn_usage: next }] });
   return spent;

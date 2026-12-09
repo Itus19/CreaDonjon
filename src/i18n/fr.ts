@@ -261,6 +261,29 @@ export const ACTIONS_COMMUNES_FR = {
 } as const;
 
 /**
+ * V4-67 — Se tenir prêt, reconnu sans modèle en combat (`lireSeTenirPret`) :
+ * la tournure d'entrée, puis l'action préparée et son déclencheur, en liste
+ * fermée (règle 8). Normalisées sans accents.
+ */
+export const SE_TENIR_PRET_FR = {
+  entree: [
+    "je me tiens pret", "je me tiens prete", "je reste pret", "je reste prete", "je suis pret a", "je suis prete a",
+    "je me prepare a", "je prends l'action se tenir pret", "je me tiens a l'affut", "je guette", "j'attends que", "j'attends qu'",
+  ],
+  declencheurs: {
+    approche: ["entre", "entrent", "approche", "s'approche", "s approche", "arrive", "avance", "s'avance", "vient a moi", "a portee", "au contact", "a mon contact", "passe a ma portee"],
+    attaque: ["attaque", "attaquent", "m'attaque", "frappe", "tire", "lance une attaque", "leve son arme"],
+    sort: ["lance un sort", "jette un sort", "lance un sortilege", "incante", "commence a incanter", "lance une incantation", "fait de la magie"],
+    sortie: ["sort", "s'enfuit", "fuit", "prend la fuite", "s'echappe", "quitte la piece", "franchit la porte", "franchit une porte", "passe la porte", "s'en va", "part", "recule", "tente de fuir"],
+  },
+  actions: {
+    attaque: ["frapper", "attaquer", "tirer", "decocher", "cogner", "taper", "trancher", "riposter", "abattre mon arme"],
+    recul: ["reculer", "fuir", "m'eloigner", "m eloigner", "me replier", "battre en retraite", "m'ecarter", "decrocher", "prendre la fuite", "rompre le contact"],
+    sort: ["lancer", "jeter", "incanter"],
+  },
+} as const;
+
+/**
  * V4-68 — les tournures de la lutte en combat (`lireGesteDeLutte`, ADR 0145) :
  * empoigner, pousser, jeter à terre, s'échapper, se relever, lâcher prise.
  * Normalisées sans accents ; à la même place, la plus longue l'emporte

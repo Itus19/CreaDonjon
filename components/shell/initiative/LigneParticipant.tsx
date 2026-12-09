@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Dropdown from "@/components/shared/Dropdown";
+import SeTenirPret from "@/components/shell/combat/SeTenirPret";
 import { MonsterCard } from "@/components/rules/blockContentRenderer";
 import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -287,6 +288,8 @@ export default function LigneParticipant({
                 ]}
               />
             )}
+            {/* V4-67 (esquisse A) : Se tenir prêt pour ce participant ; le rappel s'affiche sous sa ligne au tour d'un ennemi. */}
+            {enCours && <SeTenirPret campaignId={campaignId} combatId={combatId} participantId={p.id} nom={p.label} taille="sm" classeBouton={PETIT_BOUTON} onPrepare={apresJet} />}
             {actionCommune && (
               <span role="status" className="text-xs text-ink-soft">
                 {t(resultatActionCommune(actionCommune).cle, { action: t(CLE_ACTION[actionCommune.action]), etat: resultatActionCommune(actionCommune).etat ?? "" })}
