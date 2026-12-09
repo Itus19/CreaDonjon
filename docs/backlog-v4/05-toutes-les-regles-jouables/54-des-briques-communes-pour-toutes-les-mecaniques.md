@@ -1,4 +1,4 @@
-# ☐ V4-54 — Relire toutes les mécaniques et les ramener à des briques communes · `L` · sans modèle IA · Modèle conseillé : Opus (analyse et tickets, sans code livré)
+# ☑ V4-54 — Relire toutes les mécaniques et les ramener à des briques communes · `L` · sans modèle IA · Modèle conseillé : Opus (analyse et tickets, sans code livré)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -37,7 +37,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [x] Chaque règle de l'échantillon est découpée en briques. Une règle qu'aucune brique n'exprime est listée avec la raison. L'échantillon couvre toutes les familles.
 - [x] `docs/briques-de-regles.md` existe, sans contenu hors SRD, avec les comptes par brique.
 - [x] Le nombre de briques reste petit devant le nombre de règles. Le document donne le rapport.
-- [ ] Les tickets de moteur sont écrits et classés. L'auteur a validé l'ordre. *(écrits et classés : V4-104 à V4-117 ; validation de l'auteur attendue)*
+- [x] Les tickets de moteur sont écrits et classés. L'auteur a validé l'ordre (9 décembre, V4-104 à V4-117 dans l'ordre du catalogue §6).
 
 **Dépend de.** V4-53 pour la part personnelle de l'échantillon ; la part SRD peut commencer tout de suite. Partage du travail avec V4-30 : là-bas le relevé par classe, les phases d'un tour et les actions communes ; ici les briques, et les tickets de moteur. Alimente V4-61 (le vocabulaire unique dans le noyau), qui passe avant V4-55.
 
