@@ -7,6 +7,7 @@ import { applyRollOperations, outcomeOf, recordUse, stillFailed } from "@/src/co
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { reprendreOpportunites } from "@/src/server/services/opportunite";
+import { reprendreOpportuniteTable } from "@/src/server/services/opportunitesTable";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { targetedRollSchema } from "@/lib/combats/schemas";
@@ -47,7 +48,9 @@ export type ResumedRoll =
   /** V3.2-221 : la suite du tour des PNJ, après la réaction du personnage à un coup (Bouclier). */
   | { origin: "solo_npc_turn"; result: { faits: string[] } }
   /** V4-65 : une attaque d'opportunité portée pendant le tour du personnage, tranchée après sa réaction, puis celles qui restaient. */
-  | { origin: "solo_opportunity"; result: { faits: string[] } };
+  | { origin: "solo_opportunity"; result: { faits: string[] } }
+  /** V4-65 : une attaque d'opportunité de la table, tranchée après la réaction du personnage visé (Bouclier). */
+  | { origin: "table_opportunity"; result: { faits: string[] } };
 
 export type RollWindowAnswerResult =
   | { ok: true; closed: boolean; resumed: ResumedRoll | null }
@@ -65,6 +68,16 @@ const zResumeSave = z.object({ requestId: z.string().uuid(), input: answerSaveRe
 const zResumeSoloPnj = z.object({ pcEntityId: z.string().uuid(), campaignId: z.string().uuid(), pnjParticipantId: z.string().uuid() });
 const zResumeOpportunite = zResumeSoloPnj.extend({
   opportunite: z.object({ degats: z.number().int().min(0), types: z.string().max(120), critique: z.boolean(), phrase: z.string().max(400), restants: z.array(z.string().uuid()).max(20) }),
+});
+const zResumeOpportuniteTable = z.object({
+  campaignId: z.string().uuid(),
+  combatId: z.string().uuid(),
+  attaquantId: z.string().uuid(),
+  partantId: z.string().uuid(),
+  degats: z.number().int().min(0),
+  types: z.string().max(120),
+  critique: z.boolean(),
+  phrase: z.string().max(400),
 });
 const zResumeSolo = z.object({ entityId: z.string().uuid(), campaignId: z.string().uuid(), origin: z.enum(["volet", "a_la_main", "fiche"]) });
 const zResumeCheck = z.object({
@@ -204,6 +217,10 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       opportunite: r.opportunite,
     });
     return { origin: "solo_opportunity", result: { faits } };
+  }
+  if (state.origin === "table_opportunity") {
+    const reprise = zResumeOpportuniteTable.parse(state.resume);
+    return { origin: "table_opportunity", result: { faits: await reprendreOpportuniteTable(supabase, { callerId: params.callerId, touche: outcomeOf(roll) !== "miss", reprise }) } };
   }
   if (state.origin === "solo_turn") {
     const r = zResumeSolo.parse(state.resume);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  sortDeLAllongeEnChemin,
   offresOuvertes,
   poserOffre,
   retirerOffre,
@@ -171,5 +172,22 @@ describe("V4-65 (table, esquisse A) — l'offre d'attaque d'opportunité sur la 
     const u = poserOffre(poserOffre(usage, "b", "1:0"), "a", "2:3");
     expect(offresOuvertes(u.once, "2:3")).toEqual(["a"]);
     expect(Object.keys(u.once).filter((k) => k.startsWith("opportunite:"))).toHaveLength(1);
+  });
+});
+
+describe("V4-65 — le trajet du pas, pas seulement son arrivée", () => {
+  const ennemi = { x: 5, y: 5 };
+  it("partir de l'allonge vers le dehors : oui", () => {
+    expect(sortDeLAllongeEnChemin({ depuis: { x: 6, y: 5 }, vers: { x: 12, y: 5 }, ennemi, allonge: 1.5 })).toBe(true);
+  });
+  it("traverser l'allonge sans s'y arrêter : oui, on la quitte en sortant de l'autre côté", () => {
+    expect(sortDeLAllongeEnChemin({ depuis: { x: 0, y: 5.5 }, vers: { x: 10, y: 5.5 }, ennemi, allonge: 1.5 })).toBe(true);
+  });
+  it("entrer dans l'allonge et s'y arrêter, ou tourner autour sans en sortir : non", () => {
+    expect(sortDeLAllongeEnChemin({ depuis: { x: 0, y: 5 }, vers: { x: 4, y: 5 }, ennemi, allonge: 1.5 })).toBe(false);
+    expect(sortDeLAllongeEnChemin({ depuis: { x: 4, y: 5 }, vers: { x: 5, y: 6 }, ennemi, allonge: 1.5 })).toBe(false);
+  });
+  it("passer loin : non", () => {
+    expect(sortDeLAllongeEnChemin({ depuis: { x: 0, y: 0 }, vers: { x: 10, y: 0 }, ennemi, allonge: 1.5 })).toBe(false);
   });
 });

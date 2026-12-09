@@ -74,6 +74,24 @@ describe("resoudreSortDePnj — V3.2-161 et V3.2-147", () => {
   });
 });
 
+describe("resoudreSortDePnj — V4-105, les états de la cible", () => {
+  it("Paralysée : la sauvegarde de Dextérité est ratée d'office, sans dé", () => {
+    des = [6, 6, 6, 6, 6, 6, 6, 6, 6, 20];
+    const paralysee = { id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 2, selonEtats: () => "fail" as const };
+    const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [paralysee], incantation: mage, mecanique: bouleDeFeu, niveauLance: 4, nomVu: null, modIncantation: 3 });
+    expect(lance.degats).toEqual(new Map([["pj", 54]]));
+    expect(lance.faits[0]).toMatch(/ratée d'office \(ses états\), 54 dégâts/);
+    expect(des).toEqual([20]);
+  });
+
+  it("Entravée : deux d20, le pire compte", () => {
+    des = [2, 2, 2, 2, 2, 2, 2, 2, 2, 15, 3];
+    const entravee = { id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 2, selonEtats: () => "disadvantage" as const };
+    const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [entravee], incantation: mage, mecanique: bouleDeFeu, niveauLance: 4, nomVu: null, modIncantation: 3 });
+    expect(lance.faits[0]).toMatch(/ratée \(5, dé : 3\)/);
+  });
+});
+
 describe("resoudreSortDePnj — V3.2-162, une zone", () => {
   it("les dégâts se lancent une fois ; chaque cible fait sa sauvegarde", () => {
     // 9d6 tous à 4 (36), puis la sauvegarde de Ysolde (dé 5 : ratée) et celle de l'ami (dé 18 : réussie, moitié).

@@ -7,6 +7,7 @@ import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotC
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellAreaFromRaw, spellDurationRounds, spellGenre, spellNeedsTarget, type SpellCastRefusal } from "@/src/core/rules/spellCast";
 import { attackVerdict, damageAfterSave } from "@/src/core/rules/targeting";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { profilDEtats, sauvegardeSelonEtats } from "@/src/core/rules/etats";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
@@ -146,7 +147,7 @@ export interface CastSoloSpellResult {
 async function saveBonusOf(
   supabase: TypedClient,
   params: { target: IntentTargetDetail; ability: Ability; campaignId: string | null; worldId: string; locale: Locale }
-): Promise<{ bonus: number; hint: string | null }> {
+): Promise<{ bonus: number; hint: string | null; selonEtats: "fail" | "advantage" | "disadvantage" | null }> {
   let entityId: string | null = params.target.id.startsWith("entity:") ? params.target.id.slice("entity:".length) : null;
   let participant = null;
   if (params.target.id.startsWith("participant:") && params.campaignId) {
@@ -154,17 +155,20 @@ async function saveBonusOf(
     participant = running ? ((await listCombatParticipants(supabase, running.id)).find((p) => `participant:${p.id}` === params.target.id) ?? null) : null;
     entityId = participant?.entity_id ?? null;
   }
+  // V4-105 (D9) : les états de sa ligne de combat (Paralysé : Force et Dextérité ratées d'office ; Entravé : désavantage en Dextérité).
+  const etats = participant && Array.isArray(participant.conditions) ? participant.conditions.filter((c): c is string => typeof c === "string") : [];
+  const selonEtats = etats.length > 0 ? sauvegardeSelonEtats(profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })) }), params.ability) : null;
   if (entityId) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [entityId], "statblock");
     const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
-    if (fiche?.success) return { bonus: modificateurJetPnj(fiche.data, { kind: "save", key: params.ability, label: ABILITY_LABELS[params.ability] }), hint: null };
+    if (fiche?.success) return { bonus: modificateurJetPnj(fiche.data, { kind: "save", key: params.ability, label: ABILITY_LABELS[params.ability] }), hint: null, selonEtats };
   }
   if (participant && params.campaignId) {
     const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
     const lu = await targetSaveBonus(supabase, { target: participant, isPc: participant.entity_id !== null && pcs.has(participant.entity_id), ability: params.ability, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale });
-    return { bonus: lu.bonus, hint: lu.hint };
+    return { bonus: lu.bonus, hint: lu.hint, selonEtats };
   }
-  return { bonus: 0, hint: `${params.target.label} n'a pas de fiche : sa sauvegarde compte un bonus de 0.` };
+  return { bonus: 0, hint: `${params.target.label} n'a pas de fiche : sa sauvegarde compte un bonus de 0.`, selonEtats };
 }
 
 /** « A », « A et B », « A, B et C ». */
@@ -448,13 +452,13 @@ export async function castSoloSpell(
     facts.push(`${who} lance ${spell.label}${sur} : sauvegarde de ${ABILITY_LABELS[saveAbility]} DD ${saveDc}.`);
     const issues: { id: string; label: string; passed: boolean; damage: number }[] = [];
     for (const cible of cibles) {
-      const { bonus, hint } = await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale });
+      const { bonus, hint, selonEtats } = await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale });
       const abriDex = abris.get(cible.id) ?? 0;
-      const jet = resoudreJetPnj(bonus + abriDex, saveDc, serverRng);
+      const jet = resoudreJetPnj(bonus + abriDex, saveDc, serverRng, selonEtats);
       const amount = cast.damage ? damageAfterSave(cast.damage.total, jet.reussi, mechanics?.save?.effectOnSuccess) : 0;
       // ADR 0118 §5 : ni le dé ni le total de la cible — ils trahiraient sa fiche. Le DD et l'issue suffisent au récit.
       facts.push(
-        `${cible.label} : sauvegarde ${jet.reussi ? "réussie" : "ratée"}${abriDex > 0 ? ` (abri : +${abriDex})` : ""}` +
+        `${cible.label} : sauvegarde ${jet.automatique ? "ratée d'office (ses états)" : jet.reussi ? "réussie" : "ratée"}${abriDex > 0 && !jet.automatique ? ` (abri : +${abriDex})` : ""}` +
           (cast.damage ? (amount > 0 ? `, ${amount} dégâts.` : `, aucun dégât.`) : ".")
       );
       if (hint) facts.push(hint);

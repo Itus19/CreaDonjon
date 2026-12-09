@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { zDurableEffect, type DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import {
+  cleDEtat,
+  combinerTous,
+  raisonsDeSauvegarde,
   empecheDAgir,
   estAuContact,
   ETATS_EN_ATTENTE,
@@ -10,11 +13,12 @@ import {
   rompLaConcentration,
   sauvegardeSelonEtats,
   situationDAttaque,
+  testSelonEtats,
   SRD_CONDITION_EFFECTS,
   SRD_CONDITION_KEYS,
 } from "./etats";
 import { EMPTY_TURN_BUDGET } from "./turnBudget";
-import { npcAttackFromAction, resoudreAttaquePnj } from "./npcRolls";
+import { npcAttackFromAction, resoudreAttaquePnj, resoudreJetPnj } from "./npcRolls";
 import { briquesDeLEffet, effectFromRow, effectToRow, instantiateDurableEffect } from "./durableEffects";
 
 /**
@@ -255,5 +259,65 @@ describe("le moteur applique les briques : l'attaque, la sauvegarde, l'effet qui
   it("une brique vide est refusée par le schéma", () => {
     expect(zDurableEffect.safeParse({ ...SRD_CONDITION_EFFECTS.charmed!, source_link: {} }).success).toBe(false);
     expect(zDurableEffect.safeParse({ ...SRD_CONDITION_EFFECTS.charmed!, rolls: { attacks_against: [] } }).success).toBe(false);
+  });
+});
+
+describe("V4-105 (suite) — les états sur les tests et sauvegardes", () => {
+  const profil = (...cles: string[]) => profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })) });
+
+  it("Empoisonné : désavantage à tout test de caractéristique, et donc à l'Initiative", () => {
+    expect(testSelonEtats(profil("poisoned"), { ability: "str" })).toEqual({ avantage: "disadvantage", raisons: ["Empoisonné"] });
+    expect(testSelonEtats(profil("poisoned"), { ability: "dex", initiative: true }).avantage).toBe("disadvantage");
+  });
+
+  it("Neutralisé : désavantage à l'Initiative seulement ; Invisible : avantage ; les deux s'annulent", () => {
+    expect(testSelonEtats(profil("incapacitated"), { ability: "dex" }).avantage).toBe("normal");
+    expect(testSelonEtats(profil("incapacitated"), { ability: "dex", initiative: true }).avantage).toBe("disadvantage");
+    expect(testSelonEtats(profil("stunned"), { ability: "dex", initiative: true }).avantage).toBe("disadvantage");
+    expect(testSelonEtats(profil("incapacitated", "invisible"), { ability: "dex", initiative: true }).avantage).toBe("normal");
+  });
+
+  it("Effrayé : désavantage aux tests tant que la source est en vue", () => {
+    const effraye = profilDEtats({ conditions: [{ key: "frightened", sourceId: "dragon" }] });
+    expect(testSelonEtats(effraye, { ability: "wis" })).toEqual({ avantage: "disadvantage", raisons: ["la source de sa peur est en vue"] });
+    expect(testSelonEtats(effraye, { ability: "wis", sourceEnVue: () => false }).avantage).toBe("normal");
+  });
+
+  it("aucun état : rien ne change", () => {
+    expect(testSelonEtats(profil(), { ability: "cha" })).toEqual({ avantage: "normal", raisons: [] });
+  });
+
+  it("un état écrit par son nom lisible est le même état", () => {
+    expect(cleDEtat("Empoisonné")).toBe("poisoned");
+    expect(cleDEtat("Poisoned")).toBe("poisoned");
+    expect(cleDEtat(" entravé ")).toBe("restrained");
+    expect(cleDEtat("Assourdi")).toBe("deafened");
+    expect(cleDEtat("Maudit par la sorcière")).toBe("Maudit par la sorcière");
+    expect(sauvegardeSelonEtats(profil("Entravé"), "dex")).toBe("disadvantage");
+    expect(profil("Paralysé").etats).toEqual(["paralyzed", "incapacitated"]);
+  });
+
+  it("le jet d'un PNJ : raté d'office sans dé, ou deux d20", () => {
+    const des = (...faces: number[]) => ({ nextInt: () => (faces.shift() ?? 1) - 1 });
+    expect(resoudreJetPnj(5, 10, des(20), "fail")).toEqual({ naturel: 0, total: 0, reussi: false, automatique: true });
+    expect(resoudreJetPnj(2, 15, des(4, 17), "advantage")).toEqual({ naturel: 17, total: 19, reussi: true });
+    expect(resoudreJetPnj(2, 15, des(4, 17), "disadvantage")).toEqual({ naturel: 4, total: 6, reussi: false });
+    expect(resoudreJetPnj(2, 15, des(13), null)).toEqual({ naturel: 13, total: 15, reussi: true });
+  });
+});
+
+describe("V4-105 (suite) — combiner toutes les sources d'avantage", () => {
+  it("un avantage et deux désavantages : un jet normal, jamais deux à deux", () => {
+    expect(combinerTous("advantage", "disadvantage", "disadvantage")).toBe("normal");
+    expect(combinerTous("normal", "disadvantage")).toBe("disadvantage");
+    expect(combinerTous()).toBe("normal");
+  });
+
+  it("Effrayé et Empoisonné à la fois, et une raison de sauvegarde par état", () => {
+    const p = profilDEtats({ conditions: [{ key: "poisoned", sourceId: null }, { key: "frightened", sourceId: "x" }] });
+    expect(testSelonEtats(p, { ability: "str" })).toEqual({ avantage: "disadvantage", raisons: ["Empoisonné", "la source de sa peur est en vue"] });
+    const paralyse = profilDEtats({ conditions: [{ key: "paralyzed", sourceId: null }, { key: "restrained", sourceId: null }] });
+    expect(raisonsDeSauvegarde(paralyse, "dex")).toEqual(["Paralysé", "Entravé"]);
+    expect(raisonsDeSauvegarde(paralyse, "wis")).toEqual([]);
   });
 });

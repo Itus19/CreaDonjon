@@ -3,7 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { dcForTier, type CheckTier } from "@/src/core/rules/checkDifficulty";
 import { NPC_CHECK_ACTIONS, ddOppose, jetOppose, modificateurJetPnj, resoudreJetPnj, type NpcCheckAction } from "@/src/core/rules/npcRolls";
-import type { Skill } from "@/src/core/rules/abilities";
+import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/abilities";
+import { profilDEtats, sauvegardeSelonEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -40,13 +42,16 @@ export async function jouerJetDePnj(
     callerId: string;
     /** V3.2-80 — le jet jauge le personnage joué (repérer, fouiller, jauger, soigner) : ce que le PNJ apprend reste secret. */
     onPc?: { campaignId: string; pcEntityId: string; pcName: string };
+    /** V4-105 (suite) — la partie : les états du PNJ (son état de jeu) pèsent sur son jet. Absente : aucun état lu. */
+    campaignId?: string;
   }
 ): Promise<string | null> {
   // La fiche est un secret de MJ : en solo, la personne qui joue est MJ de son monde.
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return null;
-  const [blocs, entites] = await Promise.all([
+  const [blocs, entites, runtime] = await Promise.all([
     listBlocksByTypeForEntities(supabase, [params.npcId], "statblock"),
     listEntitiesByIds(supabase, [params.npcId]),
+    params.campaignId ? getEntityRuntimeState(supabase, params.npcId, params.campaignId) : null,
   ]);
   const fiche = blocs.map((b) => zStatblockBlockData.safeParse(b.data)).find((p) => p.success)?.data;
   // Une esquisse ou un PNJ sans fiche allégée : pas de jet, la narration a déjà dit la tentative.
@@ -54,7 +59,10 @@ export async function jouerJetDePnj(
 
   const jet = NPC_CHECK_ACTIONS[params.action];
   const dc = dcForTier(params.tier);
-  const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet), dc, serverRng);
+  // V4-105 (suite) — symétrie avec le personnage (CAP §2 ter) : Empoisonné, Effrayé… pèsent sur ses tests, Paralysé sur ses sauvegardes.
+  const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })) });
+  const selonEtats = jet.kind === "save" ? sauvegardeSelonEtats(profil, jet.key) : testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage;
+  const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet), dc, serverRng, selonEtats);
   const nom = entites[0]?.name ?? "Le PNJ";
   const skillSurPj = params.onPc ? PC_OBSERVATION_CHECKS[params.action] : undefined;
   // V3.2-80 — un jet sur le personnage se lance en secret, comme le MJ le ferait : ni verdict ni DD pour la personne qui joue.

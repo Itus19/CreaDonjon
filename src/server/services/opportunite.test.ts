@@ -74,7 +74,11 @@ vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => sc
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => ids.map((entity_id) => ({ entity_id, data: { ...BANDIT, saving_throws: { con: 1 } } })),
 }));
+const journalCombat: { targetId: string; restoreTurnUsage?: boolean }[] = [];
 vi.mock("@/src/server/services/combats", () => ({
+  journalCombatEvent: async (_s: unknown, _c: unknown, e: { targetId: string; restoreTurnUsage?: boolean }) => {
+    journalCombat.push(e);
+  },
   orderParticipants: (l: CombatParticipantRow[]) => l,
   patchCombatParticipant: async (_s: unknown, p: { participantId: string; patch: unknown }) => {
     patchs.push(p);
@@ -147,6 +151,8 @@ describe("V4-65 — le personnage recule sans se désengager", () => {
     expect(faits[0]).toBe("Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14 — touché. Dégâts : 5 tranchants.");
     expect(effets).toEqual([{ action: "deal_damage", who: "participant:lpj", amount: 5 }]);
     expect(ecritures).toEqual([{ id: "lb", turnUsage: { reaction_at: "2:0", once: {} } }]);
+    // Journalisée avec la ligne d'avant : « Annuler ce tour » rend la réaction.
+    expect(journalCombat.at(-1)).toMatchObject({ targetId: "lb", restoreTurnUsage: true });
   });
 
   it("désengagé (V4-66), rien", async () => {
@@ -167,7 +173,7 @@ describe("V4-65 — le personnage recule sans se désengager", () => {
 
 describe("V4-65 — Parade, une fois par round", () => {
   const parer = (total: number, naturel = 12, corpsACorps = true) =>
-    paradeDuPnj(supabase, { campaignId: "camp", targetId: "entity:b", total, naturel, critRange: 20, ca: 12, corpsACorps });
+    paradeDuPnj(supabase, { campaignId: "camp", callerId: "u", targetId: "entity:b", total, naturel, critRange: 20, ca: 12, corpsACorps });
 
   it("pare un coup qui touchait de peu, et dépense sa réaction", async () => {
     expect(await parer(13)).toEqual({ fait: "le brigand réagit (Parade : +2 à la CA, 14) : le coup est paré.", ca: 14 });
