@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
+import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -376,6 +377,32 @@ export async function castSoloSpell(
         })
       : null;
   if (ouverture) facts.push(ouverture.fait);
+
+  // V4-109 (A8) : en combat, un ennemi qui a Contresort peut le contrer (règle des PNJ) ; dissipé, le sort n'a
+  // aucun effet, l'action est perdue et l'emplacement n'est pas dépensé (règles 2024).
+  const combatDuSort = ouverture?.combatId ?? running?.id ?? null;
+  if (params.campaignId && combatDuSort && !rituel && params.dejaPaye !== true) {
+    const contre = await contresortDesPnj(supabase, {
+      campaignId: params.campaignId,
+      combatId: combatDuSort,
+      casterEntityId: ctx.entityId,
+      casterName: who,
+      spellLabel: spell.label,
+      niveauDuSort: spell.level,
+      composantes,
+      bonusCon: ctx.sheet.savingThrows.con.mod,
+      callerId: params.callerId,
+    });
+    facts.push(...contre.faits);
+    if (contre.annule) {
+      return {
+        facts,
+        detail: { spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre, cost: spell.cost }, countered: true, ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}) },
+        effects: [],
+        runtimeBefore,
+      };
+    }
+  }
   const acBase = ouverture ? ouverture.cibleAc : (target?.ac ?? null);
   const bonusAbri = target ? (abris.get(target.id) ?? 0) : 0;
   const ac = acBase === null ? null : acBase + bonusAbri;

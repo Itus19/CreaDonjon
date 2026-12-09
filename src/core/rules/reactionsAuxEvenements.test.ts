@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zActivationBlockData, type Activation, type EventOperation, type EventTrigger } from "../schemas/rule-blocks/playable";
-import { annulationParSauvegarde, decisionDeChute, declencheurRepond, initiativeUtile, reactionsAUnEvenement, robustesseDesTraits } from "./reactionsAuxEvenements";
+import { annulationParSauvegarde, decisionDeChute, declencheurRepond, distanceDeZone, initiativeUtile, pnjContreLeSort, reactionsAUnEvenement, robustesseDesTraits } from "./reactionsAuxEvenements";
 import { rechargeAtInitiative, rechargeTrackers } from "./resourceRecharge";
 import { applyEffects, type TurnState } from "./turn";
 
@@ -237,5 +237,20 @@ describe("A10 — une chute déjà tranchée par le tour des PNJ", () => {
     const r = applyEffects(etat, [{ action: "deal_damage", who: "o", amount: 9, at_zero: { stays: true, text: "Grosh tombe à 0 PV : Acharnement, reste à 1 PV.", depense: "relentless-endurance" } }]);
     expect(r.state.actors.o).toMatchObject({ hp: { current: 1 }, conditions: [] });
     expect(r.changes.find((c) => c.kind === "drop_to_zero")).toMatchObject({ stayed: true, depense: "relentless-endurance" });
+  });
+});
+
+describe("A8 — un PNJ contre le sort du personnage (règle du moteur)", () => {
+  const base = { peutAgir: true, reactionLibre: true, usagesRestants: 1, niveauDuSort: 3, composantes: ["V", "S"], distanceM: 9 };
+  it("contre un sort de niveau 1 ou plus, à 18 m, avec sa réaction et un usage", () => {
+    expect(pnjContreLeSort(base)).toBe(true);
+    expect(pnjContreLeSort({ ...base, usagesRestants: null })).toBe(true);
+  });
+  it("laisse passer un sort mineur, un lanceur trop loin, sans réaction ni usage", () => {
+    expect(pnjContreLeSort({ ...base, niveauDuSort: 0 })).toBe(false);
+    expect(pnjContreLeSort({ ...base, distanceM: distanceDeZone("far") })).toBe(false);
+    expect(pnjContreLeSort({ ...base, reactionLibre: false })).toBe(false);
+    expect(pnjContreLeSort({ ...base, usagesRestants: 0 })).toBe(false);
+    expect(pnjContreLeSort({ ...base, composantes: [] })).toBe(false);
   });
 });

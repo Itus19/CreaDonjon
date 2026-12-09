@@ -33,7 +33,7 @@ import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 
 type TypedClient = SupabaseClient<Database>;
 
-const usageDe = (p: CombatParticipantRow): TurnUsage => {
+export const usageDe = (p: CombatParticipantRow): TurnUsage => {
   const lu = zTurnUsage.safeParse(p.turn_usage);
   return lu.success ? lu.data : EMPTY_TURN_USAGE;
 };
@@ -65,7 +65,7 @@ function meilleureAuContact(fiche: StatblockBlockData): NpcAttack | null {
 }
 
 /** Peut-il réagir ? Debout, ni Neutralisé, ni en fuite, ni rendu (ADR 0122). */
-function peutReagir(p: CombatParticipantRow, scene: SceneState | null): boolean {
+export function peutReagir(p: CombatParticipantRow, scene: SceneState | null): boolean {
   if ((p.hp_current ?? 0) <= 0 || empecheDAgir(conditionsDe(p)) !== null) return false;
   const esprit = p.entity_id && scene?.combatMinds ? scene.combatMinds.esprits[p.entity_id] : undefined;
   return !esprit || esprit.etat === "combat";

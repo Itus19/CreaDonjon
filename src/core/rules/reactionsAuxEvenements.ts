@@ -152,3 +152,27 @@ export function initiativeUtile(activation: Activation, used: Readonly<Record<st
     return deja > 0;
   });
 }
+
+/** Le déclencheur de Contresort (SRD 5.2.1), pour les PNJ qui le portent dans leur incantation (texte, pas de bloc). */
+export const DECLENCHEUR_CONTRESORT: EventTrigger = { on: "event", event: "spell_cast", subject: "any", range: { value: 18, unit: "m" } };
+/** La clé de règle de Contresort. */
+export const CONTRESORT = "counterspell";
+
+/** La distance d'une zone abstraite du solo, faute de plan : « loin » est au-delà de toute portée de 18 m. */
+export function distanceDeZone(zone: "engaged" | "near" | "far" | null): number | null {
+  return zone === "engaged" ? 1.5 : zone === "near" ? 9 : zone === "far" ? 30 : null;
+}
+
+/**
+ * V4-109 — la règle des PNJ, décidée par le moteur (symétrie PJ/PNJ, ADR 0104) :
+ * un PNJ contre le sort d'un ennemi quand il le peut — debout et libre d'agir,
+ * sa réaction libre ce round, Contresort encore dans ses usages, le lanceur à
+ * 18 m — et seulement un sort d'au moins le niveau 1 qui a des composantes : un
+ * sort mineur ne vaut pas son Contresort.
+ */
+export function pnjContreLeSort(p: { peutAgir: boolean; reactionLibre: boolean; usagesRestants: number | null; niveauDuSort: number; composantes: readonly string[]; distanceM: number | null }): boolean {
+  if (!p.peutAgir || !p.reactionLibre) return false;
+  if (p.usagesRestants !== null && p.usagesRestants <= 0) return false;
+  if (p.niveauDuSort < 1 || p.composantes.length === 0) return false;
+  return declencheurRepond(DECLENCHEUR_CONTRESORT, { event: "spell_cast", relation: "enemy", distanceM: p.distanceM });
+}
