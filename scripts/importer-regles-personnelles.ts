@@ -12,7 +12,8 @@
 // Options :
 //   --dossier=<chemin>     dossier des fichiers JSON (défaut : data/personnel)
 //   --write                écrit vraiment
-//   --remplacer=k1,k2      fiches maison (saisies à la main dans la variante) que l'import remplace
+//   --remplacer=k1,k2      fiches maison (saisies à la main dans la variante) que l'import remplace ;
+//                          leurs briques jouables que l'import n'écrit pas restent
 //   --rendre-personnel     passe la variante en `personal_reference` (irréversible) et révoque ses liens de partage
 //
 // Écriture : `import_srd_entries` (service, migration 20260730180001), la même
@@ -232,10 +233,20 @@ async function main(): Promise<void> {
   const revoked = await revokeShareLinks(target.id);
   if (revoked > 0) console.log(`Liens de partage révoqués : ${revoked}`);
 
-  if (REPLACE.size > 0) {
-    const { error } = await supabase.from("ruleset_overrides").delete().eq("ruleset_id", target.id).in("entry_key", [...REPLACE]);
-    if (error) throw new Error(`Retrait des fiches maison remplacées : ${error.message}`);
-    console.log(`Fiches maison remplacées : ${[...REPLACE].join(", ")}`);
+  // Une fiche maison remplacée perd sa ligne `add_entry` et les blocs que
+  // l'import réécrit ; ses autres blocs (briques jouables : effets, montée en
+  // puissance, activation…) restent en surcharge par-dessus la fiche importée.
+  for (const key of REPLACE) {
+    const imported = toWrite.find((t) => t.entry.entry_key === key)?.entry;
+    if (!imported) {
+      console.log(`--remplacer=${key} : aucune fiche importée de cette clé, rien n'est retiré.`);
+      continue;
+    }
+    const rewritten = imported.blocks.map((b) => b.block_type);
+    const { error: entryError } = await supabase.from("ruleset_overrides").delete().eq("ruleset_id", target.id).eq("entry_key", key).is("block_type", null);
+    const { error: blockError } = await supabase.from("ruleset_overrides").delete().eq("ruleset_id", target.id).eq("entry_key", key).in("block_type", rewritten);
+    if (entryError || blockError) throw new Error(`Retrait de la fiche maison ${key} : ${(entryError ?? blockError)?.message}`);
+    console.log(`Fiche maison remplacée : ${key} (blocs retirés : ${rewritten.join(", ")} ; les autres restent)`);
   }
 
   for (let i = 0; i < toWrite.length; i += BATCH) {
