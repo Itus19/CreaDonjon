@@ -1,6 +1,6 @@
 # Spécification — Rulesets de référence personnelle
 
-**Version :** 0.1 — 12 août 2026
+**Version :** 0.2 — 9 décembre 2026 (§1.0, texte entier en base) · 0.1 — 12 août 2026
 **Cible :** lot D (V1-D5), après l'éditeur manuel de règles
 **Amende :** `SCHEMA.md` §9 · `CLAUDE.md` · `specs/arbitrage-modifications.md` §1.2
 
@@ -49,6 +49,18 @@ D'où le champ `page_ref` :
 ```
 
 Moins de saisie, aucun texte recopié, et à la table vous ouvrez le livre. C'est plus rapide que de tout retranscrire, et c'est la position la plus nette.
+
+### 1.0 Amendement du 9 décembre 2026 (V4-53) : le texte entier va en base
+
+**Décision de l'auteur, le 9 décembre 2026 :** pour un ruleset `personal_reference`, le texte entier d'une règle va en base, et non plus une référence de page. La table lit ces fiches pendant la partie, livres fermés ; une page à ouvrir ne sert à rien à une joueuse qui crée son personnage chez elle.
+
+Ce qui change :
+- le bloc `description` d'une fiche personnelle porte le texte complet (la transcription de l'auteur, ou la mécanique reformulée des fichiers de `data/personnel/`) ; `page_ref` reste possible, il n'est plus la règle ;
+- l'import se fait par `scripts/importer-regles-personnelles.ts`, qui lit un dossier hors de Git et écrit les fiches dans la variante personnelle, avec un `source_raw` de même forme que le SRD (la création de personnage les propose alors comme une règle du SRD).
+
+Ce qui ne change pas : **les garde-fous du §3 restent tous en place**, et ils comptent davantage puisque la prose est en base. Rien n'entre dans Git (§3.4, vérifié par `lib/regles-personnelles/horsGit.test.ts`) ; pas de lien public ni d'export (§3.1, §3.2) ; un lien de partage créé avant qu'une variante devienne personnelle ne montre plus aucune carte de règle (`resolveRuleRefPreviews`, audience `public`).
+
+Le reste de cette section décrit la position d'origine, pour mémoire.
 
 ### 1.1 Le cas des sites de fans — question récurrente
 
