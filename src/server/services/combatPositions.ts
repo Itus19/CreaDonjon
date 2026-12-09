@@ -87,7 +87,7 @@ export async function moveParticipant(
     if (ctx) {
       const speed = feetToPlanMetres(ctx.sheet.speed.value);
       const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: speed, callerIsGm });
-      if (spent) movement = { moved: spent.moved, speed, over: spent.over };
+      if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : speed, over: spent.over };
     }
   }
 

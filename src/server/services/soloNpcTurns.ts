@@ -46,6 +46,10 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
+import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
+import { EMPTY_TURN_BUDGET } from "@/src/core/rules/turnBudget";
+import { ABILITIES } from "@/src/core/rules/abilities";
 import { advantageFromMarkers, expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 
@@ -247,6 +251,26 @@ export async function jouerTourDesPnj(
     if (pjPos && pnj.entity_id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zoneFromDistance(distance(point, pjPos)) } : p));
   };
 
+  // V4-105 (D8, D9, D10) : les états de chacun, ceux posés pendant ce tour compris (un coup qui renverse compte pour le suivant),
+  // et la source des états liés (Charmé, Effrayé, Empoigné), lue seulement si une ligne en porte un.
+  const etatsPoses = new Map<string, string[]>();
+  const clesDEtats = (row: CombatParticipantRow) => [
+    ...(Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []),
+    ...(etatsPoses.get(row.id) ?? []),
+  ];
+  const lignesLiees = lignes.filter((l) => clesDEtats(l).some((c) => c === "charmed" || c === "frightened" || c === "grappled"));
+  const effetsLies =
+    lignesLiees.length > 0
+      ? await listFeatureEffectsForBearers(supabase, {
+          campaignId: params.campaignId,
+          entityIds: lignesLiees.flatMap((l) => (l.entity_id ? [l.entity_id] : [])),
+          participantIds: lignesLiees.map((l) => l.id),
+        })
+      : [];
+  const profilDe = (row: CombatParticipantRow) =>
+    profilDEtats({ conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))) });
+  const idsDe = (row: CombatParticipantRow) => [row.id, `participant:${row.id}`, ...(row.entity_id ? [row.entity_id] : [])];
+
   // ADR 0122 : le but et le moral fixés à l'ouverture. Un combat ouvert par le MJ n'en a pas : les PNJ veulent vaincre et ne lâchent pas.
   const minds = scene.combatMinds?.combatId === combat.id ? scene.combatMinds : null;
   const esprits = new Map<string, EspritDeCombat>(Object.entries(minds?.esprits ?? {}));
@@ -312,7 +336,17 @@ export async function jouerTourDesPnj(
       const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsDe(pnj).filter((c) => !marquesRetirees.has(`participant:${pnj.id}|${c}`)), targetConditions: [], chosen: "normal" });
       for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
       const sape = marques.advantage === "disadvantage" ? " (sapé : désavantage)" : "";
-      const jet = resoudreAttaquePnj(attaque, ca, serverRng, sauvegardes, marques.advantage);
+      // V4-105 (D9, D10) : ce que les états font à cette attaque (au corps à corps, il est au contact) et aux sauvegardes de la cible.
+      const profilCible = profilDe(cible);
+      const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true });
+      const saveOutcomes = Object.fromEntries(ABILITIES.flatMap((a) => {
+        const issue = sauvegardeSelonEtats(profilCible, a);
+        return issue ? [[a, issue] as const] : [];
+      }));
+      const jet = resoudreAttaquePnj(attaque, ca, serverRng, sauvegardes, marques.advantage, {
+        attacksAgainst: { advantage: situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
+        saveOutcomes,
+      });
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
       const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
       const suites = [
@@ -378,6 +412,7 @@ export async function jouerTourDesPnj(
       if (cible.id === pj.id) coupsSurPj.push(degats);
     }
     for (const key of etats) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key });
+    if (etats.length > 0) etatsPoses.set(cible.id, [...(etatsPoses.get(cible.id) ?? []), ...etats]);
   };
 
   for (const pnj of suite) {
@@ -500,10 +535,29 @@ export async function jouerTourDesPnj(
 
     // Celui qui menace ce qu'il défend : l'agresseur pour la défense, la cible pour l'attaque.
     const menace = pnj.is_ally === campAgresseur ? minds?.cibleId : minds?.agresseurId;
+    // V4-105 (D10) : un Charmé ne vise pas celle qui le charme ; un Effrayé ne s'approche pas de sa source ; Vitesse 0, il ne bouge pas.
+    const profilPnj = profilDe(pnj);
     const ennemis = adversaires
       .filter(auCombat)
+      .filter((p) => peutNuireA(profilPnj, idsDe(p)))
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
-    const action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
+    let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
+    const versQui = action.kind === "attack" ? action.targetId : action.kind === "approach" ? (ennemis.find((e) => e.joueur) ?? ennemis[0])?.id : undefined;
+    const ligneVisee = versQui ? lignes.find((p) => p.id === versQui) : undefined;
+    const doitApprocher = (action.kind === "attack" && action.approche) || action.kind === "approach";
+    if (doitApprocher && ligneVisee) {
+      const immobile = interditParEtats(profilPnj, "movement", EMPTY_TURN_BUDGET);
+      const effraye = !peutSApprocher(profilPnj, idsDe(ligneVisee));
+      if (immobile || effraye) {
+        const repli = tactiqueDuPnj({ zone: "far", attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
+        action = repli.kind === "attack" ? repli : { kind: "dodge" };
+        faits.push(
+          effraye
+            ? `${pnj.label} n'ose pas s'approcher de ${ligneVisee.label}.`
+            : `${pnj.label} ne peut pas bouger (${SRD_CONDITION_EFFECTS[immobile!]?.label.fr ?? "un effet"}).`
+        );
+      }
+    }
 
     // V3.2-161 : un sort de sa fiche, s'il frappe plus fort que sa meilleure arme à portée (`sortDuTour`).
     // V3.2-162 : un sort de zone touche tous ceux qui s'y trouvent (`ciblesDeZone`), et vaut ses dégâts fois les ennemis pris.
