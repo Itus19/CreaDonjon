@@ -31,24 +31,33 @@ export function sortDeLAllonge(p: { avant: number; apres: number; allonge: numbe
 }
 
 /**
- * Sur le plan, tout le pas compte, pas seulement son arrivée : on le suit en
- * ligne droite, par pas de 25 cm, et il provoque dès qu'un point dans
- * l'allonge est suivi d'un point dehors (partir de l'allonge, ou la traverser
- * sans s'y arrêter). Le trajet réel contourne parfois le mobilier : la ligne
- * droite en est l'approximation.
+ * Sur le plan, tout le pas compte, pas seulement son arrivée : on suit son
+ * trajet (le chemin à pied qui contourne le mobilier, `walkPath`, ou la ligne
+ * droite) par pas de 25 cm, et il provoque dès qu'un point dans l'allonge est
+ * suivi d'un point dehors (partir de l'allonge, ou la traverser sans s'y
+ * arrêter).
  */
-export function sortDeLAllongeEnChemin(p: { depuis: Point; vers: Point; ennemi: Point; allonge: number }): boolean {
-  const longueur = distance(p.depuis, p.vers);
-  const pas = Math.max(1, Math.ceil(longueur / 0.25));
-  let dedans = distance(p.depuis, p.ennemi) <= p.allonge + EPS;
-  for (let i = 1; i <= pas; i++) {
-    const t = i / pas;
-    const q = { x: p.depuis.x + (p.vers.x - p.depuis.x) * t, y: p.depuis.y + (p.vers.y - p.depuis.y) * t };
-    const ici = distance(q, p.ennemi) <= p.allonge + EPS;
-    if (dedans && !ici) return true;
-    dedans = ici;
+export function sortDeLAllongeSurLeTrajet(p: { trajet: readonly Point[]; ennemi: Point; allonge: number }): boolean {
+  const dans = (q: Point) => distance(q, p.ennemi) <= p.allonge + EPS;
+  if (p.trajet.length === 0) return false;
+  let dedans = dans(p.trajet[0]!);
+  for (let k = 1; k < p.trajet.length; k++) {
+    const a = p.trajet[k - 1]!;
+    const b = p.trajet[k]!;
+    const pas = Math.max(1, Math.ceil(distance(a, b) / 0.25));
+    for (let i = 1; i <= pas; i++) {
+      const t = i / pas;
+      const ici = dans({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      if (dedans && !ici) return true;
+      dedans = ici;
+    }
   }
   return false;
+}
+
+/** La même chose en ligne droite, sans plan de mobilier (le plan de la table). */
+export function sortDeLAllongeEnChemin(p: { depuis: Point; vers: Point; ennemi: Point; allonge: number }): boolean {
+  return sortDeLAllongeSurLeTrajet({ trajet: [p.depuis, p.vers], ennemi: p.ennemi, allonge: p.allonge });
 }
 
 /** Sans plan : quitter « au contact ». */
