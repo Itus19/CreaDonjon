@@ -3,17 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { SceneState } from "@/src/core/rules/scene";
-import { tenuEnMain } from "@/src/core/rules/composantes";
-import { attackVerdict } from "@/src/core/rules/targeting";
-import { unarmedStrike } from "@/src/core/rules/unarmedStrike";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCombatById, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage } from "@/src/server/services/characterActions";
 import { depenserReaction } from "@/src/server/services/opportunite";
-import { serverRng } from "@/src/server/services/rng";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
+import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -84,63 +80,4 @@ async function frapperAuPassage(
     faits.push(...changes);
   }
   return faits;
-}
-
-/**
- * V4-65 — les dés de l'attaque d'opportunité d'un personnage (solo et table) : l'arme de corps à corps qu'il tient,
- * sinon une autre arme de corps à corps équipée, sinon les mains nues ; puis ses dégâts s'il touche (règle 8).
- * Ne dépense rien et n'applique rien : l'appelant date la réaction et passe les dégâts au cœur commun.
- */
-export async function jetAuPassageDuPj(
-  supabase: TypedClient,
-  p: { campaignId: string; locale: Locale; entityId: string; label: string; cible: { label: string; ac: number | null } }
-): Promise<{ phrase: string; degats: number }> {
-  const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
-  if (!ctx) throw new Error(`Fiche introuvable pour l'attaque d'opportunité : ${p.entityId}`);
-  const items = ctx.inventoryData?.items ?? [];
-  const auContact = (i: (typeof items)[number]) => {
-    const ref = "ref" in i ? i.ref : null;
-    const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-    return arme !== null && arme !== undefined && !arme.isRanged;
-  };
-  const arme = items.find((i) => auContact(i) && tenuEnMain(i)) ?? items.find((i) => auContact(i) && i.equipped === true);
-
-  const ca = p.cible.ac;
-  let total: number;
-  let naturel: number;
-  let critique = false;
-  let echec = false;
-  let nom: string;
-  let degats = 0;
-  if (arme) {
-    const jet = await rollWeaponAttack(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, advantage: "normal", locale: p.locale });
-    if ("error" in jet || !jet.attack) throw new Error(`Attaque d'opportunité impossible : ${"error" in jet ? jet.error : "pas d'arme"}`);
-    ({ total } = jet.attack);
-    naturel = jet.attack.trace[0]?.value ?? total;
-    critique = jet.attack.isCritical;
-    echec = jet.attack.isCriticalFail;
-    nom = jet.weaponLabel;
-    if (attackVerdict(jet.attack, ca) !== "miss") {
-      const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, critical: critique, versatile: false, locale: p.locale });
-      if ("error" in d) throw new Error(`Dégâts de l'attaque d'opportunité impossibles : ${d.error}`);
-      degats = d.damage?.total ?? 0;
-    }
-  } else {
-    const mains = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus });
-    naturel = serverRng.nextInt(20) + 1;
-    total = naturel + mains.attackModifier;
-    critique = naturel === 20;
-    echec = naturel === 1;
-    nom = "les mains nues";
-    if (attackVerdict({ total, isCritical: critique, isCriticalFail: echec }, ca) !== "miss") degats = mains.damage;
-  }
-  const verdict = attackVerdict({ total, isCritical: critique, isCriticalFail: echec }, ca);
-  const lu = verdict === null ? "" : ` contre CA ${ca} — ${verdict === "hit" ? "touché" : "raté"}`;
-  const touche = verdict !== "miss" && degats > 0;
-  return {
-    phrase:
-      `${p.label} frappe ${p.cible.label} au passage (attaque d'opportunité) avec ${nom} : ${total} (dé : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
-      (touche ? ` Dégâts : ${degats}.` : ""),
-    degats: touche ? degats : 0,
-  };
 }

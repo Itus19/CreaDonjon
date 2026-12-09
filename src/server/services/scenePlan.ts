@@ -8,7 +8,8 @@ import { refreshPositions } from "@/src/core/rules/scenePlacement";
 import { approach, approachVerbAt, deLandmark, freePlaces, landmarkFor, readApproach } from "@/src/core/rules/scenePositions";
 import { estRetraite, placeDeRecul } from "@/src/core/rules/opportunite";
 import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
-import { opportunitesContreLePj, type DepartDuPj } from "@/src/server/services/opportunite";
+import { opportunitesContreLePj, pretsContreLePj, type DepartDuPj } from "@/src/server/services/opportunite";
+import { retirerPreparation } from "@/src/core/rules/actionPreparee";
 import type { Locale } from "@/src/i18n/request";
 import { idDePiece, trouverPiece } from "@/src/core/rules/rooms";
 import { zRoomsBlockData, type Room, type RoomExposure, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
@@ -424,13 +425,19 @@ async function deplacerEnCombat(
   const opportunites = params.opportunite
     ? await opportunitesContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, depart: { kind: "plan", avant: at[pj.id]!, apres: pas.point, at: { ...at, ...pas.suivent }, trajet: walkPath(lu.plan, at[pj.id]!, pas.point) }, scene })
     : [];
+  // V4-67 : il entre dans l'allonge d'un PNJ qui se tenait prêt ; celui-ci frappe avec sa réaction.
+  const prets = params.opportunite
+    ? await pretsContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, avant: at[pj.id]!, apres: pas.point, at, scene: next })
+    : { faits: [], declenches: [] };
+  const apresPrets: SceneState = prets.declenches.reduce((sc, id) => ({ ...sc, actionsPreparees: retirerPreparation(sc.actionsPreparees, id) }), next);
   return {
-    scene: next,
+    scene: apresPrets,
     faits: [
       pas.reached
         ? `Le personnage se déplace près ${deLandmark(vers)}${trainant} (${m} m).`
         : `Le personnage se déplace vers ${vers}${trainant} (${m} m) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
       ...opportunites,
+      ...prets.faits,
     ],
   };
 }

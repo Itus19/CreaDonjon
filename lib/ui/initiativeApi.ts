@@ -224,6 +224,21 @@ export function jouerActionCommune(campaignId: string, combatId: string, corps: 
   return post<ReponseActionCommune>(`${base(campaignId)}/${combatId}/common-action`, corps, parDefaut);
 }
 
+// ---- V4-67 : Se tenir prêt ------------------------------------------------------------
+
+export type DeclencheurPret = "approche" | "attaque" | "sort" | "sortie";
+export type ActionPrete = "attaque" | "recul" | "sort";
+
+/** Préparer : le MJ pour tous, une joueuse pour son PJ. L'action du tour se paie. */
+export function seTenirPret(campaignId: string, combatId: string, corps: { participantId: string; declencheur: DeclencheurPret; action: ActionPrete }, parDefaut: string): Promise<{ ok: boolean; over: boolean; interdit: string | null }> {
+  return post(`${base(campaignId)}/${combatId}/ready`, { mode: "preparer", ...corps }, parDefaut);
+}
+
+/** Déclencher depuis le rappel du MJ, contre celui dont c'est le tour. */
+export function declencherPret(campaignId: string, combatId: string, corps: { participantId: string; cibleId: string }, parDefaut: string): Promise<{ ok: boolean; faits: string[] }> {
+  return post(`${base(campaignId)}/${combatId}/ready`, { mode: "declencher", ...corps }, parDefaut);
+}
+
 /** V3.1-184 : une joueuse lit la créature qu'elle pilote (bloc de stats et actions), au geste « Faire agir ». */
 export function lireMaCreature(campaignId: string, combatId: string, participantId: string, parDefaut: string): Promise<ParticipantCharacteristics> {
   return appeler<ParticipantCharacteristics>(`${base(campaignId)}/${combatId}/participants/${participantId}/creature`, {}, parDefaut);
