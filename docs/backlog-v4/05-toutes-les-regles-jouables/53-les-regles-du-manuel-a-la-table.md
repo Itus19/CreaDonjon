@@ -13,6 +13,7 @@ Ce ticket ne rend pas ces règles jouables par le moteur : c'est le travail de V
 - `dons-mdj-2024.json` : les 58 dons hors SRD, avec leur mécanique reformulée. Ce sont les dons d'origine, généraux, de style de combat et les faveurs épiques.
 - `sorts-mdj-2024.json` : les 52 sorts hors SRD.
 - `creatures-mdj-2024.json` : les 8 esprits des sorts de convocation, le flumph et deux modrons.
+- `objets-magiques-mdm-2024.json` : 109 objets magiques du Guide du Maître 2024 absents du SRD 5.2.1, d'après la liste d'AideDD (ajout de l'auteur du 9 décembre), avec leur type, leur rareté, leur lien et leur mécanique reformulée. Quatre artefacts y sont dans leur version de 2014 (leur champ `source` le dit). Vague, dont aucun texte n'est encore fourni, attend sous `A-completer`.
 - `manuel-du-joueur-2024-notes.pdf` : le document de l'auteur. Il contient les 48 sous-classes du Manuel (dont 37 hors SRD, parmi lesquelles l'Arnaqueur arcanique), les 16 historiques (dont 12 hors SRD) et l'aasimar. Il n'est pas encore structuré. La section des sous-classes du Clerc y figure deux fois (p. 11-15 = p. 37-42) : n'en garder qu'une.
 
 Ces fichiers suivent la forme de `data/srd/srd-2024.json` (champs `index`, `name`, `description`, etc.), en français, avec `source` et `ref`.
