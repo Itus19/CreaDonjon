@@ -395,7 +395,8 @@ export default function FicheJouableSolo({
       const res = await fetch("/api/solo/tour/encaisser-fiche", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entityId, campaignId, worldSlug }),
+        // V4-119 : avec l'Inspiration, le dé peut s'arrêter ; la pastille du fil propose alors « Relancer » ou « Garder ».
+        body: JSON.stringify({ entityId, campaignId, worldSlug, offrirInspiration: true }),
       });
       if (res.ok) {
         relireFil();
