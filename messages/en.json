@@ -1674,7 +1674,10 @@
       "reglageEchec": "The setting could not be changed.",
       "sansJet": "No roll",
       "changer": "Change check",
-      "rejoue": "One moment…"
+      "rejoue": "One moment…",
+      "relancerInspiration": "Reroll · Inspiration",
+      "garder": "Keep",
+      "inspirationOffre": "You have Heroic Inspiration: reroll this die?"
     },
     "enCours": "Writing the story…",
     "iaRepond": "AI provider: the last turn was narrated",

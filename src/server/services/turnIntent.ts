@@ -38,6 +38,7 @@ import { ddFinDuTest } from "@/src/server/services/fineDc";
 import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
 import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
 import { rollDice } from "@/src/core/dice/roll";
+import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
 import { eventsForCheck, eventsForSave } from "@/src/core/rules/gameEvents";
 import { parseFormula } from "@/src/core/formula/parser";
@@ -46,6 +47,7 @@ import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import {
+  changeInspiration,
   resolveCharacterActionContext,
   rollWeaponAttack,
   rollWeaponDamage,
@@ -1356,6 +1358,9 @@ export type ResolveIntentOutcome =
   | { window: string }
   | { error: ResolveIntentErrorReason };
 
+/** V4-119 (esquisse B) : le d20 est tombé, l'Inspiration héroïque peut le relancer ; rien n'est joué, la demande reste posée. */
+export type InspirationOffer = { inspiration: { natural: number; total: number } };
+
 async function clearPendingRequest(supabase: TypedClient, entityId: string, campaignId: string, sessionId: string): Promise<void> {
   await applyRuntimeStateChange(supabase, { entityId, campaignId, patch: { pending_request: null }, note: "Demande honorée", sessionId, actor: "system" });
 }
@@ -1408,9 +1413,33 @@ export async function resolveIntentRequestFromRoll(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale }
 ): Promise<ResolveIntentOutcome> {
+  return fromRoll(supabase, params, false) as Promise<ResolveIntentOutcome>;
+}
+
+/** V4-119 (esquisse B) : le même jet, depuis la pastille, qui sait proposer la relance par l'Inspiration héroïque. */
+export async function resolveIntentRequestFromRollOrOffer(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale }
+): Promise<ResolveIntentOutcome | InspirationOffer> {
+  return fromRoll(supabase, params, true);
+}
+
+async function fromRoll(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale },
+  offrirInspiration: boolean
+): Promise<ResolveIntentOutcome | InspirationOffer> {
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
   const pending = state.pending_request;
   if (!pending) return { error: "no_pending_request" };
+  // V4-119 : un dé déjà tombé attend sa décision (page rechargée, autre bouton) : il ne se relance pas gratuitement.
+  if (pending.inspiration_offer) {
+    if (offrirInspiration) return { inspiration: pending.inspiration_offer };
+    const { natural: n, total: t } = pending.inspiration_offer;
+    const sansOffre: PendingRequest = { ...pending };
+    delete sansOffre.inspiration_offer;
+    return finishResolution(supabase, params, sansOffre, n, "fiche", undefined, undefined, { natural: n, total: t });
+  }
 
   let natural: number;
   // V3.2-274 : la fiche lue pour le dé de dégâts sert aussi à la résolution.
@@ -1429,7 +1458,49 @@ export async function resolveIntentRequestFromRoll(
     natural = resolveCheckRoll({ modifier: 0, advantage: pending.advantage }, serverRng).total;
   }
 
+  // V4-119 (esquisse B) : un d20 de test, d'attaque ou de sauvegarde, et l'Inspiration à dépenser : le tour s'arrête sur le dé.
+  if (offrirInspiration && offrirRelance({ kind: pending.kind, naturel: natural, inspiration: state.inspiration })) {
+    const bonus = (pending.bonus_dice ?? []).reduce((s, d) => s + rollDice(d.count, d.faces, flooredRng(serverRng, pending.die_min)).total, 0);
+    const offre = { natural, total: natural + pending.modifier + bonus };
+    const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { pending_request: { ...pending, inspiration_offer: offre } },
+      note: "Inspiration héroïque : relancer ou garder",
+      sessionId,
+      actor: "system",
+    });
+    return { inspiration: offre };
+  }
+
   return finishResolution(supabase, params, pending, natural, "fiche", undefined, ctxLu);
+}
+
+/**
+ * V4-119 (esquisse B) — la réponse à l'offre d'Inspiration héroïque : « Garder »
+ * joue le jet tel qu'il est tombé ; « Relancer » dépense l'inspiration (le
+ * serveur la retire, refuse s'il n'y en a plus), relance le d20 et garde le
+ * nouveau (règle 2024, « vous devez utiliser le nouveau résultat »). Les dés de
+ * bonus, déjà lancés, restent. Les réactions peuvent encore intervenir ensuite.
+ */
+export async function decideHeroicInspiration(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; relancer: boolean }
+): Promise<ResolveIntentOutcome | { error: "no_inspiration" }> {
+  const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  const pending = state.pending_request;
+  const offre = pending?.inspiration_offer;
+  if (!pending || !offre) return { error: "no_pending_request" };
+  const tranche = trancherRelance({ offre, inspiration: state.inspiration, relancer: params.relancer, nouveauD20: serverRng.nextInt(20) + 1 });
+  if ("refus" in tranche) return { error: tranche.refus };
+  const sansOffre: PendingRequest = { ...pending };
+  delete sansOffre.inspiration_offer;
+  // L'offre tombe AVANT de jouer : une seconde réponse ne trouve plus rien à relancer.
+  const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  await applyRuntimeStateChange(supabase, { entityId: params.entityId, campaignId: params.campaignId, patch: { pending_request: sansOffre }, note: params.relancer ? "Inspiration héroïque : relance" : "Inspiration héroïque gardée", sessionId, actor: "system" });
+  if (tranche.depense) await changeInspiration(supabase, { entityId: params.entityId, campaignId: params.campaignId, delta: -1, actorUserId: params.callerId });
+  return finishResolution(supabase, params, sansOffre, tranche.natural, "fiche", undefined, undefined, tranche);
 }
 
 /**
@@ -1457,15 +1528,21 @@ async function finishResolution(
   /** V3.1-216 : le jet DÉJÀ arrêté et modifié par les réactions, à la reprise d'une fenêtre — aucun dé n'est relancé ici. */
   preset?: { natural: number | null; total: number },
   /** V3.2-274 : la fiche déjà lue par l'appelant (dé de dégâts tiré au clic). */
-  ctxLu?: CharacterActionContext
+  ctxLu?: CharacterActionContext,
+  /**
+   * V4-119 : le jet déjà tranché par l'offre d'Inspiration (dés de bonus déjà
+   * lancés dans `total`) ; au contraire de `preset`, les réactions peuvent
+   * encore intervenir. `avant` : le d20 relancé.
+   */
+  tranche?: { natural: number; total: number; avant?: number }
 ): Promise<ResolveIntentOutcome> {
   const originLabel = origin === "a_la_main" ? "annoncé" : origin === "volet" ? "volet de dés" : "depuis la fiche";
   let natural = preset?.natural ?? naturalLance;
-  const trace: TraceStep[] = [{ text: originLabel, value: natural }];
+  const trace: TraceStep[] = tranche?.avant !== undefined ? [{ text: originLabel, value: tranche.avant }, { text: "relance (Inspiration héroïque)", value: natural }] : [{ text: originLabel, value: natural }];
   // V3.1-156 (ADR 0074) : les dés de bonus sont lancés ICI par le serveur, quelle que soit l'origine du naturel (règle 8).
   // À la reprise, ils l'ont déjà été avant la fenêtre : leur somme est dans `preset.total`.
   let bonusDice = 0;
-  if (!preset) {
+  if (!preset && !tranche) {
     for (const d of pending.bonus_dice ?? []) {
       // ADR 0119 : le plancher des dés de dégâts vaut aussi pour les dés de bonus de l'attaque.
       const r = rollDice(d.count, d.faces, flooredRng(serverRng, pending.die_min));
@@ -1473,7 +1550,9 @@ async function finishResolution(
       trace.push({ text: `${d.count}d${d.faces} ${d.label} (${r.rolls.join(", ")})`, value: r.total });
     }
   }
-  let total = preset ? preset.total : natural + pending.modifier + bonusDice;
+  let total = preset ? preset.total : tranche ? tranche.total : natural + pending.modifier + bonusDice;
+  // V4-119 : la relance se dit dans le fait du jet, pour le fil et le récit.
+  const relance = tranche?.avant !== undefined ? `${pending.actor_name} dépense son Inspiration héroïque : le ${tranche.avant} est relancé.` : null;
 
   // La fiche : lue une seule fois pour tout le reste de la résolution (le
   // point de décision, les dégâts chaînés, les déclencheurs du test).
@@ -1550,6 +1629,7 @@ async function finishResolution(
     const crit = isCritical ? " — critique" : isCriticalFail ? " — échec critique" : "";
     const facts = [
       ...(pending.combat_opened ? [pending.combat_opened] : []),
+      ...(relance ? [relance] : []),
       `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +
         (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade ? "touché" : hit ? "touché" : "raté"}`) +
@@ -1672,6 +1752,7 @@ async function finishResolution(
   }
 
   const facts = [
+    ...(relance ? [relance] : []),
     `${pending.actor_name} — ${pending.what}${pending.target_label ? ` sur ${pending.target_label}` : ""} : ${total} (dé : ${natural})` +
       (pending.dc === null ? "" : ` contre DD ${pending.dc}`) +
       // V3.2-277 : le détail du DD fin, pour le récit ; l'écran le retire avec le DD (`factSansIssue`).
