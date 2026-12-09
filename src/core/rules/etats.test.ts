@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { zDurableEffect, type DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import {
+  approchesInterdites,
+  CLE_ETAT_POSE,
   cleDEtat,
+  demandeUneSource,
+  ETATS_A_SOURCE,
   combinerTous,
   raisonsDeSauvegarde,
   empecheDAgir,
@@ -319,5 +323,35 @@ describe("V4-105 (suite) — combiner toutes les sources d'avantage", () => {
     const paralyse = profilDEtats({ conditions: [{ key: "paralyzed", sourceId: null }, { key: "restrained", sourceId: null }] });
     expect(raisonsDeSauvegarde(paralyse, "dex")).toEqual(["Paralysé", "Entravé"]);
     expect(raisonsDeSauvegarde(paralyse, "wis")).toEqual([]);
+  });
+});
+
+describe("V4-105 (suite) — s'approcher de ce qui l'effraie", () => {
+  const effraye = profilDEtats({ conditions: [{ key: "frightened", sourceId: "dragon" }] });
+  const dragon = { ids: ["l-dragon", "dragon"], pos: { x: 10, y: 0 } };
+  const garde = { ids: ["l-garde"], pos: { x: 3, y: 0 } };
+
+  it("un pas vers la source de sa peur est interdit ; vers une autre créature, non", () => {
+    expect(approchesInterdites(effraye, { avant: { x: 0, y: 0 }, apres: { x: 3, y: 0 }, creatures: [dragon, garde] })).toEqual(["l-dragon"]);
+  });
+
+  it("s'éloigner ou tourner autour à même distance reste permis", () => {
+    expect(approchesInterdites(effraye, { avant: { x: 4, y: 0 }, apres: { x: 1, y: 0 }, creatures: [dragon] })).toEqual([]);
+    expect(approchesInterdites(effraye, { avant: { x: 10, y: 6 }, apres: { x: 10, y: -6 }, creatures: [dragon] })).toEqual([]);
+  });
+
+  it("sans source connue (posé à la main), rien n'est interdit", () => {
+    const sansSource = profilDEtats({ conditions: [{ key: "frightened", sourceId: null }] });
+    expect(approchesInterdites(sansSource, { avant: { x: 0, y: 0 }, apres: { x: 3, y: 0 }, creatures: [dragon] })).toEqual([]);
+  });
+});
+
+describe("V4-105 (suite) — les états qui ont une source", () => {
+  it("Charmé, Effrayé, Empoigné demandent par qui, sous leur clé ou leur nom ; les autres non", () => {
+    expect([...ETATS_A_SOURCE].sort()).toEqual(["charmed", "frightened", "grappled"]);
+    expect(demandeUneSource("Effrayé")).toBe(true);
+    expect(demandeUneSource("grappled")).toBe(true);
+    expect(demandeUneSource("À terre")).toBe(false);
+    expect(CLE_ETAT_POSE("Effrayé")).toBe("etat_pose:frightened");
   });
 });

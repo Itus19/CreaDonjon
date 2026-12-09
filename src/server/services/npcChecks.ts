@@ -105,12 +105,19 @@ export async function jouerJetDePnj(
  * Coût (docs/QUOTAS.md) : une lecture, seulement pour ces trois compétences
  * quand la cible est un présent de la scène.
  */
-export async function ddOpposeDuPnj(supabase: TypedClient, params: { npcId: string; skill: Skill }): Promise<{ dc: number; label: string } | null> {
+export async function ddOpposeDuPnj(
+  supabase: TypedClient,
+  params: { npcId: string; skill: Skill; /** V4-105 : la partie, pour lire ses états (Empoisonné, Effrayé…). */ campaignId?: string | null }
+): Promise<{ dc: number; label: string } | null> {
   const jet = jetOppose(params.skill);
-  if (!jet) return null;
-  const blocs = await listBlocksByTypeForEntities(supabase, [params.npcId], "statblock");
+  if (!jet || jet.kind !== "skill") return null;
+  const [blocs, runtime] = await Promise.all([
+    listBlocksByTypeForEntities(supabase, [params.npcId], "statblock"),
+    params.campaignId ? getEntityRuntimeState(supabase, params.npcId, params.campaignId) : null,
+  ]);
   const fiche = blocs.map((b) => zStatblockBlockData.safeParse(b.data)).find((p) => p.success)?.data;
   if (!fiche) return null;
-  const dc = ddOppose(fiche, params.skill, serverRng);
+  const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })) });
+  const dc = ddOppose(fiche, params.skill, serverRng, testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage);
   return dc === null ? null : { dc, label: jet.label };
 }

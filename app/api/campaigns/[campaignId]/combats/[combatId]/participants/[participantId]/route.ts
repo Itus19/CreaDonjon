@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
-import { getCombatById } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants } from "@/src/server/repos/combats";
+import { synchroniserEtatsPoses } from "@/src/server/services/etatsPosesAvecSource";
 import { recomputeMasking } from "@/src/server/services/combatPerception";
 import type { Locale } from "@/src/i18n/request";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
@@ -43,7 +44,17 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   // V3.1-181 (ADR 0078) : un état qui touche la vue (Invisible, Caché, Aveuglé) change ce que les joueuses voient.
   if (parsed.data.conditions !== undefined) {
     const combat = await getCombatById(supabase, participant.combat_id);
-    if (combat) await recomputeMasking(supabase, { campaignId: guard.params.campaignId, combat, callerIsGm: true, locale: (await getLocale()) as Locale });
+    if (combat) {
+      // V4-105 (esquisse A) : un état à source posé avec « par qui » devient un effet qui dure ; un état retiré retire le sien.
+      await synchroniserEtatsPoses(supabase, {
+        campaignId: guard.params.campaignId,
+        ligne: participant,
+        lignes: parsed.data.sourceDEtat?.sourceId ? await listCombatParticipants(supabase, combat.id) : [],
+        round: combat.round,
+        ...(parsed.data.sourceDEtat ? { pose: parsed.data.sourceDEtat } : {}),
+      });
+      await recomputeMasking(supabase, { campaignId: guard.params.campaignId, combat, callerIsGm: true, locale: (await getLocale()) as Locale });
+    }
   }
   return NextResponse.json(participant, { status: 200 });
 }

@@ -123,6 +123,12 @@ describe("jouerJetDePnj — V4-105, les états du PNJ", () => {
 });
 
 describe("ddOpposeDuPnj — V3.2-82", () => {
+  it("V4-105 — Empoisonnée, Mabelle oppose sa Perspicacité avec désavantage : le pire des deux d20", async () => {
+    etatsDuPnj = ["poisoned"];
+    des = [17, 6];
+    expect(await ddOpposeDuPnj(supabase, { npcId: "mabelle", skill: "deception", campaignId: "c" })).toEqual({ dc: 6, label: "Perspicacité" });
+  });
+
   it("mentir à Mabelle (Sagesse 14, sans maîtrise) : le DD vaut le dé du serveur + 2", async () => {
     fiche = { ...statblock, abilities: { ...statblock.abilities, wis: 14 } };
     de = 11;

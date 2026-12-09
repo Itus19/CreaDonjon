@@ -3,6 +3,7 @@ import type { Modifier as DeclaredModifier } from "../schemas/rule-blocks/primit
 import { ABILITIES, type Ability } from "./abilities";
 import { SPELL_DAMAGE_TYPES } from "./homebrewSpell";
 import type { TurnBudget, TurnSpend } from "./turnBudget";
+import { distance, type Point } from "./geometry";
 
 /**
  * V4-105 — les ÉTATS en briques, en fonctions pures.
@@ -104,6 +105,21 @@ const CLE_PAR_LIBELLE: ReadonlyMap<string, string> = new Map([
   ["assourdi", "deafened"],
   ["epuisement", "exhaustion"],
 ]);
+
+/** Les états qui ont une source (D10) : Charmé, Effrayé, Empoigné. Posés à la main, le MJ dit par qui (esquisse A, 9 décembre 2026). */
+export const ETATS_A_SOURCE: ReadonlySet<string> = new Set(
+  Object.values(SRD_CONDITION_EFFECTS)
+    .filter((d) => d.source_link !== undefined)
+    .map((d) => d.id)
+);
+
+/** Cet état (clé ou nom lisible) a-t-il une source à demander ? */
+export function demandeUneSource(etat: string): boolean {
+  return ETATS_A_SOURCE.has(cleDEtat(etat));
+}
+
+/** La clé de l'effet qui tient un état posé à la main avec sa source, sur une ligne de combat. */
+export const CLE_ETAT_POSE = (etat: string) => `etat_pose:${cleDEtat(etat)}`;
 
 /**
  * La clé d'un état tel qu'il est stocké : l'état d'un personnage est écrit
@@ -461,6 +477,22 @@ export function peutNuireA(profil: ProfilDEtats, creatureIds: readonly string[])
 }
 
 /**
+ * Les créatures dont un pas de `avant` à `apres` rapproche le porteur alors
+ * qu'il ne peut pas s'en approcher volontairement (Effrayé par elles, D10).
+ * Rend leur premier identifiant, dans l'ordre reçu. Un pas qui garde la même
+ * distance, ou qui s'éloigne, ne compte pas.
+ */
+export function approchesInterdites(
+  profil: ProfilDEtats,
+  p: { avant: Point; apres: Point; creatures: readonly { ids: readonly string[]; pos: Point }[] }
+): string[] {
+  if (!profil.liens.some((l) => l.lien.no_approach)) return [];
+  return p.creatures
+    .filter((c) => c.ids.length > 0 && !peutSApprocher(profil, c.ids) && distance(p.apres, c.pos) < distance(p.avant, c.pos) - 1e-9)
+    .map((c) => c.ids[0]!);
+}
+
+/**
  * L'assaillant est-il « au contact » (1,5 m ou moins) ? Sur le plan, par la
  * distance des deux jetons ; sans plan, une attaque au corps à corps l'est
  * (elle se fait à allonge), une attaque à distance non.
@@ -478,7 +510,6 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
 const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
-  frightened: ["Posé à la main, sans source connue : ni le désavantage aux tests ni l'interdiction d'approcher", "Le personnage joueur qui s'approche de sa source n'est pas encore signalé"],
   grappled: ["Être traîné par qui l'empoigne (V4-68)"],
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,

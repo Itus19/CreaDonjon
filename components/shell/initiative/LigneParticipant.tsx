@@ -23,6 +23,7 @@ import AnneauPv from "./AnneauPv";
 import IconeGenre from "./IconeGenre";
 import ActionsParticipant, { type DetailsParticipant } from "./ActionsParticipant";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
+import { demandeUneSource } from "@/src/core/rules/etats";
 
 const PETIT_BOUTON =
   "rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
@@ -80,6 +81,8 @@ export default function LigneParticipant({
   const [tempSaisie, setTempSaisie] = useState("");
   const [renommage, setRenommage] = useState<string | null>(null);
   const [fiche, setFiche] = useState(false);
+  /** V4-105 (esquisse A) : l'état à source choisi, en attente de « par qui ». */
+  const [parQui, setParQui] = useState<string | null>(null);
 
   const etats = etatsDe(p);
   const concentration = concentrationDe(p);
@@ -100,6 +103,18 @@ export default function LigneParticipant({
   function basculerEtat(nom: string) {
     const suite = etats.includes(nom) ? etats.filter((e) => e !== nom) : [...etats, nom];
     void onModifier({ conditions: suite }, `${t("etat")} : ${nom}`);
+  }
+
+  /** Charmé, Effrayé, Empoigné : on demande d'abord par qui ; les autres états se posent tout de suite. */
+  function choisirEtat(nom: string) {
+    if (demandeUneSource(nom)) setParQui(nom);
+    else basculerEtat(nom);
+  }
+
+  function poserAvecSource(nom: string, source: CombatParticipantRow | null) {
+    setParQui(null);
+    const libelle = source ? t("etatPar", { etat: nom, source: source.label }) : nom;
+    void onModifier({ conditions: [...etats, nom], sourceDEtat: { etat: nom, sourceId: source?.id ?? null } }, `${t("etat")} : ${libelle}`);
   }
 
   return (
@@ -222,7 +237,7 @@ export default function LigneParticipant({
             )}
             <Dropdown
               value=""
-              onChange={(nom) => nom && basculerEtat(nom)}
+              onChange={(nom) => nom && choisirEtat(nom)}
               aria-label={t("ajouterEtat", { nom: p.label })}
               options={[{ value: "", label: t("plusEtat") }, ...etatsDisponibles.filter((e) => !etats.includes(e)).map((e) => ({ value: e, label: e }))]}
             />
@@ -284,6 +299,27 @@ export default function LigneParticipant({
               >
                 {t("ok")}
               </button>
+            </div>
+          )}
+
+          {parQui !== null && (
+            <div role="group" aria-label={t("parQui", { etat: parQui })} className="flex flex-col gap-1 rounded-xl border border-edge bg-panel-raised p-2 text-sm">
+              <span className="text-xs text-ink-muted">{t("parQui", { etat: parQui })}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {participants
+                  .filter((o) => o.id !== p.id)
+                  .map((o) => (
+                    <button key={o.id} type="button" disabled={occupe} onClick={() => poserAvecSource(parQui, o)} className={PETIT_BOUTON}>
+                      {o.label}
+                    </button>
+                  ))}
+                <button type="button" disabled={occupe} onClick={() => poserAvecSource(parQui, null)} className={PETIT_BOUTON}>
+                  {t("personneEnParticulier")}
+                </button>
+                <button type="button" onClick={() => setParQui(null)} className={`${PETIT_BOUTON} text-ink-muted`}>
+                  {t("annuler")}
+                </button>
+              </div>
             </div>
           )}
 
