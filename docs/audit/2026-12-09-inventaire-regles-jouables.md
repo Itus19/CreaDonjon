@@ -101,3 +101,4 @@ Les sous-classes du Manuel (V4-53, V4-62) suivent leur classe : une fois le guer
 - V4-67 — Se tenir prêt.
 - V4-68 — La lutte et la bousculade, et l'état Empoigné.
 - V4-69 — Trier les fiches d'aptitude venues de la base 2014.
+- V4-70 — Le guerrier complet, niveaux 1 à 20, Champion compris (choix de l'auteur, 9 décembre).

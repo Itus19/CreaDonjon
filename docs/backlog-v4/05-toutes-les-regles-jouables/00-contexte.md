@@ -17,7 +17,7 @@ Relecture du 9 décembre (Fable, `docs/audit/2026-12-09-relecture-regles-jouable
 5. V4-57, V4-58, V4-59, V4-60 : V4-59 peut se faire à côté de V4-57 ou V4-58.
 6. V4-63 : l'éditeur de fiche unique, quand toutes les fiches sont restructurées.
 
-Inventaire V4-30 (9 décembre, `docs/audit/2026-12-09-inventaire-regles-jouables.md`) : en solo un tour n'est qu'un geste ; V4-64 (le tour en plusieurs gestes), puis V4-65 à V4-68 (réactions, actions communes) passent **avant** toute classe complète. V4-69 trie les fiches 2014 restées dans le ruleset. Ordre des classes proposé : guerrier, roublard, magicien, puis les autres.
+Inventaire V4-30 (9 décembre, `docs/audit/2026-12-09-inventaire-regles-jouables.md`) : en solo un tour n'est qu'un geste ; V4-64 (le tour en plusieurs gestes), puis V4-65 à V4-68 (réactions, actions communes) passent **avant** toute classe complète. V4-69 trie les fiches 2014 restées dans le ruleset. Ordre des classes proposé : guerrier, roublard, magicien, puis les autres ; l'auteur a choisi le guerrier en premier (V4-70).
 
 Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du récit, une famille à la fois ; le texte entier des règles personnelles va en base ; le vocabulaire commun est celui des aptitudes, étendu ; les fiches d'abord, l'outil de création ensuite.
 
@@ -32,7 +32,7 @@ Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du réc
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V4-30](30-inventorier-les-regles-jouables.md) | ☐ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe |
+| [V4-30](30-inventorier-les-regles-jouables.md) | ☑ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe |
 | [V4-53](53-les-regles-du-manuel-a-la-table.md) | ☐ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage |
 | [V4-54](54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☐ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes |
 | [V4-55](55-une-fiche-de-sort-standard-et-son-outil.md) | ☐ | Opus | sans | Une fiche de sort standard, en peu de blocs |
@@ -50,3 +50,4 @@ Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du réc
 | [V4-67](67-se-tenir-pret.md) | ☐ | Opus | sans | Se tenir prêt |
 | [V4-68](68-la-lutte-et-la-bousculade.md) | ☐ | Opus | sans | La lutte et la bousculade, et l'état Empoigné |
 | [V4-69](69-trier-les-aptitudes-venues-de-2014.md) | ☐ | Opus | sans | Trier les fiches d'aptitude venues de la base 2014 |
+| [V4-70](70-le-guerrier-complet.md) | ☐ | Opus | sans | Le guerrier complet, niveaux 1 à 20, Champion compris |
