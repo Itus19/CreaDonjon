@@ -310,3 +310,20 @@ describe("V4-121 : les variantes d'un profil de créature convoquée (brique com
     expect(profileFormulaRefs(espritDExemple)).toEqual(["slot.level", "spell_attack_bonus"]);
   });
 });
+
+describe("V4-121 : la variante d'une convocation lancée en solo, nommée dans la phrase", () => {
+  const activations = [
+    {
+      effects: [],
+      variants: [
+        { id: "air", label: { fr: "Air" }, effects: [{ action: "summon", creature: "esprit-exemple", variant: "air" }] },
+        { id: "terre", label: { fr: "Terre" }, effects: [{ action: "summon", creature: "esprit-exemple", variant: "terre" }] },
+      ],
+    },
+  ];
+
+  it("la variante nommée dans la phrase l'emporte ; sinon la première", () => {
+    expect(convocationsDeLActivation(activations, {}, "je convoque un esprit de terre")).toEqual([{ creature: "esprit-exemple", count: 1, variant: "terre", varianteParDefaut: false }]);
+    expect(convocationsDeLActivation(activations, {}, "je lance le sort")).toEqual([{ creature: "esprit-exemple", count: 1, variant: "air", varianteParDefaut: true }]);
+  });
+});

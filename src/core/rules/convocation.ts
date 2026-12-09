@@ -259,22 +259,34 @@ export function ordreAuConvoque(
   return null;
 }
 
+type EffetLu = { action: string; creature?: string; count?: FormulaNode; variant?: string };
+
 /**
  * V4-123 — les créatures qu'une activation de sort convoque, avec leur nombre
- * évalué au lancer (`count` peut suivre le niveau). Les effets de premier
- * niveau seulement : une variante choisie au lancer attend V4-121.
+ * évalué au lancer (`count` peut suivre le niveau). V4-121 : quand l'activation
+ * a des variantes (air, terre…), celle que nomme la phrase, sinon la première
+ * (`varianteParDefaut` le dit, pour que le fait l'annonce).
  */
 export function convocationsDeLActivation(
-  activations: readonly { effects: readonly { action: string; creature?: string; count?: FormulaNode }[] }[],
+  activations: readonly { effects: readonly EffetLu[]; variants?: readonly { id: string; label: Readonly<Record<string, string>>; effects: readonly EffetLu[] }[] | null }[],
   refs: Readonly<Record<string, number>>,
-): { creature: string; count: number }[] {
+  texte = "",
+): { creature: string; count: number; variant?: string; varianteParDefaut?: boolean }[] {
   const premiere = activations[0];
   if (!premiere) return [];
-  return premiere.effects.flatMap((e) => {
-    if (e.action !== "summon" || !e.creature) return [];
-    const n = e.count ? valeur(e.count, refs) : 1;
-    return [{ creature: e.creature, count: Math.max(1, n ?? 1) }];
-  });
+  const lire = (effets: readonly EffetLu[]) =>
+    effets.flatMap((e) => {
+      if (e.action !== "summon" || !e.creature) return [];
+      const n = e.count ? valeur(e.count, refs) : 1;
+      return [{ creature: e.creature, count: Math.max(1, n ?? 1), ...(e.variant ? { variant: e.variant } : {}) }];
+    });
+  const communes = lire(premiere.effects);
+  const variantes = premiere.variants ?? [];
+  if (variantes.length === 0) return communes;
+  const phrase = plat(texte);
+  const nommee = variantes.find((v) => [v.id, ...Object.values(v.label)].some((n) => positionDuNom(phrase, [n]) !== null));
+  const choisie = nommee ?? variantes[0]!;
+  return [...communes, ...lire(choisie.effects).map((c) => ({ ...c, varianteParDefaut: nommee === undefined }))];
 }
 
 const MOTS_VIDES = new Set(["convocation", "appel", "invocation", "esprit"]);
