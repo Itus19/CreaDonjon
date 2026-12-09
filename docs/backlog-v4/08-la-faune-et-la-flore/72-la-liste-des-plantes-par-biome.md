@@ -16,10 +16,10 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 **Sous-tâches Haiku** : vérifier que chaque identifiant Wikidata répond et porte bien le nom latin de la ligne.
 
 **Critères d'acceptation**
-- [ ] Les treize biomes ont leur tableau ; `glacier` et `marine` peuvent être courts, et le disent.
-- [ ] Chaque ligne a tous ses champs ; chaque identifiant Wikidata est vérifié.
+- [x] Les treize biomes ont leur tableau ; `glacier` et `marine` peuvent être courts, et le disent.
+- [x] Chaque ligne a tous ses champs ; chaque identifiant Wikidata est vérifié.
 - [ ] L'auteur a relu la liste et choisi ses plantes magiques.
 
 **Dépend de.** Rien (l'auteur a choisi la liste rédigée, 9 décembre).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/nature/flore.md`, 200 plantes sauvages, 37 cultivées, 12 plantes magiques proposées ; 234 noms latins vérifiés sur Wikidata par la propriété « nom scientifique du taxon » ; 12 paires de sosies. Écart : `glacier` n'a aucune plante médicinale (4 espèces, voulu). **Reste** : la relecture de l'auteur et son choix des plantes magiques ; le ticket se coche alors.

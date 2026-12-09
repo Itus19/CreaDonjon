@@ -14,10 +14,10 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 **Sous-tâches Haiku** : lister les clés des bêtes de `data/srd/srd-2024.json` et vérifier que chacune apparaît dans le tableau.
 
 **Critères d'acceptation**
-- [ ] Les 85 bêtes du SRD ont un habitat, ou une mention « domestique » ou « hors nature ».
-- [ ] Chaque biome terrestre a au moins trois petits gibiers, deux gros gibiers et deux prédateurs ; `glacier` peut en avoir moins.
+- [x] Les 85 bêtes du SRD ont un habitat, ou une mention « domestique » ou « hors nature ».
+- [x] Chaque biome terrestre a au moins trois petits gibiers, deux gros gibiers et deux prédateurs ; `glacier` peut en avoir moins.
 - [ ] L'auteur a relu les deux tables.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 9 décembre 2026, PR 265 : `docs/nature/faune.md` : les 85 bêtes du SRD (clés vérifiées par script), les 19 monstres de la table `FAUNE`, 21 petits gibiers, 16 gros gibiers avec leur fiche modèle, le poisson, la table d'abondance 13 × 9 et les corrections du relief. Question ouverte : les « terres perdues » pour les dinosaures. **Reste** : la relecture de l'auteur ; le ticket se coche alors.
