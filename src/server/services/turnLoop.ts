@@ -40,7 +40,7 @@ import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runt
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
-import { actionEpuisee, estFinDeTour, resteDuTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
+import { actionEpuisee, estFinDeTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { loadSpellActivations } from "@/src/server/services/spellActivations";
@@ -183,34 +183,24 @@ async function optionsBonusDuPj(supabase: TypedClient, ctx: CharacterActionConte
 }
 
 /**
- * V4-64 — le tour du personnage est-il fini ? Sinon, une ligne dit ce qui en
- * reste. Les adversaires debout : les lignes du camp d'en face à plus de 0 PV.
+ * V4-64 — le tour du personnage est-il fini ? Les adversaires debout : les
+ * lignes du camp d'en face à plus de 0 PV. Ce qui reste du tour, l'écran le
+ * montre (le bandeau du tour, lu avec le fil) : rien n'est écrit ici, et rien
+ * n'entre dans les indices de la narration.
  */
 async function finDuTourDuPj(
   supabase: TypedClient,
   tour: TourDuPj,
-  p: { ctx: CharacterActionContext | null; finDemandee: boolean; pjATerre?: boolean }
-): Promise<{ fini: boolean; reste: string | null }> {
+  p: { ctx: CharacterActionContext | (() => Promise<CharacterActionContext | null>); finDemandee: boolean; pjATerre?: boolean }
+): Promise<boolean> {
   const pj = tour.lignes.find((l) => l.id === tour.ligneId);
   const adversairesDebout = tour.lignes.filter((l) => pj && l.is_ally !== pj.is_ally && (l.hp_current ?? 0) > 0).length;
   const sansBonus: OptionsBonus = { attaqueEnPlus: false, autres: 0 };
-  const aLire = !p.finDemandee && adversairesDebout > 0 && actionEpuisee(tour.budget) && tour.budget.bonus > 0 && p.ctx !== null;
-  const bonus = aLire && p.ctx ? await optionsBonusDuPj(supabase, p.ctx) : sansBonus;
-  if (tourDuPjFini(tour.budget, { finDemandee: p.finDemandee, bonus, adversairesDebout, pjATerre: p.pjATerre === true })) return { fini: true, reste: null };
-  const vitesse = p.ctx ? feetToPlanMetres(p.ctx.sheet.speed.value) : 0;
-  return { fini: false, reste: phraseDuReste(tour.budget, vitesse) };
-}
-
-/** « Ton tour continue : il te reste une attaque, l'action bonus et 6 m. » */
-function phraseDuReste(budget: TurnBudget, vitesse: number): string {
-  const r = resteDuTour(budget, vitesse);
-  const morceaux = [
-    ...(r.attaques > 0 ? [r.attaques > 1 ? `${r.attaques} attaques` : "une attaque"] : r.action ? ["ton action"] : []),
-    ...(r.bonus ? ["ton action bonus"] : []),
-    ...(r.metres > 0 ? [`${String(r.metres).replace(".", ",")} m`] : []),
-  ];
-  const liste = morceaux.length > 1 ? `${morceaux.slice(0, -1).join(", ")} et ${morceaux[morceaux.length - 1]}` : (morceaux[0] ?? "rien");
-  return `Ton tour continue : il te reste ${liste}. Écris « je finis mon tour » pour laisser jouer les autres.`;
+  const aLire = !p.finDemandee && adversairesDebout > 0 && actionEpuisee(tour.budget) && tour.budget.bonus > 0;
+  // La fiche n'est relue (si l'appelant ne l'a pas) que lorsqu'il faut compter les options en action bonus.
+  const ctx = aLire ? (typeof p.ctx === "function" ? await p.ctx() : p.ctx) : null;
+  const bonus = ctx ? await optionsBonusDuPj(supabase, ctx) : sansBonus;
+  return tourDuPjFini(tour.budget, { finDemandee: p.finDemandee, bonus, adversairesDebout, pjATerre: p.pjATerre === true });
 }
 
 /**
@@ -281,7 +271,7 @@ export async function playTurn(
     // À 0 PV, la route fait de la phrase un jet contre la mort (une action libre) : une lecture de l'état de jeu, pour une phrase libre seulement.
     const pjATerre = params.choice.kind === "free" && (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).hp.current <= 0;
     const fin = await finDuTourDuPj(supabase, tourDuPj, { ctx, finDemandee: params.choice.kind === "free" && estFinDeTour(params.text), pjATerre });
-    if (!fin.fini) return { ...joue, hints: fin.reste ? [...joue.hints, fin.reste] : joue.hints };
+    if (!fin) return joue;
   }
   // ADR 0121 (V3.2-73) : hors d'un tour de combat suivi (un combat qui s'ouvre), la phrase est un tour ; les PNJ jouent ensuite.
   // V3.2-227 : après une embuscade, seuls ceux plus rapides que le personnage jouent avant lui (règles 2024).
@@ -408,8 +398,8 @@ async function finishEncashedTurn(
   // dépense), son compte se relit. Hors combat suivi (`null`), le tour est fini, comme avant.
   const tour: TourDuPj | null = tourDuPj ?? (choiceKind === null ? await relireTourDuPj(supabase, params) : null);
   if (tour) {
-    const fin = await finDuTourDuPj(supabase, tour, { ctx: outcome.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale)), finDemandee: false });
-    if (!fin.fini) return { ...joue, hints: fin.reste ? [...joue.hints, fin.reste] : joue.hints, chained: null };
+    const fin = await finDuTourDuPj(supabase, tour, { ctx: outcome.ctx ?? (() => resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale)), finDemandee: false });
+    if (!fin) return { ...joue, chained: null };
   }
   // ADR 0121 (V3.2-73) : le tour du personnage fini, les PNJ du combat jouent le leur.
   const pnj = await jouerTourDesPnj(supabase, pnjParams);
@@ -1076,8 +1066,8 @@ async function applyResolvedTurn(
   const horsBudget = geste?.over ? [`${ctx.entityName} : ce geste dépasse ce qui reste du tour (hors budget).`] : [];
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
-    changes: extra.length > 0 ? [...changes, ...extra] : changes,
-    hints: horsBudget.length > 0 ? [...hints, ...horsBudget] : hints,
+    changes: [...changes, ...extra, ...horsBudget],
+    hints,
     ignored,
     time: scene?.time ?? null,
     // V3.2-100 : la fiche est déjà calculée ici ; la narration en tire l'état du personnage sans la recalculer.

@@ -163,7 +163,7 @@ const test = (kind: string) =>
     chained: null,
     ctx: fiche as unknown as CharacterActionContext,
   });
-const indices = (t: Awaited<ReturnType<typeof encaisser>>) => ("hints" in t ? t.hints : []);
+const changements = (t: Awaited<ReturnType<typeof encaisser>>) => ("changes" in t ? t.changes : []);
 
 describe("V4-64 — le tour solo en plusieurs gestes", () => {
   beforeEach(() => {
@@ -178,9 +178,9 @@ describe("V4-64 — le tour solo en plusieurs gestes", () => {
   it("un guerrier de niveau 5 attaque deux fois dans le même tour ; les PNJ jouent après la seconde", async () => {
     fiche.sheet.attacksPerAction = 2;
     attaque("epee");
-    const un = await encaisser();
+    await encaisser();
     expect(jouerTourDesPnj).not.toHaveBeenCalled();
-    expect(indices(un).join(" ")).toContain("il te reste une attaque");
+    expect(compte.budget).toMatchObject({ attacks: 1, gestures: 1 });
     attaque("epee");
     const deux = await encaisser();
     expect(jouerTourDesPnj).toHaveBeenCalledTimes(1);
@@ -193,7 +193,7 @@ describe("V4-64 — le tour solo en plusieurs gestes", () => {
     expect(jouerTourDesPnj).not.toHaveBeenCalled();
     attaque("dague2", true);
     const enPlus = await encaisser();
-    expect(indices(enPlus).join(" ")).not.toContain("hors budget");
+    expect(changements(enPlus).join(" ")).not.toContain("hors budget");
     expect(jouerTourDesPnj).toHaveBeenCalledTimes(1);
   });
 
@@ -211,15 +211,14 @@ describe("V4-64 — le tour solo en plusieurs gestes", () => {
     expect(jouerTourDesPnj).toHaveBeenCalledTimes(1);
     test("skill_check");
     const encore = await encaisser();
-    expect(indices(encore).join(" ")).toContain("hors budget");
+    expect(changements(encore).join(" ")).toContain("hors budget");
   });
 
   it("une action, puis une action bonus utile qui reste : le tour attend ; « je finis mon tour » le ferme", async () => {
     fiche.sheet.bonusActionOptions = ["disengage"];
     test("skill_check");
-    const un = await encaisser();
+    await encaisser();
     expect(jouerTourDesPnj).not.toHaveBeenCalled();
-    expect(indices(un).join(" ")).toContain("ton action bonus");
     executeIntent.mockResolvedValueOnce({ ...actionLibre, detail: { intent: { text: "je finis mon tour", kind: "free" } } });
     await playTurn(supabase, { ...base, text: "je finis mon tour", choice: { kind: "free" } });
     expect(jouerTourDesPnj).toHaveBeenCalledTimes(1);

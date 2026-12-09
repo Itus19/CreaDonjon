@@ -1,3 +1,4 @@
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
@@ -347,7 +348,8 @@ export async function buildIntentBarData(
   const targets: IntentTarget[] = targetDetails.map((t) => ({ id: t.id, label: t.label, terms: targetTerms(t.label) }));
 
   return {
-    actor: { entityId: ctx.entityId, name: ctx.entityName },
+    // V4-64 : la vitesse en mètres, pour le bandeau du tour en combat (les mètres qui restent).
+    actor: { entityId: ctx.entityId, name: ctx.entityName, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) },
     catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR },
     trade: buildTradeCatalog(ctx, nameOf, priceList, scene),
     targetDetails,

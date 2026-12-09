@@ -1,4 +1,4 @@
-# ☐ V4-64 — Le tour du personnage en solo, en plusieurs gestes : action, action bonus, déplacement, Attaque supplémentaire · `L` · sans modèle IA · Modèle conseillé : Opus (moteur du tour, ADR ; écran délégué à Sonnet après esquisses)
+# ☑ V4-64 — Le tour du personnage en solo, en plusieurs gestes : action, action bonus, déplacement, Attaque supplémentaire · `L` · sans modèle IA · Modèle conseillé : Opus (moteur du tour, ADR ; écran délégué à Sonnet après esquisses)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -27,5 +27,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Moteur (ADR 0151) : en combat, chaque phrase est un geste payé sur `turn_usage.budget` de la ligne du personnage (le budget de la table, que les boutons de la fiche et le déplacement dépensaient déjà) ; `src/core/rules/tourSolo.ts` (coût d'un geste, fin du tour, ce qui reste, « je finis mon tour »). Le tour finit sur demande, à terre, sans adversaire debout, ou quand l'action est dépensée sans action bonus utile ; les PNJ jouent alors. Tant qu'il continue, une ligne du fil dit ce qui reste.
 - « Annuler ce tour » : le premier geste relève `turn_usage` ; les suivants portent `suite_du_tour` (`turnUndo.ts`, `turnSummary.ts`).
 - Le volet Combat lit l'action et l'action bonus sur ce budget (même affichage).
+- Écran (esquisse A, choix de l'auteur du 9 décembre) : `components/solo/BandeauDuTour.tsx`, au-dessus de la barre, en combat : Action, attaques restantes, Action bonus, mètres (barrées une fois dépensées) et « Finir le tour », qui joue la phrase « je finis mon tour ». Le compte vient de `GET …/fil?pj=` (deux lectures, en combat seulement) ; la vitesse, de la barre d'intention. Planche Solo, section `barre-intention`.
 - Tests : `tourSolo.test.ts`, `turnLoop.gestes.test.ts`, ajouts à `turnUndo.test.ts` (noyau et service) et `turnSummary.test.ts`.
-- **Reste** : l'écran (ce qui reste du tour, bouton « Finir le tour »), esquisses `/mnt/project-files/tour-en-plusieurs-gestes/esquisses.html`, en attente du choix de l'auteur, puis `dev-sonnet`.
+- À vérifier par l'auteur : un combat solo d'un guerrier de niveau 5 à l'écran (ligne ajoutée aux vérifications de fin de V4).
