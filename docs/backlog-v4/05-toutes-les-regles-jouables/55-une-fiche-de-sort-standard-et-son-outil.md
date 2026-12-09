@@ -68,5 +68,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Briques** : attaque de sort sur l'effet `attack` de V4-104 (bonus `spell_attack_bonus`), effet `reveal` (C16, forme minimale), filtre de cible B3 (`targets.filter`). Exception unique à « un champ par sort » : `leap` (H14, Orbe chromatique).
 - **Corpus** : l'import SRD écrit la v2 ; `scripts/convertir-fiches-de-sort-v2.ts` (à blanc le 9 décembre : 52 sorts personnels, 4 surcharges, aucun refus) réécrit le reste après accord de l'auteur.
 - **Détaché** : le lancer par `runEffectList` (un seul code par effet, dés de zone lancés une fois, `areaTargetsInScene`) devient [V4-120](120-le-sort-joue-par-l-executeur-unique.md).
-- **Couverture** : avant, 88 sorts jouables sur 339 (`docs/couverture-srd.md` du 9 décembre) ; après, à régénérer une fois l'import fait (les blocs ne changent que de forme, le compte ne peut pas baisser).
+- **Couverture** : avant, 88 sorts jouables sur 339 (`docs/couverture-srd.md` du 9 décembre) ; après l'import et la conversion du 9 décembre, 89 sur 341 (`docs/couverture-srd.md` régénéré) : la part ne baisse pas. Import SRD sans aucun échec ; conversion : 52 sorts personnels et 4 surcharges écrits, une relance n'en trouve plus.
 - **Trois exemples à l'écran** (Banc d'essai) : Boule de feu, Convocation de dragon, Réparation.
