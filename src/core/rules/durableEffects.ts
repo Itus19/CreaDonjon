@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
-import { resolveDeclaredModifiers, type ActiveEffect } from "./sheet";
+import { materialiserModificateurs, resolveDeclaredModifiers, rollBonus, type ActiveEffect, type BonusDie } from "./sheet";
+import type { FaitsDuJet } from "./situation";
 import type { TriggerEvent } from "./triggers";
 
 /**
@@ -322,6 +323,24 @@ export function activeEffectsForSheet(effects: readonly ActiveDurableEffect[], b
       modifiers: resolveDeclaredModifiers(e.modifiers, `effect:${e.instanceId}`, e.label, 7),
       ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}),
     }));
+}
+
+/**
+ * V4-107 (B5) — les dés en plus d'une créature sans fiche de personnage (un
+ * PNJ qui porte la Marque du chasseur) : les modificateurs en situation des
+ * effets qu'elle porte, contre les faits du jet (les marques qu'elle a posées
+ * sur la cible). Même calcul que la fiche d'un PJ (`rollBonus`).
+ */
+export function desEnSituationDuPorteur(
+  effects: readonly ActiveDurableEffect[],
+  bearer: string,
+  faits: FaitsDuJet,
+  kind: "weapon" | "spell",
+  nombres: Readonly<Record<string, number>> = {},
+): BonusDie[] {
+  const enSituation = materialiserModificateurs(activeEffectsForSheet(effects, bearer).flatMap((e) => e.modifiers.filter((m) => m.if !== undefined)), nombres);
+  if (enSituation.length === 0) return [];
+  return rollBonus({ rollModifiers: [], situationalModifiers: enSituation }, { roll: "damage", kind, faits }).dice;
 }
 
 // ---------------------------------------------------------------------------

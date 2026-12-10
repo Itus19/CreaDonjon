@@ -7,7 +7,7 @@ import { zModifier } from "../schemas/rule-blocks/primitives";
 import { zEffectTargets } from "../schemas/rule-blocks/effectVocabulary";
 import { planActivation, requirementMet } from "./activation";
 import { resolveTypedBonusDice, separerDesTypes } from "./action";
-import { activeEffectsForSheet, consumeToken, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect } from "./durableEffects";
+import { activeEffectsForSheet, consumeToken, desEnSituationDuPorteur, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect } from "./durableEffects";
 import { exclureChoisies, filtreDeCible, isValidTarget, type TargetProfile } from "./targetRestriction";
 import { conditionVaut, lisLesMarques, marquesDe } from "./situation";
 import { protegesFaconneur } from "./magicien";
@@ -320,3 +320,16 @@ describe("l'Arme spirituelle sur le plan : un objet de sort, pas une créature",
     expect(vitesseDeLObjetDeSort("autre-sort", once, "2:0")).toBeNull();
   });
 });
+
+describe("la marque lue pour un PNJ qui frappe (sans fiche de personnage)", () => {
+  it("le PNJ qui porte la Marque gagne 1d6 de force contre sa proie, et rien contre une autre cible", () => {
+    // Le PNJ « participant:p1 » a lancé la Marque sur le gobelin : mêmes effets, avec son porteur et sa source.
+    const effets = marquer().map((e) => ({ ...e, bearer: e.bearer === RODEUR ? "participant:p1" : e.bearer, source: "participant:p1" }));
+    const proie = marquesDe(effets.filter((e) => e.bearer === "gobelin"), "participant:p1");
+    const des = desEnSituationDuPorteur(effets, "participant:p1", { situations: proie.situations, marques: proie.marques }, "weapon");
+    expect(des).toEqual([expect.objectContaining({ count: 1, faces: 6, damageType: "force" })]);
+    const autre = marquesDe([], "participant:p1");
+    expect(desEnSituationDuPorteur(effets, "participant:p1", { situations: autre.situations, marques: autre.marques }, "weapon")).toEqual([]);
+  });
+});
+

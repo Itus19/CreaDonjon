@@ -184,14 +184,15 @@ export async function spendMovementFor(
 /**
  * V4-107 — un objet de sort qu'on déplace sur le plan (l'Arme spirituelle) :
  * compté comme le pas d'un PJ, au tour de son lanceur (la pose à 18 m au tour
- * du lancer, 6 m ensuite) ; un dépassement est signalé, jamais bloqué (le MJ
- * arbitre, comme pour un PJ). `null` hors du tour du lanceur ou pour un objet
+ * du lancer, 6 m ensuite) ; un dépassement est refusé à une joueuse
+ * (`bloquer`, rien n'est écrit), signalé au MJ qui peut corriger le plan. `null` hors du tour du lanceur ou pour un objet
  * dont le déplacement n'est pas connu. Coût : le combat, ses lignes, une écriture.
  */
 export async function spendSpellObjectMovement(
   supabase: TypedClient,
-  params: { campaignId: string; participantId: string; metres: number; callerIsGm: boolean },
+  params: { campaignId: string; participantId: string; metres: number; callerIsGm: boolean; /** Un dépassement n'écrit rien et rend `over` (la joueuse est refusée). */ bloquer?: boolean },
 ): Promise<{ over: boolean; moved: number; speed: number } | null> {
+  let refuse = false;
   let moved = 0;
   let speed = 0;
   const r = await updateTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, callerIsGm: params.callerIsGm }, (budget, ctx) => {
@@ -201,8 +202,13 @@ export async function spendSpellObjectMovement(
     speed = permis;
     const spent = spendMovement(budget, params.metres, permis);
     moved = spent.moved;
+    if (spent.over && params.bloquer) {
+      refuse = true;
+      return null;
+    }
     return spent;
   });
+  if (refuse) return { over: true, moved, speed };
   return r ? { over: r.over, moved, speed } : null;
 }
 

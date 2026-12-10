@@ -692,6 +692,16 @@ function evalSide(side: number | FormulaNode, refs: Refs): number {
  * le nombre dans `value`, les dés de bonus dans `dice` (« 1d4 + 1 » → 1 et
  * 1d4). Une formule incalculable compte 0 et lève un avertissement.
  */
+/**
+ * V4-107 — les modificateurs d'une créature sans fiche de personnage (un PNJ
+ * qui porte la Marque du chasseur), calculés avec ses nombres ; une formule
+ * qui ne se calcule pas vaut 0, comme sur une fiche.
+ */
+export function materialiserModificateurs(mods: readonly Modifier[], refs: Readonly<Record<string, number>>): Modifier[] {
+  const ignores: Warning[] = [];
+  return mods.map((m) => materializeModifier(m, { ...refs }, ignores));
+}
+
 function materializeModifier(m: Modifier, refs: Refs, warnings: Warning[]): Modifier {
   if (!m.formula) return m;
   const { formula, ...rest } = m;

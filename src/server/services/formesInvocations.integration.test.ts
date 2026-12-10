@@ -7,7 +7,7 @@ vi.mock("server-only", () => ({}));
 const { playFormsAndSummons, endFormsAndSummons } = await import("./combatForms");
 const { moveParticipant } = await import("./combatPositions");
 const { getOrOpenSessionForCampaign } = await import("./sessions");
-const { getCombatById } = await import("../repos/combats");
+const { getCombatById, listPlayerCombatViewRows } = await import("../repos/combats");
 const { readCombatParticipantsSigned } = await import("./engineSigning");
 const { getControlledCreatureCharacteristics } = await import("./controlledCreature");
 const { resolveTargetedRoll } = await import("./targetedRoll");
@@ -160,6 +160,12 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
     expect(pose).toMatchObject({ ok: true, movement: { moved: 12, speed: 18, over: false } });
     const loin = await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: arme!.id, position: { x: 12, y: 9 }, locale: "fr" });
     expect(loin).toMatchObject({ ok: true, movement: { moved: 21, speed: 18, over: true } });
+    // La joueuse, elle, ne la mène pas plus loin que son pas (une fois la vue joueuse migrée, 20261210160000).
+    const vue = await listPlayerCombatViewRows(client(a), combatId);
+    const vueMigree = vue?.some((r) => r.id === arme!.id && r.spell_object === true) ?? false;
+    const pas = await moveParticipant(client(a), { campaignId, combatId, userId: a.id, participantId: arme!.id, position: { x: 12, y: 12 }, locale: "fr" });
+    if (vueMigree) expect(pas).toEqual({ ok: false, reason: "too_far" });
+    else expect(pas).toMatchObject({ ok: true });
     expect(await endFormsAndSummons(client(a), { campaignId, combatId, bearerParticipantId: ligne.Mira, sourceRuleKey: "spiritual-weapon", callerIsGm: false })).toBe(1);
   }, 120000);
 });

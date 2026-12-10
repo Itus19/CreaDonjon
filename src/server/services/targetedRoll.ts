@@ -1,6 +1,6 @@
 import "server-only";
 import { allieAuContact, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
-import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
+import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
@@ -12,7 +12,8 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
-import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
+import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
+import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
@@ -1254,6 +1255,21 @@ export async function resolveTargetedRoll(
         total += roll.total;
         shown.push(roll);
         damageType ??= part.type;
+      }
+      // V4-107 (B5) : un PNJ qui porte la Marque du chasseur frappe sa proie : le d6 en plus, de son type (force), à part.
+      if (actorParticipant) {
+        const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+        const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+        const porteur = porteurDeLaLigne(actorParticipant, pcEntityIds);
+        const { marques, situations } = marquesSurLaCible(effetsLus, target, porteur, pcEntityIds);
+        const des = marques.length > 0 ? desEnSituationDuPorteur(effetsLus, porteur, { situations, marques }, "weapon") : [];
+        const typeDuCoup = damageType ?? "untyped";
+        for (const part of resolveTypedBonusDice(des.map((d) => (d.damageType ? d : { ...d, damageType: typeDuCoup })), critique, serverRng)) {
+          await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, kind: "damage", secret: input.secret, roll: part.roll, who: actorName, what: `Dégâts en plus — ${monsterAction.name}` });
+          shown.push(part.roll);
+          if (part.damageType === typeDuCoup) total += part.roll.total;
+          else extras.push({ damageType: part.damageType, total: part.roll.total });
+        }
       }
     } else {
       return { ok: false, reason: "no_formula" };
