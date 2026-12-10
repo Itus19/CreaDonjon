@@ -233,7 +233,7 @@ interface BatchEntry {
   name: string;
   fields: Record<string, unknown>;
   /** V4-55 : niveau, listes et école d'un sort, lus dans `spell_casting` (fiche officielle, personnelle ou maison). */
-  spell?: { level: number; classes: string[]; school: string } | null;
+  spell?: { level: number; classes: string[]; school: string; castingAction?: boolean } | null;
   progressionRows: ProgressionRow[];
   /**
    * Le bloc `background` : V4-58, la seule forme lue d'un historique (SRD, personnel ou maison) ;
@@ -699,7 +699,9 @@ export async function resolveCharacterChoices(
   characterLevel: number,
   classLevels: Record<string, number> = {},
   /** V3.1-49 : les autres aptitudes du personnage, pour valider une expertise (voir `ResolveChoicesInput`). */
-  otherFeatures?: readonly ResolvedFeature[]
+  otherFeatures?: readonly ResolvedFeature[],
+  /** V4-129 : le grimoire du personnage, pour un choix de sort `spellbook` (Maîtrise des sorts). */
+  spellbook?: readonly string[]
 ): Promise<ResolvedChoices> {
   const input = {
     sources: assembled.choiceSources,
@@ -710,6 +712,7 @@ export async function resolveCharacterChoices(
     classLevels,
     feats: assembled.featCatalog,
     ...(otherFeatures ? { otherFeatures } : {}),
+    ...(spellbook && spellbook.length > 0 ? { spellbook } : {}),
   };
   const firstPass = resolveChoices(input);
   // Toutes les réponses brutes, pas seulement celles retenues : sans le
@@ -739,7 +742,7 @@ export async function readSpellMeta(supabase: TypedClient, rulesetId: string, sp
   const batch = await fetchEntriesBatch(supabase, rulesetId, spellKeys, "en");
   const spells: Record<string, SpellMeta> = {};
   for (const [key, entry] of batch) {
-    if (entry.spell) spells[key] = { level: entry.spell.level, lists: entry.spell.classes, school: entry.spell.school };
+    if (entry.spell) spells[key] = { level: entry.spell.level, lists: entry.spell.classes, school: entry.spell.school, ...(entry.spell.castingAction !== undefined ? { castingAction: entry.spell.castingAction } : {}) };
   }
   return spells;
 }
@@ -1321,7 +1324,10 @@ export async function resolveEquipmentData(
   weapon: Record<string, WeaponData | null>;
   weight: Record<string, number | null>;
   cost: Record<string, ItemCost | null>;
+  /** V4-111 (brique A5) : les ressources que déclare l'objet (ses charges), et s'il demande un lien. Même lot, aucune lecture de plus. */
+  resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null>;
 }> {
+  const resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null> = {};
   const armor: Record<string, ArmorData | null> = {};
   const weapon: Record<string, WeaponData | null> = {};
   const weight: Record<string, number | null> = {};
@@ -1339,9 +1345,13 @@ export async function resolveEquipmentData(
     weight[key] = found ? perUnitWeight(dedicatedWeight !== undefined ? weightFromQuantity(dedicatedWeight) : parseItemWeight(found.fields), lot) : null;
     const dedicatedCost = found?.weapon?.cost ?? found?.armor?.cost ?? found?.itemProperties?.cost;
     cost[key] = found ? perUnitCost(dedicatedCost !== undefined ? costFromQuantity(dedicatedCost) : parseItemCost(found.fields), lot) : null;
+    const declarees = resolvedByKey.get(key)?.blocksByType.get("resources");
+    const parsed = declarees ? zRuleResourcesBlockData.safeParse(declarees) : null;
+    if (parsed && !parsed.success) console.error("Ressources d'objet mal formées, ignorées", key, parsed.error.issues[0]?.message);
+    resources[key] = parsed?.success ? { resources: parsed.data.resources, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null;
   }
 
-  return { armor, weapon, weight, cost };
+  return { armor, weapon, weight, cost, resources };
 }
 
 /** Donnees mecaniques d'armure d'un objet d'equipement, par cle de regle — `null` si l'entree n'existe pas ou n'a pas de donnees d'armure (une arme, par exemple). */

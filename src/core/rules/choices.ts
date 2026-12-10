@@ -66,6 +66,8 @@ export interface SpellMeta {
   lists: readonly string[];
   /** École de magie (`evocation`…). Absente : un choix qui exige une école refuse le sort. */
   school?: string;
+  /** V4-129 : le sort se lance en une action (Maîtrise des sorts). Absent : inconnu, le choix `casting_action` le refuse. */
+  castingAction?: boolean;
 }
 
 export interface ResolveChoicesInput {
@@ -84,6 +86,8 @@ export interface ResolveChoicesInput {
    * Absent (aperçu dans le navigateur) : le sort choisi est pris tel quel.
    */
   spells?: Readonly<Record<string, SpellMeta>>;
+  /** V4-129 : les sorts du grimoire du personnage. Fourni : un choix `spellbook` refuse un sort qui n'y est pas. */
+  spellbook?: readonly string[];
   /**
    * V3.1-49 : les autres aptitudes du personnage (hors de ces choix). Une
    * expertise ne porte que sur une compétence qu'elles, ou un autre choix,
@@ -198,6 +202,8 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
     if (from.level !== undefined && meta.level !== from.level) return false;
     if (from.max_level !== undefined && meta.level > from.max_level) return false;
     if (from.school !== undefined && meta.school !== from.school) return false;
+    if (from.casting_action && meta.castingAction !== true) return false;
+    if (from.spellbook && input.spellbook && !input.spellbook.includes(key)) return false;
     if (from.list !== undefined && !meta.lists.includes(from.list)) return false;
     return from.lists === undefined || from.lists.some((l) => meta.lists.includes(l));
   }

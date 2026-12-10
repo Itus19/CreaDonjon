@@ -14,6 +14,7 @@ import { decideLongRest, LONG_REST_MIN_MINUTES, phraseRepos, sommeilDemande } fr
 import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepInterrupt";
 import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil";
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
+import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
 import { consommer, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
 import { serverRng } from "@/src/server/services/rng";
@@ -55,7 +56,8 @@ import { loadSpellActivations } from "@/src/server/services/spellActivations";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { hasSpellbook, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { hasSpellbook, MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { MEMORIZE_SPELL } from "@/src/core/rules/magicien";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
@@ -991,7 +993,7 @@ async function applyResolvedTurn(
     // V3.2-219 — la préparation des sorts : ouverte par le repos long de ce tour, refermée par l'action suivante.
     if (params.choiceKind !== null) {
       try {
-        const prep = await preparationDuTour(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, dort: sommeil?.repos === "applique", grimoire: hasSpellbook(ctx.spellcastingData) });
+        const prep = await preparationDuTour(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, dort: sommeil?.repos === "applique" || (pause?.repos === "applique" && ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL)), grimoire: hasSpellbook(ctx.spellcastingData) });
         scene = prep;
       } catch (e) {
         // Le tour passe d'abord : la préparation se refermera au prochain.
@@ -1151,6 +1153,10 @@ async function applyResolvedTurn(
       } else {
         const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
         reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` Restauration magique : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}`;
+        // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé, jusqu'à la prochaine action.
+        if (ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL) && hasSpellbook(ctx.spellcastingData)) {
+          reposChange = `${reposChange} Mémorisation de sort : tu peux échanger un sort préparé contre un autre du grimoire dans l'onglet Magie, jusqu'à ta prochaine action.`;
+        }
       }
     } catch (e) {
       console.error("Repos court du récit interrompu", e);
@@ -1161,7 +1167,15 @@ async function applyResolvedTurn(
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
   marque("nuit, épuisement, survie et repos");
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  // V4-111 (brique A5) : l'horloge du tour a pu passer l'aube ; les charges des objets reviennent (dés du serveur).
+  let faitsDeLAube: string[] = [];
+  try {
+    faitsDeLAube = await rendreLesChargesDeLAube(supabase, { ctx, campaignId: params.campaignId, actorUserId: params.callerId });
+  } catch (e) {
+    console.error("Charges de l'aube non rendues", e);
+    faitsDeLAube = ["Les charges de l'aube n'ont pas pu être rendues : le prochain tour réessaiera."];
+  }
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.
@@ -1204,11 +1218,12 @@ async function preparationDuTour(
   if (p.dort && p.grimoire) return { ...p.scene, preparationOuverte: [...autres, p.entityId] };
   if (!ouverts.includes(p.entityId)) return p.scene;
   const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
-  if (etat.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY)) {
+  // V4-129 : la Mémorisation de sort (repos court) se referme de la même façon.
+  if (etat.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY) || etat.choices_to_refresh.includes(MEMORIZE_REFRESH_KEY)) {
     await applyRuntimeStateChange(supabase, {
       entityId: p.entityId,
       campaignId: p.campaignId,
-      patch: { choices_to_refresh: withoutRefresh(etat.choices_to_refresh, PREPARED_SPELLS_REFRESH_KEY) },
+      patch: { choices_to_refresh: withoutRefresh(withoutRefresh(etat.choices_to_refresh, PREPARED_SPELLS_REFRESH_KEY), MEMORIZE_REFRESH_KEY) },
       note: "Sorts préparés : la liste est arrêtée",
       sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
       actor: "system",

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { zModifier } from "../rule-blocks/primitives";
+import { zFormulaNode, zModifier } from "../rule-blocks/primitives";
 import { zFreeCast } from "../rule-blocks/choices";
-import { RULE_RECHARGES } from "../rule-blocks/playable";
+import { RULE_RECHARGES, zLastCharge } from "../rule-blocks/playable";
 
 /**
  * AG-19 (ADR 0107) — bloc « Objet équipable » d'une fiche du wiki (un
@@ -25,6 +25,10 @@ const zActionACharges = z.object({
   description: z.string().max(2000).optional(),
   charges: z.number().int().min(1).max(50),
   recharge: z.enum(RULE_RECHARGES),
+  /** V4-111 (brique A5) : ce que rend la recharge, en formule tirée par le serveur (« 1d6 + 1 ») ; absent, tout. */
+  recharge_amount: zFormulaNode.optional(),
+  /** V4-111 (brique A5) : le jet de la dernière charge. */
+  last_charge: zLastCharge.optional(),
 });
 
 export const zEquippableBlockData = z

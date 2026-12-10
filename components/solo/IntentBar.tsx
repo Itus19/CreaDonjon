@@ -299,9 +299,16 @@ export default function IntentBar({
   const needsDc = chosenAction !== null && chosenAction.kind !== "weapon_attack" && chosenAction.kind !== "cast_spell";
   // V3.2-96 : le sort choisi, et le niveau d'emplacement où il partira (le plus bas encore libre, sauf choix).
   const chosenSpell = chosenAction?.kind === "cast_spell" ? (data.spells?.find((s) => s.key === chosenAction.id) ?? null) : null;
-  const slotLevel = chosenSpell ? (overrideSlot !== null && chosenSpell.slots.some((s) => s.level === overrideSlot) ? overrideSlot : defaultSlotLevel(chosenSpell.slots, chosenSpell.level)) : 0;
+  // V4-129 : un sort au lancer gratuit part à son propre niveau, sans emplacement, sauf niveau choisi.
+  const slotLevel = chosenSpell
+    ? overrideSlot !== null && chosenSpell.slots.some((s) => s.level === overrideSlot)
+      ? overrideSlot
+      : chosenSpell.freeCast !== undefined
+        ? chosenSpell.level
+        : defaultSlotLevel(chosenSpell.slots, chosenSpell.level)
+    : 0;
   // Plus aucun emplacement : le serveur refuserait ; la barre le dit avant.
-  const sortSansEmplacement = chosenSpell !== null && chosenSpell.level > 0 && chosenSpell.slots.length === 0;
+  const sortSansEmplacement = chosenSpell !== null && chosenSpell.level > 0 && chosenSpell.slots.length === 0 && chosenSpell.freeCast === undefined;
   // V3.2-97 : une zone touche aussi les autres présents que la phrase nomme (« les gobelins ») ; corriger la cible à la main n'en garde qu'une.
   const autresDansLaZone =
     chosenSpell?.area && overrideTargetId === null && proposal.kind === "mechanical"
@@ -641,11 +648,19 @@ export default function IntentBar({
   const surSoi = chosenSpell?.genre === "heal";
   // V3.2-70 : une attaque sans cible ne part pas tant qu'on n'a pas dit sur qui, parmi les présents.
   const cibleManquante = cibleAChoisir && data.targetDetails.length > 0;
-  const optionsEmplacement = (chosenSpell?.slots ?? []).map((sl) => ({
-    value: String(sl.level),
-    label: `Niveau ${sl.level}${sl.pool === "pact" ? " (pacte)" : ""} — reste ${sl.remaining}`,
-    labelCourt: `niv. ${sl.level}`,
-  }));
+  const optionsEmplacement = [
+    // V4-129 : le lancer gratuit d'une aptitude, au niveau du sort (Maîtrise des sorts, Sorts de prédilection).
+    ...(chosenSpell?.freeCast !== undefined
+      ? [{ value: String(chosenSpell.level), label: `Niveau ${chosenSpell.level} — sans emplacement${chosenSpell.freeCast === "at_will" ? " (à volonté)" : ` (reste ${chosenSpell.freeCast})`}`, labelCourt: `niv. ${chosenSpell.level}` }]
+      : []),
+    ...(chosenSpell?.slots ?? [])
+      .filter((sl) => chosenSpell?.freeCast === undefined || sl.level !== chosenSpell.level)
+      .map((sl) => ({
+        value: String(sl.level),
+        label: `Niveau ${sl.level}${sl.pool === "pact" ? " (pacte)" : ""} — reste ${sl.remaining}`,
+        labelCourt: `niv. ${sl.level}`,
+      })),
+  ];
   // Triées par famille : `Dropdown` pose un titre à chaque changement de `groupe`.
   const ordreFamilles = Object.keys(KIND_GROUPS);
   const optionsAction = [...data.catalog.actions]

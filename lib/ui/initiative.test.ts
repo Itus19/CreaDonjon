@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
   actionsDeMonstre,
+  choixDuMagicien,
+  sortsSansEmplacement,
+  lancablesDeMonstre,
+  ciblesCocheesDOffice,
+  zoneDuSort,
   adversairesSansInitiative,
   appliquerPv,
   classerSort,
@@ -430,5 +435,87 @@ describe("V3.1-184 : forme portée et créature invoquée", () => {
     expect(invocateurDe(familier, [druide, familier])).toBe("Aela");
     expect(invocateurDe(participant({ id: "g" }), [druide])).toBeNull();
     expect(invocateurDe(participant({ id: "h", summoned_by: "parti" }), [druide])).toBeNull();
+  });
+});
+
+describe("choixDuMagicien (V4-129)", () => {
+  const evocateur = (level: number) => [{ class: { kind: "rule", key: "wizard" }, level, subclass: { kind: "rule", key: "evoker" } }];
+  it("Surcharge au niveau 14, pour un sort de niveau 1 à 5 qui inflige des dégâts", () => {
+    expect(choixDuMagicien({ classes: evocateur(14), genre: "spell_save", niveau: 3, ecole: "Evocation" }).surcharge).toBe(true);
+    expect(choixDuMagicien({ classes: evocateur(13), genre: "spell_save", niveau: 3, ecole: "Evocation" }).surcharge).toBe(false);
+    expect(choixDuMagicien({ classes: evocateur(20), genre: "spell_save", niveau: 6, ecole: "Evocation" }).surcharge).toBe(false);
+    expect(choixDuMagicien({ classes: evocateur(20), genre: "heal", niveau: 1, ecole: "Evocation" }).surcharge).toBe(false);
+  });
+  it("épargne au niveau 6, pour une évocation à sauvegarde", () => {
+    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_save", niveau: 3, ecole: "Evocation" }).epargne).toBe(true);
+    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_attack", niveau: 1, ecole: "Evocation" }).epargne).toBe(false);
+    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_save", niveau: 3, ecole: "Conjuration" }).epargne).toBe(false);
+  });
+  it("rien pour un magicien d'une autre sous-classe", () => {
+    const autre = [{ class: { kind: "rule", key: "wizard" }, level: 20, subclass: { kind: "rule", key: "abjurer" } }];
+    expect(choixDuMagicien({ classes: autre, genre: "spell_save", niveau: 3, ecole: "Evocation" })).toEqual({ surcharge: false, epargne: false });
+  });
+});
+
+describe("sortsSansEmplacement (V4-129)", () => {
+  it("la Maîtrise des sorts à volonté, les Sorts de prédilection une fois par repos", () => {
+    const m = sortsSansEmplacement({ "wizard-spell-mastery.level-1": ["magic-missile"], "wizard-spell-mastery.level-2": ["misty-step"], "wizard-signature-spells.spells": ["counterspell", "fireball"], "wizard.l1.c1": ["arcana"] });
+    expect([...m]).toEqual([
+      ["magic-missile", "a_volonte"],
+      ["misty-step", "a_volonte"],
+      ["counterspell", "par_repos"],
+      ["fireball", "par_repos"],
+    ]);
+    expect(sortsSansEmplacement(undefined).size).toBe(0);
+  });
+});
+
+describe("lancablesDeMonstre (V4-127)", () => {
+  const actions = [
+    { name: "Bite", text: "Melee Attack Roll: +10, reach 10 ft. Hit: 17 (2d10 + 6) Piercing damage." },
+    { name: "Fire Breath (Recharge 5–6)", text: "Dexterity Saving Throw: DC 17, each creature in a 30-foot Cone. Failure: 56 (16d6) Fire damage. Success: Half damage." },
+    {
+      name: "Spellcasting",
+      text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Light 1/Day Each: Fireball, Counterspell",
+    },
+  ];
+
+  it("liste l'action à sauvegarde avec sa recharge, puis les sorts avec leurs usages", () => {
+    const l = lancablesDeMonstre(actions, { "fire-breath": 1, "spell:fireball": 1 });
+    expect(l.map((x) => [x.kind, x.cle, x.reste])).toEqual([
+      ["sauvegarde", "Fire Breath (Recharge 5–6)", 0],
+      ["sort", "light", null],
+      ["sort", "fireball", 0],
+      ["sort", "counterspell", 1],
+    ]);
+    expect(l[0]).toMatchObject({ nom: "Fire Breath", dd: 17, recharge: true, usages: 1 });
+    expect(l[2]).toMatchObject({ dd: 14, usages: 1 });
+  });
+
+  it("rien pour une fiche sans incantation ni sauvegarde", () => {
+    expect(lancablesDeMonstre([actions[0]!], null)).toEqual([]);
+  });
+});
+
+describe("ciblesCocheesDOffice (V4-127)", () => {
+  const p = (id: string, x: number | null, y: number | null, extra: Partial<CombatParticipantRow> = {}) =>
+    ({ id, label: id, pos_x: x, pos_y: y, is_ally: true, hp_current: 10, ...extra }) as unknown as CombatParticipantRow;
+  const mage = p("mage", 0, 0, { is_ally: false });
+  const kaelis = p("kaelis", 20, 0);
+  const brann = p("brann", 23, 0);
+  const loin = p("loin", 40, 0);
+  const tous = [mage, kaelis, brann, loin];
+  const sphere = { shape: "sphere" as const, size: 6, origin: "point" as const };
+
+  it("une sphère posée sur la première prend celles du rayon, jamais le lanceur", () => {
+    expect(ciblesCocheesDOffice({ zone: sphere, acteur: mage, participants: tous, premiere: "kaelis" })).toEqual(["kaelis", "brann"]);
+  });
+  it("sans zone ou sans plan : la première seule", () => {
+    expect(ciblesCocheesDOffice({ zone: null, acteur: mage, participants: tous, premiere: "kaelis" })).toEqual(["kaelis"]);
+    expect(ciblesCocheesDOffice({ zone: sphere, acteur: p("mage", null, null), participants: tous, premiere: "kaelis" })).toEqual(["kaelis"]);
+  });
+  it("lit la zone d'un sort dans sa fiche de règle", () => {
+    expect(zoneDuSort([{ blockType: "spell_casting", data: { level: 3, area: sphere } }])).toEqual(sphere);
+    expect(zoneDuSort([{ blockType: "spell_casting", data: { level: 1 } }])).toBeNull();
   });
 });

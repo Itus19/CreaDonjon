@@ -9,6 +9,10 @@ import type { SortieJet } from "@/lib/ui/outilDes";
 import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
 import type { RollDisplay } from "@/src/core/dice/diceTool";
 import type { AdvantageState } from "@/src/core/rules/action";
+import { npcSaveActionFromAction } from "@/src/core/rules/actionsDeSauvegarde";
+import { abilityKey, abilityName, creatureResourcesFrom, usagesRestants } from "@/src/core/rules/creatureRecharge";
+import { ciblesDeZone, incantationDuPnj, type ZoneDeSort } from "@/src/core/rules/npcSpells";
+import { zEffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 
 /**
  * Logique pure de l'outil Initiative (V3.1-38) : la phase d'un combat, l'ordre,
@@ -243,6 +247,49 @@ export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre:
   return { genre: null, niveau };
 }
 
+/**
+ * V4-129 — ce que le magicien Évocateur peut choisir au lancer de ce sort, à la table (esquisse A) :
+ * la Surcharge (Évocateur 14 : sort de niveau 1 à 5 qui inflige des dégâts) et l'épargne du Façonneur de
+ * sorts (Évocateur 6 : un sort d'évocation à sauvegarde). Le serveur revérifie tout (`castSpell`, `targetedRoll`).
+ */
+export function choixDuMagicien(p: {
+  classes: readonly { class: { kind: string; key?: string }; level: number; subclass: { kind: string; key?: string } | null }[];
+  genre: GenreSort | null;
+  niveau: number;
+  ecole: string | undefined;
+}): { surcharge: boolean; epargne: boolean } {
+  const magicien = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "wizard");
+  const evocateur = magicien?.subclass?.kind === "rule" && magicien.subclass.key === "evoker";
+  const niveauMagicien = evocateur ? (magicien?.level ?? 0) : 0;
+  const degats = p.genre === "spell_attack" || p.genre === "spell_save";
+  return {
+    surcharge: niveauMagicien >= 14 && degats && p.niveau >= 1 && p.niveau <= 5,
+    epargne: niveauMagicien >= 6 && p.genre === "spell_save" && (p.ecole ?? "").toLowerCase() === "evocation",
+  };
+}
+
+/**
+ * V4-129 — les sorts que le magicien lance sans emplacement, d'après les réponses de sa fiche : la
+ * Maîtrise des sorts (à volonté) et les Sorts de prédilection (une fois par repos). Le serveur compte
+ * les usages et refuse quand il n'en reste plus (`freeCast: "only"`).
+ */
+export function sortsSansEmplacement(choix: Readonly<Record<string, unknown>> | undefined): Map<string, "a_volonte" | "par_repos"> {
+  const out = new Map<string, "a_volonte" | "par_repos">();
+  for (const [cle, valeur] of Object.entries(choix ?? {})) {
+    const genre = cle.startsWith("wizard-spell-mastery.") ? "a_volonte" : cle.startsWith("wizard-signature-spells.") ? "par_repos" : null;
+    if (!genre || !Array.isArray(valeur)) continue;
+    for (const v of valeur) if (typeof v === "string" && v !== "") out.set(v, genre);
+  }
+  return out;
+}
+
+/** V4-129 — l'école d'un sort, lue sur son bloc `spell_casting` (nom anglais, « Evocation »). */
+export function ecoleDuSort(blocs: readonly BlocDeRegle[] | undefined): string | undefined {
+  const casting = blocs?.find((b) => b.blockType === "spell_casting")?.data;
+  const ecole = casting !== null && typeof casting === "object" ? (casting as { school?: unknown }).school : undefined;
+  return typeof ecole === "string" ? ecole : undefined;
+}
+
 // ---- les jets ciblés -------------------------------------------------------------------
 
 export type GenreJetCible = TargetedRollInput["kind"];
@@ -432,4 +479,71 @@ export function formeDe(p: Pick<CombatParticipantRow, "form">): string | null {
 export function invocateurDe(p: Pick<CombatParticipantRow, "summoned_by">, participants: readonly Pick<CombatParticipantRow, "id" | "label">[]): string | null {
   if (p.summoned_by === null) return null;
   return participants.find((x) => x.id === p.summoned_by)?.label ?? null;
+}
+
+// ---- V4-127 : ce qu'un monstre lance par le moteur (esquisse A) ---------------------------
+
+/** Un sort de son incantation, ou une action à sauvegarde, avec ce qu'il en reste. */
+export interface Lancable {
+  kind: "sort" | "sauvegarde";
+  /** `sort` : la clé de la fiche de règle ; `sauvegarde` : le nom exact de l'action. */
+  cle: string;
+  nom: string;
+  /** Usages maximum (`null` : à volonté). */
+  usages: number | null;
+  /** Ce qu'il en reste (`null` : à volonté). */
+  reste: number | null;
+  /** Le DD (incantation ou action) ; `null` inconnu. */
+  dd: number | null;
+  /** Une action à recharge (5–6) : le d6 la rend au début de son tour. */
+  recharge: boolean;
+  /** Sa zone lue dans le texte d'une action à sauvegarde ; un sort la prend dans sa fiche de règle (`zoneDuSort`). */
+  zone: ZoneDeSort | null;
+}
+
+/**
+ * Les sorts de l'incantation d'une fiche (« Spellcasting ») et ses actions à sauvegarde que le moteur
+ * sait lire, avec les usages dépensés sur sa ligne de combat (`resources_used`, clés `spell:<clé>` pour
+ * un sort, clé de la capacité pour une recharge ou un « x/jour »).
+ */
+export function lancablesDeMonstre(actions: readonly { name: string; text: string }[], resourcesUsed: unknown): Lancable[] {
+  const used = typeof resourcesUsed === "object" && resourcesUsed !== null && !Array.isArray(resourcesUsed) ? (resourcesUsed as Record<string, number>) : {};
+  const out: Lancable[] = [];
+  const ressources = creatureResourcesFrom(actions);
+  for (const a of actions) {
+    const cap = npcSaveActionFromAction(a);
+    if (!cap) continue;
+    const r = ressources.find((x) => x.key === abilityKey(cap.name));
+    const max = r ? (r.max.op === "num" ? r.max.value : 1) : null;
+    out.push({ kind: "sauvegarde", cle: a.name, nom: abilityName(a.name), usages: max, reste: r ? usagesRestants(used, r) : null, dd: cap.dc, recharge: r?.recharge_roll !== undefined, zone: cap.zone });
+  }
+  const incantation = incantationDuPnj(actions);
+  for (const s of incantation?.sorts ?? []) {
+    const deja = used[`spell:${s.key}`] ?? 0;
+    out.push({ kind: "sort", cle: s.key, nom: s.nom, usages: s.usages, reste: s.usages === null ? null : Math.max(0, s.usages - deja), dd: incantation?.dd ?? null, recharge: false, zone: null });
+  }
+  return out;
+}
+
+/** La zone d'un sort, lue dans le bloc `spell_casting` de sa fiche de règle ; `null` : une cible. */
+export function zoneDuSort(blocs: readonly BlocDeRegle[] | undefined): ZoneDeSort | null {
+  const casting = blocs?.find((b) => b.blockType === "spell_casting")?.data;
+  const area = casting !== null && typeof casting === "object" ? (casting as { area?: unknown }).area : undefined;
+  const lu = zEffectArea.safeParse(area);
+  return lu.success ? lu.data : null;
+}
+
+/**
+ * V4-127 — les cibles cochées d'office quand le MJ coche la première : celles que la zone prend, posée sur
+ * elle (sphère, cube) ou partant du lanceur vers elle (cône, ligne), d'après les jetons du plan. Sans zone ou
+ * sans jetons posés, la première seule. Jamais le lanceur ; un participant à 0 PV n'est pas pris.
+ */
+export function ciblesCocheesDOffice(p: { zone: ZoneDeSort | null; acteur: CombatParticipantRow; participants: readonly CombatParticipantRow[]; premiere: string }): string[] {
+  const pos = (x: CombatParticipantRow) => (x.pos_x === null || x.pos_y === null ? null : { x: Number(x.pos_x), y: Number(x.pos_y) });
+  const premiere = p.participants.find((x) => x.id === p.premiere);
+  if (!p.zone || !premiere || !pos(p.acteur) || !pos(premiere)) return [p.premiere];
+  const autres = p.participants
+    .filter((x) => x.id !== p.acteur.id && (x.id === p.premiere || (x.hp_current ?? 1) > 0))
+    .map((x) => ({ id: x.id, pos: pos(x), ennemi: x.is_ally !== p.acteur.is_ally, zone: "near" as const }));
+  return ciblesDeZone({ zone: p.zone, lanceur: { id: p.acteur.id, pos: pos(p.acteur) }, cible: { id: premiere.id, pos: pos(premiere) }, autres });
 }

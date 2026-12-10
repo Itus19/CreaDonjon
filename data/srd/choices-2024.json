@@ -885,6 +885,116 @@
       }
     ]
   },
+  "wizard-scholar": {
+    "_regle": "Erudition (Magicien 2, V4-129) : l'Expertise dans une competence deja maitrisee parmi Arcanes, Histoire, Investigation, Medecine, Nature, Religion.",
+    "grants": [
+      {
+        "id": "skill",
+        "label": {
+          "fr": "Érudition",
+          "en": "Scholar"
+        },
+        "count": 1,
+        "from": {
+          "kind": "skill",
+          "expertise": true,
+          "options": [
+            "arcana",
+            "history",
+            "investigation",
+            "medicine",
+            "nature",
+            "religion"
+          ]
+        }
+      }
+    ]
+  },
+  "wizard-spell-mastery": {
+    "_regle": "Maitrise des sorts (Magicien 18, V4-129) : un sort de niveau 1 et un de niveau 2 du grimoire, lances en une action ; toujours prepares, lances a leur niveau sans emplacement (a volonte). Rouvert au repos long : on peut en changer.",
+    "grants": [
+      {
+        "id": "level-1",
+        "label": {
+          "fr": "Maîtrise des sorts (niveau 1)",
+          "en": "Spell Mastery (level 1)"
+        },
+        "refresh": "long_rest",
+        "from": {
+          "kind": "spell",
+          "list": "wizard",
+          "level": 1,
+          "spellbook": true,
+          "casting_action": true,
+          "always_prepared": true,
+          "free_cast": {
+            "uses": "at_will",
+            "refresh": "long_rest"
+          }
+        }
+      },
+      {
+        "id": "level-2",
+        "label": {
+          "fr": "Maîtrise des sorts (niveau 2)",
+          "en": "Spell Mastery (level 2)"
+        },
+        "refresh": "long_rest",
+        "from": {
+          "kind": "spell",
+          "list": "wizard",
+          "level": 2,
+          "spellbook": true,
+          "casting_action": true,
+          "always_prepared": true,
+          "free_cast": {
+            "uses": "at_will",
+            "refresh": "long_rest"
+          }
+        }
+      }
+    ]
+  },
+  "wizard-signature-spells": {
+    "_regle": "Sorts de predilection (Magicien 20, V4-129) : deux sorts de niveau 3 du grimoire, toujours prepares ; chacun se lance une fois au niveau 3 sans emplacement, recharge au repos court ou long.",
+    "grants": [
+      {
+        "id": "spells",
+        "label": {
+          "fr": "Sorts de prédilection",
+          "en": "Signature Spells"
+        },
+        "count": 2,
+        "from": {
+          "kind": "spell",
+          "list": "wizard",
+          "level": 3,
+          "spellbook": true,
+          "always_prepared": true,
+          "free_cast": {
+            "uses": 1,
+            "refresh": "short_rest"
+          }
+        }
+      }
+    ]
+  },
+  "wizard-epic-boon": {
+    "_regle": "Faveur epique (Magicien 19, V4-129) : un don de Faveur epique au choix (Faveur du rappel de sort recommandee). Un autre don se prend par l'Amelioration de caracteristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
   "elven-lineage-drow": {
     "_regle": "Lignage elfique : Drow, caracteristique d'incantation des sorts du lignage (V4-58).",
     "grants": [

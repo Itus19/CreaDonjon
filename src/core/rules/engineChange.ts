@@ -165,6 +165,23 @@ export const zEngineReadRequest = z
 export type EngineReadRequest = z.infer<typeof zEngineReadRequest>;
 
 /**
+ * V4-127 — les usages et la concentration d'un participant, écrits au nom d'une joueuse (le sort d'un
+ * monstre qui part après sa réponse au Contresort) : `engine_set_participant_usage`, à part du changement
+ * général. Fermé comme lui.
+ */
+export const zEngineUsageChange = z
+  .object({
+    key_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+    nonce: z.string().uuid(),
+    issued_at: z.string().datetime(),
+    campaign_id: z.string().uuid(),
+    participant_id: z.string().uuid(),
+    resources_used: z.record(z.string().max(120), z.number().int().min(0)).optional(),
+    concentration: z.object({ label: z.string().min(1).max(200) }).strict().nullable().optional(),
+  })
+  .strict();
+
+/**
  * La forme canonique d'une valeur JSON : clés d'objet triées à tous les
  * niveaux, aucun espace. Le serveur signe CE texte, et l'envoie tel quel à la
  * base, qui calcule l'HMAC sur les mêmes octets : la signature ne dépend

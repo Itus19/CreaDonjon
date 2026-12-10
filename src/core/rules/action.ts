@@ -122,7 +122,12 @@ export interface DamageRollInput {
   dieMin?: number | null;
   /** V3.2-117 : les variables de la formule (`{spell_mod}` d'un soin du SRD). */
   refs?: Readonly<Record<string, number>>;
+  /** V4-129 (Surcharge) : chaque dé donne sa plus haute valeur ; la trace le montre. */
+  maximize?: boolean;
 }
+
+/** V4-129 — un tirage qui rend toujours la plus haute face. */
+const AU_MAXIMUM: Rng = { nextInt: (n) => n - 1 };
 
 export interface DamageRollResult {
   total: number;
@@ -170,7 +175,7 @@ export function resolveDamageRoll(input: DamageRollInput, rng: Rng): DamageRollR
   const simple = base ? { count: base.count * (input.critical ? 2 : 1), faces: base.faces } : null;
   const min = input.dieMin && input.dieMin > 1 ? input.dieMin : null;
   const avecArme = (r: { value: number; trace: TraceStep[] }) => (simple && r.trace[0] ? { weaponDice: { ...simple, sum: r.trace[0].value, ...(min ? { min } : {}) } } : {});
-  const des = flooredRng(rng, min);
+  const des = input.maximize ? AU_MAXIMUM : flooredRng(rng, min);
 
   const flatBonus = (input.abilityMod ?? 0) + (input.bonus ?? 0);
   if (flatBonus === 0) {

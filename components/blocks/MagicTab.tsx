@@ -12,9 +12,9 @@ import { renderBlockData } from "@/components/rules/blockContentRenderer";
 import NomDeRegle from "./NomDeRegle";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
-import { SPELLBOOK_CLASSES, hasSpellbook, spellbookKeys } from "@/src/core/rules/spellbook";
+import { SPELLBOOK_CLASSES, checkMemorisation, hasSpellbook, spellbookKeys } from "@/src/core/rules/spellbook";
 import { preparerSorts } from "@/lib/ui/preparerSortsApi";
-import RemplacerSortMineur, { BandeauPreparation } from "./PreparationGrimoire";
+import RemplacerSortMineur, { BandeauMemorisation, BandeauPreparation } from "./PreparationGrimoire";
 import { refIdentity, type ResolvedChipView } from "./useReferenceChips";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "./useRuleEntryBlocks";
 
@@ -192,6 +192,8 @@ export default function MagicTab({
     campaignId: string | null;
     /** `choices_to_refresh` contient la clé des sorts préparés : un repos long vient de rouvrir la préparation. */
     ouverte: boolean;
+    /** V4-129 : la clé de la Mémorisation de sort (repos court) : un seul échange, validé d'un coup. */
+    memorisation?: boolean;
     character: CharacterBlockData;
     /** Relit la fiche et le bloc `spellcasting` après un enregistrement. */
     onApres: () => Promise<void>;
@@ -200,6 +202,8 @@ export default function MagicTab({
   const t = useTranslations("creation.magie");
   const [erreurPrep, setErreurPrep] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
+  /** V4-129 : le brouillon de l'échange de la Mémorisation, envoyé par « Valider ». */
+  const [brouillon, setBrouillon] = useState<string[] | null>(null);
   const knownRuleKeys = sortedKnownSpells
     .map((s) => (s.known.ref.kind === "rule" ? s.known.ref.key : null))
     .filter((k): k is string => k !== null);
@@ -210,7 +214,9 @@ export default function MagicTab({
   const blocksByKey = useRuleEntryBlocks(worldSlug, classeCle ? [...knownRuleKeys, classeCle] : knownRuleKeys);
   const budget = classeCle && classeGrimoire ? budgetDeSortsDeClasse(classeCle, classeCle, classeGrimoire.level, preparation!.character.abilities.base, blocksByKey[classeCle])?.spellsAllowed ?? null : null;
   const preparesDuGrimoire = spellcasting.prepared.filter((k) => grimoire.includes(k));
-  const ouverte = avecGrimoire && preparation.ouverte;
+  const memorisation = avecGrimoire && !preparation.ouverte && preparation.memorisation === true;
+  const ouverte = avecGrimoire && (preparation.ouverte || memorisation);
+  const preparesAffiches = memorisation && brouillon ? brouillon : preparesDuGrimoire;
 
   /** Envoie la liste complète (et, une fois, un sort mineur remplacé), puis relit la fiche. */
   async function envoyer(prepared: string[], cantripSwap: { from: string; to: string } | null): Promise<string | null> {
@@ -238,6 +244,22 @@ export default function MagicTab({
 
   function basculerDuGrimoire(cle: string) {
     if (envoi || budget === null) return;
+    if (memorisation) {
+      // V4-129 : un seul sort retiré, un seul ajouté ; rien n'est envoyé avant « Valider ».
+      const avant = brouillon ?? preparesDuGrimoire;
+      const suivant = avant.includes(cle) ? avant.filter((k) => k !== cle) : [...avant, cle];
+      if (suivant.length > preparesDuGrimoire.length) {
+        setErreurPrep(t("memorisationRetirerDabord"));
+        return;
+      }
+      if (!checkMemorisation({ spellcasting, prepared: suivant })) {
+        setErreurPrep(t("memorisationUnSeul"));
+        return;
+      }
+      setErreurPrep(null);
+      setBrouillon(suivant);
+      return;
+    }
     if (preparesDuGrimoire.includes(cle)) {
       void envoyer(preparesDuGrimoire.filter((k) => k !== cle), null);
       return;
@@ -261,8 +283,25 @@ export default function MagicTab({
         Sorts connus, triés par niveau. Préparez-les pour les retrouver dans l&apos;onglet Actions.
       </p>
       {avecGrimoire && !ouverte && <p className="text-[10px] italic text-ink-muted">{t("verrouille")}</p>}
-      {ouverte && budget !== null && <BandeauPreparation prepares={preparesDuGrimoire.length} budget={budget} erreur={erreurPrep} />}
-      {ouverte && classeCle && (
+      {ouverte && !memorisation && budget !== null && <BandeauPreparation prepares={preparesDuGrimoire.length} budget={budget} erreur={erreurPrep} />}
+      {memorisation && (
+        <BandeauMemorisation
+          change={brouillon !== null && brouillon.join("|") !== preparesDuGrimoire.join("|")}
+          occupe={envoi}
+          erreur={erreurPrep}
+          onValider={() => {
+            if (!brouillon) return;
+            void envoyer(brouillon, null).then((erreur) => {
+              if (erreur === null) setBrouillon(null);
+            });
+          }}
+          onGarder={() => {
+            setBrouillon(null);
+            setErreurPrep(null);
+          }}
+        />
+      )}
+      {ouverte && !memorisation && classeCle && (
         <RemplacerSortMineur
           worldSlug={worldSlug}
           spellList={classeCle}
@@ -281,7 +320,7 @@ export default function MagicTab({
             spell={spell}
             chip={spellChips.get(refIdentity(spell.known.ref))}
             blocks={ruleKey ? blocksByKey[ruleKey] : undefined}
-            isPrepared={ruleKey !== null && spellcasting.prepared.includes(ruleKey)}
+            isPrepared={ruleKey !== null && (memorisation && grimoire.includes(ruleKey) ? preparesAffiches.includes(ruleKey) : spellcasting.prepared.includes(ruleKey))}
             onTogglePrepared={() => {
               if (!ruleKey) return;
               if (avecGrimoire && grimoire.includes(ruleKey)) basculerDuGrimoire(ruleKey);

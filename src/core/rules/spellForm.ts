@@ -385,12 +385,14 @@ export function readUnversionedSpellBlock(blockType: "spell_casting" | "effects"
  * brut `custom_table` de l'import SRD n'est plus lu. École en minuscules
  * (`evocation`), comme les choix de sorts l'attendent.
  */
-export function spellMeta(blocks: Siblings): { level: number; classes: string[]; school: string } | null {
+export function spellMeta(blocks: Siblings): { level: number; classes: string[]; school: string; castingAction: boolean } | null {
   const raw = blocks.get("spell_casting");
   if (raw === undefined) return null;
   const lu = zSpellCastingBlockData.safeParse(readUnversionedSpellBlock("spell_casting", raw, blocks));
   if (!lu.success) return null;
-  return { level: lu.data.level, classes: [...lu.data.classes], school: lu.data.school.toLowerCase() };
+  // V4-129 : « un temps d'incantation d'une action » (Maîtrise des sorts).
+  const castingAction = lu.data.casting_time.unit === "action" && lu.data.casting_time.amount === 1;
+  return { level: lu.data.level, classes: [...lu.data.classes], school: lu.data.school.toLowerCase(), castingAction };
 }
 
 /**
