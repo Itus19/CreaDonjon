@@ -25,6 +25,8 @@ import {
   type ReferencePrimitive,
   type SubclassFeaturesBlockData,
   zGrantedSpellsBlockData,
+  zModifiersBlockData,
+  zSpeciesTraitsBlockData,
   type ScalingBlockData,
   type SpeciesTraitsBlockData,
   type StatBlockBlockData,
@@ -64,6 +66,7 @@ import {
   getRulesetEntryByKey,
   getRulesetEntryByKeyAcrossRulesets,
   getRulesetEntriesByKeysAcrossRulesets,
+  listLineageKeysAcrossRulesets,
   insertRulesetVariant,
   listBlocksForRulesetEntry,
   listBlocksForRulesetEntries,
@@ -693,6 +696,8 @@ export type ResolvedBackgroundEquipmentOption = Omit<BackgroundEquipmentOption, 
 export type ResolvedBackgroundBlockData = Omit<BackgroundBlockData, "equipment_options"> & {
   feat_name: string;
   feat_description: string;
+  /** V4-58 : les réponses que l'historique impose au don (`choices.presets`, Acolyte : la liste du Clerc), par nom. */
+  feat_imposed?: string[];
   equipment_options: ResolvedBackgroundEquipmentOption[];
 };
 
@@ -770,7 +775,33 @@ export type ResolvedWeaponBlockData = Omit<WeaponBlockData, "properties" | "mast
  */
 export type ResolvedSpeciesTraitsBlockData = Omit<SpeciesTraitsBlockData, "traits"> & {
   traits: (ReferencePrimitive & { resolved_name: string; resolved_description: string })[];
+  /** V4-58 : la vision dans le noir (m) que donnent les traits, lue sur leurs modificateurs ; `null` sans. Absente hors de la fiche de règle. */
+  darkvision_m?: number | null;
+  /** V4-58 : sur une fiche de lignage, le nom de son espèce. */
+  lineage_of_name?: string;
+  /** V4-58, esquisse A : une ligne par lignage (l'espèce les liste tous, un lignage se montre seul). */
+  lineages?: ResolvedLineageRow[];
 };
+
+/** V4-58 : un lignage dans le tableau soigné de son espèce : ses sorts par niveau de personnage, et ce qu'il donne d'autre. */
+export type ResolvedLineageRow = {
+  key: string;
+  name: string;
+  spells: { level: number; key: string; name: string; once_per_long_rest: boolean }[];
+  extras: { key: string; name: string }[];
+};
+
+/** La vision dans le noir que posent des traits (`sense.darkvision`, `min` ou `set`) : la plus longue, en mètres. */
+function visionDansLeNoir(fiches: Map<string, ResolvedEntryBlocks>, keys: readonly string[]): number | null {
+  let m: number | null = null;
+  for (const k of keys) {
+    const lu = zModifiersBlockData.safeParse(fiches.get(k)?.blocksByType.get("modifiers"));
+    for (const mod of lu.success ? lu.data.modifiers : []) {
+      if (mod.target === "sense.darkvision" && (mod.op === "min" || mod.op === "set") && typeof mod.value === "number") m = Math.max(m ?? 0, mod.value);
+    }
+  }
+  return m;
+}
 
 /**
  * `item_properties.contents` (V1-D7, passe Objet — paquetages d'aventurier)
@@ -1184,9 +1215,14 @@ export async function getRuleEntryForWorld(
       ...bgData.equipment_options.flatMap((opt) => opt.items.flatMap((it) => (it.ref ? [it.ref.key] : []))),
       ...bgData.equipment_options.flatMap((opt) => opt.items.flatMap((it) => it.category_options?.map((c) => c.key) ?? [])),
     ];
+    // V4-58 : ce que l'historique impose au don (Acolyte : la liste du Clerc), montré dans la carte du don.
+    const presets = (blocks.find((b) => b.blockType === "choices")?.data as { presets?: Record<string, string[]> } | undefined)?.presets ?? {};
+    const imposes = Object.entries(presets)
+      .filter(([k]) => k.startsWith(`${bgData.feat.key}.`))
+      .flatMap(([, v]) => v);
     const [featDetail, itemNames] = await Promise.all([
       resolveEntryDetail(supabase, rulesetId, bgData.feat.key, locale),
-      resolveEntryNames(supabase, rulesetId, itemKeys, locale),
+      resolveEntryNames(supabase, rulesetId, [...itemKeys, ...imposes], locale),
     ]);
     blocks[backgroundBlockIndex] = {
       ...blocks[backgroundBlockIndex],
@@ -1194,6 +1230,7 @@ export async function getRuleEntryForWorld(
         ...bgData,
         feat_name: featDetail?.name ?? bgData.feat.key,
         feat_description: featDetail?.description ?? "",
+        ...(imposes.length > 0 ? { feat_imposed: imposes.map((k) => itemNames.get(k) ?? k) } : {}),
         equipment_options: bgData.equipment_options.map((opt) => ({
           ...opt,
           items: opt.items.map((it) => ({
@@ -1356,15 +1393,50 @@ export async function getRuleEntryForWorld(
   // trait (V1-D7, retour utilisateur : "botte et caracteristiques... un
   // bloc comme pour Don") — meme motif que `weapon` ci-dessus, applique des
   // le depart a la description plutot qu'au seul nom.
+  // V4-58 (esquisse A) : la vision dans le noir déduite des modificateurs des
+  // traits, et le tableau des lignages (sorts par niveau, ce qu'ils donnent
+  // d'autre). Lectures : les lignages de l'espèce (une), leurs blocs et ceux
+  // des traits (un lot), les détails des traits et les noms (deux lots).
   const speciesTraitsBlockIndex = blocks.findIndex((b) => b.blockType === "species_traits");
   if (speciesTraitsBlockIndex !== -1) {
     const traitsData = blocks[speciesTraitsBlockIndex].data as SpeciesTraitsBlockData;
-    const details = await resolveEntryDetails(
-      supabase,
-      rulesetId,
-      traitsData.traits.map((t) => t.key),
-      locale
-    );
+    const traitKeys = traitsData.traits.map((t) => t.key);
+    const parentKey = traitsData.lineage_of?.kind === "rule" ? traitsData.lineage_of.key : undefined;
+    const lineageKeys = parentKey
+      ? [entryKey]
+      : await listLineageKeysAcrossRulesets(supabase, (await walkRulesetChain(supabase, rulesetId)).map((l) => l.rulesetId), entryKey);
+    const lineageFiches = await resolveEntryBlocksInRulesetBatch(supabase, rulesetId, lineageKeys);
+    const lineageData = lineageKeys.map((k) => {
+      const corps = zSpeciesTraitsBlockData.safeParse(lineageFiches.get(k)?.blocksByType.get("species_traits"));
+      const sorts = zGrantedSpellsBlockData.safeParse(lineageFiches.get(k)?.blocksByType.get("granted_spells"));
+      return { key: k, traits: corps.success ? corps.data.traits.map((t) => t.key) : [], spells: sorts.success ? sorts.data.spells : [] };
+    });
+    const lineageTraitKeys = lineageData.flatMap((l) => l.traits);
+    const [details, traitFiches, names] = await Promise.all([
+      resolveEntryDetails(supabase, rulesetId, traitKeys, locale),
+      resolveEntryBlocksInRulesetBatch(supabase, rulesetId, traitKeys),
+      resolveEntryNames(
+        supabase,
+        rulesetId,
+        [...lineageKeys, ...lineageTraitKeys, ...lineageData.flatMap((l) => l.spells.map((x) => x.key)), ...(parentKey ? [parentKey] : [])],
+        locale
+      ),
+    ]);
+    const lineages: ResolvedLineageRow[] = lineageData
+      .filter((l) => l.traits.length > 0 || l.spells.length > 0)
+      .map((l) => ({
+        key: l.key,
+        name: names.get(l.key) ?? lineageFiches.get(l.key)?.name ?? l.key,
+        spells: l.spells.map((x) => ({
+          level: x.at_level ?? 1,
+          key: x.key,
+          name: names.get(x.key) ?? x.key,
+          once_per_long_rest: x.free_cast?.uses === 1 && x.free_cast.refresh === "long_rest",
+        })),
+        // Un trait qui ne fait que nommer un sort du lignage (« lineage-spell-darkness ») est déjà dans les colonnes.
+        extras: l.traits.filter((t) => !l.spells.some((x) => t.endsWith(`-${x.key}`))).map((t) => ({ key: t, name: names.get(t) ?? t })),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
     blocks[speciesTraitsBlockIndex] = {
       ...blocks[speciesTraitsBlockIndex],
       data: {
@@ -1374,6 +1446,9 @@ export async function getRuleEntryForWorld(
           resolved_name: details.get(t.key)?.name ?? t.key,
           resolved_description: details.get(t.key)?.description ?? "",
         })),
+        darkvision_m: visionDansLeNoir(traitFiches, traitKeys),
+        ...(parentKey ? { lineage_of_name: names.get(parentKey) ?? parentKey } : {}),
+        lineages,
       } satisfies ResolvedSpeciesTraitsBlockData,
     };
   }

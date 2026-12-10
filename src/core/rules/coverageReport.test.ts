@@ -10,6 +10,35 @@ const fiche = (p: Partial<ReportEntry> & { key: string; type: string }): ReportE
   ...p,
 });
 
+describe("assembleCoverage : fiches de lignage (V4-58)", () => {
+  const rows = assembleCoverage([
+    fiche({ key: "sens", type: "feature", blocks: [{ block_type: "choices", data: {} }] }),
+    fiche({ key: "lignage-feerique", type: "feature" }),
+    fiche({ key: "lineage-spell-lumiere", type: "feature" }),
+    fiche({ key: "vision-36", type: "feature", blocks: [{ block_type: "modifiers", data: {} }] }),
+    fiche({
+      key: "fee",
+      type: "species",
+      blocks: [{ block_type: "species_traits", data: { traits: [{ kind: "rule", key: "sens" }, { kind: "rule", key: "lignage-feerique" }] } }],
+    }),
+    fiche({
+      key: "lignage-feerique-sombre",
+      type: "species",
+      sourceRaw: { species: { index: "fee" } },
+      blocks: [
+        { block_type: "species_traits", data: { lineage_of: { kind: "rule", key: "fee" }, traits: [{ kind: "rule", key: "vision-36" }, { kind: "rule", key: "lineage-spell-lumiere" }] } },
+        { block_type: "granted_spells", data: { spells: [{ key: "lumiere" }] } },
+      ],
+    }),
+  ]);
+  const de = (k: string) => rows.find((r) => r.key === k)!;
+
+  it("le trait qui annonce les lignages et celui qui nomme un sort accordé comptent comme joués", () => {
+    expect(de("fee").result.state).toBe("playable");
+    expect(de("lignage-feerique-sombre").result.state).toBe("playable");
+  });
+});
+
 describe("levelOfEntry", () => {
   it("lit un niveau numérique, un sort ou une aptitude", () => {
     expect(levelOfEntry({ level: 3 }, [])).toBe(3);

@@ -55,7 +55,7 @@ import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { TAILLE_PJ_PAR_DEFAUT, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
+import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
@@ -352,6 +352,12 @@ export async function jouerTourDesPnj(
       faits.push(`${cible.label} n'est plus empoigné${source ? ` par ${source.label}` : ""}.`);
     }
   }
+  /** V4-58 : la taille du personnage, lue sur sa fiche (son espèce) ; Moyenne si la fiche manque. */
+  const tailleDuPj = async (): Promise<Taille> => {
+    if (!pj.entity_id) return TAILLE_PJ_PAR_DEFAUT;
+    ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    return ficheDuPj?.sheet.size.value ?? TAILLE_PJ_PAR_DEFAUT;
+  };
   /** Le DD de lutte d'un participant : la fiche du personnage, ou la fiche allégée d'un PNJ. */
   const ddDeLutteDe = async (ligne: CombatParticipantRow): Promise<number> => {
     if (ligne.id === pj.id && pj.entity_id) {
@@ -875,12 +881,12 @@ export async function jouerTourDesPnj(
       if (renverse) await toucher(cible, 0, ["prone"]);
       dits.push(`Renversement : ${cible.label} ${renverse ? "rate sa sauvegarde de Constitution et tombe à terre" : "réussit sa sauvegarde de Constitution"}.`);
     }
-    if (issue.push && (pv.get(cible.id) ?? 0) > 0) dits.push(pousseeDuPnj(pnj, cible, issue.push.metres));
+    if (issue.push && (pv.get(cible.id) ?? 0) > 0) dits.push(await pousseeDuPnj(pnj, cible, issue.push.metres));
     return dits;
   };
   /** V4-119 — Poussée d'un PNJ : la cible (taille G au plus) recule en ligne droite, sur le plan ou d'une zone ; sans attaque d'opportunité. */
-  const pousseeDuPnj = (pnj: CombatParticipantRow, cible: CombatParticipantRow, metres: number): string => {
-    const taille = cible.id === pj.id ? TAILLE_PJ_PAR_DEFAUT : tailleDe(cible.entity_id ? statblocks.get(cible.entity_id)?.size : null);
+  const pousseeDuPnj = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, metres: number): Promise<string> => {
+    const taille = cible.id === pj.id ? await tailleDuPj() : tailleDe(cible.entity_id ? statblocks.get(cible.entity_id)?.size : null);
     if (!pousseePossible(taille)) return `Poussée : ${cible.label} est bien trop grand pour reculer.`;
     if (plan && at[pnj.id] && at[cible.id]) {
       const r = pousserSurLePlan({ plan, at, sourceId: pnj.id, cibleId: cible.id, metres, sens: "eloigner" });
@@ -1238,7 +1244,7 @@ export async function jouerTourDesPnj(
       const cible = lignes.find((l) => l.id === cibleId)!;
       const contact = cible.id === pj.id ? zone === "engaged" || (surLePlan && distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01) : (contactEntre(pnj, cible) ?? false);
       const zoneCible: ZoneCombat = contact ? "engaged" : cible.id === pj.id ? zone : "near";
-      const tailleCible = cible.id === pj.id ? TAILLE_PJ_PAR_DEFAUT : cible.entity_id ? tailleDe(statblocks.get(cible.entity_id)?.size) : null;
+      const tailleCible = cible.id === pj.id ? await tailleDuPj() : cible.entity_id ? tailleDe(statblocks.get(cible.entity_id)?.size) : null;
       const geste = tactiqueDeLutte({
         but: esprit.but,
         peutEmpoigner: aDesMains(ficheDuPnj.creature_type) && empoignadePossible({ tailleSoi: tailleDe(ficheDuPnj.size) ?? "medium", tailleCible, mainLibre: true, geste: "grapple" }).ok,

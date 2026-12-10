@@ -73,6 +73,7 @@ const scene = (zones: Record<string, "engaged" | "near">) => ({ present: Object.
 /** Force +3, maîtrise +2 : DD de lutte 13. Athlétisme +5, Acrobaties +1. Vitesse 30 pi (9 m). */
 const ctx = {
   sheet: {
+    size: { value: "medium", sources: [] },
     attacksPerAction: 1,
     proficiencyBonus: 2,
     abilities: { str: { mod: 3 } },

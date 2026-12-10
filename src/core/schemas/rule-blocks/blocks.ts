@@ -4,6 +4,7 @@ import { zFormulaNode, zLocalized, zModifier, zQuantity, zReference, zAura, zPat
 import { zCharacterRulesBlockData, zMulticlassPrerequisites } from "./characterRules";
 import { zChoicesBlockData, zGrantedSpell } from "./choices";
 import { zTrigger } from "../../rules/triggers";
+import { TAILLES } from "../../rules/tailles";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
 import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
 import { zFeatBlockData, zPrerequisitesBlockData } from "./featBlocks";
@@ -629,8 +630,16 @@ export type ForcedSaveFailuresBlockData = z.infer<typeof zForcedSaveFailuresBloc
 // "official_srd" comme le reste de ce bloc — memes valeurs mixtes officiel/
 // invente qu'un `background` (feat officiel + lore invente sur la meme ligne
 // de traduction).
-export const zSpeciesSizeOption = z.object({ label: z.string(), range: z.string().optional() });
+// `size` (V4-58) : la taille lue par le moteur ; absente, le moteur lit le libellé (« Medium », « Petite »).
+export const zSpeciesSizeOption = z.object({ label: z.string(), range: z.string().optional(), size: z.enum(TAILLES).optional() });
 export const zSpeciesTraitsBlockData = z.object({
+  /**
+   * V4-58 : une fiche de lignage (Drow, Gnome des roches, Ancêtre draconique
+   * rouge) nomme son espèce ; le personnage qui la choisit reçoit les traits
+   * de l'espèce puis les siens, et la taille ou la vitesse de l'espèce quand
+   * la fiche n'en dit pas.
+   */
+  lineage_of: zReference.optional(),
   creature_type: z.string().optional(),
   sizes: z.array(zSpeciesSizeOption).optional(),
   speed: zQuantity.optional(),

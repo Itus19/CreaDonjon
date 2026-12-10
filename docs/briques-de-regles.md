@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -109,13 +109,15 @@
 | E8 | Maîtrises | armes, armures, compétences, outils, langues, expertise | existe | aucune | 6 | Compétent, Acolyte, Soldat | — |
 | E9 | Retouche d'une règle par une autre | `zPatch` : portée d'aura, recharge, durée, portée d'activation | existe | aucune | 2 | Rage persistante, Sort mineur appuyé | — |
 | E10 | Choix au niveau ou au repos | `choices` (manœuvres, métamagie, formes, terrain), `refresh` | existe | aucune | 12 | Forme sauvage, Décharge déchirante, Métamagie : sort accéléré | — |
-| E11 | Sorts accordés ou toujours préparés | bloc `granted_spells` (V4-57, ADR 0155) sur la fiche de l'aptitude ou du don : `key`, `at_level` (niveau de classe pour une aptitude de classe ou de sous-classe), `always_prepared` ; les listes au choix restent dans `choices` | existe | aucune | 10 au SRD, 20 aptitudes personnelles | Sorts de domaine, Sorts de serment, Découvertes magiques | — |
+| E11 | Sorts accordés ou toujours préparés | bloc `granted_spells` (V4-57, ADR 0155) sur la fiche de l'aptitude, du don ou du lignage (V4-58 : ils prennent la caractéristique d'incantation choisie sur la fiche) : `key`, `at_level` (niveau de classe pour une aptitude de classe ou de sous-classe), `always_prepared` ; les listes au choix restent dans `choices` | existe | aucune | 10 au SRD, 20 aptitudes personnelles | Sorts de domaine, Sorts de serment, Découvertes magiques | — |
 | E12 | Capacité de monde | respirer sous l'eau, chute ralentie, marcher sur l'eau, transe, se cacher derrière plus grand, ouïe ; lue par la survie, le voyage, la scène | manque | aucune | 13 | Faveur de l'esprit nocturne, Transe, Agilité halfeline | V4-110 |
 | E13 | Prérequis | `prerequisites` v2 (V4-56, ADR 0153) : niveau, caractéristique (l'une ou l'autre), capacité (lancer des sorts, magie de pacte, style de combat), formation aux armures ; `text` en échappatoire non jugée ; jugés par la création de personnage | existe | — | 13 au SRD, 58 dons personnels | Lutteur, Faveur épique, Maître des armes lourdes | — |
 | E14 | Hausse de caractéristique | un choix `ability` avec `increase` (`amount`, `max` jusqu'à 30) ; le modificateur porte son plafond (V4-56) | existe | — | 8 au SRD, 46 dons personnels | Lutteur, Faveur de combat irrésistible, Faveur du rappel des sorts | — |
 | E15 | Identité de don | bloc `feat` : catégorie (origine, général, style de combat, faveur épique), répétable avec un choix distinct (V4-56) | existe | — | 17 au SRD, 58 dons personnels | Initié à la magie, Doué, Archerie | — |
 | E16 | Aptitudes de sous-classe par renvoi | `subclass_features` v2 : `{ feature, level }` vers des fiches `feature`, comme la classe (V4-57) ; une sous-classe ne recopie plus d'aptitude | existe | — | 12 sous-classes SRD, 36 personnelles | Champion, Domaine de la Vie, Serment de dévotion | — |
 | E17 | Colonne propre à la sous-classe | `subclass_features.columns` et `rows` (`value` ou `die`), fondus dans la progression de la classe ; une ressource la lit en `column.<clé>` (V4-57) | existe | — | 0 au SRD ; des sous-classes personnelles à dés propres l’attendent | — | — |
+| E18 | Taille de la créature | cible `size` (rang de 0, Très petite, à 5, Gargantuesque ; Moyenne par défaut), posée par l'espèce (`species_traits.sizes`, un choix `<espèce>.size` quand il y en a deux) ; lue par la lutte, la poussée et la traînée (V4-58) | existe | aucune | 9 espèces au SRD, 1 personnelle | Halfelin, Tieffelin, Humain | — |
+| E19 | Fiche de lignage | `species_traits.lineage_of` : la fiche nomme son espèce, le personnage reçoit les traits, la taille et la vitesse de l'espèce puis les siens, et les sorts du lignage par niveau (`granted_spells`, E11) (V4-58, ADR 0156) | existe | aucune | 24 lignages au SRD | Drow, Gnome des roches, Ancêtre draconique rouge | — |
 
 ### F — Créatures
 
@@ -326,7 +328,7 @@ Règles de l'échantillon dont un morceau n'entre dans aucune brique commune. Se
 | H4 | Répartir une quantité choisie entre plusieurs cibles | Survivance | la réserve, le nombre de cibles, le plafond par cible |
 | H5 | Retouche de la branche `on_pass` d'une sauvegarde (`zPatch`) | Sort mineur appuyé | les sorts visés, l'effet sur une réussite |
 | H6 | Petit objet fabriqué, à variantes | Lignage gnome | la liste des variantes, la durée, le nombre |
-| H7 | Cible de modificateur `size` (taille de la créature) | Forme de géant | la taille, la durée |
+| H7 | Changer de taille pour une durée (la cible `size` existe depuis V4-58, E18) | Forme de géant | la taille, la durée |
 | H8 | Sauvegarde répétée qui aggrave sur un échec | Basilic | l'état de départ, l'état suivant, le nombre de jets |
 | H9 | État à niveaux | Épuisement | le malus par niveau, le niveau fatal, la perte au repos |
 | H14 | Rebond sur dés identiques (`leap` du bloc `effects` v2, V4-55) | Orbe chromatique | la portée du rebond, en mètres |
@@ -496,7 +498,7 @@ Briques étroites (§7) :
 Briques étroites (§7) :
 
 - **Lignage gnome** (H6) : le petit mécanisme du gnome des roches (jouet, briquet, boîte à musique).
-- **Forme de géant** (H7) : la taille G n'est pas une cible de modificateur (place occupée, lutte).
+- **Forme de géant** (H7) : la taille est une cible depuis V4-58 (E18) ; reste à la changer pour une durée (place occupée).
 
 ### Objets magiques (26 règles)
 

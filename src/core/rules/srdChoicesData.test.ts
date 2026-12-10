@@ -56,14 +56,12 @@ describe("les choix SRD écrits à la main", () => {
     for (const [key, value] of entrees) expect(value._regle, key).toBeTruthy();
   });
 
-  it("le Drow apprend Lueurs féeriques au niveau 3 et Ténèbres au niveau 5", () => {
-    const [lineage] = RAW["elven-lineage"].grants as ChoiceGrant[];
-    const drow = lineage.from.kind === "option" ? lineage.from.options.find((o) => o.id === "drow") : undefined;
-    expect(drow?.spells?.map((s) => [s.key, s.at_level ?? 1])).toEqual([
-      ["dancing-lights", 1],
-      ["faerie-fire", 3],
-      ["darkness", 5],
-    ]);
+  it("V4-58 : chaque fiche de lignage porte la caractéristique d'incantation de ses sorts ; les traits d'espèce ne listent plus les lignages", () => {
+    for (const key of ["elven-lineage-drow", "elven-lineage-wood-elf", "elven-lineage-high-elf", "gnomish-lineage-forest-gnome", "gnomish-lineage-rock-gnome", "fiendish-legacy-abyssal", "fiendish-legacy-chthonic", "fiendish-legacy-infernal"]) {
+      const [grant] = RAW[key].grants as ChoiceGrant[];
+      expect(grant.from, key).toMatchObject({ kind: "ability", spellcasting: true });
+    }
+    for (const key of ["elven-lineage", "gnomish-lineage", "fiendish-legacy", "giant-ancestry"]) expect(RAW[key], key).toBeUndefined();
   });
 
   it("l'Acolyte impose la liste du clerc, le Sage celle du magicien", () => {
