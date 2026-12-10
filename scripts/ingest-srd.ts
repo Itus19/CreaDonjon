@@ -719,7 +719,12 @@ function dedupeFeatures(items: SrdRecord[]): FeatureDedup {
     for (const item of groupItems) {
       canonicalKeyByOriginalKey.set(String(item.index), canonicalKey);
     }
-    canonicalEntries.push({ ...representative, index: canonicalKey });
+    // V4-133 : la fiche fusionnée garde toutes ses classes (`classes[]`, lu par le relevé par classe),
+    // pas seulement celle du premier membre : la Faveur épique du moine est celle du barbare.
+    const classes = [...new Map(groupItems.map((it) => [String((it.class as { index?: unknown } | undefined)?.index ?? ""), it.class] as const)).entries()]
+      .filter(([index]) => index !== "")
+      .map(([, c]) => c);
+    canonicalEntries.push({ ...representative, index: canonicalKey, ...(classes.length > 1 ? { classes } : {}) });
   }
 
   return { canonicalKeyByOriginalKey, canonicalEntries };
@@ -2683,7 +2688,13 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
           speciesAndSubspeciesKeys,
           categoryMembersByName
         );
-        const choices = choicesBlock(category, String(item.index), config.baseSystem);
+        // V4-133 : une aptitude fusionnée (« Faveur épique » du barbare et du moine → `epic-boon`) reçoit
+        // le choix écrit sous la clé d'un de ses membres quand sa clé canonique n'en a pas.
+        const cleDuChoix =
+          category === "Features" && !SRD_CHOICES[String(item.index)]
+            ? ([...remapFeatureKey].find(([original, canonique]) => canonique === String(item.index) && SRD_CHOICES[original])?.[0] ?? String(item.index))
+            : String(item.index);
+        const choices = choicesBlock(category, cleDuChoix, config.baseSystem);
         if (choices) t.blocks.push(choices);
         t.blocks.push(...playableBlocks(category, String(item.index), config.baseSystem));
         const granted = grantedSpellsBlock(category, String(item.index), config.baseSystem);

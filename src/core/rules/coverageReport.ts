@@ -9,6 +9,7 @@ import {
   type CoverageResult,
   type RawGap,
 } from "./coverage";
+import { MECHANICAL_BLOCK_TYPES } from "./activation";
 
 /**
  * V3.1-214 (ADR 0100) — l'assemblage des faits d'une fiche et la mise en forme du rapport
@@ -99,6 +100,24 @@ export function subclassIndexOf(sourceRaw: unknown): string | undefined {
   return estObjet(sourceRaw) && estObjet(sourceRaw.subclass) ? chaine(sourceRaw.subclass.index) : undefined;
 }
 
+/**
+ * V4-133 — la catégorie de don qu'offre une aptitude dont la seule mécanique est un bloc de choix
+ * n'accordant que des dons d'une même catégorie (`from.kind = "feat"`, `category`) ; undefined sinon.
+ */
+function categorieDuChoixDeDon(e: ReportEntry): string | undefined {
+  if (coverageCategoryOf(e.type) !== "feature" || playedByEngineCode(e.key)) return undefined;
+  const mecaniques = e.blocks.filter((b) => (MECHANICAL_BLOCK_TYPES as readonly string[]).includes(b.block_type));
+  if (mecaniques.length !== 1 || mecaniques[0].block_type !== "choices") return undefined;
+  if (lacunesDe(blocDe(e, "coverage")).length > 0) return undefined;
+  const grants = estObjet(mecaniques[0].data) ? liste(mecaniques[0].data.grants) : [];
+  const categories = new Set(
+    grants.map((g) => (estObjet(g) && estObjet(g.from) && g.from.kind === "feat" ? chaine(g.from.category) ?? "" : "")),
+  );
+  if (grants.length === 0 || categories.size !== 1) return undefined;
+  const [categorie] = categories;
+  return categorie === "" ? undefined : categorie;
+}
+
 function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts {
   switch (category) {
     case "monster": {
@@ -160,6 +179,18 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
     const row = ligne(e, category, coverageOf(faitsSimples(e, category)));
     rows.push(row);
     if (category === "feature") parClé.set(e.key, row);
+  }
+
+  // V4-133 : une aptitude dont la seule mécanique est un choix de don (Faveur épique) prend l'état des dons offerts.
+  for (const e of tries) {
+    const categorie = categorieDuChoixDeDon(e);
+    const row = parClé.get(e.key);
+    if (categorie === undefined || row === undefined) continue;
+    const options = tries
+      .filter((f) => f.key !== e.key && estObjet(blocDe(f, "feat")) && (blocDe(f, "feat") as Record<string, unknown>).category === categorie)
+      .map((f) => ({ key: f.key, result: parClé.get(f.key)?.result }))
+      .filter((o): o is { key: string; result: CoverageResult } => o.result !== undefined);
+    row.result = coverageOf({ category: "feat_choice", options });
   }
 
   for (const { e, category } of agregees) {
@@ -258,7 +289,10 @@ export function formatCoverageReport(rows: readonly ReportRow[], date: string, c
   out.push("| Brique | Lacunes |");
   out.push("|---|---:|");
   // Les lacunes d'une espèce ou d'une sous-classe sont celles de ses aptitudes, déjà listées : ne pas les compter deux fois.
-  const lacunes = triees.filter((r) => r.category !== "species" && r.category !== "subclass").flatMap((r) => r.result.gaps.map((gap) => ({ row: r, gap })));
+  // V4-133 : de même, une lacune remontée d'un don offert (`rule`) est déjà comptée sur le don.
+  const lacunes = triees
+    .filter((r) => r.category !== "species" && r.category !== "subclass")
+    .flatMap((r) => r.result.gaps.filter((gap) => gap.rule === undefined).map((gap) => ({ row: r, gap })));
   for (const b of COVERAGE_BRICKS) {
     out.push(`| \`${b}\` (${BRIQUES[b] ?? b}) | ${lacunes.filter((l) => l.gap.brick === b).length} |`);
   }

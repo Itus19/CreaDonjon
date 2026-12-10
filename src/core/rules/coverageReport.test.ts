@@ -256,3 +256,44 @@ describe("formatCoverageReport, par classe et par niveau (V4-30)", () => {
     expect(classe("Moine")).toContain("Aucune fiche");
   });
 });
+
+describe("assembleCoverage : une aptitude qui n'offre qu'un choix de don (V4-133)", () => {
+  const faveur = (key: string, blocks: ReportEntry["blocks"]) => fiche({ key, type: "feature", blocks: [{ block_type: "feat", data: { category: "epic-boon" } }, ...blocks] });
+  const choixFaveur = { block_type: "choices", data: { grants: [{ id: "feat", from: { kind: "feat", category: "epic-boon" } }] } };
+  const lacune = (text: string) => ({ block_type: "coverage", data: { gaps: [{ text, missing: "x", brick: "other" }] } });
+
+  it("est jouable quand chaque don offert l'est", () => {
+    const rows = assembleCoverage([
+      faveur("boon-a", [{ block_type: "modifiers", data: {} }]),
+      faveur("boon-b", [{ block_type: "triggers", data: {} }]),
+      fiche({ key: "x-epic-boon", type: "feature", blocks: [choixFaveur] }),
+    ]);
+    expect(rows.find((r) => r.key === "x-epic-boon")!.result).toEqual({ state: "playable", gaps: [] });
+  });
+
+  it("est partielle tant qu'un don offert ne l'est pas, et nomme ses manques avec le don d'où ils viennent", () => {
+    const rows = assembleCoverage([
+      faveur("boon-a", [{ block_type: "modifiers", data: {} }]),
+      faveur("boon-b", [lacune("se téléporter")]),
+      fiche({ key: "x-epic-boon", type: "feature", blocks: [choixFaveur] }),
+    ]);
+    const r = rows.find((r) => r.key === "x-epic-boon")!.result;
+    expect(r.state).toBe("partial");
+    expect(r.gaps).toEqual([{ brick: "other", text: "se téléporter", rule: "boon-b" }]);
+  });
+
+  it("garde son propre état quand elle porte une autre mécanique, ou quand le choix n'est pas un don", () => {
+    const rows = assembleCoverage([
+      faveur("boon-b", [lacune("se téléporter")]),
+      fiche({ key: "avec-mod", type: "feature", blocks: [choixFaveur, { block_type: "modifiers", data: {} }] }),
+      fiche({ key: "competence", type: "feature", blocks: [{ block_type: "choices", data: { grants: [{ id: "skill", from: { kind: "skill" } }] } }] }),
+    ]);
+    expect(rows.find((r) => r.key === "avec-mod")!.result.state).toBe("playable");
+    expect(rows.find((r) => r.key === "competence")!.result.state).toBe("playable");
+  });
+
+  it("sans aucun don de la catégorie, reste partielle avec un manque qui le dit", () => {
+    const rows = assembleCoverage([fiche({ key: "x-epic-boon", type: "feature", blocks: [choixFaveur] })]);
+    expect(rows.find((r) => r.key === "x-epic-boon")!.result.state).toBe("partial");
+  });
+});

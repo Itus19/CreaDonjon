@@ -47,6 +47,8 @@ export interface RawGap {
 export type CoverageFacts =
   | { category: "feature" | "spell" | "magic_item" | "weapon" | "armor" | "class"; blockTypes: readonly string[]; gaps: readonly RawGap[] }
   | { category: "species" | "subclass"; parts: readonly CoverageResult[] }
+  /** V4-133 — une aptitude qui n'offre qu'un choix de don (Faveur épique) : les dons offerts, par clé. */
+  | { category: "feat_choice"; options: readonly { key: string; result: CoverageResult }[] }
   | { category: "monster"; actions: readonly { name: string; attack: boolean; damage: boolean }[]; traits: readonly { name: string }[] }
   | { category: "condition"; key: string }
   | { category: "out_of_scope" };
@@ -147,6 +149,15 @@ export function coverageOf(f: CoverageFacts): CoverageResult {
       if (!SRD_CONDITION_EFFECTS[f.key]) return { state: "unevaluated", gaps: [] };
       const gaps = (ECARTS_DES_ETATS[f.key] ?? []).map((text) => ({ brick: "other" as const, text }));
       return { state: gaps.length > 0 ? "partial" : "playable", gaps };
+    }
+    case "feat_choice": {
+      // Le don choisi porte la mécanique : jouable quand chaque don offert l'est, partielle sinon.
+      if (f.options.length === 0) return { state: "partial", gaps: [{ brick: "choice", text: "aucun don de cette catégorie dans le ruleset" }] };
+      const gaps = f.options.flatMap((o) => o.result.gaps.map((g) => ({ ...g, rule: g.rule ?? o.key })));
+      const tousJoues = f.options.every((o) => o.result.state === "playable");
+      if (tousJoues) return { state: "playable", gaps: [] };
+      const sansLacune = f.options.filter((o) => o.result.state !== "playable" && o.result.gaps.length === 0);
+      return { state: "partial", gaps: [...gaps, ...sansLacune.map((o) => ({ brick: "other" as const, text: "don non évalué", rule: o.key }))] };
     }
     case "monster": {
       const gaps: CoverageGapOf[] = [
