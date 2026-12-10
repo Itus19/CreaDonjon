@@ -1202,5 +1202,261 @@
         }
       }
     ]
+  },
+  "sorcerer-metamagic": {
+    "_regle": "Métamagie (Ensorceleur 2, V4-134) : deux options au niveau 2, deux de plus aux niveaux 10 et 17 (niveau de personnage, comme `at_level` partout).",
+    "grants": [
+      {
+        "id": "options",
+        "label": {
+          "fr": "Options de Métamagie",
+          "en": "Metamagic Options"
+        },
+        "count": 2,
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "careful",
+              "label": {
+                "fr": "Sort prudent",
+                "en": "Careful Spell"
+              }
+            },
+            {
+              "id": "distant",
+              "label": {
+                "fr": "Sort distant",
+                "en": "Distant Spell"
+              }
+            },
+            {
+              "id": "empowered",
+              "label": {
+                "fr": "Sort renforcé",
+                "en": "Empowered Spell"
+              }
+            },
+            {
+              "id": "extended",
+              "label": {
+                "fr": "Sort étendu",
+                "en": "Extended Spell"
+              }
+            },
+            {
+              "id": "heightened",
+              "label": {
+                "fr": "Sort intensifié",
+                "en": "Heightened Spell"
+              }
+            },
+            {
+              "id": "quickened",
+              "label": {
+                "fr": "Sort accéléré",
+                "en": "Quickened Spell"
+              }
+            },
+            {
+              "id": "seeking",
+              "label": {
+                "fr": "Sort ciblé",
+                "en": "Seeking Spell"
+              }
+            },
+            {
+              "id": "subtle",
+              "label": {
+                "fr": "Sort subtil",
+                "en": "Subtle Spell"
+              }
+            },
+            {
+              "id": "transmuted",
+              "label": {
+                "fr": "Sort transmuté",
+                "en": "Transmuted Spell"
+              }
+            },
+            {
+              "id": "twinned",
+              "label": {
+                "fr": "Sort jumelé",
+                "en": "Twinned Spell"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "options-10",
+        "label": {
+          "fr": "Options de Métamagie (niveau 10)",
+          "en": "Metamagic Options (level 10)"
+        },
+        "count": 2,
+        "at_level": 10,
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "careful",
+              "label": {
+                "fr": "Sort prudent",
+                "en": "Careful Spell"
+              }
+            },
+            {
+              "id": "distant",
+              "label": {
+                "fr": "Sort distant",
+                "en": "Distant Spell"
+              }
+            },
+            {
+              "id": "empowered",
+              "label": {
+                "fr": "Sort renforcé",
+                "en": "Empowered Spell"
+              }
+            },
+            {
+              "id": "extended",
+              "label": {
+                "fr": "Sort étendu",
+                "en": "Extended Spell"
+              }
+            },
+            {
+              "id": "heightened",
+              "label": {
+                "fr": "Sort intensifié",
+                "en": "Heightened Spell"
+              }
+            },
+            {
+              "id": "quickened",
+              "label": {
+                "fr": "Sort accéléré",
+                "en": "Quickened Spell"
+              }
+            },
+            {
+              "id": "seeking",
+              "label": {
+                "fr": "Sort ciblé",
+                "en": "Seeking Spell"
+              }
+            },
+            {
+              "id": "subtle",
+              "label": {
+                "fr": "Sort subtil",
+                "en": "Subtle Spell"
+              }
+            },
+            {
+              "id": "transmuted",
+              "label": {
+                "fr": "Sort transmuté",
+                "en": "Transmuted Spell"
+              }
+            },
+            {
+              "id": "twinned",
+              "label": {
+                "fr": "Sort jumelé",
+                "en": "Twinned Spell"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "options-17",
+        "label": {
+          "fr": "Options de Métamagie (niveau 17)",
+          "en": "Metamagic Options (level 17)"
+        },
+        "count": 2,
+        "at_level": 17,
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "careful",
+              "label": {
+                "fr": "Sort prudent",
+                "en": "Careful Spell"
+              }
+            },
+            {
+              "id": "distant",
+              "label": {
+                "fr": "Sort distant",
+                "en": "Distant Spell"
+              }
+            },
+            {
+              "id": "empowered",
+              "label": {
+                "fr": "Sort renforcé",
+                "en": "Empowered Spell"
+              }
+            },
+            {
+              "id": "extended",
+              "label": {
+                "fr": "Sort étendu",
+                "en": "Extended Spell"
+              }
+            },
+            {
+              "id": "heightened",
+              "label": {
+                "fr": "Sort intensifié",
+                "en": "Heightened Spell"
+              }
+            },
+            {
+              "id": "quickened",
+              "label": {
+                "fr": "Sort accéléré",
+                "en": "Quickened Spell"
+              }
+            },
+            {
+              "id": "seeking",
+              "label": {
+                "fr": "Sort ciblé",
+                "en": "Seeking Spell"
+              }
+            },
+            {
+              "id": "subtle",
+              "label": {
+                "fr": "Sort subtil",
+                "en": "Subtle Spell"
+              }
+            },
+            {
+              "id": "transmuted",
+              "label": {
+                "fr": "Sort transmuté",
+                "en": "Transmuted Spell"
+              }
+            },
+            {
+              "id": "twinned",
+              "label": {
+                "fr": "Sort jumelé",
+                "en": "Twinned Spell"
+              }
+            }
+          ]
+        }
+      }
+    ]
   }
 }
