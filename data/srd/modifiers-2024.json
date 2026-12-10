@@ -692,5 +692,15 @@
         "value": 36
       }
     ]
+  },
+  "elven-lineage-wood-elf": {
+    "_regle": "Lignage elfique : Elfe sylvestre, vitesse +1,5 m (V4-58).",
+    "modifiers": [
+      {
+        "target": "speed",
+        "op": "add",
+        "value": 5
+      }
+    ]
   }
 }

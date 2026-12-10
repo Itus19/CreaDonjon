@@ -1266,7 +1266,8 @@ function modifiersBlock(entryKey: string): EntryBlock | null {
 const SRD_CHOICES: Record<string, { grants?: unknown[]; presets?: Record<string, string[]> }> = JSON.parse(
   readFileSync(resolve(process.cwd(), "data/srd/choices-2024.json"), "utf-8")
 );
-const CHOICE_CATEGORIES = new Set(["Traits", "Feats", "Backgrounds", "Features"]);
+// V4-58 : une fiche de lignage (Subspecies) porte la caractéristique d'incantation de ses sorts.
+const CHOICE_CATEGORIES = new Set(["Traits", "Feats", "Backgrounds", "Features", "Subspecies"]);
 
 function choicesBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
   if (baseSystem !== "dnd_srd_52" || !CHOICE_CATEGORIES.has(category)) return null;
@@ -1541,7 +1542,8 @@ const SRD_GRANTED_SPELLS: Record<string, { spells?: unknown[] }> = JSON.parse(
 );
 
 function grantedSpellsBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
-  if (baseSystem !== "dnd_srd_52" || category !== "Features" || entryIndex.startsWith("_")) return null;
+  // V4-58 : une fiche de lignage (Subspecies) accorde aussi ses sorts par niveau.
+  if (baseSystem !== "dnd_srd_52" || (category !== "Features" && category !== "Subspecies") || entryIndex.startsWith("_")) return null;
   const authored = SRD_GRANTED_SPELLS[entryIndex];
   if (!authored?.spells) return null;
   const data = { spells: authored.spells };
@@ -2065,7 +2067,10 @@ function speciesTraitsBlock(entry: SrdRecord, speciesAndSubspeciesKeys: Set<stri
   const sizes =
     typeof entry.size === "string" ? [{ label: entry.size }] : sizeOptions.length > 0 ? sizeOptions.map((label) => ({ label })) : undefined;
 
+  // V4-58 : une fiche de lignage nomme son espèce ; le moteur ajoute ses traits à ceux de l'espèce.
+  const parent = ((entry.species ?? entry.race) as { index?: unknown } | undefined)?.index;
   const data = {
+    ...(typeof parent === "string" ? { lineage_of: { kind: "rule" as const, key: parent } } : {}),
     creature_type: typeof entry.type === "string" ? entry.type.toLowerCase() : undefined,
     sizes,
     speed: typeof entry.speed === "number" ? quantity(entry.speed, "ft") : undefined,

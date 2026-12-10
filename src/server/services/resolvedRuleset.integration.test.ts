@@ -140,19 +140,34 @@ describe.skipIf(!hasCreds)("choix accordés du SRD 2024 (integration, base reell
     expect(resolved.features.some((f) => f.key === "choice:versatile.feat")).toBe(true);
   });
 
-  it("Elfe : le Drow apprend ses sorts aux niveaux 1, 3 et 5", async () => {
-    const assembled = await assembleResolvedRuleset(admin, rulesetId, { species: "elf", classes: [{ key: "wizard", level: 5 }] }, "fr");
-    const resolved = await resolveCharacterChoices(admin, rulesetId, assembled, { "elven-lineage.lineage": ["drow"], "elven-lineage.ability": ["int"] }, 5);
+  it("Drow (fiche de lignage, V4-58) : les traits de l'Elfe, puis ses sorts aux niveaux 1, 3 et 5", async () => {
+    const assembled = await assembleResolvedRuleset(admin, rulesetId, { species: "elven-lineage-drow", classes: [{ key: "wizard", level: 5 }] }, "fr");
+    const resolved = await resolveCharacterChoices(admin, rulesetId, assembled, { "elven-lineage-drow.ability": ["int"] }, 5);
     const build: CharacterBuild = {
-      species: "elf",
+      species: "elven-lineage-drow",
       classes: [{ key: "wizard", level: 5 }],
       abilities: { assigned: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 } },
-      featureKeys: resolved.features.map((f) => f.key),
+      featureKeys: [...Object.keys(assembled.ruleset.features), ...resolved.features.map((f) => f.key)],
     };
     const features = Object.fromEntries(resolved.features.map((f) => [f.key, f]));
     const sheet = characterSheet(build, { ...assembled.ruleset, features: { ...assembled.ruleset.features, ...features } }, [], []);
     expect(sheet.grantedSpells.map((s) => s.key)).toEqual(["dancing-lights", "faerie-fire", "darkness"]);
+    expect(sheet.grantedSpells.every((s) => s.ability === "int")).toBe(true);
+    // Les traits de l'espèce parente (Sens aiguisés), la taille et la vitesse de l'Elfe, la vision du Drow (36 m, pas 18).
     expect(assembled.remainingChoices.some((c) => c.id === "keen-senses.skills")).toBe(true);
+    expect(sheet.speed.value).toBe(30);
+    expect(sheet.senses.darkvision?.value).toBe(36);
+  });
+
+  it("Elfe sylvestre : +5 pieds de vitesse portés par sa fiche de lignage", async () => {
+    const assembled = await assembleResolvedRuleset(admin, rulesetId, { species: "elven-lineage-wood-elf", classes: [{ key: "wizard", level: 1 }] }, "fr");
+    const build: CharacterBuild = {
+      species: "elven-lineage-wood-elf",
+      classes: [{ key: "wizard", level: 1 }],
+      abilities: { assigned: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 } },
+      featureKeys: Object.keys(assembled.ruleset.features),
+    };
+    expect(characterSheet(build, assembled.ruleset, [], []).speed.value).toBe(35);
   });
 });
 

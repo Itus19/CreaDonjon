@@ -633,6 +633,13 @@ export type ForcedSaveFailuresBlockData = z.infer<typeof zForcedSaveFailuresBloc
 // `size` (V4-58) : la taille lue par le moteur ; absente, le moteur lit le libellé (« Medium », « Petite »).
 export const zSpeciesSizeOption = z.object({ label: z.string(), range: z.string().optional(), size: z.enum(TAILLES).optional() });
 export const zSpeciesTraitsBlockData = z.object({
+  /**
+   * V4-58 : une fiche de lignage (Drow, Gnome des roches, Ancêtre draconique
+   * rouge) nomme son espèce ; le personnage qui la choisit reçoit les traits
+   * de l'espèce puis les siens, et la taille ou la vitesse de l'espèce quand
+   * la fiche n'en dit pas.
+   */
+  lineage_of: zReference.optional(),
   creature_type: z.string().optional(),
   sizes: z.array(zSpeciesSizeOption).optional(),
   speed: zQuantity.optional(),
