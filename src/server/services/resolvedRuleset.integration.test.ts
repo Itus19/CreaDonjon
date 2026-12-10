@@ -157,6 +157,57 @@ describe.skipIf(!hasCreds)("choix accordés du SRD 2024 (integration, base reell
 });
 
 /**
+ * V4-58 : le corps d'une espèce (taille, vitesse, vision dans le noir) et le
+ * bloc `background` sont lus par le moteur. La vision dans le noir vient des
+ * modificateurs des traits, posés par l'import SRD (`modifiers-2024.json`).
+ */
+describe.skipIf(!hasCreds)("espèces et historiques du SRD 2024 (integration, base reelle)", () => {
+  let admin: SupabaseClient;
+  let rulesetId: string;
+
+  beforeAll(async () => {
+    admin = createSupabaseClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+    const { data, error } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).limit(1).single();
+    if (error || !data) throw new Error(error?.message ?? "aucun ruleset SRD 5.2.1 officiel en base");
+    rulesetId = data.id;
+  });
+
+  const ficheDe = async (species: string, choices: Record<string, string[]> = {}, background?: string) => {
+    const assembled = await assembleResolvedRuleset(admin, rulesetId, { species, ...(background ? { background } : {}), classes: [{ key: "fighter", level: 1 }] }, "fr");
+    const resolved = await resolveCharacterChoices(admin, rulesetId, assembled, choices, 1);
+    const features = Object.fromEntries(resolved.features.map((f) => [f.key, f]));
+    const build: CharacterBuild = {
+      species,
+      classes: [{ key: "fighter", level: 1 }],
+      abilities: { assigned: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 } },
+      featureKeys: [...Object.keys(assembled.ruleset.features), ...resolved.features.map((f) => f.key)],
+    };
+    return { assembled, sheet: characterSheet(build, { ...assembled.ruleset, features: { ...assembled.ruleset.features, ...features } }, [], []) };
+  };
+
+  it("Halfelin : Petit ; Goliath : 35 pieds ; Nain : vision dans le noir de 36 m", async () => {
+    expect((await ficheDe("halfling")).sheet.size.value).toBe("small");
+    const goliath = (await ficheDe("goliath", { "giant-ancestry.ancestry": ["cloud"] })).sheet;
+    expect(goliath.size.value).toBe("medium");
+    expect(goliath.speed.value).toBe(35);
+    expect((await ficheDe("dwarf")).sheet.senses.darkvision?.value).toBe(36);
+  });
+
+  it("Tieffelin : la taille est un choix de l'espèce, Petite ou Moyenne", async () => {
+    const sans = await ficheDe("tiefling");
+    expect(sans.assembled.choiceSources.find((c) => c.key === "tiefling")?.grants.map((g) => g.id)).toEqual(["size"]);
+    expect((await ficheDe("tiefling", { "tiefling.size": ["small"] })).sheet.size.value).toBe("small");
+  });
+
+  it("Acolyte : le bloc `background` donne les compétences et le don", async () => {
+    const { assembled, sheet } = await ficheDe("human", {}, "acolyte");
+    expect(sheet.skills.insight.proficiency).toBe("proficient");
+    expect(sheet.skills.religion.proficiency).toBe("proficient");
+    expect(assembled.choiceSources.map((s) => s.key)).toContain("magic-initiate");
+  });
+});
+
+/**
  * V3.1-117 : la sous-classe rejoint le lot résolu ; ses aptitudes atteintes
  * ouvrent leurs choix, comptés au niveau de CLASSE.
  */

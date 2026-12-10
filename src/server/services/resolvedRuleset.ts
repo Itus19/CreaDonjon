@@ -14,6 +14,7 @@ import {
   zSubclassFeaturesBlockData,
   zSubclassSpellcastingBlockData,
   zSpeciesTraitsBlockData,
+  zBackgroundBlockData,
   type ForcedSaveFailuresBlockData,
   type SpeciesTraitsBlockData,
   type SubclassFeaturesBlockData,
@@ -234,7 +235,10 @@ interface BatchEntry {
   /** V4-55 : niveau, listes et école d'un sort, lus dans `spell_casting` (fiche officielle, personnelle ou maison). */
   spell?: { level: number; classes: string[]; school: string } | null;
   progressionRows: ProgressionRow[];
-  /** Present uniquement pour une fiche maison resolue via le repli ci-dessous (bloc dedie `background`, jamais de `custom_table`). */
+  /**
+   * Le bloc `background` : V4-58, la seule forme lue d'un historique (SRD, personnel ou maison) ;
+   * `custom_table` n'est plus lu que pour un historique qui n'a pas ce bloc (SRD 2014).
+   */
   backgroundBlock?: BackgroundBlockData;
   /** Cles des fiches de traits d'une espece (bloc `species_traits`, V3.1-4) — vide pour toute autre fiche. */
   traitKeys: string[];
@@ -396,6 +400,12 @@ function declaredActivation(data: unknown): ActivationBlockData | undefined {
 }
 
 /** V4-58 : le bloc `species_traits` validé ; une donnée d'une autre forme est ignorée (les traits restent lus par `speciesTraitKeys`). */
+function backgroundData(data: unknown): BackgroundBlockData | undefined {
+  if (data === undefined || data === null) return undefined;
+  const parsed = zBackgroundBlockData.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
+}
+
 function speciesTraitsData(data: unknown): SpeciesTraitsBlockData | undefined {
   if (data === undefined || data === null) return undefined;
   const parsed = zSpeciesTraitsBlockData.safeParse(data);
@@ -494,6 +504,7 @@ async function fetchEntriesBatch(
         progressionRows: progressionData?.rows ?? [],
         traitKeys: speciesTraitKeys(overrideBlocks.species_traits ?? speciesTraitsRow?.data),
         speciesTraits: speciesTraitsData(overrideBlocks.species_traits ?? speciesTraitsRow?.data),
+        backgroundBlock: backgroundData(overrideBlocks.background ?? rows.find((r) => r.block_type === "background")?.data),
         modifiers: declaredModifiers(overrideBlocks.modifiers ?? modifiersRow?.data),
         ...classBasicsExtras(overrideBlocks.class_basics ?? classBasicsRow?.data),
         choices: parseChoicesBlock(choicesRow?.data),
@@ -522,7 +533,7 @@ async function fetchEntriesBatch(
         fields: {},
         spell: spellMeta(resolved.blocksByType),
         progressionRows: [],
-        backgroundBlock: resolved.blocksByType.get("background") as BackgroundBlockData | undefined,
+        backgroundBlock: backgroundData(resolved.blocksByType.get("background")),
         traitKeys: speciesTraitKeys(resolved.blocksByType.get("species_traits")),
         speciesTraits: speciesTraitsData(resolved.blocksByType.get("species_traits")),
         modifiers: declaredModifiers(resolved.blocksByType.get("modifiers")),
@@ -839,14 +850,11 @@ export async function assembleResolvedRuleset(
       const label = found.name;
       const key = `background:${selection.background}`;
       addChoices(key, label, 4, found.choices, { origin: "background" });
-      // Fiche maison (bloc dedie `background`, jamais de `custom_table`) :
-      // deux extracteurs distincts (`backgroundModifiersFromBlock`/
-      // `backgroundFeatKeyFromBlock`, src/core/rules/srdMapping.ts) plutot
-      // que les extracteurs SRD `fields`-derives ci-dessous, qui ne
-      // trouveraient jamais rien sur `found.fields` (vide pour une fiche
-      // maison). La maitrise d'outil (texte libre, pas de fiche a
-      // resoudre) s'ajoute directement en TraitGrant, meme cle que son
-      // libelle — rien d'autre a resoudre.
+      // V4-58 : le bloc `background` est la forme unique d'un historique (SRD
+      // 2024, personnel, maison), lu par `backgroundModifiersFromBlock` et
+      // `backgroundFeatKeyFromBlock`. La maitrise d'outil (texte libre) s'ajoute
+      // telle quelle. Les extracteurs de `fields` ne servent plus qu'a un
+      // historique sans ce bloc (SRD 2014, langues au choix comprises).
       if (found.backgroundBlock) {
         features[key] = { key, label, source: key, modifiers: backgroundModifiersFromBlock(found.backgroundBlock, key, label) };
         const featKey = backgroundFeatKeyFromBlock(found.backgroundBlock);
