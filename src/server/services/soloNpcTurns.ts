@@ -42,6 +42,8 @@ import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/serv
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
+import { perceptionConditions } from "@/src/core/rules/perception";
+import { bonusDePerception, chercherLeCache, DD_SE_CACHER } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
 import { aUneArmeADistance } from "@/src/server/services/jetDuPjEnReaction";
 import { opportunitesContreLePj } from "@/src/server/services/opportunite";
@@ -996,10 +998,33 @@ export async function jouerTourDesPnj(
     const menace = pnj.is_ally === campAgresseur ? minds?.cibleId : minds?.agresseurId;
     // V4-105 (D10) : un Charmé ne vise pas celle qui le charme ; un Effrayé ne s'approche pas de sa source ; Vitesse 0, il ne bouge pas.
     const profilPnj = profilDe(pnj);
-    const ennemis = adversaires
+    const ennemisTous = adversaires
       .filter(auCombat)
       .filter((p) => peutNuireA(profilPnj, idsDe(p)))
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
+    // V4-125 : le personnage est Caché. Sa Perception passive le trouve sans rien dépenser ; sinon il vise un autre
+    // ennemi, ou, faute d'autre, il prend l'action Chercher (test de Perception contre le total de Discrétion).
+    let ennemis = ennemisTous;
+    const cacheDuPj = etatsActuels(pj).filter((c) => perceptionConditions([c])[0] === "hidden");
+    if (cacheDuPj.length > 0 && ennemisTous.some((e) => e.joueur)) {
+      const fichePnj = statblocks.get(pnj.entity_id);
+      const bonus = fichePnj ? bonusDePerception(fichePnj) : 0;
+      const seuil = pj.stealth_total ?? DD_SE_CACHER;
+      const passive = 10 + bonus >= seuil;
+      const autres = ennemisTous.filter((e) => !e.joueur);
+      if (passive) {
+        for (const key of cacheDuPj) retirerMarque(pj, key);
+        faits.push(`${pnj.label} repère ${pj.label}, qui n'est plus caché.`);
+      } else if (autres.length > 0) {
+        ennemis = autres;
+      } else {
+        const r = chercherLeCache({ bonusPerception: bonus, stealthTotal: seuil }, serverRng);
+        const lu = r.parPassive ? "" : ` (Perception : ${r.jet.total}, dé : ${r.jet.naturel})`;
+        if (r.trouve) for (const key of cacheDuPj) retirerMarque(pj, key);
+        faits.push(r.trouve ? `${pnj.label} cherche et trouve ${pj.label}${lu} : il n'est plus caché.` : `${pnj.label} cherche ${pj.label} sans le trouver${lu}.`);
+        continue;
+      }
+    }
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
     const ficheDuPnj = statblocks.get(pnj.entity_id);
     // V4-68 : empoigné, il se dégage (son action) quand la prise le gêne : il vise un autre que son agrippeur, ou ne peut l'atteindre.

@@ -153,3 +153,18 @@ describe("V4-64 — ce qui reste du tour", () => {
     expect(resteDuTour({ ...neuf(), moved: 12 }, 9).metres).toBe(0);
   });
 });
+
+describe("V4-125 : un geste permis en action bonus (Ruse, Mains rapides)", () => {
+  const neuf = { at: "t", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0 };
+  it("l'action d'abord, l'action bonus quand l'action est épuisée", () => {
+    expect(depenserGeste(neuf, { kind: "action", enBonusSi: true }, 1).budget).toMatchObject({ action: 0, bonus: 1 });
+    const apres = depenserGeste(neuf, { kind: "action" }, 1).budget;
+    const r = depenserGeste(apres, { kind: "action", enBonusSi: true }, 1);
+    expect(r.budget).toMatchObject({ action: 0, bonus: 0 });
+    expect(r.over).toBe(false);
+  });
+  it("sans la permission, l'action dépasse", () => {
+    const apres = depenserGeste(neuf, { kind: "action" }, 1).budget;
+    expect(depenserGeste(apres, { kind: "action" }, 1).over).toBe(true);
+  });
+});
