@@ -13,7 +13,8 @@
  * directement motive par ce critere — pas une extension gratuite.
  */
 
-import { wieldingAllows, type Aura, type EquipmentCondition, type Patch } from "../schemas/rule-blocks/primitives";
+import { wieldingAllows, type Aura, type EquipmentCondition, type ModifierCondition, type Patch } from "../schemas/rule-blocks/primitives";
+import { conditionVaut, type FaitsDuJet } from "./situation";
 import { applyPatches } from "./patches";
 import { armorTrainingsOf, capabilitiesOf, unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
 import type { Prerequisite } from "../schemas/rule-blocks/featBlocks";
@@ -82,6 +83,8 @@ export interface Modifier {
   when?: EquipmentCondition;
   /** V4-56 : une hausse de caractéristique peut porter le score jusqu'à ce plafond, au-delà de celui du ruleset (faveur épique : 30). */
   cap?: number;
+  /** V4-106 (E6, E7) : ne joue que dans cette situation ; la fiche le met de côté (`situationalModifiers`), le jet le lit (`situation.ts`). */
+  if?: ModifierCondition;
 }
 
 /** V3.1-155 (ADR 0074) : un dé de bonus (« + 1d4 », Bénédiction), avec sa source. */
@@ -109,6 +112,8 @@ export interface DeclaredModifier {
   when?: EquipmentCondition;
   /** V4-130 (Champion primitif) : une hausse de caractéristique jusqu'à ce plafond, au-delà de celui du ruleset. */
   cap?: number;
+  /** V4-106 (E6, E7) : la situation où il joue. */
+  if?: ModifierCondition;
 }
 
 /**
@@ -157,6 +162,7 @@ export function resolveDeclaredModifiers(
     ...(d.per_level ? { perLevel: true } : {}),
     ...(d.when ? { when: d.when } : {}),
     ...(d.cap !== undefined ? { cap: d.cap } : {}),
+    ...(d.if ? { if: d.if } : {}),
   }));
 }
 
@@ -428,6 +434,13 @@ export interface DerivedSheet {
   grantedProficiencies: { target: string; label: string }[];
   /** V3.1-155 : les modificateurs résolus des cibles de jet (attaque, dégâts, critique), lus par `rollBonus`. */
   rollModifiers: Modifier[];
+  /**
+   * V4-106 (E6, E7) : les modificateurs qui ne jouent que dans une situation
+   * (sauvegarde contre un état, allié au contact de la cible…), résolus mais
+   * jamais appliqués d'office : `rollBonus` (avec `faits`) et
+   * `sauvegardeEnSituation` les lisent au jet.
+   */
+  situationalModifiers: Modifier[];
   /** V3.1-164 (ADR 0076) : attaques par action Attaque (cible `attacks_per_action`, Attaque supplémentaire), 1 par défaut. */
   attacksPerAction: number;
   /** V3.1-164 : les actions que la fiche peut prendre en action bonus (cibles `action_as_bonus.<action>`, Ruse). */
@@ -718,14 +731,18 @@ function collectDice(targets: readonly string[], modifiers: readonly Modifier[])
   return out;
 }
 
-export type RollQuery =
+export type RollQuery = (
   | {
       roll: "attack";
       kind: "weapon" | "spell";
       /** V3.1-168 : les propriétés de l'arme du jet (`finesse`…), pour les modificateurs `when.wielding`. */ properties?: readonly string[];
       /** V4-130 : la caractéristique de l'attaque (`attack.weapon.str`, Témérité : l'avantage aux attaques basées sur la Force). */ ability?: Ability;
     }
-  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string };
+  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string }
+) & {
+  /** V4-106 (E7) : les faits du jet (allié au contact de la cible, états de la cible…) ; absents, aucun modificateur en situation ne joue. */
+  faits?: FaitsDuJet;
+};
 
 export interface RollBonusResult {
   value: number;
@@ -744,12 +761,14 @@ export interface RollBonusResult {
  * critique. `damage.<genre>.<car>` vise une attaque faite avec cette
  * caractéristique (la Rage) ; `damage.<genre>.<type>`, un type de dégâts.
  */
-export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers">, q: RollQuery): RollBonusResult {
+export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<Pick<DerivedSheet, "situationalModifiers">>, q: RollQuery): RollBonusResult {
   const targets =
     q.roll === "attack"
       ? ["attack", `attack.${q.kind}`, ...(q.ability ? [`attack.${q.kind}.${q.ability}`] : [])]
       : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : []), ...(q.school ? [`damage.${q.kind}.school.${q.school.toLowerCase()}`] : [])];
-  const matched = sheet.rollModifiers
+  // V4-106 (E7) : un modificateur en situation entre au jet quand les faits du jet la remplissent.
+  const enSituation = q.faits ? (sheet.situationalModifiers ?? []).filter((m) => m.if && conditionVaut(m.if, q.faits!)) : [];
+  const matched = [...sheet.rollModifiers, ...enSituation]
     .filter((m) => targets.includes(m.target))
     // V3.1-168 : « avec une arme de finesse » ne compte que si l'arme du jet l'est.
     .filter((m) => !m.when?.wielding || wieldingAllows(m.when.wielding, q.properties ?? []))
@@ -818,7 +837,7 @@ export function characterSheet(
   // V3.1-155 (ADR 0074) : chaque modificateur garde la provenance de sa règle
   // (`class:<clé>`) pour ses formules : `class.level` et `column.*` en dépendent.
   type Brut = { m: Modifier; origin?: string };
-  const bruts: Brut[] = [
+  const tousLesBruts: Brut[] = [
     ...features.flatMap((f) => f.modifiers.map((m): Brut => ({ m, origin: f.source }))),
     ...savingThrowProficiencyMods.map((m): Brut => ({ m })),
     ...equipment.filter(objetActif).flatMap((e) => e.modifiers.map((m): Brut => ({ m }))),
@@ -830,6 +849,9 @@ export function characterSheet(
     const target = resolveChoiceTarget(b.m.target, build.choices);
     return target === null ? [] : [target === b.m.target ? b : { ...b, m: { ...b.m, target } }];
   });
+  // V4-106 (E6, E7) : un modificateur en situation n'entre dans aucune valeur de la fiche ; il est résolu à part, plus bas.
+  const brutsEnSituation = tousLesBruts.filter((b) => b.m.if !== undefined);
+  const bruts = tousLesBruts.filter((b) => b.m.if === undefined);
   const formulaWarnings: Warning[] = [];
   const refsFor = (origin: string | undefined, extra: Refs): Refs => {
     const classLevel = grantingClassLevel(origin ?? "", build.classes);
@@ -871,6 +893,7 @@ export function characterSheet(
   const casterAbility = build.classes.map((cl) => ruleset.classes[cl.key]).find((k) => k?.spellcasting)?.spellcasting?.ability;
   if (casterAbility) abilityRefs.spell_save_dc = spellNumbers(abilities[casterAbility].mod, proficiencyBonus).saveDc;
   allModifiers.push(...materialize(bruts.filter((b) => !pourCaracteristiques(b) && !pourVitessesSpeciales(b)), abilityRefs));
+  const situationalModifiers = materialize(brutsEnSituation, abilityRefs);
 
   // Encombrement (couche 6) : depend du score de Force resolu ci-dessus,
   // ajoute donc ses propres modificateurs (vitesse, desavantage) apres coup
@@ -1106,7 +1129,7 @@ export function characterSheet(
 
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
-    senses, speeds, grantedProficiencies, rollModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
+    senses, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
     evasion, elusive, jump, attunementSlots, dangerSense, indomitableMight, conditionImmunities, armorWorn: categorie,
     prerequisiteFacts,
   };

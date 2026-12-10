@@ -1,5 +1,7 @@
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
+import { allieAuContact, jetEnSituation } from "@/src/core/rules/situation";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
@@ -217,7 +219,7 @@ async function etatsPourLAttaque(
       : [];
   const objet = params.ctx.inventoryData?.items.find((i) => i.id === params.itemId) as { ref?: { kind: string; key?: string } } | undefined;
   const arme = objet?.ref?.kind === "rule" && objet.ref.key ? params.ctx.weaponByKey[objet.ref.key] : null;
-  return situationDAttaque({
+  const parSesEtats = situationDAttaque({
     // V4-125 : Caché (Se cacher, règles 2024) donne l'état Invisible : l'avantage à l'attaque.
     assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets) }),
     cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })) }),
@@ -226,6 +228,17 @@ async function etatsPourLAttaque(
     // La fiche du personnage ne porte pas encore les modificateurs de ses états : ils sont lus ici.
     jetsPropres: true,
   });
+  // V4-106 (E7) : les modificateurs en situation de sa fiche (cible À terre, allié au contact de la cible sur le plan).
+  if (params.ctx.sheet.situationalModifiers.length === 0 || !lignePj) return parSesEtats;
+  const posDe = (row: CombatParticipantRow) => (row.pos_x !== null && row.pos_y !== null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null);
+  const allies = lignes.filter((p) => p.id !== lignePj.id && p.id !== ligneCible.id && p.is_ally === lignePj.is_ally && (p.hp_current ?? 1) > 0);
+  const enSituation = jetEnSituation(params.ctx.sheet.situationalModifiers, ["attack", "attack.weapon"], {
+    situations: allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) }))) ? ["ally_adjacent_to_target"] : [],
+    porteur: cles(lignePj),
+    cible: cles(ligneCible),
+  });
+  if (enSituation.avantage === "normal") return parSesEtats;
+  return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };
 }
 
 /**

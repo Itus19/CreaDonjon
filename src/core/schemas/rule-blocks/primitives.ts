@@ -131,6 +131,60 @@ export function wieldingAllows(wielding: EquipmentCondition["wielding"], propert
   return properties.some((p) => voulues.includes(p.toLowerCase()));
 }
 
+/**
+ * V4-106 (briques E6 et E7) — les situations qu'un modificateur peut exiger,
+ * vocabulaire FERMÉ. Le serveur les établit au moment du jet (le plan ou les
+ * zones, la lumière de la scène, la source de la sauvegarde) ; une situation
+ * qu'il ne sait pas établir est fausse : le modificateur ne joue pas.
+ * - `ally_adjacent_to_target` : un allié du porteur, non Neutralisé, au contact de la cible (Tactique de meute).
+ * - `target_marked_by_self` : la cible porte une marque posée par le porteur (Marque du chasseur, B5, V4-107).
+ * - `unseen_by_target` : la cible ne voit pas le porteur.
+ * - `in_sunlight` : le porteur est en plein soleil (Sensibilité au soleil).
+ * - `save_vs_spell`, `save_vs_magic` : la sauvegarde est contre un sort, contre un effet magique (un sort l'est).
+ * - `save_vs_seen_source` : le porteur voit la source de l'effet.
+ */
+export const SITUATIONS = [
+  "ally_adjacent_to_target",
+  "target_marked_by_self",
+  "unseen_by_target",
+  "in_sunlight",
+  "save_vs_spell",
+  "save_vs_magic",
+  "save_vs_seen_source",
+] as const;
+export type Situation = (typeof SITUATIONS)[number];
+
+/**
+ * V4-106 — la condition d'un modificateur : un sous-ensemble du vocabulaire de
+ * `zCondition` (triggers.ts), qui en reprend les opérateurs `and`, `or`, `not`
+ * et `has_condition`, et l'étend de `situation` et `save_vs_condition` (la
+ * sauvegarde évite ou termine cet état : Résistance naine, Brave). `who` :
+ * `self` (le porteur) ou `target` (la cible de son attaque).
+ */
+export type ModifierCondition =
+  | { op: "and"; args: ModifierCondition[] }
+  | { op: "or"; args: ModifierCondition[] }
+  | { op: "not"; args: [ModifierCondition] }
+  | { op: "has_condition"; who: "self" | "target"; key: string }
+  | { op: "situation"; key: Situation }
+  | { op: "save_vs_condition"; key: string };
+
+export const zModifierCondition: z.ZodType<ModifierCondition> = z.lazy(() =>
+  z.union([
+    z.object({ op: z.literal("and"), args: z.array(zModifierCondition).min(1).max(6) }),
+    z.object({ op: z.literal("or"), args: z.array(zModifierCondition).min(1).max(6) }),
+    z.object({ op: z.literal("not"), args: z.tuple([zModifierCondition]) }),
+    z.object({ op: z.literal("has_condition"), who: z.enum(["self", "target"]), key: z.string().min(1).max(40) }),
+    z.object({ op: z.literal("situation"), key: z.enum(SITUATIONS) }),
+    z.object({ op: z.literal("save_vs_condition"), key: z.string().min(1).max(40) }),
+  ]),
+);
+
+/** V4-106 : une condition ne vaut que pour un jet (attaque, dégâts, sauvegarde, test) ; la CA ou la vitesse se calculent une fois pour toutes. */
+export function isSituationalTarget(target: string): boolean {
+  return isRollTarget(target) || target === "initiative";
+}
+
 export const zModifier = z
   .object({
     target: z.string(),
@@ -143,9 +197,14 @@ export const zModifier = z
     when: zEquipmentCondition.optional(),
     /** V4-130 (Champion primitif) : une hausse de caractéristique (`ability.<car>`) jusqu'à ce plafond, au-delà de celui du ruleset. */
     cap: z.number().int().min(1).max(30).optional(),
+    /** V4-106 (E6, E7) : ne s'applique que dans cette situation (allié au contact de la cible, sauvegarde contre un sort…), lue au jet. */
+    if: zModifierCondition.optional(),
   })
   .superRefine((m, ctx) => {
     if (m.cap !== undefined && !m.target.startsWith("ability.")) ctx.addIssue({ code: "custom", message: "Un plafond ne se dit que d'une caractéristique." });
+    if (m.if !== undefined && !isSituationalTarget(m.target)) {
+      ctx.addIssue({ code: "custom", message: `Une situation ne s'applique qu'à un jet (attaque, dégâts, sauvegarde, test) : pas à « ${m.target} ».` });
+    }
     if (m.value !== undefined && typeof m.value !== "number" && containsDice(m.value) && !isRollTarget(m.target)) {
       ctx.addIssue({ code: "custom", message: `Un dé ne s'ajoute qu'à un jet (attaque, dégâts, sauvegarde, test) : pas à « ${m.target} ».` });
     }

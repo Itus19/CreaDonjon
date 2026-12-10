@@ -202,12 +202,20 @@
     ]
   },
   "dwarven-resilience": {
-    "_regle": "Resistance naine (trait nain) : Resistance aux degats de poison (V3.1-171, ADR 0077). L'Avantage aux sauvegardes contre l'etat Empoisonne attend une sauvegarde ciblee par etat.",
+    "_regle": "Resistance naine (trait nain) : Resistance aux degats de poison (V3.1-171, ADR 0077), et Avantage aux sauvegardes pour eviter ou finir l'etat Empoisonne (V4-106, brique E6).",
     "modifiers": [
       {
         "target": "resist.poison",
         "op": "add",
         "value": 1
+      },
+      {
+        "target": "save",
+        "op": "advantage",
+        "if": {
+          "op": "save_vs_condition",
+          "key": "poisoned"
+        }
       }
     ]
   },
@@ -908,6 +916,32 @@
         "op": "add",
         "value": 4,
         "cap": 25
+      }
+    ]
+  },
+  "fey-ancestry": {
+    "_regle": "Ascendance feerique (trait elfe) : Avantage aux sauvegardes pour eviter ou finir l'etat Charme (V4-106, brique E6).",
+    "modifiers": [
+      {
+        "target": "save",
+        "op": "advantage",
+        "if": {
+          "op": "save_vs_condition",
+          "key": "charmed"
+        }
+      }
+    ]
+  },
+  "brave": {
+    "_regle": "Brave (trait halfelin) : Avantage aux sauvegardes pour eviter ou finir l'etat Effraye (V4-106, brique E6).",
+    "modifiers": [
+      {
+        "target": "save",
+        "op": "advantage",
+        "if": {
+          "op": "save_vs_condition",
+          "key": "frightened"
+        }
       }
     ]
   }

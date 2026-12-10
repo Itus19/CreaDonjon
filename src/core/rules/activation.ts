@@ -106,9 +106,11 @@ function conditionRemplie(node: ConditionNode, ctx: TriggerContext, actorId: str
       return ctx.actors[node.who === "self" ? actorId : node.who]?.conditions.includes(node.key) ?? false;
     case "has_feature":
       return ctx.actors[node.who === "self" ? actorId : node.who]?.features.includes(node.key) ?? false;
-    // Sans événement ni position au clic : ces deux-là ne peuvent pas être vrais ici.
+    // Sans événement, ni position, ni jet en cours au clic : ces quatre-là ne peuvent pas être vrais ici.
     case "event_has":
     case "in_range":
+    case "situation":
+    case "save_vs_condition":
       return false;
   }
 }

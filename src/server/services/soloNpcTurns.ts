@@ -65,7 +65,15 @@ import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsP
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS, testSelonEtats } from "@/src/core/rules/etats";
+import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
+import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
+import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
+import { estNeutralise } from "@/src/core/rules/roublard";
+import { spellSummary } from "@/src/core/rules/spellCast";
+import { lightingAt, pieceCourante } from "@/src/core/rules/scene";
+import { weatherForScene } from "@/src/core/weather/sceneWeather";
+import { getCampaignById } from "@/src/server/repos/campaigns";
+import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { EMPTY_TURN_BUDGET } from "@/src/core/rules/turnBudget";
 import { ABILITIES } from "@/src/core/rules/abilities";
@@ -644,6 +652,48 @@ export async function jouerTourDesPnj(
     });
     return offres[0] ?? null;
   };
+  /**
+   * V4-106 (E6) — ce que les règles d'une cible font à sa sauvegarde contre cette source : la fiche du personnage
+   * (Résistance naine, Ascendance féerique), ou les traits de la fiche allégée d'un PNJ (Résistance à la magie).
+   * La fiche du personnage n'est lue ici que si elle l'est déjà.
+   */
+  const situationDeSauvegarde = (ligne: CombatParticipantRow, ability: Ability, source: SourceDeSauvegarde): Avantage => {
+    const faitsDuJet = faitsDeSauvegarde(source, etatsActuels(ligne));
+    if (ligne.id === pj.id) return ficheDuPj ? sauvegardeEnSituation(ficheDuPj.sheet, ability, faitsDuJet).avantage : "normal";
+    const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
+    return fiche ? jetEnSituation(modificateursDesTraits(fiche.traits), ["save", `save.${ability}`], faitsDuJet).avantage : "normal";
+  };
+  /**
+   * V4-106 (E7) — le personnage est-il en plein soleil ? Dehors (la météo du lieu) et en plein jour. Lu une fois,
+   * et seulement quand un PNJ qui y est sensible attaque : la partie et le contexte météo (quelques lectures).
+   */
+  let pleinSoleil: boolean | undefined;
+  const enPleinSoleil = async (): Promise<boolean> => {
+    if (pleinSoleil !== undefined) return pleinSoleil;
+    pleinSoleil = false;
+    if (lightingAt(scene.time) !== "bright") return pleinSoleil;
+    const partie = await getCampaignById(supabase, params.campaignId);
+    if (!partie) return pleinSoleil;
+    const meteoCtx = await loadWeatherContext(supabase, { worldId: partie.world_id, campaignId: params.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
+    pleinSoleil = weatherForScene(meteoCtx, scene.time, pieceCourante(scene)).exposure === "outdoor";
+    return pleinSoleil;
+  };
+  /**
+   * V4-106 (E7) — les situations d'une attaque de PNJ : un de ses alliés debout, non Neutralisé, au contact de la
+   * cible (sur le plan ; sans plan, au contact du personnage quand c'est lui la cible, sinon on ne sait pas), et le
+   * plein soleil, lu seulement si une de ses règles le demande.
+   */
+  const situationsDAttaque = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, lumiere: boolean): Promise<Situation[]> => {
+    const out: Situation[] = [];
+    const allies = lignes.filter((l) => l.id !== pnj.id && l.is_ally === pnj.is_ally && (pv.get(l.id) ?? 0) > 0);
+    const surLePlan = plan !== null && at[cible.id] !== undefined;
+    const contact = surLePlan
+      ? allieAuContact(at[cible.id]!, allies.map((l) => ({ pos: at[l.id] ?? null, conditions: etatsActuels(l) })))
+      : cible.id === pj.id && allies.some((l) => l.entity_id !== null && present.find((x) => x.entityId === l.entity_id)?.zone === "engaged" && !estNeutralise(etatsActuels(l)));
+    if (contact) out.push("ally_adjacent_to_target");
+    if (lumiere && (await enPleinSoleil())) out.push("in_sunlight");
+    return out;
+  };
   const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number): Promise<boolean> => {
     let avant = avantDepart;
     for (const [i, attaque] of attaques.entries()) {
@@ -665,26 +715,41 @@ export async function jouerTourDesPnj(
       // V4-130 : Coup déchirant — +5 à la prochaine attaque d'une autre créature que le barbare contre cette cible ; la marque est consommée.
       const dechirant = bonusDechirant(etatsCible, pnj.id);
       if (dechirant.marque) retirerMarque(cible, dechirant.marque);
-      const notes = [...(aide ? ["aidé : avantage"] : []), ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []), ...marques.notes.map((n) => n.replace(/\.$/, "").replace(/ à ce jet$/, ""))];
+      // V4-106 (E7) : ses traits en situation (Tactique de meute, Sensibilité au soleil).
+      const traitsEnSituation = pnj.entity_id ? modificateursDesTraits(statblocks.get(pnj.entity_id)?.traits) : [];
+      const enSituation =
+        traitsEnSituation.length > 0
+          ? jetEnSituation(traitsEnSituation, ["attack", "attack.weapon"], { situations: await situationsDAttaque(pnj, cible, traitsEnSituation.some((m) => m.if?.op === "situation" && m.if.key === "in_sunlight")), cible: etatsActuels(cible) })
+          : null;
+      const notes = [
+        ...(aide ? ["aidé : avantage"] : []),
+        ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
+        ...marques.notes.map((n) => n.replace(/\.$/, "").replace(/ à ce jet$/, "")),
+        ...(enSituation && enSituation.avantage !== "normal" ? [`${enSituation.raisons.join(", ")} : ${enSituation.avantage === "advantage" ? "avantage" : "désavantage"}`] : []),
+      ];
       const sape = notes.length > 0 ? ` (${notes.join(" ; ")})` : "";
       // V4-105 (D9, D10) : ce que les états font à cette attaque (au corps à corps, il est au contact) et aux sauvegardes de la cible.
       const profilCible = profilDe(cible);
       const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true });
       // V4-125 : Insaisissable — aucune attaque contre le personnage n'a l'avantage (sa fiche, lue une fois pour le tour).
       if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-      // V4-130 : les sauvegardes du personnage prennent aussi l'avantage de sa fiche (Rage en Force, Sens du danger).
+      // V4-106 (E6) : chaque sauvegarde de la touche, contre les états qu'elle évite (Résistance naine contre un venin qui empoisonne).
+      // V4-130 : pour le personnage, l'avantage de sa fiche s'y ajoute (Rage en Force, Sens du danger).
+      const etatsEnJeu = new Map<Ability, string[]>();
+      for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") etatsEnJeu.set(e.ability as Ability, [...(etatsEnJeu.get(e.ability as Ability) ?? []), ...etatsEnJeuDeLaSauvegarde(e)]);
       const ficheCible = cible.id === pj.id ? ficheDuPj?.sheet : undefined;
       const saveOutcomes = issuesAvecEsquive(
         Object.fromEntries(ABILITIES.flatMap((a) => {
-          const selonEtats = sauvegardeSelonEtats(profilCible, a);
-          const issue = ficheCible ? issueAvecLaFiche(selonEtats, avantageDeSauvegardeDeLaFiche(ficheCible, a, etatsCible)) : selonEtats;
+          const parSesEtats = sauvegardeSelonEtats(profilCible, a);
+          const enSituationSave = etatsEnJeu.has(a) ? issueAvecSituation(parSesEtats, situationDeSauvegarde(cible, a, { etats: etatsEnJeu.get(a)! })) : parSesEtats;
+          const issue = ficheCible ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(ficheCible, a, etatsCible)) : enSituationSave;
           return issue ? [[a, issue] as const] : [];
         })),
         etatsCible
       );
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
       const jet = resoudreAttaquePnj(dechirant.bonus > 0 ? { ...attaque, attackBonus: attaque.attackBonus + dechirant.bonus } : attaque, ca, serverRng, sauvegardes, marques.advantage, {
-        attacksAgainst: { advantage: situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
+        attacksAgainst: { advantage: enSituation ? combinerTous(situation.avantage, enSituation.avantage) : situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
         ...(insaisissable ? { insaisissable } : {}),
       });
@@ -1337,6 +1402,8 @@ export async function jouerTourDesPnj(
             bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
           }
           const profilCibleDuSort = profilDe(ligne);
+          // V4-106 (E6) : un sort, et les états qu'il impose (Résistance à la magie, Ascendance féerique contre un charme).
+          const sourceDuSort: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions };
           cibles.push({
             id: ligne.id,
             label: ligne.label,
@@ -1344,9 +1411,9 @@ export async function jouerTourDesPnj(
             bonusSauvegarde,
             // V4-130 : pour le personnage, l'avantage de sa fiche s'y ajoute (Rage en Force, Sens du danger).
             selonEtats: (c) => {
-              const selonEtats = sauvegardeSelonEtats(profilCibleDuSort, c);
+              const enSituationSave = issueAvecSituation(sauvegardeSelonEtats(profilCibleDuSort, c), situationDeSauvegarde(ligne, c, sourceDuSort));
               const fichePj = ligne.id === pj.id ? ficheDuPj?.sheet : undefined;
-              return fichePj ? issueAvecLaFiche(selonEtats, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : selonEtats;
+              return fichePj ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : enSituationSave;
             },
             // V4-125 : Esquive totale du personnage.
             ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),

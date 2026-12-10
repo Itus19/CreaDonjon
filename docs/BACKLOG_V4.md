@@ -103,7 +103,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-97](backlog-v4/05-toutes-les-regles-jouables/97-train-de-vie-gages-et-sorts-payants.md) | ☐ | Opus | sans | Train de vie, personnes à gages et sorts payants | — |
 | [V4-104](backlog-v4/05-toutes-les-regles-jouables/104-l-attaque-comme-effet-et-la-multiattaque.md) | ☑ | Opus | sans | L'attaque comme effet, la multiattaque et les usages des créatures | — |
 | [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) | ☑ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source | — |
-| [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) | ☐ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source | — |
+| [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) | ☑ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source | — |
 | [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) | ☐ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau | — |
 | [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) | ☐ | Opus | sans | Les zones qui durent et les effets de chaque tour | — |
 | [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) | ☑ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | — |
@@ -128,6 +128,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-128](backlog-v4/05-toutes-les-regles-jouables/128-le-moteur-lit-les-fiches-cachees-des-pnj.md) | ☑ | Opus | sans | Le moteur lit les fiches cachées des PNJ quand une joueuse agit | — |
 | [V4-129](backlog-v4/05-toutes-les-regles-jouables/129-le-magicien-complet.md) | ☑ | Opus | sans | Le magicien complet, niveaux 1 à 20, Évocateur compris | — |
 | [V4-130](backlog-v4/05-toutes-les-regles-jouables/130-le-barbare-complet.md) | ☐ | Opus | sans | Le barbare complet, niveaux 1 à 20, Voie du Berserker comprise | — |
+| [V4-131](backlog-v4/05-toutes-les-regles-jouables/131-l-immunite-a-un-etat-et-le-plein-soleil-a-la-table.md) | ☐ | Opus | sans | L'immunité à un état donnée par une règle, le plein soleil à la table | V4-106 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

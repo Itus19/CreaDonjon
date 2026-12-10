@@ -21,8 +21,28 @@ export const zSaveRequestEffect = z.object({
   on_success: zSaveOutcome,
   /** V3.1-191 : la sauvegarde se fait avec le désavantage (Embuscade magique) ; absent : normale. */
   roll_mode: z.literal("disadvantage").optional(),
+  /**
+   * V4-106 (E6) : d'où vient la sauvegarde — un sort, un autre effet magique,
+   * les états que son échec impose. Lue à la réponse avec la fiche de la cible
+   * (Résistance naine, Résistance à la magie) ; absente : aucune règle « contre » ne joue.
+   */
+  source: z
+    .object({
+      spell: z.boolean().optional(),
+      magic: z.boolean().optional(),
+      conditions: z.array(z.string().min(1)).max(15).optional(),
+    })
+    .strict()
+    .optional(),
 });
 export type SaveRequestEffect = z.infer<typeof zSaveRequestEffect>;
+
+/** V4-106 : la source figée d'une demande, dans la forme du noyau (`SourceDeSauvegarde`). */
+export function sourceDeLaDemande(effect: SaveRequestEffect): { sort?: boolean; magique?: boolean; etats?: string[] } | undefined {
+  const s = effect.source;
+  if (!s) return undefined;
+  return { ...(s.spell ? { sort: true } : {}), ...(s.magic ? { magique: true } : {}), ...(s.conditions ? { etats: s.conditions } : {}) };
+}
 
 /**
  * Le total d'une sauvegarde : le naturel plus le bonus — sauf « modificateur

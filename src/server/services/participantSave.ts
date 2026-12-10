@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { BonusDie } from "@/src/core/rules/sheet";
+import type { Ability } from "@/src/core/rules/abilities";
 import { monsterSaveBonus } from "@/src/core/rules/targeting";
 import { zActionsBlockData, zLegendaryActionsBlockData, zStatBlockBlockData, zTraitsBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { formatFormulaNode } from "@/src/core/formula/format";
@@ -10,6 +11,8 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
+import { faitsDeSauvegarde, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
+import type { Avantage } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -41,23 +44,40 @@ export async function loadMonsterBlocks(supabase: TypedClient, params: { worldId
   };
 }
 
-/** Le bonus de sauvegarde d'une cible : un PJ par sa fiche, un monstre par son bloc de stats, sinon 0 (et on le dit). */
+/** V4-106 (E6) : ce que les modificateurs en situation de la cible font à sa sauvegarde ; `normal` sans source connue. */
+export interface SituationDeSauvegarde {
+  avantage: Avantage;
+  bonus: number;
+  raisons: string[];
+}
+const SANS_SITUATION: SituationDeSauvegarde = { avantage: "normal", bonus: 0, raisons: [] };
+
+/**
+ * Le bonus de sauvegarde d'une cible : un PJ par sa fiche, un monstre par son bloc de stats, sinon 0 (et on le dit).
+ * V4-106 (E6) : avec la `source` de la sauvegarde (un sort, les états qu'elle évite), `situation` dit ce qu'y font
+ * la fiche du PJ (Résistance naine) ou les traits du monstre (Résistance à la magie), déjà lus ici : aucune lecture de plus.
+ */
 export async function targetSaveBonus(
   supabase: TypedClient,
-  params: { target: CombatParticipantRow; isPc: boolean; ability: string; campaignId: string; worldId: string; locale: Locale }
-): Promise<{ bonus: number; hint: string | null; dice: BonusDie[] }> {
+  params: { target: CombatParticipantRow; isPc: boolean; ability: string; campaignId: string; worldId: string; locale: Locale; source?: SourceDeSauvegarde }
+): Promise<{ bonus: number; hint: string | null; dice: BonusDie[]; situation: SituationDeSauvegarde }> {
   const ability = params.ability.toLowerCase();
+  const etats = Array.isArray(params.target.conditions) ? params.target.conditions.filter((c): c is string => typeof c === "string") : [];
+  const faits = params.source ? faitsDeSauvegarde(params.source, etats) : null;
   if (params.target.entity_id && params.isPc) {
     const brute = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
     // V3.1-169 (ADR 0077) : les auras reçues sur le plan (Aura de protection) comptent pour la sauvegarde.
     const ctx = brute ? await withReceivedAuras(supabase, brute, { campaignId: params.campaignId, locale: params.locale, callerIsGm: true }) : null;
     const save = ctx?.sheet.savingThrows[ability as keyof typeof ctx.sheet.savingThrows];
     // V3.1-156 (ADR 0074) : un PJ béni ajoute son 1d4, lancé par le serveur avec le d20.
-    if (save) return { bonus: save.mod, hint: null, dice: save.dice };
+    if (save && ctx) return { bonus: save.mod, hint: null, dice: save.dice, situation: faits ? sauvegardeEnSituation(ctx.sheet, ability as Ability, faits) : SANS_SITUATION };
   }
   if (params.target.rule_key) {
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
-    if (monster?.statBlock) return { bonus: monsterSaveBonus(monster.statBlock, ability), hint: null, dice: [] };
+    if (monster?.statBlock) {
+      const situation = faits ? jetEnSituation(modificateursDesTraits(monster.traits), ["save", `save.${ability}`], faits) : SANS_SITUATION;
+      return { bonus: monsterSaveBonus(monster.statBlock, ability), hint: null, dice: [], situation };
+    }
   }
-  return { bonus: 0, hint: `Sauvegarde de ${params.target.label} sans fiche ni bloc de stats : bonus compté à 0.`, dice: [] };
+  return { bonus: 0, hint: `Sauvegarde de ${params.target.label} sans fiche ni bloc de stats : bonus compté à 0.`, dice: [], situation: SANS_SITUATION };
 }
