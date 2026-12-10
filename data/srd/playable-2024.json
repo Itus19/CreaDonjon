@@ -4722,7 +4722,7 @@
     }
   },
   "boon-of-dimensional-travel": {
-    "_regle": "V4-133 — Faveur de déplacement dimensionnel : la hausse vit dans choices-2024.json ; Entrechats dimensionnels : sans action, une fois par tour, 9 m de déplacement en plus, et le reste du tour compté désengagé (featureActivation, `poserRepli`) — une téléportation ne provoque pas d'attaque d'opportunité.",
+    "_regle": "V4-133 — Faveur de déplacement dimensionnel : la hausse vit dans choices-2024.json ; Entrechats dimensionnels : sans action, une fois par tour, une téléportation de 9 m au plus (brique C12, effet `teleport`) vers un espace libre que le personnage voit ; la place s'écrit sans mouvement ni attaque d'opportunité (featureActivation, `teleporterSurLePlan`).",
     "activation": {
       "activations": [
         {
@@ -4740,13 +4740,9 @@
           },
           "effects": [
             {
-              "action": "grant_budget",
+              "action": "teleport",
               "who": "self",
-              "kind": "movement",
-              "amount": {
-                "op": "num",
-                "value": 9
-              }
+              "range_m": 9
             }
           ],
           "variants": null,
@@ -4764,7 +4760,7 @@
       "gaps": [
         {
           "text": "Aussitôt après avoir effectué l’action Attaque ou Magie",
-          "missing": "Le moment n'est pas vérifié (après l'action Attaque ou Magie), et la téléportation est approchée par 9 m de déplacement et le reste du tour désengagé : ni terrain difficile ignoré, ni passage à travers un obstacle — brique de téléportation (V4-113).",
+          "missing": "Le moment n'est pas vérifié : l'activation se joue aussi sans avoir pris l'action Attaque ou Magie ce tour-ci (la table tranche).",
           "brick": "timing"
         }
       ]

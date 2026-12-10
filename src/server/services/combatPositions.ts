@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
-import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, setOwnPosition, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, setOwnPosition, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
@@ -138,4 +138,41 @@ export async function moveParticipant(
   await recomputeMasking(supabase, { campaignId: params.campaignId, combat, callerIsGm, locale: params.locale });
 
   return { ok: true, participantId: params.participantId, position: params.position, movement };
+}
+
+/**
+ * V4-113 (brique C12) — la téléportation écrit la nouvelle place, sans passer
+ * par le pas : ni mouvement dépensé, ni attaque d'opportunité, ni peur lue
+ * (on ne s'approche pas, on apparaît). Le MJ écrit directement ; une joueuse,
+ * son PJ par `public.set_own_position`, comme un déplacement. Journalisé
+ * (annulable par le MJ), puis le masquage est recalculé (la vue a changé).
+ * La destination est vérifiée AVANT, par l'activation (`verifierTeleportation`).
+ *
+ * Coût (QUOTAS) : une écriture, une ligne de journal, le masquage (rien en plein jour).
+ */
+export async function teleporterSurLePlan(
+  supabase: TypedClient,
+  params: { campaignId: string; combat: CombatRow; ligne: CombatParticipantRow; vers: Point; callerIsGm: boolean; userId: string; locale: Locale },
+): Promise<boolean> {
+  const before = params.ligne.pos_x !== null && params.ligne.pos_y !== null ? { x: Number(params.ligne.pos_x), y: Number(params.ligne.pos_y) } : null;
+  let written: { before: unknown; after: unknown };
+  if (params.callerIsGm) {
+    const after = await updateCombatParticipant(supabase, params.ligne.id, { position: params.vers });
+    written = { before: params.ligne, after };
+  } else {
+    const r = await setOwnPosition(supabase, { participantId: params.ligne.id, x: params.vers.x, y: params.vers.y });
+    if (!r) return false;
+    written = r;
+  }
+  await journalCombatEvent(supabase, params.combat, {
+    target: "participant",
+    targetId: params.ligne.id,
+    before: written.before,
+    after: written.after,
+    note: `${params.ligne.label} se téléporte : ${libellePosition(before)} → ${libellePosition(params.vers)}`,
+    actorUserId: params.userId,
+    actor: params.callerIsGm ? "gm" : "player",
+  });
+  await recomputeMasking(supabase, { campaignId: params.campaignId, combat: params.combat, callerIsGm: params.callerIsGm, locale: params.locale });
+  return true;
 }

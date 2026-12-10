@@ -142,6 +142,26 @@ export async function lumiereEnPlace(
 }
 
 /**
+ * V4-113 (brique C12) — « un espace inoccupé que vous voyez » : le personnage
+ * voit-il ce point du plan ? Ses sens et son état (Aveuglé) viennent de sa
+ * fiche, la lumière au point de l'ambiante et des sources des PJ (comme
+ * `lumiereEnPlace`). Les murs d'un plan de table ne sont pas lus : le MJ
+ * tranche une vue coupée. Coût : en plein jour sans Aveuglé, aucune lecture.
+ */
+export async function voitLePoint(
+  supabase: TypedClient,
+  params: { combat: Pick<CombatRow, "lighting">; rows: readonly CombatParticipantRow[]; who: CombatParticipantRow; point: Point; fiche: CharacterActionContext; campaignId: string; locale: Locale },
+): Promise<boolean> {
+  const moi = perceiverFromSheet(params.who, params.fiche);
+  if (lightingOf(params.combat) === "bright" && !moi.who.conditions.includes("blinded")) return true;
+  // La lumière AU POINT (ambiante et sources des PJ) tient lieu d'ambiante : le noyau n'a plus qu'à lire les sens.
+  const lumiere = await lumiereEnPlace(supabase, { ...params, who: { ...params.who, pos_x: params.point.x, pos_y: params.point.y }, loaded: [params.fiche] });
+  const monde: PerceptionWorld = { ambient: lumiere, sources: [], planned: true };
+  const lieu: Perceiver = { id: "__point__", pos: params.point, conditions: [], senses: {} };
+  return canSee(moi.who, lieu, monde) !== "unseen";
+}
+
+/**
  * Ce que la vue fait à une attaque de `attaquant` sur `cible` : `normal` dans
  * le cas courant (aucune lecture). Les fiches déjà chargées sont réutilisées.
  */

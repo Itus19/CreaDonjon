@@ -15,7 +15,9 @@ import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
-import { attackSightFor, lightingOf, lumiereEnPlace } from "@/src/server/services/combatPerception";
+import { attackSightFor, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
+import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
+import { verifierTeleportation } from "@/src/core/rules/teleportation";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -32,7 +34,7 @@ import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChang
 import { applyResolvedEffects, resolveTargetedRoll, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { activationLimitAllows, metresParcourusCeTour, poserRepli, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { activationLimitAllows, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { limitKey } from "@/src/core/rules/rollWindow";
 import { ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
@@ -80,7 +82,11 @@ export type ActivateFeatureFailure =
   /** Fougue : une activation « une fois par tour » déjà jouée ce tour-ci (compté en combat seulement). */
   | "limit_reached"
   /** V4-122 : la forme choisie n'est ni listée par le sort, ni admise par sa fiche (type, FP). */
-  | "creature_not_allowed";
+  | "creature_not_allowed"
+  /** V4-113 (brique C12) : la téléportation vers un point trop loin, occupé, ou que le personnage ne voit pas. */
+  | "teleport_too_far"
+  | "teleport_occupied"
+  | "teleport_unseen";
 
 export interface ActivateFeatureSuccess {
   ok: true;
@@ -144,6 +150,12 @@ export async function activateFeature(
      * seulement, celles qu'il garde (il en retire, n'en ajoute jamais).
      */
     area?: { point?: { x: number; y: number }; aim?: { x: number; y: number } };
+    /**
+     * V4-113 (brique C12) : le point d'arrivée d'une téléportation, sur le plan
+     * du combat. Vérifié ici (portée, espace inoccupé, vu) avant toute dépense ;
+     * absent, la place se pose à la main (MJ) ou se dit au récit (hors plan).
+     */
+    destination?: { x: number; y: number };
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -393,6 +405,38 @@ export async function activateFeature(
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
 
+  // V4-113 (brique C12) : se téléporter vers le point choisi, vérifié AVANT toute dépense (un refus ne coûte rien).
+  const teleport = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "teleport" }> => e.action === "teleport" && e.who === params.entityId);
+  let arrivee: { combat: CombatRow; ligne: CombatParticipantRow; vers: { x: number; y: number } } | null = null;
+  const phrasesTeleport: string[] = [];
+  if (teleport) {
+    let combatTp = combatRow;
+    let lignesTp = participants;
+    if (!combatTp) {
+      const actif = await getActiveCombatForCampaign(supabase, params.campaignId);
+      if (actif && actif.status === "running") {
+        combatTp = actif;
+        lignesTp = params.callerIsGm ? await listCombatParticipants(supabase, actif.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: actif.id });
+      }
+    }
+    const moi = lignesTp.find((p) => p.entity_id === params.entityId);
+    const depuis = posDe(moi);
+    if (!combatTp || !moi || !depuis) {
+      phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : hors du plan, la place se dit au récit.`);
+    } else if (!params.destination) {
+      phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : point non choisi, le jeton se pose à la main, sans mouvement ni attaque d'opportunité.`);
+    } else {
+      const voit = await voitLePoint(supabase, { combat: combatTp, rows: lignesTp, who: moi, point: params.destination, fiche: ctx, campaignId: params.campaignId, locale: params.locale });
+      const autres = lignesTp.flatMap((p) => {
+        const q = p.id === moi.id ? null : posDe(p);
+        return q ? [q] : [];
+      });
+      const refus = verifierTeleportation({ depuis, vers: params.destination, porteeM: teleport.range_m, autres, voit });
+      if (refus) return { ok: false, reason: refus === "too_far" ? "teleport_too_far" : refus === "occupied" ? "teleport_occupied" : "teleport_unseen" };
+      arrivee = { combat: combatTp, ligne: moi, vers: params.destination };
+    }
+  }
+
   // V3.1-165 : l'emplacement du sort (un sort mineur n'en dépense pas) — ordinaire d'abord, puis la réserve de pacte de ce niveau (ADR 0045).
   let slotPatch: { spell_slots_used?: Record<string, number>; pact_slots_used?: number } = {};
   const niveau = params.spell?.slotLevel ?? 0;
@@ -457,7 +501,7 @@ export async function activateFeature(
     // V3.1-199 : « lancer un sort » se joue plus bas, par le service du lancer : pas ici (sinon le journal le disait « non lancé »).
     // V3.1-183 : formes, invocations et regain se jouent à part (plus bas, et sur le compteur ci-dessus).
     effects: [
-      ...plan.plan.effects.filter((e) => e.action !== "apply_effect" && e.action !== "cast_spell" && e.action !== "transform" && e.action !== "summon" && e.action !== "restore_resource"),
+      ...plan.plan.effects.filter((e) => e.action !== "apply_effect" && e.action !== "cast_spell" && e.action !== "transform" && e.action !== "summon" && e.action !== "restore_resource" && e.action !== "teleport"),
       ...etats,
     ],
     note,
@@ -467,10 +511,10 @@ export async function activateFeature(
     ...(params.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set([params.entityId]) } }),
   });
 
-  // V4-133 (Entrechats dimensionnels) : une téléportation ne provoque pas d'attaque d'opportunité ; approché en
-  // comptant le reste du tour désengagé (comme le Repli), en attendant la brique de téléportation (V4-113).
-  if (params.ruleKey === "boon-of-dimensional-travel" && params.activationId === "dimensional-step" && combatId) {
-    await poserRepli(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+  // V4-113 (brique C12) : la nouvelle place, écrite sans passer par le pas (ni mouvement, ni attaque d'opportunité).
+  if (arrivee) {
+    const ecrit = await teleporterSurLePlan(supabase, { campaignId: params.campaignId, ...arrivee, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale });
+    phrasesTeleport.push(ecrit ? `${ctx.entityName} se téléporte.` : `La place de ${ctx.entityName} n'a pas pu être écrite : le MJ pose le jeton.`);
   }
 
   // 3. La concentration, AVANT de poser les nouveaux effets : une nouvelle
@@ -643,7 +687,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...outcome.changes, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...outcome.changes, ...phrasesTeleport, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

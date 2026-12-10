@@ -36,6 +36,9 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   out_of_range: "Hors de portée sur le plan.",
   area_unplaced: "La zone ne se pose pas : jeton du lanceur, point ou direction manquant sur le plan.",
   target_out_of_area: "Cette cible n'est pas dans la zone.",
+  teleport_too_far: "Ce point est hors de portée de la téléportation.",
+  teleport_occupied: "Ce point est déjà occupé : choisis un espace libre.",
+  teleport_unseen: "Tu ne vois pas ce point : la téléportation exige un espace que tu vois.",
   target_unseen: "Le lanceur ne voit pas cette cible.",
   amount_out_of_range: "Choisis une quantité entre 1 et le maximum permis.",
   item_not_held: "L'objet à consommer n'est pas dans l'inventaire.",
@@ -65,6 +68,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     locale,
     ...(body.spell ? { spell: body.spell } : {}),
     ...(body.area ? { area: body.area } : {}),
+    ...(body.destination ? { destination: body.destination } : {}),
     ...(body.amount !== undefined ? { amount: body.amount } : {}),
     ...(body.creature !== undefined ? { creature: body.creature } : {}),
   });

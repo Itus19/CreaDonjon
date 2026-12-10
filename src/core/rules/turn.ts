@@ -397,6 +397,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         });
         break;
 
+      case "teleport":
+        // V4-113 (brique C12) : la place se vérifie et s'écrit par le service de l'activation (plan, vue, portée).
+        changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: `Téléportation (${effect.range_m} m) non jouée par le tour : le service pose la place.` });
+        break;
+
       case "transform":
       case "summon":
         // V3.1-182 (ADR 0078) : une forme se pose sur la ligne de combat, une invocation ajoute un participant : le service le fait.
