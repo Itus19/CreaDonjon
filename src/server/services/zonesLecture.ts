@@ -91,6 +91,8 @@ export interface ZoneDuPlan {
   ancreId: string;
   /** Ténèbres (le plan ne montre rien dedans à une joueuse) ou visibilité nulle. */
   opaque: boolean;
+  /** Les participants que la zone épargne (Esprits gardiens), ceux de la vue seulement : un anneau pointillé vert. */
+  epargnes?: string[];
 }
 
 /** Le participant au centre d'une zone : le porteur, ou l'objet du sort de son lanceur. */
@@ -115,6 +117,10 @@ export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: read
     const ancreId = ancreDe({ ...e, zone: e.zone }, lignes, pcEntityIds);
     if (!ancreId || (visibles && !visibles.has(ancreId))) continue;
     const carre = e.zone.area.shape === "cube";
+    const epargnes = (e.zone.spared ?? []).flatMap((cle) => {
+      const l = lignes.find((x) => porteurDeLaLigne(x, pcEntityIds) === cle);
+      return l && (!visibles || visibles.has(l.id)) ? [l.id] : [];
+    });
     out.push({
       id: e.instanceId,
       label: e.label,
@@ -122,6 +128,7 @@ export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: read
       taille: e.zone.area.size,
       ancreId,
       opaque: e.zone.scene?.darkness !== undefined || e.zone.scene?.obscured === "heavy",
+      ...(epargnes.length > 0 ? { epargnes } : {}),
     });
   }
   return out;

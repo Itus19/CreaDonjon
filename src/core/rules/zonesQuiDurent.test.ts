@@ -14,6 +14,7 @@ import {
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   coutDuPas,
+  etatsQuiTombentEnSortant,
   lancerPeriodique,
   periodiquesDuMoment,
   resoudreCoup,
@@ -50,8 +51,8 @@ const nombres = { level: 5, proficiency: 3, spell_save_dc: 15, spell_attack_bonu
 const ctx: TriggerContext = { actors: { [CLERC]: { conditions: [], features: [], numbers: nombres } } };
 const base = { actorId: CLERC, resources: [], used: {}, budget: null, currentTurn: CLERC, round: 1, locale: "fr" };
 
-function lancer(cle: string, slotLevel: number): ActiveDurableEffect[] {
-  const r = planActivation({ ...base, block: bloc(cle), activationId: cle, targetIds: [CLERC], ctx, slotLevel, rng: des() });
+function lancer(cle: string, slotLevel: number, extra: { spared?: string[]; variantId?: string } = {}): ActiveDurableEffect[] {
+  const r = planActivation({ ...base, block: bloc(cle), activationId: cle, targetIds: [CLERC], ctx, slotLevel, rng: des(), ...extra });
   if (!r.ok) throw new Error(`${r.reason} ${"detail" in r ? r.detail : ""}`);
   return r.plan.applied;
 }
@@ -140,6 +141,38 @@ describe("V4-108 — Esprits gardiens : la zone suit le lanceur et frappe", () =
   });
 });
 
+describe("V4-108 — Esprits gardiens : les créatures épargnées et la variante nécrotique", () => {
+  it("les créatures désignées au lancement sont épargnées ; toutes les autres sont frappées, alliées comprises", () => {
+    const effets = lancer("spirit-guardians", 3, { spared: ["ami", "ogre"] });
+    expect(effets[0]!.zone?.spared).toEqual(["ami", "ogre"]);
+    const zones = posees(effets, { clerc: { x: 0, y: 0 } });
+    const entre = (id: string, team: string) => coupsALEntree({ zones, creature: { id, team }, avant: { x: 9, y: 0 }, apres: { x: 3, y: 0 }, campDe, dejaFrappe: jamais }).length;
+    expect(entre("gobelin", "pnj")).toBe(1);
+    expect(entre("ogre", "pnj")).toBe(0);
+    expect(entre("ami", "pj")).toBe(0);
+    // Une alliée que le lanceur n'a pas désignée : frappée (« désignez les créatures épargnées »).
+    camps.barde = "pj";
+    expect(entre("barde", "pj")).toBe(1);
+    // Le lanceur reste hors d'atteinte.
+    expect(entre("clerc", "pj")).toBe(0);
+    // Rangée puis relue.
+    const relu = effectFromRow({ id: "row-2", ...effectToRow(effets[0]!, "spirit-guardians") }, CLERC);
+    expect(relu?.zone?.spared).toEqual(["ami", "ogre"]);
+  });
+
+  it("une zone sans désignation possible ignore la liste", () => {
+    const effets = lancer("web", 2, { spared: ["ami"] });
+    expect(effets[0]!.zone?.spared).toBeUndefined();
+  });
+
+  it("la variante nécrotique pose les mêmes esprits, aux dégâts nécrotiques", () => {
+    const [nec] = lancer("spirit-guardians", 3, { variantId: "necrotic" });
+    expect(nec!.zone?.hits?.[0]?.damage?.damage_type).toBe("necrotic");
+    const [rad] = lancer("spirit-guardians", 3, { variantId: "radiant" });
+    expect(rad!.zone?.hits?.[0]?.damage?.damage_type).toBe("radiant");
+  });
+});
+
 describe("V4-108 — Toile d'araignée : zone posée qui entrave", () => {
   const effets = lancer("web", 2);
   const toile = effets[0]!;
@@ -158,6 +191,13 @@ describe("V4-108 — Toile d'araignée : zone posée qui entrave", () => {
     const debut = coupsDuMoment({ zones: [zone!], creature: { id: "gobelin", team: "pnj", pos: { x: 2, y: -2 } }, moment: "turn_start", campDe, dejaFrappe: jamais });
     expect(debut.map((c) => c.cle)).toEqual([cleDeZone(toile.instanceId, "gobelin")]);
     expect(coupsDuMoment({ zones: [zone!], creature: { id: "ogre", team: "pnj", pos: { x: 4, y: 0 } }, moment: "turn_start", campDe, dejaFrappe: jamais })).toEqual([]);
+  });
+
+  it("sortir de la toile retire Entravé ; y rester, non", () => {
+    const zones = posees(effets, {}, { x: 0, y: 0 });
+    expect(etatsQuiTombentEnSortant({ zones, avant: { x: 1, y: 0 }, apres: { x: 6, y: 0 } })).toEqual(["restrained"]);
+    expect(etatsQuiTombentEnSortant({ zones, avant: { x: 1, y: 0 }, apres: { x: 2, y: 0 } })).toEqual([]);
+    expect(etatsQuiTombentEnSortant({ zones, avant: { x: 8, y: 0 }, apres: { x: 9, y: 0 } })).toEqual([]);
   });
 
   it("terrain difficile et visibilité réduite ; un cube a des coins", () => {

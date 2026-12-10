@@ -15,6 +15,7 @@ import {
   coupsALEntree,
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
+  etatsQuiTombentEnSortant,
   lancerPeriodique,
   periodiquesDuMoment,
   resoudreCoup,
@@ -181,7 +182,30 @@ export async function zonesAuPas(
       }
     }
   }
-  return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) });
+  const phrases = await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) });
+  // 3. Sortir d'une zone dont les états ne durent que dedans (Toile d'araignée) : ceux que la créature porte tombent.
+  if (p.avant && !estObjetDeSort(mover)) {
+    const porte = Array.isArray(mover.conditions) ? mover.conditions.filter((c): c is string => typeof c === "string") : [];
+    const tombent = etatsQuiTombentEnSortant({ zones: p.scene.zones, avant: p.avant, apres: p.apres }).filter((c) => porte.includes(c));
+    if (tombent.length > 0) {
+      const note = `${mover.label} sort de la zone : ${tombent.join(", ")} tombe.`;
+      await applyResolvedEffects(supabase, {
+        campaignId: p.campaignId,
+        callerId: p.callerId,
+        actor: null,
+        scene: null,
+        spend: null,
+        effects: tombent.map((key) => ({ action: "remove_condition" as const, who: cleMover, key })),
+        note,
+        fromEventId: null,
+        combatId: p.combat.id,
+        participants: p.lignes,
+        ...(p.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(p.ownEntityId ? [p.ownEntityId] : []) } }),
+      });
+      phrases.push(note);
+    }
+  }
+  return phrases;
 }
 
 /**

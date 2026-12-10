@@ -203,6 +203,8 @@ export const zZoneHit = z
     save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, half_on_success: z.boolean().optional() }).optional(),
     damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
     conditions: z.array(z.string().min(1)).optional(),
+    /** Les états ne durent que tant que la créature est dans la zone (Toile d'araignée : « tant qu'elle est dans la toile ») : en sortir les retire. */
+    while_inside: z.boolean().optional(),
   })
   .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
 
@@ -227,6 +229,12 @@ export const zZoneBrick = z
     affects: z.enum(["all", "enemies", "allies"]),
     /** Le porteur lui-même (le lanceur au centre des Esprits gardiens) n'est jamais touché, sauf `self`. */
     self: z.boolean().optional(),
+    /**
+     * Le lanceur désigne, au lancement, les créatures que la zone épargne
+     * (Esprits gardiens) : la zone touche alors tout le monde sauf elles, et
+     * `affects` ne vaut plus que si rien n'a été désigné.
+     */
+    spare_chosen: z.boolean().optional(),
     hits: z.array(zZoneHit).optional(),
     scene: zZoneScene.optional(),
   })

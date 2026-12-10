@@ -171,6 +171,11 @@ export async function activateFeature(
      * absent, la place se pose à la main (MJ) ou se dit au récit (hors plan).
      */
     destination?: { x: number; y: number };
+    /**
+     * V4-108 : les participants que la zone posée épargne (Esprits gardiens),
+     * désignés au lancement. Chacun doit être du combat en cours.
+     */
+    sparedParticipantIds?: readonly string[];
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -411,6 +416,12 @@ export async function activateFeature(
     };
   }
   const sceneCtx: TriggerContext = { actors };
+  let epargnees: string[] | undefined;
+  if (params.sparedParticipantIds) {
+    const inconnue = params.sparedParticipantIds.find((id) => !participants.some((x) => x.id === id));
+    if (inconnue) return { ok: false, reason: "target_not_found", detail: inconnue };
+    epargnees = params.sparedParticipantIds.map((id) => porteurDeLaLigne(participants.find((x) => x.id === id)!, pcEntityIds));
+  }
   // V4-107 (B3) : le filtre de l'activation (type, taille, blessée…) lit le profil de chaque cible ; seulement s'il y en a un.
   const profiles: Record<string, TargetProfile> = {};
   if (activation.targets.filter) {
@@ -443,6 +454,8 @@ export async function activateFeature(
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
     profiles,
+    // V4-108 : les épargnées, en clés de porteur (l'entité d'un PJ, `participant:<id>` sinon), comme la zone les lit.
+    ...(epargnees ? { spared: epargnees } : {}),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
 

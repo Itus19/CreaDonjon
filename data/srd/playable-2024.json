@@ -6121,7 +6121,7 @@
     }
   },
   "spirit-guardians": {
-    "_regle": "Esprits gardiens (sort, niveau 3, concentration 10 minutes) : une Émanation de 4,50 m autour du lanceur ; une créature non désignée qui y entre pour la première fois d'un tour ou y termine son tour fait un JS de Sagesse : 3d8 radiants sur un échec, la moitié sur une réussite ; +1d8 par niveau au-delà du 3e ; Vitesse réduite de moitié dans la zone (V4-108 : zone qui suit le lanceur, D5).",
+    "_regle": "Esprits gardiens (sort, niveau 3, concentration 10 minutes) : une Émanation de 4,50 m autour du lanceur ; une créature non désignée qui y entre pour la première fois d'un tour ou y termine son tour fait un JS de Sagesse : 3d8 radiants sur un échec, la moitié sur une réussite ; +1d8 par niveau au-delà du 3e ; Vitesse réduite de moitié dans la zone (V4-108 : zone qui suit le lanceur, D5 ; créatures épargnées désignées au lancement ; variante nécrotique).",
     "activation": {
       "activations": [
         {
@@ -6147,7 +6147,36 @@
               "effect": "spirit-guardians"
             }
           ],
-          "variants": null,
+          "variants": [
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Dégâts radiants",
+                "en": "Radiant damage"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "spirit-guardians"
+                }
+              ]
+            },
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Dégâts nécrotiques",
+                "en": "Necrotic damage"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "spirit-guardians-necrotic"
+                }
+              ]
+            }
+          ],
           "passages": {
             "effects.0": "Des esprits protecteurs volètent autour de vous pour toute la durée, sous forme d’une Émanation de 4,50 m."
           }
@@ -6206,7 +6235,64 @@
             ],
             "scene": {
               "difficult_terrain": true
-            }
+            },
+            "spare_chosen": true
+          }
+        },
+        {
+          "id": "spirit-guardians-necrotic",
+          "label": {
+            "fr": "Esprits gardiens",
+            "en": "Spirit Guardians"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "emanation",
+              "size": 4.5,
+              "origin": "self"
+            },
+            "anchor": "bearer",
+            "affects": "enemies",
+            "hits": [
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "wis",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "slot.level"
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "necrotic"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "spare_chosen": true
           }
         }
       ]
@@ -6214,18 +6300,8 @@
     "coverage": {
       "gaps": [
         {
-          "text": "vous pouvez désigner des créatures qui ne seront pas affectées par ces esprits",
-          "missing": "La zone touche les adversaires du lanceur ; désigner une à une les créatures épargnées n'est pas encore proposé.",
-          "brick": "other"
-        },
-        {
           "text": "Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone",
           "missing": "La Vitesse réduite de moitié se compte comme un terrain difficile (chaque mètre en coûte deux), ce qui revient au même pour un pas tout entier dans la zone.",
-          "brick": "other"
-        },
-        {
-          "text": "3d8 dégâts radiants (si vous êtes bon ou neutre) ou 3d8 dégâts nécrotiques (si vous êtes mauvais)",
-          "missing": "Les dégâts sont radiants ; la variante nécrotique d'un lanceur mauvais n'est pas proposée.",
           "brick": "other"
         }
       ]
@@ -6310,7 +6386,8 @@
                 },
                 "conditions": [
                   "restrained"
-                ]
+                ],
+                "while_inside": true
               }
             ],
             "scene": {
@@ -6330,7 +6407,7 @@
         },
         {
           "text": "tant qu’elle reste dans la toile et qu’elle ne s’en est pas libérée",
-          "missing": "L'état Entravé reste posé jusqu'à ce que le MJ l'ôte (sortir de la toile ou s'en libérer, test de Force contre le DD).",
+          "missing": "Sortir de la toile retire l'état Entravé ; s'en libérer (une action, test de Force (Athlétisme) contre le DD du sort) se joue à la main.",
           "brick": "other"
         },
         {

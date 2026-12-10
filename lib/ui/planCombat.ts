@@ -340,6 +340,8 @@ export interface ZoneDurable {
   ancreId: string;
   /** Ténèbres ou visibilité nulle : un disque sombre. */
   opaque: boolean;
+  /** Les jetons que la zone épargne (Esprits gardiens) : un anneau pointillé vert. */
+  epargnes?: string[];
 }
 
 export interface ZonePeinte {

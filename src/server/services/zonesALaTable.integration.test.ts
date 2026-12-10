@@ -72,6 +72,7 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
       .insert([
         { combat_id: combatId, source_kind: "entity", entity_id: mira, label: "Mira", initiative: 15, display_order: 1, ac: 16, hp_max: 38, hp_current: 38, temp_hp: 0, is_ally: false, conditions: [], pos_x: 0, pos_y: 0 },
         { combat_id: combatId, source_kind: "custom", label: "Gobelin", initiative: 10, display_order: 2, ac: 13, hp_max: 200, hp_current: 200, temp_hp: 0, is_ally: false, conditions: [], pos_x: 9, pos_y: 0 },
+        { combat_id: combatId, source_kind: "custom", label: "Mercenaire", initiative: 5, display_order: 3, ac: 12, hp_max: 50, hp_current: 50, temp_hp: 0, is_ally: false, conditions: [], pos_x: 0, pos_y: 20 },
       ])
       .select("id, label");
     if (re || !rows) throw new Error(re?.message ?? "participants");
@@ -83,6 +84,8 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
       block: bloc, activationId: "spirit-guardians", actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel: 3,
       ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { spell_save_dc: 30, level: 5 } } } },
       rng: { nextInt: () => 0 },
+      // Le mercenaire s'est rendu : Mira le désigne pour que les esprits l'épargnent.
+      spared: [`participant:${ligne.Mercenaire}`],
     });
     if (!r.ok) throw new Error(r.reason);
     const row = effectToRow(r.plan.applied[0]!, "spirit-guardians");
@@ -113,8 +116,14 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     expect(await pv(ligne.Mira)).toBe(38);
   }, 120000);
 
+  it("le mercenaire épargné entre dans la zone sans être frappé", async () => {
+    const entre = await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: ligne.Mercenaire, position: { x: 0, y: 3 }, locale: "fr" });
+    expect(entre.ok).toBe(true);
+    expect(await pv(ligne.Mercenaire)).toBe(50);
+  }, 60000);
+
   it("le plan reçoit la zone, centrée sur Mira, chez le MJ comme chez la joueuse", async () => {
-    const attendu = { label: "Esprits gardiens", forme: "cercle", taille: 4.5, ancreId: ligne.Mira, opaque: false };
+    const attendu = { label: "Esprits gardiens", forme: "cercle", taille: 4.5, ancreId: ligne.Mira, opaque: false, epargnes: [ligne.Mercenaire] };
     const mj = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
     expect(mj).toMatchObject({ ok: true, zones: [attendu] });
     const joueuse = await lireZonesDuPlan(client(a), { campaignId, combatId, userId: a.id });

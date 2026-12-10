@@ -2912,6 +2912,11 @@
       "choisirCiblesSansMax": "Chosen targets ({choisies})",
       "lectureCombat": "Reading the combat…",
       "aucunCombat": "No combat in progress: this ability targets other creatures and is played during initiative.",
+      "epargne": {
+        "titre": "Creatures the area spares",
+        "cocher": "Spare {nom}",
+        "lancer": "Cast {nom} ({n, plural, =0 {nobody spared} one {# spared} other {# spared}})"
+      },
       "poserZone": "Place the area",
       "aucunJeton": "Your character is not in the current combat.",
       "aucuneCible": "No creature of that kind in the current combat.",

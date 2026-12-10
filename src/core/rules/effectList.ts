@@ -77,6 +77,8 @@ export function runEffectList(p: {
   round: number | null;
   rng: Rng;
   locale?: string;
+  /** V4-108 : les créatures que le lanceur désigne pour qu'une zone les épargne (Esprits gardiens), en clés de porteur. */
+  spared?: readonly string[];
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -104,7 +106,7 @@ export function runEffectList(p: {
       let zone: ReturnType<typeof figerZone> | undefined;
       let periodic: ReturnType<typeof figerPeriodiques> | undefined;
       try {
-        zone = def.zone ? figerZone(def.zone, refs) : undefined;
+        zone = def.zone ? figerZone(def.zone, refs, p.spared) : undefined;
         periodic = def.periodic ? figerPeriodiques(def.periodic, refs) : undefined;
       } catch (err) {
         throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));

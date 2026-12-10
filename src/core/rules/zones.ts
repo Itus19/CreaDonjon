@@ -25,6 +25,8 @@ export interface CoupFige {
   save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; half_on_success?: boolean };
   damage?: { amount: FormulaNode; damage_type: string };
   conditions?: string[];
+  /** Les états tombent quand la créature sort de la zone. */
+  while_inside?: boolean;
 }
 
 export interface ZoneFigee {
@@ -32,6 +34,8 @@ export interface ZoneFigee {
   anchor: ZoneBrick["anchor"];
   affects: ZoneBrick["affects"];
   self?: boolean;
+  /** Les créatures désignées au lancement (clés de porteur) : la zone touche tout le monde sauf elles. */
+  spared?: string[];
   hits?: CoupFige[];
   scene?: NonNullable<ZoneBrick["scene"]>;
 }
@@ -49,6 +53,7 @@ export const zZoneFigee = z.object({
   anchor: z.enum(["bearer", "spell_object"]),
   affects: z.enum(["all", "enemies", "allies"]),
   self: z.boolean().optional(),
+  spared: z.array(z.string().min(1)).max(100).optional(),
   hits: z
     .array(
       z.object({
@@ -56,6 +61,7 @@ export const zZoneFigee = z.object({
         save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), half_on_success: z.boolean().optional() }).optional(),
         damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
         conditions: z.array(z.string().min(1)).optional(),
+        while_inside: z.boolean().optional(),
       }),
     )
     .optional(),
@@ -76,13 +82,18 @@ const SANS_DE: Rng = {
   },
 };
 
-/** Fige une zone avec les nombres de sa source. Lève sur une référence inconnue (l'appelant la refuse). */
-export function figerZone(zone: ZoneBrick, refs: Readonly<Record<string, number>>): ZoneFigee {
+/**
+ * Fige une zone avec les nombres de sa source. Lève sur une référence inconnue
+ * (l'appelant la refuse). `spared` : les créatures désignées au lancement,
+ * gardées seulement si la zone le permet (`spare_chosen`).
+ */
+export function figerZone(zone: ZoneBrick, refs: Readonly<Record<string, number>>, spared?: readonly string[]): ZoneFigee {
   return {
     area: zone.area,
     anchor: zone.anchor,
     affects: zone.affects,
     ...(zone.self ? { self: true } : {}),
+    ...(zone.spare_chosen && spared ? { spared: [...new Set(spared)] } : {}),
     ...(zone.hits && zone.hits.length > 0
       ? {
           hits: zone.hits.map((h) => ({
@@ -90,6 +101,7 @@ export function figerZone(zone: ZoneBrick, refs: Readonly<Record<string, number>
             ...(h.save ? { save: { ability: h.save.ability, dc: evaluate(h.save.dc, refs, SANS_DE, "roll").value, ...(h.save.half_on_success ? { half_on_success: true } : {}) } } : {}),
             ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
             ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
+            ...(h.while_inside ? { while_inside: true } : {}),
           })),
         }
       : {}),
@@ -158,11 +170,14 @@ export interface CreatureEnZone {
 /**
  * La zone touche-t-elle cette créature ? Le porteur d'une zone qui le suit
  * (le lanceur au centre des Esprits gardiens) et le lanceur d'une zone posée
- * ne sont pris que si `self`. `affects` se lit depuis le camp du lanceur.
- * `campDe` rend `null` pour un inconnu : la zone ne le touche pas.
+ * ne sont pris que si `self`. Des créatures désignées au lancement
+ * (`spared`) : tout le monde sauf elles. Sinon, `affects` se lit depuis le
+ * camp du lanceur ; `campDe` rend `null` pour un inconnu : la zone ne le
+ * touche pas.
  */
 export function toucheParLaZone(z: ZonePosee, c: CreatureEnZone, campDe: (id: string) => string | null): boolean {
   if (c.id === z.source || c.id === z.bearer) return z.zone.self === true;
+  if (z.zone.spared) return !z.zone.spared.includes(c.id);
   if (z.zone.affects === "all") return true;
   const campSource = campDe(z.source);
   if (campSource === null) return false;
@@ -262,6 +277,21 @@ export function coupsDuMoment(p: {
     for (const coup of coups) out.push({ zone: z, coup, cle });
   }
   return out;
+}
+
+/**
+ * Les états qui tombent quand une créature sort d'une zone : ceux des coups
+ * `while_inside` (Toile d'araignée : Entravé « tant qu'elle est dans la
+ * toile »). Dedans au départ, dehors à l'arrivée. L'appelant ne retire que
+ * ceux que la créature porte.
+ */
+export function etatsQuiTombentEnSortant(p: { zones: readonly ZonePosee[]; avant: Point; apres: Point }): string[] {
+  const out = new Set<string>();
+  for (const z of p.zones) {
+    if (!dansLaZone(z, p.avant) || dansLaZone(z, p.apres)) continue;
+    for (const h of z.zone.hits ?? []) if (h.while_inside) for (const c of h.conditions ?? []) out.add(c);
+  }
+  return [...out];
 }
 
 export interface IssueDuCoup {

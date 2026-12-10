@@ -323,6 +323,8 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const peintes = zonesPeintes(zonesDurables, affiches);
   const dessous = peintes.filter((z) => !(z.opaque && opaquesParDessus));
   const dessus = peintes.filter((z) => z.opaque && opaquesParDessus);
+  // V4-108 (esquisse A des épargnées) : les jetons qu'une zone épargne portent un anneau pointillé vert.
+  const epargnes = new Set(zonesDurables.flatMap((z) => z.epargnes ?? []));
   const peindre = (z: ZonePeinte) => (
     <g key={z.id} pointerEvents="none" data-zone={z.id}>
       {z.contour.type === "cercle" ? (
@@ -433,6 +435,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                 <circle r={RAYON_TOUCHER} className="fill-transparent" />
                 {j.actif && <circle r={RAYON_JETON + 5} className="fill-none stroke-ink" strokeWidth={2} />}
                 {dedans.has(j.id) && <circle r={RAYON_JETON + 5} className="fill-none stroke-success" strokeWidth={3} />}
+                {epargnes.has(j.id) && <circle r={RAYON_JETON + 5} className="fill-none stroke-success" strokeWidth={2} strokeDasharray="3 3" data-epargne={j.id} />}
                 {choisi === j.id && <circle r={RAYON_JETON + 8} className="fill-none stroke-ink-soft" strokeWidth={1.5} strokeDasharray="3 3" />}
                 <circle
                   r={enGlisse ? RAYON_JETON + 3 : RAYON_JETON}
