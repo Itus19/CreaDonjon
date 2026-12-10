@@ -5984,7 +5984,7 @@
           "brick": "other"
         },
         {
-          "text": "3d8 dégâts radiants (si vous êtes bon ou neutre) ou nécrotiques (si vous êtes mauvais)",
+          "text": "3d8 dégâts radiants (si vous êtes bon ou neutre) ou 3d8 dégâts nécrotiques (si vous êtes mauvais)",
           "missing": "Les dégâts sont radiants ; la variante nécrotique d'un lanceur mauvais n'est pas proposée.",
           "brick": "other"
         }
@@ -6094,7 +6094,7 @@
           "brick": "other"
         },
         {
-          "text": "Les fils de la toile sont inflammables",
+          "text": "La toile est inflammable",
           "missing": "Brûler la toile se joue à la main.",
           "brick": "other"
         }
@@ -6173,12 +6173,12 @@
     "coverage": {
       "gaps": [
         {
-          "text": "vous pouvez choisir un objet que vous tenez ou un objet qui n’est pas porté",
-          "missing": "Les ténèbres posées sur un objet porté (qui se déplacent avec lui) ne sont pas proposées : elles se posent en un point.",
+          "text": "vous pouvez lancer le sort sur un objet porté par personne",
+          "missing": "Les Ténèbres se posent en un point (leur jeton) ; posées sur un objet, le recouvrir pour les bloquer se joue à la main.",
           "brick": "other"
         },
         {
-          "text": "Si une partie de la zone de ce sort chevauche une zone de lumière créée par un sort de niveau 2 ou inférieur, ce dernier est dissipé",
+          "text": "Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur",
           "missing": "La dissipation des lumières magiques se joue à la main.",
           "brick": "other"
         }
