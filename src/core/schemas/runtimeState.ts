@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CUNNING_STRIKES } from "./cunningStrikes";
+import { COUPS_BRUTAUX } from "./brutalStrikes";
 
 /**
  * V3-B5 — « Le moteur demande un jet, il ne le lance pas. » Ce que la barre
@@ -95,6 +96,8 @@ const zPendingRequestBase = z.object({
   sneak_edge: z.boolean().optional(),
   /** V4-125 : les Frappes malicieuses choisies par la phrase et vérifiées à la pose ; leurs dés sortent de l'Attaque sournoise. */
   cunning_strikes: z.array(z.enum(CUNNING_STRIKES)).max(2).optional(),
+  /** V4-130 : le Coup brutal choisi par la phrase et vérifié à la pose (l'avantage y est renoncé) ; joué à la touche. */
+  brutal_strikes: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
   inspiration_offer: z.object({ natural: z.number().int().min(1).max(20), total: z.number().int() }).optional(),
 });
 

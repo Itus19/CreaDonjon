@@ -1,4 +1,9 @@
 import "server-only";
+import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
+import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
+import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
+import { bonusDechirant } from "@/src/core/rules/barbare";
+import { ownTurnStamp } from "@/src/core/rules/turnBudget";
 import { fenetreSurAttaqueDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
 import { DODGE_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
@@ -251,6 +256,19 @@ export async function jouerTourDesPnj(
   const zones = new Map(scene.present.map((p) => [p.entityId, p.zone as ZoneCombat]));
   const faits: string[] = [];
   const effets: ResolvedEffect[] = [];
+  // V4-130 : le tour du personnage s'achève ; sa Rage, que rien n'a prolongée pendant ce tour, retombe.
+  // Pas à la reprise (son tour est déjà fini), ni quand les PNJ jouent avant lui.
+  if (!avantLePjSeulement && !params.reprise) {
+    const finDeRage = await rageEnFinDeTour(supabase, {
+      campaignId: params.campaignId,
+      ligne: pj,
+      stampDeSonTour: ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, rangPj),
+      callerId: params.callerId,
+      callerIsGm: true,
+      locale: params.locale ?? "fr",
+    });
+    if (finDeRage) faits.push(finDeRage);
+  }
   // V4-70 : les marques des bottes (V3.1-148) en solo, comme à la bascule de la table (`combats.ts`).
   // Le tour du personnage s'achève : ses Vexations et marques « Étudié » d'un round passé tombent.
   const etatsDe = (p: CombatParticipantRow): string[] => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -318,8 +336,21 @@ export async function jouerTourDesPnj(
           participantIds: lignesLiees.map((l) => l.id),
         })
       : [];
+  // V4-130 (D8, D9) : les briques des effets que porte le personnage (Témérité : les attaques contre lui ont l'avantage). Une lecture.
+  const pjEntite = pj.entity_id;
+  const briquesDuPj = pjEntite
+    ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [pjEntite], participantIds: [] }))
+        .filter((r) => r.entity_id === pjEntite)
+        .flatMap((r) => {
+          const e = effectFromRow(r, pjEntite);
+          return e ? [briquesDeLEffet(e)] : [];
+        })
+    : [];
   const profilDe = (row: CombatParticipantRow) =>
-    profilDEtats({ conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))) });
+    profilDEtats({
+      conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
+      ...(row.id === pj.id && briquesDuPj.length > 0 ? { effets: briquesDuPj } : {}),
+    });
   const idsDe = (row: CombatParticipantRow) => [row.id, `participant:${row.id}`, ...(row.entity_id ? [row.entity_id] : [])];
 
   // V4-68 : les empoignades tenues (avec leur source), lues dans les effets déjà chargés. Une prise dont l'agrippeur
@@ -687,6 +718,9 @@ export async function jouerTourDesPnj(
       const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide ? "advantage" : "normal" });
       for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
       for (const key of marques.removeFromTarget) retirerMarque(cible, key);
+      // V4-130 : Coup déchirant — +5 à la prochaine attaque d'une autre créature que le barbare contre cette cible ; la marque est consommée.
+      const dechirant = bonusDechirant(etatsCible, pnj.id);
+      if (dechirant.marque) retirerMarque(cible, dechirant.marque);
       // V4-106 (E7) : ses traits en situation (Tactique de meute, Sensibilité au soleil).
       const traitsEnSituation = pnj.entity_id ? modificateursDesTraits(statblocks.get(pnj.entity_id)?.traits) : [];
       const enSituation =
@@ -695,6 +729,7 @@ export async function jouerTourDesPnj(
           : null;
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
+        ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
         ...marques.notes.map((n) => n.replace(/\.$/, "").replace(/ à ce jet$/, "")),
         ...(enSituation && enSituation.avantage !== "normal" ? [`${enSituation.raisons.join(", ")} : ${enSituation.avantage === "advantage" ? "avantage" : "désavantage"}`] : []),
       ];
@@ -705,18 +740,21 @@ export async function jouerTourDesPnj(
       // V4-125 : Insaisissable — aucune attaque contre le personnage n'a l'avantage (sa fiche, lue une fois pour le tour).
       if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
       // V4-106 (E6) : chaque sauvegarde de la touche, contre les états qu'elle évite (Résistance naine contre un venin qui empoisonne).
+      // V4-130 : pour le personnage, l'avantage de sa fiche s'y ajoute (Rage en Force, Sens du danger).
       const etatsEnJeu = new Map<Ability, string[]>();
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") etatsEnJeu.set(e.ability as Ability, [...(etatsEnJeu.get(e.ability as Ability) ?? []), ...etatsEnJeuDeLaSauvegarde(e)]);
+      const ficheCible = cible.id === pj.id ? ficheDuPj?.sheet : undefined;
       const saveOutcomes = issuesAvecEsquive(
         Object.fromEntries(ABILITIES.flatMap((a) => {
           const parSesEtats = sauvegardeSelonEtats(profilCible, a);
-          const issue = etatsEnJeu.has(a) ? issueAvecSituation(parSesEtats, situationDeSauvegarde(cible, a, { etats: etatsEnJeu.get(a)! })) : parSesEtats;
+          const enSituationSave = etatsEnJeu.has(a) ? issueAvecSituation(parSesEtats, situationDeSauvegarde(cible, a, { etats: etatsEnJeu.get(a)! })) : parSesEtats;
+          const issue = ficheCible ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(ficheCible, a, etatsCible)) : enSituationSave;
           return issue ? [[a, issue] as const] : [];
         })),
         etatsCible
       );
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
-      const jet = resoudreAttaquePnj(attaque, ca, serverRng, sauvegardes, marques.advantage, {
+      const jet = resoudreAttaquePnj(dechirant.bonus > 0 ? { ...attaque, attackBonus: attaque.attackBonus + dechirant.bonus } : attaque, ca, serverRng, sauvegardes, marques.advantage, {
         attacksAgainst: { advantage: enSituation ? combinerTous(situation.avantage, enSituation.avantage) : situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
         ...(insaisissable ? { insaisissable } : {}),
@@ -829,12 +867,13 @@ export async function jouerTourDesPnj(
           types: [],
           ...(chuteDuPj.ressource ? { ressource: chuteDuPj.ressource } : {}),
           ...(chuteDuPj.sauvegarde && d20 !== undefined ? { sauvegarde: { d20, bonus: chuteDuPj.sauvegarde.bonus } } : {}),
+          ...(chuteDuPj.pv !== undefined ? { pv: chuteDuPj.pv } : {}),
         });
         if (decision.depense && chuteDuPj.ressource) chuteDuPj = { ...chuteDuPj, ressource: { ...chuteDuPj.ressource, disponible: false } };
         if (decision.jet && chuteDuPj.sauvegarde) chuteDuPj = { ...chuteDuPj, sauvegarde: { ...chuteDuPj.sauvegarde, d20s: chuteDuPj.sauvegarde.d20s.slice(1) } };
         if (decision.fait) faits.push(decision.fait);
-        pv.set(id, decision.reste ? 1 : 0);
-        return { ...effet, at_zero: { stays: decision.reste, text: decision.fait, depense: decision.depense } };
+        pv.set(id, decision.reste ? (chuteDuPj.pv ?? 1) : 0);
+        return { ...effet, at_zero: { stays: decision.reste, text: decision.fait, depense: decision.depense, ...(chuteDuPj.pv !== undefined ? { pv: chuteDuPj.pv } : {}) } };
       }
     }
     pv.set(id, apres);
@@ -1376,7 +1415,12 @@ export async function jouerTourDesPnj(
             label: ligne.label,
             ac: ligne.ac,
             bonusSauvegarde,
-            selonEtats: (c) => issueAvecSituation(sauvegardeSelonEtats(profilCibleDuSort, c), situationDeSauvegarde(ligne, c, sourceDuSort)),
+            // V4-130 : pour le personnage, l'avantage de sa fiche s'y ajoute (Rage en Force, Sens du danger).
+            selonEtats: (c) => {
+              const enSituationSave = issueAvecSituation(sauvegardeSelonEtats(profilCibleDuSort, c), situationDeSauvegarde(ligne, c, sourceDuSort));
+              const fichePj = ligne.id === pj.id ? ficheDuPj?.sheet : undefined;
+              return fichePj ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : enSituationSave;
+            },
             // V4-125 : Esquive totale du personnage.
             ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),
           });
@@ -1519,7 +1563,11 @@ export async function jouerTourDesPnj(
           prises.map(async (p) => ({
             id: p.id,
             sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) },
-            avantage: sauvegardesAvecAvantage(etatsActuels(p)),
+            // V4-130 : l'avantage de la fiche du personnage aussi (Sens du danger contre un souffle).
+            avantage: [
+              ...sauvegardesAvecAvantage(etatsActuels(p)),
+              ...(p.id === pj.id && ficheDuPj && avantageDeSauvegardeDeLaFiche(ficheDuPj.sheet, cap.ability, etatsActuels(p)) === "advantage" ? [cap.ability] : []),
+            ],
             // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
             ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),
           })),
@@ -1885,7 +1933,8 @@ export async function finDuRoundSolo(
   supabase: TypedClient,
   params: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; pnjs: readonly CombatParticipantRow[] }
 ): Promise<string[]> {
-  const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: params.pnjs.map((p) => p.id) });
+  // V4-130 : les effets que le personnage porte lui-même (Rage, Témérité) comptent aussi leurs rounds.
+  const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pjEntityId], participantIds: params.pnjs.map((p) => p.id) });
   const payload = (r: (typeof lignes)[number]) => (r.payload ?? {}) as { repeatSave?: unknown; source?: unknown };
   const faits: string[] = [];
   for (const pnj of params.pnjs) {

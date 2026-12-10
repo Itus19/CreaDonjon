@@ -17,8 +17,11 @@ import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import { actionsDeMonstre, choixDuMagicien, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { PASTILLE_EPARGNE, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
+import { cleMagiqueDe, objetsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
+import Dropdown from "@/components/shared/Dropdown";
 
 /** Ce qu'on a lu d'un participant en le dépliant : son bloc de monstre, ou les blocs de sa fiche. */
 export type DetailsParticipant =
@@ -49,6 +52,8 @@ interface OuvrirJet {
   touche: boolean;
   /** V4-129 : les choix du magicien au lancer (Surcharge, épargne), déjà traduits. */
   pastilles?: PastilleDeJet[];
+  /** V4-130 : les effets du Coup brutal, proposés aux dégâts qui suivent une touche. */
+  pastillesCoupBrutal?: PastilleDeJet[];
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -86,6 +91,7 @@ function useOuvrirJet(params: {
         textes,
         apresJet,
         ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
+        ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
       })
     );
   };
@@ -166,8 +172,13 @@ function ActionsMonstre({ actions, ecrites, contexte }: { actions: ActionAffiche
   );
 }
 
+function TitreGroupe({ children }: { children: React.ReactNode }) {
+  return <li className="mt-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{children}</li>;
+}
+
 function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; contexte: Contexte }) {
   const t = useTranslations("initiative");
+  const to = useTranslations("regles.objet");
   const ouvrir = useOuvrirJet(contexte);
   const indice = contexte.enCours ? undefined : t("jetsApresDebut");
 
@@ -175,7 +186,9 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   const sorts = useMemo(() => zSpellcastingBlockData.safeParse(blocs.find((b) => b.blockType === "spellcasting")?.data), [blocs]);
   // V4-129 : la sous-classe et le niveau de magicien, pour proposer la Surcharge et l'épargne au lancer.
   const personnage = useMemo(() => zCharacterBlockData.safeParse(blocs.find((b) => b.blockType === "character")?.data), [blocs]);
-  const classes = personnage.success ? personnage.data.classes : [];
+  const classes = useMemo(() => (personnage.success ? personnage.data.classes : []), [personnage]);
+  // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
+  const barbare = usePastillesDuBarbare(classes);
   // V4-129 (esquisse A) : les sorts lancés sans emplacement (Maîtrise des sorts, Sorts de prédilection), toujours préparés.
   const gratuits = useMemo(() => sortsSansEmplacement(personnage.success ? personnage.data.choices : undefined), [personnage]);
   // V4-127 : un PNJ du wiki porte un bloc de stats ; ses sorts et actions à sauvegarde se lancent par le moteur.
@@ -202,26 +215,48 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
     [sorts, gratuits]
   );
 
+  // V4-59 (ADR 0157) : les fiches magiques du sac (même rangées dans le sac : un parchemin se lance sans être équipé),
+  // puis les sorts qu'elles lancent — deux vagues de lecture, la seconde seulement s'il y a des objets qui lancent.
+  const items = useMemo(() => (inventaire.success ? inventaire.data.items : []), [inventaire]);
+  const clesMagiques = useMemo(() => [...new Set(items.map(cleMagiqueDe).filter((k): k is string => k !== null))], [items]);
   const refs = useMemo(() => [...objets.map((o) => o.ref), ...sortsPrepares.map((s) => s.ref)], [objets, sortsPrepares]);
-  const puces = useReferenceChips(contexte.worldSlug, refs);
-  const blocsDeRegle = useRuleEntryBlocks(contexte.worldSlug, refs.map((r) => (r.kind === "rule" ? r.key : "")).filter((k) => k !== ""));
+  const blocsMagiques = useRuleEntryBlocks(contexte.worldSlug, clesMagiques);
+  const sortsDObjets = useMemo(() => sortsDesObjetsDuSac(items, blocsMagiques), [items, blocsMagiques]);
+  const blocsDesSorts = useRuleEntryBlocks(contexte.worldSlug, [...refs.map((r) => (r.kind === "rule" ? r.key : "")).filter((k) => k !== ""), ...sortsDObjets]);
+  const blocsDeRegle = useMemo(() => ({ ...blocsMagiques, ...blocsDesSorts }), [blocsMagiques, blocsDesSorts]);
+  const lanceurs = useMemo(() => objetsALaTable(items, blocsDeRegle), [items, blocsDeRegle]);
+  const refsNommees = useMemo(
+    () => [...refs, ...lanceurs.flatMap((o): BlockReference[] => [o.ref, ...(o.inscrit ? [{ kind: "rule" as const, key: o.inscrit }] : [])]), ...sortsDObjets.map((k): BlockReference => ({ kind: "rule", key: k }))],
+    [refs, lanceurs, sortsDObjets]
+  );
+  const puces = useReferenceChips(contexte.worldSlug, refsNommees);
   const nomDe = (ref: BlockReference) => {
     const puce = puces.get(refIdentity(ref));
     return puce?.found ? puce.name : ref.kind === "rule" ? ref.key : ref.id;
   };
 
   const armes = objets.filter((o) => o.ref.kind === "rule" && estUneArme(blocsDeRegle[o.ref.key]));
-  if (armes.length === 0 && sortsPrepares.length === 0 && lancables.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  if (armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
+  const groupes = lanceurs.length > 0;
+
+  function lancerDepuisObjet(c: ChoixDeLancer) {
+    const nom = nomDe({ kind: "rule", key: c.spellKey });
+    const action = { kind: "spell" as const, spellKey: c.spellKey, slotLevel: c.niveau, itemSpell: c.itemSpell };
+    const libelle = c.genre === "spell_attack" ? t("touche") : c.genre === "spell_save" ? t("sauvegarde") : t("soin");
+    ouvrir({ nom, titre: `${nom} · ${libelle}`, kind: c.genre, action, formule: null, touche: c.genre === "spell_attack" });
+  }
 
   return (
     <ul className="flex flex-col gap-1.5">
       <RangeesLancer lancables={lancables} contexte={contexte} />
+      {groupes && armes.length > 0 && <TitreGroupe>{t("groupeArmes")}</TitreGroupe>}
       {armes.map((o) => {
         const nom = nomDe(o.ref);
         const action = { kind: "weapon" as const, itemId: o.itemId };
         return (
           <Rangee key={o.itemId} nom={nom}>
-            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true })} className={BOUTON_JET}>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal })} className={BOUTON_JET}>
               {t("touche")} ▸
             </button>
             <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>
@@ -230,6 +265,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
           </Rangee>
         );
       })}
+      {groupes && sortsPrepares.length > 0 && <TitreGroupe>{t("groupeSorts")}</TitreGroupe>}
       {sortsPrepares.map((s) => {
         const nom = nomDe(s.ref);
         const { genre, niveau } = classerSort(blocsDeRegle[s.cle]);
@@ -273,6 +309,33 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
               <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("soin")}`, kind: "heal", action, formule: null, touche: false })} className={BOUTON_JET}>
                 {t("soin")} ▸
               </button>
+            )}
+          </Rangee>
+        );
+      })}
+      {groupes && <TitreGroupe>{to("objets")}</TitreGroupe>}
+      {lanceurs.map((o) => {
+        const nom = o.inscrit ? `${nomDe(o.ref)} (${nomDe({ kind: "rule", key: o.inscrit })})` : nomDe(o.ref);
+        const detail = o.chargesMax !== undefined ? to("charges", { n: o.chargesMax }) : undefined;
+        const [seul] = o.choix;
+        return (
+          <Rangee key={o.inventoryId} nom={nom} detail={detail}>
+            {o.choix.length === 1 && seul ? (
+              <button type="button" disabled={!contexte.enCours} title={indice ?? seul.cout} onClick={() => lancerDepuisObjet(seul)} className={BOUTON_JET}>
+                {seul.genre === "spell_attack" ? t("touche") : seul.genre === "spell_save" ? t("sauvegarde") : t("soin")} ▸
+              </button>
+            ) : (
+              <Dropdown
+                value={to("lancer")}
+                forme="pastille"
+                disabled={!contexte.enCours}
+                aria-label={`${to("lancer")} ${nom}`}
+                options={o.choix.map((c, i) => ({ value: String(i), label: `${nomDe({ kind: "rule", key: c.spellKey })} · ${c.niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau: c.niveau })} · ${c.cout}` }))}
+                onChange={(v) => {
+                  const c = o.choix[Number(v)];
+                  if (c) lancerDepuisObjet(c);
+                }}
+              />
             )}
           </Rangee>
         );

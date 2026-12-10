@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 
 /** "Lancer le combat" (V1-E4) depuis la composition de Rencontres (V1-E3) — les PJ ne sont pas inclus ici, ajoutes ensuite depuis l'ecran d'initiative. */
 export const createCombatSchema = z.object({
@@ -153,11 +154,25 @@ const MAGICIEN_AU_LANCER = {
 } as const;
 
 /**
+ * V4-130 (esquisses A et B) — ce que le barbare choisit à une attaque d'arme, à la table : la Témérité
+ * (première attaque du tour, de Force), renoncer à l'avantage pour un Coup brutal, puis aux dégâts qui
+ * suivent la touche, l'effet du Coup brutal (deux au niveau 17). Le service vérifie tout.
+ */
+const BARBARE_AU_JET = {
+  reckless: z.boolean().optional(),
+  brutal: z.boolean().optional(),
+  brutalEffects: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
+} as const;
+
+/**
  * V3.1-105 (ADR 0042) — un jet ciblé contre un participant du combat en cours.
  * L'acteur : un personnage (sa fiche) ou un participant (un monstre et son
  * bloc de stats). L'action : une arme de l'inventaire, un sort connu, ou une
  * action du bloc de stats. Les combinaisons sont vérifiées par le service.
  */
+/** V4-59 (ADR 0157) : l'identifiant d'un sort lancé depuis un objet du sac. */
+const ITEM_SPELL_ID = z.string().max(300).regex(/^objet:[^:]+:[^:]+$/);
+
 export const targetedRollSchema = z.object({
   kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal"]),
   actor: z.discriminatedUnion("kind", [
@@ -166,8 +181,9 @@ export const targetedRollSchema = z.object({
   ]),
   action: z.discriminatedUnion("kind", [
     // Combat à deux armes : `extra: "light"`, l'attaque en plus d'une arme Légère (action Bonus).
-    z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional() }),
-    z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER }),
+    z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional(), ...BARBARE_AU_JET }),
+    // V4-59 (ADR 0157) : `itemSpell`, lancé depuis un objet du sac (`objet:<ligne>:<activation>`) ; `slotLevel` dit alors le niveau choisi.
+    z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER, itemSpell: ITEM_SPELL_ID.optional() }),
     z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }),
   ]),
   targetId: z.string().uuid(),
@@ -197,8 +213,8 @@ export const playerTargetedRollSchema = z
       z.object({ kind: z.literal("participant"), participantId: z.string().uuid() }).strict(),
     ]),
     action: z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional() }).strict(),
-      z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER }).strict(),
+      z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional(), ...BARBARE_AU_JET }).strict(),
+      z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER, itemSpell: ITEM_SPELL_ID.optional() }).strict(),
       z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }).strict(),
     ]),
     targetId: z.string().uuid(),

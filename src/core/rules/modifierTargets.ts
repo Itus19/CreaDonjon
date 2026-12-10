@@ -1,5 +1,6 @@
 import { ABILITIES, BONUS_ACTION_OPTIONS, PASSIVE_SKILLS, SENSES, SKILLS, SPECIAL_SPEEDS, type Ability, type ModifierOp, type Sense, type Skill, type SpecialSpeed } from "./sheet";
 import { SPELL_DAMAGE_TYPES, SPELL_SCHOOLS } from "./homebrewSpell";
+import { SRD_CONDITION_KEYS } from "./etats";
 
 /**
  * Catalogue FERME des cibles qu'un modificateur declare (bloc `modifiers`,
@@ -49,7 +50,11 @@ export type ModifierTargetCategory =
   /** V4-125 (Monte-en-l'air) : le saut calculé avec la Dextérité. */
   | "jump"
   /** V4-125 (Utilisation d'objets magiques) : le nombre d'objets harmonisés à la fois. */
-  | "attunement";
+  | "attunement"
+  /** V4-130 (Savoir primal) : une compétence tentée avec la Force. */
+  | "skill_str"
+  /** V4-130 (Rage aveugle) : un état qui ne prend pas. */
+  | "condition_immunity";
 
 export interface ModifierTargetOption {
   target: string;
@@ -78,6 +83,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "attack", category: "attack" },
   { target: "attack.weapon", category: "attack", kind: "weapon" },
   { target: "attack.spell", category: "attack", kind: "spell" },
+  // V4-130 : une attaque d'arme faite avec cette caractéristique (Témérité : la Force).
+  ...ABILITIES.map((a): ModifierTargetOption => ({ target: `attack.weapon.${a}`, category: "attack", kind: "weapon", ability: a })),
   { target: "damage", category: "damage" },
   { target: "damage.weapon", category: "damage", kind: "weapon" },
   { target: "damage.spell", category: "damage", kind: "spell" },
@@ -115,6 +122,11 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "attacks_against.no_advantage", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },
+  // V4-130 : Sens du danger, Puissance indomptable (des drapeaux lus par le moteur), Savoir primal, Rage aveugle.
+  { target: "danger_sense", category: "defense_trait" },
+  { target: "indomitable_might", category: "defense_trait" },
+  ...SKILLS.map((s): ModifierTargetOption => ({ target: `skill_str.${s}`, category: "skill_str", skill: s })),
+  ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
 ];
 
 /** Effets valides pour une categorie de cible — ex. la maitrise/l'expertise n'ont de sens que sur une sauvegarde ou une competence, jamais sur la CA. */
@@ -146,6 +158,8 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   defense_trait: ["set"],
   jump: ["set"],
   attunement: ["set", "max"],
+  skill_str: ["set"],
+  condition_immunity: ["set"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */

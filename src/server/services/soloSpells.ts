@@ -28,6 +28,8 @@ import { getRuntimeState } from "@/src/server/repos/runtimeState";
 import { castSpell, itemLabel, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { composanteCouteuse, estFocalisation, mainsOccupees, refusComposantes, tenuEnMain, trouverComposante, type ObjetTenu } from "@/src/core/rules/composantes";
 import { readTableSettings } from "@/src/server/services/tableSettings";
+import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, sortsDesObjets, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
+import { niveauDuLancer, quantiteBornee, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
@@ -77,13 +79,40 @@ export async function loadSpellBook(
   params: { ctx: CharacterActionContext; locale: Locale; state: (Pick<RuntimeState, "spell_slots_used" | "pact_slots_used"> & Partial<Pick<RuntimeState, "resources">>) | null }
 ): Promise<SpellOption[]> {
   const keys = castableKeys(params.ctx);
-  if (keys.length === 0) return [];
+  // V4-59 (ADR 0157) : les sorts que lancent les objets du sac, lus dans le même lot.
+  const objets = sortsDesObjets(params.ctx).filter((o) => o.spellKey !== SORT_INSCRIT);
+  const toutes = [...new Set([...keys, ...objets.map((o) => o.spellKey)])];
+  if (toutes.length === 0) return [];
   const [resolved, names] = await Promise.all([
-    resolveEntryBlocksInRulesetBatch(supabase, params.ctx.rulesetId, keys),
-    resolveRuleNames(supabase, params.ctx.rulesetId, params.locale, keys),
+    resolveEntryBlocksInRulesetBatch(supabase, params.ctx.rulesetId, toutes),
+    resolveRuleNames(supabase, params.ctx.rulesetId, params.locale, toutes),
   ]);
   const spellcasting = params.ctx.sheet.spellcasting;
   const out: SpellOption[] = [];
+  for (const o of objets) {
+    const blocks = resolved.get(o.spellKey);
+    const casting = zSpellCastingBlockData.safeParse(blocks?.blocksByType.get("spell_casting"));
+    if (!casting.success) continue;
+    const effects = zEffectsBlockData.safeParse(blocks?.blocksByType.get("effects"));
+    const level = casting.data.level;
+    // Une charge de plus par niveau : chaque quantité possible devient un « niveau » à choisir, sans emplacement.
+    const max = o.lancer.amountMax ? quantiteBornee(o.lancer, 99) : 1;
+    const niveaux = o.lancer.amountMax ? [...new Set(Array.from({ length: max }, (_, i) => niveauDuLancer(o.lancer, level, i + 1)))] : [];
+    const label = `${names.get(o.spellKey) ?? blocks?.name ?? o.spellKey} (${o.itemLabel})`;
+    out.push({
+      key: o.id,
+      label,
+      level: niveaux[0] ?? niveauDuLancer(o.lancer, level),
+      genre: spellGenre(effects.success ? effects.data : undefined),
+      concentration: casting.data.concentration,
+      slots: niveaux.map((n) => ({ level: n, remaining: 1, pool: "slots" as const })),
+      cost: castingCost(casting.data.casting_time),
+      area: casting.data.area ?? null,
+      durationRounds: spellDurationRounds(casting.data.duration),
+      castingTime: casting.data.casting_time,
+      objet: { spellKey: o.spellKey, itemLabel: o.itemLabel, cout: o.cout },
+    });
+  }
   for (const key of keys) {
     const blocks = resolved.get(key);
     const casting = zSpellCastingBlockData.safeParse(blocks?.blocksByType.get("spell_casting"));
@@ -130,7 +159,8 @@ function freeCastOf(ctx: CharacterActionContext, key: string, level: number, res
 
 /** Ce que la barre d'intention reçoit : un sort se lit par son nom, ou par une forme explicite (« avec Soins »). */
 export function spellIntentActions(spells: readonly SpellOption[]): IntentAction[] {
-  return spells.map((s) => ({ id: s.key, kind: "cast_spell", label: s.label, terms: [s.label], explicitTerms: spellExplicitTermsFr(s.label) }));
+  // V4-59 : un sort d'objet se lit aussi par le nom de l'objet (« je lis le parchemin de sort (Boule de feu) »).
+  return spells.map((s) => ({ id: s.key, kind: "cast_spell", label: s.label, terms: s.objet ? [s.label, s.objet.itemLabel] : [s.label], explicitTerms: spellExplicitTermsFr(s.label) }));
 }
 
 /** Les refus propres à un sort : ils ne sortent que du chemin `cast_spell`, jamais d'un encaissement. */
@@ -145,7 +175,10 @@ export type SpellRefusal =
   | "total_cover"
   | "hands_not_free"
   | "mouth_not_free"
-  | "costly_component_missing";
+  | "costly_component_missing"
+  | ItemCastRefusal;
+
+
 export type SpellErrorReason = SpellRefusal | "not_a_spellcaster" | "not_found";
 
 export interface CastSoloSpellResult {
@@ -308,11 +341,19 @@ export async function castSoloSpell(
 ): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
   const { ctx, choice } = params;
   const who = ctx.entityName;
-  const spell = params.spells.find((s) => s.key === choice.actionId);
-  const castable = spell !== undefined && canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId);
+  const option = params.spells.find((s) => s.key === choice.actionId);
+  // V4-59 (ADR 0157) : un sort lancé depuis un objet se joue sous la clé de sa fiche ; l'objet paie à la place de l'emplacement.
+  const spell = option?.objet ? { ...option, key: option.objet.spellKey } : option;
+  let objet: LancerDObjetPrepare | null = null;
+  if (option?.objet) {
+    const pret = await preparerLancerDObjet(supabase, { ctx, id: option.key, niveauVoulu: choice.slotLevel });
+    if (!pret.ok) return { error: refusDObjet(pret.reason) };
+    objet = pret.prepare;
+  }
+  const castable = spell !== undefined && (objet !== null || canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId));
   if (!spell || !castable) return { error: "spell_not_known" };
   // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
-  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true;
+  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true || objet !== null;
   const mode = granted0
     ? ({ ok: true, ritual: false } as const)
     : slotCastMode({
@@ -325,12 +366,12 @@ export async function castSoloSpell(
       });
   if (!mode.ok) return { error: mode.reason };
   const rituel = mode.ritual;
-  const slotLevel = spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
+  const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
   // V4-129 : un lancer gratuit à son niveau (Maîtrise des sorts, Sorts de prédilection) ne demande aucun emplacement ;
   // `castSpell` tranche (usage restant, « avec un emplacement » dans la phrase).
   const veutEmplacement = emplacementDemande(params.text ?? "");
   const gratuitPossible = spell.freeCast !== undefined && slotLevel === spell.level && (spell.freeCast === "at_will" || !veutEmplacement);
-  if (!rituel && params.dejaPaye !== true && !gratuitPossible) {
+  if (!rituel && params.dejaPaye !== true && objet === null && !gratuitPossible) {
     const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
     if (!check.ok) return { error: check.reason };
   }
@@ -341,10 +382,11 @@ export async function castSoloSpell(
   const premierEffet = spell.genre === "attack" || spell.genre === "described" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
-  const saveDc = granted?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
+  // V4-59 : le DD fixe de l'objet (Parchemin : selon le niveau), sinon celui du personnage.
+  const saveDc = objet?.dc ?? granted?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
   const saveAbility = mechanics?.save ? abilityKey(mechanics.save.ability) : null;
   if (spell.genre === "save" && (!saveAbility || saveDc === undefined)) return { error: "no_save_data" };
-  if (spell.genre === "attack" && !ctx.sheet.spellcasting) return { error: "not_a_spellcaster" };
+  if (spell.genre === "attack" && !ctx.sheet.spellcasting && objet?.attackBonus === undefined) return { error: "not_a_spellcaster" };
   // V3.2-97 : une minute d'incantation ne tient pas dans un round de six secondes.
   const running = params.campaignId ? ((await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running") ?? null) : null;
   if ((spell.cost === "long" || rituel) && running) return { error: "spell_too_long_for_combat" };
@@ -352,7 +394,8 @@ export async function castSoloSpell(
   const runtimeBefore = params.campaignId ? ((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state ?? null) : null;
 
   // V3.2-222 : les composantes, avant tout dé. Mains et bouche libres toujours ; l'objet coûteux seulement si la partie l'exige.
-  const composantes = spell.components ?? [];
+  // V4-59 : un sort lancé depuis un objet n'en demande aucune (règles 2024).
+  const composantes = objet ? [] : (spell.components ?? []);
   const refus = refusComposantes({
     composantes,
     mainsOccupees: mainsOccupees(objetsTenus(ctx), composantes.includes("M")),
@@ -404,6 +447,21 @@ export async function castSoloSpell(
       : null;
   if (ouverture) facts.push(ouverture.fait);
 
+  // V4-59 (ADR 0157) : l'objet paie (charges, ou il est consommé) ; un sort au-delà du niveau du personnage passe un test.
+  if (objet) {
+    const paye = await payerLancerDObjet(supabase, { ctx, prepare: objet, actorUserId: params.callerId, locale: params.locale });
+    facts.push(...paye.faits);
+    if (!paye.part) {
+      return {
+        facts,
+        detail: { spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre, cost: spell.cost }, item: objet.sort.itemLabel, fizzled: true, ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}) },
+        effects: [],
+        runtimeBefore,
+        ...(objet.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}),
+      };
+    }
+  }
+
   // V4-109 (A8) : en combat, un ennemi qui a Contresort peut le contrer (règle des PNJ) ; dissipé, le sort n'a
   // aucun effet, l'action est perdue et l'emplacement n'est pas dépensé (règles 2024).
   const combatDuSort = ouverture?.combatId ?? running?.id ?? null;
@@ -443,7 +501,7 @@ export async function castSoloSpell(
     slotLevel,
     actorUserId: params.callerId,
     locale: params.locale,
-    ...(rituel || params.dejaPaye ? { free: true } : {}),
+    ...(rituel || params.dejaPaye || objet ? { free: true } : {}),
     ...(veutEmplacement ? { freeCastMode: "never" as const } : {}),
     ...(surchargeDemandee(params.text ?? "") ? { overchannel: true } : {}),
   };
@@ -464,6 +522,7 @@ export async function castSoloSpell(
       ...(rituel ? { ritual: true } : {}),
     },
     ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}),
+    ...(objet ? { item: objet.sort.itemLabel } : {}),
   };
 
   let cast: Awaited<ReturnType<typeof castSpell>>;
@@ -473,7 +532,7 @@ export async function castSoloSpell(
     const energie = choix && target ? chooseDamageType(choix, params.text ?? "", await knownDefensesOf(supabase, target)) : null;
     const typeDegats = energie?.type ?? premierEffet?.summary.damageType;
     if (energie) facts.push(`${spell.label} : énergie ${DAMAGE_TYPE_FR[energie.type] ?? energie.type}${energie.by === "engine" ? " (choisie par le moteur, faute d'énergie nommée)" : ""}.`);
-    const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale });
+    const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
     if ("error" in rolled) return { error: spellError(rolled.error) };
     const attack = rolled.attack;
     const verdict = attackVerdict(attack, ac);
@@ -652,7 +711,7 @@ export async function castSoloSpell(
     facts.push(`${who} se concentre sur ${spell.label}.`);
   }
   if (aConsumer) facts.push(await consumerComposante(supabase, ctx, aConsumer.itemId, spell.label));
-  return { facts, detail, effects, runtimeBefore, ...(aConsumer ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
+  return { facts, detail, effects, runtimeBefore, ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
 }
 
 /** V3.2-222 — le don Mage de guerre : les gestes d'un sort se font armes ou bouclier en main. */

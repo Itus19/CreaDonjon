@@ -1,0 +1,1668 @@
+{
+  "_lisezmoi": "V4-59 (ADR 0157) — ce que font les objets magiques du SRD 5.2.1, en briques : charges (`resources`), « lance un sort » (`activation` dont l'effet est `cast_spell`), bonus (`modifiers`), et ce que la fiche reçoit à l'obtention (`receives`). Lu par scripts/ingest-srd.ts (catégorie Magic-Items). Écrit d'après le texte du SRD, CC-BY-4.0.",
+  "spell-scroll": {
+    "receives": "spell",
+    "activation": {
+      "activations": [
+        {
+          "id": "read",
+          "label": {
+            "fr": "Lire le parchemin"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "consume_item": {
+              "key": "spell-scroll",
+              "count": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "@inscribed",
+              "free": true,
+              "dc": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "min",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 17
+                          },
+                          {
+                            "op": "add",
+                            "args": [
+                              {
+                                "op": "num",
+                                "value": 13
+                              },
+                              {
+                                "op": "mul",
+                                "args": [
+                                  {
+                                    "op": "num",
+                                    "value": 2
+                                  },
+                                  {
+                                    "op": "floor",
+                                    "args": [
+                                      {
+                                        "op": "div",
+                                        "args": [
+                                          {
+                                            "op": "max",
+                                            "args": [
+                                              {
+                                                "op": "num",
+                                                "value": 0
+                                              },
+                                              {
+                                                "op": "sub",
+                                                "args": [
+                                                  {
+                                                    "op": "ref",
+                                                    "name": "spell.level"
+                                                  },
+                                                  {
+                                                    "op": "num",
+                                                    "value": 1
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "op": "num",
+                                            "value": 2
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "min",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 1
+                          },
+                          {
+                            "op": "max",
+                            "args": [
+                              {
+                                "op": "num",
+                                "value": 0
+                              },
+                              {
+                                "op": "sub",
+                                "args": [
+                                  {
+                                    "op": "ref",
+                                    "name": "spell.level"
+                                  },
+                                  {
+                                    "op": "num",
+                                    "value": 6
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "min",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 1
+                      },
+                      {
+                        "op": "max",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 0
+                          },
+                          {
+                            "op": "sub",
+                            "args": [
+                              {
+                                "op": "ref",
+                                "name": "spell.level"
+                              },
+                              {
+                                "op": "num",
+                                "value": 8
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "attack_bonus": {
+                "op": "sub",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "min",
+                            "args": [
+                              {
+                                "op": "num",
+                                "value": 17
+                              },
+                              {
+                                "op": "add",
+                                "args": [
+                                  {
+                                    "op": "num",
+                                    "value": 13
+                                  },
+                                  {
+                                    "op": "mul",
+                                    "args": [
+                                      {
+                                        "op": "num",
+                                        "value": 2
+                                      },
+                                      {
+                                        "op": "floor",
+                                        "args": [
+                                          {
+                                            "op": "div",
+                                            "args": [
+                                              {
+                                                "op": "max",
+                                                "args": [
+                                                  {
+                                                    "op": "num",
+                                                    "value": 0
+                                                  },
+                                                  {
+                                                    "op": "sub",
+                                                    "args": [
+                                                      {
+                                                        "op": "ref",
+                                                        "name": "spell.level"
+                                                      },
+                                                      {
+                                                        "op": "num",
+                                                        "value": 1
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "op": "num",
+                                                "value": 2
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "min",
+                            "args": [
+                              {
+                                "op": "num",
+                                "value": 1
+                              },
+                              {
+                                "op": "max",
+                                "args": [
+                                  {
+                                    "op": "num",
+                                    "value": 0
+                                  },
+                                  {
+                                    "op": "sub",
+                                    "args": [
+                                      {
+                                        "op": "ref",
+                                        "name": "spell.level"
+                                      },
+                                      {
+                                        "op": "num",
+                                        "value": 6
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "min",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 1
+                          },
+                          {
+                            "op": "max",
+                            "args": [
+                              {
+                                "op": "num",
+                                "value": 0
+                              },
+                              {
+                                "op": "sub",
+                                "args": [
+                                  {
+                                    "op": "ref",
+                                    "name": "spell.level"
+                                  },
+                                  {
+                                    "op": "num",
+                                    "value": 8
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "num",
+                    "value": 8
+                  }
+                ]
+              },
+              "on_class_list": true,
+              "too_high_check": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 10
+                  },
+                  {
+                    "op": "ref",
+                    "name": "spell.level"
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "staff-of-fire": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 10
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 4
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "burning-hands",
+          "label": {
+            "fr": "Mains brûlantes"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "burning-hands",
+              "free": true
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "fireball",
+          "label": {
+            "fr": "Boule de feu"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 3
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "fireball",
+              "free": true
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "wall-of-fire",
+          "label": {
+            "fr": "Mur de feu"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 4
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "wall-of-fire",
+              "free": true
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    },
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "resist.fire",
+          "op": "add",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "staff-of-frost": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 10
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 4
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "cone-of-cold",
+          "label": {
+            "fr": "Cône de froid"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "cone-of-cold",
+              "free": true
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "fog-cloud",
+          "label": {
+            "fr": "Nappe de brouillard"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "fog-cloud",
+              "free": true
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "ice-storm",
+          "label": {
+            "fr": "Tempête de grêle"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 4
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "ice-storm",
+              "free": true
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "wall-of-ice",
+          "label": {
+            "fr": "Mur de glace"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 4
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "wall-of-ice",
+              "free": true
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    },
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "resist.cold",
+          "op": "add",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "staff-of-healing": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 10
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 4
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "cure-wounds",
+          "label": {
+            "fr": "Soins"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "ref",
+                  "name": "amount"
+                }
+              }
+            ]
+          },
+          "amount": {
+            "max": {
+              "op": "num",
+              "value": 4
+            },
+            "label": {
+              "fr": "Charges dépensées"
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "cure-wounds",
+              "free": true,
+              "level": {
+                "op": "ref",
+                "name": "amount"
+              }
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "lesser-restoration",
+          "label": {
+            "fr": "Restauration partielle"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 2
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "lesser-restoration",
+              "free": true
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "mass-cure-wounds",
+          "label": {
+            "fr": "Soins de groupe"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "mass-cure-wounds",
+              "free": true
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "staff-of-charming": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 10
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 8
+            },
+            {
+              "op": "num",
+              "value": 2
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "charm-person",
+          "label": {
+            "fr": "Charme-personne"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "charm-person",
+              "free": true
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "command",
+          "label": {
+            "fr": "Injonction"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "command",
+              "free": true
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "comprehend-languages",
+          "label": {
+            "fr": "Compréhension des langues"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "comprehend-languages",
+              "free": true
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "wand-of-magic-missiles": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 7
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 1
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "magic-missile",
+          "label": {
+            "fr": "Projectile magique"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "ref",
+                  "name": "amount"
+                }
+              }
+            ]
+          },
+          "amount": {
+            "max": {
+              "op": "num",
+              "value": 3
+            },
+            "label": {
+              "fr": "Charges dépensées"
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "magic-missile",
+              "free": true,
+              "level": {
+                "op": "ref",
+                "name": "amount"
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "wand-of-fireballs": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 7
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 1
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "fireball",
+          "label": {
+            "fr": "Boule de feu"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "ref",
+                  "name": "amount"
+                }
+              }
+            ]
+          },
+          "amount": {
+            "max": {
+              "op": "num",
+              "value": 3
+            },
+            "label": {
+              "fr": "Charges dépensées"
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "fireball",
+              "free": true,
+              "level": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 2
+                  },
+                  {
+                    "op": "ref",
+                    "name": "amount"
+                  }
+                ]
+              },
+              "dc": {
+                "op": "num",
+                "value": 15
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "wand-of-lightning-bolts": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 7
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 1
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "lightning-bolt",
+          "label": {
+            "fr": "Éclair"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "ref",
+                  "name": "amount"
+                }
+              }
+            ]
+          },
+          "amount": {
+            "max": {
+              "op": "num",
+              "value": 3
+            },
+            "label": {
+              "fr": "Charges dépensées"
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "lightning-bolt",
+              "free": true,
+              "level": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 2
+                  },
+                  {
+                    "op": "ref",
+                    "name": "amount"
+                  }
+                ]
+              },
+              "dc": {
+                "op": "num",
+                "value": 15
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "wand-of-web": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 7
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 1
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "web",
+          "label": {
+            "fr": "Toile d'araignée"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "web",
+              "free": true,
+              "dc": {
+                "op": "num",
+                "value": 13
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "wand-of-polymorph": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 7
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 1
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "polymorph",
+          "label": {
+            "fr": "Métamorphose"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "polymorph",
+              "free": true,
+              "dc": {
+                "op": "num",
+                "value": 15
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "wand-of-binding": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 7
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "add",
+          "args": [
+            {
+              "op": "dice",
+              "count": 1,
+              "faces": 6
+            },
+            {
+              "op": "num",
+              "value": 1
+            }
+          ]
+        },
+        "last_charge": {
+          "faces": 20,
+          "at_most": 1,
+          "outcome": "destroyed"
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "hold-monster",
+          "label": {
+            "fr": "Immobilisation de monstre"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "hold-monster",
+              "free": true,
+              "dc": {
+                "op": "num",
+                "value": 17
+              }
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "hold-person",
+          "label": {
+            "fr": "Immobilisation de personne"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 2
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "hold-person",
+              "free": true,
+              "dc": {
+                "op": "num",
+                "value": 17
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "wand-of-magic-detection": {
+    "resources": [
+      {
+        "key": "charges",
+        "label": {
+          "fr": "Charges",
+          "en": "Charges"
+        },
+        "max": {
+          "op": "num",
+          "value": 3
+        },
+        "recharge": "dawn",
+        "recharge_amount": {
+          "op": "dice",
+          "count": 1,
+          "faces": 3
+        }
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "detect-magic",
+          "label": {
+            "fr": "Détection de la magie"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "charges",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "cast_spell",
+              "who": "self",
+              "spell": "detect-magic",
+              "free": true
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "ring-of-protection": {
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "ac",
+          "op": "add",
+          "value": 1
+        },
+        {
+          "target": "save",
+          "op": "add",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "cloak-of-protection": {
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "ac",
+          "op": "add",
+          "value": 1
+        },
+        {
+          "target": "save",
+          "op": "add",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "weapon-1": {
+    "receives": "weapon",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "attack.weapon",
+          "op": "add",
+          "value": 1,
+          "when": {
+            "this_item": true
+          }
+        },
+        {
+          "target": "damage.weapon",
+          "op": "add",
+          "value": 1,
+          "when": {
+            "this_item": true
+          }
+        }
+      ]
+    }
+  },
+  "weapon-2": {
+    "receives": "weapon",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "attack.weapon",
+          "op": "add",
+          "value": 2,
+          "when": {
+            "this_item": true
+          }
+        },
+        {
+          "target": "damage.weapon",
+          "op": "add",
+          "value": 2,
+          "when": {
+            "this_item": true
+          }
+        }
+      ]
+    }
+  },
+  "weapon-3": {
+    "receives": "weapon",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "attack.weapon",
+          "op": "add",
+          "value": 3,
+          "when": {
+            "this_item": true
+          }
+        },
+        {
+          "target": "damage.weapon",
+          "op": "add",
+          "value": 3,
+          "when": {
+            "this_item": true
+          }
+        }
+      ]
+    }
+  },
+  "armor-1": {
+    "receives": "armor",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "ac",
+          "op": "add",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "armor-2": {
+    "receives": "armor",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "ac",
+          "op": "add",
+          "value": 2
+        }
+      ]
+    }
+  },
+  "armor-3": {
+    "receives": "armor",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "ac",
+          "op": "add",
+          "value": 3
+        }
+      ]
+    }
+  },
+  "wand-of-the-war-mage-1": {
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "attack.spell",
+          "op": "add",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "wand-of-the-war-mage-2": {
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "attack.spell",
+          "op": "add",
+          "value": 2
+        }
+      ]
+    }
+  },
+  "wand-of-the-war-mage-3": {
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "attack.spell",
+          "op": "add",
+          "value": 3
+        }
+      ]
+    }
+  }
+}

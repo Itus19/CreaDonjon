@@ -76,8 +76,11 @@ export function decisionDeChute(
     types: readonly string[];
     ressource?: { key: string; disponible: boolean };
     sauvegarde?: { d20: number; bonus: number };
+    /** V4-130 (Rage implacable) : les PV gardés, deux fois le niveau de barbare ; 1 par défaut. */
+    pv?: number;
   }
 ): DecisionDeChute {
+  const reste = `Reste à ${p.pv ?? 1} PV.`;
   const exclus = op.unless?.damage_types ?? [];
   const typeExclu = p.types.find((t) => exclus.includes(t.toLowerCase()));
   if (typeExclu || (op.unless?.critical && p.critique)) {
@@ -92,12 +95,12 @@ export function decisionDeChute(
     const reussi = total >= dd;
     return {
       reste: reussi,
-      fait: `${p.qui} tombe à 0 PV : ${p.label}, sauvegarde de ${CARAC_FR[op.save.ability]} ${total} contre DD ${dd}, ${reussi ? "réussite. Reste à 1 PV." : "échec."}`,
+      fait: `${p.qui} tombe à 0 PV : ${p.label}, sauvegarde de ${CARAC_FR[op.save.ability]} ${total} contre DD ${dd}, ${reussi ? `réussite. ${reste}` : "échec."}`,
       depense: p.ressource?.key ?? null,
       jet,
     };
   }
-  return { reste: true, fait: `${p.qui} tombe à 0 PV : ${p.label}, reste à 1 PV.`, depense: p.ressource?.key ?? null, jet: null };
+  return { reste: true, fait: `${p.qui} tombe à 0 PV : ${p.label}, ${reste.charAt(0).toLowerCase()}${reste.slice(1)}`, depense: p.ressource?.key ?? null, jet: null };
 }
 
 const CARAC_FR = { str: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", wis: "Sagesse", cha: "Charisme" } as const;

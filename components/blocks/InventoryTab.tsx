@@ -1,5 +1,6 @@
 "use client";
 
+import type { ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { WeaponData, ArmorData, ItemCost } from "@/src/core/rules/srdMapping";
 import type { EncumbranceResult } from "@/src/core/rules/encumbrance";
@@ -29,6 +30,7 @@ export default function InventoryTab({
   monnaieLectureSeule,
   currencySystem,
   harmonisables,
+  objetsMagiques,
 }: {
   worldSlug: string;
   inventory: InventoryBlockData | undefined;
@@ -50,6 +52,7 @@ export default function InventoryTab({
   currencySystem?: CurrencySystem;
   /** AG-19 : les objets (identifiants du sac) qui demandent une harmonisation. */
   harmonisables?: ReadonlySet<string>;
+  objetsMagiques?: Readonly<Record<string, { receives?: ItemReceives }>>;
 }) {
   return (
     <div className="pt-3">
@@ -71,6 +74,7 @@ export default function InventoryTab({
         monnaieLectureSeule={monnaieLectureSeule}
         currencySystem={currencySystem}
         harmonisables={harmonisables}
+        objetsMagiques={objetsMagiques}
       />
     </div>
   );

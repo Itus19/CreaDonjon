@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 118 | 28 | 238 | 384 | 31 % |
+| Aptitudes et dons | 138 | 26 | 220 | 384 | 36 % |
 | Sorts | 90 | 0 | 249 | 339 | 27 % |
-| Objets magiques | 1 | 0 | 302 | 303 | 0 % |
+| Objets magiques | 24 | 0 | 279 | 303 | 8 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 2 | 9 | 1 | 12 | 17 % |
-| Espèces | 1 | 16 | 16 | 33 | 3 % |
+| Sous-classes | 3 | 8 | 1 | 12 | 25 % |
+| Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 53 | 266 | 0 | 319 | 17 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 335 | 325 | 808 | 1468 | 23 % |
+| **Ensemble** | 382 | 329 | 757 | 1468 | 26 % |
 
 ## Lacunes par brique
 
@@ -29,10 +29,10 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | Brique | Lacunes |
 |---|---:|
 | `timing` (Moment ou limite) | 5 |
-| `duration` (Durée) | 3 |
+| `duration` (Durée) | 1 |
 | `choice` (Choix) | 3 |
 | `spell_slots` (Emplacements de sort) | 2 |
-| `turn_restriction` (Restriction de tour) | 3 |
+| `turn_restriction` (Restriction de tour) | 2 |
 | `target_filter` (Cibles filtrées) | 4 |
 | `scaling` (Progression par niveau) | 1 |
 | `area_damage` (Dégâts de zone) | 5 |
@@ -52,10 +52,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mots cinglants (`lore-cutting-words`) : ou bien réussit un test de caractéristique
 - Réflexes de voleur (`thief-thiefs-reflexes`) : Vous pouvez jouer deux tours lors du premier round de chaque combat.
 
-### `duration` (Durée) — 3
+### `duration` (Durée) — 1
 
-- Rage persistante (`barbarian-persistent-rage`) : votre Rage est si féroce qu’elle persiste désormais 10 minutes
-- Rage (`barbarian-rage`) : La Rage persiste jusqu’à la fin de votre tour suivant
 - Forme sauvage (`druid-wild-shape`) : autant d’heures que la moitié de votre niveau de Druide
 
 ### `choice` (Choix) — 3
@@ -69,9 +67,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Faveur de mémoire magique (`boon-of-spell-recall`) : Si le résultat obtenu est égal au niveau de l’emplacement, celui-ci n’est pas dépensé
 - Réserve arcanique (`sorcerer-font-of-magic`) : Vous pouvez utiliser vos points de Sorcellerie pour alimenter les options ci-dessous
 
-### `turn_restriction` (Restriction de tour) — 3
+### `turn_restriction` (Restriction de tour) — 2
 
-- Rage (`barbarian-rage`) : Vous ne pouvez pas maintenir votre Concentration ni lancer de sorts.
 - Empoigneur (`grappler`) : vous pouvez recourir simultanément aux options Dégâts et Lutte
 - Abjuration d’ennemis (`paladin-abjure-foes`) : la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus
 
@@ -750,18 +747,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 75
+### Aptitudes non jouables, niveaux 1 à 5 — 69
 
-- niveau 2 : Sens du danger (`barbarian-danger-sense`), non évaluée
-- niveau 5 : Déplacement rapide (`barbarian-fast-movement`), non évaluée
-- niveau 3 : Savoir primal (`barbarian-primal-knowledge`), non évaluée
-- niveau 1 : Rage (`barbarian-rage`), partielle
-- niveau 2 : Témérité (`barbarian-reckless-attack`), non évaluée
 - niveau 1 : Inspiration bardique (`bard-bardic-inspiration`), partielle
 - niveau 2 : Expertise (`bard-expertise`), non évaluée
 - niveau 5 : Source d’inspiration (`bard-font-of-inspiration`), non évaluée
 - niveau 1 : Incantation (`bard-spellcasting`), non évaluée
-- niveau 3 : Frénésie (`berserker-frenzy`), non évaluée
 - niveau 2 : Conduit divin (`cleric-channel-divinity`), partielle
 - niveau 1 : Ordre divin (`cleric-divine-order`), non évaluée
 - niveau 5 : Calcination de Mort-vivant (`cleric-sear-undead`), non évaluée
@@ -973,27 +964,27 @@ Aptitudes de la classe et de sa sous-classe du SRD, au niveau où elles s'obtien
 
 ### Barbare
 
-aptitudes : 6 jouable(s) sur 24
+aptitudes : 23 jouable(s) sur 24
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 2 | 1 | 0 | Rage |
-| 2 | 0 | 0 | 2 | Sens du danger, Témérité |
-| 3 | 1 | 0 | 2 | Savoir primal, Frénésie (Voie du Berserker) |
+| 1 | 3 | 0 | 0 | – |
+| 2 | 2 | 0 | 0 | – |
+| 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 1 | 0 | 1 | Déplacement rapide |
-| 6 | 0 | 0 | 1 | Rage aveugle (Voie du Berserker) |
-| 7 | 0 | 0 | 2 | Instinct sauvage, Bond agressif |
-| 9 | 0 | 0 | 1 | Coup brutal |
+| 5 | 2 | 0 | 0 | – |
+| 6 | 1 | 0 | 0 | – |
+| 7 | 2 | 0 | 0 | – |
+| 9 | 1 | 0 | 0 | – |
 | 10 | 1 | 0 | 0 | – |
-| 11 | 0 | 0 | 1 | Rage implacable |
-| 13 | 0 | 0 | 1 | Coup brutal amélioré |
-| 14 | 0 | 0 | 1 | Présence intimidante (Voie du Berserker) |
-| 15 | 0 | 1 | 0 | Rage persistante |
-| 17 | 0 | 0 | 1 | Coup brutal amélioré |
-| 18 | 0 | 0 | 1 | Puissance indomptable |
+| 11 | 1 | 0 | 0 | – |
+| 13 | 1 | 0 | 0 | – |
+| 14 | 1 | 0 | 0 | – |
+| 15 | 1 | 0 | 0 | – |
+| 17 | 1 | 0 | 0 | – |
+| 18 | 1 | 0 | 0 | – |
 | 19 | 0 | 0 | 1 | Faveur épique |
-| 20 | 0 | 0 | 1 | Champion primitif |
+| 20 | 1 | 0 | 0 | – |
 
 ### Barde
 

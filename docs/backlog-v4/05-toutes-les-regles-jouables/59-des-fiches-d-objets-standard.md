@@ -1,4 +1,4 @@
-# ☐ V4-59 — Des fiches d'objets magiques et d'équipement standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
+# ☑ V4-59 — Des fiches d'objets magiques et d'équipement standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -47,16 +47,26 @@ En plus pour cette famille :
 - un parchemin par sort, sans 391 fiches : une seule fiche « Parchemin de sort », qui reçoit le sort au moment où on l'obtient. On rejoint ici l'Utilisation d'objets magiques du Voleur (`thief-use-magic-device`).
 
 **Critères d'acceptation**
-- [ ] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
-- [ ] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
-- [ ] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
-- [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
-- [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
-- [ ] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
-- [ ] Aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
-- [ ] Un personnage lance un sort depuis un parchemin de sort, en solo et à la table : le parchemin est consommé, le DD et l'attaque sont ceux du tableau, et le test de niveau trop haut est lancé par le serveur.
+- [x] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
+- [x] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
+- [x] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
+- [x] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
+- [x] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
+- [x] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
+- [x] Aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un personnage lance un sort depuis un parchemin de sort, en solo et à la table : le parchemin est consommé, le DD et l'attaque sont ceux du tableau, et le test de niveau trop haut est lancé par le serveur.
 
 **Dépend de.** V4-55, dont la brique « lance un sort » réutilise la fiche de sort. Dépend aussi de V4-54 et de V4-61. Peut se faire en même temps que V4-57 ou V4-58 : elle ne touche pas les mêmes blocs. V4-51 (les artefacts de l'histoire deviennent jouables) attend ce ticket.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (10 décembre 2026, ADR 0157 ; esquisse A de la fiche, esquisse B du sac et de la table, choix de l'auteur).
+- **Fiche minimale** inchangée : `item_properties` pour `item`, `magic_item`, `mount` ; elle couvre les 303 objets magiques du SRD 2024, les 206 pièces d'équipement et les 108 objets personnels comme identité. Ce que l'objet fait vient en blocs facultatifs communs : `resources`, `activation`, `modifiers` (`specs/regles-blocs.md` §5, « La fiche d'objet »).
+- **Noyau** : `src/core/rules/objetQuiLance.ts` (les sorts d'une activation, niveau, charges, DD et attaque fixes, refus, coût lisible, harmonisation permise, restriction lue en anglais et en français) ; `cast_spell` gagne `level`, `dc`, `attack_bonus`, `on_class_list`, `too_high_check` ; `item_properties` gagne `attunement_by` et `receives` ; la ligne d'inventaire gagne `magic` et `spell` ; condition `when.this_item`. Briques C9 (complétée), E20, E21.
+- **Données SRD** : `data/srd/objets-2024.json`, 23 objets en briques (Parchemin de sort et son tableau DD 13 à 19 en formule, 4 bâtons, 8 baguettes, Anneau et Cape de protection, Arme et Armure +1 à +3, Baguette du mage de guerre) ; l'import pose `requires_attunement` dès que l'objet demande une harmonisation (seuls 19 objets l'avaient en base) et `attunement_by` quand la restriction se lit.
+- **Moteur** : `src/server/services/objetsQuiLancent.ts` ; en solo, le livre de sorts propose « Boule de feu (Baguette de boules de feu) », le coût en charges à la place de l'emplacement ; à la table, l'action `spell` accepte `itemSpell`. Le paiement (charges, avec le dé de la dernière charge, ou objet consommé) passe après l'attente d'un Contresort ; le test de niveau trop haut est lancé par le serveur. Les modificateurs de l'objet comptent quand il est actif, côté serveur et côté écran (CA affichée).
+- **Écrans** : la fiche du wiki (puces d'identité, « Ce qu'il lance » en tableau soigné avec le tableau par niveau) ; dans le sac, sur la fiche complète comme sur la fiche étroite du solo, la puce « Choisir le sort / l'arme / l'armure » ; à la table, le groupe « Objets » et son menu « Lancer… ».
+- **Fiches personnelles** : `scripts/convertir-objets-v4-59.ts` (à blanc par défaut) donne `attunement_by` à 10 objets de « DnD 2024 » ; 3 restrictions restent du texte (créature bonne, nain, arme qui accepte). Leurs charges et sorts lancés restent du texte jusqu'à l'éditeur.
+- **Couverture** (`docs/couverture-srd.md`) : objets magiques 1 jouable sur 303 avant ; après l'import `--only=Magic-Items`, 24 attendus.
+- **Exceptions** à « aucun champ pour une seule fiche » : `spell` de la ligne d'inventaire, `on_class_list` et `too_high_check` ne servent qu'au Parchemin de sort (le ticket l'exige ; l'Utilisation d'objets magiques du Voleur s'y branchera).
+- **L'éditeur de V4-63 devra saisir** : `item_properties.receives`, `attunement_by` (classes ou lanceur) ; le bloc `resources` d'un objet (charges, `recharge_amount`, `last_charge`) ; une activation « lance un sort » (sort ou sort inscrit, coût en charges avec quantité, usage unique, une fois par aube, `level`, `dc`, `attack_bonus`, `on_class_list`, `too_high_check`) ; les modificateurs d'objet avec `when.this_item`.
+- **Reste** : lancer ou poser une pièce d'équipement (sept objets, `damage` et `save` encore dans `item_properties`) → [V4-132](132-lancer-ou-poser-un-objet.md).

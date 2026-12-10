@@ -222,7 +222,30 @@
         "epic-boon": "Epic boon"
       },
       "repetable": "Repeatable",
-      "inclut": "Includes"
+      "inclut": "Includes",
+      "harmonisation": "Attunement",
+      "harmonisationPar": "Attunement: {qui}",
+      "sansHarmonisation": "No attunement",
+      "lanceur": "spellcaster",
+      "recoit": { "weapon": "Takes a weapon", "armor": "Takes an armor", "spell": "Takes a spell" }
+    },
+    "objet": {
+      "ceQuIlLance": "What it casts",
+      "sort": "Spell",
+      "cout": "Cost",
+      "nombres": "DC / attack",
+      "action": "Action",
+      "selonNiveau": "By spell level",
+      "niveau": "Level",
+      "dd": "DC",
+      "attaque": "Attack",
+      "mineur": "Cantrip",
+      "inscrit": "The written spell is chosen when the item is obtained.",
+      "choisir": { "spell": "Choose the spell", "weapon": "Choose the weapon", "armor": "Choose the armor" },
+      "choisirAide": "Until this is chosen, the item casts nothing and does not strike.",
+      "lancer": "Cast…",
+      "objets": "Items",
+      "charges": "{n, plural, one {# charge} other {# charges}}"
     },
     "convocation": {
       "titre": "Summoned creature",
@@ -2317,6 +2340,8 @@
     }
   },
   "initiative": {
+    "groupeArmes": "Weapons",
+    "groupeSorts": "Spells",
     "lancer": "Cast",
     "lancerSur": "Cast on {n, plural, one {# target} other {# targets}}",
     "annulerLancer": "Cancel",
@@ -2467,6 +2492,17 @@
     "surchargeDetail": "maximum damage; no backlash the first time since a long rest, then necrotic d12s",
     "epargner": "Spare this target",
     "epargnerDetail": "Sculpt Spells: automatic success, no damage ({n} creatures per cast)",
+    "temerite": "Reckless Attack",
+    "temeriteDetail": "advantage on Strength attacks this turn; attacks against you too, until your next turn",
+    "coupBrutal": "Brutal Strike",
+    "coupBrutalDetail": "without advantage; on a hit, +1d10 and an effect of your choice with the damage",
+    "coupBrutalEffet": {
+      "forceful": "Push 15 ft",
+      "hamstring": "Hamstring: −15 ft Speed",
+      "staggering": "Stagger: disadvantage on its next save",
+      "sundering": "Sunder: +5 to the next ally"
+    },
+    "coupBrutalEffetDetail": "Brutal Strike: {n, plural, one {one effect} other {# different effects}} of your choice",
     "sansEmplacement": "Without a slot",
     "aVolonte": "at will",
     "parRepos": "once per rest",
@@ -2839,6 +2875,8 @@
         "permanent": "permanent"
       },
       "utiliser": "Use",
+      "prolonger": "Extend",
+      "rageActive": "Rage active: a Bonus Action extends it, no use spent",
       "variante": "Variant of {nom}",
       "ressourceInsuffisante": "Not enough {ressource} left.",
       "sansCampagne": "This sheet is not linked to a campaign: nothing can be played from it.",

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import { choixOuverts } from "@/lib/ui/cheminCreation";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -197,6 +198,7 @@ export default function PlayableCharacterSheet({
     openChoices,
     currencySystem,
     equippedItems,
+    objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, effetsPortes);
   const t = useTranslations("creation");
   const aRappeler = rulesetPret ? choixOuverts(remainingChoices, openChoices, character.choices) : [];
@@ -276,11 +278,13 @@ export default function PlayableCharacterSheet({
 
   // V3.1-106 : attaque, dégâts et sorts ouvrent l'outil de dés pré-rempli ; le MJ peut y cibler un participant du combat en cours.
   const tApres = useTranslations("fiche.activation.apresSort");
+  const pastillesDuBarbare = usePastillesDuBarbare(character.classes);
   const jets = useJetsDeLaFiche({
     entityId,
     campaignId,
     estMj: isWorldAdmin,
     apresSort: reloadRemote,
+    barbare: pastillesDuBarbare,
     suiteDuSort: (sort) =>
       suiteApresSort({
         features: sheet.features,
@@ -909,6 +913,7 @@ export default function PlayableCharacterSheet({
                 monnaieLectureSeule={!commandes.currency}
                 currencySystem={currencySystem}
                 harmonisables={new Set(equippedItems.filter((e) => e.requiresAttunement).map((e) => e.key))}
+                objetsMagiques={objetsMagiques}
               />
             )}
 

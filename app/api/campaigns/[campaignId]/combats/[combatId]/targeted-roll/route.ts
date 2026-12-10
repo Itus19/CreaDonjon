@@ -3,6 +3,7 @@ import { getLocale } from "next-intl/server";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { targetedRollSchema } from "@/lib/combats/schemas";
 import { resolveTargetedRoll } from "@/src/server/services/targetedRoll";
+import { temeriteParLaFiche } from "@/src/server/services/barbareSolo";
 import { TARGETED_ROLL_MESSAGES as MESSAGES } from "@/lib/combats/targetedRollMessages";
 import type { Locale } from "@/src/i18n/request";
 
@@ -25,12 +26,18 @@ export async function POST(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Corps invalide." }, { status: 400 });
   }
 
+  const locale = (await getLocale()) as Locale;
+  const acteur = parsed.data.actor;
   const result = await resolveTargetedRoll(guard.supabase, {
     campaignId: guard.params.campaignId,
     combatId: guard.params.combatId!,
     callerId: guard.userId,
-    locale: (await getLocale()) as Locale,
+    locale,
     input: parsed.data,
+    // V4-130 : la Témérité demandée dans l'outil de dés s'active par la fiche du PJ.
+    ...(acteur.kind === "character"
+      ? { activerTemerite: temeriteParLaFiche(guard.supabase, { entityId: acteur.entityId, campaignId: guard.params.campaignId, callerId: guard.userId, callerIsGm: true, locale }) }
+      : {}),
   });
   if (!result.ok) {
     const { status, error } = MESSAGES[result.reason];

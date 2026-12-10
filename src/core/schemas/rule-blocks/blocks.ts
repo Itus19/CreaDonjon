@@ -208,6 +208,19 @@ export const zItemSaveData = z.object({
   effect_on_success: z.string().optional(),
 });
 
+/** V4-59 (ADR 0157) : ce qu'une fiche d'objet reçoit quand on l'obtient — l'arme ou l'armure de base (Arme +1), ou le sort (Parchemin de sort). */
+export const ITEM_RECEIVES = ["weapon", "armor", "spell"] as const;
+export type ItemReceives = (typeof ITEM_RECEIVES)[number];
+
+/**
+ * V4-59 (ADR 0157) : la restriction d'harmonisation que le moteur sait juger — des classes (clés de règle), ou
+ * « un lanceur de sorts ». Une restriction qu'il ne sait pas juger reste dans `attunement_restriction`, le libellé.
+ */
+export const zAttunementBy = z
+  .object({ classes: z.array(z.string().min(1)).min(1).optional(), spellcaster: z.literal(true).optional() })
+  .refine((a) => a.classes !== undefined || a.spellcaster !== undefined, { message: "Une restriction d'harmonisation dit au moins des classes ou « lanceur de sorts »." });
+export type AttunementBy = z.infer<typeof zAttunementBy>;
+
 export const zItemPropertiesBlockData = z.object({
   weight: zQuantity.optional(),
   cost: zQuantity.optional(),
@@ -216,9 +229,12 @@ export const zItemPropertiesBlockData = z.object({
   bundle_size: z.number().int().min(2).optional(),
   requires_attunement: z.boolean().optional(),
   attunement_restriction: z.string().optional(),
+  attunement_by: zAttunementBy.optional(),
+  receives: z.enum(ITEM_RECEIVES).optional(),
   category: z.string().optional(),
   capacity: z.string().optional(),
   contents: z.array(z.object({ ref: zReference.optional(), label: z.string(), quantity: z.number().int().positive() })).optional(),
+  /** V4-59 (ADR 0157) : seulement l'équipement d'aventure jeté ou posé (7 fiches), en attendant le geste « lancer un objet » ; jamais un objet magique. */
   damage: zItemDamageData.optional(),
   save: zItemSaveData.optional(),
 });

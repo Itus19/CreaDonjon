@@ -1,4 +1,8 @@
 import "server-only";
+import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
+import { bonusDechirant } from "@/src/core/rules/barbare";
+import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
+import { immunitesDEtat } from "@/src/core/rules/etats";
 import { allieAuContact, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
@@ -72,6 +76,7 @@ import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
+import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
@@ -290,6 +295,24 @@ export async function applyResolvedEffects(
   }
   for (const [who, d] of Object.entries(params.defenses ?? {})) {
     if (actors[who] && d) actors[who] = { ...actors[who], defenses: d };
+  }
+  // V4-130 (Rage aveugle) : un état posé à un PJ qui en est immunisé par un effet qu'il porte ne prend pas.
+  // Lu seulement quand un état vise un PJ (une lecture de ses effets).
+  const entiteDuPj = (who: string): string | null => {
+    if (params.actor && who === params.actor.entityId) return who;
+    const p = who.startsWith("participant:") ? participants.find((x) => `participant:${x.id}` === who) : undefined;
+    return p?.entity_id && pcEntityIds.has(p.entity_id) ? p.entity_id : null;
+  };
+  const visesParUnEtat = [...new Set(params.effects.flatMap((e) => (e.action === "apply_condition" ? [e.who] : [])))].filter((who) => entiteDuPj(who) !== null);
+  if (visesParUnEtat.length > 0) {
+    const entites = [...new Set(visesParUnEtat.map((who) => entiteDuPj(who)!))];
+    const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: entites, participantIds: [] });
+    for (const who of visesParUnEtat) {
+      const entite = entiteDuPj(who)!;
+      const modificateurs = lignes.filter((r) => r.entity_id === entite).flatMap((r) => (Array.isArray(r.modifiers) ? (r.modifiers as { target?: unknown }[]) : []));
+      const immunites = immunitesDEtat(modificateurs.flatMap((m) => (typeof m.target === "string" ? [{ target: m.target }] : [])));
+      if (immunites.length > 0 && actors[who]) actors[who] = { ...actors[who], conditionImmunities: immunites };
+    }
   }
 
   if (params.actor && params.spend !== null) {
@@ -553,7 +576,17 @@ export type TargetedRollErrorReason =
   /** V4-107 : un objet de sort (l'Arme spirituelle) ne se cible pas. */
   | "untargetable"
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
-  | "save_gm_only";
+  | "save_gm_only"
+  /** V4-59 (ADR 0157) : les refus d'un sort lancé depuis un objet. */
+  | ItemCastRefusal;
+
+/** V4-130 : l'action d'une attaque sans ce qui se choisit aux dégâts (l'effet du Coup brutal). */
+function sansChoixDesDegats(action: TargetedRollInput["action"]): TargetedRollInput["action"] {
+  if (action.kind !== "weapon" || action.brutalEffects === undefined) return action;
+  const reste = { ...action };
+  delete reste.brutalEffects;
+  return reste;
+}
 
 /** La demande de dégâts posée par une attaque qui touche : même acteur, même action, même cible ; dés doublés au critique. */
 export interface ChainedDamage {
@@ -785,6 +818,8 @@ export async function resolveTargetedRoll(
     freeCast?: boolean;
     /** V4-109 : la reprise d'un sort suspendu pour Contresort, le MJ ayant répondu — il ne se suspend pas deux fois. Jamais par une route. */
     contresortTranche?: boolean;
+    /** V4-130 : l'activation de la Témérité demandée dans l'outil de dés (`temeriteParLaFiche`), fournie par la route : ce service ne peut importer les activations (cycle). */
+    activerTemerite?: ActiverTemerite;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -811,7 +846,8 @@ export async function resolveTargetedRoll(
       jetonDegats !== null &&
       jetonDegats.actor === (input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId) &&
       jetonDegats.target === target.id &&
-      jetonDegats.action === canonicalJson(input.action);
+      // V4-130 : l'effet du Coup brutal se choisit aux dégâts, après la touche : il n'est pas dans l'action signée.
+      jetonDegats.action === canonicalJson(sansChoixDesDegats(input.action));
     if (!memeAttaque) return { ok: false, reason: "invalid_action" };
   }
   const critique = joueur ? (jetonDegats?.critical ?? false) : input.critical;
@@ -933,10 +969,20 @@ export async function resolveTargetedRoll(
       attaquant && !joueur && lies.length > 0
         ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: attaquant.entity_id ? [attaquant.entity_id] : [], participantIds: [attaquant.id] })
         : [];
+    const cibleEntite = targetIsPc ? target.entity_id : null;
+    const briquesCible = cibleEntite
+      ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [cibleEntite], participantIds: [] }))
+          .filter((r) => r.entity_id === cibleEntite)
+          .flatMap((r) => {
+            const e = effectFromRow(r, cibleEntite);
+            return e ? [briquesDeLEffet(e)] : [];
+          })
+      : [];
     // V4-105 (D9, D10) : ce que les états font à l'attaque. Aveuglé et Invisible restent à la perception quand elle est calculée.
     const situation = situationDAttaque({
       assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null }),
-      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null }),
+      // V4-130 (D9) : les briques des effets que porte un PJ visé (Témérité : les attaques contre lui ont l'avantage).
+      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
       cibleIds: cles,
       auContact: estAuContact({
         assaillant: attaquant && attaquant.pos_x !== null && attaquant.pos_y !== null ? { x: attaquant.pos_x, y: attaquant.pos_y } : null,
@@ -1000,12 +1046,35 @@ export async function resolveTargetedRoll(
       acBonus = params.preset.attack.acBonus;
       shown.push(attack);
     } else if (action.kind === "weapon" && ctx) {
-      const rolled = await rollWeaponAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, advantage: avantage, locale: params.locale, faits: faitsDuJet });
+      // V4-130 (esquisses A et B) : la Témérité et le Coup brutal demandés dans l'outil de dés, vérifiés avant le d20.
+      const barbare =
+        action.reckless || action.brutal
+          ? await barbareAvantLeJet(supabase, {
+              ctx,
+              campaignId: params.campaignId,
+              callerIsGm: !joueur,
+              itemId: action.itemId,
+              avantageActuel: avantage,
+              temerite: action.reckless === true,
+              coupBrutal: action.brutal ? [] : null,
+              ...(params.activerTemerite ? { activerTemerite: params.activerTemerite } : {}),
+            })
+          : null;
+      if (barbare) hintsBefore.push(...barbare.notes.map((n) => `${n}.`));
+      const rolled = await rollWeaponAttack(supabase, {
+        entityId: ctx.entityId,
+        campaignId: params.campaignId,
+        itemId: action.itemId,
+        advantage: barbare?.forcerNormal && avantage === "advantage" ? "normal" : avantage,
+        ...(barbare?.forcerNormal ? { renonceALAvantage: true } : {}),
+        locale: params.locale,
+        faits: faitsDuJet,
+      });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
       attack = rolled.attack;
       label = rolled.weaponLabel;
-      critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}) }).critRange;
+      critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}), item: `item:${action.itemId}` }).critRange;
       shown.push(attack);
     } else if (action.kind === "monster_action" && monsterAction && monsterAction.attack_bonus !== undefined) {
       attack = resolveAttackRoll({ abilityMod: 0, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, serverRng);
@@ -1092,7 +1161,13 @@ export async function resolveTargetedRoll(
       if (r.roll.masteryOverride) botteTactique = r.roll.masteryOverride;
     }
     if (params.preset?.attack?.forcedMiss) attaqueRatee = true;
-    const caEffective = target.ac === null ? null : target.ac + acBonus;
+    // V4-130 : Coup déchirant — +5 à ce jet si un autre que l'attaquant a déchiré la garde de la cible ; la marque est consommée.
+    const dechirant = bonusDechirant(etats(target), attaquant?.id ?? "");
+    if (dechirant.marque) {
+      effects.push({ action: "remove_condition", who: targetKey, key: dechirant.marque });
+      fait(`Garde déchirée : +5 au jet de ${actorName}.`);
+    }
+    const caEffective = target.ac === null ? null : target.ac + acBonus - dechirant.bonus;
     // V3.1-207 : sauvegarde de l'assaillant ratée : l'attaque rate, quoi qu'en dise le dé.
     verdict = attaqueRatee ? "miss" : attackVerdict(attack, caEffective);
     // V4-105 (D9) : un coup qui touche au contact d'un Paralysé, d'un Inconscient, est un critique ; jamais contre une armure en adamantium.
@@ -1320,6 +1395,30 @@ export async function resolveTargetedRoll(
       if (r.kind === "window") return pendingResult(r.windowId, [`Dégâts sur ${target.label} : ${total} — en attente des réactions.`], shown);
       total = r.roll.total;
     }
+    // V4-130 (esquisse B) : le Coup brutal pris au jet et la Frénésie, aux dégâts qui suivent la touche (dés du serveur).
+    if (action.kind === "weapon" && ctx) {
+      const barbare = await barbareAuxDegatsDeLaTable(supabase, {
+        ctx,
+        campaignId: params.campaignId,
+        callerIsGm: !joueur,
+        itemId: action.itemId,
+        effetsChoisis: action.brutalEffects ?? [],
+        critique,
+        cible: {
+          key: targetKey,
+          participantId: target.id,
+          label: target.label,
+          etats: Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : [],
+        },
+        round: combat.round,
+      });
+      if (barbare) {
+        total += barbare.bonus;
+        shown.push(...barbare.jets);
+        effects.push(...barbare.effects);
+        for (const f of barbare.faits) fait(f);
+      }
+    }
     amount = total;
     fait(`Dégâts sur ${target.label} : ${total}${critique ? " (critique)" : ""}.`);
     effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique });
@@ -1337,7 +1436,7 @@ export async function resolveTargetedRoll(
       if (!check.ok) return { ok: false, reason: "invalid_target", detail: { refusal: check.reason, value: check.detail } };
     }
     // V4-109 (esquisse A) : un monstre qui peut contrer ce sort ? Il attend la réponse du MJ, rien n'est encore dépensé.
-    if (!params.contresortTranche && !params.freeCast && action.slotLevel >= 1) {
+    if (!params.contresortTranche && !params.freeCast && (action.slotLevel >= 1 || action.itemSpell !== undefined)) {
       const attente = await suspendrePourContresort(supabase, {
         campaignId: params.campaignId,
         combatId: combat.id,
@@ -1356,15 +1455,29 @@ export async function resolveTargetedRoll(
         return { ok: true, verdict: null, amount: null, facts: attente, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
       }
     }
+    // V4-59 (ADR 0157) : lancé depuis un objet du sac — il paie (charges, ou consommé), et ses nombres fixes remplacent ceux du personnage.
+    // Payé ici, après l'attente d'un Contresort : la reprise par le MJ repasse par ce chemin, une seule fois.
+    let objet: LancerDObjetPrepare | null = null;
+    if (action.itemSpell) {
+      const pret = await preparerLancerDObjet(supabase, { ctx, id: action.itemSpell, niveauVoulu: action.slotLevel });
+      if (!pret.ok) return { ok: false, reason: refusDObjet(pret.reason) };
+      if (pret.prepare.sort.spellKey !== action.spellKey) return { ok: false, reason: "invalid_action" };
+      objet = pret.prepare;
+      const paye = await payerLancerDObjet(supabase, { ctx, prepare: objet, actorUserId: params.callerId, locale: params.locale });
+      for (const f of paye.faits) fait(f);
+      if (!paye.part) {
+        return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+      }
+    }
     // V4-129 : Surcharge et lancer gratuit choisis au lancer ; `castSpell` vérifie qu'ils s'appliquent.
     const castBase = {
       entityId: ctx.entityId,
       campaignId: params.campaignId,
       spellKey: action.spellKey,
-      slotLevel: action.slotLevel,
+      slotLevel: objet ? objet.niveau : action.slotLevel,
       actorUserId: params.callerId,
       locale: params.locale,
-      ...(params.freeCast ? { free: true } : {}),
+      ...(params.freeCast || objet ? { free: true } : {}),
       ...(action.freeCast ? { freeCastMode: action.freeCast } : {}),
       ...(action.overchannel ? { overchannel: true } : {}),
     };
@@ -1381,7 +1494,7 @@ export async function resolveTargetedRoll(
     };
 
     if (input.kind === "spell_attack") {
-      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale });
+      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       // V3.1-144 : le fait nomme le sort comme la branche « sauvegarde » le fait déjà — son nom traduit, jamais sa clé.
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
@@ -1416,7 +1529,7 @@ export async function resolveTargetedRoll(
       // V3.1-111 (ADR 0044) : la cible RÉSISTE — on lance le sort et ses
       // dégâts, on fige les deux issues, et on DEMANDE la sauvegarde au
       // joueur de la cible (ou au MJ). Rien n'est appliqué ici.
-      const dc = ctx.sheet.spellcasting?.saveDc;
+      const dc = objet?.dc ?? ctx.sheet.spellcasting?.saveDc;
       if (!mechanics?.save || dc === undefined) return { ok: false, reason: "no_save_data" };
       const cast = await castSpell(supabase, { ...castBase, critical: false });
       if ("error" in cast) return { ok: false, reason: cast.error };

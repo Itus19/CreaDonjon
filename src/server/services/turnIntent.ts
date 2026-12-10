@@ -1,3 +1,4 @@
+import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { allieAuContact, jetEnSituation } from "@/src/core/rules/situation";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -78,6 +79,7 @@ import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCo
 import { zonePoint } from "@/src/core/rules/rollWindow";
 import { conditionSournoise, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
+import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
 import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
 import { perceptionConditions } from "@/src/core/rules/perception";
@@ -1116,7 +1118,7 @@ function buildPendingBasis(
     if (!weapon) return { error: "not_a_weapon" };
     const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
     // V3.1-156 (ADR 0074) : les bonus des règles du personnage, comme `rollWeaponAttack`.
-    const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon) });
+    const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${item.id}` });
     const modifier = ctx.sheet.abilities[ability].mod + ctx.sheet.proficiencyBonus + extra.value;
     const what = `Attaque — ${itemLabel(item, ctx.ruleNameByKey)}${choice.extra === "light" ? " (attaque en plus)" : ""}`;
     return {
@@ -1129,6 +1131,8 @@ function buildPendingBasis(
       what,
       bonus_dice: desDeBonus(extra.dice),
       ...(choice.extra === "light" ? { light_extra: true } : {}),
+      // V4-130 : l'avantage des règles du personnage (Témérité : attaques de Force), comme `rollWeaponAttack`.
+      ...(extra.rollState !== "normal" ? { advantage: combineAdvantage(choice.advantage, extra.rollState) } : {}),
     };
   }
 
@@ -1143,6 +1147,8 @@ function buildPendingBasis(
       chips: result.sources,
       what: `${SKILL_LABELS_FR[choice.actionId]} — test de ${ABILITY_LABELS[SKILL_ABILITIES[choice.actionId]]}`,
       bonus_dice: desDeBonus(result.dice),
+      // V4-130 : l'avantage de la fiche (la Rage aux tests de Force, Savoir primal) compte.
+      advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: choice.actionId })),
     };
   }
 
@@ -1158,6 +1164,7 @@ function buildPendingBasis(
       chips: result.sources,
       what: `Test de ${ABILITY_LABELS[choice.actionId]}`,
       bonus_dice: desDeBonus(result.dice),
+      advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: choice.actionId })),
     };
   }
 
@@ -1171,6 +1178,7 @@ function buildPendingBasis(
     chips: save.sources,
     what: `Sauvegarde de ${ABILITY_LABELS[choice.actionId]}`,
     bonus_dice: desDeBonus(save.dice),
+    advantage: combineAdvantage(choice.advantage, avantageDeSauvegardeDeLaFiche(ctx.sheet, choice.actionId, [])),
   };
 }
 
@@ -1189,7 +1197,7 @@ function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical:
   if (!weapon) return { error: "not_a_weapon" };
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   // V3.1-156 (ADR 0074) : la Rage et les bonus de dégâts d'arme, comme `rollWeaponDamage`.
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${item.id}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
   // Combat à deux armes : l'attaque en plus d'une arme Légère n'ajoute le modificateur que s'il est négatif, ou avec le don.
   const modCarac = ctx.sheet.abilities[ability].mod;
   const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac) + extra.value;
@@ -1290,7 +1298,7 @@ export async function proposeIntentRequest(
       : null;
   if (fin) {
     basis.dc_detail = fin.detail;
-    if (fin.advantage) basis.advantage = combineAdvantage(choice.advantage, fin.advantage);
+    if (fin.advantage) basis.advantage = combineAdvantage(basis.advantage ?? choice.advantage, fin.advantage);
   }
 
   const tierDc = cacheEnCombat ? DD_SE_CACHER : oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
@@ -1340,6 +1348,12 @@ export async function proposeIntentRequest(
   // V4-125 : la phrase choisit les Frappes malicieuses, vérifiées dès la pose ; elles suivent jusqu'aux dégâts.
   const frappes = basis.kind === "weapon_attack" && target ? await frappesALaPose(supabase, { ctx, text: params.text, targetId: target.id }) : null;
   if (frappes && frappes.notes.length > 0) basis.what = `${basis.what} (${frappes.notes.join(" ; ")})`;
+  // V4-130 : la phrase choisit la Témérité et le Coup brutal, vérifiés dès la pose (le Coup brutal renonce à l'avantage).
+  const barbare =
+    basis.kind === "weapon_attack" && target && !ouverture
+      ? await barbareALaPose(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, itemId: choice.actionId, avantageActuel: combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal") })
+      : null;
+  if (barbare && barbare.notes.length > 0) basis.what = `${basis.what} (${barbare.notes.join(" ; ")})`;
 
   // V4-105 (D9, D10) : à la pose aussi, les états du personnage et de la cible du combat changent l'attaque (même lecture que le clic de fiche).
   const etats = basis.kind === "weapon_attack" && target && !ouverture ? await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId }) : null;
@@ -1354,7 +1368,8 @@ export async function proposeIntentRequest(
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal"),
+    advantage: barbare?.forcerNormal ? "normal" : combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal", barbare?.avantage ?? "normal"),
+    ...(barbare && barbare.coups.length > 0 ? { brutal_strikes: barbare.coups } : {}),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     actor_name: data.actor.name,
@@ -1621,7 +1636,7 @@ async function finishResolution(
   }
   let total = preset ? preset.total : tranche ? tranche.total : natural + pending.modifier + bonusDice;
   // V4-119 : la relance se dit dans le fait du jet, pour le fil et le récit.
-  const relance = tranche?.avant !== undefined ? `${pending.actor_name} dépense son Inspiration héroïque : le ${tranche.avant} est relancé.` : null;
+  let relance: string | null = tranche?.avant !== undefined ? `${pending.actor_name} dépense son Inspiration héroïque : le ${tranche.avant} est relancé.` : null;
 
   // La fiche : lue une seule fois pour tout le reste de la résolution (le
   // point de décision, les dégâts chaînés, les déclencheurs du test).
@@ -1741,6 +1756,13 @@ async function finishResolution(
     // V4-70 : les bottes de l'arme et Attaques avisées, joués par le moteur ; leurs effets partent avec le tour.
     const bottes = ctx ? await bottesALaResolution(supabase, { ctx, campaignId: params.campaignId, pending, verdict: hit === null ? null : hit ? "hit" : "miss" }) : { effects: [], facts: [] };
     facts.push(...bottes.facts);
+    // V4-130 : le Coup brutal et la Frénésie à la touche ; leurs dés partent avec les dégâts chaînés.
+    const barbare = ctx && hit === true ? await barbareALaTouche(supabase, { ctx, campaignId: params.campaignId, pending }) : null;
+    if (barbare) {
+      facts.push(...barbare.facts);
+      bottes.effects.push(...barbare.effects);
+      if (barbare.zone && !bottes.zone) bottes.zone = barbare.zone;
+    }
     // V4-125 : attaquer révèle un Caché ; l'Attaque furtive (Voleur 9) le garde caché si le coup porte (et l'Attaque sournoise avec).
     const furtive = hit === true && (pending.cunning_strikes ?? []).includes("stealth-attack");
     if (pending.combat_ref && !furtive) {
@@ -1756,8 +1778,11 @@ async function finishResolution(
       const basis = ctx ? buildDamageBasis(ctx, pending.action_id, isCritical, pending.light_extra === true) : { error: "not_found" as const };
       if (!("error" in basis)) {
         const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
+        // V4-130 : les d10 du Coup brutal et les d6 de la Frénésie (doublés au critique, comme les dés de l'arme).
+        const desDuBarbare = (barbare?.des ?? []).map((d) => ({ ...d, count: d.count * (isCritical ? 2 : 1) }));
         chained = {
           ...basis,
+          ...(desDuBarbare.length > 0 ? { bonus_dice: [...(basis.bonus_dice ?? []), ...desDuBarbare] } : {}),
           target_id: pending.target_id,
           target_label: pending.target_label,
           advantage: "normal",
@@ -1827,6 +1852,18 @@ async function finishResolution(
   // skill_check / ability_check / saving_throw : meme forme de fait et de
   // payload que `executeIntent`, meme declencheurs que le chemin fiche
   // (`fireForRoll`, exportee de checkRolls.ts pour ne pas la reecrire).
+  // V4-130 (Puissance indomptable) : un total de Force sous la valeur de Force devient cette valeur.
+  if (ctx && (pending.kind === "skill_check" || pending.kind === "ability_check" || pending.kind === "saving_throw")) {
+    const test =
+      pending.kind === "skill_check"
+        ? { kind: "skill" as const, key: pending.action_id as Skill, ability: SKILL_ABILITIES[pending.action_id as Skill] }
+        : { kind: pending.kind === "ability_check" ? ("ability" as const) : ("save" as const), key: pending.action_id as Ability };
+    const plancher = totalDeLaFiche(ctx.sheet, test, total);
+    if (plancher > total) {
+      relance = `${relance ? `${relance} ` : ""}Puissance indomptable : ${total} devient ${plancher}, sa valeur de Force.`;
+      total = plancher;
+    }
+  }
   const verdict: "success" | "fail" | null = pending.dc === null ? null : total >= pending.dc ? "success" : "fail";
   await recordDiceRoll(pending.what, pending.dc, verdict, {});
 

@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
-import { activationUnlocked, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
+import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
@@ -25,7 +25,7 @@ import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { setConcentration } from "@/src/server/services/concentration";
+import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
@@ -38,6 +38,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { activationLimitAllows, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { limitKey } from "@/src/core/rules/rollWindow";
+import { ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
 
 type TypedClient = SupabaseClient<Database>;
@@ -190,6 +191,26 @@ export async function activateFeature(
   // (Décalage tactique ajoute du mouvement à Second souffle) ; les effets qui durent restent ceux de la base.
   const retouchee = possede ? ctx.sheet.features.find((f) => f.key === params.ruleKey)?.activation : undefined;
   if (retouchee) block = { ...block, activations: block.activations.map((a) => retouchee.activations.find((r) => r.id === a.id) ?? a) };
+  // V4-130 : les effets qui durent retouchés aussi (Savoir primal, Rage aveugle ajoutent des modificateurs à la Rage).
+  if (retouchee) block = { ...block, durable_effects: block.durable_effects.map((d) => retouchee.durable_effects.find((r) => r.id === d.id) ?? d) };
+  // V4-130 : la Rage déjà active ne se relance pas : l'action Bonus la prolonge, sans usage (« prolonger la Rage »).
+  if (params.ruleKey === RAGE && possede && !params.skipBudget && !params.spell) {
+    if (jetons === null) await lireJetons();
+    if (effetsDuPorteur.some((e) => e.ruleKey === RAGE && e.effectId === RAGE_EFFECT)) {
+      const prolonge = await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "bonus", attacksPerAction: ctx.sheet.attacksPerAction, once: [ONCE_RAGE_PROLONGEE], callerIsGm: params.callerIsGm });
+      return {
+        ok: true,
+        targets: [],
+        changes: [
+          "La Rage est prolongée jusqu'à la fin du prochain tour.",
+          ...(prolonge?.interdit ? [`Interdit par son état (${prolonge.interdit}) : le MJ tranche.`] : prolonge?.over ? ["Budget du tour dépassé : le MJ tranche."] : []),
+        ],
+        applied: [],
+        used: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).resources,
+        overBudget: prolonge?.over ?? false,
+      };
+    }
+  }
   const found = block.activations.find((a) => a.id === params.activationId);
   if (!found) return { ok: false, reason: "unknown_activation" };
   // V3.1-197 : accordée par un jeton (la réaction de Majesté souveraine, l'Injonction de Mante de majesté) :
@@ -508,6 +529,11 @@ export async function activateFeature(
     }
   }
 
+  // V4-130 (D8) : un effet qui interdit la Concentration à celui qui l'active (la Rage) rompt celle qu'il tenait.
+  if (plan.plan.applied.some((a) => a.bearer === params.entityId && a.restrictions?.includes("no_concentration")) && state.concentration) {
+    await breakConcentration(supabase, { entityId: params.entityId, campaignId: params.campaignId, actorUserId: params.callerId });
+  }
+
   // 4. Les effets qui durent : par PJ (son entité) ou par instance de combat (ADR 0073).
   // V3.1-157 : relancer un effet encore actif le RAFRAÎCHIT (même règle, même
   // effet, même porteur), jamais ne l'empile — deux Rages ne font pas +6.
@@ -640,7 +666,18 @@ export async function activateFeature(
     ? accorde.length > 0
       ? await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "none", attacksPerAction: sheet.attacksPerAction, grants: accorde, callerIsGm: params.callerIsGm })
       : null
-    : await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: sheet.attacksPerAction, grants: accorde, ...(cleLimite ? { limitKey: cleLimite } : {}), callerIsGm: params.callerIsGm });
+    : await spendTurnBudgetFor(supabase, {
+        campaignId: params.campaignId,
+        actor: { entityId: params.entityId },
+        kind: activation.cost.action,
+        attacksPerAction: sheet.attacksPerAction,
+        grants: accorde,
+        ...(cleLimite ? { limitKey: cleLimite } : {}),
+        // V4-130 : entrer en Rage la tient jusqu'à la fin du tour ; imposer une sauvegarde la prolonge.
+        effets: ctx.activeEffects.map(briquesDeLEffet),
+        once: [...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : [])],
+        callerIsGm: params.callerIsGm,
+      });
 
   // V3.1-163 (ADR 0101) : l'activation accordée a été jouée ; son jeton perd un usage, le dernier retire l'effet.
   if (jeton) await consumeGrantedToken(supabase, effetsDuPorteur, { instanceId: jeton.instanceId, bearer: params.entityId });

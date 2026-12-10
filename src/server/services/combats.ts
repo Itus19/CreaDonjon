@@ -681,6 +681,19 @@ async function moveTurn(
     }
   }
 
+  // V4-130 : la Rage du sortant, que rien n'a prolongée pendant son tour, retombe (import différé, comme les JS répétés).
+  if (params.direction === "next") {
+    const sortant = orderParticipants(participants)[combat.turn_index];
+    if (sortant?.entity_id) {
+      try {
+        const { rageEnFinDeTour } = await import("@/src/server/services/rageDuBarbare");
+        await rageEnFinDeTour(supabase, { campaignId: combat.campaign_id, ligne: sortant, stampDeSonTour: `${combat.round}:${combat.turn_index}`, callerId: params.actorUserId, callerIsGm: true, locale: "fr" });
+      } catch (err) {
+        console.error("Fin de Rage au tour impossible", sortant.id, err);
+      }
+    }
+  }
+
   // V3.1-130 (ADR 0060 §3) : les effets qui durent suivent la bascule — fin du
   // tour qui s'achève, fin de round, début du tour qui commence. En avant
   // seulement ; une panne n'emporte pas la bascule, mais se voit.

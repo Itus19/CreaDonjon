@@ -308,7 +308,8 @@ export default function IntentBar({
         : defaultSlotLevel(chosenSpell.slots, chosenSpell.level)
     : 0;
   // Plus aucun emplacement : le serveur refuserait ; la barre le dit avant.
-  const sortSansEmplacement = chosenSpell !== null && chosenSpell.level > 0 && chosenSpell.slots.length === 0 && chosenSpell.freeCast === undefined;
+  // V4-59 : un sort lancé depuis un objet ne prend aucun emplacement (l'objet paie en charges).
+  const sortSansEmplacement = chosenSpell !== null && !chosenSpell.objet && chosenSpell.level > 0 && chosenSpell.slots.length === 0 && chosenSpell.freeCast === undefined;
   // V3.2-97 : une zone touche aussi les autres présents que la phrase nomme (« les gobelins ») ; corriger la cible à la main n'en garde qu'une.
   const autresDansLaZone =
     chosenSpell?.area && overrideTargetId === null && proposal.kind === "mechanical"
@@ -655,9 +656,10 @@ export default function IntentBar({
       : []),
     ...(chosenSpell?.slots ?? [])
       .filter((sl) => chosenSpell?.freeCast === undefined || sl.level !== chosenSpell.level)
-      .map((sl) => ({
+      // V4-59 : depuis un objet, chaque niveau coûte une charge de plus (Baguette) ; pas de « reste » d'emplacement.
+      .map((sl, i) => ({
         value: String(sl.level),
-        label: `Niveau ${sl.level}${sl.pool === "pact" ? " (pacte)" : ""} — reste ${sl.remaining}`,
+        label: chosenSpell?.objet ? `Niveau ${sl.level} — ${i + 1} charge${i > 0 ? "s" : ""}` : `Niveau ${sl.level}${sl.pool === "pact" ? " (pacte)" : ""} — reste ${sl.remaining}`,
         labelCourt: `niv. ${sl.level}`,
       })),
   ];
