@@ -20,7 +20,8 @@ type TypedClient = SupabaseClient<Database>;
  * - Une forme se pose sur la ligne de combat (`form`), avec la règle qui la
  *   donne ; ses PV passent par l'effet `temp_hp` de la même activation.
  * - Une invocation ajoute des participants alliés, à côté de celle qui
- *   invoque, pilotés par la joueuse de son PJ.
+ *   invoque, pilotés par la joueuse de son PJ. V4-122 : `replaces` renvoie
+ *   d'abord celles que la même règle avait convoquées (un familier à la fois).
  * Le MJ écrit directement ; une joueuse, par changement signé (la base revérifie
  * que celle qui invoque est son PJ). Hors combat, rien n'est posé : on le dit.
  *
@@ -80,6 +81,12 @@ export async function playFormsAndSummons(
     const ca = profil ? profil.armor_class : null;
     const pv = profil ? profil.hit_points : null;
     const pilote = pjs.find((c) => c.entity_id === ligne.entity_id && c.is_pc)?.user_id ?? null;
+    // V4-122 : une seule à la fois (Appel de familier) : celle que cette règle avait déjà convoquée est renvoyée.
+    const renvoyees = e.replaces ? params.participants.filter((p) => p.summoned_by === ligne.id && p.source_rule_key === params.ruleKey) : [];
+    for (const r of renvoyees) {
+      if (params.callerIsGm) await deleteCombatParticipant(supabase, r.id);
+      else signes.push({ kind: "unsummon", id: r.id });
+    }
     for (let i = 0; i < e.count; i++) {
       const nom = e.count > 1 ? `${nomDeBase} ${i + 1}` : nomDeBase;
       const id = randomUUID();
@@ -89,7 +96,7 @@ export async function playFormsAndSummons(
         signes.push({ kind: "summon", id, summon: { summoner_id: ligne.id, rule_key: cle, label: nom, ac: ca, hp_max: pv, source_rule_key: params.ruleKey } });
       }
     }
-    phrases.push(`${ligne.label} invoque ${e.count > 1 ? `${e.count} × ` : ""}${nomDeBase}.`);
+    phrases.push(`${ligne.label} invoque ${e.count > 1 ? `${e.count} × ` : ""}${nomDeBase}${renvoyees.length > 0 ? `, qui remplace ${renvoyees.map((r) => r.label).join(", ")}` : ""}.`);
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
   return phrases;
