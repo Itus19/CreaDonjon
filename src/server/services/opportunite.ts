@@ -20,7 +20,7 @@ import { budgetForTurn, ownTurnStamp } from "@/src/core/rules/turnBudget";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { getCombatById, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { orderParticipants } from "@/src/server/services/combats";
 import { serverRng } from "@/src/server/services/rng";
@@ -335,9 +335,19 @@ export async function paradeDuPnj(
   if (!reaction) return null;
   if (reaction.corpsACorpsSeulement && !params.corpsACorps) return null;
   if (reaction.armeEnMain && meilleureAuContact(fiche.data) === null) return null;
+  // V4-139 : Bouclier en réaction compte ses utilisations du jour, sous la clé des sorts de PNJ.
+  const utilises = typeof cible.resources_used === "object" && cible.resources_used !== null && !Array.isArray(cible.resources_used) ? (cible.resources_used as Record<string, number>) : {};
+  const dejaBouclier = utilises["spell:shield"] ?? 0;
+  if (reaction.bouclier && reaction.bouclier.usages !== null && dejaBouclier >= reaction.bouclier.usages) return null;
   if (!paradeRetourneLeCoup({ total: params.total, naturel: params.naturel, critRange: params.critRange, ca: params.ca, bonus: reaction.bonus })) return null;
   await depenserReaction(supabase, cible, combat, params.callerId);
+  if (reaction.bouclier && reaction.bouclier.usages !== null) await updateCombatParticipant(supabase, cible.id, { resourcesUsed: { ...utilises, "spell:shield": dejaBouclier + 1 } as unknown as Json });
   const ca = params.ca + reaction.bonus;
-  return { fait: `${cible.label} réagit (${reaction.nom} : +${reaction.bonus} à la CA, ${ca}) : le coup est paré.`, ca };
+  return {
+    fait: reaction.bouclier
+      ? `${cible.label} réagit : il lance Bouclier (${reaction.nom}, +${reaction.bonus} à la CA, ${ca}) : le coup est arrêté.`
+      : `${cible.label} réagit (${reaction.nom} : +${reaction.bonus} à la CA, ${ca}) : le coup est paré.`,
+    ca,
+  };
 }
 

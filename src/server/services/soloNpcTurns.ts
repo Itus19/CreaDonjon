@@ -9,7 +9,8 @@ import { faitDAide } from "@/src/core/rules/familier";
 import { DODGE_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
@@ -179,11 +180,14 @@ export async function jouerTourDesPnj(
   const multiattaques = new Map<string, Multiattack>();
   const ressources = new Map<string, RuleResource[]>();
   const capacites = new Map<string, NpcSaveAction[]>();
+  /** V4-139 : les actions de chaque fiche, pour son action bonus (Ruse, bond, téléport, Foulée brumeuse). */
+  const actionsDesFiches = new Map<string, ActionDeFiche[]>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
     fiches.set(b.entity_id, npcAttacks(parsed.data.actions));
     statblocks.set(b.entity_id, parsed.data);
+    actionsDesFiches.set(b.entity_id, parsed.data.actions);
     // V4-104 : sa multiattaque (F2), ses usages bornés (A6) et les actions à sauvegarde qu'ils bornent.
     const multi = multiattaqueDesActions(parsed.data.actions);
     if (multi) multiattaques.set(b.entity_id, multi);
@@ -290,6 +294,15 @@ export async function jouerTourDesPnj(
   const esquiver = (p: CombatParticipantRow) => {
     esquivesPosees.add(p.id);
     effets.push({ action: "apply_condition", who: `participant:${p.id}`, key: DODGE_MARKER });
+  };
+  /** V4-139 : l'usage borné d'une action bonus reste-t-il (recharge prête, utilisations du jour) ? */
+  const usageDisponible = (p: CombatParticipantRow) => (cle: string) => {
+    const r = p.entity_id ? ressources.get(p.entity_id)?.find((x) => x.key === cle) : undefined;
+    return !r || usagesRestants(usagesApres.get(p.id) ?? ((p.resources_used ?? {}) as Record<string, number>), r) > 0;
+  };
+  /** V4-139 : son action bonus jouée ; son usage borné, s'il en a un, est dépensé (écrit en fin de tour). */
+  const depenserActionBonus = (p: CombatParticipantRow, usage: string | null) => {
+    if (usage) usagesApres.set(p.id, depenserUsage(usagesApres.get(p.id) ?? ((p.resources_used ?? {}) as Record<string, number>), usage));
   };
   if (!enAttente) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: null, endingSource: pj.id, round: combat.round, bearer: l.id })) retirerMarque(l, key);
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
@@ -1189,6 +1202,14 @@ export async function jouerTourDesPnj(
           }
           // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
           const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
+          // V4-139 : une action bonus qui le désengage (Ruse, Fuite agile) : il part sans attaque d'opportunité.
+          const desengage = auContactDuPj ? desengagementBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj)) : null;
+          if (desengage) {
+            depenserActionBonus(pnj, desengage.usage);
+            faits.push(`${pnj.label} perd courage (${lu}), se désengage (${abilityName(desengage.nom)}, action bonus) et s'enfuit.`);
+            present = present.filter((p) => p.entityId !== pnj.entity_id);
+            continue;
+          }
           if (pjPeutFrapper && auContactDuPj && pj.entity_id) {
             faits.push(`${pnj.label} perd courage (${lu}) et tourne les talons : il quitte l'allonge de ${pj.label}, qui peut le frapper au passage.`);
             pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true };
@@ -1375,7 +1396,8 @@ export async function jouerTourDesPnj(
         return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
       };
       // V3.2-222 : bâillonné, les mains prises, ou sans sa composante coûteuse, un sort ne part pas.
-      const permise = { ...incantation, sorts: incantation.sorts.filter((s) => { const m = mecaniques.get(s.key); return !m || composantesDuPnj(pnj, m, incantation).ok; }) };
+      // V4-139 : son action lance les sorts de son incantation ; ceux de ses actions bonus et réactions ont leur propre coût.
+      const permise = { ...incantation, sorts: incantation.sorts.filter((s) => { const m = mecaniques.get(s.key); return !s.cout && (!m || composantesDuPnj(pnj, m, incantation).ok); }) };
       const cle = sortDuTour({
         sorts: sortsJouables(permise, mecaniques, utilises, (m, niveau) => {
           const { cibles } = ciblesPour(m, niveau);
@@ -1620,6 +1642,16 @@ export async function jouerTourDesPnj(
       faits.push(`${pnj.label} tient sa place, une attaque prête pour le premier qui vient à lui.`);
       continue;
     }
+    // V4-139 : sans plan, loin de tout, une action bonus qui le déplace d'au moins sa Vitesse (Ruse, charge, téléport) l'amène au contact : il frappe.
+    if (action.kind === "approach" && !surLePlan) {
+      const bond = choisirDeplacementBonus(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse), vitesse, usageDisponible(pnj));
+      const auContact = bond ? tactiqueDuPnj({ zone: "near", attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) }) : null;
+      if (bond && auContact?.kind === "attack") {
+        depenserActionBonus(pnj, bond.usage);
+        faits.push(`${pnj.label} utilise ${phraseDeDeplacement(bond)}.`);
+        action = auContact;
+      }
+    }
     if (action.kind === "approach") {
       const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse) : null;
       if (m) deplacer(pnj, m.point);
@@ -1638,9 +1670,28 @@ export async function jouerTourDesPnj(
       let vers: Point | null = null;
       /** Il se déplace sans pouvoir frapper ce tour : ce que dit le fil. */
       let sansAttaque: string | null = null;
+      /** V4-139 : l'action bonus qui l'a mené au contact ; un téléport ne quitte aucune allonge en marchant. */
+      let bondPris: DeplacementBonus | null = null;
       if (action.attack.melee && !action.attack.ranged) {
         // Au corps à corps : il faut d'abord le contact.
-        const m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+        let m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+        // V4-139 : sa Vitesse ne suffit pas ; une action bonus qui le déplace (Ruse, bond, charge, téléport, Foulée brumeuse) peut l'y mener.
+        if (!m?.contact) {
+          let bond: DeplacementBonus | null = null;
+          for (const o of deplacementsParPreference(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse), usageDisponible(pnj))) {
+            const plus = moveToward(plan!, at, pnj.id, cible.id, vitesse + o.metres);
+            if (plus?.contact) {
+              m = plus;
+              bond = o;
+              break;
+            }
+          }
+          if (bond) {
+            depenserActionBonus(pnj, bond.usage);
+            faits.push(`${pnj.label} utilise ${phraseDeDeplacement(bond)}.`);
+            bondPris = bond;
+          }
+        }
         if (m && m.metres > 0) {
           vers = m.point;
           avant = ` s'approche (${metresFr(m.metres)}) et`;
@@ -1661,7 +1712,7 @@ export async function jouerTourDesPnj(
         }
       }
       // V4-65 : ce pas le sort de l'allonge du personnage, sans se désengager : le tour attend sa réponse (la carte du fil).
-      if (vers && quitteLAllongeDuPj(pnj, vers)) {
+      if (vers && bondPris?.genre !== "teleport" && quitteLAllongeDuPj(pnj, vers)) {
         faits.push(`${pnj.label} quitte l'allonge de ${pj.label} sans se désengager : ${pj.label} peut le frapper au passage.`);
         pause = {
           combatId: combat.id,

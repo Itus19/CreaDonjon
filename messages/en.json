@@ -2365,6 +2365,8 @@
     "ciblesDe": "Targets of {nom}",
     "incantation": "Spellcasting",
     "aVolonte": "at will",
+    "coutBonus": "as a bonus action",
+    "coutReaction": "as a reaction",
     "usagesJour": "{reste}/{max} per day",
     "recharge": "recharge 5-6 · ready",
     "rechargeVide": "recharge 5-6 · spent",

@@ -1,0 +1,83 @@
+import { abilityKey } from "./creatureRecharge";
+import type { ActionDeFiche } from "./npcRolls";
+
+/**
+ * V4-139 — l'action bonus d'une créature dans son tour, telle que le moteur
+ * la joue en solo (ADR 0160) :
+ *
+ * - **rejoindre sa cible** : un déplacement en plus (Foncer de la Ruse, bond,
+ *   charge, téléport, Foulée brumeuse), seulement s'il suffit à atteindre le
+ *   contact ce tour ; on préfère ce qui ne coûte aucun usage, puis le plus
+ *   court ;
+ * - **se désengager avant de fuir** (Ruse, Fuite agile, Agilité immortelle) :
+ *   la fuite ne provoque plus d'attaque d'opportunité.
+ *
+ * Une créature n'a qu'une action bonus par tour : le tour en joue une au plus.
+ * Module PUR : les usages restants sont donnés par l'appelant.
+ */
+
+/** Les sorts qui déplacent leur lanceur, faute de brique de téléportation (C12, V4-113) : Foulée brumeuse, 9 m. */
+const SORTS_DE_DEPLACEMENT: Readonly<Record<string, { metres: number; teleport: boolean }>> = {
+  "misty-step": { metres: 9, teleport: true },
+};
+
+export interface DeplacementBonus {
+  /** Le nom de l'action, pour le fil. */
+  nom: string;
+  /** La clé de son usage borné (`creatureResourcesFrom`), ou `null` : sans limite. */
+  usage: string | null;
+  metres: number;
+  /** Foncer (la Vitesse une seconde fois), se téléporter, bondir, charger (une part de sa Vitesse). */
+  genre: "foncer" | "teleport" | "bond" | "charge";
+}
+
+const bonusDe = (actions: readonly ActionDeFiche[]) => actions.filter((a) => a.play?.cost === "bonus");
+const usageDe = (a: ActionDeFiche) => (a.play?.usage ? abilityKey(a.name) : null);
+
+/** Les déplacements que ses actions bonus lui donnent, avec sa Vitesse du tour (en mètres). */
+export function deplacementsBonus(actions: readonly ActionDeFiche[], vitesse: number): DeplacementBonus[] {
+  return bonusDe(actions).flatMap((a): DeplacementBonus[] => {
+    const p = a.play!;
+    const out: DeplacementBonus[] = [];
+    if (p.moves) {
+      const metres = p.moves.metres ?? (p.moves.speed_fraction ?? 1) * vitesse;
+      const genre = p.moves.teleport ? "teleport" : p.moves.metres !== undefined ? "bond" : "charge";
+      if (metres > 0) out.push({ nom: a.name, usage: usageDe(a), metres, genre });
+    } else if (p.takes?.includes("dash") && vitesse > 0) {
+      out.push({ nom: a.name, usage: usageDe(a), metres: vitesse, genre: "foncer" });
+    }
+    for (const s of p.spellcasting?.spells ?? []) {
+      const d = SORTS_DE_DEPLACEMENT[s.key];
+      if (d) out.push({ nom: a.name, usage: usageDe(a), metres: d.metres, genre: d.teleport ? "teleport" : "bond" });
+    }
+    return out;
+  });
+}
+
+/**
+ * Le déplacement bonus qui lui fait atteindre sa cible : `manque`, les mètres
+ * qu'il lui reste à parcourir après sa Vitesse. Seulement ceux qui suffisent,
+ * dont l'usage reste ; sans limite d'abord, puis le plus court. `null` : aucun.
+ */
+export function choisirDeplacementBonus(options: readonly DeplacementBonus[], manque: number, disponible: (usage: string) => boolean): DeplacementBonus | null {
+  return deplacementsParPreference(options, disponible).find((o) => o.metres + 0.01 >= manque) ?? null;
+}
+
+/** Ceux dont l'usage reste, dans l'ordre où le moteur les essaie : sans limite d'abord, puis le plus court (sur le plan, le premier qui atteint le contact). */
+export function deplacementsParPreference(options: readonly DeplacementBonus[], disponible: (usage: string) => boolean): DeplacementBonus[] {
+  return options
+    .filter((o) => o.usage === null || disponible(o.usage))
+    .sort((a, b) => Number(a.usage !== null) - Number(b.usage !== null) || a.metres - b.metres);
+}
+
+/** La phrase du fil : « utilise Ruse (action bonus) : il fonce », « … : il se téléporte ». */
+export function phraseDeDeplacement(o: DeplacementBonus): string {
+  const geste = { foncer: "il fonce", teleport: "il se téléporte", bond: "il bondit", charge: "il charge" }[o.genre];
+  return `${o.nom.replace(/\s*\([^)]*\)\s*$/, "")} (action bonus) : ${geste}`;
+}
+
+/** L'action bonus qui le désengage (« takes the Disengage action »), dont l'usage reste ; `null` : aucune. */
+export function desengagementBonus(actions: readonly ActionDeFiche[], disponible: (usage: string) => boolean): { nom: string; usage: string | null } | null {
+  const a = bonusDe(actions).find((x) => x.play?.takes?.includes("disengage") && (usageDe(x) === null || disponible(usageDe(x)!)));
+  return a ? { nom: a.name, usage: usageDe(a) } : null;
+}

@@ -14,7 +14,8 @@ import { zEffectTargets } from "./effectVocabulary";
  *   d'effets (`zEffect` : l'attaque C2 et ses dégâts, la sauvegarde et ses
  *   deux branches, l'état imposé) ;
  * - la multiattaque (brique F2), qui cite les actions par leur `id` ;
- * - l'incantation (brique F4, V4-135), ses sorts par leur clé.
+ * - l'incantation (brique F4, V4-135), ses sorts par leur clé ;
+ * - les actions communes qu'elle fait prendre et le déplacement qu'elle donne (V4-139).
  *
  * Tout est facultatif : une action que l'import ne sait pas lire garde son
  * texte et son coût, et `coverage` le dit. Le texte reste la règle qu'on lit ;
@@ -80,6 +81,27 @@ export const zCreatureSpellcasting = z
   .strict();
 export type CreatureSpellcasting = z.infer<typeof zCreatureSpellcasting>;
 
+/** V4-139 — les actions communes qu'une action de créature fait prendre (« takes the Dash, Disengage, or Hide action ») : la créature en choisit une. */
+export const CREATURE_COMMON_ACTIONS = ["dash", "disengage", "hide", "dodge"] as const;
+export type CreatureCommonAction = (typeof CREATURE_COMMON_ACTIONS)[number];
+
+/**
+ * V4-139 — un déplacement que l'action donne en plus : un nombre de mètres
+ * (bond, téléport) ou une part de sa Vitesse (charge : toute, ou la moitié) ;
+ * `teleport` : sans traverser l'espace ; `toward_enemy` : seulement en ligne
+ * droite vers un ennemi qu'elle voit.
+ */
+export const zCreatureMove = z
+  .object({
+    metres: z.number().positive().max(150).optional(),
+    speed_fraction: z.union([z.literal(1), z.literal(0.5)]).optional(),
+    teleport: z.literal(true).optional(),
+    toward_enemy: z.literal(true).optional(),
+  })
+  .strict()
+  .refine((m) => (m.metres === undefined) !== (m.speed_fraction === undefined), { message: "Un déplacement dit ses mètres ou une part de la Vitesse, pas les deux." });
+export type CreatureMove = z.infer<typeof zCreatureMove>;
+
 export const zCreatureActionPlay = z
   .object({
     cost: z.enum(CREATURE_ACTION_COSTS),
@@ -94,6 +116,8 @@ export const zCreatureActionPlay = z
     effects: z.array(zEffect).min(1).max(8).optional(),
     multiattack: zMultiattack.optional(),
     spellcasting: zCreatureSpellcasting.optional(),
+    takes: z.array(z.enum(CREATURE_COMMON_ACTIONS)).min(1).max(4).optional(),
+    moves: zCreatureMove.optional(),
   })
   .strict();
 export type CreatureActionPlay = z.infer<typeof zCreatureActionPlay>;

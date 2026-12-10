@@ -116,15 +116,29 @@ export interface ReactionDeCa {
   corpsACorpsSeulement: boolean;
   /** « while holding a weapon » : il lui faut une arme en main. */
   armeEnMain: boolean;
+  /**
+   * V4-139 : le sort Bouclier lancé en réaction (Magie protectrice) : +5 à la CA contre toute attaque ; ses
+   * utilisations du jour (`null` : sans limite), comptées sous `spell:shield` comme les sorts de PNJ.
+   */
+  bouclier?: { usages: number | null };
 }
+
+/** V4-139 — le bonus de Bouclier (règles 2024). */
+export const BONUS_DE_BOUCLIER = 5;
 
 const BONUS_CA = [/adds?\s+(\d+)\s+to\s+(?:its|his|her|their)\s+AC/i, /ajoute\s+(\d+)\s+(?:à|a)\s+sa\s+CA/i];
 const CORPS_A_CORPS = /melee attack|corps\s+(?:à|a)\s+corps/i;
 const ARME_EN_MAIN = /holding a weapon|tient une arme/i;
 
-/** La première réaction du bloc dont la réponse ajoute à la CA contre l'attaque ; `null` s'il n'y en a pas. */
-export function reactionDeCa(reactions: readonly { name: string; text: string }[]): ReactionDeCa | null {
+/** La première réaction du bloc dont la réponse ajoute à la CA contre l'attaque (Parade, ou Bouclier lancé en réaction) ; `null` s'il n'y en a pas. */
+export function reactionDeCa(
+  reactions: readonly { name: string; text: string; play?: { spellcasting?: { spells: readonly { key: string }[] }; usage?: { kind: string; times?: number } } }[],
+): ReactionDeCa | null {
   for (const r of reactions) {
+    if (r.play?.spellcasting?.spells.some((s) => s.key === "shield")) {
+      const usages = r.play.usage?.kind === "per_day" ? (r.play.usage.times ?? null) : null;
+      return { nom: r.name, bonus: BONUS_DE_BOUCLIER, corpsACorpsSeulement: false, armeEnMain: false, bouclier: { usages } };
+    }
     const texte = r.text.replace(/\s+/g, " ");
     const m = BONUS_CA.map((re) => re.exec(texte)).find((x) => x !== null);
     if (!m) continue;

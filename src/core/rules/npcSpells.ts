@@ -28,6 +28,8 @@ export interface SortDePnj {
   usages: number | null;
   /** « (level 4 version) » : le niveau auquel il le lance, au-dessus du sien. */
   niveauLance: number | null;
+  /** V4-139 : lancé par une action bonus ou une réaction de la fiche (Foulée brumeuse, Magie protectrice), pas par son action. */
+  cout?: "bonus" | "reaction";
 }
 
 export interface IncantationPnj {
@@ -82,16 +84,64 @@ export function incantationEnBriques(texte: string): CreatureSpellcasting | null
   };
 }
 
+const CARAC_RE = /using (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) as the spellcasting ability/i;
+
+/**
+ * V4-139 — une action autre que l'incantation qui lance un sort : « The mage
+ * casts Misty Step, using the same spellcasting ability as Spellcasting »,
+ * « casts Bless, Lesser Restoration, or Sanctuary ». Les sorts par clé ; la
+ * caractéristique dite, sinon celle de l'incantation (`base`) ; sans l'une ni
+ * l'autre, `null`. Ses usages sont ceux de l'action (« 2/Day »), pas des sorts.
+ */
+export function sortsLancesDuTexte(texte: string, base?: CreatureSpellcasting): CreatureSpellcasting | null {
+  const m = /\bcasts? (?:the )?([A-Z][^.:]*?)(?:\s+spell)?(?=,\s*(?:requiring|using)|\s+(?:on|in response|with)\b|\.|$)/.exec(texte);
+  if (!m) return null;
+  const noms = m[1]!.split(/,\s*(?:or\s+)?|\s+or\s+/).map((n) => n.trim()).filter(Boolean);
+  const spells = noms.flatMap((brut) => {
+    const key = cleDeSort(brut);
+    if (!key) return [];
+    const niveau = /\(level (\d+) version\)/i.exec(brut);
+    return [{ key, uses: null, ...(niveau ? { level: Number(niveau[1]) } : {}) }];
+  });
+  if (spells.length === 0) return null;
+  const carac = CARAC_RE.exec(texte);
+  const ability = carac ? CARACS[carac[1]!.toLowerCase()]! : base?.ability;
+  if (!ability) return null;
+  const dd = /spell save DC (\d+)/i.exec(texte);
+  return {
+    ability,
+    ...(dd ? { dc: Number(dd[1]) } : base?.dc !== undefined ? { dc: base.dc } : {}),
+    ...(base?.attack_bonus !== undefined ? { attack_bonus: base.attack_bonus } : {}),
+    ...(/no (?:Material|spell) components/i.test(texte) ? { no_material: true as const } : {}),
+    spells,
+  };
+}
+
 /**
  * Les sorts d'une fiche : les briques de l'action d'incantation d'abord (une
  * fiche affichée en français les garde), sinon son texte anglais.
  */
-export function incantationDuPnj(actions: readonly { name: string; text: string; play?: { spellcasting?: CreatureSpellcasting } }[]): IncantationPnj | null {
-  const enBriques = actions.find((a) => a.play?.spellcasting);
-  if (enBriques?.play?.spellcasting) return incantationDuJeu(enBriques.play.spellcasting);
+export function incantationDuPnj(
+  actions: readonly { name: string; text: string; play?: { cost?: string; spellcasting?: CreatureSpellcasting; usage?: { kind: string; times?: number } } }[],
+): IncantationPnj | null {
+  // L'incantation de son action ; les sorts lancés en action bonus ou en réaction ont leur propre coût (V4-139).
+  const enAction = actions.filter((a) => a.play?.spellcasting && (a.play.cost === undefined || a.play.cost === "action"));
+  const enBriques = enAction.find((a) => estIncantation(a.name)) ?? enAction[0];
   const action = actions.find((a) => estIncantation(a.name));
-  if (!action) return null;
-  return incantationDuTexte(action.text);
+  const principale = enBriques?.play?.spellcasting ? incantationDuJeu(enBriques.play.spellcasting) : action ? incantationDuTexte(action.text) : null;
+  // V4-139 : les sorts lancés en action bonus ou en réaction, avec leur coût ; leurs usages sont ceux de l'action (« 3/Day »).
+  const autres = actions.flatMap((a) => {
+    const sc = a.play?.spellcasting;
+    const cout = a.play?.cost;
+    if (!sc || (cout !== "bonus" && cout !== "reaction")) return [];
+    const usages = a.play?.usage?.kind === "per_day" ? (a.play.usage.times ?? null) : null;
+    return [{ sc, sorts: sc.spells.map((s): SortDePnj => ({ key: s.key, nom: s.key, usages, niveauLance: s.level ?? null, cout })) }];
+  });
+  if (!principale && autres.length === 0) return null;
+  const base = principale ?? incantationDuJeu({ ...autres[0]!.sc, spells: autres[0]!.sc.spells });
+  const deja = new Set(base.sorts.map((s) => `${s.key}|${s.cout ?? ""}`));
+  const enPlus = autres.flatMap((x) => x.sorts).filter((s) => !deja.has(`${s.key}|${s.cout}`));
+  return { ...base, sorts: [...(principale ? base.sorts : []), ...enPlus] };
 }
 
 /** L'incantation telle que le SRD anglais l'écrit ; `null` pour un texte en français (ses noms de sorts ne donnent pas de clé). */

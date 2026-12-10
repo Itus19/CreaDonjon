@@ -2366,6 +2366,8 @@
     "ciblesDe": "Cibles de {nom}",
     "incantation": "Incantation",
     "aVolonte": "à volonté",
+    "coutBonus": "en action bonus",
+    "coutReaction": "en réaction",
     "usagesJour": "{reste}/{max} par jour",
     "recharge": "recharge 5-6 · prête",
     "rechargeVide": "recharge 5-6 · à recharger",

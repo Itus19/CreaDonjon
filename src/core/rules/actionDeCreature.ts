@@ -1,11 +1,11 @@
-import type { CreatureActionCost, CreatureActionPlay, CreatureUsage } from "../schemas/rule-blocks/creatureBlocks";
+import type { CreatureActionCost, CreatureActionPlay, CreatureCommonAction, CreatureMove, CreatureSpellcasting, CreatureUsage } from "../schemas/rule-blocks/creatureBlocks";
 import { moitie, npcSaveActionFromText } from "./actionsDeSauvegarde";
 import { idDeCreature, usageDuNom } from "./creatureRecharge";
 
 export { idDeCreature };
 import { readMultiattack, readMultiattackFr, type Multiattack } from "./multiattaque";
 import { effetDAttaque, formuleDeDegats, npcAttackFromText, porteeDuTexte, type ActionDeFiche } from "./npcRolls";
-import { estIncantation, incantationEnBriques } from "./npcSpells";
+import { estIncantation, incantationEnBriques, sortsLancesDuTexte } from "./npcSpells";
 import type { EffectNode } from "./triggers";
 import { statBlockV1ToV2 as statBlockEnV2Brut } from "./vitessesCreature";
 
@@ -62,10 +62,42 @@ function multiattaqueEnIds(m: Multiattack, voisines: readonly { id?: string; nam
  * le reste seulement s'il se lit sans doute (les mêmes lecteurs que le tour de
  * PNJ : `npcAttackFromText`, `npcSaveActionFromText`, `readMultiattack`).
  */
+const ACTION_COMMUNE = "(Dash|Disengage|Hide|Dodge)";
+const ACTIONS_COMMUNES_RE = new RegExp(`takes? the (${ACTION_COMMUNE}(?:(?:,\\s*(?:or\\s+|and\\s+)?|\\s+or\\s+|\\s+and\\s+)${ACTION_COMMUNE})*) actions?`, "i");
+
+/** V4-139 — « takes the Dash, Disengage, or Hide action » : les actions communes, dans l'ordre du texte. */
+export function actionsCommunesDuTexte(texte: string): CreatureCommonAction[] | null {
+  const m = ACTIONS_COMMUNES_RE.exec(texte);
+  if (!m) return null;
+  const liste = [...m[1]!.matchAll(new RegExp(ACTION_COMMUNE, "gi"))].map((x) => x[1]!.toLowerCase() as CreatureCommonAction);
+  return liste.length > 0 ? [...new Set(liste)] : null;
+}
+
+/**
+ * V4-139 — le déplacement qu'une action donne : « teleports up to 60 feet »,
+ * « jumps up to 30 feet », « moves up to half its Speed straight toward an
+ * enemy ». Une action soumise à une condition (« If… », « Immediately
+ * after… », « While… ») n'est pas lue : le moteur ne sait pas en juger.
+ */
+export function deplacementDuTexte(texte: string): CreatureMove | null {
+  const t = texte.trim();
+  if (/^(If|Immediately after|While)\b/i.test(t)) return null;
+  const vers = /straight toward an enemy/i.test(t) ? { toward_enemy: true as const } : {};
+  const tp = /\bteleports?\b[^.]*?\bup to (\d+) (?:feet|ft\.)/i.exec(t);
+  if (tp) return { metres: Math.round(Number(tp[1]) * 0.3 * 10) / 10, teleport: true, ...vers };
+  const saut = /\bjumps? up to (\d+) (?:feet|ft\.)/i.exec(t);
+  if (saut) return { metres: Math.round(Number(saut[1]) * 0.3 * 10) / 10, ...vers };
+  const pas = /\b(?:moves|swims|flies) up to (half )?its (?:Swim |Fly |Burrow |Climb )?Speed/i.exec(t);
+  if (pas) return { speed_fraction: pas[1] ? 0.5 : 1, ...vers };
+  return null;
+}
+
 export function jeuDuTexte(
   entry: { name: string; text: string },
   voisines: readonly { id?: string; name: string }[],
   cost: CreatureActionCost,
+  /** V4-139 : l'incantation de la créature, dont une action « casts X, using the same spellcasting ability as Spellcasting » reprend la caractéristique et le DD. */
+  incantationDeBase?: CreatureSpellcasting,
 ): CreatureActionPlay {
   const legendaire = cost === "legendary" ? coutLegendaireDuNom(entry.name) : undefined;
   const usage = usageDuNom(entry.name);
@@ -82,6 +114,16 @@ export function jeuDuTexte(
   if (estIncantation(entry.name)) {
     const sorts = incantationEnBriques(entry.text);
     return sorts ? { ...play, spellcasting: sorts } : play;
+  }
+  // V4-139 : une autre action qui lance un sort (Foulée brumeuse, Aide divine, Magie protectrice).
+  const lance = sortsLancesDuTexte(entry.text, incantationDeBase);
+  if (lance) return { ...play, spellcasting: lance };
+  // V4-139 : les actions communes (Ruse, Fuite agile) et les déplacements (bond, charge, téléport), dans son tour seulement.
+  const communes = cost === "reaction" ? null : actionsCommunesDuTexte(entry.text);
+  const deplacement = cost === "reaction" ? null : deplacementDuTexte(entry.text);
+  if (communes || deplacement) {
+    const sansAttaque = !npcAttackFromText(entry) && !npcSaveActionFromText(entry);
+    if (sansAttaque) return { ...play, ...(communes ? { takes: communes } : {}), ...(deplacement ? { moves: deplacement } : {}) };
   }
 
   const attaque = npcAttackFromText(entry);
@@ -121,14 +163,21 @@ export function jeuDe(
   voisines: readonly { id?: string; name: string }[],
   cost: CreatureActionCost = "action",
 ): CreatureActionPlay {
-  if (entry.play && (entry.play.effects || entry.play.multiattack || entry.play.spellcasting)) return entry.play;
+  if (entry.play && (entry.play.effects || entry.play.multiattack || entry.play.spellcasting || entry.play.takes || entry.play.moves)) return entry.play;
   const lu = jeuDuTexte(entry, voisines, entry.play?.cost ?? cost);
   return entry.play ? { ...lu, ...entry.play } : lu;
 }
 
-/** Ce que le moteur sait jouer d'une action : une attaque, une sauvegarde, une multiattaque, une incantation. */
+/** Ce que le moteur sait jouer d'une action : une attaque, une sauvegarde, une multiattaque, une incantation, un déplacement, une action commune. */
 export function actionJouee(play: CreatureActionPlay): boolean {
-  return play.effects !== undefined || play.multiattack !== undefined || play.spellcasting !== undefined;
+  return (
+    play.effects !== undefined ||
+    play.multiattack !== undefined ||
+    play.spellcasting !== undefined ||
+    play.moves !== undefined ||
+    // « Se cacher » seul ne se joue pas encore pour une créature (V4-139) : Foncer, Se désengager, Esquiver, oui.
+    (play.takes ?? []).some((t) => t !== "hide")
+  );
 }
 
 export { apparierTraduction, fusionnerTraduction } from "./traductionCreature";
