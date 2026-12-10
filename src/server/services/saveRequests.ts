@@ -1,5 +1,7 @@
 import "server-only";
-import type { BonusDie } from "@/src/core/rules/sheet";
+import type { BonusDie, DamageDefenses } from "@/src/core/rules/sheet";
+import { defensesEnSituation } from "@/src/core/rules/situation";
+import { lightingOf, lumiereEnPlace } from "@/src/server/services/combatPerception";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -20,7 +22,8 @@ import { getCombatById, getCombatParticipantById, listPlayerCombatViewRows, type
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { journalCombatEvent } from "@/src/server/services/combats";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -286,7 +289,8 @@ export async function answerSaveRequest(
       spend: null,
       effects: effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
       // V3.1-169 (ADR 0077) : ses défenses aux dégâts, d'office sur un dégât typé.
-      defenses: { [request.target_entity_id]: ctx.sheet.damageDefenses },
+      // V4-133 (Forme ombreuse) : avec ses défenses en situation, lues à la lumière du combat.
+      defenses: { [request.target_entity_id]: await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }) },
       note,
       fromEventId: saveEvent.id,
       combatId: null,
@@ -341,4 +345,17 @@ export async function answerSaveRequest(
     gmJournal: true,
   });
   return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null };
+}
+
+/** V4-133 : les défenses d'un PJ, et celles en situation (Forme ombreuse) selon la lumière du combat ; le combat n'est lu que si la fiche en porte une. */
+async function defensesDuPjALaLumiere(supabase: TypedClient, ctx: CharacterActionContext, p: { campaignId: string; combatId: string | null; locale: Locale }): Promise<DamageDefenses> {
+  const sheet = ctx.sheet;
+  if (!p.combatId || !sheet.situationalModifiers.some((m) => /^(resist|vulnerable|immune)\./.test(m.target))) return sheet.damageDefenses;
+  const combat = await getCombatById(supabase, p.combatId);
+  if (!combat) return sheet.damageDefenses;
+  // La joueuse ne lit pas les lignes du combat : le moteur les lit par une demande signée (V3.1-107).
+  const rows = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
+  const ligne = rows.find((r) => r.entity_id === ctx.entityId);
+  const lumiere = ligne ? await lumiereEnPlace(supabase, { combat, rows, who: ligne, campaignId: p.campaignId, locale: p.locale, loaded: [ctx] }) : lightingOf(combat);
+  return defensesEnSituation(sheet, { situations: lumiere !== "bright" ? ["in_shadow"] : [] });
 }

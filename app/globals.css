@@ -765,3 +765,24 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     0 0 0 2px var(--bg),
     0 0 0 4px var(--accent);
 }
+
+/* V4-60 (esquisse E, choix de l'auteur) — la fiche de créature habillée en
+   bloc de stats du livre : fond parchemin, filets rouges, titres en petites
+   capitales. Couleurs tirées des jetons (accent, danger, panneaux) : elles
+   suivent les quatre ambiances et le contraste élevé sans valeur propre. */
+.parchemin {
+  background: color-mix(in oklch, var(--accent) 10%, var(--panel-sunken));
+  border: 1px solid color-mix(in oklch, var(--accent) 40%, var(--edge));
+  border-radius: var(--r-md);
+  font-family: Georgia, "Times New Roman", serif;
+}
+.parchemin-carte {
+  background: color-mix(in oklch, var(--accent) 5%, var(--panel-sunken));
+  border: 1px solid color-mix(in oklch, var(--accent) 30%, var(--edge));
+  border-radius: var(--r-sm);
+}
+.parchemin-titre {
+  font-variant: small-caps;
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in oklch, var(--danger) 70%, transparent);
+}

@@ -198,6 +198,8 @@ function ChampsOperation({ operation: o, onChange }: { operation: BrouillonOpera
       return <p className="text-xs text-ink-muted">{t("interposeAide")}</p>;
     case "reroll_weapon_dice":
       return <p className="text-xs text-ink-muted">{t("relancerDesArmeAide")}</p>;
+    case "force_hit":
+      return <p className="text-xs text-ink-muted">{t("toucheForceeAide")}</p>;
     case "replace_mastery":
       return (
         <ChampListe

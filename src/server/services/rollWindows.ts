@@ -73,6 +73,8 @@ const zPendingRoll = z.object({
   // V3.1-207 : sauvegardes de l'assaillant (Majesté souveraine) et l'attaque ratée qui en résulte.
   rollerSaves: z.partialRecord(z.enum(["str", "dex", "con", "int", "wis", "cha"]), z.number()).optional(),
   forcedMiss: z.boolean().optional(),
+  /** V4-133 : la Visée infaillible a forcé la touche. */
+  forcedHit: z.boolean().optional(),
   /** V3.1-171 : l'arme du jet (Attaque sournoise). */
   weaponProperties: z.array(z.string().max(40)).max(20).optional(),
   /** V3.2-269 : le test emploie une maîtrise (Savoir-faire). */

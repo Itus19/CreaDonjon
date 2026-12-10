@@ -95,9 +95,34 @@ describe.skipIf(!hasCreds)("activer une règle (V3.1-130, integration, base reel
           effects: [{ action: "apply_effect", who: "self", effect: "veille" }],
           variants: null,
         },
+        {
+          id: "ombre",
+          label: { fr: "Ombre (test ADR 0161)" },
+          cost: { action: "bonus", resources: [] },
+          targets: { kind: "self" },
+          effects: [{ action: "apply_effect", who: "self", effect: "ombre" }],
+          variants: null,
+        },
+        {
+          id: "pas",
+          label: { fr: "Un pas (test ADR 0161)" },
+          cost: { action: "action", resources: [] },
+          targets: { kind: "self" },
+          effects: [{ action: "narrate_hint", text: "Un pas de côté." }],
+          variants: null,
+        },
+        {
+          id: "saut",
+          label: { fr: "Saut (test V4-113)" },
+          cost: { action: "none", resources: [] },
+          targets: { kind: "self" },
+          effects: [{ action: "teleport", who: "self", range_m: 9 }],
+          variants: null,
+        },
       ],
       durable_effects: [
         EFFRAYE,
+        { id: "ombre", label: { fr: "Ombre" }, conditions: ["invisible"], modifiers: [], duration: { unit: "permanent" }, concentration: false, ends_on: [{ event: "action_taken", subject: "bearer" }, { event: "dismissed" }], token: null },
         { id: "veille", label: { fr: "Veille sacrée" }, conditions: [], modifiers: [{ target: "ac", op: "add", value: 1 }], duration: { unit: "minute", amount: 10 }, concentration: true, ends_on: [], token: null },
       ],
     });
@@ -239,5 +264,40 @@ describe.skipIf(!hasCreds)("activer une règle (V3.1-130, integration, base reel
     expect(error).not.toBeNull();
     // La propriétaire du PJ, elle, a le droit d'agir sur sa fiche.
     expect((await checkSheetActionAccess(client(joueuse), { userId: joueuse.id, entityId: paladinId, campaignId })).access).not.toBe("forbidden");
+  });
+
+  it("V4-113 (C12) : la téléportation refuse un point trop loin, occupé ou non vu, sans rien écrire ; sinon la place s'écrit sans mouvement", async () => {
+    const aldric = (await admin.from("combat_participants").select("id").eq("combat_id", combatId).eq("entity_id", paladinId).single()).data!.id;
+    await admin.from("combat_participants").update({ pos_x: 0, pos_y: 0 }).eq("id", aldric);
+    await admin.from("combat_participants").update({ pos_x: 3, pos_y: 0 }).eq("id", gobelins[0]);
+    const base = { entityId: paladinId, campaignId, ruleKey: "paladin-abjure-foes", activationId: "saut", variantId: null, targetParticipantIds: [], callerId: joueuse.id, callerIsGm: false, locale: "fr" as const };
+    const place = async () => (await admin.from("combat_participants").select("pos_x, pos_y").eq("id", aldric).single()).data;
+
+    expect(await activateFeature(client(joueuse), { ...base, destination: { x: 12, y: 0 } })).toMatchObject({ ok: false, reason: "teleport_too_far" });
+    expect(await activateFeature(client(joueuse), { ...base, destination: { x: 3, y: 0.5 } })).toMatchObject({ ok: false, reason: "teleport_occupied" });
+    await admin.from("combats").update({ lighting: "dark" }).eq("id", combatId);
+    expect(await activateFeature(client(joueuse), { ...base, destination: { x: 0, y: 6 } })).toMatchObject({ ok: false, reason: "teleport_unseen" });
+    await admin.from("combats").update({ lighting: "bright" }).eq("id", combatId);
+    expect(await place()).toMatchObject({ pos_x: 0, pos_y: 0 });
+
+    const r = await activateFeature(client(joueuse), { ...base, destination: { x: 0, y: 6 } });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.changes.join(" ")).toMatch(/se téléporte/);
+    expect(await place()).toMatchObject({ pos_x: 0, pos_y: 6 });
+  });
+
+  it("ADR 0161 : l'Invisible qui finit « quand on entreprend une action » reste après l'action Bonus qui le pose, tombe à l'action suivante", async () => {
+    const aldric = (await admin.from("combat_participants").select("id").eq("combat_id", combatId).eq("entity_id", paladinId).single()).data!.id;
+    await admin.from("combat_participants").update({ turn_usage: null }).eq("id", aldric);
+    const base = { entityId: paladinId, campaignId, ruleKey: "paladin-abjure-foes", variantId: null, targetParticipantIds: [], callerId: joueuse.id, callerIsGm: false, locale: "fr" as const };
+    const ombre = async () => (await effetsDe("entity_id", paladinId)).filter((e) => (e.payload as { effectId?: string } | null)?.effectId === "ombre");
+
+    const r1 = await activateFeature(client(joueuse), { ...base, activationId: "ombre" });
+    if (!r1.ok) throw new Error(r1.reason);
+    expect(await ombre()).toHaveLength(1);
+
+    const r2 = await activateFeature(client(joueuse), { ...base, activationId: "pas" });
+    if (!r2.ok) throw new Error(r2.reason);
+    expect(await ombre()).toHaveLength(0);
   });
 });

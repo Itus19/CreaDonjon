@@ -1,8 +1,10 @@
+import type { CreatureSpellcasting } from "../schemas/rule-blocks/creatureBlocks";
 import { exclureChoisies } from "./targetRestriction";
 import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
 import { areaTargets, type Point } from "./geometry";
+import { abilityKey } from "./creatureRecharge";
 import type { ZoneCombat } from "./npcRolls";
 
 /**
@@ -27,6 +29,19 @@ export interface SortDePnj {
   usages: number | null;
   /** « (level 4 version) » : le niveau auquel il le lance, au-dessus du sien. */
   niveauLance: number | null;
+  /** V4-139 : lancé par une action bonus ou une réaction de la fiche (Foulée brumeuse, Magie protectrice), pas par son action. */
+  cout?: "bonus" | "reaction";
+  /**
+   * V4-140 : la clé où ses lancers se comptent (`resources_used`) quand l'action qui le lance a ses propres
+   * usages (« Divine Aid (2/Day) : Bless, Lesser Restoration ou Sanctuary ») : partagés entre ses sorts.
+   * Absente : `spell:<clé>`.
+   */
+  cleUsage?: string;
+}
+
+/** V4-140 — la clé où se comptent les lancers d'un sort de PNJ (`resources_used`). */
+export function cleDUsage(s: Pick<SortDePnj, "key" | "cleUsage">): string {
+  return s.cleUsage ?? `spell:${s.key}`;
 }
 
 export interface IncantationPnj {
@@ -52,15 +67,100 @@ export function cleDeSort(nom: string): string {
     .replace(/^-|-$/g, "");
 }
 
-/** L'action d'incantation d'une fiche du SRD (« Spellcasting »). */
+/** L'action d'incantation d'une fiche du SRD (« Spellcasting », « Incantation » en français). */
 export function estIncantation(nom: string): boolean {
-  return /^spellcasting\b/i.test(nom.trim());
+  return /^(spellcasting|incantation)\b/i.test(nom.trim());
 }
 
-export function incantationDuPnj(actions: readonly { name: string; text: string }[]): IncantationPnj | null {
+/** V4-135 — l'incantation écrite en briques (`play.spellcasting`), telle que le moteur la lit. */
+export function incantationDuJeu(sc: CreatureSpellcasting, noms: ReadonlyMap<string, string> = new Map()): IncantationPnj {
+  return {
+    caracteristique: sc.ability,
+    dd: sc.dc ?? null,
+    bonusAttaque: sc.attack_bonus ?? null,
+    sorts: sc.spells.map((s) => ({ key: s.key, nom: noms.get(s.key) ?? s.key, usages: s.uses, niveauLance: s.level ?? null })),
+    ...(sc.no_material ? { sansMateriel: true } : {}),
+  };
+}
+
+/** V4-135 — l'incantation d'un texte anglais du SRD, en briques ; `null` si le texte ne se lit pas (aucun sort). */
+export function incantationEnBriques(texte: string): CreatureSpellcasting | null {
+  const lue = incantationDuTexte(texte);
+  if (!lue || lue.sorts.length === 0) return null;
+  return {
+    ability: lue.caracteristique,
+    ...(lue.dd !== null ? { dc: lue.dd } : {}),
+    ...(lue.bonusAttaque !== null ? { attack_bonus: lue.bonusAttaque } : {}),
+    ...(lue.sansMateriel ? { no_material: true as const } : {}),
+    spells: lue.sorts.slice(0, 30).map((s) => ({ key: s.key, uses: s.usages, ...(s.niveauLance ? { level: s.niveauLance } : {}) })),
+  };
+}
+
+const CARAC_RE = /using (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) as the spellcasting ability/i;
+
+/**
+ * V4-139 — une action autre que l'incantation qui lance un sort : « The mage
+ * casts Misty Step, using the same spellcasting ability as Spellcasting »,
+ * « casts Bless, Lesser Restoration, or Sanctuary ». Les sorts par clé ; la
+ * caractéristique dite, sinon celle de l'incantation (`base`) ; sans l'une ni
+ * l'autre, `null`. Ses usages sont ceux de l'action (« 2/Day »), pas des sorts.
+ */
+export function sortsLancesDuTexte(texte: string, base?: CreatureSpellcasting): CreatureSpellcasting | null {
+  const m = /\bcasts? (?:the )?([A-Z][^.:]*?)(?:\s+spell)?(?=,\s*(?:requiring|using)|\s+(?:on|in response|with)\b|\.|$)/.exec(texte);
+  if (!m) return null;
+  const noms = m[1]!.split(/,\s*(?:or\s+)?|\s+or\s+/).map((n) => n.trim()).filter(Boolean);
+  const spells = noms.flatMap((brut) => {
+    const key = cleDeSort(brut);
+    if (!key) return [];
+    const niveau = /\(level (\d+) version\)/i.exec(brut);
+    return [{ key, uses: null, ...(niveau ? { level: Number(niveau[1]) } : {}) }];
+  });
+  if (spells.length === 0) return null;
+  const carac = CARAC_RE.exec(texte);
+  const ability = carac ? CARACS[carac[1]!.toLowerCase()]! : base?.ability;
+  if (!ability) return null;
+  const dd = /spell save DC (\d+)/i.exec(texte);
+  return {
+    ability,
+    ...(dd ? { dc: Number(dd[1]) } : base?.dc !== undefined ? { dc: base.dc } : {}),
+    ...(base?.attack_bonus !== undefined ? { attack_bonus: base.attack_bonus } : {}),
+    ...(/no (?:Material|spell) components/i.test(texte) ? { no_material: true as const } : {}),
+    spells,
+  };
+}
+
+/**
+ * Les sorts d'une fiche : les briques de l'action d'incantation d'abord (une
+ * fiche affichée en français les garde), sinon son texte anglais.
+ */
+export function incantationDuPnj(
+  actions: readonly { name: string; text: string; play?: { cost?: string; spellcasting?: CreatureSpellcasting; usage?: { kind: string; times?: number } } }[],
+): IncantationPnj | null {
+  // L'incantation de son action ; les sorts lancés en action bonus ou en réaction ont leur propre coût (V4-139).
+  const enAction = actions.filter((a) => a.play?.spellcasting && (a.play.cost === undefined || a.play.cost === "action"));
+  const enBriques = enAction.find((a) => estIncantation(a.name)) ?? enAction[0];
   const action = actions.find((a) => estIncantation(a.name));
-  if (!action) return null;
-  const texte = action.text;
+  const principale = enBriques?.play?.spellcasting ? incantationDuJeu(enBriques.play.spellcasting) : action ? incantationDuTexte(action.text) : null;
+  // V4-139 : les sorts lancés en action bonus ou en réaction, avec leur coût ; leurs usages sont ceux de l'action (« 3/Day »).
+  const autres = actions.flatMap((a) => {
+    const sc = a.play?.spellcasting;
+    const cout = a.play?.cost;
+    if (!sc || (cout !== "bonus" && cout !== "reaction")) return [];
+    const usages = a.play?.usage?.kind === "per_day" ? (a.play.usage.times ?? null) : null;
+    // V4-140 : un usage par jour de l'action est partagé entre les sorts qu'elle lance (clé de l'action).
+    const cleUsage = usages !== null ? abilityKey(a.name) : undefined;
+    return [{ sc, sorts: sc.spells.map((s): SortDePnj => ({ key: s.key, nom: s.key, usages, niveauLance: s.level ?? null, cout, ...(cleUsage ? { cleUsage } : {}) })) }];
+  });
+  if (!principale && autres.length === 0) return null;
+  const base = principale ?? incantationDuJeu({ ...autres[0]!.sc, spells: autres[0]!.sc.spells });
+  const deja = new Set(base.sorts.map((s) => `${s.key}|${s.cout ?? ""}`));
+  const enPlus = autres.flatMap((x) => x.sorts).filter((s) => !deja.has(`${s.key}|${s.cout}`));
+  return { ...base, sorts: [...(principale ? base.sorts : []), ...enPlus] };
+}
+
+/** L'incantation telle que le SRD anglais l'écrit ; `null` pour un texte en français (ses noms de sorts ne donnent pas de clé). */
+function incantationDuTexte(texte: string): IncantationPnj | null {
+  if (!/\bspell|\bcasts?\b/i.test(texte)) return null;
   const carac = /using (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)/i.exec(texte);
   const dd = /spell save DC (\d+)/i.exec(texte);
   const bonus = /([+\-−]\s*\d+) to hit with spell attacks/i.exec(texte);

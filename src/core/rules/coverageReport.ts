@@ -1,3 +1,7 @@
+import { actionDeFiche, actionJouee, jeuDe } from "./actionDeCreature";
+import { estIncantation, incantationDuPnj } from "./npcSpells";
+import { reactionDeCa } from "./opportunite";
+import { zCreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 import {
   COVERAGE_BRICKS,
   coverageCategoryOf,
@@ -9,6 +13,7 @@ import {
   type CoverageResult,
   type RawGap,
 } from "./coverage";
+import { MECHANICAL_BLOCK_TYPES } from "./activation";
 
 /**
  * V3.1-214 (ADR 0100) — l'assemblage des faits d'une fiche et la mise en forme du rapport
@@ -43,6 +48,8 @@ export interface ReportRow {
    * (manifestation occulte). Hors du compte par classe, comptée à part.
    */
   edition2014: boolean;
+  /** V4-133 — l'état vient des dons qu'elle offre (Faveur épique) : ses lacunes sont les leurs, déjà comptées sur eux. */
+  agrege?: boolean;
 }
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -106,11 +113,21 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
       const traits = estObjet(blocDe(e, "traits")) ? liste((blocDe(e, "traits") as Record<string, unknown>).traits) : [];
       return {
         category: "monster",
-        actions: actions.filter(estObjet).map((a) => ({
-          name: chaine(a.name) ?? "",
-          attack: a.attack_bonus !== undefined,
-          damage: liste(a.damage).length > 0,
-        })),
+        actions: (() => {
+          const fiches = actions.filter(estObjet).map((a) => actionDeFiche({ name: chaine(a.name) ?? "", description: chaine(a.description) ?? "", ...(zCreatureActionPlay.safeParse(a.play).success ? { play: zCreatureActionPlay.parse(a.play) } : {}) }));
+          const incantation = incantationDuPnj(fiches);
+          return actions.filter(estObjet).map((a, i) => ({
+            name: chaine(a.name) ?? "",
+            attack: a.attack_bonus !== undefined,
+            damage: liste(a.damage).length > 0,
+            // V4-60 : jouée par ses briques (ou son texte), ou par l'incantation des créatures (V4-127).
+            // V4-135 : une réaction qui ajoute à la CA contre l'attaque (Parade) est jouée par `paradeDuPnj`.
+            played:
+              actionJouee(jeuDe(fiches[i]!, fiches)) ||
+              (incantation !== null && estIncantation(fiches[i]!.name)) ||
+              (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null),
+          }));
+        })(),
         traits: traits.filter(estObjet).map((t) => ({ name: chaine(t.name) ?? "" })),
       };
     }
@@ -151,15 +168,37 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
   });
 
   const agregees: { e: ReportEntry; category: CoverageCategory }[] = [];
+  const choixDeDon: { e: ReportEntry; categorieDeDon: string }[] = [];
   for (const e of tries) {
     const category = coverageCategoryOf(e.type);
     if (category === "species" || category === "subclass") {
       agregees.push({ e, category });
       continue;
     }
+    const categorieDeDon = category === "feature" ? seulementUnChoixDeDon(e) : undefined;
+    if (categorieDeDon !== undefined) {
+      choixDeDon.push({ e, categorieDeDon });
+      continue;
+    }
     const row = ligne(e, category, coverageOf(faitsSimples(e, category)));
     rows.push(row);
     if (category === "feature") parClé.set(e.key, row);
+  }
+
+  // V4-133 : une aptitude qui n'est qu'un choix de don (Faveur épique) vaut ce que valent les dons offerts.
+  for (const { e, categorieDeDon } of choixDeDon) {
+    const offerts = tries.filter((f) => f.type === "feat" && estObjet(blocDe(f, "feat")) && (blocDe(f, "feat") as Record<string, unknown>).category === categorieDeDon);
+    const parts = offerts.map((f) => parClé.get(f.key)).filter((r): r is ReportRow => r !== undefined);
+    const result: CoverageResult =
+      parts.length === 0 || parts.every((r) => r.result.state === "unevaluated")
+        ? { state: "unevaluated", gaps: [] }
+        : {
+            state: parts.every((r) => r.result.state === "playable") ? "playable" : "partial",
+            gaps: parts.flatMap((r) => r.result.gaps.map((g) => ({ ...g, text: `${r.name} : ${g.text}` }))),
+          };
+    const row = { ...ligne(e, "feature", result), agrege: true };
+    rows.push(row);
+    parClé.set(e.key, row);
   }
 
   for (const { e, category } of agregees) {
@@ -189,6 +228,22 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
     rows.push(ligne(e, category, coverageOf({ category: category as "species" | "subclass", parts })));
   }
   return rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+/**
+ * V4-133 — la catégorie de don que l'aptitude offre, quand son seul bloc mécanique est un choix
+ * de don (`choices`, chaque option `from.kind = "feat"` d'une même catégorie) et qu'elle ne déclare
+ * aucune lacune ; sinon undefined (l'aptitude se juge comme les autres).
+ */
+function seulementUnChoixDeDon(e: ReportEntry): string | undefined {
+  const mecaniques = e.blocks.map((b) => b.block_type).filter((t) => t !== "choices" && (MECHANICAL_BLOCK_TYPES as readonly string[]).includes(t));
+  if (mecaniques.length > 0 || playedByEngineCode(e.key) || lacunesDe(blocDe(e, "coverage")).length > 0) return undefined;
+  const choix = blocDe(e, "choices");
+  const grants = estObjet(choix) ? liste(choix.grants) : [];
+  const categories = new Set(grants.map((g) => (estObjet(g) && estObjet(g.from) && g.from.kind === "feat" ? chaine(g.from.category) : undefined)));
+  if (grants.length === 0 || categories.size !== 1) return undefined;
+  const [categorie] = [...categories];
+  return categorie;
 }
 
 const CATEGORIES: { category: CoverageCategory; label: string }[] = [
@@ -258,7 +313,7 @@ export function formatCoverageReport(rows: readonly ReportRow[], date: string, c
   out.push("| Brique | Lacunes |");
   out.push("|---|---:|");
   // Les lacunes d'une espèce ou d'une sous-classe sont celles de ses aptitudes, déjà listées : ne pas les compter deux fois.
-  const lacunes = triees.filter((r) => r.category !== "species" && r.category !== "subclass").flatMap((r) => r.result.gaps.map((gap) => ({ row: r, gap })));
+  const lacunes = triees.filter((r) => r.category !== "species" && r.category !== "subclass" && !r.agrege).flatMap((r) => r.result.gaps.map((gap) => ({ row: r, gap })));
   for (const b of COVERAGE_BRICKS) {
     out.push(`| \`${b}\` (${BRIQUES[b] ?? b}) | ${lacunes.filter((l) => l.gap.brick === b).length} |`);
   }

@@ -28,28 +28,25 @@ import type {
 import type { ForcedSaveFailuresBlockData, SubclassSpellcastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import {
-  ALIGNMENT_WORD_LABELS_FR,
   ARMOR_CATEGORY_LABELS_FR,
   CLASS_PROFICIENCY_LABELS_FR,
-  CONDITION_LABELS_FR,
   CREATURE_TYPE_LABELS_FR,
   CURRENCY_LABELS_FR,
-  DAMAGE_QUALIFIER_LABELS_FR,
   DAMAGE_TYPE_LABELS_FR,
-  LANGUAGE_LABELS_FR,
   MAGIC_SCHOOL_LABELS_FR,
   MODIFIER_OP_LABELS_FR,
   modifierTargetLabel,
-  SENSE_LABELS_FR,
   SIZE_LABELS_FR,
   SKILL_LABELS_FR,
-  SPEED_LABELS_FR,
 } from "@/src/i18n/fr";
 import type { Skill } from "@/src/core/rules/sheet";
 import { modifierOpNeedsValue } from "@/src/core/rules/modifierTargets";
-import type { LanguageKey } from "@/src/core/rules/srdMapping";
 import { ftToM, lbToKg } from "@/src/core/rules/encumbrance";
 import MonsterRollButton from "./MonsterRollButton";
+import FicheCreature from "./FicheCreature";
+import { conditionLabel, metricizeFeet } from "@/lib/ui/libellesCreature";
+
+export { metricizeFeet };
 import Dropdown from "@/components/shared/Dropdown";
 import type {
   ResolvedBackgroundBlockData,
@@ -122,111 +119,10 @@ function damageTypeLabel(type: string): string {
   return DAMAGE_TYPE_LABELS_FR[type.toLowerCase()] ?? type;
 }
 
-/**
- * `stat_block.damage_resistances`/`damage_vulnerabilities`/`damage_immunities`
- * (V1-E4 retour utilisateur) : chaque entree est soit un type de degats
- * simple ("lightning", deja couvert par `DAMAGE_TYPE_LABELS_FR`), soit une
- * phrase composee ("bludgeoning, piercing, and slashing from nonmagical
- * weapons", couverte par `DAMAGE_QUALIFIER_LABELS_FR` — les 7 variantes qui
- * existent dans le SRD 5.1). Le texte brut reste affiche si aucune des deux
- * tables ne correspond, plutot que d'inventer une traduction.
- */
-function damageQualifierLabel(raw: string): string {
-  const lower = raw.toLowerCase();
-  return DAMAGE_TYPE_LABELS_FR[lower] ?? DAMAGE_QUALIFIER_LABELS_FR[lower] ?? raw;
-}
-
-/** `stat_block.condition_immunities` (V1-E4 retour utilisateur) -> libelle FR, memes 15 conditions que la barre laterale "CONDITION". */
-function conditionLabel(raw: string): string {
-  return CONDITION_LABELS_FR[raw] ?? raw;
-}
-
 /** `background.skill_proficiencies` (V1-D7, cles `Skill` snake_case) -> libelle FR, meme table que la fiche de personnage. */
 function skillLabel(key: string): string {
   return SKILL_LABELS_FR[key as Skill] ?? key;
 }
-
-/**
- * `stat_block.skills[].name` (V1-E4 retour utilisateur point 3) n'est pas
- * une cle `Skill` snake_case comme `background.skill_proficiencies` : c'est
- * le libelle anglais brut du SRD, prefixe "Skill: " inclus (verifie dans
- * data/srd/srd-2014.json — le champ `proficiency.name` porte litteralement
- * "Skill: Perception"). On retire ce prefixe puis on normalise vers la
- * meme forme snake_case que `SKILL_LABELS_FR` avant de chercher le libelle.
- */
-function monsterSkillLabel(raw: string): string {
-  const stripped = raw.replace(/^Skill:\s*/i, "");
-  const key = stripped.toLowerCase().replace(/\s+/g, "_") as Skill;
-  return SKILL_LABELS_FR[key] ?? stripped;
-}
-
-/**
- * Convertit chaque occurrence "N ft." d'un texte en metres (V1-E4 retour
- * utilisateur point 4) — meme conversion que `quantityText` (`ftToM`),
- * etendue ici a des champs de texte libre (`speed`/`senses`/`languages` du
- * `stat_block`) plutot qu'a une `Quantity` structuree.
- */
-export function metricizeFeet(text: string): string {
-  return text.replace(/(\d+(?:\.\d+)?)\s*ft\.?/gi, (_, n: string) => `${ftToM(Number(n))} m`);
-}
-
-/**
- * `stat_block.languages` (V1-E4 retour utilisateur point 3) est un texte
- * libre du SRD ("Deep Speech, telepathy 120 ft."), jamais une liste de
- * `LanguageKey` structuree — impossible a traduire par une simple recherche
- * de cle. On remplace les noms de langue connus (memes 16 valeurs que
- * `LANGUAGE_LABELS_FR`) et "telepathy" par leur forme FR, puis on convertit
- * les distances. Toute prose non reconnue (rare, quelques monstres a
- * langage particulier) reste en anglais plutot que d'inventer une
- * traduction — CLAUDE.md, contenu jamais invente.
- */
-const LANGUAGE_EN_TO_FR: [string, string][] = (Object.keys(LANGUAGE_LABELS_FR) as LanguageKey[])
-  .map((key): [string, string] => [
-    key
-      .split("-")
-      .map((w) => w[0].toUpperCase() + w.slice(1))
-      .join(" "),
-    LANGUAGE_LABELS_FR[key],
-  ])
-  .sort((a, b) => b[0].length - a[0].length);
-
-function translateLanguagesText(text: string): string {
-  let result = metricizeFeet(text);
-  for (const [en, fr] of LANGUAGE_EN_TO_FR) {
-    result = result.replace(new RegExp(`\\b${en}\\b`, "g"), fr);
-  }
-  return result.replace(/\btelepathy\b/gi, "télépathie");
-}
-
-/**
- * `stat_block.alignment` (V1-E4 retour utilisateur — badge "Alignement")
- * n'est pas non plus une valeur fermee : "lawful evil", "unaligned", mais
- * aussi "any non-good alignment" ou "neutral good (50%) or neutral evil
- * (50%)". Substitution mot a mot (`ALIGNMENT_WORD_LABELS_FR`) plutot qu'une
- * table de correspondance exacte — donne le meme resultat sur les neuf
- * alignements simples ("lawful evil" -> "loyal mauvais") et reste lisible
- * sur les formulations composees, sans jamais inventer de texte absent de
- * la source (CLAUDE.md).
- */
-function alignmentLabel(raw: string): string {
-  return raw
-    .split(/([\s-]+)/)
-    .map((token) => ALIGNMENT_WORD_LABELS_FR[token.toLowerCase()] ?? token)
-    .join("");
-}
-
-/**
- * Meme alignement, en lignes empilables dans le badge (V1-E4 retour
- * utilisateur : « tu peux superposer les deux caracteristiques d'alignement
- * comme tu l'as fait pour la vitesse ? ») — une ligne par mot separe par un
- * espace dans la source ("lawful evil" -> "loyal"/"mauvais" sur deux lignes),
- * chaque mot traduit via `alignmentLabel`. Un alignement a un seul mot
- * ("unaligned") reste sur une seule ligne.
- */
-function alignmentLines(raw: string): string[] {
-  return raw.split(/\s+/).map((token) => alignmentLabel(token));
-}
-
 
 function localizedLabel(label: Record<string, string>, fallbackKey: string): string {
   return label.fr ?? label.en ?? Object.values(label)[0] ?? fallbackKey;
@@ -713,48 +609,6 @@ function Charges({ data }: { data: ChargesBlockData }) {
   return <KeyValues items={items} />;
 }
 
-const STAT_BLOCK_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
-
-function abilityMod(score: number): number {
-  return Math.floor((score - 10) / 2);
-}
-
-function fmtMod(mod: number): string {
-  return `${mod >= 0 ? "+" : ""}${mod}`;
-}
-
-function StatBadge({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex min-w-[3.75rem] shrink-0 flex-col items-center gap-1">
-      <span className="flex h-6 items-end justify-center text-center text-[9px] font-bold uppercase leading-tight tracking-widest text-ink-muted">
-        {label}
-      </span>
-      <div className="flex min-h-14 min-w-full items-center justify-center rounded-md border border-edge bg-panel-raised px-1.5 py-1">
-        <span className="mech whitespace-normal break-words text-center text-sm font-semibold text-ink">{value}</span>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Ligne point + libelle (+ valeur optionnelle a droite) — V1-E4 retour
- * utilisateur : meme esthetique pour Competences, Sens et Langues plutot
- * que du texte brut separe par des virgules. Le point est toujours plein
- * (pas de motif "choix"/"maitrise partielle" comme sur `PlayableCharacterSheet` :
- * une fiche de monstre ne liste que ce qu'elle possede deja).
- */
-function DotRow({ label, value }: { label: string; value?: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-        <span className="h-2 w-2 rounded-full bg-accent" />
-      </span>
-      <span className="flex-1 text-ink">{label}</span>
-      {value !== undefined && <span className="text-right font-medium text-ink">{value}</span>}
-    </div>
-  );
-}
-
 function FeatureCard({
   name,
   description,
@@ -833,188 +687,8 @@ export function MonsterCard({
   actions?: ActionsBlockData;
   legendaryActions?: LegendaryActionsBlockData;
 }) {
-  const speedEntries = Object.entries(statBlock.speed).map(([kind, value]) => `${SPEED_LABELS_FR[kind] ?? kind} ${metricizeFeet(value)}`);
-  const savingThrowByAbility = new Map((statBlock.saving_throws ?? []).map((s) => [s.ability, s.bonus]));
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="flex w-12 shrink-0 flex-col items-center gap-1">
-          <span className="flex h-6 items-end justify-center text-[9px] font-bold uppercase tracking-widest text-ink-muted">CA</span>
-          <div
-            className="relative flex h-14 w-12 items-center justify-center border-2 border-accent bg-panel-raised"
-            style={{ clipPath: "polygon(50% 0%, 100% 20%, 100% 55%, 50% 100%, 0% 55%, 0% 20%)" }}
-          >
-            <span className="text-xl font-bold text-ink">{statBlock.armor_class}</span>
-          </div>
-        </div>
-        <StatBadge label="Taille" value={SIZE_LABELS_FR[statBlock.size] ?? statBlock.size} />
-        <StatBadge label="Type" value={CREATURE_TYPE_LABELS_FR[statBlock.creature_type] ?? statBlock.creature_type} />
-        {statBlock.alignment && (
-          <StatBadge
-            label="Alignement"
-            value={
-              <span className="flex flex-col items-center gap-0.5">
-                {alignmentLines(statBlock.alignment).map((s, i) => (
-                  <span key={i}>{s}</span>
-                ))}
-              </span>
-            }
-          />
-        )}
-        <StatBadge label="PV" value={String(statBlock.hit_points)} />
-        <StatBadge label="Dés de vie" value={statBlock.hit_dice} />
-        <StatBadge
-          label="Vitesse"
-          value={
-            <span className="flex flex-col items-center gap-0.5">
-              {speedEntries.map((s, i) => (
-                <span key={i}>{s}</span>
-              ))}
-            </span>
-          }
-        />
-        <StatBadge label="FP" value={String(statBlock.challenge_rating)} />
-        <StatBadge label="Maîtrise" value={`+${statBlock.proficiency_bonus}`} />
-        {statBlock.xp !== undefined && <StatBadge label="PX" value={String(statBlock.xp)} />}
-      </div>
-
-      <div className="flex flex-col gap-4 md:flex-row">
-        <aside className="flex flex-col gap-3 md:w-48 md:shrink-0">
-          <div className="grid grid-cols-2 gap-2">
-            {STAT_BLOCK_ABILITIES.map((ability) => {
-              const score = statBlock.abilities[ability];
-              const save = savingThrowByAbility.get(ability);
-              return (
-                <div
-                  key={ability}
-                  className="flex flex-col items-center gap-1 rounded-lg border border-edge/60 bg-panel-raised px-2 py-2.5 text-center"
-                >
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-accent">{abilityLabel(ability)}</span>
-                  <span className="text-xl font-bold text-ink">{fmtMod(abilityMod(score))}</span>
-                  <span className="mech text-xs text-ink-muted">{score}</span>
-                  {save !== undefined && (
-                    <span className="flex items-center gap-1 whitespace-nowrap rounded-full border border-accent bg-accent/20 px-2 py-0.5 text-[11px] font-semibold text-accent">
-                      <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-                      Sauv. {fmtMod(save)}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {!!statBlock.skills?.length && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Compétences</span>
-              <div className="flex flex-col gap-0.5">
-                {statBlock.skills.map((s) => (
-                  <DotRow key={s.name} label={monsterSkillLabel(s.name)} value={fmtMod(s.bonus)} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {statBlock.senses && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Sens</span>
-              <div className="flex flex-col gap-0.5">
-                {Object.entries(statBlock.senses).map(([k, v]) => (
-                  <DotRow key={k} label={SENSE_LABELS_FR[k] ?? k} value={metricizeFeet(v)} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {!!statBlock.damage_vulnerabilities?.length && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Vulnérabilités</span>
-              <div className="flex flex-col gap-0.5">
-                {statBlock.damage_vulnerabilities.map((v, i) => (
-                  <DotRow key={i} label={damageQualifierLabel(v)} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {!!statBlock.damage_resistances?.length && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Résistances</span>
-              <div className="flex flex-col gap-0.5">
-                {statBlock.damage_resistances.map((v, i) => (
-                  <DotRow key={i} label={damageQualifierLabel(v)} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {!!statBlock.damage_immunities?.length && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Immunités (dégâts)</span>
-              <div className="flex flex-col gap-0.5">
-                {statBlock.damage_immunities.map((v, i) => (
-                  <DotRow key={i} label={damageQualifierLabel(v)} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {!!statBlock.condition_immunities?.length && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Immunités (états)</span>
-              <div className="flex flex-col gap-0.5">
-                {statBlock.condition_immunities.map((v, i) => (
-                  <DotRow key={i} label={conditionLabel(v)} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {statBlock.languages && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Langues</span>
-              <div className="flex flex-col gap-0.5">
-                {statBlock.languages
-                  .split(",")
-                  .map((seg) => seg.trim())
-                  .filter(Boolean)
-                  .map((seg, i) => (
-                    <DotRow key={i} label={translateLanguagesText(seg)} />
-                  ))}
-              </div>
-            </div>
-          )}
-        </aside>
-
-        <div className="flex flex-1 flex-col gap-4">
-          {!!actions?.actions.length && (
-            <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Actions</span>
-              {actions.actions.map((a, i) => (
-                <FeatureCard key={i} name={a.name} description={a.description} keyPrefix={`action-${i}`} meta={<ActionRolls action={a} />} />
-              ))}
-            </div>
-          )}
-          {!!legendaryActions?.actions.length && (
-            <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Actions légendaires</span>
-              {legendaryActions.actions.map((a, i) => (
-                <FeatureCard key={i} name={a.name} description={a.description} keyPrefix={`legendary-action-${i}`} meta={<ActionRolls action={a} />} />
-              ))}
-            </div>
-          )}
-          {!!traits?.traits.length && (
-            <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Aptitudes spéciales</span>
-              {traits.traits.map((t, i) => (
-                <FeatureCard key={i} name={t.name} description={t.description} keyPrefix={`trait-${i}`} />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  // V4-60 (esquisse E) : la fiche de créature standard, partagée par la page de règle et le suivi d'initiative.
+  return <FicheCreature statBlock={statBlock} traits={traits} actions={actions} legendaryActions={legendaryActions} />;
 }
 
 /** Fallback quand `traits`/`actions` apparaissent sans `stat_block` dans la même fiche (rare — un bloc n'est pas réservé aux monstres) : mêmes cartes que `MonsterCard`, sans la colonne caractéristiques. */

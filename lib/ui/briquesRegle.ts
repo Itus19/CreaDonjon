@@ -315,6 +315,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "reroll_weapon_dice" }
   /** V4-70 (Botte tactique) : la botte de l'arme remplacée pour cette attaque. */
   | { op: "replace_mastery"; botte: "push" | "sap" | "slow" }
+  /** V4-133 (Visée infaillible) : l'attaque ratée touche. */
+  | { op: "force_hit" }
 );
 export type GenreOperation = RollOperation["op"];
 
@@ -633,6 +635,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "redirect" },
   { op: "reroll_weapon_dice" },
   { op: "replace_mastery", mastery: "sap" },
+  { op: "force_hit" },
 ];
 
 /** Les opérations qui ont un sens sur le jet visé (le noyau en décide : `rollOperationProblems`). */
@@ -671,6 +674,7 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op, carac: "cha", dd: "{spell_save_dc}" };
     case "redirect":
     case "reroll_weapon_dice":
+    case "force_hit":
       return { ...base, op };
     case "replace_mastery":
       return { ...base, op, botte: "sap" };
@@ -950,6 +954,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "reroll_weapon_dice" };
     case "replace_mastery":
       return { ...base, op: "replace_mastery", botte: o.mastery };
+    case "force_hit":
+      return { ...base, op: "force_hit" };
   }
 }
 
@@ -1070,6 +1076,8 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     // V4-104 : le jet d'attaque ne se saisit pas encore dans le formulaire (V4-63) ; il est conservé tel quel.
     case "attack":
     case "reveal":
+    // V4-113 (C12) : la téléportation ne se saisit pas encore dans le formulaire (V4-63) ; conservée telle quelle.
+    case "teleport":
     case "transfer_effect":
       return { ...base, who: e.who, type: "opaque", effet: e };
   }
@@ -1382,6 +1390,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "reroll_weapon_dice" };
     case "replace_mastery":
       return { op: "replace_mastery", mastery: o.botte };
+    case "force_hit":
+      return { op: "force_hit" };
   }
 }
 

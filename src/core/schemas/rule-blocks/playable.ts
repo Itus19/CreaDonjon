@@ -260,6 +260,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("reroll_weapon_dice") }),
   /** V4-70 (Botte tactique) : la botte de l'arme est remplacée par celle-ci pour cette attaque (arme maîtrisée seulement). */
   z.object({ op: z.literal("replace_mastery"), mastery: z.enum(["push", "sap", "slow"]) }),
+  /** V4-133 (Faveur de prouesse martiale, Visée infaillible) : l'attaque ratée touche, sans devenir un critique. */
+  z.object({ op: z.literal("force_hit") }),
 ]);
 export type RollOperation = z.infer<typeof zRollOperation>;
 
@@ -276,6 +278,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   redirect: ["attack"],
   reroll_weapon_dice: ["damage"],
   replace_mastery: ["attack"],
+  force_hit: ["attack"],
 };
 
 /** V3.1-159 : le refus d'une opération qui n'a pas de sens sur le jet visé (`ac_bonus` sur une sauvegarde). */

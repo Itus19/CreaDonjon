@@ -112,6 +112,7 @@ vi.mock("@/src/server/repos/sessions", () => ({
   nextEventSeq: async () => 1,
 }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
+vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 
 const { opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
 const { jetsDeConcentrationDesPnj } = await import("./concentrationDesPnj");

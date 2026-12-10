@@ -176,7 +176,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       const nomCible = cible?.label ?? p.joueur?.find((x) => x.id === cibleId)?.label ?? "";
 
       /** Un jet ciblé : le serveur lance, tranche et applique ; on affiche ses dés, et la suite qu'il propose. */
-      const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean }): Promise<SortieJet> => {
+      const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean; vingt?: boolean }): Promise<SortieJet> => {
         try {
           // Une joueuse : le critique des dégâts vient du jeton signé à la touche, jamais d'elle.
           const reponse = p.joueur
@@ -193,7 +193,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
           const degats = demandeDegatsApres(reponse);
           if (!degats) return sortie;
 
-          const lancerDegats = () => executer(degats.demande, { critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}) });
+          const lancerDegats = () => executer(degats.demande, { critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
           // La grille de l'outil passe aux dés des dégâts quand la suite est lancée.
           const preReglage = preReglageCible({
             ...p,

@@ -77,6 +77,7 @@ export async function playCommonAction(
     enBonusPermis: ctx?.sheet.bonusActionOptions ?? [],
     attacksPerAction: ctx?.sheet.attacksPerAction ?? 1,
     callerIsGm,
+    callerId: params.userId,
   });
   const interdit = joue?.interdit ?? null;
 

@@ -52,6 +52,8 @@ export interface PendingRoll {
   rollerSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
   /** V3.1-207 : l'attaque rate quoi qu'en dise le dé (sauvegarde de l'assaillant ratée). */
   forcedMiss?: boolean;
+  /** V4-133 (Visée infaillible) : l'attaque touche quoi qu'en dise le dé, CA inconnue ; connue, le total y monte aussi. */
+  forcedHit?: boolean;
   /** V3.1-171 (ADR 0077) : les propriétés de l'arme du jet (attaque, dégâts) ; absent : arme inconnue ou sans arme. */
   weaponProperties?: string[];
   /** V3.2-269 : un test qui emploie une maîtrise de compétence ou d'outil (Savoir-faire) ; absent : non. */
@@ -71,6 +73,7 @@ export type RollOutcome = "hit" | "miss" | "success" | "failure";
 export function outcomeOf(roll: PendingRoll): RollOutcome | null {
   if (roll.kind === "attack") {
     if (roll.forcedMiss) return "miss";
+    if (roll.forcedHit) return "hit";
     const natural = roll.natural ?? 0;
     const v = attackVerdict({ total: roll.total, isCritical: natural >= roll.critRange, isCriticalFail: natural === 1 }, roll.ac === null ? null : roll.ac + roll.acBonus);
     return v;
@@ -434,6 +437,17 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           // V4-70 : l'issue ne change pas ; le service applique la botte choisie après le verdict.
           if (roll.kind !== "attack") break;
           roll = { ...roll, masteryOverride: op.mastery };
+          steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
+        case "force_hit": {
+          // V4-133 : la touche passe par le total (et un 1 naturel devient 2), que le solo comme la table relisent ;
+          // le dé gardé n'atteint jamais la plage de critique : « vous touchez », pas « vous faites un critique ».
+          if (roll.kind !== "attack") break;
+          const ca = roll.ac === null ? null : roll.ac + roll.acBonus;
+          const natural = roll.natural === 1 ? 2 : roll.natural;
+          const hausse = (natural ?? 0) - (roll.natural ?? 0);
+          roll = { ...roll, natural, total: ca === null ? roll.total + hausse : Math.max(roll.total + hausse, ca), forcedHit: true, forcedMiss: false };
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }

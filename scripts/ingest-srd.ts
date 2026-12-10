@@ -27,6 +27,12 @@ import { ABILITIES, type Ability } from "../src/core/rules/abilities";
 import { attunementByFromSrd } from "../src/core/rules/objetQuiLance";
 import { SRD_CONDITION_EFFECTS } from "../src/core/rules/etats";
 import type { FormulaNode } from "../src/core/formula/ast";
+import { actionJouee, idDeCreature, jeuDesChamps, jeuDuTexte, usageDesChamps } from "../src/core/rules/actionDeCreature";
+import { usageDuNom } from "../src/core/rules/creatureRecharge";
+import { ajouterActionsTraduites, type EntreeTraduite } from "../src/core/rules/traductionCreature";
+import { vitessesDuTexte } from "../src/core/rules/vitessesCreature";
+import type { CreatureActionCost } from "../src/core/schemas/rule-blocks/creatureBlocks";
+import type { ActionEntry } from "../src/core/schemas/rule-blocks/blocks";
 import { extractDerivedRefs, type DerivedRef } from "../src/core/rules/refs";
 import {
   mapClassCore,
@@ -1275,6 +1281,11 @@ const SRD_CHOICES: Record<string, { grants?: unknown[]; presets?: Record<string,
 // V4-58 : une fiche de lignage (Subspecies) porte la caractéristique d'incantation de ses sorts.
 const CHOICE_CATEGORIES = new Set(["Traits", "Feats", "Backgrounds", "Features", "Subspecies"]);
 
+/** Les clés d'origine (une par classe) qu'une aptitude fusionnée regroupe sous sa clé canonique, triées. */
+function clesOriginales(remap: ReadonlyMap<string, string>, canonique: string): string[] {
+  return [...remap.entries()].filter(([origine, cle]) => cle === canonique && origine !== canonique).map(([origine]) => origine).sort();
+}
+
 function choicesBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
   if (baseSystem !== "dnd_srd_52" || !CHOICE_CATEGORIES.has(category)) return null;
   const authored = SRD_CHOICES[entryIndex];
@@ -1691,11 +1702,9 @@ function statBlockBlock(entry: SrdRecord): EntryBlock | null {
     if (typeof value !== "number") throw new Error(`stat_block : caracteristique ${key} introuvable pour "${String(entry.name)}"`);
   }
 
+  // V4-60 (ADR 0160) : les vitesses typées, en mètres, lues une fois ici.
   const speedRaw = entry.speed as SrdRecord | undefined;
-  const speed: Record<string, string> = {};
-  if (speedRaw && typeof speedRaw === "object") {
-    for (const [k, v] of Object.entries(speedRaw)) if (typeof v === "string") speed[k] = v;
-  }
+  const speed = vitessesDuTexte(speedRaw && typeof speedRaw === "object" ? speedRaw : {});
 
   const sensesRaw = entry.senses as SrdRecord | undefined;
   const senses: Record<string, string> = {};
@@ -1744,11 +1753,14 @@ function statBlockBlock(entry: SrdRecord): EntryBlock | null {
   return { block_type: "stat_block", display: { label: "Caracteristiques", layout: "key_values" }, data, display_order: 150 };
 }
 
-/** `null` sans action listee (4 monstres du SRD 2014 : Grenouille, Hippocampe, Choqueur, Brume de vampire) — l'entree reste "incomplete", fidele a la donnee source. */
-function actionsBlock(entry: SrdRecord): EntryBlock | null {
-  const raw = entry.actions;
-  if (!Array.isArray(raw)) return null;
-  const actions = (raw as SrdRecord[])
+/**
+ * V4-60 (ADR 0160) — les entrées d'action d'un monstre : texte, `id` stable
+ * (clé du nom anglais) et briques (`play`), lues une fois dans le texte du SRD
+ * 2024 (`jeuDuTexte`), à défaut dans les champs structurés du SRD 2014
+ * (`jeuDesChamps`). Le texte reste, la traduction ne remplace que les mots.
+ */
+function actionEntries(raw: SrdRecord[], cost: CreatureActionCost): ActionEntry[] {
+  const lues = raw
     .map((a) => {
       const name = String(a.name ?? "");
       const description = extractProse(a) ?? "";
@@ -1763,14 +1775,33 @@ function actionsBlock(entry: SrdRecord): EntryBlock | null {
           return { dice, type };
         })
         .filter((d): d is { dice: FormulaNode; type: string | undefined } => d !== null);
-      return {
-        name,
-        description,
-        attack_bonus: typeof a.attack_bonus === "number" ? a.attack_bonus : undefined,
-        damage: damage.length > 0 ? damage : undefined,
-      };
+      return { a, name, description, damage };
     })
-    .filter((a): a is NonNullable<typeof a> => a !== null);
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+  const voisines = lues.map((x) => ({ id: idDeCreature(x.name), name: x.name }));
+  return lues.map(({ a, name, description, damage }) => {
+    const duTexte = jeuDuTexte({ name, text: description }, voisines, cost);
+    const play = actionJouee(duTexte) ? duTexte : jeuDesChamps(a, duTexte);
+    return {
+      id: idDeCreature(name),
+      name,
+      description,
+      attack_bonus: typeof a.attack_bonus === "number" ? a.attack_bonus : undefined,
+      damage: damage.length > 0 ? damage : undefined,
+      play,
+    };
+  });
+}
+
+/** `null` sans action listee (4 monstres du SRD 2014 : Grenouille, Hippocampe, Choqueur, Brume de vampire) — l'entree reste "incomplete", fidele a la donnee source. V4-60 : les réactions du SRD 2014 (Parade) rejoignent les actions, avec leur coût. */
+function actionsBlock(entry: SrdRecord): EntryBlock | null {
+  const raw = entry.actions;
+  if (!Array.isArray(raw)) return null;
+  const actions = [
+    ...actionEntries(raw as SrdRecord[], "action"),
+    ...(Array.isArray(entry.bonus_actions) ? actionEntries(entry.bonus_actions as SrdRecord[], "bonus") : []),
+    ...(Array.isArray(entry.reactions) ? actionEntries(entry.reactions as SrdRecord[], "reaction") : []),
+  ];
   if (actions.length === 0) return null;
 
   const data = { actions };
@@ -1784,47 +1815,39 @@ function actionsBlock(entry: SrdRecord): EntryBlock | null {
  * `actionsBlock` (V1-E4b, retour utilisateur : "il manque les actions
  * legendaires") : le SRD porte les memes champs `attack_bonus`/`damage` sur
  * `entry.legendary_actions` que sur `entry.actions` (verifie sur Aboleth,
- * "Psychic Drain" a un `damage` sans `attack_bonus`).
+ * "Psychic Drain" a un `damage` sans `attack_bonus`). V4-60 : le coût
+ * légendaire de chaque action, et les utilisations par round.
  */
 function legendaryActionsBlock(entry: SrdRecord): EntryBlock | null {
   const raw = entry.legendary_actions;
   if (!Array.isArray(raw)) return null;
-  const actions = (raw as SrdRecord[])
-    .map((a) => {
-      const name = String(a.name ?? "");
-      const description = extractProse(a) ?? "";
-      if (!name || !description) return null;
-      const damageRaw = Array.isArray(a.damage) ? (a.damage as SrdRecord[]) : [];
-      const damage = damageRaw
-        .map((d) => {
-          const dice = typeof d.damage_dice === "string" ? tryParseDiceFormula(d.damage_dice) : undefined;
-          if (!dice) return null;
-          const damageType = d.damage_type as SrdRecord | undefined;
-          const type = typeof damageType?.name === "string" ? damageType.name : undefined;
-          return { dice, type };
-        })
-        .filter((d): d is { dice: FormulaNode; type: string | undefined } => d !== null);
-      return {
-        name,
-        description,
-        attack_bonus: typeof a.attack_bonus === "number" ? a.attack_bonus : undefined,
-        damage: damage.length > 0 ? damage : undefined,
-      };
-    })
-    .filter((a): a is NonNullable<typeof a> => a !== null);
+  const actions = actionEntries(raw as SrdRecord[], "legendary");
   if (actions.length === 0) return null;
-
-  const data = { actions };
+  const uses = utilisationsLegendaires(entry);
+  const data = { actions, ...(uses ? { uses } : {}) };
   validateBlockData("legendary_actions", data);
   return { block_type: "legendary_actions", display: { label: "Actions legendaires", layout: "key_values" }, data, display_order: 360 };
+}
+
+/** « Legendary Action Uses: 3 (4 in Lair) » quand la donnée le dit ; sinon les 3 utilisations du SRD 2014, s'il y a des actions légendaires. */
+function utilisationsLegendaires(entry: SrdRecord): { count: number; lair_count?: number } | undefined {
+  const texte = typeof entry.legendary_desc === "string" ? entry.legendary_desc : "";
+  const m = /Legendary Action Uses:\s*(\d+)(?:\s*\((\d+) in Lair\))?/i.exec(texte) ?? /can take (\d+) legendary actions/i.exec(texte);
+  if (!m) return undefined;
+  return { count: Number(m[1]), ...(m[2] ? { lair_count: Number(m[2]) } : {}) };
 }
 
 /** `null` sans aptitude speciale listee (beaucoup de creatures de faible FP n'en ont aucune) — jamais requis, voir REQUIRED_BLOCKS. */
 function traitsBlock(entry: SrdRecord): EntryBlock | null {
   const raw = entry.special_abilities;
   if (!Array.isArray(raw)) return null;
+  // V4-60 : `id` stable et usage borné (« Legendary Resistance (3/Day, or 4/Day in Lair) »).
   const traits = (raw as SrdRecord[])
-    .map((t) => ({ name: String(t.name ?? ""), description: extractProse(t) ?? "" }))
+    .map((t) => {
+      const name = String(t.name ?? "");
+      const usage = usageDuNom(name) ?? usageDesChamps(t);
+      return { id: idDeCreature(name), name, description: extractProse(t) ?? "", ...(usage ? { usage } : {}) };
+    })
     .filter((t) => t.name && t.description);
   if (traits.length === 0) return null;
 
@@ -2560,6 +2583,48 @@ function transformEntry(
 // Import d'une version du SRD
 // --------------------------------------------------------------------
 
+/** V4-135 — lit `data/srd/monstres-actions-fr-2024.json` et l'ajoute à la traduction française de chaque fiche importée (`ajouterActionsTraduites`, idempotent). */
+async function verserActionsTraduites(rulesetId: string, cles: ReadonlySet<string>): Promise<void> {
+  const fichier = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/monstres-actions-fr-2024.json"), "utf-8")) as Record<
+    string,
+    { name?: string; traits?: EntreeTraduite[]; actions?: EntreeTraduite[]; bonus_actions?: EntreeTraduite[]; reactions?: EntreeTraduite[]; legendary_actions?: EntreeTraduite[] }
+  >;
+  const voulues = Object.keys(fichier).filter((k) => cles.has(k));
+  if (voulues.length === 0) return;
+  const { data: lignes, error } = await supabase.from("ruleset_entries").select("id, entry_key").eq("ruleset_id", rulesetId).in("entry_key", voulues);
+  if (error) throw new Error(`actions traduites : ${error.message}`);
+  const ids = (lignes ?? []).map((l) => l.id as string);
+  const { data: traductions, error: trError } = await supabase.from("ruleset_entry_translations").select("entry_id, blocks").eq("locale", "fr").in("entry_id", ids);
+  if (trError) throw new Error(`actions traduites : ${trError.message}`);
+  const parEntree = new Map((traductions ?? []).map((t) => [t.entry_id as string, (t.blocks ?? {}) as Record<string, unknown>]));
+  const sansTraduction: string[] = [];
+  let creees = 0;
+  for (const l of lignes ?? []) {
+    const blocks = parEntree.get(l.id as string);
+    const ajout = fichier[l.entry_key as string]!;
+    if (!blocks) {
+      // V4-139 : une créature ajoutée au bestiaire n'a pas encore de traduction ; le fichier apporte son nom.
+      if (ajout.name) {
+        const { error: insError } = await supabase
+          .from("ruleset_entry_translations")
+          .upsert({ entry_id: l.id, locale: "fr", name: ajout.name, blocks: ajouterActionsTraduites({}, ajout), source: "official_srd" }, { onConflict: "entry_id,locale" });
+        if (insError) throw new Error(`actions traduites (${l.entry_key}) : ${insError.message}`);
+        creees++;
+      } else sansTraduction.push(l.entry_key as string);
+      continue;
+    }
+    const { error: upError } = await supabase
+      .from("ruleset_entry_translations")
+      .update({ blocks: ajouterActionsTraduites(blocks, ajout) })
+      .eq("entry_id", l.id)
+      .eq("locale", "fr");
+    if (upError) throw new Error(`actions traduites (${l.entry_key}) : ${upError.message}`);
+  }
+  console.log(`  actions bonus, réactions et légendaires traduites : ${(lignes ?? []).length - sansTraduction.length - creees} fiches`);
+  if (creees > 0) console.log(`  créatures ajoutées, traduction créée : ${creees}`);
+  if (sansTraduction.length > 0) console.log(`  sans traduction française, laissées en anglais : ${sansTraduction.join(", ")}`);
+}
+
 function readSrdFile(file: string): Record<string, SrdRecord[]> {
   const filePath = resolve(process.cwd(), file);
   return JSON.parse(readFileSync(filePath, "utf-8")) as Record<string, SrdRecord[]>;
@@ -2688,7 +2753,11 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
           speciesAndSubspeciesKeys,
           categoryMembersByName
         );
-        const choices = choicesBlock(category, String(item.index), config.baseSystem);
+        // V4-133 : une aptitude fusionnée (Faveur épique, même texte dans plusieurs classes) porte sa clé canonique
+        // (`epic-boon-2`) ; ses choix sont écrits sous la clé d'une de ses classes (`bard-epic-boon`).
+        const choices =
+          choicesBlock(category, String(item.index), config.baseSystem) ??
+          (category === "Features" ? clesOriginales(remapFeatureKey, String(item.index)).map((k) => choicesBlock(category, k, config.baseSystem)).find((b) => b !== null) ?? null : null);
         if (choices) t.blocks.push(choices);
         t.blocks.push(...playableBlocks(category, String(item.index), config.baseSystem));
         const granted = grantedSpellsBlock(category, String(item.index), config.baseSystem);
@@ -2776,6 +2845,13 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
       if (error) throw new Error(`creatures convoquees (${e.entry_key}) : ${error.message}`);
     }
     console.log(`  creatures convoquees traduites : ${convoquees.length}`);
+  }
+
+  // V4-135 : les actions bonus, réactions et légendaires traduites (data/srd/monstres-actions-fr-2024.json,
+  // écrit par scripts/completer-actions-monstres-2024.ts), versées dans la traduction de chaque fiche.
+  if (config.file === "data/srd/srd-2024.json") {
+    const monstres = byCategory.flatMap((c) => c.entries).filter((e) => e.entry_type === "monster");
+    if (monstres.length > 0) await verserActionsTraduites(rulesetId, new Set(monstres.map((e) => e.entry_key)));
   }
 
   // V3.1-173 : avec `--only`, on s'arrête là — surtout pas de purge, qui

@@ -47,7 +47,7 @@ export interface RawGap {
 export type CoverageFacts =
   | { category: "feature" | "spell" | "magic_item" | "weapon" | "armor" | "class"; blockTypes: readonly string[]; gaps: readonly RawGap[] }
   | { category: "species" | "subclass"; parts: readonly CoverageResult[] }
-  | { category: "monster"; actions: readonly { name: string; attack: boolean; damage: boolean }[]; traits: readonly { name: string }[] }
+  | { category: "monster"; actions: readonly { name: string; attack: boolean; damage: boolean; /** V4-60 : le moteur la joue (briques, texte lu, incantation). */ played?: boolean }[]; traits: readonly { name: string }[] }
   | { category: "condition"; key: string }
   | { category: "out_of_scope" };
 
@@ -100,6 +100,9 @@ export function playedByEngineCode(key: string): boolean {
  * - **Coup brutal** et ses deux améliorations, **Frénésie** (Berserker), V4-130 :
  *   l'avantage renoncé, le d10 et l'effet choisi, les d6 en Rage téméraire
  *   (`barbare.ts`, `barbareAuJet.ts`), au solo et à la table.
+ * - **Faveur d'attaque irrésistible** et **Faveur de mémoire magique**, V4-133 :
+ *   la Résistance physique ignorée et la Frappe écrasante au critique, le d4
+ *   qui épargne l'emplacement (`faveursEpiques.ts`), au solo et à la table.
  * - **Incantation de l'ensorceleur** et **Apothéose arcanique**, V4-134 : les
  *   emplacements, le DD et l'attaque au Charisme comme toute classe lanceuse ;
  *   une option de Métamagie gratuite par tour pendant la Sorcellerie innée
@@ -118,6 +121,8 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "barbarian-improved-brutal-strike-1",
   "barbarian-improved-brutal-strike-2",
   "berserker-frenzy",
+  "boon-of-irresistible-offense",
+  "boon-of-spell-recall",
   "sorcerer-spellcasting",
   "sorcerer-arcane-apotheosis",
 ];
@@ -156,7 +161,7 @@ export function coverageOf(f: CoverageFacts): CoverageResult {
     }
     case "monster": {
       const gaps: CoverageGapOf[] = [
-        ...f.actions.filter((a) => !a.attack && !a.damage).map((a) => ({ brick: "monster_action" as const, text: a.name })),
+        ...f.actions.filter((a) => !a.played && !a.attack && !a.damage).map((a) => ({ brick: "monster_action" as const, text: a.name })),
         ...f.traits.map((t) => ({ brick: "monster_trait" as const, text: t.name })),
       ];
       return { state: gaps.length > 0 ? "partial" : "playable", gaps };

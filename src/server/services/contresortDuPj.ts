@@ -1,4 +1,5 @@
 import "server-only";
+import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Ability } from "@/src/core/rules/abilities";
@@ -52,7 +53,9 @@ export async function contrerLeSortDUnPnj(
       annule: false,
       faits: [`${p.ctx.entityName} ne peut plus lancer ${p.label} (plus d'emplacement).`],
     };
-  await applyRuntimeStateChange(supabase, {
+  // V4-133 — Mémoire magique : 1d4 du serveur ; égal au niveau de l'emplacement, il n'est pas dépensé.
+  const souvenir = memoireMagique(p.ctx.characterData.choices, emplacement.level, serverRng);
+  if (!souvenir?.gratuit) await applyRuntimeStateChange(supabase, {
     entityId: p.ctx.entityId,
     campaignId: p.campaignId,
     patch:
@@ -82,6 +85,6 @@ export async function contrerLeSortDUnPnj(
   const jet = issue.jet ? ` : sauvegarde de Constitution de ${p.pnj.label} ${issue.jet.total} (dé : ${d20}) contre DD ${dd}, ${issue.annule ? "échec" : "réussite"}` : "";
   return {
     annule: issue.annule,
-    faits: [`${p.ctx.entityName} lance ${p.label} (emplacement de niveau ${emplacement.level})${jet}. ${issue.annule ? `${p.sortNom} se dissipe sans effet.` : `${p.sortNom} passe.`}`],
+    faits: [...(souvenir ? [souvenir.fait] : []), `${p.ctx.entityName} lance ${p.label} (emplacement de niveau ${emplacement.level})${jet}. ${issue.annule ? `${p.sortNom} se dissipe sans effet.` : `${p.sortNom} passe.`}`],
   };
 }

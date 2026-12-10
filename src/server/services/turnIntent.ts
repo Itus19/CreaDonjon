@@ -1,8 +1,10 @@
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
+import { attaqueIrresistible } from "@/src/core/rules/faveursEpiques";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { allieAuContact, jetEnSituation } from "@/src/core/rules/situation";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { expirerApresGeste } from "@/src/server/services/effectExpiry";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
 import { combineAdvantage } from "@/src/core/rules/action";
@@ -1771,6 +1773,11 @@ async function finishResolution(
       for (const key of caches) bottes.effects.push({ action: "remove_condition", who: `participant:${pending.combat_ref.attacker}`, key });
       if (caches.length > 0) facts.push(`${pending.actor_name} attaque et se révèle.`);
     }
+    // V4-133 (Fusion avec l'ombre) : attaquer fait tomber les effets du personnage qui finissent ainsi (son Invisible).
+    if (ctx && hit !== null) {
+      const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: [hit ? "attack_hit" : "attack_miss"] });
+      for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+    }
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
 
     let chained: PendingRequest | null = null;
@@ -1780,8 +1787,11 @@ async function finishResolution(
         const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
         // V4-130 : les d10 du Coup brutal et les d6 de la Frénésie (doublés au critique, comme les dés de l'arme).
         const desDuBarbare = (barbare?.des ?? []).map((d) => ({ ...d, count: d.count * (isCritical ? 2 : 1) }));
+        // V4-133 : la Frappe écrasante de la Faveur d'attaque irrésistible, sur un 20 au dé (valeur de la caractéristique augmentée).
+        const ecrasante = ctx ? attaqueIrresistible({ choix: ctx.characterData.choices, valeurs: { str: ctx.sheet.abilities.str.score, dex: ctx.sheet.abilities.dex.score }, vingt: natural === 20 })?.bonus ?? 0 : 0;
         chained = {
           ...basis,
+          ...(ecrasante > 0 ? { modifier: basis.modifier + ecrasante, chips: [...basis.chips, { label: "Frappe écrasante", value: ecrasante }] } : {}),
           ...(desDuBarbare.length > 0 ? { bonus_dice: [...(basis.bonus_dice ?? []), ...desDuBarbare] } : {}),
           target_id: pending.target_id,
           target_label: pending.target_label,

@@ -1,4 +1,5 @@
 import "server-only";
+import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
@@ -680,6 +681,8 @@ export interface CastSpellOutcome {
    * lanceur subit juste après (ignore Résistance et Immunité), absent la première fois depuis le repos long.
    */
   overchannel?: { backlash: DamageRollResult | null };
+  /** V4-133 — Mémoire magique : le d4 lancé pour l'emplacement ; `gratuit`, il n'a pas été dépensé. */
+  spellRecall?: { gratuit: boolean; fait: string };
   /**
    * V4-134 — la Métamagie payée : les options, les points dépensés, l'option offerte par l'Apothéose
    * arcanique, les dés relancés par Sort renforcé, le type d'énergie de Sort transmuté. Ce qui joue hors
@@ -913,7 +916,9 @@ export async function castSpell(
     }
   }
 
-  if (!isCantrip && state) {
+  // V4-133 — Mémoire magique : un emplacement du 1er au 4e niveau, 1d4 du serveur ; égal au niveau, il n'est pas dépensé.
+  const souvenir = !isCantrip && state ? memoireMagique(ctx.characterData.choices, params.slotLevel, serverRng) : null;
+  if (!isCantrip && state && !souvenir?.gratuit) {
     const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
@@ -985,11 +990,12 @@ export async function castSpell(
     if (change.next) concentration = { current: change.next, broken: change.broken };
   }
 
+  const depense = souvenir?.gratuit ? 0 : 1;
   const remainingSlots = isCantrip || !state
     ? 0
     : pool === "pact"
-      ? (ctx.sheet.spellcasting?.pactSlots?.count ?? 0) - state.pact_slots_used - 1
-      : availableSlotsAt(ctx, params.slotLevel) - used - 1;
+      ? (ctx.sheet.spellcasting?.pactSlots?.count ?? 0) - state.pact_slots_used - depense
+      : availableSlotsAt(ctx, params.slotLevel) - used - depense;
   // V4-134 (Apothéose arcanique) : l'option offerte est datée du tour, une seule par tour.
   if (metamagie?.gratuite && params.campaignId) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [APOTHEOSE_ONCE], callerIsGm: false });
   return {
@@ -1000,6 +1006,7 @@ export async function castSpell(
     concentration,
     ...(gratuit.gratuit ? { freeCast: true } : {}),
     ...(overchannel ? { overchannel } : {}),
+    ...(souvenir ? { spellRecall: souvenir } : {}),
     ...(metamagie && (metamagie.ids.length > 0 || (metamagie.ignorees?.length ?? 0) > 0) ? { metamagie } : {}),
   };
 }

@@ -142,6 +142,7 @@ export function wieldingAllows(wielding: EquipmentCondition["wielding"], propert
  * - `target_marked_by_self` : la cible porte une marque posée par le porteur (Marque du chasseur, B5, V4-107).
  * - `unseen_by_target` : la cible ne voit pas le porteur.
  * - `in_sunlight` : le porteur est en plein soleil (Sensibilité au soleil).
+ * - `in_shadow` : le porteur est dans une zone de Lumière faible ou de Ténèbres (Faveur de l'esprit nocturne, V4-133).
  * - `save_vs_spell`, `save_vs_magic` : la sauvegarde est contre un sort, contre un effet magique (un sort l'est).
  * - `save_vs_seen_source` : le porteur voit la source de l'effet.
  * - `target_wounded` (V4-107, B3) : la cible a perdu des points de vie (sous son maximum) : Tueur de colosses.
@@ -151,6 +152,7 @@ export const SITUATIONS = [
   "target_marked_by_self",
   "unseen_by_target",
   "in_sunlight",
+  "in_shadow",
   "save_vs_spell",
   "save_vs_magic",
   "save_vs_seen_source",
@@ -191,9 +193,12 @@ export const zModifierCondition: z.ZodType<ModifierCondition> = z.lazy(() =>
   ]),
 );
 
-/** V4-106 : une condition ne vaut que pour un jet (attaque, dégâts, sauvegarde, test) ; la CA ou la vitesse se calculent une fois pour toutes. */
+/**
+ * V4-106 : une condition ne vaut que pour un jet (attaque, dégâts, sauvegarde, test) ; la CA ou la vitesse se calculent une fois pour toutes.
+ * V4-133 : et pour une défense aux dégâts (`resist.`, `vulnerable.`, `immune.`), lue quand les dégâts s'appliquent (`defensesEnSituation`).
+ */
 export function isSituationalTarget(target: string): boolean {
-  return isRollTarget(target) || target === "initiative";
+  return isRollTarget(target) || target === "initiative" || /^(resist|vulnerable|immune)\./.test(target);
 }
 
 export const zModifier = z
@@ -219,7 +224,7 @@ export const zModifier = z
     }
     if (m.cap !== undefined && !m.target.startsWith("ability.")) ctx.addIssue({ code: "custom", message: "Un plafond ne se dit que d'une caractéristique." });
     if (m.if !== undefined && !isSituationalTarget(m.target)) {
-      ctx.addIssue({ code: "custom", message: `Une situation ne s'applique qu'à un jet (attaque, dégâts, sauvegarde, test) : pas à « ${m.target} ».` });
+      ctx.addIssue({ code: "custom", message: `Une situation ne s'applique qu'à un jet (attaque, dégâts, sauvegarde, test) ou à une défense aux dégâts : pas à « ${m.target} ».` });
     }
     if (m.value !== undefined && typeof m.value !== "number" && containsDice(m.value) && !isRollTarget(m.target)) {
       ctx.addIssue({ code: "custom", message: `Un dé ne s'ajoute qu'à un jet (attaque, dégâts, sauvegarde, test) : pas à « ${m.target} ».` });

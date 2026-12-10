@@ -1,3 +1,4 @@
+import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -76,7 +77,7 @@ export async function preparerALaTable(
   }
   if (!row) return { ok: false, reason: "not_found" };
   const ctx = row.entity_id ? await resolveCharacterActionContext(supabase, row.entity_id, params.campaignId, params.locale) : null;
-  const paye = await preparerPour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, declencheur: params.declencheur, action: params.action, attacksPerAction: ctx?.sheet.attacksPerAction ?? 1, callerIsGm });
+  const paye = await preparerPour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, declencheur: params.declencheur, action: params.action, attacksPerAction: ctx?.sheet.attacksPerAction ?? 1, callerIsGm, callerId: params.userId });
   const interdit = paye?.interdit ?? null;
   const note = interdit
     ? `${row.label} ne peut pas prendre l'action Se tenir prêt (${interdit}).`
@@ -94,7 +95,7 @@ async function actionsDe(supabase: TypedClient, p: CombatParticipantRow, campaig
   }
   if (p.source_kind === "statblock" && p.rule_key) {
     const car = await getParticipantCharacteristics(supabase, { participant: p, campaignId, locale });
-    return car.kind === "monster" ? (car.actions?.actions ?? []).map((a) => ({ name: a.name, text: a.description })) : null;
+    return car.kind === "monster" ? (car.actions?.actions ?? []).map(actionDeFiche) : null;
   }
   return null;
 }

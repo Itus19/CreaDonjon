@@ -51,6 +51,9 @@ export const TRIGGER_EVENTS = [
   // Les deux faces, comme `damage_taken`/`damage_dealt` : celui qui tombe, celui qui l'y fait tomber.
   "drops_to_zero",
   "reduces_to_zero",
+  // V4-133 (ADR 0161) : le sujet vient de payer une action, une action Bonus ou une Réaction
+  // (« aussitôt après que vous avez entrepris une action » : Fusion avec l'ombre).
+  "action_taken",
 ] as const;
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 
@@ -168,6 +171,8 @@ export type EffectNode =
   | { action: "temp_hp"; who: string; amount: FormulaNode }
   | { action: "spend_resource"; who: string; key: string; amount: FormulaNode }
   | { action: "move"; who: string; zone: TriggerZone }
+  /** V4-113 (brique C12) : se téléporter à `range_m` au plus, vers un espace libre vu ; ni attaque d'opportunité ni mouvement dépensé. L'arrivée vient du serveur (point choisi à la table, place choisie en solo). */
+  | { action: "teleport"; who: string; range_m: number }
   /** ADR 0029 — accorde (montant positif) ou retire (negatif) du budget d'action. */
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
@@ -259,6 +264,8 @@ export type ResolvedEffect =
       damage_type?: string;
       /** V3.1-105 : un coup critique — deux échecs pour un PJ déjà à 0 PV. */
       critical?: boolean;
+      /** V4-133 (Défenses surmontées) : les types de dégâts dont la Résistance de la cible ne joue pas. */
+      ignore_resistance?: readonly string[];
       /** V4-109 (A10) : la chute à 0 PV déjà tranchée par l'appelant (le tour des PNJ) ; le tour la suit sans trancher deux fois. */
       at_zero?: { stays: boolean; text: string | null; depense: string | null; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number };
     }
@@ -266,6 +273,8 @@ export type ResolvedEffect =
   | { action: "temp_hp"; who: string; amount: number }
   | { action: "spend_resource"; who: string; key: string; amount: number }
   | { action: "move"; who: string; zone: TriggerZone }
+  /** V4-113 (brique C12) : se téléporter à `range_m` au plus, vers un espace libre vu ; ni attaque d'opportunité ni mouvement dépensé. L'arrivée vient du serveur (point choisi à la table, place choisie en solo). */
+  | { action: "teleport"; who: string; range_m: number }
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
   | { action: "apply_effect"; who: string; effect: string }
@@ -375,6 +384,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       amount: zFormulaNode,
     }),
     z.object({ action: z.literal("move"), who: z.string().min(1), zone: zZone }),
+    z.object({ action: z.literal("teleport"), who: z.string().min(1), range_m: z.number().positive().max(1000) }),
     z.object({
       action: z.literal("grant_budget"),
       who: z.string().min(1),

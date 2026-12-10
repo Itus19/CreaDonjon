@@ -681,6 +681,9 @@ async function fetchFeatCatalog(
       // V4-56 : ce que la création de personnage vérifie avant d'accepter le don.
       ...(entry.prerequisites ? { prerequisites: entry.prerequisites } : {}),
       ...(entry.feat?.repeatable ? { repeatable: entry.feat.repeatable } : {}),
+      // V4-133 : ce que le don joue, déjà lu avec ses blocs (aucune requête de plus).
+      ...(entry.activation ? { activation: entry.activation } : {}),
+      ...(entry.resources && entry.resources.length > 0 ? { resources: entry.resources } : {}),
     };
   }
   return catalog;

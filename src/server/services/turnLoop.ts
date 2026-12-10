@@ -1,6 +1,8 @@
 import "server-only";
+import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
+import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
@@ -521,8 +523,10 @@ async function applyResolvedTurn(
       ? null
       : await sourceDeMagieSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const sourceEnCombat = source?.geste ? { geste: source.geste, fait: source.fait, aide: null } : null;
+  // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
+  const teleport = ordre || lutte || rage || sourceEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -544,7 +548,7 @@ async function applyResolvedTurn(
     : prete
       ? prete.geste
       : sceneBefore?.activeCombatId && params.choiceKind !== null
-      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: ctx.sheet.attacksPerAction, effets: ctx.activeEffects.map(briquesDeLEffet) })
+      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: ctx.sheet.attacksPerAction, effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId })
       : null;
   const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
   let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
@@ -557,6 +561,9 @@ async function applyResolvedTurn(
   const zoneForcee = lutte?.zone ?? record.zoneForcee;
   if (scene && zoneForcee) scene = { ...scene, present: scene.present.map((p) => (p.entityId === zoneForcee.entityId ? { ...p, zone: zoneForcee.zone } : p)) };
   if (scene && prete) scene = { ...scene, actionsPreparees: prete.scene.actionsPreparees };
+  // V4-113 : après une téléportation, les zones vis-à-vis du personnage.
+  const zonesTp = teleport?.zones;
+  if (scene && zonesTp && Object.keys(zonesTp).length > 0) scene = { ...scene, present: scene.present.map((p) => (zonesTp[p.entityId] ? { ...p, zone: zonesTp[p.entityId]! } : p)) };
 
   // 2. Ce que ce fait reveille. Les tests et sauvegardes ont deja fait
   //    partir les leurs (`checkRolls`), qui nous les rend desormais ; une
@@ -602,6 +609,8 @@ async function applyResolvedTurn(
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
+  // V4-133 : la Faveur d'attaque irrésistible : les dégâts physiques du personnage sur sa cible ignorent la Résistance.
+  if (cleCible && donPris(ctx.characterData.choices, FAVEUR_IRRESISTIBLE)) effects.splice(0, effects.length, ...surmonterLesResistances(effects, cleCible));
 
   if (attack && typeof ac === "number" && targetId) {
     // Les trois faces de l'echange partent, pas seulement la premiere :

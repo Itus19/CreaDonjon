@@ -491,6 +491,16 @@ describe("V4-56 — prérequis, reprise et hausse de caractéristique d'un don",
     expect(hausse).toMatchObject({ op: "add", value: 1, layer: 5, cap: 30 });
   });
 
+  it("V4-133 : un don choisi qui joue quelque chose figure aussi sous sa propre clé, sans compter deux fois ses modificateurs", () => {
+    const activation = { activations: [], durable_effects: [] };
+    const resources = [{ key: "boon-of-fate", label: { fr: "Destin aiguillé" }, max: { op: "num" as const, value: 1 }, recharge: "short_rest" as const }];
+    const avecJeu = { ...feats, "boon-of-fate": { ...FAVEUR, activation, resources } };
+    const r = resolveChoices({ sources: [niveau(19)], choices: { "fighter.l19.feat": ["boon-of-fate"], "fighter.l19.feat.boon-of-fate.ability": ["str"] }, characterLevel: 19, feats: avecJeu });
+    const propre = r.features.find((f) => f.key === "boon-of-fate");
+    expect(propre).toMatchObject({ label: "Faveur du destin", source: "fighter.l19.feat.boon-of-fate", modifiers: [], activation, resources });
+    expect(r.features.flatMap((f) => f.modifiers).filter((m) => m.target === "ability.str")).toHaveLength(1);
+  });
+
   it("sans les faits du personnage, les prérequis ne sont pas jugés mais suivent le don jusqu'à la fiche", () => {
     const r = resolveChoices({ sources: [niveau(4)], choices: { "fighter.l4.feat": ["grappler"] }, characterLevel: 4, feats });
     expect(r.open[0].chosen).toEqual(["grappler"]);

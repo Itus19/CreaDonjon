@@ -6,7 +6,7 @@ import { zonesDeLaVue } from "@/src/server/services/zonesLecture";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
-import { attackSight, canSee, perceptionConditions, sensesFromStatBlock, type LightSource, type Lighting, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
+import { attackSight, canSee, lightAt, perceptionConditions, sensesFromStatBlock, type LightSource, type Lighting, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
@@ -137,6 +137,51 @@ export async function recomputeMasking(
     });
   }
   return changements.length;
+}
+
+/**
+ * V4-133 (Forme ombreuse, Fusion avec l'ombre) — la lumière à la place d'un
+ * participant : l'ambiante du combat, éclaircie par les lumières que portent
+ * les PJ posés sur le plan (les mêmes sources que le masquage). En pleine
+ * lumière, ou sans position, l'ambiante : aucune lecture. Sinon, la liste des
+ * PJ de la campagne et leurs fiches (celles déjà chargées sont réutilisées).
+ */
+export async function lumiereEnPlace(
+  supabase: TypedClient,
+  params: { combat: Pick<CombatRow, "lighting">; rows: readonly CombatParticipantRow[]; who: CombatParticipantRow; campaignId: string; locale: Locale; loaded?: readonly CharacterActionContext[] },
+): Promise<Lighting> {
+  const ambient = lightingOf(params.combat);
+  const pos = posOf(params.who);
+  if (ambient === "bright" || !pos) return ambient;
+  const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const pjs = params.rows.filter((r) => r.entity_id !== null && pcIds.has(r.entity_id) && posOf(r) !== null);
+  const fiches = await Promise.all(pjs.map((r) => params.loaded?.find((c) => c.entityId === r.entity_id) ?? resolveCharacterActionContext(supabase, r.entity_id!, params.campaignId, params.locale)));
+  const sources = pjs.flatMap((r, i) => {
+    const fiche = fiches[i];
+    const lumiere = fiche ? perceiverFromSheet(r, fiche).light : null;
+    return lumiere ? [lumiere] : [];
+  });
+  return lightAt(pos, { ambient, sources });
+}
+
+/**
+ * V4-113 (brique C12) — « un espace inoccupé que vous voyez » : le personnage
+ * voit-il ce point du plan ? Ses sens et son état (Aveuglé) viennent de sa
+ * fiche, la lumière au point de l'ambiante et des sources des PJ (comme
+ * `lumiereEnPlace`). Les murs d'un plan de table ne sont pas lus : le MJ
+ * tranche une vue coupée. Coût : en plein jour sans Aveuglé, aucune lecture.
+ */
+export async function voitLePoint(
+  supabase: TypedClient,
+  params: { combat: Pick<CombatRow, "lighting">; rows: readonly CombatParticipantRow[]; who: CombatParticipantRow; point: Point; fiche: CharacterActionContext; campaignId: string; locale: Locale },
+): Promise<boolean> {
+  const moi = perceiverFromSheet(params.who, params.fiche);
+  if (lightingOf(params.combat) === "bright" && !moi.who.conditions.includes("blinded")) return true;
+  // La lumière AU POINT (ambiante et sources des PJ) tient lieu d'ambiante : le noyau n'a plus qu'à lire les sens.
+  const lumiere = await lumiereEnPlace(supabase, { ...params, who: { ...params.who, pos_x: params.point.x, pos_y: params.point.y }, loaded: [params.fiche] });
+  const monde: PerceptionWorld = { ambient: lumiere, sources: [], planned: true };
+  const lieu: Perceiver = { id: "__point__", pos: params.point, conditions: [], senses: {} };
+  return canSee(moi.who, lieu, monde) !== "unseen";
 }
 
 /**

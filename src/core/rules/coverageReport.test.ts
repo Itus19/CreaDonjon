@@ -256,3 +256,38 @@ describe("formatCoverageReport, par classe et par niveau (V4-30)", () => {
     expect(classe("Moine")).toContain("Aucune fiche");
   });
 });
+
+describe("assembleCoverage : une aptitude qui n'est qu'un choix de don (V4-133, Faveur épique)", () => {
+  const choixDeFaveur = { block_type: "choices", data: { grants: [{ id: "feat", from: { kind: "feat", category: "epic-boon" } }] } };
+  const faveur = (key: string, autres: { block_type: string; data: unknown }[] = []) =>
+    fiche({ key, type: "feat", blocks: [{ block_type: "feat", data: { category: "epic-boon" } }, ...autres] });
+  const general = fiche({ key: "alert", type: "feat", blocks: [{ block_type: "feat", data: { category: "general" } }] });
+
+  it("jouable quand chaque don offert l'est", () => {
+    const rows = assembleCoverage([
+      fiche({ key: "x-epic-boon", type: "feature", blocks: [choixDeFaveur] }),
+      faveur("boon-a", [{ block_type: "modifiers", data: {} }]),
+      faveur("boon-b", [{ block_type: "activation", data: {} }]),
+      general,
+    ]);
+    expect(rows.find((r) => r.key === "x-epic-boon")!.result).toEqual({ state: "playable", gaps: [] });
+  });
+
+  it("partielle sinon, ses manques nommés par don, sans recompter leurs lacunes au total par brique", () => {
+    const rows = assembleCoverage([
+      fiche({ key: "x-epic-boon", type: "feature", blocks: [choixDeFaveur] }),
+      faveur("boon-a", [{ block_type: "modifiers", data: {} }]),
+      faveur("boon-c", [{ block_type: "coverage", data: { gaps: [{ text: "se téléporter", missing: "m", brick: "timing" }] } }]),
+    ]);
+    const ligne = rows.find((r) => r.key === "x-epic-boon")!;
+    expect(ligne.result.state).toBe("partial");
+    expect(ligne.result.gaps).toEqual([{ brick: "timing", text: "boon-c : se téléporter" }]);
+    const md = formatCoverageReport(rows, "2026-12-10", "cmd");
+    expect(md.split("\n").find((l) => l.startsWith("| `timing`"))).toMatch(/\| 1 \|$/);
+  });
+
+  it("un choix qui n'offre aucun don connu reste non évalué", () => {
+    const rows = assembleCoverage([fiche({ key: "x-epic-boon", type: "feature", blocks: [choixDeFaveur] })]);
+    expect(rows.find((r) => r.key === "x-epic-boon")!.result.state).toBe("unevaluated");
+  });
+});

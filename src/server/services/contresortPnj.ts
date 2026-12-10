@@ -1,8 +1,9 @@
+import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { distance } from "@/src/core/rules/geometry";
-import { incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import { annulationParSauvegarde, CONTRESORT, distanceDeZone, pnjContreLeSort } from "@/src/core/rules/reactionsAuxEvenements";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -33,6 +34,8 @@ export interface ContreurPossible {
   usages: number | null;
   deja: number;
   utilises: Record<string, number>;
+  /** V4-140 : la clé de ses lancers (`spell:counterspell`, ou celle de l'action qui le lance, partagée). */
+  cle: string;
 }
 
 /**
@@ -79,7 +82,7 @@ export async function contreursPossibles(
   }
   for (const e of ennemis.filter((x) => x.entity_id === null)) {
     const car = await getParticipantCharacteristics(supabase, { participant: e, campaignId: p.campaignId, locale: p.locale ?? "fr" });
-    if (car.kind === "monster") fiches.set(e.id, incantationDuPnj((car.actions?.actions ?? []).map((a) => ({ name: a.name, text: a.description }))));
+    if (car.kind === "monster") fiches.set(e.id, incantationDuPnj((car.actions?.actions ?? []).map(actionDeFiche)));
   }
   const zones = new Map((scene?.present ?? []).map((x) => [x.entityId, x.zone]));
   const contreurs: ContreurPossible[] = [];
@@ -88,7 +91,7 @@ export async function contreursPossibles(
     const sort = incantation?.sorts.find((s) => s.key === CONTRESORT);
     if (!incantation || !sort || incantation.dd === null) continue;
     const utilises = typeof e.resources_used === "object" && e.resources_used !== null && !Array.isArray(e.resources_used) ? (e.resources_used as Record<string, number>) : {};
-    const deja = utilises[`spell:${CONTRESORT}`] ?? 0;
+    const deja = utilises[cleDUsage(sort)] ?? 0;
     const surLePlan = e.pos_x !== null && e.pos_y !== null && lanceur.pos_x !== null && lanceur.pos_y !== null;
     const distanceM = surLePlan
       ? distance({ x: Number(e.pos_x), y: Number(e.pos_y) }, { x: Number(lanceur.pos_x), y: Number(lanceur.pos_y) })
@@ -101,7 +104,7 @@ export async function contreursPossibles(
       composantes: p.composantes,
       distanceM,
     });
-    if (contre) contreurs.push({ ligne: e, dd: incantation.dd, usages: sort.usages, deja, utilises });
+    if (contre) contreurs.push({ ligne: e, dd: incantation.dd, usages: sort.usages, deja, utilises, cle: cleDUsage(sort) });
   }
   return { combat, contreurs };
 }
@@ -116,7 +119,7 @@ export async function jouerContresort(
   p: { combat: CombatRow; casterName: string; spellLabel: string; bonusCon: () => number; callerId: string }
 ): Promise<Contresort> {
   await depenserReaction(supabase, c.ligne, p.combat, p.callerId);
-  if (c.usages !== null) await updateCombatParticipant(supabase, c.ligne.id, { resourcesUsed: { ...c.utilises, [`spell:${CONTRESORT}`]: c.deja + 1 } as unknown as Json });
+  if (c.usages !== null) await updateCombatParticipant(supabase, c.ligne.id, { resourcesUsed: { ...c.utilises, [c.cle]: c.deja + 1 } as unknown as Json });
   const d20 = serverRng.nextInt(20) + 1;
   const issue = annulationParSauvegarde({ op: "cancel", save: { ability: "con", dc: { op: "num", value: c.dd } } }, { dc: c.dd, d20, bonus: p.bonusCon() });
   const jet = issue.jet!;

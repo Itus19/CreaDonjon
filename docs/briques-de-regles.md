@@ -69,7 +69,7 @@
 | C9 | Lancer un sort | `cast_spell` (gratuit ou payé) ; depuis un objet (V4-59, ADR 0157) : niveau en formule de la quantité de charges, DD et attaque fixes, sort inscrit (`@inscribed`), sur la liste de la classe, test de niveau trop haut | existe | — | 9 | Initié à la magie, Lignage elfique, Lignage gnome | — |
 | C10 | Dépenser ou rendre une ressource | `spend_resource`, `restore_resource` | existe | — | 1 | Ressourcement | — |
 | C11 | Déplacement forcé | pousser ou attirer de X m, en ligne droite ; la fonction existe (`deplacementForce.ts`, V4-68 : la bousculade) ; reste à en faire la forme de l'effet `move` et à y brancher la botte Poussée (V4-119) | partielle | — | 5 | Lutteur, Technique de la paume, Agrippé | V4-113 |
-| C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ; échange de places | manque | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | V4-113 |
+| C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ; échange de places | partielle (soi vers un point vu : effet `teleport`, `teleportation.ts`, V4-133) | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | V4-113 |
 | C13 | Transformation | `transform` : profil recouvert ou remplacé | existe | — | 4 | Métamorphose, Forme sauvage, Vampire | — |
 | C14 | Invocation | `summon` : une créature alliée pilotée par le moteur | existe | — | 3 | Convocation de dragon, Sac à malices | — |
 | C15 | Profil de créature en formules | PV, CA, maîtrise, bonus d'attaque, DD et nombre d'attaques selon le niveau de l'emplacement ou les nombres du lanceur (`stat_block.profile_formulas`, `creatureProfile`, V4-117) ; calculé au lancer, posé sur la ligne de combat ; ses variantes au choix (`profile_formulas.variants`, V4-121) ; une créature au choix parmi des formes ou un type et un FP maximal, une seule à la fois (`summon.creature_choices`, `replaces`, V4-122) | existe | — | 4 | Convocation de dragon, Appel de destrier, Appel de familier, Convocation d'élémentaire (Manuel) | — |
@@ -87,8 +87,8 @@
 | D2 | Sauvegarde répétée | `repeat_save` en fin de tour | existe | — | 6 | Immobilisation de personne, Confusion, Goule | — |
 | D3 | Jeton | `token` : une activation accordée au porteur, valeurs figées | existe | — | 1 | Inspiration bardique | — |
 | D4 | Aura de modificateurs | `aura` : rayon, camp, tant que la source n'est pas neutralisée | existe | — | 1 | Aura de dévotion | — |
-| D5 | Zone qui agit | `zone` de l'effet qui dure (`zZoneBrick`) : forme ronde ou carrée, ancrée sur le porteur (elle le suit) ou sur l'objet du sort (posée, déplacée par son jeton) ; `hits` à l'entrée (une fois par tour et par créature), au début ou à la fin du tour : sauvegarde au DD figé à la pose, dégâts (moitié sur une réussite), états ; `zones.ts` (V4-108). Murs et lignes : V4-142 | existe | — | 5 | Toile d'araignée, Esprits gardiens, Mur de feu | — |
-| D6 | Zone qui change la scène | `zone.scene` : visibilité réduite ou nulle, ténèbres (magiques : la vision dans le noir n'y voit pas), terrain difficile, silence ; lue par la perception (`canSee`, sur la ligne de vue) et le décompte des pas (`coutDuPas`) (V4-108). Mur qui bloque et silence appliqué : V4-142 | existe | — | 5 | Toile d'araignée, Esprits gardiens, Ténèbres | — |
+| D5 | Zone qui agit | `zone` de l'effet qui dure (`zZoneBrick`) : forme ronde ou carrée, ancrée sur le porteur (elle le suit) ou sur l'objet du sort (posée, déplacée par son jeton) ; `hits` à l'entrée (une fois par tour et par créature), au début ou à la fin du tour : sauvegarde au DD figé à la pose, dégâts (moitié sur une réussite), états ; `zones.ts` (V4-108). Murs et lignes : V4-143 | existe | — | 5 | Toile d'araignée, Esprits gardiens, Mur de feu | — |
+| D6 | Zone qui change la scène | `zone.scene` : visibilité réduite ou nulle, ténèbres (magiques : la vision dans le noir n'y voit pas), terrain difficile, silence ; lue par la perception (`canSee`, sur la ligne de vue) et le décompte des pas (`coutDuPas`) (V4-108). Mur qui bloque et silence appliqué : V4-143 | existe | — | 5 | Toile d'araignée, Esprits gardiens, Ténèbres | — |
 | D7 | Activation répétable tant que l'effet dure | le jeton sans limite d'usages tant que l'effet dure (`token.unlimited`) et l'effet `transfer_effect` (déplacer un effet posé vers une autre cible, `when_bearer: down` si son porteur doit être tombé : `transfererEffet`) (V4-107). Déplacer une zone : son objet de sort (V4-108) | existe | bonus ou Magie | 6 | Arme spirituelle, Marque du chasseur, Image silencieuse | — |
 | D8 | Restrictions d'actions | `restrictions` de l'effet qui dure : ne peut pas agir, réagir, se déplacer, parler, lancer de sort, garder sa concentration ; « une seule chose par tour » | existe | — | 10 | Rage, Technique de la paume, Neutralisé | — |
 | D9 | Jets subis | `rolls` de l'effet qui dure : les jets contre le porteur ont l'avantage ou le désavantage (selon la distance), critique d'office au contact, critique annulé ; ses sauvegardes ratées d'office, de la même forme que `forced_save_failures` | existe | — | 15 | Témérité, Frappe étourdissante, Tactiques défensives | — |
@@ -125,10 +125,10 @@
 
 | Code | Brique | Forme | État | Phase | Règles (échantillon) | Exemples du SRD | Ticket |
 |---|---|---|---|---|---:|---|---|
-| F1 | Attaque de créature chiffrée | `actions` : bonus d'attaque, dés de dégâts | existe | action | 22 | Gobelin guerrier, Loup, Ogre | — |
+| F1 | Attaque de créature chiffrée | `actions[].play` : l'effet `attack` (C2) ou `damage` avec sauvegarde, coût, allonge, portée, usage (V4-60, ADR 0160), action commune `takes` et déplacement `moves` (V4-139), `no_combat_effect` (V4-140) ; sans `play`, lu dans le texte anglais ou français | existe | action | 22 | Gobelin guerrier, Loup, Ogre | — |
 | F2 | Multiattaque | une action qui enchaîne des attaques nommées, avec variantes et remplacement (`zMultiattack`, `multiattaque.ts`, V4-104) ; lue dans 170 des 171 multiattaques du SRD (l'Hydre reste à une attaque) | existe | action | 11 | Troll, Goule, Dragon rouge adulte | — |
 | F3 | Actions et résistance légendaires | budget hors tour rendu à son tour ; un échec devient une réussite, 3 par jour | manque | hors tour | 3 | Dragon rouge adulte, Liche, Vampire | V4-115 |
-| F4 | Incantation de PNJ | sorts à volonté et par jour (V3.2-161) | existe | action | 3 | Dragon rouge adulte, Liche, Mage | — |
+| F4 | Incantation de PNJ | sorts à volonté et par jour (V3.2-161) ; depuis V4-135, `actions[].play.spellcasting` : caractéristique, DD, bonus, sorts par clé, lue à l'import et gardée par une fiche traduite ; V4-139 : aussi en action bonus et en réaction (Foulée brumeuse, Bouclier, Contresort) | existe | action | 3 | Dragon rouge adulte, Liche, Mage | — |
 | F5 | Exception sur les dégâts subis | « sauf s'il a subi des dégâts de feu ou radiants » : mémoire des types subis depuis son dernier tour | manque | aucune | 3 | Zombi, Troll, Vampire | V4-115 |
 
 ### G — Hors combat et monde
@@ -175,7 +175,7 @@
 | C9 | Lancer un sort | existe | 8 | 1 | 9 | — |
 | C10 | Dépenser ou rendre une ressource | existe | 1 | 0 | 1 | — |
 | C11 | Déplacement forcé | partielle | 3 | 2 | 5 | — |
-| C12 | Téléportation | manque | 3 | 0 | 3 | — |
+| C12 | Téléportation | partielle | 3 | 0 | 3 | — |
 | C13 | Transformation | existe | 4 | 0 | 4 | — |
 | C14 | Invocation | existe | 2 | 1 | 3 | — |
 | C15 | Profil de créature en formules | existe | 1 | 3 | 4 | — |

@@ -1,3 +1,4 @@
+import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -745,8 +746,7 @@ async function rechargeAbilitiesOfParticipant(supabase: TypedClient, participant
   if (participant.source_kind === "statblock" && participant.rule_key) {
     const car = await getParticipantCharacteristics(supabase, { participant, campaignId, locale: "fr" });
     if (car.kind !== "monster") return [];
-    const versTexte = (a: { name: string; description: string }) => ({ name: a.name, text: a.description });
-    return rechargeAbilitiesFrom([...(car.actions?.actions ?? []).map(versTexte), ...(car.legendaryActions?.actions ?? []).map(versTexte)]);
+    return rechargeAbilitiesFrom([...(car.actions?.actions ?? []).map(actionDeFiche), ...(car.legendaryActions?.actions ?? []).map(actionDeFiche)]);
   }
   return [];
 }

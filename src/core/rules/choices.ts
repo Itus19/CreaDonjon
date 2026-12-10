@@ -58,6 +58,9 @@ export interface FeatChoiceData {
   prerequisites?: readonly Prerequisite[];
   /** V4-56 : il se reprend ; `distinct_choice` doit alors changer de réponse à chaque prise. Absent : une seule prise. */
   repeatable?: { distinct_choice?: string };
+  /** V4-133 : ce que le don joue (bloc `activation`) et ses ressources (bloc `resources`) : Faveur du destin, Chance. */
+  activation?: ResolvedFeature["activation"];
+  resources?: ResolvedFeature["resources"];
 }
 
 /** Ce que le moteur sait d'un sort pour valider un choix : son niveau et les listes de classe qui le portent. */
@@ -398,6 +401,20 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
           if (feat.prerequisites && feat.prerequisites.length > 0) {
             const pushed = result.features[result.features.length - 1];
             pushed.prerequisites = [...feat.prerequisites];
+          }
+          // V4-133 : un don qui joue quelque chose (réactions, ressources : Faveur du destin, Chance) figure aussi
+          // sous sa propre clé, une seule fois : l'activation se résout par la clé de la règle. Ses modificateurs
+          // restent sur l'entrée du choix, pour ne pas compter deux fois.
+          const joue = feat.activation !== undefined || (feat.resources !== undefined && feat.resources.length > 0);
+          if (joue && !result.features.some((f) => f.key === feat.key)) {
+            result.features.push({
+              key: feat.key,
+              label: feat.label,
+              source: featSource.key,
+              modifiers: [],
+              ...(feat.activation ? { activation: feat.activation } : {}),
+              ...(feat.resources && feat.resources.length > 0 ? { resources: feat.resources } : {}),
+            });
           }
           walk(feat.grants, featScope);
           break;

@@ -28,6 +28,7 @@ import { choixDesEffets } from "@/src/core/rules/convocation";
 import { SEUIL_COMPTEUR } from "@/lib/ui/egaliseur";
 import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
 import PoseZone from "./PoseZone";
+import PoseTeleportation from "./PoseTeleportation";
 import { monParticipant } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisLignes, jetonsDepuisVue, type JetonPlan, type Point } from "@/lib/ui/planCombat";
 import { ABILITY_LABELS } from "./sheetLabels";
@@ -217,6 +218,8 @@ function CarteCapacite(
   // V3.1-170 : l'outil de zone ; le plan se lit AU TOUCHER de « Poser la zone », comme les cibles.
   const [zone, setZone] = useState<{ jetons: JetonPlan[]; lanceurId: string } | "lecture" | "aucunCombat" | "aucunJeton" | null>(null);
   const zoneActivation = activation.targets.kind === "area" ? activation.targets.area : undefined;
+  // V4-113 (esquisse A) : une téléportation choisit son arrivée sur le plan ; le même chargement que la zone, au toucher.
+  const teleportM = (variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects).flatMap((e) => (e.action === "teleport" ? [e.range_m] : []))[0];
 
   // V3.1-166 : un sort se lance avec un emplacement (niveau de base ou plus) et, au choix, une option de lancement d'une aptitude.
   const niveauDeBase = activation.cost.slot?.level ?? 0;
@@ -284,7 +287,7 @@ function CarteCapacite(
   const visePersonne = activation.targets.kind !== "self";
   const max = resume.cibles?.max ?? null;
 
-  async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }) {
+  async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }, destination?: Point) {
     if (campaignId === null) return;
     setEnvoi(true);
     setErreur(null);
@@ -295,6 +298,7 @@ function CarteCapacite(
           variantId: varianteId,
           targetParticipantIds: ciblesVisees,
           ...(area ? { area } : {}),
+          ...(destination ? { destination } : {}),
           ...(choixDeForme && forme ? { creature: forme } : {}),
           ...(p.sort
             ? {
@@ -374,9 +378,9 @@ function CarteCapacite(
             type="button"
             className={BOUTON_PRINCIPAL}
             disabled={occupe || bloque}
-            onClick={() => (zoneActivation ? void ouvrirZone() : visePersonne ? void ouvrirChoix() : void jouer([]))}
+            onClick={() => (zoneActivation || teleportM !== undefined ? void ouvrirZone() : visePersonne ? void ouvrirChoix() : void jouer([]))}
           >
-            {zoneActivation ? t("poserZone") : prolonger ? t("prolonger") : t("utiliser")}
+            {zoneActivation ? t("poserZone") : teleportM !== undefined ? t("teleportation.choisir") : prolonger ? t("prolonger") : t("utiliser")}
           </button>
         )}
       </div>
@@ -501,9 +505,27 @@ function CarteCapacite(
       {zone === "aucunCombat" && <p className="text-xs text-ink-muted">{t("aucunCombat")}</p>}
       {zone === "aucunJeton" && <p className="text-xs text-ink-muted">{t("aucunJeton")}</p>}
       {(zone === "aucunCombat" || zone === "aucunJeton") && (
-        <button type="button" className={`${BOUTON_SECONDAIRE} w-fit`} onClick={() => setZone(null)}>
-          {t("annuler")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {/* V4-113 : sans plan, la téléportation se joue quand même ; la place se dit au récit ou se pose à la main. */}
+          {teleportM !== undefined && (
+            <button type="button" className={BOUTON_PRINCIPAL} disabled={envoi} onClick={() => void jouer([])}>
+              {t("teleportation.sansPlan")}
+            </button>
+          )}
+          <button type="button" className={`${BOUTON_SECONDAIRE} w-fit`} onClick={() => setZone(null)}>
+            {t("annuler")}
+          </button>
+        </div>
+      )}
+      {teleportM !== undefined && !zoneActivation && zone !== null && typeof zone === "object" && (
+        <PoseTeleportation
+          jetons={zone.jetons}
+          lanceurId={zone.lanceurId}
+          porteeM={teleportM}
+          envoi={envoi}
+          onValider={(destination) => void jouer([], undefined, destination)}
+          onAnnuler={() => setZone(null)}
+        />
       )}
       {zoneActivation && zone !== null && typeof zone === "object" && (
         <PoseZone
