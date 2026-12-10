@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { resolveCheckRoll } from "@/src/core/rules/action";
-import { effectsForSaveOutcome, saveTotal, sourceDeLaDemande, zSaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, sourceDeLaDemande, zSaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { combinerTous, type Avantage } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, sauvegardeEnSituation } from "@/src/core/rules/situation";
 import type { Ability } from "@/src/core/rules/abilities";
@@ -216,7 +216,8 @@ export async function answerSaveRequest(
         callerIsGm: false,
       campaignId: request.campaign_id,
       combat,
-      roll: { kind: "save", roller: request.target_entity_id, target: null, natural, total, critRange: 20, ac: null, dc: request.dc, acBonus: 0, damage: null },
+      // V4-145 : les états que l'échec impose (Contre-charme ne joue que contre Charmé ou Effrayé).
+      roll: { kind: "save", roller: request.target_entity_id, target: null, natural, total, critRange: 20, ac: null, dc: request.dc, acBonus: 0, damage: null, conditions: etatsEnJeuDeLaDemande(effect.data) },
       pool,
       label: `${request.label} : ${total}`,
       resume: { requestId: request.id, input: params.input },

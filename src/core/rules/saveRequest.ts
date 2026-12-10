@@ -45,6 +45,15 @@ export function sourceDeLaDemande(effect: SaveRequestEffect): { sort?: boolean; 
 }
 
 /**
+ * V4-145 (Contre-charme) — les états que l'échec impose : ceux de la source figée, et ceux de l'issue ratée
+ * qui ne tombent pas aussi sur une réussite. Vide : la demande n'en impose aucun.
+ */
+export function etatsEnJeuDeLaDemande(effect: SaveRequestEffect): string[] {
+  const surReussite = new Set(effect.on_success.conditions);
+  return [...new Set([...(effect.source?.conditions ?? []), ...effect.on_fail.conditions.filter((c) => !surReussite.has(c))])];
+}
+
+/**
  * Le total d'une sauvegarde : le naturel plus le bonus — sauf « modificateur
  * inclus » (vrai dé, le joueur a fait l'addition), où le total passe tel quel
  * et le naturel n'est pas connu.

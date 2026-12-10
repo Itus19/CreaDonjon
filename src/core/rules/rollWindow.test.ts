@@ -578,3 +578,59 @@ describe("V4-133 — Visée infaillible (Faveur de prouesse martiale) : un raté
     expect(roll.forcedHit).toBe(true);
   });
 });
+
+describe("V4-145 — Mots cinglants sur un test réussi d'une créature vue", () => {
+  const MOTS_TEST = activation({
+    id: "cutting-words-check",
+    cost: { action: "reaction", resources: [{ key: "bardic-inspiration", amount: n(1) }] },
+    trigger: { on: "roll", roll: "check", subject: "enemy", when: "succeeded", sees_roller: true, range: { value: 18, unit: "m" } },
+    roll_operations: [{ op: "add_die", count: n(1), faces: n(8), sign: -1 }],
+  });
+  const test = (p: Partial<PendingRoll> = {}): PendingRoll => attaque({ kind: "check", target: null, natural: 12, total: 16, ac: null, dc: 15, ...p });
+  const res = [{ key: "bardic-inspiration", max: 3 }];
+
+  it("proposés sur le test RÉUSSI d'un ennemi ; pas sur un test raté, ni sur celui d'un allié", () => {
+    expect(eligibles(test(), [candidat("barde", MOTS_TEST, res)]).choices).toHaveLength(1);
+    expect(eligibles(test({ total: 12 }), [candidat("barde", MOTS_TEST, res)]).choices).toEqual([]);
+    expect(eligibles(test({ roller: "lia" }), [candidat("barde", MOTS_TEST, res)]).choices).toEqual([]);
+  });
+
+  it("« réussi » se dit d'une sauvegarde, d'un test ou d'un d20 (une attaque qui touche compte), jamais de dégâts", () => {
+    expect(zActivationBlockData.safeParse({ activations: [MOTS_TEST] }).success).toBe(true);
+    const surD20 = { ...MOTS_TEST, trigger: { ...MOTS_TEST.trigger!, roll: "d20" as const } };
+    expect(eligibles(attaque(), [candidat("barde", surD20, res)]).choices).toHaveLength(1);
+    const surDegats = { ...MOTS_TEST, trigger: { on: "roll" as const, roll: "damage" as const, subject: "enemy" as const, when: "succeeded" as const } };
+    expect(zActivationBlockData.safeParse({ activations: [surDegats] }).success).toBe(false);
+  });
+});
+
+describe("V4-145 — Contre-charme : relancer avec l'Avantage une sauvegarde ratée contre Charmé ou Effrayé", () => {
+  const CONTRE = activation({
+    id: "countercharm",
+    trigger: { on: "roll", roll: "save", subject: "any", when: "failed", against_conditions: ["charmed", "frightened"], range: { value: 9, unit: "m" } },
+    roll_operations: [{ op: "reroll", advantage: true }],
+  });
+  const sauvegarde = (p: Partial<PendingRoll> = {}): PendingRoll =>
+    attaque({ kind: "save", roller: "lia", target: null, natural: 5, total: 7, ac: null, dc: 14, conditions: ["frightened"], ...p });
+
+  it("proposé sur la sauvegarde ratée contre un effet qui effraie ou charme ; ni contre un autre effet, ni quand l'effet est inconnu", () => {
+    expect(eligibles(sauvegarde(), [candidat("barde", CONTRE)]).choices).toHaveLength(1);
+    expect(eligibles(sauvegarde({ roller: "barde" }), [candidat("barde", CONTRE)]).choices).toHaveLength(1);
+    expect(eligibles(sauvegarde({ conditions: ["poisoned"] }), [candidat("barde", CONTRE)]).choices).toEqual([]);
+    expect(eligibles(sauvegarde({ conditions: undefined }), [candidat("barde", CONTRE)]).choices).toEqual([]);
+    expect(eligibles(sauvegarde({ total: 15 }), [candidat("barde", CONTRE)]).choices).toEqual([]);
+  });
+
+  it("la relance avec l'Avantage lance deux d20 et garde le meilleur", () => {
+    const { roll, steps } = applyRollOperations(sauvegarde(), [{ actorId: "barde", operations: CONTRE.roll_operations!, numbers: {} }], des(3, 15));
+    expect(roll.natural).toBe(16);
+    expect(roll.total).toBe(18);
+    expect(steps[0]?.dice).toEqual([4, 16]);
+  });
+
+  it("le schéma : « contre un état » ne se dit que d'une sauvegarde ; l'Avantage, seulement sur une relance", () => {
+    expect(zActivationBlockData.safeParse({ activations: [CONTRE] }).success).toBe(true);
+    const surTest = { ...CONTRE, trigger: { ...CONTRE.trigger!, roll: "check" as const } };
+    expect(zActivationBlockData.safeParse({ activations: [surTest] }).success).toBe(false);
+  });
+});

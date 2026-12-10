@@ -398,7 +398,7 @@
         "quand": "When",
         "jets": { "attack": "An attack", "save": "A saving throw", "check": "An ability check", "d20": "A d20 (attack, save or check)", "damage": "Damage" },
         "sujets": { "self": "Me", "attack_against_self": "An attack against me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
-        "moments": { "rolled": "The die is rolled", "hit": "The attack hits", "failed": "The roll fails", "natural": "The d20 shows a given value", "critical": "The attack is a critical hit" },
+        "moments": { "rolled": "The die is rolled", "hit": "The attack hits", "failed": "The roll fails", "succeeded": "The roll succeeds", "natural": "The d20 shows a given value", "critical": "The attack is a critical hit" },
         "valeurDuD20": "d20 value (1 to 20)",
         "seuilDuD20": "d20 threshold (this value or lower)",
         "auPlus": "This value or lower (at most)",

@@ -65,6 +65,11 @@ export interface PendingRoll {
    * auteur était au contact de la cible, sans désavantage. Absent : inconnu (on ne refuse pas).
    */
   edge?: boolean;
+  /**
+   * V4-145 (Contre-charme) : une sauvegarde, les états qu'impose l'effet en cas d'échec (`charmed`, `frightened`…).
+   * Absent : inconnu, et une réaction « contre un état » n'est pas proposée.
+   */
+  conditions?: string[];
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -211,6 +216,8 @@ function momentMatches(trigger: RollTrigger, roll: PendingRoll): boolean {
       return outcome === "hit";
     case "failed":
       return outcome === "miss" || outcome === "failure";
+    case "succeeded":
+      return outcome === "hit" || outcome === "success";
     case "natural":
       if (roll.natural === null) return false;
       return trigger.natural_at_most !== undefined ? roll.natural <= trigger.natural_at_most : roll.natural === trigger.natural;
@@ -303,6 +310,8 @@ export function eligibleReactions(p: {
     // V4-125 : Attaque sournoise ; Esquive instinctive ne vise qu'un assaillant vu.
     if (t.edge && p.roll.edge === false) continue;
     if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
+    // V4-145 : Contre-charme, seulement contre un effet qui charme ou effraie, et quand le jet le sait.
+    if (t.against_conditions && !(p.roll.conditions ?? []).some((c) => t.against_conditions!.includes(c))) continue;
     if (c.activation.when?.wielding !== undefined && !wieldingAllows(c.activation.when.wielding, p.roll.weaponProperties)) continue;
     // Relancer les dés de l'arme n'a de sens que si le jet les connaît : sinon, ni proposée ni comptée (Sauvagerie martiale sur un sort).
     if ((c.activation.roll_operations ?? []).some((o) => o.op === "reroll_weapon_dice") && !p.roll.damage?.weaponDice) continue;
@@ -378,10 +387,12 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
         }
         case "reroll": {
           if (roll.natural === null) break;
-          const d = rollDie(20, rng);
+          // V4-145 : avec l'Avantage, deux d20 et le meilleur gardé (Contre-charme).
+          const dice = op.advantage ? [rollDie(20, rng), rollDie(20, rng)] : [rollDie(20, rng)];
+          const d = Math.max(...dice);
           const bonus = op.bonus ? evaluate(op.bonus, a.numbers, rng, "roll").value : 0;
           roll = { ...roll, total: roll.total - roll.natural + d + bonus, natural: d };
-          steps.push({ actorId: a.actorId, op: op.op, value: d + bonus, dice: [d] });
+          steps.push({ actorId: a.actorId, op: op.op, value: d + bonus, dice });
           break;
         }
         case "set_natural": {

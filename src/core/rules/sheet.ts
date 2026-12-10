@@ -1200,7 +1200,8 @@ function progressionAt(progression: ResolvedClass["progression"], level: number)
  * Références : `level` (personnage), `class.level` et `column.<clé>` (classe
  * qui accorde la fiche, lue dans le préfixe `class:` de sa source),
  * `proficiency`, `ability.<car>` (modificateur), `spell_save_dc`. Deux fiches
- * qui déclarent la même clé : une seule ligne, le plus grand maximum.
+ * qui déclarent la même clé : une seule ligne, le plus grand maximum ; à
+ * maximum égal, la recharge la plus généreuse et le regain de l'une (V4-145).
  */
 /**
  * V3.1-133 — le niveau « de la classe » d'une règle (`class.level` dans ses
@@ -1214,6 +1215,9 @@ export function grantingClassLevel(source: string, classes: readonly { key: stri
   const cle = source.slice("class:".length);
   return classes.find((c) => c.key === cle)?.level ?? 0;
 }
+
+/** V4-145 — de la recharge la moins généreuse à la plus généreuse (`computeResources`, deux fiches de même clé). */
+const RECHARGE_RANG: Record<RuleResource["recharge"], number> = { never: 0, dawn: 1, long_rest: 2, short_rest_one: 3, initiative: 4, short_rest: 5 };
 
 function computeResources(p: {
   build: CharacterBuild;
@@ -1265,6 +1269,12 @@ function computeResources(p: {
           ...(r.last_charge ? { last_charge: r.last_charge } : {}),
           source: src.key,
         });
+      else if (max === existing.max) {
+        // V4-145 (Source d'inspiration) : à maximum égal, une seconde fiche peut rendre la ressource plus
+        // souvent ou la faire regagner autrement ; la ligne garde la recharge la plus généreuse et le premier regain.
+        const recharge = RECHARGE_RANG[r.recharge] > RECHARGE_RANG[existing.recharge] ? r.recharge : existing.recharge;
+        byKey.set(r.key, { ...existing, recharge, ...(!existing.regain && r.regain ? { regain: r.regain } : {}) });
+      }
     }
   }
   return [...byKey.values()];
