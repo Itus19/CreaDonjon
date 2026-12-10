@@ -140,19 +140,85 @@ describe.skipIf(!hasCreds)("choix accordés du SRD 2024 (integration, base reell
     expect(resolved.features.some((f) => f.key === "choice:versatile.feat")).toBe(true);
   });
 
-  it("Elfe : le Drow apprend ses sorts aux niveaux 1, 3 et 5", async () => {
-    const assembled = await assembleResolvedRuleset(admin, rulesetId, { species: "elf", classes: [{ key: "wizard", level: 5 }] }, "fr");
-    const resolved = await resolveCharacterChoices(admin, rulesetId, assembled, { "elven-lineage.lineage": ["drow"], "elven-lineage.ability": ["int"] }, 5);
+  it("Drow (fiche de lignage, V4-58) : les traits de l'Elfe, puis ses sorts aux niveaux 1, 3 et 5", async () => {
+    const assembled = await assembleResolvedRuleset(admin, rulesetId, { species: "elven-lineage-drow", classes: [{ key: "wizard", level: 5 }] }, "fr");
+    const resolved = await resolveCharacterChoices(admin, rulesetId, assembled, { "elven-lineage-drow.ability": ["int"] }, 5);
     const build: CharacterBuild = {
-      species: "elf",
+      species: "elven-lineage-drow",
       classes: [{ key: "wizard", level: 5 }],
       abilities: { assigned: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 } },
-      featureKeys: resolved.features.map((f) => f.key),
+      featureKeys: [...Object.keys(assembled.ruleset.features), ...resolved.features.map((f) => f.key)],
     };
     const features = Object.fromEntries(resolved.features.map((f) => [f.key, f]));
     const sheet = characterSheet(build, { ...assembled.ruleset, features: { ...assembled.ruleset.features, ...features } }, [], []);
     expect(sheet.grantedSpells.map((s) => s.key)).toEqual(["dancing-lights", "faerie-fire", "darkness"]);
+    expect(sheet.grantedSpells.every((s) => s.ability === "int")).toBe(true);
+    // Les traits de l'espèce parente (Sens aiguisés), la taille et la vitesse de l'Elfe, la vision du Drow (36 m, pas 18).
     expect(assembled.remainingChoices.some((c) => c.id === "keen-senses.skills")).toBe(true);
+    expect(sheet.speed.value).toBe(30);
+    expect(sheet.senses.darkvision?.value).toBe(36);
+  });
+
+  it("Elfe sylvestre : +5 pieds de vitesse portés par sa fiche de lignage", async () => {
+    const assembled = await assembleResolvedRuleset(admin, rulesetId, { species: "elven-lineage-wood-elf", classes: [{ key: "wizard", level: 1 }] }, "fr");
+    const build: CharacterBuild = {
+      species: "elven-lineage-wood-elf",
+      classes: [{ key: "wizard", level: 1 }],
+      abilities: { assigned: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 } },
+      featureKeys: Object.keys(assembled.ruleset.features),
+    };
+    expect(characterSheet(build, assembled.ruleset, [], []).speed.value).toBe(35);
+  });
+});
+
+/**
+ * V4-58 : le corps d'une espèce (taille, vitesse, vision dans le noir) et le
+ * bloc `background` sont lus par le moteur. La vision dans le noir vient des
+ * modificateurs des traits, posés par l'import SRD (`modifiers-2024.json`).
+ */
+describe.skipIf(!hasCreds)("espèces et historiques du SRD 2024 (integration, base reelle)", () => {
+  let admin: SupabaseClient;
+  let rulesetId: string;
+
+  beforeAll(async () => {
+    admin = createSupabaseClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+    const { data, error } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).limit(1).single();
+    if (error || !data) throw new Error(error?.message ?? "aucun ruleset SRD 5.2.1 officiel en base");
+    rulesetId = data.id;
+  });
+
+  const ficheDe = async (species: string, choices: Record<string, string[]> = {}, background?: string) => {
+    const assembled = await assembleResolvedRuleset(admin, rulesetId, { species, ...(background ? { background } : {}), classes: [{ key: "fighter", level: 1 }] }, "fr");
+    const resolved = await resolveCharacterChoices(admin, rulesetId, assembled, choices, 1);
+    const features = Object.fromEntries(resolved.features.map((f) => [f.key, f]));
+    const build: CharacterBuild = {
+      species,
+      classes: [{ key: "fighter", level: 1 }],
+      abilities: { assigned: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 } },
+      featureKeys: [...Object.keys(assembled.ruleset.features), ...resolved.features.map((f) => f.key)],
+    };
+    return { assembled, sheet: characterSheet(build, { ...assembled.ruleset, features: { ...assembled.ruleset.features, ...features } }, [], []) };
+  };
+
+  it("Halfelin : Petit ; Goliath : 35 pieds ; Nain : vision dans le noir de 36 m", async () => {
+    expect((await ficheDe("halfling")).sheet.size.value).toBe("small");
+    const goliath = (await ficheDe("goliath", { "giant-ancestry.ancestry": ["cloud"] })).sheet;
+    expect(goliath.size.value).toBe("medium");
+    expect(goliath.speed.value).toBe(35);
+    expect((await ficheDe("dwarf")).sheet.senses.darkvision?.value).toBe(36);
+  });
+
+  it("Tieffelin : la taille est un choix de l'espèce, Petite ou Moyenne", async () => {
+    const sans = await ficheDe("tiefling");
+    expect(sans.assembled.choiceSources.find((c) => c.key === "tiefling")?.grants.map((g) => g.id)).toEqual(["size"]);
+    expect((await ficheDe("tiefling", { "tiefling.size": ["small"] })).sheet.size.value).toBe("small");
+  });
+
+  it("Acolyte : le bloc `background` donne les compétences et le don", async () => {
+    const { assembled, sheet } = await ficheDe("human", {}, "acolyte");
+    expect(sheet.skills.insight.proficiency).toBe("proficient");
+    expect(sheet.skills.religion.proficiency).toBe("proficient");
+    expect(assembled.choiceSources.map((s) => s.key)).toContain("magic-initiate");
   });
 });
 
@@ -194,16 +260,15 @@ describe.skipIf(!hasCreds)("sous-classes du SRD 2024 (integration, base reelle)"
     expect(resolved.open.find((c) => c.key === "evoker.evocation-savant.spells")?.chosen).toEqual(["magic-missile"]);
   });
 
-  it("une sous-classe descriptive (Voleur) n'ajoute que ses propres aptitudes, sans effet chiffré ni choix", async () => {
+  it("une sous-classe n'ajoute que ses propres aptitudes, atteintes au niveau de classe (Voleur 3, V4-57)", async () => {
     const without = await assembleResolvedRuleset(admin, rulesetId, { classes: [{ key: "rogue", level: 3 }] }, "fr");
     const withThief = await assembleResolvedRuleset(admin, rulesetId, { classes: [{ key: "rogue", level: 3, subclass: "thief" }] }, "fr");
-    // V3.1-199 : la progression du SRD liste les aptitudes de la sous-classe choisie ; elles s'affichent, descriptives.
+    // La sous-classe cite ses fiches d'aptitude (ADR 0155) ; depuis V4-125, celles du Voleur sont jouables (Mains lestes, Monte-en-l'air).
     const ajoutees = Object.keys(withThief.ruleset.features).filter((k) => !(k in without.ruleset.features));
     expect(ajoutees.every((k) => k.startsWith("thief-"))).toBe(true);
-    for (const k of ajoutees) {
-      expect(withThief.ruleset.features[k]).toMatchObject({ modifiers: [] });
-      expect(withThief.ruleset.features[k]?.activation).toBeUndefined();
-    }
+    expect(ajoutees).toEqual(expect.arrayContaining(["thief-fast-hands", "thief-second-story-work"]));
+    expect(ajoutees).not.toContain("thief-supreme-sneak"); // niveau 9
+    expect(withThief.ruleset.features["thief-fast-hands"]?.modifiers.map((m) => m.target)).toContain("action_as_bonus.sleight_of_hand");
     expect(withThief.choiceSources).toEqual(without.choiceSources);
   });
 });

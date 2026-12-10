@@ -1266,7 +1266,8 @@ function modifiersBlock(entryKey: string): EntryBlock | null {
 const SRD_CHOICES: Record<string, { grants?: unknown[]; presets?: Record<string, string[]> }> = JSON.parse(
   readFileSync(resolve(process.cwd(), "data/srd/choices-2024.json"), "utf-8")
 );
-const CHOICE_CATEGORIES = new Set(["Traits", "Feats", "Backgrounds", "Features"]);
+// V4-58 : une fiche de lignage (Subspecies) porte la caractéristique d'incantation de ses sorts.
+const CHOICE_CATEGORIES = new Set(["Traits", "Feats", "Backgrounds", "Features", "Subspecies"]);
 
 function choicesBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
   if (baseSystem !== "dnd_srd_52" || !CHOICE_CATEGORIES.has(category)) return null;
@@ -1541,7 +1542,8 @@ const SRD_GRANTED_SPELLS: Record<string, { spells?: unknown[] }> = JSON.parse(
 );
 
 function grantedSpellsBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
-  if (baseSystem !== "dnd_srd_52" || category !== "Features" || entryIndex.startsWith("_")) return null;
+  // V4-58 : une fiche de lignage (Subspecies) accorde aussi ses sorts par niveau.
+  if (baseSystem !== "dnd_srd_52" || (category !== "Features" && category !== "Subspecies") || entryIndex.startsWith("_")) return null;
   const authored = SRD_GRANTED_SPELLS[entryIndex];
   if (!authored?.spells) return null;
   const data = { spells: authored.spells };
@@ -2058,9 +2060,17 @@ function speciesTraitsBlock(entry: SrdRecord, speciesAndSubspeciesKeys: Set<stri
   // le texte officiel francais) — la vraie donnee (fourchette de taille par
   // categorie) vient exclusivement de la surcharge de traduction francaise,
   // jamais de ce repli. Un seul element ici, sans fourchette.
-  const sizes = typeof entry.size === "string" ? [{ label: entry.size }] : undefined;
+  // V4-58 : une espece a taille au choix (Tieffelin) porte `size_options` a la place de `size`.
+  const sizeOptions = ((entry.size_options as { from?: { options?: { size?: unknown }[] } } | undefined)?.from?.options ?? [])
+    .map((o) => o.size)
+    .filter((x): x is string => typeof x === "string");
+  const sizes =
+    typeof entry.size === "string" ? [{ label: entry.size }] : sizeOptions.length > 0 ? sizeOptions.map((label) => ({ label })) : undefined;
 
+  // V4-58 : une fiche de lignage nomme son espèce ; le moteur ajoute ses traits à ceux de l'espèce.
+  const parent = ((entry.species ?? entry.race) as { index?: unknown } | undefined)?.index;
   const data = {
+    ...(typeof parent === "string" ? { lineage_of: { kind: "rule" as const, key: parent } } : {}),
     creature_type: typeof entry.type === "string" ? entry.type.toLowerCase() : undefined,
     sizes,
     speed: typeof entry.speed === "number" ? quantity(entry.speed, "ft") : undefined,

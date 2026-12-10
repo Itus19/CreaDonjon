@@ -36,6 +36,7 @@ import { additiveTerms, containsDice } from "../formula/inspect";
 // ce fichier importe `encumbrance.ts`. Reexporte ici pour que tout le code
 // qui l'importait de `sheet.ts` continue de le faire.
 export { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
+import { TAILLES, type Taille } from "./tailles";
 import { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 
 // --- Modificateurs et empilement (§B4) -----------------------------------
@@ -425,6 +426,11 @@ export interface DerivedSheet {
   encumbrance: EncumbranceResult;
   /** V3.1-155 (ADR 0074) : sens (en mètres), présents seulement s'ils valent plus que 0. */
   senses: Partial<Record<Sense, { value: number; sources: Source[] }>>;
+  /**
+   * V4-58 : la taille du personnage, lue sur la cible `size` (un rang de `TAILLES`, 0 = Très petite,
+   * 2 = Moyenne par défaut, 5 = Gargantuesque) ; l'espèce la pose, un sort comme Agrandir pourra la décaler.
+   */
+  size: { value: Taille; sources: Source[] };
   /** V3.1-155 : vitesses spéciales (même unité que `speed`), présentes seulement si plus que 0. */
   speeds: Partial<Record<SpecialSpeed, { value: number; sources: Source[] }>>;
   /** V3.1-155 : maîtrises d'arme, d'armure ou d'outil accordées par une règle (`prof.weapon.martial`…). */
@@ -1010,6 +1016,11 @@ export function characterSheet(
     const r = resolveTargetStack(`sense.${se}`, allModifiers, 0, null);
     if (r.value > 0) senses[se] = r;
   }
+  const rangDeTaille = resolveTargetStack("size", allModifiers, TAILLES.indexOf("medium"), null);
+  const size: DerivedSheet["size"] = {
+    value: TAILLES[Math.max(0, Math.min(TAILLES.length - 1, Math.round(rangDeTaille.value)))],
+    sources: rangDeTaille.sources,
+  };
   const grantedProficiencies: DerivedSheet["grantedProficiencies"] = [];
   for (const m of allModifiers) {
     if (m.op === "proficiency" && m.target.startsWith("prof.") && !grantedProficiencies.some((g) => g.target === m.target)) {
@@ -1096,7 +1107,7 @@ export function characterSheet(
 
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
-    senses, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
     evasion, elusive, jump, attunementSlots,
     prerequisiteFacts,
   };

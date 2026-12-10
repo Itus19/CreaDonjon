@@ -19,7 +19,7 @@ import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { stepToward } from "@/src/core/rules/npcPlanMoves";
 import { cleDEtat, interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
-import { TAILLE_PJ_PAR_DEFAUT, tailleDe, vitesseEnTrainant } from "@/src/core/rules/lutte";
+import { TAILLE_PJ_PAR_DEFAUT, tailleDe, vitesseEnTrainant, type Taille } from "@/src/core/rules/lutte";
 import { empoignadesTenues } from "@/src/server/services/etatsPosesAvecSource";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { planLight, planSight } from "@/src/core/rules/planSight";
@@ -269,6 +269,8 @@ export async function placerDansLePlan(
     remarquer?: { sens: SensDuPj; campaignId: string; worldId: string; callerId: string; eventId: string | null };
     /** V3.2-127 — la vitesse du personnage, en mètres : en combat, il ne va pas plus loin en un tour. */
     vitesse?: number;
+    /** V4-58 — la taille du personnage, lue sur sa fiche (Moyenne si absente) : traîner une prise dépend d'elle. */
+    taille?: Taille;
     /** V4-65 — de quoi jouer les attaques d'opportunité quand le personnage quitte une allonge, en combat. */
     opportunite?: { campaignId: string; callerId: string; locale: Locale };
   },
@@ -391,7 +393,7 @@ async function deplacer(
 async function deplacerEnCombat(
   supabase: TypedClient,
   scene: SceneState,
-  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; combatId: string; opportunite?: { campaignId: string; callerId: string; locale: Locale } },
+  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; taille?: Taille; combatId: string; opportunite?: { campaignId: string; callerId: string; locale: Locale } },
 ): Promise<{ scene: SceneState; faits: string[] }> {
   const rien = { scene, faits: [] };
   if (approachVerbAt(params.text, APPROACH_VERBS_FR) === -1) return rien;
@@ -412,7 +414,7 @@ async function deplacerEnCombat(
     const peur = await approcheDeSaPeur(supabase, { campaignId: params.opportunite.campaignId, lignes: rows, porteur: pj, avant: at[pj.id]!, apres: visee.point });
     if (peur.length > 0) return { scene, faits: [`Effrayé par ${peur.join(", ")}, le personnage ne peut pas s'en approcher : il reste où il est.`] };
   }
-  const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, pcId: params.pcId });
+  const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, taille: params.taille, pcId: params.pcId });
   if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas bouger (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
   if (!pas || pas.metres === 0) {
     return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : [] };
@@ -457,7 +459,7 @@ async function deplacerEnCombat(
 async function reculerEnCombat(
   supabase: TypedClient,
   scene: SceneState,
-  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; combatId: string; opportunite: { campaignId: string; callerId: string; locale: Locale } },
+  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; taille?: Taille; combatId: string; opportunite: { campaignId: string; callerId: string; locale: Locale } },
 ): Promise<{ scene: SceneState; faits: string[] }> {
   const rows = await listCombatParticipants(supabase, params.combatId);
   const pj = rows.find((r) => r.entity_id === params.pcId);
@@ -472,7 +474,7 @@ async function reculerEnCombat(
     const ennemis = rows.filter((r) => r.is_ally !== pj.is_ally && (r.hp_current ?? 0) > 0 && at[r.id]).map((r) => at[r.id]!);
     const dest = placeDeRecul({ places: freePlaces(lu.plan, at, pj.id), depuis: at[pj.id]!, ennemis, portee: vitesse });
     if (!dest) return { scene, faits: ["Le personnage ne trouve pas où reculer."] };
-    const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, pcId: params.pcId });
+    const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, taille: params.taille, pcId: params.pcId });
     if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
     if (!pas || pas.metres === 0) return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : ["Le personnage ne trouve pas où reculer."] };
     const next = zonesDepuis(scene, rows, { ...at, ...pas.suivent, [pj.id]: pas.point }, pas.point);
@@ -527,7 +529,7 @@ export function zonesDepuis(scene: SceneState, rows: readonly LigneDeCombat[], a
  */
 export async function pasDuPjEnCombat(
   supabase: TypedClient,
-  params: { combatId: string; rows: readonly LigneDeCombat[]; plan: SpacePlan; dest: Point; vitesse: number; pcId: string },
+  params: { combatId: string; rows: readonly LigneDeCombat[]; plan: SpacePlan; dest: Point; vitesse: number; taille?: Taille; pcId: string },
 ): Promise<{ point: Point; metres: number; reached: boolean; reste: number; immobile?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
   const pj = params.rows.find((r) => r.entity_id === params.pcId);
   const at = positionsDuCombat(params.rows);
@@ -558,7 +560,7 @@ export async function pasDuPjEnCombat(
     const size = bloc && typeof bloc.data === "object" && bloc.data !== null && !Array.isArray(bloc.data) ? bloc.data.size : undefined;
     return tailleDe(typeof size === "string" ? size : null);
   };
-  const ralentit = traines.some((r) => vitesseEnTrainant(vitesse, TAILLE_PJ_PAR_DEFAUT, tailleDuTraine(r)) < vitesse);
+  const ralentit = traines.some((r) => vitesseEnTrainant(vitesse, params.taille ?? TAILLE_PJ_PAR_DEFAUT, tailleDuTraine(r)) < vitesse);
   const facteur = 1 + (etatsPj.includes("prone") ? 1 : 0) + (ralentit ? 1 : 0);
   const pas = stepToward(params.plan, at, pj.id, params.dest, reste / facteur);
   if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, reached: pas?.reached ?? false, reste };

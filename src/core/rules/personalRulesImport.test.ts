@@ -234,6 +234,22 @@ describe("transformPersonalFile", () => {
     expect(rejected.map((r) => r.entryKey)).toEqual(["sans-don", "deux-carac"]);
   });
 
+  it("une fiche de lignage nomme son espèce, sans vitesse à elle ; une espèce sans vitesse ni espèce parente est refusée (V4-58)", () => {
+    const { entries, rejected } = transformPersonalFile({
+      Species: [
+        { index: "lignage-invente", name: "Lignage inventé", lineage_of: "aasimar", traits: ["lignage-invente-aura"] },
+        { index: "sans-vitesse", name: "Sans vitesse", traits: ["darkvision-60"] },
+      ],
+    });
+    expect(rejected.map((r) => r.entryKey)).toEqual(["sans-vitesse"]);
+    const lignage = entries[0].entry;
+    expect(lignage.source_raw.species).toEqual({ index: "aasimar" });
+    expect(lignage.blocks.find((b) => b.block_type === "species_traits")?.data).toEqual({
+      lineage_of: { kind: "rule", key: "aasimar" },
+      traits: [{ kind: "rule", key: "lignage-invente-aura" }],
+    });
+  });
+
   it("fait d'une espèce une fiche à traits référencés, et de chaque trait une aptitude rattachée", () => {
     const { entries, rejected } = transformPersonalFile({
       Species: [
