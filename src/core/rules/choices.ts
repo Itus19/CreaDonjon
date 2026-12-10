@@ -1,6 +1,6 @@
 import { ABILITIES, SKILLS, type Ability } from "./abilities";
 import { resolveDeclaredModifiers, type DeclaredModifier, type FeatureSpell, type Layer, type Modifier, type ResolvedFeature } from "./sheet";
-import type { ChoiceFrom, ChoiceGrant, ChoiceOption, FreeCast } from "../schemas/rule-blocks/choices";
+import type { ChoiceFrom, ChoiceGrant, ChoiceOption, FreeCast, GrantedSpellData } from "../schemas/rule-blocks/choices";
 import type { Prerequisite } from "../schemas/rule-blocks/featBlocks";
 import { unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
 
@@ -38,6 +38,12 @@ export interface ChoiceSource {
    * couche 5 comme un don de classe : la couche ne suffit pas à le dire.
    */
   origin?: "species" | "class" | "background";
+  /**
+   * V4-58 : les sorts que la fiche accorde d'office (bloc `granted_spells` d'une
+   * fiche de lignage) ; ils prennent la caractéristique d'incantation choisie
+   * dans ses propres choix (`<clé>.ability`), sous l'aptitude `spells:<clé>`.
+   */
+  grantedSpells?: readonly GrantedSpellData[];
 }
 
 /** Un don qu'un choix `feat` peut désigner, avec ce qu'il accorde. */
@@ -400,7 +406,14 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
     }
   }
 
-  for (const source of input.sources) walk(source.grants, { prefix: source.key, source });
+  for (const source of input.sources) {
+    walk(source.grants, { prefix: source.key, source });
+    if (source.grantedSpells && source.grantedSpells.length > 0) {
+      const scope: Scope = { prefix: source.key, source };
+      const ability = spellcastingAbility(source.grants, source.key, levelOf(source));
+      pushFeature(`spells:${source.key}`, source.label, scope, [], featureSpells(source.grantedSpells, ability, source.classKey));
+    }
+  }
 
   const proficient = new Set<string>();
   for (const feature of [...(input.otherFeatures ?? []), ...result.features]) {

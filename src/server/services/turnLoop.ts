@@ -938,6 +938,7 @@ async function applyResolvedTurn(
           text: params.text,
           lu: planDuTour,
           vitesse: feetToPlanMetres(ctx.sheet.speed.value),
+          taille: ctx.sheet.size.value,
           opportunite: { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale },
           remarquer: {
             sens: {

@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 118 | 28 | 238 | 384 | 31 % |
+| Aptitudes et dons | 121 | 28 | 235 | 384 | 32 % |
 | Sorts | 90 | 0 | 249 | 339 | 27 % |
-| Objets magiques | 1 | 0 | 302 | 303 | 0 % |
+| Objets magiques | 24 | 0 | 279 | 303 | 8 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 2 | 9 | 1 | 12 | 17 % |
-| Espèces | 1 | 16 | 16 | 33 | 3 % |
+| Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 53 | 266 | 0 | 319 | 17 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 335 | 325 | 808 | 1468 | 23 % |
+| **Ensemble** | 364 | 332 | 772 | 1468 | 25 % |
 
 ## Lacunes par brique
 

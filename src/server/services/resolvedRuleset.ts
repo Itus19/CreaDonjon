@@ -1,5 +1,6 @@
 import "server-only";
 import { spellMeta } from "@/src/core/rules/spellForm";
+import { corpsDEspece } from "@/src/core/rules/corpsDEspece";
 import { FEAT_CATEGORIES, type FeatBlockData, type Prerequisite } from "@/src/core/schemas/rule-blocks/featBlocks";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
 import { zCharacterRulesBlockData, type CharacterRules, type MulticlassPrerequisites } from "@/src/core/schemas/rule-blocks/characterRules";
@@ -12,14 +13,17 @@ import {
   zGrantedSpellsBlockData,
   zSubclassFeaturesBlockData,
   zSubclassSpellcastingBlockData,
+  zSpeciesTraitsBlockData,
+  zBackgroundBlockData,
   type ForcedSaveFailuresBlockData,
+  type SpeciesTraitsBlockData,
   type SubclassFeaturesBlockData,
 } from "@/src/core/schemas/rule-blocks/blocks";
 import { upgradeBlockData } from "@/src/core/schemas/rule-blocks/blockVersions";
 import { classSpellcastingWithSubclass, subclassSpellcasting } from "@/src/core/rules/subclassSpellcasting";
 import type { ClassSpellcasting } from "@/src/core/rules/sheet";
 import { belongsToAnotherSubclass, grantedFeatureSpells, mergeProgressions, subclassChoiceKey, subclassFeatureRefsUpTo, subclassProgression } from "@/src/core/rules/subclass";
-import { zChoicesBlockData, type ChoiceGrant, type ChoicesBlockData } from "@/src/core/schemas/rule-blocks/choices";
+import { zChoicesBlockData, type ChoiceGrant, type ChoicesBlockData, type GrantedSpellData } from "@/src/core/schemas/rule-blocks/choices";
 import { resolveChoices, simpleGrantChoices, type ChoiceSource, type FeatChoiceData, type ResolvedChoices, type SpellMeta } from "@/src/core/rules/choices";
 import { DEFAULT_CURRENCY_SYSTEM } from "@/src/core/rules/currency";
 import { readCurrencySystem } from "@/src/server/services/currencySystem";
@@ -76,6 +80,7 @@ import {
 } from "@/src/core/rules/srdMapping";
 import { zActivationBlockData, zRuleResourcesBlockData, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import type { ArmorBlockData, BackgroundBlockData, ItemPropertiesBlockData, WeaponBlockData } from "@/src/core/schemas/rule-blocks";
+import type { AttunementBy, ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
 import {
   listFeatKeysByCategory,
   listBlocksForRulesetEntries,
@@ -231,10 +236,15 @@ interface BatchEntry {
   /** V4-55 : niveau, listes et école d'un sort, lus dans `spell_casting` (fiche officielle, personnelle ou maison). */
   spell?: { level: number; classes: string[]; school: string; castingAction?: boolean } | null;
   progressionRows: ProgressionRow[];
-  /** Present uniquement pour une fiche maison resolue via le repli ci-dessous (bloc dedie `background`, jamais de `custom_table`). */
+  /**
+   * Le bloc `background` : V4-58, la seule forme lue d'un historique (SRD, personnel ou maison) ;
+   * `custom_table` n'est plus lu que pour un historique qui n'a pas ce bloc (SRD 2014).
+   */
   backgroundBlock?: BackgroundBlockData;
   /** Cles des fiches de traits d'une espece (bloc `species_traits`, V3.1-4) — vide pour toute autre fiche. */
   traitKeys: string[];
+  /** V4-58 : le bloc `species_traits` lu (taille, vitesse) ; absent s'il manque ou ne se valide pas. */
+  speciesTraits?: SpeciesTraitsBlockData;
   /** Modificateurs declares par la fiche (bloc `modifiers`). Lus pour les traits d'espece (V3.1-121, Ténacité naine) ; vide si la fiche n'en porte pas. */
   modifiers: DeclaredModifier[];
   /** V3.1-115 : prérequis de multiclassage et caractéristiques suggérées (bloc `class_basics`) — absents pour toute autre fiche. */
@@ -247,6 +257,8 @@ interface BatchEntry {
   subclassSpellcasting?: ClassSpellcasting;
   /** V3.1-116 : le bloc `choices` de la fiche, s'il en porte un. */
   choices?: ChoicesBlockData;
+  /** V4-58 : les sorts accordés d'office par la fiche elle-même (fiche de lignage), lus dans `granted_spells`. */
+  grantedSpells?: GrantedSpellData[];
   /** V4-57 (ADR 0155) : les renvois d'une fiche de sous-classe vers ses aptitudes, et ses colonnes propres (bloc `subclass_features` v2). */
   subclassFeatures?: SubclassFeaturesBlockData;
   /** V3.1-163 : ce qu'un trait d'espèce déclare de jouable (Chance du halfelin), pour en faire une aptitude de la fiche. */
@@ -390,6 +402,25 @@ function declaredActivation(data: unknown): ActivationBlockData | undefined {
   return parsed.data;
 }
 
+/** V4-58 : le bloc `species_traits` validé ; une donnée d'une autre forme est ignorée (les traits restent lus par `speciesTraitKeys`). */
+function grantedSpellsData(data: unknown): GrantedSpellData[] | undefined {
+  if (data === undefined || data === null) return undefined;
+  const parsed = zGrantedSpellsBlockData.safeParse(data);
+  return parsed.success ? parsed.data.spells : undefined;
+}
+
+function backgroundData(data: unknown): BackgroundBlockData | undefined {
+  if (data === undefined || data === null) return undefined;
+  const parsed = zBackgroundBlockData.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function speciesTraitsData(data: unknown): SpeciesTraitsBlockData | undefined {
+  if (data === undefined || data === null) return undefined;
+  const parsed = zSpeciesTraitsBlockData.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** Cles de regle du bloc `species_traits` ; tolere une donnee absente ou d'une autre forme. */
 function speciesTraitKeys(data: unknown): string[] {
   const traits = (data as { traits?: unknown } | undefined)?.traits;
@@ -481,9 +512,12 @@ async function fetchEntriesBatch(
           : null,
         progressionRows: progressionData?.rows ?? [],
         traitKeys: speciesTraitKeys(overrideBlocks.species_traits ?? speciesTraitsRow?.data),
+        speciesTraits: speciesTraitsData(overrideBlocks.species_traits ?? speciesTraitsRow?.data),
+        backgroundBlock: backgroundData(overrideBlocks.background ?? rows.find((r) => r.block_type === "background")?.data),
         modifiers: declaredModifiers(overrideBlocks.modifiers ?? modifiersRow?.data),
         ...classBasicsExtras(overrideBlocks.class_basics ?? classBasicsRow?.data),
         choices: parseChoicesBlock(choicesRow?.data),
+        grantedSpells: grantedSpellsData(rows.find((r) => r.block_type === "granted_spells")?.data),
         subclassFeatures: parseSubclassFeatures(
           subclassFeaturesRow?.data,
           subclassFeaturesRow?.schema_version ?? 1,
@@ -509,11 +543,13 @@ async function fetchEntriesBatch(
         fields: {},
         spell: spellMeta(resolved.blocksByType),
         progressionRows: [],
-        backgroundBlock: resolved.blocksByType.get("background") as BackgroundBlockData | undefined,
+        backgroundBlock: backgroundData(resolved.blocksByType.get("background")),
         traitKeys: speciesTraitKeys(resolved.blocksByType.get("species_traits")),
+        speciesTraits: speciesTraitsData(resolved.blocksByType.get("species_traits")),
         modifiers: declaredModifiers(resolved.blocksByType.get("modifiers")),
         ...classBasicsExtras(resolved.blocksByType.get("class_basics")),
         choices: parseChoicesBlock(resolved.blocksByType.get("choices")),
+        grantedSpells: grantedSpellsData(resolved.blocksByType.get("granted_spells")),
         subclassFeatures: parseSubclassFeatures(resolved.blocksByType.get("subclass_features"), 2),
         ...parseSubclassSpellcasting(resolved.blocksByType.get("subclass_spellcasting")),
         activation: declaredActivation(resolved.blocksByType.get("activation")),
@@ -749,10 +785,15 @@ export async function assembleResolvedRuleset(
     label: string,
     layer: ChoiceSource["layer"],
     block: ChoicesBlockData | undefined,
-    where: Pick<ChoiceSource, "origin" | "classKey">
+    where: Pick<ChoiceSource, "origin" | "classKey">,
+    grantedSpells: readonly GrantedSpellData[] = []
   ) {
+    if (!block && grantedSpells.length === 0) return;
+    const grants = block?.grants ?? [];
+    if (grants.length > 0 || grantedSpells.length > 0) {
+      choiceSources.push({ key, label, layer, grants, ...where, ...(grantedSpells.length > 0 ? { grantedSpells } : {}) });
+    }
     if (!block) return;
-    if (block.grants.length > 0) choiceSources.push({ key, label, layer, grants: block.grants, ...where });
     Object.assign(choicePresets, block.presets ?? {});
   }
 
@@ -798,8 +839,13 @@ export async function assembleResolvedRuleset(
   // qu'ils occupaient : l'ordre des choix restants ne change pas.
   const weaponPoolPromise = weaponMasteryCounts.size > 0 ? fetchWeaponPool(supabase, rulesetId) : Promise.resolve(null);
   const speciesEntry = selection.species ? batch.get(selection.species) : undefined;
+  // V4-58 : une fiche de lignage nomme son espèce ; ses traits s'ajoutent à ceux de l'espèce (une requête de plus, pour un lignage seulement).
+  const lineageOf = speciesEntry?.speciesTraits?.lineage_of;
+  const parentSpeciesKey = lineageOf?.kind === "rule" && lineageOf.key !== selection.species ? lineageOf.key : undefined;
+  const parentSpecies = parentSpeciesKey ? (await fetchEntriesBatch(supabase, rulesetId, [parentSpeciesKey], locale)).get(parentSpeciesKey) : undefined;
+  const speciesTraitKeysAll = [...new Set([...(parentSpecies?.traitKeys ?? []), ...(speciesEntry?.traitKeys ?? [])])];
   const traitBatchPromise =
-    speciesEntry && speciesEntry.traitKeys.length > 0 ? fetchEntriesBatch(supabase, rulesetId, speciesEntry.traitKeys, locale) : Promise.resolve(null);
+    speciesEntry && speciesTraitKeysAll.length > 0 ? fetchEntriesBatch(supabase, rulesetId, speciesTraitKeysAll, locale) : Promise.resolve(null);
   /** Choix de maitrise d'armes en attente du catalogue : leur place dans `remainingChoices` est retenue. */
   const pendingWeaponMastery: { insertAt: number; classKey: string; label: string; classProficiencyKeys: string[]; meleeOnly: boolean; count: number }[] = [];
 
@@ -808,9 +854,43 @@ export async function assembleResolvedRuleset(
     if (found) {
       const label = found.name;
       const key = `species:${selection.species}`;
-      features[key] = { key, label, source: key, modifiers: mapSpeciesModifiers(found.fields, key, label) };
-      proficiencies.push(...mapProficiencies(found.fields).map((p) => ({ ...p, source: label })));
-      languages.push(...extractLanguages(found.fields).map((l) => ({ ...l, source: label })));
+      // V4-58 : taille et vitesse déclarées par `species_traits` (la vitesse du SRD 2014 vient de `fields`) ;
+      // un lignage les prend à son espèce quand il n'en dit rien.
+      const parent = parentSpecies;
+      const corps = corpsDEspece(
+        found.speciesTraits || parent?.speciesTraits
+          ? {
+              traits: [],
+              sizes: found.speciesTraits?.sizes ?? parent?.speciesTraits?.sizes,
+              speed: found.speciesTraits?.speed ?? parent?.speciesTraits?.speed,
+            }
+          : undefined
+      );
+      const fiches = parent ? [parent, found] : [found];
+      features[key] = {
+        key,
+        label,
+        source: key,
+        modifiers: [
+          ...resolveDeclaredModifiers(corps.modifiers, key, label, 2),
+          ...fiches.flatMap((f) => [...mapSpeciesModifiers(f.fields, key, label), ...resolveDeclaredModifiers(f.modifiers, key, label, 2)]),
+        ],
+      };
+      // Les choix de l'espèce, puis ceux du lignage (sa caractéristique d'incantation), et les sorts qu'il accorde par niveau.
+      const grants = [...(corps.choices?.grants ?? []), ...fiches.flatMap((f) => f.choices?.grants ?? [])];
+      const presets = Object.assign({}, ...fiches.map((f) => f.choices?.presets ?? {})) as Record<string, string[]>;
+      addChoices(
+        selection.species,
+        label,
+        2,
+        grants.length > 0 || Object.keys(presets).length > 0 ? { grants, ...(Object.keys(presets).length > 0 ? { presets } : {}) } : undefined,
+        { origin: "species" },
+        fiches.flatMap((f) => f.grantedSpells ?? [])
+      );
+      for (const f of fiches) {
+        proficiencies.push(...mapProficiencies(f.fields).map((p) => ({ ...p, source: label })));
+        languages.push(...extractLanguages(f.fields).map((l) => ({ ...l, source: label })));
+      }
     }
   }
 
@@ -820,14 +900,11 @@ export async function assembleResolvedRuleset(
       const label = found.name;
       const key = `background:${selection.background}`;
       addChoices(key, label, 4, found.choices, { origin: "background" });
-      // Fiche maison (bloc dedie `background`, jamais de `custom_table`) :
-      // deux extracteurs distincts (`backgroundModifiersFromBlock`/
-      // `backgroundFeatKeyFromBlock`, src/core/rules/srdMapping.ts) plutot
-      // que les extracteurs SRD `fields`-derives ci-dessous, qui ne
-      // trouveraient jamais rien sur `found.fields` (vide pour une fiche
-      // maison). La maitrise d'outil (texte libre, pas de fiche a
-      // resoudre) s'ajoute directement en TraitGrant, meme cle que son
-      // libelle — rien d'autre a resoudre.
+      // V4-58 : le bloc `background` est la forme unique d'un historique (SRD
+      // 2024, personnel, maison), lu par `backgroundModifiersFromBlock` et
+      // `backgroundFeatKeyFromBlock`. La maitrise d'outil (texte libre) s'ajoute
+      // telle quelle. Les extracteurs de `fields` ne servent plus qu'a un
+      // historique sans ce bloc (SRD 2014, langues au choix comprises).
       if (found.backgroundBlock) {
         features[key] = { key, label, source: key, modifiers: backgroundModifiersFromBlock(found.backgroundBlock, key, label) };
         const featKey = backgroundFeatKeyFromBlock(found.backgroundBlock);
@@ -1014,7 +1091,7 @@ export async function assembleResolvedRuleset(
     // ses bonus de caracteristique ; leur etiquette est le nom du trait, pour
     // que la fiche affiche « Ténacité naine » dans les sources des PV.
     const speciesFeature = selection.species ? features[`species:${selection.species}`] : undefined;
-    for (const traitKey of speciesEntry.traitKeys) {
+    for (const traitKey of speciesTraitKeysAll) {
       const trait = traitBatch.get(traitKey);
       if (!trait) continue;
       if (speciesFeature && trait.modifiers.length > 0) {
@@ -1051,7 +1128,7 @@ export async function assembleResolvedRuleset(
       }
     }
     // Compétent, Sens aiguisés : à la même place et sous la même clé qu'avant le mécanisme générique.
-    const traitSources = choiceSources.filter((s) => speciesEntry.traitKeys.includes(s.key));
+    const traitSources = choiceSources.filter((s) => speciesTraitKeysAll.includes(s.key));
     traitChoices.push(...simpleGrantChoices(traitSources, characterLevel, SRD_LANGUAGES).map((c) => ({ ...c, origin: "species" as const })));
     remainingChoices.splice(traitChoicesInsertAt, 0, ...traitChoices);
   }
@@ -1210,6 +1287,42 @@ interface EquipmentBlocks {
  * le repli pour tout contenu qui n'en a pas (une fiche maison n'en ecrit
  * aucun, V1-D4 : `createHomebrewWeapon` ne pose qu'un bloc `weapon`).
  */
+/** V4-59 (ADR 0157) : ce que fait la fiche d'un objet magique, lu dans ses blocs déjà chargés. */
+/** V4-59 : ce que l'écran de la fiche lit d'un objet magique (ses modificateurs pour la CA affichée, son lien, ce qu'il reçoit). */
+export interface ObjetMagiqueVue {
+  modifiers: DeclaredModifier[];
+  requiresAttunement: boolean;
+  receives?: ItemReceives;
+}
+
+export interface ObjetMagiqueLu {
+  modifiers: DeclaredModifier[];
+  activation: ActivationBlockData | null;
+  requiresAttunement: boolean;
+  attunementBy?: AttunementBy;
+  receives?: ItemReceives;
+}
+
+function objetMagiqueLu(key: string, blocks: ReadonlyMap<string, unknown> | undefined, props: ItemPropertiesBlockData | undefined): ObjetMagiqueLu | null {
+  if (!blocks) return null;
+  const mods = blocks.get("modifiers");
+  const modsLus = mods ? zModifiersBlockData.safeParse(mods) : null;
+  if (modsLus && !modsLus.success) console.error("Modificateurs d'objet mal formés, ignorés", key, modsLus.error.issues[0]?.message);
+  const act = blocks.get("activation");
+  const actLue = act ? zActivationBlockData.safeParse(act) : null;
+  if (actLue && !actLue.success) console.error("Activations d'objet mal formées, ignorées", key, actLue.error.issues[0]?.message);
+  const modifiers = modsLus?.success ? modsLus.data.modifiers : [];
+  const activation = actLue?.success ? actLue.data : null;
+  if (modifiers.length === 0 && !activation && !props?.receives && !props?.attunement_by) return null;
+  return {
+    modifiers,
+    activation,
+    requiresAttunement: props?.requires_attunement === true,
+    ...(props?.attunement_by ? { attunementBy: props.attunement_by } : {}),
+    ...(props?.receives ? { receives: props.receives } : {}),
+  };
+}
+
 function equipmentBlocksFromResolved(resolved: Awaited<ReturnType<typeof resolveEntryBlocksInRuleset>>): EquipmentBlocks | null {
   if (!resolved) return null;
   const customTable = resolved.blocksByType.get("custom_table") as { rows: CustomTableRow[] } | undefined;
@@ -1250,7 +1363,13 @@ export async function resolveEquipmentData(
   cost: Record<string, ItemCost | null>;
   /** V4-111 (brique A5) : les ressources que déclare l'objet (ses charges), et s'il demande un lien. Même lot, aucune lecture de plus. */
   resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null>;
+  /**
+   * V4-59 (ADR 0157) : ce que fait la fiche d'un objet magique — ses modificateurs (bloc `modifiers`), ses activations
+   * (« lance un sort »), sa restriction d'harmonisation lisible. Même lot, aucune lecture de plus.
+   */
+  magic: Record<string, ObjetMagiqueLu | null>;
 }> {
+  const magic: Record<string, ObjetMagiqueLu | null> = {};
   const resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null> = {};
   const armor: Record<string, ArmorData | null> = {};
   const weapon: Record<string, WeaponData | null> = {};
@@ -1273,9 +1392,10 @@ export async function resolveEquipmentData(
     const parsed = declarees ? zRuleResourcesBlockData.safeParse(declarees) : null;
     if (parsed && !parsed.success) console.error("Ressources d'objet mal formées, ignorées", key, parsed.error.issues[0]?.message);
     resources[key] = parsed?.success ? { resources: parsed.data.resources, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null;
+    magic[key] = objetMagiqueLu(key, resolvedByKey.get(key)?.blocksByType, found?.itemProperties);
   }
 
-  return { armor, weapon, weight, cost, resources };
+  return { armor, weapon, weight, cost, resources, magic };
 }
 
 /** Donnees mecaniques d'armure d'un objet d'equipement, par cle de regle — `null` si l'entree n'existe pas ou n'a pas de donnees d'armure (une arme, par exemple). */
@@ -1381,6 +1501,7 @@ const EMPTY_RULESET_VIEW = {
   spellLevels: {},
   currencySystem: DEFAULT_CURRENCY_SYSTEM,
   artefacts: {} as ArtefactsEquipables,
+  objetsMagiques: {} as Record<string, ObjetMagiqueVue>,
 };
 
 /**
@@ -1409,6 +1530,11 @@ export async function buildResolvedRulesetView(
     artifactIds.length > 0 ? chargerArtefacts(supabase, artifactIds) : Promise.resolve({} as ArtefactsEquipables),
   ]);
   const { armor: equipment, weapon: weaponByKey, weight, cost } = equipmentData;
+  // V4-59 : les fiches magiques du sac, sans leurs activations (le lancer se joue au serveur).
+  const objetsMagiques: Record<string, ObjetMagiqueVue> = {};
+  for (const [cle, m] of Object.entries(equipmentData.magic)) {
+    if (m) objetsMagiques[cle] = { modifiers: m.modifiers, requiresAttunement: m.requiresAttunement, ...(m.receives ? { receives: m.receives } : {}) };
+  }
   // Les sorts qu'une aptitude accorde (sous-classe) se lancent depuis la fiche comme les connus :
   // leur niveau se lit aussi, en une requête de plus, seulement s'il y en a hors des connus.
   const accordes = [
@@ -1420,5 +1546,5 @@ export async function buildResolvedRulesetView(
     (k) => !(k in spellLevels)
   );
   const niveauxAccordes = accordes.length > 0 ? await resolveSpellLevels(supabase, rulesetId, accordes) : {};
-  return { ...assembled, equipment, weaponByKey, weight, cost, spellLevels: { ...spellLevels, ...niveauxAccordes }, currencySystem, artefacts };
+  return { ...assembled, equipment, weaponByKey, weight, cost, spellLevels: { ...spellLevels, ...niveauxAccordes }, currencySystem, artefacts, objetsMagiques };
 }

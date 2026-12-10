@@ -223,7 +223,30 @@
         "epic-boon": "Faveur épique"
       },
       "repetable": "Répétable",
-      "inclut": "Inclut"
+      "inclut": "Inclut",
+      "harmonisation": "Harmonisation",
+      "harmonisationPar": "Harmonisation : {qui}",
+      "sansHarmonisation": "Sans harmonisation",
+      "lanceur": "lanceur de sorts",
+      "recoit": { "weapon": "Reçoit une arme", "armor": "Reçoit une armure", "spell": "Reçoit un sort" }
+    },
+    "objet": {
+      "ceQuIlLance": "Ce qu'il lance",
+      "sort": "Sort",
+      "cout": "Coût",
+      "nombres": "DD / attaque",
+      "action": "Action",
+      "selonNiveau": "Selon le niveau du sort",
+      "niveau": "Niveau",
+      "dd": "DD",
+      "attaque": "Attaque",
+      "mineur": "Tour de magie",
+      "inscrit": "Le sort inscrit est choisi quand l'objet est obtenu.",
+      "choisir": { "spell": "Choisir le sort", "weapon": "Choisir l'arme", "armor": "Choisir l'armure" },
+      "choisirAide": "Tant que ce choix n'est pas fait, l'objet ne lance rien et ne frappe pas.",
+      "lancer": "Lancer…",
+      "objets": "Objets",
+      "charges": "{n, plural, one {# charge} other {# charges}}"
     },
     "convocation": {
       "titre": "Créature convoquée",
@@ -2316,6 +2339,8 @@
     }
   },
   "initiative": {
+    "groupeArmes": "Armes",
+    "groupeSorts": "Sorts",
     "lancer": "Lancer",
     "lancerSur": "Lancer sur {n, plural, one {# cible} other {# cibles}}",
     "annulerLancer": "Annuler",

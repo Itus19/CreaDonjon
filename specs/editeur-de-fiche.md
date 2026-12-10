@@ -104,7 +104,7 @@ Changer la forme d'un bloc touche quatre endroits. Chaque ticket de famille les 
 | Le ruleset officiel (SRD) | Par l'import : `ingest-srd` produit la nouvelle forme. C'est le chemin normal d'une mise à jour du SRD ; personne n'édite l'officiel (règle 18) |
 | Les variantes et le ruleset personnel : entrées maison et surcharges (`ruleset_overrides`, dont les `patch_block` écrits contre l'ancienne forme) | Un script à lancer une fois, en simulation par défaut et `--write` pour écrire, qui réécrit ces lignes et **liste celles qu'il ne sait pas convertir**. Il dit ce qu'il consomme (`docs/QUOTAS.md`) |
 | Les sauvegardes de partie en fichier (ADR 0140 : des lignes exactes) et, plus tard, la base du poste (V5) | La lecture tolérante ci-dessous |
-| Les personnages | Rien : ils citent les fiches par leur clé, et une clé ne change jamais |
+| Les personnages | Rien : ils citent les fiches par leur clé, et une clé ne change jamais. Exception, V4-58 : le lignage choisi devient l'espèce ; `zCharacterBlockData` relit l'ancienne forme (`convertirLignage`) et un script réécrit la base |
 
 **La lecture tolérante.** Chaque bloc a un `schema_version` (`specs/regles-blocs.md` §2). Pour chaque bloc qui change, le noyau porte une fonction pure `v1 → v2`, testée sur des fiches du SRD. Tout ce qui lit un bloc passe par elle ; tout ce qui écrit écrit la dernière version. Pas de migration SQL : `data` est du `jsonb` et la colonne `schema_version` existe déjà.
 

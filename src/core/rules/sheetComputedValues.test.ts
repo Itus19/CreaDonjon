@@ -143,6 +143,29 @@ describe("nouvelles cibles", () => {
     expect(s.speeds.fly?.value).toBe(s.speed.value);
   });
 
+  it("vision dans le noir : « au moins » : deux traits ne s'additionnent pas, la plus longue gagne (V4-58)", () => {
+    const rs = ruleset({
+      elfe: { source: "species:elf", modifiers: [{ target: "sense.darkvision", op: "min", value: 18 }] },
+      drow: { source: "species:elven-lineage-drow", modifiers: [{ target: "sense.darkvision", op: "min", value: 36 }] },
+    });
+    const s = characterSheet(build("paladin", 1, {}, ["elfe", "drow"]), rs, [], []);
+    expect(s.senses.darkvision?.value).toBe(36);
+  });
+
+  it("taille : Moyenne par défaut, posée par l'espèce en rang de TAILLES (V4-58)", () => {
+    const sans = characterSheet(build("paladin", 1, {}, []), ruleset({}), [], []);
+    expect(sans.size.value).toBe("medium");
+    const rs = ruleset({ petit: { source: "species:halfling", modifiers: [{ target: "size", op: "set", value: 1 }] } });
+    const s = characterSheet(build("paladin", 1, {}, ["petit"]), rs, [], []);
+    expect(s.size.value).toBe("small");
+    expect(s.size.sources.map((x) => x.label)).toContain("petit");
+  });
+
+  it("taille : un rang hors bornes est ramené entre Très petite et Gargantuesque", () => {
+    const rs = ruleset({ geant: { source: "species:x", modifiers: [{ target: "size", op: "set", value: 2 }, { target: "size", op: "add", value: 9 }] } });
+    expect(characterSheet(build("paladin", 1, {}, ["geant"]), rs, [], []).size.value).toBe("gargantuan");
+  });
+
   it("maîtrises accordées par une règle, avec leur source", () => {
     const rs = ruleset({ x: { source: "class:paladin", modifiers: [{ target: "prof.weapon.martial", op: "proficiency" }, { target: "prof.armor.heavy", op: "proficiency" }] } });
     const s = characterSheet(build("paladin", 1, {}, ["x"]), rs, [], []);

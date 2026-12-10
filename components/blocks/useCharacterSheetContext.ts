@@ -6,7 +6,7 @@ import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/block
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CurrencySystem } from "@/src/core/rules/currency";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
-import { characterSheet, type Ability, type ActiveEffect, type CharacterBuild, type DerivedSheet, type EquippedItem, type ResolvedFeature } from "@/src/core/rules/sheet";
+import { characterSheet, resolveDeclaredModifiers, type Ability, type ActiveEffect, type CharacterBuild, type DerivedSheet, type EquippedItem, type ResolvedFeature } from "@/src/core/rules/sheet";
 import { routeSkillChoices } from "@/src/core/rules/skillChoiceRouting";
 import { armorAcModifier, mapChosenSkillModifiers, type ArmorData, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { asiApplies, asiModifiers, parseAsiChoice, withImplicitAsiFeat } from "@/src/core/rules/abilityScoreImprovement";
@@ -17,7 +17,7 @@ import {
 } from "@/src/core/rules/backgroundAbilityBonus";
 import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
 import { resolveChoices, type ChoiceSource, type FeatChoiceData, type OpenChoice } from "@/src/core/rules/choices";
-import { useResolvedRuleset, type RemainingChoiceView, type TraitGrantView } from "./useResolvedRuleset";
+import { useResolvedRuleset, type ObjetMagiqueVue, type RemainingChoiceView, type TraitGrantView } from "./useResolvedRuleset";
 import { useReferenceChips, type ResolvedChipView } from "./useReferenceChips";
 import { itemLabel, itemRef } from "./inventoryItem";
 import { effetsDeLObjet } from "@/src/core/rules/objetEquipable";
@@ -43,6 +43,8 @@ export interface CharacterSheetContext {
   classSelections: { key: string; level: number }[];
   isMonk: boolean;
   equippedItems: EquippedItem[];
+  /** V4-59 : les fiches magiques du sac (ce qu'un objet reçoit, la puce « Choisir le sort »). */
+  objetsMagiques: Record<string, ObjetMagiqueVue>;
   build: CharacterBuild;
   sheet: DerivedSheet;
   traits: ResolvedFeature[];
@@ -155,6 +157,7 @@ export function useCharacterSheetContext(
     featCatalog,
     currencySystem,
     artefacts,
+    objetsMagiques,
     pret: rulesetPret,
     echec: rulesetEchec,
   } = useResolvedRuleset(worldSlug, selection);
@@ -174,16 +177,24 @@ export function useCharacterSheetContext(
         const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
         if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: item.attuned ?? false }, artefact.data);
         const armor = ref?.kind === "rule" ? equipment[ref.key] : null;
+        // V4-59 (ADR 0157) : la fiche magique posée sur la base, sinon celle de l'objet — comme côté serveur.
+        const cleMagique = item.magic?.kind === "rule" ? item.magic.key : ref?.kind === "rule" ? ref.key : null;
+        const magie = cleMagique ? objetsMagiques[cleMagique] : undefined;
+        const source = `item:${item.id}`;
         return {
           key: item.id,
           label: itemLabel(item),
           equipped: item.equipped ?? false,
-          modifiers: armor ? [armorAcModifier(armor, dexMod, `item:${item.id}`, itemLabel(item))] : [],
+          modifiers: [
+            ...(armor ? [armorAcModifier(armor, dexMod, source, itemLabel(item))] : []),
+            ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, itemLabel(item), 6) : []),
+          ],
           // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
           ...(armor ? { armorCategory: armor.category } : {}),
+          ...(magie?.requiresAttunement ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
         };
       }),
-    [inventory, equipment, dexMod, artefacts]
+    [inventory, equipment, dexMod, artefacts, objetsMagiques]
   );
 
   // V3.1-116 : les choix accordés, résolus ici avec les réponses du
@@ -413,6 +424,7 @@ export function useCharacterSheetContext(
     classSelections,
     isMonk,
     equippedItems,
+    objetsMagiques,
     build,
     sheet,
     traits,

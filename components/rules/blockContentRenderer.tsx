@@ -36,7 +36,6 @@ import {
   CURRENCY_LABELS_FR,
   DAMAGE_QUALIFIER_LABELS_FR,
   DAMAGE_TYPE_LABELS_FR,
-  ITEM_RARITY_LABELS_FR,
   LANGUAGE_LABELS_FR,
   MAGIC_SCHOOL_LABELS_FR,
   MODIFIER_OP_LABELS_FR,
@@ -58,6 +57,7 @@ import type {
   ResolvedClassEquipmentBlockData,
   ResolvedItemPropertiesBlockData,
   ResolvedSpeciesTraitsBlockData,
+  ResolvedLineageRow,
   ResolvedClassProgressionBlockData,
   ResolvedFeatureCard,
   ResolvedSubclassFeaturesBlockData,
@@ -98,7 +98,7 @@ function effectOnSuccessLabel(value: string): string {
  * d'affichage change. Toute autre unite (rare, ex. gp deja gere a part par
  * `costText`) passe telle quelle.
  */
-function quantityText(q: { value: number; unit: string } | undefined): string | undefined {
+export function quantityText(q: { value: number; unit: string } | undefined): string | undefined {
   if (!q) return undefined;
   if (q.unit === "lb") return `${lbToKg(q.value)} kg`;
   if (q.unit === "ft") return `${ftToM(q.value)} m`;
@@ -106,7 +106,7 @@ function quantityText(q: { value: number; unit: string } | undefined): string | 
 }
 
 /** Cout en pieces (V1-D1) -> memes abreviations FR que l'onglet Inventaire (V1-C11), au lieu des codes SRD bruts (gp/sp/...). */
-function costText(cost: { value: number; unit: string } | undefined): string | undefined {
+export function costText(cost: { value: number; unit: string } | undefined): string | undefined {
   return cost ? `${cost.value} ${CURRENCY_LABELS_FR[cost.unit] ?? cost.unit}` : undefined;
 }
 
@@ -529,40 +529,92 @@ function Weapon({ data, worldSlug }: { data: ResolvedWeaponBlockData; worldSlug:
 }
 
 /**
- * Traits d'une espece ou d'une sous-espece (V1-D7, retour utilisateur —
- * meme motif que `Weapon` ci-dessus : faits courts en grille, traits en
- * blocs plein largeur nom+texte). `creature_type`/`size`/`speed` absents
- * pour une sous-espece (elle n'a pas sa propre taille/vitesse).
+ * V4-58, esquisse A de l'auteur : l'identité de l'espèce en puces (type,
+ * taille, vitesse, vision dans le noir, longévité ; « Lignage de … » sur une
+ * fiche de lignage), puis les lignages en un tableau soigné (une colonne par
+ * niveau où arrive un sort, puis ce que le lignage donne d'autre), puis une
+ * carte par trait. La vision dans le noir est déduite des traits, jamais
+ * stockée sur l'espèce.
  */
-/** Taille(s) possibles d'une espece (V1-D7, retour utilisateur : Type et Taille separes, fourchette precisee) — plusieurs lignes si l'espece a un choix (Humain, Tieffelin). */
-function speciesSizeText(sizes: { label: string; range?: string }[]): ReactNode {
+function SpeciesTraits({ data, worldSlug }: { data: ResolvedSpeciesTraitsBlockData; worldSlug: string }) {
+  const tailles = (data.sizes ?? []).map((s) => SIZE_LABELS_FR[s.label] ?? s.label);
+  const estLignage = data.lineage_of_name !== undefined;
+  const puces = [
+    ...(estLignage ? [`Lignage de : ${data.lineage_of_name}`] : []),
+    ...(data.creature_type ? [CREATURE_TYPE_LABELS_FR[data.creature_type] ?? data.creature_type] : []),
+    ...(tailles.length > 0 ? [tailles.join(" ou ")] : []),
+    ...(data.speed ? [`Vitesse ${vitesseEnMetres(data.speed)}`] : []),
+    // Une espèce dit toujours si elle voit dans le noir ; un lignage seulement s'il change quelque chose.
+    ...(data.darkvision_m ? [`Vision dans le noir ${data.darkvision_m} m`] : !estLignage && data.darkvision_m === null ? ["Pas de vision dans le noir"] : []),
+    ...(data.lifespan ? [data.lifespan] : []),
+  ];
+  const fourchettes = (data.sizes ?? []).filter((s) => s.range);
   return (
-    <span className="flex flex-col gap-0.5">
-      {sizes.map((s, i) => (
-        <span key={i}>
-          {SIZE_LABELS_FR[s.label] ?? s.label}
-          {s.range ? ` (${s.range})` : ""}
-        </span>
-      ))}
-    </span>
+    <div className="flex flex-col gap-4">
+      {puces.length > 0 ? <Chips items={puces} /> : null}
+      {fourchettes.length > 0 ? (
+        <p className="text-xs text-ink-muted">
+          {fourchettes.map((s) => `${SIZE_LABELS_FR[s.label] ?? s.label} : ${s.range}`).join(" · ")}
+        </p>
+      ) : null}
+      <TableauDesLignages lignages={data.lineages ?? []} worldSlug={worldSlug} />
+      {data.traits.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">Traits</span>
+          {data.traits.map((t) => (
+            <div key={t.key} className="rounded-md border border-edge/60 bg-panel-raised p-2.5 text-sm text-ink">
+              <LienRegle worldSlug={worldSlug} ruleKey={t.key} className="font-semibold hover:underline">
+                {t.resolved_name}
+              </LienRegle>
+              {t.resolved_description ? <div className="mt-1 text-ink-muted">{renderMarkdownBoldText(t.resolved_description, `trait-${t.key}`)}</div> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-function SpeciesTraits({ data, worldSlug }: { data: ResolvedSpeciesTraitsBlockData; worldSlug: string }) {
-  const items = [
-    ...(data.creature_type ? [{ label: "Type", value: CREATURE_TYPE_LABELS_FR[data.creature_type] ?? data.creature_type }] : []),
-    ...(data.sizes && data.sizes.length > 0 ? [{ label: "Taille", value: speciesSizeText(data.sizes) }] : []),
-    ...(data.speed ? [{ label: "Vitesse", value: quantityText(data.speed) as string }] : []),
-    ...(data.lifespan ? [{ label: "Espérance de vie", value: data.lifespan }] : []),
-  ];
+/** Une vitesse en mètres de jeu (1,5 m par case de 5 pieds : 30 pieds = 9 m, comme le SRD français), et non la conversion exacte. */
+function vitesseEnMetres(q: { value: number; unit: string }): string {
+  const m = q.unit === "ft" ? (q.value / 5) * 1.5 : q.value;
+  return `${m.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${q.unit === "ft" || q.unit === "m" ? "m" : q.unit}`;
+}
+
+/** V4-58, esquisse A : les lignages d'une espèce en tableau soigné, une colonne par niveau de personnage où arrive un sort. */
+function TableauDesLignages({ lignages, worldSlug }: { lignages: ResolvedLineageRow[]; worldSlug: string }) {
+  if (lignages.length === 0) return null;
+  const niveaux = [...new Set(lignages.flatMap((l) => l.spells.map((x) => x.level)))].sort((a, b) => a - b);
+  const avecEnPlus = lignages.some((l) => l.extras.length > 0);
+  const lien = (key: string, nom: string) => (
+    <LienRegle key={key} worldSlug={worldSlug} ruleKey={key} className="hover:underline" style={{ color: "var(--link-rule)" }}>
+      {nom}
+    </LienRegle>
+  );
+  const enListe = (els: ReactNode[]) => (els.length > 0 ? <span className="flex flex-col gap-0.5">{els}</span> : <span className="text-ink-muted">—</span>);
+  const rows = lignages.map((l) => [
+    { key: "lineage", value: <span className="font-semibold">{lien(l.key, l.name)}</span> },
+    ...niveaux.map((n) => ({ key: `n${n}`, value: enListe(l.spells.filter((x) => x.level === n).map((x) => lien(x.key, x.name))) })),
+    ...(avecEnPlus ? [{ key: "extras", value: enListe(l.extras.map((e) => lien(e.key, e.name))) }] : []),
+  ]);
+  const unParRepos = lignages.some((l) => l.spells.some((x) => x.once_per_long_rest));
   return (
-    <div className="flex flex-col gap-5">
-      {items.length > 0 && <KeyValues items={items} />}
-      <div className="flex flex-col gap-3">
-        {data.traits.map((t, i) => (
-          <ResolvedRefDetail key={i} worldSlug={worldSlug} refItem={t} />
-        ))}
-      </div>
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{lignages.length > 1 ? "Lignages" : "Lignage"}</span>
+      <ProgressionTable
+        columns={[
+          { key: "lineage", label: "Lignage" },
+          ...niveaux.map((n) => ({ key: `n${n}`, label: `Niveau ${n}` })),
+          ...(avecEnPlus ? [{ key: "extras", label: "En plus" }] : []),
+        ]}
+        rows={rows}
+      />
+      {niveaux.length > 0 ? (
+        <p className="text-xs text-ink-muted">
+          {unParRepos ? "Un sort par niveau, lancé une fois sans emplacement par repos long. " : ""}
+          La caractéristique d&apos;incantation se choisit avec le lignage.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -592,15 +644,17 @@ function Armor({ data }: { data: ArmorBlockData }) {
  * une monture n'a pas de rarete, un objet mondain n'a pas de capacite de
  * charge, un paquetage n'a ni l'un ni l'autre.
  */
+/**
+ * V4-59 (esquisse A) : la catégorie, la rareté, l'harmonisation, le poids et le prix passent en puces sous le nom
+ * (`PucesObjet`) ; la section ne garde que le reste (capacité, contenu, dégâts et sauvegarde d'un objet jeté).
+ */
+export function proprietesHorsPuces(data: Partial<ResolvedItemPropertiesBlockData>): boolean {
+  return Boolean(data.capacity || data.damage || data.save || (data.contents && data.contents.length > 0));
+}
+
 function ItemProperties({ data, worldSlug }: { data: ResolvedItemPropertiesBlockData; worldSlug: string }) {
   const items = [
-    ...(data.category ? [{ label: "Catégorie", value: data.category }] : []),
-    ...(data.weight ? [{ label: "Poids", value: quantityText(data.weight) as string }] : []),
-    ...(data.cost ? [{ label: "Valeur", value: costText(data.cost) as string }] : []),
     ...(data.capacity ? [{ label: "Capacité de charge", value: data.capacity }] : []),
-    ...(data.rarity ? [{ label: "Rareté", value: ITEM_RARITY_LABELS_FR[data.rarity] ?? data.rarity }] : []),
-    ...(data.requires_attunement !== undefined ? [{ label: "Harmonisation", value: data.requires_attunement ? "Requise" : "Non requise" }] : []),
-    ...(data.attunement_restriction ? [{ label: "Restriction d'harmonisation", value: data.attunement_restriction }] : []),
     ...(data.damage
       ? [
           {
@@ -982,7 +1036,7 @@ const POIDS_MULTICLASSAGE: Record<SubclassSpellcastingBlockData["caster_weight"]
 };
 
 /** Les classes du SRD, pour nommer une liste de sorts (V3.1-211) ; une classe maison garde sa clé. */
-const LISTES_DE_SORTS_FR: Record<string, string> = {
+export const LISTES_DE_SORTS_FR: Record<string, string> = {
   barbarian: "Barbare", bard: "Barde", cleric: "Clerc", druid: "Druide", fighter: "Guerrier", monk: "Moine",
   paladin: "Paladin", ranger: "Rôdeur", rogue: "Roublard", sorcerer: "Ensorceleur", warlock: "Occultiste", wizard: "Magicien",
 };
@@ -1513,24 +1567,13 @@ function BackgroundEquipmentCard({
 }
 
 /**
- * Le don accorde lie vers sa propre fiche ET reprend sa propre description
- * (V1-D7) — `data.feat_name`/`data.feat_description` sont ajoutes a la
- * lecture par le service (ResolvedBackgroundBlockData), jamais stockes tels
- * quels dans le bloc. Seul le don beneficie de cette resolution parmi les
- * champs simples : les maitrises de competence/outil n'ont pas de fiche
- * propre dans ce systeme (cf. commentaire de `zBackgroundBlockData`), un
- * simple libelle suffit.
- *
- * Mise en page (V1-D7, sur retour utilisateur) : trois sections nettement
- * separees (`gap-5`, plus aere que les autres blocs `key_values`) plutot
- * qu'une seule grille — caracteristiques/outil/competences sur une ligne,
- * le don seul sur la sienne (toujours `fullWidth`, mais dans son propre
- * `KeyValues` : un `gap` de conteneur, pas le `gap-y` interne de la grille,
- * separe mieux deux sections que deux lignes d'une meme grille), puis
- * l'equipement hors de `key_values` — deux encadres cote a cote, cf.
- * BackgroundEquipmentCard. Le libelle "Equipement de depart" reprend le
- * meme style que les etiquettes `KeyValues` (gras, majuscules) plutot que
- * l'ancien style muet a 10px, pour rester coherent avec le reste du bloc.
+ * L'historique (V4-58, esquisse A de l'auteur) : ses trois caractéristiques,
+ * son don, ses compétences et son outil en puces ; l'équipement de départ en
+ * deux cartes A et B (les mêmes, cliquables, à la création de personnage) ;
+ * puis la carte du don d'origine, avec son texte et ce que l'historique lui
+ * impose (`feat_imposed`, Acolyte : liste du Clerc). Nom, texte et réponses
+ * imposées sont ajoutés à la lecture (ResolvedBackgroundBlockData), jamais
+ * stockés.
  */
 function Background({
   data,
@@ -1541,29 +1584,28 @@ function Background({
   worldSlug: string;
   equipmentInteraction?: EquipmentCardInteraction;
 }) {
-  const statItems = [
-    { label: "Valeurs de caractéristique", value: data.ability_scores.map(abilityLabel).join(", ") },
-    ...(data.tool_proficiency ? [{ label: "Maîtrise d'outil", value: proficiencyLabel(data.tool_proficiency) }] : []),
-    { label: "Maîtrises de compétence", value: data.skill_proficiencies.map(skillLabel).join(", ") },
+  // V4-58, esquisse A : l'identité en puces, l'équipement A/B, puis la carte du don d'origine.
+  const puces = [
+    data.ability_scores.map(abilityLabel).join(", "),
+    `Don : ${data.feat_name}`,
+    ...(data.skill_proficiencies.length > 0 ? [data.skill_proficiencies.map(skillLabel).join(", ")] : []),
+    ...(data.tool_proficiency ? [proficiencyLabel(data.tool_proficiency)] : []),
   ];
-  return (
-    <div className="flex flex-col gap-5">
-      <KeyValues items={statItems} />
-      {/* Titre "DON : <nom>" plutot qu'une paire etiquette/valeur separee
-          (retour utilisateur, V2-G1 : la hierarchie label "Don" + lien en
-          valeur lisait mal) — meme gabarit que `ResolvedRefDetail` (lien
-          gras en capitales + texte en dessous), pas un nouveau style. */}
-      <div className="flex flex-col gap-1">
-        <LienRegle
-          worldSlug={worldSlug}
-          ruleKey={data.feat.key}
-          className="text-xs font-bold uppercase tracking-wide hover:underline"
-          style={{ color: "var(--link-rule)" }}
-        >
-          Don : {data.feat_name}
+  const carteDuDon = (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">Don d&apos;origine</span>
+      <div className="rounded-md border border-edge/60 bg-panel-raised p-2.5 text-sm text-ink">
+        <LienRegle worldSlug={worldSlug} ruleKey={data.feat.key} className="font-semibold hover:underline">
+          {data.feat_name}
         </LienRegle>
-        {data.feat_description && <div className="text-sm text-ink-muted">{renderMarkdownBoldText(data.feat_description, "feat")}</div>}
+        {data.feat_imposed && data.feat_imposed.length > 0 ? <span className="text-ink-muted">, liste imposée : {data.feat_imposed.join(", ")}</span> : null}
+        {data.feat_description ? <div className="mt-1 text-ink-muted">{renderMarkdownBoldText(data.feat_description, "feat")}</div> : null}
       </div>
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      <Chips items={puces} />
       <div className="flex flex-col gap-2">
         <span className="text-xs font-bold uppercase tracking-wide text-ink">Équipement de départ</span>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1572,6 +1614,7 @@ function Background({
           ))}
         </div>
       </div>
+      {carteDuDon}
     </div>
   );
 }

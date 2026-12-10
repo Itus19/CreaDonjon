@@ -37,8 +37,9 @@ export function rulesetSelectionFromBlocks(
         level: c.level,
         ...(c.subclass?.kind === "rule" && c.subclass.key ? { subclass: c.subclass.key } : {}),
       })),
+    // V4-59 : la fiche magique posée sur une base (« Arme +1 » sur une épée longue) se lit aussi.
     equipmentKeys: (inventory?.items ?? [])
-      .map(itemRef)
+      .flatMap((it) => [itemRef(it), it.magic])
       .filter((r): r is { kind: "rule"; key: string } => r?.kind === "rule")
       .map((r) => r.key),
     artifactIds: (inventory?.items ?? [])

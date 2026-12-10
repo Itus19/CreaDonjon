@@ -224,410 +224,6 @@
       }
     ]
   },
-  "elven-lineage": {
-    "_regle": "Lignage elfique : Drow, Elfe sylvestre ou Haut-elfe ; sorts aux niveaux 1, 3, 5.",
-    "grants": [
-      {
-        "id": "lineage",
-        "label": {
-          "fr": "Lignage elfique",
-          "en": "Elven lineage"
-        },
-        "from": {
-          "kind": "option",
-          "options": [
-            {
-              "id": "drow",
-              "label": {
-                "fr": "Drow",
-                "en": "Drow"
-              },
-              "spells": [
-                {
-                  "key": "dancing-lights"
-                },
-                {
-                  "key": "faerie-fire",
-                  "at_level": 3,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                },
-                {
-                  "key": "darkness",
-                  "at_level": 5,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                }
-              ]
-            },
-            {
-              "id": "wood-elf",
-              "label": {
-                "fr": "Elfe sylvestre",
-                "en": "Wood Elf"
-              },
-              "modifiers": [
-                {
-                  "target": "speed",
-                  "op": "add",
-                  "value": 5
-                }
-              ],
-              "spells": [
-                {
-                  "key": "druidcraft"
-                },
-                {
-                  "key": "longstrider",
-                  "at_level": 3,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                },
-                {
-                  "key": "pass-without-trace",
-                  "at_level": 5,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                }
-              ]
-            },
-            {
-              "id": "high-elf",
-              "label": {
-                "fr": "Haut-elfe",
-                "en": "High Elf"
-              },
-              "spells": [
-                {
-                  "key": "prestidigitation"
-                },
-                {
-                  "key": "detect-magic",
-                  "at_level": 3,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                },
-                {
-                  "key": "misty-step",
-                  "at_level": 5,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                }
-              ]
-            }
-          ]
-        }
-      },
-      {
-        "id": "ability",
-        "label": {
-          "fr": "Caractéristique d'incantation",
-          "en": "Spellcasting ability"
-        },
-        "from": {
-          "kind": "ability",
-          "options": [
-            "int",
-            "wis",
-            "cha"
-          ],
-          "spellcasting": true
-        }
-      }
-    ]
-  },
-  "gnomish-lineage": {
-    "_regle": "Lignage gnome : gnome des forets ou des roches.",
-    "grants": [
-      {
-        "id": "lineage",
-        "label": {
-          "fr": "Lignage gnome",
-          "en": "Gnomish lineage"
-        },
-        "from": {
-          "kind": "option",
-          "options": [
-            {
-              "id": "forest-gnome",
-              "label": {
-                "fr": "Gnome des forêts",
-                "en": "Forest Gnome"
-              },
-              "spells": [
-                {
-                  "key": "minor-illusion"
-                },
-                {
-                  "key": "speak-with-animals",
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": "proficiency",
-                    "refresh": "long_rest"
-                  }
-                }
-              ]
-            },
-            {
-              "id": "rock-gnome",
-              "label": {
-                "fr": "Gnome des roches",
-                "en": "Rock Gnome"
-              },
-              "spells": [
-                {
-                  "key": "mending"
-                },
-                {
-                  "key": "prestidigitation"
-                }
-              ]
-            }
-          ]
-        }
-      },
-      {
-        "id": "ability",
-        "label": {
-          "fr": "Caractéristique d'incantation",
-          "en": "Spellcasting ability"
-        },
-        "from": {
-          "kind": "ability",
-          "options": [
-            "int",
-            "wis",
-            "cha"
-          ],
-          "spellcasting": true
-        }
-      }
-    ]
-  },
-  "fiendish-legacy": {
-    "_regle": "Heritage fielon : abyssal, chtonien ou infernal ; sorts aux niveaux 1, 3, 5.",
-    "grants": [
-      {
-        "id": "legacy",
-        "label": {
-          "fr": "Héritage fiélon",
-          "en": "Fiendish legacy"
-        },
-        "from": {
-          "kind": "option",
-          "options": [
-            {
-              "id": "abyssal",
-              "label": {
-                "fr": "Abyssal",
-                "en": "Abyssal"
-              },
-              "spells": [
-                {
-                  "key": "poison-spray"
-                },
-                {
-                  "key": "ray-of-sickness",
-                  "at_level": 3,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                },
-                {
-                  "key": "hold-person",
-                  "at_level": 5,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                }
-              ]
-            },
-            {
-              "id": "chthonic",
-              "label": {
-                "fr": "Chtonien",
-                "en": "Chthonic"
-              },
-              "spells": [
-                {
-                  "key": "chill-touch"
-                },
-                {
-                  "key": "false-life",
-                  "at_level": 3,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                },
-                {
-                  "key": "ray-of-enfeeblement",
-                  "at_level": 5,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                }
-              ]
-            },
-            {
-              "id": "infernal",
-              "label": {
-                "fr": "Infernal",
-                "en": "Infernal"
-              },
-              "spells": [
-                {
-                  "key": "fire-bolt"
-                },
-                {
-                  "key": "hellish-rebuke",
-                  "at_level": 3,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                },
-                {
-                  "key": "darkness",
-                  "at_level": 5,
-                  "always_prepared": true,
-                  "free_cast": {
-                    "uses": 1,
-                    "refresh": "long_rest"
-                  }
-                }
-              ]
-            }
-          ]
-        }
-      },
-      {
-        "id": "ability",
-        "label": {
-          "fr": "Caractéristique d'incantation",
-          "en": "Spellcasting ability"
-        },
-        "from": {
-          "kind": "ability",
-          "options": [
-            "int",
-            "wis",
-            "cha"
-          ],
-          "spellcasting": true
-        }
-      }
-    ]
-  },
-  "giant-ancestry": {
-    "_regle": "Ascendance gigante (goliath) : un benefice au choix, utilisable un nombre de fois egal au bonus de maitrise par repos long (SRD 5.2.1).",
-    "grants": [
-      {
-        "id": "ancestry",
-        "label": {
-          "fr": "Ascendance gigante",
-          "en": "Giant ancestry"
-        },
-        "from": {
-          "kind": "option",
-          "options": [
-            {
-              "id": "cloud",
-              "label": {
-                "fr": "Saut des nuées",
-                "en": "Cloud's Jaunt"
-              },
-              "description": {
-                "fr": "Action bonus : téléportation jusqu'à 9 m vers un espace inoccupé visible.",
-                "en": "Bonus action: teleport up to 30 feet to an unoccupied space you can see."
-              }
-            },
-            {
-              "id": "fire",
-              "label": {
-                "fr": "Brûlure ignée",
-                "en": "Fire's Burn"
-              },
-              "description": {
-                "fr": "Quand vous touchez une cible avec un jet d'attaque et lui infligez des dégâts : +1d10 dégâts de feu.",
-                "en": "When you hit a target with an attack roll and deal damage to it: +1d10 Fire damage."
-              }
-            },
-            {
-              "id": "frost",
-              "label": {
-                "fr": "Froid mordant",
-                "en": "Frost's Chill"
-              },
-              "description": {
-                "fr": "Quand vous touchez et infligez des dégâts : +1d6 dégâts de froid, et la Vitesse de la cible baisse de 3 m jusqu'au début de votre prochain tour.",
-                "en": "When you hit and deal damage: +1d6 Cold damage, and the target's Speed is reduced by 10 feet until the start of your next turn."
-              }
-            },
-            {
-              "id": "hill",
-              "label": {
-                "fr": "Renversement des coteaux",
-                "en": "Hill's Tumble"
-              },
-              "description": {
-                "fr": "Quand vous touchez une créature de taille G ou inférieure et lui infligez des dégâts : elle est À terre.",
-                "en": "When you hit a Large or smaller creature and deal damage to it: it has the Prone condition."
-              }
-            },
-            {
-              "id": "stone",
-              "label": {
-                "fr": "Endurance de la pierre",
-                "en": "Stone's Endurance"
-              },
-              "description": {
-                "fr": "Réaction quand vous subissez des dégâts : lancez 1d12, ajoutez votre modificateur de Constitution, et réduisez les dégâts d'autant.",
-                "en": "Reaction when you take damage: roll 1d12, add your Constitution modifier, and reduce the damage by that total."
-              }
-            },
-            {
-              "id": "storm",
-              "label": {
-                "fr": "Tonnerre des cieux",
-                "en": "Storm's Thunder"
-              },
-              "description": {
-                "fr": "Réaction quand une créature à 18 m ou moins vous inflige des dégâts : elle subit 1d8 dégâts de tonnerre.",
-                "en": "Reaction when a creature within 60 feet damages you: it takes 1d8 Thunder damage."
-              }
-            }
-          ]
-        }
-      }
-    ]
-  },
   "acolyte": {
     "_regle": "Acolyte : Initie a la magie (Clerc).",
     "grants": [],
@@ -1435,6 +1031,174 @@
         "from": {
           "kind": "feat",
           "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "elven-lineage-drow": {
+    "_regle": "Lignage elfique : Drow, caracteristique d'incantation des sorts du lignage (V4-58).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Caractéristique d'incantation",
+          "en": "Spellcasting ability"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ],
+          "spellcasting": true
+        }
+      }
+    ]
+  },
+  "elven-lineage-wood-elf": {
+    "_regle": "Lignage elfique : Elfe sylvestre, caracteristique d'incantation des sorts du lignage (V4-58).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Caractéristique d'incantation",
+          "en": "Spellcasting ability"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ],
+          "spellcasting": true
+        }
+      }
+    ]
+  },
+  "elven-lineage-high-elf": {
+    "_regle": "Lignage elfique : Haut-elfe, caracteristique d'incantation des sorts du lignage (V4-58).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Caractéristique d'incantation",
+          "en": "Spellcasting ability"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ],
+          "spellcasting": true
+        }
+      }
+    ]
+  },
+  "gnomish-lineage-forest-gnome": {
+    "_regle": "Lignage gnome : Gnome des forêts, caracteristique d'incantation des sorts du lignage (V4-58).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Caractéristique d'incantation",
+          "en": "Spellcasting ability"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ],
+          "spellcasting": true
+        }
+      }
+    ]
+  },
+  "gnomish-lineage-rock-gnome": {
+    "_regle": "Lignage gnome : Gnome des roches, caracteristique d'incantation des sorts du lignage (V4-58).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Caractéristique d'incantation",
+          "en": "Spellcasting ability"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ],
+          "spellcasting": true
+        }
+      }
+    ]
+  },
+  "fiendish-legacy-abyssal": {
+    "_regle": "Heritage fielon : Abyssal, caracteristique d'incantation des sorts du lignage (V4-58).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Caractéristique d'incantation",
+          "en": "Spellcasting ability"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ],
+          "spellcasting": true
+        }
+      }
+    ]
+  },
+  "fiendish-legacy-chthonic": {
+    "_regle": "Heritage fielon : Chtonien, caracteristique d'incantation des sorts du lignage (V4-58).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Caractéristique d'incantation",
+          "en": "Spellcasting ability"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ],
+          "spellcasting": true
+        }
+      }
+    ]
+  },
+  "fiendish-legacy-infernal": {
+    "_regle": "Heritage fielon : Infernal, caracteristique d'incantation des sorts du lignage (V4-58).",
+    "grants": [
+      {
+        "id": "ability",
+        "label": {
+          "fr": "Caractéristique d'incantation",
+          "en": "Spellcasting ability"
+        },
+        "from": {
+          "kind": "ability",
+          "options": [
+            "int",
+            "wis",
+            "cha"
+          ],
+          "spellcasting": true
         }
       }
     ]

@@ -25,6 +25,8 @@ import {
   type ReferencePrimitive,
   type SubclassFeaturesBlockData,
   zGrantedSpellsBlockData,
+  zModifiersBlockData,
+  zSpeciesTraitsBlockData,
   type ScalingBlockData,
   type SpeciesTraitsBlockData,
   type StatBlockBlockData,
@@ -64,6 +66,7 @@ import {
   getRulesetEntryByKey,
   getRulesetEntryByKeyAcrossRulesets,
   getRulesetEntriesByKeysAcrossRulesets,
+  listLineageKeysAcrossRulesets,
   insertRulesetVariant,
   listBlocksForRulesetEntry,
   listBlocksForRulesetEntries,
@@ -87,6 +90,8 @@ import {
   type RulesetOverrideRow,
 } from "@/src/server/repos/rules";
 import { getWorldDefaultRulesetId, setWorldDefaultRuleset } from "@/src/server/repos/worlds";
+import { zActivationBlockData, zRuleResourcesBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { coutLisible, lancersDeLObjet, nombresFixes, SORT_INSCRIT, tableauParNiveau } from "@/src/core/rules/objetQuiLance";
 import { listCampaignsForWorld, updateCampaignRuleset } from "@/src/server/repos/campaigns";
 import { getWorldBySlug } from "@/src/server/services/worldLookup";
 import type { Locale } from "@/src/i18n/request";
@@ -536,6 +541,14 @@ export interface RuleEntryDetail {
   summons?: SummonedCreatureView[];
   /** V4-122 (esquisse A) : les formes au choix d'une convocation (Appel de familier), pour la rangée de formes. */
   summonForms?: SummonFormsView;
+  /** V4-59 (esquisse A) : « Ce qu'il lance », les sorts d'un objet, nommés, avec leur coût et leurs nombres. */
+  itemCasts?: ItemCastView;
+}
+
+/** V4-59 (ADR 0157, esquisse A) — les lignes du tableau « Ce qu'il lance » d'un objet, et le tableau par niveau du parchemin. */
+export interface ItemCastView {
+  rows: { activationId: string; spellKey: string | null; spellName: string; cost: string; numbers: string; action: string }[];
+  byLevel: { level: number; dc?: number; attackBonus?: number }[];
 }
 
 /**
@@ -693,6 +706,8 @@ export type ResolvedBackgroundEquipmentOption = Omit<BackgroundEquipmentOption, 
 export type ResolvedBackgroundBlockData = Omit<BackgroundBlockData, "equipment_options"> & {
   feat_name: string;
   feat_description: string;
+  /** V4-58 : les réponses que l'historique impose au don (`choices.presets`, Acolyte : la liste du Clerc), par nom. */
+  feat_imposed?: string[];
   equipment_options: ResolvedBackgroundEquipmentOption[];
 };
 
@@ -770,7 +785,33 @@ export type ResolvedWeaponBlockData = Omit<WeaponBlockData, "properties" | "mast
  */
 export type ResolvedSpeciesTraitsBlockData = Omit<SpeciesTraitsBlockData, "traits"> & {
   traits: (ReferencePrimitive & { resolved_name: string; resolved_description: string })[];
+  /** V4-58 : la vision dans le noir (m) que donnent les traits, lue sur leurs modificateurs ; `null` sans. Absente hors de la fiche de règle. */
+  darkvision_m?: number | null;
+  /** V4-58 : sur une fiche de lignage, le nom de son espèce. */
+  lineage_of_name?: string;
+  /** V4-58, esquisse A : une ligne par lignage (l'espèce les liste tous, un lignage se montre seul). */
+  lineages?: ResolvedLineageRow[];
 };
+
+/** V4-58 : un lignage dans le tableau soigné de son espèce : ses sorts par niveau de personnage, et ce qu'il donne d'autre. */
+export type ResolvedLineageRow = {
+  key: string;
+  name: string;
+  spells: { level: number; key: string; name: string; once_per_long_rest: boolean }[];
+  extras: { key: string; name: string }[];
+};
+
+/** La vision dans le noir que posent des traits (`sense.darkvision`, `min` ou `set`) : la plus longue, en mètres. */
+function visionDansLeNoir(fiches: Map<string, ResolvedEntryBlocks>, keys: readonly string[]): number | null {
+  let m: number | null = null;
+  for (const k of keys) {
+    const lu = zModifiersBlockData.safeParse(fiches.get(k)?.blocksByType.get("modifiers"));
+    for (const mod of lu.success ? lu.data.modifiers : []) {
+      if (mod.target === "sense.darkvision" && (mod.op === "min" || mod.op === "set") && typeof mod.value === "number") m = Math.max(m ?? 0, mod.value);
+    }
+  }
+  return m;
+}
 
 /**
  * `item_properties.contents` (V1-D7, passe Objet — paquetages d'aventurier)
@@ -1184,9 +1225,14 @@ export async function getRuleEntryForWorld(
       ...bgData.equipment_options.flatMap((opt) => opt.items.flatMap((it) => (it.ref ? [it.ref.key] : []))),
       ...bgData.equipment_options.flatMap((opt) => opt.items.flatMap((it) => it.category_options?.map((c) => c.key) ?? [])),
     ];
+    // V4-58 : ce que l'historique impose au don (Acolyte : la liste du Clerc), montré dans la carte du don.
+    const presets = (blocks.find((b) => b.blockType === "choices")?.data as { presets?: Record<string, string[]> } | undefined)?.presets ?? {};
+    const imposes = Object.entries(presets)
+      .filter(([k]) => k.startsWith(`${bgData.feat.key}.`))
+      .flatMap(([, v]) => v);
     const [featDetail, itemNames] = await Promise.all([
       resolveEntryDetail(supabase, rulesetId, bgData.feat.key, locale),
-      resolveEntryNames(supabase, rulesetId, itemKeys, locale),
+      resolveEntryNames(supabase, rulesetId, [...itemKeys, ...imposes], locale),
     ]);
     blocks[backgroundBlockIndex] = {
       ...blocks[backgroundBlockIndex],
@@ -1194,6 +1240,7 @@ export async function getRuleEntryForWorld(
         ...bgData,
         feat_name: featDetail?.name ?? bgData.feat.key,
         feat_description: featDetail?.description ?? "",
+        ...(imposes.length > 0 ? { feat_imposed: imposes.map((k) => itemNames.get(k) ?? k) } : {}),
         equipment_options: bgData.equipment_options.map((opt) => ({
           ...opt,
           items: opt.items.map((it) => ({
@@ -1356,15 +1403,50 @@ export async function getRuleEntryForWorld(
   // trait (V1-D7, retour utilisateur : "botte et caracteristiques... un
   // bloc comme pour Don") — meme motif que `weapon` ci-dessus, applique des
   // le depart a la description plutot qu'au seul nom.
+  // V4-58 (esquisse A) : la vision dans le noir déduite des modificateurs des
+  // traits, et le tableau des lignages (sorts par niveau, ce qu'ils donnent
+  // d'autre). Lectures : les lignages de l'espèce (une), leurs blocs et ceux
+  // des traits (un lot), les détails des traits et les noms (deux lots).
   const speciesTraitsBlockIndex = blocks.findIndex((b) => b.blockType === "species_traits");
   if (speciesTraitsBlockIndex !== -1) {
     const traitsData = blocks[speciesTraitsBlockIndex].data as SpeciesTraitsBlockData;
-    const details = await resolveEntryDetails(
-      supabase,
-      rulesetId,
-      traitsData.traits.map((t) => t.key),
-      locale
-    );
+    const traitKeys = traitsData.traits.map((t) => t.key);
+    const parentKey = traitsData.lineage_of?.kind === "rule" ? traitsData.lineage_of.key : undefined;
+    const lineageKeys = parentKey
+      ? [entryKey]
+      : await listLineageKeysAcrossRulesets(supabase, (await walkRulesetChain(supabase, rulesetId)).map((l) => l.rulesetId), entryKey);
+    const lineageFiches = await resolveEntryBlocksInRulesetBatch(supabase, rulesetId, lineageKeys);
+    const lineageData = lineageKeys.map((k) => {
+      const corps = zSpeciesTraitsBlockData.safeParse(lineageFiches.get(k)?.blocksByType.get("species_traits"));
+      const sorts = zGrantedSpellsBlockData.safeParse(lineageFiches.get(k)?.blocksByType.get("granted_spells"));
+      return { key: k, traits: corps.success ? corps.data.traits.map((t) => t.key) : [], spells: sorts.success ? sorts.data.spells : [] };
+    });
+    const lineageTraitKeys = lineageData.flatMap((l) => l.traits);
+    const [details, traitFiches, names] = await Promise.all([
+      resolveEntryDetails(supabase, rulesetId, traitKeys, locale),
+      resolveEntryBlocksInRulesetBatch(supabase, rulesetId, traitKeys),
+      resolveEntryNames(
+        supabase,
+        rulesetId,
+        [...lineageKeys, ...lineageTraitKeys, ...lineageData.flatMap((l) => l.spells.map((x) => x.key)), ...(parentKey ? [parentKey] : [])],
+        locale
+      ),
+    ]);
+    const lineages: ResolvedLineageRow[] = lineageData
+      .filter((l) => l.traits.length > 0 || l.spells.length > 0)
+      .map((l) => ({
+        key: l.key,
+        name: names.get(l.key) ?? lineageFiches.get(l.key)?.name ?? l.key,
+        spells: l.spells.map((x) => ({
+          level: x.at_level ?? 1,
+          key: x.key,
+          name: names.get(x.key) ?? x.key,
+          once_per_long_rest: x.free_cast?.uses === 1 && x.free_cast.refresh === "long_rest",
+        })),
+        // Un trait qui ne fait que nommer un sort du lignage (« lineage-spell-darkness ») est déjà dans les colonnes.
+        extras: l.traits.filter((t) => !l.spells.some((x) => t.endsWith(`-${x.key}`))).map((t) => ({ key: t, name: names.get(t) ?? t })),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
     blocks[speciesTraitsBlockIndex] = {
       ...blocks[speciesTraitsBlockIndex],
       data: {
@@ -1374,6 +1456,9 @@ export async function getRuleEntryForWorld(
           resolved_name: details.get(t.key)?.name ?? t.key,
           resolved_description: details.get(t.key)?.description ?? "",
         })),
+        darkvision_m: visionDansLeNoir(traitFiches, traitKeys),
+        ...(parentKey ? { lineage_of_name: names.get(parentKey) ?? parentKey } : {}),
+        lineages,
       } satisfies ResolvedSpeciesTraitsBlockData,
     };
   }
@@ -1872,6 +1957,37 @@ export async function listRuleEntryBlocksByKeys(
   return result;
 }
 
+const ACTION_FR: Record<string, string> = { action: "Action", bonus: "Action bonus", reaction: "Réaction", magic: "Magie", free: "Libre", none: "—", attack: "Attaque" };
+
+async function itemCastView(supabase: TypedClient, worldId: string, lue: Pick<RuleEntryDetail, "entryKey" | "entryType" | "blocks">, locale: Locale): Promise<ItemCastView | null> {
+  if (lue.entryType !== "magic_item" && lue.entryType !== "item") return null;
+  const act = zActivationBlockData.safeParse(lue.blocks.find((b) => b.blockType === "activation")?.data);
+  if (!act.success) return null;
+  const lancers = lancersDeLObjet(act.data, { itemKey: lue.entryKey });
+  if (lancers.length === 0) return null;
+  const res = zRuleResourcesBlockData.safeParse(lue.blocks.find((b) => b.blockType === "resources")?.data);
+  const ressources = res.success ? res.data.resources : [];
+  const cles = lancers.filter((l) => l.spell !== SORT_INSCRIT).map((l) => l.spell);
+  const rulesetId = cles.length > 0 ? await getWorldDefaultRulesetId(supabase, worldId) : null;
+  const noms = rulesetId ? await resolveEntryNames(supabase, rulesetId, cles, locale) : new Map<string, string>();
+  const byLevel = lancers.map(tableauParNiveau).find((t) => t.length > 0) ?? [];
+  return {
+    rows: lancers.map((l) => {
+      const fixes = byLevel.length > 0 ? {} : nombresFixes(l, 0);
+      const nombres = [fixes.dc !== undefined ? `DD ${fixes.dc}` : null, fixes.attackBonus !== undefined ? `attaque +${fixes.attackBonus}` : null].filter(Boolean).join(", ");
+      return {
+        activationId: l.activationId,
+        spellKey: l.spell === SORT_INSCRIT ? null : l.spell,
+        spellName: l.spell === SORT_INSCRIT ? "Le sort inscrit" : (noms.get(l.spell) ?? l.spell),
+        cost: coutLisible(l, ressources),
+        numbers: byLevel.length > 0 ? "Selon le niveau" : nombres || "Les tiens",
+        action: ACTION_FR[l.action] ?? l.action,
+      };
+    }),
+    byLevel,
+  };
+}
+
 /** Composition pour la route `/m/[worldSlug]/regles/[cle]` : `null` si le monde ou la regle sont introuvables — la page traduit ça en 404. */
 export async function getRuleEntryPageData(
   supabase: TypedClient,
@@ -1893,7 +2009,9 @@ export async function getRuleEntryPageData(
   // V4-122 : une convocation à formes au choix (Appel de familier) : ses formes, et les autres bêtes admises.
   const choix = formesAuChoix(lue.blocks)[0];
   const summonForms = choix ? await listSummonForms(supabase, world.id, choix, locale, true) : null;
-  const entry: RuleEntryDetail = { ...lue, ...(summons.length > 0 ? { summons } : {}), ...(summonForms ? { summonForms } : {}) };
+  // V4-59 : « Ce qu'il lance ». Coût (QUOTAS) : une lecture des noms des sorts cités, seulement pour un objet qui en lance.
+  const itemCasts = await itemCastView(supabase, world.id, lue, locale);
+  const entry: RuleEntryDetail = { ...lue, ...(summons.length > 0 ? { summons } : {}), ...(summonForms ? { summonForms } : {}), ...(itemCasts ? { itemCasts } : {}) };
   // V3.1-95 (règle 5) : un joueur ne reçoit ni données brutes, ni donnée
   // d'avant la variante, ni marques du MJ — filtré ici, avant l'envoi, pour la
   // page comme pour la fenêtre (`/regles/[cle]/window`, lue aussi par la fiche

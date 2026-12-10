@@ -20,6 +20,13 @@ describe("zCharacterBlockData", () => {
     expect(zCharacterBlockData.parse(valid)).toEqual(valid);
   });
 
+  it("V4-58 : relit un gnome d'avant les fiches de lignage dans la nouvelle forme (sauvegarde en fichier comprise)", () => {
+    const ancien = { ...valid, species: { kind: "rule" as const, key: "gnome" }, choices: { "gnomish-lineage.lineage": ["rock-gnome"], "gnomish-lineage.ability": ["int"] } };
+    const lu = zCharacterBlockData.parse(ancien);
+    expect(lu.species).toEqual({ kind: "rule", key: "gnomish-lineage-rock-gnome" });
+    expect(lu.choices).toEqual({ "gnomish-lineage-rock-gnome.ability": ["int"] });
+  });
+
   it("accepte espece/historique absents (creation en cours)", () => {
     expect(() => zCharacterBlockData.parse({ ...valid, species: null, background: null })).not.toThrow();
   });

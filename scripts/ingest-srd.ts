@@ -24,6 +24,7 @@ import { parseFormula } from "../src/core/formula";
 import { effectsV1ToV2, spellCastingV1ToV2, zEffectsV1, zSpellCastingV1 } from "../src/core/rules/spellForm";
 import { FEAT_CATEGORIES, parsePrerequisiteText, type Prerequisite } from "../src/core/schemas/rule-blocks/featBlocks";
 import { ABILITIES, type Ability } from "../src/core/rules/abilities";
+import { attunementByFromSrd } from "../src/core/rules/objetQuiLance";
 import { SRD_CONDITION_EFFECTS } from "../src/core/rules/etats";
 import type { FormulaNode } from "../src/core/formula/ast";
 import { extractDerivedRefs, type DerivedRef } from "../src/core/rules/refs";
@@ -1266,7 +1267,8 @@ function modifiersBlock(entryKey: string): EntryBlock | null {
 const SRD_CHOICES: Record<string, { grants?: unknown[]; presets?: Record<string, string[]> }> = JSON.parse(
   readFileSync(resolve(process.cwd(), "data/srd/choices-2024.json"), "utf-8")
 );
-const CHOICE_CATEGORIES = new Set(["Traits", "Feats", "Backgrounds", "Features"]);
+// V4-58 : une fiche de lignage (Subspecies) porte la caractéristique d'incantation de ses sorts.
+const CHOICE_CATEGORIES = new Set(["Traits", "Feats", "Backgrounds", "Features", "Subspecies"]);
 
 function choicesBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
   if (baseSystem !== "dnd_srd_52" || !CHOICE_CATEGORIES.has(category)) return null;
@@ -1541,7 +1543,8 @@ const SRD_GRANTED_SPELLS: Record<string, { spells?: unknown[] }> = JSON.parse(
 );
 
 function grantedSpellsBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
-  if (baseSystem !== "dnd_srd_52" || category !== "Features" || entryIndex.startsWith("_")) return null;
+  // V4-58 : une fiche de lignage (Subspecies) accorde aussi ses sorts par niveau.
+  if (baseSystem !== "dnd_srd_52" || (category !== "Features" && category !== "Subspecies") || entryIndex.startsWith("_")) return null;
   const authored = SRD_GRANTED_SPELLS[entryIndex];
   if (!authored?.spells) return null;
   const data = { spells: authored.spells };
@@ -1554,6 +1557,33 @@ function grantedSpellsBlock(category: string, entryIndex: string, baseSystem: st
  * aucun n'a pu etre rempli, pour eviter un bloc "present" mais vide de sens
  * (qui masquerait a tort le signal "regle incomplete").
  */
+/**
+ * V4-59 (ADR 0157) — ce que font les objets magiques du SRD 2024, écrit à la main d'après le texte
+ * (`data/srd/objets-2024.json`) : charges, « lance un sort », bonus, et ce que la fiche reçoit à l'obtention.
+ */
+const SRD_OBJETS: Record<string, { receives?: string; resources?: unknown[]; activation?: unknown; modifiers?: { modifiers: unknown[] } }> = JSON.parse(
+  readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")
+);
+
+function objetBlocks(index: string): EntryBlock[] {
+  const authored = index.startsWith("_") ? undefined : SRD_OBJETS[index];
+  if (!authored) return [];
+  const blocks: EntryBlock[] = [];
+  if (authored.resources) {
+    const data = validateBlockData("resources", { resources: authored.resources }) as SrdRecord;
+    blocks.push({ block_type: "resources", display: { label: PLAYABLE_DISPLAY.resources.label, layout: "key_values" }, data, display_order: PLAYABLE_DISPLAY.resources.order });
+  }
+  if (authored.activation) {
+    const data = validateBlockData("activation", authored.activation) as SrdRecord;
+    blocks.push({ block_type: "activation", display: { label: PLAYABLE_DISPLAY.activation.label, layout: "key_values" }, data, display_order: PLAYABLE_DISPLAY.activation.order });
+  }
+  if (authored.modifiers) {
+    const data = validateBlockData("modifiers", authored.modifiers) as SrdRecord;
+    blocks.push({ block_type: "modifiers", display: { label: "Modificateurs", layout: "key_values" }, data, display_order: 190 });
+  }
+  return blocks;
+}
+
 function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): EntryBlock | null {
   const cost = parseItemCost(entry);
   const weight = parseItemWeight(entry);
@@ -1562,7 +1592,8 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
 
   const descArr = Array.isArray(entry.desc) ? (entry.desc as unknown[]) : typeof entry.desc === "string" ? [entry.desc] : [];
   const firstLine = typeof descArr[0] === "string" ? (descArr[0] as string) : "";
-  const requiresAttunement = /requires attunement/i.test(firstLine) ? true : undefined;
+  // V4-59 : le SRD 2024 le dit dans `attunement` ; le 2014, dans la première ligne de la description.
+  const requiresAttunement = entry.attunement === true || /requires attunement/i.test(firstLine) ? true : undefined;
 
   const gearCategory = entry.gear_category as SrdRecord | undefined;
   const equipmentCategory = entry.equipment_category as SrdRecord | undefined;
@@ -1590,6 +1621,9 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     .filter((c): c is { ref: { kind: "rule"; key: string }; label: string; quantity: number } => c !== null);
 
   const damageSave = typeof entry.index === "string" ? ITEM_DAMAGE_SAVE[sourceAttribution]?.[entry.index] : undefined;
+  // V4-59 (ADR 0157) : la restriction lisible par le moteur, et ce que la fiche reçoit à l'obtention.
+  const attunementBy = attunementByFromSrd(attunementRestriction);
+  const recoit = sourceAttribution === "SRD 5.2.1" && typeof entry.index === "string" ? SRD_OBJETS[entry.index]?.receives : undefined;
 
   const data = {
     weight: weight !== null ? quantity(weight, "lb") : undefined,
@@ -1599,6 +1633,8 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     bundle_size: typeof entry.quantity === "number" && entry.quantity > 1 ? entry.quantity : undefined,
     requires_attunement: requiresAttunement,
     attunement_restriction: attunementRestriction,
+    attunement_by: attunementBy ?? undefined,
+    receives: recoit,
     category,
     capacity,
     contents: contents.length > 0 ? contents : undefined,
@@ -1611,6 +1647,7 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     !data.rarity &&
     !data.requires_attunement &&
     !data.attunement_restriction &&
+    !data.receives &&
     !data.category &&
     !data.capacity &&
     !data.contents &&
@@ -2058,9 +2095,17 @@ function speciesTraitsBlock(entry: SrdRecord, speciesAndSubspeciesKeys: Set<stri
   // le texte officiel francais) — la vraie donnee (fourchette de taille par
   // categorie) vient exclusivement de la surcharge de traduction francaise,
   // jamais de ce repli. Un seul element ici, sans fourchette.
-  const sizes = typeof entry.size === "string" ? [{ label: entry.size }] : undefined;
+  // V4-58 : une espece a taille au choix (Tieffelin) porte `size_options` a la place de `size`.
+  const sizeOptions = ((entry.size_options as { from?: { options?: { size?: unknown }[] } } | undefined)?.from?.options ?? [])
+    .map((o) => o.size)
+    .filter((x): x is string => typeof x === "string");
+  const sizes =
+    typeof entry.size === "string" ? [{ label: entry.size }] : sizeOptions.length > 0 ? sizeOptions.map((label) => ({ label })) : undefined;
 
+  // V4-58 : une fiche de lignage nomme son espèce ; le moteur ajoute ses traits à ceux de l'espèce.
+  const parent = ((entry.species ?? entry.race) as { index?: unknown } | undefined)?.index;
   const data = {
+    ...(typeof parent === "string" ? { lineage_of: { kind: "rule" as const, key: parent } } : {}),
     creature_type: typeof entry.type === "string" ? entry.type.toLowerCase() : undefined,
     sizes,
     speed: typeof entry.speed === "number" ? quantity(entry.speed, "ft") : undefined,
@@ -2421,6 +2466,8 @@ function transformEntry(
     const itemProperties = itemPropertiesBlock(entry, sourceAttribution);
     if (itemProperties) blocks.push(itemProperties);
   }
+  // V4-59 (ADR 0157) : ce que fait l'objet magique, en briques (`data/srd/objets-2024.json`).
+  if (entryType === "magic_item" && sourceAttribution === "SRD 5.2.1") blocks.push(...objetBlocks(String(entry.index)));
 
   if (entryType === "monster") {
     const statBlock = statBlockBlock(entry);

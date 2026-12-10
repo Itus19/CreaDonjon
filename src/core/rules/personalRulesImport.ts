@@ -491,16 +491,24 @@ const zSpeciesFields = z.object({
   type: z.string().optional(),
   size: z.string().optional(),
   sizes: z.array(z.object({ label: z.string().min(1), range: z.string().optional() })).optional(),
-  speed: z.number().positive({ error: "vitesse absente (en pieds, comme le SRD)" }),
+  speed: z.number().positive({ error: "vitesse absente (en pieds, comme le SRD)" }).optional(),
   lifespan: z.string().optional(),
   traits: z.array(zSlug),
-});
+  /** V4-58 : une fiche de lignage nomme son espèce ; elle n'a alors ni taille ni vitesse à elle. */
+  lineage_of: zSlug.optional(),
+}).refine((f) => f.speed !== undefined || f.lineage_of !== undefined, { message: "vitesse absente (en pieds, comme le SRD)", path: ["speed"] });
 
 /** Une espèce : ses traits sont des fiches à part (famille `Traits`, ou officielles comme `darkvision-60`), référencées. */
 function buildSpecies(raw: RawRecord): Built {
   const fields = zSpeciesFields.parse(raw);
   const text = str(raw.description) ?? "";
-  const sourceRaw: Record<string, unknown> = { ...raw, speed: fields.speed, traits: fields.traits.map((index) => ({ index })) };
+  const sourceRaw: Record<string, unknown> = {
+    ...raw,
+    ...(fields.speed !== undefined ? { speed: fields.speed } : {}),
+    traits: fields.traits.map((index) => ({ index })),
+    // Le sommaire et la création de personnage nichent un lignage sous son espèce par `source_raw.species`, comme au SRD.
+    ...(fields.lineage_of ? { species: { index: fields.lineage_of } } : {}),
+  };
   const blocks: PersonalBlock[] = [];
   if (text) blocks.push(descriptionBlock(text));
   blocks.push(
@@ -509,9 +517,10 @@ function buildSpecies(raw: RawRecord): Built {
       "Traits",
       "key_values",
       {
+        ...(fields.lineage_of ? { lineage_of: { kind: "rule", key: fields.lineage_of } } : {}),
         creature_type: fields.type?.toLowerCase(),
         sizes: fields.sizes,
-        speed: { value: fields.speed, unit: "ft" },
+        ...(fields.speed !== undefined ? { speed: { value: fields.speed, unit: "ft" } } : {}),
         lifespan: fields.lifespan,
         traits: fields.traits.map((key) => ({ kind: "rule", key })),
       },

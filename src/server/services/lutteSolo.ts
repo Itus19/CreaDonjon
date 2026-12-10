@@ -7,7 +7,6 @@ import { mainsOccupees } from "@/src/core/rules/composantes";
 import { cleDEtat, interditParEtats, profilDEtats, sauvegardeSelonEtats, testSelonEtats } from "@/src/core/rules/etats";
 import { CONTACT_METRES, distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
 import {
-  TAILLE_PJ_PAR_DEFAUT,
   cibleDeLutte,
   coutPourSeRelever,
   ddDeLutte,
@@ -237,7 +236,7 @@ async function jouerEmpoignadeOuPoussee(
   if (p.geste === "shove_prone" && porte(cible, "prone")) return sansCout(`${cible.label} est déjà à terre.`);
   const fiche = await ficheDe(supabase, cible);
   const possible = empoignadePossible({
-    tailleSoi: TAILLE_PJ_PAR_DEFAUT,
+    tailleSoi: ctx.sheet.size.value,
     tailleCible: tailleDe(fiche?.size),
     mainLibre: mainsOccupees(objetsTenus(ctx)) < 2,
     geste: p.geste === "grapple" ? "grapple" : "shove",

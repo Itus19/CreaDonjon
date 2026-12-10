@@ -222,7 +222,30 @@
         "epic-boon": "Epic boon"
       },
       "repetable": "Repeatable",
-      "inclut": "Includes"
+      "inclut": "Includes",
+      "harmonisation": "Attunement",
+      "harmonisationPar": "Attunement: {qui}",
+      "sansHarmonisation": "No attunement",
+      "lanceur": "spellcaster",
+      "recoit": { "weapon": "Takes a weapon", "armor": "Takes an armor", "spell": "Takes a spell" }
+    },
+    "objet": {
+      "ceQuIlLance": "What it casts",
+      "sort": "Spell",
+      "cout": "Cost",
+      "nombres": "DC / attack",
+      "action": "Action",
+      "selonNiveau": "By spell level",
+      "niveau": "Level",
+      "dd": "DC",
+      "attaque": "Attack",
+      "mineur": "Cantrip",
+      "inscrit": "The written spell is chosen when the item is obtained.",
+      "choisir": { "spell": "Choose the spell", "weapon": "Choose the weapon", "armor": "Choose the armor" },
+      "choisirAide": "Until this is chosen, the item casts nothing and does not strike.",
+      "lancer": "Cast…",
+      "objets": "Items",
+      "charges": "{n, plural, one {# charge} other {# charges}}"
     },
     "convocation": {
       "titre": "Summoned creature",
@@ -2315,6 +2338,8 @@
     }
   },
   "initiative": {
+    "groupeArmes": "Weapons",
+    "groupeSorts": "Spells",
     "lancer": "Cast",
     "lancerSur": "Cast on {n, plural, one {# target} other {# targets}}",
     "annulerLancer": "Cancel",

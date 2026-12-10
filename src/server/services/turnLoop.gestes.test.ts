@@ -33,6 +33,7 @@ const { compteur, fiche, executeIntent, takeLongRest, takeShortRest, resolveInte
     activeEffects: [],
     sheet: {
       speed: { value: 30 },
+      size: { value: "medium", sources: [] },
       attacksPerAction: 1,
       features: [],
       bonusActionOptions: [] as string[],

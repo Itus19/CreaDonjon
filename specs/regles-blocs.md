@@ -134,6 +134,22 @@ C'est ce qui garantit que toutes les fiches se ressemblent sans avoir à dessine
 
 Porté par **une** fiche par ruleset, `character-rules` (type `rule`), surchargée champ par champ par une variante. Le code n'a aucune valeur de repli : sans fiche, l'écran et la fiche de personnage le disent. Les rulesets officiels la reçoivent de `data/srd/character-rules.json` à l'import. `class_basics` porte aussi `multiclass_prerequisites` (`all` / `any` de `{ ability, min }`) et `suggested_abilities`, lus du SRD.
 
+### La fiche d'objet (V4-59, ADR 0157)
+
+Fiche minimale inchangée : `item_properties` pour `item`, `magic_item` et `mount` (`REQUIRED_BLOCKS`), qui suffit à toutes les fiches d'objet du SRD et de la table comme identité. Ce que l'objet fait vient en blocs facultatifs, les mêmes que les aptitudes : `resources` (les charges), `activation` (« lance un sort » : un effet `cast_spell`), `modifiers` (+1 à la CA, +1 « avec cette arme »).
+
+| Champ | Contenu |
+|---|---|
+| `item_properties.requires_attunement` | l'objet ne compte que lié ; posé par l'import dès qu'une restriction existe |
+| `item_properties.attunement_restriction` | le libellé de la restriction, en texte |
+| `item_properties.attunement_by` | ce que le moteur sait juger : `classes` (clés de classe) ou `spellcaster` ; absent, la restriction reste du texte et ne bloque rien |
+| `item_properties.receives` | `weapon`, `armor` ou `spell` : ce que la fiche reçoit quand on l'obtient (Arme +1, Armure +1, Parchemin de sort) |
+| `item_properties.damage`, `save` | seulement les sept pièces d'équipement qu'on jette ou qu'on pose, en attendant V4-132 |
+| `cast_spell.level`, `dc`, `attack_bonus` | le niveau (formule qui lit `amount`), le DD et l'attaque fixes (formules qui lisent `spell.level`) d'un sort lancé par un objet |
+| `cast_spell.spell = "@inscribed"` | le sort inscrit sur la ligne d'inventaire (`spell`) ; `on_class_list`, `too_high_check` : les conditions du parchemin |
+| ligne d'inventaire `magic`, `spell` | la fiche magique posée sur sa base (`ref` garde l'épée longue), le sort inscrit |
+| condition `when.this_item` | un modificateur d'attaque ou de dégâts qui ne vaut que pour les jets faits avec cet objet |
+
 ### Règles jouables (V3.1-129/130, ADR 0060 et 0073)
 
 | Bloc | Layout | Contenu |
@@ -180,6 +196,15 @@ L'augmentation de caractéristique d'un don n'est pas un bloc : c'est un choix `
 
 Toute mécanique d'une aptitude de sous-classe vit sur sa fiche (`modifiers`, `choices`, `granted_spells`, `resources`, `activation`) ; la clé de ses choix reste `<sous-classe>.<aptitude>.<choix>`. Clés : celles de l'import SRD, sinon `<sous-classe>-<identifiant du nom>`. Une sous-classe écrite avant V4-57 se relit par `subclassFeaturesV1ToV2` si la table brute de l'import est là ; `scripts/convertir-sous-classes-v4-57.ts` réécrit les autres en base. La fiche minimale : `class` exige `class_progression`, `class_basics` et `subclass_slot` ; `subclass` exige `subclass_features`. Au 10 décembre, elle couvre les 12 classes et les 12 sous-classes du SRD 2024, et les 36 sous-classes personnelles.
 
+**La fiche d'espèce, de lignage et d'historique standard (V4-58, ADR 0156).** Une espèce garde `species_traits` ; un lignage est une entrée `species` qui nomme son espèce :
+
+| Bloc | Layout | Contenu |
+|---|---|---|
+| `species_traits` | `key_values` | `lineage_of` (facultatif, V4-58) : l'espèce d'une fiche de lignage, dont le personnage reçoit les traits, la taille et la vitesse ; `sizes` (`label`, `range`, et `size`, la taille lue par le moteur, sinon le libellé est lu), `speed`, `creature_type`, `lifespan`, `traits` (renvois vers des fiches `feature`) |
+| `background` | `key_values` | la seule forme lue d'un historique : trois caractéristiques, un don, des compétences, un outil, l'équipement A et B ; ce que l'historique impose au don reste dans `choices.presets` |
+
+La taille devient la cible `size` (rang de `TAILLES`), posée par l'espèce, ou un choix `<espèce>.size` quand il y en a deux ; la vision dans le noir, `sense.darkvision` en `min` sur les traits. Une fiche de lignage porte ses sorts dans `granted_spells`, avec la caractéristique d'incantation dans son propre `choices`. La fiche minimale ne change pas : `species` exige `species_traits`, `background` exige `background`. Au 10 décembre, elle couvre les 33 fiches d'espèce et de lignage du SRD 2024 et l'espèce personnelle, les 4 historiques du SRD et les 12 personnels.
+
 ### Système monétaire (V3.1-217, ADR 0102)
 
 | Bloc | Layout | Contenu |
@@ -198,6 +223,8 @@ const REQUIRED_BLOCKS: Record<EntryType, BlockType[]> = {
   weapon: ['weapon'],
   monster: ['stat_block'],
   feature: ['feat'],                 // seulement quand le texte d'origine nomme une catégorie de don (V4-56)
+  species: ['species_traits'],       // une fiche de lignage aussi : elle nomme son espèce (`lineage_of`, V4-58)
+  background: ['background'],        // la seule forme lue d'un historique (V4-58)
 };
 ```
 
