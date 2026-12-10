@@ -134,6 +134,22 @@ C'est ce qui garantit que toutes les fiches se ressemblent sans avoir à dessine
 
 Porté par **une** fiche par ruleset, `character-rules` (type `rule`), surchargée champ par champ par une variante. Le code n'a aucune valeur de repli : sans fiche, l'écran et la fiche de personnage le disent. Les rulesets officiels la reçoivent de `data/srd/character-rules.json` à l'import. `class_basics` porte aussi `multiclass_prerequisites` (`all` / `any` de `{ ability, min }`) et `suggested_abilities`, lus du SRD.
 
+### La fiche d'objet (V4-59, ADR 0157)
+
+Fiche minimale inchangée : `item_properties` pour `item`, `magic_item` et `mount` (`REQUIRED_BLOCKS`), qui suffit à toutes les fiches d'objet du SRD et de la table comme identité. Ce que l'objet fait vient en blocs facultatifs, les mêmes que les aptitudes : `resources` (les charges), `activation` (« lance un sort » : un effet `cast_spell`), `modifiers` (+1 à la CA, +1 « avec cette arme »).
+
+| Champ | Contenu |
+|---|---|
+| `item_properties.requires_attunement` | l'objet ne compte que lié ; posé par l'import dès qu'une restriction existe |
+| `item_properties.attunement_restriction` | le libellé de la restriction, en texte |
+| `item_properties.attunement_by` | ce que le moteur sait juger : `classes` (clés de classe) ou `spellcaster` ; absent, la restriction reste du texte et ne bloque rien |
+| `item_properties.receives` | `weapon`, `armor` ou `spell` : ce que la fiche reçoit quand on l'obtient (Arme +1, Armure +1, Parchemin de sort) |
+| `item_properties.damage`, `save` | seulement les sept pièces d'équipement qu'on jette ou qu'on pose, en attendant V4-132 |
+| `cast_spell.level`, `dc`, `attack_bonus` | le niveau (formule qui lit `amount`), le DD et l'attaque fixes (formules qui lisent `spell.level`) d'un sort lancé par un objet |
+| `cast_spell.spell = "@inscribed"` | le sort inscrit sur la ligne d'inventaire (`spell`) ; `on_class_list`, `too_high_check` : les conditions du parchemin |
+| ligne d'inventaire `magic`, `spell` | la fiche magique posée sur sa base (`ref` garde l'épée longue), le sort inscrit |
+| condition `when.this_item` | un modificateur d'attaque ou de dégâts qui ne vaut que pour les jets faits avec cet objet |
+
 ### Règles jouables (V3.1-129/130, ADR 0060 et 0073)
 
 | Bloc | Layout | Contenu |

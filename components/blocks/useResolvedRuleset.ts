@@ -5,6 +5,8 @@ import type { ResolvedRuleset } from "@/src/core/rules/sheet";
 import type { ChoiceSource, FeatChoiceData } from "@/src/core/rules/choices";
 import type { ArmorData, ItemCost, WeaponData } from "@/src/core/rules/srdMapping";
 import { DEFAULT_CURRENCY_SYSTEM, type CurrencySystem } from "@/src/core/rules/currency";
+import type { DeclaredModifier } from "@/src/core/rules/sheet";
+import type { ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
 import type { EquippableBlockData } from "@/src/core/schemas/blocks/equippable";
 import { creerChargeurParLots } from "@/lib/chargement/chargeurParLots";
 import { selectionBody, selectionHasAnything, selectionKey, type RulesetSelection } from "@/lib/resolvedRuleset/selection";
@@ -61,6 +63,15 @@ export interface ResolvedRulesetView {
   currencySystem: CurrencySystem;
   /** AG-19 : par fiche d'artéfact du sac, son nom et son bloc « Objet équipable » (ceux que le lecteur voit). */
   artefacts: Record<string, { name: string; data: EquippableBlockData }>;
+  /** V4-59 (ADR 0157) : par fiche d'objet magique du sac, ses modificateurs, son lien et ce qu'il reçoit (sort, arme, armure). */
+  objetsMagiques: Record<string, ObjetMagiqueVue>;
+}
+
+/** V4-59 : même forme que `ObjetMagiqueVue` côté serveur (src/server/services/resolvedRuleset.ts). */
+export interface ObjetMagiqueVue {
+  modifiers: DeclaredModifier[];
+  requiresAttunement: boolean;
+  receives?: ItemReceives;
 }
 
 export type { RulesetSelection };
@@ -82,6 +93,7 @@ const EMPTY: ResolvedRulesetView = {
   featCatalog: {},
   currencySystem: DEFAULT_CURRENCY_SYSTEM,
   artefacts: {},
+  objetsMagiques: {},
 };
 
 

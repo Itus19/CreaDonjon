@@ -120,6 +120,8 @@ export const zEquipmentCondition = z
     shield: z.boolean().optional(),
     /** Une propriété, ou une liste dont l'une suffit (« Finesse ou À distance », V3.1-171). */
     wielding: z.union([z.string().min(1).max(40), z.array(z.string().min(1).max(40)).min(1).max(10)]).optional(),
+    /** V4-59 (ADR 0157) : seulement les jets faits avec l'objet qui porte le modificateur (Arme +1). */
+    this_item: z.literal(true).optional(),
   })
   .strict();
 export type EquipmentCondition = z.infer<typeof zEquipmentCondition>;

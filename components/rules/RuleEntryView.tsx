@@ -18,6 +18,14 @@ import PlayableBricksEditor from "@/components/rules/PlayableBricksEditor";
 import CurrencySystemEditor from "@/components/rules/CurrencySystemEditor";
 import BadgeCouverture from "@/components/rules/BadgeCouverture";
 import PucesIdentite, { BLOCS_EN_PUCES } from "@/components/rules/PucesIdentite";
+import CeQuIlLance from "@/components/rules/CeQuIlLance";
+import { proprietesHorsPuces } from "@/components/rules/blockContentRenderer";
+
+/** V4-59 : le nombre d'activations d'un bloc, pour ne remplacer sa lecture que si chacune lance un sort. */
+function activationCount(data: unknown): number {
+  const a = (data as { activations?: unknown[] } | null)?.activations;
+  return Array.isArray(a) ? a.length : 0;
+}
 import { COVERAGE_ENTRY_TYPES } from "@/src/core/rules/activationEditor";
 import { aDesBriques } from "@/lib/ui/briquesRegle";
 import ActionsMenu, { type ActionsMenuItem } from "@/components/shared/ActionsMenu";
@@ -251,6 +259,8 @@ export default function RuleEntryView({
               !(BLOCS_EN_PUCES.has(block.blockType) && block.originalData === undefined) &&
               // V4-58 : un bloc « Choix » sans choix (seulement des réponses imposées, Acolyte) ne dit rien ; la carte du don les montre.
               !(block.blockType === "choices" && choixVide(block.data) && block.originalData === undefined) &&
+              // V4-59 (esquisse A) : l'identité d'un objet est en puces ; sa section ne reste que pour ce qui n'y tient pas.
+              !(block.blockType === "item_properties" && block.originalData === undefined && !proprietesHorsPuces(block.data as Record<string, unknown>)) &&
               !(playerRestricted && RAW_DATA_BLOCK_TYPES.has(block.blockType))
           )
           .map((block) =>
@@ -265,6 +275,9 @@ export default function RuleEntryView({
                   legendaryActions={legendaryActionsEntry?.data as LegendaryActionsBlockData | undefined}
                 />
               </div>
+            ) : entry.itemCasts && block.blockType === "activation" && block.originalData === undefined && entry.itemCasts.rows.length === activationCount(block.data) ? (
+              // V4-59 (esquisse A) : un objet qui lance des sorts les montre en tableau soigné, pas en briques.
+              <CeQuIlLance key={block.id} vue={entry.itemCasts} worldSlug={worldSlug} />
             ) : (
               <RuleBlockRenderer key={block.id} block={block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted} />
             )

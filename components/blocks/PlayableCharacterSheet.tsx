@@ -197,6 +197,7 @@ export default function PlayableCharacterSheet({
     openChoices,
     currencySystem,
     equippedItems,
+    objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, effetsPortes);
   const t = useTranslations("creation");
   const aRappeler = rulesetPret ? choixOuverts(remainingChoices, openChoices, character.choices) : [];
@@ -909,6 +910,7 @@ export default function PlayableCharacterSheet({
                 monnaieLectureSeule={!commandes.currency}
                 currencySystem={currencySystem}
                 harmonisables={new Set(equippedItems.filter((e) => e.requiresAttunement).map((e) => e.key))}
+                objetsMagiques={objetsMagiques}
               />
             )}
 

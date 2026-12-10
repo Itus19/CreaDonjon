@@ -15,7 +15,10 @@ import { coinAmount, DEFAULT_CURRENCY_SYSTEM, isStandardCoin, depositCoins, spen
 import { piecesAffichees } from "@/lib/ui/monnaie";
 import { useReferenceChips, refIdentity, type ResolvedChipView } from "./useReferenceChips";
 import { itemLabel, itemRef } from "./inventoryItem";
+import { ligneAvecLeRecu, recuDeLaLigne } from "@/lib/blocks/objetRecu";
 import ItemAutocomplete from "./ItemAutocomplete";
+import { ChampChoixRecu, PuceChoixRecu } from "./ChoixRecu";
+import type { ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
 import Stepper from "@/components/shared/Stepper";
 import { ARMOR_CATEGORY_LABELS_FR, CURRENCY_LABELS_FR, WEAPON_MASTERY_LABELS_FR, WEAPON_PROPERTY_LABELS_FR } from "@/src/i18n/fr";
 import { dieSidesFromFormula } from "@/src/core/dice/dieSides";
@@ -161,6 +164,9 @@ export function ItemCard({
   onChangeQty,
   onRemove,
   rollModifiers,
+  aChoisir,
+  onChoisir,
+  precision,
 }: {
   worldSlug: string;
   item: InventoryItem;
@@ -191,9 +197,15 @@ export function ItemCard({
   onRemove?: () => void;
   /** V3.1-157 : les modificateurs d'attaque, de dégâts et de critique de la fiche (`sheet.rollModifiers`) ; absents hors fiche de personnage. */
   rollModifiers?: readonly Modifier[];
+  /** V4-59 : ce que l'objet reçoit et n'a pas encore (sort du Parchemin, arme de l'Arme +1) ; la puce « Choisir… ». */
+  aChoisir?: ItemReceives;
+  onChoisir?: (key: string) => void;
+  /** V4-59 : le nom du sort inscrit ou de la fiche magique posée sur la base, entre parenthèses après le titre. */
+  precision?: string;
 }) {
   const tv = useTranslations("valeursCalculees");
   const [collapsed, setCollapsed] = useState(collapsible);
+  const [choixOuvert, setChoixOuvert] = useState(false);
   const title = chip?.found ? chip.name : itemLabel(item);
 
   /**
@@ -372,8 +384,10 @@ export function ItemCard({
                   ) : (
                     <span className="block truncate text-sm font-semibold text-ink">{title || "Sans nom"}</span>
                   )}
+                  {precision && <span className="block truncate text-xs text-ink-muted">({precision})</span>}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  {aChoisir && onChoisir && <PuceChoixRecu recoit={aChoisir} ouvert={choixOuvert} onBasculer={() => setChoixOuvert((o) => !o)} />}
                   {onToggleAttuned && (
                     <button
                       type="button"
@@ -423,6 +437,16 @@ export function ItemCard({
                 )}
               </div>
 
+              {aChoisir && onChoisir && choixOuvert && (
+                <ChampChoixRecu
+                  worldSlug={worldSlug}
+                  recoit={aChoisir}
+                  onChoisir={(cle) => {
+                    setChoixOuvert(false);
+                    onChoisir(cle);
+                  }}
+                />
+              )}
               <InfoTags items={tagItems} />
             </div>
 
@@ -608,6 +632,7 @@ export default function InventoryPanel({
   monnaieLectureSeule = false,
   currencySystem = DEFAULT_CURRENCY_SYSTEM,
   harmonisables,
+  objetsMagiques,
 }: {
   worldSlug: string;
   inventory: InventoryBlockData | undefined;
@@ -633,6 +658,8 @@ export default function InventoryPanel({
   monnaieLectureSeule?: boolean;
   /** AG-19 : les objets qui demandent une harmonisation ; chacun reçoit sa bascule « Lié ». */
   harmonisables?: ReadonlySet<string>;
+  /** V4-59 : ce que reçoit chaque fiche magique du sac (`receives`), par clé de règle. */
+  objetsMagiques?: Readonly<Record<string, { receives?: ItemReceives }>>;
   /** V3.1-219 (ADR 0102) : le système monétaire du monde (défaut : celui du 13 octobre). */
   currencySystem?: CurrencySystem;
 }) {
@@ -646,7 +673,8 @@ export default function InventoryPanel({
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const inventoryRefs = (inventory?.items ?? []).map(itemRef).filter((r): r is BlockReference => r !== null);
+  // V4-59 : le sort inscrit et la fiche magique posée sur la base se nomment avec le reste.
+  const inventoryRefs = (inventory?.items ?? []).flatMap((it) => [itemRef(it), it.magic ?? null, it.spell ?? null]).filter((r): r is BlockReference => r !== null);
   const itemChips = useReferenceChips(worldSlug, inventoryRefs);
 
   function inventoryBase(): InventoryBlockData {
@@ -865,6 +893,9 @@ export default function InventoryPanel({
           const ref = itemRef(item);
           const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
           const armor = ref?.kind === "rule" ? equipment[ref.key] : null;
+          const recu = recuDeLaLigne(item, objetsMagiques);
+          const precisionRef = item.spell ?? item.magic;
+          const precisionChip = precisionRef ? itemChips.get(refIdentity(precisionRef)) : undefined;
           return (
             <ItemCard
               key={item.id}
@@ -897,6 +928,9 @@ export default function InventoryPanel({
               }
               onChangeQty={(qty) => updateInventoryItem(index, { qty })}
               onRemove={() => removeInventoryItem(index)}
+              precision={precisionRef ? (precisionChip?.found ? precisionChip.name : precisionRef.kind === "rule" ? precisionRef.key : undefined) : undefined}
+              aChoisir={recu ?? undefined}
+              onChoisir={recu && ref ? (cle) => updateInventoryItem(index, ligneAvecLeRecu(recu, ref, cle)) : undefined}
             />
           );
         })}
@@ -905,3 +939,4 @@ export default function InventoryPanel({
     </div>
   );
 }
+

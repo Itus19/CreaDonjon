@@ -15,6 +15,13 @@ const zItemCommon = z.object({
   // V3.2-50 (retour de l'auteur, 27 novembre) : l'effort fait pour le cacher, un DD secret
   // propre à l'objet. Un jet qui réussit le DD affiché peut ne pas le trouver. Absent : 15.
   conceal_dc: z.number().int().min(5).max(30).optional(),
+  /**
+   * V4-59 (ADR 0157) : la fiche magique posée sur l'objet de base de `ref` (une épée longue, fiche « Arme +1 ») ;
+   * ses modificateurs, ses charges et ses sorts comptent, l'arme reste celle de `ref`.
+   */
+  magic: zBlockReference.optional(),
+  /** V4-59 (ADR 0157) : le sort que porte l'objet (Parchemin de sort), reçu quand on l'obtient. */
+  spell: zBlockReference.optional(),
 });
 
 /**
