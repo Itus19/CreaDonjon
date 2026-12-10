@@ -32,10 +32,12 @@ function ctxWith(overrides: Partial<TriggerActorState> = {}): TriggerContext {
 }
 
 describe("vocabulaire ferme", () => {
-  it("compte les 20 evenements du vocabulaire, ni plus ni moins", () => {
-    // 18 a la spec §4, plus `check_passed`/`check_failed` (ADR 0028). C'est ce
-    // nombre qui rend un ajout a la volee impossible : le changer exige un ADR.
-    expect(TRIGGER_EVENTS).toHaveLength(20);
+  it("compte les 22 evenements du vocabulaire, ni plus ni moins", () => {
+    // 18 a la spec §4, plus `check_passed`/`check_failed` (ADR 0028), plus
+    // `drops_to_zero`/`reduces_to_zero` (ADR 0153). C'est ce nombre qui rend
+    // un ajout a la volee impossible : le changer exige un ADR.
+    expect(TRIGGER_EVENTS).toHaveLength(22);
+    expect(TRIGGER_EVENTS).toContain("drops_to_zero");
     expect(TRIGGER_EVENTS).toContain("damage_taken");
     expect(TRIGGER_EVENTS).toContain("dies");
   });

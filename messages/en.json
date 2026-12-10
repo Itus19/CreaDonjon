@@ -243,7 +243,10 @@
       "variante": "Variant",
       "resistances": "Resistances",
       "immunites": "Immunities",
-      "degats": "Damage"
+      "degats": "Damage",
+      "forme": "Form",
+      "autreForme": "Another CR {fp} beast",
+      "autreFormeAide": "The list only offers the wiki's CR {fp} beasts."
     },
     "copie": "Copy",
     "miseAJour": {
@@ -579,6 +582,7 @@
       "recharges": {
         "short_rest": "Short rest",
         "short_rest_one": "Short rest (one use)",
+        "initiative": "On Initiative (and any rest)",
         "long_rest": "Long rest",
         "dawn": "At dawn",
         "never": "Never"
@@ -1180,6 +1184,7 @@
     "recharge": {
       "short_rest": "short",
       "short_rest_one": "1 on short",
+      "initiative": "initiative",
       "long_rest": "long",
       "dawn": "dawn",
       "never": "never"
@@ -1758,6 +1763,19 @@
       "phraseRefuser": "I decline the quest “{titre}”.",
       "erreur": "The answer could not be sent.",
       "aria": "Quest offered: {titre}"
+    },
+    "reaction": {
+      "contresort": "{nom} casts {sort}: {label}?",
+      "represailles": "{nom} hits you: {label}?",
+      "reagirContresort": "{label}",
+      "reagirRepresailles": "Strike {nom}",
+      "laisserContresort": "Let it happen",
+      "laisserRepresailles": "Let it go",
+      "reagi": "Reaction used",
+      "laisse": "Let it happen",
+      "erreur": "The answer could not be sent.",
+      "aria": "Possible reaction to {nom}",
+      "unSort": "a spell"
     },
     "opportunite": {
       "question": "{nom} leaves your reach: opportunity attack?",
@@ -2502,6 +2520,17 @@
     "laisserJoueuse": "Let it go",
     "erreur": "The answer could not be sent. Try again."
   },
+  "reactionTable": {
+    "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell). The spell waits for your answer.",
+    "contrer": "Counter",
+    "aria": "Reaction against {source}",
+    "questionMj": "{source} just hit {reacteur} in melee: Retaliation possible.",
+    "questionJoueuse": "Reaction available: {source} just hit you",
+    "detailJoueuse": "Retaliation · your reaction this round",
+    "frapper": "Strike {source}",
+    "laisser": "Not this time",
+    "erreur": "The answer could not be sent. Try again."
+  },
   "combatJoueur": {
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",
@@ -2718,6 +2747,7 @@
       "recharges": {
         "short_rest": "Short rest",
         "short_rest_one": "One per short rest",
+        "initiative": "On Initiative (and any rest)",
         "long_rest": "Long rest",
         "dawn": "At dawn",
         "never": "Never"
@@ -2729,6 +2759,10 @@
     },
     "activation": {
       "apresSort": {"libelle": "Right after: {action} ({aptitude})", "passer": "Skip", "passe": "Skipped: nothing is used.", "utilisee": "Used.", "erreur": "The use could not be played."},
+      "forme": "Form",
+      "choisirForme": "Choose the form",
+      "choixForme": "Form of {nom}",
+      "autreForme": "Another CR 0 beast",
       "reaction": "Reaction: offered during the roll",
       "enActionBonus": "As a bonus action: {actions}",
       "sorts": "Spells",
@@ -2756,6 +2790,7 @@
       "recharge": {
         "short_rest": "on a short rest",
         "short_rest_one": "1 on a short rest",
+        "initiative": "On Initiative (and any rest)",
         "long_rest": "on a long rest",
         "dawn": "at dawn",
         "never": "never"

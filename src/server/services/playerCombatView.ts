@@ -1,5 +1,6 @@
 import { zTurnBudget, type TurnBudget } from "@/src/core/rules/turnBudget";
 import { offresOuvertes } from "@/src/core/rules/opportunite";
+import { offresDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { turnStamp } from "@/src/core/rules/rollWindow";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -42,6 +43,12 @@ function opportunitesOf(value: Json | null | undefined, stamp: string): string[]
   return offresOuvertes(Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === "string")), stamp);
 }
 
+/** V4-109 : les réactions offertes à un allié (même colonne, clés `reaction:`), celles du tour en cours seulement. */
+function reactionsOf(value: Json | null | undefined, stamp: string): { regle: string; sourceId: string }[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return offresDeReaction(Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === "string")), stamp);
+}
+
 /** Adapte une ligne de la base (snake_case) vers le noyau ; ce qui n'est pas « allié » est traité en adversaire. */
 function toRow(row: PlayerCombatViewRow, stamp: string): PlayerCombatRow {
   const ally = row.side === "ally";
@@ -59,6 +66,7 @@ function toRow(row: PlayerCombatViewRow, stamp: string): PlayerCombatRow {
     position: row.pos_x != null && row.pos_y != null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null,
     mine: row.mine === true,
     opportunites: ally ? opportunitesOf(row.opportunities, stamp) : [],
+    reactions: ally ? reactionsOf(row.opportunities, stamp) : [],
     formLabel: ally && row.form && typeof row.form === "object" && !Array.isArray(row.form) && typeof (row.form as { label?: unknown }).label === "string" ? (row.form as { label: string }).label : null,
   };
 }

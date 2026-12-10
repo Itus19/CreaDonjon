@@ -169,6 +169,33 @@ export function mapOpportunite(
 }
 
 /**
+ * V4-109 (esquisse A) — la ligne d'une réaction offerte par un tour des PNJ
+ * (Contresort, Représailles), et son état : la réponse est le tour des PNJ
+ * suivant qui la reprend (`reprise_reaction`). `null` si le payload n'en offre pas.
+ */
+export function mapReactionPj(
+  base: { id: string; seq: number; createdAt: string },
+  payload: Record<string, unknown>,
+  suivants: readonly { seq: number; payload: Record<string, unknown> }[]
+): FilItem | null {
+  const o = payload.reaction_pj as { pnj_participant_id?: unknown; pnj_label?: unknown; kind?: unknown; label?: unknown; sort?: unknown } | undefined;
+  if (!o || typeof o.pnj_participant_id !== "string" || (o.kind !== "contresort" && o.kind !== "represailles")) return null;
+  const reponse = suivants.find((e) => e.seq > base.seq && (e.payload.reprise_reaction as { pnj_participant_id?: unknown } | undefined)?.pnj_participant_id === o.pnj_participant_id);
+  const reagi = (reponse?.payload.reprise_reaction as { reagi?: unknown } | undefined)?.reagi === true;
+  return {
+    ...base,
+    id: `reaction-${base.id}`,
+    kind: "event_reaction_offer",
+    pnjParticipantId: o.pnj_participant_id,
+    pnjLabel: typeof o.pnj_label === "string" ? o.pnj_label : "",
+    reaction: o.kind,
+    label: typeof o.label === "string" ? o.label : "",
+    sort: typeof o.sort === "string" ? o.sort : null,
+    etat: !reponse ? "en_attente" : reagi ? "reagi" : "laisse",
+  };
+}
+
+/**
  * V4-67 (esquisse B) — la carte de l'action prête déclenchée pendant un tour
  * des PNJ, ses cibles et son état : la réponse est le tour des PNJ suivant
  * qui la reprend (`reprise_pret`). `null` si le payload n'en offre pas.
@@ -284,7 +311,7 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
   // V4-65 : les reprises du tour des PNJ, où se lisent les réponses aux attaques d'opportunité.
   const reprises = events.flatMap((e) => {
     const payload = (e.payload as Record<string, unknown> | null) ?? {};
-    return e.kind === "rule_application" && (payload.reprise_opportunite || payload.reprise_pret) ? [{ seq: e.seq, payload }] : [];
+    return e.kind === "rule_application" && (payload.reprise_opportunite || payload.reprise_pret || payload.reprise_reaction) ? [{ seq: e.seq, payload }] : [];
   });
   const items: FilItem[] = [];
   for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
@@ -300,6 +327,9 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     // V4-65 : sous le tour des PNJ, l'attaque d'opportunité offerte ; elle reste visible, même dans un tour : on y répond.
     const opportunite = e.kind === "rule_application" ? mapOpportunite(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
     if (opportunite) items.push(opportunite);
+    // V4-109 (esquisse A) : la réaction offerte (Contresort, Représailles) ; visible même dans un tour, on y répond.
+    const reaction = e.kind === "rule_application" ? mapReactionPj(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
+    if (reaction) items.push(reaction);
     // V4-67 (esquisse B) : l'action prête déclenchée, avec ses cibles ; visible même dans un tour, on y répond.
     const pret = e.kind === "rule_application" ? mapPret(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
     if (pret) items.push(pret);

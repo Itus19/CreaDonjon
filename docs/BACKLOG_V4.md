@@ -106,7 +106,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) | ☐ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source | — |
 | [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) | ☐ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau | — |
 | [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) | ☐ | Opus | sans | Les zones qui durent et les effets de chaque tour | — |
-| [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) | ☐ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | — |
+| [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) | ☑ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | — |
 | [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) | ☐ | Opus | sans | Les capacités de monde | — |
 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) | ☐ | Opus | sans | Les charges d'objet | — |
 | [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) | ☐ | Opus | sans | Révéler, relever un mort, dissiper | — |
@@ -119,7 +119,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-119](backlog-v4/05-toutes-les-regles-jouables/119-repousser-ralentir-et-inspiration-en-solo.md) | ☑ | Opus | sans | Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo | — |
 | [V4-120](backlog-v4/05-toutes-les-regles-jouables/120-le-sort-joue-par-l-executeur-unique.md) | ☐ | Opus | sans | Le sort joué par l'exécuteur d'effets unique | — |
 | [V4-121](backlog-v4/05-toutes-les-regles-jouables/121-les-convocations-du-manuel-jouables.md) | ☑ | Opus | sans | Les convocations du Manuel jouables : huit sorts, huit esprits, leurs variantes | — |
-| [V4-122](backlog-v4/05-toutes-les-regles-jouables/122-appel-de-familier-une-forme-du-wiki.md) | ☐ | Opus | sans | Appel de familier : une forme choisie parmi les bêtes du wiki | — |
+| [V4-122](backlog-v4/05-toutes-les-regles-jouables/122-appel-de-familier-une-forme-du-wiki.md) | ☑ | Opus | sans | Appel de familier : une forme choisie parmi les bêtes du wiki | — |
 | [V4-123](backlog-v4/05-toutes-les-regles-jouables/123-les-convocations-en-solo.md) | ☑ | Opus | sans | Les convocations en solo : une créature alliée que le moteur fait jouer | — |
 | [V4-124](backlog-v4/05-toutes-les-regles-jouables/124-le-moteur-lit-les-etats-sur-leur-fiche.md) | ☐ | Opus | sans | Le moteur lit les états sur leur fiche | — |
 | [V4-125](backlog-v4/05-toutes-les-regles-jouables/125-le-roublard-complet.md) | ☑ | Opus | sans | Le roublard complet, niveaux 1 à 20, Voleur compris | — |

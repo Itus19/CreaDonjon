@@ -81,12 +81,13 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (350 Ko, 27 sections)
+## OutilsMJ.dc.html (353 Ko, 28 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
 | `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 10 |
 | `offre-opportunite` | Attaque d'opportunité offerte à la table | components/shell/combat/OffreOpportunite.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · V4-65 (esquisse A) | 3 |
+| `offre-reaction` | Réaction offerte à la table | components/shell/combat/OffreReaction.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · lib/ui/offresReaction.ts · V4-109 (esquisse A) | 3 |
 | `se-tenir-pret` | Se tenir prêt à la table | components/shell/combat/SeTenirPret.tsx · combat/RappelPret.tsx · InitiativeTracker.tsx · initiative/LigneParticipant.tsx · CombatJoueur.tsx · lib/ui/pretsTable.ts · V4-67 (esquisse A) | 3 |
 | `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · lib/ui/planCombat.ts | 5 |
 | `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 10 |
@@ -113,7 +114,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (150 Ko, 24 sections)
+## Solo.dc.html (152 Ko, 25 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -136,6 +137,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ligne-du-tour` | Ligne du tour et onglet « Changements » | components/solo/Fil.tsx (TurnSummaryRow) · AnnulerTour.tsx · OngletChangements.tsx · V3.2-27, ADR 0114 | 4 |
 | `carte-quete` | Carte d'une quête proposée | components/solo/CarteQuete.tsx · Fil.tsx · V3.2-94, ADR 0128 | 3 |
 | `carte-opportunite` | Attaque d'opportunité offerte | components/solo/CarteOpportunite.tsx · Fil.tsx · V4-65 (esquisse B) | 2 |
+| `carte-reaction` | Réaction à un événement offerte | components/solo/CarteReaction.tsx · Fil.tsx · V4-109 (esquisse A) | 2 |
 | `carte-pret` | Action prête déclenchée | components/solo/CartePret.tsx · Fil.tsx · V4-67 (esquisse B) | 3 |
 | `sauvegarde-solo` | Onglet « Sauvegarde » d'une partie solo | components/solo/PanneauSauvegarde.tsx · components/shell/HomeScreen.tsx · V3.2-240, ADR 0140 | 6 |
 | `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · components/carte/PlanDeVille.tsx · lib/carte/dessinCarte.ts · V3.2-142, V3.2-132, V3.2-163, ADR 0133 | 5 |

@@ -5,6 +5,7 @@ import { getCombatById, listPlayerCombatViewRows } from "@/src/server/repos/comb
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { journalCombatEvent } from "@/src/server/services/combats";
 import { rollInitiativeCheck } from "@/src/server/services/checkRolls";
+import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { isOwnInitiativeInRange, ownInitiativeFromDie } from "@/src/core/rules/combat";
 import type { MyInitiativeInput } from "@/lib/combats/schemas";
@@ -14,7 +15,7 @@ type TypedClient = SupabaseClient<Database>;
 
 export type SetMyInitiativeResult =
   /** `natural` (V3.1-38) : le d20 tiré ou annoncé, pour la zone de résultat de l'outil de dés ; `null` si seul le total est connu. */
-  | { ok: true; initiative: number; participantId: string; natural: number | null }
+  | { ok: true; initiative: number; participantId: string; natural: number | null; /** V4-109 : ce qui est revenu au jet (Rage persistante). */ faits?: string[] }
   | { ok: false; reason: "not_found" | "not_rolling" | "no_character" | "not_in_combat" | "out_of_range" | "refused" };
 
 /**
@@ -82,5 +83,7 @@ export async function setMyInitiative(
     actorUserId: params.userId,
     actor: "player",
   });
-  return { ok: true, initiative: value, participantId: mine.id, natural };
+  // V4-109 (A13) : ce qui revient au jet d'Initiative (Rage persistante), d'office.
+  const faits = await jouerALInitiative(supabase, { entityId, campaignId: params.campaignId, callerId: params.userId, callerIsGm: false, locale: params.locale });
+  return { ok: true, initiative: value, participantId: mine.id, natural, faits };
 }

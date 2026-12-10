@@ -244,7 +244,10 @@
       "variante": "Variante",
       "resistances": "Résistances",
       "immunites": "Immunités",
-      "degats": "Dégâts"
+      "degats": "Dégâts",
+      "forme": "Forme",
+      "autreForme": "Autre bête de FP {fp}",
+      "autreFormeAide": "La liste ne propose que les bêtes de FP {fp} du wiki."
     },
     "copie": "Copie",
     "miseAJour": {
@@ -580,6 +583,7 @@
       "recharges": {
         "short_rest": "Repos court",
         "short_rest_one": "Repos court (une utilisation)",
+        "initiative": "À l'Initiative (et à tout repos)",
         "long_rest": "Repos long",
         "dawn": "À l'aube",
         "never": "Jamais"
@@ -1181,6 +1185,7 @@
     "recharge": {
       "short_rest": "court",
       "short_rest_one": "1 au court",
+      "initiative": "Initiative",
       "long_rest": "long",
       "dawn": "aube",
       "never": "jamais"
@@ -1759,6 +1764,19 @@
       "phraseRefuser": "Je refuse la quête « {titre} ».",
       "erreur": "La réponse n'a pas pu être envoyée.",
       "aria": "Quête proposée : {titre}"
+    },
+    "reaction": {
+      "contresort": "{nom} lance {sort} : {label} ?",
+      "represailles": "{nom} te frappe : {label} ?",
+      "reagirContresort": "{label}",
+      "reagirRepresailles": "Frapper {nom}",
+      "laisserContresort": "Laisser faire",
+      "laisserRepresailles": "Laisser",
+      "reagi": "Réaction jouée",
+      "laisse": "Laissé faire",
+      "erreur": "La réponse n'a pas pu être envoyée.",
+      "aria": "Réaction possible à {nom}",
+      "unSort": "un sort"
     },
     "opportunite": {
       "question": "{nom} quitte ton allonge : attaque d'opportunité ?",
@@ -2503,6 +2521,17 @@
     "laisserJoueuse": "Le laisser partir",
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
+  "reactionTable": {
+    "questionContresort": "{source} lance un sort : {reacteur} peut le contrer (Contresort). Le sort attend ta réponse.",
+    "contrer": "Contrer",
+    "aria": "Réaction contre {source}",
+    "questionMj": "{source} vient de toucher {reacteur} au contact : Représailles possible.",
+    "questionJoueuse": "Réaction possible : {source} vient de te frapper",
+    "detailJoueuse": "Représailles · ta réaction de ce round",
+    "frapper": "Frapper {source}",
+    "laisser": "Pas cette fois",
+    "erreur": "La réponse n'a pas pu partir. Réessaie."
+  },
   "combatJoueur": {
     "actionEsquiver": "Esquiver",
     "actionDesengager": "Se désengager",
@@ -2719,6 +2748,7 @@
       "recharges": {
         "short_rest": "Repos court",
         "short_rest_one": "Une au repos court",
+        "initiative": "À l'Initiative (et à tout repos)",
         "long_rest": "Repos long",
         "dawn": "À l'aube",
         "never": "Jamais"
@@ -2730,6 +2760,10 @@
     },
     "activation": {
       "apresSort": {"libelle": "Aussitôt après : {action} ({aptitude})", "passer": "Passer", "passe": "Passé : rien n'est utilisé.", "utilisee": "Utilisée.", "erreur": "L'utilisation n'a pas pu être jouée."},
+      "forme": "Forme",
+      "choisirForme": "Choisir la forme",
+      "choixForme": "Forme de {nom}",
+      "autreForme": "Autre bête de FP 0",
       "reaction": "Réaction : se propose pendant le jet",
       "enActionBonus": "En action bonus : {actions}",
       "sorts": "Sorts",
@@ -2757,6 +2791,7 @@
       "recharge": {
         "short_rest": "au repos court",
         "short_rest_one": "1 au repos court",
+        "initiative": "À l'Initiative (et à tout repos)",
         "long_rest": "au repos long",
         "dawn": "à l'aube",
         "never": "jamais"

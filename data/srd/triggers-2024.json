@@ -135,5 +135,22 @@
         ]
       }
     ]
+  },
+
+  "fiend-patron-dark-ones-blessing": {
+    "_regle": "Benediction du tenebreux (Fielon 3) : quand vous faites tomber un ennemi a 0 PV, vous gagnez des PV temporaires egaux a votre modificateur de Charisme + votre niveau d'occultiste (minimum 1). V4-109 (A10). Le cas « un autre a 3 m de vous » attend une mesure de distance au moment de la chute.",
+    "triggers": [
+      {
+        "id": "dark-ones-blessing",
+        "when": { "event": "reduces_to_zero" },
+        "then": [
+          {
+            "action": "temp_hp",
+            "who": "self",
+            "amount": { "op": "max", "args": [{ "op": "num", "value": 1 }, { "op": "add", "args": [{ "op": "ref", "name": "ability.cha" }, { "op": "ref", "name": "class.level" }] }] }
+          }
+        ]
+      }
+    ]
   }
 }

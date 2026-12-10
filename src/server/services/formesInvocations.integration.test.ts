@@ -35,7 +35,7 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
   const pc: Record<string, string> = {};
   const ligne: Record<string, string> = {};
   const client = (u: ReusableAccount) => u.client as unknown as SupabaseClient<Database>;
-  const lignes = async () => (await admin.from("combat_participants").select("id, label, summoned_by, controlled_by, source_rule_key, form, pos_x, is_ally").eq("combat_id", combatId)).data ?? [];
+  const lignes = async () => (await admin.from("combat_participants").select("id, label, rule_key, summoned_by, controlled_by, source_rule_key, form, pos_x, is_ally").eq("combat_id", combatId)).data ?? [];
 
   beforeAll(async () => {
     admin = createSupabaseClient<Database>(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -131,5 +131,12 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
     const apres = await lignes();
     expect(apres.find((r) => r.id === ligne.Mira)?.form).toBeNull();
     expect(apres.find((r) => r.id === ligne.Chouette)).toBeUndefined();
+  }, 120000);
+  it("V4-122 : un familier à la fois — relancer avec le chat renvoie la chouette", async () => {
+    await jouer(a, pc.Mira, [{ action: "summon", who: pc.Mira, creature: "owl", count: 1, caster_numbers: {}, replaces: true }]);
+    const phrases = await jouer(a, pc.Mira, [{ action: "summon", who: pc.Mira, creature: "cat", count: 1, caster_numbers: {}, replaces: true }]);
+    expect(phrases.join(" ")).toMatch(/remplace/);
+    const familiers = (await lignes()).filter((r) => r.summoned_by === ligne.Mira && r.source_rule_key === "find-familiar");
+    expect(familiers.map((r) => r.rule_key)).toEqual(["cat"]);
   }, 120000);
 });

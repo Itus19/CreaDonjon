@@ -106,6 +106,11 @@ export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;
 export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean() }).strict();
 export type OpportuniteTableInput = z.infer<typeof opportuniteTableSchema>;
 
+/** V4-109 (esquisse A) — répondre à une réaction offerte à la table (Représailles) : la règle en clé kebab-case, sans « : ». */
+export const reactionTableSchema = z
+  .object({ reactorId: z.string().uuid(), sourceId: z.string().uuid(), regle: z.string().regex(/^[a-z0-9-]{1,80}$/), reagir: z.boolean() })
+  .strict();
+
 /** V3.1-181 (ADR 0078) — Se cacher : le participant qui se cache (le MJ : n'importe lequel ; une joueuse : son PJ). */
 export const hideParticipantSchema = z.object({ participantId: z.string().uuid() }).strict();
 

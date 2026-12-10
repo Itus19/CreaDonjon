@@ -1,0 +1,110 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { Locale } from "@/src/i18n/request";
+import type { TurnActor } from "@/src/core/rules/turn";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { robustesseDesTraits, type OpResterA1 } from "@/src/core/rules/reactionsAuxEvenements";
+import { monsterSaveBonus } from "@/src/core/rules/targeting";
+import { abilityModifier } from "@/src/core/rules/combat";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { getRuleEntryForWorld } from "@/src/server/services/rules";
+import { getCampaign } from "@/src/server/services/campaigns";
+import { serverRng } from "@/src/server/services/rng";
+
+type TypedClient = SupabaseClient<Database>;
+type Chute = NonNullable<TurnActor["chuteAZero"]>;
+
+/** Trois d20 lancés par le serveur (règle 8) : un par chute possible dans le même lot ; les autres ne servent pas. */
+function d20s(): number[] {
+  return [0, 1, 2].map(() => serverRng.nextInt(20) + 1);
+}
+
+/**
+ * V4-109 (brique A10) — ce qui fait rester un personnage à 1 PV : une
+ * activation de sa fiche au déclencheur `drops_to_zero` qui porte
+ * `stay_at_1` (Acharnement). Sa ressource, lue dans son état de jeu.
+ */
+async function chuteDuPersonnage(supabase: TypedClient, p: { entityId: string; campaignId: string; locale: Locale }): Promise<Chute | null> {
+  const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
+  if (!ctx) return null;
+  for (const f of ctx.sheet.features ?? []) {
+    for (const a of f.activation?.activations ?? []) {
+      if (a.trigger?.on !== "event" || a.trigger.event !== "drops_to_zero") continue;
+      const op = (a.event_operations ?? []).find((o): o is OpResterA1 => o.op === "stay_at_1");
+      if (!op) continue;
+      const cout = a.cost.resources[0];
+      const etat = cout ? await getEntityRuntimeState(supabase, p.entityId, p.campaignId) : null;
+      const max = cout ? (ctx.sheet.resources.find((r) => r.key === cout.key)?.max ?? 0) : 0;
+      return {
+        label: a.label[p.locale] ?? a.label.fr ?? a.id,
+        nom: ctx.entityName,
+        op,
+        ...(cout ? { ressource: { key: cout.key, disponible: (etat?.resources[cout.key] ?? 0) < max } } : {}),
+        ...(op.save ? { sauvegarde: { bonus: ctx.sheet.savingThrows[op.save.ability].mod, d20s: d20s() } } : {}),
+      };
+    }
+  }
+  return null;
+}
+
+/** La Robustesse de mort-vivant d'un monstre : son bloc de règle (créature du SRD) ou sa fiche allégée du wiki. */
+async function chuteDuMonstre(supabase: TypedClient, p: { row: CombatParticipantRow; campaignId: string; locale: Locale }): Promise<Chute | null> {
+  if (p.row.rule_key) {
+    const campagne = await getCampaign(supabase, p.campaignId);
+    const entree = campagne ? await getRuleEntryForWorld(supabase, campagne.worldId, p.row.rule_key, p.locale) : null;
+    const bloc = (type: string) => entree?.blocks.find((b) => b.blockType === type)?.data;
+    const traits = zTraitsBlockData.safeParse(bloc("traits"));
+    const stat = zStatBlockBlockData.safeParse(bloc("stat_block"));
+    const r = traits.success ? robustesseDesTraits(traits.data.traits.map((t) => ({ name: t.name, text: t.description }))) : null;
+    if (!r) return null;
+    return { label: r.label, nom: p.row.label, op: r.op, sauvegarde: { bonus: stat.success ? monsterSaveBonus(stat.data, r.op.save?.ability ?? "con") : 0, d20s: d20s() } };
+  }
+  if (p.row.entity_id) {
+    const [bloc] = await listBlocksByTypeForEntities(supabase, [p.row.entity_id], "statblock");
+    const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+    if (!lu?.success) return null;
+    const r = robustesseDesTraits(lu.data.traits);
+    if (!r) return null;
+    const carac = r.op.save?.ability ?? "con";
+    const bonus = lu.data.saving_throws?.[carac] ?? abilityModifier(lu.data.abilities[carac]);
+    return { label: r.label, nom: p.row.label, op: r.op, sauvegarde: { bonus, d20s: d20s() } };
+  }
+  return null;
+}
+
+/**
+ * Les règles de chute à 0 PV des acteurs nommés (clés du tour : `participant:<id>`
+ * ou l'id d'entité du personnage qui agit). Lues seulement pour ceux qu'un
+ * premier passage à blanc fait tomber : une fiche de plus, jamais à chaque coup.
+ */
+export async function reglesDeChute(
+  supabase: TypedClient,
+  p: { keys: readonly string[]; participants: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; campaignId: string; locale: Locale }
+): Promise<Record<string, Chute>> {
+  const out: Record<string, Chute> = {};
+  for (const key of p.keys) {
+    try {
+      let chute: Chute | null = null;
+      if (key.startsWith("participant:")) {
+        const row = p.participants.find((x) => x.id === key.slice("participant:".length));
+        if (!row) continue;
+        chute =
+          row.entity_id && p.pcEntityIds.has(row.entity_id)
+            ? await chuteDuPersonnage(supabase, { entityId: row.entity_id, campaignId: p.campaignId, locale: p.locale })
+            : await chuteDuMonstre(supabase, { row, campaignId: p.campaignId, locale: p.locale });
+      } else {
+        chute = await chuteDuPersonnage(supabase, { entityId: key, campaignId: p.campaignId, locale: p.locale });
+      }
+      if (chute) out[key] = chute;
+    } catch (e) {
+      // Le coup passe d'abord : une fiche illisible laisse tomber à 0 PV, et on le consigne.
+      console.error(`Règle de chute à 0 PV non lue pour ${key}`, e);
+    }
+  }
+  return out;
+}

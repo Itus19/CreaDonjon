@@ -9,6 +9,7 @@ import { factSansIssue } from "@/src/core/rules/rollFactDisplay";
 import AnnulerTour from "@/components/solo/AnnulerTour";
 import CarteQuete, { type ContexteReponseQuete } from "@/components/solo/CarteQuete";
 import CarteOpportunite from "@/components/solo/CarteOpportunite";
+import CarteReaction from "@/components/solo/CarteReaction";
 import CartePret from "@/components/solo/CartePret";
 import { lierRecit, type FicheConnue } from "@/src/core/linker/recit";
 
@@ -435,6 +436,8 @@ export default function Fil({
               return <OrdreInitiativeRow key={filRowKey(item)} item={item} />;
             case "opportunity_offer":
               return <CarteOpportunite key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
+            case "event_reaction_offer":
+              return <CarteReaction key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
             case "ready_offer":
               return <CartePret key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
             case "other":

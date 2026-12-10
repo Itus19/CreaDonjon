@@ -21,6 +21,8 @@ export interface DemandeActivation {
   area?: { point?: { x: number; y: number }; aim?: { x: number; y: number } };
   /** V3.1-166 : `ruleKey` est un sort ; l'emplacement dépensé et l'option de lancement d'une aptitude. */
   spell?: { slotLevel: number; castOption?: { ruleKey: string; optionId: string } };
+  /** V4-122 : la forme choisie (Appel de familier) ; le serveur la revérifie. */
+  creature?: string;
 }
 
 export interface ReponseActivation {

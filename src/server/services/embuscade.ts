@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { abilityModifier, rollInitiative } from "@/src/core/rules/combat";
+import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { combineAdvantage } from "@/src/core/rules/action";
 import type { EspritDeCombat } from "@/src/core/rules/combatMinds";
 import { enterScene } from "@/src/core/rules/scene";
@@ -158,12 +159,15 @@ export async function ouvrirLeCombat(
   if (combats.some((c) => c.status === "running")) return { faits: [], combat: false };
   const sessionId = await getOrOpenSessionForCampaign(supabase, p.campaignId);
   const combat = await insertCombat(supabase, { campaignId: p.campaignId, sessionId, name: null });
+  const auJet: string[] = [];
   for (const [id, allie] of [[p.pcEntityId, true] as const, ...p.creatures.map((x) => [x, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: p.campaignId, locale: p.locale, isAlly: allie });
     if (!ligne) continue;
     const init = await initiativeForParticipant(supabase, ligne, p.campaignId, p.locale);
     const avantage = id === p.pcEntityId && p.surpris ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
     await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage) });
+    // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office.
+    if (id === p.pcEntityId) auJet.push(...(await jouerALInitiative(supabase, { entityId: id, campaignId: p.campaignId, callerId: p.callerId, callerIsGm: true, locale: p.locale })));
   }
   const esprits: Record<string, EspritDeCombat> = Object.fromEntries(p.creatures.map((x) => [x, { but: p.but, protege: null, mod: 0, etat: "combat", testes: [] } satisfies EspritDeCombat]));
   await setCombatStatus(supabase, { combatId: combat.id, status: "running", actorUserId: p.callerId });
@@ -175,5 +179,5 @@ export async function ouvrirLeCombat(
       updatedBy: p.callerId,
     });
   }
-  return { faits: [`Le combat commence : ${p.noms.join(", ")} contre le personnage.${p.surpris ? " Pris par surprise : le personnage." : ""}`], combat: true };
+  return { faits: [`Le combat commence : ${p.noms.join(", ")} contre le personnage.${p.surpris ? " Pris par surprise : le personnage." : ""}`, ...auJet], combat: true };
 }

@@ -38,6 +38,8 @@ export interface PlayerCombatRow {
   formLabel: string | null;
   /** V4-65 (esquisse A) : les lignes de ceux qu'il peut frapper au passage maintenant (allié seulement). */
   opportunites: string[];
+  /** V4-109 (esquisse A) : les réactions offertes ce tour (Représailles), allié seulement ; absent : aucune. */
+  reactions?: { regle: string; sourceId: string }[];
 }
 
 export interface PlayerCombatParticipant extends PlayerCombatRow {

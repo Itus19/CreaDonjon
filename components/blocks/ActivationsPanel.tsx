@@ -22,7 +22,8 @@ import {
 } from "@/lib/ui/activationFiche";
 import { activerRegle, type ReponseActivation } from "@/lib/ui/activationApi";
 import { emplacementsOfferts, optionsDeLancement, type SortJouable } from "@/lib/ui/lancerSort";
-import { lireCombatEnCours, lireCombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
+import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche } from "@/lib/ui/ficheDesApi";
+import { choixDesEffets } from "@/src/core/rules/convocation";
 import { SEUIL_COMPTEUR } from "@/lib/ui/egaliseur";
 import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
 import PoseZone from "./PoseZone";
@@ -226,6 +227,25 @@ function CarteCapacite(
   const optionLancement = options.find((o) => `${o.ruleKey}:${o.optionId}` === optionChoisie);
   const sansEmplacement = p.sort === true && niveauDeBase > 0 && niveauEffectif === null;
 
+  // V4-122 : une convocation à formes au choix (Appel de familier) : la rangée se charge au toucher (CABLAGE §6) ; sans choix, la forme par défaut.
+  const choixDeForme = choixDesEffets(variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects);
+  const [formes, setFormes] = useState<{ forms: { key: string; name: string }[]; others: { key: string; name: string }[] } | "chargement" | null>(null);
+  const [forme, setForme] = useState<string | null>(null);
+  async function chargerFormes() {
+    if (campaignId === null) return;
+    setFormes("chargement");
+    try {
+      setFormes(await posterActionFiche(p.entityId, "summon-choices", { campaignId, ruleKey: p.ruleKey }, t("erreur")));
+    } catch (e) {
+      setFormes(null);
+      if (e instanceof ErreurLancer) setErreur(e.message);
+      else {
+        console.error("Formes non lues", e);
+        setErreur(t("erreur"));
+      }
+    }
+  }
+
   const resume = resumeActivation(bloc, activation, nombres, varianteId);
   const manquante = ressourceManquante(resume.couts, ressources, utilises);
   const nomRessource = (cle: string) => {
@@ -272,6 +292,7 @@ function CarteCapacite(
           variantId: varianteId,
           targetParticipantIds: ciblesVisees,
           ...(area ? { area } : {}),
+          ...(choixDeForme && forme ? { creature: forme } : {}),
           ...(p.sort
             ? {
                 spell: {
@@ -372,6 +393,51 @@ function CarteCapacite(
               {localized(v.label, locale)}
             </button>
           ))}
+        </div>
+      )}
+
+      {choixDeForme && campaignId !== null && (
+        <div className="flex flex-col gap-1">
+          <span className={ETIQUETTE}>{t("forme")}</span>
+          {formes === null || formes === "chargement" ? (
+            <button
+              type="button"
+              disabled={formes === "chargement"}
+              onClick={() => void chargerFormes()}
+              className="self-start rounded-full border border-edge px-3 py-1 text-xs text-ink-muted hover:bg-panel-raised disabled:opacity-50"
+            >
+              {t("choisirForme")}
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("choixForme", { nom: nomCapacite })}>
+              {formes.forms.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={(forme ?? formes.forms[0]?.key) === f.key}
+                  onClick={() => setForme(f.key)}
+                  className={`min-h-11 rounded-full border px-3 py-1 text-xs ${(forme ?? formes.forms[0]?.key) === f.key ? "border-accent text-accent" : "border-edge text-ink-muted"}`}
+                >
+                  {f.name}
+                </button>
+              ))}
+              {formes.others.length > 0 && (
+                <select
+                  aria-label={t("autreForme")}
+                  value={formes.others.some((o) => o.key === forme) ? (forme ?? "") : ""}
+                  onChange={(e) => setForme(e.target.value === "" ? null : e.target.value)}
+                  className="min-h-11 rounded-full border border-edge bg-panel px-3 py-1 text-xs text-ink-muted"
+                >
+                  <option value="">{t("autreForme")}</option>
+                  {formes.others.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
         </div>
       )}
 
