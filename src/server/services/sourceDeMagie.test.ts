@@ -33,7 +33,7 @@ vi.mock("@/src/server/services/turnBudgetWrite", () => ({
   },
 }));
 
-const { sourceDeMagieSolo } = await import("./sourceDeMagieSolo");
+const { sourceDeMagieSolo, sourceDeMagieDeLaFiche } = await import("./sourceDeMagie");
 const supabase = {} as SupabaseClient<Database>;
 
 function ctx(niveau: number, points: number): CharacterActionContext {
@@ -93,5 +93,26 @@ describe("Source de magie dans le tour solo", () => {
     expect(jeune?.fait).toContain("pas encore le niveau");
     expect(ecrits).toHaveLength(0);
     expect(depenses).toHaveLength(0);
+  });
+});
+
+describe("Source de magie depuis l'onglet Magie (esquisse A)", () => {
+  it("hors combat, la création ne paie rien et ne parle pas d'action Bonus", async () => {
+    const r = await sourceDeMagieDeLaFiche(supabase, { ctx: ctx(5, 5), campaignId: "c", callerId: "u", demande: { mode: "creer", niveau: 2 }, payerBonus: async () => null });
+    expect(r.ok).toBe(true);
+    expect(r.fait).not.toContain("action Bonus");
+    expect(ecrits[0]?.patch).toEqual({ spell_slots_used: { "2": -1 }, resources: { "sorcery-points": 3 } });
+  });
+  it("en combat, un état qui interdit l'action Bonus n'écrit rien", async () => {
+    const r = await sourceDeMagieDeLaFiche(supabase, { ctx: ctx(5, 5), campaignId: "c", callerId: "u", demande: { mode: "creer", niveau: 1 }, payerBonus: async () => false });
+    expect(r.ok).toBe(false);
+    expect(ecrits).toHaveLength(0);
+  });
+  it("la conversion ne paie jamais l'action Bonus", async () => {
+    etat = { spell_slots_used: {}, resources: { "sorcery-points": 5 } };
+    let paye = false;
+    const r = await sourceDeMagieDeLaFiche(supabase, { ctx: ctx(5, 5), campaignId: "c", callerId: "u", demande: { mode: "convertir", niveau: 3 }, payerBonus: async () => (paye = true) });
+    expect(r.ok).toBe(true);
+    expect(paye).toBe(false);
   });
 });

@@ -14,6 +14,7 @@ import {
 } from "@/lib/ui/initiative";
 import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui/initiativeApi";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
+import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
 import { ErreurLancer, sortieSansDes, type CibleDeJet, type PastilleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
 
 /**
@@ -81,6 +82,28 @@ export interface ParametresJetCible {
    * dégâts qui suit une touche, seulement quand l'attaque a renoncé à l'avantage (`brutal`).
    */
   pastillesCoupBrutal?: PastilleDeJet[];
+  /**
+   * V4-134 (esquisse 2A) : le libellé du bouton « Relancer l'attaque · Sort ciblé · 1 pt », proposé dans le
+   * résultat d'une attaque de sort ratée quand l'ensorceleur a choisi Sort ciblé. Le serveur revérifie tout.
+   */
+  relanceCiblee?: string;
+}
+
+/** V4-134 (esquisse 1A) — une option de Métamagie (`mm:careful`), et Sort transmuté vers un type (`mm:transmuted:cold`). */
+export const PREFIXE_METAMAGIE = "mm:";
+const IDS_METAMAGIE = new Set<string>(METAMAGIES.map((m) => m.id));
+
+function metamagieDesPastilles(cochees: readonly string[]): { ids: MetamagieId[]; transmuteTo?: (typeof TYPES_TRANSMUTABLES)[number] } {
+  const ids: MetamagieId[] = [];
+  let transmuteTo: (typeof TYPES_TRANSMUTABLES)[number] | undefined;
+  for (const c of cochees) {
+    if (!c.startsWith(PREFIXE_METAMAGIE)) continue;
+    const [id, type] = c.slice(PREFIXE_METAMAGIE.length).split(":");
+    if (!id || !IDS_METAMAGIE.has(id) || ids.includes(id as MetamagieId)) continue;
+    ids.push(id as MetamagieId);
+    if (id === "transmuted" && type && (TYPES_TRANSMUTABLES as readonly string[]).includes(type)) transmuteTo = type as (typeof TYPES_TRANSMUTABLES)[number];
+  }
+  return { ids: ids.slice(0, 2), ...(transmuteTo ? { transmuteTo } : {}) };
 }
 
 /** V4-129 — les identifiants des pastilles que le serveur comprend, posés sur l'action du sort. */
@@ -104,10 +127,12 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
     };
   }
   if (action.kind !== "spell") return action;
+  const mm = metamagieDesPastilles(cochees);
   return {
     ...action,
     ...(cochees.includes(PASTILLE_SURCHARGE) ? { overchannel: true } : {}),
     ...(cochees.includes(PASTILLE_EPARGNE) ? { spared: true } : {}),
+    ...(mm.ids.length > 0 ? { metamagic: mm.ids, ...(mm.transmuteTo ? { transmuteTo: mm.transmuteTo } : {}) } : {}),
   };
 }
 
@@ -156,6 +181,12 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             : await lancerJetCible(p.campaignId, p.combatId, corpsJetCible(demande, options2), textes.erreurJet);
           p.apresJet();
           const sortie = sortieDepuisJetCible(reponse, demande.kind, { acteur: p.nomActeur, cible: nomCible, libelle: textes.libelle });
+          // V4-134 (esquisse 2A) : une attaque de sort ratée propose la relance de Sort ciblé, une fois, sans nouvel emplacement.
+          if (p.relanceCiblee && demande.kind === "spell_attack" && demande.action.kind === "spell" && !demande.action.seekingReroll && reponse.verdict === "miss") {
+            const sort = demande.action;
+            const relance: DemandeJetCible = { ...demande, action: { kind: "spell", spellKey: sort.spellKey, slotLevel: sort.slotLevel, seekingReroll: true } };
+            return { ...sortie, suite: { libelle: p.relanceCiblee, lancer: () => executer(relance, { avantage: options2.avantage }) } };
+          }
           const degats = demandeDegatsApres(reponse);
           if (!degats) return sortie;
 

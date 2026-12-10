@@ -35,7 +35,7 @@ import { formatFormulaNode } from "@/src/core/formula/format";
 import type { TraceStep } from "@/src/core/formula/evaluate";
 import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
 import { degatsSortMineurAppuye, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
-import { metamagie } from "@/src/core/rules/ensorceleur";
+import { metamagie, metamagiesConnues } from "@/src/core/rules/ensorceleur";
 import {
   castSpell,
   type CastSpellOutcome,
@@ -89,7 +89,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { parseFormula } from "@/src/core/formula/parser";
 import type { PendingRoll } from "@/src/core/rules/rollWindow";
 import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
-import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -1381,8 +1381,17 @@ export async function resolveTargetedRoll(
       const check = isValidTarget({ target: mechanics.target }, profile);
       if (!check.ok) return { ok: false, reason: "invalid_target", detail: { refusal: check.reason, value: check.detail } };
     }
+    // V4-134 (Sort ciblé, esquisse 2A) : la relance n'existe qu'après un raté de ce sort, ce tour-ci, une fois ; ni emplacement ni Contresort de plus.
+    const cleCibleeOuverte = `ciblee-ouverte:${action.spellKey}`;
+    const cleCibleePrise = `ciblee-prise:${action.spellKey}`;
+    if (action.seekingReroll) {
+      const acteurCible = { entityId: ctx.entityId };
+      const ouverte = input.kind === "spell_attack" && !(await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: acteurCible, key: cleCibleeOuverte, per: "turn", callerIsGm: !joueur }));
+      const libre = ouverte && (await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: acteurCible, key: cleCibleePrise, per: "turn", callerIsGm: !joueur }));
+      if (!libre) return { ok: false, reason: "metamagic_refused" };
+    }
     // V4-109 (esquisse A) : un monstre qui peut contrer ce sort ? Il attend la réponse du MJ, rien n'est encore dépensé.
-    if (!params.contresortTranche && !params.freeCast && (action.slotLevel >= 1 || action.itemSpell !== undefined)) {
+    if (!params.contresortTranche && !params.freeCast && !action.seekingReroll && (action.slotLevel >= 1 || action.itemSpell !== undefined)) {
       const attente = await suspendrePourContresort(supabase, {
         campaignId: params.campaignId,
         combatId: combat.id,
@@ -1428,6 +1437,7 @@ export async function resolveTargetedRoll(
       ...(action.overchannel ? { overchannel: true } : {}),
       // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
+      ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
     };
     const metamagieJouee = (cast: CastSpellOutcome) => {
       const mm = cast.metamagie;
@@ -1454,6 +1464,11 @@ export async function resolveTargetedRoll(
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       shown.push(rolled.attack);
       verdict = attackVerdict(rolled.attack, target.ac);
+      // V4-134 : un raté ouvre la relance de Sort ciblé (si l'ensorceleur l'a choisi) ; la relance la referme.
+      if (action.seekingReroll) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleePrise], callerIsGm: !joueur });
+      else if (verdict === "miss" && metamagiesConnues(ctx.characterData.choices).includes("seeking")) {
+        await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleeOuverte], callerIsGm: !joueur });
+      }
       // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
       const cast = await castSpell(supabase, { ...castBase, critical: rolled.attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss") });
       if ("error" in cast) return { ok: false, reason: cast.error };

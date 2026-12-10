@@ -1,7 +1,7 @@
 import "server-only";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
-import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagieSolo";
+import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";

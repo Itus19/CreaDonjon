@@ -2501,6 +2501,12 @@
       "sundering": "Sunder: +5 to the next ally"
     },
     "coupBrutalEffetDetail": "Brutal Strike: {n, plural, one {one effect} other {# different effects}} of your choice",
+    "metamagie": {"careful": "Careful Spell", "distant": "Distant Spell", "empowered": "Empowered Spell", "extended": "Extended Spell", "heightened": "Heightened Spell", "quickened": "Quickened Spell", "seeking": "Seeking Spell", "subtle": "Subtle Spell", "transmuted": "Transmuted Spell", "twinned": "Twinned Spell"},
+    "metamagieCout": "{nom} · {n, plural, one {# pt} other {# pts}}",
+    "metamagieTransmute": "Transmuted Spell → {type} · 1 pt",
+    "metamagieDetail": {"careful": "this target automatically succeeds on its save and takes no damage", "distant": "range doubled (or 30 ft for a touch spell)", "empowered": "reroll damage dice below average, up to your Charisma modifier", "extended": "duration doubled", "heightened": "the target has disadvantage on its save", "quickened": "the spell only takes a Bonus Action", "subtle": "no verbal or somatic component", "transmuted": "changes the damage type", "twinned": "a second target: cast the spell again on it"},
+    "relanceCiblee": "Reroll the attack · Seeking Spell · 1 pt",
+    "typeDegats": {"acid": "acid", "cold": "cold", "fire": "fire", "lightning": "lightning", "poison": "poison", "thunder": "thunder"},
     "sansEmplacement": "Without a slot",
     "aVolonte": "at will",
     "parRepos": "once per rest",

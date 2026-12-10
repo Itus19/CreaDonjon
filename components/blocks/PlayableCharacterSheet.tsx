@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { choixOuverts } from "@/lib/ui/cheminCreation";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -279,12 +280,14 @@ export default function PlayableCharacterSheet({
   // V3.1-106 : attaque, dégâts et sorts ouvrent l'outil de dés pré-rempli ; le MJ peut y cibler un participant du combat en cours.
   const tApres = useTranslations("fiche.activation.apresSort");
   const pastillesDuBarbare = usePastillesDuBarbare(character.classes);
+  const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character.choices);
   const jets = useJetsDeLaFiche({
     entityId,
     campaignId,
     estMj: isWorldAdmin,
     apresSort: reloadRemote,
     barbare: pastillesDuBarbare,
+    ensorceleur: pastillesDeLEnsorceleur,
     suiteDuSort: (sort) =>
       suiteApresSort({
         features: sheet.features,
