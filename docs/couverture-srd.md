@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-09.
+Généré le 2026-12-10.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 89 | 29 | 266 | 384 | 23 % |
+| Aptitudes et dons | 110 | 28 | 246 | 384 | 29 % |
 | Sorts | 90 | 0 | 249 | 339 | 27 % |
 | Objets magiques | 1 | 0 | 302 | 303 | 0 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 1 | 7 | 4 | 12 | 8 % |
+| Sous-classes | 1 | 10 | 1 | 12 | 8 % |
 | Espèces | 1 | 16 | 16 | 33 | 3 % |
 | Monstres | 53 | 266 | 0 | 319 | 17 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 305 | 324 | 839 | 1468 | 21 % |
+| **Ensemble** | 326 | 326 | 816 | 1468 | 22 % |
 
 ## Lacunes par brique
 
@@ -30,10 +30,10 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 |---|---:|
 | `timing` (Moment ou limite) | 5 |
 | `duration` (Durée) | 3 |
-| `choice` (Choix) | 4 |
+| `choice` (Choix) | 3 |
 | `spell_slots` (Emplacements de sort) | 2 |
 | `turn_restriction` (Restriction de tour) | 3 |
-| `target_filter` (Cibles filtrées) | 6 |
+| `target_filter` (Cibles filtrées) | 4 |
 | `scaling` (Progression par niveau) | 1 |
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 1 |
@@ -46,11 +46,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ### `timing` (Moment ou limite) — 5
 
-- Rage persistante (`barbarian-persistent-rage`) : Lorsque vous jouez l’Initiative
 - Faveur de prouesse martiale (`boon-of-combat-prowess`) : vous pouvez décider que cette attaque touche
 - Faveur du destin (`boon-of-fate`) : vous pouvez lancer 2d4 et appliquer le total obtenu comme bonus ou malus
 - Arme sacrée (`devotion-sacred-weapon`) : Lorsque vous entreprenez l’action Attaque
 - Mots cinglants (`lore-cutting-words`) : ou bien réussit un test de caractéristique
+- Réflexes de voleur (`thief-thiefs-reflexes`) : Vous pouvez jouer deux tours lors du premier round de chaque combat.
 
 ### `duration` (Durée) — 3
 
@@ -58,11 +58,10 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Rage (`barbarian-rage`) : La Rage persiste jusqu’à la fin de votre tour suivant
 - Forme sauvage (`druid-wild-shape`) : autant d’heures que la moitié de votre niveau de Druide
 
-### `choice` (Choix) — 4
+### `choice` (Choix) — 3
 
 - Compagnon sauvage (`druid-wild-companion`) : qui adopte une forme animale
 - Forme sauvage (`druid-wild-shape`) : Vous connaissez quatre formes de Bête pour cette aptitude
-- Attaque sournoise (`rogue-sneak-attack`) : Une fois par tour et à condition que l’attaque soit portée avec une arme dotée de la propriété Finesse ou À distance
 - Métamagie (`sorcerer-metamagic`) : vous recevez deux options de Métamagie au choix
 
 ### `spell_slots` (Emplacements de sort) — 2
@@ -76,14 +75,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Empoigneur (`grappler`) : vous pouvez recourir simultanément aux options Dégâts et Lutte
 - Abjuration d’ennemis (`paladin-abjure-foes`) : la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus
 
-### `target_filter` (Cibles filtrées) — 6
+### `target_filter` (Cibles filtrées) — 4
 
 - Conduit divin (`cleric-channel-divinity`) : Chaque Mort-vivant de votre choix dans un rayon de 9 m effectue un jet de sauvegarde de Sagesse.
 - Empoigneur (`grappler`) : Vous avez l’Avantage aux jets d’attaque contre une créature à laquelle vous imposez l’état Agrippé
 - Mots cinglants (`lore-cutting-words`) : Lorsqu’une créature que vous voyez dans un rayon de 18 m
 - Conduit divin (`paladin-channel-divinity`) : vous savez où se trouve toute créature des types précités dans un rayon de 18 m
-- Frappe malicieuse (`rogue-cunning-strike`) : Si la cible est une de taille G ou inférieure
-- Esquive instinctive (`rogue-uncanny-dodge`) : Lorsqu’un assaillant que vous voyez vous touche
 
 ### `scaling` (Progression par niveau) — 1
 
@@ -746,14 +743,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne vieillit plus (V4-110)
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
-- Frappe malicieuse (`rogue-cunning-strike`) : au nombre de dés d’Attaque sournoise auquel vous renoncez pour ajouter cet effet
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
+- Utilisation d’objets magiques (`thief-use-magic-device`) : Chaque fois que vous utilisez une propriété d’objet magique qui dépense des charges, lancez 1d6. Sur un résultat de 6, vous utilisez la propriété sans dépenser la moindre charge.
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Lâche ce qu'il tient
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 90
+### Aptitudes non jouables, niveaux 1 à 5 — 78
 
 - niveau 2 : Sens du danger (`barbarian-danger-sense`), non évaluée
 - niveau 5 : Déplacement rapide (`barbarian-fast-movement`), non évaluée
@@ -769,10 +766,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Ordre divin (`cleric-divine-order`), non évaluée
 - niveau 5 : Calcination de Mort-vivant (`cleric-sear-undead`), non évaluée
 - niveau 1 : Incantation (`cleric-spellcasting`), non évaluée
-- niveau 3 : Sorts du Serment de Dévotion (`devotion-oath-of-devotion-spells`), non évaluée
 - niveau 3 : Arme sacrée (`devotion-sacred-weapon`), partielle
 - niveau 3 : Résistance draconique (`draconic-sorcery-draconic-resilience`), non évaluée
-- niveau 3 : Sorts draconiques (`draconic-sorcery-draconic-spells`), non évaluée
 - niveau 1 : Druidique (`druid-druidic`), non évaluée
 - niveau 1 : Ordre primitif (`druid-primal-order`), non évaluée
 - niveau 1 : Incantation (`druid-spellcasting`), non évaluée
@@ -791,13 +786,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Décharge répulsive (`eldritch-invocation-repelling-blast`), non évaluée
 - niveau 5 : Lame assoiffée (`eldritch-invocation-thirsting-blade`), non évaluée
 - niveau 3 : Sort mineur appuyé (`evoker-potent-cantrip`), non évaluée
-- niveau 3 : Bénédiction du ténébreux (`fiend-patron-dark-ones-blessing`), non évaluée
-- niveau 3 : Sorts du Fiélon (`fiend-patron-fiend-spells`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
-- niveau 3 : Proie du chasseur (`hunter-hunters-prey`), non évaluée
 - niveau 3 : Aval de la terre (`land-lands-aid`), non évaluée
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
-- niveau 3 : Sorts du Domaine de la Vie (`life-domain-spells`), non évaluée
 - niveau 3 : Survivance (`life-preserve-life`), non évaluée
 - niveau 3 : Maîtrises supplémentaires (`lore-bonus-proficiencies`), non évaluée
 - niveau 3 : Mots cinglants (`lore-cutting-words`), partielle
@@ -829,17 +820,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Ennemi juré (`ranger-favored-enemy`), non évaluée
 - niveau 2 : Style de combat (`ranger-fighting-style`), non évaluée
 - niveau 1 : Incantation (`ranger-spellcasting`), non évaluée
-- niveau 5 : Frappe malicieuse (`rogue-cunning-strike`), partielle
-- niveau 1 : Attaque sournoise (`rogue-sneak-attack`), partielle
-- niveau 3 : Visée appliquée (`rogue-steady-aim`), non évaluée
-- niveau 5 : Esquive instinctive (`rogue-uncanny-dodge`), partielle
 - niveau 2 : Réserve arcanique (`sorcerer-font-of-magic`), partielle
 - niveau 1 : Sorcellerie innée (`sorcerer-innate-sorcery`), non évaluée
 - niveau 2 : Métamagie (`sorcerer-metamagic`), partielle
 - niveau 5 : Restauration ensorcelée (`sorcerer-sorcerous-restoration`), non évaluée
 - niveau 1 : Incantation (`sorcerer-spellcasting`), non évaluée
-- niveau 3 : Mains lestes (`thief-fast-hands`), non évaluée
-- niveau 3 : Monte-en-l’air (`thief-second-story-work`), non évaluée
 - niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), non évaluée
 - niveau 2 : Rouerie magique (`warlock-magical-cunning`), non évaluée
 - niveau 1 : Magie de pacte (`warlock-pact-magic`), non évaluée
@@ -991,7 +976,7 @@ Aptitudes de la classe et de sa sous-classe du SRD, au niveau où elles s'obtien
 
 ### Barbare
 
-aptitudes : 5 jouable(s) sur 24
+aptitudes : 6 jouable(s) sur 24
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1003,7 +988,7 @@ aptitudes : 5 jouable(s) sur 24
 | 6 | 0 | 0 | 1 | Rage aveugle (Voie du Berserker) |
 | 7 | 0 | 0 | 2 | Instinct sauvage, Bond agressif |
 | 9 | 0 | 0 | 1 | Coup brutal |
-| 10 | 0 | 0 | 1 | Représailles (Voie du Berserker) |
+| 10 | 1 | 0 | 0 | – |
 | 11 | 0 | 0 | 1 | Rage implacable |
 | 13 | 0 | 0 | 1 | Coup brutal amélioré |
 | 14 | 0 | 0 | 1 | Présence intimidante (Voie du Berserker) |
@@ -1015,7 +1000,7 @@ aptitudes : 5 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
+aptitudes : 5 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1028,7 +1013,7 @@ aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 | 7 | 0 | 0 | 1 | Contre-charme |
 | 10 | 0 | 0 | 1 | Secrets magiques |
 | 14 | 0 | 0 | 1 | Compétence hors pair (Collège du Savoir) |
-| 18 | 0 | 0 | 1 | Inspiration supérieure |
+| 18 | 1 | 0 | 0 | – |
 | 19 | 0 | 0 | 1 | Faveur épique |
 | 20 | 0 | 0 | 1 | Verbe de la création |
 
@@ -1047,13 +1032,13 @@ aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 2 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
+aptitudes : 3 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 0 | 0 | 2 | Ordre divin, Incantation |
 | 2 | 0 | 1 | 0 | Conduit divin |
-| 3 | 1 | 0 | 3 | Disciple de la Vie (Domaine de la Vie), Sorts du Domaine de la Vie (Domaine de la Vie), Survivance (Domaine de la Vie) |
+| 3 | 2 | 0 | 2 | Disciple de la Vie (Domaine de la Vie), Survivance (Domaine de la Vie) |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 0 | 0 | 1 | Calcination de Mort-vivant |
 | 6 | 0 | 0 | 1 | Guérisseur béni (Domaine de la Vie) |
@@ -1156,13 +1141,13 @@ aptitudes : 3 jouable(s) sur 24
 
 ### Paladin
 
-aptitudes : 5 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
+aptitudes : 6 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 2 | 0 | 1 | Incantation |
 | 2 | 0 | 0 | 2 | Style de combat, Châtiment de paladin |
-| 3 | 1 | 2 | 1 | Sorts du Serment de Dévotion (Serment de Dévotion), Arme sacrée (Serment de Dévotion), Conduit divin |
+| 3 | 2 | 2 | 0 | Arme sacrée (Serment de Dévotion), Conduit divin |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 0 | 0 | 1 | Fidèle destrier |
 | 6 | 0 | 1 | 0 | Aura de protection |
@@ -1186,13 +1171,13 @@ aptitudes : 5 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
 
 ### Rôdeur
 
-aptitudes : 4 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
+aptitudes : 5 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 1 | 0 | 2 | Ennemi juré, Incantation |
 | 2 | 0 | 0 | 2 | Fin explorateur, Style de combat |
-| 3 | 1 | 0 | 2 | Savoir du Chasseur (Chasseur), Proie du chasseur (Chasseur) |
+| 3 | 2 | 0 | 1 | Savoir du Chasseur (Chasseur) |
 | 4 | 1 | 0 | 0 | – |
 | 6 | 0 | 0 | 1 | Arpenteur |
 | 7 | 1 | 0 | 0 | – |
@@ -1216,29 +1201,29 @@ aptitudes : 4 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
 
 ### Roublard
 
-aptitudes : 8 jouable(s) sur 23
+aptitudes : 21 jouable(s) sur 23
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 3 | 1 | 0 | Attaque sournoise |
+| 1 | 4 | 0 | 0 | – |
 | 2 | 1 | 0 | 0 | – |
-| 3 | 1 | 0 | 3 | Visée appliquée, Mains lestes (Voleur), Monte-en-l’air (Voleur) |
+| 3 | 4 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 2 | 0 | Frappe malicieuse, Esquive instinctive |
-| 7 | 1 | 0 | 1 | Esquive |
-| 9 | 0 | 0 | 1 | Furtivité suprême (Voleur) |
-| 11 | 0 | 0 | 1 | Frappe malicieuse améliorée |
-| 13 | 0 | 0 | 1 | Utilisation d’objets magiques (Voleur) |
-| 14 | 0 | 0 | 1 | Coups vicieux |
-| 15 | 0 | 0 | 1 | Esprit fuyant |
-| 17 | 0 | 0 | 1 | Réflexes de voleur (Voleur) |
-| 18 | 0 | 0 | 1 | Insaisissable |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 5 | 2 | 0 | 0 | – |
+| 7 | 2 | 0 | 0 | – |
+| 9 | 1 | 0 | 0 | – |
+| 11 | 1 | 0 | 0 | – |
+| 13 | 0 | 1 | 0 | Utilisation d’objets magiques (Voleur) |
+| 14 | 1 | 0 | 0 | – |
+| 15 | 1 | 0 | 0 | – |
+| 17 | 0 | 1 | 0 | Réflexes de voleur (Voleur) |
+| 18 | 1 | 0 | 0 | – |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 1 | 0 | 0 | – |
 
 ### Ensorceleur
 
-aptitudes : 3 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 130
+aptitudes : 4 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1246,7 +1231,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 |---:|---:|---:|---:|---|
 | 1 | 0 | 0 | 2 | Sorcellerie innée, Incantation |
 | 2 | 0 | 2 | 0 | Réserve arcanique, Métamagie |
-| 3 | 1 | 0 | 2 | Résistance draconique (Sorcellerie draconique), Sorts draconiques (Sorcellerie draconique) |
+| 3 | 2 | 0 | 1 | Résistance draconique (Sorcellerie draconique) |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 0 | 0 | 1 | Restauration ensorcelée |
 | 6 | 1 | 0 | 0 | – |
@@ -1270,7 +1255,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 3 jouable(s) sur 14 ; sorts : 17 jouable(s) sur 67
+aptitudes : 5 jouable(s) sur 14 ; sorts : 17 jouable(s) sur 67
 
 Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1278,7 +1263,7 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 |---:|---:|---:|---:|---|
 | 1 | 0 | 0 | 2 | Manifestations occultes, Magie de pacte |
 | 2 | 0 | 0 | 1 | Rouerie magique |
-| 3 | 1 | 0 | 2 | Bénédiction du ténébreux (Protecteur Fiélon), Sorts du Fiélon (Protecteur Fiélon) |
+| 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
 | 6 | 0 | 0 | 1 | Chance du ténébreux (Protecteur Fiélon) |
 | 9 | 0 | 0 | 1 | Communication avec le protecteur |

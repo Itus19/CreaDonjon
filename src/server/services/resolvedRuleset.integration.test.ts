@@ -194,16 +194,15 @@ describe.skipIf(!hasCreds)("sous-classes du SRD 2024 (integration, base reelle)"
     expect(resolved.open.find((c) => c.key === "evoker.evocation-savant.spells")?.chosen).toEqual(["magic-missile"]);
   });
 
-  it("une sous-classe descriptive (Voleur) n'ajoute que ses propres aptitudes, sans effet chiffré ni choix", async () => {
+  it("une sous-classe n'ajoute que ses propres aptitudes, atteintes au niveau de classe (Voleur 3, V4-57)", async () => {
     const without = await assembleResolvedRuleset(admin, rulesetId, { classes: [{ key: "rogue", level: 3 }] }, "fr");
     const withThief = await assembleResolvedRuleset(admin, rulesetId, { classes: [{ key: "rogue", level: 3, subclass: "thief" }] }, "fr");
-    // V3.1-199 : la progression du SRD liste les aptitudes de la sous-classe choisie ; elles s'affichent, descriptives.
+    // La sous-classe cite ses fiches d'aptitude (ADR 0155) ; depuis V4-125, celles du Voleur sont jouables (Mains lestes, Monte-en-l'air).
     const ajoutees = Object.keys(withThief.ruleset.features).filter((k) => !(k in without.ruleset.features));
     expect(ajoutees.every((k) => k.startsWith("thief-"))).toBe(true);
-    for (const k of ajoutees) {
-      expect(withThief.ruleset.features[k]).toMatchObject({ modifiers: [] });
-      expect(withThief.ruleset.features[k]?.activation).toBeUndefined();
-    }
+    expect(ajoutees).toEqual(expect.arrayContaining(["thief-fast-hands", "thief-second-story-work"]));
+    expect(ajoutees).not.toContain("thief-supreme-sneak"); // niveau 9
+    expect(withThief.ruleset.features["thief-fast-hands"]?.modifiers.map((m) => m.target)).toContain("action_as_bonus.sleight_of_hand");
     expect(withThief.choiceSources).toEqual(without.choiceSources);
   });
 });
