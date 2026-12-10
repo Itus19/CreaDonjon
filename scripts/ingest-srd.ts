@@ -29,6 +29,7 @@ import { SRD_CONDITION_EFFECTS } from "../src/core/rules/etats";
 import type { FormulaNode } from "../src/core/formula/ast";
 import { actionJouee, idDeCreature, jeuDesChamps, jeuDuTexte, usageDesChamps } from "../src/core/rules/actionDeCreature";
 import { usageDuNom } from "../src/core/rules/creatureRecharge";
+import { ajouterActionsTraduites, type EntreeTraduite } from "../src/core/rules/traductionCreature";
 import { vitessesDuTexte } from "../src/core/rules/vitessesCreature";
 import type { CreatureActionCost } from "../src/core/schemas/rule-blocks/creatureBlocks";
 import type { ActionEntry } from "../src/core/schemas/rule-blocks/blocks";
@@ -2572,6 +2573,38 @@ function transformEntry(
 // Import d'une version du SRD
 // --------------------------------------------------------------------
 
+/** V4-135 — lit `data/srd/monstres-actions-fr-2024.json` et l'ajoute à la traduction française de chaque fiche importée (`ajouterActionsTraduites`, idempotent). */
+async function verserActionsTraduites(rulesetId: string, cles: ReadonlySet<string>): Promise<void> {
+  const fichier = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/monstres-actions-fr-2024.json"), "utf-8")) as Record<
+    string,
+    { bonus_actions?: EntreeTraduite[]; reactions?: EntreeTraduite[]; legendary_actions?: EntreeTraduite[] }
+  >;
+  const voulues = Object.keys(fichier).filter((k) => cles.has(k));
+  if (voulues.length === 0) return;
+  const { data: lignes, error } = await supabase.from("ruleset_entries").select("id, entry_key").eq("ruleset_id", rulesetId).in("entry_key", voulues);
+  if (error) throw new Error(`actions traduites : ${error.message}`);
+  const ids = (lignes ?? []).map((l) => l.id as string);
+  const { data: traductions, error: trError } = await supabase.from("ruleset_entry_translations").select("entry_id, blocks").eq("locale", "fr").in("entry_id", ids);
+  if (trError) throw new Error(`actions traduites : ${trError.message}`);
+  const parEntree = new Map((traductions ?? []).map((t) => [t.entry_id as string, (t.blocks ?? {}) as Record<string, unknown>]));
+  const sansTraduction: string[] = [];
+  for (const l of lignes ?? []) {
+    const blocks = parEntree.get(l.id as string);
+    if (!blocks) {
+      sansTraduction.push(l.entry_key as string);
+      continue;
+    }
+    const { error: upError } = await supabase
+      .from("ruleset_entry_translations")
+      .update({ blocks: ajouterActionsTraduites(blocks, fichier[l.entry_key as string]!) })
+      .eq("entry_id", l.id)
+      .eq("locale", "fr");
+    if (upError) throw new Error(`actions traduites (${l.entry_key}) : ${upError.message}`);
+  }
+  console.log(`  actions bonus, réactions et légendaires traduites : ${(lignes ?? []).length - sansTraduction.length} fiches`);
+  if (sansTraduction.length > 0) console.log(`  sans traduction française, laissées en anglais : ${sansTraduction.join(", ")}`);
+}
+
 function readSrdFile(file: string): Record<string, SrdRecord[]> {
   const filePath = resolve(process.cwd(), file);
   return JSON.parse(readFileSync(filePath, "utf-8")) as Record<string, SrdRecord[]>;
@@ -2788,6 +2821,13 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
       if (error) throw new Error(`creatures convoquees (${e.entry_key}) : ${error.message}`);
     }
     console.log(`  creatures convoquees traduites : ${convoquees.length}`);
+  }
+
+  // V4-135 : les actions bonus, réactions et légendaires traduites (data/srd/monstres-actions-fr-2024.json,
+  // écrit par scripts/completer-actions-monstres-2024.ts), versées dans la traduction de chaque fiche.
+  if (config.file === "data/srd/srd-2024.json") {
+    const monstres = byCategory.flatMap((c) => c.entries).filter((e) => e.entry_type === "monster");
+    if (monstres.length > 0) await verserActionsTraduites(rulesetId, new Set(monstres.map((e) => e.entry_key)));
   }
 
   // V3.1-173 : avec `--only`, on s'arrête là — surtout pas de purge, qui

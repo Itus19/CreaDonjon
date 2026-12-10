@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { zCreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
+import { ajouterActionsTraduites } from "./traductionCreature";
+import { incantationDuPnj } from "./npcSpells";
 import { actionJouee, apparierTraduction, creatureEnFormeStandard, fusionnerTraduction, jeuDe, jeuDuTexte } from "./actionDeCreature";
 import { npcSaveActionFromAction } from "./actionsDeSauvegarde";
 import { creatureResourcesFrom } from "./creatureRecharge";
@@ -52,10 +54,33 @@ describe("les actions de créature en briques (V4-60)", () => {
   });
 
   it("garde une action qu'il ne sait pas lire : son coût seul, rien de deviné", () => {
-    const play = jeuDuTexte(SORTS, VOISINES, "action");
+    const play = jeuDuTexte({ name: "Change Shape", text: "The dragon shape-shifts into a Humanoid or Beast." }, VOISINES, "action");
     expect(play).toEqual({ cost: "action" });
     expect(actionJouee(play)).toBe(false);
     expect(jeuDuTexte({ name: "Wing Attack (Costs 2 Actions)", text: "The dragon beats its wings." }, [], "legendary")).toEqual({ cost: "legendary", legendary_cost: 2 });
+  });
+
+  it("écrit l'incantation en briques, que le moteur relit sous un nom et un texte traduits (V4-135)", () => {
+    const texte = "The dragon casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 20, +12 to hit with spell attacks): At Will: Command (level 2 version), Detect Magic, Scorching Ray 1/Day: Fireball";
+    const play = jeuDuTexte({ name: "Spellcasting", text: texte }, VOISINES, "action");
+    expect(play.spellcasting).toEqual({
+      ability: "cha",
+      dc: 20,
+      attack_bonus: 12,
+      no_material: true,
+      spells: [
+        { key: "command", uses: null, level: 2 },
+        { key: "detect-magic", uses: null },
+        { key: "scorching-ray", uses: null },
+        { key: "fireball", uses: 1 },
+      ],
+    });
+    expect(actionJouee(play)).toBe(true);
+    const lue = incantationDuPnj([{ name: "Incantation", text: "Le dragon lance l’un des sorts suivants (DD de sauvegarde 20) : À volonté : injonction", play }]);
+    expect(lue).toMatchObject({ caracteristique: "cha", dd: 20, sansMateriel: true });
+    expect(lue?.sorts.map((s) => s.key)).toEqual(["command", "detect-magic", "scorching-ray", "fireball"]);
+    // Sans briques, un texte français ne donne pas de clé de sort : rien de deviné.
+    expect(incantationDuPnj([{ name: "Incantation", text: "Le dragon lance l’un des sorts suivants : À volonté : injonction" }])).toBeNull();
   });
 
   it("lit une fiche saisie en français (SRD 5.2.1 officiel), sans briques", () => {
@@ -108,6 +133,21 @@ describe("la traduction ne porte que les mots (V4-60)", () => {
 
   it("apparie par identifiant quand la traduction le porte", () => {
     expect(apparierTraduction(base.actions, [{ id: "rend", name: "Saignée" }])).toEqual([-1, 0, -1, -1]);
+  });
+
+  it("apparie une traduction mêlée : les entrées ajoutées par identifiant, les anciennes par leurs nombres (V4-135)", () => {
+    const avecReaction = [...base.actions, { id: "tail-swipe", name: "Tail Swipe", description: "…", play: { cost: "reaction" } }];
+    const traduit = [...fr.actions, { id: "tail-swipe", name: "Balayage caudal", description: "…" }];
+    expect(apparierTraduction(avecReaction, traduit)).toEqual([0, 1, 3, 2, 4]);
+  });
+
+  it("verse les actions bonus, réactions et légendaires traduites, sans doublon au second passage", () => {
+    const ajout = { reactions: [{ id: "tail-swipe", name: "Balayage caudal", desc: "…" }], legendary_actions: [{ id: "pounce", name: "Assaut incisif", desc: "…" }] };
+    const une = ajouterActionsTraduites({ actions: fr }, ajout);
+    const deux = ajouterActionsTraduites(une, ajout);
+    expect(deux).toEqual(une);
+    expect((une.actions as { actions: unknown[] }).actions).toHaveLength(5);
+    expect(une.legendary_actions).toEqual({ actions: [{ id: "pounce", name: "Assaut incisif", description: "…" }] });
   });
 });
 

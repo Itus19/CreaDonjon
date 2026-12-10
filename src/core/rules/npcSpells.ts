@@ -1,3 +1,4 @@
+import type { CreatureSpellcasting } from "../schemas/rule-blocks/creatureBlocks";
 import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
@@ -51,15 +52,50 @@ export function cleDeSort(nom: string): string {
     .replace(/^-|-$/g, "");
 }
 
-/** L'action d'incantation d'une fiche du SRD (« Spellcasting »). */
+/** L'action d'incantation d'une fiche du SRD (« Spellcasting », « Incantation » en français). */
 export function estIncantation(nom: string): boolean {
-  return /^spellcasting\b/i.test(nom.trim());
+  return /^(spellcasting|incantation)\b/i.test(nom.trim());
 }
 
-export function incantationDuPnj(actions: readonly { name: string; text: string }[]): IncantationPnj | null {
+/** V4-135 — l'incantation écrite en briques (`play.spellcasting`), telle que le moteur la lit. */
+export function incantationDuJeu(sc: CreatureSpellcasting, noms: ReadonlyMap<string, string> = new Map()): IncantationPnj {
+  return {
+    caracteristique: sc.ability,
+    dd: sc.dc ?? null,
+    bonusAttaque: sc.attack_bonus ?? null,
+    sorts: sc.spells.map((s) => ({ key: s.key, nom: noms.get(s.key) ?? s.key, usages: s.uses, niveauLance: s.level ?? null })),
+    ...(sc.no_material ? { sansMateriel: true } : {}),
+  };
+}
+
+/** V4-135 — l'incantation d'un texte anglais du SRD, en briques ; `null` si le texte ne se lit pas (aucun sort). */
+export function incantationEnBriques(texte: string): CreatureSpellcasting | null {
+  const lue = incantationDuTexte(texte);
+  if (!lue || lue.sorts.length === 0) return null;
+  return {
+    ability: lue.caracteristique,
+    ...(lue.dd !== null ? { dc: lue.dd } : {}),
+    ...(lue.bonusAttaque !== null ? { attack_bonus: lue.bonusAttaque } : {}),
+    ...(lue.sansMateriel ? { no_material: true as const } : {}),
+    spells: lue.sorts.slice(0, 30).map((s) => ({ key: s.key, uses: s.usages, ...(s.niveauLance ? { level: s.niveauLance } : {}) })),
+  };
+}
+
+/**
+ * Les sorts d'une fiche : les briques de l'action d'incantation d'abord (une
+ * fiche affichée en français les garde), sinon son texte anglais.
+ */
+export function incantationDuPnj(actions: readonly { name: string; text: string; play?: { spellcasting?: CreatureSpellcasting } }[]): IncantationPnj | null {
+  const enBriques = actions.find((a) => a.play?.spellcasting);
+  if (enBriques?.play?.spellcasting) return incantationDuJeu(enBriques.play.spellcasting);
   const action = actions.find((a) => estIncantation(a.name));
   if (!action) return null;
-  const texte = action.text;
+  return incantationDuTexte(action.text);
+}
+
+/** L'incantation telle que le SRD anglais l'écrit ; `null` pour un texte en français (ses noms de sorts ne donnent pas de clé). */
+function incantationDuTexte(texte: string): IncantationPnj | null {
+  if (!/\bspell|\bcasts?\b/i.test(texte)) return null;
   const carac = /using (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)/i.exec(texte);
   const dd = /spell save DC (\d+)/i.exec(texte);
   const bonus = /([+\-−]\s*\d+) to hit with spell attacks/i.exec(texte);

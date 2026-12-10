@@ -13,7 +13,8 @@ import { zEffectTargets } from "./effectVocabulary";
  * - qui est visé (`zEffectTargets`, la zone d'un souffle) et la liste
  *   d'effets (`zEffect` : l'attaque C2 et ses dégâts, la sauvegarde et ses
  *   deux branches, l'état imposé) ;
- * - la multiattaque (brique F2), qui cite les actions par leur `id`.
+ * - la multiattaque (brique F2), qui cite les actions par leur `id` ;
+ * - l'incantation (brique F4, V4-135), ses sorts par leur clé.
  *
  * Tout est facultatif : une action que l'import ne sait pas lire garde son
  * texte et son coût, et `coverage` le dit. Le texte reste la règle qu'on lit ;
@@ -50,6 +51,35 @@ export const zCreatureUsage = z.discriminatedUnion("kind", [
 ]);
 export type CreatureUsage = z.infer<typeof zCreatureUsage>;
 
+/**
+ * V4-135 (brique F4) — l'incantation d'une créature : la caractéristique, le
+ * DD et le bonus d'attaque de ses sorts, et chaque sort par sa clé de fiche,
+ * à volonté (`uses: null`) ou x par jour, au niveau dit (« level 2 version »).
+ * Lue une fois dans le texte anglais à l'import : une fiche affichée en
+ * français garde ainsi ses sorts.
+ */
+export const zCreatureSpellcasting = z
+  .object({
+    ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+    dc: z.number().int().min(1).max(40).optional(),
+    attack_bonus: z.number().int().min(-5).max(30).optional(),
+    no_material: z.literal(true).optional(),
+    spells: z
+      .array(
+        z
+          .object({
+            key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/),
+            uses: z.number().int().min(1).max(20).nullable(),
+            level: z.number().int().min(1).max(9).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(30),
+  })
+  .strict();
+export type CreatureSpellcasting = z.infer<typeof zCreatureSpellcasting>;
+
 export const zCreatureActionPlay = z
   .object({
     cost: z.enum(CREATURE_ACTION_COSTS),
@@ -63,6 +93,7 @@ export const zCreatureActionPlay = z
     targets: zEffectTargets.optional(),
     effects: z.array(zEffect).min(1).max(8).optional(),
     multiattack: zMultiattack.optional(),
+    spellcasting: zCreatureSpellcasting.optional(),
   })
   .strict();
 export type CreatureActionPlay = z.infer<typeof zCreatureActionPlay>;

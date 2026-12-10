@@ -1,5 +1,6 @@
 import { actionDeFiche, actionJouee, jeuDe } from "./actionDeCreature";
 import { estIncantation, incantationDuPnj } from "./npcSpells";
+import { reactionDeCa } from "./opportunite";
 import { zCreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 import {
   COVERAGE_BRICKS,
@@ -117,7 +118,11 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
             attack: a.attack_bonus !== undefined,
             damage: liste(a.damage).length > 0,
             // V4-60 : jouée par ses briques (ou son texte), ou par l'incantation des créatures (V4-127).
-            played: actionJouee(jeuDe(fiches[i]!, fiches)) || (incantation !== null && estIncantation(fiches[i]!.name)),
+            // V4-135 : une réaction qui ajoute à la CA contre l'attaque (Parade) est jouée par `paradeDuPnj`.
+            played:
+              actionJouee(jeuDe(fiches[i]!, fiches)) ||
+              (incantation !== null && estIncantation(fiches[i]!.name)) ||
+              (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null),
           }));
         })(),
         traits: traits.filter(estObjet).map((t) => ({ name: chaine(t.name) ?? "" })),

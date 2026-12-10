@@ -28,7 +28,8 @@ function ressemblance(a: Set<string>, b: Set<string>): number {
 
 /**
  * Apparie chaque entrée traduite à une entrée de base : par `id` quand la
- * traduction le porte ; sinon par leurs nombres (dés, DD, bonus, recharge),
+ * traduction le porte (V4-135 : les actions bonus, réactions et légendaires
+ * ajoutées après coup) ; les autres par leurs nombres (dés, DD, bonus, recharge),
  * l'ordre des deux listes pouvant différer (le texte français du SRD range
  * parfois « Incantation » avant « Souffle ») ; ce qui reste, dans l'ordre.
  * Rend, pour chaque entrée de base, l'indice de sa traduction (ou -1).
@@ -36,21 +37,23 @@ function ressemblance(a: Set<string>, b: Set<string>): number {
 export function apparierTraduction(base: readonly Entree[], traduit: readonly Entree[]): number[] {
   const pour = base.map(() => -1);
   const prise = new Set<number>();
-  if (traduit.some((t) => typeof t.id === "string")) {
-    base.forEach((b, i) => {
-      const j = traduit.findIndex((t, k) => !prise.has(k) && typeof t.id === "string" && t.id === b.id);
-      if (j >= 0) {
-        pour[i] = j;
-        prise.add(j);
-      }
-    });
-    return pour;
-  }
+  // Une traduction qui porte un `id` ne va qu'à l'entrée de même `id`.
+  traduit.forEach((t, j) => {
+    if (typeof t.id !== "string") {
+      return;
+    }
+    prise.add(j);
+    const i = base.findIndex((b, k) => pour[k] === -1 && b.id === t.id);
+    if (i >= 0) pour[i] = j;
+  });
+  // Les autres (une traduction plus ancienne, sans `id`) : parmi les entrées de base restantes.
+  const libres = base.map((_, i) => i).filter((i) => pour[i] === -1);
   const sb = base.map(signature);
   const st = traduit.map(signature);
   const paires: { i: number; j: number; score: number }[] = [];
-  sb.forEach((a, i) => st.forEach((b, j) => {
-    const score = ressemblance(a, b);
+  libres.forEach((i) => st.forEach((b, j) => {
+    if (prise.has(j)) return;
+    const score = ressemblance(sb[i]!, b);
     if (score > 0) paires.push({ i, j, score });
   }));
   paires.sort((x, y) => y.score - x.score || Math.abs(x.i - x.j) - Math.abs(y.i - y.j));
@@ -61,13 +64,13 @@ export function apparierTraduction(base: readonly Entree[], traduit: readonly En
   }
   // Les entrées sans nombre (Attaques multiples, la plupart des traits) : dans l'ordre, parmi celles qui restent.
   const restantes = traduit.map((_, j) => j).filter((j) => !prise.has(j));
-  base.forEach((_, i) => {
+  libres.forEach((i) => {
     if (pour[i] === -1 && restantes.length > 0 && sb[i]!.size === 0) {
       const k = restantes.findIndex((j) => st[j]!.size === 0);
       if (k >= 0) pour[i] = restantes.splice(k, 1)[0]!;
     }
   });
-  base.forEach((_, i) => {
+  libres.forEach((i) => {
     if (pour[i] === -1 && restantes.length > 0) pour[i] = restantes.shift()!;
   });
   return pour;
@@ -96,3 +99,34 @@ export function fusionnerTraduction(blockType: string, base: unknown, traduit: u
   return { ...(base as Record<string, unknown>), [cle]: fusion };
 }
 
+
+/** Une entrée traduite telle que `data/srd/monstres-actions-fr-2024.json` la donne : l'`id` de l'entrée anglaise, le nom et le texte français. */
+export interface EntreeTraduite {
+  id: string;
+  name: string;
+  desc: string;
+}
+
+/**
+ * V4-135 — verse dans les blocs traduits d'une fiche de créature ses actions
+ * bonus, réactions et actions légendaires traduites. Les actions bonus et les
+ * réactions rejoignent `actions` (ADR 0160 §3), après les entrées déjà
+ * traduites ; une entrée de même `id` est remplacée, si bien qu'un second
+ * passage ne change rien.
+ */
+export function ajouterActionsTraduites(
+  blocks: Readonly<Record<string, unknown>>,
+  ajout: { bonus_actions?: readonly EntreeTraduite[]; reactions?: readonly EntreeTraduite[]; legendary_actions?: readonly EntreeTraduite[] },
+): Record<string, unknown> {
+  const enEntree = (e: EntreeTraduite) => ({ id: e.id, name: e.name, description: e.desc });
+  const out: Record<string, unknown> = { ...blocks };
+  const nouvelles = [...(ajout.bonus_actions ?? []), ...(ajout.reactions ?? [])];
+  if (nouvelles.length > 0) {
+    const actions = blocks.actions && typeof blocks.actions === "object" ? (blocks.actions as Record<string, unknown>) : {};
+    const avant = Array.isArray(actions.actions) ? (actions.actions as Entree[]) : [];
+    const ids = new Set(nouvelles.map((e) => e.id));
+    out.actions = { ...actions, actions: [...avant.filter((a) => !(typeof a.id === "string" && ids.has(a.id))), ...nouvelles.map(enEntree)] };
+  }
+  if (ajout.legendary_actions?.length) out.legendary_actions = { actions: ajout.legendary_actions.map(enEntree) };
+  return out;
+}

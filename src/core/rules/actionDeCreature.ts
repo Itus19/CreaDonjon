@@ -5,6 +5,7 @@ import { idDeCreature, usageDuNom } from "./creatureRecharge";
 export { idDeCreature };
 import { readMultiattack, readMultiattackFr, type Multiattack } from "./multiattaque";
 import { effetDAttaque, formuleDeDegats, npcAttackFromText, porteeDuTexte, type ActionDeFiche } from "./npcRolls";
+import { estIncantation, incantationEnBriques } from "./npcSpells";
 import type { EffectNode } from "./triggers";
 import { statBlockV1ToV2 as statBlockEnV2Brut } from "./vitessesCreature";
 
@@ -77,6 +78,12 @@ export function jeuDuTexte(
     return enIds ? { ...play, multiattack: enIds } : play;
   }
 
+  // V4-135 (brique F4) : l'incantation, ses sorts en clés de fiche.
+  if (estIncantation(entry.name)) {
+    const sorts = incantationEnBriques(entry.text);
+    return sorts ? { ...play, spellcasting: sorts } : play;
+  }
+
   const attaque = npcAttackFromText(entry);
   if (attaque) {
     const portee = porteeDuTexte(entry.text);
@@ -114,14 +121,14 @@ export function jeuDe(
   voisines: readonly { id?: string; name: string }[],
   cost: CreatureActionCost = "action",
 ): CreatureActionPlay {
-  if (entry.play && (entry.play.effects || entry.play.multiattack)) return entry.play;
+  if (entry.play && (entry.play.effects || entry.play.multiattack || entry.play.spellcasting)) return entry.play;
   const lu = jeuDuTexte(entry, voisines, entry.play?.cost ?? cost);
   return entry.play ? { ...lu, ...entry.play } : lu;
 }
 
-/** Ce que le moteur sait jouer d'une action : une attaque, une sauvegarde, une multiattaque, ou un usage borné seul. */
+/** Ce que le moteur sait jouer d'une action : une attaque, une sauvegarde, une multiattaque, une incantation. */
 export function actionJouee(play: CreatureActionPlay): boolean {
-  return play.effects !== undefined || play.multiattack !== undefined;
+  return play.effects !== undefined || play.multiattack !== undefined || play.spellcasting !== undefined;
 }
 
 export { apparierTraduction, fusionnerTraduction } from "./traductionCreature";

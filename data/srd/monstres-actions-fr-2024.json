@@ -1,0 +1,1479 @@
+{
+  "aboleth": {
+    "name_en": "Aboleth",
+    "legendary_actions": [
+      {
+        "id": "lash",
+        "name": "Coup de tentacule",
+        "desc": "L’aboleth effectue une attaque de Tentacule."
+      },
+      {
+        "id": "psychic-drain",
+        "name": "Succion psychique",
+        "desc": "Si l’aboleth maintient au moins une créature Charmée ou Agrippée, il recourt à Assimilation de mémoire et récupère 5 (1d10) points de vie."
+      }
+    ]
+  },
+  "adult-black-dragon": {
+    "name_en": "Adult Black Dragon",
+    "legendary_actions": [
+      {
+        "id": "cloud-of-insects",
+        "name": "Nuage d’insectes",
+        "desc": "JS Dextérité : DD 17, une créature que le dragon voit dans un rayon de 36 m. Échec : 22 (4d10) dégâts de poison, et la cible subit le Désavantage aux jets de sauvegarde visant à maintenir sa Concentration, jusqu’à la fin de son tour suivant. Échec ou réussite : le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "frightful-presence",
+        "name": "Présence terrifiante",
+        "desc": "Le dragon recourt à Incantation pour lancer terreur. Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "adult-blue-dragon": {
+    "name_en": "Adult Blue Dragon",
+    "legendary_actions": [
+      {
+        "id": "cloaked-flight",
+        "name": "Envol furtif",
+        "desc": "Le dragon recourt à Incantation pour lancer invisibilité sur lui-même, et il peut voler à concurrence de la moitié de sa Vitesse de vol. Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "sonic-boom",
+        "name": "Fracas tonitruant",
+        "desc": "Le dragon recourt à Incantation pour lancer fracassement. Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "tail-swipe",
+        "name": "Balayage caudal",
+        "desc": "Le dragon effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "assassin": {
+    "name_en": "Assassin",
+    "bonus_actions": [
+      {
+        "id": "cunning-action",
+        "name": "Ruse",
+        "desc": "L’assassin entreprend l’action Désengagement, Furtivité ou Pointe."
+      }
+    ]
+  },
+  "balor": {
+    "name_en": "Balor",
+    "bonus_actions": [
+      {
+        "id": "teleport",
+        "name": "Téléportation",
+        "desc": "Le balor téléporte un démon consentant situé dans un rayon de 3 m (ou lui-même) d’un maximum de 18 m vers un espace inoccupé qu’il voit."
+      }
+    ]
+  },
+  "bandit-captain": {
+    "name_en": "Bandit Captain",
+    "reactions": [
+      {
+        "id": "parry",
+        "name": "Parade",
+        "desc": "Déclencheur : le bandit est touché par un jet d’attaque de corps à corps alors qu’il tient une arme. Conséquences : le bandit ajoute 2 à sa CA contre cette attaque, ce qui peut la faire rater."
+      }
+    ]
+  },
+  "basilisk": {
+    "name_en": "Basilisk",
+    "bonus_actions": [
+      {
+        "id": "petrifying-gaze",
+        "name": "Regard pétrifiant (recharge 4–6)",
+        "desc": "JS Constitution : DD 12, chaque créature dans un Cône de 9 m. Si le basilic voit son reflet dans le Cône, il effectue ce JS. Premier échec : la cible subit l’état Entravé et réitère le JS à la fin de son tour suivant si elle est toujours Entravée ; elle met un terme à l’effet sur elle-même en cas de réussite. Deuxième échec : la cible subit l’état Pétrifié qui remplace l’état Entravé."
+      }
+    ]
+  },
+  "behir": {
+    "name_en": "Behir",
+    "bonus_actions": [
+      {
+        "id": "swallow",
+        "name": "Engloutissement",
+        "desc": "JS Dextérité : DD 18, une créature de taille G ou inférieure Agrippée par le béhir (celui-ci ne peut contenir qu’une seule créature engloutie). Échec : le béhir engloutit la cible, qui n’est plus Agrippée. La créature engloutie subit les états Aveuglé et Entravé, bénéficie d’un Abri total contre les attaques et effets émanant de l’extérieur du béhir et subit 21 (6d6) dégâts d’acide au début de chacun des tours du monstre. Si le béhir subit 30 dégâts ou plus lors d’un même tour de la part de la créature engloutie, il doit réussir un jet de sauvegarde de Constitution DD 14 à la fin du tour concerné sous peine de régurgiter la créature, qui se retrouve avec l’état À terre dans un espace situé dans un rayon de 3 m du monstre. Si le béhir meurt, la créature engloutie n’est plus Entravée par lui et peut s’en extraire en dépensant 4,50 m de déplacement pour se retrouver À terre près du cadavre."
+      }
+    ]
+  },
+  "ancient-black-dragon": {
+    "name_en": "Ancient Black Dragon",
+    "legendary_actions": [
+      {
+        "id": "cloud-of-insects",
+        "name": "Nuage d’insectes",
+        "desc": "JS Dextérité : DD 21, une créature que le dragon voit dans un rayon de 36 m. Échec : 33 (6d10) dégâts de poison, et la cible subit le Désavantage aux jets de sauvegarde visant à maintenir sa Concentration, jusqu’à la fin de son tour suivant. Échec ou réussite : Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "frightful-presence",
+        "name": "Présence terrifiante",
+        "desc": "Le dragon recourt à Incantation pour lancer terreur. Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "black-pudding": {
+    "name_en": "Black Pudding",
+    "reactions": [
+      {
+        "id": "split",
+        "name": "Division",
+        "desc": "Déclencheur : alors que le pouding est de taille G ou M et dispose d’au moins 10 points de vie, il se retrouve En péril ou subit des dégâts de foudre ou tranchants. Conséquences : le pouding se scinde en deux nouveaux poudings noirs. Chaque nouveau pouding présente une catégorie de taille de moins que le pouding dont il est issu et agit au même rang d’Initiative. Les points de vie du pouding « parent » sont divisés équitablement entre les deux nouveaux poudings (arrondir à l’inférieur)."
+      }
+    ]
+  },
+  "blink-dog": {
+    "name_en": "Blink Dog",
+    "bonus_actions": [
+      {
+        "id": "teleport",
+        "name": "Téléportation (recharge 4–6)",
+        "desc": "Le chien se téléporte d’un maximum de 12 m dans un espace inoccupé qu’il voit."
+      }
+    ]
+  },
+  "ancient-blue-dragon": {
+    "name_en": "Ancient Blue Dragon",
+    "legendary_actions": [
+      {
+        "id": "cloaked-flight",
+        "name": "Envol furtif",
+        "desc": "Le dragon recourt à Incantation pour lancer invisibilité sur lui-même, et il peut voler à concurrence de la moitié de sa Vitesse de vol. Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "sonic-boom",
+        "name": "Fracas tonitruant",
+        "desc": "Le dragon recourt à Incantation pour lancer fracassement (au 3e niveau). Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "tail-swipe",
+        "name": "Balayage caudal",
+        "desc": "Le dragon effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "adult-brass-dragon": {
+    "name_en": "Adult Brass Dragon",
+    "legendary_actions": [
+      {
+        "id": "blazing-light",
+        "name": "Lumière aveuglante",
+        "desc": "Le dragon recourt à Incantation pour lancer rayon ardent."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      },
+      {
+        "id": "scorching-sands",
+        "name": "Sables brûlants",
+        "desc": "JS Dextérité : DD 16, une créature que le dragon voit dans un rayon de 36 m. Échec : 27 (6d8) dégâts de feu, et la Vitesse de la cible est réduite de moitié jusqu’à la fin de son tour suivant. Échec ou réussite : le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      }
+    ]
+  },
+  "ancient-brass-dragon": {
+    "name_en": "Ancient Brass Dragon",
+    "legendary_actions": [
+      {
+        "id": "blazing-light",
+        "name": "Lumière aveuglante",
+        "desc": "Le dragon recourt à Incantation pour lancer rayon ardent (au 3e niveau)."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      },
+      {
+        "id": "scorching-sands",
+        "name": "Sables brûlants",
+        "desc": "JS Dextérité : DD 20, une créature que le dragon voit dans un rayon de 36 m. Échec : 36 (8d8) dégâts de feu, et la Vitesse de la cible est réduite de moitié jusqu’à la fin de son tour suivant. Échec ou réussite : le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      }
+    ]
+  },
+  "adult-bronze-dragon": {
+    "name_en": "Adult Bronze Dragon",
+    "legendary_actions": [
+      {
+        "id": "guiding-light",
+        "name": "Lumière traçante",
+        "desc": "Le dragon recourt à Incantation pour lancer rayon traçant (au 2e niveau)."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      },
+      {
+        "id": "thunderclap",
+        "name": "Coup de tonnerre",
+        "desc": "JS Constitution : DD 17, chaque créature dans une Sphère de 6 m de rayon centrée sur un point que le dragon voit dans un rayon de 27 m. Échec : 10 (3d6) dégâts de tonnerre, et la cible subit l’état Assourdi jusqu’à la fin de son tour suivant."
+      }
+    ]
+  },
+  "ancient-bronze-dragon": {
+    "name_en": "Ancient Bronze Dragon",
+    "legendary_actions": [
+      {
+        "id": "guiding-light",
+        "name": "Lumière traçante",
+        "desc": "Le dragon recourt à Incantation pour lancer rayon traçant (au 2e niveau)."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      },
+      {
+        "id": "thunderclap",
+        "name": "Coup de tonnerre",
+        "desc": "JS Constitution : DD 22, chaque créature dans une Sphère de 6 m de rayon centrée sur un point que le dragon voit dans un rayon de 36 m. Échec : 13 (3d8) dégâts de tonnerre, et la cible subit l’état Assourdi jusqu’à la fin de son tour suivant."
+      }
+    ]
+  },
+  "bulette": {
+    "name_en": "Bulette",
+    "bonus_actions": [
+      {
+        "id": "leap",
+        "name": "Bond",
+        "desc": "La bulette effectue un saut d’un maximum de 9 m en dépensant 3 m de déplacement."
+      }
+    ]
+  },
+  "centaur": {
+    "name_en": "Centaur",
+    "bonus_actions": [
+      {
+        "id": "trampling-charge",
+        "name": "Charge écrasante (recharge 5–6)",
+        "desc": "Le centaure se déplace dans les limites de sa Vitesse sans provoquer d’attaques d’Opportunité et peut traverser les espaces des créatures de taille M ou inférieure. Chaque créature dont l’espace est traversé par le centaure est la cible de l’effet suivant. JS Force : DD 14. Échec : 7 (1d6 + 4) dégâts contondants, et la cible subit l’état À terre."
+      }
+    ]
+  },
+  "chain-devil": {
+    "name_en": "Chain Devil",
+    "reactions": [
+      {
+        "id": "unnerving-gaze",
+        "name": "Regard dérangeant",
+        "desc": "Déclencheur : une créature que le diable voit commence son tour dans un rayon de 9 m du diable et peut le voir. Conséquences—JS Sagesse : DD 15, la créature ayant déclenché la Réaction. Échec : la cible subit l’état Effrayé jusqu’à la fin de son tour suivant. Réussite : la cible est immunisée contre le Regard dérangeant de ce diable pendant 24 heures."
+      }
+    ]
+  },
+  "clay-golem": {
+    "name_en": "Clay Golem",
+    "bonus_actions": [
+      {
+        "id": "hasten",
+        "name": "Accélération (recharge 5–6)",
+        "desc": "Le golem entreprend les actions Désengagement et Pointe."
+      }
+    ]
+  },
+  "cloaker": {
+    "name_en": "Cloaker",
+    "bonus_actions": [
+      {
+        "id": "moan",
+        "name": "Lamentation",
+        "desc": "JS Sagesse : DD 13, chaque créature dans une Émanation de 18 m centrée sur le manteleur. Échec : la cible subit l’état Effrayé jusqu’à la fin du tour suivant du manteleur. Réussite : la cible est immunisée contre la Lamentation de ce manteleur pendant 24 heures."
+      },
+      {
+        "id": "phantasms",
+        "name": "Fantasmagories (recharge après un Repos court ou long)",
+        "desc": "Le manteleur lance le sort image miroir, sans composantes matérielles, la Sagesse étant sa caractéristique d’incantation. Le sort prend fin prématurément si le manteleur démarre son tour sous une Lumière vive."
+      }
+    ]
+  },
+  "cloud-giant": {
+    "name_en": "Cloud Giant",
+    "bonus_actions": [
+      {
+        "id": "misty-step",
+        "name": "Foulée brumeuse",
+        "desc": "Le géant lance le sort foulée brumeuse avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "adult-copper-dragon": {
+    "name_en": "Adult Copper Dragon",
+    "legendary_actions": [
+      {
+        "id": "giggling-magic",
+        "name": "Gloussement magique",
+        "desc": "JS Charisme : DD 17, une créature que le dragon voit dans un rayon de 27 m. Échec : 24 (7d6) dégâts psychiques. Jusqu’à la fin de son tour suivant, la cible lance 1d6 chaque fois qu’elle effectue un test de caractéristique ou un jet d’attaque et soustrait le résultat obtenu au Test d20. Échec ou réussite : Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "mind-jolt",
+        "name": "Décharge mentale",
+        "desc": "Le dragon recourt à Incantation pour lancer épine mentale (au 4e niveau). Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "ancient-copper-dragon": {
+    "name_en": "Ancient Copper Dragon",
+    "legendary_actions": [
+      {
+        "id": "giggling-magic",
+        "name": "Gloussement magique",
+        "desc": "JS Charisme : DD 21, une créature que le dragon voit dans un rayon de 36 m. Échec : 31 (9d6) dégâts psychiques. Jusqu’à la fin de son tour suivant, la cible lance 1d8 chaque fois qu’elle effectue un test de caractéristique ou un jet d’attaque et soustrait le résultat obtenu au Test d20. Échec ou réussite : Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "mind-jolt",
+        "name": "Décharge mentale",
+        "desc": "Le dragon recourt à Incantation pour lancer épine mentale (au 5e niveau). Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "couatl": {
+    "name_en": "Couatl",
+    "bonus_actions": [
+      {
+        "id": "divine-aid",
+        "name": "Soutien divin (2/jour)",
+        "desc": "Le couatl lance bénédiction, restauration partielle ou sanctuaire sans la moindre composante et avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "deva": {
+    "name_en": "Deva",
+    "bonus_actions": [
+      {
+        "id": "divine-aid",
+        "name": "Soutien divin (2/jour)",
+        "desc": "Le déva lance délivrance des malédictions, restauration partielle ou soins, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "doppelganger": {
+    "name_en": "Doppelganger",
+    "bonus_actions": [
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "Le doppelganger se transforme en Humanoïde de taille M ou P, ou bien reprend sa forme véritable. En dehors de sa catégorie de taille, son profil reste le même, quelle que soit la forme. Rien de ce qu’il porte n’est transformé."
+      }
+    ]
+  },
+  "drider": {
+    "name_en": "Drider",
+    "bonus_actions": [
+      {
+        "id": "magic-of-the-spider-queen",
+        "name": "Magie de la Reine Araignée (recharge 5–6)",
+        "desc": "Le drider lance lueurs féeriques, ténèbres ou toile d’araignée, sans composantes matérielles, la Sagesse étant sa caractéristique d’incantation (DD de sauvegarde 14)."
+      }
+    ]
+  },
+  "dryad": {
+    "name_en": "Dryad",
+    "bonus_actions": [
+      {
+        "id": "tree-stride",
+        "name": "Passage par les arbres",
+        "desc": "Si elle est dans un rayon de 1,50 m d’un arbre de taille G ou supérieure, la dryade se téléporte en un espace inoccupé à 1,50 m ou moins d’un autre arbre de taille G ou supérieure, dans un rayon de 18 m du premier."
+      }
+    ]
+  },
+  "erinyes": {
+    "name_en": "Erinyes",
+    "reactions": [
+      {
+        "id": "parry",
+        "name": "Parade",
+        "desc": "Déclencheur : l’érinye est touchée par un jet d’attaque de corps à corps alors qu’elle tient une arme. Conséquences : l’érinye ajoute 4 à sa CA contre cette attaque, ce qui peut la faire rater."
+      }
+    ]
+  },
+  "ettercap": {
+    "name_en": "Ettercap",
+    "bonus_actions": [
+      {
+        "id": "reel",
+        "name": "Traction",
+        "desc": "L’ettercap tire vers lui en ligne droite une créature Entravée par sa Filandre et située dans un rayon de 9 m, en la déplaçant d’un maximum de 7,50 m."
+      }
+    ]
+  },
+  "frost-giant": {
+    "name_en": "Frost Giant",
+    "bonus_actions": [
+      {
+        "id": "war-cry",
+        "name": "Cri de guerre (recharge 5–6)",
+        "desc": "Le géant ou une créature de son choix parmi celles qui l’entendent ou le voient reçoit 16 (2d10 + 5) points de vie temporaires, ainsi que l’Avantage aux jets d’attaque jusqu’au début du tour suivant du géant."
+      }
+    ]
+  },
+  "gladiator": {
+    "name_en": "Gladiator",
+    "reactions": [
+      {
+        "id": "parry",
+        "name": "Parade",
+        "desc": "Déclencheur : le gladiateur est touché par un jet d’attaque de corps à corps alors qu’il tient une arme. Conséquences : le gladiateur ajoute 3 à sa CA contre cette attaque, ce qui peut la faire rater."
+      }
+    ]
+  },
+  "gnoll": {
+    "name_en": "Gnoll",
+    "bonus_actions": [
+      {
+        "id": "rampage",
+        "name": "Déchaînement (1/jour)",
+        "desc": "Aussitôt après avoir infligé des dégâts à une créature déjà En péril, le gnoll se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "adult-gold-dragon": {
+    "name_en": "Adult Gold Dragon",
+    "legendary_actions": [
+      {
+        "id": "banish",
+        "name": "Bannissement",
+        "desc": "JS Charisme : DD 21, une créature que le dragon voit dans un rayon de 36 m. Échec : 10 (3d6) dégâts de force ; la cible subit l’état Neutralisé et elle est transportée sur un demi-plan qui ne présente pas de danger jusqu’au début du tour suivant du dragon, puis elle réapparaît en un espace inoccupé au choix du dragon dans un rayon de 36 m de celui-ci. Échec ou réussite : Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "guiding-light",
+        "name": "Lumière traçante",
+        "desc": "Le dragon recourt à Incantation pour lancer rayon traçant (au 2e niveau)."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "ancient-gold-dragon": {
+    "name_en": "Ancient Gold Dragon",
+    "legendary_actions": [
+      {
+        "id": "banish",
+        "name": "Bannissement",
+        "desc": "JS Charisme : DD 24, une créature que le dragon voit dans un rayon de 36 m. Échec : 24 (7d6) dégâts de force ; la cible subit l’état Neutralisé et elle est transportée sur un demi-plan qui ne présente pas de danger jusqu’au début du tour suivant du dragon, puis elle réapparaît en un espace inoccupé au choix du dragon dans un rayon de 36 m. Échec ou réussite : le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "guiding-light",
+        "name": "Lumière traçante",
+        "desc": "Le dragon recourt à Incantation pour lancer rayon traçant (au 4e niveau)."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "gorgon": {
+    "name_en": "Gorgon",
+    "bonus_actions": [
+      {
+        "id": "trample",
+        "name": "Piétinement",
+        "desc": "JS Dextérité : DD 16, une créature subissant l’état À terre dans un rayon de 1,50 m. Échec : 16 (2d10 + 5) dégâts contondants. Réussite : demi-dégâts."
+      }
+    ]
+  },
+  "adult-green-dragon": {
+    "name_en": "Adult Green Dragon",
+    "legendary_actions": [
+      {
+        "id": "mind-invasion",
+        "name": "Invasion mentale",
+        "desc": "Le dragon recourt à Incantation pour lancer épine mentale (au 3e niveau)."
+      },
+      {
+        "id": "noxious-miasma",
+        "name": "Miasmes nocifs",
+        "desc": "JS Constitution : DD 17, chaque créature dans une Sphère de 6 m de rayon centrée sur un point que le dragon voit dans un rayon de 27 m. Échec : 7 (2d6) dégâts de poison, et la cible subit un malus de −2 à la CA jusqu’à la fin de son tour suivant. Échec ou réussite : le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "ancient-green-dragon": {
+    "name_en": "Ancient Green Dragon",
+    "legendary_actions": [
+      {
+        "id": "mind-invasion",
+        "name": "Invasion mentale",
+        "desc": "Le dragon recourt à Incantation pour lancer épine mentale (au 5e niveau)."
+      },
+      {
+        "id": "noxious-miasma",
+        "name": "Miasmes nocifs",
+        "desc": "JS Constitution : DD 21, chaque créature dans une Sphère de 9 m de rayon centrée sur un point que le dragon voit dans un rayon de 27 m. Échec : 17 (5d6) dégâts de poison, et la cible subit un malus de −2 à la CA jusqu’à la fin de son tour suivant. Échec ou réussite : le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "hezrou": {
+    "name_en": "Hezrou",
+    "bonus_actions": [
+      {
+        "id": "leap",
+        "name": "Bond",
+        "desc": "Le hezrou effectue un saut d’un maximum de 9 m en dépensant 3 m de déplacement. Hibours (ours-hibou)"
+      }
+    ]
+  },
+  "knight": {
+    "name_en": "Knight",
+    "reactions": [
+      {
+        "id": "parry",
+        "name": "Parade",
+        "desc": "Déclencheur : le Chevalier est touché par un jet d’attaque de corps à corps alors qu’il tient une arme. Conséquences : le chevalier ajoute 2 à sa CA contre cette attaque, ce qui peut la faire rater."
+      }
+    ]
+  },
+  "kraken": {
+    "name_en": "Kraken",
+    "legendary_actions": [
+      {
+        "id": "storm-bolt",
+        "name": "Trait d’orage",
+        "desc": "Le kraken recourt à Trait de foudre."
+      },
+      {
+        "id": "toxic-ink",
+        "name": "Encre toxique",
+        "desc": "JS Constitution : DD 23, chaque créature dans une Émanation de 4,50 m centrée sur le kraken alors qu’il est sous l’eau. Échec : la cible subit les états Aveuglé et Empoisonné jusqu’à la fin du tour suivant du kraken. Le kraken se déplace ensuite dans les limites de sa Vitesse. Échec ou réussite : le kraken ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      }
+    ]
+  },
+  "lamia": {
+    "name_en": "Lamia",
+    "bonus_actions": [
+      {
+        "id": "leap",
+        "name": "Bond",
+        "desc": "La lamie effectue un saut d’un maximum de 9 m en dépensant 3 m de déplacement."
+      }
+    ]
+  },
+  "lich": {
+    "name_en": "Lich",
+    "reactions": [
+      {
+        "id": "protective-magic",
+        "name": "Magie protectrice",
+        "desc": "La liche lance bouclier ou contresort en réponse au déclencheur du sort correspondant, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ],
+    "legendary_actions": [
+      {
+        "id": "deathly-teleport",
+        "name": "Téléportation funeste",
+        "desc": "La liche se téléporte en un espace inoccupé qu’elle voit dans un rayon de 18 m, et chaque créature dans un rayon de 3 m de l’espace qu’elle quitte subit 11 (2d10) dégâts nécrotiques."
+      },
+      {
+        "id": "disrupt-life",
+        "name": "Trouble vital",
+        "desc": "JS Constitution : DD 20, chaque créature autre qu’un Mort-vivant dans une Émanation de 6 m centrée sur la liche. Échec : 31 (9d6) dégâts nécrotiques. Réussite : demi-dégâts. Échec ou réussite : la liche ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "frightening-gaze",
+        "name": "Regard horrifique",
+        "desc": "La liche lance terreur, avec la même caractéristique d’incantation que pour Incantation. La liche ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      }
+    ]
+  },
+  "mage": {
+    "name_en": "Mage",
+    "bonus_actions": [
+      {
+        "id": "misty-step",
+        "name": "Foulée brumeuse (3/jour)",
+        "desc": "Le mage lance foulée brumeuse, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ],
+    "reactions": [
+      {
+        "id": "protective-magic",
+        "name": "Magie protectrice (3/jour)",
+        "desc": "Le mage lance bouclier ou contresort en réponse au déclencheur du sort correspondant, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "archmage": {
+    "name_en": "Archmage",
+    "bonus_actions": [
+      {
+        "id": "misty-step",
+        "name": "Foulée brumeuse (3/jour)",
+        "desc": "Le mage lance foulée brumeuse, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ],
+    "reactions": [
+      {
+        "id": "protective-magic",
+        "name": "Magie protectrice (3/jour)",
+        "desc": "L’archimage lance bouclier ou contresort en réponse au déclencheur du sort correspondant, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "magmin": {
+    "name_en": "Magmin",
+    "bonus_actions": [
+      {
+        "id": "ignited-illumination",
+        "name": "Illumination embrasée",
+        "desc": "Le magmatique s’embrase ou éteint ses flammes. Embrasé, le magmatique produit une Lumière vive sur un rayon de 3 m et une Lumière faible sur 3 m de plus."
+      }
+    ]
+  },
+  "marilith": {
+    "name_en": "Marilith",
+    "bonus_actions": [
+      {
+        "id": "teleport",
+        "name": "Téléportation (recharge 5–6)",
+        "desc": "La marilith se téléporte d’un maximum de 36 m en un espace inoccupé qu’elle voit."
+      }
+    ],
+    "reactions": [
+      {
+        "id": "parry",
+        "name": "Parade",
+        "desc": "Déclencheur : la marilith est touchée par jet d’attaque de corps à corps alors qu’elle tient une arme. Conséquences : la marilith ajoute 5 à sa CA contre cette attaque, ce qui peut la faire rater."
+      }
+    ]
+  },
+  "medusa": {
+    "name_en": "Medusa",
+    "bonus_actions": [
+      {
+        "id": "petrifying-gaze",
+        "name": "Regard pétrifiant (recharge 5–6)",
+        "desc": "JS Constitution : DD 13, chaque créature dans un Cône de 9 m. Si la méduse voit son reflet dans le Cône, elle effectue ce JS. Premier échec : la cible subit l’état Entravé et réitère le JS à la fin de son tour suivant si elle est toujours Entravée ; elle met un terme à l’effet sur elle-même en cas de réussite. Deuxième échec : la cible subit l’état Pétrifié qui remplace l’état Entravé."
+      }
+    ]
+  },
+  "mimic": {
+    "name_en": "Mimic",
+    "bonus_actions": [
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "La mimique se transforme en objet de taille M ou P, tout en conservant son profil de jeu, ou bien retrouve son aspect véritable de masse informe. Rien de ce qu’elle porte n’est transformé."
+      }
+    ]
+  },
+  "mummy-lord": {
+    "name_en": "Mummy Lord",
+    "reactions": [
+      {
+        "id": "whirlwind-of-sand",
+        "name": "Tourbillon de sable",
+        "desc": "Déclencheur : la momie est touchée par un jet d’attaque. Conséquences : la momie ajoute 2 à sa CA contre l’attaque, ce qui peut faire rater celle-ci, et se téléporte d’un maximum de 18 m dans un espace inoccupé qu’elle voit. Chaque créature de son choix parmi celles qu’elle voit dans un rayon de 1,50 m de son espace de destination subit l’état Aveuglé jusqu’à la fin du tour suivant de la momie."
+      }
+    ],
+    "legendary_actions": [
+      {
+        "id": "dread-command",
+        "name": "Injonction effroyable",
+        "desc": "La momie lance injonction (au 2e niveau), avec la même caractéristique d’incantation que pour Incantation. La momie ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "glare",
+        "name": "Regard de biais",
+        "desc": "La momie recourt à Regard effroyable. La momie ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "necrotic-strike",
+        "name": "Frappe nécrotique",
+        "desc": "La momie effectue une attaque de Poing putréfié ou de Conduit d’énergie négative."
+      }
+    ]
+  },
+  "nalfeshnee": {
+    "name_en": "Nalfeshnee",
+    "bonus_actions": [
+      {
+        "id": "horror-nimbus",
+        "name": "Halo d’épouvante (recharge 5–6)",
+        "desc": "JS Sagesse : DD 15, chaque créature dans une Émanation de 4,50 m centrée sur le nalfeshnie. Échec : 28 (8d6) dégâts psychiques, et la cible subit l’état Effrayé pendant 1 minute, jusqu’à ce qu’elle subisse des dégâts ou termine son tour sans avoir le nalfeshnie dans son champ de vision. Réussite : la cible est immunisée contre le Halo d’épouvante de ce nalfeshnie pendant 24 heures."
+      }
+    ],
+    "reactions": [
+      {
+        "id": "pursuit",
+        "name": "Poursuite",
+        "desc": "Déclencheur : une autre créature que le nalfeshnie voit termine son déplacement dans un rayon de 36 m de lui. Conséquences : le nalfeshnie recourt à Téléportation, mais son espace de destination doit être dans un rayon de 3 m de la créature qui a déclenché la poursuite."
+      }
+    ]
+  },
+  "night-hag": {
+    "name_en": "Night Hag",
+    "bonus_actions": [
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "La guenaude se transforme en Humanoïde de taille P ou M, ou bien retrouve sa forme véritable. Hormis sa catégorie de taille, son profil reste le même, quelle que soit sa forme. Rien de ce qu’elle porte n’est transformé."
+      }
+    ]
+  },
+  "noble": {
+    "name_en": "Noble",
+    "reactions": [
+      {
+        "id": "parry",
+        "name": "Parade",
+        "desc": "Déclencheur : le noble est touché par un jet d’attaque de corps à corps alors qu’il tient une arme. Conséquences : le noble ajoute 2 à sa CA contre cette attaque, ce qui peut la faire rater."
+      }
+    ]
+  },
+  "ochre-jelly": {
+    "name_en": "Ochre Jelly",
+    "reactions": [
+      {
+        "id": "split",
+        "name": "Division",
+        "desc": "Déclencheur : alors que la gelée est de taille G ou M et dispose d’au moins 10 points de vie, elle se retrouve En péril ou subit des dégâts de foudre ou tranchants. Conséquences : la gelée se divise en deux nouvelles gelées ocres. Chaque nouvelle gelée présente une catégorie de taille de moins que la gelée dont elle est issue et agit au même rang d’Initiative. Les points de vie de la gelée d’origine sont divisés équitablement entre les deux nouvelles (arrondis à l’inférieur)."
+      }
+    ]
+  },
+  "oni": {
+    "name_en": "Oni",
+    "bonus_actions": [
+      {
+        "id": "invisibility",
+        "name": "Invisibilité",
+        "desc": "L’oni lance invisibilité sur lui-même, sans composantes de sort, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "phase-spider": {
+    "name_en": "Phase Spider",
+    "bonus_actions": [
+      {
+        "id": "ethereal-jaunt",
+        "name": "Saut éthéré",
+        "desc": "L’araignée se téléporte du Plan Matériel vers le Plan Éthéré ou vice versa."
+      }
+    ]
+  },
+  "planetar": {
+    "name_en": "Planetar",
+    "bonus_actions": [
+      {
+        "id": "divine-aid",
+        "name": "Soutien divin (2/jour)",
+        "desc": "Le planétar lance délivrance des malédictions, invisibilité, restauration partielle ou soins, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "priest": {
+    "name_en": "Priest",
+    "bonus_actions": [
+      {
+        "id": "divine-aid",
+        "name": "Soutien divin (3/jour)",
+        "desc": "Le prêtre lance bénédiction, dissipation de la magie, mot de guérison ou restauration partielle, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "purple-worm": {
+    "name_en": "Purple Worm",
+    "bonus_actions": [
+      {
+        "id": "swallow",
+        "name": "Engloutissement",
+        "desc": "JS Force : DD 19, une créature de taille G ou inférieure Agrippée par le ver (qui peut contenir simultanément un maximum de trois créatures). Échec : la cible est engloutie par le ver, et l’état Agrippé prend fin. Une créature engloutie subit les états Aveuglé et Entravé, bénéficie d’un Abri total contre les attaques et effets émanant de l’extérieur du ver et subit 17 (5d6) dégâts d’acide au début de chacun des tours du ver. Si le ver subit 30 dégâts ou plus lors d’un même tour de la part d’une créature engloutie, il doit réussir un jet de sauvegarde de Constitution DD 21 à la fin de ce tour sous peine de régurgiter toutes les créatures englouties, chacune tombant dans un espace situé dans un rayon de 1,50 m du ver et subissant l’état À terre. Si le ver meurt, les créatures englouties ne subissent plus l’état Entravé et peuvent s’extraire du cadavre en dépensant 6 m de déplacement, pour se retrouver avec l’état À terre."
+      }
+    ]
+  },
+  "adult-red-dragon": {
+    "name_en": "Adult Red Dragon",
+    "legendary_actions": [
+      {
+        "id": "commanding-presence",
+        "name": "Autorité naturelle",
+        "desc": "Le dragon recourt à Incantation pour lancer injonction (au 2e niveau). Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "fiery-rays",
+        "name": "Rayons ignés",
+        "desc": "Le dragon recourt à Incantation pour lancer rayon ardent. Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "ancient-red-dragon": {
+    "name_en": "Ancient Red Dragon",
+    "legendary_actions": [
+      {
+        "id": "commanding-presence",
+        "name": "Autorité naturelle",
+        "desc": "Le dragon recourt à Incantation pour lancer injonction (au 2e niveau). Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "fiery-rays",
+        "name": "Rayons ignés",
+        "desc": "Le dragon recourt à Incantation pour lancer rayon ardent (au 3e niveau). Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "remorhaz": {
+    "name_en": "Remorhaz",
+    "bonus_actions": [
+      {
+        "id": "swallow",
+        "name": "Engloutissement",
+        "desc": "JS Force : DD 19, une créature de taille G ou inférieure Agrippée par le remorhaz (qui peut contenir simultanément un maximum de deux créatures englouties). Échec : la cible est engloutie par le remorhaz, et l’état Agrippé prend fin. Une créature engloutie subit les états Aveuglé et Entravé, bénéficie d’un Abri total contre les attaques et effets émanant de l’extérieur du remorhaz et subit 10 (3d6) dégâts d’acide plus 10 (3d6) dégâts de feu au début de chacun des tours du monstre. Si le remorhaz subit 30 dégâts ou plus lors d’un même tour de la part d’une créature engloutie, il doit réussir un jet de sauvegarde de Constitution DD 15 à la fin de ce tour sous peine de régurgiter toutes les créatures englouties, chacune tombant dans un espace situé dans un rayon de 1,50 m et subissant l’état À terre. Si le remorhaz meurt, les créatures englouties ne subissent plus l’état Entravé et peuvent s’extraire du cadavre en dépensant 4,50 m de déplacement, pour se retrouver avec l’état À terre."
+      }
+    ]
+  },
+  "roc": {
+    "name_en": "Roc",
+    "bonus_actions": [
+      {
+        "id": "swoop",
+        "name": "Piqué (recharge 5–6)",
+        "desc": "Si le rukh tient une créature Agrippée, il vole à concurrence de la moitié de sa Vitesse de vol sans provoquer d’attaques d’Opportunité et lâche cette créature."
+      }
+    ]
+  },
+  "rust-monster": {
+    "name_en": "Rust Monster",
+    "reactions": [
+      {
+        "id": "reflexive-antennae",
+        "name": "Antennes réactives",
+        "desc": "Déclencheur : un jet d’attaque touche l’oxydeur. Conséquences : l’oxydeur recourt à Antennes."
+      }
+    ]
+  },
+  "sahuagin": {
+    "name_en": "Sahuagin",
+    "bonus_actions": [
+      {
+        "id": "aquatic-charge",
+        "name": "Charge aquatique",
+        "desc": "Le sahuagin nage en ligne droite dans les limites de sa Vitesse de nage vers un ennemi qu’il voit."
+      }
+    ]
+  },
+  "shadow": {
+    "name_en": "Shadow",
+    "bonus_actions": [
+      {
+        "id": "shadow-stealth",
+        "name": "Discrétion dans les ombres",
+        "desc": "Tant qu’elle reste dans les Ténèbres ou sous une Lumière faible, l’ombre peut entreprendre l’action Furtivité."
+      }
+    ]
+  },
+  "shield-guardian": {
+    "name_en": "Shield Guardian",
+    "reactions": [
+      {
+        "id": "protection",
+        "name": "Protection",
+        "desc": "Déclencheur : un jet d’attaque touche le porteur de l’amulette du garde animé alors qu’ils sont dans un rayon de 1,50 m l’un de l’autre. Conséquences : le porteur reçoit un bonus de +5 à la CA, y compris contre l’attaque correspondante (ce qui peut la faire rater), jusqu’au début du tour suivant du garde animé."
+      }
+    ]
+  },
+  "adult-silver-dragon": {
+    "name_en": "Adult Silver Dragon",
+    "legendary_actions": [
+      {
+        "id": "chill",
+        "name": "On ne bouge plus",
+        "desc": "Le dragon recourt à Incantation pour lancer immobilisation de monstre. Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "cold-gale",
+        "name": "Rafale gelée",
+        "desc": "JS Dextérité : DD 19, chaque créature dans une Ligne de 18 m de long sur 3 m de large. Échec : 14 (4d6) dégâts de froid, et la cible est repoussée du dragon en ligne droite d’un maximum de 9 m. Réussite : demi-dégâts uniquement. Échec ou réussite : le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "ancient-silver-dragon": {
+    "name_en": "Ancient Silver Dragon",
+    "legendary_actions": [
+      {
+        "id": "chill",
+        "name": "On ne bouge plus",
+        "desc": "Le dragon recourt à Incantation pour lancer immobilisation de monstre. Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "cold-gale",
+        "name": "Rafale gelée",
+        "desc": "JS Dextérité : DD 23, chaque créature dans une Ligne de 18 m de long sur 3 m de large. Échec : 14 (4d6) dégâts de froid, et la cible est repoussée du dragon en ligne droite d’un maximum de 9 m. Réussite : demi-dégâts uniquement. Échec ou réussite : Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "solar": {
+    "name_en": "Solar",
+    "bonus_actions": [
+      {
+        "id": "divine-aid",
+        "name": "Soutien divin (3/jour)",
+        "desc": "Le solar lance délivrance des malédictions, restauration partielle ou soins (au 2e niveau), avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ],
+    "legendary_actions": [
+      {
+        "id": "blinding-gaze",
+        "name": "Regard aveuglant",
+        "desc": "JS Constitution : DD 25, une créature que le solar voit dans un rayon de 36 m. Échec : la cible subit l’état Aveuglé pendant 1 minute. Échec ou réussite : le solar ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "radiant-teleport",
+        "name": "Téléportation radiante",
+        "desc": "Le solar se téléporte d’un maximum de 18 m vers un espace inoccupé qu’il voit. JS Dextérité : DD 25, chaque créature dans une Émanation de 3 m centrée sur le solar à son espace de destination. Échec : 11 (2d10) dégâts radiants. Réussite : 1/2 dégâts."
+      }
+    ]
+  },
+  "spy": {
+    "name_en": "Spy",
+    "bonus_actions": [
+      {
+        "id": "cunning-action",
+        "name": "Ruse",
+        "desc": "L’espion entreprend l’action Désengagement, Furtivité ou Pointe."
+      }
+    ]
+  },
+  "stone-giant": {
+    "name_en": "Stone Giant",
+    "reactions": [
+      {
+        "id": "deflect-missile",
+        "name": "Parade de projectile (recharge 5–6)",
+        "desc": "Déclencheur : le géant est touché par un jet d’attaque à distance qui lui inflige des dégâts contondants, perforants ou tranchants. Conséquences : le géant réduit les dégâts infligés par l’attaque de 11 (1d10 + 6) ; si ces dégâts sont réduits à 0, le géant peut réorienter une partie de l’impact. JS Dextérité : DD 17, une créature que le géant voit dans un rayon de 18 m. Échec : 11 (1d10 + 6) dégâts de force."
+      }
+    ]
+  },
+  "stone-golem": {
+    "name_en": "Stone Golem",
+    "bonus_actions": [
+      {
+        "id": "slow",
+        "name": "Lenteur (recharge 5–6)",
+        "desc": "Le golem lance lenteur, sans composantes de sort, la Constitution étant sa caractéristique d’incantation (DD de sauvegarde 17)."
+      }
+    ]
+  },
+  "tarrasque": {
+    "name_en": "Tarrasque",
+    "bonus_actions": [
+      {
+        "id": "swallow",
+        "name": "Engloutissement",
+        "desc": "JS Force : DD 27, une créature de taille G ou inférieure Agrippée par la tarasque (qui peut contenir simultanément un maximum de six créatures). Échec : la cible est engloutie, et l’état Agrippé prend fin. La créature engloutie subit les états Aveuglé et Entravé, la téléportation lui est impossible, elle bénéficie d’un Abri total contre les attaques et effets émanant de l’extérieur de la tarasque, et subit 56 (16d6) dégâts d’acide au début de chacun des tours du monstre. Si la tarasque subit 60 dégâts ou plus lors d’un même tour de la part d’une créature engloutie, elle doit réussir un jet de sauvegarde de Constitution DD 20 à la fin de ce tour sous peine de régurgiter toutes les créatures englouties, chacune tombant dans un espace situé dans un rayon de 3 m d’elle et subissant l’état À terre. Si la tarasque meurt, les créatures englouties ne subissent plus l’état Entravé et peuvent s’extraire du cadavre en dépensant 6 m de déplacement, pour se retrouver avec l’état À terre."
+      }
+    ],
+    "legendary_actions": [
+      {
+        "id": "onslaught",
+        "name": "Offensive",
+        "desc": "La tarasque se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Griffe ou de Queue."
+      },
+      {
+        "id": "world-shaking-movement",
+        "name": "Déplacement sismique",
+        "desc": "La tarasque se déplace dans les limites de sa Vitesse. À l’issue de ce déplacement, elle produit une onde de choc instantanée sous forme d’une Émanation de 18 m centrée sur elle-même. Les créatures de la zone perdent leur Concentration, celles de taille M et inférieure subissant en outre l’état À terre. La tarasque ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      }
+    ]
+  },
+  "troll": {
+    "name_en": "Troll",
+    "bonus_actions": [
+      {
+        "id": "charge",
+        "name": "Charge",
+        "desc": "Le troll se déplace à concurrence de la moitié de sa Vitesse en ligne droite vers un ennemi qu’il voit."
+      }
+    ]
+  },
+  "unicorn": {
+    "name_en": "Unicorn",
+    "bonus_actions": [
+      {
+        "id": "unicorn-s-blessing",
+        "name": "Faveur de la licorne (3/jour)",
+        "desc": "La licorne touche physiquement une autre créature avec sa corne et lance restauration partielle ou soins sur cette créature, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ],
+    "legendary_actions": [
+      {
+        "id": "charging-horn",
+        "name": "Corne la première",
+        "desc": "La licorne se déplace à concurrence de la moitié de sa Vitesse sans provoquer d’attaques d’Opportunité, et elle effectue une attaque de Corne radiante."
+      },
+      {
+        "id": "shimmering-shield",
+        "name": "Pavois chatoyant",
+        "desc": "La licorne cible une créature qu’elle voit dans un rayon de 18 m (ou bien elle-même). La cible reçoit 10 (3d6) points de vie temporaires et sa CA augmente de 2 jusqu’à la fin du tour suivant de la licorne. La licorne ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      }
+    ]
+  },
+  "vampire-spawn": {
+    "name_en": "Vampire Spawn",
+    "bonus_actions": [
+      {
+        "id": "deathless-agility",
+        "name": "Agilité immortelle",
+        "desc": "Le vampire effectue l’action Désengagement ou Pointe."
+      }
+    ]
+  },
+  "adult-white-dragon": {
+    "name_en": "Adult White Dragon",
+    "legendary_actions": [
+      {
+        "id": "freezing-burst",
+        "name": "Décharge de gel",
+        "desc": "JS Constitution : DD 14, chaque créature dans une Sphère de 9 m de rayon centrée sur un point que le dragon voit dans un rayon de 36 m. Échec : 7 (2d6) dégâts de froid, et la Vitesse de la cible est de 0 jusqu’à la fin de son tour suivant. Échec ou réussite : Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "frightful-presence",
+        "name": "Présence terrifiante",
+        "desc": "Le dragon lance terreur sans composantes matérielles, le Charisme étant sa caractéristique d’incantation (DD de sauvegarde 14). Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "ancient-white-dragon": {
+    "name_en": "Ancient White Dragon",
+    "legendary_actions": [
+      {
+        "id": "freezing-burst",
+        "name": "Décharge de gel",
+        "desc": "JS Constitution : DD 20, chaque créature dans une Sphère de 9 m de rayon centrée sur un point que le dragon voit dans un rayon de 36 m. Échec : 14 (4d6) dégâts de froid, et la Vitesse de la cible est de 0 jusqu’à la fin de son tour suivant. Échec ou réussite : Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "frightful-presence",
+        "name": "Présence terrifiante",
+        "desc": "Le dragon lance terreur sans composantes matérielles, le Charisme étant sa caractéristique d’incantation (DD de sauvegarde 18). Le dragon ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "pounce",
+        "name": "Assaut incisif",
+        "desc": "Le dragon se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Saignée."
+      }
+    ]
+  },
+  "will-o-wisp": {
+    "name_en": "Will-o'-Wisp",
+    "bonus_actions": [
+      {
+        "id": "consume-life",
+        "name": "Festin d’essence vitale",
+        "desc": "JS Constitution : DD 10, une créature vivante à 0 point de vie que le feu follet voit dans un rayon de 1,50 m. Échec : La cible meurt et le feu follet récupère 10 (3d6) points de vie."
+      },
+      {
+        "id": "vanish",
+        "name": "Disparition",
+        "desc": "Le feu follet et sa lumière ont l’état Invisible jusqu’à ce qu’il rompe sa Concentration sur cet effet, mais l’état prend fin prématurément juste après que le feu follet effectue un jet d’attaque ou recourt à Festin d’essence vitale."
+      }
+    ]
+  },
+  "xorn": {
+    "name_en": "Xorn",
+    "bonus_actions": [
+      {
+        "id": "charge",
+        "name": "Charge",
+        "desc": "Le xorn se déplace en ligne droite dans les limites de sa Vitesse ou de sa Vitesse de fouissement vers un ennemi qu’il perçoit."
+      }
+    ]
+  },
+  "elephant": {
+    "name_en": "Elephant",
+    "bonus_actions": [
+      {
+        "id": "trample",
+        "name": "Piétinement",
+        "desc": "JS Dextérité : DD 16, une créature subissant l’état À terre dans un rayon de 1,50 m. Échec : 17 (2d10 + 6) dégâts contondants. Réussite : demi-dégâts."
+      }
+    ]
+  },
+  "giant-ape": {
+    "name_en": "Giant Ape",
+    "bonus_actions": [
+      {
+        "id": "leap",
+        "name": "Bond",
+        "desc": "Le singe effectue un saut d’un maximum de 9 m en dépensant 3 m de déplacement."
+      }
+    ]
+  },
+  "giant-hyena": {
+    "name_en": "Giant Hyena",
+    "bonus_actions": [
+      {
+        "id": "rampage",
+        "name": "Déchaînement (1/jour)",
+        "desc": "Aussitôt après avoir infligé des dégâts à une créature déjà En péril, la hyène se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Morsure."
+      }
+    ]
+  },
+  "giant-octopus": {
+    "name_en": "Giant Octopus",
+    "reactions": [
+      {
+        "id": "ink-cloud",
+        "name": "Nuage d’encre (1/jour)",
+        "desc": "Déclencheur : la pieuvre subit des dégâts alors qu’elle est sous l’eau. Conséquences : la pieuvre libère de l’encre qui remplit un Cube de 3 m centré sur elle, et elle se déplace dans les limites de sa Vitesse de nage. Le Cube constitue une zone à Visibilité nulle pendant 1 minute, mais un courant important ou effet comparable disperse l’encre."
+      }
+    ]
+  },
+  "mammoth": {
+    "name_en": "Mammoth",
+    "bonus_actions": [
+      {
+        "id": "trample",
+        "name": "Piétinement",
+        "desc": "JS Dextérité : DD 18, une créature À terre dans un rayon de 1,50 m. Échec : 29 (4d10 + 7) dégâts contondants. Réussite : demi-dégâts."
+      }
+    ]
+  },
+  "octopus": {
+    "name_en": "Octopus",
+    "reactions": [
+      {
+        "id": "ink-cloud",
+        "name": "Nuage d’encre (1/jour)",
+        "desc": "Déclencheur : une créature termine son tour dans un rayon de 1,50 m de la pieuvre qui est sous l’eau. Conséquences : La pieuvre libère de l’encre sous forme d’un Cube de 1,50 m centré sur elle, et elle se déplace dans les limites de sa Vitesse de nage. Le Cube constitue une zone à Visibilité nulle pendant 1 minute, mais un courant important ou effet comparable disperse l’encre."
+      }
+    ]
+  },
+  "panther": {
+    "name_en": "Panther",
+    "bonus_actions": [
+      {
+        "id": "nimble-escape",
+        "name": "Fuite agile",
+        "desc": "La panthère entreprend l’action Désengagement ou Furtivité."
+      }
+    ]
+  },
+  "saber-toothed-tiger": {
+    "name_en": "Saber-Toothed Tiger",
+    "bonus_actions": [
+      {
+        "id": "nimble-escape",
+        "name": "Fuite agile",
+        "desc": "Le tigre entreprend l’action Désengagement ou Furtivité."
+      }
+    ]
+  },
+  "tiger": {
+    "name_en": "Tiger",
+    "bonus_actions": [
+      {
+        "id": "nimble-escape",
+        "name": "Fuite agile",
+        "desc": "Le tigre entreprend l’action Désengagement ou Furtivité."
+      }
+    ]
+  },
+  "cult-fanatic": {
+    "name_en": "Cultist Fanatic",
+    "bonus_actions": [
+      {
+        "id": "spiritual-weapon",
+        "name": "Arme spirituelle 2/jour)",
+        "desc": "Le sectateur lance le sort arme spirituelle avec la même caractéristique d’incantation que pour Incantation. Sénestre Nuée de sénestres Nuée de taille M de Morts-vivants de taille TP, Neutre Mauvaise CA 12 Initiative +2 (12) Pv 49 (11d8) Vitesse 9 m, escalade 9 m MOD JS MOD JS MOD JS For 14 +2 +2 Dex 14 +2 +2 Con 11 +0 +0 Int 5 −3 −3 Sag 10 +0 +0 Cha 4 −3 −3 Résistances contondants, perforants, tranchants Immunités nécrotiques, poison ; À terre, Agrippé, Charmé, Effrayé, Empoisonné, Entravé, Épuisement, Neutralisé, Étourdi, Paralysé, Pétrifié Sens Vision aveugle 9 m ; Perception passive 10 Langues comprend le commun, mais ne parle pas FP 3 (700 PX ; BM +2)"
+      }
+    ]
+  },
+  "shrieker": {
+    "name_en": "Shrieker Fungus",
+    "reactions": [
+      {
+        "id": "shriek",
+        "name": "Hurlement",
+        "desc": "Déclencheur : une créature ou une source de Lumière vive se déplace dans un rayon de 9 m du criard. Conséquences : le criard émet un hurlement audible dans un rayon de 90 m pendant 1 minute (le cri cesse s’il meurt)."
+      }
+    ]
+  },
+  "acolyte": {
+    "name_en": "Priest Acolyte",
+    "bonus_actions": [
+      {
+        "id": "divine-aid",
+        "name": "Soutien divin (1/jour)",
+        "desc": "L’acolyte lance bénédiction, mot de guérison ou sanctuaire, avec la même caractéristique d’incantation que pour Incantation."
+      }
+    ]
+  },
+  "gynosphinx": {
+    "name_en": "Sphinx of Lore",
+    "legendary_actions": [
+      {
+        "id": "arcane-prowl",
+        "name": "Traque arcanique",
+        "desc": "Le sphinx se téléporte en un espace inoccupé qu’il voit dans un rayon de 9 m, et il effectue une attaque de Griffe."
+      },
+      {
+        "id": "weight-of-years",
+        "name": "Poids des années",
+        "desc": "JS Constitution : DD 16, une créature que le sphinx voit dans un rayon de 36 m. Échec : la cible reçoit 1 niveau d’Épuisement. Tant que la cible a le moindre niveau d’Épuisement, elle paraît 3d10 ans plus âgée que la réalité. Échec ou réussite : le sphinx ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      }
+    ]
+  },
+  "androsphinx": {
+    "name_en": "Sphinx of Valor",
+    "legendary_actions": [
+      {
+        "id": "arcane-prowl",
+        "name": "Traque arcanique",
+        "desc": "Le sphinx se téléporte en un espace inoccupé qu’il voit dans un rayon de 9 m, et il effectue une attaque de Griffe."
+      },
+      {
+        "id": "weight-of-years",
+        "name": "Poids des années",
+        "desc": "JS Constitution : DD 16, une créature que le sphinx voit dans un rayon de 36 m. Échec : la cible reçoit 1 niveau d’Épuisement. Tant que la cible a le moindre niveau d’Épuisement, elle paraît 3d10 ans plus âgée que la réalité. Échec ou réussite : le sphinx ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      }
+    ]
+  },
+  "veteran": {
+    "name_en": "Warrior Veteran",
+    "reactions": [
+      {
+        "id": "parry",
+        "name": "Parade",
+        "desc": "Déclencheur : le soldat est touché par un jet d’attaque de corps à corps alors qu’il tient une arme. Conséquences : le soldat ajoute 2 à sa CA contre cette attaque, ce qui peut la faire rater."
+      }
+    ]
+  },
+  "giant-sea-horse": {
+    "name_en": "Giant Seahorse",
+    "bonus_actions": [
+      {
+        "id": "bubble-dash",
+        "name": "Accélération bulleuse",
+        "desc": "Alors qu’il est sous l’eau, l’hippocampe se déplace à concurrence de la moitié de sa Vitesse de nage sans provoquer d’attaques d’Opportunité."
+      }
+    ]
+  },
+  "bugbear-stalker": {
+    "name_en": "Bugbear Stalker",
+    "bonus_actions": [
+      {
+        "id": "quick-grapple",
+        "name": "Lutte rapide",
+        "desc": "JS Dextérité : DD 13, une créature de taille M ou inférieure que le gobelours voit dans un rayon de 3 m. Échec : la cible subit l’état Agrippé (évasion DD 13)."
+      }
+    ]
+  },
+  "goblin-minion": {
+    "name_en": "Goblin Minion",
+    "bonus_actions": [
+      {
+        "id": "nimble-escape",
+        "name": "Fuite agile",
+        "desc": "Le gobelin entreprend l’action Désengagement ou Furtivité."
+      }
+    ]
+  },
+  "goblin-warrior": {
+    "name_en": "Goblin Warrior",
+    "bonus_actions": [
+      {
+        "id": "nimble-escape",
+        "name": "Fuite agile",
+        "desc": "Le gobelin entreprend l’action Désengagement ou Furtivité."
+      }
+    ]
+  },
+  "goblin-boss": {
+    "name_en": "Goblin Boss",
+    "bonus_actions": [
+      {
+        "id": "nimble-escape",
+        "name": "Fuite agile",
+        "desc": "Le gobelin entreprend l’action Désengagement ou Furtivité."
+      }
+    ],
+    "reactions": [
+      {
+        "id": "redirect-attack",
+        "name": "Attaque redirigée",
+        "desc": "Déclencheur : une créature que le gobelin voit effectue un jet d’attaque contre lui. Conséquences : le gobelin choisit un allié de taille P ou M dans un rayon de 1,50 m. Le gobelin et cet allié échangent leurs places ; l’allié devient la nouvelle cible de l’attaque."
+      }
+    ]
+  },
+  "half-dragon": {
+    "name_en": "Half-Dragon",
+    "bonus_actions": [
+      {
+        "id": "leap",
+        "name": "Bond",
+        "desc": "Le demi-dragon effectue un saut d’un maximum de 9 m en dépensant 3 m de déplacement."
+      }
+    ]
+  },
+  "incubus": {
+    "name_en": "Incubus",
+    "bonus_actions": [
+      {
+        "id": "nightmare",
+        "name": "Cauchemar (recharge 6)",
+        "desc": "JS Sagesse : DD 15, une créature que l’incube voit dans un rayon de 18 m. Échec : si la cible a 20 points de vie ou moins, elle subit l’état Inconscient pendant 1 heure, jusqu’à ce qu’elle subisse des dégâts ou qu’une créature dans un rayon de 1,50 m consacre une action à la réveiller. Sinon, la cible subit 18 (4d8) dégâts psychiques."
+      }
+    ]
+  },
+  "succubus": {
+    "name_en": "Succubus",
+    "bonus_actions": [
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "Le succube se transforme en Humanoïde de taille M ou P, ou bien reprend sa forme véritable. En dehors de sa catégorie de taille, son profil de jeu reste le même sous toutes les formes, si ce n’est la Vitesse de vol propre à sa forme véritable. Rien de ce qu’il porte n’est transformé."
+      }
+    ]
+  },
+  "vampire-familiar": {
+    "name_en": "Vampire Familiar",
+    "bonus_actions": [
+      {
+        "id": "deathless-agility",
+        "name": "Agilité immortelle",
+        "desc": "Le familier effectue l’action Désengagement ou Pointe."
+      }
+    ]
+  },
+  "vampire": {
+    "name_en": "Vampire",
+    "bonus_actions": [
+      {
+        "id": "charm",
+        "name": "Charme (recharge 5–6)",
+        "desc": "Le vampire lance charme-personne sans composantes de sort, le Charisme étant sa caractéristique d’incantation (DD de sauvegarde 17) et la durée étant de 24 heures. La cible Charmée est aussi un sujet consentant de la Morsure du vampire, dont les dégâts ne mettent pas fin au sort. Quand le sort prend fin, la cible ignore qu’elle a été Charmée par le vampire."
+      },
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "Si le vampire n’est pas exposé au soleil ni dans l’eau vive, il se transforme en chauve-souris de taille TP (Vitesse 1,50 m, Vitesse de vol 9 m) ou en nuage de brume de taille M (Vitesse 1,50 m, Vitesse de vol 6 m [vol stationnaire]), ou bien retrouve sa forme de vampire. Tous ses vêtements et atours se transforment avec lui. Tant qu’il est sous forme de chauve-souris, il ne peut pas parler. Son profil de jeu, outre sa catégorie de taille et sa Vitesse, reste le même. Tant qu’il est sous forme de brume, le vampire ne peut entreprendre aucune action, ni parler, ni manipuler d’objets. Il ne pèse rien, peut entrer dans l’espace d’un ennemi et s’y arrêter. Tout espace dans lequel l’air peut circuler laisse aussi pénétrer cette brume, mais elle ne peut traverser les liquides. Le vampire bénéficie de la Résistance à tous les dégâts, sauf ceux que lui inflige la lumière du soleil."
+      }
+    ],
+    "legendary_actions": [
+      {
+        "id": "beguile",
+        "name": "Subjugation",
+        "desc": "Le vampire lance injonction sans composantes de sort, le Charisme étant sa caractéristique d’incantation (DD de sauvegarde 17). Le vampire ne peut alors plus entreprendre cette action jusqu’au début de son tour suivant."
+      },
+      {
+        "id": "deathless-strike",
+        "name": "Frappe immortelle",
+        "desc": "Le vampire se déplace à concurrence de la moitié de sa Vitesse et effectue une attaque de Frappe funéraire."
+      }
+    ]
+  },
+  "werebear": {
+    "name_en": "Werebear",
+    "bonus_actions": [
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "L’ours-garou se transforme en hybride ours-humanoïde de taille G ou en ours de taille G, ou bien retrouve sa forme véritable d’humanoïde. En dehors de sa catégorie de taille, son profil reste le même, quelle que soit la forme. Rien de ce qu’il porte n’est transformé."
+      }
+    ]
+  },
+  "wereboar": {
+    "name_en": "Wereboar",
+    "bonus_actions": [
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "Le sanglier-garou se transforme en hybride sanglier-humanoïde de taille M ou en sanglier de taille P, ou bien retrouve sa forme véritable d’humanoïde. En dehors de sa catégorie de taille, son profil reste le même, quelle que soit la forme. Rien de ce qu’il porte n’est transformé."
+      }
+    ]
+  },
+  "wererat": {
+    "name_en": "Wererat",
+    "bonus_actions": [
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "Le rat-garou se transforme en hybride rat-humanoïde de taille M ou en rat de taille P, ou bien retrouve sa forme véritable d’humanoïde. En dehors de sa catégorie de taille, son profil reste le même, quelle que soit la forme. Rien de ce qu’il porte n’est transformé."
+      }
+    ]
+  },
+  "weretiger": {
+    "name_en": "Weretiger",
+    "bonus_actions": [
+      {
+        "id": "prowl-tiger-or-hybrid-form-only",
+        "name": "Affût (forme de tigre ou hybride uniquement)",
+        "desc": "Le tigre-garou se déplace dans les limites de sa Vitesse sans provoquer d’attaques d’Opportunité. À la fin de ce déplacement, il peut entreprendre l’action Furtivité."
+      },
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "Le tigre-garou se transforme en hybride tigre-humanoïde de taille G ou en tigre de taille G, ou bien retrouve sa forme véritable d’humanoïde. En dehors de sa catégorie de taille, son profil reste le même, quelle que soit la forme. Rien de ce qu’il porte n’est transformé."
+      }
+    ]
+  },
+  "werewolf": {
+    "name_en": "Werewolf",
+    "bonus_actions": [
+      {
+        "id": "shape-shift",
+        "name": "Changement d’aspect",
+        "desc": "Le loup-garou se transforme en hybride loup-humanoïde de taille G ou en loup de taille M, ou bien retrouve sa forme véritable d’humanoïde. En dehors de sa catégorie de taille, son profil reste le même, quelle que soit la forme. Rien de ce qu’il porte n’est transformé."
+      }
+    ]
+  }
+}

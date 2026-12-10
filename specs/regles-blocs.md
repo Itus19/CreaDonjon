@@ -162,10 +162,11 @@ Fiche minimale inchangée : `stat_block` et `actions` pour `monster` (`REQUIRED_
 | `actions[].play.usage` | `recharge { min, max }` (5-6) ou `per_day { times }` |
 | `actions[].play.effects`, `targets`, `reach`, `range` | la charge d'effets commune (attaque, dégâts avec sauvegarde, état) ; allonge et portée en mètres |
 | `actions[].play.multiattack` | la multiattaque, en `id` d'actions |
+| `actions[].play.spellcasting` | l'incantation (V4-135) : `ability`, `dc`, `attack_bonus`, `no_material`, `spells` (`key`, `uses` : `null` à volonté, `level`) |
 | `traits[].id`, `usage` | un trait à usages (« 3/jour ») |
 | `legendary_actions.uses` | `count` (3), `lair_count` (4 dans le repaire) ; chaque action garde `play.legendary_cost` |
 
-Une traduction (`ruleset_entry_translations`) ne change que le nom et le texte de `actions`, `legendary_actions` et `traits` ; les nombres, `id` et `play` viennent de la base. Sans `play`, le moteur lit le texte, en anglais ou en français.
+Une traduction (`ruleset_entry_translations`) ne change que le nom et le texte de `actions`, `legendary_actions` et `traits` ; les nombres, `id` et `play` viennent de la base. Pour le SRD 2024, les actions bonus, réactions et légendaires traduites viennent de `data/srd/monstres-actions-fr-2024.json`, avec l'`id` de l'entrée anglaise (V4-135). Sans `play`, le moteur lit le texte, en anglais ou en français.
 
 ### Règles jouables (V3.1-129/130, ADR 0060 et 0073)
 
