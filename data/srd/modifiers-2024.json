@@ -672,5 +672,18 @@
         "op": "advantage"
       }
     ]
+  },
+  "evoker-empowered-evocation": {
+    "_regle": "Evocation amelioree (Evocateur 10, V4-129) : le modificateur d'Intelligence s'ajoute aux degats d'un sort d'evocation (un seul jet de degats par sort dans le moteur).",
+    "modifiers": [
+      {
+        "target": "damage.spell.school.evocation",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "ability.int"
+        }
+      }
+    ]
   }
 }

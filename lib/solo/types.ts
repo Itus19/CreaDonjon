@@ -62,6 +62,13 @@ export interface SpellOption {
   /** V3.2-222 : ses composantes (V, S, M) et la composante matérielle (V4-55 : prix et consommation typés). Absentes : aucune vérifiée. */
   components?: ("V" | "S" | "M")[];
   material?: SpellMaterial;
+  /**
+   * V4-129 : lancé sans emplacement à son niveau (Maîtrise des sorts : `at_will` ; Sorts de prédilection,
+   * Initié à la magie : les usages qui restent). Absent : aucun lancer gratuit disponible.
+   */
+  freeCast?: "at_will" | number;
+  /** V4-129 : l'école de magie (nom anglais, « Evocation ») : Façonneur de sorts. */
+  school?: string;
 }
 
 export interface IntentBarData {
