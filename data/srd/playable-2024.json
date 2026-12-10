@@ -5605,7 +5605,17 @@
           "modifiers": [],
           "duration": {
             "unit": "hour",
-            "amount": 1
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
           },
           "concentration": true,
           "ends_on": [],
@@ -5632,11 +5642,37 @@
                 "key": "hunters-mark"
               },
               "damage_type": "force"
+            },
+            {
+              "target": "skill.perception",
+              "op": "advantage",
+              "if": {
+                "op": "target_bears_effect",
+                "key": "hunters-mark"
+              }
+            },
+            {
+              "target": "skill.survival",
+              "op": "advantage",
+              "if": {
+                "op": "target_bears_effect",
+                "key": "hunters-mark"
+              }
             }
           ],
           "duration": {
             "unit": "hour",
-            "amount": 1
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
           },
           "concentration": true,
           "ends_on": [],
@@ -5653,12 +5689,7 @@
       "gaps": [
         {
           "text": "Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.",
-          "missing": "L'avantage aux tests pour trouver la proie n'est pas lu : un test n'a pas de cible.",
-          "brick": "other"
-        },
-        {
-          "text": "Votre Concentration peut persister plus longtemps avec un emplacement du 3e ou 4e niveau (jusqu’à 8 heures), ou du 5e et supérieur (24 heures).",
-          "missing": "La durée ne suit pas encore le niveau de l'emplacement.",
+          "missing": "L'avantage se lit sur la Perception passive contre la proie cachée (+5) ; un test actif de Perception ou de Survie n'a pas de cible à la table, il ne le lit pas encore.",
           "brick": "other"
         }
       ]
