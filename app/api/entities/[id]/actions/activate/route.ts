@@ -41,6 +41,8 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   item_not_held: "L'objet à consommer n'est pas dans l'inventaire.",
   limit_reached: "Déjà utilisée ce tour-ci : une seule fois par tour.",
   creature_not_allowed: "Cette forme n'est pas permise par le sort.",
+  target_filtered: "Cette créature ne peut pas être visée par cette règle (type, taille, état…).",
+  effect_not_movable: "L'effet ne peut pas changer de cible : il n'est pas posé, ou sa cible n'est pas tombée.",
 };
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

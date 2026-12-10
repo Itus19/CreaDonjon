@@ -4976,5 +4976,340 @@
         }
       ]
     }
+  },
+  "hunters-mark": {
+    "_regle": "Marque du chasseur (sort, niveau 1, concentration 1 heure) : action Bonus, une créature vue à 27 m devient la proie ; 1d6 dégâts en plus quand le lanceur la touche d'un jet d'attaque ; si elle tombe à 0 PV, une action Bonus déplace la marque vers une autre créature vue à portée (V4-107 : B5, D7).",
+    "activation": {
+      "activations": [
+        {
+          "id": "hunters-mark",
+          "label": {
+            "fr": "Marque du chasseur",
+            "en": "Hunter's Mark"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 27,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "hunters-mark"
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "hunters-mark-hunter"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Vous désignez magiquement une créature que vous voyez à portée comme votre proie."
+          }
+        },
+        {
+          "id": "hunters-mark-move",
+          "label": {
+            "fr": "Déplacer la marque",
+            "en": "Move the mark"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 27,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [
+            {
+              "action": "transfer_effect",
+              "who": "target",
+              "effect": "hunters-mark",
+              "when_bearer": "down"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Si la cible tombe à 0 point de vie avant la fin du sort, vous pouvez par une action Bonus déplacer la marque vers une autre créature que vous voyez à portée."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "hunters-mark",
+          "label": {
+            "fr": "Marque du chasseur",
+            "en": "Hunter's Mark"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "hunters-mark-hunter",
+          "label": {
+            "fr": "Marque du chasseur (sur sa proie)",
+            "en": "Hunter's Mark (on the quarry)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "damage",
+              "op": "add",
+              "value": {
+                "op": "dice",
+                "count": 1,
+                "faces": 6
+              },
+              "if": {
+                "op": "target_bears_effect",
+                "key": "hunters-mark"
+              }
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "hunters-mark-move"
+          },
+          "passage": "Jusqu’à la fin du sort, vous infligez 1d6 dégâts de force à la cible chaque fois que vous la touchez avec un jet d’attaque."
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.",
+          "missing": "L'avantage aux tests pour trouver la proie n'est pas lu : un test n'a pas de cible.",
+          "brick": "other"
+        },
+        {
+          "text": "1d6 dégâts de force",
+          "missing": "Le d6 s'ajoute aux dégâts de l'attaque, avec leur type : le type force n'est pas distingué.",
+          "brick": "other"
+        },
+        {
+          "text": "Votre Concentration peut persister plus longtemps avec un emplacement du 3e ou 4e niveau (jusqu’à 8 heures), ou du 5e et supérieur (24 heures).",
+          "missing": "La durée ne suit pas encore le niveau de l'emplacement.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "spiritual-weapon": {
+    "_regle": "Arme spirituelle (sort, niveau 2, concentration 1 minute) : action Bonus, une arme spectrale à 18 m ; attaque de sort au corps à corps, 1d8 + mod. d'incantation de force ; à chaque tour, par une action Bonus, elle attaque de nouveau tant que le sort dure ; +1d8 par niveau au-delà du 2e (V4-107 : jeton sans limite, D7).",
+    "activation": {
+      "activations": [
+        {
+          "id": "spiritual-weapon",
+          "label": {
+            "fr": "Arme spirituelle",
+            "en": "Spiritual Weapon"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "attack",
+              "who": "target",
+              "reach": "melee",
+              "source": "spell",
+              "bonus": {
+                "op": "ref",
+                "name": "spell_attack_bonus"
+              },
+              "on_hit": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": {
+                          "op": "sub",
+                          "args": [
+                            {
+                              "op": "ref",
+                              "name": "slot.level"
+                            },
+                            {
+                              "op": "num",
+                              "value": 1
+                            }
+                          ]
+                        },
+                        "faces": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "spell_ability_mod"
+                      }
+                    ]
+                  },
+                  "damage_type": "force"
+                }
+              ]
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "spiritual-weapon"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "vous pouvez aussitôt effectuer une attaque de sort au corps à corps contre une créature située dans un rayon de 1,50 m de l’arme. Si l’attaque touche, la cible subit des dégâts de force égaux à 1d8 + votre modificateur de caractéristique d’incantation."
+          }
+        },
+        {
+          "id": "spiritual-weapon-strike",
+          "label": {
+            "fr": "Frapper avec l’arme spirituelle",
+            "en": "Spiritual Weapon strike"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "attack",
+              "who": "target",
+              "reach": "melee",
+              "source": "spell",
+              "bonus": {
+                "op": "ref",
+                "name": "spell_attack_bonus"
+              },
+              "on_hit": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": {
+                          "op": "ref",
+                          "name": "token.dice"
+                        },
+                        "faces": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "spell_ability_mod"
+                      }
+                    ]
+                  },
+                  "damage_type": "force"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Par une action Bonus à chaque tour consécutif, vous pouvez déplacer l’arme d’un maximum de 6 m et répéter l’attaque contre une créature située dans un rayon de 1,50 m de l’arme."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "spiritual-weapon",
+          "label": {
+            "fr": "Arme spirituelle",
+            "en": "Spiritual Weapon"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "spiritual-weapon-strike",
+            "values": {
+              "dice": {
+                "op": "sub",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "slot.level"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          },
+          "passage": "Vous créez une arme spectrale et flottante à l’image de l’arme de votre choix, qui persiste pour toute la durée."
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez déplacer l’arme d’un maximum de 6 m et répéter l’attaque contre une créature située dans un rayon de 1,50 m de l’arme",
+          "missing": "L'arme n'a pas de jeton sur le plan : la portée se mesure depuis le lanceur (18 m), pas à 1,50 m de l'arme.",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }

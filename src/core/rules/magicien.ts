@@ -1,3 +1,4 @@
+import { exclureChoisies } from "./targetRestriction";
 import type { FreeCast } from "../schemas/rule-blocks/choices";
 
 /**
@@ -37,7 +38,8 @@ export function degatsSortMineurAppuye(p: { actif: boolean; niveauDuSort: number
  */
 export function protegesFaconneur(p: { actif: boolean; ecole: string | undefined; niveauDuSort: number; choisies: readonly string[] }): string[] {
   if (!p.actif || (p.ecole ?? "").toLowerCase() !== "evocation") return [];
-  return [...new Set(p.choisies)].slice(0, 1 + Math.max(0, p.niveauDuSort));
+  // V4-107 (B3) : la même exclusion que toute zone ; l'appelant ne propose que des présents pris dans la zone.
+  return exclureChoisies(p.choisies, p.choisies, 1 + Math.max(0, p.niveauDuSort)).epargnees;
 }
 
 const MOTS_EPARGNE = /\b(en epargnant|epargnant|j'epargne|epargne|sauf|excepte|sans toucher|en evitant)\b/;

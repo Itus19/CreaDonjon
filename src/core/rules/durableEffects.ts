@@ -40,6 +40,8 @@ export interface ActiveDurableEffect {
   /** Jeton : l'activation accordée et les usages restants. */
   tokenGrants: string | null;
   tokenUsesLeft: number;
+  /** V4-107 (D7) : un jeton sans limite d'usages tant que l'effet dure ; jouer ne le décompte pas. */
+  tokenUnlimited?: boolean;
   /** Round de pose (journal) ; `null` hors combat. */
   startedRound: number | null;
   /** V3.1-195 : le JS que le porteur refait à la fin de chacun de ses tours (DD figé à la pose). */
@@ -109,6 +111,7 @@ export function instantiateDurableEffect(
     untilRest: d.unit === "until_rest",
     tokenGrants: def.token?.grants ?? null,
     tokenUsesLeft: def.token?.uses ?? 0,
+    ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     startedRound: at.round,
     ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
@@ -278,10 +281,35 @@ export function consumeToken(effects: readonly ActiveDurableEffect[], p: { insta
   if (!cible || cible.tokenGrants === null) return { ok: false, reason: "no_token" };
   if (cible.bearer !== p.by) return { ok: false, reason: "not_bearer" };
   const autres = effects.filter((e) => e !== cible);
+  // V4-107 (D7) : un jeton sans limite se rejoue tant que l'effet dure ; rien ne change.
+  if (cible.tokenUnlimited) return { ok: true, grants: cible.tokenGrants, kept: [...effects], expired: [] };
   if (cible.tokenUsesLeft > 1) {
     return { ok: true, grants: cible.tokenGrants, kept: effects.map((e) => (e === cible ? { ...e, tokenUsesLeft: e.tokenUsesLeft - 1 } : e)), expired: [] };
   }
   return { ok: true, grants: cible.tokenGrants, kept: autres, expired: [{ effect: cible, reason: "token_used" }] };
+}
+
+export type TransferResult =
+  | { ok: true; moved: ActiveDurableEffect; from: string; kept: ActiveDurableEffect[] }
+  | { ok: false; reason: "no_effect" | "bearer_standing" | "same_bearer" };
+
+/**
+ * V4-107 (D7) — déplace l'effet `effectId` que `source` a posé vers `to` (la
+ * Marque du chasseur, le Maléfice) : la même instance, son temps restant et sa
+ * concentration compris, change de porteur. `whenBearer: "down"` : seulement si
+ * son porteur actuel est tombé (`bearerDown`, que l'appelant lit sur ses PV).
+ * Plusieurs instances (relancé deux fois) : la plus récente, la dernière de la liste.
+ */
+export function transfererEffet(
+  effects: readonly ActiveDurableEffect[],
+  p: { effectId: string; source: string; to: string; whenBearer: "any" | "down"; bearerDown: (bearer: string) => boolean },
+): TransferResult {
+  const cible = [...effects].reverse().find((e) => e.effectId === p.effectId && e.source === p.source);
+  if (!cible) return { ok: false, reason: "no_effect" };
+  if (cible.bearer === p.to) return { ok: false, reason: "same_bearer" };
+  if (p.whenBearer === "down" && !p.bearerDown(cible.bearer)) return { ok: false, reason: "bearer_standing" };
+  const moved: ActiveDurableEffect = { ...cible, bearer: p.to, instanceId: `${cible.activationId}:${cible.effectId}:${p.to}` };
+  return { ok: true, moved, from: cible.bearer, kept: effects.map((e) => (e === cible ? moved : e)) };
 }
 
 /** Les effets portés par `bearer`, en effets actifs de la fiche : leurs modificateurs déclarés passent en couche 7. */
@@ -320,6 +348,8 @@ export const zStoredEffectPayload = z.object({
   concentration: z.boolean(),
   tokenGrants: z.string().min(1).nullable(),
   tokenUsesLeft: z.number().int().nonnegative(),
+  /** V4-107 : absent des lignes antérieures. */
+  tokenUnlimited: z.boolean().optional(),
   startedRound: z.number().int().nullable(),
   /** V3.1-195 : absent des lignes antérieures. */
   repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
@@ -356,6 +386,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       concentration: e.concentration,
       tokenGrants: e.tokenGrants,
       tokenUsesLeft: e.tokenUsesLeft,
+      ...(e.tokenUnlimited ? { tokenUnlimited: true } : {}),
       startedRound: e.startedRound,
       ...(e.repeatSave ? { repeatSave: e.repeatSave } : {}),
       ...(e.tokenValues ? { tokenValues: e.tokenValues } : {}),

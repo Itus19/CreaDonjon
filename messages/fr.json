@@ -772,6 +772,8 @@
         "sauf": "sans effet sur : {types}",
         "auChoix": "Type de dégâts au choix : {options}",
         "revele": "Révèle la magie à {m} m",
+        "transfere": "Déplace « {effet} » sur la cible",
+        "transfereSiTombe": "Déplace « {effet} » sur la cible si son porteur est tombé",
         "moitieDe": "la moitié de {montant}",
         "aucunEffet": "Aucun effet que le moteur sache jouer : le récit raconte le sort.",
         "rebond": "Deux dés de dégâts identiques : le sort rebondit vers une autre cible à {m} m.",

@@ -77,7 +77,9 @@ export type ActivateFeatureFailure =
   /** Fougue : une activation « une fois par tour » déjà jouée ce tour-ci (compté en combat seulement). */
   | "limit_reached"
   /** V4-122 : la forme choisie n'est ni listée par le sort, ni admise par sa fiche (type, FP). */
-  | "creature_not_allowed";
+  | "creature_not_allowed"
+  /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
+  | "effect_not_movable";
 
 export interface ActivateFeatureSuccess {
   ok: true;

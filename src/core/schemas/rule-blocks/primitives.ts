@@ -142,6 +142,7 @@ export function wieldingAllows(wielding: EquipmentCondition["wielding"], propert
  * - `in_sunlight` : le porteur est en plein soleil (Sensibilité au soleil).
  * - `save_vs_spell`, `save_vs_magic` : la sauvegarde est contre un sort, contre un effet magique (un sort l'est).
  * - `save_vs_seen_source` : le porteur voit la source de l'effet.
+ * - `target_wounded` (V4-107, B3) : la cible a perdu des points de vie (sous son maximum) : Tueur de colosses.
  */
 export const SITUATIONS = [
   "ally_adjacent_to_target",
@@ -151,6 +152,7 @@ export const SITUATIONS = [
   "save_vs_spell",
   "save_vs_magic",
   "save_vs_seen_source",
+  "target_wounded",
 ] as const;
 export type Situation = (typeof SITUATIONS)[number];
 
@@ -167,7 +169,13 @@ export type ModifierCondition =
   | { op: "not"; args: [ModifierCondition] }
   | { op: "has_condition"; who: "self" | "target"; key: string }
   | { op: "situation"; key: Situation }
-  | { op: "save_vs_condition"; key: string };
+  | { op: "save_vs_condition"; key: string }
+  /**
+   * V4-107 (B5) — la cible porte l'effet qui dure `key` (son `id` dans la fiche)
+   * que le porteur lui a posé : la Marque du chasseur, le Maléfice. Plus précis
+   * que la situation `target_marked_by_self`, qui vaut pour n'importe quelle marque.
+   */
+  | { op: "target_bears_effect"; key: string };
 
 export const zModifierCondition: z.ZodType<ModifierCondition> = z.lazy(() =>
   z.union([
@@ -177,6 +185,7 @@ export const zModifierCondition: z.ZodType<ModifierCondition> = z.lazy(() =>
     z.object({ op: z.literal("has_condition"), who: z.enum(["self", "target"]), key: z.string().min(1).max(40) }),
     z.object({ op: z.literal("situation"), key: z.enum(SITUATIONS) }),
     z.object({ op: z.literal("save_vs_condition"), key: z.string().min(1).max(40) }),
+    z.object({ op: z.literal("target_bears_effect"), key: z.string().min(1).max(60) }),
   ]),
 );
 

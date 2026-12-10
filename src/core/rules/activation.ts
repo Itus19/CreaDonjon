@@ -4,8 +4,9 @@ import type { FormulaNode } from "../formula/ast";
 import type { Activation, ActivationBlockData } from "../schemas/rule-blocks/playable";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
 import type { ActiveDurableEffect } from "./durableEffects";
+import { filtreDeCible, type TargetProfile } from "./targetRestriction";
 import { runEffectList } from "./effectList";
-import type { ConditionNode, EffectNode, ResolvedEffect, TriggerContext } from "./triggers";
+import { portEffet, type ConditionNode, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
 
 /**
  * V3.1-129 (ADR 0060 §2 et §5) — jouer une règle, en fonction PURE.
@@ -34,7 +35,9 @@ export type ActivationRefusal =
   /** V3.1-164 : un sort lancé sans emplacement, ou avec un emplacement plus bas que son niveau. */
   | "slot_too_low"
   /** V3.1-182 (ADR 0078) : une quantité choisie absente, nulle, ou au-delà de son maximum. */
-  | "amount_out_of_range";
+  | "amount_out_of_range"
+  /** V4-107 (B3) : une cible choisie que le filtre de l'activation refuse (type, taille, blessée…) ; `detail` : `<cible>:<raison>`. */
+  | "target_filtered";
 
 export interface ActivationPlan {
   activationId: string;
@@ -106,6 +109,11 @@ function conditionRemplie(node: ConditionNode, ctx: TriggerContext, actorId: str
       return ctx.actors[node.who === "self" ? actorId : node.who]?.conditions.includes(node.key) ?? false;
     case "has_feature":
       return ctx.actors[node.who === "self" ? actorId : node.who]?.features.includes(node.key) ?? false;
+    // V4-107 (B5) : une marque se lit sur l'acteur nommé (« self » : celui qui active).
+    case "bears_effect": {
+      const porteur = ctx.actors[node.who === "self" ? actorId : node.who];
+      return porteur !== undefined && portEffet(porteur, node.key, node.from === "self" ? actorId : node.from);
+    }
     // Sans événement, ni position, ni jet en cours au clic : ces quatre-là ne peuvent pas être vrais ici.
     case "event_has":
     case "in_range":
@@ -152,6 +160,12 @@ export function planActivation(p: {
   slotLevel?: number;
   /** V3.1-182 (ADR 0078) : la quantité choisie par la joueuse (`amount` dans les formules), bornée par `activation.amount.max`. */
   amount?: number;
+  /**
+   * V4-107 (B3) : le profil des cibles (type, taille, PV, états…), lu par
+   * l'appelant, pour le filtre de l'activation. Une cible sans profil passe :
+   * on ne refuse pas sans savoir.
+   */
+  profiles?: Readonly<Record<string, TargetProfile>>;
 }): ActivationResult {
   try {
     const activation = p.block.activations.find((a) => a.id === p.activationId);
@@ -204,6 +218,20 @@ export function planActivation(p: {
       const absente = p.targetIds.find((t) => !p.ctx.actors[t]);
       if (absente) throw new Refus("unknown_target", absente);
       cibles = [...p.targetIds];
+    }
+
+    // V4-107 (B3) : le filtre de cible, le même que celui des sorts. Une cible choisie refusée arrête tout, avant le moindre dé ;
+    // dans une zone, le filtre trie seulement qui est touché (Esprits gardiens n'atteint pas qui il ne vise pas).
+    const filtre = activation.targets.filter;
+    if (filtre && p.profiles && activation.targets.kind !== "self") {
+      const tries: string[] = [];
+      for (const id of cibles) {
+        const profil = p.profiles[id];
+        const verdict = profil ? filtreDeCible(filtre, profil) : ({ ok: true } as const);
+        if (verdict.ok) tries.push(id);
+        else if (activation.targets.kind !== "area") throw new Refus("target_filtered", `${id}:${verdict.reason}`);
+      }
+      cibles = tries;
     }
 
     // Budget : payé, jamais bloquant (ADR 0029).
