@@ -81,7 +81,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (346 Ko, 27 sections)
+## OutilsMJ.dc.html (350 Ko, 27 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -89,7 +89,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `offre-opportunite` | Attaque d'opportunité offerte à la table | components/shell/combat/OffreOpportunite.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · V4-65 (esquisse A) | 3 |
 | `se-tenir-pret` | Se tenir prêt à la table | components/shell/combat/SeTenirPret.tsx · combat/RappelPret.tsx · InitiativeTracker.tsx · initiative/LigneParticipant.tsx · CombatJoueur.tsx · lib/ui/pretsTable.ts · V4-67 (esquisse A) | 3 |
 | `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · lib/ui/planCombat.ts | 5 |
-| `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 6 |
+| `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 10 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
 | `table-aleatoire` | Table aléatoire | RandomTableBlockEditor.tsx · shared/DeAnime.tsx · lib/ui/tirageTable.ts · lib/ui/animationDe.ts | 8 |
 | `quete` | Quête | QuestBlockEditor.tsx · quest/QuestLigne.tsx · PublicQuestBlock.tsx · lib/ui/quete.ts | 12 |

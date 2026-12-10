@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSauvegardes } from "@/components/shell/SauvegardesProvider";
 import { DECOMPTE_VALIDATION_S } from "@/lib/ui/combatJoueur";
-import type { FenetreReaction } from "@/lib/ui/reactions";
+import { etatDesFrappes, type ChoixReaction, type FenetreReaction } from "@/lib/ui/reactions";
 import { agirSurFenetre, type IssueReprise } from "@/lib/ui/reactionsApi";
 
 /**
@@ -105,6 +105,8 @@ function Fenetre({
   const [erreur, setErreur] = useState<string | null>(null);
   // La réponse que je viens d'envoyer : la ligne disparaît tout de suite, sans attendre le signal.
   const [envoyees, setEnvoyees] = useState<ReadonlySet<number>>(new Set());
+  // V4-125 (esquisse A) : les Frappes malicieuses cochées, par ligne.
+  const [frappes, setFrappes] = useState<Readonly<Record<number, FrappeId[]>>>({});
   const idTitre = `reaction-${fenetre.id}`;
 
   const miennes = fenetre.choices
@@ -147,11 +149,19 @@ function Fenetre({
                 <p className="text-xs text-ink-soft">{choix.actor_label}</p>
                 {choix.changes_outcome === true && <p className="mt-1 text-xs font-semibold text-accent">{t("changeraitLIssue")}</p>}
               </div>
+              {choix.cunning && (
+                <PastillesDeFrappe
+                  vue={choix.cunning}
+                  cochees={frappes[index] ?? []}
+                  onChange={(liste) => setFrappes((f) => ({ ...f, [index]: liste }))}
+                  disabled={occupe}
+                />
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={occupe}
-                  onClick={() => void agir({ action: "answer", index, use: true }, index)}
+                  onClick={() => void agir({ action: "answer", index, use: true, ...((frappes[index] ?? []).length > 0 ? { strikes: frappes[index] } : {}) }, index)}
                   className="min-h-11 rounded-lg border border-accent bg-accent px-3 py-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-60"
                 >
                   {t("utiliser")}
@@ -187,6 +197,63 @@ function Fenetre({
         </p>
       )}
     </Cadre>
+  );
+}
+
+type FrappeId = NonNullable<ChoixReaction["cunning"]>["options"][number]["id"];
+
+/**
+ * V4-125 (esquisse A) — les pastilles de Frappe malicieuse sous l'Attaque
+ * sournoise : cocher un effet (deux à partir du niveau 11) retire ses dés
+ * avant le jet ; un effet impossible est grisé, avec sa raison.
+ */
+function PastillesDeFrappe({
+  vue,
+  cochees,
+  onChange,
+  disabled,
+}: {
+  vue: NonNullable<ChoixReaction["cunning"]>;
+  cochees: readonly FrappeId[];
+  onChange: (liste: FrappeId[]) => void;
+  disabled: boolean;
+}) {
+  const t = useTranslations("reactions");
+  const etat = etatDesFrappes(vue, cochees);
+  const raison = (code: string) => (["no_poisoner_kit", "target_too_large", "too_many", "not_enough_dice", "table"].includes(code) ? t(`frappeRefus.${code}`) : code);
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="font-mech text-xs text-ink-soft">{t("frappeDes", { des: vue.des, reste: etat.desRestants })}</p>
+      <p className="text-xs text-ink-muted">{t("frappeTitre", { max: vue.max })}</p>
+      <ul className="flex flex-wrap gap-2">
+        {etat.options.map((o) => (
+          <li key={o.id}>
+            <button
+              type="button"
+              aria-pressed={o.cochee}
+              disabled={disabled || o.grisee !== null}
+              title={o.grisee ? raison(o.grisee) : undefined}
+              onClick={() => onChange(o.cochee ? cochees.filter((c) => c !== o.id) : [...cochees, o.id])}
+              className={`min-h-9 rounded-full border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                o.cochee ? "border-accent bg-panel-raised text-accent" : "border-edge text-ink hover:bg-panel-raised"
+              }`}
+            >
+              {o.nom}
+              <span className="ml-1 font-mech text-ink-muted">{t("frappeCout", { cout: o.cout })}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {etat.options.some((o) => o.grisee && o.grisee !== "too_many") && (
+        <ul className="text-xs text-ink-muted">
+          {etat.options
+            .filter((o) => o.grisee && o.grisee !== "too_many")
+            .map((o) => (
+              <li key={o.id}>{t("frappeGrisee", { nom: o.nom, raison: raison(o.grisee!) })}</li>
+            ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

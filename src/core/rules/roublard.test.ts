@@ -4,6 +4,8 @@ import { evaluate } from "../formula/evaluate";
 import {
   avantageContreInsaisissable,
   conditionSournoise,
+  frappesValides,
+  optionsDeFrappe,
   brancheAvecDerobade,
   coutDesFrappes,
   degatsAvecDerobade,
@@ -166,5 +168,27 @@ describe("conditionSournoise", () => {
   it("sans plan, on ne sait pas : le choix reste à la table", () => {
     expect(conditionSournoise({ avantage: "normal", allies: [{ conditions: [], distanceM: null }] })).toBeUndefined();
     expect(conditionSournoise({ avantage: "normal", allies: [] })).toBe(false);
+  });
+});
+
+describe("V4-125 — la Frappe malicieuse dans la fenêtre de l'Attaque sournoise (table, esquisse A)", () => {
+  const regles = ["rogue-cunning-strike", "rogue-improved-cunning-strike", "rogue-devious-strikes", "thief-supreme-sneak"];
+  it("les options : coût, refus fixes (trousse, taille), l'Attaque furtive laissée au MJ à la table", () => {
+    const vue = optionsDeFrappe({ regles, niveau: 14, trousseDEmpoisonneur: false, tailleCible: "huge", table: true });
+    expect(vue.max).toBe(2);
+    expect(vue.des).toBe(7);
+    expect(vue.options.find((o) => o.id === "poison")?.refus).toBe("no_poisoner_kit");
+    expect(vue.options.find((o) => o.id === "trip")?.refus).toBe("target_too_large");
+    expect(vue.options.find((o) => o.id === "knock-out")).toMatchObject({ cout: 6, refus: null });
+    expect(vue.options.find((o) => o.id === "stealth-attack")?.refus).toBe("table");
+  });
+  it("le choix revérifié par le serveur : permis, distinct, au plus le maximum, dans les dés", () => {
+    const vue = optionsDeFrappe({ regles, niveau: 14, trousseDEmpoisonneur: true, tailleCible: "medium", table: true });
+    expect(frappesValides(["poison", "daze"], vue)).toEqual(["poison", "daze"]);
+    expect(frappesValides(["knock-out", "daze"], vue)).toBeNull();
+    expect(frappesValides(["poison", "poison"], vue)).toBeNull();
+    expect(frappesValides(["stealth-attack"], vue)).toBeNull();
+    expect(frappesValides(["poison", "trip", "withdraw"], vue)).toBeNull();
+    expect(frappesValides([], vue)).toEqual([]);
   });
 });

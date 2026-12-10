@@ -11,7 +11,9 @@ import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, 
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { perceptionConditions } from "@/src/core/rules/perception";
-import { avantageContreInsaisissable, conditionSournoise } from "@/src/core/rules/roublard";
+import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
+import { tailleDe } from "@/src/core/rules/lutte";
+import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
@@ -673,6 +675,21 @@ export async function targetDamageDefenses(
   return undefined;
 }
 
+/** V4-125 : la taille d'une cible (Croc-en-jambe) — un PJ moyen, un monstre par son bloc de stats, un PNJ du wiki par sa fiche allégée. */
+async function tailleDeLaCible(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; worldId: string; locale: Locale }): Promise<string | null> {
+  if (params.isPc) return "medium";
+  if (params.target.rule_key) {
+    const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
+    return tailleDe(monster?.statBlock?.size ?? null);
+  }
+  if (params.target.entity_id) {
+    const [bloc] = await listBlocksByTypeForEntities(supabase, [params.target.entity_id], "statblock");
+    const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+    return tailleDe(lu?.success ? lu.data.size : null);
+  }
+  return null;
+}
+
 /**
  * Résout un jet ciblé contre un participant du combat EN COURS, et l'applique.
  *
@@ -1152,12 +1169,28 @@ export async function resolveTargetedRoll(
         ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
       };
       const pool = await reactorPool();
+      // V4-125 (esquisse A) : un roublard qui frappe à l'arme voit ses options de Frappe malicieuse avec son Attaque sournoise.
+      const regles = ctx?.sheet.features.map((f) => f.key) ?? [];
+      const frappes =
+        ctx && action.kind === "weapon" && regles.includes("rogue-cunning-strike") && pool.candidates.some((c) => c.ruleKey === SNEAK_ATTACK && c.actorId === ctx.entityId)
+          ? {
+              actorId: ctx.entityId,
+              vue: optionsDeFrappe({
+                regles,
+                niveau: actorNumbersFor(ctx, SNEAK_ATTACK)["class.level"] ?? 1,
+                trousseDEmpoisonneur: porteUneTrousseDEmpoisonneur((ctx.inventoryData?.items ?? []) as { ref?: { kind?: string; key?: string }; name?: string; label?: string }[]),
+                tailleCible: await tailleDeLaCible(supabase, { target, isPc: targetIsPc, worldId: campaign.worldId, locale: params.locale }),
+                table: true,
+              }),
+            }
+          : undefined;
       const r = await interveneOnRoll(supabase, {
         callerIsGm: params.callerIsGm ?? true,
         campaignId: params.campaignId,
         combat,
         roll,
         pool,
+        ...(frappes ? { frappes } : {}),
         label: `Dégâts sur ${target.label} : ${total}`,
         resume: { input: params.input, callerIsGm: params.callerIsGm ?? true, damageType: damageType ?? null },
         locale: params.locale,

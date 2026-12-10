@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { CUNNING_STRIKES, type PendingRequest } from "@/src/core/schemas/runtimeState";
+
+type Frappe = NonNullable<PendingRequest["cunning_strikes"]>[number];
 
 /**
  * V3.1-161 (ADR 0075) — les fenêtres de réaction, côté écran : la liste en
@@ -16,6 +19,15 @@ export const zChoixReaction = z.object({
   label: z.string(),
   /** `null` : le serveur ne sait pas (jet sans seuil connu). */
   changes_outcome: z.boolean().nullable(),
+  /** V4-125 (esquisse A) : avec une Attaque sournoise, les Frappes malicieuses offertes (coût en dés, refus fixe). */
+  cunning: z
+    .object({
+      max: z.number().int(),
+      des: z.number().int(),
+      options: z.array(z.object({ id: z.enum(CUNNING_STRIKES), nom: z.string(), cout: z.number().int(), refus: z.string().nullable() })),
+    })
+    .optional(),
+  participant_id: z.string().nullable().optional(),
 });
 export type ChoixReaction = z.infer<typeof zChoixReaction>;
 
@@ -122,5 +134,26 @@ export function separerFenetres(fenetres: readonly FenetreReaction[]): EtatReact
   return {
     enAttente: fenetres.filter((f) => f.status === "pending"),
     fermees: fenetres.filter((f) => f.status === "closed" && f.resumed_at === null),
+  };
+}
+
+/**
+ * V4-125 (esquisse A) — les pastilles de Frappe malicieuse : les dés
+ * d'Attaque sournoise qui restent, et pour chaque effet s'il est coché ou
+ * grisé (refus fixe de la fenêtre, maximum atteint, pas assez de dés).
+ * Cosmétique : le serveur revérifie le choix (`frappesValides`).
+ */
+export function etatDesFrappes(
+  vue: NonNullable<ChoixReaction["cunning"]>,
+  cochees: readonly Frappe[]
+): { desRestants: number; options: { id: Frappe; nom: string; cout: number; cochee: boolean; grisee: string | null }[] } {
+  const desRestants = vue.des - vue.options.filter((o) => cochees.includes(o.id)).reduce((s, o) => s + o.cout, 0);
+  return {
+    desRestants,
+    options: vue.options.map((o) => {
+      const cochee = cochees.includes(o.id);
+      const grisee = cochee ? null : o.refus ?? (cochees.length >= vue.max ? "too_many" : o.cout > desRestants ? "not_enough_dice" : null);
+      return { id: o.id, nom: o.nom, cout: o.cout, cochee, grisee };
+    }),
   };
 }

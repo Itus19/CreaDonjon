@@ -237,3 +237,52 @@ export function conditionSournoise(p: {
   if (debout.some((a) => a.distanceM !== null && a.distanceM <= 1.5 + 1e-9)) return true;
   return debout.some((a) => a.distanceM === null) ? undefined : false;
 }
+
+/** Ce que la fenêtre de l'Attaque sournoise montre (table, esquisse A) : les effets permis par la fiche, leur coût, et pourquoi l'un est grisé. */
+export interface VueDeFrappe {
+  max: number;
+  des: number;
+  /** `refus` : une `RefusDeFrappe`, ou « table » (laissé au MJ) ; `null` : permis. Texte, parce qu'il revient de la base. */
+  options: { id: FrappeMalicieuse; nom: string; cout: number; refus: string | null }[];
+}
+
+/**
+ * Les options de Frappe malicieuse pour une Attaque sournoise donnée : les
+ * refus qui ne dépendent pas du choix (trousse d'empoisonneur, taille de la
+ * cible, coût au-delà des dés). À la table, l'Attaque furtive est laissée au
+ * MJ : l'attaque a déjà révélé le Caché (`targetedRoll`), le moteur ne sait
+ * pas s'il était derrière un abri.
+ */
+export function optionsDeFrappe(p: { regles: readonly string[]; niveau: number; trousseDEmpoisonneur: boolean; tailleCible: string | null; table: boolean }): VueDeFrappe {
+  const des = desDeSournoise(p.niveau);
+  return {
+    max: frappesMax(p.regles),
+    des,
+    options: frappesPermises(p.regles).map((id) => {
+      const f = FICHES_DE_FRAPPE[id];
+      const refus =
+        p.table && id === "stealth-attack"
+          ? "table"
+          : id === "poison" && !p.trousseDEmpoisonneur
+            ? "no_poisoner_kit"
+            : id === "trip" && (p.tailleCible === "huge" || p.tailleCible === "gargantuan")
+              ? "target_too_large"
+              : f.cout > des
+                ? "not_enough_dice"
+                : null;
+      return { id, nom: f.nom, cout: f.cout, refus };
+    }),
+  };
+}
+
+/** Le choix fait dans la fenêtre, revérifié : des options permises et distinctes, au plus le maximum, dans les dés ; `null` si l'un manque. */
+export function frappesValides(choisies: readonly string[], vue: VueDeFrappe): FrappeMalicieuse[] | null {
+  if (choisies.length > vue.max || new Set(choisies).size !== choisies.length) return null;
+  const gardees: FrappeMalicieuse[] = [];
+  for (const id of choisies) {
+    const o = vue.options.find((x) => x.id === id);
+    if (!o || o.refus !== null) return null;
+    gardees.push(o.id);
+  }
+  return coutDesFrappes(gardees) <= vue.des ? gardees : null;
+}
