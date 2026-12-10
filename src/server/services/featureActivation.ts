@@ -28,7 +28,10 @@ import { setConcentration } from "@/src/server/services/concentration";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
-import { ecrireLeTransfert, effetsDuCombat, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
+import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
+import { lisLesMarques } from "@/src/core/rules/situation";
+import { rollBonus } from "@/src/core/rules/sheet";
+import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -382,6 +385,25 @@ export async function activateFeature(
       if (!r.ok) return { ok: false, reason: "effect_not_movable", detail: r.reason };
       transferts.push(r);
       effets = r.kept;
+    }
+  }
+
+  // V4-107 (B5) : une attaque de l'activation qui touche une cible marquée par ce personnage (l'Arme spirituelle sur la proie
+  // de la Marque du chasseur) reçoit les dés en plus de ses modificateurs en situation, de leur type, lancés par le serveur.
+  const touches = plan.plan.effects.filter((e): e is Extract<ResolvedEffect, { action: "attack" }> => e.action === "attack" && e.hit === true && e.by === params.entityId);
+  if (touches.length > 0 && combatRow && lisLesMarques(sheet.situationalModifiers)) {
+    const effetsDuCombatLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combatRow.id, participants, pcEntityIds, callerIsGm: params.callerIsGm });
+    for (const t of touches) {
+      const ligne = participants.find((x) => `participant:${x.id}` === t.who);
+      if (!ligne) continue;
+      const { marques, situations } = marquesSurLaCible(effetsDuCombatLus, ligne, params.entityId, pcEntityIds);
+      if (marques.length === 0) continue;
+      const enPlus = rollBonus({ rollModifiers: [], situationalModifiers: sheet.situationalModifiers }, { roll: "damage", kind: t.source, faits: { situations, marques } });
+      const typeDuCoup = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === t.who)?.damage_type;
+      const des = enPlus.dice.map((d) => (d.damageType ? d : { ...d, damageType: typeDuCoup ?? "untyped" }));
+      for (const part of resolveTypedBonusDice(des, t.critical, serverRng)) {
+        plan.plan.effects.push({ action: "deal_damage", who: t.who, amount: part.roll.total, ...(part.damageType !== "untyped" ? { damage_type: part.damageType } : {}), critical: t.critical });
+      }
     }
   }
 

@@ -86,6 +86,8 @@ export interface Modifier {
   cap?: number;
   /** V4-106 (E6, E7) : ne joue que dans cette situation ; la fiche le met de côté (`situationalModifiers`), le jet le lit (`situation.ts`). */
   if?: ModifierCondition;
+  /** V4-107 : ses dés de dégâts ont leur propre type (Marque du chasseur : force). */
+  damageType?: string;
 }
 
 /** V3.1-155 (ADR 0074) : un dé de bonus (« + 1d4 », Bénédiction), avec sa source. */
@@ -94,6 +96,8 @@ export interface BonusDie {
   faces: number;
   label: string;
   source: string;
+  /** V4-107 : des dégâts d'un autre type que ceux du jet, lancés et appliqués à part (`separerDesTypes`). */
+  damageType?: string;
 }
 
 export interface Source {
@@ -113,6 +117,8 @@ export interface DeclaredModifier {
   when?: EquipmentCondition;
   /** V4-106 (E6, E7) : la situation où il joue. */
   if?: ModifierCondition;
+  /** V4-107 : le type de ses dégâts en plus. */
+  damage_type?: string;
 }
 
 /**
@@ -161,6 +167,7 @@ export function resolveDeclaredModifiers(
     ...(d.per_level ? { perLevel: true } : {}),
     ...(d.when ? { when: d.when } : {}),
     ...(d.if ? { if: d.if } : {}),
+    ...(d.damage_type ? { damageType: d.damage_type } : {}),
   }));
 }
 
@@ -702,7 +709,7 @@ function materializeModifier(m: Modifier, refs: Refs, warnings: Warning[]): Modi
       const count = evalSide(term.count, refs);
       const faces = evalSide(term.faces, refs);
       if (faces < 1 || count < 0) throw new Error(`dé invalide (${count}d${faces})`);
-      if (count > 0) dice.push({ count, faces, label: m.label, source: m.source });
+      if (count > 0) dice.push({ count, faces, label: m.label, source: m.source, ...(m.damageType ? { damageType: m.damageType } : {}) });
     }
   } catch (err) {
     warnings.push({ kind: "modifier_formula", source: m.source, message: `${m.label} : ${err instanceof Error ? err.message : String(err)}` });

@@ -6,6 +6,7 @@ import { zActivationBlockData, type ActivationBlockData } from "../schemas/rule-
 import { zModifier } from "../schemas/rule-blocks/primitives";
 import { zEffectTargets } from "../schemas/rule-blocks/effectVocabulary";
 import { planActivation, requirementMet } from "./activation";
+import { resolveTypedBonusDice, separerDesTypes } from "./action";
 import { activeEffectsForSheet, consumeToken, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect } from "./durableEffects";
 import { exclureChoisies, filtreDeCible, isValidTarget, type TargetProfile } from "./targetRestriction";
 import { conditionVaut, lisLesMarques, marquesDe } from "./situation";
@@ -166,7 +167,7 @@ describe("B5 — la marque : Marque du chasseur", () => {
     const surLeGobelin = marquesDe(effets.filter((e) => e.bearer === "gobelin"), RODEUR);
     expect(surLeGobelin).toEqual({ marques: ["hunters-mark"], situations: ["target_marked_by_self"] });
     const contreLeGobelin = rollBonus(fiche, { roll: "damage", kind: "weapon", faits: { situations: surLeGobelin.situations, marques: surLeGobelin.marques } });
-    expect(contreLeGobelin.dice).toEqual([expect.objectContaining({ count: 1, faces: 6 })]);
+    expect(contreLeGobelin.dice).toEqual([expect.objectContaining({ count: 1, faces: 6, damageType: "force" })]);
     const contreUnAutre = rollBonus(fiche, { roll: "damage", kind: "weapon", faits: { situations: [], marques: [] } });
     expect(contreUnAutre.dice).toEqual([]);
     // Un sort aussi : « chaque fois que vous la touchez avec un jet d'attaque ».
@@ -259,3 +260,24 @@ describe("les modificateurs déclarés gardent leur condition de marque", () => 
     expect(m?.if).toEqual({ op: "target_bears_effect", key: "hex" });
   });
 });
+
+describe("les dégâts en plus d'un autre type (Marque du chasseur : force)", () => {
+  const d6Force = { count: 1, faces: 6, label: "Marque du chasseur", source: "effect:x", damageType: "force" };
+  const d4 = { count: 1, faces: 4, label: "Bénédiction", source: "effect:y" };
+
+  it("un dé sans type ou du type du jet reste avec le jet ; un autre type se lance à part", () => {
+    expect(separerDesTypes([d6Force, d4], "slashing")).toEqual({ avecLeJet: [d4], aPart: [d6Force] });
+    expect(separerDesTypes([d6Force], "Force")).toEqual({ avecLeJet: [d6Force], aPart: [] });
+  });
+
+  it("lancé par le serveur, un total par type, doublé au critique", () => {
+    expect(resolveTypedBonusDice([d6Force], false, des(4)).map((p) => [p.damageType, p.roll.total])).toEqual([["force", 4]]);
+    expect(resolveTypedBonusDice([d6Force], true, des(4, 6)).map((p) => [p.damageType, p.roll.total])).toEqual([["force", 10]]);
+  });
+
+  it("le schéma refuse un type de dégâts hors d'une cible de dégâts", () => {
+    expect(zModifier.safeParse({ target: "damage", op: "add", value: 1, damage_type: "force" }).success).toBe(true);
+    expect(zModifier.safeParse({ target: "attack", op: "add", value: 1, damage_type: "force" }).success).toBe(false);
+  });
+});
+

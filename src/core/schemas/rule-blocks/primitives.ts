@@ -206,8 +206,13 @@ export const zModifier = z
     when: zEquipmentCondition.optional(),
     /** V4-106 (E6, E7) : ne s'applique que dans cette situation (allié au contact de la cible, sauvegarde contre un sort…), lue au jet. */
     if: zModifierCondition.optional(),
+    /** V4-107 : le type des dégâts EN PLUS que ce modificateur ajoute (Marque du chasseur : force), lancés et appliqués à part. Absent : ceux du jet. */
+    damage_type: z.string().min(1).max(30).optional(),
   })
   .superRefine((m, ctx) => {
+    if (m.damage_type !== undefined && !(m.target === "damage" || m.target.startsWith("damage."))) {
+      ctx.addIssue({ code: "custom", message: `Un type de dégâts ne se donne qu'à des dégâts : pas à « ${m.target} ».` });
+    }
     if (m.if !== undefined && !isSituationalTarget(m.target)) {
       ctx.addIssue({ code: "custom", message: `Une situation ne s'applique qu'à un jet (attaque, dégâts, sauvegarde, test) : pas à « ${m.target} ».` });
     }

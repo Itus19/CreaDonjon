@@ -5087,7 +5087,8 @@
               "if": {
                 "op": "target_bears_effect",
                 "key": "hunters-mark"
-              }
+              },
+              "damage_type": "force"
             }
           ],
           "duration": {
@@ -5110,11 +5111,6 @@
         {
           "text": "Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.",
           "missing": "L'avantage aux tests pour trouver la proie n'est pas lu : un test n'a pas de cible.",
-          "brick": "other"
-        },
-        {
-          "text": "1d6 dégâts de force",
-          "missing": "Le d6 s'ajoute aux dégâts de l'attaque, avec leur type : le type force n'est pas distingué.",
           "brick": "other"
         },
         {
