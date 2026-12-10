@@ -1,4 +1,5 @@
 import { distance, type Point } from "./geometry";
+import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
 
 /**
  * V3.1-180 (ADR 0078) — qui voit qui, en fonctions PURES. Les entrées : la
@@ -35,6 +36,8 @@ export interface Perceiver {
   senses: Partial<Record<"darkvision" | "blindsight" | "tremorsense" | "truesight", number>>;
   /** Caché : le total du test de Discrétion qui l'a posé ; `null` ou absent : inconnu (personne ne le trouve). */
   hiddenTotal?: number | null;
+  /** V4-110 (capacité `sight.darkness`, Vision du diable) : voit normalement dans la lumière faible et les ténèbres jusqu'à cette portée (mètres). */
+  seesInDarkness?: number;
 }
 
 export type Sight = "clear" | "obscured" | "unseen";
@@ -72,6 +75,7 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
     return d === null ? true : d <= r + EPS;
   };
   const sansYeux = aPortee("blindsight") || aPortee("tremorsense");
+  const voitDansLeNoir = observer.seesInDarkness !== undefined && observer.seesInDarkness > 0 && (d === null || d <= observer.seesInDarkness + EPS);
 
   if (target.conditions.includes("hidden")) {
     const total = target.hiddenTotal;
@@ -84,10 +88,10 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
   if (!world.planned) return "clear";
   const lumiere = lightAt(target.pos, world);
   if (lumiere === "dark") {
-    if (aPortee("truesight") || sansYeux) return "clear";
+    if (aPortee("truesight") || sansYeux || voitDansLeNoir) return "clear";
     return aPortee("darkvision") ? "obscured" : "unseen";
   }
-  if (lumiere === "dim") return aPortee("darkvision") || aPortee("truesight") || sansYeux ? "clear" : "obscured";
+  if (lumiere === "dim") return aPortee("darkvision") || aPortee("truesight") || sansYeux || voitDansLeNoir ? "clear" : "obscured";
   return "clear";
 }
 
@@ -162,4 +166,22 @@ export function sensesFromStatBlock(raw: Readonly<Record<string, string>> | stri
     if (sens && portee !== null) senses[sens[1]] = portee;
   }
   return { senses, passivePerception };
+}
+
+/**
+ * V4-110 (capacité `hearing.none`, état Assourdi) — n'entend rien : tout test
+ * qui demande l'ouïe rate d'office, et un bruit ne le réveille pas
+ * (`premierReveil`). L'état Assourdi pose la capacité (`etats.ts`) ; une fiche
+ * dont les états ne sont pas encore relus par `characterSheet()` le dit aussi
+ * par sa liste d'états, d'où les deux entrées.
+ */
+export function estSourd(p: { capacites?: WorldCapabilities | null; etats?: readonly string[] }): boolean {
+  if (aLaCapacite(p.capacites, "hearing.none")) return true;
+  return (p.etats ?? []).some((e) => /^(deafened|assourdie?)$/i.test(e.trim()));
+}
+
+/** La portée de la Vision du diable d'une fiche, pour `Perceiver.seesInDarkness` (absente : pas de capacité). */
+export function porteeDansLeNoir(capacites?: WorldCapabilities | null): number | undefined {
+  const r = capacites?.["sight.darkness"];
+  return r !== undefined && r > 0 ? r : undefined;
 }

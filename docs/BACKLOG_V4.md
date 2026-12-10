@@ -107,7 +107,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) | ☑ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau | — |
 | [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) | ☐ | Opus | sans | Les zones qui durent et les effets de chaque tour | — |
 | [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) | ☑ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | — |
-| [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) | ☐ | Opus | sans | Les capacités de monde | — |
+| [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) | ☑ | Opus | sans | Les capacités de monde | — |
 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) | ☑ | Opus | sans | Les charges d'objet | — |
 | [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) | ☐ | Opus | sans | Révéler, relever un mort, dissiper | — |
 | [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) | ☐ | Opus | sans | Pousser, attirer, téléporter | — |

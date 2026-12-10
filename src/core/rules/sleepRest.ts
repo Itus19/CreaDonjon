@@ -1,4 +1,5 @@
 import { DAY_MINUTES, type GameTime } from "./scene";
+import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
 
 /**
  * Le repos long quand le personnage dort dans le récit (décidé par
@@ -12,6 +13,14 @@ import { DAY_MINUTES, type GameTime } from "./scene";
 
 /** Règles 2024 : un repos long dure 8 heures. */
 export const LONG_REST_MIN_MINUTES = 8 * 60;
+/** Transe (elfe, SRD 5.2.1) : le repos long se termine en quatre heures de méditation. */
+export const TRANCE_REST_MINUTES = 4 * 60;
+
+/** V4-110 (E12) — la durée d'un repos long pour cette fiche : quatre heures en Transe (`rest.trance`), huit sinon. */
+export function dureeDuReposLong(capacites?: WorldCapabilities | null): number {
+  return aLaCapacite(capacites, "rest.trance") ? TRANCE_REST_MINUTES : LONG_REST_MIN_MINUTES;
+}
+
 /** Règles 2024 : après un repos long, 16 heures avant d'en commencer un autre. */
 export const LONG_REST_COOLDOWN_MINUTES = 16 * 60;
 
@@ -35,6 +44,8 @@ const SOMMEIL = [
   /\brepos long\b/,
   /\blong repos\b/,
   /\bnuit de sommeil\b/,
+  // V4-110 : la Transe de l'elfe (« j'entre en transe »).
+  /\b(en|ma|la) transe\b/,
 ];
 
 const NEGATION = [/\bne dor(s|t|mir)\b/, /\bn'arrive pas a dormir\b/, /\bsans dormir\b/, /\bpas dormir\b/, /\bne (me )?couche pas\b/];
@@ -76,12 +87,14 @@ export function decideLongRest(input: {
 }
 
 /** La phrase qui part dans les changements du tour (vue à l'écran, lue par la narration). */
-export function phraseRepos(issue: IssueRepos): string {
+export function phraseRepos(issue: IssueRepos, requis: number = LONG_REST_MIN_MINUTES): string {
   switch (issue) {
     case "applique":
       return "Repos long : points de vie au maximum, la moitié des dés de vie, les emplacements de sort et les ressources sont restaurés, épuisement −1.";
     case "trop_court":
-      return "Moins de 8 heures de sommeil : ce n'est pas un repos long.";
+      return requis === TRANCE_REST_MINUTES
+        ? "Moins de 4 heures de transe : ce n'est pas un repos long."
+        : `Moins de ${Math.round(requis / 60)} heures de sommeil : ce n'est pas un repos long.`;
     case "trop_tot":
       return "Un repos long a déjà pris fin il y a moins de 16 heures : ce sommeil ne compte pas comme un nouveau repos long.";
   }

@@ -1894,7 +1894,7 @@ async function finishResolution(
   }
 
   // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
-  const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total }) : null;
+  const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total, capacites: ctx?.sheet.worldCapabilities, taille: ctx?.sheet.size.value }) : null;
   const facts = [
     ...(relance ? [relance] : []),
     `${pending.actor_name} — ${pending.what}${pending.target_label ? ` sur ${pending.target_label}` : ""} : ${total} (dé : ${natural})` +

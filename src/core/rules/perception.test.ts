@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attackSight, canSee, lightAt, perceptionConditions, sensesFromStatBlock, targetingRefusal, type Perceiver, type PerceptionWorld } from "./perception";
+import { attackSight, canSee, estSourd, lightAt, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, targetingRefusal, type Perceiver, type PerceptionWorld } from "./perception";
 import { characterSheet } from "./sheet";
 
 /**
@@ -128,5 +128,23 @@ describe("sensesFromStatBlock : les sens d'un bloc de stats, en mètres", () => 
     expect(sensesFromStatBlock("vision dans le noir 18 m, vision véritable 36 m, Perception passive 14")).toEqual({ senses: { darkvision: 18, truesight: 36 }, passivePerception: 14 });
     expect(sensesFromStatBlock("blindsight 30 ft., passive Perception 10")).toEqual({ senses: { blindsight: 9 }, passivePerception: 10 });
     expect(sensesFromStatBlock(undefined)).toEqual({ senses: {}, passivePerception: null });
+  });
+});
+
+describe("V4-110 — la vue et l'ouïe lisent les capacités de monde", () => {
+  const monde = { ambient: "dark" as const, sources: [], planned: true };
+  const cible = { id: "c", pos: { x: 20, y: 0 }, conditions: [], senses: {} };
+  it("Vision du diable (36 m) : voit clairement dans les ténèbres, là où la vision dans le noir voile ; au-delà, rien", () => {
+    const occultiste = { id: "o", pos: { x: 0, y: 0 }, conditions: [], senses: { darkvision: 18 }, seesInDarkness: porteeDansLeNoir({ "sight.darkness": 36 }) };
+    expect(canSee(occultiste, cible, monde)).toBe("clear");
+    expect(canSee({ ...occultiste, seesInDarkness: undefined, senses: { darkvision: 36 } }, cible, monde)).toBe("obscured");
+    expect(canSee(occultiste, { ...cible, pos: { x: 40, y: 0 } }, monde)).toBe("unseen");
+    expect(canSee(occultiste, cible, { ...monde, ambient: "dim" })).toBe("clear");
+  });
+  it("Assourdi : la capacité `hearing.none` ou l'état sur la liste", () => {
+    expect(estSourd({ capacites: { "hearing.none": 1 } })).toBe(true);
+    expect(estSourd({ etats: ["Assourdi"] })).toBe(true);
+    expect(estSourd({ etats: ["deafened"] })).toBe(true);
+    expect(estSourd({ capacites: {}, etats: ["poisoned"] })).toBe(false);
   });
 });

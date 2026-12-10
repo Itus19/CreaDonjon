@@ -5,7 +5,7 @@ import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marques
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
-import { attackSight, canSee, lightAt, perceptionConditions, sensesFromStatBlock, type LightSource, type Lighting, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
+import { attackSight, canSee, lightAt, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, type LightSource, type Lighting, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
@@ -50,7 +50,8 @@ function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionConte
   for (const [k, v] of Object.entries(ctx.sheet.senses)) if (v && v.value > 0) senses[k as keyof Perceiver["senses"]] = v.value;
   const pos = posOf(row);
   return {
-    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total },
+    // V4-110 : la Vision du diable (`sight.darkness`) voit dans les ténèbres comme en plein jour, à sa portée.
+    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities) },
     passive: ctx.sheet.passives.perception.value,
     light: pos && ctx.sheet.light ? { pos, bright: ctx.sheet.light.bright, dim: ctx.sheet.light.dim } : null,
     ctx,

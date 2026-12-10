@@ -33,12 +33,19 @@ export interface NuitCoupee {
  * son terme. Un bruit plus faible que sa Perception passive ne le réveille
  * pas. Seules les heures pleines portent un événement.
  */
-export function premierReveil(p: { debut: GameTime; minutes: number; perceptionPassive: number; tirer: (fin: GameTime) => EvenementDeNuit | null }): NuitCoupee | null {
+export function premierReveil(p: {
+  debut: GameTime;
+  minutes: number;
+  perceptionPassive: number;
+  tirer: (fin: GameTime) => EvenementDeNuit | null;
+  /** V4-110 (`hearing.none`, Assourdi) : aucun bruit ne le réveille ; une attaque (réveil `null`) le réveille toujours. */
+  sourd?: boolean;
+}): NuitCoupee | null {
   for (let dormies = 60; dormies <= p.minutes; dormies += 60) {
     const fin = advanceTime(p.debut, dormies);
     const ev = p.tirer(fin);
     if (!ev) continue;
-    if (ev.reveil !== null && p.perceptionPassive < ev.reveil) continue;
+    if (ev.reveil !== null && (p.sourd || p.perceptionPassive < ev.reveil)) continue;
     return { minutesDormies: dormies, evenement: ev, reveil: fin };
   }
   return null;

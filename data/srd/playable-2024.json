@@ -6627,17 +6627,5 @@
         }
       ]
     }
-  },
-  "eldritch-invocation-devils-sight": {
-    "_regle": "V4-136 — Vision du diable : approchée par une vision dans le noir de 36 m.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vision du diable",
-          "missing": "Approchée par une vision dans le noir de 36 m ; voir dans les ténèbres magiques attend l'éclairage (V4-110).",
-          "brick": "other"
-        }
-      ]
-    }
   }
 }

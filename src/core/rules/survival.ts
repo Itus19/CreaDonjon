@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PriceListGroup } from "../schemas/blocks/priceList";
+import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
 
 /**
  * V3.2-106 — La faim et la soif, d'après le SRD 5.2.1 (vérifié) :
@@ -182,4 +183,34 @@ export const MOTS_SOIF: Record<JaugeSoif, string> = { etanchee: "étanchée", pr
 /** Les deux jauges en une phrase, pour la fiche et pour la narration : « faim présente, soif étanchée ». */
 export function phraseSurvie(jauges: { faim: JaugeFaim; soif: JaugeSoif }): string {
   return `faim ${MOTS_FAIM[jauges.faim]}, soif ${MOTS_SOIF[jauges.soif]}`;
+}
+
+/**
+ * V4-110 (E12) — l'eau et la chute, lues avec les capacités de monde. Les
+ * chiffres sont ceux du SRD 5.2.1 (« Suffocation », « Falling ») ; V4-92 les
+ * fera déclencher par le milieu et les reportera dans les données. Les dés
+ * restent au serveur (règle 8) : on ne rend que leur nombre.
+ */
+
+/** Ce que l'eau demande à une créature : rien, nager (en surface), ou retenir son souffle (sous l'eau). */
+export type MilieuAquatique = "rien" | "nage" | "souffle";
+
+export function milieuAquatique(p: { sousLEau: boolean; capacites?: WorldCapabilities }): MilieuAquatique {
+  if (p.sousLEau) return aLaCapacite(p.capacites, "breathe.water") ? "rien" : "souffle";
+  return aLaCapacite(p.capacites, "walk.water") ? "rien" : "nage";
+}
+
+/** Retenir son souffle : 1 + modificateur de Constitution minutes, 30 secondes au moins (SRD 5.2.1, Suffocation). */
+export function souffleEnMinutes(modCon: number): number {
+  return Math.max(0.5, 1 + modCon);
+}
+
+/** Une chute : 1d6 contondants par 3 mètres, 20d6 au plus, à terre à l'arrivée ; tomber lentement n'en laisse rien. */
+export const METRES_PAR_DE_DE_CHUTE = 3;
+export const DES_DE_CHUTE_MAX = 20;
+
+export function degatsDeChute(p: { metres: number; capacites?: WorldCapabilities }): { des: number; aTerre: boolean; lente: boolean } {
+  if (aLaCapacite(p.capacites, "fall.slow")) return { des: 0, aTerre: false, lente: true };
+  const des = Math.min(DES_DE_CHUTE_MAX, Math.floor(Math.max(0, p.metres) / METRES_PAR_DE_DE_CHUTE));
+  return { des, aTerre: des > 0, lente: false };
 }

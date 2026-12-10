@@ -44,7 +44,6 @@ export const SRD_CONDITION_KEYS = [
 /** Les états qui ne s'écrivent pas encore en briques, et pourquoi (`docs/briques-de-regles.md` §7, V4-110). */
 export const ETATS_EN_ATTENTE: Readonly<Record<string, string>> = {
   exhaustion: "forme propre : un niveau cumulatif qui retranche aux d20 et à la Vitesse (catalogue §7)",
-  deafened: "« rate tout test qui demande l'ouïe » attend la capacité de monde (V4-110)",
 };
 
 /** Aveuglé et Invisible changent l'avantage selon QUI VOIT QUI : la perception (ADR 0078) les lit quand elle est calculée. */
@@ -60,6 +59,8 @@ const echecForceDex = { abilities: ["str", "dex"] as Ability[], outcome: "fail" 
 /** Les états du SRD 5.2.1, en briques. Une règle de plus s'écrit ici en données, jamais en code dans un appelant. */
 export const SRD_CONDITION_EFFECTS: Readonly<Record<string, DurableEffect>> = {
   blinded: etat("blinded", "Aveuglé", { modifiers: [mod("attack", "disadvantage")], rolls: { attacks_against: [contreAvantage] } }),
+  // V4-110 : la capacité de monde `hearing.none` (lue par `estSourd`, perception.ts).
+  deafened: etat("deafened", "Assourdi", { modifiers: [mod("hearing.none", "set", 1)] }),
   charmed: etat("charmed", "Charmé", { source_link: { no_harm: true, source_social_advantage: true } }),
   frightened: etat("frightened", "Effrayé", { source_link: { no_approach: true, disadvantage_in_sight: ["attack", "check"] } }),
   grappled: etat("grappled", "Empoigné", { restrictions: ["no_movement"], source_link: { others_attack_disadvantage: true } }),
@@ -513,10 +514,12 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
 const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
+  // V4-110 : `hearing.none` est lu par le réveil au bruit (`premierReveil`) ; le test d'ouïe du tour ne rate pas encore d'office.
+  deafened: ["Un test qui demande l'ouïe, au tour, ne rate pas encore d'office"],
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,
   stunned: NEUTRALISE,
-  petrified: [...NEUTRALISE, "Ne vieillit plus (V4-110)", "L'immunité à l'état Empoisonné"],
+  petrified: [...NEUTRALISE, "Ne vieillit plus", "L'immunité à l'état Empoisonné"],
   unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
 };
 

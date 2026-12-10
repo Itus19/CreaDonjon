@@ -15,7 +15,8 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
 import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
-import { decideLongRest, LONG_REST_MIN_MINUTES, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
+import { decideLongRest, dureeDuReposLong, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
+import { estSourd } from "@/src/core/rules/perception";
 import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepInterrupt";
 import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil";
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
@@ -717,6 +718,7 @@ async function applyResolvedTurn(
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
+  let dureeDuRepos: number | undefined;
   // V3.2-218 : le repos court du récit, décidé avec la même horloge.
   let pause: ReturnType<typeof decideShortRest> = null;
   // V3.2-229 : la nuit coupée, et le repos long repris.
@@ -764,20 +766,24 @@ async function applyResolvedTurn(
       // V3.2-229 — un repos long coupé, repris dans l'heure : ce qui reste à dormir, plus une heure par interruption.
       const coupe = scene.sommeilCoupe?.[params.entityId];
       reprise = coupe && enMinutesDeJeu(scene.time) - enMinutesDeJeu(coupe.fin) <= 60 ? coupe : null;
+      // V4-110 : la Transe (`rest.trance`) finit le repos long en quatre heures.
+      dureeDuRepos = dureeDuReposLong(ctx.sheet.worldCapabilities);
       sommeil = decideLongRest({
         sommeil: !enRoute && sommeilDemande(params.text),
         minutesEcrites,
         enCombat: scene.activeCombatId !== null,
         maintenant: scene.time,
         dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null,
-        ...(reprise ? { requis: minutesPourReprendre({ dormies: reprise.dormies, interruptions: reprise.interruptions, requis: LONG_REST_MIN_MINUTES }) } : {}),
+        requis: reprise ? minutesPourReprendre({ dormies: reprise.dormies, interruptions: reprise.interruptions, requis: dureeDuRepos }) : dureeDuRepos,
       });
       // V3.2-218 — le repos court quand le joueur écrit que son personnage se repose (le sommeil reste un repos long).
       if (!sommeil) pause = decideShortRest({ demande: reposCourtDemande(params.text), minutesEcrites, enCombat: scene.activeCombatId !== null });
       // V3.2-229 — la nuit peut être coupée : un bruit, une attaque. Le moteur tire, heure par heure.
       if (sommeil && sommeil.minutes >= 60) {
         try {
-          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value });
+          // V4-110 : qui n'entend rien (Assourdi, `hearing.none`) ne se réveille pas au bruit.
+          const sourd = estSourd({ capacites: ctx.sheet.worldCapabilities, etats: applied.state.actors[params.entityId]?.conditions });
+          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value, sourd });
         } catch (e) {
           // Le tour passe d'abord : sans tirage, la nuit va à son terme.
           console.error("Nuit non tirée", e);
@@ -1126,7 +1132,7 @@ async function applyResolvedTurn(
 
   // Le repos lui-même : exactement celui du bouton de la fiche, sans avancer
   // l'horloge une seconde fois (elle vient d'avancer ci-dessus).
-  let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos) : null;
+  let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos, dureeDuRepos) : null;
   // V3.2-229 — une nuit coupée : jamais un repos long ; un repos court si l'on a dormi une heure (règles 2024).
   if (sommeil && nuit) {
     const heures = Math.floor(nuit.minutesDormies / 60);

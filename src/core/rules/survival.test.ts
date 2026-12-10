@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  degatsDeChute,
+  milieuAquatique,
+  souffleEnMinutes,
   EAU_QUOTA_L,
   NOURRITURE_QUOTA_KG,
   apportsDuTexte,
@@ -171,5 +174,27 @@ describe("jaugesDeSurvie — des mots, pas des chiffres", () => {
 describe("phraseSurvie", () => {
   it("dit les deux jauges en mots accordés à la faim et à la soif, pas à la personne", () => {
     expect(phraseSurvie({ faim: "presente", soif: "etanchee" })).toBe("faim présente, soif étanchée");
+  });
+});
+
+describe("V4-110 — l'eau et la chute lisent les capacités de monde", () => {
+  it("Cape de la raie manta (respirer sous l'eau) : sous l'eau, aucun souffle à retenir ; sans elle, le souffle", () => {
+    expect(milieuAquatique({ sousLEau: true, capacites: { "breathe.water": 1 } })).toBe("rien");
+    expect(milieuAquatique({ sousLEau: true })).toBe("souffle");
+  });
+  it("Anneau de marche sur l'eau : en surface, ni nage ni noyade", () => {
+    expect(milieuAquatique({ sousLEau: false, capacites: { "walk.water": 1 } })).toBe("rien");
+    expect(milieuAquatique({ sousLEau: false })).toBe("nage");
+  });
+  it("le souffle : 1 + Constitution minutes, 30 secondes au moins", () => {
+    expect(souffleEnMinutes(2)).toBe(3);
+    expect(souffleEnMinutes(-3)).toBe(0.5);
+  });
+  it("Anneau de feuille morte : une chute de 30 m ne blesse pas et ne met pas à terre ; sans lui, 10d6 et à terre ; 20d6 au plus", () => {
+    expect(degatsDeChute({ metres: 30, capacites: { "fall.slow": 1 } })).toEqual({ des: 0, aTerre: false, lente: true });
+    expect(degatsDeChute({ metres: 30 })).toEqual({ des: 10, aTerre: true, lente: false });
+    expect(degatsDeChute({ metres: 9 }).des).toBe(3);
+    expect(degatsDeChute({ metres: 200 }).des).toBe(20);
+    expect(degatsDeChute({ metres: 2 })).toEqual({ des: 0, aTerre: false, lente: false });
   });
 });
