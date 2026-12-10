@@ -2518,6 +2518,8 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "reactionTable": {
+    "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell). The spell waits for your answer.",
+    "contrer": "Counter",
     "aria": "Reaction against {source}",
     "questionMj": "{source} just hit {reacteur} in melee: Retaliation possible.",
     "questionJoueuse": "Reaction available: {source} just hit you",

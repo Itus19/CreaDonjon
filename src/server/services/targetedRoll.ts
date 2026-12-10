@@ -36,7 +36,7 @@ import {
   type CharacterActionContext,
 } from "@/src/server/services/characterActions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
-import { proposerReactionsALaTable } from "@/src/server/services/reactionsTableOffre";
+import { proposerReactionsALaTable, suspendrePourContresort } from "@/src/server/services/reactionsTableOffre";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import {
   applySignedEngineChange,
@@ -742,6 +742,8 @@ export async function resolveTargetedRoll(
     preset?: { attack?: PresetAttack; damage?: { total: number; type?: string } };
     /** V3.1-196 (ADR 0098) : un sort lancé par l'effet gratuit d'une aptitude — passé par le service des activations seul, jamais par une route. */
     freeCast?: boolean;
+    /** V4-109 : la reprise d'un sort suspendu pour Contresort, le MJ ayant répondu — il ne se suspend pas deux fois. Jamais par une route. */
+    contresortTranche?: boolean;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -1182,6 +1184,26 @@ export async function resolveTargetedRoll(
       const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, worldId: campaign.worldId, locale: params.locale });
       const check = isValidTarget({ target: mechanics.target }, profile);
       if (!check.ok) return { ok: false, reason: "invalid_target", detail: { refusal: check.reason, value: check.detail } };
+    }
+    // V4-109 (esquisse A) : un monstre qui peut contrer ce sort ? Il attend la réponse du MJ, rien n'est encore dépensé.
+    if (!params.contresortTranche && !params.freeCast && action.slotLevel >= 1) {
+      const attente = await suspendrePourContresort(supabase, {
+        campaignId: params.campaignId,
+        combatId: combat.id,
+        casterEntityId: ctx.entityId,
+        casterLabel: actorName,
+        spellLabel: (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey,
+        rulesetId: ctx.rulesetId,
+        spellKey: action.spellKey,
+        niveau: action.slotLevel,
+        lignes: participantsSignes,
+        callerIsGm: !joueur,
+        input: params.input,
+        locale: params.locale,
+      });
+      if (attente) {
+        return { ok: true, verdict: null, amount: null, facts: attente, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+      }
     }
     const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, slotLevel: action.slotLevel, actorUserId: params.callerId, locale: params.locale, ...(params.freeCast ? { free: true } : {}) };
 

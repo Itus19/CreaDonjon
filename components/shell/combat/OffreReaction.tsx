@@ -35,6 +35,8 @@ export default function OffreReaction({
   onRepondu?: () => void;
 }) {
   const t = useTranslations("reactionTable");
+  // V4-109 : Contresort d'un monstre sur le sort suspendu d'un personnage (MJ seul), ou Représailles.
+  const contresort = regle === "counterspell";
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -55,7 +57,7 @@ export default function OffreReaction({
   return (
     <div role="group" aria-label={t("aria", { source })} className="flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2" data-testid="offre-reaction">
       {vue === "mj" ? (
-        <p className="text-sm text-ink">{t("questionMj", { source, reacteur })}</p>
+        <p className="text-sm text-ink">{t(contresort ? "questionContresort" : "questionMj", { source, reacteur })}</p>
       ) : (
         <>
           <p className="text-sm font-semibold text-accent">{t("questionJoueuse", { source })}</p>
@@ -69,7 +71,7 @@ export default function OffreReaction({
           disabled={busy}
           className="min-h-11 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
         >
-          {t("frapper", { source })}
+          {contresort ? t("contrer") : t("frapper", { source })}
         </button>
         <button
           type="button"

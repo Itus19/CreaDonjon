@@ -20,7 +20,7 @@ Option 2, dans le vocabulaire commun (ADR 0152) :
 - `TRIGGER_EVENTS` gagne `drops_to_zero` et `reduces_to_zero` (22 événements) ; `restore_resource` gagne `up_to` (« jusqu'à N ») ; `RULE_RECHARGES` gagne `initiative`, qui recharge aussi à tout repos.
 - **La chute est décidée une seule fois**, côté serveur, avant d'appliquer les dégâts : soit au coup du PNJ (l'effet `deal_damage` porte `at_zero`), soit dans `applyResolvedEffects` par une passe à blanc qui ne charge les règles que des acteurs qui tomberaient à 0. Les dés de la sauvegarde viennent du serveur (règle 8).
 - **Symétrie PNJ** : un PNJ dont l'incantation porte Contresort contre un sort de niveau 1 ou plus, à composantes, à 18 m ou moins, s'il a sa réaction et un usage. La Robustesse de mort-vivant se lit dans les traits du bloc de stats (anglais et français).
-- Interface : l'offre au personnage reprend la forme de l'attaque d'opportunité (esquisse A choisie par l'auteur : deux boutons sur une ligne du fil en solo ; l'offre sous la ligne de celui qui réagit à la table).
+- Interface : l'offre au personnage reprend la forme de l'attaque d'opportunité (esquisse A choisie par l'auteur : deux boutons sur une ligne du fil en solo ; l'offre sous la ligne de celui qui réagit à la table). À la table, le sort d'un personnage qu'un monstre peut contrer attend la réponse du MJ (choix de l'auteur du 10 décembre) : la demande d'origine est gardée sur la ligne du lanceur, revalidée par son schéma à la reprise.
 
 ## Conséquences
 
