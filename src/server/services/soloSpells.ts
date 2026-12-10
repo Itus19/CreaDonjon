@@ -600,7 +600,7 @@ export async function castSoloSpell(
       // V3.2-213 : le type part avec les dégâts — résistances et immunités de la cible s'appliquent (`adjustDamage`).
       detail.damage = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace, ...(typeDegats ? { damage_type: typeDegats } : {}) };
       // V4-136 (Décharge répulsive) : le sort désigné repousse de 3 m une cible de taille G ou moins (taille vérifiée par `pousser`).
-      if (target?.source === "combat" && params.campaignId && repousseParDecharge(ctx.characterData.choices, spell.key, undefined) > 0) {
+      if (target?.source === "combat" && params.campaignId && repousseParDecharge(ctx.characterData?.choices ?? {}, spell.key, undefined) > 0) {
         const tour = await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: ctx.entityId });
         if (tour) {
           const poussee = await pousser(supabase, { campaignId: params.campaignId, attaquantId: tour.ligne.id, cibleId: target.id, metres: 3 });
