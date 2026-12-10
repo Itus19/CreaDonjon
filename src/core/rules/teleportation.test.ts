@@ -4,7 +4,7 @@ import { distance } from "./geometry";
 import { arriveeDansLaPiece, verifierTeleportation, zonesApresTeleportation } from "./teleportation";
 
 const glyph = { char: "#", ink: "#888", ground: "#222" };
-const mur = (id: string, x: number, y: number, w: number, d: number): PlanFurniture => ({ id, landmark: id, x, y, w, d, blocksSight: true, cover: "full", glyph });
+const mur = (id: string, x: number, y: number, w: number, d: number): PlanFurniture => ({ id, landmark: id, x, y, w, d, blocksSight: true, cover: "total", glyph });
 const salle: SpacePlan = { width: 20, depth: 10, exits: [], furniture: [], unplaced: [] };
 
 describe("V4-113 (brique C12) — la téléportation vers un point choisi sur le plan de la table", () => {

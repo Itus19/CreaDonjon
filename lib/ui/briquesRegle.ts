@@ -1076,6 +1076,8 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     // V4-104 : le jet d'attaque ne se saisit pas encore dans le formulaire (V4-63) ; il est conservé tel quel.
     case "attack":
     case "reveal":
+    // V4-113 (C12) : la téléportation ne se saisit pas encore dans le formulaire (V4-63) ; conservée telle quelle.
+    case "teleport":
       return { ...base, who: e.who, type: "opaque", effet: e };
   }
 }

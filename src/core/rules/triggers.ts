@@ -158,6 +158,8 @@ export type EffectNode =
   | { action: "temp_hp"; who: string; amount: FormulaNode }
   | { action: "spend_resource"; who: string; key: string; amount: FormulaNode }
   | { action: "move"; who: string; zone: TriggerZone }
+  /** V4-113 (brique C12) : se téléporter à `range_m` au plus, vers un espace libre vu ; ni attaque d'opportunité ni mouvement dépensé. L'arrivée vient du serveur (point choisi à la table, place choisie en solo). */
+  | { action: "teleport"; who: string; range_m: number }
   /** ADR 0029 — accorde (montant positif) ou retire (negatif) du budget d'action. */
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
@@ -251,6 +253,8 @@ export type ResolvedEffect =
   | { action: "temp_hp"; who: string; amount: number }
   | { action: "spend_resource"; who: string; key: string; amount: number }
   | { action: "move"; who: string; zone: TriggerZone }
+  /** V4-113 (brique C12) : se téléporter à `range_m` au plus, vers un espace libre vu ; ni attaque d'opportunité ni mouvement dépensé. L'arrivée vient du serveur (point choisi à la table, place choisie en solo). */
+  | { action: "teleport"; who: string; range_m: number }
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
   | { action: "apply_effect"; who: string; effect: string }
@@ -352,6 +356,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       amount: zFormulaNode,
     }),
     z.object({ action: z.literal("move"), who: z.string().min(1), zone: zZone }),
+    z.object({ action: z.literal("teleport"), who: z.string().min(1), range_m: z.number().positive().max(1000) }),
     z.object({
       action: z.literal("grant_budget"),
       who: z.string().min(1),
