@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
 import { distance } from "./geometry";
-import { arriveeDansLaPiece, lireTeleportation, verifierTeleportation, zonesApresTeleportation } from "./teleportation";
+import { arriveeDansLaPiece, lireTeleportation, verifierTeleportation, vuDansLaPiece, zonesApresTeleportation } from "./teleportation";
 
 const glyph = { char: "#", ink: "#888", ground: "#222" };
 const mur = (id: string, x: number, y: number, w: number, d: number): PlanFurniture => ({ id, landmark: id, x, y, w, d, blocksSight: true, cover: "total", glyph });
@@ -78,5 +78,14 @@ describe("V4-113 — la phrase du solo qui fait se téléporter", () => {
     expect(lireTeleportation("je me téléporte à l'écart du garde", presents)).toEqual({ loin: true });
     expect(lireTeleportation("téléporte-moi hors de portée", presents)).toEqual({ loin: true });
     expect(lireTeleportation("j'utilise mes entrechats dimensionnels", presents)).toEqual({ loin: true });
+  });
+});
+
+describe("V4-133 — un point du plan de la pièce est-il vu ? (les murs coupent la vue)", () => {
+  it("vu à découvert, pas derrière une cloison, pas hors de la pièce", () => {
+    const cloison = { ...salle, furniture: [mur("une cloison", 6, 0, 1, 10)] };
+    expect(vuDansLaPiece(cloison, { x: 2, y: 5 }, { x: 4, y: 5 })).toBe(true);
+    expect(vuDansLaPiece(cloison, { x: 2, y: 5 }, { x: 9, y: 5 })).toBe(false);
+    expect(vuDansLaPiece(salle, { x: 2, y: 5 }, { x: 25, y: 5 })).toBe(false);
   });
 });

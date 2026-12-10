@@ -56,6 +56,21 @@ function segmentCoupe(a: Point, b: Point, r: { x: number; y: number; w: number; 
 }
 
 /** Ce que vise la téléportation en solo : près d'un point (une créature, un meuble), ou loin de menaces. */
+/** Vu dans la trame de la vue, et la ligne exacte ne traverse aucun meuble qui cache la vue. */
+function vuDepuis(plan: SpacePlan, vues: ReadonlySet<number>, moi: Point, q: Point): boolean {
+  const cellule = cellOf(plan, q);
+  return cellule !== null && vues.has(cellule) && !plan.furniture.some((f) => f.blocksSight && !f.broken && segmentCoupe(moi, q, f));
+}
+
+/**
+ * V4-133 — le point `vers` du plan de la pièce est-il vu depuis `depuis` ?
+ * Dans la pièce, et ni la trame de la vue ni la ligne exacte ne passent un
+ * meuble qui cache la vue (un mur, une cloison). La lumière se juge à part.
+ */
+export function vuDansLaPiece(plan: SpacePlan, depuis: Point, vers: Point): boolean {
+  return vuDepuis(plan, planSight(plan, depuis, { range: distance(depuis, vers) + 1 }), depuis, vers);
+}
+
 export type ViseeDeTeleportation = { pres: Point } | { loinDe: readonly Point[] };
 
 /**
@@ -74,8 +89,7 @@ export function arriveeDansLaPiece(p: { plan: SpacePlan; at: Record<string, Poin
     // Un espace inoccupé : à un mètre au moins de chaque créature (l'espace personnel du plan, un demi-mètre, est trop
     // serré ; un contact entier interdirait d'arriver au contact de la personne visée, ce que « près de » demande).
     if (autres.some((o) => distance(o, q) < ESPACE_EN_SOLO - EPS)) return false;
-    const cellule = cellOf(p.plan, q);
-    return d > EPS && d <= p.porteeM + EPS && cellule !== null && vues.has(cellule) && !p.plan.furniture.some((f) => f.blocksSight && !f.broken && segmentCoupe(moi, q, f));
+    return d > EPS && d <= p.porteeM + EPS && vuDepuis(p.plan, vues, moi, q);
   });
   if (places.length === 0) return null;
   const vise = p.vise;

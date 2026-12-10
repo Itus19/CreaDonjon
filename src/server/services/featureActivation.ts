@@ -17,7 +17,8 @@ import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { attackSightFor, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
 import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
-import { verifierTeleportation } from "@/src/core/rules/teleportation";
+import { verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
+import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -433,7 +434,12 @@ export async function activateFeature(
     } else if (!params.destination) {
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : point non choisi, le jeton se pose à la main, sans mouvement ni attaque d'opportunité.`);
     } else {
-      const voit = await voitLePoint(supabase, { combat: combatTp, rows: lignesTp, who: moi, point: params.destination, fiche: ctx, campaignId: params.campaignId, locale: params.locale });
+      // La lumière et les sens au point ; en solo, les murs du plan de la pièce aussi (la table n'a pas de murs sur son plan).
+      const scene = campaign.mode === "solo" ? await getSceneState(supabase, params.campaignId) : null;
+      const piece = scene ? ((await planDeLaPiece(supabase, scene))?.plan ?? null) : null;
+      const voit =
+        (piece ? vuDansLaPiece(piece, depuis, params.destination) : true) &&
+        (await voitLePoint(supabase, { combat: combatTp, rows: lignesTp, who: moi, point: params.destination, fiche: ctx, campaignId: params.campaignId, locale: params.locale }));
       const autres = lignesTp.flatMap((p) => {
         const q = p.id === moi.id ? null : posDe(p);
         return q ? [q] : [];
