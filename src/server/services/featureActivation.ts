@@ -340,7 +340,7 @@ export async function activateFeature(
     for (const id of cibles) {
       const cible = participants.find((p) => p.id === id);
       if (!cible || cible.id === lanceur.id) continue;
-      const vue = await attackSightFor(supabase, { combat: combatRow, rows: participants, attacker: lanceur, target: cible, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, pcEntityIds, loaded: [ctx] });
+      const vue = await attackSightFor(supabase, { combat: combatRow, rows: participants, attacker: lanceur, target: cible, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, pcEntityIds, loaded: [ctx], callerIsGm: params.callerIsGm });
       if (vue.attackerSees === "unseen") return { ok: false, reason: "target_unseen", detail: cible.label };
     }
   }

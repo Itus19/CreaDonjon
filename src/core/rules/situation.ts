@@ -210,3 +210,22 @@ export function issueAvecSituation(issue: "fail" | "advantage" | "disadvantage" 
   const r = combinerTous(issue ?? "normal", avantage);
   return r === "normal" ? null : r;
 }
+
+/**
+ * V4-107 — une valeur passive contre une cible précise (la Perception passive
+ * d'une rôdeuse contre la proie de sa Marque, cachée) : l'avantage en
+ * situation vaut +5, le désavantage −5 (règle 2024), sauf si le jet de la
+ * compétence l'a déjà (`etatDuJet`, compté dans la valeur passive).
+ */
+export function passiveEnSituation(
+  passive: { value: number; rollState: "advantage" | "disadvantage" | "normal" },
+  mods: readonly ModificateurEnSituation[],
+  skill: string,
+  ability: string,
+  faits: FaitsDuJet,
+): number {
+  const { avantage } = jetEnSituation(mods, [`passive.${skill}`, `skill.${skill}`, `check.${ability}`], faits);
+  const total = combinerTous(passive.rollState, avantage);
+  const decalage = (etat: Avantage) => (etat === "advantage" ? 5 : etat === "disadvantage" ? -5 : 0);
+  return passive.value - decalage(passive.rollState) + decalage(total);
+}

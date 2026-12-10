@@ -9,7 +9,7 @@ import { planActivation, requirementMet } from "./activation";
 import { resolveTypedBonusDice, separerDesTypes } from "./action";
 import { activeEffectsForSheet, consumeToken, desEnSituationDuPorteur, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect } from "./durableEffects";
 import { exclureChoisies, filtreDeCible, isValidTarget, type TargetProfile } from "./targetRestriction";
-import { conditionVaut, lisLesMarques, marquesDe } from "./situation";
+import { conditionVaut, lisLesMarques, marquesDe, passiveEnSituation } from "./situation";
 import { protegesFaconneur } from "./magicien";
 import { epargnerAllies } from "./npcSpells";
 import { characterSheet, resolveDeclaredModifiers, rollBonus, type CharacterBuild, type ResolvedRuleset } from "./sheet";
@@ -330,6 +330,31 @@ describe("la marque lue pour un PNJ qui frappe (sans fiche de personnage)", () =
     expect(des).toEqual([expect.objectContaining({ count: 1, faces: 6, damageType: "force" })]);
     const autre = marquesDe([], "participant:p1");
     expect(desEnSituationDuPorteur(effets, "participant:p1", { situations: autre.situations, marques: autre.marques }, "weapon")).toEqual([]);
+  });
+});
+
+describe("Marque du chasseur : trouver la proie, et la durée selon l'emplacement", () => {
+  it("la Perception passive gagne +5 contre la proie seulement (avantage), sans compter deux fois", () => {
+    const effets = marquer();
+    const fiche = ficheDe(effets, RODEUR);
+    const passive = fiche.passives.perception;
+    const proie = marquesDe(effets.filter((e) => e.bearer === "gobelin"), RODEUR);
+    expect(passiveEnSituation(passive, fiche.situationalModifiers, "perception", "wis", { situations: proie.situations, marques: proie.marques })).toBe(passive.value + 5);
+    const autre = marquesDe([], RODEUR);
+    expect(passiveEnSituation(passive, fiche.situationalModifiers, "perception", "wis", { situations: autre.situations, marques: autre.marques })).toBe(passive.value);
+    expect(passiveEnSituation({ value: 17, rollState: "advantage" }, fiche.situationalModifiers, "perception", "wis", { situations: proie.situations, marques: proie.marques })).toBe(17);
+  });
+
+  it("la Concentration dure 1 h, 8 h avec un emplacement du 3e ou 4e niveau, 24 h à partir du 5e", () => {
+    const duree = (niveau: number) => {
+      const r = planActivation({ ...base, block: bloc("hunters-mark"), activationId: "hunters-mark", targetIds: ["gobelin"], ctx: scene({ gobelin: {} }), slotLevel: niveau, rng: des() });
+      if (!r.ok) throw new Error(r.reason);
+      return r.plan.applied.map((e) => e.remainingRounds);
+    };
+    expect(duree(1)).toEqual([600, 600]);
+    expect(duree(3)).toEqual([4800, 4800]);
+    expect(duree(4)).toEqual([4800, 4800]);
+    expect(duree(5)).toEqual([14400, 14400]);
   });
 });
 
