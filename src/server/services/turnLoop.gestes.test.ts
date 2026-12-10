@@ -81,6 +81,7 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
     hints: [],
     ignored: [],
     applicationEventId: null,
+    tombes: [],
   })),
   fireActorTriggers: vi.fn(async () => []),
 }));

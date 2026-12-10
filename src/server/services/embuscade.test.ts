@@ -58,6 +58,7 @@ vi.mock("@/src/server/repos/combats", () => ({
     if (p) p.initiative = patch.initiative;
   },
 }));
+vi.mock("@/src/server/services/aLInitiative", () => ({ jouerALInitiative: async () => [] }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "session" }));
 vi.mock("@/src/server/services/combats", () => ({
   addEntityParticipant: async (_s: unknown, p: { entityId: string; isAlly: boolean }) => {

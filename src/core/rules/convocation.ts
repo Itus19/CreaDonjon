@@ -2,6 +2,7 @@ import { additiveTerms, evaluate, UnknownReferenceError, type FormulaNode } from
 import type { Rng } from "@/src/core/dice/rng";
 import type { CreatureVariant, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { NpcAttack, NpcDamage } from "./npcRolls";
+import { zCreatureChoices, type CreatureChoices, type EffectNode } from "./triggers";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée, calculé au lancer
@@ -123,7 +124,8 @@ export function summonedCreatureKeys(blocks: readonly { blockType: string; data:
     }
     if (v === null || typeof v !== "object") return;
     const o = v as Record<string, unknown>;
-    if (o.action === "summon" && typeof o.creature === "string" && o.creature !== "" && !out.includes(o.creature)) out.push(o.creature);
+    // V4-122 : une convocation à formes au choix a sa propre rangée (`formesAuChoix`), pas une carte par défaut.
+    if (o.action === "summon" && o.creature_choices === undefined && typeof o.creature === "string" && o.creature !== "" && !out.includes(o.creature)) out.push(o.creature);
     for (const x of Object.values(o)) visiter(x);
   };
   for (const b of blocks) visiter(b.data);
@@ -303,4 +305,68 @@ export function nomsDuConvoque(label: string, sort: string): string[] {
       .map((m) => m.trim())
       .filter((m) => m.length >= 4 && !(vides && MOTS_VIDES.has(plat(m))));
   return [...new Set([label, ...mots(label, false), ...mots(sort, true)])];
+}
+
+/**
+ * V4-122 — les formes au choix des convocations d'une fiche (Appel de
+ * familier : chauve-souris, chat… ou une autre bête de FP 0), dans l'ordre,
+ * sans doublon : la fiche du sort en montre la rangée de formes (esquisse A).
+ */
+export function formesAuChoix(blocks: readonly { blockType: string; data: unknown }[]): CreatureChoices[] {
+  const out: CreatureChoices[] = [];
+  const vues = new Set<string>();
+  const visiter = (v: unknown): void => {
+    if (Array.isArray(v)) {
+      for (const x of v) visiter(x);
+      return;
+    }
+    if (v === null || typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    if (o.action === "summon") {
+      const lu = zCreatureChoices.safeParse(o.creature_choices);
+      if (lu.success && !vues.has(JSON.stringify(lu.data))) {
+        vues.add(JSON.stringify(lu.data));
+        out.push(lu.data);
+      }
+    }
+    for (const x of Object.values(o)) visiter(x);
+  };
+  for (const b of blocks) visiter(b.data);
+  return out;
+}
+
+/** Ce que le moteur lit d'une fiche de créature pour admettre « une autre bête de FP 0 ». */
+export interface NatureDeCreature {
+  creature_type: string;
+  challenge_rating: number;
+}
+
+/**
+ * V4-122 — la forme choisie est-elle permise ? Une des formes listées, ou,
+ * si la convocation l'admet, une créature du bon type et de FP au plus
+ * `cr_max` (sa fiche le dit ; sans fiche lue, non).
+ */
+export function creatureAdmise(choix: CreatureChoices, cle: string, nature: NatureDeCreature | null): boolean {
+  if (choix.keys.includes(cle)) return true;
+  if (!choix.other || !nature) return false;
+  return nature.creature_type.toLowerCase() === choix.other.creature_type.toLowerCase() && nature.challenge_rating <= choix.other.cr_max;
+}
+
+/** V4-122 — les formes au choix d'une liste d'effets (la première convocation qui en porte), pour vérifier le choix. */
+export function choixDesEffets(effets: readonly EffectNode[]): CreatureChoices | null {
+  for (const e of effets) if (e.action === "summon" && e.creature_choices) return e.creature_choices;
+  return null;
+}
+
+/**
+ * V4-122 — la liste d'effets avec la forme choisie : chaque convocation à
+ * formes au choix convoque `cle` (déjà vérifiée par `creatureAdmise`).
+ */
+export function avecLaCreatureChoisie(effets: readonly EffectNode[], cle: string): EffectNode[] {
+  return effets.map((e) => {
+    if (e.action !== "summon" || !e.creature_choices) return e;
+    const choisie: EffectNode = { ...e, creature: cle };
+    delete choisie.creature_choices;
+    return choisie;
+  });
 }

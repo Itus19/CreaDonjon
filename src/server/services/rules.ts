@@ -4,7 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAuthUser } from "@/lib/supabase/server";
 import type { Database, Json } from "@/src/types/database";
 import { currentBlockVersion, translatedBlockData, upgradeBlockRows } from "@/src/core/schemas/rule-blocks/blockVersions";
-import { summonedCreatureKeys } from "@/src/core/rules/convocation";
+import { creatureAdmise, formesAuChoix, summonedCreatureKeys } from "@/src/core/rules/convocation";
+import { champsMonstre } from "@/src/core/rules/champsMonstre";
+import type { CreatureChoices } from "@/src/core/rules/triggers";
 import {
   isBlockType,
   parseBlockData,
@@ -532,6 +534,18 @@ export interface RuleEntryDetail {
    * lues pour la carte compacte de la page. Seulement par `getRuleEntryPageData`.
    */
   summons?: SummonedCreatureView[];
+  /** V4-122 (esquisse A) : les formes au choix d'une convocation (Appel de familier), pour la rangée de formes. */
+  summonForms?: SummonFormsView;
+}
+
+/**
+ * V4-122 — les formes au choix d'une convocation, nommées dans la langue de
+ * lecture : les formes listées (avec leurs blocs pour la carte, sur la page du
+ * sort), et les autres créatures admises (« une autre bête de FP 0 »).
+ */
+export interface SummonFormsView {
+  forms: SummonedCreatureView[];
+  other: { creature_type: string; cr_max: number; choices: { key: string; name: string }[] } | null;
 }
 
 export interface SummonedCreatureView {
@@ -1876,7 +1890,10 @@ export async function getRuleEntryPageData(
   const summons: SummonedCreatureView[] = creatures.flatMap((c) =>
     c ? [{ entryKey: c.entryKey, name: c.name, blocks: c.blocks.filter((b) => ["stat_block", "traits", "actions"].includes(b.blockType)).map((b) => ({ blockType: b.blockType, data: b.data })) }] : []
   );
-  const entry: RuleEntryDetail = summons.length > 0 ? { ...lue, summons } : lue;
+  // V4-122 : une convocation à formes au choix (Appel de familier) : ses formes, et les autres bêtes admises.
+  const choix = formesAuChoix(lue.blocks)[0];
+  const summonForms = choix ? await listSummonForms(supabase, world.id, choix, locale, true) : null;
+  const entry: RuleEntryDetail = { ...lue, ...(summons.length > 0 ? { summons } : {}), ...(summonForms ? { summonForms } : {}) };
   // V3.1-95 (règle 5) : un joueur ne reçoit ni données brutes, ni donnée
   // d'avant la variante, ni marques du MJ — filtré ici, avant l'envoi, pour la
   // page comme pour la fenêtre (`/regles/[cle]/window`, lue aussi par la fiche
@@ -1884,6 +1901,51 @@ export async function getRuleEntryPageData(
   const user = await getAuthUser(supabase);
   if (user && (await isWorldAdmin(supabase, { worldId: world.id, userId: user.id }))) return entry;
   return ruleEntryForPlayer(entry);
+}
+
+/**
+ * V4-122 — les formes au choix d'une convocation dans le monde : les formes
+ * listées, dans l'ordre du sort (et leurs blocs si `withBlocks`), et les
+ * autres créatures que la convocation admet (type et FP lus sur leur fiche),
+ * par ordre alphabétique.
+ *
+ * Coût (QUOTAS) : la liste des monstres de la chaîne (champs de liste
+ * seulement, une à deux pages par ruleset), leurs noms traduits par paquets,
+ * les blocs des fiches saisies à la main (pour leur FP), et une lecture
+ * groupée des blocs des formes listées. Seulement pour une fiche qui en a
+ * (Appel de familier), et pour la liste du lancer.
+ */
+export async function listSummonForms(supabase: TypedClient, worldId: string, choix: CreatureChoices, locale: Locale, withBlocks: boolean): Promise<SummonFormsView> {
+  const rulesetId = await getWorldDefaultRulesetId(supabase, worldId);
+  if (!rulesetId) return { forms: [], other: null };
+  const monstres = await listChainEntries(supabase, rulesetId, ["monster"]);
+  const lus = choix.other ? monstres : monstres.filter((m) => choix.keys.includes(m.entry_key));
+  const sansImport = choix.other ? monstres.filter((m) => champsMonstre(m.source_raw, null) === null).map((m) => m.id) : [];
+  const [traductions, blocsSansImport, blocsDesFormes] = await Promise.all([
+    locale !== "en" && lus.length > 0 ? listTranslationsForEntries(supabase, lus.map((m) => m.id), locale) : Promise.resolve([]),
+    sansImport.length > 0 ? listBlocksForRulesetEntries(supabase, sansImport) : Promise.resolve([]),
+    withBlocks ? listRuleEntryBlocksByKeys(supabase, worldId, [...choix.keys], locale) : Promise.resolve({} as Record<string, RawRuleEntryBlock[]>),
+  ]);
+  const nomTraduit = new Map(traductions.map((t) => [t.entry_id, t.name]));
+  const nomDe = (m: RulesetEntrySummaryRow) => nomTraduit.get(m.id) ?? entryNameFrom(m);
+  const forms: SummonedCreatureView[] = choix.keys.flatMap((cle) => {
+    const m = monstres.find((x) => x.entry_key === cle);
+    if (!m) return [];
+    const blocs = (blocsDesFormes[cle] ?? []).filter((b) => ["stat_block", "traits", "actions"].includes(b.blockType));
+    return [{ entryKey: cle, name: nomDe(m), blocks: blocs }];
+  });
+  if (!choix.other) return { forms, other: null };
+  const statParEntree = new Map<string, unknown>();
+  for (const b of blocsSansImport) if (b.block_type === "stat_block" && !statParEntree.has(b.entry_id)) statParEntree.set(b.entry_id, b.data);
+  const choices = monstres
+    .flatMap((m) => {
+      if (choix.keys.includes(m.entry_key)) return [];
+      const champs = champsMonstre(m.source_raw, statParEntree.get(m.id) ?? null);
+      const admise = champs?.type ? creatureAdmise({ keys: [], other: choix.other }, m.entry_key, { creature_type: champs.type, challenge_rating: champs.challengeRating }) : false;
+      return admise ? [{ key: m.entry_key, name: nomDe(m) }] : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
+  return { forms, other: { ...choix.other, choices } };
 }
 
 // --- Selection du ruleset actif (V1-C5) ---------------------------------

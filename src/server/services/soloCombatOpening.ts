@@ -5,6 +5,7 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { agresseurCache, campsDuCombat, surprisDuCombat, type LiensEnvers, type PresentAuCombat } from "@/src/core/rules/combatCamps";
 import { rollInitiative } from "@/src/core/rules/combat";
+import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { combineAdvantage } from "@/src/core/rules/action";
 import { pieceCourante, presentsIci } from "@/src/core/rules/scenePresence";
 import { archetypeCalcule } from "@/src/core/rules/sceneLife";
@@ -144,6 +145,7 @@ export async function ouvrirCombatSolo(
   let cibleAc: number | null = null;
   let initiativePj: CombatOuvert["initiativePj"];
   const entres: { id: string; participantId: string; label: string }[] = [];
+  const auJet: string[] = [];
   for (const [id, allie] of [...camps.agresseurs.map((i) => [i, true] as const), ...camps.defenseurs.map((i) => [i, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: params.campaignId, locale: params.locale, isAlly: allie });
     if (!ligne) continue;
@@ -159,6 +161,8 @@ export async function ouvrirCombatSolo(
       continue;
     }
     await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage), ...(pos ? { position: pos } : {}) });
+    // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office.
+    if (id === params.actorEntityId) auJet.push(...(await jouerALInitiative(supabase, { entityId: id, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: params.locale })));
   }
 
   // ADR 0122 : le but et le moral de chaque PNJ entré, fixés une fois pour tout le combat.
@@ -193,7 +197,8 @@ export async function ouvrirCombatSolo(
   const fait =
     `Le combat commence : ${liste(camps.agresseurs)} contre ${liste(camps.defenseurs)}.` +
     (surprisNoms.length > 0 ? ` Pris par surprise${cache ? `, ${nom.get(params.actorEntityId) ?? "l'agresseur"} frappant depuis sa cachette` : ""} : ${liste(surprisNoms)}.` : "") +
-    (camps.horsCombat.length > 0 ? ` Restent à l'écart : ${liste(camps.horsCombat.map((h) => h.id))}.` : "");
+    (camps.horsCombat.length > 0 ? ` Restent à l'écart : ${liste(camps.horsCombat.map((h) => h.id))}.` : "") +
+    (auJet.length > 0 ? ` ${auJet.join(" ")}` : "");
   return { combatId: combat.id, cibleAc, fait, ...(initiativePj ? { initiativePj } : {}) };
 }
 

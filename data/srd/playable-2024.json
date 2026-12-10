@@ -4037,7 +4037,7 @@
     }
   },
   "barbarian-persistent-rage": {
-    "_regle": "Rage persistante : en jouant l'Initiative, récupérer toutes les utilisations de Rage, une fois par repos long.",
+    "_regle": "Rage persistante : en jouant l'Initiative, récupérer toutes les utilisations de Rage, une fois par repos long. V4-109 (A13) : se joue d'office au jet d'Initiative, seulement si une Rage manque.",
     "resources": {
       "resources": [
         {
@@ -4089,6 +4089,12 @@
           "variants": null,
           "passages": {
             "effects.0": "vous pouvez récupérer toutes vos utilisations de Rage"
+          },
+          "trigger": {
+            "on": "event",
+            "event": "initiative",
+            "subject": "self",
+            "automatic": true
           }
         }
       ],
@@ -4096,11 +4102,6 @@
     },
     "coverage": {
       "gaps": [
-        {
-          "text": "Lorsque vous jouez l’Initiative",
-          "missing": "Le moment n'est pas vérifié : l'activation se propose au clic, à faire au jet d'Initiative.",
-          "brick": "timing"
-        },
         {
           "text": "votre Rage est si féroce qu’elle persiste désormais 10 minutes",
           "missing": "La durée de la Rage n'est pas allongée par cette aptitude : la Rage garde sa propre durée.",
@@ -4457,6 +4458,192 @@
       "durable_effects": []
     }
   },
+  "counterspell": {
+    "_regle": "Contresort (sort, niveau 3) : Reaction quand une creature a 18 m lance un sort ; elle fait une sauvegarde de Constitution contre votre DD de sorts ; echec : le sort se dissipe sans effet, l'action est perdue, l'emplacement n'est pas depense. V4-109 (A8).",
+    "activation": {
+      "activations": [
+        {
+          "id": "counterspell",
+          "label": {
+            "fr": "Contresort",
+            "en": "Counterspell"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "event",
+            "event": "spell_cast",
+            "subject": "any",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "event_operations": [
+            {
+              "op": "cancel",
+              "save": {
+                "ability": "con",
+                "dc": {
+                  "op": "ref",
+                  "name": "spell_save_dc"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "berserker-retaliation": {
+    "_regle": "Represailles (Berserker 14) : quand vous subissez des degats d'une creature a 1,5 m, Reaction : une attaque au corps a corps contre elle. V4-109 (A8).",
+    "activation": {
+      "activations": [
+        {
+          "id": "retaliation",
+          "label": {
+            "fr": "Représailles",
+            "en": "Retaliation"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "event",
+            "event": "damaged",
+            "subject": "self",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "event_operations": [
+            {
+              "op": "weapon_attack",
+              "reach": "melee"
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "relentless-endurance": {
+    "_regle": "Acharnement (orc) : reduit a 0 PV sans etre tue sur le coup, vous pouvez passer a 1 PV a la place ; une fois par repos long. Joue d'office. V4-109 (A10).",
+    "resources": {
+      "resources": [
+        {
+          "key": "relentless-endurance",
+          "label": {
+            "fr": "Acharnement",
+            "en": "Relentless Endurance"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "relentless-endurance",
+          "label": {
+            "fr": "Acharnement",
+            "en": "Relentless Endurance"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "relentless-endurance",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "event",
+            "event": "drops_to_zero",
+            "subject": "self",
+            "automatic": true
+          },
+          "event_operations": [
+            {
+              "op": "stay_at_1"
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "bard-superior-inspiration": {
+    "_regle": "Inspiration superieure (Barde 18) : en jouant l'Initiative, vous recuperez des utilisations d'Inspiration bardique jusqu'a en avoir deux. V4-109 (A13).",
+    "activation": {
+      "activations": [
+        {
+          "id": "superior-inspiration",
+          "label": {
+            "fr": "Inspiration supérieure",
+            "en": "Superior Inspiration"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "bardic-inspiration",
+              "up_to": {
+                "op": "num",
+                "value": 2
+              }
+            }
+          ],
+          "variants": null,
+          "trigger": {
+            "on": "event",
+            "event": "initiative",
+            "subject": "self",
+            "automatic": true
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
   "grappler": {
     "_regle": "Lutteur : la hausse vit dans choices-2024.json ; ses trois bénéfices attendent leurs briques.",
     "coverage": {
@@ -4571,6 +4758,59 @@
           "brick": "timing"
         }
       ]
+    }
+  },
+  "find-familiar": {
+    "_regle": "Appel de familier (sort, niveau 1, rituel, 1 heure) : un familier à la forme choisie parmi chauve-souris, chat, grenouille, faucon, lézard, pieuvre, chouette, rat, corbeau, araignée, belette, ou une autre bête de FP 0 (V4-122). Un seul familier à la fois : relancer le sort lui donne une nouvelle forme (l'ancien est renvoyé). Son type (Céleste, Fée ou Fiélon) reste au récit.",
+    "activation": {
+      "activations": [
+        {
+          "id": "find-familiar",
+          "label": {
+            "fr": "Appel de familier",
+            "en": "Find Familiar"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "owl",
+              "creature_choices": {
+                "keys": [
+                  "bat",
+                  "cat",
+                  "frog",
+                  "hawk",
+                  "lizard",
+                  "octopus",
+                  "owl",
+                  "rat",
+                  "raven",
+                  "spider",
+                  "weasel"
+                ],
+                "other": {
+                  "creature_type": "beast",
+                  "cr_max": 0
+                }
+              },
+              "replaces": true
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
     }
   }
 }

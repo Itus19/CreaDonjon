@@ -29,6 +29,8 @@ import { detailsDepuisCaracteristiques, type DetailsParticipant } from "./initia
 import { useCombatTempsReel } from "./initiative/useCombatTempsReel";
 import PlanCombat from "./combat/PlanCombat";
 import OffreOpportunite from "./combat/OffreOpportunite";
+import OffreReaction from "./combat/OffreReaction";
+import { reactionsDuCombat } from "@/lib/ui/offresReaction";
 import { offresDuCombat } from "@/lib/ui/offresOpportunite";
 import RappelPret from "./combat/RappelPret";
 import { pretsARappeler } from "@/lib/ui/pretsTable";
@@ -99,6 +101,8 @@ export default function InitiativeTracker({
   const finProposee = enCours && tousAdversairesVaincus(participants) && !finRefusee;
   /** V4-65 (esquisse A) : les attaques d'opportunité ouvertes ce tour, sous la ligne de qui peut frapper. */
   const offres = combat ? offresDuCombat(participants, combat) : [];
+  /** V4-109 (esquisse A) : les réactions offertes ce tour (Représailles), sous la ligne de qui peut réagir. */
+  const reactions = combat ? reactionsDuCombat(participants, combat) : [];
   const relireApresOffre = () => {
     if (!combat) return;
     relire(combat.id).catch((e: unknown) => {
@@ -133,6 +137,22 @@ export default function InitiativeTracker({
         moverId={o.moverId}
         attaquant={o.attaquant}
         partant={o.partant}
+        vue="mj"
+        onRepondu={relireApresOffre}
+      />
+    ) : null;
+
+  const reactionUI = (r: (typeof reactions)[number]) =>
+    combat ? (
+      <OffreReaction
+        key={`${r.reactorId}:${r.regle}:${r.sourceId}`}
+        campaignId={campaignId}
+        combatId={combat.id}
+        reactorId={r.reactorId}
+        sourceId={r.sourceId}
+        regle={r.regle}
+        reacteur={r.reacteur}
+        source={r.source}
         vue="mj"
         onRepondu={relireApresOffre}
       />
@@ -555,6 +575,7 @@ export default function InitiativeTracker({
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
           <PlanCombat jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable />
           {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map(offreUI)}</div>}
+          {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map(reactionUI)}</div>}
           {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map(pretUI)}</div>}
         </section>
       )}
@@ -595,6 +616,7 @@ export default function InitiativeTracker({
                   }}
                 />
                 {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map(offreUI)}</li>}
+                {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map(reactionUI)}</li>}
                 {prets.some((r) => r.holderId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{prets.filter((r) => r.holderId === p.id).map(pretUI)}</li>}
               </Fragment>
             ))}

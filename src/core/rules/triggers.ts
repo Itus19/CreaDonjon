@@ -46,6 +46,10 @@ export const TRIGGER_EVENTS = [
   "long_rest",
   "enters_area",
   "dies",
+  // V4-109 (brique A10, ADR 0153) : tomber à 0 PV sans être tué sur le coup, distinct de « meurt ».
+  // Les deux faces, comme `damage_taken`/`damage_dealt` : celui qui tombe, celui qui l'y fait tomber.
+  "drops_to_zero",
+  "reduces_to_zero",
 ] as const;
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 
@@ -109,6 +113,23 @@ export const ATTACK_SOURCES = ["weapon", "spell"] as const;
 export type AttackReach = (typeof ATTACK_REACHES)[number];
 export type AttackSource = (typeof ATTACK_SOURCES)[number];
 
+/**
+ * V4-122 — les formes au choix d'une convocation (Appel de familier) : une
+ * liste fermée de fiches, et peut-être « toute autre créature de ce type et
+ * de FP au plus `cr_max` ».
+ */
+export const zCreatureChoices = z
+  .object({
+    keys: z
+      .array(z.string().min(1).max(200))
+      .min(1)
+      .max(40)
+      .refine((k) => new Set(k).size === k.length, { message: "Une forme apparaît deux fois." }),
+    other: z.object({ creature_type: z.string().min(1).max(40), cr_max: z.number().min(0).max(30) }).strict().optional(),
+  })
+  .strict();
+export type CreatureChoices = z.infer<typeof zCreatureChoices>;
+
 /** Vocabulaire d'effets FERME (spec §4), meme discipline que les evenements. */
 export type EffectNode =
   | { action: "saving_throw"; who: string; ability: string; dc: FormulaNode; on_fail?: EffectNode[]; on_pass?: EffectNode[] }
@@ -144,9 +165,26 @@ export type EffectNode =
   /** V3.1-182 (ADR 0078) — prendre une forme (bloc de stats `form`) ; le service la pose sur la ligne de combat. */
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
   /** V3.1-182 — invoquer `count` créatures (bloc de stats `creature`) ; le service les ajoute au combat, pilotées par la joueuse. */
-  | { action: "summon"; who: string; creature: string; count?: FormulaNode; /** V4-121 : la variante du profil (air, terre…), choisie par la variante de l'activation. */ variant?: string }
+  | {
+      action: "summon";
+      who: string;
+      creature: string;
+      count?: FormulaNode;
+      /** V4-121 : la variante du profil (air, terre…), choisie par la variante de l'activation. */
+      variant?: string;
+      /**
+       * V4-122 : la créature se choisit au lancer parmi ces formes (`creature` est
+       * la forme par défaut) ; `other` admet aussi toute créature de ce type et de
+       * FP au plus `cr_max` (« une autre bête de FP 0 »). Le service remplace
+       * `creature` par le choix vérifié avant la résolution (`avecLaCreatureChoisie`).
+       */
+      creature_choices?: CreatureChoices;
+      /** V4-122 : une seule à la fois — la créature déjà convoquée par cette règle est renvoyée (le familier remplacé). */
+      replaces?: boolean;
+    }
   /** V3.1-182 — regagner des utilisations d'une ressource (recharge sur événement) ; `all` : toutes. */
-  | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean }
+  /** V4-109 (A13) : `up_to`, regagner jusqu'à en avoir au moins ce nombre (Inspiration supérieure : deux). */
+  | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean; up_to?: FormulaNode }
   | { action: "roll"; label: string; formula: FormulaNode }
   /** V4-55 (brique C16, forme minimale) — révéler ce qui est caché autour de `who` : la magie à `range_m` mètres (Détection de la magie). Le service fait la liste. */
   | { action: "reveal"; who: string; what: RevealKind; range_m: number }
@@ -173,7 +211,16 @@ export type ResolvedEffect =
   | { action: "apply_modifier"; who: string; modifier: Modifier }
   | { action: "apply_condition"; who: string; key: string }
   | { action: "remove_condition"; who: string; key: string }
-  | { action: "deal_damage"; who: string; amount: number; damage_type?: string; /** V3.1-105 : un coup critique — deux échecs pour un PJ déjà à 0 PV. */ critical?: boolean }
+  | {
+      action: "deal_damage";
+      who: string;
+      amount: number;
+      damage_type?: string;
+      /** V3.1-105 : un coup critique — deux échecs pour un PJ déjà à 0 PV. */
+      critical?: boolean;
+      /** V4-109 (A10) : la chute à 0 PV déjà tranchée par l'appelant (le tour des PNJ) ; le tour la suit sans trancher deux fois. */
+      at_zero?: { stays: boolean; text: string | null; depense: string | null };
+    }
   | { action: "heal"; who: string; amount: number }
   | { action: "temp_hp"; who: string; amount: number }
   | { action: "spend_resource"; who: string; key: string; amount: number }
@@ -188,8 +235,8 @@ export type ResolvedEffect =
    * (`slot.level` compris), pour le profil en formules de la créature
    * (`creatureProfile`). Lus une fois par le service, jamais stockés.
    */
-  | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number>; variant?: string }
-  | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean }
+  | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number>; variant?: string; /** V4-122 */ replaces?: boolean }
+  | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
   | { action: "roll"; label: string; value: number }
   | { action: "reveal"; who: string; what: RevealKind; range_m: number }
   | { action: "narrate_hint"; text: string };
@@ -288,10 +335,18 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     z.object({ action: z.literal("apply_effect"), who: z.string().min(1), effect: z.string().min(1) }),
     z.object({ action: z.literal("cast_spell"), who: z.string().min(1), spell: z.string().min(1), free: z.boolean() }),
     z.object({ action: z.literal("transform"), who: z.string().min(1), form: z.string().min(1), mode: z.enum(["overlay", "replace"]) }),
-    z.object({ action: z.literal("summon"), who: z.string().min(1), creature: z.string().min(1), count: zFormulaNode.optional(), variant: z.string().min(1).max(40).optional() }),
+    z.object({
+      action: z.literal("summon"),
+      who: z.string().min(1),
+      creature: z.string().min(1),
+      count: zFormulaNode.optional(),
+      variant: z.string().min(1).max(40).optional(),
+      creature_choices: zCreatureChoices.optional(),
+      replaces: z.boolean().optional(),
+    }),
     z
-      .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional() })
-      .refine((e) => (e.all === true) !== (e.amount !== undefined), { message: "Regagner : un nombre, ou « tout », et seulement l'un des deux." }),
+      .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional(), up_to: zFormulaNode.optional() })
+      .refine((e) => [e.all === true, e.amount !== undefined, e.up_to !== undefined].filter(Boolean).length === 1, { message: "Regagner : un nombre, « tout » ou « jusqu'à en avoir », et seulement l'un des trois." }),
     z.object({ action: z.literal("roll"), label: z.string().min(1), formula: zFormulaNode }),
     z.object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_KINDS), range_m: z.number().positive().max(1500) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
@@ -602,6 +657,7 @@ function resolveEffect(
           count: Math.max(1, Math.trunc(effect.count ? evalNumber(effect.count, ctx, fired, rng) : 1)),
           caster_numbers: refContext(ctx, fired),
           ...(effect.variant ? { variant: effect.variant } : {}),
+          ...(effect.replaces ? { replaces: true } : {}),
         },
         branch: [],
       };
@@ -609,7 +665,9 @@ function resolveEffect(
       return {
         resolved: effect.all
           ? { action: "restore_resource", who: effect.who, key: effect.key, all: true }
-          : { action: "restore_resource", who: effect.who, key: effect.key, amount: Math.max(0, evalNumber(effect.amount ?? { op: "num", value: 0 }, ctx, fired, rng)) },
+          : effect.up_to
+            ? { action: "restore_resource", who: effect.who, key: effect.key, up_to: Math.max(0, Math.trunc(evalNumber(effect.up_to, ctx, fired, rng))) }
+            : { action: "restore_resource", who: effect.who, key: effect.key, amount: Math.max(0, evalNumber(effect.amount ?? { op: "num", value: 0 }, ctx, fired, rng)) },
         branch: [],
       };
     case "roll":

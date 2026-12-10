@@ -75,6 +75,18 @@ export function eventsForDamage(params: { attacker: string; target: string; dama
   ];
 }
 
+/**
+ * V4-109 (brique A10) — une créature tombe à 0 PV sans être tuée sur le coup :
+ * les deux faces, celui qui tombe (`drops_to_zero`) et celui qui l'y a fait
+ * tomber (`reduces_to_zero`, Bénédiction du ténébreux). Distinct de `dies`.
+ */
+export function eventsForDropToZero(params: { by: string; who: string }): FiredEvent[] {
+  return [
+    { event: "reduces_to_zero", subject: params.by },
+    { event: "drops_to_zero", subject: params.who },
+  ];
+}
+
 /** Un jet de sauvegarde deja resolu. `save_passed` et `save_failed` sont deux evenements distincts du vocabulaire, pas un drapeau. */
 export function eventsForSave(params: {
   who: string;

@@ -36,6 +36,9 @@ export function describeChangeForPlayer(change: TurnChange, actorOf: (who: strin
       return `${actorOf(change.who).name} ${change.added ? "subit" : "n'a plus"} : ${conditionLabel(change.key)}`;
     case "zone":
       return `${actorOf(change.who).name} passe de ${change.from} à ${change.to}`;
+    // V4-109 (A10) : rester à 1 PV se voit (le corps se relève), jamais les PV de l'adversaire.
+    case "drop_to_zero":
+      return change.text;
     case "budget":
     case "resource":
     case "roll":

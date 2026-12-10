@@ -9,6 +9,7 @@ import { budgetOf, type SceneState } from "@/src/core/rules/scene";
 import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
+import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { attackSightFor, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
@@ -35,6 +36,7 @@ import {
   type CharacterActionContext,
 } from "@/src/server/services/characterActions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
+import { proposerReactionsALaTable, suspendrePourContresort } from "@/src/server/services/reactionsTableOffre";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import {
   applySignedEngineChange,
@@ -132,6 +134,8 @@ function describeChange(change: TurnChange, nameOf: (id: string) => string): str
       return `${nameOf(change.who)} — ${change.key} : ${change.from} → ${change.to}`;
     case "roll":
       return `${change.label} : ${change.value}${change.note ? ` — ${change.note}` : ""}`;
+    case "drop_to_zero":
+      return change.text;
     case "hint":
     case "ignored":
       return null;
@@ -200,6 +204,8 @@ export interface ApplyEffectsOutcome {
   hints: string[];
   ignored: string[];
   applicationEventId: string | null;
+  /** V4-109 : les acteurs tombés à 0 PV dans ce lot (clés du tour). */
+  tombes: string[];
 }
 
 /**
@@ -283,7 +289,13 @@ export async function applyResolvedEffects(
     actors[params.actor.entityId] = { ...actors[params.actor.entityId], budget: spend.budget };
   }
 
-  const applied = applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects);
+  // V4-109 (A10) : un passage à blanc dit qui tombe à 0 PV ; seules leurs règles de chute sont lues (Acharnement,
+  // Robustesse de mort-vivant), puis les effets s'appliquent pour de bon, la chute tranchée coup par coup.
+  const aBlanc = applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects);
+  const tombants = [...new Set(aBlanc.changes.flatMap((c) => (c.kind === "hp" && c.from.current > 0 && c.to.current === 0 ? [c.who] : [])))];
+  const regles = tombants.length > 0 ? await reglesDeChute(supabase, { keys: tombants, participants, pcEntityIds, campaignId: params.campaignId, locale: "fr" }) : {};
+  for (const [who, chute] of Object.entries(regles)) if (actors[who]) actors[who] = { ...actors[who], chuteAZero: chute };
+  const applied = Object.keys(regles).length > 0 ? applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects) : aBlanc;
   const hintsRompues: string[] = [];
 
   const persisted: string[] = [];
@@ -353,6 +365,27 @@ export async function applyResolvedEffects(
       actorUserId: params.callerId,
     });
     persisted.push(names[who] ?? who);
+  }
+
+  // V4-109 (A10) : la ressource qui a payé la chute (Acharnement), sur l'état de jeu du personnage.
+  for (const c of applied.changes) {
+    if (c.kind !== "drop_to_zero" || !c.depense) continue;
+    const entite = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who)?.entity_id : c.who;
+    if (!entite || !(pcEntityIds.has(entite) || entite === params.actor?.entityId)) continue;
+    if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) {
+      nonSignables.push(`${names[c.who] ?? entite} : ${c.depense} dépensé, à décompter par le MJ.`);
+      continue;
+    }
+    const etat = await getEntityRuntimeState(supabase, entite, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: entite,
+      campaignId: params.campaignId,
+      patch: { resources: { ...etat.resources, [c.depense]: (etat.resources[c.depense] ?? 0) + 1 } },
+      note: `${params.note} : ${c.depense} −1 (reste à 1 PV)`,
+      sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId),
+      actor: "system",
+      actorUserId: params.callerId,
+    });
   }
 
   if (signes.length > 0) {
@@ -473,7 +506,9 @@ export async function applyResolvedEffects(
     if (combat) await recomputeMasking(supabase, { campaignId: params.campaignId, combat, callerIsGm: !params.signedWrites, locale: "fr" });
   }
 
-  return { applied, persisted, changes, hints, ignored, applicationEventId };
+  // V4-109 (A10) : ceux qui finissent à 0 PV après en avoir eu, pour « faire tomber à 0 PV » (Bénédiction du ténébreux).
+  const tombes = Object.keys(actors).filter((k) => actors[k].hp.current > 0 && applied.state.actors[k]?.hp.current === 0);
+  return { applied, persisted, changes, hints, ignored, applicationEventId, tombes };
 }
 
 /**
@@ -707,6 +742,8 @@ export async function resolveTargetedRoll(
     preset?: { attack?: PresetAttack; damage?: { total: number; type?: string } };
     /** V3.1-196 (ADR 0098) : un sort lancé par l'effet gratuit d'une aptitude — passé par le service des activations seul, jamais par une route. */
     freeCast?: boolean;
+    /** V4-109 : la reprise d'un sort suspendu pour Contresort, le MJ ayant répondu — il ne se suspend pas deux fois. Jamais par une route. */
+    contresortTranche?: boolean;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -1148,6 +1185,26 @@ export async function resolveTargetedRoll(
       const check = isValidTarget({ target: mechanics.target }, profile);
       if (!check.ok) return { ok: false, reason: "invalid_target", detail: { refusal: check.reason, value: check.detail } };
     }
+    // V4-109 (esquisse A) : un monstre qui peut contrer ce sort ? Il attend la réponse du MJ, rien n'est encore dépensé.
+    if (!params.contresortTranche && !params.freeCast && action.slotLevel >= 1) {
+      const attente = await suspendrePourContresort(supabase, {
+        campaignId: params.campaignId,
+        combatId: combat.id,
+        casterEntityId: ctx.entityId,
+        casterLabel: actorName,
+        spellLabel: (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey,
+        rulesetId: ctx.rulesetId,
+        spellKey: action.spellKey,
+        niveau: action.slotLevel,
+        lignes: participantsSignes,
+        callerIsGm: !joueur,
+        input: params.input,
+        locale: params.locale,
+      });
+      if (attente) {
+        return { ok: true, verdict: null, amount: null, facts: attente, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+      }
+    }
     const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, slotLevel: action.slotLevel, actorUserId: params.callerId, locale: params.locale, ...(params.freeCast ? { free: true } : {}) };
 
     if (input.kind === "spell_attack") {
@@ -1375,6 +1432,20 @@ export async function resolveTargetedRoll(
   const targetOutOfFight = targetAfter
     ? isOutOfFight({ isPc: targetIsPc, hpCurrent: targetAfter.hp.current, hpMax: target.hp_max })
     : false;
+
+  // V4-109 (esquisse A) : un monstre vient de toucher un personnage au contact ; Représailles s'offre sous sa ligne.
+  if (
+    !joueur &&
+    input.kind === "damage" &&
+    targetIsPc &&
+    actorParticipant &&
+    action.kind === "monster_action" &&
+    !/ranged attack|attaque à distance/i.test(monsterAction?.description ?? "") &&
+    (amount ?? 0) > 0 &&
+    (targetAfter?.hp.current ?? 0) > 0
+  ) {
+    facts.push(...(await proposerReactionsALaTable(supabase, { campaignId: params.campaignId, combat, reacteur: target, source: actorParticipant, locale: params.locale })));
+  }
 
   return {
     ok: true,

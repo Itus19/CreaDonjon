@@ -258,6 +258,12 @@ export const prepareSpellsSchema = z
  * combat en cours (sans cible : sur soi). Une campagne est requise : les
  * usages et les effets vivent dans son état de jeu.
  */
+/** V4-122 : les formes au choix d'une convocation (Appel de familier), lues pour le lancer. */
+export const summonChoicesSchema = z.object({
+  campaignId: z.string().uuid(),
+  ruleKey: z.string().min(1).max(200),
+});
+
 export const activateFeatureSchema = z.object({
   campaignId: z.string().uuid(),
   ruleKey: z.string().min(1).max(200),
@@ -273,6 +279,8 @@ export const activateFeatureSchema = z.object({
     .optional(),
   /** V3.1-183 (ADR 0078) : la quantité choisie (Imposition des mains) ; le serveur la borne par l'activation. */
   amount: z.number().int().min(1).max(1000).optional(),
+  /** V4-122 : la forme choisie (Appel de familier) ; le serveur la vérifie contre le sort et la fiche de la créature. */
+  creature: z.string().min(1).max(200).optional(),
   /** V3.1-169 (ADR 0077) : une zone posée sur le plan (mètres) — son point, et vers où vise un cône ou une ligne. */
   area: z
     .object({
