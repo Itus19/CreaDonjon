@@ -958,7 +958,7 @@ export async function resolveTargetedRoll(
     // Rien n'est lu dans le cas courant (plein jour, personne d'Aveuglé, d'Invisible ni de Caché).
     const vue = attaquant
       ? await attackSightFor(supabase, {
-          combat, rows: tousParticipants, attacker: attaquant, target, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, pcEntityIds, ...(ctx ? { loaded: [ctx] } : {}),
+          combat, rows: tousParticipants, attacker: attaquant, target, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, pcEntityIds, callerIsGm: !joueur, ...(ctx ? { loaded: [ctx] } : {}),
         })
       : null;
     // V3.1-199, V4-105 (D10) : les liens à la source de l'assaillant (Charmé, Effrayé, Empoigné) demandent la source de

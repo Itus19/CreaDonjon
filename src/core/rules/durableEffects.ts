@@ -85,13 +85,17 @@ export function instantiateDurableEffect(
     repeatSaveDc?: number;
     /** V3.1-163 : les valeurs du jeton, déjà calculées avec les nombres de la source (`token.values`). */
     tokenValues?: Record<string, number>;
+    /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
+    slotLevel?: number;
   },
 ): ActiveDurableEffect {
   const d = def.duration;
   let remainingRounds: number | null = null;
   let untilTurnEnd: ActiveDurableEffect["untilTurnEnd"] = null;
   if (d.unit === "round" || d.unit === "minute" || d.unit === "hour" || d.unit === "day") {
-    remainingRounds = Math.round(d.amount * ROUNDS[d.unit]);
+    // V4-107 : le palier d'emplacement le plus haut atteint remplace la durée de base.
+    const palier = d.amount_by_slot && at.slotLevel !== undefined ? [...d.amount_by_slot].filter((p) => p.from_level <= at.slotLevel!).sort((a, b) => b.from_level - a.from_level)[0] : undefined;
+    remainingRounds = Math.round((palier?.amount ?? d.amount) * ROUNDS[d.unit]);
   } else if (d.unit === "until_turn_end") {
     const actor = d.whose === "bearer" ? at.bearer : at.source;
     untilTurnEnd = { actor, left: d.which === "next" && at.currentTurn === actor ? 2 : 1 };

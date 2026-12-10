@@ -102,7 +102,16 @@ export const zEffectList = z.array(zEffect);
  * `whose` (porteur ou source), `which` (le tour en cours ou le prochain).
  */
 export const zEffectDuration = z.union([
-  z.object({ unit: z.enum(["round", "minute", "hour", "day"]), amount: z.number().positive() }),
+  z.object({
+    unit: z.enum(["round", "minute", "hour", "day"]),
+    amount: z.number().positive(),
+    /**
+     * V4-107 — la durée selon l'emplacement du sort (Marque du chasseur : 8 h
+     * au 3e ou 4e niveau, 24 h à partir du 5e) : le palier le plus haut atteint
+     * par `slot.level` remplace `amount`, dans la même unité.
+     */
+    amount_by_slot: z.array(z.object({ from_level: z.number().int().min(1).max(9), amount: z.number().positive() })).min(1).max(9).optional(),
+  }),
   z.object({ unit: z.literal("until_turn_end"), whose: z.enum(["bearer", "source"]), which: z.enum(["current", "next"]) }),
   z.object({ unit: z.literal("until_rest") }),
   z.object({ unit: z.literal("permanent") }),

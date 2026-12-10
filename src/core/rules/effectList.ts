@@ -109,6 +109,7 @@ export function runEffectList(p: {
           locale: p.locale,
           ...(repeatSaveDc !== undefined ? { repeatSaveDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
+          ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
         }),
       );
     }
