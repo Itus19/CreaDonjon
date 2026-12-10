@@ -1,4 +1,4 @@
-# ☐ V4-136 — Les actions bonus et réactions des monstres jouées par le moteur · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-139 — Les actions bonus et réactions des monstres jouées par le moteur · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 

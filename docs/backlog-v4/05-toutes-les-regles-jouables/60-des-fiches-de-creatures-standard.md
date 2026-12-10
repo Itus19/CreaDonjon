@@ -54,4 +54,4 @@ En plus pour cette famille :
 - **Exception à « aucun champ pour une seule fiche »** : aucune.
 - **Ancien formulaire** : il n'existe pas de formulaire de création de créature.
 - **Ce que l'éditeur de V4-63 devra saisir** : les vitesses typées et `hover` ; pour chaque action, `id`, le coût, l'usage, l'allonge ou la portée, les effets (attaque, dégâts avec sauvegarde, état à la touche) et la multiattaque ; `usage` d'un trait ; `uses` et `legendary_cost` des légendaires.
-- **Limites** : le budget et la résistance légendaires attendent V4-115. Les actions bonus, réactions et légendaires absentes de la donnée et l'incantation en briques ont été faites dans la même PR ([V4-135](135-les-actions-manquantes-des-monstres-srd.md)) ; jouer le reste des actions bonus et réactions : V4-136.
+- **Limites** : le budget et la résistance légendaires attendent V4-115. Les actions bonus, réactions et légendaires absentes de la donnée et l'incantation en briques ont été faites dans la même PR ([V4-135](135-les-actions-manquantes-des-monstres-srd.md)) ; jouer le reste des actions bonus et réactions : V4-139.
