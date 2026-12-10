@@ -711,8 +711,12 @@ export async function targetDamageDefenses(
 }
 
 /** V4-125 : la taille d'une cible (Croc-en-jambe) — un PJ moyen, un monstre par son bloc de stats, un PNJ du wiki par sa fiche allégée. */
-async function tailleDeLaCible(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; worldId: string; locale: Locale }): Promise<string | null> {
-  if (params.isPc) return "medium";
+async function tailleDeLaCible(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale }): Promise<string | null> {
+  // V4-58 : la taille d'un personnage vient de sa fiche (son espèce), Moyenne si elle manque.
+  if (params.isPc) {
+    const fiche = params.target.entity_id ? await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale) : null;
+    return fiche?.sheet.size.value ?? "medium";
+  }
   if (params.target.rule_key) {
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
     return tailleDe(monster?.statBlock?.size ?? null);
@@ -1216,7 +1220,7 @@ export async function resolveTargetedRoll(
                 regles,
                 niveau: actorNumbersFor(ctx, SNEAK_ATTACK)["class.level"] ?? 1,
                 trousseDEmpoisonneur: porteUneTrousseDEmpoisonneur((ctx.inventoryData?.items ?? []) as { ref?: { kind?: string; key?: string }; name?: string; label?: string }[]),
-                tailleCible: await tailleDeLaCible(supabase, { target, isPc: targetIsPc, worldId: campaign.worldId, locale: params.locale }),
+                tailleCible: await tailleDeLaCible(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale }),
                 table: true,
               }),
             }

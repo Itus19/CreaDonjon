@@ -2058,7 +2058,12 @@ function speciesTraitsBlock(entry: SrdRecord, speciesAndSubspeciesKeys: Set<stri
   // le texte officiel francais) — la vraie donnee (fourchette de taille par
   // categorie) vient exclusivement de la surcharge de traduction francaise,
   // jamais de ce repli. Un seul element ici, sans fourchette.
-  const sizes = typeof entry.size === "string" ? [{ label: entry.size }] : undefined;
+  // V4-58 : une espece a taille au choix (Tieffelin) porte `size_options` a la place de `size`.
+  const sizeOptions = ((entry.size_options as { from?: { options?: { size?: unknown }[] } } | undefined)?.from?.options ?? [])
+    .map((o) => o.size)
+    .filter((x): x is string => typeof x === "string");
+  const sizes =
+    typeof entry.size === "string" ? [{ label: entry.size }] : sizeOptions.length > 0 ? sizeOptions.map((label) => ({ label })) : undefined;
 
   const data = {
     creature_type: typeof entry.type === "string" ? entry.type.toLowerCase() : undefined,

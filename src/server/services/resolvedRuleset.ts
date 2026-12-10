@@ -1,5 +1,6 @@
 import "server-only";
 import { spellMeta } from "@/src/core/rules/spellForm";
+import { corpsDEspece } from "@/src/core/rules/corpsDEspece";
 import { FEAT_CATEGORIES, type FeatBlockData, type Prerequisite } from "@/src/core/schemas/rule-blocks/featBlocks";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
 import { zCharacterRulesBlockData, type CharacterRules, type MulticlassPrerequisites } from "@/src/core/schemas/rule-blocks/characterRules";
@@ -12,7 +13,9 @@ import {
   zGrantedSpellsBlockData,
   zSubclassFeaturesBlockData,
   zSubclassSpellcastingBlockData,
+  zSpeciesTraitsBlockData,
   type ForcedSaveFailuresBlockData,
+  type SpeciesTraitsBlockData,
   type SubclassFeaturesBlockData,
 } from "@/src/core/schemas/rule-blocks/blocks";
 import { upgradeBlockData } from "@/src/core/schemas/rule-blocks/blockVersions";
@@ -235,6 +238,8 @@ interface BatchEntry {
   backgroundBlock?: BackgroundBlockData;
   /** Cles des fiches de traits d'une espece (bloc `species_traits`, V3.1-4) — vide pour toute autre fiche. */
   traitKeys: string[];
+  /** V4-58 : le bloc `species_traits` lu (taille, vitesse) ; absent s'il manque ou ne se valide pas. */
+  speciesTraits?: SpeciesTraitsBlockData;
   /** Modificateurs declares par la fiche (bloc `modifiers`). Lus pour les traits d'espece (V3.1-121, Ténacité naine) ; vide si la fiche n'en porte pas. */
   modifiers: DeclaredModifier[];
   /** V3.1-115 : prérequis de multiclassage et caractéristiques suggérées (bloc `class_basics`) — absents pour toute autre fiche. */
@@ -390,6 +395,13 @@ function declaredActivation(data: unknown): ActivationBlockData | undefined {
   return parsed.data;
 }
 
+/** V4-58 : le bloc `species_traits` validé ; une donnée d'une autre forme est ignorée (les traits restent lus par `speciesTraitKeys`). */
+function speciesTraitsData(data: unknown): SpeciesTraitsBlockData | undefined {
+  if (data === undefined || data === null) return undefined;
+  const parsed = zSpeciesTraitsBlockData.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** Cles de regle du bloc `species_traits` ; tolere une donnee absente ou d'une autre forme. */
 function speciesTraitKeys(data: unknown): string[] {
   const traits = (data as { traits?: unknown } | undefined)?.traits;
@@ -481,6 +493,7 @@ async function fetchEntriesBatch(
           : null,
         progressionRows: progressionData?.rows ?? [],
         traitKeys: speciesTraitKeys(overrideBlocks.species_traits ?? speciesTraitsRow?.data),
+        speciesTraits: speciesTraitsData(overrideBlocks.species_traits ?? speciesTraitsRow?.data),
         modifiers: declaredModifiers(overrideBlocks.modifiers ?? modifiersRow?.data),
         ...classBasicsExtras(overrideBlocks.class_basics ?? classBasicsRow?.data),
         choices: parseChoicesBlock(choicesRow?.data),
@@ -511,6 +524,7 @@ async function fetchEntriesBatch(
         progressionRows: [],
         backgroundBlock: resolved.blocksByType.get("background") as BackgroundBlockData | undefined,
         traitKeys: speciesTraitKeys(resolved.blocksByType.get("species_traits")),
+        speciesTraits: speciesTraitsData(resolved.blocksByType.get("species_traits")),
         modifiers: declaredModifiers(resolved.blocksByType.get("modifiers")),
         ...classBasicsExtras(resolved.blocksByType.get("class_basics")),
         choices: parseChoicesBlock(resolved.blocksByType.get("choices")),
@@ -805,7 +819,15 @@ export async function assembleResolvedRuleset(
     if (found) {
       const label = found.name;
       const key = `species:${selection.species}`;
-      features[key] = { key, label, source: key, modifiers: mapSpeciesModifiers(found.fields, key, label) };
+      // V4-58 : taille et vitesse déclarées par `species_traits` (la vitesse du SRD 2014 vient de `fields`).
+      const corps = corpsDEspece(found.speciesTraits);
+      features[key] = {
+        key,
+        label,
+        source: key,
+        modifiers: [...resolveDeclaredModifiers(corps.modifiers, key, label, 2), ...mapSpeciesModifiers(found.fields, key, label)],
+      };
+      addChoices(selection.species, label, 2, corps.choices, { origin: "species" });
       proficiencies.push(...mapProficiencies(found.fields).map((p) => ({ ...p, source: label })));
       languages.push(...extractLanguages(found.fields).map((l) => ({ ...l, source: label })));
     }
