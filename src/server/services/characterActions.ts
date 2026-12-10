@@ -1,5 +1,5 @@
 import "server-only";
-import { effetsDeLObjet } from "@/src/core/rules/objetEquipable";
+import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
 import { planResourceRegain } from "@/src/core/rules/resourceRegain";
 import type { OpenChoice, ResolvedChoices } from "@/src/core/rules/choices";
@@ -72,6 +72,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
+import { jouerLaDerniereCharge, rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffects";
 import { applyDamageWithDeath, applyHealing, deathSaveRules, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
@@ -233,7 +234,7 @@ export async function resolveCharacterActionContext(
     .filter((r): r is { kind: "entity"; id: string } => r?.kind === "entity")
     .map((r) => r.id);
   // Le ruleset assemble et l'equipement ne dependent pas l'un de l'autre (V3.1-62, C3).
-  const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey }, artefacts, ruleNames] = await Promise.all([
+  const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey, resources: resourcesByKey }, artefacts, ruleNames] = await Promise.all([
     assembleResolvedRuleset(
       supabase,
       rulesetId,
@@ -255,6 +256,8 @@ export async function resolveCharacterActionContext(
     const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
     if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: item.attuned ?? false }, artefact.data);
     const armor = ref?.kind === "rule" ? armorByKey[ref.key] : null;
+    // V4-111 (brique A5) : les charges d'un objet du ruleset (baguette), un compteur par objet du sac.
+    const charges = ref?.kind === "rule" ? resourcesByKey[ref.key] : null;
     return {
       key: item.id,
       label: itemLabel(item, ruleNameByKey),
@@ -262,6 +265,13 @@ export async function resolveCharacterActionContext(
       modifiers: armor ? [armorAcModifier(armor, dexMod, `item:${item.id}`, itemLabel(item, ruleNameByKey))] : [],
       // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
       ...(armor ? { armorCategory: armor.category } : {}),
+      ...(charges && charges.resources.length > 0
+        ? {
+            resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })),
+            requiresAttunement: charges.requiresAttunement,
+            attuned: item.attuned ?? false,
+          }
+        : {}),
     };
   });
 
@@ -946,7 +956,7 @@ export async function takeShortRest(
     hit_dice: nextHitDice,
     ...healedByRest(state, maxHp, Math.min(maxHp, state.hp.current + hpHealed)),
     // V3.1-113 : une utilisation des `short_rest_one`, et la réserve de pacte entière.
-    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], ctx.sheet.resources), state.resources, "short"),
+    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], ctx.sheet.resources), state.resources, "short", serverRng),
     pact_slots_used: 0,
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     choices_to_refresh: [...new Set([...state.choices_to_refresh, ...choicesToRefresh(ctx.openChoices, "short_rest")])],
@@ -975,7 +985,11 @@ export async function takeShortRest(
     actor: "player",
     actorUserId: params.actorUserId,
   });
-  if (params.advanceClock !== false) await advanceSceneClockForRest(supabase, params.campaignId, SHORT_REST_MINUTES, params.actorUserId);
+  if (params.advanceClock !== false) {
+    await advanceSceneClockForRest(supabase, params.campaignId, SHORT_REST_MINUTES, params.actorUserId);
+    // V4-111 : l'heure a pu passer l'aube. Le tour solo le fait lui-même (son horloge avance ailleurs).
+    await rendreLesChargesDeLAube(supabase, { ctx, campaignId: params.campaignId, actorUserId: params.actorUserId });
+  }
   // V3.1-130 : un repos fait tomber les effets « jusqu'au repos » du personnage et décompte les autres.
   if (params.campaignId) await expireOwnEffectsAtRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, rest: "short", actorUserId: params.actorUserId });
 
@@ -1034,7 +1048,7 @@ export async function takeLongRest(
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
-    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], ctx.sheet.resources), state.resources, "long"),
+    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], ctx.sheet.resources), state.resources, "long", serverRng),
     pact_slots_used: 0,
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     // V3.2-219 : un magicien peut changer ses sorts préparés au réveil.
@@ -1056,7 +1070,11 @@ export async function takeLongRest(
     actor: "player",
     actorUserId: params.actorUserId,
   });
-  if (params.advanceClock !== false) await advanceSceneClockForRest(supabase, params.campaignId, LONG_REST_MINUTES, params.actorUserId);
+  if (params.advanceClock !== false) {
+    await advanceSceneClockForRest(supabase, params.campaignId, LONG_REST_MINUTES, params.actorUserId);
+    // V4-111 : la nuit a passé l'aube ; sans horloge (table sans scène), le repos long en compte une.
+    await rendreLesChargesDeLAube(supabase, { ctx, campaignId: params.campaignId, actorUserId: params.actorUserId, reposLongSansHorloge: true });
+  }
   // V3.1-130 : un repos fait tomber les effets « jusqu'au repos » du personnage et décompte les autres.
   if (params.campaignId) await expireOwnEffectsAtRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, rest: "long", actorUserId: params.actorUserId });
 
@@ -1633,20 +1651,27 @@ export async function changeInspiration(
 /** Consommation d'un compteur de ressource (onglet Actions) : +1 usage, ou une remise a une valeur precise (correction manuelle). */
 export async function changeResourceUsage(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string | null; trackerId: string; delta: number; actorUserId: string }
+  params: { entityId: string; campaignId: string | null; trackerId: string; delta: number; actorUserId: string; locale?: Locale }
 ): Promise<void> {
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
   const current = state.resources[params.trackerId] ?? 0;
   const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
+  const apres = { ...state.resources, [params.trackerId]: Math.max(0, current + params.delta) };
   await applyRuntimeStateChange(supabase, {
     entityId: params.entityId,
     campaignId: params.campaignId,
-    patch: { resources: { ...state.resources, [params.trackerId]: Math.max(0, current + params.delta) } },
+    patch: { resources: apres },
     note: `Ressource ${params.trackerId} ${params.delta >= 0 ? "+" : ""}${params.delta}`,
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,
   });
+  // V4-111 (brique A5) : la charge d'un objet du sac (`item.<id>.<clé>`) dépensée à la main peut être la dernière.
+  // La fiche n'est calculée que dans ce cas : une ressource de classe ne coûte aucune lecture de plus.
+  if (params.delta > 0 && params.trackerId.startsWith("item.")) {
+    const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale ?? "fr");
+    if (ctx) await jouerLaDerniereCharge(supabase, { ctx, campaignId: params.campaignId, avant: state.resources, apres, actorUserId: params.actorUserId });
+  }
 }
 
 /**

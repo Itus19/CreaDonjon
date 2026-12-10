@@ -173,7 +173,8 @@ export function planActivation(p: {
     // Les effets lisent les mêmes nombres que le coût (`slot.level`, `amount`).
     const ctxEffets: TriggerContext = refs === actor.numbers ? p.ctx : { ...p.ctx, actors: { ...p.ctx.actors, [p.actorId]: { ...actor, numbers: refs } } };
 
-    if (activation.requires && !conditionRemplie(activation.requires, p.ctx, p.actorId, p.rng)) throw new Refus("requires_not_met");
+    // V4-111 (brique A5) : la condition lit les mêmes nombres que le coût (« jusqu'à 3 charges » : `slot.level` au plus 3).
+    if (activation.requires && !conditionRemplie(activation.requires, ctxEffets, p.actorId, p.rng)) throw new Refus("requires_not_met");
 
     // Ressources : tout ou rien, AVANT le moindre dé.
     const spend = cost.resources.map((r) => ({ key: r.key, amount: nombre(r.amount, refs, p.rng) }));

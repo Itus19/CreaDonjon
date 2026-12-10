@@ -7,6 +7,7 @@ import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
 import { activationUnlocked, effectFromRow, effectToRow, grantedActivations, withTokenValues, type ActiveDurableEffect, type GrantedActivation } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
+import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
 import { zActivationBlockData, type Activation, type ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
@@ -573,10 +574,15 @@ export async function activateFeature(
   // V3.1-163 (ADR 0101) : l'activation accordée a été jouée ; son jeton perd un usage, le dernier retire l'effet.
   if (jeton) await consumeGrantedToken(supabase, effetsDuPorteur, { instanceId: jeton.instanceId, bearer: params.entityId });
 
+  // V4-111 (brique A5) : une charge payée était peut-être la dernière d'un objet (d20 du serveur, l'objet détruit sur un 1).
+  const derniereCharge = plan.plan.spend.length > 0
+    ? await jouerLaDerniereCharge(supabase, { ctx, campaignId: params.campaignId, avant: state.resources, apres: usesApres, actorUserId: params.callerId })
+    : [];
+
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...outcome.changes, ...phrasesFormes, ...lances, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...outcome.changes, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

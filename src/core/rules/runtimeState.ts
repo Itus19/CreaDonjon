@@ -34,6 +34,8 @@ export interface RuntimeStatePatch {
   concentration?: Concentration | null;
   /** V3.1-119 — liste remplacée entière, comme `conditions`. */
   choices_to_refresh?: string[];
+  /** V4-111 — l'heure jusqu'où les aubes sont comptées ; remplacée entière. */
+  dawn_checked_at?: RuntimeState["dawn_checked_at"];
 }
 
 export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatch): RuntimeState {
@@ -52,5 +54,6 @@ export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatc
     pending_request: patch.pending_request !== undefined ? patch.pending_request : current.pending_request,
     concentration: patch.concentration !== undefined ? patch.concentration : current.concentration,
     choices_to_refresh: patch.choices_to_refresh ?? current.choices_to_refresh,
+    ...(patch.dawn_checked_at !== undefined ? { dawn_checked_at: patch.dawn_checked_at } : current.dawn_checked_at !== undefined ? { dawn_checked_at: current.dawn_checked_at } : {}),
   };
 }

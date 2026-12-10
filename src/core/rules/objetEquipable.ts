@@ -38,6 +38,8 @@ export function effetsDeLObjet(item: ObjetDuSac, data: EquippableBlockData): Equ
     label: { fr: a.name },
     max: { op: "num", value: a.charges },
     recharge: a.recharge,
+    ...(a.recharge_amount ? { recharge_amount: a.recharge_amount } : {}),
+    ...(a.last_charge ? { last_charge: a.last_charge } : {}),
   }));
   return {
     key: item.id,

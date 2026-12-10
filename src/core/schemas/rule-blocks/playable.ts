@@ -35,6 +35,19 @@ export const zResourceRegain = z.discriminatedUnion("kind", [
 ]);
 export type ResourceRegain = z.infer<typeof zResourceRegain>;
 
+/**
+ * V4-111 (brique A5) — « Si vous dépensez la dernière charge, lancez 1d20. Sur un 1, la baguette tombe en
+ * cendres. » Le dé est lancé par le serveur (règle 8). Sur les 18 objets du SRD 2024 qui le disent : 14 sont
+ * détruits (`destroyed`), 3 deviennent un objet ordinaire (`mundane`, avec la fiche qu'ils deviennent : un
+ * bâton de combat). Le dernier (Bâton du mage) et le Bâton de surpuissance regagnent des charges sur un 20 :
+ * deux cas, sous la règle des trois (`docs/briques-de-regles.md` §4), ils restent une lacune.
+ */
+export const zLastCharge = z.discriminatedUnion("outcome", [
+  z.object({ faces: z.number().int().min(2).max(100), at_most: z.number().int().min(1).max(99), outcome: z.literal("destroyed") }),
+  z.object({ faces: z.number().int().min(2).max(100), at_most: z.number().int().min(1).max(99), outcome: z.literal("mundane"), becomes: z.string().min(1) }),
+]).refine((l) => l.at_most < l.faces, { message: "Le seuil doit laisser une chance d'y échapper." });
+export type LastCharge = z.infer<typeof zLastCharge>;
+
 export const zRuleResource = z.object({
   /** Unique dans le ruleset : d'autres fiches la dépensent par cette clé (Abjuration d'ennemis dépense `channel-divinity`). */
   key: z.string().min(1),
@@ -47,6 +60,13 @@ export const zRuleResource = z.object({
    * lancé par le serveur dans cette plage rend toutes les utilisations. Facultative, sans changer de version de bloc.
    */
   recharge_roll: z.object({ min: z.number().int().min(1).max(6), max: z.number().int().min(1).max(6) }).refine((r) => r.min <= r.max).optional(),
+  /**
+   * V4-111 (brique A5) : ce que rend une recharge, en formule lancée par le serveur (« 1d6 + 1 » d'une
+   * baguette, à l'aube). Absent : tout revient. Jamais au-delà du maximum. Facultatif, sans changer de version de bloc.
+   */
+  recharge_amount: zFormulaNode.optional(),
+  /** V4-111 (brique A5) : dépenser la dernière charge fait lancer un dé ; à `at_most` ou moins, l'objet qui la porte est détruit. */
+  last_charge: zLastCharge.optional(),
   /** ADR 0095 : regagner une utilisation en dépensant autre chose. Absent : seulement au repos. */
   regain: zResourceRegain.optional(),
   /** V3.1-132 : le passage du texte de la règle dont vient la brique (surligné à côté de l'éditeur). */

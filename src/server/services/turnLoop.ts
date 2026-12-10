@@ -14,6 +14,7 @@ import { decideLongRest, LONG_REST_MIN_MINUTES, phraseRepos, sommeilDemande } fr
 import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepInterrupt";
 import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil";
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
+import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
 import { consommer, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
 import { serverRng } from "@/src/server/services/rng";
@@ -1160,7 +1161,15 @@ async function applyResolvedTurn(
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
   marque("nuit, épuisement, survie et repos");
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange].filter((c): c is string => c !== null);
+  // V4-111 (brique A5) : l'horloge du tour a pu passer l'aube ; les charges des objets reviennent (dés du serveur).
+  let faitsDeLAube: string[] = [];
+  try {
+    faitsDeLAube = await rendreLesChargesDeLAube(supabase, { ctx, campaignId: params.campaignId, actorUserId: params.callerId });
+  } catch (e) {
+    console.error("Charges de l'aube non rendues", e);
+    faitsDeLAube = ["Les charges de l'aube n'ont pas pu être rendues : le prochain tour réessaiera."];
+  }
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.
