@@ -43,7 +43,13 @@ export type ModifierTargetCategory =
   /** Combat à deux armes : le modificateur aux dégâts de l'attaque en plus d'une arme Légère. */
   | "light_extra"
   /** V4-70 (Survivant) : l'avantage aux jets contre la mort, et le plus petit d20 qui vaut un 20. */
-  | "death_save";
+  | "death_save"
+  /** V4-125 : Dérobade, Insaisissable (des drapeaux lus par le moteur). */
+  | "defense_trait"
+  /** V4-125 (Monte-en-l'air) : le saut calculé avec la Dextérité. */
+  | "jump"
+  /** V4-125 (Utilisation d'objets magiques) : le nombre d'objets harmonisés à la fois. */
+  | "attunement";
 
 export interface ModifierTargetOption {
   target: string;
@@ -102,6 +108,10 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "light_extra.ability_damage", category: "light_extra", kind: "weapon" },
   { target: "death_save", category: "death_save" },
   { target: "death_save.crit_range", category: "death_save" },
+  { target: "evasion", category: "defense_trait" },
+  { target: "attacks_against.no_advantage", category: "defense_trait" },
+  { target: "jump.dex", category: "jump" },
+  { target: "attunement_slots", category: "attunement" },
 ];
 
 /** Effets valides pour une categorie de cible — ex. la maitrise/l'expertise n'ont de sens que sur une sauvegarde ou une competence, jamais sur la CA. */
@@ -130,6 +140,9 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   die_min: ["set"],
   light_extra: ["set"],
   death_save: ["advantage", "set"],
+  defense_trait: ["set"],
+  jump: ["set"],
+  attunement: ["set", "max"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */

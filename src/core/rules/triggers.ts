@@ -6,6 +6,7 @@ import { doubleDiceCounts } from "../formula/doubleDice";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { BUDGET_KINDS, type BudgetKind } from "./actionBudget";
 import type { Modifier } from "./sheet";
+import { brancheAvecDerobade } from "./roublard";
 
 /**
  * V3-A1 — Les declencheurs, en donnees (specs/moteur-de-jeu.md §4).
@@ -326,6 +327,8 @@ export interface TriggerActorState {
   attacksAgainst?: { advantage: "normal" | "advantage" | "disadvantage"; critOnHit: boolean; noCrit: boolean };
   /** V4-105 (D9) : ses sauvegardes changées par ses états (`sauvegardeSelonEtats`), par caractéristique. */
   saveOutcomes?: Readonly<Partial<Record<string, "fail" | "advantage" | "disadvantage">>>;
+  /** V4-125 (Dérobade) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). */
+  evasion?: boolean;
 }
 
 export interface TriggerContext {
@@ -526,7 +529,8 @@ function resolveEffect(
       const passed = total >= dc;
       return {
         resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll, total, passed },
-        branch: (passed ? effect.on_pass : effect.on_fail) ?? [],
+        // V4-125 : Dérobade change la branche d'une sauvegarde de Dextérité pour moitié.
+        branch: brancheAvecDerobade(effect, passed, porteur),
       };
     }
     case "attack": {

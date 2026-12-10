@@ -433,6 +433,18 @@ export interface DerivedSheet {
   untargetable: string[];
   /** V3.1-180 (M15) : les sorts précis auxquels il est immunisé (`immune.spell.<clé>`). */
   immuneSpells: string[];
+  /** V4-125 (Dérobade, cible `evasion`) : une sauvegarde de Dextérité pour moitié des dégâts n'en laisse aucun, ou la moitié si elle rate. */
+  evasion: boolean;
+  /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
+  elusive: boolean;
+  /**
+   * V4-125 — le saut (règles 2024), en pieds comme `speed` : en longueur, la
+   * valeur de Force avec élan (la moitié sans) ; en hauteur, 3 + modificateur
+   * de Force avec élan. Monte-en-l'air (cible `jump.dex`) lit la Dextérité.
+   */
+  jump: { ability: "str" | "dex"; long: number; high: number };
+  /** V4-125 : le nombre d'objets magiques harmonisés à la fois (3 ; Utilisation d'objets magiques : 4, cible `attunement_slots`). */
+  attunementSlots: number;
 }
 
 export interface DamageDefenses {
@@ -442,7 +454,8 @@ export interface DamageDefenses {
 }
 
 /** V3.1-164 : les actions standard qu'une règle peut rendre disponibles en action bonus. */
-export const BONUS_ACTION_OPTIONS = ["dash", "disengage", "hide", "search", "use_object", "dodge"] as const;
+/** V4-125 (Mains lestes du Voleur) : `sleight_of_hand` (un test d'Escamotage), `magic_item` (l'action Magie pour un objet magique). */
+export const BONUS_ACTION_OPTIONS = ["dash", "disengage", "hide", "search", "use_object", "dodge", "sleight_of_hand", "magic_item"] as const;
 export type BonusActionOption = (typeof BONUS_ACTION_OPTIONS)[number];
 
 export const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight"] as const;
@@ -991,6 +1004,14 @@ export function characterSheet(
   // V3.1-164 (ADR 0076) : le plus grand nombre d'attaques l'emporte (Attaque supplémentaire, puis au niveau 11).
   const attacksPerAction = Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
   const bonusActionOptions = BONUS_ACTION_OPTIONS.filter((a) => allModifiers.some((m) => m.target === `action_as_bonus.${a}` && (m.value ?? 0) > 0));
+  // V4-125 : les drapeaux du roublard, posés par une règle (`set` à 1).
+  const drapeau = (cible: string) => allModifiers.some((m) => m.target === cible && (m.value ?? 0) > 0);
+  const evasion = drapeau("evasion");
+  const elusive = drapeau("attacks_against.no_advantage");
+  const sautDex = drapeau("jump.dex");
+  const sautCarac = sautDex ? abilities.dex : abilities.str;
+  const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score, high: Math.max(0, 3 + sautCarac.mod) };
+  const attunementSlots = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, 3, null).value : 3;
 
   const prerequisiteFacts: PrerequisiteFacts = {
     level: totalLevel,
@@ -1049,6 +1070,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, speeds, grantedProficiencies, rollModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
+    evasion, elusive, jump, attunementSlots,
     prerequisiteFacts,
   };
 }

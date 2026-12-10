@@ -1,0 +1,218 @@
+import type { FormulaNode } from "../formula/ast";
+import type { EffectNode } from "./triggers";
+
+/**
+ * V4-125 — le roublard complet (SRD 5.2.1), en fonctions PURES : ce que le
+ * moteur tranche pour Dérobade, Insaisissable, Visée stable et la Frappe
+ * malicieuse (avec Coups vicieux et l'Attaque furtive du Voleur). Les
+ * services du solo et de la table les appliquent ; les dés passent par le
+ * serveur (règle 8), jamais par un modèle.
+ */
+
+export type Avantage = "normal" | "advantage" | "disadvantage";
+
+/** Neutralisé, et les états qui le contiennent (SRD 5.2.1) : clés du moteur ou noms français du menu du MJ. */
+const NEUTRALISANTS = new Set([
+  "incapacitated",
+  "paralyzed",
+  "petrified",
+  "stunned",
+  "unconscious",
+  "neutralise",
+  "neutralisé",
+  "paralyse",
+  "paralysé",
+  "petrifie",
+  "pétrifié",
+  "etourdi",
+  "étourdi",
+  "inconscient",
+]);
+
+export function estNeutralise(conditions: readonly string[]): boolean {
+  return conditions.some((c) => NEUTRALISANTS.has(c.trim().toLowerCase()));
+}
+
+// --- Dérobade (Roublard 7) ------------------------------------------------------
+
+type SauvegardeNode = Extract<EffectNode, { action: "saving_throw" }>;
+
+/** La moitié d'un montant, arrondie à l'inférieur (règles 2024), dans le langage des formules. */
+function moitie(amount: FormulaNode): FormulaNode {
+  return { op: "floor", args: [{ op: "div", args: [amount, { op: "num", value: 2 }] }] };
+}
+
+/**
+ * Dérobade : « soumis à un effet qui permet un jet de sauvegarde de Dextérité
+ * pour ne subir que la moitié des dégâts » — une sauvegarde de Dextérité dont
+ * la réussite inflige encore des dégâts. Réussie : aucun dégât (le reste de la
+ * branche reste) ; ratée : la moitié des dégâts. Neutralisé, la règle ne joue pas.
+ * Rend la branche à enchaîner.
+ */
+export function brancheAvecDerobade(effect: SauvegardeNode, passed: boolean, porteur: { evasion?: boolean; conditions: readonly string[] }): EffectNode[] {
+  const branche = (passed ? effect.on_pass : effect.on_fail) ?? [];
+  if (!porteur.evasion || !derobadeSApplique(effect) || estNeutralise(porteur.conditions)) return branche;
+  if (passed) return branche.filter((e) => e.action !== "deal_damage");
+  return branche.map((e) => (e.action === "deal_damage" ? { ...e, amount: moitie(e.amount) } : e));
+}
+
+/** Une sauvegarde de Dextérité « pour moitié » : sa réussite inflige encore des dégâts. */
+export function derobadeSApplique(effect: SauvegardeNode): boolean {
+  return effect.ability === "dex" && (effect.on_pass ?? []).some((e) => e.action === "deal_damage");
+}
+
+/**
+ * Dérobade sur des dégâts déjà lancés (les actions de PNJ à sauvegarde, dont
+ * les dégâts sont tirés une fois pour toutes les cibles) : réussite → 0 ;
+ * échec → la moitié. `moitieSurReussite` : l'action inflige la moitié sur une réussite.
+ */
+export function degatsAvecDerobade(p: { degats: number; reussie: boolean; moitieSurReussite: boolean; dex: boolean; evasion: boolean; conditions: readonly string[] }): number {
+  if (!p.evasion || !p.dex || !p.moitieSurReussite || estNeutralise(p.conditions)) return p.reussie ? (p.moitieSurReussite ? Math.floor(p.degats / 2) : 0) : p.degats;
+  return p.reussie ? 0 : Math.floor(p.degats / 2);
+}
+
+// --- Insaisissable (Roublard 18) ------------------------------------------------
+
+/** « Aucun jet d'attaque n'a l'avantage contre vous, sauf si vous êtes Neutralisé. » Le désavantage, lui, reste. */
+export function avantageContreInsaisissable(avantage: Avantage, cible: { elusive?: boolean; conditions: readonly string[] }): Avantage {
+  if (avantage !== "advantage" || !cible.elusive || estNeutralise(cible.conditions)) return avantage;
+  return "normal";
+}
+
+// --- Visée stable (Roublard 3) --------------------------------------------------
+
+/**
+ * La marque de Visée stable, posée sur la ligne du roublard par l'activation
+ * (`apply_condition` sur soi) : l'avantage à sa prochaine attaque de ce tour
+ * (`advantageFromMarkers` la consomme), une Vitesse à 0 (`vitesseRalentie`),
+ * et elle tombe à la fin de son tour (`expiredMasteryMarkers`).
+ */
+export const STEADY_AIM_MARKER = "visee-stable";
+
+// --- Frappe malicieuse (Roublard 5, 11, 14 ; Voleur 9) -------------------------
+
+/** Les effets de Frappe malicieuse, par l'identifiant de leur variante sur la fiche. */
+export const FRAPPES_MALICIEUSES = ["poison", "trip", "withdraw", "daze", "knock-out", "obscure", "stealth-attack"] as const;
+export type FrappeMalicieuse = (typeof FRAPPES_MALICIEUSES)[number];
+
+interface FicheDeFrappe {
+  /** Les dés d'Attaque sournoise auxquels on renonce. */
+  cout: number;
+  /** La règle qui l'ouvre. */
+  regle: string;
+  /** Ce que la phrase du solo en dit (mots entiers, sans accents). */
+  lexique: readonly string[];
+  /** Sa sauvegarde ; `null` : aucune (Repli, Attaque furtive). */
+  sauvegarde: "dex" | "con" | null;
+  nom: string;
+}
+
+export const FICHES_DE_FRAPPE: Readonly<Record<FrappeMalicieuse, FicheDeFrappe>> = {
+  poison: { cout: 1, regle: "rogue-cunning-strike", lexique: ["empoisonn", "poison"], sauvegarde: "con", nom: "Poison" },
+  trip: { cout: 1, regle: "rogue-cunning-strike", lexique: ["croc-en-jambe", "croc en jambe", "faire trebucher", "le faire tomber", "la faire tomber", "renverser"], sauvegarde: "dex", nom: "Croc-en-jambe" },
+  withdraw: { cout: 1, regle: "rogue-cunning-strike", lexique: ["me replie", "me replier", "repli", "je recule ensuite", "puis je recule"], sauvegarde: null, nom: "Repli" },
+  daze: { cout: 2, regle: "rogue-devious-strikes", lexique: ["hebet", "sonner", "le sonne", "la sonne", "etourdir"], sauvegarde: "con", nom: "Hébéter" },
+  "knock-out": { cout: 6, regle: "rogue-devious-strikes", lexique: ["assomm", "mettre k.o", "mettre ko", "l'endormir"], sauvegarde: "con", nom: "Assommer" },
+  obscure: { cout: 3, regle: "rogue-devious-strikes", lexique: ["aveugl", "aux yeux", "dans les yeux"], sauvegarde: "dex", nom: "Aveugler" },
+  "stealth-attack": { cout: 1, regle: "thief-supreme-sneak", lexique: ["attaque furtive", "en restant cache", "sans me devoiler", "sans me reveler", "rester cache", "rester cachee"], sauvegarde: null, nom: "Attaque furtive" },
+};
+
+const AMELIOREE = "rogue-improved-cunning-strike";
+
+/** Les effets que la fiche ouvre : ceux de Frappe malicieuse, puis Coups vicieux et la Furtivité suprême s'ils sont là. */
+export function frappesPermises(regles: readonly string[]): FrappeMalicieuse[] {
+  if (!regles.includes("rogue-cunning-strike")) return [];
+  return FRAPPES_MALICIEUSES.filter((f) => regles.includes(FICHES_DE_FRAPPE[f].regle));
+}
+
+/** Combien d'effets à la fois : un, deux avec la Frappe malicieuse améliorée (Roublard 11). */
+export function frappesMax(regles: readonly string[]): number {
+  return regles.includes(AMELIOREE) ? 2 : 1;
+}
+
+/** Les dés d'Attaque sournoise : ⌈niveau / 2⌉ d6. */
+export function desDeSournoise(niveauDeRoublard: number): number {
+  return Math.ceil(Math.max(1, niveauDeRoublard) / 2);
+}
+
+function normaliser(texte: string): string {
+  return texte
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+
+/**
+ * En solo, la phrase choisit les effets (« je le frappe en traître pour
+ * l'empoisonner et le sonner »), comme la Botte tactique (V4-70) : les effets
+ * permis, dans l'ordre où la phrase les dit, au plus `max`. Rien de reconnu : [].
+ */
+export function frappesDeLaPhrase(texte: string, permises: readonly FrappeMalicieuse[], max: number): FrappeMalicieuse[] {
+  const t = ` ${normaliser(texte)} `;
+  const trouvees = permises
+    .map((f) => ({ f, i: Math.min(...FICHES_DE_FRAPPE[f].lexique.map((mot) => t.indexOf(normaliser(mot))).filter((i) => i >= 0), Infinity) }))
+    .filter((x) => Number.isFinite(x.i))
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.f);
+  return trouvees.slice(0, max);
+}
+
+export type RefusDeFrappe = "too_many" | "not_enough_dice" | "no_poisoner_kit" | "target_too_large" | "not_allowed";
+
+/**
+ * Les effets choisis tiennent-ils ? Permis par la fiche, pas plus que le
+ * maximum, un coût total sous les dés d'Attaque sournoise, la trousse
+ * d'empoisonneur pour Poison, une cible de taille G au plus pour Croc-en-jambe
+ * (taille inconnue : on ne refuse pas). Rend les effets gardés et ceux écartés, avec leur raison.
+ */
+export function verifierFrappes(
+  choisies: readonly FrappeMalicieuse[],
+  p: { regles: readonly string[]; niveau: number; trousseDEmpoisonneur: boolean; tailleCible: string | null },
+): { gardees: FrappeMalicieuse[]; ecartees: { frappe: FrappeMalicieuse; raison: RefusDeFrappe }[]; desRestants: number } {
+  const permises = frappesPermises(p.regles);
+  const max = frappesMax(p.regles);
+  let des = desDeSournoise(p.niveau);
+  const gardees: FrappeMalicieuse[] = [];
+  const ecartees: { frappe: FrappeMalicieuse; raison: RefusDeFrappe }[] = [];
+  for (const f of choisies) {
+    const raison: RefusDeFrappe | null = !permises.includes(f)
+      ? "not_allowed"
+      : gardees.includes(f) || gardees.length >= max
+        ? "too_many"
+        : f === "poison" && !p.trousseDEmpoisonneur
+          ? "no_poisoner_kit"
+          : f === "trip" && (p.tailleCible === "huge" || p.tailleCible === "gargantuan")
+            ? "target_too_large"
+            : FICHES_DE_FRAPPE[f].cout > des
+              ? "not_enough_dice"
+              : null;
+    if (raison) {
+      ecartees.push({ frappe: f, raison });
+      continue;
+    }
+    gardees.push(f);
+    des -= FICHES_DE_FRAPPE[f].cout;
+  }
+  return { gardees, ecartees, desRestants: des };
+}
+
+/** Le coût total en dés des effets gardés. */
+export function coutDesFrappes(frappes: readonly FrappeMalicieuse[]): number {
+  return frappes.reduce((s, f) => s + FICHES_DE_FRAPPE[f].cout, 0);
+}
+
+/**
+ * La formule d'Attaque sournoise avec les dés retirés AVANT le jet (« vous
+ * retirez le dé avant de lancer ») : un `dice` dont le nombre baisse du coût,
+ * jamais sous zéro. Une autre formule (une donnée maison) reste telle quelle.
+ */
+export function sournoiseSansLesDes(formule: FormulaNode, cout: number): FormulaNode {
+  if (cout <= 0 || formule.op !== "dice") return formule;
+  return { ...formule, count: { op: "max", args: [{ op: "num", value: 0 }, { op: "sub", args: [formule.count, { op: "num", value: cout }] }] } };
+}
+
+/** Une trousse d'empoisonneur dans le sac (clé SRD `poisoners-kit`, ou son nom). */
+export function porteUneTrousseDEmpoisonneur(objets: readonly { ref?: { kind?: string; key?: string }; name?: string; label?: string }[]): boolean {
+  return objets.some((o) => /poisoner|empoisonneur/i.test(`${o.ref?.key ?? ""} ${o.name ?? ""} ${o.label ?? ""}`));
+}

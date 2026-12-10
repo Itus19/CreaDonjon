@@ -77,6 +77,8 @@ const zPendingRoll = z.object({
   proficient: z.boolean().optional(),
   /** V4-70 : la Botte tactique choisie. */
   masteryOverride: z.enum(["push", "sap", "slow"]).optional(),
+  /** V4-125 : l'avantage ou un allié au contact de la cible (Attaque sournoise). */
+  edge: z.boolean().optional(),
 });
 
 const zWindowChoice = z.object({
