@@ -244,7 +244,10 @@
       "variante": "Variante",
       "resistances": "Résistances",
       "immunites": "Immunités",
-      "degats": "Dégâts"
+      "degats": "Dégâts",
+      "forme": "Forme",
+      "autreForme": "Autre bête de FP {fp}",
+      "autreFormeAide": "La liste ne propose que les bêtes de FP {fp} du wiki."
     },
     "copie": "Copie",
     "miseAJour": {
@@ -2746,6 +2749,10 @@
     },
     "activation": {
       "apresSort": {"libelle": "Aussitôt après : {action} ({aptitude})", "passer": "Passer", "passe": "Passé : rien n'est utilisé.", "utilisee": "Utilisée.", "erreur": "L'utilisation n'a pas pu être jouée."},
+      "forme": "Forme",
+      "choisirForme": "Choisir la forme",
+      "choixForme": "Forme de {nom}",
+      "autreForme": "Autre bête de FP 0",
       "reaction": "Réaction : se propose pendant le jet",
       "enActionBonus": "En action bonus : {actions}",
       "sorts": "Sorts",

@@ -5,7 +5,7 @@ import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
-import { attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
+import { attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée en formules.
@@ -325,5 +325,59 @@ describe("V4-121 : la variante d'une convocation lancée en solo, nommée dans l
   it("la variante nommée dans la phrase l'emporte ; sinon la première", () => {
     expect(convocationsDeLActivation(activations, {}, "je convoque un esprit de terre")).toEqual([{ creature: "esprit-exemple", count: 1, variant: "terre", varianteParDefaut: false }]);
     expect(convocationsDeLActivation(activations, {}, "je lance le sort")).toEqual([{ creature: "esprit-exemple", count: 1, variant: "air", varianteParDefaut: true }]);
+  });
+});
+
+describe("V4-122 : Appel de familier, une forme au choix parmi les bêtes du wiki", () => {
+  const JOUABLES = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+  const bloc = zActivationBlockData.parse(JOUABLES["find-familiar"].activation);
+  const activation = bloc.activations[0]!;
+  const choix = choixDesEffets(activation.effects);
+  const lancer = (effects: typeof activation.effects) =>
+    planActivation({
+      block: { ...bloc, activations: [{ ...activation, effects }] },
+      activationId: "find-familiar",
+      actorId: "mage",
+      targetIds: [],
+      ctx: { actors: { mage: { conditions: [], features: [], numbers: lanceur } } },
+      resources: [],
+      used: {},
+      budget: null,
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+      slotLevel: 1,
+    });
+
+  it("le SRD liste les onze formes du sort, et admet une autre bête de FP 0", () => {
+    expect(choix?.keys).toEqual(["bat", "cat", "frog", "hawk", "lizard", "octopus", "owl", "rat", "raven", "spider", "weasel"]);
+    expect(choix?.other).toEqual({ creature_type: "beast", cr_max: 0 });
+    expect(formesAuChoix([{ blockType: "activation", data: bloc }])).toEqual([choix]);
+    // Pas de carte « Chouette » en plus de la rangée de formes.
+    expect(summonedCreatureKeys([{ blockType: "activation", data: bloc }])).toEqual([]);
+  });
+
+  it("une forme listée, ou une bête de FP 0 ; ni un esprit draconique, ni une bête de FP 1/4, ni une clé sans fiche", () => {
+    expect(creatureAdmise(choix!, "cat", null)).toBe(true);
+    expect(creatureAdmise(choix!, "crab", { creature_type: "Beast", challenge_rating: 0 })).toBe(true);
+    expect(creatureAdmise(choix!, "draconic-spirit", { creature_type: "Dragon", challenge_rating: 0 })).toBe(false);
+    expect(creatureAdmise(choix!, "wolf", { creature_type: "Beast", challenge_rating: 0.25 })).toBe(false);
+    expect(creatureAdmise(choix!, "crab", null)).toBe(false);
+    expect(creatureAdmise({ keys: ["owl"] }, "crab", { creature_type: "Beast", challenge_rating: 0 })).toBe(false);
+  });
+
+  it("lancé avec le chat : une seule convocation, le chat, qui remplace le familier précédent", () => {
+    const r = lancer(avecLaCreatureChoisie(activation.effects, "cat"));
+    if (!r.ok) throw new Error(r.reason);
+    const convocations = r.plan.effects.filter((e) => e.action === "summon");
+    expect(convocations).toHaveLength(1);
+    expect(convocations[0]).toMatchObject({ creature: "cat", count: 1, replaces: true });
+    expect(choixDesEffets(avecLaCreatureChoisie(activation.effects, "cat"))).toBeNull();
+  });
+
+  it("lancé sans choix (Compagnon sauvage) : la chouette, la forme par défaut", () => {
+    const r = lancer(activation.effects);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.plan.effects.find((e) => e.action === "summon")).toMatchObject({ creature: "owl", replaces: true });
   });
 });

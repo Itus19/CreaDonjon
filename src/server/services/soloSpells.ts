@@ -32,6 +32,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
+import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { serverRng } from "@/src/server/services/rng";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
@@ -555,7 +556,8 @@ export async function castSoloSpell(
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}${sur}.`);
     // V4-123 : un sort qui convoque (son activation porte `summon`) fait entrer la créature au combat.
-    const convocation = await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
+    // V4-122 : sauf Appel de familier, que la boucle du tour joue à sa façon (V3.2-220 : page du wiki, aide, éclaireur, jamais d'attaque).
+    const convocation = spell.key === APPEL_DE_FAMILIER ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
     if (convocation) {
       facts.push(...convocation.facts);
       detail.summon = { placed: convocation.poses };
@@ -563,7 +565,7 @@ export async function castSoloSpell(
       if (convocation.poses && spell.concentration && params.campaignId) {
         await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [], bearers: [`entity:${ctx.entityId}`], round: running?.round ?? null, repeatSave: null });
       }
-    } else {
+    } else if (spell.key !== APPEL_DE_FAMILIER) {
       // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.
       facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
       detail.narrative_effect = true;

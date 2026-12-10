@@ -7,6 +7,7 @@ import type { RuleEntryDetail } from "@/src/server/services/rules";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import RuleBlockRenderer from "@/components/rules/RuleBlockRenderer";
 import { MonsterCard } from "@/components/rules/blockContentRenderer";
+import CarteFormesAuChoix from "@/components/rules/CarteFormesAuChoix";
 import CarteCreatureConvoquee, { ProfilEnFormules } from "@/components/rules/CarteCreatureConvoquee";
 import MissingBlocksBanner from "@/components/rules/MissingBlocksBanner";
 import RuleRefsPanel from "@/components/rules/RuleRefsPanel";
@@ -265,6 +266,8 @@ export default function RuleEntryView({
         {(entry.summons ?? []).map((c) => (
           <CarteCreatureConvoquee key={c.entryKey} creature={c} worldSlug={worldSlug} />
         ))}
+        {/* V4-122 (esquisse A) : les formes au choix (Appel de familier), une rangée et la carte de celle choisie. */}
+        {entry.summonForms && <CarteFormesAuChoix formes={entry.summonForms} worldSlug={worldSlug} />}
         {/* V3.1-202 : une sous-classe maison rend chacune de ses aptitudes jouable. */}
         {!playerRestricted && entry.entryType === "subclass" && entry.isHomebrew && (
           <AptitudesJouables worldSlug={worldSlug} subclassKey={entry.entryKey} data={entry.blocks.find((b) => b.blockType === "subclass_features")?.data} />

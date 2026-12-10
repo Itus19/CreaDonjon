@@ -4759,5 +4759,58 @@
         }
       ]
     }
+  },
+  "find-familiar": {
+    "_regle": "Appel de familier (sort, niveau 1, rituel, 1 heure) : un familier à la forme choisie parmi chauve-souris, chat, grenouille, faucon, lézard, pieuvre, chouette, rat, corbeau, araignée, belette, ou une autre bête de FP 0 (V4-122). Un seul familier à la fois : relancer le sort lui donne une nouvelle forme (l'ancien est renvoyé). Son type (Céleste, Fée ou Fiélon) reste au récit.",
+    "activation": {
+      "activations": [
+        {
+          "id": "find-familiar",
+          "label": {
+            "fr": "Appel de familier",
+            "en": "Find Familiar"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "owl",
+              "creature_choices": {
+                "keys": [
+                  "bat",
+                  "cat",
+                  "frog",
+                  "hawk",
+                  "lizard",
+                  "octopus",
+                  "owl",
+                  "rat",
+                  "raven",
+                  "spider",
+                  "weasel"
+                ],
+                "other": {
+                  "creature_type": "beast",
+                  "cr_max": 0
+                }
+              },
+              "replaces": true
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    }
   }
 }
