@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { CUNNING_STRIKES, type PendingRequest } from "@/src/core/schemas/runtimeState";
+import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
+import type { PendingRequest } from "@/src/core/schemas/runtimeState";
 
 type Frappe = NonNullable<PendingRequest["cunning_strikes"]>[number];
 

@@ -5,7 +5,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { FICHES_DE_FRAPPE, frappesValides, type FrappeMalicieuse, type VueDeFrappe } from "@/src/core/rules/roublard";
-import { CUNNING_STRIKES } from "@/src/core/schemas/runtimeState";
+import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
 import { getCombatParticipantById, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import type { RollWindowRow } from "@/src/server/repos/rollWindows";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";

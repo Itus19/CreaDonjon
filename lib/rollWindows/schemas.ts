@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CUNNING_STRIKES } from "@/src/core/schemas/runtimeState";
+import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
 
 /**
  * V3.1-160 (ADR 0075) — ce qu'on fait d'une fenêtre de réaction : répondre

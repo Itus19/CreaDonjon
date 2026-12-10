@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-/** V4-125 : les Frappes malicieuses (SRD 5.2.1), leur ordre est celui du noyau (`roublard.ts`, `FRAPPES_MALICIEUSES`). */
-export const CUNNING_STRIKES = ["poison", "trip", "withdraw", "daze", "knock-out", "obscure", "stealth-attack"] as const;
+import { CUNNING_STRIKES } from "./cunningStrikes";
 
 /**
  * V3-B5 — « Le moteur demande un jet, il ne le lance pas. » Ce que la barre

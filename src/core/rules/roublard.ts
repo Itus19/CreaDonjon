@@ -1,6 +1,6 @@
 import type { FormulaNode } from "../formula/ast";
 import type { EffectNode } from "./triggers";
-import { CUNNING_STRIKES } from "../schemas/runtimeState";
+import { CUNNING_STRIKES } from "../schemas/cunningStrikes";
 
 /**
  * V4-125 — le roublard complet (SRD 5.2.1), en fonctions PURES : ce que le

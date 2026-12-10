@@ -33,7 +33,7 @@ import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { SNEAK_ATTACK, type VueDeFrappe } from "@/src/core/rules/roublard";
-import { CUNNING_STRIKES } from "@/src/core/schemas/runtimeState";
+import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
 
 type TypedClient = SupabaseClient<Database>;
 
