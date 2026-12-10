@@ -8,7 +8,8 @@ import type { Activation, RollOperation, RollTrigger } from "../schemas/rule-blo
 import { requirementMet } from "./activation";
 import { perceptionConditions } from "./perception";
 import { attackVerdict } from "./targeting";
-import { zTurnBudget } from "./turnBudget";
+import { budgetForTurn, zTurnBudget } from "./turnBudget";
+import { doubleDiceCounts } from "../formula/doubleDice";
 import type { TriggerContext, TriggerZone } from "./triggers";
 
 /**
@@ -65,6 +66,10 @@ export interface PendingRoll {
    * auteur était au contact de la cible, sans désavantage. Absent : inconnu (on ne refuse pas).
    */
   edge?: boolean;
+  /** V4-146 : des dégâts d'un coup critique ; les dés ajoutés par une réaction sont doublés (Châtiment divin, Attaque sournoise). */
+  critical?: boolean;
+  /** V4-146 : le type de la créature visée (« undead »), quand une réaction en dépend ; absent ou `null` : inconnu. */
+  targetCreatureType?: string | null;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -173,6 +178,8 @@ export interface EligibleReaction {
   automatic: boolean;
   /** Se paie sur la réaction du round. */
   reaction: boolean;
+  /** V4-146 : se paie sur l'action Bonus du tour (Châtiment divin). */
+  bonus: boolean;
   /** La clé du compte « une fois par tour », s'il y a une limite. */
   limitKey: string | null;
   /** Le moteur sait-il que la réaction changerait l'issue ? `null` : un dé décidera. */
@@ -312,6 +319,9 @@ export function eligibleReactions(p: {
     const reaction = c.activation.cost.action === "reaction";
     // Hors combat (stamp null), la réaction n'est pas comptée : il n'y a pas de round.
     if (reaction && !reactionAvailable(c.usage, p.stamp, c.ownTurnIndex)) continue;
+    // V4-146 : une réaction qui coûte l'action Bonus (Châtiment divin) ne se propose plus quand elle est dépensée ce tour.
+    const bonus = c.activation.cost.action === "bonus";
+    if (bonus && p.stamp !== null && c.usage.budget && budgetForTurn(c.usage.budget, p.stamp).bonus <= 0) continue;
     const key = c.activation.limit ? limitKey(c.ruleKey, c.activation.id) : null;
     if (key && c.activation.limit && !limitAllows(c.usage, key, c.activation.limit.per, p.stamp)) continue;
     if (!canPay(c, numbers, p.rng)) continue;
@@ -322,6 +332,7 @@ export function eligibleReactions(p: {
       activationId: c.activation.id,
       automatic: t.automatic === true,
       reaction,
+      bonus,
       limitKey: key,
       changesOutcome: wouldChangeOutcome(p.roll, c.activation.roll_operations ?? [], numbers),
       range: t.range ?? null,
@@ -411,9 +422,12 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
         }
         case "add_damage": {
           if (!roll.damage) break;
-          const r = evaluate(op.formula, a.numbers, rng, "roll");
-          roll = withDamageTotal({ ...roll, damage: { ...roll.damage, base: roll.damage.base + r.value } });
-          steps.push({ actorId: a.actorId, op: op.op, value: r.value, dice: [] });
+          // V4-146 : au critique, les dés ajoutés sont doublés ; contre un type de créature visé, encore des dés (Châtiment divin).
+          const auCritique = (f: FormulaNode) => (roll.critical ? doubleDiceCounts(f) : f);
+          const vise = op.extra_vs && roll.targetCreatureType ? op.extra_vs.creature_types.includes(roll.targetCreatureType.toLowerCase()) : false;
+          const valeur = evaluate(auCritique(op.formula), a.numbers, rng, "roll").value + (vise && op.extra_vs ? evaluate(auCritique(op.extra_vs.formula), a.numbers, rng, "roll").value : 0);
+          roll = withDamageTotal({ ...roll, damage: { ...roll.damage, base: roll.damage.base + valeur } });
+          steps.push({ actorId: a.actorId, op: op.op, value: valeur, dice: [] });
           break;
         }
         case "reroll_weapon_dice": {

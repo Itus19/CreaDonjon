@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { aurasCovering, type AuraSource } from "@/src/core/rules/auras";
+import { aurasCovering, immunitesDEtatRecues, type AuraSource } from "@/src/core/rules/auras";
 import { distance, type Point } from "@/src/core/rules/geometry";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
@@ -85,4 +85,56 @@ export async function withReceivedAuras(
   const auras = await receivedAurasFor(supabase, { entityId: ctx.entityId, ...params, self: ctx });
   if (auras.length === 0) return ctx;
   return (await resolveCharacterActionContext(supabase, ctx.entityId, params.campaignId, params.locale, { receivedAuras: auras })) ?? ctx;
+}
+
+/** V4-131 — une créature visée par un état : sa clé dans le tour, sa ligne de combat (s'il y en a une), sa fiche de PJ. */
+export interface CibleDUnEtat {
+  who: string;
+  participant: CombatParticipantRow | null;
+  /** L'entité d'un PJ (qui a une fiche) ; `null` : un monstre ou un PNJ sans fiche. */
+  pcEntityId: string | null;
+}
+
+/**
+ * V4-131 — les états contre lesquels chaque créature visée est immunisée :
+ * ceux de sa fiche de PJ (règles et effets qui durent : Rage aveugle, Aura de
+ * dévotion pour le paladin lui-même) et ceux des auras des PJ posés près
+ * d'elle (Aura de dévotion, Aura de courage d'un allié). Un PNJ allié reçoit
+ * les auras, pas de fiche. Recalculé à chaque fois, jamais stocké (règle 16).
+ *
+ * Coût (QUOTAS) : une fiche par PJ visé et par PJ posé à 18 m ou moins d'une
+ * cible, chacune lue une seule fois ; appelé seulement quand un effet pose un
+ * état. Les participants sont déjà lus par l'appelant.
+ */
+export async function immunitesDEtatDesCibles(
+  supabase: TypedClient,
+  params: { campaignId: string; locale: Locale; participants: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cibles: readonly CibleDUnEtat[] },
+): Promise<Record<string, string[]>> {
+  const fiches = new Map<string, Promise<CharacterActionContext | null>>();
+  const fiche = (entityId: string) => {
+    if (!fiches.has(entityId)) fiches.set(entityId, resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale));
+    return fiches.get(entityId)!;
+  };
+  const teamOf = (p: CombatParticipantRow) => (p.is_ally || (p.entity_id !== null && params.pcEntityIds.has(p.entity_id)) ? "pj" : "adv");
+  const out: Record<string, string[]> = {};
+  for (const c of params.cibles) {
+    const propres = c.pcEntityId ? ((await fiche(c.pcEntityId))?.sheet.conditionImmunities ?? []) : [];
+    const pos = c.participant ? posOf(c.participant) : null;
+    let recues: string[] = [];
+    if (c.participant && pos) {
+      const proches = params.participants.filter((p) => {
+        const q = posOf(p);
+        return p.entity_id !== null && params.pcEntityIds.has(p.entity_id) && q !== null && distance(q, pos) <= PORTEE_MAX_AURA;
+      });
+      const sources: AuraSource[] = [];
+      for (const p of proches) {
+        const ctx = await fiche(p.entity_id!);
+        if (ctx) sources.push(...sourcesOf(ctx, p, teamOf(p)));
+      }
+      recues = immunitesDEtatRecues({ target: { id: c.participant.id, pos, team: teamOf(c.participant) }, sources });
+    }
+    const toutes = [...new Set([...propres, ...recues])];
+    if (toutes.length > 0) out[c.who] = toutes;
+  }
+  return out;
 }

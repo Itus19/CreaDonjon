@@ -505,18 +505,6 @@
       ]
     }
   },
-  "paladin-aura-of-protection": {
-    "_regle": "Aura de protection : le bonus du paladin et l'aura de 3 m (allies, eteinte quand il est Neutralise) sont dans modifiers-2024.json (V3.1-171). Les auras ne se lisent qu'aux jets de sauvegarde, sur le plan.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme",
-          "missing": "Joué : le bonus du paladin, et celui des alliés posés sur le plan à 3 m (9 m avec Aura étendue) quand ils sauvegardent. Le bonus ne s'affiche pas sur la fiche d'un allié (calculé au jet).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "bard-bardic-inspiration": {
     "_regle": "Inspiration bardique : usages = mod. CHA (minimum 1), au repos long ; action Bonus, une autre creature a 18 m recoit un de (taille selon le niveau du barde, figee a la pose) ; une fois dans l'heure, sur un Test d20 rate, elle l'ajoute (ADR 0101).",
     "resources": {
@@ -6636,6 +6624,449 @@
           "text": "Vision du diable",
           "missing": "Approchée par une vision dans le noir de 36 m ; voir dans les ténèbres magiques attend l'éclairage (V4-110).",
           "brick": "other"
+        }
+      ]
+    }
+  },
+  "divine-smite": {
+    "_regle": "Châtiment divin (sort de paladin, niveau 1, V4-146) : action Bonus juste après avoir touché avec une arme de corps à corps ou à mains nues ; 2d8 radiants de plus, +1d8 par niveau d'emplacement au-delà du 1er, +1d8 contre un Fiélon ou un Mort-vivant ; doublés au critique. Proposé dans la fenêtre des dégâts (solo et table), au plus petit emplacement libre.",
+    "activation": {
+      "activations": [
+        {
+          "id": "divine-smite",
+          "label": {
+            "fr": "Châtiment divin",
+            "en": "Divine Smite"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": "melee"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "num",
+                      "value": 1
+                    },
+                    {
+                      "op": "ref",
+                      "name": "slot.level"
+                    }
+                  ]
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 8
+                }
+              },
+              "damage_type": "radiant",
+              "extra_vs": {
+                "creature_types": [
+                  "fiend",
+                  "undead"
+                ],
+                "formula": {
+                  "op": "dice",
+                  "count": {
+                    "op": "num",
+                    "value": 1
+                  },
+                  "faces": {
+                    "op": "num",
+                    "value": 8
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "paladin-paladins-smite": {
+    "_regle": "Châtiment du paladin (Paladin 2, V4-146) : Châtiment divin toujours préparé (granted-spells-2024.json) ; lancé une fois sans emplacement par repos long, comme au niveau 1 (2d8, +1d8 contre un Fiélon ou un Mort-vivant), proposé dans la fenêtre des dégâts à côté du lancer par emplacement.",
+    "resources": {
+      "resources": [
+        {
+          "key": "paladins-smite",
+          "label": {
+            "fr": "Châtiment du paladin",
+            "en": "Paladin's Smite"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez en outre lancer ce sort sans dépenser d’emplacement de sort"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "divine-smite-free",
+          "label": {
+            "fr": "Châtiment divin (sans emplacement)",
+            "en": "Divine Smite (no slot)"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "paladins-smite",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": "melee"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 2
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 8
+                }
+              },
+              "damage_type": "radiant",
+              "extra_vs": {
+                "creature_types": [
+                  "fiend",
+                  "undead"
+                ],
+                "formula": {
+                  "op": "dice",
+                  "count": {
+                    "op": "num",
+                    "value": 1
+                  },
+                  "faces": {
+                    "op": "num",
+                    "value": 8
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "paladin-radiant-strikes": {
+    "_regle": "Frappes radiantes (Paladin 11, V4-146) : chaque attaque au corps à corps à l'arme ou à mains nues qui touche inflige 1d8 radiants de plus, d'office (doublé au critique).",
+    "activation": {
+      "activations": [
+        {
+          "id": "radiant-strikes",
+          "label": {
+            "fr": "Frappes radiantes",
+            "en": "Radiant Strikes"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled",
+            "automatic": true
+          },
+          "when": {
+            "wielding": "melee"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 8
+                }
+              },
+              "damage_type": "radiant"
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "paladin-restoring-touch": {
+    "_regle": "Toucher réparateur (Paladin 14, V4-146) : avec l'Imposition des mains, retirer Aveuglé, Charmé, Assourdi, Effrayé, Paralysé ou Étourdi, 5 points de la réserve chacun (qui ne soignent pas). Une activation par état, au prix de l'action Bonus de l'Imposition des mains.",
+    "activation": {
+      "activations": [
+        {
+          "id": "restoring-touch-blinded",
+          "label": {
+            "fr": "Toucher réparateur : Aveuglé",
+            "en": "Restoring Touch: Blinded"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "lay-on-hands",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "remove_condition",
+              "who": "target",
+              "key": "blinded"
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "restoring-touch-charmed",
+          "label": {
+            "fr": "Toucher réparateur : Charmé",
+            "en": "Restoring Touch: Charmed"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "lay-on-hands",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "remove_condition",
+              "who": "target",
+              "key": "charmed"
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "restoring-touch-deafened",
+          "label": {
+            "fr": "Toucher réparateur : Assourdi",
+            "en": "Restoring Touch: Deafened"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "lay-on-hands",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "remove_condition",
+              "who": "target",
+              "key": "deafened"
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "restoring-touch-frightened",
+          "label": {
+            "fr": "Toucher réparateur : Effrayé",
+            "en": "Restoring Touch: Frightened"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "lay-on-hands",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "remove_condition",
+              "who": "target",
+              "key": "frightened"
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "restoring-touch-paralyzed",
+          "label": {
+            "fr": "Toucher réparateur : Paralysé",
+            "en": "Restoring Touch: Paralyzed"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "lay-on-hands",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "remove_condition",
+              "who": "target",
+              "key": "paralyzed"
+            }
+          ],
+          "variants": null
+        },
+        {
+          "id": "restoring-touch-stunned",
+          "label": {
+            "fr": "Toucher réparateur : Étourdi",
+            "en": "Restoring Touch: Stunned"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "lay-on-hands",
+                "amount": {
+                  "op": "num",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "remove_condition",
+              "who": "target",
+              "key": "stunned"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": []
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez également lui retirer un ou plusieurs des états ci-après",
+          "missing": "Chaque état retiré se joue par sa propre activation, au prix d'une action Bonus : en retirer deux d'un même geste, ou avec les soins de l'Imposition des mains, demande deux actions Bonus.",
+          "brick": "timing"
         }
       ]
     }

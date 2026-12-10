@@ -578,3 +578,55 @@ describe("V4-133 — Visée infaillible (Faveur de prouesse martiale) : un raté
     expect(roll.forcedHit).toBe(true);
   });
 });
+
+describe("V4-146 — Châtiment divin : les dégâts en plus à la touche, doublés au critique, contre un Fiélon ou un Mort-vivant", () => {
+  const d8 = (count: ReturnType<typeof n> | { op: "add"; args: [ReturnType<typeof n>, ReturnType<typeof ref>] }) => ({ op: "dice" as const, count, faces: n(8) });
+  const CHATIMENT = activation({
+    id: "divine-smite",
+    cost: { action: "bonus", resources: [], slot: { level: 1 } },
+    trigger: { on: "roll", roll: "damage", subject: "self", when: "rolled" },
+    when: { wielding: "melee" },
+    roll_operations: [{ op: "add_damage", formula: d8({ op: "add", args: [n(1), ref("slot.level")] }), damage_type: "radiant", extra_vs: { creature_types: ["fiend", "undead"], formula: d8(n(1)) } }],
+  });
+  const degats = (p: Partial<PendingRoll> = {}): PendingRoll => ({ ...attaque(), kind: "damage", roller: "lia", natural: null, total: 6, ac: null, damage: { base: 6, multiplier: 1 }, ...p });
+  const appliquer = (roll: PendingRoll, rng: Rng, slot = 1) =>
+    applyRollOperations(roll, [{ actorId: "lia", operations: CHATIMENT.roll_operations!, numbers: { "slot.level": slot } }], rng).roll.total;
+
+  it("emplacement de niveau 1 : 2d8 ; de niveau 3 : 4d8", () => {
+    expect(appliquer(degats(), des(7, 7))).toBe(6 + 16);
+    expect(appliquer(degats(), des(0, 0, 0, 0), 3)).toBe(6 + 4);
+  });
+
+  it("au critique, les dés du Châtiment sont doublés (4d8 au niveau 1)", () => {
+    expect(appliquer(degats({ critical: true }), des(0, 0, 0, 0, 7))).toBe(6 + 4);
+  });
+
+  it("contre un Mort-vivant, 1d8 de plus ; contre un humanoïde ou un type inconnu, rien", () => {
+    expect(appliquer(degats({ targetCreatureType: "undead" }), des(0, 0, 4))).toBe(6 + 2 + 5);
+    expect(appliquer(degats({ targetCreatureType: "humanoid" }), des(0, 0, 4))).toBe(6 + 2);
+    expect(appliquer(degats(), des(0, 0, 4))).toBe(6 + 2);
+    expect(appliquer(degats({ targetCreatureType: "fiend", critical: true }), des(0, 0, 0, 0, 0, 0))).toBe(6 + 6);
+  });
+
+  it("une arme de corps à corps ou les mains nues : proposé ; une arme à distance : écarté", () => {
+    const avec = (roll: PendingRoll) => eligibleReactions({ roll, candidates: [candidat("lia", CHATIMENT)], ctx, teams: equipes, stamp: null, rng: des() }).choices;
+    expect(avec(degats({ weaponProperties: ["versatile", "melee"] }))).toHaveLength(1);
+    expect(avec(degats())).toHaveLength(1);
+    expect(avec(degats({ weaponProperties: ["ammunition", "ranged"] }))).toHaveLength(0);
+  });
+
+  it("l'action Bonus déjà dépensée ce tour : écarté ; encore libre, ou hors combat : proposé, et la réponse dit qu'elle la coûte", () => {
+    const tour = "1:2";
+    const usage = (bonus: number) => ({ ...EMPTY_TURN_USAGE, budget: { at: tour, action: 1, bonus, attacks: 0, extraNotMagic: 0 } });
+    const avec = (bonus: number | null, stamp: string | null) =>
+      eligibleReactions({ roll: degats(), candidates: [{ ...candidat("lia", CHATIMENT), ...(bonus === null ? {} : { usage: usage(bonus) }) }], ctx, teams: equipes, stamp, rng: des() }).choices;
+    expect(avec(0, tour)).toHaveLength(0);
+    expect(avec(1, tour)).toEqual([expect.objectContaining({ bonus: true, reaction: false })]);
+    expect(avec(null, tour)).toHaveLength(1);
+    expect(avec(0, null)).toHaveLength(1);
+  });
+
+  it("le schéma accepte « en plus contre un type de créature » sur des dégâts ajoutés", () => {
+    expect(zActivationBlockData.safeParse({ activations: [CHATIMENT], durable_effects: [] }).success).toBe(true);
+  });
+});

@@ -2,6 +2,7 @@ import { evaluate } from "../formula/evaluate";
 import type { Rng } from "../dice/rng";
 import type { Aura } from "../schemas/rule-blocks/primitives";
 import { distance, type Point } from "./geometry";
+import { immunitesDEtat } from "./etats";
 
 /**
  * V3.1-168 (ADR 0077) — les auras reçues par une créature, en fonction PURE.
@@ -61,4 +62,13 @@ export function aurasCovering(p: { target: { id: string; pos: Point | null; team
     });
   }
   return out;
+}
+
+/**
+ * V4-131 — les états contre lesquels une créature est immunisée par les auras
+ * qui la couvrent (`immune_condition.<état>` : Aura de dévotion, Aura de
+ * courage). Mêmes règles de portée, de camp et d'extinction qu'`aurasCovering`.
+ */
+export function immunitesDEtatRecues(p: Parameters<typeof aurasCovering>[0]): string[] {
+  return immunitesDEtat(aurasCovering(p).flatMap((r) => r.modifiers));
 }

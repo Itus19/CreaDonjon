@@ -151,8 +151,14 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   const frappes: { actorId: string; choisies: FrappeMalicieuse[] }[] = [];
   // Sens tactique : les usages d'avant la réaction, pour les rendre si le jet rate encore.
   const avantRemboursable = new Map<string, Record<string, number>>();
+  // V4-146 : une seule réaction par action Bonus et par personnage dans une fenêtre (Châtiment divin gratuit OU par emplacement).
+  const bonusPaye = new Set<string>();
   for (const [i, c] of state.choices.entries()) {
     if (answers[String(i)]?.use !== true) continue;
+    if (c.bonus === true) {
+      if (bonusPaye.has(c.actorId)) continue;
+      bonusPaye.add(c.actorId);
+    }
     if (c.refundIfFailed && !avantRemboursable.has(c.actorId)) avantRemboursable.set(c.actorId, { ...(await getEntityRuntimeState(supabase, c.actorId, params.campaignId)).resources });
     // Jouée comme une activation : coûts, ressources, effets, journal. Un refus (ressource épuisée entre-temps) l'écarte.
     const played = await activateFeature(supabase, {
@@ -166,7 +172,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       callerIsGm: authorIsGm,
       locale: params.locale,
       // La réaction se compte à part (ADR 0075) ; un sort de réaction dépense son emplacement (ADR 0076).
-      skipBudget: true,
+      // V4-146 : ce qui coûte l'action Bonus (Châtiment divin) la dépense du budget du tour.
+      skipBudget: c.bonus !== true,
       ...(c.spellSlot ? { spell: { slotLevel: c.spellSlot } } : {}),
     });
     if (!played.ok) continue;

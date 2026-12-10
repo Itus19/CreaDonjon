@@ -1,0 +1,123 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { validateBlockData } from "../schemas/rule-blocks/blocks";
+import { zActivationBlockData } from "../schemas/rule-blocks/playable";
+import type { Aura } from "../schemas/rule-blocks/primitives";
+import { applyPatches } from "./patches";
+import { immunitesDEtatRecues } from "./auras";
+import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
+import type { ResolvedFeature } from "./sheet";
+import type { Rng } from "../dice/rng";
+
+/**
+ * V4-131 et V4-146 — le paladin complet : les règles saisies à la main se lisent
+ * comme le moteur les lira après l'import (`ingest-srd.ts`), et font ce que dit
+ * le SRD 5.2.1.
+ */
+
+const lire = (fichier: string) => JSON.parse(readFileSync(resolve(process.cwd(), `data/srd/${fichier}`), "utf-8")) as Record<string, Record<string, unknown>>;
+const PLAYABLE = lire("playable-2024.json");
+const MODIFIERS = lire("modifiers-2024.json");
+const CHOICES = lire("choices-2024.json");
+const GRANTED = lire("granted-spells-2024.json");
+
+const bloc = (cle: string) => zActivationBlockData.parse((PLAYABLE[cle] as { activation: unknown }).activation);
+const modificateurs = (cle: string) =>
+  validateBlockData("modifiers", { modifiers: MODIFIERS[cle]!.modifiers, ...(MODIFIERS[cle]!.auras ? { auras: MODIFIERS[cle]!.auras } : {}), ...(MODIFIERS[cle]!.patches ? { patches: MODIFIERS[cle]!.patches } : {}) }) as {
+    modifiers: { target: string }[];
+    auras?: Aura[];
+    patches?: ResolvedFeature["patches"];
+  };
+const des = (...valeurs: number[]): Rng => {
+  let i = 0;
+  return { nextInt: () => valeurs[i++] ?? 0 };
+};
+const degats = (p: Partial<PendingRoll> = {}): PendingRoll => ({
+  kind: "damage",
+  roller: "aldric",
+  target: "goule",
+  natural: null,
+  total: 7,
+  critRange: 20,
+  ac: null,
+  dc: null,
+  acBonus: 0,
+  damage: { base: 7, multiplier: 1 },
+  weaponProperties: ["versatile", "melee"],
+  ...p,
+});
+const ctx = { actors: { aldric: { conditions: [], features: [], numbers: {} } } };
+const candidat = (ruleKey: string) => ({ actorId: "aldric", ruleKey, activation: bloc(ruleKey).activations[0]!, resources: [{ key: "paladins-smite", max: 1 }], used: {}, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 });
+
+describe("Châtiment du paladin et Châtiment divin (V4-146)", () => {
+  it("le sort : action Bonus, emplacement de niveau 1, à la touche d'une arme de corps à corps ; 2d8 radiants, +1d8 par niveau, +1d8 contre un Fiélon ou un Mort-vivant", () => {
+    const a = bloc("divine-smite").activations[0]!;
+    expect(a.cost).toEqual({ action: "bonus", resources: [], slot: { level: 1 } });
+    expect(a.trigger).toEqual({ on: "roll", roll: "damage", subject: "self", when: "rolled" });
+    expect(a.when).toEqual({ wielding: "melee" });
+    const roll = applyRollOperations(degats({ targetCreatureType: "undead" }), [{ actorId: "aldric", operations: a.roll_operations!, numbers: { "slot.level": 2 } }], des(0, 0, 0, 0)).roll;
+    expect(roll.total).toBe(7 + 3 + 1);
+  });
+
+  it("le lancer sans emplacement : une fois par repos long, 2d8 ; toujours préparé au niveau 2", () => {
+    expect((validateBlockData("resources", (PLAYABLE["paladin-paladins-smite"] as { resources: unknown }).resources) as { resources: { key: string; recharge: string }[] }).resources[0]).toMatchObject({ key: "paladins-smite", recharge: "long_rest" });
+    const a = bloc("paladin-paladins-smite").activations[0]!;
+    expect(a.cost.resources.map((r) => r.key)).toEqual(["paladins-smite"]);
+    expect(applyRollOperations(degats({ critical: true }), [{ actorId: "aldric", operations: a.roll_operations!, numbers: {} }], des(7, 7, 7, 7)).roll.total).toBe(7 + 32);
+    expect(GRANTED["paladin-paladins-smite"]!.spells).toEqual([{ key: "divine-smite", at_level: 2, always_prepared: true }]);
+  });
+
+  it("une arme à distance n'ouvre ni le Châtiment ni les Frappes radiantes", () => {
+    const pour = (roll: PendingRoll) => eligibleReactions({ roll, candidates: [candidat("paladin-paladins-smite"), candidat("paladin-radiant-strikes")], ctx, teams: { aldric: "pj" }, stamp: null, rng: des() });
+    expect(pour(degats()).choices.map((c) => c.ruleKey)).toEqual(["paladin-paladins-smite"]);
+    expect(pour(degats()).automatic.map((c) => c.ruleKey)).toEqual(["paladin-radiant-strikes"]);
+    const loin = pour(degats({ weaponProperties: ["ammunition", "ranged"] }));
+    expect([...loin.choices, ...loin.automatic]).toEqual([]);
+  });
+});
+
+describe("Frappes radiantes, Toucher réparateur, Fidèle destrier, Style de combat (V4-146)", () => {
+  it("Frappes radiantes : 1d8 radiant d'office, sans coût", () => {
+    const a = bloc("paladin-radiant-strikes").activations[0]!;
+    expect(a.trigger).toMatchObject({ automatic: true });
+    expect(a.cost).toEqual({ action: "none", resources: [] });
+    expect(a.roll_operations).toEqual([{ op: "add_damage", formula: { op: "dice", count: { op: "num", value: 1 }, faces: { op: "num", value: 8 } }, damage_type: "radiant" }]);
+  });
+
+  it("Toucher réparateur : six états retirés, 5 points de l'Imposition des mains chacun", () => {
+    const acts = bloc("paladin-restoring-touch").activations;
+    expect(acts.map((a) => a.effects[0])).toEqual(["blinded", "charmed", "deafened", "frightened", "paralyzed", "stunned"].map((key) => ({ action: "remove_condition", who: "target", key })));
+    for (const a of acts) expect(a.cost.resources).toEqual([{ key: "lay-on-hands", amount: { op: "num", value: 5 } }]);
+  });
+
+  it("Fidèle destrier : Appel de destrier toujours préparé au niveau 5, une fois sans emplacement par repos long", () => {
+    expect(GRANTED["paladin-faithful-steed"]!.spells).toEqual([{ key: "find-steed", at_level: 5, always_prepared: true, free_cast: { uses: 1, refresh: "long_rest" } }]);
+  });
+
+  it("Style de combat : un don de Style de combat, ou Guerrier béni (deux sorts mineurs de clerc)", () => {
+    const lu = validateBlockData("choices", { grants: CHOICES["paladin-fighting-style"]!.grants }) as { grants: { from: { kind: string; options: { id: string; grants: { count?: number; from: unknown }[] }[] } }[] };
+    const options = lu.grants[0]!.from.options;
+    expect(options.map((o) => o.id)).toEqual(["feat", "blessed-warrior"]);
+    expect(options[0]!.grants[0]!.from).toEqual({ kind: "feat", category: "fighting-style" });
+    expect(options[1]!.grants[0]).toMatchObject({ count: 2, from: { kind: "spell", list: "cleric", level: 0 } });
+  });
+});
+
+describe("Aura de dévotion et Aura de courage (V4-131)", () => {
+  it("le paladin est immunisé lui-même ; ses alliés dans l'aura de 3 m aussi, tant qu'il n'est pas Neutralisé", () => {
+    for (const [cle, etat] of [["devotion-aura-of-devotion", "charmed"], ["paladin-aura-of-courage", "frightened"]] as const) {
+      const m = modificateurs(cle);
+      expect(m.modifiers.map((x) => x.target)).toEqual([`immune_condition.${etat}`]);
+      const source = { id: "aldric", pos: { x: 0, y: 0 }, team: "pj", conditions: [] as string[], numbers: {}, label: cle, auras: m.auras! };
+      expect(immunitesDEtatRecues({ target: { id: "lia", pos: { x: 3, y: 0 }, team: "pj" }, sources: [source] })).toEqual([etat]);
+      expect(immunitesDEtatRecues({ target: { id: "lia", pos: { x: 3, y: 0 }, team: "pj" }, sources: [{ ...source, conditions: ["incapacitated"] }] })).toEqual([]);
+    }
+  });
+
+  it("Aura étendue porte les trois auras à 9 m", () => {
+    const f = (cle: string): ResolvedFeature => ({ key: cle, label: cle, source: "class:paladin", modifiers: [], ...(modificateurs(cle).auras ? { auras: modificateurs(cle).auras } : {}), ...(modificateurs(cle).patches ? { patches: modificateurs(cle).patches } : {}) });
+    const r = applyPatches(["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage", "paladin-aura-expansion"].map(f));
+    expect(r.filter((x) => x.auras?.length).map((x) => x.auras![0]!.radius)).toEqual([9, 9, 9]);
+  });
+});

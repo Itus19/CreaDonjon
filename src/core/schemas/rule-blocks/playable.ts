@@ -251,7 +251,16 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("floor_natural"), value: z.number().int().min(2).max(20) }),
   z.object({ op: z.literal("ac_bonus"), value: zFormulaNode }),
   z.object({ op: z.literal("damage_multiplier"), factor: z.number().positive() }),
-  z.object({ op: z.literal("add_damage"), formula: zFormulaNode, damage_type: z.string().min(1).optional() }),
+  /**
+   * Des dégâts en plus (Attaque sournoise), doublés au critique. V4-146 (Châtiment divin) : `extra_vs`, encore
+   * autant contre une cible de ces types de créature (« 1d8 de plus contre un Fiélon ou un Mort-vivant »).
+   */
+  z.object({
+    op: z.literal("add_damage"),
+    formula: zFormulaNode,
+    damage_type: z.string().min(1).optional(),
+    extra_vs: z.object({ creature_types: z.array(z.string().min(1)).min(1), formula: zFormulaNode }).optional(),
+  }),
   /** V3.1-207 : l'assaillant fait une sauvegarde contre `dc` ; échec : l'attaque rate (Majesté souveraine). */
   z.object({ op: z.literal("attacker_save"), ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode }),
   /** V3.1-182 (ADR 0078) : l'attaque vise désormais celui qui réagit (s'interposer). */

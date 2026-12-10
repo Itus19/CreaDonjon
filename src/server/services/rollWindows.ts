@@ -83,6 +83,10 @@ const zPendingRoll = z.object({
   masteryOverride: z.enum(["push", "sap", "slow"]).optional(),
   /** V4-125 : l'avantage ou un allié au contact de la cible (Attaque sournoise). */
   edge: z.boolean().optional(),
+  /** V4-146 : des dégâts d'un coup critique (les dés ajoutés sont doublés). */
+  critical: z.boolean().optional(),
+  /** V4-146 : le type de la créature visée (Châtiment divin contre un Fiélon ou un Mort-vivant). */
+  targetCreatureType: z.string().max(40).nullable().optional(),
 });
 
 const zVueDeFrappe = z.object({
@@ -98,6 +102,8 @@ const zWindowChoice = z.object({
   ruleKey: z.string(),
   activationId: z.string(),
   reaction: z.boolean(),
+  /** V4-146 : se paie sur l'action Bonus du tour (Châtiment divin) : jouée avec le budget du tour. */
+  bonus: z.boolean().optional(),
   limitKey: z.string().nullable(),
   numbers: z.record(z.string(), z.number()),
   operations: z.array(zRollOperation),
@@ -361,6 +367,7 @@ export async function interveneOnRoll(
     ruleKey: e.ruleKey,
     activationId: e.activationId,
     reaction: e.reaction,
+    ...(e.bonus ? { bonus: true } : {}),
     limitKey: e.limitKey,
     numbers: numbersOf(e),
     operations: [...opsOf(e)],

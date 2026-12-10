@@ -14,6 +14,8 @@ import { getCampaignById } from "@/src/server/repos/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
+import { reactionSelonLeType, targetProfileFor } from "@/src/server/services/targetedRoll";
+import { listCombatParticipants } from "@/src/server/repos/combats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -172,7 +174,7 @@ export async function soloRollWindow(
   const pool = { ...lu.pool, candidates: lu.pool.candidates.filter((c) => reagitEnSolo(c.activation)).map((c) => avecFrappesMalicieuses(c, params.pending)) };
 
   const kind = ROLL_KIND[params.pending.kind];
-  const roll: PendingRoll = {
+  let roll: PendingRoll = {
     kind,
     roller: params.ctx.entityId,
     target: reactorKey(params.pending.target_id),
@@ -186,7 +188,13 @@ export async function soloRollWindow(
     damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
     ...(kind === "damage" && params.pending.sneak_edge !== undefined ? { edge: params.pending.sneak_edge } : {}),
+    ...(kind === "damage" && params.pending.critical ? { critical: true } : {}),
   };
+  // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).
+  if (kind === "damage" && combat && roll.target?.startsWith("participant:") && reactionSelonLeType(pool.candidates)) {
+    const cible = (await listCombatParticipants(supabase, combat.id)).find((p) => `participant:${p.id}` === roll.target);
+    if (cible) roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target: cible, isPc: false, campaignId: params.campaignId, worldId: params.ctx.worldId, locale: params.locale })).creatureType };
+  }
 
   const result = await interveneOnRoll(supabase, {
         callerIsGm,

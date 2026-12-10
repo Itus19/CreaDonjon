@@ -40,7 +40,10 @@ describe("les effets passifs SRD écrits à la main", () => {
     expect(RAW["fey-ancestry"].modifiers).toEqual([{ target: "save", op: "advantage", if: { op: "save_vs_condition", key: "charmed" } }]);
     expect(RAW["brave"].modifiers).toEqual([{ target: "save", op: "advantage", if: { op: "save_vs_condition", key: "frightened" } }]);
     expect(RAW["paladin-aura-of-protection"].auras).toMatchObject([{ radius: 3, affects: "allies", self: false }]);
-    expect(RAW["paladin-aura-expansion"].patches).toEqual([{ rule: "paladin-aura-of-protection", field: "aura.radius", value: 9 }]);
+    // V4-131 : les Auras de dévotion et de courage suivent le rayon de l'Aura de protection.
+    expect(RAW["paladin-aura-expansion"].patches).toEqual(
+      ["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage"].map((rule) => ({ rule, field: "aura.radius", value: 9 }))
+    );
   });
 
   it("chaque clé désigne une VRAIE entrée du SRD 2024", () => {
