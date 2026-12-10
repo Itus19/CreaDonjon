@@ -163,6 +163,13 @@ export const zRuntimeState = z.object({
   concentration: zConcentration.nullable().default(null),
   /** V3.1-119 — les choix qu'un repos a rouverts (clés de `character.choices`), en attente d'une réponse. `.default([])`, même raison que `inspiration`. */
   choices_to_refresh: z.array(z.string().min(1)).max(50).default([]),
+  /**
+   * V4-111 (brique A5) — l'heure de jeu jusqu'où les aubes ont été comptées
+   * pour ce personnage (ses charges « à l'aube »). `null` : jamais encore ;
+   * la première lecture pose la marque sans rien recharger. Facultatif
+   * (les lignes déjà en base n'en ont pas) : aucune migration SQL.
+   */
+  dawn_checked_at: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).nullable().optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
 

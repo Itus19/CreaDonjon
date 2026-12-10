@@ -221,6 +221,10 @@ export interface SheetResource {
   recharge: RuleResource["recharge"];
   /** ADR 0095 (V3.1-204) : regagner une utilisation en dépensant autre chose. */
   regain?: RuleResource["regain"];
+  /** V4-111 (brique A5) : ce que rend une recharge, tiré par le serveur ; absent, tout. */
+  recharge_amount?: RuleResource["recharge_amount"];
+  /** V4-111 (brique A5) : le jet de la dernière charge (l'objet détruit ou devenu ordinaire). */
+  last_charge?: RuleResource["last_charge"];
   /** Clé de la fiche (ou de l'objet) qui la déclare. */
   source: string;
 }
@@ -1158,7 +1162,13 @@ function computeResources(p: {
         });
       }
       const existing = byKey.get(r.key);
-      if (!existing || max > existing.max) byKey.set(r.key, { key: r.key, label: r.label, max, recharge: r.recharge, ...(r.regain ? { regain: r.regain } : {}), source: src.key });
+      if (!existing || max > existing.max) byKey.set(r.key, {
+          key: r.key, label: r.label, max, recharge: r.recharge,
+          ...(r.regain ? { regain: r.regain } : {}),
+          ...(r.recharge_amount ? { recharge_amount: r.recharge_amount } : {}),
+          ...(r.last_charge ? { last_charge: r.last_charge } : {}),
+          source: src.key,
+        });
     }
   }
   return [...byKey.values()];
