@@ -88,6 +88,7 @@ export async function suspendrePourContresort(
     niveauDuSort: p.niveau,
     composantes,
     ...(p.lignes ? { lignes: p.lignes } : {}),
+    lectureSignee: !p.callerIsGm,
     locale: p.locale,
   });
   if (!lu || lu.contreurs.length === 0) return null;
@@ -103,6 +104,8 @@ export async function suspendrePourContresort(
   } else {
     await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: ecrits.map((e) => ({ kind: "turn_usage" as const, id: e.id, turn_usage: e.usage })) });
   }
+  // V4-128 : la joueuse n'apprend pas qui peut contrer (sa fiche peut lui être cachée) ; le MJ voit l'offre sous la ligne.
+  if (!p.callerIsGm) return [`${p.casterLabel} commence à lancer ${p.spellLabel}. Le sort attend la réponse du MJ.`];
   const noms = lu.contreurs.map((c) => c.ligne.label).join(", ");
   return [`${p.casterLabel} commence à lancer ${p.spellLabel} : ${noms} peut le contrer (Contresort). Le sort attend la réponse du MJ.`];
 }

@@ -1,4 +1,4 @@
-# ☐ V4-128 — Le moteur lit les fiches cachées des PNJ quand une joueuse agit · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-128 — Le moteur lit les fiches cachées des PNJ quand une joueuse agit · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -9,10 +9,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - `contreursPossibles` (`contresortPnj.ts`) l'emploie quand l'appelant est une joueuse.
 
 **Critères d'acceptation**
-- [ ] Un PNJ du wiki au bloc caché qui a Contresort reçoit l'offre quand une joueuse lance un sort.
-- [ ] Rien du bloc caché n'atteint le client de la joueuse.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un PNJ du wiki au bloc caché qui a Contresort reçoit l'offre quand une joueuse lance un sort.
+- [x] Rien du bloc caché n'atteint le client de la joueuse.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-109.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+- Migration `20261210090000_lecture_signee_des_fiches_du_combat` : `engine_read_combat_statblocks`, demande signée, rend les seuls blocs `statblock` des entités participantes du combat.
+- `readCombatStatblocksForEngine` (`engineSigning.ts`) ; `contreursPossibles` l'emploie quand l'appelant est une joueuse (`lectureSignee`).
+- La phrase rendue à la joueuse ne nomme plus le monstre qui peut contrer ; le MJ voit l'offre sous sa ligne.
+- Test `contresortPnj.test.ts` : la PNJ au bloc caché est repérée par la lecture signée, pas sans.

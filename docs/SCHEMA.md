@@ -881,6 +881,8 @@ RLS de `roll_windows` : lecture par l'auteur, les répondants (`choices[].user_i
 **L'attaque d'opportunité à la table (V4-65, esquisse A, migration `20261209170000_offres_d_opportunite`).** Aucune colonne neuve : l'offre vit sur la ligne de celui qui peut frapper, dans `turn_usage.once`, sous la clé `opportunite:<ligne de celui qui part>`, datée du tour (`round:turn_index`) ; elle ne vaut que ce tour-là, la réponse la retire (et date `reaction_at` s'il frappe). Une joueuse la pose sur une ligne de monstre par le changement signé `turn_usage` (déjà admis). `combat_player_view`, recréée, rend en plus `opportunities` (objet `clé → tour`) pour un allié seulement ; le serveur ne garde que celles du tour en cours.
 
 **Les réactions offertes à la table (V4-109, esquisse A, migration `20261209190000_offres_de_reaction`).** Même forme : l'offre (Représailles, après un coup reçu au contact) vit sur la ligne du personnage, clé `reaction:<règle>:<ligne source>` de `turn_usage.once`, datée du tour. `combat_player_view`, remplacée (même type de retour), rend aussi ces clés dans `opportunities`.
+
+**Lecture signée des fiches du combat (V4-128, migration `20261210090000_lecture_signee_des_fiches_du_combat`).** `engine_read_combat_statblocks(p_payload, p_signature)`, `security definer`, même demande signée que `engine_read_combat` (ADR 0041) : rend `(entity_id, data)` des blocs `statblock` des entités participantes du combat. Le moteur s'en sert au nom d'une joueuse (Contresort d'un PNJ au bloc réservé au MJ) ; rien n'en est rendu au client.
 - Les routes `/api/campaigns/[id]/combats/**` vérifient la même chose avant toute lecture ou écriture (`guardCombatRoute`).
 - En solo, le joueur est propriétaire du monde, donc administrateur : rien ne change pour lui.
 

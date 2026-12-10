@@ -11,6 +11,7 @@ import { getCombatById, listCombatParticipants, updateCombatParticipant, type Co
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import { serverRng } from "@/src/server/services/rng";
+import { readCombatStatblocksForEngine } from "@/src/server/services/engineSigning";
 import { getParticipantCharacteristics } from "@/src/server/services/combats";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
@@ -49,6 +50,8 @@ export async function contreursPossibles(
     composantes: readonly string[];
     /** À la table, pour une joueuse : les lignes lues par la demande signée (la RLS ne les lui montre pas). */
     lignes?: CombatParticipantRow[];
+    /** V4-128 : l'appelant est une joueuse ; les fiches des PNJ se lisent par la demande signée. */
+    lectureSignee?: boolean;
     locale?: Locale;
   }
 ): Promise<{ combat: CombatRow; contreurs: ContreurPossible[] } | null> {
@@ -63,7 +66,9 @@ export async function contreursPossibles(
   const avecEntite = ennemis.filter((e) => e.entity_id !== null);
   if (avecEntite.length > 0) {
     const parEntite = new Map<string, ReturnType<typeof incantationDuPnj>>();
-    for (const b of await listBlocksByTypeForEntities(supabase, avecEntite.map((e) => e.entity_id!), "statblock")) {
+    // V4-128 : pour une joueuse, les fiches se lisent par la demande signée : la RLS lui cache celle d'un PNJ réservé au MJ.
+    const blocs = p.lectureSignee ? await readCombatStatblocksForEngine(supabase, { campaignId: p.campaignId, combatId: p.combatId }) : await listBlocksByTypeForEntities(supabase, avecEntite.map((e) => e.entity_id!), "statblock");
+    for (const b of blocs) {
       const lu = zStatblockBlockData.safeParse(b.data);
       if (lu.success) parEntite.set(b.entity_id, incantationDuPnj(lu.data.actions));
     }
