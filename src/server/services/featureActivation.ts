@@ -34,9 +34,10 @@ import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChang
 import { applyResolvedEffects, resolveTargetedRoll, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { activationLimitAllows, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { limitKey } from "@/src/core/rules/rollWindow";
-import { ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
+import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
+import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
 
 type TypedClient = SupabaseClient<Database>;
@@ -341,6 +342,12 @@ export async function activateFeature(
   // V4-125 (Visée appliquée) : « seulement si vous ne vous êtes pas déplacé ce tour » — lu seulement quand la condition le demande.
   if (JSON.stringify(activation.requires ?? null).includes('"turn.moved"')) {
     actorNumbers["turn.moved"] = await metresParcourusCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+  }
+  // V4-133 (Entrechats dimensionnels) : « aussitôt après avoir effectué l'action Attaque ou Magie » — l'une ou l'autre datée de
+  // son tour ; hors combat, il n'y a pas de tour : permis.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.attack_or_magic"')) {
+    const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_PREMIERE_ATTAQUE, ONCE_MAGIE], callerIsGm: params.callerIsGm });
+    actorNumbers["turn.attack_or_magic"] = fait === false ? 0 : 1;
   }
   // V4-133 (Fusion avec l'ombre) : « dans une zone de Lumière faible ou de Ténèbres » — la lumière à sa place sur le plan du combat
   // (l'ambiante, éclaircie par les lumières portées), sinon celle de la scène (solo hors combat).

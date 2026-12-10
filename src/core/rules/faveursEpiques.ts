@@ -9,6 +9,8 @@ import type { ResolvedEffect } from "./triggers";
 
 export const FAVEUR_IRRESISTIBLE = "boon-of-irresistible-offense";
 export const FAVEUR_MEMOIRE_MAGIQUE = "boon-of-spell-recall";
+/** Entrechats dimensionnels : « aussitôt après avoir effectué l'action Attaque ou Magie ». */
+export const FAVEUR_DEPLACEMENT_DIMENSIONNEL = "boon-of-dimensional-travel";
 
 /** Défenses surmontées : les types dont la Résistance ne joue pas contre ces dégâts. */
 export const RESISTANCES_SURMONTEES: readonly string[] = ["bludgeoning", "piercing", "slashing"];

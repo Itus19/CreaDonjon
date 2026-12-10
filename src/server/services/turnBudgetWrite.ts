@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { EMPTY_TURN_USAGE, limitAllows, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
-import { actionPrise, budgetForTurn, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
+import { actionPrise, budgetForTurn, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/core/rules/actionsCommunes";
@@ -65,7 +65,7 @@ export async function spendTurnBudgetFor(
     epargner?: readonly string[];
   },
 ): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
-  const aDater = [...(params.once ?? []), ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : [])];
+  const aDater = [...(params.once ?? []), ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.kind === "magic" ? [ONCE_MAGIE] : [])];
   return updateTurnBudgetFor(
     supabase,
     params,
@@ -156,6 +156,25 @@ export async function metresParcourusCeTour(supabase: TypedClient, params: { cam
   const ownIndex = Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id));
   const lu = zTurnUsage.safeParse(row.turn_usage);
   return budgetForTurn(lu.success ? lu.data.budget : undefined, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)).moved ?? 0;
+}
+
+/**
+ * V4-133 (Entrechats dimensionnels) — l'un de ces usages « une fois » est-il
+ * daté du tour en cours du personnage (`attaque:premiere`, `action:magie`) ?
+ * `null` hors combat ou hors du combat. Coût : le combat, ses lignes.
+ */
+export async function faitCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; cles: readonly string[]; callerIsGm: boolean }): Promise<boolean | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return null;
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id)));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  const once = (lu.success ? lu.data : EMPTY_TURN_USAGE).once;
+  return params.cles.some((cle) => once[cle] === stamp);
 }
 
 async function readTurnUsage(
@@ -281,7 +300,7 @@ export async function depenserGesteSolo(
   const interdit = interditParEtats(etatsDeLaLigne(lu.ligne, params.effets), params.cout.light === "extra" ? "bonus" : params.cout.kind, lu.budget);
   if (interdit) return { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit) };
   const spent = depenserGeste(lu.budget, params.cout, params.attacksPerAction);
-  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : [])];
+  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : [])];
   const once = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget, once } as unknown as Json });
   if (params.callerId && actionPrise(lu.budget, spent.budget)) {

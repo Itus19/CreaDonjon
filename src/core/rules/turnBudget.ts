@@ -134,3 +134,9 @@ export function spendMovement(budget: TurnBudget, metres: number, speedMetres: n
 export function actionPrise(avant: TurnBudget, apres: TurnBudget): boolean {
   return apres.action < avant.action || apres.bonus < avant.bonus || apres.extraNotMagic < avant.extraNotMagic;
 }
+
+/**
+ * V4-133 (Entrechats dimensionnels) : l'usage « une fois » daté du tour quand
+ * l'action Magie a été payée (l'action Attaque se lit par `attaque:premiere`).
+ */
+export const ONCE_MAGIE = "action:magie";

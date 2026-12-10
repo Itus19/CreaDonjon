@@ -7,6 +7,7 @@ import type { SceneState } from "@/src/core/rules/scene";
 import type { ZoneDeCombat } from "@/src/core/rules/deplacementForce";
 import { arriveeDansLaPiece, lireTeleportation, zonesApresTeleportation } from "@/src/core/rules/teleportation";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
+import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 import { activateFeature } from "@/src/server/services/featureActivation";
@@ -21,7 +22,7 @@ type TypedClient = SupabaseClient<Database>;
  * portée (celle de l'effet `teleport` de leur fiche). Une seule aujourd'hui :
  * on généralisera (lecture des blocs d'activation) au troisième cas concret.
  */
-const TELEPORTS_SOLO = [{ ruleKey: "boon-of-dimensional-travel", activationId: "dimensional-step", porteeM: 9 }] as const;
+const TELEPORTS_SOLO = [{ ruleKey: FAVEUR_DEPLACEMENT_DIMENSIONNEL, activationId: "dimensional-step", porteeM: 9 }] as const;
 
 /**
  * V4-113 (brique C12) — en combat solo, « je me téléporte près d'Ysolde »,
@@ -76,7 +77,7 @@ export async function teleportationSolo(
     ...(destination ? { destination } : {}),
   });
   if (!r.ok) {
-    const pourquoi = r.reason === "limit_reached" ? "déjà jouée ce tour-ci" : r.reason;
+    const pourquoi = r.reason === "limit_reached" ? "déjà jouée ce tour-ci" : r.reason === "requires_not_met" ? "seulement aussitôt après une attaque ou un sort" : r.reason;
     return { geste: geste(false), fait: `La téléportation de ${nom} n'a pas pu être jouée (${pourquoi}).`, aide: null, zones: {} };
   }
 

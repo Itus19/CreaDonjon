@@ -90,7 +90,9 @@ import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
 import type { PendingRoll } from "@/src/core/rules/rollWindow";
 import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
-import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
+import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -1732,6 +1734,11 @@ export async function resolveTargetedRoll(
     const gestes: TriggerEvent[] = input.kind === "spell_save" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+  }
+  // V4-133 (Entrechats dimensionnels) : un sort lancé à la table ne paie pas l'action Magie au compte du tour ; il la date,
+  // seulement pour celui qui porte la faveur (une écriture de sa ligne), pour que la téléportation « aussitôt après » se permette.
+  if (ctx && !params.preset && (input.kind === "spell_attack" || input.kind === "spell_save") && ctx.sheet.features.some((f) => f.key === FAVEUR_DEPLACEMENT_DIMENSIONNEL)) {
+    await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [ONCE_MAGIE], callerIsGm: !joueur });
   }
 
   const targetAfter = outcome.applied.state.actors[targetKey];

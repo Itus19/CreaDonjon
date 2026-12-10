@@ -4722,7 +4722,7 @@
     }
   },
   "boon-of-dimensional-travel": {
-    "_regle": "V4-133 — Faveur de déplacement dimensionnel : la hausse vit dans choices-2024.json ; Entrechats dimensionnels : sans action, une fois par tour, une téléportation de 9 m au plus (brique C12, effet `teleport`) vers un espace libre que le personnage voit ; la place s'écrit sans mouvement ni attaque d'opportunité (featureActivation, `teleporterSurLePlan`).",
+    "_regle": "V4-133 — Faveur de déplacement dimensionnel : la hausse vit dans choices-2024.json ; Entrechats dimensionnels : sans action, une fois par tour, aussitôt après l'action Attaque ou Magie (nombre `turn.attack_or_magic`, usages datés du tour `attaque:premiere` et `action:magie` ; permis hors combat), une téléportation de 9 m au plus (brique C12, effet `teleport`) vers un espace libre que le personnage voit ; la place s'écrit sans mouvement ni attaque d'opportunité (featureActivation, `teleporterSurLePlan`).",
     "activation": {
       "activations": [
         {
@@ -4737,6 +4737,19 @@
           },
           "targets": {
             "kind": "self"
+          },
+          "requires": {
+            "op": "gte",
+            "args": [
+              {
+                "op": "ref",
+                "name": "turn.attack_or_magic"
+              },
+              {
+                "op": "num",
+                "value": 1
+              }
+            ]
           },
           "effects": [
             {
@@ -4755,15 +4768,6 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Aussitôt après avoir effectué l’action Attaque ou Magie",
-          "missing": "Le moment n'est pas vérifié : l'activation se joue aussi sans avoir pris l'action Attaque ou Magie ce tour-ci (la table tranche).",
-          "brick": "timing"
-        }
-      ]
     }
   },
   "boon-of-the-night-spirit": {
