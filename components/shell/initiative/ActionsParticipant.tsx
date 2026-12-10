@@ -1,5 +1,6 @@
 "use client";
 
+import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
@@ -30,7 +31,7 @@ export type DetailsParticipant =
 
 export function detailsDepuisCaracteristiques(c: ParticipantCharacteristics): DetailsParticipant {
   if (c.kind !== "monster") return { kind: "aucun" };
-  const ecrites = [...(c.actions?.actions ?? []), ...(c.legendaryActions?.actions ?? [])].map((a) => ({ name: a.name, text: a.description }));
+  const ecrites = [...(c.actions?.actions ?? []), ...(c.legendaryActions?.actions ?? [])].map(actionDeFiche);
   return { kind: "monstre", caracteristiques: c, actions: actionsDeMonstre(c), ecrites };
 }
 

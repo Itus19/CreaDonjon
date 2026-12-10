@@ -1,3 +1,4 @@
+import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -79,7 +80,7 @@ export async function contreursPossibles(
   }
   for (const e of ennemis.filter((x) => x.entity_id === null)) {
     const car = await getParticipantCharacteristics(supabase, { participant: e, campaignId: p.campaignId, locale: p.locale ?? "fr" });
-    if (car.kind === "monster") fiches.set(e.id, incantationDuPnj((car.actions?.actions ?? []).map((a) => ({ name: a.name, text: a.description }))));
+    if (car.kind === "monster") fiches.set(e.id, incantationDuPnj((car.actions?.actions ?? []).map(actionDeFiche)));
   }
   const zones = new Map((scene?.present ?? []).map((x) => [x.entityId, x.zone]));
   const contreurs: ContreurPossible[] = [];

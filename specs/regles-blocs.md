@@ -150,6 +150,23 @@ Fiche minimale inchangée : `item_properties` pour `item`, `magic_item` et `moun
 | ligne d'inventaire `magic`, `spell` | la fiche magique posée sur sa base (`ref` garde l'épée longue), le sort inscrit |
 | condition `when.this_item` | un modificateur d'attaque ou de dégâts qui ne vaut que pour les jets faits avec cet objet |
 
+### La fiche de créature (V4-60, ADR 0160)
+
+Fiche minimale inchangée : `stat_block` et `actions` pour `monster` (`REQUIRED_BLOCKS`). Elle couvre entièrement les 316 monstres du SRD 2024 et les 3 créatures convoquées de `data/srd/summoned-creatures-2024.json` ; `traits` et `legendary_actions` sont facultatifs. La fiche PNJ allégée (`statblock` d'entité) en est une vue, construite par `statblockFromMonsterBlocks`.
+
+| Champ | Contenu |
+|---|---|
+| `stat_block.speed` (v2) | `walk`, `burrow`, `climb`, `fly`, `swim` en mètres (`{ value, unit: "m" }`), `hover`, `note` (le reste du texte) ; la v1 en texte se relit par `statBlockV1ToV2` |
+| `actions[].id` | clé stable de l'action (`souffle-de-feu`), citée par la multiattaque, la recharge et la traduction |
+| `actions[].play.cost` | `action`, `bonus`, `reaction` ou `legendary` : les actions bonus et les réactions vivent dans `actions` |
+| `actions[].play.usage` | `recharge { min, max }` (5-6) ou `per_day { times }` |
+| `actions[].play.effects`, `targets`, `reach`, `range` | la charge d'effets commune (attaque, dégâts avec sauvegarde, état) ; allonge et portée en mètres |
+| `actions[].play.multiattack` | la multiattaque, en `id` d'actions |
+| `traits[].id`, `usage` | un trait à usages (« 3/jour ») |
+| `legendary_actions.uses` | `count` (3), `lair_count` (4 dans le repaire) ; chaque action garde `play.legendary_cost` |
+
+Une traduction (`ruleset_entry_translations`) ne change que le nom et le texte de `actions`, `legendary_actions` et `traits` ; les nombres, `id` et `play` viennent de la base. Sans `play`, le moteur lit le texte, en anglais ou en français.
+
 ### Règles jouables (V3.1-129/130, ADR 0060 et 0073)
 
 | Bloc | Layout | Contenu |
@@ -221,7 +238,7 @@ const REQUIRED_BLOCKS: Record<EntryType, BlockType[]> = {
   class: ['class_progression', 'class_basics', 'subclass_slot'],
   subclass: ['subclass_features'],   // v2 : des renvois vers des fiches `feature` (V4-57)
   weapon: ['weapon'],
-  monster: ['stat_block'],
+  monster: ['stat_block', 'actions'],
   feature: ['feat'],                 // seulement quand le texte d'origine nomme une catégorie de don (V4-56)
   species: ['species_traits'],       // une fiche de lignage aussi : elle nomme son espèce (`lineage_of`, V4-58)
   background: ['background'],        // la seule forme lue d'un historique (V4-58)

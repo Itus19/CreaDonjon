@@ -125,7 +125,7 @@
 
 | Code | Brique | Forme | État | Phase | Règles (échantillon) | Exemples du SRD | Ticket |
 |---|---|---|---|---|---:|---|---|
-| F1 | Attaque de créature chiffrée | `actions` : bonus d'attaque, dés de dégâts | existe | action | 22 | Gobelin guerrier, Loup, Ogre | — |
+| F1 | Attaque de créature chiffrée | `actions[].play` : l'effet `attack` (C2) ou `damage` avec sauvegarde, coût, allonge, portée, usage (V4-60, ADR 0160) ; sans `play`, lu dans le texte anglais ou français | existe | action | 22 | Gobelin guerrier, Loup, Ogre | — |
 | F2 | Multiattaque | une action qui enchaîne des attaques nommées, avec variantes et remplacement (`zMultiattack`, `multiattaque.ts`, V4-104) ; lue dans 170 des 171 multiattaques du SRD (l'Hydre reste à une attaque) | existe | action | 11 | Troll, Goule, Dragon rouge adulte | — |
 | F3 | Actions et résistance légendaires | budget hors tour rendu à son tour ; un échec devient une réussite, 3 par jour | manque | hors tour | 3 | Dragon rouge adulte, Liche, Vampire | V4-115 |
 | F4 | Incantation de PNJ | sorts à volonté et par jour (V3.2-161) | existe | action | 3 | Dragon rouge adulte, Liche, Mage | — |

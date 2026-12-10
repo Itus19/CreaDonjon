@@ -7,6 +7,8 @@ import { zTrigger } from "../../rules/triggers";
 import { TAILLES } from "../../rules/tailles";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
 import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
+import { zCreatureActionPlay, zCreatureEntryId, zCreatureUsage } from "./creatureBlocks";
+import { zCreatureSpeeds } from "../../rules/vitessesCreature";
 import { zFeatBlockData, zPrerequisitesBlockData } from "./featBlocks";
 
 /**
@@ -282,7 +284,8 @@ export const zCreatureVariant = z
     label: z.string().min(1).max(80),
     armor_class: zFormulaNode.optional(),
     hit_points: zFormulaNode.optional(),
-    speed: z.record(z.string(), z.string()).optional(),
+    /** V4-60 : les modes qu'ajoute la forme, typés comme ceux de la fiche. */
+    speed: zCreatureSpeeds.optional(),
     damage_resistances: z.array(z.string()).max(12).optional(),
     damage_immunities: z.array(z.string()).max(12).optional(),
     condition_immunities: z.array(z.string()).max(12).optional(),
@@ -318,7 +321,8 @@ export const zStatBlockBlockData = z.object({
   armor_class: z.number().int(),
   hit_points: z.number().int(),
   hit_dice: z.string(),
-  speed: z.record(z.string(), z.string()),
+  /** V4-60 (ADR 0160), version 2 : une `Quantity` en mètres par mode (`vitessesCreature.ts`) ; la version 1 était un texte par mode. */
+  speed: zCreatureSpeeds,
   abilities: zStatBlockAbilities,
   saving_throws: z.array(z.object({ ability: z.string(), bonus: z.number().int() })).optional(),
   skills: z.array(z.object({ name: z.string(), bonus: z.number().int() })).optional(),
@@ -343,17 +347,25 @@ export type StatBlockBlockData = z.infer<typeof zStatBlockBlockData>;
 // Aptitudes speciales d'un monstre (ex. Pack Tactics) — jamais dans
 // REQUIRED_BLOCKS : beaucoup de creatures de faible FP n'en ont aucune,
 // un bloc absent n'est pas une lacune.
-export const zTraitEntry = z.object({ name: z.string(), description: z.string() });
+// V4-60 (ADR 0160) : `id` stable (gardé par la traduction) et l'usage borné
+// d'un trait (« Legendary Resistance (3/Day) »). Ce que le trait fait passe par
+// les blocs communs `modifiers` et `triggers`, jamais par un champ du trait.
+export const zTraitEntry = z.object({ id: zCreatureEntryId.optional(), name: z.string(), description: z.string(), usage: zCreatureUsage.optional() });
 export const zTraitsBlockData = z.object({ traits: z.array(zTraitEntry) });
 export type TraitsBlockData = z.infer<typeof zTraitsBlockData>;
 
 // --- actions (layout: key_values, V1-D1) --------------------------------
 export const zActionEntry = z.object({
+  /** V4-60 : la clé du nom anglais du SRD, sans mention d'usage ; une traduction la garde, une multiattaque la cite. */
+  id: zCreatureEntryId.optional(),
   name: z.string(),
   description: z.string(),
   attack_bonus: z.number().int().optional(),
   damage: z.array(z.object({ dice: zFormulaNode, type: z.string().optional() })).optional(),
+  /** V4-60 (ADR 0160) : ce que l'action fait en jeu, en briques communes (`creatureBlocks.ts`). Absent : lue dans le texte, si elle s'y lit. */
+  play: zCreatureActionPlay.optional(),
 });
+export type ActionEntry = z.infer<typeof zActionEntry>;
 export const zActionsBlockData = z.object({ actions: z.array(zActionEntry) });
 export type ActionsBlockData = z.infer<typeof zActionsBlockData>;
 
@@ -362,7 +374,11 @@ export type ActionsBlockData = z.infer<typeof zActionsBlockData>;
 // `damage` sur une action legendaire qui attaque directement, ex. "Tail
 // Swipe" d'un dragon) — jamais dans REQUIRED_BLOCKS, la plupart des
 // monstres n'en ont aucune.
-export const zLegendaryActionsBlockData = z.object({ actions: z.array(zActionEntry) });
+// V4-60 : « Legendary Action Uses: 3 (4 in Lair) » — rendues au début de chaque tour de la créature.
+export const zLegendaryActionsBlockData = z.object({
+  actions: z.array(zActionEntry),
+  uses: z.object({ count: z.number().int().min(1).max(10), lair_count: z.number().int().min(1).max(10).optional() }).strict().optional(),
+});
 export type LegendaryActionsBlockData = z.infer<typeof zLegendaryActionsBlockData>;
 
 // --- prerequisites (layout: chips) et feat (layout: chips), V4-56 -----------

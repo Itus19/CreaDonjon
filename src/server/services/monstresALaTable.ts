@@ -1,3 +1,4 @@
+import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -97,7 +98,7 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
     if (car.kind !== "monster") return null;
     const entrees = [...(car.actions?.actions ?? []), ...(car.legendaryActions?.actions ?? [])];
     return {
-      actions: entrees.map((a) => ({ name: a.name, text: a.description })),
+      actions: entrees.map(actionDeFiche),
       abilities: car.statBlock.abilities,
       sauvegarde: (a) => monsterSaveBonus(car.statBlock, a),
     };

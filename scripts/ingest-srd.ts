@@ -27,6 +27,11 @@ import { ABILITIES, type Ability } from "../src/core/rules/abilities";
 import { attunementByFromSrd } from "../src/core/rules/objetQuiLance";
 import { SRD_CONDITION_EFFECTS } from "../src/core/rules/etats";
 import type { FormulaNode } from "../src/core/formula/ast";
+import { actionJouee, idDeCreature, jeuDesChamps, jeuDuTexte, usageDesChamps } from "../src/core/rules/actionDeCreature";
+import { usageDuNom } from "../src/core/rules/creatureRecharge";
+import { vitessesDuTexte } from "../src/core/rules/vitessesCreature";
+import type { CreatureActionCost } from "../src/core/schemas/rule-blocks/creatureBlocks";
+import type { ActionEntry } from "../src/core/schemas/rule-blocks/blocks";
 import { extractDerivedRefs, type DerivedRef } from "../src/core/rules/refs";
 import {
   mapClassCore,
@@ -1686,11 +1691,9 @@ function statBlockBlock(entry: SrdRecord): EntryBlock | null {
     if (typeof value !== "number") throw new Error(`stat_block : caracteristique ${key} introuvable pour "${String(entry.name)}"`);
   }
 
+  // V4-60 (ADR 0160) : les vitesses typées, en mètres, lues une fois ici.
   const speedRaw = entry.speed as SrdRecord | undefined;
-  const speed: Record<string, string> = {};
-  if (speedRaw && typeof speedRaw === "object") {
-    for (const [k, v] of Object.entries(speedRaw)) if (typeof v === "string") speed[k] = v;
-  }
+  const speed = vitessesDuTexte(speedRaw && typeof speedRaw === "object" ? speedRaw : {});
 
   const sensesRaw = entry.senses as SrdRecord | undefined;
   const senses: Record<string, string> = {};
@@ -1739,11 +1742,14 @@ function statBlockBlock(entry: SrdRecord): EntryBlock | null {
   return { block_type: "stat_block", display: { label: "Caracteristiques", layout: "key_values" }, data, display_order: 150 };
 }
 
-/** `null` sans action listee (4 monstres du SRD 2014 : Grenouille, Hippocampe, Choqueur, Brume de vampire) — l'entree reste "incomplete", fidele a la donnee source. */
-function actionsBlock(entry: SrdRecord): EntryBlock | null {
-  const raw = entry.actions;
-  if (!Array.isArray(raw)) return null;
-  const actions = (raw as SrdRecord[])
+/**
+ * V4-60 (ADR 0160) — les entrées d'action d'un monstre : texte, `id` stable
+ * (clé du nom anglais) et briques (`play`), lues une fois dans le texte du SRD
+ * 2024 (`jeuDuTexte`), à défaut dans les champs structurés du SRD 2014
+ * (`jeuDesChamps`). Le texte reste, la traduction ne remplace que les mots.
+ */
+function actionEntries(raw: SrdRecord[], cost: CreatureActionCost): ActionEntry[] {
+  const lues = raw
     .map((a) => {
       const name = String(a.name ?? "");
       const description = extractProse(a) ?? "";
@@ -1758,14 +1764,33 @@ function actionsBlock(entry: SrdRecord): EntryBlock | null {
           return { dice, type };
         })
         .filter((d): d is { dice: FormulaNode; type: string | undefined } => d !== null);
-      return {
-        name,
-        description,
-        attack_bonus: typeof a.attack_bonus === "number" ? a.attack_bonus : undefined,
-        damage: damage.length > 0 ? damage : undefined,
-      };
+      return { a, name, description, damage };
     })
-    .filter((a): a is NonNullable<typeof a> => a !== null);
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+  const voisines = lues.map((x) => ({ id: idDeCreature(x.name), name: x.name }));
+  return lues.map(({ a, name, description, damage }) => {
+    const duTexte = jeuDuTexte({ name, text: description }, voisines, cost);
+    const play = actionJouee(duTexte) ? duTexte : jeuDesChamps(a, duTexte);
+    return {
+      id: idDeCreature(name),
+      name,
+      description,
+      attack_bonus: typeof a.attack_bonus === "number" ? a.attack_bonus : undefined,
+      damage: damage.length > 0 ? damage : undefined,
+      play,
+    };
+  });
+}
+
+/** `null` sans action listee (4 monstres du SRD 2014 : Grenouille, Hippocampe, Choqueur, Brume de vampire) — l'entree reste "incomplete", fidele a la donnee source. V4-60 : les réactions du SRD 2014 (Parade) rejoignent les actions, avec leur coût. */
+function actionsBlock(entry: SrdRecord): EntryBlock | null {
+  const raw = entry.actions;
+  if (!Array.isArray(raw)) return null;
+  const actions = [
+    ...actionEntries(raw as SrdRecord[], "action"),
+    ...(Array.isArray(entry.bonus_actions) ? actionEntries(entry.bonus_actions as SrdRecord[], "bonus") : []),
+    ...(Array.isArray(entry.reactions) ? actionEntries(entry.reactions as SrdRecord[], "reaction") : []),
+  ];
   if (actions.length === 0) return null;
 
   const data = { actions };
@@ -1779,47 +1804,39 @@ function actionsBlock(entry: SrdRecord): EntryBlock | null {
  * `actionsBlock` (V1-E4b, retour utilisateur : "il manque les actions
  * legendaires") : le SRD porte les memes champs `attack_bonus`/`damage` sur
  * `entry.legendary_actions` que sur `entry.actions` (verifie sur Aboleth,
- * "Psychic Drain" a un `damage` sans `attack_bonus`).
+ * "Psychic Drain" a un `damage` sans `attack_bonus`). V4-60 : le coût
+ * légendaire de chaque action, et les utilisations par round.
  */
 function legendaryActionsBlock(entry: SrdRecord): EntryBlock | null {
   const raw = entry.legendary_actions;
   if (!Array.isArray(raw)) return null;
-  const actions = (raw as SrdRecord[])
-    .map((a) => {
-      const name = String(a.name ?? "");
-      const description = extractProse(a) ?? "";
-      if (!name || !description) return null;
-      const damageRaw = Array.isArray(a.damage) ? (a.damage as SrdRecord[]) : [];
-      const damage = damageRaw
-        .map((d) => {
-          const dice = typeof d.damage_dice === "string" ? tryParseDiceFormula(d.damage_dice) : undefined;
-          if (!dice) return null;
-          const damageType = d.damage_type as SrdRecord | undefined;
-          const type = typeof damageType?.name === "string" ? damageType.name : undefined;
-          return { dice, type };
-        })
-        .filter((d): d is { dice: FormulaNode; type: string | undefined } => d !== null);
-      return {
-        name,
-        description,
-        attack_bonus: typeof a.attack_bonus === "number" ? a.attack_bonus : undefined,
-        damage: damage.length > 0 ? damage : undefined,
-      };
-    })
-    .filter((a): a is NonNullable<typeof a> => a !== null);
+  const actions = actionEntries(raw as SrdRecord[], "legendary");
   if (actions.length === 0) return null;
-
-  const data = { actions };
+  const uses = utilisationsLegendaires(entry);
+  const data = { actions, ...(uses ? { uses } : {}) };
   validateBlockData("legendary_actions", data);
   return { block_type: "legendary_actions", display: { label: "Actions legendaires", layout: "key_values" }, data, display_order: 360 };
+}
+
+/** « Legendary Action Uses: 3 (4 in Lair) » quand la donnée le dit ; sinon les 3 utilisations du SRD 2014, s'il y a des actions légendaires. */
+function utilisationsLegendaires(entry: SrdRecord): { count: number; lair_count?: number } | undefined {
+  const texte = typeof entry.legendary_desc === "string" ? entry.legendary_desc : "";
+  const m = /Legendary Action Uses:\s*(\d+)(?:\s*\((\d+) in Lair\))?/i.exec(texte) ?? /can take (\d+) legendary actions/i.exec(texte);
+  if (!m) return undefined;
+  return { count: Number(m[1]), ...(m[2] ? { lair_count: Number(m[2]) } : {}) };
 }
 
 /** `null` sans aptitude speciale listee (beaucoup de creatures de faible FP n'en ont aucune) — jamais requis, voir REQUIRED_BLOCKS. */
 function traitsBlock(entry: SrdRecord): EntryBlock | null {
   const raw = entry.special_abilities;
   if (!Array.isArray(raw)) return null;
+  // V4-60 : `id` stable et usage borné (« Legendary Resistance (3/Day, or 4/Day in Lair) »).
   const traits = (raw as SrdRecord[])
-    .map((t) => ({ name: String(t.name ?? ""), description: extractProse(t) ?? "" }))
+    .map((t) => {
+      const name = String(t.name ?? "");
+      const usage = usageDuNom(name) ?? usageDesChamps(t);
+      return { id: idDeCreature(name), name, description: extractProse(t) ?? "", ...(usage ? { usage } : {}) };
+    })
     .filter((t) => t.name && t.description);
   if (traits.length === 0) return null;
 
