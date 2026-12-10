@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 148 | 24 | 212 | 384 | 39 % |
+| Aptitudes et dons | 182 | 32 | 177 | 391 | 47 % |
 | Sorts | 91 | 1 | 247 | 339 | 27 % |
 | Objets magiques | 24 | 0 | 279 | 303 | 8 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 4 | 7 | 1 | 12 | 33 % |
-| Espèces | 4 | 23 | 6 | 33 | 12 % |
+| Espèces | 3 | 24 | 6 | 33 | 9 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 437 | 299 | 747 | 1483 | 29 % |
+| **Ensemble** | 470 | 308 | 712 | 1490 | 32 % |
 
 ## Lacunes par brique
 
@@ -28,26 +28,24 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 | Brique | Lacunes |
 |---|---:|
-| `timing` (Moment ou limite) | 5 |
+| `timing` (Moment ou limite) | 3 |
 | `duration` (Durée) | 1 |
 | `choice` (Choix) | 2 |
-| `spell_slots` (Emplacements de sort) | 1 |
+| `spell_slots` (Emplacements de sort) | 0 |
 | `turn_restriction` (Restriction de tour) | 2 |
-| `target_filter` (Cibles filtrées) | 4 |
+| `target_filter` (Cibles filtrées) | 5 |
 | `scaling` (Progression par niveau) | 1 |
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 1 |
 | `ending_event` (Événement de fin) | 2 |
 | `monster_action` (Action de monstre) | 104 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 20 |
+| `other` (Autre) | 25 |
 
 ## Règles concernées, par brique
 
-### `timing` (Moment ou limite) — 5
+### `timing` (Moment ou limite) — 3
 
-- Faveur de prouesse martiale (`boon-of-combat-prowess`) : vous pouvez décider que cette attaque touche
-- Faveur du destin (`boon-of-fate`) : vous pouvez lancer 2d4 et appliquer le total obtenu comme bonus ou malus
 - Arme sacrée (`devotion-sacred-weapon`) : Lorsque vous entreprenez l’action Attaque
 - Mots cinglants (`lore-cutting-words`) : ou bien réussit un test de caractéristique
 - Réflexes de voleur (`thief-thiefs-reflexes`) : Vous pouvez jouer deux tours lors du premier round de chaque combat.
@@ -61,18 +59,15 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Compagnon sauvage (`druid-wild-companion`) : qui adopte une forme animale
 - Forme sauvage (`druid-wild-shape`) : Vous connaissez quatre formes de Bête pour cette aptitude
 
-### `spell_slots` (Emplacements de sort) — 1
-
-- Faveur de mémoire magique (`boon-of-spell-recall`) : Si le résultat obtenu est égal au niveau de l’emplacement, celui-ci n’est pas dépensé
-
 ### `turn_restriction` (Restriction de tour) — 2
 
 - Empoigneur (`grappler`) : vous pouvez recourir simultanément aux options Dégâts et Lutte
 - Abjuration d’ennemis (`paladin-abjure-foes`) : la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus
 
-### `target_filter` (Cibles filtrées) — 4
+### `target_filter` (Cibles filtrées) — 5
 
 - Conduit divin (`cleric-channel-divinity`) : Chaque Mort-vivant de votre choix dans un rayon de 9 m effectue un jet de sauvegarde de Sagesse.
+- Traversée des enfers (`fiend-patron-hurl-through-hell`) : si elle n’est pas un Fiélon
 - Empoigneur (`grappler`) : Vous avez l’Avantage aux jets d’attaque contre une créature à laquelle vous imposez l’état Agrippé
 - Mots cinglants (`lore-cutting-words`) : Lorsqu’une créature que vous voyez dans un rayon de 18 m
 - Conduit divin (`paladin-channel-divinity`) : vous savez où se trouve toute créature des types précités dans un rayon de 18 m
@@ -547,19 +542,24 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 20
+### `other` (Autre) — 25
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
-- Faveur de déplacement dimensionnel (`boon-of-dimensional-travel`) : vous pouvez vous téléporter d’un maximum de 9 m
-- Faveur d’attaque irrésistible (`boon-of-irresistible-offense`) : ne sont pas affectés par la Résistance
-- Faveur d’attaque irrésistible (`boon-of-irresistible-offense`) : Lorsque vous obtenez un 20 au d20 d’un jet d’attaque
-- Faveur de l’esprit nocturne (`boon-of-the-night-spirit`) : vous pouvez vous octroyer l’état Invisible par une action Bonus
-- Faveur de l’esprit nocturne (`boon-of-the-night-spirit`) : vous avez la Résistance à tous les dégâts hormis les dégâts psychiques et radiants
-- Faveur de Vision lucide (`boon-of-truesight`) : Vous disposez de la Vision lucide sur 18 m
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
+- Vision du diable (`eldritch-invocation-devils-sight`) : Vision du diable
+- Lame dévorante (`eldritch-invocation-devouring-blade`) : octroie deux attaques supplémentaires au lieu d’une
+- Frappe occulte (`eldritch-invocation-eldritch-smite`) : vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires
+- Perception transférée (`eldritch-invocation-gaze-of-two-minds`) : vous pouvez toucher une créature consentante afin de percevoir à travers ses sens
+- Présent des sauveurs (`eldritch-invocation-gift-of-the-protectors`) : elle tombe en fait magiquement à 1 point de vie
+- Engagement du maître des chaînes (`eldritch-invocation-investment-of-the-chain-master`) : Par une action Bonus, vous pouvez ordonner au familier d’entreprendre l’action Attaque.
+- Buveuse de vie (`eldritch-invocation-lifedrinker`) : vous pouvez lui infliger 1d6 points de dégâts supplémentaires nécrotiques, psychiques ou radiants (au choix)
+- Maître des ombres (`eldritch-invocation-one-with-shadows`) : Tant que vous vous trouvez dans une zone de Lumière faible ou de Ténèbres
+- Lame assoiffée (`eldritch-invocation-thirsting-blade`) : Vous recevez l’aptitude Attaque supplémentaire avec votre arme de pacte uniquement.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
+- Pacte de la lame (`pact-of-the-blade`) : vous pouvez utiliser votre modificateur de Charisme pour les jets d’attaque et de dégâts
+- Pacte de la chaîne (`pact-of-the-chain`) : vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction
 - Aura de protection (`paladin-aura-of-protection`) : Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
@@ -572,7 +572,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 63
+### Aptitudes non jouables, niveaux 1 à 5 — 47
 
 - niveau 1 : Inspiration bardique (`bard-bardic-inspiration`), partielle
 - niveau 2 : Expertise (`bard-expertise`), non évaluée
@@ -589,17 +589,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Compagnon sauvage (`druid-wild-companion`), partielle
 - niveau 5 : Regain sauvage (`druid-wild-resurgence`), non évaluée
 - niveau 2 : Forme sauvage (`druid-wild-shape`), partielle
-- niveau 2 : Décharge déchirante (`eldritch-invocation-agonizing-blast`), non évaluée
-- niveau 2 : Armure d’ombres (`eldritch-invocation-armor-of-shadows`), non évaluée
-- niveau 2 : Vision du diable (`eldritch-invocation-devils-sight`), non évaluée
-- niveau 2 : Lance occulte (`eldritch-invocation-eldritch-spear`), non évaluée
-- niveau 2 : Vigueur fiélonne (`eldritch-invocation-fiendish-vigor`), non évaluée
-- niveau 2 : Perception transférée (`eldritch-invocation-gaze-of-two-minds`), non évaluée
-- niveau 2 : Mille visages (`eldritch-invocation-mask-of-many-faces`), non évaluée
-- niveau 2 : Visions embrumées (`eldritch-invocation-misty-visions`), non évaluée
-- niveau 5 : Maître des ombres (`eldritch-invocation-one-with-shadows`), non évaluée
-- niveau 2 : Décharge répulsive (`eldritch-invocation-repelling-blast`), non évaluée
-- niveau 5 : Lame assoiffée (`eldritch-invocation-thirsting-blade`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
 - niveau 3 : Aval de la terre (`land-lands-aid`), non évaluée
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
@@ -622,9 +611,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Déplacement sans armure (`monk-unarmored-movement`), non évaluée
 - niveau 2 : Métabolisme surnaturel (`monk-uncanny-metabolism`), non évaluée
 - niveau 3 : Technique de la Paume (`open-hand-technique`), non évaluée
-- niveau 3 : Pacte de la lame (`pact-of-the-blade`), non évaluée
-- niveau 3 : Pacte de la chaîne (`pact-of-the-chain`), non évaluée
-- niveau 3 : Pacte du grimoire (`pact-of-the-tome`), non évaluée
 - niveau 3 : Conduit divin (`paladin-channel-divinity`), partielle
 - niveau 5 : Fidèle destrier (`paladin-faithful-steed`), non évaluée
 - niveau 2 : Style de combat (`paladin-fighting-style`), non évaluée
@@ -634,9 +620,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Ennemi juré (`ranger-favored-enemy`), non évaluée
 - niveau 2 : Style de combat (`ranger-fighting-style`), non évaluée
 - niveau 1 : Incantation (`ranger-spellcasting`), non évaluée
-- niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), non évaluée
-- niveau 2 : Rouerie magique (`warlock-magical-cunning`), non évaluée
-- niveau 1 : Magie de pacte (`warlock-pact-magic`), non évaluée
+- niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), partielle
 
 ### Sorts non jouables, niveaux 0 à 3 — 135
 
@@ -782,7 +766,7 @@ Aptitudes de la classe et de sa sous-classe du SRD, au niveau où elles s'obtien
 
 ### Barbare
 
-aptitudes : 23 jouable(s) sur 24
+aptitudes : 24 jouable(s) sur 24
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -801,12 +785,12 @@ aptitudes : 23 jouable(s) sur 24
 | 15 | 1 | 0 | 0 | – |
 | 17 | 1 | 0 | 0 | – |
 | 18 | 1 | 0 | 0 | – |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 1 | 0 | 0 | – |
 
 ### Barde
 
-aptitudes : 5 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
+aptitudes : 6 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -820,7 +804,7 @@ aptitudes : 5 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 | 10 | 0 | 0 | 1 | Secrets magiques |
 | 14 | 0 | 0 | 1 | Compétence hors pair (Collège du Savoir) |
 | 18 | 1 | 0 | 0 | – |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 0 | 0 | 1 | Verbe de la création |
 
 | Niveau de sort | Jouables | Total | % jouable |
@@ -838,7 +822,7 @@ aptitudes : 5 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 3 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
+aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -852,7 +836,7 @@ aptitudes : 3 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 | 10 | 0 | 0 | 1 | Intervention divine |
 | 14 | 0 | 0 | 1 | Impacts bénis améliorés |
 | 17 | 0 | 0 | 1 | Guérison suprême (Domaine de la Vie) |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 0 | 0 | 1 | Intervention divine suprême |
 
 | Niveau de sort | Jouables | Total | % jouable |
@@ -870,7 +854,7 @@ aptitudes : 3 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 3 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
+aptitudes : 4 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -885,7 +869,7 @@ aptitudes : 3 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
 | 14 | 0 | 0 | 1 | Sanctuaire de dame Nature (circle-of-the-land) |
 | 15 | 0 | 0 | 1 | Fureur élémentaire améliorée |
 | 18 | 0 | 0 | 1 | Incantation animale |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 0 | 0 | 1 | Archidruide |
 
 | Niveau de sort | Jouables | Total | % jouable |
@@ -924,7 +908,7 @@ aptitudes : 21 jouable(s) sur 21
 
 ### Moine
 
-aptitudes : 4 jouable(s) sur 26
+aptitudes : 5 jouable(s) sur 26
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -943,12 +927,12 @@ aptitudes : 4 jouable(s) sur 26
 | 15 | 0 | 0 | 1 | Credo parachevé |
 | 17 | 0 | 0 | 1 | Paume vibratoire (Credo de la Paume) |
 | 18 | 0 | 0 | 1 | Défense supérieure |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 0 | 0 | 1 | Esprit et corps |
 
 ### Paladin
 
-aptitudes : 7 jouable(s) sur 22 ; sorts : 5 jouable(s) sur 34
+aptitudes : 8 jouable(s) sur 22 ; sorts : 5 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -965,7 +949,7 @@ aptitudes : 7 jouable(s) sur 22 ; sorts : 5 jouable(s) sur 34
 | 14 | 0 | 0 | 1 | Toucher réparateur |
 | 15 | 0 | 0 | 1 | Châtiment de protection (Serment de Dévotion) |
 | 18 | 1 | 0 | 0 | – |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 0 | 0 | 1 | Nimbe sacré (Serment de Dévotion) |
 
 | Niveau de sort | Jouables | Total | % jouable |
@@ -978,7 +962,7 @@ aptitudes : 7 jouable(s) sur 22 ; sorts : 5 jouable(s) sur 34
 
 ### Rôdeur
 
-aptitudes : 6 jouable(s) sur 22 ; sorts : 4 jouable(s) sur 38
+aptitudes : 7 jouable(s) sur 22 ; sorts : 4 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -997,7 +981,7 @@ aptitudes : 6 jouable(s) sur 22 ; sorts : 4 jouable(s) sur 38
 | 15 | 0 | 0 | 1 | Défense de chasseur supérieure (Chasseur) |
 | 17 | 0 | 0 | 1 | Chasseur précis |
 | 18 | 0 | 0 | 1 | Sens sauvages |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 0 | 0 | 1 | Tueur implacable |
 
 | Niveau de sort | Jouables | Total | % jouable |
@@ -1032,7 +1016,7 @@ aptitudes : 21 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 14 jouable(s) sur 15 ; sorts : 45 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 45 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1047,7 +1031,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | 7 | 1 | 0 | 0 | – |
 | 14 | 1 | 0 | 0 | – |
 | 18 | 1 | 0 | 0 | – |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
@@ -1065,23 +1049,21 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 5 jouable(s) sur 14 ; sorts : 18 jouable(s) sur 67
-
-Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
+aptitudes : 12 jouable(s) sur 14 ; sorts : 18 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 0 | 0 | 2 | Manifestations occultes, Magie de pacte |
-| 2 | 0 | 0 | 1 | Rouerie magique |
+| 1 | 1 | 1 | 0 | Manifestations occultes |
+| 2 | 1 | 0 | 0 | – |
 | 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 6 | 0 | 0 | 1 | Chance du ténébreux (Protecteur Fiélon) |
-| 9 | 0 | 0 | 1 | Communication avec le protecteur |
+| 6 | 1 | 0 | 0 | – |
+| 9 | 1 | 0 | 0 | – |
 | 10 | 1 | 0 | 0 | – |
-| 11 | 0 | 0 | 1 | Arcanum mystique |
-| 14 | 0 | 0 | 1 | Traversée des enfers (Protecteur Fiélon) |
-| 19 | 0 | 0 | 1 | Faveur épique |
-| 20 | 0 | 0 | 1 | Maître de l’occulte |
+| 11 | 1 | 0 | 0 | – |
+| 14 | 0 | 1 | 0 | Traversée des enfers (Protecteur Fiélon) |
+| 19 | 1 | 0 | 0 | – |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
@@ -1098,7 +1080,7 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Magicien
 
-aptitudes : 14 jouable(s) sur 15 ; sorts : 58 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 58 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1111,7 +1093,7 @@ aptitudes : 14 jouable(s) sur 15 ; sorts : 58 jouable(s) sur 214
 | 10 | 1 | 0 | 0 | – |
 | 14 | 1 | 0 | 0 | – |
 | 18 | 1 | 0 | 0 | – |
-| 19 | 0 | 0 | 1 | Faveur épique |
+| 19 | 1 | 0 | 0 | – |
 | 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |

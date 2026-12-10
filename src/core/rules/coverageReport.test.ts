@@ -286,6 +286,14 @@ describe("assembleCoverage : une aptitude qui n'est qu'un choix de don (V4-133, 
     expect(md.split("\n").find((l) => l.startsWith("| `timing`"))).toMatch(/\| 1 \|$/);
   });
 
+  it("en base, un don est une fiche de type `feature` qui porte un bloc `feat` : il compte aussi", () => {
+    const rows = assembleCoverage([
+      fiche({ key: "x-epic-boon", type: "feature", blocks: [choixDeFaveur] }),
+      fiche({ key: "boon-a", type: "feature", blocks: [{ block_type: "feat", data: { category: "epic-boon" } }, { block_type: "modifiers", data: {} }] }),
+    ]);
+    expect(rows.find((r) => r.key === "x-epic-boon")!.result).toEqual({ state: "playable", gaps: [] });
+  });
+
   it("un choix qui n'offre aucun don connu reste non évalué", () => {
     const rows = assembleCoverage([fiche({ key: "x-epic-boon", type: "feature", blocks: [choixDeFaveur] })]);
     expect(rows.find((r) => r.key === "x-epic-boon")!.result.state).toBe("unevaluated");
