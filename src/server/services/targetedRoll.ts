@@ -681,13 +681,14 @@ async function recordMonsterRoll(
  * V4-107 (B3) : sa taille, ses PV et ses états de la ligne de combat, pour le
  * filtre commun (`filtreDeCible`). La tête reste inconnue : aucune fiche ne la dit.
  */
-export async function targetProfileFor(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; worldId: string; locale: Locale }): Promise<TargetProfile> {
+export async function targetProfileFor(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale }): Promise<TargetProfile> {
   const t = params.target;
   const ligne = {
     ...(t.hp_current !== null && t.hp_max !== null ? { hp: { current: t.hp_current, max: t.hp_max } } : {}),
     conditions: Array.isArray(t.conditions) ? t.conditions.filter((c): c is string => typeof c === "string") : [],
   };
-  if (params.isPc) return { creatureType: "humanoid", conditionImmunities: [], size: "medium", ...ligne };
+  // V4-58 : la taille d'un PJ vient de sa fiche ; lue seulement quand le filtre la demande.
+  if (params.isPc) return { creatureType: "humanoid", conditionImmunities: [], ...ligne };
   if (t.rule_key) {
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: t.rule_key, locale: params.locale });
     if (monster?.statBlock) {
@@ -1294,7 +1295,8 @@ export async function resolveTargetedRoll(
     // V3.1-110 : la cible est vérifiée AVANT de lancer — un refus ne dépense pas d'emplacement.
     const mechanics = await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: action.spellKey });
     if (mechanics?.target) {
-      const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, worldId: campaign.worldId, locale: params.locale });
+      const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+      if (mechanics.target.max_size && targetIsPc) profile.size = await tailleDeLaCible(supabase, { target, isPc: true, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
       const check = isValidTarget({ target: mechanics.target }, profile);
       if (!check.ok) return { ok: false, reason: "invalid_target", detail: { refusal: check.reason, value: check.detail } };
     }

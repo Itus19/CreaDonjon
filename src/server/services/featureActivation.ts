@@ -339,7 +339,7 @@ export async function activateFeature(
   if (activation.targets.filter) {
     for (const id of cibles) {
       const p = participants.find((x) => x.id === id)!;
-      profiles[`participant:${id}`] = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), worldId: campaign.worldId, locale: params.locale });
+      profiles[`participant:${id}`] = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
     }
   }
 
