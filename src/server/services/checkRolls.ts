@@ -1,3 +1,4 @@
+import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -222,6 +223,8 @@ async function recordAndBuildOutcome(
     proficient?: boolean;
     /** V4-105 (D9) : la sauvegarde est ratée d'office par un état (Paralysé, Étourdi…) ; son nom. Aucun dé n'est lancé. */
     echecDOffice?: string;
+    /** V4-130 (Puissance indomptable) : le total ne descend pas sous ce plancher (la valeur de Force). */
+    plancher?: { value: number; label: string };
   }
 ): Promise<RollOutcome> {
   const modifier = params.chips.reduce((sum, c) => sum + c.value, 0);
@@ -237,6 +240,10 @@ async function recordAndBuildOutcome(
     : resolveCheckRoll({ modifier, advantage: params.advantage, bonusDice: params.dice }, serverRng);
   let { total, trace } = rolled;
   const { ast, expression } = rolled;
+  if (params.plancher && !params.echecDOffice && total < params.plancher.value) {
+    total = params.plancher.value;
+    trace = [...trace, { text: params.plancher.label, value: params.plancher.value }];
+  }
 
   // V3.1-163 (ADR 0075) : le d20 est connu, rien n'est écrit — le personnage peut-il réagir sur son propre jet ?
   if (params.react && !params.react.preset && !params.echecDOffice && params.campaignId && params.emit) {
@@ -342,6 +349,12 @@ async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionCont
   return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet) });
 }
 
+/** V4-130 — Puissance indomptable : le plancher d'un test ou d'une sauvegarde de Force (la valeur de Force), s'il compte. */
+function plancherDeForce(ctx: CharacterActionContext, test: Parameters<typeof totalDeLaFiche>[1]): { plancher?: { value: number; label: string } } {
+  const plancher = totalDeLaFiche(ctx.sheet, test, Number.NEGATIVE_INFINITY);
+  return Number.isFinite(plancher) ? { plancher: { value: plancher, label: "Puissance indomptable" } } : {};
+}
+
 /** « (désavantage : Empoisonné) » pour le libellé du jet ; vide quand les états ne changent rien. */
 function mentionDesEtats(avantage: AdvantageState, raisons: readonly string[]): string {
   if (avantage === "normal" || raisons.length === 0) return "";
@@ -369,7 +382,9 @@ export async function rollAbilityCheck(
     what: `Test de ${ABILITY_LABELS[params.ability]}` + mentionDesEtats(etats.avantage, etats.raisons) + (params.reroll ? REROLL_SUFFIX : ""),
     chips,
     dice: ctx.sheet.abilityChecks[params.ability].dice,
-    advantage: combinerTous(params.advantage, etats.avantage),
+    // V4-130 : l'avantage de la fiche (la Rage aux tests de Force) compte aussi.
+    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: params.ability })),
+    ...plancherDeForce(ctx, { kind: "ability", key: params.ability }),
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,
@@ -407,7 +422,8 @@ export async function rollSkillCheck(
     chips: skillResult.sources,
     dice: skillResult.dice,
     proficient: usesProficiency(skillResult),
-    advantage: combinerTous(params.advantage, etats.avantage),
+    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: params.skill })),
+    ...plancherDeForce(ctx, { kind: "skill", key: params.skill, ability: SKILL_ABILITIES[params.skill] }),
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,
@@ -455,7 +471,9 @@ export async function rollSavingThrow(
     what: `Sauvegarde de ${ABILITY_LABELS[params.ability]}` + mentionDesEtats(avantageDesEtats, nomsDesEtats) + (params.reroll ? REROLL_SUFFIX : ""),
     chips: saveResult.sources,
     dice: saveResult.dice,
-    advantage: combinerTous(params.advantage, avantageDesEtats),
+    // V4-130 : l'avantage de la fiche (Rage, Sens du danger sauf Neutralisé) compte aussi.
+    advantage: combinerTous(params.advantage, avantageDesEtats, avantageDeSauvegardeDeLaFiche(ctx.sheet, params.ability, profil.etats)),
+    ...plancherDeForce(ctx, { kind: "save", key: params.ability }),
     ...(parSesEtats === "fail" ? { echecDOffice: nomsDesEtats.join(", ") } : {}),
     dc: params.dc,
     hidden: params.hidden,

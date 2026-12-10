@@ -1,6 +1,7 @@
 import { DODGE_MARKER, esquiveActive, parseAideMarker } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
 import { STEADY_AIM_MARKER } from "./roublard";
+import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
 
 /**
  * V3.1-148 — Les bottes des armes maîtrisées (SRD 5.2.1, « Weapon Mastery
@@ -69,7 +70,8 @@ export function vitesseRalentie(vitesseMetres: number, conditions: readonly stri
   // V4-125 : Visée appliquée met la Vitesse à 0 jusqu'à la fin du tour.
   if (conditions.includes(STEADY_AIM_MARKER)) return 0;
   const ralenti = conditions.some((c) => parseMasteryMarker(c)?.kind === "slow");
-  return ralenti ? Math.max(0, vitesseMetres - RALENTISSEMENT_METRES) : vitesseMetres;
+  // V4-130 : Coup au jarret retire aussi 4,5 m (il s'ajoute au Ralentissement : deux effets différents).
+  return vitesseAuJarret(ralenti ? Math.max(0, vitesseMetres - RALENTISSEMENT_METRES) : vitesseMetres, conditions);
 }
 
 /** Ce que la botte de l'arme fait après un jet d'attaque. `mastery` : la clé de botte de l'arme, si elle est maîtrisée. */
@@ -171,7 +173,10 @@ export function advantageFromMarkers(p: {
  * V4-66 : l'esquive (`dodging`) tombe au début du tour de son porteur (`bearer`, la ligne qui la porte).
  */
 export function expiredMasteryMarkers(conditions: readonly string[], p: { startingSource: string | null; endingSource: string | null; round: number; bearer?: string }): string[] {
+  // V4-130 : les marques du Coup brutal tombent au début du prochain tour de leur source.
+  const brutales = new Set(marquesDeCoupBrutalEteintes(conditions, { startingSource: p.startingSource }));
   return conditions.filter((c) => {
+    if (brutales.has(c)) return true;
     if (c === DODGE_MARKER) return p.bearer !== undefined && p.bearer === p.startingSource;
     // V4-125 : Visée appliquée tombe à la fin du tour de son porteur.
     if (c === STEADY_AIM_MARKER) return p.bearer !== undefined && p.bearer === p.endingSource;
@@ -189,6 +194,8 @@ export function conditionLabel(condition: string): string {
   if (condition === DODGE_MARKER) return "Esquive";
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
   if (parseAideMarker(condition)) return "Aidé";
+  const brutale = nomDeMarqueDeCoupBrutal(condition);
+  if (brutale) return brutale;
   const m = parseMasteryMarker(condition);
   if (!m) return condition;
   return m.kind === "sap" ? "Sapé" : m.kind === "vex" ? "Vexé" : m.kind === "slow" ? "Ralenti" : "Étudié";

@@ -23,7 +23,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `curseur` | Curseur de plage horaire | components/shell/scheduling/TimeRangeSlider.tsx | 2 |
 | `curseur-natif` | Curseur natif (range) | PersonnalisationPanel.tsx · PersonalityPoleSliders.tsx · MusicBlockEditor.tsx · ImageBlockEditor.tsx | 2 |
 | `compteur` | Compteur ▲▼ | components/shared/Stepper.tsx | 3 |
-| `des` | Outil de dés unique | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 11 |
+| `des` | Outil de dés unique (pastilles du pré-réglage : Surcharge V4-129, Témérité et Coup brutal V4-130) | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 11 |
 | `barres` | Barres de progression | CharacterSheetHeader.tsx · InventoryPanel.tsx | 2 |
 | `frise-du-calcul` | Frise du calcul de l'histoire | components/shared/FriseDuCalcul.tsx | 8 |
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
@@ -55,7 +55,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `commande-e` | Jauge à commandes (CommandeE) | components/shared/CommandeE.tsx (CommandeE · CommandeESquelette) · CharacterSheetHeader.tsx (InspirationBadge) | 17 |
 | `jet-monstre` | Bouton de jet de monstre | components/rules/MonsterRollButton.tsx | 2 |
 | `identite` | Identité : prénom, nom, naissance | CharacterSheetHeader.tsx (NameFields · BirthFields) | 6 |
-| `actions-jouables` | Onglet Actions — règles jouables (V3.1-131) | components/blocks/ActivationsPanel.tsx · lib/ui/activationFiche.ts | 6 |
+| `actions-jouables` | Onglet Actions — règles jouables (V3.1-131 ; « Prolonger » sur la Rage active, V4-130) | components/blocks/ActivationsPanel.tsx · lib/ui/activationFiche.ts | 6 |
 | `actions-modifiees` | Actions modifiées : budget du tour, action bonus, sorts (V3.1-166) | components/shell/combat/CombatJoueur.tsx · components/blocks/ActivationsPanel.tsx | 5 |
 | `valeurs-calculees` | Valeurs calculées : dés de bonus, sens, vitesses, maîtrises accordées (V3.1-157) | TuileCaracteristique.tsx · RangeeChiffree.tsx · ActionsTab.tsx · MasteriesTab.tsx · PlayableCharacterSheet.tsx · lib/ui/valeursCalculees.ts · lib/ui/modificateursFiche.ts | 6 |
 

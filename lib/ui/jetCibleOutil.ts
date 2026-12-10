@@ -13,6 +13,7 @@ import {
   type GenreJetCible,
 } from "@/lib/ui/initiative";
 import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui/initiativeApi";
+import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { ErreurLancer, sortieSansDes, type CibleDeJet, type PastilleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
 
 /**
@@ -75,14 +76,34 @@ export interface ParametresJetCible {
    * et le sort s'y prêtent : la Surcharge (`overchannel`), l'épargne du Façonneur de sorts (`spared`).
    */
   pastilles?: PastilleDeJet[];
+  /**
+   * V4-130 (esquisse B) : les effets du Coup brutal que le barbare connaît, proposés dans l'outil des
+   * dégâts qui suit une touche, seulement quand l'attaque a renoncé à l'avantage (`brutal`).
+   */
+  pastillesCoupBrutal?: PastilleDeJet[];
 }
 
 /** V4-129 — les identifiants des pastilles que le serveur comprend, posés sur l'action du sort. */
 export const PASTILLE_SURCHARGE = "overchannel";
 export const PASTILLE_EPARGNE = "spared";
+/** V4-130 — la Témérité et le Coup brutal, posés sur l'action d'arme ; l'effet du Coup brutal, aux dégâts (`brutal:<effet>`). */
+export const PASTILLE_TEMERITE = "reckless";
+export const PASTILLE_COUP_BRUTAL = "brutal";
+export const PREFIXE_EFFET_BRUTAL = "brutal:";
 
 function avecPastilles(action: DemandeJetCible["action"], cochees: readonly string[] | undefined): DemandeJetCible["action"] {
-  if (action.kind !== "spell" || !cochees || cochees.length === 0) return action;
+  if (!cochees || cochees.length === 0) return action;
+  if (action.kind === "weapon") {
+    const effets = cochees.filter((c) => c.startsWith(PREFIXE_EFFET_BRUTAL)).map((c) => c.slice(PREFIXE_EFFET_BRUTAL.length));
+    const connus = effets.filter((e): e is (typeof COUPS_BRUTAUX)[number] => (COUPS_BRUTAUX as readonly string[]).includes(e));
+    return {
+      ...action,
+      ...(cochees.includes(PASTILLE_TEMERITE) ? { reckless: true } : {}),
+      ...(cochees.includes(PASTILLE_COUP_BRUTAL) ? { brutal: true } : {}),
+      ...(connus.length > 0 ? { brutalEffects: connus.slice(0, 2) } : {}),
+    };
+  }
+  if (action.kind !== "spell") return action;
   return {
     ...action,
     ...(cochees.includes(PASTILLE_SURCHARGE) ? { overchannel: true } : {}),
@@ -148,7 +169,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             touche: false,
             critique: degats.critique,
             avantageInitial: undefined,
-            pastilles: undefined,
+            // V4-130 (esquisse B) : le Coup brutal pris au jet propose ses effets ici, après la touche.
+            pastilles: degats.demande.action.kind === "weapon" && degats.demande.action.brutal ? p.pastillesCoupBrutal : undefined,
           });
           const suite: SuiteDeJet = { libelle: textes.lancerDegats(p.formule), lancer: lancerDegats, preReglage };
           if (validationMjRequise(p.acteur, cible)) {

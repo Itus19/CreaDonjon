@@ -243,7 +243,7 @@ export type ResolvedEffect =
       /** V3.1-105 : un coup critique — deux échecs pour un PJ déjà à 0 PV. */
       critical?: boolean;
       /** V4-109 (A10) : la chute à 0 PV déjà tranchée par l'appelant (le tour des PNJ) ; le tour la suit sans trancher deux fois. */
-      at_zero?: { stays: boolean; text: string | null; depense: string | null };
+      at_zero?: { stays: boolean; text: string | null; depense: string | null; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number };
     }
   | { action: "heal"; who: string; amount: number }
   | { action: "temp_hp"; who: string; amount: number }

@@ -1,3 +1,4 @@
+import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { OWN_INITIATIVE_MAX, OWN_INITIATIVE_MIN, sortByInitiative } from "@/src/core/rules/combat";
 import { readUnversionedSpellBlock } from "@/src/core/rules/spellForm";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -267,6 +268,28 @@ export function choixDuMagicien(p: {
     epargne: niveauMagicien >= 6 && p.genre === "spell_save" && (p.ecole ?? "").toLowerCase() === "evocation",
   };
 }
+
+/**
+ * V4-130 (esquisses A et B) — ce que le barbare peut choisir à une attaque d'arme, d'après son
+ * niveau : la Témérité (2), le Coup brutal (9 : Appuyé, Au jarret ; 13 : Stupéfiant, Déchirant ;
+ * 17 : deux effets à la fois). Le serveur revérifie tout (première attaque, Force, Témérité prise).
+ */
+export function choixDuBarbare(p: { classes: readonly { class: { kind: string; key?: string }; level: number }[] }): {
+  temerite: boolean;
+  coupBrutal: boolean;
+  effets: CoupBrutalUi[];
+  maxEffets: number;
+} {
+  const niveau = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "barbarian")?.level ?? 0;
+  const coupBrutal = niveau >= 9;
+  return {
+    temerite: niveau >= 2,
+    coupBrutal,
+    effets: !coupBrutal ? [] : niveau >= 13 ? ["forceful", "hamstring", "staggering", "sundering"] : ["forceful", "hamstring"],
+    maxEffets: !coupBrutal ? 0 : niveau >= 17 ? 2 : 1,
+  };
+}
+type CoupBrutalUi = (typeof COUPS_BRUTAUX)[number];
 
 /**
  * V4-129 — les sorts que le magicien lance sans emplacement, d'après les réponses de sa fiche : la

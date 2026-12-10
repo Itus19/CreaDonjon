@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ResolvedFeature } from "./sheet";
 import { zEffect } from "./triggers";
 import { zEffectVariant } from "../schemas/rule-blocks/effectVocabulary";
+import { zModifier } from "../schemas/rule-blocks/primitives";
 
 /**
  * V3.1-168 (ADR 0077) — une règle qui en modifie une autre, par des
@@ -12,7 +13,10 @@ import { zEffectVariant } from "../schemas/rule-blocks/effectVocabulary";
  * règle absente, ou un champ inconnu, ne fait rien. V4-70 : des effets
  * ajoutés à une activation (`activation.<id>.effects`, `{ append: [...] }`) ;
  * V4-125 : des variantes (`activation.<id>.variants`, `{ append: [...] }`).
+ * V4-130 : des modificateurs ajoutés à un effet qui dure (`durable_effect.<id>.modifiers`,
+ * `{ append: [...] }` : Savoir primal et Rage aveugle ajoutent à la Rage).
  */
+const zAppendModifiers = z.object({ append: z.array(zModifier).min(1).max(12) });
 const zAppendEffects = z.object({ append: z.array(zEffect).min(1).max(8) });
 /** V4-125 : des variantes ajoutées à une activation (Coups vicieux, Furtivité suprême : des effets de plus pour la Frappe malicieuse). */
 const zAppendVariants = z.object({
@@ -71,6 +75,17 @@ export function applyPatches(
             ),
           },
         };
+      } else if (kind === "durable_effect" && rest.length === 2 && rest[1] === "modifiers" && out.activation) {
+        const lu = zAppendModifiers.safeParse(p.value);
+        if (lu.success) {
+          out = {
+            ...out,
+            activation: {
+              ...out.activation,
+              durable_effects: out.activation.durable_effects.map((d) => (d.id === rest[0] ? { ...d, modifiers: [...d.modifiers, ...lu.data.append] } : d)),
+            },
+          };
+        }
       } else if (
         kind === "activation" &&
         rest.length === 2 &&

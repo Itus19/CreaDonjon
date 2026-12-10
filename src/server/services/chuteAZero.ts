@@ -15,6 +15,11 @@ import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
+import { actorNumbersFor } from "@/src/server/services/actorNumbers";
+import { RAGE, RAGE_EFFECT, RAGE_IMPLACABLE, ddRageImplacable, pvRageImplacable } from "@/src/core/rules/barbare";
+
+/** V4-130 : la ressource qui compte les usages de Rage implacable depuis le dernier repos (`playable-2024.json`). */
+const COMPTEUR_RAGE_IMPLACABLE = "relentless-rage";
 
 type TypedClient = SupabaseClient<Database>;
 type Chute = NonNullable<TurnActor["chuteAZero"]>;
@@ -48,6 +53,21 @@ async function chuteDuPersonnage(supabase: TypedClient, p: { entityId: string; c
         ...(op.save ? { sauvegarde: { bonus: ctx.sheet.savingThrows[op.save.ability].mod, d20s: d20s() } } : {}),
       };
     }
+  }
+  // V4-130 : Rage implacable — en Rage, la sauvegarde de Constitution (DD 10, +5 par usage depuis le repos) ; réussie, deux fois le niveau en PV.
+  if (ctx.sheet.features.some((f) => f.key === RAGE_IMPLACABLE) && ctx.activeEffects.some((e) => e.ruleKey === RAGE && e.effectId === RAGE_EFFECT)) {
+    const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
+    const usages = etat.resources[COMPTEUR_RAGE_IMPLACABLE] ?? 0;
+    const niveau = actorNumbersFor(ctx, RAGE_IMPLACABLE)["class.level"] ?? 11;
+    return {
+      label: "Rage implacable",
+      nom: ctx.entityName,
+      op: { op: "stay_at_1", save: { ability: "con", dc: { op: "num", value: ddRageImplacable(usages) } } },
+      pv: pvRageImplacable(niveau),
+      // Le compteur des usages : toujours « disponible », chaque tentative l'avance (le DD monte de 5).
+      ressource: { key: COMPTEUR_RAGE_IMPLACABLE, disponible: true },
+      sauvegarde: { bonus: ctx.sheet.savingThrows.con.mod, d20s: d20s() },
+    };
   }
   return null;
 }

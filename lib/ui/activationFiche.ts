@@ -243,3 +243,8 @@ export function tempsRestant(effet: Pick<ActiveDurableEffect, "remainingRounds" 
   if (effet.untilRest) return { genre: "repos" };
   return { genre: "permanent" };
 }
+
+/** V4-130 (esquisse A) : la Rage en cours ; son bouton la prolonge (action Bonus, sans usage) au lieu de la relancer. */
+export function rageAProlonger(ruleKey: string, effets: readonly Pick<ActiveDurableEffect, "ruleKey" | "effectId">[]): boolean {
+  return ruleKey === "barbarian-rage" && effets.some((e) => e.ruleKey === "barbarian-rage" && e.effectId === "rage");
+}

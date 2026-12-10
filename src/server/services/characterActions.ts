@@ -190,6 +190,11 @@ export interface CharacterActionContext {
  * aucun ruleset n'est resolvable (monde sans ruleset par defaut, campagne
  * sans ruleset epingle).
  */
+/** V4-130 : renoncer à l'avantage (Coup brutal) le retire, sans toucher au désavantage. */
+function sansAvantageSi(etat: AdvantageState, renonce: boolean): AdvantageState {
+  return renonce && etat === "advantage" ? "normal" : etat;
+}
+
 export async function resolveCharacterActionContext(
   supabase: TypedClient,
   entityId: string,
@@ -493,6 +498,8 @@ export async function rollWeaponAttack(
     campaignId: string | null;
     itemId: string;
     advantage: AdvantageState;
+    /** V4-130 (Coup brutal) : l'attaquant renonce à tout avantage, celui de sa fiche compris (Témérité). */
+    renonceALAvantage?: boolean;
     locale: Locale;
     /**
      * V3.1-163 : une attaque de la fiche, sans cible — les réactions automatiques du personnage sur son propre jet
@@ -515,7 +522,8 @@ export async function rollWeaponAttack(
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), item: `item:${item.id}`, ...(params.faits ? { faits: params.faits } : {}) });
+  // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${item.id}`, ...(params.faits ? { faits: params.faits } : {}) });
   // Decision de perimetre (V1-B5) : aucune maitrise d'arme n'est modelisee
   // par classe aujourd'hui (seulement competences/JS, cf. sheet.ts) — le
   // bonus de maitrise est toujours applique aux attaques d'arme.
@@ -524,7 +532,7 @@ export async function rollWeaponAttack(
       abilityMod,
       proficiencyBonus: ctx.sheet.proficiencyBonus,
       proficient: true,
-      advantage: combineAdvantage(params.advantage, extra.rollState),
+      advantage: sansAvantageSi(combineAdvantage(params.advantage, extra.rollState), params.renonceALAvantage === true),
       bonus: extra.value,
       bonusDice: extra.dice,
       critRange: extra.critRange,
