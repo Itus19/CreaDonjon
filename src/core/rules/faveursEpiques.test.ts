@@ -15,13 +15,13 @@ describe("V4-133 — Faveur d'attaque irrésistible", () => {
 
   it("Frappe écrasante : sur un 20, la valeur de la caractéristique augmentée par le don (Force ou Dextérité)", () => {
     const valeurs = { str: 24, dex: 14 };
-    expect(frappeEcrasante({ critique: true, choix: ["dex"], valeurs })).toBe(14);
-    expect(frappeEcrasante({ critique: true, choix: ["str"], valeurs })).toBe(24);
-    expect(frappeEcrasante({ critique: false, choix: ["str"], valeurs })).toBe(0);
+    expect(frappeEcrasante({ vingt: true, choix: ["dex"], valeurs })).toBe(14);
+    expect(frappeEcrasante({ vingt: true, choix: ["str"], valeurs })).toBe(24);
+    expect(frappeEcrasante({ vingt: false, choix: ["str"], valeurs })).toBe(0);
   });
 
   it("choix illisible : la plus haute des deux, jamais rien d'inventé ailleurs", () => {
-    expect(frappeEcrasante({ critique: true, choix: undefined, valeurs: { str: 12, dex: 20 } })).toBe(20);
+    expect(frappeEcrasante({ vingt: true, choix: undefined, valeurs: { str: 12, dex: 20 } })).toBe(20);
   });
 });
 
@@ -39,12 +39,12 @@ describe("V4-133 — Faveur de mémoire magique (Incantation gratuite)", () => {
 describe("V4-133 — attaqueIrresistible : ce que la faveur ajoute à une attaque qui touche", () => {
   const valeurs = { str: 22, dex: 12 };
   it("sans la faveur : rien", () => {
-    expect(attaqueIrresistible({ choix: { "fighter-epic-boon.boon": ["boon-of-fate"] }, valeurs, critique: true })).toBeNull();
+    expect(attaqueIrresistible({ choix: { "fighter-epic-boon.boon": ["boon-of-fate"] }, valeurs, vingt: true })).toBeNull();
   });
-  it("avec : la Résistance physique ignorée, et la Frappe écrasante au critique d'après le choix enregistré", () => {
+  it("avec : la Résistance physique ignorée, et la Frappe écrasante sur un 20 au dé d'après le choix enregistré", () => {
     const choix = { "fighter-epic-boon.boon": ["boon-of-irresistible-offense"], "fighter-epic-boon.boon.boon-of-irresistible-offense.ability": ["str"] };
-    expect(attaqueIrresistible({ choix, valeurs, critique: true })).toEqual({ bonus: 22, ignore_resistance: ["bludgeoning", "piercing", "slashing"] });
-    expect(attaqueIrresistible({ choix, valeurs, critique: false })?.bonus).toBe(0);
+    expect(attaqueIrresistible({ choix, valeurs, vingt: true })).toEqual({ bonus: 22, ignore_resistance: ["bludgeoning", "piercing", "slashing"] });
+    expect(attaqueIrresistible({ choix, valeurs, vingt: false })?.bonus).toBe(0);
   });
 });
 

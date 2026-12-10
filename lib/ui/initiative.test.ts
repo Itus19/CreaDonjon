@@ -342,6 +342,10 @@ describe("jets ciblés : dés, avantage, suite (V3.1-38 suite)", () => {
       jeton: null,
     });
     expect(demandeDegatsApres({ ...base, verdict: "hit", chained: { ...chained, token: "jeton-signe" } })?.jeton).toBe("jeton-signe");
+    // V4-133 : le 20 au dé passe de la touche aux dégâts (Frappe écrasante), et du MJ au serveur.
+    expect(demandeDegatsApres({ ...base, verdict: "hit", chained: { ...chained, natural20: true } })?.vingt).toBe(true);
+    expect(corpsJetCible(demande, { vingt: true })).toMatchObject({ natural20: true });
+    expect(corpsJetCible(demande, {})).not.toHaveProperty("natural20");
     expect(demandeDegatsApres({ ...base, verdict: "miss" })).toBeNull();
   });
 });

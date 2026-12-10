@@ -43,6 +43,11 @@ describe("le jeton de dégâts d'un joueur (V3.1-107)", () => {
     expect(jeton).toMatchObject({ actor: base.actorEntityId, action: '{"itemId":"i1","kind":"weapon"}', target: base.targetId, critical: true });
   });
 
+  it("V4-133 : le 20 au dé voyage signé avec le jeton (Frappe écrasante), absent sinon", () => {
+    expect(verifyDamageToken(signDamageToken({ ...base, natural20: true, now: t0 }, CLE), CLE, t0)?.natural20).toBe(true);
+    expect(verifyDamageToken(signDamageToken({ ...base, now: t0 }, CLE), CLE, t0)).not.toHaveProperty("natural20");
+  });
+
   it("refusé : modifié, signé par une autre clé, ou vieux de plus de dix minutes", () => {
     const jeton = signDamageToken({ ...base, now: t0 }, CLE);
     const [corps, signature] = jeton.split(".");

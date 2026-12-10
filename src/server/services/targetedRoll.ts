@@ -4,7 +4,7 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { immunitesDEtat } from "@/src/core/rules/etats";
-import { allieAuContact, jetEnSituation, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, defensesEnSituation, jetEnSituation, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
@@ -21,7 +21,7 @@ import { perceptionConditions } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { attackSightFor, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
+import { attackSightFor, lightingOf, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
@@ -594,6 +594,8 @@ export interface ChainedDamage {
   critical: boolean;
   /** V4-125 : la condition de l'Attaque sournoise remplie (ou non) ; absente quand le moteur ne peut pas le savoir. */
   edge?: boolean;
+  /** V4-133 : le d20 naturel de l'attaque valait 20 (Frappe écrasante de la Faveur d'attaque irrésistible). */
+  natural20?: boolean;
   /** V3.1-107 : au nom d'un joueur, le jeton signé à présenter avec la demande de dégâts. */
   token?: string;
 }
@@ -643,6 +645,11 @@ export interface PresetAttack {
   masteryOverride?: TacticalMastery;
   /** V4-133 (Visée infaillible) : l'attaque ratée touche. */
   forcedHit?: boolean;
+}
+
+/** V4-133 : le d20 naturel vaut 20 ; il est toujours le premier pas de la trace (`resolveAttackRoll`, `attackFromPreset`). */
+function vingtNaturel(attack: Pick<AttackRollResult, "trace">): boolean {
+  return attack.trace[0]?.value === 20;
 }
 
 function attackFromPreset(p: PresetAttack): AttackRollResult {
@@ -737,7 +744,13 @@ export async function targetDamageDefenses(
 ): Promise<TurnActor["defenses"]> {
   if (params.target.entity_id && params.isPc) {
     const ctx = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
-    return ctx?.sheet.damageDefenses;
+    if (!ctx) return undefined;
+    // V4-133 (Forme ombreuse) : une défense en situation se lit avec la lumière du combat ; le combat n'est lu que si la fiche en porte une.
+    if (ctx.sheet.situationalModifiers.some((m) => /^(resist|vulnerable|immune)\./.test(m.target))) {
+      const combat = await getCombatById(supabase, params.target.combat_id);
+      return defensesEnSituation(ctx.sheet, { situations: combat && lightingOf(combat) !== "bright" ? ["in_shadow"] : [] });
+    }
+    return ctx.sheet.damageDefenses;
   }
   if (params.target.rule_key) {
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
@@ -841,6 +854,8 @@ export async function resolveTargetedRoll(
     if (!memeAttaque) return { ok: false, reason: "invalid_action" };
   }
   const critique = joueur ? (jetonDegats?.critical ?? false) : input.critical;
+  // V4-133 : la Frappe écrasante veut le 20 au dé, pas seulement le critique ; le jeton signé le porte pour une joueuse.
+  const vingt = joueur ? jetonDegats?.natural20 === true : input.natural20 === true;
   const avantageSournois = joueur ? jetonDegats?.edge : input.kind === "damage" ? input.edge : undefined;
 
   const campaign = await getCampaign(supabase, params.campaignId);
@@ -1264,10 +1279,11 @@ export async function resolveTargetedRoll(
         targetId: target.id,
         critical: attack.isCritical,
         ...(edge !== undefined ? { edge } : {}),
+        ...(vingtNaturel(attack) ? { natural20: true } : {}),
         ...(joueur
           ? {
               token: signDamageToken(
-                { actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical, ...(edge !== undefined ? { edge } : {}) },
+                { actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical, ...(edge !== undefined ? { edge } : {}), ...(vingtNaturel(attack) ? { natural20: true } : {}) },
                 engineSigningKeyFromEnv()
               ),
             }
@@ -1371,8 +1387,8 @@ export async function resolveTargetedRoll(
         for (const f of barbare.faits) fait(f);
       }
     }
-    // V4-133 : Faveur d'attaque irrésistible (Résistance physique ignorée, Frappe écrasante au critique).
-    const irresistible = action.kind === "weapon" && ctx ? irresistiblePourLaFiche(ctx, critique) : null;
+    // V4-133 : Faveur d'attaque irrésistible (Résistance physique ignorée, Frappe écrasante sur un 20 au dé).
+    const irresistible = action.kind === "weapon" && ctx ? irresistiblePourLaFiche(ctx, vingt) : null;
     if (irresistible && irresistible.bonus > 0) {
       total += irresistible.bonus;
       fait(`Frappe écrasante : +${irresistible.bonus} dégâts.`);
@@ -1477,7 +1493,7 @@ export async function resolveTargetedRoll(
       if (verdict === "hit" && cast.damage) {
         amount = cast.damage.total;
         // V4-133 : la Frappe écrasante vaut pour toute attaque, de sort aussi.
-        const irresistible = irresistiblePourLaFiche(ctx, rolled.attack.isCritical);
+        const irresistible = irresistiblePourLaFiche(ctx, vingtNaturel(rolled.attack));
         if (irresistible && irresistible.bonus > 0) {
           amount += irresistible.bonus;
           fait(`Frappe écrasante : +${irresistible.bonus} dégâts.`);
@@ -1753,10 +1769,10 @@ function abiliteDeSauvegarde(ability: string): (typeof ABILITES)[number] {
 }
 
 /** V4-133 : ce que la Faveur d'attaque irrésistible ajoute à une attaque qui touche, d'après la fiche ; sans la faveur, null. */
-function irresistiblePourLaFiche(ctx: CharacterActionContext, critique: boolean): { bonus: number; ignore_resistance: readonly string[] } | null {
+function irresistiblePourLaFiche(ctx: CharacterActionContext, vingt: boolean): { bonus: number; ignore_resistance: readonly string[] } | null {
   return attaqueIrresistible({
     choix: ctx.characterData.choices,
     valeurs: { str: ctx.sheet.abilities.str.score, dex: ctx.sheet.abilities.dex.score },
-    critique,
+    vingt,
   });
 }

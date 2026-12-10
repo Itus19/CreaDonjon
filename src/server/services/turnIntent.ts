@@ -1781,8 +1781,8 @@ async function finishResolution(
         const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
         // V4-130 : les d10 du Coup brutal et les d6 de la Frénésie (doublés au critique, comme les dés de l'arme).
         const desDuBarbare = (barbare?.des ?? []).map((d) => ({ ...d, count: d.count * (isCritical ? 2 : 1) }));
-        // V4-133 : la Frappe écrasante de la Faveur d'attaque irrésistible, au critique (valeur de la caractéristique augmentée).
-        const ecrasante = ctx ? attaqueIrresistible({ choix: ctx.characterData.choices, valeurs: { str: ctx.sheet.abilities.str.score, dex: ctx.sheet.abilities.dex.score }, critique: isCritical })?.bonus ?? 0 : 0;
+        // V4-133 : la Frappe écrasante de la Faveur d'attaque irrésistible, sur un 20 au dé (valeur de la caractéristique augmentée).
+        const ecrasante = ctx ? attaqueIrresistible({ choix: ctx.characterData.choices, valeurs: { str: ctx.sheet.abilities.str.score, dex: ctx.sheet.abilities.dex.score }, vingt: natural === 20 })?.bonus ?? 0 : 0;
         chained = {
           ...basis,
           ...(ecrasante > 0 ? { modifier: basis.modifier + ecrasante, chips: [...basis.chips, { label: "Frappe écrasante", value: ecrasante }] } : {}),

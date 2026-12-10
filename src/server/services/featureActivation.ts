@@ -15,7 +15,8 @@ import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
-import { attackSightFor } from "@/src/server/services/combatPerception";
+import { attackSightFor, lightingOf } from "@/src/server/services/combatPerception";
+import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -31,7 +32,7 @@ import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChang
 import { applyResolvedEffects, resolveTargetedRoll, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { activationLimitAllows, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { activationLimitAllows, metresParcourusCeTour, poserRepli, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { limitKey } from "@/src/core/rules/rollWindow";
 import { ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
@@ -329,6 +330,12 @@ export async function activateFeature(
   if (JSON.stringify(activation.requires ?? null).includes('"turn.moved"')) {
     actorNumbers["turn.moved"] = await metresParcourusCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
   }
+  // V4-133 (Fusion avec l'ombre) : « dans une zone de Lumière faible ou de Ténèbres » — la lumière du combat, sinon celle de la scène (solo).
+  if (JSON.stringify(activation.requires ?? null).includes('"scene.shadow"')) {
+    const combat = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    const lumiere = combat ? lightingOf(combat) : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
+    actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
+  }
   const actors: Record<string, TriggerActorState> = {
     [params.entityId]: { conditions: [...state.conditions], features: sheet.features.map((f) => f.key), numbers: actorNumbers },
   };
@@ -451,6 +458,12 @@ export async function activateFeature(
     participants,
     ...(params.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set([params.entityId]) } }),
   });
+
+  // V4-133 (Entrechats dimensionnels) : une téléportation ne provoque pas d'attaque d'opportunité ; approché en
+  // comptant le reste du tour désengagé (comme le Repli), en attendant la brique de téléportation (V4-113).
+  if (params.ruleKey === "boon-of-dimensional-travel" && params.activationId === "dimensional-step" && combatId) {
+    await poserRepli(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+  }
 
   // 3. La concentration, AVANT de poser les nouveaux effets : une nouvelle
   // concentration rompt la précédente et retire ses effets chez toutes leurs

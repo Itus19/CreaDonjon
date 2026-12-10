@@ -1,5 +1,7 @@
 import "server-only";
-import type { BonusDie } from "@/src/core/rules/sheet";
+import type { BonusDie, DamageDefenses, DerivedSheet } from "@/src/core/rules/sheet";
+import { defensesEnSituation } from "@/src/core/rules/situation";
+import { lightingOf } from "@/src/server/services/combatPerception";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -286,7 +288,8 @@ export async function answerSaveRequest(
       spend: null,
       effects: effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
       // V3.1-169 (ADR 0077) : ses défenses aux dégâts, d'office sur un dégât typé.
-      defenses: { [request.target_entity_id]: ctx.sheet.damageDefenses },
+      // V4-133 (Forme ombreuse) : avec ses défenses en situation, lues à la lumière du combat.
+      defenses: { [request.target_entity_id]: await defensesDuPjALaLumiere(supabase, ctx.sheet, request.combat_id) },
       note,
       fromEventId: saveEvent.id,
       combatId: null,
@@ -341,4 +344,11 @@ export async function answerSaveRequest(
     gmJournal: true,
   });
   return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null };
+}
+
+/** V4-133 : les défenses d'un PJ, et celles en situation (Forme ombreuse) selon la lumière du combat ; le combat n'est lu que si la fiche en porte une. */
+async function defensesDuPjALaLumiere(supabase: TypedClient, sheet: DerivedSheet, combatId: string | null): Promise<DamageDefenses> {
+  if (!combatId || !sheet.situationalModifiers.some((m) => /^(resist|vulnerable|immune)\./.test(m.target))) return sheet.damageDefenses;
+  const combat = await getCombatById(supabase, combatId);
+  return defensesEnSituation(sheet, { situations: combat && lightingOf(combat) !== "bright" ? ["in_shadow"] : [] });
 }

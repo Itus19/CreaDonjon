@@ -984,5 +984,109 @@
         "value": 18
       }
     ]
+  },
+  "boon-of-the-night-spirit": {
+    "_regle": "V4-133 — Faveur de l'esprit nocturne, Forme ombreuse : la Résistance à tous les dégâts hormis psychiques et radiants, seulement dans la Lumière faible ou les Ténèbres (situation `in_shadow`, lue avec la lumière du combat quand les dégâts s'appliquent, `defensesEnSituation`).",
+    "modifiers": [
+      {
+        "target": "resist.acid",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.bludgeoning",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.cold",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.fire",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.force",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.lightning",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.necrotic",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.piercing",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.poison",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.slashing",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      },
+      {
+        "target": "resist.thunder",
+        "op": "add",
+        "value": 1,
+        "if": {
+          "op": "situation",
+          "key": "in_shadow"
+        }
+      }
+    ]
   }
 }

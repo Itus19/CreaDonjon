@@ -4722,30 +4722,105 @@
     }
   },
   "boon-of-dimensional-travel": {
-    "_regle": "V4-56 — Faveur de déplacement dimensionnel : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "_regle": "V4-133 — Faveur de déplacement dimensionnel : la hausse vit dans choices-2024.json ; Entrechats dimensionnels : sans action, une fois par tour, 9 m de déplacement en plus, et le reste du tour compté désengagé (featureActivation, `poserRepli`) — une téléportation ne provoque pas d'attaque d'opportunité.",
+    "activation": {
+      "activations": [
+        {
+          "id": "dimensional-step",
+          "label": {
+            "fr": "Entrechats dimensionnels",
+            "en": "Blinking Steps"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "grant_budget",
+              "who": "self",
+              "kind": "movement",
+              "amount": {
+                "op": "num",
+                "value": 9
+              }
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "effects.0": "vous pouvez vous téléporter d’un maximum de 9 m dans un espace inoccupé que vous voyez"
+          }
+        }
+      ],
+      "durable_effects": []
+    },
     "coverage": {
       "gaps": [
         {
-          "text": "vous pouvez vous téléporter d’un maximum de 9 m",
-          "missing": "Entrechats dimensionnels : téléportation après l’action Attaque ou Magie (brique de déplacement forcé, V4-113).",
-          "brick": "other"
+          "text": "Aussitôt après avoir effectué l’action Attaque ou Magie",
+          "missing": "Le moment n'est pas vérifié (après l'action Attaque ou Magie), et la téléportation est approchée par 9 m de déplacement et le reste du tour désengagé : ni terrain difficile ignoré, ni passage à travers un obstacle — brique de téléportation (V4-113).",
+          "brick": "timing"
         }
       ]
     }
   },
   "boon-of-the-night-spirit": {
-    "_regle": "V4-56 — Faveur de l’esprit nocturne : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
+    "_regle": "V4-133 — Faveur de l'esprit nocturne : la hausse vit dans choices-2024.json, la Forme ombreuse dans modifiers-2024.json ; Fusion avec l'ombre : action Bonus, seulement dans la Lumière faible ou les Ténèbres (nombre `scene.shadow`, lu par featureActivation d'après la lumière du combat ou de la scène), pose l'état Invisible.",
+    "activation": {
+      "activations": [
+        {
+          "id": "shadow-merge",
+          "label": {
+            "fr": "Fusion avec l'ombre",
+            "en": "Merge with Shadow"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "requires": {
+            "op": "gte",
+            "args": [
+              {
+                "op": "ref",
+                "name": "scene.shadow"
+              },
+              {
+                "op": "num",
+                "value": 1
+              }
+            ]
+          },
+          "effects": [
+            {
+              "action": "apply_condition",
+              "who": "self",
+              "key": "invisible"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Tant vous êtes dans une zone de Lumière faible ou de Ténèbres, vous pouvez vous octroyer l’état Invisible par une action Bonus"
+          }
+        }
+      ],
+      "durable_effects": []
+    },
     "coverage": {
       "gaps": [
         {
-          "text": "vous pouvez vous octroyer l’état Invisible par une action Bonus",
-          "missing": "Fusion avec l’ombre : Invisible dans la Lumière faible ou les Ténèbres (lumière du lieu, V4-110).",
-          "brick": "other"
-        },
-        {
-          "text": "vous avez la Résistance à tous les dégâts hormis les dégâts psychiques et radiants",
-          "missing": "Forme ombreuse : résistance selon la lumière du lieu (V4-110).",
-          "brick": "other"
+          "text": "Cet état prend fin aussitôt après que vous avez entrepris une action, une action Bonus ou joué votre Réaction.",
+          "missing": "La fin de l'Invisible après une action, une action Bonus ou une Réaction n'est pas suivie : la table retire l'état (un événement de fin, brique ending_event).",
+          "brick": "ending_event"
         }
       ]
     }

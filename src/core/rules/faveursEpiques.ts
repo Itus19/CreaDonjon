@@ -16,12 +16,12 @@ export const RESISTANCES_SURMONTEES: readonly string[] = ["bludgeoning", "pierci
 /**
  * Frappe écrasante : sur un 20 au d20 de l'attaque, des dégâts en plus égaux à
  * la valeur de la caractéristique augmentée par le don (Force ou Dextérité,
- * clé de choix `boon-of-irresistible-offense.ability`). Le moteur ne sait que
- * le critique : il le prend pour le 20 (un Champion qui touche en critique sur
- * un 19 en profite aussi, limite assumée). Choix illisible : la plus haute des deux.
+ * clé de choix `boon-of-irresistible-offense.ability`). `vingt` : le d20
+ * naturel de l'attaque vaut 20 ; un critique sur 19 (Champion) ou forcé par un
+ * état (Paralysé au contact) n'en est pas un. Choix illisible : la plus haute des deux.
  */
-export function frappeEcrasante(p: { critique: boolean; choix: readonly string[] | undefined; valeurs: { str: number; dex: number } }): number {
-  if (!p.critique) return 0;
+export function frappeEcrasante(p: { vingt: boolean; choix: readonly string[] | undefined; valeurs: { str: number; dex: number } }): number {
+  if (!p.vingt) return 0;
   const choisie = p.choix?.find((c): c is "str" | "dex" => c === "str" || c === "dex");
   return choisie ? p.valeurs[choisie] : Math.max(p.valeurs.str, p.valeurs.dex);
 }
@@ -35,20 +35,20 @@ export function incantationGratuite(niveau: number, rng: Rng): { lance: boolean;
 
 /**
  * Ce que la Faveur d'attaque irrésistible ajoute aux dégâts d'une attaque qui
- * touche : la Frappe écrasante (au critique) et les types dont la Résistance ne
+ * touche : la Frappe écrasante (sur un 20 au dé) et les types dont la Résistance ne
  * joue pas. Sans la faveur : rien.
  */
 export function attaqueIrresistible(p: {
   choix: Readonly<Record<string, unknown>>;
   valeurs: { str: number; dex: number };
-  critique: boolean;
+  vingt: boolean;
 }): { bonus: number; ignore_resistance: readonly string[] } | null {
   if (!donPris(p.choix, FAVEUR_IRRESISTIBLE)) return null;
   // La clé de choix porte le chemin de la prise (`<choix>.feat.boon-of-irresistible-offense.ability`).
   const cle = Object.keys(p.choix).find((k) => k === `${FAVEUR_IRRESISTIBLE}.ability` || k.endsWith(`.${FAVEUR_IRRESISTIBLE}.ability`));
   const brut = cle ? p.choix[cle] : undefined;
   const choix = Array.isArray(brut) ? brut.filter((c): c is string => typeof c === "string") : undefined;
-  return { bonus: frappeEcrasante({ critique: p.critique, choix, valeurs: p.valeurs }), ignore_resistance: RESISTANCES_SURMONTEES };
+  return { bonus: frappeEcrasante({ vingt: p.vingt, choix, valeurs: p.valeurs }), ignore_resistance: RESISTANCES_SURMONTEES };
 }
 
 /** Un don pris par un choix (Faveur épique, Polyvalent, don de niveau) : sa clé figure parmi les réponses. */

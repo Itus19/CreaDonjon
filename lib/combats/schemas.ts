@@ -192,6 +192,8 @@ export const targetedRollSchema = z.object({
   critical: z.boolean().default(false),
   /** V4-125, dégâts seulement : la condition de l'Attaque sournoise constatée à l'attaque (demande chaînée) ; absente, la table tranche. */
   edge: z.boolean().optional(),
+  /** V4-133, dégâts seulement : le d20 naturel de l'attaque valait 20 (demande chaînée, Frappe écrasante). */
+  natural20: z.boolean().optional(),
   /** Les jets d'un monstre (MJ) restent cachés ; les jets d'une fiche restent publics (ADR 0038 pas encore fait). */
   secret: z.boolean().default(false),
 });
