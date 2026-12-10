@@ -1245,7 +1245,10 @@ export async function resolveEquipmentData(
   weapon: Record<string, WeaponData | null>;
   weight: Record<string, number | null>;
   cost: Record<string, ItemCost | null>;
+  /** V4-111 (brique A5) : les ressources que déclare l'objet (ses charges), et s'il demande un lien. Même lot, aucune lecture de plus. */
+  resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null>;
 }> {
+  const resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null> = {};
   const armor: Record<string, ArmorData | null> = {};
   const weapon: Record<string, WeaponData | null> = {};
   const weight: Record<string, number | null> = {};
@@ -1263,9 +1266,13 @@ export async function resolveEquipmentData(
     weight[key] = found ? perUnitWeight(dedicatedWeight !== undefined ? weightFromQuantity(dedicatedWeight) : parseItemWeight(found.fields), lot) : null;
     const dedicatedCost = found?.weapon?.cost ?? found?.armor?.cost ?? found?.itemProperties?.cost;
     cost[key] = found ? perUnitCost(dedicatedCost !== undefined ? costFromQuantity(dedicatedCost) : parseItemCost(found.fields), lot) : null;
+    const declarees = resolvedByKey.get(key)?.blocksByType.get("resources");
+    const parsed = declarees ? zRuleResourcesBlockData.safeParse(declarees) : null;
+    if (parsed && !parsed.success) console.error("Ressources d'objet mal formées, ignorées", key, parsed.error.issues[0]?.message);
+    resources[key] = parsed?.success ? { resources: parsed.data.resources, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null;
   }
 
-  return { armor, weapon, weight, cost };
+  return { armor, weapon, weight, cost, resources };
 }
 
 /** Donnees mecaniques d'armure d'un objet d'equipement, par cle de regle — `null` si l'entree n'existe pas ou n'a pas de donnees d'armure (une arme, par exemple). */

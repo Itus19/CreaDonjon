@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 105 | 28 | 251 | 384 | 27 % |
+| Aptitudes et dons | 110 | 28 | 246 | 384 | 29 % |
 | Sorts | 90 | 0 | 249 | 339 | 27 % |
 | Objets magiques | 1 | 0 | 302 | 303 | 0 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 1 | 9 | 2 | 12 | 8 % |
+| Sous-classes | 1 | 10 | 1 | 12 | 8 % |
 | Espèces | 1 | 16 | 16 | 33 | 3 % |
 | Monstres | 53 | 266 | 0 | 319 | 17 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 321 | 325 | 822 | 1468 | 22 % |
+| **Ensemble** | 326 | 326 | 816 | 1468 | 22 % |
 
 ## Lacunes par brique
 
@@ -750,7 +750,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 83
+### Aptitudes non jouables, niveaux 1 à 5 — 78
 
 - niveau 2 : Sens du danger (`barbarian-danger-sense`), non évaluée
 - niveau 5 : Déplacement rapide (`barbarian-fast-movement`), non évaluée
@@ -766,10 +766,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Ordre divin (`cleric-divine-order`), non évaluée
 - niveau 5 : Calcination de Mort-vivant (`cleric-sear-undead`), non évaluée
 - niveau 1 : Incantation (`cleric-spellcasting`), non évaluée
-- niveau 3 : Sorts du Serment de Dévotion (`devotion-oath-of-devotion-spells`), non évaluée
 - niveau 3 : Arme sacrée (`devotion-sacred-weapon`), partielle
 - niveau 3 : Résistance draconique (`draconic-sorcery-draconic-resilience`), non évaluée
-- niveau 3 : Sorts draconiques (`draconic-sorcery-draconic-spells`), non évaluée
 - niveau 1 : Druidique (`druid-druidic`), non évaluée
 - niveau 1 : Ordre primitif (`druid-primal-order`), non évaluée
 - niveau 1 : Incantation (`druid-spellcasting`), non évaluée
@@ -788,12 +786,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Décharge répulsive (`eldritch-invocation-repelling-blast`), non évaluée
 - niveau 5 : Lame assoiffée (`eldritch-invocation-thirsting-blade`), non évaluée
 - niveau 3 : Sort mineur appuyé (`evoker-potent-cantrip`), non évaluée
-- niveau 3 : Sorts du Fiélon (`fiend-patron-fiend-spells`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
-- niveau 3 : Proie du chasseur (`hunter-hunters-prey`), non évaluée
 - niveau 3 : Aval de la terre (`land-lands-aid`), non évaluée
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
-- niveau 3 : Sorts du Domaine de la Vie (`life-domain-spells`), non évaluée
 - niveau 3 : Survivance (`life-preserve-life`), non évaluée
 - niveau 3 : Maîtrises supplémentaires (`lore-bonus-proficiencies`), non évaluée
 - niveau 3 : Mots cinglants (`lore-cutting-words`), partielle
@@ -1037,13 +1032,13 @@ aptitudes : 5 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 2 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
+aptitudes : 3 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 0 | 0 | 2 | Ordre divin, Incantation |
 | 2 | 0 | 1 | 0 | Conduit divin |
-| 3 | 1 | 0 | 3 | Disciple de la Vie (Domaine de la Vie), Sorts du Domaine de la Vie (Domaine de la Vie), Survivance (Domaine de la Vie) |
+| 3 | 2 | 0 | 2 | Disciple de la Vie (Domaine de la Vie), Survivance (Domaine de la Vie) |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 0 | 0 | 1 | Calcination de Mort-vivant |
 | 6 | 0 | 0 | 1 | Guérisseur béni (Domaine de la Vie) |
@@ -1146,13 +1141,13 @@ aptitudes : 3 jouable(s) sur 24
 
 ### Paladin
 
-aptitudes : 5 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
+aptitudes : 6 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 2 | 0 | 1 | Incantation |
 | 2 | 0 | 0 | 2 | Style de combat, Châtiment de paladin |
-| 3 | 1 | 2 | 1 | Sorts du Serment de Dévotion (Serment de Dévotion), Arme sacrée (Serment de Dévotion), Conduit divin |
+| 3 | 2 | 2 | 0 | Arme sacrée (Serment de Dévotion), Conduit divin |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 0 | 0 | 1 | Fidèle destrier |
 | 6 | 0 | 1 | 0 | Aura de protection |
@@ -1176,13 +1171,13 @@ aptitudes : 5 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
 
 ### Rôdeur
 
-aptitudes : 4 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
+aptitudes : 5 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 1 | 0 | 2 | Ennemi juré, Incantation |
 | 2 | 0 | 0 | 2 | Fin explorateur, Style de combat |
-| 3 | 1 | 0 | 2 | Savoir du Chasseur (Chasseur), Proie du chasseur (Chasseur) |
+| 3 | 2 | 0 | 1 | Savoir du Chasseur (Chasseur) |
 | 4 | 1 | 0 | 0 | – |
 | 6 | 0 | 0 | 1 | Arpenteur |
 | 7 | 1 | 0 | 0 | – |
@@ -1228,7 +1223,7 @@ aptitudes : 21 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 3 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 130
+aptitudes : 4 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1236,7 +1231,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 |---:|---:|---:|---:|---|
 | 1 | 0 | 0 | 2 | Sorcellerie innée, Incantation |
 | 2 | 0 | 2 | 0 | Réserve arcanique, Métamagie |
-| 3 | 1 | 0 | 2 | Résistance draconique (Sorcellerie draconique), Sorts draconiques (Sorcellerie draconique) |
+| 3 | 2 | 0 | 1 | Résistance draconique (Sorcellerie draconique) |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 0 | 0 | 1 | Restauration ensorcelée |
 | 6 | 1 | 0 | 0 | – |
@@ -1260,7 +1255,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 4 jouable(s) sur 14 ; sorts : 17 jouable(s) sur 67
+aptitudes : 5 jouable(s) sur 14 ; sorts : 17 jouable(s) sur 67
 
 Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1268,7 +1263,7 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 |---:|---:|---:|---:|---|
 | 1 | 0 | 0 | 2 | Manifestations occultes, Magie de pacte |
 | 2 | 0 | 0 | 1 | Rouerie magique |
-| 3 | 2 | 0 | 1 | Sorts du Fiélon (Protecteur Fiélon) |
+| 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
 | 6 | 0 | 0 | 1 | Chance du ténébreux (Protecteur Fiélon) |
 | 9 | 0 | 0 | 1 | Communication avec le protecteur |

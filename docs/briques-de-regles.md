@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -34,7 +34,7 @@
 | A2 | Ressource déclarée par la règle | `resources` : maximum en formule, recharge (repos court, long, aube, une au repos court), regain contre autre chose | existe | aucune | 43 | Second souffle, Rage, Imposition des mains | — |
 | A3 | Emplacement de sort et niveau dépensé | `cost.slot`, `slot.level` dans les formules, montée en puissance | existe | celle du sort | 35 | Projectile magique, Boule de feu, Soins | — |
 | A4 | Objet consommé | `cost.consume_item` (fiole, munition, composante coûteuse) | existe | celle de l'activation | 6 | Rappel à la vie, Restauration suprême, Potion de soins | — |
-| A5 | Charges d'objet rendues en nombre tiré | ressource `dawn` qui rend `1d6 + 1`, risque de destruction à la dernière charge | partielle | aucune | 5 | Baguette de projectiles magiques, Bâton de feu, Bâton de guérison | V4-111 |
+| A5 | Charges d'objet rendues en nombre tiré | ressource qui rend `recharge_amount` (`1d6 + 1`, tiré par le serveur) à l'aube ou à tout autre moment, jamais au-delà du maximum ; `last_charge` : le dé de la dernière charge, l'objet détruit ou devenu ordinaire ; le coût en charges lit `slot.level`, la condition aussi (V4-111, `chargesObjet.ts`) | existe | aucune | 5 | Baguette de projectiles magiques, Bâton de feu, Bâton de guérison | — |
 | A6 | Usages de créature : recharge 5-6, « x par jour » | ressource de créature dans le bloc `resources` commun (`recharge_roll` pour le d6 du début de tour, `long_rest` pour « x par jour ») ; l'état reste dans l'instance de combat (V4-104, `creatureRecharge.ts`) | existe | aucune | 5 | Araignée géante, Dragon rouge adulte, Ankheg | — |
 | A7 | Réaction à un jet | `trigger: roll` : le sien ou celui d'un autre, à un moment (lancé, touché, raté, naturel, critique), avec ou sans fenêtre | existe | réaction ou rien | 24 | Bouclier, Marque du chasseur, Attaque sournoise | — |
 | A8 | Réaction à un événement hors jet | `trigger: event` (une créature lance un sort à portée, quitte l'allonge ou y entre, est attaquée, on subit des dégâts) et `event_operations` (`cancel` avec sauvegarde, `weapon_attack`) : peut annuler l'action qui la déclenche (V4-109, `reactionsAuxEvenements.ts`) | existe | réaction | 8 | Contresort, Représailles, Tactiques défensives | — |
@@ -146,7 +146,7 @@
 | A2 | Ressource déclarée par la règle | existe | 34 | 9 | 43 | aucune |
 | A3 | Emplacement de sort et niveau dépensé | existe | 29 | 6 | 35 | celle du sort |
 | A4 | Objet consommé | existe | 5 | 1 | 6 | celle de l'activation |
-| A5 | Charges d'objet rendues en nombre tiré | partielle | 5 | 0 | 5 | aucune |
+| A5 | Charges d'objet rendues en nombre tiré | existe | 5 | 0 | 5 | aucune |
 | A6 | Usages de créature : recharge 5-6, « x par jour » | existe | 4 | 1 | 5 | aucune |
 | A7 | Réaction à un jet | existe | 21 | 3 | 24 | réaction ou rien |
 | A8 | Réaction à un événement hors jet | existe | 4 | 4 | 8 | réaction |
@@ -509,8 +509,8 @@ Briques étroites (§7) :
 | 5 | Potion de force de géant | Potion | A4 D1 E1 | — | exprimable |
 | 6 | Anneau de protection | Anneau | E1 | — | exprimable |
 | 7 | Bottes de rapidité | Objet merveilleux | A1 A2 D1 E1 D9 A8 | *D9* **A8** | brique manquante |
-| 8 | Baguette de projectiles magiques | Baguette | A5 C9 | *A5* | à compléter |
-| 9 | Bâton de feu | Bâton | A5 C9 E2 | *A5* | à compléter |
+| 8 | Baguette de projectiles magiques | Baguette | A5 C9 | — | exprimable (V4-111) |
+| 9 | Bâton de feu | Bâton | A5 C9 E2 | — | exprimable (V4-111) |
 | 10 | Sac sans fond | Objet merveilleux | G1 | **G1** | brique manquante |
 | 11 | Bottes elfiques | Objet merveilleux | E1 | — | exprimable |
 | 12 | Gantelets de puissance d'ogre | Objet merveilleux | E1 | — | exprimable |
@@ -521,13 +521,13 @@ Briques étroites (§7) :
 | 17 | Épée vorpale | Arme | A7 B3 C3 | *B3* | à compléter |
 | 18 | Javeline de foudre | Arme | A1 A2 B2 C1 C3 | *B2* | à compléter |
 | 19 | Anneau d'invisibilité | Anneau | A1 C6 D1 | — | exprimable |
-| 20 | Bâton de guérison | Bâton | A5 C9 | *A5* | à compléter |
+| 20 | Bâton de guérison | Bâton | A5 C9 | — | exprimable (V4-111) |
 | 21 | Pierre porte-bonheur | Objet merveilleux | E1 | — | exprimable |
 | 22 | Carafe intarissable | Objet merveilleux | G1 E12 | **G1** **E12** | brique manquante |
 | 23 | Tarot fantasmagorique | Objet merveilleux | A1 G2 | **G2** | brique manquante |
 | 24 | Armure en adamantium | Armure | D9 | *D9* | à compléter |
-| 25 | Baguette de boules de feu | Baguette | A5 C9 | *A5* | à compléter |
-| 26 | Sac à malices | Objet merveilleux | G4 C14 A5 | *G4* *A5* | à compléter |
+| 25 | Baguette de boules de feu | Baguette | A5 C9 | — | exprimable (V4-111) |
+| 26 | Sac à malices | Objet merveilleux | G4 C14 A5 | *G4* | à compléter |
 
 ### Créatures (25 règles)
 
