@@ -58,9 +58,9 @@ export async function repondreReactionALaTable(
   if (!ouverte || !reactionLibreCeRound(usage, combat.round)) return { ok: false, reason: "plus_en_attente" };
   // V4-109 : Contresort d'un monstre, sur le sort suspendu d'un personnage ; le MJ seul en décide.
   if (params.regle === CONTRESORT) {
+    // V4-127 : un personnage contre le sort d'un monstre (le sort attend sur la ligne du monstre) ; la joueuse répond pour le sien.
+    if (sortDeMonstreEnAttente(source)) return repondreContresortDuPj(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, callerIsGm, locale: params.locale });
     if (!callerIsGm) return { ok: false, reason: "forbidden" };
-    // V4-127 : un personnage contre le sort d'un monstre (le sort attend sur la ligne du monstre).
-    if (sortDeMonstreEnAttente(source)) return repondreContresortDuPj(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, locale: params.locale });
     return repondreContresort(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, locale: params.locale });
   }
   if (!reacteur.entity_id) return { ok: false, reason: "not_found" };

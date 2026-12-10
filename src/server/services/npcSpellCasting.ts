@@ -149,6 +149,8 @@ export interface SortLance {
   /** Les dégâts de chaque cible touchée (identifiant de participant). */
   degats: Map<string, number>;
   niveau: number;
+  /** V4-127 : les cibles qui ont raté leur sauvegarde (ou que l'attaque a touchées) : les états du sort les visent. */
+  ratees: string[];
 }
 
 export interface CibleDeSort {
@@ -198,19 +200,22 @@ export function resoudreSortDePnj(p: {
       faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : ${jet.total} (dé : ${jet.naturel})${verdict}${jet.critique ? " — critique" : ""}.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`],
       degats,
       niveau,
+      ratees: jet.touche ? [premiere.id] : [],
     };
   }
   // V3.2-221 : sans jet d'attaque ni sauvegarde, les dégâts portent d'office (Projectile magique).
   if (m.genre === "damage") {
     const total = lancer(false);
     if (total > 0) degats.set(premiere.id, total);
-    return { faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : le sort touche d'office.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`], degats, niveau };
+    return { faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : le sort touche d'office.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`], degats, niveau, ratees: [premiere.id] };
   }
   const sauvegarde = m.sauvegarde!;
   const dd = p.incantation.dd!;
   const jetDeDegats = lancer(false);
+  const ratees: string[] = [];
   const issue = (c: CibleDeSort) => {
     const jet = resoudreJetPnj(c.bonusSauvegarde(sauvegarde.caracteristique), dd, serverRng, c.selonEtats?.(sauvegarde.caracteristique) ?? null);
+    if (!jet.reussi) ratees.push(c.id);
     const subis = c.derobade
       ? degatsAvecDerobade({ degats: jetDeDegats, reussie: jet.reussi, moitieSurReussite: sauvegarde.surReussite === "half", dex: sauvegarde.caracteristique === "dex", evasion: true, conditions: c.derobade.conditions })
       : damageAfterSave(jetDeDegats, jet.reussi, sauvegarde.surReussite);
@@ -218,8 +223,8 @@ export function resoudreSortDePnj(p: {
     return `${jet.automatique ? "ratée d'office (ses états)" : `${jet.reussi ? "réussie" : "ratée"} (${jet.total}, dé : ${jet.naturel})`}${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
   };
   const entete = `${p.lanceur} lance ${quoi} sur ${p.cibles.map((c) => c.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd}`;
-  if (p.cibles.length === 1) return { faits: [`${entete} — ${issue(premiere)}.`], degats, niveau };
-  return { faits: [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)], degats, niveau };
+  if (p.cibles.length === 1) return { faits: [`${entete} — ${issue(premiere)}.`], degats, niveau, ratees };
+  return { faits: [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)], degats, niveau, ratees };
 }
 
 /**

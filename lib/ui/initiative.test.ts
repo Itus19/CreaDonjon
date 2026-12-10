@@ -3,6 +3,8 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
   actionsDeMonstre,
   lancablesDeMonstre,
+  ciblesCocheesDOffice,
+  zoneDuSort,
   adversairesSansInitiative,
   appliquerPv,
   classerSort,
@@ -458,5 +460,28 @@ describe("lancablesDeMonstre (V4-127)", () => {
 
   it("rien pour une fiche sans incantation ni sauvegarde", () => {
     expect(lancablesDeMonstre([actions[0]!], null)).toEqual([]);
+  });
+});
+
+describe("ciblesCocheesDOffice (V4-127)", () => {
+  const p = (id: string, x: number | null, y: number | null, extra: Partial<CombatParticipantRow> = {}) =>
+    ({ id, label: id, pos_x: x, pos_y: y, is_ally: true, hp_current: 10, ...extra }) as unknown as CombatParticipantRow;
+  const mage = p("mage", 0, 0, { is_ally: false });
+  const kaelis = p("kaelis", 20, 0);
+  const brann = p("brann", 23, 0);
+  const loin = p("loin", 40, 0);
+  const tous = [mage, kaelis, brann, loin];
+  const sphere = { shape: "sphere" as const, size: 6, origin: "point" as const };
+
+  it("une sphère posée sur la première prend celles du rayon, jamais le lanceur", () => {
+    expect(ciblesCocheesDOffice({ zone: sphere, acteur: mage, participants: tous, premiere: "kaelis" })).toEqual(["kaelis", "brann"]);
+  });
+  it("sans zone ou sans plan : la première seule", () => {
+    expect(ciblesCocheesDOffice({ zone: null, acteur: mage, participants: tous, premiere: "kaelis" })).toEqual(["kaelis"]);
+    expect(ciblesCocheesDOffice({ zone: sphere, acteur: p("mage", null, null), participants: tous, premiere: "kaelis" })).toEqual(["kaelis"]);
+  });
+  it("lit la zone d'un sort dans sa fiche de règle", () => {
+    expect(zoneDuSort([{ blockType: "spell_casting", data: { level: 3, area: sphere } }])).toEqual(sphere);
+    expect(zoneDuSort([{ blockType: "spell_casting", data: { level: 1 } }])).toBeNull();
   });
 });

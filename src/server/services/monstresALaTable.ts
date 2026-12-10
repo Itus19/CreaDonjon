@@ -14,6 +14,7 @@ import { cleDEtat, profilDEtats, sauvegardeSelonEtats } from "@/src/core/rules/e
 import { distance } from "@/src/core/rules/geometry";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
 import { incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { spellSummary } from "@/src/core/rules/spellCast";
 import { CONTRESORT, offresDeReaction, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
 import { monsterSaveBonus } from "@/src/core/rules/targeting";
@@ -27,7 +28,10 @@ import { resolveCharacterActionContext } from "@/src/server/services/characterAc
 import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
 import { chargerSortsDesPnj, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
-import { depenserReaction, usageDe } from "@/src/server/services/reactionDuParticipant";
+import { usageDe } from "@/src/server/services/reactionDuParticipant";
+import { ecrireComptes } from "@/src/server/services/opportunitesTable";
+import { readCombatParticipantsSigned, readCombatStatblocksForEngine, setParticipantUsageForEngine } from "@/src/server/services/engineSigning";
+import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { serverRng } from "@/src/server/services/rng";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
@@ -66,9 +70,11 @@ interface FicheDeLanceur {
   sauvegarde: (a: Ability) => number;
 }
 
-async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignId: string, locale: Locale): Promise<FicheDeLanceur | null> {
+async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignId: string, locale: Locale, lectureSignee = false): Promise<FicheDeLanceur | null> {
   if (p.source_kind === "entity" && p.entity_id) {
-    const [bloc] = await listBlocksByTypeForEntities(supabase, [p.entity_id], "statblock");
+    // Au nom d'une joueuse, la fiche se lit par la demande signée (V4-128) : la RLS lui cache un PNJ réservé au MJ.
+    const blocs = lectureSignee ? (await readCombatStatblocksForEngine(supabase, { campaignId, combatId: p.combat_id })).filter((b) => b.entity_id === p.entity_id) : await listBlocksByTypeForEntities(supabase, [p.entity_id], "statblock");
+    const bloc = blocs[0];
     const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     if (!lu?.success) return null;
     const f = lu.data;
@@ -132,7 +138,7 @@ export async function lancerPourUnMonstre(
   )
     return { ok: false, reason: "forbidden" };
   const lignes = await listCombatParticipants(supabase, combat.id);
-  return jouer(supabase, { ...params, combat, lignes, sansContresort: false });
+  return jouer(supabase, { ...params, combat, lignes, sansContresort: false, callerIsGm: true });
 }
 
 async function jouer(
@@ -147,6 +153,8 @@ async function jouer(
     combat: CombatRow;
     lignes: CombatParticipantRow[];
     sansContresort: boolean;
+    /** V4-127 : faux quand le sort part après la réponse d'une joueuse au Contresort ; lectures et écritures signées. */
+    callerIsGm: boolean;
     avant?: string[];
   },
 ): Promise<{ ok: true; faits: string[]; enAttente: boolean } | { ok: false; reason: RefusLancer }> {
@@ -154,7 +162,7 @@ async function jouer(
   if (!acteur) return { ok: false, reason: "not_found" };
   const cibles = [...new Set(p.cibleIds)].flatMap((id) => p.lignes.filter((l) => l.id === id));
   if (cibles.length === 0) return { ok: false, reason: "sans_cible" };
-  const fiche = await ficheDe(supabase, acteur, p.campaignId, p.locale);
+  const fiche = await ficheDe(supabase, acteur, p.campaignId, p.locale, !p.callerIsGm);
   if (!fiche) return { ok: false, reason: "action_inconnue" };
   const campagne = await getCampaignById(supabase, p.campaignId);
   if (!campagne) return { ok: false, reason: "not_found" };
@@ -167,31 +175,35 @@ async function jouer(
   const pnjDuWiki = cibles.filter((c) => c.source_kind === "entity" && c.entity_id && !estPj(c)).map((c) => c.entity_id!);
   const fichesDuWiki = new Map<string, ReturnType<typeof zStatblockBlockData.parse>>();
   if (pnjDuWiki.length > 0) {
-    for (const b of await listBlocksByTypeForEntities(supabase, pnjDuWiki, "statblock")) {
+    const blocs = p.callerIsGm ? await listBlocksByTypeForEntities(supabase, pnjDuWiki, "statblock") : (await readCombatStatblocksForEngine(supabase, { campaignId: p.campaignId, combatId: p.combat.id })).filter((b) => pnjDuWiki.includes(b.entity_id));
+    for (const b of blocs) {
       const lu = zStatblockBlockData.safeParse(b.data);
       if (lu.success) fichesDuWiki.set(b.entity_id, lu.data);
     }
   }
+  // Les dés ajoutés à une sauvegarde (le 1d4 de Bénédiction, ADR 0074), lancés par le serveur avec elle.
+  const desAjoutes: string[] = [];
   const bonusDe = async (c: CombatParticipantRow, a: Ability): Promise<number> => {
     const duWiki = c.entity_id ? fichesDuWiki.get(c.entity_id) : undefined;
     if (duWiki) return duWiki.saving_throws?.[a] ?? abilityModifier(duWiki.abilities[a]);
-    return (
-      await targetSaveBonus(supabase, {
-        target: c,
-        isPc: estPj(c),
-        ability: a,
-        campaignId: p.campaignId,
-        worldId: campagne.world_id,
-        locale: p.locale,
-      })
-    ).bonus;
+    const lu = await targetSaveBonus(supabase, { target: c, isPc: estPj(c), ability: a, campaignId: p.campaignId, worldId: campagne.world_id, locale: p.locale });
+    let ajout = 0;
+    for (const d of lu.dice) {
+      let somme = 0;
+      for (let i = 0; i < d.count; i++) somme += serverRng.nextInt(d.faces) + 1;
+      ajout += somme;
+      desAjoutes.push(`${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
+    }
+    return lu.bonus + ajout;
   };
   const defensesDe = async (ids: Iterable<string>, type: string | undefined): Promise<Record<string, TurnActor["defenses"]>> => {
     if (!type) return {};
     const out: Record<string, TurnActor["defenses"]> = {};
     for (const id of ids) {
       const c = p.lignes.find((l) => l.id === id);
-      if (c)
+      const duWiki = c?.entity_id ? fichesDuWiki.get(c.entity_id) : undefined;
+      if (duWiki) out[`participant:${id}`] = duWiki.defenses ? defensesFromStatBlock(duWiki.defenses) : undefined;
+      else if (c)
         out[`participant:${id}`] = await targetDamageDefenses(supabase, {
           target: c,
           isPc: estPj(c),
@@ -215,10 +227,25 @@ async function jouer(
       fromEventId: null,
       combatId: p.combat.id,
       participants: p.lignes,
-      gmJournal: true,
+      ...(p.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set<string>() } }),
       defenses,
     });
     return changes;
+  };
+  /** La ligne du lanceur : ses usages, sa concentration, et la phrase du journal (annulable pour le MJ). */
+  const ecrireLanceur = async (patch: { resourcesUsed?: Record<string, number>; concentration?: { label: string } }): Promise<void> => {
+    const note = faits.join(" ");
+    if (Object.keys(patch).length === 0) {
+      await journalCombatEvent(supabase, p.combat, { target: "participant", targetId: acteur.id, before: acteur, after: acteur, note, actorUserId: p.userId, actor: p.callerIsGm ? "gm" : "player" });
+      return;
+    }
+    if (p.callerIsGm) {
+      await patchCombatParticipant(supabase, { participantId: acteur.id, patch, actorUserId: p.userId, note });
+      return;
+    }
+    await setParticipantUsageForEngine(supabase, { campaignId: p.campaignId, participantId: acteur.id, ...patch });
+    const apres = { ...acteur, ...(patch.resourcesUsed ? { resources_used: patch.resourcesUsed } : {}), ...(patch.concentration ? { concentration: patch.concentration } : {}) };
+    await journalCombatEvent(supabase, p.combat, { target: "participant", targetId: acteur.id, before: acteur, after: apres, note, actorUserId: p.userId, actor: "player" });
   };
 
   if (p.quoi.kind === "sauvegarde") {
@@ -240,6 +267,7 @@ async function jouer(
     const carac = ABILITY_LABELS[cap.ability];
     const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
     faits.push(`${acteur.label} utilise ${abilityName(cap.name)}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
+    faits.push(...desAjoutes);
     const effets: ResolvedEffect[] = [];
     for (const issue of r.issues) {
       const c = cibles.find((x) => x.id === issue.id)!;
@@ -271,23 +299,7 @@ async function jouer(
         ),
       )),
     );
-    if (ressource)
-      await patchCombatParticipant(supabase, {
-        participantId: acteur.id,
-        patch: { resourcesUsed: depenserUsage(utilises, ressource.key) },
-        actorUserId: p.userId,
-        note: faits.join(" "),
-      });
-    else
-      await journalCombatEvent(supabase, p.combat, {
-        target: "participant",
-        targetId: acteur.id,
-        before: acteur,
-        after: acteur,
-        note: faits.join(" "),
-        actorUserId: p.userId,
-        actor: "gm",
-      });
+    await ecrireLanceur(ressource ? { resourcesUsed: depenserUsage(utilises, ressource.key) } : {});
     return { ok: true, faits, enAttente: false };
   }
 
@@ -374,23 +386,7 @@ async function jouer(
       ...(usageApres ? { resourcesUsed: usageApres } : {}),
       ...(mecanique?.concentration ? { concentration: { label: nomDuSort } } : {}),
     };
-    if (Object.keys(patch).length > 0)
-      await patchCombatParticipant(supabase, {
-        participantId: acteur.id,
-        patch,
-        actorUserId: p.userId,
-        note: faits.join(" "),
-      });
-    else
-      await journalCombatEvent(supabase, p.combat, {
-        target: "participant",
-        targetId: acteur.id,
-        before: acteur,
-        after: acteur,
-        note: faits.join(" "),
-        actorUserId: p.userId,
-        actor: "gm",
-      });
+    await ecrireLanceur(patch);
     return { ok: true, faits, enAttente: false };
   }
 
@@ -424,35 +420,26 @@ async function jouer(
     modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
   });
   faits.push(...lance.faits);
-  if (mecanique.impose) faits.push(`${nomDuSort} impose aussi un état : pose-le sur les cibles qui ont raté.`);
+  faits.push(...desAjoutes);
   const effets: ResolvedEffect[] = [...lance.degats].map(([id, montant]) => ({
     action: "deal_damage" as const,
     who: `participant:${id}`,
     amount: montant,
     ...(mecanique.typeDegats ? { damage_type: mecanique.typeDegats.toLowerCase() } : {}),
   }));
+  // L'état qu'impose le sort (Immobilisation de personne, Toile d'araignée), sur les cibles qui ont raté.
+  const etatsDuSort = mecanique.impose ? spellSummary(mecanique.effets).conditions : [];
+  for (const id of lance.ratees) for (const key of etatsDuSort) effets.push({ action: "apply_condition", who: `participant:${id}`, key });
+  if (etatsDuSort.length > 0 && lance.ratees.length > 0) {
+    const noms = lance.ratees.flatMap((id) => cibles.filter((c) => c.id === id).map((c) => c.label));
+    faits.push(`${noms.join(", ")} : ${etatsDuSort.map(etatFr).join(", ")} (${nomDuSort}).`);
+  }
   faits.push(...(await appliquer(effets, nomDuSort, await defensesDe(lance.degats.keys(), mecanique.typeDegats))));
   const patch = {
     ...(usageApres ? { resourcesUsed: usageApres } : {}),
     ...(mecanique.concentration ? { concentration: { label: nomDuSort } } : {}),
   };
-  if (Object.keys(patch).length > 0)
-    await patchCombatParticipant(supabase, {
-      participantId: acteur.id,
-      patch,
-      actorUserId: p.userId,
-      note: faits.join(" "),
-    });
-  else
-    await journalCombatEvent(supabase, p.combat, {
-      target: "participant",
-      targetId: acteur.id,
-      before: acteur,
-      after: acteur,
-      note: faits.join(" "),
-      actorUserId: p.userId,
-      actor: "gm",
-    });
+  await ecrireLanceur(patch);
   return { ok: true, faits, enAttente: false };
 }
 
@@ -478,6 +465,8 @@ export async function repondreContresortDuPj(
     lanceur: CombatParticipantRow;
     userId: string;
     contrer: boolean;
+    /** Faux : la joueuse répond pour son personnage ; toutes les écritures sont signées (ADR 0041). */
+    callerIsGm: boolean;
     locale: Locale;
   },
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: "plus_en_attente" }> {
@@ -490,95 +479,55 @@ export async function repondreContresortDuPj(
   } catch (e) {
     console.error("Sort de monstre suspendu illisible", e);
   }
+
+  // Avant toute écriture : le personnage peut-il encore payer Contresort (réaction libre, emplacement) ?
+  const ctx = p.contrer && p.reacteur.entity_id ? await resolveCharacterActionContext(supabase, p.reacteur.entity_id, p.campaignId, p.locale) : null;
+  const offres = ctx ? await reactionsDuPj(supabase, { ctx, campaignId: p.campaignId, combat: p.combat, ligne: p.reacteur, evenement: { event: "spell_cast", relation: "enemy", distanceM: null } }) : [];
+  const contre = offres.find((o) => (o.activation.event_operations ?? []).some((op) => op.op === "cancel"));
+  const contreVraiment = lu !== null && lu.stamp === stamp && ctx !== null && contre !== undefined;
+
+  // Toutes les offres sur ce sort tombent, le sort quitte la ligne du lanceur ; qui contre date sa réaction.
   const offre = { regle: CONTRESORT, sourceId: p.lanceur.id };
+  const ecrits: { id: string; usage: ReturnType<typeof usageDe> }[] = [];
   for (const l of p.lignes) {
-    if (l.id === p.lanceur.id || l.id === p.reacteur.id) continue;
+    if (l.id === p.lanceur.id) continue;
     const u = usageDe(l);
-    if (offresDeReaction(u.once, stamp).some((o) => o.regle === CONTRESORT && o.sourceId === p.lanceur.id)) {
-      await updateCombatParticipant(supabase, l.id, {
-        turnUsage: retirerOffreDeReaction(u, offre) as unknown as Json,
-      });
-    }
+    if (l.id === p.reacteur.id) ecrits.push({ id: l.id, usage: retirerOffreDeReaction(u, offre, contreVraiment ? stamp : undefined) });
+    else if (offresDeReaction(u.once, stamp).some((o) => o.regle === CONTRESORT && o.sourceId === p.lanceur.id)) ecrits.push({ id: l.id, usage: retirerOffreDeReaction(u, offre) });
   }
-  await updateCombatParticipant(supabase, p.reacteur.id, {
-    turnUsage: retirerOffreDeReaction(usageDe(p.reacteur), offre) as unknown as Json,
-  });
   const { [SORT_DE_MONSTRE_EN_ATTENTE]: _retire, ...reste } = usageLanceur.once;
   void _retire;
-  await updateCombatParticipant(supabase, p.lanceur.id, {
-    turnUsage: { ...usageLanceur, once: reste } as unknown as Json,
-  });
+  ecrits.push({ id: p.lanceur.id, usage: { ...usageLanceur, once: reste } });
+  await ecrireComptes(supabase, { campaignId: p.campaignId, callerIsGm: p.callerIsGm, lignes: ecrits });
   if (!lu || lu.stamp !== stamp) return { ok: false, reason: "plus_en_attente" };
 
-  // Les lignes relues : les comptes de tour viennent de changer.
-  const lignes = await listCombatParticipants(supabase, p.combat.id);
   const faits: string[] = [];
-  if (p.contrer && p.reacteur.entity_id) {
-    const ctx = await resolveCharacterActionContext(supabase, p.reacteur.entity_id, p.campaignId, p.locale);
-    const fiche = await ficheDe(supabase, p.lanceur, p.campaignId, p.locale);
-    const offres = ctx
-      ? await reactionsDuPj(supabase, {
-          ctx,
-          campaignId: p.campaignId,
-          combat: p.combat,
-          ligne: lignes.find((l) => l.id === p.reacteur.id) ?? p.reacteur,
-          evenement: {
-            event: "spell_cast",
-            relation: "enemy",
-            distanceM: null,
-          },
-        })
-      : [];
-    const contre = offres.find((o) => (o.activation.event_operations ?? []).some((op) => op.op === "cancel"));
-    if (ctx && contre) {
-      await depenserReaction(supabase, lignes.find((l) => l.id === p.reacteur.id) ?? p.reacteur, p.combat, p.userId);
-      const nomDuSort = lu.quoi.kind === "sort" ? lu.quoi.cle : lu.quoi.nom;
-      const issue = await contrerLeSortDUnPnj(supabase, {
-        ctx,
-        campaignId: p.campaignId,
-        callerId: p.userId,
-        regle: contre.regle,
-        label: contre.label,
-        pnj: p.lanceur,
-        sortNom: `Le sort de ${p.lanceur.label} (${nomDuSort})`,
-        ...(fiche ? { bonusDuPnj: fiche.sauvegarde } : {}),
-      });
-      faits.push(...issue.faits);
-      if (issue.annule) {
-        await journalCombatEvent(supabase, p.combat, {
-          target: "participant",
-          targetId: p.lanceur.id,
-          before: p.lanceur,
-          after: p.lanceur,
-          note: faits.join(" "),
-          actorUserId: p.userId,
-          actor: "gm",
-        });
-        return { ok: true, faits };
-      }
-    } else {
-      faits.push(`${p.reacteur.label} ne peut plus contrer : le sort part.`);
+  if (p.contrer && contreVraiment && ctx && contre) {
+    const fiche = await ficheDe(supabase, p.lanceur, p.campaignId, p.locale, !p.callerIsGm);
+    const nomDuSort = lu.quoi.kind === "sort" ? lu.quoi.cle : lu.quoi.nom;
+    const issue = await contrerLeSortDUnPnj(supabase, {
+      ctx,
+      campaignId: p.campaignId,
+      callerId: p.userId,
+      regle: contre.regle,
+      label: contre.label,
+      pnj: p.lanceur,
+      sortNom: `Le sort de ${p.lanceur.label} (${nomDuSort})`,
+      ...(fiche ? { bonusDuPnj: fiche.sauvegarde } : {}),
+    });
+    faits.push(...issue.faits);
+    if (issue.annule) {
+      await journalCombatEvent(supabase, p.combat, { target: "participant", targetId: p.reacteur.id, before: p.reacteur, after: p.reacteur, note: faits.join(" "), actorUserId: p.userId, actor: p.callerIsGm ? "gm" : "player" });
+      return { ok: true, faits };
     }
+  } else if (p.contrer) {
+    faits.push(`${p.reacteur.label} ne peut plus contrer : le sort part.`);
   } else {
     faits.push(`${p.reacteur.label} laisse ${p.lanceur.label} lancer son sort.`);
   }
-  const relues = await listCombatParticipants(supabase, p.combat.id);
-  const r = await jouer(supabase, {
-    campaignId: p.campaignId,
-    userId: p.userId,
-    acteurId: p.lanceur.id,
-    quoi: lu.quoi,
-    cibleIds: lu.cibleIds,
-    locale: p.locale,
-    combat: p.combat,
-    lignes: relues,
-    sansContresort: true,
-    avant: faits,
-  });
-  if (!r.ok)
-    return {
-      ok: true,
-      faits: [...faits, `Le sort de ${p.lanceur.label} ne part pas (${r.reason}).`],
-    };
+  // Les lignes relues (les comptes de tour viennent de changer), par la lecture signée pour une joueuse.
+  const relues = p.callerIsGm ? await listCombatParticipants(supabase, p.combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: p.combat.id });
+  const r = await jouer(supabase, { campaignId: p.campaignId, userId: p.userId, acteurId: p.lanceur.id, quoi: lu.quoi, cibleIds: lu.cibleIds, locale: p.locale, combat: p.combat, lignes: relues, sansContresort: true, callerIsGm: p.callerIsGm, avant: faits });
+  if (!r.ok) return { ok: true, faits: [...faits, `Le sort de ${p.lanceur.label} ne part pas (${r.reason}).`] };
   return { ok: true, faits: r.faits };
 }

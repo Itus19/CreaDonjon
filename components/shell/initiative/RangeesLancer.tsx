@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRuleEntryBlocks } from "@/components/blocks/useRuleEntryBlocks";
-import { classerSort, type Lancable } from "@/lib/ui/initiative";
+import { ciblesCocheesDOffice, classerSort, zoneDuSort, type Lancable } from "@/lib/ui/initiative";
 import { lancerPourMonstre } from "@/lib/ui/monstreLancerApi";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 
@@ -113,6 +113,11 @@ export default function RangeesLancer({
                         checked={cochees.has(c.id)}
                         onChange={(e) =>
                           setCochees((prev) => {
+                            // La première cochée entraîne celles que la zone prend sur le plan (V4-127) ; ensuite, à la main.
+                            if (e.target.checked && prev.size === 0) {
+                              const zone = l.kind === "sort" ? zoneDuSort(blocs[l.cle]) : l.zone;
+                              return new Set(ciblesCocheesDOffice({ zone, acteur: contexte.acteur, participants: contexte.participants, premiere: c.id }));
+                            }
                             const n = new Set(prev);
                             if (e.target.checked) n.add(c.id);
                             else n.delete(c.id);

@@ -35,6 +35,7 @@ const patchs: { participantId: string; patch: Record<string, unknown> }[] = [];
 const effets: ResolvedEffect[][] = [];
 let contreurs: { regle: string; label: string; activation: { event_operations: { op: string }[] } }[] = [];
 let annule = false;
+let impose = false;
 
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => combat,
@@ -55,21 +56,46 @@ vi.mock("@/src/server/services/combats", () => ({
     return null;
   },
 }));
+const comptes: { callerIsGm: boolean; lignes: { id: string; usage: { once: Record<string, string>; reaction_at: string | null } }[] }[] = [];
+const signes: { participantId: string; resourcesUsed?: Record<string, number> }[] = [];
+let appliquesSignes = 0;
+let des: { count: number; faces: number; label: string; source: string }[] = [];
+vi.mock("@/src/server/services/opportunitesTable", () => ({
+  ecrireComptes: async (_s: unknown, p: (typeof comptes)[number]) => {
+    comptes.push(p);
+  },
+}));
+vi.mock("@/src/server/services/engineSigning", () => ({
+  readCombatParticipantsSigned: async () => lignes,
+  readCombatStatblocksForEngine: async () => [{ entity_id: "dragonne", data: DRAGONNE }],
+  setParticipantUsageForEngine: async (_s: unknown, p: (typeof signes)[number]) => {
+    signes.push(p);
+  },
+}));
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => ({ entityId: "kaelis" }) }));
 vi.mock("@/src/server/services/reactionsDuPj", () => ({ reactionsDuPj: async () => contreurs }));
 vi.mock("@/src/server/services/contresortDuPj", () => ({ contrerLeSortDUnPnj: async () => ({ annule, faits: [annule ? "Le sort se dissipe." : "Le sort passe."] }) }));
 vi.mock("@/src/server/services/targetedRoll", () => ({
-  applyResolvedEffects: async (_s: unknown, p: { effects: ResolvedEffect[] }) => {
+  applyResolvedEffects: async (_s: unknown, p: { effects: ResolvedEffect[]; signedWrites?: unknown }) => {
     effets.push(p.effects);
+    if (p.signedWrites) appliquesSignes++;
     return { changes: [] };
   },
   targetDamageDefenses: async () => undefined,
-  targetSaveBonus: async () => ({ bonus: 0, hint: null, dice: [] }),
+  targetSaveBonus: async () => ({ bonus: 0, hint: null, dice: des }),
 }));
 vi.mock("@/src/server/services/npcSpellCasting", () => ({
   chargerSortsDesPnj: async () =>
-    new Map([["fireball", { key: "fireball", nom: "Boule de feu", niveau: 3, genre: "save", sauvegarde: { caracteristique: "dex", surReussite: "half" }, typeDegats: "fire", impose: false, effets: undefined, scaling: undefined, zone: null, composantes: ["V", "S", "M"] }]]),
-  resoudreSortDePnj: (p: { cibles: { id: string }[] }) => ({ faits: ["La dragonne lance Boule de feu."], degats: new Map(p.cibles.map((c) => [c.id, 20])), niveau: 3 }),
+    new Map([
+      [
+        "fireball",
+        {
+          key: "fireball", nom: "Boule de feu", niveau: 3, genre: "save", sauvegarde: { caracteristique: "dex", surReussite: "half" }, typeDegats: "fire", impose, scaling: undefined, zone: null, composantes: ["V", "S", "M"],
+          effets: impose ? { __v: 2, targets: { kind: "creature" }, effects: [{ action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 15 }, on_fail: [{ action: "apply_condition", who: "target", key: "restrained" }] }], durable_effects: [] } : undefined,
+        },
+      ],
+    ]),
+  resoudreSortDePnj: (p: { cibles: { id: string }[] }) => ({ faits: ["La dragonne lance Boule de feu."], degats: new Map(p.cibles.map((c) => [c.id, 20])), niveau: 3, ratees: p.cibles.map((c) => c.id) }),
 }));
 
 const { lancerPourUnMonstre, repondreContresortDuPj, SORT_DE_MONSTRE_EN_ATTENTE } = await import("./monstresALaTable");
@@ -79,6 +105,11 @@ const base = { campaignId: "camp", combatId: "c", userId: "mj", acteurId: "drago
 beforeEach(() => {
   lignes = [ligne({ id: "dragonne", entity_id: "dragonne" }), ligne({ id: "pj", entity_id: "kaelis", is_ally: true }), ligne({ id: "garde", is_ally: true, source_kind: "manual" as CombatParticipantRow["source_kind"] })];
   ecrits.length = 0;
+  comptes.length = 0;
+  signes.length = 0;
+  appliquesSignes = 0;
+  des = [];
+  impose = false;
   patchs.length = 0;
   effets.length = 0;
   contreurs = [];
@@ -126,7 +157,7 @@ describe("V4-127 — un monstre lance par le moteur, à la table", () => {
     const attente = JSON.stringify({ stamp: "2:0", quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
     lignes[0] = ligne({ id: "dragonne", entity_id: "dragonne", turn_usage: { reaction_at: null, once: { [SORT_DE_MONSTRE_EN_ATTENTE]: attente } } });
     lignes[1] = ligne({ id: "pj", entity_id: "kaelis", is_ally: true, turn_usage: { reaction_at: null, once: { "reaction:counterspell:dragonne": "2:0" } } });
-    const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "mj", contrer: true, locale: "fr" });
+    const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "mj", contrer: true, callerIsGm: true, locale: "fr" });
     expect(r).toEqual({ ok: true, faits: ["Le sort se dissipe."] });
     expect(effets).toEqual([]);
     expect(patchs).toEqual([]);
@@ -136,9 +167,46 @@ describe("V4-127 — un monstre lance par le moteur, à la table", () => {
     contreurs = [{ regle: "counterspell", label: "Contresort", activation: { event_operations: [{ op: "cancel" }] } }];
     const attente = JSON.stringify({ stamp: "2:0", quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
     lignes[0] = ligne({ id: "dragonne", entity_id: "dragonne", turn_usage: { reaction_at: null, once: { [SORT_DE_MONSTRE_EN_ATTENTE]: attente } } });
-    const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "mj", contrer: false, locale: "fr" });
+    const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "mj", contrer: false, callerIsGm: true, locale: "fr" });
     expect(r.ok).toBe(true);
     expect(effets.flat()).toEqual([{ action: "deal_damage", who: "participant:pj", amount: 20, damage_type: "fire" }]);
     expect(patchs[0]?.patch).toEqual({ resourcesUsed: { "spell:fireball": 1 } });
+  });
+
+  it("la joueuse laisse passer : le sort part au nom de la joueuse, écritures signées", async () => {
+    const attente = JSON.stringify({ stamp: "2:0", quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    lignes[0] = ligne({ id: "dragonne", entity_id: "dragonne", turn_usage: { reaction_at: null, once: { [SORT_DE_MONSTRE_EN_ATTENTE]: attente } } });
+    const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "joueuse", contrer: false, callerIsGm: false, locale: "fr" });
+    expect(r.ok).toBe(true);
+    expect(comptes[0]?.callerIsGm).toBe(false);
+    expect(comptes[0]?.lignes.find((l) => l.id === "dragonne")?.usage.once[SORT_DE_MONSTRE_EN_ATTENTE]).toBeUndefined();
+    expect(appliquesSignes).toBe(1);
+    expect(patchs).toEqual([]);
+    expect(signes).toEqual([{ campaignId: "camp", participantId: "dragonne", resourcesUsed: { "spell:fireball": 1 } }]);
+  });
+
+  it("la joueuse contre : sa réaction datée dans le même geste", async () => {
+    contreurs = [{ regle: "counterspell", label: "Contresort", activation: { event_operations: [{ op: "cancel" }] } }];
+    annule = true;
+    const attente = JSON.stringify({ stamp: "2:0", quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    lignes[0] = ligne({ id: "dragonne", entity_id: "dragonne", turn_usage: { reaction_at: null, once: { [SORT_DE_MONSTRE_EN_ATTENTE]: attente } } });
+    lignes[1] = ligne({ id: "pj", entity_id: "kaelis", is_ally: true, turn_usage: { reaction_at: null, once: { "reaction:counterspell:dragonne": "2:0" } } });
+    const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "joueuse", contrer: true, callerIsGm: false, locale: "fr" });
+    expect(r).toEqual({ ok: true, faits: ["Le sort se dissipe."] });
+    const pj = comptes[0]?.lignes.find((l) => l.id === "pj")?.usage;
+    expect(pj?.reaction_at).toBe("2:0");
+    expect(pj?.once["reaction:counterspell:dragonne"]).toBeUndefined();
+  });
+
+  it("l'état qu'impose le sort se pose sur les cibles qui ratent", async () => {
+    impose = true;
+    await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    expect(effets.flat()).toContainEqual({ action: "apply_condition", who: "participant:pj", key: "restrained" });
+  });
+
+  it("la Bénédiction d'une cible : son d4 s'ajoute à sa sauvegarde, et le journal le dit", async () => {
+    des = [{ count: 1, faces: 4, label: "Bénédiction", source: "bless" }];
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Fire Breath (Recharge 5–6)" }, cibleIds: ["pj"] });
+    expect(r.ok && r.faits.some((f) => /^pj ajoute [1-4] à sa sauvegarde \(Bénédiction\)\.$/.test(f))).toBe(true);
   });
 });

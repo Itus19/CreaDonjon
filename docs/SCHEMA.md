@@ -885,6 +885,8 @@ RLS de `roll_windows` : lecture par l'auteur, les répondants (`choices[].user_i
 **Lecture signée des fiches du combat (V4-128, migration `20261210090000_lecture_signee_des_fiches_du_combat`).** `engine_read_combat_statblocks(p_payload, p_signature)`, `security definer`, même demande signée que `engine_read_combat` (ADR 0041) : rend `(entity_id, data)` des blocs `statblock` des entités participantes du combat. Le moteur s'en sert au nom d'une joueuse (Contresort d'un PNJ au bloc réservé au MJ) ; rien n'en est rendu au client.
 
 **Le sort d'un monstre en attente (V4-127, sans migration).** Quand le MJ fait lancer un sort à un monstre et qu'un personnage peut le contrer, l'offre `reaction:counterspell:<monstre>` se pose sur la ligne du personnage, et la demande (`{stamp, quoi, cibleIds}`, en JSON) attend sur la ligne du monstre, clé `sort_de_monstre_en_attente` de `turn_usage.once`. Les usages des sorts et des actions d'un monstre restent dans `resources_used` (`spell:<clé>`, clé de la capacité).
+
+**Usages signés d'un participant (V4-127, migration `20261210130000_usages_signes_d_un_participant`).** `engine_set_participant_usage(p_payload, p_signature)`, `security definer`, même demande signée que `apply_engine_change` (ADR 0041) mais à part : écrit seulement `resources_used` (objet d'entiers positifs) et `concentration` (objet ou `null`) d'une ligne d'un combat de la campagne nommée. Le moteur s'en sert quand une joueuse répond au Contresort offert contre le sort d'un monstre, et que le sort part.
 - Les routes `/api/campaigns/[id]/combats/**` vérifient la même chose avant toute lecture ou écriture (`guardCombatRoute`).
 - En solo, le joueur est propriétaire du monde, donc administrateur : rien ne change pour lui.
 

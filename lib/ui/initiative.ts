@@ -11,7 +11,8 @@ import type { RollDisplay } from "@/src/core/dice/diceTool";
 import type { AdvantageState } from "@/src/core/rules/action";
 import { npcSaveActionFromAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { abilityKey, abilityName, creatureResourcesFrom, usagesRestants } from "@/src/core/rules/creatureRecharge";
-import { incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { ciblesDeZone, incantationDuPnj, type ZoneDeSort } from "@/src/core/rules/npcSpells";
+import { zEffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 
 /**
  * Logique pure de l'outil Initiative (V3.1-38) : la phase d'un combat, l'ordre,
@@ -453,6 +454,8 @@ export interface Lancable {
   dd: number | null;
   /** Une action à recharge (5–6) : le d6 la rend au début de son tour. */
   recharge: boolean;
+  /** Sa zone lue dans le texte d'une action à sauvegarde ; un sort la prend dans sa fiche de règle (`zoneDuSort`). */
+  zone: ZoneDeSort | null;
 }
 
 /**
@@ -469,12 +472,35 @@ export function lancablesDeMonstre(actions: readonly { name: string; text: strin
     if (!cap) continue;
     const r = ressources.find((x) => x.key === abilityKey(cap.name));
     const max = r ? (r.max.op === "num" ? r.max.value : 1) : null;
-    out.push({ kind: "sauvegarde", cle: a.name, nom: abilityName(a.name), usages: max, reste: r ? usagesRestants(used, r) : null, dd: cap.dc, recharge: r?.recharge_roll !== undefined });
+    out.push({ kind: "sauvegarde", cle: a.name, nom: abilityName(a.name), usages: max, reste: r ? usagesRestants(used, r) : null, dd: cap.dc, recharge: r?.recharge_roll !== undefined, zone: cap.zone });
   }
   const incantation = incantationDuPnj(actions);
   for (const s of incantation?.sorts ?? []) {
     const deja = used[`spell:${s.key}`] ?? 0;
-    out.push({ kind: "sort", cle: s.key, nom: s.nom, usages: s.usages, reste: s.usages === null ? null : Math.max(0, s.usages - deja), dd: incantation?.dd ?? null, recharge: false });
+    out.push({ kind: "sort", cle: s.key, nom: s.nom, usages: s.usages, reste: s.usages === null ? null : Math.max(0, s.usages - deja), dd: incantation?.dd ?? null, recharge: false, zone: null });
   }
   return out;
+}
+
+/** La zone d'un sort, lue dans le bloc `spell_casting` de sa fiche de règle ; `null` : une cible. */
+export function zoneDuSort(blocs: readonly BlocDeRegle[] | undefined): ZoneDeSort | null {
+  const casting = blocs?.find((b) => b.blockType === "spell_casting")?.data;
+  const area = casting !== null && typeof casting === "object" ? (casting as { area?: unknown }).area : undefined;
+  const lu = zEffectArea.safeParse(area);
+  return lu.success ? lu.data : null;
+}
+
+/**
+ * V4-127 — les cibles cochées d'office quand le MJ coche la première : celles que la zone prend, posée sur
+ * elle (sphère, cube) ou partant du lanceur vers elle (cône, ligne), d'après les jetons du plan. Sans zone ou
+ * sans jetons posés, la première seule. Jamais le lanceur ; un participant à 0 PV n'est pas pris.
+ */
+export function ciblesCocheesDOffice(p: { zone: ZoneDeSort | null; acteur: CombatParticipantRow; participants: readonly CombatParticipantRow[]; premiere: string }): string[] {
+  const pos = (x: CombatParticipantRow) => (x.pos_x === null || x.pos_y === null ? null : { x: Number(x.pos_x), y: Number(x.pos_y) });
+  const premiere = p.participants.find((x) => x.id === p.premiere);
+  if (!p.zone || !premiere || !pos(p.acteur) || !pos(premiere)) return [p.premiere];
+  const autres = p.participants
+    .filter((x) => x.id !== p.acteur.id && (x.id === p.premiere || (x.hp_current ?? 1) > 0))
+    .map((x) => ({ id: x.id, pos: pos(x), ennemi: x.is_ally !== p.acteur.is_ally, zone: "near" as const }));
+  return ciblesDeZone({ zone: p.zone, lanceur: { id: p.acteur.id, pos: pos(p.acteur) }, cible: { id: premiere.id, pos: pos(premiere) }, autres });
 }

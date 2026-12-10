@@ -2532,7 +2532,7 @@
   },
   "reactionTable": {
     "questionJoueuseContresort": "Reaction available: {source} is casting a spell",
-    "detailJoueuseContresort": "Counterspell · tell the GM if you counter it: the spell waits for their answer",
+    "detailJoueuseContresort": "Counterspell · your reaction and a spell slot; the spell waits for your answer",
     "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell). The spell waits for your answer.",
     "contrer": "Counter",
     "aria": "Reaction against {source}",

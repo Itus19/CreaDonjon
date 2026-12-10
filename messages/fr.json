@@ -2533,7 +2533,7 @@
   },
   "reactionTable": {
     "questionJoueuseContresort": "Réaction possible : {source} lance un sort",
-    "detailJoueuseContresort": "Contresort · dis au MJ si tu le contres : le sort attend sa réponse",
+    "detailJoueuseContresort": "Contresort · ta réaction et un emplacement ; le sort attend ta réponse",
     "questionContresort": "{source} lance un sort : {reacteur} peut le contrer (Contresort). Le sort attend ta réponse.",
     "contrer": "Contrer",
     "aria": "Réaction contre {source}",
