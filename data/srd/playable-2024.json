@@ -6119,5 +6119,393 @@
         }
       ]
     }
+  },
+  "warlock-magical-cunning": {
+    "_regle": "V4-136 — Rouerie magique (Occultiste 2) : un rite d'une minute (hors combat, sans coût d'action ici) rend des emplacements de pacte dépensés, au plus la moitié du maximum arrondie au supérieur ; une fois par repos long. Maître de l'occulte (20) : tous. Clé réservée `pact_slots` de restore_resource (featureActivation.ts).",
+    "resources": {
+      "resources": [
+        {
+          "key": "magical-cunning",
+          "label": {
+            "fr": "Rouerie magique",
+            "en": "Magical Cunning"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer un Repos long pour pouvoir y recourir"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "cunning",
+          "label": {
+            "fr": "Rouerie magique",
+            "en": "Magical Cunning"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "magical-cunning",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "pact_slots",
+              "amount": {
+                "op": "div",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "ref",
+                        "name": "pact_slots.max"
+                      },
+                      {
+                        "op": "num",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  {
+                    "op": "num",
+                    "value": 2
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "requires": {
+            "op": "not",
+            "args": [
+              {
+                "op": "has_feature",
+                "who": "self",
+                "key": "warlock-eldritch-master"
+              }
+            ]
+          },
+          "passages": {
+            "cost": "Vous pouvez accomplir un rite ésotérique qui dure 1 minute"
+          }
+        },
+        {
+          "id": "cunning-master",
+          "label": {
+            "fr": "Rouerie magique (Maître de l’occulte)",
+            "en": "Magical Cunning (Eldritch Master)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "magical-cunning",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "pact_slots",
+              "all": true
+            }
+          ],
+          "variants": null,
+          "requires": {
+            "op": "has_feature",
+            "who": "self",
+            "key": "warlock-eldritch-master"
+          },
+          "passages": {
+            "cost": "Vous pouvez accomplir un rite ésotérique qui dure 1 minute"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "fiend-patron-dark-ones-own-luck": {
+    "_regle": "V4-136 — Chance du ténébreux (Fiélon 6) : +1d10 à un test de caractéristique ou à une sauvegarde, après le jet ; autant de fois que le modificateur de Charisme (une au moins), rendu au repos long. Deux réactions sans coût d'action (test, sauvegarde) partagent la ressource ; une seule par jet (la fenêtre ne s'ouvre qu'une fois).",
+    "resources": {
+      "resources": [
+        {
+          "key": "dark-ones-own-luck",
+          "label": {
+            "fr": "Chance du ténébreux",
+            "en": "Dark One’s Own Luck"
+          },
+          "max": {
+            "op": "max",
+            "args": [
+              {
+                "op": "num",
+                "value": 1
+              },
+              {
+                "op": "ref",
+                "name": "ability.cha"
+              }
+            ]
+          },
+          "recharge": "long_rest",
+          "passage": "un nombre de fois égal à votre modificateur de Charisme (une fois au minimum)"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "luck-check",
+          "label": {
+            "fr": "Chance du ténébreux (test)",
+            "en": "Dark One’s Own Luck (check)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "dark-ones-own-luck",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "check",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_die",
+              "count": {
+                "op": "num",
+                "value": 1
+              },
+              "faces": {
+                "op": "num",
+                "value": 10
+              },
+              "sign": 1
+            }
+          ],
+          "passages": {
+            "cost": "ajouter 1d10 à ce jet. Vous pouvez faire ainsi après avoir effectué le jet, mais avant qu’interviennent ses effets"
+          }
+        },
+        {
+          "id": "luck-save",
+          "label": {
+            "fr": "Chance du ténébreux (sauvegarde)",
+            "en": "Dark One’s Own Luck (save)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "dark-ones-own-luck",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "save",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_die",
+              "count": {
+                "op": "num",
+                "value": 1
+              },
+              "faces": {
+                "op": "num",
+                "value": 10
+              },
+              "sign": 1
+            }
+          ],
+          "passages": {
+            "cost": "ajouter 1d10 à ce jet. Vous pouvez faire ainsi après avoir effectué le jet, mais avant qu’interviennent ses effets"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "fiend-patron-hurl-through-hell": {
+    "_regle": "V4-136 — Traversée des enfers (Fiélon 14) : une fois par tour, à la touche d'un jet d'attaque, la cible sauvegarde (Charisme, DD des sorts) ; échec : 8d10 psychiques et Neutralisée jusqu'à la fin du prochain tour de l'occultiste. Une fois par repos long, ou regagnée en dépensant un emplacement de sort (`regain` slot, ADR 0095). Joué au clic après la touche : le moteur ne vérifie pas que le coup vient de toucher.",
+    "resources": {
+      "resources": [
+        {
+          "key": "hurl-through-hell",
+          "label": {
+            "fr": "Traversée des enfers",
+            "en": "Hurl Through Hell"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer un Repos long ou dépenser un emplacement de sort de",
+          "regain": {
+            "kind": "slot",
+            "min_level": 1
+          }
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "hurl",
+          "label": {
+            "fr": "Traversée des enfers",
+            "en": "Hurl Through Hell"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "hurl-through-hell",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "count": {
+              "op": "num",
+              "value": 1
+            },
+            "range": {
+              "value": 1500,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "cha",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 8
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 10
+                    }
+                  },
+                  "damage_type": "psychic"
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "hurled-through-hell"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "Une fois par tour, quand vous touchez une créature avec un jet d’attaque",
+            "effects.0": "La cible doit réussir un jet de sauvegarde de Charisme assorti de votre DD de sauvegarde des sorts"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "hurled-through-hell",
+          "label": {
+            "fr": "Neutralisé (Traversée des enfers)",
+            "en": "Incapacitated (Hurl Through Hell)"
+          },
+          "conditions": [
+            "incapacitated"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "source",
+            "which": "next"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "passage": "l’état Neutralisé jusqu’à la fin de votre tour suivant"
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "si elle n’est pas un Fiélon",
+          "missing": "Les Fiélons ne subissent pas les 8d10 psychiques : le MJ retire les dégâts (le moteur ne lit pas le type de la cible ici).",
+          "brick": "target_filter"
+        }
+      ]
+    }
   }
 }
