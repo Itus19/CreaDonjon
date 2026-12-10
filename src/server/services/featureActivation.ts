@@ -15,7 +15,7 @@ import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
-import { attackSightFor, lightingOf } from "@/src/server/services/combatPerception";
+import { attackSightFor, lightingOf, lumiereEnPlace } from "@/src/server/services/combatPerception";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -330,10 +330,18 @@ export async function activateFeature(
   if (JSON.stringify(activation.requires ?? null).includes('"turn.moved"')) {
     actorNumbers["turn.moved"] = await metresParcourusCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
   }
-  // V4-133 (Fusion avec l'ombre) : « dans une zone de Lumière faible ou de Ténèbres » — la lumière du combat, sinon celle de la scène (solo).
+  // V4-133 (Fusion avec l'ombre) : « dans une zone de Lumière faible ou de Ténèbres » — la lumière à sa place sur le plan du combat
+  // (l'ambiante, éclaircie par les lumières portées), sinon celle de la scène (solo hors combat).
   if (JSON.stringify(activation.requires ?? null).includes('"scene.shadow"')) {
-    const combat = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
-    const lumiere = combat ? lightingOf(combat) : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
+    const actif = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    const combat = actif && actif.status === "running" ? actif : null;
+    const lignes = !combat || combatRow ? participants : params.callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+    const ligne = lignes.find((p) => p.entity_id === params.entityId);
+    const lumiere = combat
+      ? ligne
+        ? await lumiereEnPlace(supabase, { combat, rows: lignes, who: ligne, campaignId: params.campaignId, locale: params.locale, loaded: [ctx] })
+        : lightingOf(combat)
+      : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
   }
   const actors: Record<string, TriggerActorState> = {

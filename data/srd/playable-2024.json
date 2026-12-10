@@ -4771,7 +4771,7 @@
     }
   },
   "boon-of-the-night-spirit": {
-    "_regle": "V4-133 — Faveur de l'esprit nocturne : la hausse vit dans choices-2024.json, la Forme ombreuse dans modifiers-2024.json ; Fusion avec l'ombre : action Bonus, seulement dans la Lumière faible ou les Ténèbres (nombre `scene.shadow`, lu par featureActivation d'après la lumière du combat ou de la scène), pose l'état Invisible.",
+    "_regle": "V4-133 — Faveur de l'esprit nocturne : la hausse vit dans choices-2024.json, la Forme ombreuse dans modifiers-2024.json ; Fusion avec l'ombre : action Bonus, seulement dans la Lumière faible ou les Ténèbres (nombre `scene.shadow`, la lumière à sa place sur le plan du combat, sinon celle de la scène), pose un effet Invisible qui tombe quand le personnage attaque ou lance un sort (`expirerApresGeste`), ou à son gré.",
     "activation": {
       "activations": [
         {
@@ -4802,9 +4802,9 @@
           },
           "effects": [
             {
-              "action": "apply_condition",
+              "action": "apply_effect",
               "who": "self",
-              "key": "invisible"
+              "effect": "shadow-merge-invisible"
             }
           ],
           "variants": null,
@@ -4813,13 +4813,48 @@
           }
         }
       ],
-      "durable_effects": []
+      "durable_effects": [
+        {
+          "id": "shadow-merge-invisible",
+          "label": {
+            "fr": "Invisible (Fusion avec l'ombre)",
+            "en": "Invisible (Merge with Shadow)"
+          },
+          "conditions": [
+            "invisible"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "attack_hit",
+              "subject": "bearer"
+            },
+            {
+              "event": "attack_miss",
+              "subject": "bearer"
+            },
+            {
+              "event": "spell_cast",
+              "subject": "bearer"
+            },
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Cet état prend fin aussitôt après que vous avez entrepris une action, une action Bonus ou joué votre Réaction."
+        }
+      ]
     },
     "coverage": {
       "gaps": [
         {
           "text": "Cet état prend fin aussitôt après que vous avez entrepris une action, une action Bonus ou joué votre Réaction.",
-          "missing": "La fin de l'Invisible après une action, une action Bonus ou une Réaction n'est pas suivie : la table retire l'état (un événement de fin, brique ending_event).",
+          "missing": "L'Invisible tombe seul quand le personnage attaque ou lance un sort ; après une autre action, une action Bonus ou une Réaction, il le retire lui-même (« mettre fin »).",
           "brick": "ending_event"
         }
       ]

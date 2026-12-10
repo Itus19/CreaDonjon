@@ -4,6 +4,7 @@ import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { allieAuContact, jetEnSituation } from "@/src/core/rules/situation";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { expirerApresGeste } from "@/src/server/services/effectExpiry";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
 import { combineAdvantage } from "@/src/core/rules/action";
@@ -1771,6 +1772,11 @@ async function finishResolution(
       const caches = (Array.isArray(ligne?.conditions) ? ligne.conditions : []).filter((c): c is string => typeof c === "string" && perceptionConditions([c])[0] === "hidden");
       for (const key of caches) bottes.effects.push({ action: "remove_condition", who: `participant:${pending.combat_ref.attacker}`, key });
       if (caches.length > 0) facts.push(`${pending.actor_name} attaque et se révèle.`);
+    }
+    // V4-133 (Fusion avec l'ombre) : attaquer fait tomber les effets du personnage qui finissent ainsi (son Invisible).
+    if (ctx && hit !== null) {
+      const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: [hit ? "attack_hit" : "attack_miss"] });
+      for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
     }
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
 

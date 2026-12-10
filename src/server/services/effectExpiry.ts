@@ -2,7 +2,8 @@ import "server-only";
 import { endFormsAndSummons } from "@/src/server/services/combatForms";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { effectFromRow, expireEffects, type ActiveDurableEffect, type ExpiryEvent, type ExpiryReason } from "@/src/core/rules/durableEffects";
+import { effectFromRow, effetsQuiFinissentAuGeste, expireEffects, type ActiveDurableEffect, type ExpiryEvent, type ExpiryReason } from "@/src/core/rules/durableEffects";
+import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { deleteFeatureEffect, listFeatureEffectsForBearers, updateFeatureEffect, type ActiveEffectRow } from "@/src/server/repos/activeEffects";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
@@ -221,5 +222,36 @@ async function journalParticipant(
     actor: "gm",
     actorUserId: params.actorUserId,
     payload: { combatId: params.combatId, target: "participant", targetId: params.before.id, before: params.before, after: params.after, note: params.note } as unknown as Json,
+  });
+}
+
+/**
+ * V4-133 (Fusion avec l'ombre) — le personnage vient d'attaquer ou de lancer
+ * un sort : ses effets qui finissent sur ce geste tombent. Rien n'est lu ni
+ * écrit s'il n'en porte aucun (`effetsQuiFinissentAuGeste`, sur les effets
+ * déjà chargés avec sa fiche).
+ */
+export async function expirerApresGeste(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    callerIsGm?: boolean;
+    entityId: string;
+    effetsActifs: readonly ActiveDurableEffect[];
+    gestes: readonly TriggerEvent[];
+    combatId?: string | null;
+    participants?: readonly CombatParticipantRow[];
+  }
+): Promise<ExpiredEffect[]> {
+  if (!effetsQuiFinissentAuGeste(params.effetsActifs, params.entityId, params.gestes)) return [];
+  return expireFeatureEffects(supabase, {
+    campaignId: params.campaignId,
+    events: params.gestes.map((event) => ({ kind: "game_event" as const, event, subject: params.entityId })),
+    callerId: params.callerId,
+    ...(params.callerIsGm !== undefined ? { callerIsGm: params.callerIsGm } : {}),
+    ...(params.combatId !== undefined ? { combatId: params.combatId } : {}),
+    ...(params.participants ? { participants: params.participants } : {}),
+    ownEntityId: params.entityId,
   });
 }

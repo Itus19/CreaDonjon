@@ -21,7 +21,7 @@ import { perceptionConditions } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { attackSightFor, lightingOf, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
+import { attackSightFor, lumiereEnPlace, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
@@ -85,7 +85,8 @@ import { armesAvecBottes } from "@/src/server/services/bottesDesPnj";
 
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
-import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
+import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
+import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
 import type { PendingRoll } from "@/src/core/rules/rollWindow";
 import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
@@ -740,15 +741,16 @@ async function targetProfileFor(supabase: TypedClient, params: { target: CombatP
  */
 export async function targetDamageDefenses(
   supabase: TypedClient,
-  params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale },
+  params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale; lireLignes?: () => Promise<readonly CombatParticipantRow[]> },
 ): Promise<TurnActor["defenses"]> {
   if (params.target.entity_id && params.isPc) {
     const ctx = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
     if (!ctx) return undefined;
-    // V4-133 (Forme ombreuse) : une défense en situation se lit avec la lumière du combat ; le combat n'est lu que si la fiche en porte une.
+    // V4-133 (Forme ombreuse) : une défense en situation se lit avec la lumière à sa place sur le plan ; le combat n'est lu que si la fiche en porte une.
     if (ctx.sheet.situationalModifiers.some((m) => /^(resist|vulnerable|immune)\./.test(m.target))) {
       const combat = await getCombatById(supabase, params.target.combat_id);
-      return defensesEnSituation(ctx.sheet, { situations: combat && lightingOf(combat) !== "bright" ? ["in_shadow"] : [] });
+      const lumiere = combat ? await lumiereEnPlace(supabase, { combat, rows: params.lireLignes ? await params.lireLignes() : [params.target], who: params.target, campaignId: params.campaignId, locale: params.locale, loaded: [ctx] }) : "bright";
+      return defensesEnSituation(ctx.sheet, { situations: lumiere !== "bright" ? ["in_shadow"] : [] });
     }
     return ctx.sheet.damageDefenses;
   }
@@ -1704,7 +1706,7 @@ export async function resolveTargetedRoll(
   // V3.1-169 (ADR 0077) : un dégât typé sur la cible ? Ses défenses s'appliquent d'office.
   const degatTypeSurCible = effects.some((e) => e.action === "deal_damage" && e.who === targetKey && e.damage_type);
   const defensesCible = degatTypeSurCible
-    ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })
+    ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)) })
     : undefined;
 
   const outcome = await applyResolvedEffects(supabase, {
@@ -1723,6 +1725,13 @@ export async function resolveTargetedRoll(
       ? { signedWrites: { ownEntityIds: new Set(ctx ? [ctx.entityId] : []), ...(jetonDegats ? { nonce: jetonDegats.nonce } : {}) }, participants: participantsSignes }
       : {}),
   });
+
+  // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
+  if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save")) {
+    const gestes: TriggerEvent[] = input.kind === "spell_save" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];
+    const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
+    for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+  }
 
   const targetAfter = outcome.applied.state.actors[targetKey];
   const targetOutOfFight = targetAfter

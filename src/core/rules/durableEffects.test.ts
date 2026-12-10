@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, effectToRow, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
+import { activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/playable";
 
 /**
@@ -263,3 +263,27 @@ describe("V3.1-163 (ADR 0101) — le jeton porte des valeurs figées à la pose 
   });
 });
 
+
+describe("V4-133 — un effet qui finit quand son porteur attaque ou lance un sort (Fusion avec l'ombre)", () => {
+  const FUSION: DurableEffect = {
+    id: "shadow-merge",
+    label: { fr: "Invisible (Fusion avec l'ombre)" },
+    conditions: ["invisible"],
+    modifiers: [],
+    duration: { unit: "permanent" },
+    concentration: false,
+    ends_on: [{ event: "attack_hit", subject: "bearer" }, { event: "attack_miss", subject: "bearer" }, { event: "spell_cast", subject: "bearer" }],
+    token: null,
+  };
+  const fusion = instantiateDurableEffect(FUSION, { bearer: "pj", source: "pj", activationId: "shadow-merge", round: 1, currentTurn: "pj" });
+  it("n'est lu que si le porteur porte un tel effet (rien à lire sinon)", () => {
+    expect(effetsQuiFinissentAuGeste([fusion], "pj", ["attack_hit"])).toBe(true);
+    expect(effetsQuiFinissentAuGeste([fusion], "pj", ["damage_taken"])).toBe(false);
+    expect(effetsQuiFinissentAuGeste([effraye("pj")], "pj", ["attack_hit"])).toBe(false);
+    expect(effetsQuiFinissentAuGeste([fusion], "autre", ["spell_cast"])).toBe(false);
+  });
+  it("le geste fait tomber l'effet", () => {
+    const r = expireEffects([fusion], { kind: "game_event", event: "spell_cast", subject: "pj" });
+    expect(r.expired.map((e) => e.reason)).toEqual(["ends_on:spell_cast"]);
+  });
+});
