@@ -69,7 +69,7 @@
 | C9 | Lancer un sort | `cast_spell` (gratuit ou payé) ; depuis un objet (V4-59, ADR 0157) : niveau en formule de la quantité de charges, DD et attaque fixes, sort inscrit (`@inscribed`), sur la liste de la classe, test de niveau trop haut | existe | — | 9 | Initié à la magie, Lignage elfique, Lignage gnome | — |
 | C10 | Dépenser ou rendre une ressource | `spend_resource`, `restore_resource` | existe | — | 1 | Ressourcement | — |
 | C11 | Déplacement forcé | pousser ou attirer de X m, en ligne droite ; la fonction existe (`deplacementForce.ts`, V4-68 : la bousculade) ; reste à en faire la forme de l'effet `move` et à y brancher la botte Poussée (V4-119) | partielle | — | 5 | Lutteur, Technique de la paume, Agrippé | V4-113 |
-| C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ; échange de places | manque | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | V4-113 |
+| C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ; échange de places | partielle (soi vers un point vu : effet `teleport`, `teleportation.ts`, V4-133) | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | V4-113 |
 | C13 | Transformation | `transform` : profil recouvert ou remplacé | existe | — | 4 | Métamorphose, Forme sauvage, Vampire | — |
 | C14 | Invocation | `summon` : une créature alliée pilotée par le moteur | existe | — | 3 | Convocation de dragon, Sac à malices | — |
 | C15 | Profil de créature en formules | PV, CA, maîtrise, bonus d'attaque, DD et nombre d'attaques selon le niveau de l'emplacement ou les nombres du lanceur (`stat_block.profile_formulas`, `creatureProfile`, V4-117) ; calculé au lancer, posé sur la ligne de combat ; ses variantes au choix (`profile_formulas.variants`, V4-121) ; une créature au choix parmi des formes ou un type et un FP maximal, une seule à la fois (`summon.creature_choices`, `replaces`, V4-122) | existe | — | 4 | Convocation de dragon, Appel de destrier, Appel de familier, Convocation d'élémentaire (Manuel) | — |
@@ -175,7 +175,7 @@
 | C9 | Lancer un sort | existe | 8 | 1 | 9 | — |
 | C10 | Dépenser ou rendre une ressource | existe | 1 | 0 | 1 | — |
 | C11 | Déplacement forcé | partielle | 3 | 2 | 5 | — |
-| C12 | Téléportation | manque | 3 | 0 | 3 | — |
+| C12 | Téléportation | partielle | 3 | 0 | 3 | — |
 | C13 | Transformation | existe | 4 | 0 | 4 | — |
 | C14 | Invocation | existe | 2 | 1 | 3 | — |
 | C15 | Profil de créature en formules | existe | 1 | 3 | 4 | — |

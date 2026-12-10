@@ -986,7 +986,7 @@
     ]
   },
   "boon-of-the-night-spirit": {
-    "_regle": "V4-133 — Faveur de l'esprit nocturne, Forme ombreuse : la Résistance à tous les dégâts hormis psychiques et radiants, seulement dans la Lumière faible ou les Ténèbres (situation `in_shadow`, lue avec la lumière du combat quand les dégâts s'appliquent, `defensesEnSituation`).",
+    "_regle": "V4-133 — Faveur de l'esprit nocturne, Forme ombreuse : la Résistance à tous les dégâts hormis psychiques et radiants, seulement dans la Lumière faible ou les Ténèbres (situation `in_shadow`, lue avec la lumière à sa place sur le plan du combat quand les dégâts s'appliquent, `defensesEnSituation`, `lumiereEnPlace`).",
     "modifiers": [
       {
         "target": "resist.acid",

@@ -2908,6 +2908,21 @@
         "repos": "jusqu'au repos",
         "concentration": "concentration",
         "jeton": "{n, plural, one {# usage} other {# usages}} du jeton"
+      },
+      "teleportation": {
+        "consigne": "Touche le plan pour choisir l'arrivée, à {m} m au plus (cercle pointillé).",
+        "touche": "Aucun point choisi.",
+        "sansJeton": "Ton jeton n'est pas posé sur le plan : le MJ le pose d'abord.",
+        "libre": "Espace libre, à portée. Le serveur vérifie que tu le vois.",
+        "refus": {
+          "too_far": "Trop loin : hors du cercle de portée.",
+          "occupied": "Occupé : choisis un espace libre.",
+          "unseen": "Tu ne vois pas ce point."
+        },
+        "valider": "Se téléporter ici",
+        "annuler": "Annuler",
+        "choisir": "Choisir l'arrivée",
+        "sansPlan": "Se téléporter sans plan"
       }
     },
     "musique": {

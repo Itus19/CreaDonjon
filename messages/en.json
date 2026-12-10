@@ -2907,6 +2907,21 @@
         "repos": "until rest",
         "concentration": "concentration",
         "jeton": "{n, plural, one {# use} other {# uses}} of the token"
+      },
+      "teleportation": {
+        "consigne": "Tap the map to choose where you arrive, up to {m} m (dashed circle).",
+        "touche": "No point chosen.",
+        "sansJeton": "Your token is not on the map: the GM places it first.",
+        "libre": "Unoccupied and in range. The server checks that you can see it.",
+        "refus": {
+          "too_far": "Too far: outside the range circle.",
+          "occupied": "Occupied: choose an unoccupied space.",
+          "unseen": "You cannot see this point."
+        },
+        "valider": "Teleport here",
+        "annuler": "Cancel",
+        "choisir": "Choose arrival",
+        "sansPlan": "Teleport without the map"
       }
     },
     "musique": {
