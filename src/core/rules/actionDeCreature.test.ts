@@ -198,3 +198,11 @@ describe("une fiche saisie à la main, au format court (V4-60)", () => {
     expect(multiattaqueDesActions(actions)?.options).toEqual([{ steps: [{ attacks: ["Poing"], count: 2 }] }, { steps: [{ attacks: ["Javeline"], count: 2 }] }]);
   });
 });
+
+describe("une nuée qui frappe dans son espace (« reach 0 ft. »)", () => {
+  it("n'écrit pas d'allonge nulle, que la brique refuserait", () => {
+    const play = jeuDuTexte({ name: "Bites", text: "Melee Weapon Attack: +3 to hit, reach 0 ft., one creature in the swarm's space. Hit: 7 (2d6) piercing damage." }, [], "action");
+    expect(play.reach).toBeUndefined();
+    expect(zCreatureActionPlay.safeParse(play).success).toBe(true);
+  });
+});
