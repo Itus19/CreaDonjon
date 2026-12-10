@@ -18,3 +18,20 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-131 (même PR), V4-133.
+
+## Ce qui a été fait
+
+- **V4-131 d'abord (immunité à un état)** : la cible `immune_condition.<état>` existait sur la fiche (Rage aveugle) ; elle se lit maintenant aussi dans une aura (`immunitesDEtatRecues`, `auras.ts`). Avant de poser un état, `applyResolvedEffects` réunit pour chaque créature visée sa fiche de PJ (règles et effets qui durent), et les auras des PJ posés à 18 m ou moins (`immunitesDEtatDesCibles`, `combatAuras.ts`) : un PNJ allié reçoit les auras, sans fiche. Aura de dévotion (Charmé) et Aura de courage (Effrayé) : le paladin toujours, ses alliés à 3 m (9 m avec Aura étendue, qui retouche les trois auras), éteintes quand il est Neutralisé. Solo et table passent par le même point.
+- **Châtiment divin** (ADR 0163) : une réaction de la fenêtre des dégâts, comme l'Attaque sournoise, donc sans écran neuf en solo ni à la table. Le sort porte l'activation par emplacement (2d8 + 1d8 par niveau au-delà du 1er, au plus petit emplacement libre) ; **Châtiment du paladin** porte le lancer sans emplacement (une fois par repos long) et le sort toujours préparé. +1d8 contre un Fiélon ou un Mort-vivant (`extra_vs`, le type lu seulement quand une réaction en dépend) ; les dés doublés au critique (`PendingRoll.critical`) ; l'action Bonus vérifiée et dépensée ; une arme à distance ne l'ouvre pas (propriété de jet `melee`).
+- **Frappes radiantes** : 1d8 radiant d'office à chaque touche au corps à corps (réaction automatique de la même fenêtre).
+- **Toucher réparateur** : six activations (Aveuglé, Charmé, Assourdi, Effrayé, Paralysé, Étourdi), 5 points de l'Imposition des mains chacune.
+- **Style de combat** : un don de Style de combat, ou **Guerrier béni** (deux sorts mineurs de clerc). **Fidèle destrier** : Appel de destrier toujours préparé, une fois sans emplacement par repos long. **Incantation** : jouée en code comme les autres lanceurs (demi-lanceur arrondi au supérieur, Charisme).
+- **Aura de protection** : plus de lacune (jouée au jet de sauvegarde). **Nimbe sacré** : l'activation, la ressource regagnée par un emplacement de niveau 5, la Lumière vive ; le reste nommé en **V4-149**. **Châtiment de protection** : l'abri n'existe pas dans le moteur, nommé en **V4-152**.
+- Esquisses du plein soleil à la table (V4-131) : `/mnt/project-files/plein-soleil-table/esquisses.html`, en attente du choix de l'auteur.
+
+## Limites
+
+- Le Châtiment part au plus petit emplacement libre : choisir un emplacement plus haut attend une fenêtre à variantes. Ses dégâts prennent le type de l'arme (le type radiant d'`add_damage` n'est pas encore lu par les défenses).
+- Toucher réparateur : chaque état retiré coûte sa propre action Bonus (lacune déclarée).
+- Un allié déjà Charmé ou Effrayé qui entre dans l'aura garde son état (V4-149).
+- Restent partielles, avec leur chantier : Perception divine (modèle du monde, V3.1-138), Arme sacrée (« en prenant l'action Attaque », fin quand l'arme n'est plus tenue), Abjuration d'ennemis (« une seule chose par tour », V3.1-136).
