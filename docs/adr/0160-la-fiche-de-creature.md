@@ -18,5 +18,5 @@ Le SRD 2024 compte 316 monstres, 783 actions, et la table 11 créatures personne
 
 - L'import SRD écrit `id` et `play` (déduits du texte, ou des champs chiffrés du SRD 2014) ; `scripts/convertir-creatures-v4-60.ts` réécrit les fiches personnelles en base (30 blocs sur 11 créatures, aucune surcharge de monstre à convertir).
 - 654 des 783 actions du SRD 2024 se jouent ; 213 monstres ont toutes leurs actions jouées. Monstres jouables au relevé : 53 → 103 sur 316.
-- Le budget légendaire et la résistance légendaire restent à V4-115 ; les actions bonus, réactions et légendaires manquantes des données SRD 2024, avec leur traduction, à V4-134.
+- Le budget légendaire et la résistance légendaire restent à V4-115 ; les actions bonus, réactions et légendaires manquantes des données SRD 2024, avec leur traduction, à V4-135.
 - L'éditeur de V4-63 devra saisir `speed` typé, `play` de chaque action, `usage` des traits et `uses` des légendaires.
