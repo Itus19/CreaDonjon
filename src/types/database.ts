@@ -3739,6 +3739,10 @@ export type Database = {
         Args: { p_payload: string; p_signature: string }
         Returns: Database["public"]["Tables"]["entity_active_effects"]["Row"][]
       }
+      engine_read_combat_statblocks: {
+        Args: { p_payload: string; p_signature: string }
+        Returns: { entity_id: string; data: Json }[]
+      }
       engine_resume_roll_window: {
         Args: { p_payload: string; p_signature: string }
         Returns: Json

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { canonicalJson, zEngineChange, zEngineReadRequest, zEngineWindowOpen, zEngineWindowResume, type EngineChange } from "@/src/core/rules/engineChange";
-import { applyEngineChange, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, resumeRollWindowSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
+import { applyEngineChange, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, readCombatStatblocksSigned, resumeRollWindowSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
 import type { ActiveEffectRow } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
@@ -97,6 +97,15 @@ export async function resumeRollWindowState(supabase: TypedClient, params: { cam
 export async function readCombatEffectsForEngine(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<ActiveEffectRow[]> {
   const { payload, signature } = signEngineRead(params, engineSigningKeyFromEnv());
   return readCombatEffectsSigned(supabase, payload, signature);
+}
+
+/**
+ * V4-128 — les blocs de stats des participants d'un combat, lus pour le moteur au nom d'une joueuse :
+ * un PNJ du wiki au bloc réservé au MJ. Ce que le moteur en tire (« peut contrer ») n'est jamais rendu tel quel.
+ */
+export async function readCombatStatblocksForEngine(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<{ entity_id: string; data: unknown }[]> {
+  const { payload, signature } = signEngineRead(params, engineSigningKeyFromEnv());
+  return readCombatStatblocksSigned(supabase, payload, signature);
 }
 
 export async function readCombatParticipantsSigned(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<CombatParticipantRow[]> {
