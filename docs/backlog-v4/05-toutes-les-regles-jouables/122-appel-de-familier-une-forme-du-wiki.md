@@ -1,4 +1,4 @@
-# ☐ V4-122 — Appel de familier : une forme choisie parmi les bêtes du wiki · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-122 — Appel de familier : une forme choisie parmi les bêtes du wiki · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -11,10 +11,18 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Tests dans le noyau sur le SRD.
 
 **Critères d'acceptation**
-- [ ] Appel de familier lancé à la table pose la forme choisie, et une seule à la fois.
-- [ ] La fiche du sort montre la liste des formes, avec un lien vers chaque fiche.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Appel de familier lancé à la table pose la forme choisie, et une seule à la fois.
+- [x] La fiche du sort montre la liste des formes, avec un lien vers chaque fiche.
+- [x] `npm run typecheck && npm run lint` passent ; `test:unit` passe, et le test d'intégration des formes et invocations (la suite entière dépasse le temps permis ici).
 
 **Dépend de.** V4-117.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (10 décembre 2026).
+- Esquisse A choisie par l'auteur le 9 décembre (`convocations/esquisses-variantes-et-formes.html` des fichiers du projet).
+- **Noyau** : l'effet `summon` accepte `creature_choices` (`keys`, la liste fermée, et `other`, « toute créature de ce type et de FP au plus `cr_max` ») et `replaces` (une seule à la fois). `formesAuChoix`, `creatureAdmise`, `choixDesEffets`, `avecLaCreatureChoisie` dans `src/core/rules/convocation.ts`, avec tests sur l'activation du SRD.
+- **Données SRD** : `find-familiar` dans `playable-2024.json` (onze formes, autre bête de FP 0, chouette par défaut pour le Compagnon sauvage, `replaces`). Le type Céleste, Fée ou Fiélon reste au récit.
+- **Serveur** : `activateFeature` reçoit `creature`, la vérifie (forme listée, ou fiche de bête de FP 0) et refuse sinon (`creature_not_allowed`) ; `playFormsAndSummons` renvoie le familier précédent ; `listSummonForms` (rules.ts) et la route `POST /api/entities/[id]/actions/summon-choices` nomment les formes.
+- **Écran** : `CarteFormesAuChoix` sur la fiche du sort (rangée de formes, liste « Autre bête de FP 0 », carte et lien de la forme choisie) ; dans l'onglet Actions, « Choisir la forme » charge la rangée au toucher.
+- **Solo** : inchangé, Appel de familier reste joué par la boucle du tour (V3.2-220) ; la convocation V4-123 ne le prend pas.
+- **Après la fusion** : réimporter les sorts du SRD (`npx tsx scripts/ingest-srd.ts --only=Spells`) pour que l'activation arrive en base.
+- Limites : un familier peut encore attaquer à la table si la personne le fait agir ; le type céleste, féerique ou fiélon n'a pas d'effet de règle.

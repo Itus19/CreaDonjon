@@ -8,8 +8,9 @@ import { planActivation, type ActivationRefusal } from "@/src/core/rules/activat
 import { activationUnlocked, effectFromRow, effectToRow, grantedActivations, withTokenValues, type ActiveDurableEffect, type GrantedActivation } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
-import { zActivationBlockData, type ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
-import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks";
+import { zActivationBlockData, type Activation, type ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { attackSightFor } from "@/src/server/services/combatPerception";
@@ -73,7 +74,9 @@ export type ActivateFeatureFailure =
   /** V3.1-183 : le consommable demandé n'est pas dans l'inventaire. */
   | "item_not_held"
   /** Fougue : une activation « une fois par tour » déjà jouée ce tour-ci (compté en combat seulement). */
-  | "limit_reached";
+  | "limit_reached"
+  /** V4-122 : la forme choisie n'est ni listée par le sort, ni admise par sa fiche (type, FP). */
+  | "creature_not_allowed";
 
 export interface ActivateFeatureSuccess {
   ok: true;
@@ -128,6 +131,8 @@ export async function activateFeature(
     skipBudget?: boolean;
     /** V3.1-183 (ADR 0078) : la quantité choisie (Imposition des mains), bornée par l'activation. */
     amount?: number;
+    /** V4-122 : la forme choisie pour une convocation à formes au choix (Appel de familier). */
+    creature?: string;
     /**
      * V3.1-169 (ADR 0077) : une activation de zone posée sur le plan — le
      * point où elle est posée, et vers où vise un cône ou une ligne. Ses cibles
@@ -208,6 +213,25 @@ export async function activateFeature(
 
   const campaign = await getCampaign(supabase, params.campaignId);
   if (!campaign) return { ok: false, reason: "not_found" };
+
+  // V4-122 : la forme choisie (Appel de familier) : une forme listée, ou une créature que sa fiche admet
+  // (« une autre bête de FP 0 ») ; la liste d'effets convoque alors celle-là. Sans choix : la forme par défaut.
+  if (params.creature !== undefined) {
+    const choix = choixDesEffets(effectNodes);
+    if (!choix) return { ok: false, reason: "creature_not_allowed", detail: params.creature };
+    let nature: NatureDeCreature | null = null;
+    if (!choix.keys.includes(params.creature)) {
+      const fiche = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.creature);
+      const stat = zStatBlockBlockData.safeParse(fiche?.blocksByType.get("stat_block"));
+      nature = stat.success ? { creature_type: stat.data.creature_type, challenge_rating: stat.data.challenge_rating } : null;
+    }
+    if (!creatureAdmise(choix, params.creature, nature)) return { ok: false, reason: "creature_not_allowed", detail: params.creature };
+    const cle = params.creature;
+    const choisie: Activation = variant
+      ? { ...activation, variants: (activation.variants ?? []).map((v) => (v.id === variant.id ? { ...v, effects: avecLaCreatureChoisie(v.effects, cle) } : v)) }
+      : { ...activation, effects: avecLaCreatureChoisie(activation.effects, cle) };
+    block = { ...block, activations: block.activations.map((a) => (a.id === activation.id ? choisie : a)) };
+  }
 
   // Le combat en cours : seulement s'il y a des cibles à y lire.
   let combatId: string | null = null;

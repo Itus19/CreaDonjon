@@ -40,6 +40,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   amount_out_of_range: "Choisis une quantité entre 1 et le maximum permis.",
   item_not_held: "L'objet à consommer n'est pas dans l'inventaire.",
   limit_reached: "Déjà utilisée ce tour-ci : une seule fois par tour.",
+  creature_not_allowed: "Cette forme n'est pas permise par le sort.",
 };
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -65,6 +66,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ...(body.spell ? { spell: body.spell } : {}),
     ...(body.area ? { area: body.area } : {}),
     ...(body.amount !== undefined ? { amount: body.amount } : {}),
+    ...(body.creature !== undefined ? { creature: body.creature } : {}),
   });
   if (!result.ok) {
     const message = MESSAGES[result.reason];
