@@ -1,4 +1,5 @@
 import "server-only";
+import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
@@ -544,6 +545,8 @@ export async function rollWeaponDamage(
     locale: Locale;
     /** L'attaque en plus d'une arme Légère : le modificateur ne s'ajoute que s'il est négatif, ou avec Combat à deux armes. */
     lightExtra?: boolean;
+    /** V4-107 (B5) : les faits du jet ciblé (les marques posées sur la cible), pour ses modificateurs en situation (Marque du chasseur). */
+    faits?: FaitsDuJet;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -562,7 +565,7 @@ export async function rollWeaponDamage(
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
   // ADR 0119 : une arme Polyvalente lancée à deux mains est « tenue à deux mains » (Armes à deux mains).
   const properties = weaponRollProperties(weapon, { twoHanded: params.versatile && weapon.versatileDamageDice !== null });
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(params.faits ? { faits: params.faits } : {}) });
 
   const damage = resolveDamageRoll({ formula, abilityMod, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, dieMin: extra.dieMin }, serverRng);
 
@@ -887,8 +890,8 @@ function spellLevelAndSchool(raw: unknown): { level?: number; school?: string } 
   return lu.success ? { level: lu.data.level, school: lu.data.school } : {};
 }
 
-/** V3.1-110 (ADR 0044) : qui le sort peut viser, et les états qu'il impose (une immunité protège). */
-type EffectTarget = { creature_types?: string[]; exclude_creature_types?: string[]; immune_conditions_block?: string[] };
+/** V3.1-110 (ADR 0044) : qui le sort peut viser, et les états qu'il impose (une immunité protège) ; V4-107 : le filtre commun entier. */
+type EffectTarget = TargetRestriction;
 
 /** `sheet.spellcasting.slots` est deja le resultat combine (characterSheet(), V1-B1) : rien a recombiner ici. */
 function availableSlotsAt(ctx: CharacterActionContext, slotLevel: number): number {

@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
-import { activationUnlocked, effectFromRow, effectToRow, grantedActivations, withTokenValues, type ActiveDurableEffect, type GrantedActivation } from "@/src/core/rules/durableEffects";
+import { activationUnlocked, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
@@ -27,7 +27,9 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { setConcentration } from "@/src/server/services/concentration";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
-import { applyResolvedEffects, resolveTargetedRoll, targetSaveBonus } from "@/src/server/services/targetedRoll";
+import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
+import { ecrireLeTransfert, effetsDuCombat, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
+import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { activationLimitAllows, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
@@ -332,6 +334,14 @@ export async function activateFeature(
     };
   }
   const sceneCtx: TriggerContext = { actors };
+  // V4-107 (B3) : le filtre de l'activation (type, taille, blessée…) lit le profil de chaque cible ; seulement s'il y en a un.
+  const profiles: Record<string, TargetProfile> = {};
+  if (activation.targets.filter) {
+    for (const id of cibles) {
+      const p = participants.find((x) => x.id === id)!;
+      profiles[`participant:${id}`] = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), worldId: campaign.worldId, locale: params.locale });
+    }
+  }
 
   const plan = planActivation({
     block,
@@ -355,8 +365,25 @@ export async function activateFeature(
     locale: params.locale,
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
+    profiles,
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
+
+  // V4-107 (D7) : déplacer un effet posé par ce personnage (la Marque du chasseur quand la cible tombe), vérifié AVANT toute écriture.
+  const transferts: Extract<TransferResult, { ok: true }>[] = [];
+  const demandes = plan.plan.effects.filter((e): e is Extract<ResolvedEffect, { action: "transfer_effect" }> => e.action === "transfer_effect");
+  if (demandes.length > 0) {
+    if (!combatRow) return { ok: false, reason: "no_combat" };
+    let effets = (await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combatRow.id, participants, pcEntityIds, callerIsGm: params.callerIsGm })).filter((e) => e.ruleKey === params.ruleKey);
+    for (const d of demandes) {
+      const ligne = d.who.startsWith("participant:") ? participants.find((x) => `participant:${x.id}` === d.who) : undefined;
+      const vers = ligne ? porteurDeLaLigne(ligne, pcEntityIds) : d.who;
+      const r = transfererEffet(effets, { effectId: d.effect, source: params.entityId, to: vers, whenBearer: d.when_bearer, bearerDown: porteurTombe(participants, pcEntityIds) });
+      if (!r.ok) return { ok: false, reason: "effect_not_movable", detail: r.reason };
+      transferts.push(r);
+      effets = r.kept;
+    }
+  }
 
   // V3.1-165 : l'emplacement du sort (un sort mineur n'en dépense pas) — ordinaire d'abord, puis la réserve de pacte de ce niveau (ADR 0045).
   let slotPatch: { spell_slots_used?: Record<string, number>; pact_slots_used?: number } = {};
@@ -420,7 +447,9 @@ export async function activateFeature(
     // V3.1-199 : « lancer un sort » se joue plus bas, par le service du lancer : pas ici (sinon le journal le disait « non lancé »).
     // V3.1-183 : formes, invocations et regain se jouent à part (plus bas, et sur le compteur ci-dessus).
     effects: [
-      ...plan.plan.effects.filter((e) => e.action !== "apply_effect" && e.action !== "cast_spell" && e.action !== "transform" && e.action !== "summon" && e.action !== "restore_resource"),
+      ...plan.plan.effects.filter(
+        (e) => e.action !== "apply_effect" && e.action !== "cast_spell" && e.action !== "transform" && e.action !== "summon" && e.action !== "restore_resource" && e.action !== "transfer_effect"
+      ),
       ...etats,
     ],
     note,
@@ -494,6 +523,14 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+
+  // V4-107 (D7) : les effets déplacés, leur temps restant compris.
+  const phrasesTransferts: string[] = [];
+  for (const t of transferts) {
+    await ecrireLeTransfert(supabase, { campaignId: params.campaignId, transfert: t, ruleKey: params.ruleKey, participants, callerIsGm: params.callerIsGm, ownEntityId: params.entityId });
+    const nom = (cle: string) => participants.find((x) => porteurDeLaLigne(x, pcEntityIds) === cle)?.label ?? cle;
+    phrasesTransferts.push(`${t.moved.label} passe de ${nom(t.from)} à ${nom(t.moved.bearer)}.`);
+  }
 
   // V3.1-183 : le consommable retiré, puis les formes et les invocations (le combat est relu s'il ne l'a pas été).
   if (inventaireApres && ctx.inventoryBlockRow) {
@@ -584,7 +621,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...outcome.changes, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...outcome.changes, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

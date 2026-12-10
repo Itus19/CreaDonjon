@@ -290,7 +290,7 @@ export function consumeToken(effects: readonly ActiveDurableEffect[], p: { insta
 }
 
 export type TransferResult =
-  | { ok: true; moved: ActiveDurableEffect; from: string; kept: ActiveDurableEffect[] }
+  | { ok: true; moved: ActiveDurableEffect; from: string; fromInstanceId: string; kept: ActiveDurableEffect[] }
   | { ok: false; reason: "no_effect" | "bearer_standing" | "same_bearer" };
 
 /**
@@ -309,7 +309,7 @@ export function transfererEffet(
   if (cible.bearer === p.to) return { ok: false, reason: "same_bearer" };
   if (p.whenBearer === "down" && !p.bearerDown(cible.bearer)) return { ok: false, reason: "bearer_standing" };
   const moved: ActiveDurableEffect = { ...cible, bearer: p.to, instanceId: `${cible.activationId}:${cible.effectId}:${p.to}` };
-  return { ok: true, moved, from: cible.bearer, kept: effects.map((e) => (e === cible ? moved : e)) };
+  return { ok: true, moved, from: cible.bearer, fromInstanceId: cible.instanceId, kept: effects.map((e) => (e === cible ? moved : e)) };
 }
 
 /** Les effets portés par `bearer`, en effets actifs de la fiche : leurs modificateurs déclarés passent en couche 7. */

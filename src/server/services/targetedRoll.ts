@@ -1,5 +1,6 @@
 import "server-only";
-import { allieAuContact, jetEnSituation, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
@@ -677,16 +678,23 @@ async function recordMonsterRoll(
  * V3.1-110 — le profil d'une cible pour `isValidTarget` : un PJ est humanoïde
  * (toutes les espèces jouables le sont), un monstre a le type et les
  * immunités de son bloc de stats, une saisie libre n'a pas de type connu.
+ * V4-107 (B3) : sa taille, ses PV et ses états de la ligne de combat, pour le
+ * filtre commun (`filtreDeCible`). La tête reste inconnue : aucune fiche ne la dit.
  */
-async function targetProfileFor(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; worldId: string; locale: Locale }): Promise<TargetProfile> {
-  if (params.isPc) return { creatureType: "humanoid", conditionImmunities: [] };
-  if (params.target.rule_key) {
-    const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
+export async function targetProfileFor(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; worldId: string; locale: Locale }): Promise<TargetProfile> {
+  const t = params.target;
+  const ligne = {
+    ...(t.hp_current !== null && t.hp_max !== null ? { hp: { current: t.hp_current, max: t.hp_max } } : {}),
+    conditions: Array.isArray(t.conditions) ? t.conditions.filter((c): c is string => typeof c === "string") : [],
+  };
+  if (params.isPc) return { creatureType: "humanoid", conditionImmunities: [], size: "medium", ...ligne };
+  if (t.rule_key) {
+    const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: t.rule_key, locale: params.locale });
     if (monster?.statBlock) {
-      return { creatureType: creatureTypeOf(monster.statBlock.creature_type), conditionImmunities: monster.statBlock.condition_immunities ?? [] };
+      return { creatureType: creatureTypeOf(monster.statBlock.creature_type), conditionImmunities: monster.statBlock.condition_immunities ?? [], size: tailleDe(monster.statBlock.size ?? null), ...ligne };
     }
   }
-  return { creatureType: null, conditionImmunities: [] };
+  return { creatureType: null, conditionImmunities: [], size: await tailleDeLaCible(supabase, params), ...ligne };
 }
 
 /**
@@ -1197,7 +1205,18 @@ export async function resolveTargetedRoll(
       total = params.preset.damage.total;
       damageType = params.preset.damage.type;
     } else if (action.kind === "weapon" && ctx) {
-      const rolled = await rollWeaponDamage(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, critical: critique, versatile: false, lightExtra: action.extra === "light", locale: params.locale });
+      // V4-107 (B5) : une règle du personnage lit-elle une marque (Marque du chasseur) ? Alors seulement, les effets du combat sont lus.
+      let faitsDegats: FaitsDuJet | undefined;
+      if (lisLesMarques(ctx.sheet.situationalModifiers)) {
+        const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+        const effets = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+        const { marques, situations } = marquesSurLaCible(effets, target, ctx.entityId, pcEntityIds);
+        faitsDegats = { situations, marques, cible: Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : [] };
+      }
+      const rolled = await rollWeaponDamage(supabase, {
+        entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, critical: critique, versatile: false, lightExtra: action.extra === "light", locale: params.locale,
+        ...(faitsDegats ? { faits: faitsDegats } : {}),
+      });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.damage) return { ok: false, reason: "not_a_weapon" };
       total = rolled.damage.total;
