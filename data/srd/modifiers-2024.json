@@ -681,6 +681,19 @@
       }
     ]
   },
+  "evoker-empowered-evocation": {
+    "_regle": "Evocation amelioree (Evocateur 10, V4-129) : le modificateur d'Intelligence s'ajoute aux degats d'un sort d'evocation (un seul jet de degats par sort dans le moteur).",
+    "modifiers": [
+      {
+        "target": "damage.spell.school.evocation",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "ability.int"
+        }
+      }
+    ]
+  },
   "fey-ancestry": {
     "_regle": "Ascendance feerique (trait elfe) : Avantage aux sauvegardes pour eviter ou finir l'etat Charme (V4-106, brique E6).",
     "modifiers": [

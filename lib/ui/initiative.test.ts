@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
   actionsDeMonstre,
+  choixDuMagicien,
+  sortsSansEmplacement,
   lancablesDeMonstre,
   ciblesCocheesDOffice,
   zoneDuSort,
@@ -433,6 +435,38 @@ describe("V3.1-184 : forme portée et créature invoquée", () => {
     expect(invocateurDe(familier, [druide, familier])).toBe("Aela");
     expect(invocateurDe(participant({ id: "g" }), [druide])).toBeNull();
     expect(invocateurDe(participant({ id: "h", summoned_by: "parti" }), [druide])).toBeNull();
+  });
+});
+
+describe("choixDuMagicien (V4-129)", () => {
+  const evocateur = (level: number) => [{ class: { kind: "rule", key: "wizard" }, level, subclass: { kind: "rule", key: "evoker" } }];
+  it("Surcharge au niveau 14, pour un sort de niveau 1 à 5 qui inflige des dégâts", () => {
+    expect(choixDuMagicien({ classes: evocateur(14), genre: "spell_save", niveau: 3, ecole: "Evocation" }).surcharge).toBe(true);
+    expect(choixDuMagicien({ classes: evocateur(13), genre: "spell_save", niveau: 3, ecole: "Evocation" }).surcharge).toBe(false);
+    expect(choixDuMagicien({ classes: evocateur(20), genre: "spell_save", niveau: 6, ecole: "Evocation" }).surcharge).toBe(false);
+    expect(choixDuMagicien({ classes: evocateur(20), genre: "heal", niveau: 1, ecole: "Evocation" }).surcharge).toBe(false);
+  });
+  it("épargne au niveau 6, pour une évocation à sauvegarde", () => {
+    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_save", niveau: 3, ecole: "Evocation" }).epargne).toBe(true);
+    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_attack", niveau: 1, ecole: "Evocation" }).epargne).toBe(false);
+    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_save", niveau: 3, ecole: "Conjuration" }).epargne).toBe(false);
+  });
+  it("rien pour un magicien d'une autre sous-classe", () => {
+    const autre = [{ class: { kind: "rule", key: "wizard" }, level: 20, subclass: { kind: "rule", key: "abjurer" } }];
+    expect(choixDuMagicien({ classes: autre, genre: "spell_save", niveau: 3, ecole: "Evocation" })).toEqual({ surcharge: false, epargne: false });
+  });
+});
+
+describe("sortsSansEmplacement (V4-129)", () => {
+  it("la Maîtrise des sorts à volonté, les Sorts de prédilection une fois par repos", () => {
+    const m = sortsSansEmplacement({ "wizard-spell-mastery.level-1": ["magic-missile"], "wizard-spell-mastery.level-2": ["misty-step"], "wizard-signature-spells.spells": ["counterspell", "fireball"], "wizard.l1.c1": ["arcana"] });
+    expect([...m]).toEqual([
+      ["magic-missile", "a_volonte"],
+      ["misty-step", "a_volonte"],
+      ["counterspell", "par_repos"],
+      ["fireball", "par_repos"],
+    ]);
+    expect(sortsSansEmplacement(undefined).size).toBe(0);
   });
 });
 

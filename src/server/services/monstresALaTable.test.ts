@@ -72,6 +72,13 @@ vi.mock("@/src/server/services/engineSigning", () => ({
     signes.push(p);
   },
 }));
+const effetsDurables: { bearer: unknown; payload: Record<string, unknown> }[] = [];
+vi.mock("@/src/server/repos/activeEffects", () => ({
+  insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: Record<string, unknown> }) => {
+    effetsDurables.push(p);
+  },
+}));
+vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => ({ entityId: "kaelis" }) }));
 vi.mock("@/src/server/services/reactionsDuPj", () => ({ reactionsDuPj: async () => contreurs }));
 vi.mock("@/src/server/services/contresortDuPj", () => ({ contrerLeSortDUnPnj: async () => ({ annule, faits: [annule ? "Le sort se dissipe." : "Le sort passe."] }) }));
@@ -90,8 +97,8 @@ vi.mock("@/src/server/services/npcSpellCasting", () => ({
       [
         "fireball",
         {
-          key: "fireball", nom: "Boule de feu", niveau: 3, genre: "save", sauvegarde: { caracteristique: "dex", surReussite: "half" }, typeDegats: "fire", impose, scaling: undefined, zone: null, composantes: ["V", "S", "M"],
-          effets: impose ? { __v: 2, targets: { kind: "creature" }, effects: [{ action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 15 }, on_fail: [{ action: "apply_condition", who: "target", key: "restrained" }] }], durable_effects: [] } : undefined,
+          key: "fireball", nom: "Boule de feu", niveau: 3, genre: "save", sauvegarde: { caracteristique: "dex", surReussite: "half" }, typeDegats: "fire", impose, concentration: impose, scaling: undefined, zone: null, composantes: ["V", "S", "M"],
+          effets: impose ? { __v: 2, targets: { kind: "creature" }, effects: [{ action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 15 }, on_fail: [{ action: "apply_condition", who: "target", key: "restrained" }] }], durable_effects: [{ id: "tenu", label: "Tenu", conditions: ["restrained"], modifiers: [], duration: { kind: "concentration" }, repeat_save: { ability: "dex", when: "turn_end" } }] } : undefined,
         },
       ],
     ]),
@@ -110,6 +117,7 @@ beforeEach(() => {
   appliquesSignes = 0;
   des = [];
   impose = false;
+  effetsDurables.length = 0;
   patchs.length = 0;
   effets.length = 0;
   contreurs = [];
@@ -202,6 +210,11 @@ describe("V4-127 — un monstre lance par le moteur, à la table", () => {
     impose = true;
     await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
     expect(effets.flat()).toContainEqual({ action: "apply_condition", who: "participant:pj", key: "restrained" });
+    // Tenu par un effet qui dure : sauvegarde répétée contre le DD de l'incantation, concentration de la dragonne.
+    expect(effetsDurables).toHaveLength(1);
+    expect(effetsDurables[0]?.bearer).toEqual({ participantId: "pj" });
+    expect(JSON.stringify(effetsDurables[0]?.payload)).toContain("participant:dragonne");
+    expect(JSON.stringify(effetsDurables[0]?.payload)).toMatch(/"repeatSave":\{"ability":"dex","dc":15\}/);
   });
 
   it("la Bénédiction d'une cible : son d4 s'ajoute à sa sauvegarde, et le journal le dit", async () => {

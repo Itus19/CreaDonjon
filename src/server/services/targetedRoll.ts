@@ -30,8 +30,10 @@ import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import type { TraceStep } from "@/src/core/formula/evaluate";
 import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
+import { degatsSortMineurAppuye, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
 import {
   castSpell,
+  type CastSpellOutcome,
   readSpellMechanics,
   resolveCharacterActionContext,
   rollSpellAttack,
@@ -539,6 +541,8 @@ export type TargetedRollErrorReason =
   | "no_save_data"
   | "no_formula"
   | "no_slot_available"
+  /** V4-129 : « Sans emplacement » demandé, aucun lancer gratuit ne reste. */
+  | "no_free_cast"
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"
@@ -1291,7 +1295,29 @@ export async function resolveTargetedRoll(
         return { ok: true, verdict: null, amount: null, facts: attente, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
       }
     }
-    const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, slotLevel: action.slotLevel, actorUserId: params.callerId, locale: params.locale, ...(params.freeCast ? { free: true } : {}) };
+    // V4-129 : Surcharge et lancer gratuit choisis au lancer ; `castSpell` vérifie qu'ils s'appliquent.
+    const castBase = {
+      entityId: ctx.entityId,
+      campaignId: params.campaignId,
+      spellKey: action.spellKey,
+      slotLevel: action.slotLevel,
+      actorUserId: params.callerId,
+      locale: params.locale,
+      ...(params.freeCast ? { free: true } : {}),
+      ...(action.freeCast ? { freeCastMode: action.freeCast } : {}),
+      ...(action.overchannel ? { overchannel: true } : {}),
+    };
+    const appuye = mechanics?.level === 0 && ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP);
+    // V4-129 — Surcharge : le contrecoup nécrotique frappe le lanceur juste après (Résistance et Immunité ignorées).
+    const surcharge = async (cast: CastSpellOutcome) => {
+      if (!cast.overchannel) return;
+      const contrecoup = cast.overchannel.backlash;
+      fait(contrecoup ? `Surcharge magique : dégâts au maximum ; contrecoup de ${contrecoup.total} dégâts nécrotiques pour ${actorName}.` : "Surcharge magique : dégâts au maximum, sans contrecoup (la première depuis le repos long).");
+      if (!contrecoup) return;
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const lanceur = lignes.find((p) => p.entity_id === ctx.entityId);
+      if (lanceur) effects.push({ action: "deal_damage", who: `participant:${lanceur.id}`, amount: contrecoup.total });
+    };
 
     if (input.kind === "spell_attack") {
       const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale });
@@ -1300,8 +1326,10 @@ export async function resolveTargetedRoll(
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       shown.push(rolled.attack);
       verdict = attackVerdict(rolled.attack, target.ac);
-      const cast = await castSpell(supabase, { ...castBase, critical: rolled.attack.isCritical, rollDamage: verdict === "hit" });
+      // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
+      const cast = await castSpell(supabase, { ...castBase, critical: rolled.attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss") });
       if ("error" in cast) return { ok: false, reason: cast.error };
+      await surcharge(cast);
       fait(
         `${actorName} lance ${spellNameAtt} sur ${target.label} : ${rolled.attack.total}` +
           (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
@@ -1313,6 +1341,12 @@ export async function resolveTargetedRoll(
         fait(`Dégâts sur ${target.label} : ${amount}${rolled.attack.isCritical ? " (critique)" : ""}.`);
         effects.push({ action: "deal_damage", who: targetKey, amount, critical: rolled.attack.isCritical });
       }
+      const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: cast.damage.total }) : null;
+      if (moitie !== null) {
+        amount = moitie;
+        fait(`Sort mineur appuyé : ${target.label} subit quand même ${moitie} dégâts (la moitié), sans autre effet.`);
+        effects.push({ action: "deal_damage", who: targetKey, amount: moitie });
+      }
       if (target.ac !== null) events = eventsForAttack({ attacker: ctx.entityId, target: targetKey, result: rolled.attack, ac: target.ac, damage: amount ?? undefined });
     } else if (input.kind === "spell_save") {
       // V3.1-111 (ADR 0044) : la cible RÉSISTE — on lance le sort et ses
@@ -1322,6 +1356,7 @@ export async function resolveTargetedRoll(
       if (!mechanics?.save || dc === undefined) return { ok: false, reason: "no_save_data" };
       const cast = await castSpell(supabase, { ...castBase, critical: false });
       if ("error" in cast) return { ok: false, reason: cast.error };
+      await surcharge(cast);
       const rolledDamage = cast.damage?.total ?? 0;
       const ability = mechanics.save.ability.toLowerCase();
       const imposed = mechanics.target?.immune_conditions_block ?? [];
@@ -1335,54 +1370,64 @@ export async function resolveTargetedRoll(
         label: `${spellName} · JS ${abilityLabel} DD ${dc}`,
         effect: zSaveRequestEffect.parse({
           on_fail: { damage: rolledDamage, conditions: imposed },
-          on_success: { damage: damageAfterSave(rolledDamage, true, mechanics.save.effectOnSuccess), conditions: [] },
+          // V4-129 (Sort mineur appuyé) : la moitié des dégâts d'un sort mineur, même sur une réussite.
+          on_success: { damage: damageAfterSave(rolledDamage, true, mechanics.save.effectOnSuccess) || (degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: rolledDamage }) ?? 0), conditions: [] },
           // V4-106 (E6) : un sort, et les états qu'il impose ; la réponse les lit avec la fiche de la cible.
           source: { spell: true, ...(imposed.length > 0 ? { conditions: imposed } : {}) },
         }),
       };
       amount = cast.damage ? rolledDamage : null;
-      // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté : charmée par la lanceuse, contre son injonction).
-      // V3.1-191 : ou qui se fait avec le désavantage (Embuscade magique : la lanceuse est Invisible).
-      const echecsImposes = ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
-      let issueImposee: "fail" | "disadvantage" | null = null;
-      if (echecsImposes.length > 0) {
-        const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
-        const lanceuse = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((p) => p.entity_id === ctx.entityId);
-        // V3.1-200 (ADR 0099) : une joueuse ne lit pas les effets d'un monstre ; le moteur les lit pour elle (lecture signée, ADR 0073).
-        const effets = joueur
-          ? await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combat.id })
-          : await listFeatureEffectsForBearers(supabase, {
-              campaignId: params.campaignId,
-              entityIds: [...(target.entity_id ? [target.entity_id] : []), ctx.entityId],
-              participantIds: [target.id, ...(lanceuse ? [lanceuse.id] : [])],
-            });
-        const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === target.entity_id) || e.combat_participant_id === target.id);
-        const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
-        issueImposee = saveRuleOutcome(echecsImposes, {
-          spellKey: action.spellKey,
-          casterId: ctx.entityId,
-          targetConditions: conditionsWithSource(etats(target), surCible),
-          casterConditions: conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key),
-        });
-      }
-      // V4-105 (D9) : les états de la cible changent sa sauvegarde (Paralysé, Étourdi : Force et Dextérité ratées d'office ;
-      // Entravé : désavantage en Dextérité). L'échec l'emporte ; un avantage et un désavantage s'annulent.
-      const parSesEtats = ability in ABILITY_LABELS ? sauvegardeSelonEtats(profilDEtats({ conditions: (Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : []).map((key) => ({ key, sourceId: null })) }), ability as Ability) : null;
-      if (parSesEtats === "fail") issueImposee = "fail";
-      else if (issueImposee !== "fail" && parSesEtats === "disadvantage") issueImposee = "disadvantage";
-      if (issueImposee === "disadvantage") {
-        pendingSave = { ...pendingSave, label: `${pendingSave.label} · désavantage`, effect: { ...pendingSave.effect, roll_mode: "disadvantage" } };
-      }
-      if (issueImposee === "fail") {
-        effects.push(...effectsForSaveOutcome(pendingSave.effect, false, targetKey));
-        fait(`${actorName} lance ${spellName} sur ${target.label} : la sauvegarde échoue d'office.` + (cast.damage ? ` Dégâts : ${rolledDamage}.` : ""));
+      // V4-129 (Façonneur de sorts) : une cible épargnée d'une évocation réussit d'office, sans aucun dégât ; rien à demander.
+      const epargnee = action.spared === true && protegesFaconneur({ actif: ctx.sheet.features.some((f) => f.key === SCULPT_SPELLS), ecole: mechanics.school, niveauDuSort: action.slotLevel, choisies: [target.id] }).length > 0;
+      if (epargnee) {
+        fait(`${actorName} lance ${spellName} : ${target.label} est épargné·e par le Façonneur de sorts (sauvegarde réussie d'office, aucun dégât).`);
         pendingSave = null;
-      } else {
-        fait(
-          `${actorName} lance ${spellName} sur ${target.label} : sauvegarde ${ability.toUpperCase()} DD ${dc} demandée` +
-            (cast.damage ? ` (dégâts lancés : ${rolledDamage})` : "") +
-            "."
-        );
+        amount = 0;
+      }
+      if (pendingSave) {
+        // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté : charmée par la lanceuse, contre son injonction).
+        // V3.1-191 : ou qui se fait avec le désavantage (Embuscade magique : la lanceuse est Invisible).
+        const echecsImposes = ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
+        let issueImposee: "fail" | "disadvantage" | null = null;
+        if (echecsImposes.length > 0) {
+          const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
+          const lanceuse = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((p) => p.entity_id === ctx.entityId);
+          // V3.1-200 (ADR 0099) : une joueuse ne lit pas les effets d'un monstre ; le moteur les lit pour elle (lecture signée, ADR 0073).
+          const effets = joueur
+            ? await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combat.id })
+            : await listFeatureEffectsForBearers(supabase, {
+                campaignId: params.campaignId,
+                entityIds: [...(target.entity_id ? [target.entity_id] : []), ctx.entityId],
+                participantIds: [target.id, ...(lanceuse ? [lanceuse.id] : [])],
+              });
+          const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === target.entity_id) || e.combat_participant_id === target.id);
+          const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
+          issueImposee = saveRuleOutcome(echecsImposes, {
+            spellKey: action.spellKey,
+            casterId: ctx.entityId,
+            targetConditions: conditionsWithSource(etats(target), surCible),
+            casterConditions: conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key),
+          });
+        }
+        // V4-105 (D9) : les états de la cible changent sa sauvegarde (Paralysé, Étourdi : Force et Dextérité ratées d'office ;
+        // Entravé : désavantage en Dextérité). L'échec l'emporte ; un avantage et un désavantage s'annulent.
+        const parSesEtats = ability in ABILITY_LABELS ? sauvegardeSelonEtats(profilDEtats({ conditions: (Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : []).map((key) => ({ key, sourceId: null })) }), ability as Ability) : null;
+        if (parSesEtats === "fail") issueImposee = "fail";
+        else if (issueImposee !== "fail" && parSesEtats === "disadvantage") issueImposee = "disadvantage";
+        if (issueImposee === "disadvantage") {
+          pendingSave = { ...pendingSave, label: `${pendingSave.label} · désavantage`, effect: { ...pendingSave.effect, roll_mode: "disadvantage" } };
+        }
+        if (issueImposee === "fail") {
+          effects.push(...effectsForSaveOutcome(pendingSave.effect, false, targetKey));
+          fait(`${actorName} lance ${spellName} sur ${target.label} : la sauvegarde échoue d'office.` + (cast.damage ? ` Dégâts : ${rolledDamage}.` : ""));
+          pendingSave = null;
+        } else {
+          fait(
+            `${actorName} lance ${spellName} sur ${target.label} : sauvegarde ${ability.toUpperCase()} DD ${dc} demandée` +
+              (cast.damage ? ` (dégâts lancés : ${rolledDamage})` : "") +
+              "."
+          );
+        }
       }
     } else {
       if (!mechanics?.hasFormula) return { ok: false, reason: "no_formula" };

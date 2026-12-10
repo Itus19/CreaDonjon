@@ -31,7 +31,10 @@ import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
 import { chargerSortsDesPnj, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
 import { ecrireComptes } from "@/src/server/services/opportunitesTable";
-import { readCombatParticipantsSigned, readCombatStatblocksForEngine, setParticipantUsageForEngine } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, readCombatParticipantsSigned, readCombatStatblocksForEngine, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
+import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { serverRng } from "@/src/server/services/rng";
@@ -252,6 +255,10 @@ async function jouer(
       return;
     }
     await setParticipantUsageForEngine(supabase, { campaignId: p.campaignId, participantId: acteur.id, ...patch });
+    // Une nouvelle concentration remplace l'ancienne : ses effets tombent (le MJ, lui, passe par `patchCombatParticipant`).
+    if (patch.concentration && acteur.concentration !== null) {
+      await expireFeatureEffects(supabase, { campaignId: p.campaignId, events: [{ kind: "concentration_broken", source: `participant:${acteur.id}` }], callerId: p.userId, callerIsGm: false, combatId: p.combat.id, participants: p.lignes });
+    }
     const apres = { ...acteur, ...(patch.resourcesUsed ? { resources_used: patch.resourcesUsed } : {}), ...(patch.concentration ? { concentration: patch.concentration } : {}) };
     await journalCombatEvent(supabase, p.combat, { target: "participant", targetId: acteur.id, before: acteur, after: apres, note, actorUserId: p.userId, actor: "player" });
   };
@@ -438,7 +445,8 @@ async function jouer(
     ...(mecanique.typeDegats ? { damage_type: mecanique.typeDegats.toLowerCase() } : {}),
   }));
   // L'état qu'impose le sort (Immobilisation de personne, Toile d'araignée), sur les cibles qui ont raté.
-  const etatsDuSort = mecanique.impose ? spellSummary(mecanique.effets).conditions : [];
+  const resume = spellSummary(mecanique.effets);
+  const etatsDuSort = mecanique.impose ? resume.conditions : [];
   for (const id of lance.ratees) for (const key of etatsDuSort) effets.push({ action: "apply_condition", who: `participant:${id}`, key });
   if (etatsDuSort.length > 0 && lance.ratees.length > 0) {
     const noms = lance.ratees.flatMap((id) => cibles.filter((c) => c.id === id).map((c) => c.label));
@@ -450,6 +458,42 @@ async function jouer(
     ...(mecanique.concentration ? { concentration: { label: nomDuSort } } : {}),
   };
   await ecrireLanceur(patch);
+  // L'état d'un sort de concentration, ou que la cible peut secouer à la fin de ses tours, est tenu par un effet
+  // qui dure (ADR 0073, comme en solo) : la sauvegarde répétée se joue à la bascule de tour (`rollRepeatSavesAtTurnEnd`),
+  // et la concentration rompue du lanceur l'emporte (`patchCombatParticipant`). Posé après sa concentration, qui
+  // remplace la précédente sans l'emporter.
+  if (etatsDuSort.length > 0 && lance.ratees.length > 0 && (mecanique.concentration || resume.repeatSave)) {
+    const repete = resume.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null;
+    const signes: EngineChangeLine[] = [];
+    for (const id of lance.ratees) {
+      const effet: ActiveDurableEffect = {
+        instanceId: `cast:${sort.key}:participant:${id}`,
+        effectId: sort.key,
+        activationId: `cast:${sort.key}`,
+        label: nomDuSort,
+        bearer: `participant:${id}`,
+        source: `participant:${acteur.id}`,
+        conditions: [...etatsDuSort],
+        modifiers: [],
+        concentration: mecanique.concentration === true,
+        endsOn: [],
+        remainingRounds: null,
+        untilTurnEnd: null,
+        untilRest: false,
+        tokenGrants: null,
+        tokenUsesLeft: 0,
+        startedRound: p.combat.round,
+        ...(repete ? { repeatSave: repete } : {}),
+      };
+      const row = effectToRow(effet, sort.key);
+      if (p.callerIsGm) {
+        await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer: { participantId: id }, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+      } else {
+        signes.push({ kind: "effect_add", id, bearer: "participant", effect: { label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload } });
+      }
+    }
+    if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
+  }
   return { ok: true, faits, enAttente: false };
 }
 
