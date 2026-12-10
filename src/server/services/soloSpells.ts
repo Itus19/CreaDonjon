@@ -398,7 +398,9 @@ export async function castSoloSpell(
 
   // V3.2-222 : les composantes, avant tout dé. Mains et bouche libres toujours ; l'objet coûteux seulement si la partie l'exige.
   // V4-59 : un sort lancé depuis un objet n'en demande aucune (règles 2024).
-  const composantes = objet ? [] : (spell.components ?? []);
+  // V4-134 (Compagnon draconique) : Convocation de dragon sans composante matérielle.
+  const compagnon = spell.key === "summon-dragon" && ctx.sheet.features.some((f) => f.key === "draconic-sorcery-dragon-companion");
+  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !(compagnon && c === "M"));
   // V4-134 (Métamagie) : les options que la phrase nomme et que l'ensorceleur a choisies ; les autres mots sont du récit.
   const connuesMM = ctx.sheet.features.some((f) => f.key === METAMAGIC) ? metamagiesConnues(ctx.characterData.choices) : [];
   const nommeesMM = metamagiesDansLaPhrase(params.text ?? "").filter((id) => connuesMM.includes(id));

@@ -42,10 +42,11 @@ export async function sourceDeMagieSolo(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; text: string; enCombat: boolean }
 ): Promise<SourceDeMagieJouee | null> {
-  if (!p.ctx.sheet.features.some((f) => f.key === FONT_OF_MAGIC)) return null;
+  // La phrase d'abord (rien à lire pour toute autre phrase), puis l'aptitude.
   const creation = creationDemandee(p.text);
   const conversion = creation === null ? conversionDemandee(p.text) : null;
   if (creation === null && conversion === null) return null;
+  if (!p.ctx.sheet.features.some((f) => f.key === FONT_OF_MAGIC)) return null;
 
   const qui = p.ctx.entityName;
   const etat = await getEntityRuntimeState(supabase, p.ctx.entityId, p.campaignId);

@@ -19,3 +19,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-57 (fiches de classes), V4-55 (fiches de sorts).
+
+**Ce qui a été fait** (branche `claude/project-thread-qn4ye6`)
+- Noyau pur `src/core/rules/ensorceleur.ts` (tests d'abord) : catalogue des dix options de Métamagie, lecture de la phrase, applicabilité à un sort, validation (options connues, points, une par sort, deux avec Sorcellerie incarnée), Apothéose arcanique (l'option la plus chère offerte une fois par tour), Sort renforcé (relance des dés sous la moyenne, les plus faibles d'abord), table de création d'emplacements, conversion, Restauration ensorcelée.
+- Données : Sorcellerie innée (effet : avantage aux attaques de sort, DD des sorts +1, nouvelle cible `spell_dc`), Sorcellerie incarnée (2 points, seulement sans usage de Sorcellerie innée), Restauration ensorcelée (une par repos long), choix de Métamagie (2, puis 4, puis 6), Résistance draconique, Ailes draconiques (une fois par repos long, ou 3 points), Compagnon draconique (Convocation de dragon toujours préparée, une fois sans emplacement).
+- Lancer d'un sort (`castSpell`, partagé) : la Métamagie validée avant tout dé ou emplacement, les points dépensés dans la même écriture, Transmuté change le type de dégâts, Renforcé relance.
+- Solo, par la phrase : « boule de feu accélérée » (le geste devient une action Bonus), subtil (ni V ni S, pas de contresort des PNJ), jumelé (une seconde cible nommée), ciblé (relance d'une attaque ratée), prudent (cibles nommées épargnées), intensifié (désavantage à la sauvegarde) ; une option non choisie ou qui ne s'applique pas est dite, pas refusée. « Je convertis un emplacement du niveau 2 en points » (sans action), « je crée un emplacement du niveau 3 » (action Bonus en combat) ; la Restauration ensorcelée s'applique d'office au repos court du récit ; Convocation de dragon sans composante matérielle avec le Compagnon draconique.
+- Table, côté serveur : `metamagic` et `transmuteTo` sur un sort du jet ciblé (Zod), Sort prudent (la cible réussit d'office), Sort intensifié (désavantage), le fait de la Métamagie au journal.
+- Couverture : l'incantation de l'ensorceleur et l'Apothéose arcanique comptées jouées en code ; l'import garde toutes les classes d'une aptitude fusionnée (la Faveur épique apparaît au niveau 19 de chaque classe).
+
+**Limites connues**
+- À la table, un sort de zone se lance encore cible par cible (V4-120) : la Métamagie se paie à chaque jet ; Sort jumelé et Sort ciblé n'ont pas encore d'écran (esquisses en attente).
+- Compagnon draconique : l'option « sans Concentration, 1 minute » n'est pas jouée.
+- Une Sorcellerie innée active profite aussi aux sorts d'une autre classe d'un multiclassé.
+- La phrase « épargner X » trouve un nom par sous-chaîne (« Gobelin » épargne aussi « Gobelin 2 »).
