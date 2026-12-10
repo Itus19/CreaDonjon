@@ -124,7 +124,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-124](backlog-v4/05-toutes-les-regles-jouables/124-le-moteur-lit-les-etats-sur-leur-fiche.md) | ☐ | Opus | sans | Le moteur lit les états sur leur fiche | — |
 | [V4-125](backlog-v4/05-toutes-les-regles-jouables/125-le-roublard-complet.md) | ☑ | Opus | sans | Le roublard complet, niveaux 1 à 20, Voleur compris | — |
 | [V4-126](backlog-v4/05-toutes-les-regles-jouables/126-reflexes-de-voleur.md) | ☐ | Opus | sans | Réflexes de voleur : deux tours au premier round | V4-125 |
-| [V4-129](backlog-v4/05-toutes-les-regles-jouables/129-le-magicien-complet.md) | ☐ | Opus | sans | Le magicien complet, niveaux 1 à 20, Évocateur compris | — |
+| [V4-129](backlog-v4/05-toutes-les-regles-jouables/129-le-magicien-complet.md) | ☑ | Opus | sans | Le magicien complet, niveaux 1 à 20, Évocateur compris | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
@@ -214,6 +214,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Flâner : V3.2-171 (dans la rue, « je descends la rue vers le sud » puis « je vais voir la place » : le plan change de tronçon, l'heure avance, les rues entrent dans l'onglet Ville ; une auberge croisée devient connue de nom ; toucher la sortie vers une rue voisine dans l'onglet Plan ; avec LM Studio, dix tours de promenade sans rue ni lieu absents du plan).
 - Marcher dans les rues : V3.2-163 (dans une ville, sortir de l'auberge : l'onglet Plan montre une rue, avec la porte de l'auberge derrière soi, et l'onglet Ville la marque à l'accent ; puis aller au temple : l'heure avance de quelques minutes, et les rues suivies restent dans l'onglet Ville).
 - Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
+- Le magicien complet : V4-129 (un Évocateur de niveau 20 en combat solo : Boule de feu surchargée deux fois, contrecoup la seconde, « en épargnant » un allié ; un Trait de feu raté qui inflige la moitié ; un sort de prédilection sans emplacement puis « avec un emplacement » ; un sort maîtrisé à volonté ; après un repos court, un échange dans l'onglet Magie ; à la table, les pastilles Surcharge et épargne, et le bouton « Sans emplacement »). Avant : `npx tsx scripts/ingest-srd.ts --only=Features,Subclasses,Classes`, puis le relevé régénéré.
 
 ---
 
