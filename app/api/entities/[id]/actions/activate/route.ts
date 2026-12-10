@@ -29,6 +29,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   invalid_formula: "Une formule de cette règle n'a pas pu se calculer.",
   no_combat: "Aucun combat en cours pour viser ces cibles.",
   target_not_found: "Cette cible n'est pas dans le combat en cours.",
+  untargetable: "L'arme spirituelle est un objet de sort : on ne peut pas la viser.",
   spell_not_known: "Ce personnage ne connaît pas ce sort.",
   no_slot_available: "Plus d'emplacement de ce niveau.",
   unknown_cast_option: "Cette option de lancement n'existe pas pour ce personnage.",

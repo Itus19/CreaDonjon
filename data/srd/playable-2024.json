@@ -5122,7 +5122,7 @@
     }
   },
   "spiritual-weapon": {
-    "_regle": "Arme spirituelle (sort, niveau 2, concentration 1 minute) : action Bonus, une arme spectrale à 18 m ; attaque de sort au corps à corps, 1d8 + mod. d'incantation de force ; à chaque tour, par une action Bonus, elle attaque de nouveau tant que le sort dure ; +1d8 par niveau au-delà du 2e (V4-107 : jeton sans limite, D7).",
+    "_regle": "Arme spirituelle (sort, niveau 2, concentration 1 minute) : action Bonus, une arme spectrale à 18 m ; attaque de sort au corps à corps, 1d8 + mod. d'incantation de force ; à chaque tour, par une action Bonus, elle attaque de nouveau tant que le sort dure ; +1d8 par niveau au-delà du 2e (V4-107 : jeton sans limite, D7 ; l'arme est un objet de sort sur le plan : on ne la cible pas, elle n'a ni tour ni PV, la frappe se mesure depuis elle, le déplacement de 6 m se fait à la main).",
     "activation": {
       "activations": [
         {
@@ -5193,6 +5193,12 @@
               "action": "apply_effect",
               "who": "self",
               "effect": "spiritual-weapon"
+            },
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "spiritual-weapon",
+              "replaces": true
             }
           ],
           "variants": null,
@@ -5213,8 +5219,9 @@
           "targets": {
             "kind": "creature",
             "range": {
-              "value": 18,
-              "unit": "m"
+              "value": 1.5,
+              "unit": "m",
+              "from": "spell_object"
             }
           },
           "effects": [
@@ -5301,8 +5308,8 @@
     "coverage": {
       "gaps": [
         {
-          "text": "vous pouvez déplacer l’arme d’un maximum de 6 m et répéter l’attaque contre une créature située dans un rayon de 1,50 m de l’arme",
-          "missing": "L'arme n'a pas de jeton sur le plan : la portée se mesure depuis le lanceur (18 m), pas à 1,50 m de l'arme.",
+          "text": "vous pouvez déplacer l’arme d’un maximum de 6 m",
+          "missing": "Le jeton de l'arme se déplace à la main sur le plan : les 6 m par frappe ne sont pas comptés, et l'arme apparaît sur le lanceur (on la pose ensuite à 18 m au plus).",
           "brick": "other"
         }
       ]

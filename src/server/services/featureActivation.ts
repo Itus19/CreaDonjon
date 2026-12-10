@@ -1,4 +1,5 @@
 import "server-only";
+import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { areaTargets, rangeCheck } from "@/src/core/rules/geometry";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -65,6 +66,8 @@ export type ActivateFeatureFailure =
   | "no_activation_block"
   | "no_combat"
   | "target_not_found"
+  /** V4-107 : un objet de sort (l'Arme spirituelle) ne se cible pas. */
+  | "untargetable"
   /** V3.1-165 (ADR 0076) : un sort que le personnage ne connaît pas, un emplacement épuisé, une option de lancement inconnue. */
   | "spell_not_known"
   | "no_slot_available"
@@ -261,11 +264,16 @@ export async function activateFeature(
   }
   const absente = params.targetParticipantIds.find((id) => !participants.some((p) => p.id === id));
   if (absente) return { ok: false, reason: "target_not_found", detail: absente };
+  const objet = participants.find((p) => params.targetParticipantIds.includes(p.id) && estObjetDeSort(p));
+  if (objet) return { ok: false, reason: "untargetable", detail: objet.label };
 
   // V3.1-169 (ADR 0077) : le plan. Une zone calcule ses cibles ; une portée se vérifie quand les deux sont posés.
   const posDe = (p: CombatParticipantRow | undefined) => (p && p.pos_x !== null && p.pos_y !== null ? { x: Number(p.pos_x), y: Number(p.pos_y) } : null);
   const lanceur = participants.find((p) => p.entity_id === params.entityId);
   const portee = activation.targets.range?.value;
+  // V4-107 : « une créature à 1,50 m de l'arme » — la portée se mesure depuis l'objet que le sort a posé.
+  const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
+  const origine = objetDuSort ?? lanceur;
   const avertissements: string[] = [];
   let cibles: string[] = [...params.targetParticipantIds];
   if (deZone && activation.targets.area) {
@@ -275,7 +283,7 @@ export async function activateFeature(
       ...(params.area?.point ? { point: params.area.point } : {}),
       ...(params.area?.aim ? { aim: params.area.aim } : {}),
       ...(portee !== undefined ? { range: portee } : {}),
-      others: participants.map((p) => ({ id: p.id, pos: posDe(p) })),
+      others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
     });
     if (!zone.ok) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
     if (params.callerIsGm && params.targetParticipantIds.length > 0) {
@@ -284,10 +292,12 @@ export async function activateFeature(
     } else {
       cibles = zone.ids;
     }
+  } else if (activation.targets.range?.from === "spell_object" && !objetDuSort && cibles.length > 0) {
+    avertissements.push("L'objet du sort n'est pas sur le plan : portée non vérifiée, le MJ tranche.");
   } else if (portee !== undefined && cibles.length > 0) {
     for (const id of cibles) {
       const cible = participants.find((p) => p.id === id);
-      const verdict = rangeCheck(posDe(lanceur), posDe(cible), portee);
+      const verdict = rangeCheck(posDe(origine), posDe(cible), portee);
       if (verdict === "out_of_range") return { ok: false, reason: "out_of_range", detail: cible?.label ?? id };
       // Sans plan (moins de deux jetons posés), rien à dire : la table joue comme avant.
       if (verdict === "unverified" && participants.filter((p) => posDe(p)).length >= 2) avertissements.push(`Portée non vérifiée pour ${cible?.label ?? id} : le MJ tranche.`);

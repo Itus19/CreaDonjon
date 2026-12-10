@@ -43,7 +43,12 @@ export const zEffectArea = z.object({
 export type EffectArea = z.infer<typeof zEffectArea>;
 
 /** La portée, en mètres : la primitive `Range` (ADR 0152 §4). Se mesure aux distances réelles de l'ADR 0059, et d'ici là à leur lecture en zones. */
-export const zEffectRange = z.object({ value: z.number().positive(), unit: z.literal("m") });
+/**
+ * `from: "spell_object"` (V4-107) : la portée se mesure depuis l'objet que le
+ * sort a posé sur le plan (« une créature à 1,50 m de l'arme »), pas depuis
+ * celui qui agit.
+ */
+export const zEffectRange = z.object({ value: z.number().positive(), unit: z.literal("m"), from: z.literal("spell_object").optional() });
 
 /** Les tailles de créature, de la plus petite à la plus grande (`TAILLES`, lutte.ts). */
 export const CREATURE_SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"] as const;

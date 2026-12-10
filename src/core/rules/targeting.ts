@@ -82,3 +82,27 @@ export function advanceTurnSkipping(state: CombatTurnState, out: readonly boolea
 export function retreatTurnSkipping(state: CombatTurnState, out: readonly boolean[]): CombatTurnState {
   return stepSkipping(state, out, retreatTurn);
 }
+
+/**
+ * V4-107 — un objet de sort sur le plan (l'Arme spirituelle) : la ligne qu'un
+ * sort pose en se convoquant lui-même (`rule_key` = `source_rule_key`), pas
+ * une créature. Rien de plus n'est stocké : la règle se lit sur la ligne.
+ * Fidèle au texte : on ne peut pas la cibler, elle n'a ni tour ni PV, elle ne
+ * provoque ni ne fait d'attaque d'opportunité ; elle tombe avec l'effet du sort.
+ */
+export function estObjetDeSort(ligne: { summoned_by: string | null; rule_key: string | null; source_rule_key: string | null }): boolean {
+  return Boolean(ligne.summoned_by) && Boolean(ligne.rule_key) && ligne.rule_key === ligne.source_rule_key;
+}
+
+/**
+ * V4-107 — l'objet de sort qu'un lanceur a posé par cette règle (la frappe de
+ * l'Arme spirituelle se mesure depuis lui) ; le plus récent s'il y en a deux.
+ */
+export function objetDeSortDe<T extends { id: string; summoned_by: string | null; rule_key: string | null; source_rule_key: string | null }>(
+  lignes: readonly T[],
+  lanceurId: string,
+  ruleKey: string,
+): T | null {
+  const siens = lignes.filter((l) => estObjetDeSort(l) && l.summoned_by === lanceurId && l.rule_key === ruleKey);
+  return siens.length > 0 ? siens[siens.length - 1] : null;
+}

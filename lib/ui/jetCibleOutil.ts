@@ -1,4 +1,5 @@
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/combatPlayerView";
 import {
@@ -92,7 +93,8 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
 
 /** Les participants qu'un jet peut viser, avec leur camp et leurs PV. */
 export function ciblesDuCombat(participants: readonly CombatParticipantRow[], textes: Pick<TextesJetCible, "allie" | "adversaire">): CibleDeJet[] {
-  return participants.map((p) => ({
+  // V4-107 : un objet de sort (l'Arme spirituelle) ne se vise pas ; le serveur refuse aussi.
+  return participants.filter((p) => !estObjetDeSort(p)).map((p) => ({
     id: p.id,
     label: p.label,
     info: [p.is_ally ? textes.allie : textes.adversaire, libellePv(p)].filter((x): x is string => x !== null).join(" · "),

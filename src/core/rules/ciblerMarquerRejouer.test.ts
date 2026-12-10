@@ -14,6 +14,8 @@ import { protegesFaconneur } from "./magicien";
 import { epargnerAllies } from "./npcSpells";
 import { characterSheet, resolveDeclaredModifiers, rollBonus, type CharacterBuild, type ResolvedRuleset } from "./sheet";
 import { zCondition, type TriggerContext } from "./triggers";
+import { advanceTurnSkipping, estObjetDeSort, objetDeSortDe } from "./targeting";
+import { zEffectRange } from "../schemas/rule-blocks/effectVocabulary";
 
 /**
  * V4-107 — les trois briques du ticket, sur des règles du SRD : B3 le filtre
@@ -281,3 +283,32 @@ describe("les dégâts en plus d'un autre type (Marque du chasseur : force)", ()
   });
 });
 
+
+describe("l'Arme spirituelle sur le plan : un objet de sort, pas une créature", () => {
+  const lanceur = { id: "l1", summoned_by: null, rule_key: null, source_rule_key: null };
+  const arme = { id: "a1", summoned_by: "l1", rule_key: "spiritual-weapon", source_rule_key: "spiritual-weapon" };
+  const dragon = { id: "d1", summoned_by: "l1", rule_key: "draconic-spirit", source_rule_key: "summon-dragon" };
+
+  it("se reconnaît à la ligne : le sort s'est convoqué lui-même", () => {
+    expect(estObjetDeSort(arme)).toBe(true);
+    expect(estObjetDeSort(dragon)).toBe(false);
+    expect(estObjetDeSort(lanceur)).toBe(false);
+    expect(objetDeSortDe([lanceur, dragon, arme], "l1", "spiritual-weapon")?.id).toBe("a1");
+    expect(objetDeSortDe([lanceur, dragon, arme], "autre", "spiritual-weapon")).toBeNull();
+  });
+
+  it("n'a pas de tour : le passage de tour la saute", () => {
+    // Ordre : lanceur (0), arme (1), gobelin (2). Du tour du lanceur, on passe au gobelin.
+    const hors = [false, true, false];
+    expect(advanceTurnSkipping({ round: 1, turnIndex: 0 }, hors)).toEqual({ round: 1, turnIndex: 2 });
+  });
+
+  it("le sort la pose au lancer (une seule à la fois) et la frappe se mesure depuis elle, à 1,50 m", () => {
+    const sort = bloc("spiritual-weapon");
+    const lancer = sort.activations.find((a) => a.id === "spiritual-weapon")!;
+    expect(lancer.effects).toContainEqual({ action: "summon", who: "self", creature: "spiritual-weapon", replaces: true });
+    const frappe = sort.activations.find((a) => a.id === "spiritual-weapon-strike")!;
+    expect(frappe.targets.range).toEqual({ value: 1.5, unit: "m", from: "spell_object" });
+    expect(zEffectRange.safeParse({ value: 1.5, unit: "m", from: "ailleurs" }).success).toBe(false);
+  });
+});

@@ -84,10 +84,10 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
     if (worldId) await admin.from("worlds").delete().eq("id", worldId);
   });
 
-  const jouer = async (u: ReusableAccount, casterEntityId: string, effects: Parameters<typeof playFormsAndSummons>[1]["effects"]) => {
+  const jouer = async (u: ReusableAccount, casterEntityId: string, effects: Parameters<typeof playFormsAndSummons>[1]["effects"], ruleKey = "find-familiar") => {
     const combat = (await getCombatById(client(gm), combatId))!;
     const participants = await readCombatParticipantsSigned(client(u), { campaignId, combatId });
-    return playFormsAndSummons(client(u), { campaignId, combat, participants, effects, casterEntityId, ruleKey: "find-familiar", callerIsGm: false, worldId, locale: "fr" });
+    return playFormsAndSummons(client(u), { campaignId, combat, participants, effects, casterEntityId, ruleKey, callerIsGm: false, worldId, locale: "fr" });
   };
 
   it("une joueuse invoque une chouette : alliée, à côté de Mira, pilotée par elle", async () => {
@@ -138,5 +138,23 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
     expect(phrases.join(" ")).toMatch(/remplace/);
     const familiers = (await lignes()).filter((r) => r.summoned_by === ligne.Mira && r.source_rule_key === "find-familiar");
     expect(familiers.map((r) => r.rule_key)).toEqual(["cat"]);
+  }, 120000);
+
+  it("V4-107 : l'Arme spirituelle se pose sur le plan, sans PV, et personne ne peut la viser", async () => {
+    await jouer(a, pc.Mira, [{ action: "summon", who: pc.Mira, creature: "spiritual-weapon", count: 1, caster_numbers: {}, replaces: true }], "spiritual-weapon");
+    const arme = (await lignes()).find((r) => r.summoned_by === ligne.Mira && r.rule_key === "spiritual-weapon");
+    expect(arme).toMatchObject({ source_rule_key: "spiritual-weapon", controlled_by: a.id, is_ally: true });
+    const { data: pv } = await admin.from("combat_participants").select("hp_max").eq("id", arme!.id).single();
+    expect(pv?.hp_max).toBeNull();
+    const visee = await resolveTargetedRoll(client(b), {
+      campaignId,
+      combatId,
+      callerId: b.id,
+      locale: "fr",
+      callerIsGm: false,
+      input: { kind: "attack", actor: { kind: "character", entityId: pc.Brunhild }, action: { kind: "weapon", itemId: "baton" }, targetId: arme!.id, advantage: "normal", critical: false, secret: false },
+    });
+    expect(visee).toEqual({ ok: false, reason: "untargetable" });
+    expect(await endFormsAndSummons(client(a), { campaignId, combatId, bearerParticipantId: ligne.Mira, sourceRuleKey: "spiritual-weapon", callerIsGm: false })).toBe(1);
   }, 120000);
 });

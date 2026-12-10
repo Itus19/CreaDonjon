@@ -19,7 +19,7 @@ import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
-import { attackVerdict, damageAfterSave, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
+import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
@@ -549,6 +549,8 @@ export type TargetedRollErrorReason =
   | "not_a_spellcaster"
   | "not_found"
   | "invalid_target"
+  /** V4-107 : un objet de sort (l'Arme spirituelle) ne se cible pas. */
+  | "untargetable"
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
   | "save_gm_only";
 
@@ -793,6 +795,7 @@ export async function resolveTargetedRoll(
   const participantsSignes = joueur ? await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id }) : null;
   const target = participantsSignes ? (participantsSignes.find((p) => p.id === input.targetId) ?? null) : await getCombatParticipantById(supabase, input.targetId);
   if (!target || target.combat_id !== combat.id) return { ok: false, reason: "target_not_found" };
+  if (estObjetDeSort(target)) return { ok: false, reason: "untargetable" };
   // V3.1-183 (ADR 0078) : un joueur agit avec son PJ, ou avec une créature qu'il pilote (invoquée par son PJ).
   if (joueur && input.actor.kind !== "character") {
     const acteurId = input.actor.participantId;
