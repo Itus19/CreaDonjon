@@ -22,6 +22,8 @@ let combatEnCours: { id: string; status: string; round: number } | null = null;
 let abri: { level: string; bonus: number | null } | null = null;
 /** V4-109 : ce que les PNJ du combat font du sort (Contresort). */
 let contre: { annule: boolean; faits: string[] } = { annule: false, faits: [] };
+/** V4-129 : `castSpell` rend le lancer gratuit d'un sort accordé. */
+let gratuitAccorde = false;
 const effetsPoses: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -84,10 +86,18 @@ vi.mock("@/src/server/services/characterActions", () => ({
     appels.push("rollSpellAttack");
     return { attack: { ...attaque, expression: "1d20 + {mod}", trace: [{ text: "d20", value: attaque.total - 5 }] }, recorded: true };
   },
-  castSpell: async (_s: unknown, p: { slotLevel: number; rollDamage?: boolean; free?: boolean; damageType?: string }) => {
-    appels.push(`castSpell:${p.slotLevel}:${p.rollDamage === false ? "sans-degats" : "degats"}${p.free ? ":gratuit" : ""}`);
+  castSpell: async (_s: unknown, p: { slotLevel: number; rollDamage?: boolean; free?: boolean; damageType?: string; overchannel?: boolean; freeCastMode?: string }) => {
+    appels.push(`castSpell:${p.slotLevel}:${p.rollDamage === false ? "sans-degats" : "degats"}${p.free ? ":gratuit" : ""}${p.overchannel ? ":surcharge" : ""}${p.freeCastMode ? `:${p.freeCastMode}` : ""}`);
     typesDegats.push(p.damageType);
-    return { slotLevelConsumed: p.slotLevel, remainingSlots: 1, damage: p.rollDamage === false || !degats ? undefined : { ...degats, expression: "1d10", trace: tracesDegats.shift() ?? [] }, concentration };
+    return {
+      slotLevelConsumed: p.slotLevel,
+      remainingSlots: 1,
+      damage: p.rollDamage === false || !degats ? undefined : { ...degats, expression: "1d10", trace: tracesDegats.shift() ?? [] },
+      concentration,
+      // V4-129 : le mock rend la Surcharge demandée avec un contrecoup de 13, et le lancer gratuit d'un sort accordé.
+      ...(p.overchannel ? { overchannel: { backlash: { total: 13, trace: [] } } } : {}),
+      ...(gratuitAccorde && p.freeCastMode !== "never" ? { freeCast: true } : {}),
+    };
   },
   itemLabel: (item: { label?: string; ref?: { key: string } }) => item.label ?? item.ref?.key ?? "?",
   readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half" }, hasFormula: true, target: { immune_conditions_block: ["prone"] }, repeatSave: true }),
@@ -146,6 +156,7 @@ beforeEach(() => {
   premiersEffets.clear();
   premiersEffets.set("chromatic-orb", { attack: { range: "ranged" }, damage_type_choice: ["acid", "fire", "lightning", "cold", "poison", "thunder"], leap: { on: "matching_dice", range_m: 9 } });
   composantesCouteuses = false;
+  gratuitAccorde = false;
   inventairesEcrits.length = 0;
   premiersEffets.set("elementalism", { described: { fr: "Appel d’air : une brise." } });
 });
@@ -473,5 +484,57 @@ describe("les composantes du sort (V3.2-222)", () => {
     const focale = [inline("a", "Épée", { equipped: true, slot: "main_hand" }), inline("b", "Baguette", { equipped: true, slot: "off_hand" })];
     expect("error" in (await avec(focale)(orbe, gobelin))).toBe(false);
     expect(await avec(focale)(sansM, gobelin)).toEqual({ error: "hands_not_free" });
+  });
+});
+
+describe("le magicien complet (V4-129)", () => {
+  const evocateur = {
+    ...ctx,
+    sheet: { ...ctx.sheet, features: ["evoker-potent-cantrip", "evoker-sculpt-spells", "evoker-overchannel"].map((key) => ({ key })) },
+  } as unknown as CharacterActionContext;
+  const sorts: SpellOption[] = SORTS.map((s) => (s.key === "burning-hands" ? { ...s, school: "Evocation" } : s.key === "fire-bolt" ? { ...s, school: "Evocation" } : s));
+  const mira: IntentTargetDetail = { id: "participant:g2", label: "Mira", ac: 13, hpCurrent: 7, source: "combat" };
+  function lancerEvocateur(actionId: string, target: IntentTargetDetail | null, slotLevel: number, targets: IntentTargetDetail[] | undefined, text: string, spells: SpellOption[] = sorts) {
+    return castSoloSpell(supabase, { ctx: evocateur, spells, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId, slotLevel, advantage: "normal" }, target, ...(targets ? { targets } : {}), text });
+  }
+
+  it("Sort mineur appuyé : un Trait de feu raté inflige la moitié de ses dégâts", async () => {
+    attaque = { total: 8, isCritical: false, isCriticalFail: false };
+    const r = await lancerEvocateur("fire-bolt", gobelin, 0, undefined, "trait de feu");
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["rollSpellAttack", "castSpell:0:degats"]);
+    expect(r.detail.damage).toMatchObject({ total: 3 });
+  });
+
+  it("Façonneur de sorts : « en épargnant Mira », Mira réussit d'office et ne subit rien", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    naturels = [2];
+    const r = await lancerEvocateur("burning-hands", gobelin, 1, [gobelin, mira], "mains brûlantes sur le gobelin en épargnant Mira");
+    if ("error" in r) throw new Error(r.error);
+    expect(r.detail.targets).toEqual([
+      { id: "participant:g1", label: "Gobelin", passed: false, damage: 7 },
+      { id: "participant:g2", label: "Mira", passed: true, damage: 0 },
+    ]);
+    expect(r.effects.some((e) => "who" in e && e.who === "participant:g2")).toBe(false);
+  });
+
+  it("Surcharge : demandée par la phrase, le contrecoup frappe le lanceur", async () => {
+    naturelPnj = 2;
+    const r = await lancerEvocateur("burning-hands", gobelin, 1, undefined, "je surcharge mes mains brûlantes");
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["castSpell:1:degats:surcharge"]);
+    expect(r.effects).toContainEqual({ action: "deal_damage", who: "pj", amount: 13 });
+    expect(r.facts.some((f) => f.includes("Contrecoup"))).toBe(true);
+  });
+
+  it("un sort de prédilection part sans emplacement, même quand il n'en reste aucun ; « avec un emplacement » le garde", async () => {
+    gratuitAccorde = true;
+    const predilection = sorts.map((s) => (s.key === "magic-missile" ? { ...s, freeCast: 1 } : s));
+    const r = await lancerEvocateur("magic-missile", gobelin, 1, undefined, "projectile magique", predilection);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.facts.some((f) => f.includes("sans dépenser d'emplacement"))).toBe(true);
+    // Sans emplacement libre (`slots: []`), demander l'emplacement est refusé avant tout dé.
+    const refus = await lancerEvocateur("magic-missile", gobelin, 1, undefined, "projectile magique avec un emplacement", predilection);
+    expect(refus).toEqual({ error: "no_slot_available" });
   });
 });
