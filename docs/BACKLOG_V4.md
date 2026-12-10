@@ -140,6 +140,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-140](backlog-v4/05-toutes-les-regles-jouables/140-les-autres-actions-de-monstres.md) | ☑ | Opus | sans | Les autres actions de monstres : se cacher, changer de forme, avaler, réagir | V4-139 |
 | [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☐ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) | V4-107 |
 | [V4-142](backlog-v4/05-toutes-les-regles-jouables/142-les-actions-de-monstres-a-declencheur.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts | V4-140 |
+| [V4-145](backlog-v4/05-toutes-les-regles-jouables/145-le-barde-complet.md) | ☐ | Opus | sans | Le barde complet, niveaux 1 à 20, Collège du Savoir compris | V4-109, V4-133 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
