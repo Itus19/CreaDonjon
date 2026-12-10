@@ -274,7 +274,9 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
         const a = answerOf(`${prefix}.${g.id}`).values[0];
         if (a && (ABILITIES as readonly string[]).includes(a)) scores[a as Ability] -= g.from.increase.amount;
       }
-      reasons.push(...unmetPrerequisites(feat.prerequisites, { ...facts, scores }).map((u) => `Prérequis : ${u.reason}`));
+      // V4-136 : les dons déjà pris dans ces choix (une Manifestation occulte en demande une autre), avant celui-ci.
+      const feats = new Set([...(facts.feats ?? []), ...featsTaken.keys()]);
+      reasons.push(...unmetPrerequisites(feat.prerequisites, { ...facts, scores, feats }).map((u) => `Prérequis : ${u.reason}`));
     }
     return reasons;
   }

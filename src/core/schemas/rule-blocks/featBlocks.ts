@@ -20,7 +20,8 @@ import { ABILITIES, type Ability } from "../../rules/abilities";
  * l'import et les choix (`{ kind: "feat", category }`) les écrivent déjà
  * depuis V3.1-116 : les renommer obligerait à réécrire chaque fiche de choix.
  */
-export const FEAT_CATEGORIES = ["origin", "general", "fighting-style", "epic-boon"] as const;
+// V4-136 : les Manifestations occultes de l'occultiste sont des dons de leur propre catégorie (choix de l'auteur à confirmer).
+export const FEAT_CATEGORIES = ["origin", "general", "fighting-style", "epic-boon", "eldritch-invocation"] as const;
 export type FeatCategory = (typeof FEAT_CATEGORIES)[number];
 
 export const zFeatBlockData = z.object({
@@ -56,6 +57,9 @@ export const zPrerequisite = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("capability"), any: z.array(z.enum(PREREQUISITE_CAPABILITIES)).min(1) }),
   z.object({ kind: z.literal("armor_training"), any: z.array(z.enum(ARMOR_TRAININGS)).min(1) }),
   z.object({ kind: z.literal("text"), text: z.string().min(1) }),
+  // V4-136 : un niveau dans UNE classe (« Occultiste de niveau 5 ou plus ») et un autre don pris (« Pacte de la lame »).
+  z.object({ kind: z.literal("class_level"), class: z.string().min(1), label: z.string().min(1).optional(), min: z.number().int().min(1).max(20) }),
+  z.object({ kind: z.literal("feat"), key: z.string().min(1), label: z.string().min(1).optional() }),
 ]);
 export type Prerequisite = z.infer<typeof zPrerequisite>;
 

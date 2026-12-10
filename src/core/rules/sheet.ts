@@ -1110,6 +1110,8 @@ export function characterSheet(
     scores: Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].score])) as Record<Ability, number>,
     capabilities: capabilitiesOf(build.classes.map((cl) => ruleset.classes[cl.key]?.spellcasting), build.featureKeys),
     armorTrainings: armorTrainingsOf([...grantedProficiencies.map((g) => g.target), ...(ruleset.proficiencyKeys ?? [])]),
+    // V4-136 : le niveau dans chaque classe (Manifestations occultes : « Occultiste de niveau 5 ou plus »).
+    classLevels: Object.fromEntries(build.classes.map((cl) => [cl.key, cl.level])),
   };
   const warnings: Warning[] = [...features.flatMap((f) => checkPrerequisites(f, prerequisiteFacts)), ...formulaWarnings];
   if (!ruleset.characterRules) {
