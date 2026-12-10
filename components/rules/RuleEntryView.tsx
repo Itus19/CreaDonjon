@@ -37,6 +37,12 @@ import { entreesMenuRegle, estModifieeDansVariante, lienRegleWiki } from "@/lib/
  * (`useTranslations`), la variante serveur de la page utilisant
  * `getTranslations` produit le meme resultat.
  */
+/** V4-58 : un bloc `choices` qui n'ouvre aucun choix (ses réponses imposées sont montrées ailleurs). */
+function choixVide(data: unknown): boolean {
+  const grants = (data as { grants?: unknown } | null)?.grants;
+  return Array.isArray(grants) && grants.length === 0;
+}
+
 export default function RuleEntryView({
   entry,
   worldSlug,
@@ -243,6 +249,8 @@ export default function RuleEntryView({
               !mergedIds?.has(block.id) &&
               // V4-56 : montrés en puces sous le nom, sauf s'ils sont modifiés dans la variante (la bascule reste dans leur section).
               !(BLOCS_EN_PUCES.has(block.blockType) && block.originalData === undefined) &&
+              // V4-58 : un bloc « Choix » sans choix (seulement des réponses imposées, Acolyte) ne dit rien ; la carte du don les montre.
+              !(block.blockType === "choices" && choixVide(block.data) && block.originalData === undefined) &&
               !(playerRestricted && RAW_DATA_BLOCK_TYPES.has(block.blockType))
           )
           .map((block) =>

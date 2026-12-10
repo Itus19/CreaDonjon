@@ -264,6 +264,36 @@ describe("Polyvalent : un don au choix, et sa cascade", () => {
   });
 });
 
+describe("sorts accordés d'office par une fiche (V4-58, fiche de lignage)", () => {
+  const drow: ChoiceSource = {
+    key: "elven-lineage-drow",
+    label: "Drow",
+    layer: 2,
+    origin: "species",
+    grants: [{ id: "ability", label: { fr: "Caractéristique d'incantation" }, from: { kind: "ability", options: ["int", "wis", "cha"], spellcasting: true } }],
+    grantedSpells: [
+      { key: "dancing-lights" },
+      { key: "faerie-fire", at_level: 3, always_prepared: true, free_cast: { uses: 1, refresh: "long_rest" } },
+      { key: "darkness", at_level: 5, always_prepared: true, free_cast: { uses: 1, refresh: "long_rest" } },
+    ],
+  };
+
+  it("prennent la caractéristique d'incantation choisie sur la même fiche, et s'ouvrent par niveau", () => {
+    const r = resolveChoices({ sources: [drow], choices: { "elven-lineage-drow.ability": ["cha"] }, characterLevel: 3 });
+    expect(r.features.map((f) => f.key)).toEqual(["spells:elven-lineage-drow"]);
+    expect(sheetAt(3, r.features).grantedSpells).toEqual([
+      expect.objectContaining({ key: "dancing-lights", ability: "cha" }),
+      expect.objectContaining({ key: "faerie-fire", ability: "cha", freeCast: { uses: 1, refresh: "long_rest" } }),
+    ]);
+  });
+
+  it("sans caractéristique choisie, les sorts sont là mais sans DD", () => {
+    const r = resolveChoices({ sources: [drow], choices: {}, characterLevel: 1 });
+    expect(sheetAt(1, r.features).grantedSpells).toEqual([expect.objectContaining({ key: "dancing-lights" })]);
+    expect(sheetAt(1, r.features).grantedSpells[0].ability).toBeUndefined();
+  });
+});
+
 describe("ce que la résolution n'invente pas", () => {
   it("une fiche sans choix n'ajoute rien à faire (V3.1-116, critère 3)", () => {
     const r = resolveChoices({ sources: [{ key: "darkvision", label: "Vision dans le noir", layer: 2, grants: [] }], choices: {}, characterLevel: 1 });

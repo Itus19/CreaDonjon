@@ -26,6 +26,7 @@ const { compteur, fiche, executeIntent, takeLongRest, takeShortRest, resolveInte
     hitDiceTotals: { d10: 1 },
     sheet: {
       speed: { value: 30 },
+      size: { value: "medium", sources: [] },
       hitPoints: { max: 12 },
       savingThrows: { con: { mod: 2 } },
       abilities: { con: { mod: 2 }, wis: { mod: 0 } },

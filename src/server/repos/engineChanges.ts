@@ -35,6 +35,13 @@ export async function readCombatSigned(supabase: TypedClient, payload: string, s
   return (data ?? []) as CombatParticipantRow[];
 }
 
+/** V4-128 — les blocs de stats des participants d'un combat, pour le moteur agissant au nom d'une joueuse (demande signée). */
+export async function readCombatStatblocksSigned(supabase: TypedClient, payload: string, signature: string): Promise<{ entity_id: string; data: unknown }[]> {
+  const { data, error } = await supabase.rpc("engine_read_combat_statblocks", { p_payload: payload, p_signature: signature });
+  if (error) throw new Error(`Lecture des fiches du combat refusée : ${error.message}`);
+  return data ?? [];
+}
+
 /** V3.1-160 (ADR 0075) — ouvre une fenêtre de réaction (demande signée). */
 export async function openRollWindowSigned(supabase: TypedClient, payload: string, signature: string): Promise<string> {
   const { data, error } = await supabase.rpc("engine_open_roll_window", { p_payload: payload, p_signature: signature });

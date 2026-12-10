@@ -672,5 +672,35 @@
         "op": "advantage"
       }
     ]
+  },
+  "darkvision-60": {
+    "_regle": "Vision dans le noir (18 m) : au moins 18 m ; deux sources ne s'additionnent pas, la plus longue gagne (V4-58).",
+    "modifiers": [
+      {
+        "target": "sense.darkvision",
+        "op": "min",
+        "value": 18
+      }
+    ]
+  },
+  "darkvision-120": {
+    "_regle": "Vision dans le noir (36 m) : au moins 36 m (nain, orc, drow) (V4-58).",
+    "modifiers": [
+      {
+        "target": "sense.darkvision",
+        "op": "min",
+        "value": 36
+      }
+    ]
+  },
+  "elven-lineage-wood-elf": {
+    "_regle": "Lignage elfique : Elfe sylvestre, vitesse +1,5 m (V4-58).",
+    "modifiers": [
+      {
+        "target": "speed",
+        "op": "add",
+        "value": 5
+      }
+    ]
   }
 }

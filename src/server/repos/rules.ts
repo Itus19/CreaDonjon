@@ -452,6 +452,23 @@ export async function getRulesetEntriesByKeysAcrossRulesets(
 }
 
 /**
+ * V4-58 : les clés des fiches de lignage d'une espèce (Drow, Haut-elfe… pour
+ * l'Elfe), lues sur `source_raw.species.index` comme le sommaire, dans tous
+ * les rulesets de la chaîne. Une requête, filtrée côté base.
+ */
+export async function listLineageKeysAcrossRulesets(supabase: TypedClient, rulesetIds: string[], speciesKey: string): Promise<string[]> {
+  if (rulesetIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("ruleset_entries")
+    .select("entry_key")
+    .in("ruleset_id", rulesetIds)
+    .eq("entry_type", "species")
+    .eq("source_raw->species->>index", speciesKey);
+  if (error) throw new Error(error.message);
+  return [...new Set(data.map((r) => r.entry_key))];
+}
+
+/**
  * Un lot de cles/ids en plusieurs requetes PARALLELES plutot que
  * sequentielles (V2-G1, retour utilisateur : "lenteur generale" — chaque
  * paire de lots attendait la precedente avant de lancer la suivante, un

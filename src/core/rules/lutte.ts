@@ -2,6 +2,7 @@ import { normalizeForMatching } from "../linker/normalize";
 import { premiereTournure } from "./actionsCommunes";
 import type { ButDeCombat } from "./combatMinds";
 import { profilDEtats, nePeutRienFaire } from "./etats";
+import { TAILLES, type Taille } from "./tailles";
 
 /**
  * V4-68 — la LUTTE des règles 2024 (SRD 5.2.1, Frappe à mains nues) : empoigner,
@@ -23,32 +24,7 @@ import { profilDEtats, nePeutRienFaire } from "./etats";
  * source) est écrit en briques dans `etats.ts` (V4-105).
  */
 
-export const TAILLES = ["tiny", "small", "medium", "large", "huge", "gargantuan"] as const;
-export type Taille = (typeof TAILLES)[number];
-
-/** La taille d'un personnage dont la fiche ne la dit pas : Moyenne (les espèces du SRD sont Petites ou Moyennes). */
-export const TAILLE_PJ_PAR_DEFAUT: Taille = "medium";
-
-const MOTS_DE_TAILLE: readonly [RegExp, Taille][] = [
-  [/\b(tiny|tres petite?|tp)\b/, "tiny"],
-  [/\b(gargantuan|gargantuesque|gig)\b/, "gargantuan"],
-  [/\b(huge|tres grande?|tg)\b/, "huge"],
-  [/\b(small|petite?|p)\b/, "small"],
-  [/\b(medium|moyenne?|m)\b/, "medium"],
-  [/\b(large|grande?|g)\b/, "large"],
-];
-
-/** La taille lue sur une fiche (« Medium », « Très petite », « TG », « Medium or Small » : la première nommée). */
-export function tailleDe(texte: string | null | undefined): Taille | null {
-  if (!texte) return null;
-  const t = normalizeForMatching(texte);
-  let mieux: { taille: Taille; i: number } | null = null;
-  for (const [re, taille] of MOTS_DE_TAILLE) {
-    const m = re.exec(t);
-    if (m && (!mieux || m.index < mieux.i)) mieux = { taille, i: m.index };
-  }
-  return mieux?.taille ?? null;
-}
+export { TAILLES, TAILLE_PJ_PAR_DEFAUT, tailleDe, type Taille } from "./tailles";
 
 const rang = (t: Taille) => TAILLES.indexOf(t);
 
