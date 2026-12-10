@@ -236,7 +236,8 @@
         "origin": "Origin",
         "general": "General",
         "fighting-style": "Fighting style",
-        "epic-boon": "Epic boon"
+        "epic-boon": "Epic boon",
+        "eldritch-invocation": "Eldritch invocation"
       },
       "repetable": "Repeatable",
       "inclut": "Includes",
@@ -4047,7 +4048,8 @@
         "origin": "Origin",
         "general": "General",
         "fighting-style": "Fighting style",
-        "epic-boon": "Epic boon"
+        "epic-boon": "Epic boon",
+        "eldritch-invocation": "Eldritch invocation"
       },
       "repetable": "Repeatable",
       "refuse": "Not for this character: {raisons}",

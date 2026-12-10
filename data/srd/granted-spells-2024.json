@@ -419,5 +419,175 @@
         }
       }
     ]
+  },
+  "eldritch-invocation-armor-of-shadows": {
+    "_regle": "V4-136 — Armure d'ombres : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "mage-armor",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-ascendant-step": {
+    "_regle": "V4-136 — Pas aérien : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "levitate",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-fiendish-vigor": {
+    "_regle": "V4-136 — Vigueur fiélonne : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "false-life",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-mask-of-many-faces": {
+    "_regle": "V4-136 — Mille visages : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "disguise-self",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-master-of-myriad-forms": {
+    "_regle": "V4-136 — Maître des formes : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "alter-self",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-misty-visions": {
+    "_regle": "V4-136 — Visions embrumées : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "silent-image",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-one-with-shadows": {
+    "_regle": "V4-136 — Maître des ombres : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "invisibility",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-otherworldly-leap": {
+    "_regle": "V4-136 — Saut d'outre-monde : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "jump",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-visions-of-distant-realms": {
+    "_regle": "V4-136 — Royaumes lointains : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "arcane-eye",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-whispers-of-the-grave": {
+    "_regle": "V4-136 — Murmures de la tombe : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "speak-with-dead",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "pact-of-the-chain": {
+    "_regle": "V4-136 — Pacte de la chaîne : le sort se lance sans emplacement, à volonté.",
+    "spells": [
+      {
+        "key": "find-familiar",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": "at_will",
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "eldritch-invocation-gift-of-the-depths": {
+    "_regle": "V4-136 — Présent des profondeurs : respiration aquatique une fois sans emplacement, rendue au repos long.",
+    "spells": [
+      {
+        "key": "water-breathing",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": 1,
+          "refresh": "long_rest"
+        }
+      }
+    ]
+  },
+  "warlock-contact-patron": {
+    "_regle": "V4-136 — Communication avec le protecteur (Occultiste 9) : contact avec un autre plan toujours préparé, une fois sans emplacement par repos long (la sauvegarde réussie d'office reste au récit).",
+    "spells": [
+      {
+        "key": "contact-other-plane",
+        "at_level": 9,
+        "always_prepared": true,
+        "free_cast": {
+          "uses": 1,
+          "refresh": "long_rest"
+        }
+      }
+    ]
   }
 }

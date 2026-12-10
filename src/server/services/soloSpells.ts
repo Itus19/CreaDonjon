@@ -46,6 +46,9 @@ import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 import { expirerApresGeste } from "@/src/server/services/effectExpiry";
+import { repousseParDecharge } from "@/src/core/rules/occultiste";
+import { pousser } from "@/src/server/services/soloBottes";
+import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -192,6 +195,8 @@ export interface CastSoloSpellResult {
   runtimeBefore: Json | null;
   /** V3.2-222 : le sac AVANT qu'une composante consumée en sorte ; absent, le sort n'y a pas touché. « Annuler ce tour » le rend. */
   inventoryBefore?: InventoryBlockData | null;
+  /** V4-136 (Décharge répulsive) : la cible repoussée change de zone sur la scène. */
+  zoneForcee?: { entityId: string; zone: "engaged" | "near" | "far" };
 }
 
 /** Le bonus de sauvegarde de la cible : sa fiche allégée (PNJ), sinon la fiche ou le bloc de stats du participant. Le chiffre ne quitte jamais le serveur. */
@@ -568,6 +573,7 @@ export async function castSoloSpell(
   };
 
   let cast: Awaited<ReturnType<typeof castSpell>>;
+  let zoneForcee: CastSoloSpellResult["zoneForcee"];
   if (spell.genre === "attack") {
     // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
     const choix = premierEffet?.summary.damageTypeChoices;
@@ -609,6 +615,15 @@ export async function castSoloSpell(
       facts.push(`Dégâts sur ${target?.label ?? "la cible"} : ${cast.damage.total}.`);
       // V3.2-213 : le type part avec les dégâts — résistances et immunités de la cible s'appliquent (`adjustDamage`).
       detail.damage = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace, ...(typeDegats ? { damage_type: typeDegats } : {}) };
+      // V4-136 (Décharge répulsive) : le sort désigné repousse de 3 m une cible de taille G ou moins (taille vérifiée par `pousser`).
+      if (target?.source === "combat" && params.campaignId && repousseParDecharge(ctx.characterData?.choices ?? {}, spell.key, undefined) > 0) {
+        const tour = await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: ctx.entityId });
+        if (tour) {
+          const poussee = await pousser(supabase, { campaignId: params.campaignId, attaquantId: tour.ligne.id, cibleId: target.id, metres: 3 });
+          facts.push(...poussee.facts.map((f) => f.replace(/^Poussée/, "Décharge répulsive")));
+          if (poussee.zone) zoneForcee = poussee.zone;
+        }
+      }
       if (premierEffet?.leap && target) {
         const rebonds = await leapSpell(supabase, {
           ctx,
@@ -829,7 +844,7 @@ export async function castSoloSpell(
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : [])] });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }
-  return { facts, detail, effects, runtimeBefore, ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
+  return { facts, detail, effects, runtimeBefore, ...(zoneForcee ? { zoneForcee } : {}), ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
 }
 
 /** V4-134 — ce que la Métamagie a fait, en phrases pour le récit et l'écran. */

@@ -1,6 +1,7 @@
 import "server-only";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
+import { bonusDeDechargeDechirante, vigueurFielonne } from "@/src/core/rules/occultiste";
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
@@ -922,10 +923,13 @@ export async function castSpell(
         // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
         const desDuSort = separerDesTypes(extra.dice, damageType);
         desAPart = desDuSort.aPart;
-        const entreeDegats = { formula: texte, bonus: extra.value, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(surcharge ? { maximize: true } : {}) };
+        // V4-136 : Décharge déchirante (le Charisme aux dégâts du sort mineur désigné) ; Vigueur fiélonne (le dé au maximum).
+        const dechirante = niveauDuSort === 0 ? bonusDeDechargeDechirante(ctx.characterData.choices, params.spellKey, ctx.sheet.abilities.cha.mod) : 0;
+        const maximum = surcharge !== null || vigueurFielonne(ctx.characterData.choices, params.spellKey, gratuit.gratuit);
+        const entreeDegats = { formula: texte, bonus: extra.value + dechirante, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(maximum ? { maximize: true } : {}) };
         let principal: DamageRollResult;
         // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
-        if (metamagie?.ids.includes("empowered") && !surcharge) {
+        if (metamagie?.ids.includes("empowered") && !maximum) {
           const enregistre = rngEnregistreur(serverRng);
           const premier = resolveDamageRoll(entreeDegats, enregistre);
           const relancer = relancesRenforcees(enregistre.des, ctx.sheet.abilities.cha.mod);

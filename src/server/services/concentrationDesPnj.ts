@@ -1,4 +1,5 @@
 import "server-only";
+import { combinerTous } from "@/src/core/rules/etats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { concentrationCheck, concentrationSaveDc } from "@/src/core/rules/spellCast";
@@ -136,7 +137,9 @@ export async function jetsDeConcentration(
   const sauvegarde = ctx.sheet.savingThrows.con;
   const faits: string[] = [];
   for (const degats of params.coups) {
-    const jet = concentrationCheck({ damage: degats, mod: sauvegarde.mod, rollState: sauvegarde.rollState }, serverRng);
+    // V4-136 (Esprit occulte) : l'avantage de la fiche au maintien de la Concentration.
+    const rollState = ctx.sheet.concentrationAdvantage ? combinerTous(sauvegarde.rollState, "advantage") : sauvegarde.rollState;
+    const jet = concentrationCheck({ damage: degats, mod: sauvegarde.mod, rollState }, serverRng);
     const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
     if (jet.kept) {
       faits.push(`${params.pjLabel} garde sa concentration sur ${concentration.label} (${lu}).`);
