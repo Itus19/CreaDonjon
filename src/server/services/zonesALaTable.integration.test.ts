@@ -12,6 +12,7 @@ vi.mock("server-only", () => ({}));
 const { moveParticipant } = await import("./combatPositions");
 const { advanceCombatTurnWithPcStart } = await import("./debutDeTour");
 const { getOrOpenSessionForCampaign } = await import("./sessions");
+const { lireZonesDuPlan } = await import("./zonesDuPlan");
 
 /**
  * V4-108 — les zones qui durent contre la vraie base : les Esprits gardiens de
@@ -111,4 +112,12 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     // Mira, au centre, n'est jamais touchée.
     expect(await pv(ligne.Mira)).toBe(38);
   }, 120000);
+
+  it("le plan reçoit la zone, centrée sur Mira, chez le MJ comme chez la joueuse", async () => {
+    const attendu = { label: "Esprits gardiens", forme: "cercle", taille: 4.5, ancreId: ligne.Mira, opaque: false };
+    const mj = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(mj).toMatchObject({ ok: true, zones: [attendu] });
+    const joueuse = await lireZonesDuPlan(client(a), { campaignId, combatId, userId: a.id });
+    expect(joueuse).toMatchObject({ ok: true, zones: [attendu] });
+  }, 60000);
 });

@@ -1,0 +1,39 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { getCombatById, listCombatParticipants, listPlayerCombatViewRows } from "@/src/server/repos/combats";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { checkCombatAccess } from "@/src/server/services/combats";
+import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { effetsDuCombat } from "@/src/server/services/marquesEtTransferts";
+import { zonesDuPlan, type ZoneDuPlan } from "@/src/server/services/zonesLecture";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-108 (esquisse A) — les zones qui durent d'un combat, pour le plan. Le MJ
+ * lit tout ; une joueuse, membre de la campagne, lit par la vue filtrée et la
+ * lecture signée du moteur, et ne reçoit que les zones dont le jeton central
+ * est dans sa vue. Coût (QUOTAS) : le combat, ses lignes, ses effets.
+ */
+export async function lireZonesDuPlan(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; userId: string },
+): Promise<{ ok: true; zones: ZoneDuPlan[] } | { ok: false; reason: "not_found" }> {
+  const combat = await getCombatById(supabase, p.combatId);
+  if (!combat || combat.campaign_id !== p.campaignId) return { ok: false, reason: "not_found" };
+  const pcIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const gm = (await checkCombatAccess(supabase, { userId: p.userId, campaignId: p.campaignId, combatId: p.combatId })) === "ok";
+  if (gm) {
+    const lignes = await listCombatParticipants(supabase, combat.id);
+    const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
+    return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds) };
+  }
+  const vue = await listPlayerCombatViewRows(supabase, combat.id);
+  if (!vue) return { ok: false, reason: "not_found" };
+  const visibles = new Set(vue.filter((r) => r.pos_x !== null && r.pos_y !== null).map((r) => r.id));
+  if (visibles.size === 0) return { ok: true, zones: [] };
+  const lignes = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
+  const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: false });
+  return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, visibles) };
+}

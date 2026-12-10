@@ -21,7 +21,7 @@ import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import InvitationInitiative from "./InvitationInitiative";
 import { useCombatJoueur } from "./useCombatJoueur";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
-import PlanCombat from "./PlanCombat";
+import PlanAvecZones from "./PlanAvecZones";
 import OffreOpportunite from "./OffreOpportunite";
 import OffreReaction from "./OffreReaction";
 import SeTenirPret from "./SeTenirPret";
@@ -101,6 +101,8 @@ function ModeCombat({
   const [discretion, setDiscretion] = useState<ReponseSeCacher | null>(null);
   const [erreurCacher, setErreurCacher] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
+  /** V4-108 : les zones qui durent, relues au changement de tour, de jetons, ou après son propre pas. */
+  const [pas, setPas] = useState(0);
   /** V3.1-184 : Se cacher avec son PJ ; le serveur lance le test, une seule requête par geste. */
   async function cacher() {
     if (!moiId) return;
@@ -134,14 +136,18 @@ function ModeCombat({
   const allies = participants.filter((p) => p.side === "ally" && p.id !== moiId);
   /** V3.1-170 : la joueuse ne déplace que SON jeton ; la route le revérifie (`set_own_position`). */
   const deplacer = moiId
-    ? async (id: string, position: Point | null) => (await deplacerJeton(campaignId, combat.id, id, position, t("planErreurDeplacement"))).movement
+    ? async (id: string, position: Point | null) => {
+        const r = await deplacerJeton(campaignId, combat.id, id, position, t("planErreurDeplacement"));
+        setPas((n) => n + 1);
+        return r.movement;
+      }
     : undefined;
   return (
     <section className="@container flex flex-col gap-3" data-testid="combat-joueur">
       <OrdreDuTour combat={combat} participants={participants} moiId={moiId} />
       <div className={`${CARTE} p-3`}>
         <h2 className="mb-2 font-chrome text-sm font-semibold text-ink">{t("planTitre")}</h2>
-        <PlanCombat jetons={jetonsDepuisVue(participants)} lumiere={combat.lighting} deplacables={(id) => id === moiId || participants.some((p) => p.id === id && p.mine)} onDeplacer={deplacer} moiId={moiId} />
+        <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turnIndex}:${participants.length}:${pas}`} jetons={jetonsDepuisVue(participants)} lumiere={combat.lighting} deplacables={(id) => id === moiId || participants.some((p) => p.id === id && p.mine)} onDeplacer={deplacer} moiId={moiId} opaquesParDessus />
       </div>
       {/* V4-65 (esquisse A) : l'attaque d'opportunité offerte à son personnage, ou à la créature qu'elle pilote. */}
       {combat.status === "running" &&

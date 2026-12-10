@@ -79,3 +79,50 @@ export function coutDuPasPour(scene: ScèneDesZones, ligne: CombatParticipantRow
   return coutDuPas(scene.zones.filter((z) => toucheParLaZone(z, creature, scene.campDe)), avant, apres);
 }
 
+
+/** V4-108 (esquisse A) — une zone telle que le plan la peint : sa forme, son nom, le jeton qui la porte (le centre suit ce jeton). */
+export interface ZoneDuPlan {
+  id: string;
+  label: string;
+  forme: "cercle" | "carre";
+  /** Rayon d'un cercle, côté d'un carré (mètres). */
+  taille: number;
+  /** Le participant au centre : le porteur (zone qui suit) ou l'objet du sort (zone posée). */
+  ancreId: string;
+  /** Ténèbres (le plan ne montre rien dedans à une joueuse) ou visibilité nulle. */
+  opaque: boolean;
+}
+
+/** Le participant au centre d'une zone : le porteur, ou l'objet du sort de son lanceur. */
+function ancreDe(e: ActiveDurableEffect & { zone: NonNullable<ActiveDurableEffect["zone"]> }, lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>): string | null {
+  const ligneDe = (cle: string) => lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === cle || l.id === cle);
+  const porteur = ligneDe(e.bearer);
+  if (e.zone.anchor === "bearer") return porteur?.id ?? null;
+  const lanceur = ligneDe(e.source) ?? porteur;
+  return lanceur && e.ruleKey ? (objetDeSortDe(lignes, lanceur.id, e.ruleKey)?.id ?? null) : null;
+}
+
+/**
+ * Les zones à peindre sur le plan. Une joueuse ne reçoit que celles dont le
+ * jeton central est dans sa vue (un lanceur masqué ne trahit pas sa place).
+ * Coût : les effets du combat (une lecture), seulement à l'ouverture du plan
+ * et après un geste ou une bascule de tour.
+ */
+export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, visibles?: ReadonlySet<string>): ZoneDuPlan[] {
+  const out: ZoneDuPlan[] = [];
+  for (const e of effets) {
+    if (!e.zone) continue;
+    const ancreId = ancreDe({ ...e, zone: e.zone }, lignes, pcEntityIds);
+    if (!ancreId || (visibles && !visibles.has(ancreId))) continue;
+    const carre = e.zone.area.shape === "cube";
+    out.push({
+      id: e.instanceId,
+      label: e.label,
+      forme: carre ? "carre" : "cercle",
+      taille: e.zone.area.size,
+      ancreId,
+      opaque: e.zone.scene?.darkness !== undefined || e.zone.scene?.obscured === "heavy",
+    });
+  }
+  return out;
+}

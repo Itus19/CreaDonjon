@@ -1,4 +1,4 @@
-# ☐ V4-108 — Les zones qui durent et les effets de chaque tour · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-108 — Les zones qui durent et les effets de chaque tour · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -15,13 +15,19 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : compter les sorts du SRD dont le texte parle d'entrer dans la zone ou d'y commencer son tour.
 
 **Critères d'acceptation**
-- [ ] Esprits gardiens blesse une créature qui entre dans la zone ou y commence son tour, une fois par tour, et suit le lanceur.
-- [ ] Ténèbres empêche de voir à travers, vision dans le noir comprise ; Toile d'araignée rend le terrain difficile.
-- [ ] Un effet qui dure peut infliger des dégâts au début de chaque tour de son porteur.
-- [ ] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
-- [ ] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Esprits gardiens blesse une créature qui entre dans la zone ou y termine son tour (le texte du SRD 5.2.1 dit « termine »), une fois par tour, et suit le lanceur.
+- [x] Ténèbres empêche de voir à travers, vision dans le noir comprise ; Toile d'araignée rend le terrain difficile.
+- [x] Un effet qui dure peut infliger des dégâts au début de chaque tour de son porteur.
+- [x] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
+- [x] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-61 (zone géométrique sans plan) ; D7 de V4-107 pour déplacer une zone. Prépare V4-55 (sorts).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (10 décembre 2026, ADR 0161).
+- **Briques** (`effectVocabulary.ts`) : `zone` (`zZoneBrick` : forme ronde ou carrée, ancrage `bearer` ou `spell_object`, `affects`, `self`, `hits` à l'entrée, au début ou à la fin du tour, `scene`) et `periodic` (`zPeriodicBrick`) sur l'effet qui dure, figées à la pose par `effectList` (`figerZone`, `figerPeriodiques`, `substituteRefs`) et rangées dans le `payload` : aucune migration.
+- **Noyau** `src/core/rules/zones.ts` : où sont les zones, qui elles touchent, coups à l'entrée (trajet échantillonné, traversée comprise), zone qui avance sur une créature, coups du début et de la fin du tour, une fois par tour (`cleDeZone`), résolution (moitié sur une réussite), scène en un point, coût d'un pas (terrain difficile), scène sur la ligne de vue ; `canSee` lit les zones (Ténèbres magiques : seules la vision véritable et la perception aveugle voient). Tests : `zonesQuiDurent.test.ts` (17).
+- **Table** : `zonesLecture.ts` (lecture), `zonesALaTable.ts` (coups, sauvegardes lancées par le serveur avec les états et les règles de la cible), branchés au pas sur le plan (`combatPositions`, terrain difficile et entrées), à la bascule de tour (`advanceCombatTurnWithPcStart`), à la perception (zones de vue lues seulement si un objet de sort est posé). Test contre la vraie base : `zonesALaTable.integration.test.ts`.
+- **Écran** (esquisse A choisie par l'auteur) : route `GET …/combats/:id/zones` (`zonesDuPlan.ts`, une joueuse ne reçoit que les zones dont le jeton central est dans sa vue), `PlanAvecZones` ; chaque zone peinte à sa teinte avec son nom, les Ténèbres en disque sombre par-dessus les jetons chez la joueuse. Planche `OutilsMJ` complétée.
+- **Données** : Esprits gardiens, Toile d'araignée, Ténèbres (`playable-2024.json`).
+- **Écarts** : les murs, les zones en ligne et le silence appliqué → V4-142 ; le solo attend V4-120 (un sort lancé par sa fiche) ; désigner une à une les créatures épargnées des Esprits gardiens n'est pas proposé (la zone touche les adversaires) ; la Vitesse réduite de moitié se compte en terrain difficile ; une zone posée par un sort apparaît sur le plan au prochain pas ou à la bascule de tour ; l'effet périodique d'une créature (Élémentaire du feu, Troll) s'écrira avec sa fiche (V4-60).
