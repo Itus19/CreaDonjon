@@ -5,7 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
-import { METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
+import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -252,6 +252,8 @@ async function holdByConcentration(
     round: number | null;
     /** V3.2-118 : la sauvegarde que la cible refait à la fin de chacun de ses tours ; une réussite la libère. */
     repeatSave: { ability: Ability; dc: number } | null;
+    /** V4-134 : `false` pour un effet tenu par sa seule durée (Compagnon draconique sans Concentration). */
+    concentration?: boolean;
   }
 ): Promise<void> {
   const running = (await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running");
@@ -271,7 +273,7 @@ async function holdByConcentration(
       source: params.casterEntityId,
       conditions: [...params.conditions],
       modifiers: [],
-      concentration: true,
+      concentration: params.concentration ?? true,
       endsOn: [],
       // V3.2-118 : la durée du sort, décomptée au début de chaque tour du lanceur (`expireEffects`, `turn_start`).
       remainingRounds: params.spell.durationRounds,
@@ -512,6 +514,7 @@ export async function castSoloSpell(
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
   // V4-129 : la Surcharge et le lancer gratuit se demandent par la phrase (« je surcharge », « avec un emplacement »).
+  const sansConcentration = spell.concentration === true && sansConcentrationDemandee(params.text ?? "") && sansConcentrationPermise({ spellKey: spell.key, aptitudes: ctx.sheet.features.map((f) => f.key) });
   const castBase: Omit<Parameters<typeof castSpell>[1], "critical"> = {
     entityId: ctx.entityId,
     campaignId: params.campaignId,
@@ -523,6 +526,8 @@ export async function castSoloSpell(
     ...(veutEmplacement ? { freeCastMode: "never" as const } : {}),
     ...(surchargeDemandee(params.text ?? "") ? { overchannel: true } : {}),
     // V4-134 : Sort ciblé se décide après un raté (plus bas) ; les autres options partent avec le lancer.
+    // V4-134 (Compagnon draconique) : « sans concentration » — le dragon reste 1 minute.
+    ...(sansConcentration ? { sansConcentration: true } : {}),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
   };
   const appuye = ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP) && spell.level === 0;
@@ -721,7 +726,17 @@ export async function castSoloSpell(
       detail.summon = { placed: convocation.poses };
       // La concentration tient la créature : un effet sur le lanceur, que la rupture expire (et `endFormsAndSummons` la renvoie).
       if (convocation.poses && spell.concentration && params.campaignId) {
-        await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [], bearers: [`entity:${ctx.entityId}`], round: running?.round ?? null, repeatSave: null });
+        await holdByConcentration(supabase, {
+          campaignId: params.campaignId,
+          casterEntityId: ctx.entityId,
+          spell: sansConcentration ? { ...spell, durationRounds: DUREE_SANS_CONCENTRATION } : spell,
+          conditions: [],
+          bearers: [`entity:${ctx.entityId}`],
+          round: running?.round ?? null,
+          repeatSave: null,
+          ...(sansConcentration ? { concentration: false } : {}),
+        });
+        if (sansConcentration) facts.push(`${who} n'a pas à se concentrer : le dragon reste 1 minute (Compagnon draconique).`);
       }
     } else if (spell.key !== APPEL_DE_FAMILIER) {
       // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.

@@ -393,3 +393,19 @@ export function creerEmplacement(p: {
   if (!c.ok) return c;
   return { ok: true, emplacementsUtilises: p.emplacementsUtilises - 1, pointsUtilises: p.pointsUtilises + c.cout, cout: c.cout };
 }
+
+/** Compagnon draconique (Sorcellerie draconique 18) : Convocation de dragon, sans composante matérielle. */
+export const DRAGON_COMPANION = "draconic-sorcery-dragon-companion";
+export const SUMMON_DRAGON = "summon-dragon";
+/** Sans Concentration, le sort dure 1 minute (10 rounds). */
+export const DUREE_SANS_CONCENTRATION = 10;
+
+/** Le Compagnon draconique permet-il ce lancer sans Concentration ? */
+export function sansConcentrationPermise(p: { spellKey: string; aptitudes: readonly string[] }): boolean {
+  return p.spellKey === SUMMON_DRAGON && p.aptitudes.includes(DRAGON_COMPANION);
+}
+
+/** « sans concentration », « sans me concentrer » dans la phrase. */
+export function sansConcentrationDemandee(texte: string): boolean {
+  return /\bsans (concentration|me concentrer|se concentrer)\b/.test(sansAccents(texte));
+}

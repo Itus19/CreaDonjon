@@ -23,6 +23,8 @@ import {
   convertirEmplacement,
   creerEmplacement,
   creationDemandee,
+  sansConcentrationDemandee,
+  sansConcentrationPermise,
 } from "./ensorceleur";
 
 const boule = { genre: "save", rangeM: 45, touch: false, damage: true, damageTypes: ["fire"], durationRounds: null, castingAction: "action", components: ["V", "S", "M"], upcastAddsTarget: false } as const;
@@ -228,5 +230,18 @@ describe("Source de magie : l'état de jeu après la conversion et la création"
   it("créer : un emplacement de plus (le compte des dépensés baisse, sous zéro s'il le faut), les points dépensés", () => {
     expect(creerEmplacement({ niveau: 1, niveauEnsorceleur: 3, emplacementsUtilises: 0, pointsUtilises: 0, pointsMax: 3 })).toEqual({ ok: true, emplacementsUtilises: -1, pointsUtilises: 2, cout: 2 });
     expect(creerEmplacement({ niveau: 2, niveauEnsorceleur: 3, emplacementsUtilises: 2, pointsUtilises: 1, pointsMax: 3 })).toEqual({ ok: false, raison: "points_insuffisants" });
+  });
+});
+
+describe("Compagnon draconique : sans Concentration", () => {
+  it("seulement Convocation de dragon, avec l'aptitude", () => {
+    expect(sansConcentrationPermise({ spellKey: "summon-dragon", aptitudes: ["draconic-sorcery-dragon-companion"] })).toBe(true);
+    expect(sansConcentrationPermise({ spellKey: "summon-dragon", aptitudes: [] })).toBe(false);
+    expect(sansConcentrationPermise({ spellKey: "fireball", aptitudes: ["draconic-sorcery-dragon-companion"] })).toBe(false);
+  });
+  it("la phrase le demande", () => {
+    expect(sansConcentrationDemandee("je convoque un dragon sans concentration")).toBe(true);
+    expect(sansConcentrationDemandee("je convoque un dragon sans me concentrer")).toBe(true);
+    expect(sansConcentrationDemandee("je convoque un dragon")).toBe(false);
   });
 });

@@ -79,6 +79,7 @@ import {
   rngEnregistreur,
   rngRejoue,
   restaurationEnsorcelee,
+  sansConcentrationPermise,
   validerMetamagie,
   type MetamagieId,
   type RefusMetamagie,
@@ -753,6 +754,8 @@ export async function castSpell(
     overchannel?: boolean;
     /** V4-134 : les options de Métamagie demandées, et l'énergie visée par Sort transmuté ; refusées avant tout dé. */
     metamagie?: { ids: readonly MetamagieId[]; transmuteEn?: string; souple?: boolean };
+    /** V4-134 (Compagnon draconique) : Convocation de dragon sans Concentration (1 minute) ; ignoré sans l'aptitude. */
+    sansConcentration?: boolean;
   }
 ): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -810,7 +813,8 @@ export async function castSpell(
   // V4-129 — Surcharge : un sort de magicien à dégâts, emplacement 1 à 5 ; le compteur depuis le repos long.
   let surcharge: { usagesAvant: number } | null = null;
   if (resolved) {
-    if (casting?.success && casting.data.concentration) {
+    const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key) });
+    if (casting?.success && casting.data.concentration && !libre) {
       concentrationToStart = { spell_key: params.spellKey, label: resolved.name ?? params.spellKey };
     }
     const scalingData = resolved.blocksByType.get("scaling");
