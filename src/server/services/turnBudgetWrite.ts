@@ -121,6 +121,24 @@ export async function activationLimitAllows(
   return limitAllows(lu.usage, params.key, params.per, lu.stamp);
 }
 
+/**
+ * V4-125 (Visée stable) — les mètres parcourus pendant le tour en cours du
+ * participant, lus sur son compte de tour ; 0 hors combat ou sans compte.
+ * Coût : le combat et ses lignes (deux lectures).
+ */
+export async function metresParcourusCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<number> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return 0;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return 0;
+  const ownIndex = Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  return budgetForTurn(lu.success ? lu.data.budget : undefined, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)).moved ?? 0;
+}
+
 async function readTurnUsage(
   supabase: TypedClient,
   params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },

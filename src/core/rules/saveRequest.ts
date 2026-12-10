@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ResolvedEffect } from "./triggers";
+import { estNeutralise } from "./roublard";
 
 /**
  * V3.1-111 (ADR 0044) — la sauvegarde DEMANDÉE à la cible.
@@ -33,11 +34,20 @@ export function saveTotal(die: { natural: number; modifierIncluded: boolean }, b
 }
 
 /** Les effets de l'issue tombée, sur la cible (`who` : la clé d'acteur du tour). */
-export function effectsForSaveOutcome(effect: SaveRequestEffect, passed: boolean, who: string): ResolvedEffect[] {
+export function effectsForSaveOutcome(
+  effect: SaveRequestEffect,
+  passed: boolean,
+  who: string,
+  /** V4-125 : Dérobade de la cible, la caractéristique demandée et ses états ; absent : rien. */
+  derobade?: { ability: string; evasion: boolean; conditions: readonly string[] },
+): ResolvedEffect[] {
   const outcome = passed ? effect.on_success : effect.on_fail;
   const effects: ResolvedEffect[] = [];
-  if (outcome.damage > 0) {
-    effects.push({ action: "deal_damage", who, amount: outcome.damage, ...(outcome.damage_type ? { damage_type: outcome.damage_type } : {}) });
+  // V4-125 : Dérobade joue sur une sauvegarde de Dextérité pour moitié ; sinon le montant figé que la table a vu.
+  const derobe = derobade !== undefined && derobade.evasion && derobade.ability === "dex" && effect.on_success.damage > 0 && !estNeutralise(derobade.conditions);
+  const montant = derobe ? (passed ? 0 : Math.floor(effect.on_fail.damage / 2)) : outcome.damage;
+  if (montant > 0) {
+    effects.push({ action: "deal_damage", who, amount: montant, ...(outcome.damage_type ? { damage_type: outcome.damage_type } : {}) });
   }
   for (const key of outcome.conditions) effects.push({ action: "apply_condition", who, key });
   return effects;

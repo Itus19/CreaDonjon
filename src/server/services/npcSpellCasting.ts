@@ -1,4 +1,5 @@
 import "server-only";
+import { degatsAvecDerobade } from "@/src/core/rules/roublard";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
@@ -157,6 +158,8 @@ export interface CibleDeSort {
   bonusSauvegarde: BonusDeSauvegarde;
   /** V4-105 (D9) : ce que ses états font à sa sauvegarde (`sauvegardeSelonEtats`) ; absent : rien. */
   selonEtats?: (caracteristique: Ability) => "fail" | "advantage" | "disadvantage" | null;
+  /** V4-125 : Dérobade, avec les états de la cible (Neutralisée, elle ne joue pas) ; absent : non. */
+  derobade?: { conditions: readonly string[] };
 }
 
 /**
@@ -208,7 +211,9 @@ export function resoudreSortDePnj(p: {
   const jetDeDegats = lancer(false);
   const issue = (c: CibleDeSort) => {
     const jet = resoudreJetPnj(c.bonusSauvegarde(sauvegarde.caracteristique), dd, serverRng, c.selonEtats?.(sauvegarde.caracteristique) ?? null);
-    const subis = damageAfterSave(jetDeDegats, jet.reussi, sauvegarde.surReussite);
+    const subis = c.derobade
+      ? degatsAvecDerobade({ degats: jetDeDegats, reussie: jet.reussi, moitieSurReussite: sauvegarde.surReussite === "half", dex: sauvegarde.caracteristique === "dex", evasion: true, conditions: c.derobade.conditions })
+      : damageAfterSave(jetDeDegats, jet.reussi, sauvegarde.surReussite);
     if (subis > 0) degats.set(c.id, subis);
     return `${jet.automatique ? "ratée d'office (ses états)" : `${jet.reussi ? "réussie" : "ratée"} (${jet.total}, dé : ${jet.naturel})`}${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
   };

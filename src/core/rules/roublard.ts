@@ -209,7 +209,8 @@ export function coutDesFrappes(frappes: readonly FrappeMalicieuse[]): number {
  */
 export function sournoiseSansLesDes(formule: FormulaNode, cout: number): FormulaNode {
   if (cout <= 0 || formule.op !== "dice") return formule;
-  return { ...formule, count: { op: "max", args: [{ op: "num", value: 0 }, { op: "sub", args: [formule.count, { op: "num", value: cout }] }] } };
+  const nombre: FormulaNode = typeof formule.count === "number" ? { op: "num", value: formule.count } : formule.count;
+  return { ...formule, count: { op: "max", args: [{ op: "num", value: 0 }, { op: "sub", args: [nombre, { op: "num", value: cout }] }] } };
 }
 
 /** Une trousse d'empoisonneur dans le sac (clé SRD `poisoners-kit`, ou son nom). */

@@ -268,7 +268,7 @@ export async function answerSaveRequest(
       actor: { entityId: request.target_entity_id, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
       scene: null,
       spend: null,
-      effects: effectsForSaveOutcome(effect.data, passed, request.target_entity_id),
+      effects: effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
       // V3.1-169 (ADR 0077) : ses défenses aux dégâts, d'office sur un dégât typé.
       defenses: { [request.target_entity_id]: ctx.sheet.damageDefenses },
       note,
@@ -303,7 +303,9 @@ export async function answerSaveRequest(
   }
 
   // Le MJ : la cible telle que le combat la porte, par le cœur commun.
-  const effetsMj = effectsForSaveOutcome(effect.data, passed, `participant:${request.target_id}`);
+  // V4-125 : la Dérobade d'un personnage visé, lue sur sa fiche quand elle est chargée.
+  const etatsCible = Array.isArray(cibleParticipant?.conditions) ? cibleParticipant.conditions.filter((c): c is string => typeof c === "string") : [];
+  const effetsMj = effectsForSaveOutcome(effect.data, passed, `participant:${request.target_id}`, ctx ? { ability: request.ability, evasion: ctx.sheet.evasion, conditions: etatsCible } : undefined);
   const defensesCible =
     cibleParticipant && effetsMj.some((e) => e.action === "deal_damage" && e.damage_type)
       ? await targetDamageDefenses(supabase, { target: cibleParticipant, isPc: request.target_user_id !== null, campaignId: request.campaign_id, worldId: campaign.worldId, locale: params.locale })

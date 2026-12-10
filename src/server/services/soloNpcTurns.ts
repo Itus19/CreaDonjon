@@ -1142,7 +1142,15 @@ export async function jouerTourDesPnj(
             bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
           }
           const profilCibleDuSort = profilDe(ligne);
-          cibles.push({ id: ligne.id, label: ligne.label, ac: ligne.ac, bonusSauvegarde, selonEtats: (c) => sauvegardeSelonEtats(profilCibleDuSort, c) });
+          cibles.push({
+            id: ligne.id,
+            label: ligne.label,
+            ac: ligne.ac,
+            bonusSauvegarde,
+            selonEtats: (c) => sauvegardeSelonEtats(profilCibleDuSort, c),
+            // V4-125 : Dérobade du personnage.
+            ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),
+          });
         }
         const fiche = statblocks.get(pnj.entity_id)!;
         const connu = connuDuPj.get(pnj.entity_id) ?? new Set<string>();
@@ -1247,7 +1255,15 @@ export async function jouerTourDesPnj(
       if (choix) {
         const { cap } = choix;
         const prises = choix.cibles.map((id) => lignes.find((p) => p.id === id)!);
-        const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) }, avantage: sauvegardesAvecAvantage(etatsActuels(p)) })));
+        const avecBonus = await Promise.all(
+          prises.map(async (p) => ({
+            id: p.id,
+            sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) },
+            avantage: sauvegardesAvecAvantage(etatsActuels(p)),
+            // V4-125 : Dérobade du personnage (sa fiche est déjà lue par `sauvegardeDe`).
+            ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),
+          })),
+        );
         const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
         const carac = ABILITY_LABELS[cap.ability];
         const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
