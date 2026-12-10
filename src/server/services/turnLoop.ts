@@ -562,7 +562,8 @@ async function applyResolvedTurn(
   if (scene && zoneForcee) scene = { ...scene, present: scene.present.map((p) => (p.entityId === zoneForcee.entityId ? { ...p, zone: zoneForcee.zone } : p)) };
   if (scene && prete) scene = { ...scene, actionsPreparees: prete.scene.actionsPreparees };
   // V4-113 : après une téléportation, les zones vis-à-vis du personnage.
-  const zonesTp = teleport?.zones;
+  // V4-113 : de même après un sort qui pousse (Vague tonnante) ou téléporte (Foulée brumeuse).
+  const zonesTp = teleport?.zones ?? record.zonesForcees;
   if (scene && zonesTp && Object.keys(zonesTp).length > 0) scene = { ...scene, present: scene.present.map((p) => (zonesTp[p.entityId] ? { ...p, zone: zonesTp[p.entityId]! } : p)) };
 
   // 2. Ce que ce fait reveille. Les tests et sauvegardes ont deja fait

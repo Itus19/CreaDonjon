@@ -22,12 +22,13 @@ import type { TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
  * - `damage` : des dégâts typés sans jet (Projectile magique) ;
  * - `temp_hp` (V3.2-213) : des points de vie temporaires pour le lanceur (Simulacre de vie) ;
  * - `detect` (V3.2-213) : le moteur dit ce qui porte de la magie à portée (Détection de la magie) ;
+ * - `teleport` (V4-113) : le lanceur se téléporte (Foulée brumeuse, Porte dimensionnelle) ;
  * - `described` (V3.2-213) : aucune conséquence mécanique (Élémentalisme, Réparation) ; le moteur
  *   paie le coût et donne au récit ce que le sort permet, sans rien trancher : la règle est jouée ;
  * - `narrative` : rien que le moteur sache jouer — l'emplacement se dépense,
  *   l'effet est laissé au récit, et l'écran le dit.
  */
-export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "narrative";
+export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "narrative";
 
 export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
   return spellSummary(effects).genre;
@@ -53,6 +54,15 @@ export interface SpellSummary {
   /** Les types de dégâts au choix : une variante par type (Orbe chromatique). */
   damageTypeChoices: string[] | null;
   attackRange: "melee" | "ranged" | null;
+  /** V4-113 (C11) : la cible poussée ou attirée sur un échec ou une touche (Vague tonnante : 3 m). */
+  push: { metres: number; direction: "away" | "toward" } | null;
+  /** V4-113 (C12) : la téléportation du lanceur, sa portée, un point vu ou un lieu décrit, ses compagnons. */
+  teleport: { range_m: number; to: "seen" | "described"; companions: number } | null;
+}
+
+function pushOf(list: readonly EffectNode[] | undefined): SpellSummary["push"] {
+  for (const e of list ?? []) if (e.action === "move" && "forced" in e) return { metres: e.forced.metres, direction: e.forced.direction };
+  return null;
 }
 
 function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNode; type: string | undefined } | null {
@@ -65,7 +75,7 @@ function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNo
 
 export function spellSummary(effects: EffectsBlockData | undefined): SpellSummary {
   const first = effects?.effects[0];
-  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null };
+  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null };
   if (!effects || !first) return empty;
   const conditions = imposedConditions(effects.effects, effects.durable_effects);
   const repeatSave = effects.durable_effects.some((d) => d.repeat_save !== undefined);
@@ -74,13 +84,13 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
   switch (first.action) {
     case "attack": {
       const hit = amountOf(first.on_hit);
-      return { ...empty, ...common, genre: "attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: first.reach };
+      return { ...empty, ...common, genre: "attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: first.reach, push: pushOf(first.on_hit) };
     }
     case "reveal":
       return { ...empty, ...common, genre: "detect" };
     case "saving_throw": {
       const fail = amountOf(first.on_fail);
-      return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage") }, formula: fail?.formula ?? null, damageType: fail?.type };
+      return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage") }, formula: fail?.formula ?? null, damageType: fail?.type, push: pushOf(first.on_fail) };
     }
     case "temp_hp":
       return { ...empty, ...common, genre: "temp_hp", formula: first.amount };
@@ -90,6 +100,8 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return { ...empty, ...common, genre: "damage", formula: first.amount, damageType: first.damage_type };
     case "narrate_hint":
       return { ...empty, ...common, genre: "described", described: first.text };
+    case "teleport":
+      return { ...empty, ...common, genre: "teleport", teleport: { range_m: first.range_m, to: first.to ?? "seen", companions: first.companions ?? 0 } };
     default:
       return { ...empty, ...common };
   }

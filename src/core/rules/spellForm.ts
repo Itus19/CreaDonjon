@@ -62,6 +62,10 @@ export const zEffectV1 = z.object({
   leap: z.object({ on: z.literal("matching_dice"), range_m: z.number().positive() }).optional(),
   described: z.object({ fr: z.string().min(1), en: z.string().min(1).optional() }).optional(),
   detect: z.object({ what: z.literal("magic"), range_m: z.number().positive() }).optional(),
+  /** V4-113 (C11) : sur un échec (ou une touche), la cible poussée ou attirée de `metres` depuis le lanceur. */
+  push: z.object({ metres: z.number().positive(), direction: z.enum(["away", "toward"]) }).optional(),
+  /** V4-113 (C12) : le lanceur se téléporte (Foulée brumeuse ; Porte dimensionnelle : lieu décrit, un compagnon). */
+  teleport: z.object({ range_m: z.number().positive(), to: z.enum(["seen", "described"]).optional(), companions: z.number().int().min(1).optional() }).optional(),
 });
 export const zEffectsV1 = z.object({ effects: z.array(zEffectV1) });
 export type EffectV1 = z.infer<typeof zEffectV1>;
@@ -283,6 +287,7 @@ export function effectsV1ToV2(data: unknown, siblings: Siblings = new Map()): Ef
         onFail.push(deal(type, e.formula));
         if (sansAccents(e.save.effect_on_success ?? "") === "half") onPass.push(deal(type, halfOf(e.formula)));
       }
+      if (e.push) onFail.push(pushEffect(e.push));
       const conditions = e.target?.immune_conditions_block ?? [];
       if (conditions.length > 0) {
         if (!durable.some((d) => d.id === "spell_condition")) {
@@ -305,7 +310,11 @@ export function effectsV1ToV2(data: unknown, siblings: Siblings = new Map()): Ef
         kind: "creature",
       };
     }
-    if (e.attack) return { effects: [attackEffect(e.attack.range, e.formula ? [deal(type, e.formula)] : [])], kind: "creature" };
+    if (e.attack) return { effects: [attackEffect(e.attack.range, [...(e.formula ? [deal(type, e.formula)] : []), ...(e.push ? [pushEffect(e.push)] : [])])], kind: "creature" };
+    if (e.teleport) {
+      const t = e.teleport;
+      return { effects: [{ action: "teleport", who: "self", range_m: t.range_m, ...(t.to ? { to: t.to } : {}), ...(t.companions ? { companions: t.companions } : {}) }], kind: "self" };
+    }
     if (e.formula && e.grant === "temp_hp") return { effects: [{ action: "temp_hp", who: "self", amount: e.formula }], kind: "self" };
     if (e.formula && !type && !e.attack) return { effects: [{ action: "heal", who: "target", amount: e.formula }], kind: "creature" };
     if (e.formula) return { effects: [deal(type, e.formula)], kind: "creature" };
@@ -336,6 +345,11 @@ const SPELL_ATTACK_BONUS: FormulaNode = { op: "ref", name: "spell_attack_bonus" 
 /** Attaque de sort (V4-104) : le d20 contre la CA de la cible, les dégâts au toucher (doublés au critique par le moteur). */
 function attackEffect(reach: "melee" | "ranged", onHit: EffectNode[]): EffectNode {
   return { action: "attack", who: "target", reach, source: "spell", bonus: SPELL_ATTACK_BONUS, ...(onHit.length > 0 ? { on_hit: onHit } : {}) };
+}
+
+/** V4-113 (C11) : pousser ou attirer la cible depuis le lanceur. */
+function pushEffect(p: { metres: number; direction: "away" | "toward" }): EffectNode {
+  return { action: "move", who: "target", forced: { metres: p.metres, direction: p.direction, from: "self" } };
 }
 
 /** Détection de la magie : l'effet « révéler » (C16), dans sa forme minimale. */

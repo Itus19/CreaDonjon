@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
 import { distance } from "./geometry";
-import { pousserSurLePlan, zoneApresDeplacementForce } from "./deplacementForce";
+import { pousserSansMurs, pousserSurLePlan, sensDe, tropGrandPourEtreDeplace, zoneApresDeplacementForce, zoneDeLaPoussee } from "./deplacementForce";
 
 const glyph = { char: "=", ink: "#a0703c", ground: "#2b1d12" };
 const meuble = (id: string, x: number, y: number, w: number, d: number): PlanFurniture => ({ id, landmark: id, x, y, w, d, blocksSight: false, cover: "half", glyph });
@@ -65,5 +65,57 @@ describe("V4-68 (brique C11) — sans plan, par les zones", () => {
   });
   it("0 m : rien ne change", () => {
     expect(zoneApresDeplacementForce("engaged", 0, "eloigner")).toBe("engaged");
+  });
+});
+
+describe("V4-113 (brique C11) — l'effet `move` forcé, sans plan, et la taille", () => {
+  it("le personnage repousse un présent : sa zone change (Vague tonnante, 3 m : il quitte le contact)", () => {
+    expect(zoneDeLaPoussee({ orc: "engaged" }, { cible: "orc", source: "pj", metres: 3, sens: "eloigner" })).toEqual({ id: "orc", zone: "near" });
+  });
+  it("le personnage est repoussé par un présent : c'est la zone de la source qui change", () => {
+    expect(zoneDeLaPoussee({ geant: "engaged" }, { cible: "pj", source: "geant", metres: 4.5, sens: "eloigner" })).toEqual({ id: "geant", zone: "near" });
+  });
+  it("attiré de 3 m (Harpon) : de proche au contact", () => {
+    expect(zoneDeLaPoussee({ merrow: "near" }, { cible: "pj", source: "merrow", metres: 3, sens: "attirer" })).toEqual({ id: "merrow", zone: "engaged" });
+  });
+  it("deux présents entre eux : les zones vis-à-vis du personnage ne disent rien, aucun changement", () => {
+    expect(zoneDeLaPoussee({ orc: "engaged", geant: "near" }, { cible: "orc", source: "geant", metres: 3, sens: "eloigner" })).toBeNull();
+  });
+  it("une zone qui ne change pas ne compte pas", () => {
+    expect(zoneDeLaPoussee({ orc: "near" }, { cible: "orc", source: "pj", metres: 1.5, sens: "eloigner" })).toBeNull();
+  });
+  it("« Large or smaller » : une créature Très grande ne bouge pas ; une taille inconnue, si (la table tranche)", () => {
+    expect(tropGrandPourEtreDeplace("huge", "large")).toBe(true);
+    expect(tropGrandPourEtreDeplace("large", "large")).toBe(false);
+    expect(tropGrandPourEtreDeplace(null, "large")).toBe(false);
+    expect(tropGrandPourEtreDeplace("gargantuan", undefined)).toBe(false);
+  });
+  it("le sens de l'effet se lit en sens du plan", () => {
+    expect(sensDe("away")).toBe("eloigner");
+    expect(sensDe("toward")).toBe("attirer");
+  });
+});
+
+describe("V4-113 (brique C11) — sur le plan de la table, sans murs", () => {
+  it("Technique de la Paume : poussée de 4,5 m en ligne droite, depuis la source", () => {
+    const at = { moine: { x: 10.75, y: 10.75 }, orc: { x: 12.25, y: 10.75 } };
+    const r = pousserSansMurs({ at, sourceId: "moine", cibleId: "orc", metres: 4.5, sens: "eloigner" })!;
+    expect(r.metres).toBeCloseTo(4.5, 1);
+    expect(r.point.y).toBeCloseTo(10.75, 1);
+    expect(distance(r.point, at.moine)).toBeCloseTo(6, 1);
+  });
+  it("s'arrête sur une autre créature sur la ligne", () => {
+    const at = { moine: { x: 10.75, y: 10.75 }, orc: { x: 12.25, y: 10.75 }, gobelin: { x: 15.25, y: 10.75 } };
+    const r = pousserSansMurs({ at, sourceId: "moine", cibleId: "orc", metres: 4.5, sens: "eloigner" })!;
+    expect(r.point.x).toBeLessThan(15.25 - 0.4);
+    expect(r.arrete).toBe(true);
+  });
+  it("près du bord du plan (coordonnée 0), elle s'arrête au bord", () => {
+    const at = { moine: { x: 2.25, y: 5 }, orc: { x: 0.75, y: 5 } };
+    const r = pousserSansMurs({ at, sourceId: "moine", cibleId: "orc", metres: 3, sens: "eloigner" })!;
+    expect(r.point.x).toBeGreaterThanOrEqual(0);
+  });
+  it("sans position, null", () => {
+    expect(pousserSansMurs({ at: {}, sourceId: "a", cibleId: "b", metres: 3, sens: "eloigner" })).toBeNull();
   });
 });
