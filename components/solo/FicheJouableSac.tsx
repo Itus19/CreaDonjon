@@ -3,7 +3,12 @@
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { lbToKg, type EncumbranceResult } from "@/src/core/rules/encumbrance";
 import { itemLabel, itemRef } from "@/components/blocks/inventoryItem";
-import { refIdentity, type ResolvedChipView } from "@/components/blocks/useReferenceChips";
+import { refIdentity, useReferenceChips, type ResolvedChipView } from "@/components/blocks/useReferenceChips";
+import { ChampChoixRecu, PuceChoixRecu } from "@/components/blocks/ChoixRecu";
+import { ligneAvecLeRecu, recuDeLaLigne } from "@/lib/blocks/objetRecu";
+import type { BlockReference } from "@/src/core/schemas/blocks/reference";
+import type { ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
+import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { CurrencySystem } from "@/src/core/rules/currency";
 import { piecesAffichees } from "@/lib/ui/monnaie";
@@ -33,12 +38,17 @@ function displayName(item: InventoryItem, itemChips: Map<string, ResolvedChipVie
 }
 
 export default function FicheJouableSac({
+  worldSlug,
+  objetsMagiques,
   inventory,
   onUpdateInventory,
   itemChips,
   encumbrance,
   currencySystem,
 }: {
+  worldSlug: string;
+  /** V4-59 (esquisse B) : ce que reçoit chaque fiche magique du sac, pour la puce « Choisir le sort ». */
+  objetsMagiques: Readonly<Record<string, { receives?: ItemReceives }>>;
   inventory: InventoryBlockData | undefined;
   onUpdateInventory: (data: InventoryBlockData) => void;
   itemChips: Map<string, ResolvedChipView>;
@@ -46,16 +56,33 @@ export default function FicheJouableSac({
   /** V3.1-219 (ADR 0102) : le système monétaire du monde. */
   currencySystem: CurrencySystem;
 }) {
-  const items = inventory?.items ?? [];
+  const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const tm = useTranslations("fiche.monnaie");
   const pieces = piecesAffichees(inventory?.currency ?? { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, currencySystem, useLocale());
 
-  function toggleEquipped(itemId: string) {
+  const [choixOuvert, setChoixOuvert] = useState<string | null>(null);
+  // V4-59 : le sort inscrit et la fiche magique posée sur la base se nomment entre parenthèses.
+  const precisions = useMemo(() => items.flatMap((it) => [it.spell, it.magic]).filter((r): r is BlockReference => r !== undefined), [items]);
+  const chipsPrecision = useReferenceChips(worldSlug, precisions);
+
+  function patchItem(itemId: string, patch: Partial<InventoryItem>) {
     const base = inventory ?? { __v: 1 as const, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
     onUpdateInventory({
       ...base,
-      items: base.items.map((it) => (it.id === itemId ? { ...it, equipped: !it.equipped } : it)),
+      items: base.items.map((it) => (it.id === itemId ? ({ ...it, ...patch } as InventoryItem) : it)),
     });
+  }
+
+  function toggleEquipped(itemId: string) {
+    const item = items.find((it) => it.id === itemId);
+    patchItem(itemId, { equipped: !item?.equipped });
+  }
+
+  function precisionDe(item: InventoryItem): string | null {
+    const r = item.spell ?? item.magic;
+    if (!r) return null;
+    const chip = chipsPrecision.get(refIdentity(r));
+    return chip?.found ? chip.name : r.kind === "rule" ? r.key : null;
   }
 
   const pctCharge = encumbrance.capacity > 0 ? Math.round((encumbrance.carried / encumbrance.capacity) * 100) : 0;
@@ -100,15 +127,36 @@ export default function FicheJouableSac({
       </div>
 
       {items.length === 0 && <p className="text-sm text-ink-muted">Le sac est vide.</p>}
-      {items.map((item) => (
-        <div key={item.id} className="flex items-start justify-between gap-2 rounded-md border border-edge p-2">
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-sm text-ink">{displayName(item, itemChips)}</span>
-            {item.qty !== 1 && <span className="text-xs text-ink-muted">× {item.qty}</span>}
+      {items.map((item) => {
+        const recu = recuDeLaLigne(item, objetsMagiques);
+        const ref = itemRef(item);
+        const precision = precisionDe(item);
+        return (
+          <div key={item.id} className="flex flex-col gap-1.5 rounded-md border border-edge p-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-sm text-ink">{displayName(item, itemChips)}</span>
+                {precision && <span className="truncate text-xs text-ink-muted">({precision})</span>}
+                {item.qty !== 1 && <span className="text-xs text-ink-muted">× {item.qty}</span>}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {recu && <PuceChoixRecu recoit={recu} ouvert={choixOuvert === item.id} onBasculer={() => setChoixOuvert((o) => (o === item.id ? null : item.id))} />}
+                <Checkbox aria-label={`Équiper ${displayName(item, itemChips)}`} checked={item.equipped ?? false} onChange={() => toggleEquipped(item.id)} />
+              </div>
+            </div>
+            {recu && ref && choixOuvert === item.id && (
+              <ChampChoixRecu
+                worldSlug={worldSlug}
+                recoit={recu}
+                onChoisir={(cle) => {
+                  setChoixOuvert(null);
+                  patchItem(item.id, ligneAvecLeRecu(recu, ref, cle));
+                }}
+              />
+            )}
           </div>
-          <Checkbox aria-label={`Équiper ${displayName(item, itemChips)}`} checked={item.equipped ?? false} onChange={() => toggleEquipped(item.id)} />
-        </div>
-      ))}
+        );
+      })}
       {items.length > 0 && <p className="text-xs text-ink-muted">La case équipe l&apos;objet — une arme équipée entre dans Actions.</p>}
     </div>
   );

@@ -286,6 +286,7 @@ export default function FicheJouableSolo({
     allLanguages,
     spellLevels,
     currencySystem,
+    objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
 
   // V3.1-118 : les sorts accordés partent dans la même requête de noms que les sorts connus.
@@ -603,7 +604,7 @@ export default function FicheJouableSolo({
           )}
 
           {tab === "inventaire" && (
-            <FicheJouableSac inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} />
+            <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} />
           )}
 
           {tab === "magie" && spellcasting && (
