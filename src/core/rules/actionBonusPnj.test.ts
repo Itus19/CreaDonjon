@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { choisirDeplacementBonus, deplacementsBonus, desengagementBonus, phraseDeDeplacement } from "./actionBonusPnj";
+import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, desengagementBonus, phraseDeDeplacement } from "./actionBonusPnj";
+import { bonusDeDiscretion } from "./cache";
+import { cleDUsage } from "./npcSpells";
+import { reactionDeCa } from "./opportunite";
 import { jeuDuTexte } from "./actionDeCreature";
 import { incantationDuPnj } from "./npcSpells";
 import type { ActionDeFiche } from "./npcRolls";
@@ -51,7 +54,7 @@ describe("les actions bonus des créatures (V4-139)", () => {
 
   it("garde les sorts lancés en action bonus ou en réaction hors de l'incantation de son action, avec leur coût", () => {
     const incantation = action("Spellcasting", "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Light 2/Day Each: Fireball", "action");
-    const magie = action("Protective Magic (3/Day)", "The mage casts Counterspell or Shield in response to the spell's trigger, using the same spellcasting ability as Spellcasting.", "reaction");
+    const magie = action("Protective Magic (3/Day)", "The mage casts Counterspell or Shield in response to the spell's trigger, using Intelligence as the spellcasting ability.", "reaction");
     const lue = incantationDuPnj([incantation, FOULEE, { ...magie, play: jeuDuTexte({ name: magie.name, text: magie.text }, [], "reaction", incantation.play?.spellcasting) }]);
     expect(lue?.sorts.map((s) => [s.key, s.usages, s.cout ?? "action"])).toEqual([
       ["light", null, "action"],
@@ -61,5 +64,40 @@ describe("les actions bonus des créatures (V4-139)", () => {
       ["shield", 3, "reaction"],
     ]);
     expect(lue?.dd).toBe(14);
+  });
+});
+
+describe("se cacher, changer de forme, usages partagés (V4-140)", () => {
+  const OMBRE = action("Shadow Stealth", "While in Dim Light or Darkness, the shadow takes the Hide action.", "bonus");
+  const LOUP = action("Shape-Shift", "The werewolf shape-shifts into a Large wolf-humanoid hybrid or a Medium wolf, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.", "bonus");
+  const VAMPIRE = action("Shape-Shift", "If the vampire isn't in sunlight or running water, it shape-shifts into a Tiny bat (Speed 5 ft., Fly Speed 30 ft.) or a Medium cloud of mist (Speed 5 ft., Fly Speed 20 ft.), or it returns to its true form.", "bonus");
+
+  it("se cache par la Fuite agile ; l'ombre seulement hors de la lumière vive", () => {
+    expect(cacheBonus([FUITE], () => true, "bright")).toEqual({ nom: "Nimble Escape", usage: null });
+    expect(cacheBonus([OMBRE], () => true, "bright")).toBeNull();
+    expect(cacheBonus([OMBRE], () => true, "dim")).toEqual({ nom: "Shadow Stealth", usage: null });
+    expect(cacheBonus([BOND], () => true, "dark")).toBeNull();
+  });
+
+  it("un changement de forme sans changement de profil est sans effet en combat ; le lycanthrope prend sa forme hybride", () => {
+    expect(LOUP.play).toEqual({ cost: "bonus", no_combat_effect: true });
+    expect(VAMPIRE.play?.no_combat_effect).toBeUndefined();
+    expect(changementDeFormeBonus([LOUP])).toEqual({ nom: "Shape-Shift", cle: "shape-shift" });
+    expect(changementDeFormeBonus([VAMPIRE])).toBeNull();
+  });
+
+  it("la Discrétion d'une fiche : la compétence écrite, sinon la Dextérité", () => {
+    expect(bonusDeDiscretion({ skills: { Stealth: 6 }, abilities: { dex: 14 } })).toBe(6);
+    expect(bonusDeDiscretion({ abilities: { dex: 14 } })).toBe(2);
+  });
+
+  it("les sorts d'une action à usages les partagent sous la clé de l'action ; Bouclier aussi", () => {
+    const aide = action("Divine Aid (2/Day)", "The priest casts Bless, Dispel Magic, Healing Word, or Lesser Restoration, using Wisdom as the spellcasting ability (spell save DC 13).", "bonus");
+    const sorts = incantationDuPnj([aide])!.sorts;
+    expect(sorts.length).toBeGreaterThan(1);
+    expect(new Set(sorts.map(cleDUsage))).toEqual(new Set(["divine-aid"]));
+    const magie = action("Protective Magic (3/Day)", "The mage casts Counterspell or Shield in response to the spell's trigger, using Intelligence as the spellcasting ability.", "reaction");
+    expect(reactionDeCa([magie])?.bouclier).toEqual({ usages: 3, cle: "protective-magic" });
+    expect(cleDUsage({ key: "fireball" })).toBe("spell:fireball");
   });
 });

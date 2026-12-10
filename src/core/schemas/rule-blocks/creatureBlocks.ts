@@ -118,6 +118,11 @@ export const zCreatureActionPlay = z
     spellcasting: zCreatureSpellcasting.optional(),
     takes: z.array(z.enum(CREATURE_COMMON_ACTIONS)).min(1).max(4).optional(),
     moves: zCreatureMove.optional(),
+    /**
+     * V4-140 : une action sans effet sur le combat, que le récit dit (changer de forme quand le profil ne change
+     * pas, s'allumer ou s'éteindre) : le moteur la sait jouée.
+     */
+    no_combat_effect: z.literal(true).optional(),
   })
   .strict();
 export type CreatureActionPlay = z.infer<typeof zCreatureActionPlay>;

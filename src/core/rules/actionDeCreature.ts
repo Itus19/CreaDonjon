@@ -74,6 +74,16 @@ export function actionsCommunesDuTexte(texte: string): CreatureCommonAction[] | 
 }
 
 /**
+ * V4-140 — une action sans effet sur le combat : changer de forme quand « ses
+ * statistiques, hormis sa taille, restent les mêmes » (lycanthropes, vampire,
+ * doppelganger), s'enflammer ou s'éteindre (magmin). Texte anglais seulement.
+ */
+export function sansEffetEnCombat(texte: string): boolean {
+  const t = texte.replace(/\s+/g, " ");
+  return (/\bshape-?shifts?\b/i.test(t) && /game statistics, other than its size, are the same/i.test(t)) || /\bsets itself ablaze or extinguishes its flames\b/i.test(t);
+}
+
+/**
  * V4-139 — le déplacement qu'une action donne : « teleports up to 60 feet »,
  * « jumps up to 30 feet », « moves up to half its Speed straight toward an
  * enemy ». Une action soumise à une condition (« If… », « Immediately
@@ -118,6 +128,8 @@ export function jeuDuTexte(
   // V4-139 : une autre action qui lance un sort (Foulée brumeuse, Aide divine, Magie protectrice).
   const lance = sortsLancesDuTexte(entry.text, incantationDeBase);
   if (lance) return { ...play, spellcasting: lance };
+  // V4-140 : changer de forme sans changer de profil, s'allumer ou s'éteindre : sans effet en combat.
+  if (sansEffetEnCombat(entry.text)) return { ...play, no_combat_effect: true };
   // V4-139 : les actions communes (Ruse, Fuite agile) et les déplacements (bond, charge, téléport), dans son tour seulement.
   const communes = cost === "reaction" ? null : actionsCommunesDuTexte(entry.text);
   const deplacement = cost === "reaction" ? null : deplacementDuTexte(entry.text);
@@ -175,8 +187,9 @@ export function actionJouee(play: CreatureActionPlay): boolean {
     play.multiattack !== undefined ||
     play.spellcasting !== undefined ||
     play.moves !== undefined ||
-    // « Se cacher » seul ne se joue pas encore pour une créature (V4-139) : Foncer, Se désengager, Esquiver, oui.
-    (play.takes ?? []).some((t) => t !== "hide")
+    play.no_combat_effect === true ||
+    // V4-140 : « Se cacher » aussi (le tour solo la joue après son attaque).
+    (play.takes ?? []).length > 0
   );
 }
 

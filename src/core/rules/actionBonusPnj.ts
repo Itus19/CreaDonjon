@@ -76,6 +76,26 @@ export function phraseDeDeplacement(o: DeplacementBonus): string {
   return `${o.nom.replace(/\s*\([^)]*\)\s*$/, "")} (action bonus) : ${geste}`;
 }
 
+/**
+ * V4-140 — l'action bonus qui le cache (Ruse des gobelins, Discrétion de l'ombre « en lumière faible ou dans
+ * les ténèbres »), dont l'usage reste ; `null` : aucune. `lumiere` : celle de la scène.
+ */
+export function cacheBonus(actions: readonly ActionDeFiche[], disponible: (usage: string) => boolean, lumiere: "bright" | "dim" | "dark"): { nom: string; usage: string | null } | null {
+  const a = bonusDe(actions).find(
+    (x) => x.play?.takes?.includes("hide") && (lumiere !== "bright" || !/\b(Dim Light|Lumière faible)\b/i.test(x.text)) && (usageDe(x) === null || disponible(usageDe(x)!)),
+  );
+  return a ? { nom: a.name, usage: usageDe(a) } : null;
+}
+
+/**
+ * V4-140 — le changement de forme d'un lycanthrope (« shape-shifts into a … hybrid », « hybride » dans sa traduction) : au premier tour où il se
+ * bat, il prend sa forme hybride, sans changer de profil. `null` : aucun.
+ */
+export function changementDeFormeBonus(actions: readonly ActionDeFiche[]): { nom: string; cle: string } | null {
+  const a = bonusDe(actions).find((x) => x.play?.no_combat_effect && /\bhybride?\b/i.test(x.text));
+  return a ? { nom: a.name, cle: abilityKey(a.name) } : null;
+}
+
 /** L'action bonus qui le désengage (« takes the Disengage action »), dont l'usage reste ; `null` : aucune. */
 export function desengagementBonus(actions: readonly ActionDeFiche[], disponible: (usage: string) => boolean): { nom: string; usage: string | null } | null {
   const a = bonusDe(actions).find((x) => x.play?.takes?.includes("disengage") && (usageDe(x) === null || disponible(usageDe(x)!)));

@@ -7,6 +7,7 @@ import { distance, type Point } from "@/src/core/rules/geometry";
 import {
   allongeDuPnj,
   attaquantsDOpportunite,
+  BONUS_DE_BOUCLIER,
   paradeRetourneLeCoup,
   reactionDeCa,
   reactionLibreCeRound,
@@ -14,7 +15,7 @@ import {
   sortDuContact,
   type Zone,
 } from "@/src/core/rules/opportunite";
-import { esquiveActive } from "@/src/core/rules/actionsCommunes";
+import { esquiveActive, SHIELD_MARKER } from "@/src/core/rules/actionsCommunes";
 import { DAMAGE_TYPE_LABELS_FR, moyenneDegats, npcAttacks, resoudreAttaquePnj, type NpcAttack } from "@/src/core/rules/npcRolls";
 import { budgetForTurn, ownTurnStamp } from "@/src/core/rules/turnBudget";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
@@ -327,7 +328,14 @@ export async function paradeDuPnj(
   const cible = params.targetId.startsWith("participant:")
     ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
     : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
-  if (!cible?.entity_id || !peutReagir(cible, scene) || !reactionLibreCeRound(usageDe(cible), combat.round)) return null;
+  if (!cible?.entity_id) return null;
+  // V4-140 : son Bouclier, lancé plus tôt dans ce round, tient jusqu'au début de son prochain tour (+5, sans réaction de plus).
+  const etatsCible = Array.isArray(cible.conditions) ? cible.conditions.filter((c): c is string => typeof c === "string") : [];
+  if (etatsCible.includes(SHIELD_MARKER)) {
+    if (!paradeRetourneLeCoup({ total: params.total, naturel: params.naturel, critRange: params.critRange, ca: params.ca, bonus: BONUS_DE_BOUCLIER })) return null;
+    return { fait: `Le Bouclier de ${cible.label} tient encore (+${BONUS_DE_BOUCLIER} à la CA, ${params.ca + BONUS_DE_BOUCLIER}) : le coup est arrêté.`, ca: params.ca + BONUS_DE_BOUCLIER };
+  }
+  if (!peutReagir(cible, scene) || !reactionLibreCeRound(usageDe(cible), combat.round)) return null;
   const bloc = (await listBlocksByTypeForEntities(supabase, [cible.entity_id], "statblock"))[0];
   const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
   if (!fiche?.success) return null;
@@ -335,13 +343,15 @@ export async function paradeDuPnj(
   if (!reaction) return null;
   if (reaction.corpsACorpsSeulement && !params.corpsACorps) return null;
   if (reaction.armeEnMain && meilleureAuContact(fiche.data) === null) return null;
-  // V4-139 : Bouclier en réaction compte ses utilisations du jour, sous la clé des sorts de PNJ.
+  // V4-139 : Bouclier en réaction compte ses utilisations du jour ; V4-140 : sous la clé de l'action quand elle les partage.
   const utilises = typeof cible.resources_used === "object" && cible.resources_used !== null && !Array.isArray(cible.resources_used) ? (cible.resources_used as Record<string, number>) : {};
-  const dejaBouclier = utilises["spell:shield"] ?? 0;
+  const dejaBouclier = reaction.bouclier ? (utilises[reaction.bouclier.cle] ?? 0) : 0;
   if (reaction.bouclier && reaction.bouclier.usages !== null && dejaBouclier >= reaction.bouclier.usages) return null;
   if (!paradeRetourneLeCoup({ total: params.total, naturel: params.naturel, critRange: params.critRange, ca: params.ca, bonus: reaction.bonus })) return null;
   await depenserReaction(supabase, cible, combat, params.callerId);
-  if (reaction.bouclier && reaction.bouclier.usages !== null) await updateCombatParticipant(supabase, cible.id, { resourcesUsed: { ...utilises, "spell:shield": dejaBouclier + 1 } as unknown as Json });
+  if (reaction.bouclier && reaction.bouclier.usages !== null) await updateCombatParticipant(supabase, cible.id, { resourcesUsed: { ...utilises, [reaction.bouclier.cle]: dejaBouclier + 1 } as unknown as Json });
+  // V4-140 : le sort dure jusqu'au début de son prochain tour (la marque tombe comme l'esquive).
+  if (reaction.bouclier) await updateCombatParticipant(supabase, cible.id, { conditions: [...etatsCible, SHIELD_MARKER] as unknown as Json });
   const ca = params.ca + reaction.bonus;
   return {
     fait: reaction.bouclier

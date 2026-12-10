@@ -4,6 +4,7 @@ import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
 import { areaTargets, type Point } from "./geometry";
+import { abilityKey } from "./creatureRecharge";
 import type { ZoneCombat } from "./npcRolls";
 
 /**
@@ -30,6 +31,17 @@ export interface SortDePnj {
   niveauLance: number | null;
   /** V4-139 : lancé par une action bonus ou une réaction de la fiche (Foulée brumeuse, Magie protectrice), pas par son action. */
   cout?: "bonus" | "reaction";
+  /**
+   * V4-140 : la clé où ses lancers se comptent (`resources_used`) quand l'action qui le lance a ses propres
+   * usages (« Divine Aid (2/Day) : Bless, Lesser Restoration ou Sanctuary ») : partagés entre ses sorts.
+   * Absente : `spell:<clé>`.
+   */
+  cleUsage?: string;
+}
+
+/** V4-140 — la clé où se comptent les lancers d'un sort de PNJ (`resources_used`). */
+export function cleDUsage(s: Pick<SortDePnj, "key" | "cleUsage">): string {
+  return s.cleUsage ?? `spell:${s.key}`;
 }
 
 export interface IncantationPnj {
@@ -135,7 +147,9 @@ export function incantationDuPnj(
     const cout = a.play?.cost;
     if (!sc || (cout !== "bonus" && cout !== "reaction")) return [];
     const usages = a.play?.usage?.kind === "per_day" ? (a.play.usage.times ?? null) : null;
-    return [{ sc, sorts: sc.spells.map((s): SortDePnj => ({ key: s.key, nom: s.key, usages, niveauLance: s.level ?? null, cout })) }];
+    // V4-140 : un usage par jour de l'action est partagé entre les sorts qu'elle lance (clé de l'action).
+    const cleUsage = usages !== null ? abilityKey(a.name) : undefined;
+    return [{ sc, sorts: sc.spells.map((s): SortDePnj => ({ key: s.key, nom: s.key, usages, niveauLance: s.level ?? null, cout, ...(cleUsage ? { cleUsage } : {}) })) }];
   });
   if (!principale && autres.length === 0) return null;
   const base = principale ?? incantationDuJeu({ ...autres[0]!.sc, spells: autres[0]!.sc.spells });

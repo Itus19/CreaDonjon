@@ -15,7 +15,7 @@ import { cleDEtat, combinerTous, profilDEtats, sauvegardeSelonEtats, type Avanta
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import { distance } from "@/src/core/rules/geometry";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
-import { incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { CONTRESORT, offresDeReaction, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
@@ -325,7 +325,7 @@ async function jouer(
   const incantation = incantationDuPnj(fiche.actions);
   const sort = incantation?.sorts.find((s) => s.key === cle);
   if (!incantation || !sort) return { ok: false, reason: "action_inconnue" };
-  const deja = utilises[`spell:${sort.key}`] ?? 0;
+  const deja = utilises[cleDUsage(sort)] ?? 0;
   if (sort.usages !== null && deja >= sort.usages) return { ok: false, reason: "plus_d_usage" };
   const mecanique = (
     await chargerSortsDesPnj(supabase, {
@@ -334,7 +334,7 @@ async function jouer(
       locale: p.locale,
     })
   ).get(sort.key);
-  const usageApres = sort.usages !== null ? { ...utilises, [`spell:${sort.key}`]: deja + 1 } : null;
+  const usageApres = sort.usages !== null ? { ...utilises, [cleDUsage(sort)]: deja + 1 } : null;
   const nomDuSort = mecanique?.nom ?? sort.nom;
   const niveau = sort.niveauLance ?? mecanique?.niveau ?? 0;
 

@@ -1,6 +1,7 @@
 import { normalizeForMatching } from "../linker/normalize";
 import { CONTACT_METRES, distance, feetToPlanMetres, type Point } from "./geometry";
 import type { TurnUsage } from "./rollWindow";
+import { abilityKey } from "./creatureRecharge";
 
 /**
  * V4-65 — l'attaque d'opportunité et les réactions de bloc de stats, en
@@ -118,9 +119,10 @@ export interface ReactionDeCa {
   armeEnMain: boolean;
   /**
    * V4-139 : le sort Bouclier lancé en réaction (Magie protectrice) : +5 à la CA contre toute attaque ; ses
-   * utilisations du jour (`null` : sans limite), comptées sous `spell:shield` comme les sorts de PNJ.
+   * utilisations du jour (`null` : sans limite), comptées sous `cle` : `spell:shield` comme les sorts de PNJ,
+   * ou la clé de l'action quand elle a ses propres usages, partagés avec ses autres sorts (V4-140).
    */
-  bouclier?: { usages: number | null };
+  bouclier?: { usages: number | null; cle: string };
 }
 
 /** V4-139 — le bonus de Bouclier (règles 2024). */
@@ -137,7 +139,7 @@ export function reactionDeCa(
   for (const r of reactions) {
     if (r.play?.spellcasting?.spells.some((s) => s.key === "shield")) {
       const usages = r.play.usage?.kind === "per_day" ? (r.play.usage.times ?? null) : null;
-      return { nom: r.name, bonus: BONUS_DE_BOUCLIER, corpsACorpsSeulement: false, armeEnMain: false, bouclier: { usages } };
+      return { nom: r.name, bonus: BONUS_DE_BOUCLIER, corpsACorpsSeulement: false, armeEnMain: false, bouclier: { usages, cle: usages !== null ? abilityKey(r.name) : "spell:shield" } };
     }
     const texte = r.text.replace(/\s+/g, " ");
     const m = BONUS_CA.map((re) => re.exec(texte)).find((x) => x !== null);
