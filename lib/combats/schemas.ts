@@ -197,3 +197,10 @@ export const playerTargetedRollSchema = z
   .strict()
   .refine((v) => v.kind !== "damage" || v.damageToken !== undefined, { message: "Les dégâts suivent une attaque qui touche." });
 export type PlayerTargetedRollInput = z.infer<typeof playerTargetedRollSchema>;
+
+/** V4-127 (esquisse A) — le MJ fait lancer à un monstre un sort de son incantation, ou une action à sauvegarde, sur les cibles cochées. */
+export const zQuoiLancer = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("sort"), cle: z.string().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal("sauvegarde"), nom: z.string().min(1).max(200) }).strict(),
+]);
+export const monsterCastSchema = z.object({ acteurId: z.string().uuid(), quoi: zQuoiLancer, cibleIds: z.array(z.string().uuid()).min(1).max(30) }).strict();

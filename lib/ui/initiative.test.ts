@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
   actionsDeMonstre,
+  lancablesDeMonstre,
   adversairesSansInitiative,
   appliquerPv,
   classerSort,
@@ -430,5 +431,32 @@ describe("V3.1-184 : forme portée et créature invoquée", () => {
     expect(invocateurDe(familier, [druide, familier])).toBe("Aela");
     expect(invocateurDe(participant({ id: "g" }), [druide])).toBeNull();
     expect(invocateurDe(participant({ id: "h", summoned_by: "parti" }), [druide])).toBeNull();
+  });
+});
+
+describe("lancablesDeMonstre (V4-127)", () => {
+  const actions = [
+    { name: "Bite", text: "Melee Attack Roll: +10, reach 10 ft. Hit: 17 (2d10 + 6) Piercing damage." },
+    { name: "Fire Breath (Recharge 5–6)", text: "Dexterity Saving Throw: DC 17, each creature in a 30-foot Cone. Failure: 56 (16d6) Fire damage. Success: Half damage." },
+    {
+      name: "Spellcasting",
+      text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Light 1/Day Each: Fireball, Counterspell",
+    },
+  ];
+
+  it("liste l'action à sauvegarde avec sa recharge, puis les sorts avec leurs usages", () => {
+    const l = lancablesDeMonstre(actions, { "fire-breath": 1, "spell:fireball": 1 });
+    expect(l.map((x) => [x.kind, x.cle, x.reste])).toEqual([
+      ["sauvegarde", "Fire Breath (Recharge 5–6)", 0],
+      ["sort", "light", null],
+      ["sort", "fireball", 0],
+      ["sort", "counterspell", 1],
+    ]);
+    expect(l[0]).toMatchObject({ nom: "Fire Breath", dd: 17, recharge: true, usages: 1 });
+    expect(l[2]).toMatchObject({ dd: 14, usages: 1 });
+  });
+
+  it("rien pour une fiche sans incantation ni sauvegarde", () => {
+    expect(lancablesDeMonstre([actions[0]!], null)).toEqual([]);
   });
 });

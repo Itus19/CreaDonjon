@@ -2316,6 +2316,16 @@
     }
   },
   "initiative": {
+    "lancer": "Lancer",
+    "lancerSur": "Lancer sur {n, plural, one {# cible} other {# cibles}}",
+    "annulerLancer": "Annuler",
+    "ciblesDe": "Cibles de {nom}",
+    "incantation": "Incantation",
+    "aVolonte": "à volonté",
+    "usagesJour": "{reste}/{max} par jour",
+    "recharge": "recharge 5-6 · prête",
+    "rechargeVide": "recharge 5-6 · à recharger",
+    "erreurLancer": "Le lancer n'a pas pu partir. Réessaie.",
     "actionEsquiver": "Esquiver",
     "actionDesengager": "Se désengager",
     "actionFoncer": "Foncer",
@@ -2522,6 +2532,8 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "reactionTable": {
+    "questionJoueuseContresort": "Réaction possible : {source} lance un sort",
+    "detailJoueuseContresort": "Contresort · dis au MJ si tu le contres : le sort attend sa réponse",
     "questionContresort": "{source} lance un sort : {reacteur} peut le contrer (Contresort). Le sort attend ta réponse.",
     "contrer": "Contrer",
     "aria": "Réaction contre {source}",

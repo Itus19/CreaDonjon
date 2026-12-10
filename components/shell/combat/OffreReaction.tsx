@@ -56,7 +56,13 @@ export default function OffreReaction({
 
   return (
     <div role="group" aria-label={t("aria", { source })} className="flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2" data-testid="offre-reaction">
-      {vue === "mj" ? (
+      {vue === "joueuse" && contresort ? (
+        // V4-127 : à la table, le MJ tranche le Contresort ; la joueuse voit l'offre et le lui dit.
+        <>
+          <p className="text-sm font-semibold text-accent">{t("questionJoueuseContresort", { source })}</p>
+          <p className="text-xs text-ink-muted">{t("detailJoueuseContresort")}</p>
+        </>
+      ) : vue === "mj" ? (
         <p className="text-sm text-ink">{t(contresort ? "questionContresort" : "questionMj", { source, reacteur })}</p>
       ) : (
         <>
@@ -64,7 +70,8 @@ export default function OffreReaction({
           <p className="text-xs text-ink-muted">{t("detailJoueuse")}</p>
         </>
       )}
-      <div className="grid grid-cols-2 gap-1.5">
+      {!(vue === "joueuse" && contresort) && (
+        <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
           onClick={() => void repondre(true)}
@@ -81,7 +88,8 @@ export default function OffreReaction({
         >
           {t("laisser")}
         </button>
-      </div>
+        </div>
+      )}
       {erreur && (
         <p role="alert" className="text-xs text-danger">
           {erreur}

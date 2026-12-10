@@ -9,6 +9,9 @@ import type { SortieJet } from "@/lib/ui/outilDes";
 import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
 import type { RollDisplay } from "@/src/core/dice/diceTool";
 import type { AdvantageState } from "@/src/core/rules/action";
+import { npcSaveActionFromAction } from "@/src/core/rules/actionsDeSauvegarde";
+import { abilityKey, abilityName, creatureResourcesFrom, usagesRestants } from "@/src/core/rules/creatureRecharge";
+import { incantationDuPnj } from "@/src/core/rules/npcSpells";
 
 /**
  * Logique pure de l'outil Initiative (V3.1-38) : la phase d'un combat, l'ordre,
@@ -432,4 +435,46 @@ export function formeDe(p: Pick<CombatParticipantRow, "form">): string | null {
 export function invocateurDe(p: Pick<CombatParticipantRow, "summoned_by">, participants: readonly Pick<CombatParticipantRow, "id" | "label">[]): string | null {
   if (p.summoned_by === null) return null;
   return participants.find((x) => x.id === p.summoned_by)?.label ?? null;
+}
+
+// ---- V4-127 : ce qu'un monstre lance par le moteur (esquisse A) ---------------------------
+
+/** Un sort de son incantation, ou une action à sauvegarde, avec ce qu'il en reste. */
+export interface Lancable {
+  kind: "sort" | "sauvegarde";
+  /** `sort` : la clé de la fiche de règle ; `sauvegarde` : le nom exact de l'action. */
+  cle: string;
+  nom: string;
+  /** Usages maximum (`null` : à volonté). */
+  usages: number | null;
+  /** Ce qu'il en reste (`null` : à volonté). */
+  reste: number | null;
+  /** Le DD (incantation ou action) ; `null` inconnu. */
+  dd: number | null;
+  /** Une action à recharge (5–6) : le d6 la rend au début de son tour. */
+  recharge: boolean;
+}
+
+/**
+ * Les sorts de l'incantation d'une fiche (« Spellcasting ») et ses actions à sauvegarde que le moteur
+ * sait lire, avec les usages dépensés sur sa ligne de combat (`resources_used`, clés `spell:<clé>` pour
+ * un sort, clé de la capacité pour une recharge ou un « x/jour »).
+ */
+export function lancablesDeMonstre(actions: readonly { name: string; text: string }[], resourcesUsed: unknown): Lancable[] {
+  const used = typeof resourcesUsed === "object" && resourcesUsed !== null && !Array.isArray(resourcesUsed) ? (resourcesUsed as Record<string, number>) : {};
+  const out: Lancable[] = [];
+  const ressources = creatureResourcesFrom(actions);
+  for (const a of actions) {
+    const cap = npcSaveActionFromAction(a);
+    if (!cap) continue;
+    const r = ressources.find((x) => x.key === abilityKey(cap.name));
+    const max = r ? (r.max.op === "num" ? r.max.value : 1) : null;
+    out.push({ kind: "sauvegarde", cle: a.name, nom: abilityName(a.name), usages: max, reste: r ? usagesRestants(used, r) : null, dd: cap.dc, recharge: r?.recharge_roll !== undefined });
+  }
+  const incantation = incantationDuPnj(actions);
+  for (const s of incantation?.sorts ?? []) {
+    const deja = used[`spell:${s.key}`] ?? 0;
+    out.push({ kind: "sort", cle: s.key, nom: s.nom, usages: s.usages, reste: s.usages === null ? null : Math.max(0, s.usages - deja), dd: incantation?.dd ?? null, recharge: false });
+  }
+  return out;
 }
