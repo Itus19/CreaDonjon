@@ -1,4 +1,4 @@
-# ☐ V4-130 — Le barbare complet, niveaux 1 à 20, Voie du Berserker comprise · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-130 — Le barbare complet, niveaux 1 à 20, Voie du Berserker comprise · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,10 +13,20 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Toute interface neuve (choisir la Témérité et le Coup brutal à la table) passe par des esquisses et le choix de l'auteur avant d'être codée. En solo, la phrase choisit (« sans retenue », « coup brutal pour le repousser »).
 
 **Critères d'acceptation**
-- [ ] Le relevé régénéré donne le barbare à 24 / 24, ou nomme chaque morceau sorti en ticket.
-- [ ] Un barbare Berserker de niveau 20 joue un combat solo complet : Rage avec Bond agressif, Témérité et Frénésie, deux Coups brutaux, Rage implacable, Représailles, Présence intimidante.
-- [ ] Tests du noyau d'abord.
+- [x] Le relevé régénéré donne le barbare à 24 / 24, ou nomme chaque morceau sorti en ticket.
+- [x] Un barbare Berserker de niveau 20 joue un combat solo complet : Rage avec Bond agressif, Témérité et Frénésie, deux Coups brutaux, Rage implacable, Représailles, Présence intimidante.
+- [x] Tests du noyau d'abord.
 
 **Dépend de.** V4-64 à V4-68, V4-105, V4-109 (faits).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (10 décembre 2026).
+- **Noyau** (`src/core/rules/barbare.ts`, tests d'abord) : Rage prolongée de tour en tour (attaque, sauvegarde imposée, action Bonus ; ni sort ni Concentration ; fin en armure lourde), Témérité (première attaque de Force du tour), Coup brutal 9/13/17 (avantage renoncé, 1d10 puis 2d10, un puis deux effets ; marques `botte:<effet>:<source>:<round>` lues par les bottes d'armes, l'attaque d'opportunité et les sauvegardes), Frénésie, Rage implacable (DD qui monte de 5, retombe à 10 au repos), Rage aveugle (immunité aux états Charmé et Effrayé en Rage), Sens du danger, Savoir primal, Puissance indomptable, Champion primitif (plafond 25) ; Déplacement rapide, Instinct sauvage, Bond instinctif, Faveur épique, Représailles et Présence intimidante en données (`modifiers`, `choices`, `playable-2024.json`).
+- **Solo** : la phrase choisit (« j'entre en rage », « je garde ma rage », « sans retenue », « coup brutal au jarret ») ; les PNJ voient la Témérité et la garde déchirée ; les sauvegardes du personnage au tour des PNJ prennent l'avantage de sa fiche ; la Rage s'éteint en fin de tour si rien ne l'a prolongée.
+- **Table** (esquisses choisies par l'auteur : A, B, A) : pastille « Témérité » dans l'outil de dés ; pastille « Coup brutal » qui renonce à l'avantage avant le d20, l'effet se choisissant dans l'outil des dégâts après la touche (dés du serveur) ; le bouton de la Rage devient « Prolonger » quand elle est active. `barbareAuJet.ts` est partagé par le solo et la table (la Témérité lui est passée par la route : `featureActivation` importe `targetedRoll`).
+- **Couverture** : Coup brutal (x3) et Frénésie joués en code (`APTITUDES_JOUEES_EN_CODE`).
+
+**Limites laissées.**
+- Coup appuyé à la table : le MJ déplace la cible sur le plan (le moteur le lui dit) ; en solo, la poussée est jouée.
+- Effet « Chancelant » : le désavantage s'applique à toutes les sauvegardes de la cible jusqu'au début du prochain tour du barbare (le texte dit « la prochaine »).
+- Rage implacable : chaque tentative fait monter le DD, réussie ou non.
+- L'immunité à un état donnée par une règle (`conditionImmunities` de la fiche, Rage aveugle) est faite ici pour le personnage ; V4-131 en garde l'aura (Aura de dévotion) et le plein soleil à la table.
