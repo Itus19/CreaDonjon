@@ -1116,7 +1116,7 @@ function buildPendingBasis(
     if (!weapon) return { error: "not_a_weapon" };
     const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
     // V3.1-156 (ADR 0074) : les bonus des règles du personnage, comme `rollWeaponAttack`.
-    const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon) });
+    const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), item: `item:${item.id}` });
     const modifier = ctx.sheet.abilities[ability].mod + ctx.sheet.proficiencyBonus + extra.value;
     const what = `Attaque — ${itemLabel(item, ctx.ruleNameByKey)}${choice.extra === "light" ? " (attaque en plus)" : ""}`;
     return {
@@ -1189,7 +1189,7 @@ function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical:
   if (!weapon) return { error: "not_a_weapon" };
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   // V3.1-156 (ADR 0074) : la Rage et les bonus de dégâts d'arme, comme `rollWeaponDamage`.
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${item.id}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
   // Combat à deux armes : l'attaque en plus d'une arme Légère n'ajoute le modificateur que s'il est négatif, ou avec le don.
   const modCarac = ctx.sheet.abilities[ability].mod;
   const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac) + extra.value;

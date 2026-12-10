@@ -80,6 +80,7 @@ import {
 } from "@/src/core/rules/srdMapping";
 import { zActivationBlockData, zRuleResourcesBlockData, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import type { ArmorBlockData, BackgroundBlockData, ItemPropertiesBlockData, WeaponBlockData } from "@/src/core/schemas/rule-blocks";
+import type { AttunementBy, ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
 import {
   listFeatKeysByCategory,
   listBlocksForRulesetEntries,
@@ -1286,6 +1287,42 @@ interface EquipmentBlocks {
  * le repli pour tout contenu qui n'en a pas (une fiche maison n'en ecrit
  * aucun, V1-D4 : `createHomebrewWeapon` ne pose qu'un bloc `weapon`).
  */
+/** V4-59 (ADR 0157) : ce que fait la fiche d'un objet magique, lu dans ses blocs déjà chargés. */
+/** V4-59 : ce que l'écran de la fiche lit d'un objet magique (ses modificateurs pour la CA affichée, son lien, ce qu'il reçoit). */
+export interface ObjetMagiqueVue {
+  modifiers: DeclaredModifier[];
+  requiresAttunement: boolean;
+  receives?: ItemReceives;
+}
+
+export interface ObjetMagiqueLu {
+  modifiers: DeclaredModifier[];
+  activation: ActivationBlockData | null;
+  requiresAttunement: boolean;
+  attunementBy?: AttunementBy;
+  receives?: ItemReceives;
+}
+
+function objetMagiqueLu(key: string, blocks: ReadonlyMap<string, unknown> | undefined, props: ItemPropertiesBlockData | undefined): ObjetMagiqueLu | null {
+  if (!blocks) return null;
+  const mods = blocks.get("modifiers");
+  const modsLus = mods ? zModifiersBlockData.safeParse(mods) : null;
+  if (modsLus && !modsLus.success) console.error("Modificateurs d'objet mal formés, ignorés", key, modsLus.error.issues[0]?.message);
+  const act = blocks.get("activation");
+  const actLue = act ? zActivationBlockData.safeParse(act) : null;
+  if (actLue && !actLue.success) console.error("Activations d'objet mal formées, ignorées", key, actLue.error.issues[0]?.message);
+  const modifiers = modsLus?.success ? modsLus.data.modifiers : [];
+  const activation = actLue?.success ? actLue.data : null;
+  if (modifiers.length === 0 && !activation && !props?.receives && !props?.attunement_by) return null;
+  return {
+    modifiers,
+    activation,
+    requiresAttunement: props?.requires_attunement === true,
+    ...(props?.attunement_by ? { attunementBy: props.attunement_by } : {}),
+    ...(props?.receives ? { receives: props.receives } : {}),
+  };
+}
+
 function equipmentBlocksFromResolved(resolved: Awaited<ReturnType<typeof resolveEntryBlocksInRuleset>>): EquipmentBlocks | null {
   if (!resolved) return null;
   const customTable = resolved.blocksByType.get("custom_table") as { rows: CustomTableRow[] } | undefined;
@@ -1326,7 +1363,13 @@ export async function resolveEquipmentData(
   cost: Record<string, ItemCost | null>;
   /** V4-111 (brique A5) : les ressources que déclare l'objet (ses charges), et s'il demande un lien. Même lot, aucune lecture de plus. */
   resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null>;
+  /**
+   * V4-59 (ADR 0157) : ce que fait la fiche d'un objet magique — ses modificateurs (bloc `modifiers`), ses activations
+   * (« lance un sort »), sa restriction d'harmonisation lisible. Même lot, aucune lecture de plus.
+   */
+  magic: Record<string, ObjetMagiqueLu | null>;
 }> {
+  const magic: Record<string, ObjetMagiqueLu | null> = {};
   const resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null> = {};
   const armor: Record<string, ArmorData | null> = {};
   const weapon: Record<string, WeaponData | null> = {};
@@ -1349,9 +1392,10 @@ export async function resolveEquipmentData(
     const parsed = declarees ? zRuleResourcesBlockData.safeParse(declarees) : null;
     if (parsed && !parsed.success) console.error("Ressources d'objet mal formées, ignorées", key, parsed.error.issues[0]?.message);
     resources[key] = parsed?.success ? { resources: parsed.data.resources, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null;
+    magic[key] = objetMagiqueLu(key, resolvedByKey.get(key)?.blocksByType, found?.itemProperties);
   }
 
-  return { armor, weapon, weight, cost, resources };
+  return { armor, weapon, weight, cost, resources, magic };
 }
 
 /** Donnees mecaniques d'armure d'un objet d'equipement, par cle de regle — `null` si l'entree n'existe pas ou n'a pas de donnees d'armure (une arme, par exemple). */
@@ -1457,6 +1501,7 @@ const EMPTY_RULESET_VIEW = {
   spellLevels: {},
   currencySystem: DEFAULT_CURRENCY_SYSTEM,
   artefacts: {} as ArtefactsEquipables,
+  objetsMagiques: {} as Record<string, ObjetMagiqueVue>,
 };
 
 /**
@@ -1485,6 +1530,11 @@ export async function buildResolvedRulesetView(
     artifactIds.length > 0 ? chargerArtefacts(supabase, artifactIds) : Promise.resolve({} as ArtefactsEquipables),
   ]);
   const { armor: equipment, weapon: weaponByKey, weight, cost } = equipmentData;
+  // V4-59 : les fiches magiques du sac, sans leurs activations (le lancer se joue au serveur).
+  const objetsMagiques: Record<string, ObjetMagiqueVue> = {};
+  for (const [cle, m] of Object.entries(equipmentData.magic)) {
+    if (m) objetsMagiques[cle] = { modifiers: m.modifiers, requiresAttunement: m.requiresAttunement, ...(m.receives ? { receives: m.receives } : {}) };
+  }
   // Les sorts qu'une aptitude accorde (sous-classe) se lancent depuis la fiche comme les connus :
   // leur niveau se lit aussi, en une requête de plus, seulement s'il y en a hors des connus.
   const accordes = [
@@ -1496,5 +1546,5 @@ export async function buildResolvedRulesetView(
     (k) => !(k in spellLevels)
   );
   const niveauxAccordes = accordes.length > 0 ? await resolveSpellLevels(supabase, rulesetId, accordes) : {};
-  return { ...assembled, equipment, weaponByKey, weight, cost, spellLevels: { ...spellLevels, ...niveauxAccordes }, currencySystem, artefacts };
+  return { ...assembled, equipment, weaponByKey, weight, cost, spellLevels: { ...spellLevels, ...niveauxAccordes }, currencySystem, artefacts, objetsMagiques };
 }

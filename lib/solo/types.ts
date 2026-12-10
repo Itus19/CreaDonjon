@@ -63,6 +63,11 @@ export interface SpellOption {
   components?: ("V" | "S" | "M")[];
   material?: SpellMaterial;
   /**
+   * V4-59 (ADR 0157) : lancé depuis un objet du sac — `key` vaut alors `objet:<ligne>:<activation>`, `spellKey` la fiche
+   * du sort. Aucun emplacement : `slots` liste les niveaux qu'on peut choisir en payant plus de charges (Baguette).
+   */
+  objet?: { spellKey: string; itemLabel: string; cout: string };
+  /**
    * V4-129 : lancé sans emplacement à son niveau (Maîtrise des sorts : `at_will` ; Sorts de prédilection,
    * Initié à la magie : les usages qui restent). Absent : aucun lancer gratuit disponible.
    */

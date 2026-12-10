@@ -90,7 +90,7 @@ export function soloCritRange(ctx: CharacterActionContext, pending: PendingReque
   const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
   const ref = item && "ref" in item ? item.ref : null;
   const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}) }).critRange;
+  return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}), ...(item ? { item: `item:${item.id}` } : {}) }).critRange;
 }
 
 /**

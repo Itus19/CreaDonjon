@@ -14,6 +14,7 @@ import {
   lightExtraAddsAbility,
   resolveHpGain,
   rollBonus,
+  resolveDeclaredModifiers,
   type Ability,
   type ActiveEffect,
   type CharacterBuild,
@@ -69,7 +70,7 @@ import { checkMemorisation, checkPreparation, hasSpellbook, MEMORIZE_REFRESH_KEY
 import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { parseFormula } from "@/src/core/formula";
-import { assembleResolvedRuleset, readSpellMeta, resolveCharacterChoices, resolveEquipmentData, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
+import { assembleResolvedRuleset, readSpellMeta, resolveCharacterChoices, resolveEquipmentData, type ObjetMagiqueLu, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -98,8 +99,12 @@ export function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, st
   if (label) return label;
   const ref = itemRef(item);
   // Le nom français de la fiche de règle quand il est connu ; la clé SRD seulement en dernier repli.
-  if (ref) return ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id;
-  return "";
+  if (!ref) return "";
+  const base = ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id;
+  // V4-59 (ADR 0157) : « Épée longue (Arme +1) », « Parchemin de sort (Boule de feu) ».
+  const recu = item.magic ?? item.spell;
+  if (recu?.kind !== "rule") return base;
+  return `${base} (${ruleNameByKey?.[recu.key] ?? recu.key})`;
 }
 
 const ASI_CHOICE_KEY = /^(.+)\.l(\d+)\.asi$/;
@@ -158,6 +163,8 @@ export interface CharacterActionContext {
   rulesetId: string;
   sheet: DerivedSheet;
   weaponByKey: Record<string, WeaponData | null>;
+  /** V4-59 (ADR 0157) : ce que font les fiches magiques du sac (modificateurs, « lance un sort », harmonisation), par clé — lu avec l'équipement. */
+  objetsMagiques: Record<string, ObjetMagiqueLu | null>;
   /** Le nom français des objets de règle du sac, par clé (lu avec l'équipement) : les libellés de jet ne montrent jamais la clé SRD. */
   ruleNameByKey: Record<string, string>;
   /** V3.2-10 : le prix unitaire des objets de règle du sac, déjà lu avec l'équipement (aucune lecture de plus) — pour la revente. */
@@ -226,17 +233,24 @@ export async function resolveCharacterActionContext(
       ...(c.subclass?.kind === "rule" && c.subclass.key ? { subclass: c.subclass.key } : {}),
     }));
 
-  const equipmentKeys = (inventoryData?.items ?? [])
-    .map(itemRef)
-    .filter((r): r is { kind: "rule"; key: string } => r?.kind === "rule")
-    .map((r) => r.key);
+  // V4-59 (ADR 0157) : la fiche magique posée sur un objet de base (Arme +1 sur une épée longue) se lit dans le même lot.
+  const equipmentKeys = [
+    ...new Set(
+      (inventoryData?.items ?? []).flatMap((item) => {
+        const r = itemRef(item);
+        return [...(r?.kind === "rule" ? [r.key] : []), ...(item.magic?.kind === "rule" ? [item.magic.key] : [])];
+      })
+    ),
+  ];
+  // V4-59 : les sorts des parchemins, nommés avec l'équipement (« Parchemin de sort (Boule de feu) »).
+  const sortsInscrits = (inventoryData?.items ?? []).flatMap((i) => (i.spell?.kind === "rule" ? [i.spell.key] : []));
   // AG-19 : les objets qui pointent vers une fiche du wiki (artéfacts), lus avec leur bloc « Objet équipable ».
   const artefactIds = (inventoryData?.items ?? [])
     .map(itemRef)
     .filter((r): r is { kind: "entity"; id: string } => r?.kind === "entity")
     .map((r) => r.id);
   // Le ruleset assemble et l'equipement ne dependent pas l'un de l'autre (V3.1-62, C3).
-  const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey, resources: resourcesByKey }, artefacts, ruleNames] = await Promise.all([
+  const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey, resources: resourcesByKey, magic: magicByKey }, artefacts, ruleNames] = await Promise.all([
     assembleResolvedRuleset(
       supabase,
       rulesetId,
@@ -246,7 +260,7 @@ export async function resolveCharacterActionContext(
     resolveEquipmentData(supabase, rulesetId, equipmentKeys),
     artefactIds.length > 0 ? chargerArtefacts(supabase, artefactIds) : Promise.resolve({} as ArtefactsEquipables),
     // « Attaque — Épée longue », jamais « Attaque — longsword » : une lecture groupée de plus, en parallèle.
-    equipmentKeys.length > 0 ? resolveRuleNames(supabase, rulesetId, locale, equipmentKeys) : Promise.resolve(new Map<string, string>()),
+    equipmentKeys.length > 0 ? resolveRuleNames(supabase, rulesetId, locale, [...equipmentKeys, ...sortsInscrits]) : Promise.resolve(new Map<string, string>()),
   ]);
   const ruleNameByKey: Record<string, string> = Object.fromEntries(ruleNames);
   const carriedWeight = totalCarriedWeight(inventoryData?.items ?? [], weightByKey);
@@ -258,22 +272,27 @@ export async function resolveCharacterActionContext(
     const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
     if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: item.attuned ?? false }, artefact.data);
     const armor = ref?.kind === "rule" ? armorByKey[ref.key] : null;
+    // V4-59 (ADR 0157) : la fiche qui dit ce que fait l'objet — la fiche magique posée sur sa base, sinon la sienne.
+    const cleMagique = item.magic?.kind === "rule" ? item.magic.key : ref?.kind === "rule" ? ref.key : null;
     // V4-111 (brique A5) : les charges d'un objet du ruleset (baguette), un compteur par objet du sac.
-    const charges = ref?.kind === "rule" ? resourcesByKey[ref.key] : null;
+    const charges = cleMagique ? resourcesByKey[cleMagique] : null;
+    const magie = cleMagique ? magicByKey[cleMagique] : null;
+    const label = itemLabel(item, ruleNameByKey);
+    const source = `item:${item.id}`;
+    const lien = charges?.requiresAttunement === true || magie?.requiresAttunement === true;
     return {
       key: item.id,
-      label: itemLabel(item, ruleNameByKey),
+      label,
       equipped: item.equipped ?? false,
-      modifiers: armor ? [armorAcModifier(armor, dexMod, `item:${item.id}`, itemLabel(item, ruleNameByKey))] : [],
+      modifiers: [
+        ...(armor ? [armorAcModifier(armor, dexMod, source, label)] : []),
+        // V4-59 : +1 à la CA, résistance au feu, +1 aux jets « avec cette arme » (couche 6, comptés si l'objet est actif).
+        ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, label, 6) : []),
+      ],
       // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
       ...(armor ? { armorCategory: armor.category } : {}),
-      ...(charges && charges.resources.length > 0
-        ? {
-            resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })),
-            requiresAttunement: charges.requiresAttunement,
-            attuned: item.attuned ?? false,
-          }
-        : {}),
+      ...(charges && charges.resources.length > 0 ? { resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })) } : {}),
+      ...(lien ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
     };
   });
 
@@ -375,6 +394,7 @@ export async function resolveCharacterActionContext(
     rulesetId,
     sheet,
     weaponByKey,
+    objetsMagiques: magicByKey,
     ruleNameByKey,
     costByKey,
     hitDiceTotals,
@@ -432,7 +452,7 @@ export async function getOrInitializeRuntimeState(
  * la session courante de la campagne (aucune gestion de seance ailleurs,
  * cf. services/sessions.ts).
  */
-async function recordRoll(
+export async function recordRoll(
   supabase: TypedClient,
   campaignId: string | null,
   roll: { expression: string; ast: unknown; context: Record<string, number>; result: number; detail: unknown; attribution: DiceRollAttribution }
@@ -495,7 +515,7 @@ export async function rollWeaponAttack(
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ...(params.faits ? { faits: params.faits } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), item: `item:${item.id}`, ...(params.faits ? { faits: params.faits } : {}) });
   // Decision de perimetre (V1-B5) : aucune maitrise d'arme n'est modelisee
   // par classe aujourd'hui (seulement competences/JS, cf. sheet.ts) — le
   // bonus de maitrise est toujours applique aux attaques d'arme.
@@ -562,7 +582,7 @@ export async function rollWeaponDamage(
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
   // ADR 0119 : une arme Polyvalente lancée à deux mains est « tenue à deux mains » (Armes à deux mains).
   const properties = weaponRollProperties(weapon, { twoHanded: params.versatile && weapon.versatileDamageDice !== null });
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${item.id}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
 
   const damage = resolveDamageRoll({ formula, abilityMod, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, dieMin: extra.dieMin }, serverRng);
 
@@ -602,19 +622,31 @@ export interface CastSpellOutcome {
 /** Jet d'attaque de sort (retour utilisateur, boutons d'action des sorts — meme motif que `rollWeaponAttack`) : 1d20 + `sheet.spellcasting.attackBonus`, deja la somme caracteristique+maitrise (V1-B1) — jamais recompose ici. */
 export async function rollSpellAttack(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string | null; spellKey: string; advantage: AdvantageState; locale: Locale }
+  params: {
+    entityId: string;
+    campaignId: string | null;
+    spellKey: string;
+    advantage: AdvantageState;
+    locale: Locale;
+    /**
+     * V4-59 (ADR 0157) : lancé depuis un objet, que le service des objets a déjà contrôlé — le sort n'a pas à être
+     * connu, et le bonus fixe de l'objet (Parchemin : selon le niveau) remplace celui du personnage. Jamais lu d'une route.
+     */
+    depuisObjet?: { attackBonus?: number };
+  }
 ): Promise<{ attack: AttackRollResult; recorded: boolean } | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
-  if (!canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
+  if (!params.depuisObjet && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
     return { error: "item_not_found" };
   }
-  if (!ctx.sheet.spellcasting) return { error: "not_a_spellcaster" };
+  const bonusDeBase = params.depuisObjet?.attackBonus ?? ctx.sheet.spellcasting?.attackBonus;
+  if (bonusDeBase === undefined) return { error: "not_a_spellcaster" };
 
   const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "spell" });
   const attack = resolveAttackRoll(
     {
-      abilityMod: ctx.sheet.spellcasting.attackBonus,
+      abilityMod: bonusDeBase,
       proficiencyBonus: 0,
       proficient: false,
       advantage: combineAdvantage(params.advantage, extra.rollState),
@@ -628,7 +660,7 @@ export async function rollSpellAttack(
   await recordRoll(supabase, params.campaignId, {
     expression: attack.expression,
     ast: attack.ast,
-    context: { mod: ctx.sheet.spellcasting.attackBonus + extra.value },
+    context: { mod: bonusDeBase + extra.value },
     result: attack.total,
     attribution: { entityId: ctx.entityId, kind: "spell", naturalD20: naturalD20FromTrace(attack.trace) },
     detail: {

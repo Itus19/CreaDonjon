@@ -70,6 +70,7 @@ import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
+import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
@@ -549,7 +550,9 @@ export type TargetedRollErrorReason =
   | "not_found"
   | "invalid_target"
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
-  | "save_gm_only";
+  | "save_gm_only"
+  /** V4-59 (ADR 0157) : les refus d'un sort lancé depuis un objet. */
+  | ItemCastRefusal;
 
 /** La demande de dégâts posée par une attaque qui touche : même acteur, même action, même cible ; dés doublés au critique. */
 export interface ChainedDamage {
@@ -974,7 +977,7 @@ export async function resolveTargetedRoll(
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
       attack = rolled.attack;
       label = rolled.weaponLabel;
-      critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}) }).critRange;
+      critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}), item: `item:${action.itemId}` }).critRange;
       shown.push(attack);
     } else if (action.kind === "monster_action" && monsterAction && monsterAction.attack_bonus !== undefined) {
       attack = resolveAttackRoll({ abilityMod: 0, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, serverRng);
@@ -1280,7 +1283,7 @@ export async function resolveTargetedRoll(
       if (!check.ok) return { ok: false, reason: "invalid_target", detail: { refusal: check.reason, value: check.detail } };
     }
     // V4-109 (esquisse A) : un monstre qui peut contrer ce sort ? Il attend la réponse du MJ, rien n'est encore dépensé.
-    if (!params.contresortTranche && !params.freeCast && action.slotLevel >= 1) {
+    if (!params.contresortTranche && !params.freeCast && (action.slotLevel >= 1 || action.itemSpell !== undefined)) {
       const attente = await suspendrePourContresort(supabase, {
         campaignId: params.campaignId,
         combatId: combat.id,
@@ -1299,15 +1302,29 @@ export async function resolveTargetedRoll(
         return { ok: true, verdict: null, amount: null, facts: attente, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
       }
     }
+    // V4-59 (ADR 0157) : lancé depuis un objet du sac — il paie (charges, ou consommé), et ses nombres fixes remplacent ceux du personnage.
+    // Payé ici, après l'attente d'un Contresort : la reprise par le MJ repasse par ce chemin, une seule fois.
+    let objet: LancerDObjetPrepare | null = null;
+    if (action.itemSpell) {
+      const pret = await preparerLancerDObjet(supabase, { ctx, id: action.itemSpell, niveauVoulu: action.slotLevel });
+      if (!pret.ok) return { ok: false, reason: refusDObjet(pret.reason) };
+      if (pret.prepare.sort.spellKey !== action.spellKey) return { ok: false, reason: "invalid_action" };
+      objet = pret.prepare;
+      const paye = await payerLancerDObjet(supabase, { ctx, prepare: objet, actorUserId: params.callerId, locale: params.locale });
+      for (const f of paye.faits) fait(f);
+      if (!paye.part) {
+        return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+      }
+    }
     // V4-129 : Surcharge et lancer gratuit choisis au lancer ; `castSpell` vérifie qu'ils s'appliquent.
     const castBase = {
       entityId: ctx.entityId,
       campaignId: params.campaignId,
       spellKey: action.spellKey,
-      slotLevel: action.slotLevel,
+      slotLevel: objet ? objet.niveau : action.slotLevel,
       actorUserId: params.callerId,
       locale: params.locale,
-      ...(params.freeCast ? { free: true } : {}),
+      ...(params.freeCast || objet ? { free: true } : {}),
       ...(action.freeCast ? { freeCastMode: action.freeCast } : {}),
       ...(action.overchannel ? { overchannel: true } : {}),
     };
@@ -1324,7 +1341,7 @@ export async function resolveTargetedRoll(
     };
 
     if (input.kind === "spell_attack") {
-      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale });
+      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       // V3.1-144 : le fait nomme le sort comme la branche « sauvegarde » le fait déjà — son nom traduit, jamais sa clé.
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
@@ -1356,7 +1373,7 @@ export async function resolveTargetedRoll(
       // V3.1-111 (ADR 0044) : la cible RÉSISTE — on lance le sort et ses
       // dégâts, on fige les deux issues, et on DEMANDE la sauvegarde au
       // joueur de la cible (ou au MJ). Rien n'est appliqué ici.
-      const dc = ctx.sheet.spellcasting?.saveDc;
+      const dc = objet?.dc ?? ctx.sheet.spellcasting?.saveDc;
       if (!mechanics?.save || dc === undefined) return { ok: false, reason: "no_save_data" };
       const cast = await castSpell(supabase, { ...castBase, critical: false });
       if ("error" in cast) return { ok: false, reason: cast.error };

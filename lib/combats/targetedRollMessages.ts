@@ -17,4 +17,10 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   not_found: { status: 404, error: "Fiche introuvable." },
   invalid_target: { status: 422, error: "Cet effet ne peut pas viser cette cible." },
   save_gm_only: { status: 409, error: "Un sort à jet de sauvegarde se résout par le MJ." },
+  // V4-59 : un sort lancé depuis un objet du sac.
+  item_attunement_required: { status: 400, error: "Cet objet demande un lien : harmonise-toi avec lui avant de t'en servir." },
+  item_attunement_not_allowed: { status: 400, error: "Cet objet ne se lie qu'à certaines classes, et la tienne n'en est pas." },
+  item_spell_missing: { status: 400, error: "Cet objet ne porte pas ce sort." },
+  spell_not_on_class_list: { status: 400, error: "Ce sort n'est sur la liste d'aucune de tes classes : le parchemin reste illisible." },
+  item_no_charges: { status: 409, error: "L'objet n'a plus assez de charges." },
 };

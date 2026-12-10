@@ -732,6 +732,8 @@ export type RollQuery = (
 ) & {
   /** V4-106 (E7) : les faits du jet (allié au contact de la cible, états de la cible…) ; absents, aucun modificateur en situation ne joue. */
   faits?: FaitsDuJet;
+  /** V4-59 (ADR 0157) : l'objet du sac qui fait le jet (`item:<id>`), pour les modificateurs `when.this_item` (Arme +1). Absent : aucun ne compte. */
+  item?: string;
 };
 
 export interface RollBonusResult {
@@ -762,6 +764,8 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
     .filter((m) => targets.includes(m.target))
     // V3.1-168 : « avec une arme de finesse » ne compte que si l'arme du jet l'est.
     .filter((m) => !m.when?.wielding || wieldingAllows(m.when.wielding, q.properties ?? []))
+    // V4-59 (ADR 0157) : « avec cette arme » ne compte que pour un jet fait avec l'objet qui le porte.
+    .filter((m) => !m.when?.this_item || (q.item !== undefined && m.source === q.item))
     .map((m) => ({ ...m, target: "roll" }));
   const { value, sources } = resolveTargetStack("roll", matched, 0, null);
   const crits =

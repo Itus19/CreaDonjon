@@ -36,7 +36,6 @@ import {
   CURRENCY_LABELS_FR,
   DAMAGE_QUALIFIER_LABELS_FR,
   DAMAGE_TYPE_LABELS_FR,
-  ITEM_RARITY_LABELS_FR,
   LANGUAGE_LABELS_FR,
   MAGIC_SCHOOL_LABELS_FR,
   MODIFIER_OP_LABELS_FR,
@@ -99,7 +98,7 @@ function effectOnSuccessLabel(value: string): string {
  * d'affichage change. Toute autre unite (rare, ex. gp deja gere a part par
  * `costText`) passe telle quelle.
  */
-function quantityText(q: { value: number; unit: string } | undefined): string | undefined {
+export function quantityText(q: { value: number; unit: string } | undefined): string | undefined {
   if (!q) return undefined;
   if (q.unit === "lb") return `${lbToKg(q.value)} kg`;
   if (q.unit === "ft") return `${ftToM(q.value)} m`;
@@ -107,7 +106,7 @@ function quantityText(q: { value: number; unit: string } | undefined): string | 
 }
 
 /** Cout en pieces (V1-D1) -> memes abreviations FR que l'onglet Inventaire (V1-C11), au lieu des codes SRD bruts (gp/sp/...). */
-function costText(cost: { value: number; unit: string } | undefined): string | undefined {
+export function costText(cost: { value: number; unit: string } | undefined): string | undefined {
   return cost ? `${cost.value} ${CURRENCY_LABELS_FR[cost.unit] ?? cost.unit}` : undefined;
 }
 
@@ -645,15 +644,17 @@ function Armor({ data }: { data: ArmorBlockData }) {
  * une monture n'a pas de rarete, un objet mondain n'a pas de capacite de
  * charge, un paquetage n'a ni l'un ni l'autre.
  */
+/**
+ * V4-59 (esquisse A) : la catégorie, la rareté, l'harmonisation, le poids et le prix passent en puces sous le nom
+ * (`PucesObjet`) ; la section ne garde que le reste (capacité, contenu, dégâts et sauvegarde d'un objet jeté).
+ */
+export function proprietesHorsPuces(data: Partial<ResolvedItemPropertiesBlockData>): boolean {
+  return Boolean(data.capacity || data.damage || data.save || (data.contents && data.contents.length > 0));
+}
+
 function ItemProperties({ data, worldSlug }: { data: ResolvedItemPropertiesBlockData; worldSlug: string }) {
   const items = [
-    ...(data.category ? [{ label: "Catégorie", value: data.category }] : []),
-    ...(data.weight ? [{ label: "Poids", value: quantityText(data.weight) as string }] : []),
-    ...(data.cost ? [{ label: "Valeur", value: costText(data.cost) as string }] : []),
     ...(data.capacity ? [{ label: "Capacité de charge", value: data.capacity }] : []),
-    ...(data.rarity ? [{ label: "Rareté", value: ITEM_RARITY_LABELS_FR[data.rarity] ?? data.rarity }] : []),
-    ...(data.requires_attunement !== undefined ? [{ label: "Harmonisation", value: data.requires_attunement ? "Requise" : "Non requise" }] : []),
-    ...(data.attunement_restriction ? [{ label: "Restriction d'harmonisation", value: data.attunement_restriction }] : []),
     ...(data.damage
       ? [
           {
@@ -1035,7 +1036,7 @@ const POIDS_MULTICLASSAGE: Record<SubclassSpellcastingBlockData["caster_weight"]
 };
 
 /** Les classes du SRD, pour nommer une liste de sorts (V3.1-211) ; une classe maison garde sa clé. */
-const LISTES_DE_SORTS_FR: Record<string, string> = {
+export const LISTES_DE_SORTS_FR: Record<string, string> = {
   barbarian: "Barbare", bard: "Barde", cleric: "Clerc", druid: "Druide", fighter: "Guerrier", monk: "Moine",
   paladin: "Paladin", ranger: "Rôdeur", rogue: "Roublard", sorcerer: "Ensorceleur", warlock: "Occultiste", wizard: "Magicien",
 };

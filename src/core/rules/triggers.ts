@@ -169,8 +169,23 @@ export type EffectNode =
    * (`activation.ts`) qui l'instancie avec son porteur et sa source.
    */
   | { action: "apply_effect"; who: string; effect: string }
-  /** V3.1-164 (ADR 0076) — lance un sort par son activation ; sans emplacement si `free` (Compagnon sauvage). Le service le joue. */
-  | { action: "cast_spell"; who: string; spell: string; free: boolean }
+  /**
+   * V3.1-164 (ADR 0076) — lance un sort par son activation ; sans emplacement si `free` (Compagnon sauvage). Le service le joue.
+   * V4-59 (ADR 0157) : depuis un objet — `level` (niveau lancé, lit `amount`), `dc` et `attack_bonus` fixes (lisent `spell.level`),
+   * `on_class_list` (sort de la liste d'une classe du personnage), `too_high_check` (DD du test quand le sort dépasse ce qu'il sait lancer).
+   * `spell` vaut `@inscribed` pour le sort que porte la ligne d'inventaire (Parchemin de sort).
+   */
+  | {
+      action: "cast_spell";
+      who: string;
+      spell: string;
+      free: boolean;
+      level?: FormulaNode;
+      dc?: FormulaNode;
+      attack_bonus?: FormulaNode;
+      on_class_list?: boolean;
+      too_high_check?: FormulaNode;
+    }
   /** V3.1-182 (ADR 0078) — prendre une forme (bloc de stats `form`) ; le service la pose sur la ligne de combat. */
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
   /** V3.1-182 — invoquer `count` créatures (bloc de stats `creature`) ; le service les ajoute au combat, pilotées par la joueuse. */
@@ -344,7 +359,17 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     }),
     z.object({ action: z.literal("grant_inspiration"), who: z.string().min(1) }),
     z.object({ action: z.literal("apply_effect"), who: z.string().min(1), effect: z.string().min(1) }),
-    z.object({ action: z.literal("cast_spell"), who: z.string().min(1), spell: z.string().min(1), free: z.boolean() }),
+    z.object({
+      action: z.literal("cast_spell"),
+      who: z.string().min(1),
+      spell: z.string().min(1),
+      free: z.boolean(),
+      level: zFormulaNode.optional(),
+      dc: zFormulaNode.optional(),
+      attack_bonus: zFormulaNode.optional(),
+      on_class_list: z.boolean().optional(),
+      too_high_check: zFormulaNode.optional(),
+    }),
     z.object({ action: z.literal("transform"), who: z.string().min(1), form: z.string().min(1), mode: z.enum(["overlay", "replace"]) }),
     z.object({
       action: z.literal("summon"),

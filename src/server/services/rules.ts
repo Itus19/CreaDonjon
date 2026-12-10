@@ -90,6 +90,8 @@ import {
   type RulesetOverrideRow,
 } from "@/src/server/repos/rules";
 import { getWorldDefaultRulesetId, setWorldDefaultRuleset } from "@/src/server/repos/worlds";
+import { zActivationBlockData, zRuleResourcesBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { coutLisible, lancersDeLObjet, nombresFixes, SORT_INSCRIT, tableauParNiveau } from "@/src/core/rules/objetQuiLance";
 import { listCampaignsForWorld, updateCampaignRuleset } from "@/src/server/repos/campaigns";
 import { getWorldBySlug } from "@/src/server/services/worldLookup";
 import type { Locale } from "@/src/i18n/request";
@@ -539,6 +541,14 @@ export interface RuleEntryDetail {
   summons?: SummonedCreatureView[];
   /** V4-122 (esquisse A) : les formes au choix d'une convocation (Appel de familier), pour la rangée de formes. */
   summonForms?: SummonFormsView;
+  /** V4-59 (esquisse A) : « Ce qu'il lance », les sorts d'un objet, nommés, avec leur coût et leurs nombres. */
+  itemCasts?: ItemCastView;
+}
+
+/** V4-59 (ADR 0157, esquisse A) — les lignes du tableau « Ce qu'il lance » d'un objet, et le tableau par niveau du parchemin. */
+export interface ItemCastView {
+  rows: { activationId: string; spellKey: string | null; spellName: string; cost: string; numbers: string; action: string }[];
+  byLevel: { level: number; dc?: number; attackBonus?: number }[];
 }
 
 /**
@@ -1947,6 +1957,37 @@ export async function listRuleEntryBlocksByKeys(
   return result;
 }
 
+const ACTION_FR: Record<string, string> = { action: "Action", bonus: "Action bonus", reaction: "Réaction", magic: "Magie", free: "Libre", none: "—", attack: "Attaque" };
+
+async function itemCastView(supabase: TypedClient, worldId: string, lue: Pick<RuleEntryDetail, "entryKey" | "entryType" | "blocks">, locale: Locale): Promise<ItemCastView | null> {
+  if (lue.entryType !== "magic_item" && lue.entryType !== "item") return null;
+  const act = zActivationBlockData.safeParse(lue.blocks.find((b) => b.blockType === "activation")?.data);
+  if (!act.success) return null;
+  const lancers = lancersDeLObjet(act.data, { itemKey: lue.entryKey });
+  if (lancers.length === 0) return null;
+  const res = zRuleResourcesBlockData.safeParse(lue.blocks.find((b) => b.blockType === "resources")?.data);
+  const ressources = res.success ? res.data.resources : [];
+  const cles = lancers.filter((l) => l.spell !== SORT_INSCRIT).map((l) => l.spell);
+  const rulesetId = cles.length > 0 ? await getWorldDefaultRulesetId(supabase, worldId) : null;
+  const noms = rulesetId ? await resolveEntryNames(supabase, rulesetId, cles, locale) : new Map<string, string>();
+  const byLevel = lancers.map(tableauParNiveau).find((t) => t.length > 0) ?? [];
+  return {
+    rows: lancers.map((l) => {
+      const fixes = byLevel.length > 0 ? {} : nombresFixes(l, 0);
+      const nombres = [fixes.dc !== undefined ? `DD ${fixes.dc}` : null, fixes.attackBonus !== undefined ? `attaque +${fixes.attackBonus}` : null].filter(Boolean).join(", ");
+      return {
+        activationId: l.activationId,
+        spellKey: l.spell === SORT_INSCRIT ? null : l.spell,
+        spellName: l.spell === SORT_INSCRIT ? "Le sort inscrit" : (noms.get(l.spell) ?? l.spell),
+        cost: coutLisible(l, ressources),
+        numbers: byLevel.length > 0 ? "Selon le niveau" : nombres || "Les tiens",
+        action: ACTION_FR[l.action] ?? l.action,
+      };
+    }),
+    byLevel,
+  };
+}
+
 /** Composition pour la route `/m/[worldSlug]/regles/[cle]` : `null` si le monde ou la regle sont introuvables — la page traduit ça en 404. */
 export async function getRuleEntryPageData(
   supabase: TypedClient,
@@ -1968,7 +2009,9 @@ export async function getRuleEntryPageData(
   // V4-122 : une convocation à formes au choix (Appel de familier) : ses formes, et les autres bêtes admises.
   const choix = formesAuChoix(lue.blocks)[0];
   const summonForms = choix ? await listSummonForms(supabase, world.id, choix, locale, true) : null;
-  const entry: RuleEntryDetail = { ...lue, ...(summons.length > 0 ? { summons } : {}), ...(summonForms ? { summonForms } : {}) };
+  // V4-59 : « Ce qu'il lance ». Coût (QUOTAS) : une lecture des noms des sorts cités, seulement pour un objet qui en lance.
+  const itemCasts = await itemCastView(supabase, world.id, lue, locale);
+  const entry: RuleEntryDetail = { ...lue, ...(summons.length > 0 ? { summons } : {}), ...(summonForms ? { summonForms } : {}), ...(itemCasts ? { itemCasts } : {}) };
   // V3.1-95 (règle 5) : un joueur ne reçoit ni données brutes, ni donnée
   // d'avant la variante, ni marques du MJ — filtré ici, avant l'envoi, pour la
   // page comme pour la fenêtre (`/regles/[cle]/window`, lue aussi par la fiche
