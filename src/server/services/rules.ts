@@ -3,9 +3,10 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAuthUser } from "@/lib/supabase/server";
 import type { Database, Json } from "@/src/types/database";
-import { currentBlockVersion, upgradeBlockRows } from "@/src/core/schemas/rule-blocks/blockVersions";
+import { currentBlockVersion, translatedBlockData, upgradeBlockRows } from "@/src/core/schemas/rule-blocks/blockVersions";
 import { summonedCreatureKeys } from "@/src/core/rules/convocation";
 import {
+  isBlockType,
   parseBlockData,
   validateBlockData,
   zWeaponBlockData,
@@ -20,6 +21,8 @@ import {
   type EntryType,
   type ItemPropertiesBlockData,
   type ReferencePrimitive,
+  type SubclassFeaturesBlockData,
+  zGrantedSpellsBlockData,
   type ScalingBlockData,
   type SpeciesTraitsBlockData,
   type StatBlockBlockData,
@@ -27,19 +30,16 @@ import {
   type WeaponBlockData,
   zAddEntryPayload,
   zBlockDisplay,
-  zSubclassFeaturesBlockData,
 } from "@/src/core/schemas/rule-blocks";
 import { generateScalingTable, resolveScalingTarget } from "@/src/core/rules/scaling";
 import { computeProgressionRows } from "@/src/core/rules/progression";
 import { missingRequiredBlocks } from "@/src/core/rules/requiredBlocks";
 import { nextSlugCandidate, slugify } from "@/src/core/slug/slug";
-import { buildHomebrewSubclassEntry, subclassSlotWrite, type HomebrewSubclassInput } from "@/src/core/rules/homebrewSubclass";
-import { subclassFeatureEntryKey } from "@/src/core/rules/subclass";
+import { buildHomebrewSubclassEntry, subclassSlotWrite, type HomebrewSubclassFeatureEntry, type HomebrewSubclassInput } from "@/src/core/rules/homebrewSubclass";
 import { buildHomebrewSpellEntry, HomebrewSpellError, type HomebrewSpellInput } from "@/src/core/rules/homebrewSpell";
 import { blockTypesToRemove } from "@/src/core/rules/homebrewEdit";
 import { ruleEntryForPlayer } from "@/src/core/rules/ruleForReader";
 import { COVERAGE_ENTRY_TYPES, coverageSummary, type CoverageSummary } from "@/src/core/rules/activationEditor";
-import { featureDeclaredBySubclass, subclassIndexOf } from "@/src/core/rules/coverageReport";
 import { playedByEngineCode } from "@/src/core/rules/coverage";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { houseVersionChangedBlocks, isEditableHomebrewType, zHouseVersionPayload, type HouseVersionPayload } from "@/src/core/rules/houseVersion";
@@ -683,6 +683,37 @@ export type ResolvedBackgroundBlockData = Omit<BackgroundBlockData, "equipment_o
 };
 
 /**
+ * V4-57 (ADR 0155) — `subclass_features` augmenté à la lecture : le nom et le
+ * texte de chaque aptitude citée (traduits), et les sorts toujours préparés
+ * que donnent ses aptitudes, regroupés par niveau de classe. Calculé, jamais
+ * stocké.
+ */
+export type ResolvedSubclassFeaturesBlockData = SubclassFeaturesBlockData & {
+  resolved: ResolvedFeatureCard[];
+  granted_spells: { level: number; spells: { key: string; name: string }[] }[];
+  /** La classe de la sous-classe (`source_raw.class.index`), pour la puce et l'en-tête « Niveau de … ». */
+  parent_class: { key: string; name: string } | null;
+  /** Colonnes propres qu'une ressource d'une aptitude lit (`column.<clé>`) : marquées ◆, jamais stockées. */
+  resource_columns: string[];
+};
+
+/** V4-57, esquisse A : une carte par aptitude, sous la table. */
+export type ResolvedFeatureCard = { key: string; level: number; name: string; description: string };
+
+/** V4-57, esquisse A : la progression d'une classe, avec une carte par aptitude citée et les colonnes qui remplissent une ressource (◆). */
+export type ResolvedClassProgressionBlockData = ClassProgressionBlockData & {
+  resolved_features: ResolvedFeatureCard[];
+  resource_columns: string[];
+};
+
+/** Les colonnes qu'une ressource lit (`column.<clé>` dans son maximum) : déduit des blocs `resources`, jamais stocké (ADR 0155). */
+function resourceColumnsOf(resourceBlocks: unknown[], columnKeys: readonly string[]): string[] {
+  const lues = new Set<string>();
+  for (const b of resourceBlocks) for (const m of JSON.stringify(b ?? null).matchAll(/column\.([a-z0-9_]+)/g)) lues.add(m[1]);
+  return columnKeys.filter((k) => lues.has(k));
+}
+
+/**
  * `class_equipment.fixed`/`.choices[].options` (V2-G1, point 9 du retour
  * utilisateur) augmentes du nom resolu de chaque objet reference, meme
  * motif exact que `ResolvedBackgroundBlockData` ci-dessus (memes types
@@ -843,6 +874,44 @@ async function resolveEntryDetails(
 }
 
 /**
+ * V4-57 : nom et texte (traduits) de nombreuses aptitudes en lot, pour les
+ * cartes d'une fiche de classe ou de sous-classe (une trentaine pour une
+ * classe : `resolveEntryDetails`, une lecture par clé, coûterait trop).
+ * Le texte de base vient des blocs déjà résolus (`fiches`, surcharges et
+ * fiches maison comprises) ; une lecture de la chaîne et une des traductions.
+ */
+async function resolveFeatureCards(
+  supabase: TypedClient,
+  rulesetId: string,
+  refs: readonly { key: string; level: number }[],
+  fiches: Map<string, ResolvedEntryBlocks>,
+  locale: Locale
+): Promise<ResolvedFeatureCard[]> {
+  const keys = [...new Set(refs.map((r) => r.key))];
+  const texte = (d: unknown) => ((d as { segments?: { text: string }[] } | undefined)?.segments ?? []).map((x) => x.text).join("\n\n");
+  const traductions = new Map<string, { name: string; description: string }>();
+  if (locale !== "en" && keys.length > 0) {
+    const chain = await walkRulesetChain(supabase, rulesetId);
+    const byKey = await entriesFromChainByKeys(supabase, chain, keys);
+    const parId = new Map([...byKey].map(([k, e]) => [e.id, k]));
+    for (const t of await listEntryTranslationsWithBlocks(supabase, [...parId.keys()], locale)) {
+      const k = parId.get(t.entry_id);
+      if (k) traductions.set(k, { name: t.name, description: texte((t.blocks as Record<string, unknown> | null)?.description) });
+    }
+  }
+  return refs.map((r) => {
+    const fiche = fiches.get(r.key);
+    const tr = traductions.get(r.key);
+    return {
+      key: r.key,
+      level: r.level,
+      name: tr?.name ?? fiche?.name ?? r.key,
+      description: tr?.description || texte(fiche?.blocksByType.get("description")),
+    };
+  });
+}
+
+/**
  * Nom (deja traduit si `locale !== "en"`) de chaque cle donnee, resolue a
  * travers TOUTE la chaine en un seul lot (V3-R7, audit de performance —
  * meme motif que `resolveOutgoingRefs`), extrait ici pour etre reutilise par
@@ -923,7 +992,7 @@ export async function getRuleEntryForWorld(
         entry_key: entry.entry_key,
         entry_type: entry.entry_type,
         // V4-61 (ADR 0152 §7) : relus jusqu'à leur version courante (une traduction suit la version de sa ligne), AVANT les surcharges.
-        blocks: upgradeBlockRows(blockRows.map((row) => ({ ...row, data: translatedBlocks[row.block_type] ?? row.data }))).rows.map(
+        blocks: upgradeBlockRows(blockRows.map((row) => ({ ...row, data: translatedBlockData(row.block_type, translatedBlocks, row.data) }))).rows.map(
           (row): ResolvableBlock => ({
             block_type: row.block_type,
             display: row.display,
@@ -1123,6 +1192,78 @@ export async function getRuleEntryForWorld(
     };
   }
 
+  // V4-57 (ADR 0155) : le bloc `subclass_features` ne cite que des clés ; la
+  // fiche de la sous-classe montre le nom et le texte de chaque aptitude, et
+  // les sorts que ses aptitudes donnent d'office, par niveau de classe.
+  // Une lecture des blocs des aptitudes (un lot), une de la chaîne et une des
+  // traductions (`resolveFeatureCards`).
+  const subclassFeaturesIndex = blocks.findIndex((b) => b.blockType === "subclass_features");
+  if (subclassFeaturesIndex !== -1) {
+    const scData = blocks[subclassFeaturesIndex].data as SubclassFeaturesBlockData;
+    const keys = scData.features.map((f) => f.feature);
+    const fiches = await resolveEntryBlocksInRulesetBatch(supabase, rulesetId, keys);
+    const sortsParNiveau = new Map<number, string[]>();
+    for (const f of scData.features) {
+      const sorts = zGrantedSpellsBlockData.safeParse(fiches.get(f.feature)?.blocksByType.get("granted_spells"));
+      if (!sorts.success) continue;
+      for (const sp of sorts.data.spells) {
+        const niveau = sp.at_level ?? f.level;
+        sortsParNiveau.set(niveau, [...(sortsParNiveau.get(niveau) ?? []), sp.key]);
+      }
+    }
+    const parentKey = subclassParentClassKey(entry?.source_raw ?? null);
+    const nomsDesSorts = await resolveEntryNames(supabase, rulesetId, [...[...sortsParNiveau.values()].flat(), ...(parentKey ? [parentKey] : [])], locale);
+    const ressources = keys.map((k) => fiches.get(k)?.blocksByType.get("resources"));
+    const cartes = await resolveFeatureCards(supabase, rulesetId, scData.features.map((f) => ({ key: f.feature, level: f.level })), fiches, locale);
+    blocks[subclassFeaturesIndex] = {
+      ...blocks[subclassFeaturesIndex],
+      data: {
+        ...scData,
+        resolved: cartes,
+        granted_spells: [...sortsParNiveau.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([level, cles]) => ({ level, spells: cles.map((key) => ({ key, name: nomsDesSorts.get(key) ?? key })) })),
+        parent_class: parentKey ? { key: parentKey, name: nomsDesSorts.get(parentKey) ?? parentKey } : null,
+        resource_columns: resourceColumnsOf(ressources, (scData.columns ?? []).map((c) => c.key)),
+      } satisfies ResolvedSubclassFeaturesBlockData,
+    };
+  }
+
+  // V4-57 (esquisse A) : sous la table de progression, une carte par
+  // aptitude citée ; une colonne qui remplit une ressource porte ◆. Une
+  // lecture des blocs des aptitudes (un lot) et leurs textes traduits.
+  const classProgressionIndex = blocks.findIndex((b) => b.blockType === "class_progression");
+  if (classProgressionIndex !== -1) {
+    const cpData = blocks[classProgressionIndex].data as ClassProgressionBlockData;
+    const grantColumns = cpData.columns.filter((c) => c.kind === "grants").map((c) => c.key);
+    const refs: { key: string; level: number }[] = [];
+    for (const row of cpData.rows) {
+      for (const col of grantColumns) {
+        const cell = row[col];
+        if (!Array.isArray(cell)) continue;
+        for (const g of cell) {
+          const feature = g && typeof g === "object" ? (g as { feature?: unknown }).feature : undefined;
+          if (typeof feature === "string" && !refs.some((r) => r.key === feature)) refs.push({ key: feature, level: Number(row.level) });
+        }
+      }
+    }
+    const keys = refs.map((r) => r.key);
+    const fiches = await resolveEntryBlocksInRulesetBatch(supabase, rulesetId, keys);
+    const cartes = await resolveFeatureCards(supabase, rulesetId, refs, fiches, locale);
+    const ressources = [
+      ...keys.map((k) => fiches.get(k)?.blocksByType.get("resources")),
+      ...blocks.filter((b) => b.blockType === "resources").map((b) => b.data),
+    ];
+    blocks[classProgressionIndex] = {
+      ...blocks[classProgressionIndex],
+      data: {
+        ...cpData,
+        resolved_features: cartes,
+        resource_columns: resourceColumnsOf(ressources, cpData.columns.map((c) => c.key)),
+      } satisfies ResolvedClassProgressionBlockData,
+    };
+  }
+
   // Augmente le bloc `class_equipment` avec le nom de chaque objet
   // reference (V2-G1, point 9) — meme motif exact que `background`
   // ci-dessus, sur `fixed` ET chaque `choices[].options[]`.
@@ -1249,14 +1390,6 @@ export async function getRuleEntryForWorld(
     : null;
   // Une aptitude que le moteur joue en code (maîtrise des armes, choix de la sous-classe) : même verdict que le rapport.
   if (coverage?.state === "unevaluated" && (resolved.entry_type === "feature" || resolved.entry_type === "spell") && playedByEngineCode(entryKey)) coverage = { ...coverage, state: "playable" };
-  // V3.1-139 : une aptitude de sous-classe jouée par le bloc de sa sous-classe (Affinité élémentaire) n'est pas
-  // « non évaluée ». Une résolution de plus, seulement pour une aptitude de sous-classe sans brique ni lacune.
-  const sousClasse = coverage?.state === "unevaluated" && resolved.entry_type === "feature" ? subclassIndexOf(entry?.source_raw) : undefined;
-  if (coverage && sousClasse && rulesetId) {
-    const blocsSousClasse = await resolveEntryBlocksInRuleset(supabase, rulesetId, sousClasse);
-    const donnees = blocsSousClasse?.blocksByType.get("subclass_features");
-    if (featureDeclaredBySubclass(entryKey, donnees)) coverage = { ...coverage, state: "playable" };
-  }
 
   return {
     id: entry?.id ?? entryKey,
@@ -1516,7 +1649,7 @@ export async function listRuleEntryBlocksByKeys(
     for (const row of blockRows) {
       const overrides = translationByEntryId.get(row.entry_id) ?? {};
       const list = blocksByEntryId.get(row.entry_id) ?? [];
-      list.push({ blockType: row.block_type, data: overrides[row.block_type] ?? row.data });
+      list.push({ blockType: row.block_type, data: translatedBlockData(row.block_type, overrides, row.data) });
       blocksByEntryId.set(row.entry_id, list);
     }
 
@@ -2006,7 +2139,8 @@ export const DEFAULT_BLOCK_DISPLAY: Record<BlockType, { label: string; layout: s
   subclass_slot: { label: "Sous-classe", layout: "key_values" },
   background: { label: "Historique", layout: "key_values" },
   condition_effects: { label: "Effets", layout: "key_values" },
-  subclass_features: { label: "Sous-classe", layout: "progression_table" },
+  subclass_features: { label: "Aptitudes", layout: "progression_table" },
+  granted_spells: { label: "Sorts toujours préparés", layout: "table" },
   subclass_spellcasting: { label: "Incantation", layout: "key_values" },
   forced_save_failures: { label: "Échecs automatiques", layout: "key_values" },
   species_traits: { label: "Traits", layout: "key_values" },
@@ -2146,6 +2280,29 @@ export interface HomebrewEntryForEdit {
   blocks: { blockType: string; data: unknown }[];
   /** V3.1-94 : une version maison d'une règle officielle (`replace_entry`), réécrite d'un bloc. */
   houseVersion: boolean;
+  /** V4-57 : pour une sous-classe, les fiches des aptitudes qu'elle cite (nom, blocs), lues dans la chaîne. */
+  features?: { entryKey: string; name: string; blocks: { blockType: string; data: unknown }[] }[];
+}
+
+/**
+ * V4-57 (ADR 0155) — rouvrir une sous-classe maison : ses aptitudes vivent sur
+ * leurs propres fiches. Une lecture par aptitude citée (une sous-classe en a
+ * une dizaine au plus), seulement à l'ouverture du formulaire.
+ */
+export async function withSubclassFeaturesForEdit(supabase: TypedClient, rulesetId: string, entry: HomebrewEntryForEdit): Promise<HomebrewEntryForEdit> {
+  if (entry.entryType !== "subclass") return entry;
+  const bloc = entry.blocks.find((b) => b.blockType === "subclass_features");
+  const lu = bloc ? parseBlockData("subclass_features", bloc.data, 2) : null;
+  if (!lu?.ok) return { ...entry, features: [] };
+  const refs = (lu.data as SubclassFeaturesBlockData).features;
+  const fiches = await Promise.all(refs.map((r) => resolveEntryBlocksInRuleset(supabase, rulesetId, r.feature)));
+  return {
+    ...entry,
+    features: refs.flatMap((r, i) => {
+      const f = fiches[i];
+      return f ? [{ entryKey: r.feature, name: f.name ?? r.feature, blocks: [...f.blocksByType].map(([blockType, data]) => ({ blockType, data })) }] : [];
+    }),
+  };
 }
 
 /**
@@ -2365,49 +2522,48 @@ export type CreateHomebrewSubclassResult =
   | { ok: true; entryKey: string; rulesetId: string; slotUpdated: boolean }
   | { ok: false; reason: "unknown_class" | "invalid" | "not_found" | "parent_changed"; message?: string };
 
-export type EnsureSubclassFeatureEntryResult =
-  | { ok: true; entryKey: string; rulesetId: string; created: boolean }
-  | { ok: false; reason: "not_subclass" | "no_feature" | "invalid"; message?: string };
+/**
+ * V4-57 — la clé que prendrait une fiche maison nommée `name` : la même règle
+ * que `importRulesetEntries` (le nom en identifiant, puis `-2`, `-3`… s'il
+ * est pris dans la chaîne). Une lecture de la chaîne.
+ */
+async function freeEntryKey(supabase: TypedClient, rulesetId: string, name: string): Promise<string> {
+  const existingKeys = new Set((await listEntriesInRulesetChain(supabase, rulesetId, "fr")).map((e) => e.key));
+  const baseSlug = slugify(name);
+  let entryKey = baseSlug;
+  for (let attempt = 1; existingKeys.has(entryKey); attempt++) entryKey = nextSlugCandidate(baseSlug, attempt);
+  return entryKey;
+}
 
 /**
- * V3.1-202 — La fiche qui porte les briques jouables d'une aptitude de
- * sous-classe (`<sous-classe>-<aptitude>`, celle que lit le ruleset résolu,
- * V3.1-163). Une sous-classe maison n'en a pas : elle naît ici, dans la
- * variante, par le chemin d'écriture des fiches maison (`importRulesetEntries`,
- * la RPC refuse une base officielle ou la variante d'un autre) ; une qui
- * existe déjà (une aptitude du SRD, ou une seconde demande) est simplement
- * rendue. L'aptitude se désigne par sa POSITION dans le bloc résolu, jamais
- * par son nom affiché (traduit pour une sous-classe du SRD) : la clé vient
- * du nom stocké, celui que lit le moteur.
+ * V4-57 — à la modification d'une sous-classe maison, ses aptitudes : une
+ * fiche déjà écrite est réécrite en place, en gardant ses autres blocs (les
+ * briques jouables ajoutées sur sa fiche) ; une nouvelle est créée. Une
+ * aptitude retirée du formulaire garde sa fiche, que la sous-classe ne cite
+ * plus.
  */
-export async function ensureSubclassFeatureEntry(
+async function writeSubclassFeatureEntries(
   supabase: TypedClient,
-  params: { rulesetId: string; subclassKey: string; featureIndex: number }
-): Promise<EnsureSubclassFeatureEntryResult> {
-  const subclass = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.subclassKey);
-  if (!subclass || subclass.entryType !== "subclass") return { ok: false, reason: "not_subclass" };
-  const lu = zSubclassFeaturesBlockData.safeParse(subclass.blocksByType.get("subclass_features"));
-  const feature = lu.success ? lu.data.features[params.featureIndex] : undefined;
-  if (!feature) return { ok: false, reason: "no_feature" };
-
-  const entryKey = subclassFeatureEntryKey(params.subclassKey, feature.name);
-  const existing = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, entryKey);
-  if (existing?.entryType) return { ok: true, entryKey, rulesetId: params.rulesetId, created: false };
-
-  const description = feature.description.trim();
-  const imported = await importRulesetEntries(supabase, {
-    rulesetId: params.rulesetId,
-    entries: [
-      {
-        entry_key: entryKey,
-        name: feature.name,
-        entry_type: "feature",
-        blocks: description ? [{ block_type: "description", data: { segments: [{ text: description }] } }] : [],
-      },
-    ],
-  });
-  if (imported.errors.length > 0 || imported.imported.length === 0) return { ok: false, reason: "invalid", message: imported.errors[0]?.message };
-  return { ok: true, entryKey, rulesetId: imported.rulesetId, created: true };
+  rulesetId: string,
+  features: readonly HomebrewSubclassFeatureEntry[]
+): Promise<{ ok: true; rulesetId: string } | { ok: false; message?: string }> {
+  let current = rulesetId;
+  for (const f of features) {
+    const deja = await getHomebrewEntryForEdit(supabase, { rulesetId: current, entryKey: f.entry_key });
+    if (deja) {
+      const ecrits = new Set<string>(f.blocks.map((b) => b.block_type));
+      const gardes = deja.blocks.filter((b) => !ecrits.has(b.blockType) && isBlockType(b.blockType)).map((b) => ({ block_type: b.blockType as BlockType, data: b.data }));
+      const { entry_key, ...entry } = f;
+      const r = await replaceHomebrewEntry(supabase, { rulesetId: current, entryKey: entry_key, entry: { ...entry, blocks: [...entry.blocks, ...gardes] } });
+      if (!r.ok) return { ok: false, message: r.message };
+      current = r.rulesetId;
+    } else {
+      const r = await importRulesetEntries(supabase, { rulesetId: current, entries: [f] });
+      if (r.errors.length > 0) return { ok: false, message: r.errors[0]?.message };
+      current = r.rulesetId;
+    }
+  }
+  return { ok: true, rulesetId: current };
 }
 
 /**
@@ -2437,7 +2593,9 @@ export async function createHomebrewSubclass(
   const parentClass = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.subclass.parentClassKey);
   if (!parentClass || parentClass.entryType !== "class") return { ok: false, reason: "unknown_class" };
 
-  const entry = buildHomebrewSubclassEntry(params.subclass);
+  // V4-57 (ADR 0155) : la clé de la sous-classe est fixée avant l'écriture, elle donne celle de ses aptitudes.
+  const subclassKey = params.entryKey ?? (await freeEntryKey(supabase, params.rulesetId, params.subclass.name));
+  const { subclass: entry, features } = buildHomebrewSubclassEntry(params.subclass, subclassKey);
 
   // V3.1-2 : modifier la fiche existante, meme cle. La classe parente ne
   // change pas : elle porte la sous-classe dans son emplacement
@@ -2446,10 +2604,12 @@ export async function createHomebrewSubclass(
     const existing = await getHomebrewEntryForEdit(supabase, { rulesetId: params.rulesetId, entryKey: params.entryKey });
     if (!existing) return { ok: false, reason: "not_found" };
     if (existing.parentClassKey !== params.subclass.parentClassKey) return { ok: false, reason: "parent_changed" };
-    const replaced = await replaceHomebrewEntry(supabase, { rulesetId: params.rulesetId, entryKey: params.entryKey, entry });
+    const aptitudes = await writeSubclassFeatureEntries(supabase, params.rulesetId, features);
+    if (!aptitudes.ok) return { ok: false, reason: "invalid", message: aptitudes.message };
+    const replaced = await replaceHomebrewEntry(supabase, { rulesetId: aptitudes.rulesetId, entryKey: params.entryKey, entry });
     return replaced.ok ? { ...replaced, slotUpdated: false } : { ok: false, reason: replaced.reason === "not_found" ? "not_found" : "invalid", message: replaced.message };
   }
-  const imported = await importRulesetEntries(supabase, { rulesetId: params.rulesetId, entries: [entry] });
+  const imported = await importRulesetEntries(supabase, { rulesetId: params.rulesetId, entries: [{ ...entry, entry_key: subclassKey }, ...features] });
   if (imported.errors.length > 0 || imported.imported.length === 0) {
     return { ok: false, reason: "invalid", message: imported.errors[0]?.message };
   }
@@ -2561,7 +2721,7 @@ export async function createHouseVersion(
   const rows = await listBlocksForRulesetEntry(supabase, entry.id);
 
   // V4-55 : une traduction peut garder l'ancienne forme d'un bloc (incantation en v1) ; relue d'abord jusqu'à sa version courante.
-  const relus = upgradeBlockRows(rows.map((row) => ({ ...row, data: translated[row.block_type] ?? row.data })));
+  const relus = upgradeBlockRows(rows.map((row) => ({ ...row, data: translatedBlockData(row.block_type, translated, row.data) })));
   if (relus.rejected.length > 0) return { ok: false, reason: "invalid", message: relus.rejected[0]!.reason };
 
   let payload: HouseVersionPayload;

@@ -1,134 +1,177 @@
 import { describe, expect, it } from "vitest";
-import { belongsToAnotherSubclass, subclassFeatureEntryKey, subclassFeatureSlug, subclassFeatures, type SubclassFeatureData } from "./subclass";
-import { resolveChoices } from "./choices";
-import { characterSheet, type CharacterBuild, type ResolvedFeature, type ResolvedRuleset } from "./sheet";
+import {
+  belongsToAnotherSubclass,
+  grantedFeatureSpells,
+  mergeProgressions,
+  subclassChoiceKey,
+  subclassFeatureEntryKey,
+  subclassFeatureRefsUpTo,
+  subclassFeatureSlug,
+  subclassFeaturesV1ToV2,
+  subclassProgression,
+} from "./subclass";
+import { resolveChoices, type ChoiceSource } from "./choices";
+import { characterSheet, type CharacterBuild, type ResolvedRuleset } from "./sheet";
+import { parseBlockData, zSubclassFeaturesBlockData, type SubclassFeaturesBlockData } from "../schemas/rule-blocks/blocks";
+import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
 
-/** Extraits de `data/srd/subclasses-2024.json`, réduits à ce que chaque test lit. */
-const CIRCLE_OF_THE_LAND: SubclassFeatureData[] = [
-  {
-    name: "Circle of the Land Spells",
-    level: 3,
-    grants: [
-      {
-        id: "land",
-        label: { fr: "Terrain" },
-        refresh: "long_rest",
-        from: {
-          kind: "option",
-          options: [
-            {
-              id: "arid",
-              label: { fr: "Aride" },
-              spells: [
-                { key: "blur", at_level: 3, always_prepared: true },
-                { key: "fireball", at_level: 5, always_prepared: true },
-                { key: "blight", at_level: 7, always_prepared: true },
-              ],
-            },
-            { id: "polar", label: { fr: "Polaire" }, spells: [{ key: "fog-cloud", at_level: 3, always_prepared: true }] },
-          ],
-        },
-      },
-    ],
-  },
-  { name: "Land's Aid", level: 3 },
-  { name: "Natural Recovery", level: 6 },
-];
+/** Domaine de la Vie (SRD 5.2.1), réduit aux renvois. */
+const LIFE: SubclassFeaturesBlockData = {
+  features: [
+    { feature: "life-disciple-of-life", level: 3 },
+    { feature: "life-domain-spells", level: 3 },
+    { feature: "life-preserve-life", level: 3 },
+    { feature: "life-blessed-healer", level: 6 },
+    { feature: "life-supreme-healing", level: 17 },
+  ],
+};
 
-const ELEMENTAL_AFFINITY: SubclassFeatureData[] = [
-  { name: "Draconic Resilience", level: 3, modifiers: [{ target: "hp.max", op: "add", value: 1, per_level: true }] },
-  {
-    name: "Elemental Affinity",
-    level: 6,
-    grants: [{ id: "damage-type", label: { fr: "Type de dégâts" }, from: { kind: "damage_type", options: ["acid", "cold", "fire", "lightning", "poison"] } }],
-  },
-];
+/** Une sous-classe à colonne propre (forme seulement : des dés de supériorité). */
+const DES: SubclassFeaturesBlockData = {
+  features: [{ feature: "exemple-des", level: 3 }],
+  columns: [
+    { key: "superiority_dice", label: { fr: "Dés de supériorité" }, kind: "value" },
+    { key: "superiority_die", label: { fr: "Dé" }, kind: "die" },
+  ],
+  rows: [
+    { level: 3, values: { superiority_dice: 4, superiority_die: 8 } },
+    { level: 7, values: { superiority_dice: 5 } },
+    { level: 10, values: { superiority_die: 10 } },
+  ],
+};
 
-function sheetFor(classKey: string, level: number, features: ResolvedFeature[]) {
-  const ruleset: ResolvedRuleset = {
-    classes: { [classKey]: { key: classKey, label: classKey, hitDie: 8, savingThrowProficiencies: [] } },
-    features: Object.fromEntries(features.map((f) => [f.key, f])),
-  };
-  const build: CharacterBuild = {
-    species: "human",
-    classes: [{ key: classKey, level }],
-    abilities: { assigned: { str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10 } },
-    featureKeys: features.map((f) => f.key),
-  };
-  return characterSheet(build, ruleset, [], []);
-}
-
-describe("les aptitudes de sous-classe (V3.1-117)", () => {
-  const druid = { key: "circle-of-the-land", label: "Cercle de la Terre", classKey: "druid" };
-
-  it("une aptitude n'existe qu'à partir de son niveau de classe", () => {
-    expect(subclassFeatures({ ...druid, classLevel: 2 }, CIRCLE_OF_THE_LAND)).toEqual({ features: [], sources: [] });
-    const at3 = subclassFeatures({ ...druid, classLevel: 3 }, CIRCLE_OF_THE_LAND);
-    expect(at3.sources.map((s) => s.key)).toEqual(["circle-of-the-land.circle-of-the-land-spells"]);
+describe("V4-57 — le bloc subclass_features cite des fiches d'aptitude", () => {
+  it("accepte des renvois, refuse une ligne qui cite une colonne inconnue", () => {
+    expect(zSubclassFeaturesBlockData.safeParse(LIFE).success).toBe(true);
+    expect(zSubclassFeaturesBlockData.safeParse(DES).success).toBe(true);
+    const faux = { ...DES, rows: [{ level: 3, values: { inconnue: 1 } }] };
+    expect(zSubclassFeaturesBlockData.safeParse(faux).success).toBe(false);
+    expect(zSubclassFeaturesBlockData.safeParse({ features: [] }).success).toBe(false);
   });
 
-  it("une sous-classe purement descriptive ne change rien (critère 2)", () => {
-    const descriptive: SubclassFeatureData[] = [
-      { name: "Fast Hands", level: 3 },
-      { name: "Second-Story Work", level: 3 },
-    ];
-    const r = subclassFeatures({ key: "thief", label: "Voleur", classKey: "rogue", classLevel: 3 }, descriptive);
-    expect(r).toEqual({ features: [], sources: [] });
+  it("une aptitude n'arrive qu'à son niveau de classe", () => {
+    expect(subclassFeatureRefsUpTo(LIFE, 2)).toEqual([]);
+    expect(subclassFeatureRefsUpTo(LIFE, 6).map((r) => r.feature)).toEqual([
+      "life-disciple-of-life",
+      "life-domain-spells",
+      "life-preserve-life",
+      "life-blessed-healer",
+    ]);
+    expect(subclassFeatureRefsUpTo(undefined, 20)).toEqual([]);
   });
 
-  it("les modificateurs d'une aptitude atteinte s'appliquent, en couche de classe", () => {
-    const r = subclassFeatures({ key: "draconic-sorcery", label: "Sorcellerie draconique", classKey: "sorcerer", classLevel: 3 }, ELEMENTAL_AFFINITY);
-    expect(r.features).toHaveLength(1);
-    expect(r.features[0]).toMatchObject({ label: "Sorcellerie draconique — Draconic Resilience", source: "class:sorcerer" });
-    expect(r.features[0].modifiers[0]).toMatchObject({ target: "hp.max", layer: 3 });
-  });
-
-  it("Affinité élémentaire : le type de dégâts se choisit une fois, au niveau 6 de classe", () => {
-    const at6 = subclassFeatures({ key: "draconic-sorcery", label: "Sorcellerie draconique", classKey: "sorcerer", classLevel: 6 }, ELEMENTAL_AFFINITY);
-    const r = resolveChoices({
-      sources: at6.sources,
-      choices: { "draconic-sorcery.elemental-affinity.damage-type": ["fire"] },
-      characterLevel: 6,
-      classLevels: { sorcerer: 6 },
+  it("la colonne propre se fusionne dans la progression de la classe, sans écraser celle-ci", () => {
+    const sc = subclassProgression(DES);
+    expect(sc).toEqual({ 3: { superiority_dice: 4, superiority_die: 8 }, 7: { superiority_dice: 5 }, 10: { superiority_die: 10 } });
+    const classe = { 1: { second_wind: 2 }, 4: { second_wind: 3 } };
+    expect(mergeProgressions(classe, sc)).toEqual({
+      1: { second_wind: 2 },
+      3: { superiority_dice: 4, superiority_die: 8 },
+      4: { second_wind: 3 },
+      7: { superiority_dice: 5 },
+      10: { superiority_die: 10 },
     });
-    expect(r.open).toEqual([expect.objectContaining({ key: "draconic-sorcery.elemental-affinity.damage-type", chosen: ["fire"], refresh: "never" })]);
+    expect(mergeProgressions(classe, {})).toBe(classe);
+    expect(mergeProgressions({ 3: { x: 1 } }, { 3: { x: 9, y: 2 } })).toEqual({ 3: { x: 1, y: 2 } });
+  });
+});
+
+describe("V4-57 — relire la forme 1 (aptitudes en ligne)", () => {
+  const brut = new Map<string, unknown>([["custom_table", { rows: [{ field: "index", value: "champion" }, { field: "name", value: "Champion" }] }]]);
+
+  it("chaque aptitude devient un renvoi vers <sous-classe>-<identifiant>", () => {
+    const v1 = { features: [{ name: "Improved Critical", level: 3, description: "…", modifiers: [] }, { name: "Survivor", level: 18, description: "…" }] };
+    expect(subclassFeaturesV1ToV2(v1, brut)).toEqual({
+      features: [
+        { feature: "champion-improved-critical", level: 3 },
+        { feature: "champion-survivor", level: 18 },
+      ],
+    });
   });
 
-  it("Cercle de la Terre : le terrain choisi donne ses sorts selon le niveau de DRUIDE, pas de personnage", () => {
-    const at5 = subclassFeatures({ ...druid, classLevel: 5 }, CIRCLE_OF_THE_LAND);
-    const r = resolveChoices({
-      sources: at5.sources,
-      choices: { "circle-of-the-land.circle-of-the-land-spells.land": ["arid"] },
-      // Personnage niveau 8 (druide 5, guerrier 3) : seul le niveau de druide compte.
-      characterLevel: 8,
-      classLevels: { druid: 5, fighter: 3 },
-    });
-    expect(r.open[0].refresh).toBe("long_rest");
+  it("une donnée déjà en forme 2 passe telle quelle (l'import n'écrit pas la version)", () => {
+    expect(subclassFeaturesV1ToV2(LIFE, new Map())).toBe(LIFE);
+    expect(parseBlockData("subclass_features", LIFE, 1)).toEqual({ ok: true, blockType: "subclass_features", data: LIFE });
+  });
+
+  it("sans clé de sous-classe, refus nommé plutôt qu'une clé inventée", () => {
+    const r = parseBlockData("subclass_features", { features: [{ name: "Survivor", level: 18, description: "…" }] }, 1);
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("V4-57 — les sorts accordés d'office (bloc granted_spells)", () => {
+  it("niveau de CLASSE quand une classe accorde la fiche, de personnage sinon", () => {
+    const spells = grantedFeatureSpells(
+      [
+        { key: "bless", at_level: 3, always_prepared: true },
+        { key: "revivify", at_level: 5, always_prepared: true },
+      ],
+      "cleric"
+    );
+    expect(spells).toEqual([
+      { key: "bless", atLevel: 3, classKey: "cleric", alwaysPrepared: true },
+      { key: "revivify", atLevel: 5, classKey: "cleric", alwaysPrepared: true },
+    ]);
+    expect(grantedFeatureSpells([{ key: "misty-step", free_cast: { uses: 1, refresh: "long_rest" } }], undefined)).toEqual([
+      { key: "misty-step", atLevel: 1, alwaysPrepared: false, freeCast: { uses: 1, refresh: "long_rest" } },
+    ]);
+  });
+
+  it("un clerc 5 / guerrier 3 n'a que les sorts de son niveau de CLERC", () => {
+    const feature = { key: "life-domain-spells", label: "Sorts du Domaine de la Vie", source: "class:cleric", modifiers: [], spells: grantedFeatureSpells(
+      [
+        { key: "bless", at_level: 3, always_prepared: true },
+        { key: "revivify", at_level: 5, always_prepared: true },
+        { key: "death-ward", at_level: 7, always_prepared: true },
+      ],
+      "cleric"
+    ) };
     const ruleset: ResolvedRuleset = {
       classes: {
-        druid: { key: "druid", label: "Druide", hitDie: 8, savingThrowProficiencies: [] },
+        cleric: { key: "cleric", label: "Clerc", hitDie: 8, savingThrowProficiencies: [] },
         fighter: { key: "fighter", label: "Guerrier", hitDie: 10, savingThrowProficiencies: [] },
       },
-      features: Object.fromEntries(r.features.map((f) => [f.key, f])),
+      features: { [feature.key]: feature },
     };
     const build: CharacterBuild = {
       species: "human",
       classes: [
-        { key: "druid", level: 5 },
+        { key: "cleric", level: 5 },
         { key: "fighter", level: 3 },
       ],
       abilities: { assigned: { str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10 } },
-      featureKeys: r.features.map((f) => f.key),
+      featureKeys: [feature.key],
     };
-    expect(characterSheet(build, ruleset, [], []).grantedSpells.map((s) => [s.key, s.alwaysPrepared])).toEqual([
-      ["blur", true],
-      ["fireball", true],
-    ]);
+    expect(characterSheet(build, ruleset, [], []).grantedSpells.map((s) => s.key)).toEqual(["bless", "revivify"]);
+  });
+});
+
+describe("V4-57 — les choix d'une aptitude de sous-classe gardent leur clé stockée", () => {
+  const AFFINITE: ChoiceGrant[] = [{ id: "damage-type", label: { fr: "Type de dégâts" }, from: { kind: "damage_type", options: ["acid", "cold", "fire", "lightning", "poison"] } }];
+
+  it("<sous-classe>.<identifiant du nom de base>, comme avant V4-57", () => {
+    expect(subclassChoiceKey("draconic-sorcery", "Elemental Affinity")).toBe("draconic-sorcery.elemental-affinity");
+    expect(subclassChoiceKey("hunter", "Hunter's Prey")).toBe("hunter.hunter-s-prey");
+    expect(subclassChoiceKey("college-de-la-seduction", "Magie envoûtante")).toBe("college-de-la-seduction.magie-envoutante");
   });
 
-  it("les choix d'une sous-classe ne s'ouvrent pas sans niveau de classe connu", () => {
-    const at3 = subclassFeatures({ ...druid, classLevel: 3 }, CIRCLE_OF_THE_LAND);
-    expect(resolveChoices({ sources: at3.sources, choices: {}, characterLevel: 3 }).open).toEqual([]);
+  it("un choix stocké sous l'ancienne clé est retrouvé", () => {
+    const source: ChoiceSource = {
+      key: subclassChoiceKey("draconic-sorcery", "Elemental Affinity"),
+      label: "Affinité élémentaire",
+      layer: 3,
+      grants: AFFINITE,
+      classKey: "sorcerer",
+      origin: "class",
+    };
+    const r = resolveChoices({
+      sources: [source],
+      choices: { "draconic-sorcery.elemental-affinity.damage-type": ["fire"] },
+      characterLevel: 6,
+      classLevels: { sorcerer: 6 },
+    });
+    expect(r.open).toEqual([expect.objectContaining({ key: "draconic-sorcery.elemental-affinity.damage-type", chosen: ["fire"] })]);
   });
 });
 
@@ -159,14 +202,6 @@ describe("le choix de sort élargi (Découvertes magiques, Savant en évocation)
       spells: SPELLS,
     });
     expect(r.open[0].chosen).toEqual(["magic-missile"]);
-  });
-});
-
-describe("une aptitude de sous-classe sur la fiche", () => {
-  it("Résilience draconique : +1 PV max par niveau, sorcier niveau 3", () => {
-    const r = subclassFeatures({ key: "draconic-sorcery", label: "Sorcellerie draconique", classKey: "sorcerer", classLevel: 3 }, ELEMENTAL_AFFINITY);
-    const without = sheetFor("sorcerer", 3, []);
-    expect(sheetFor("sorcerer", 3, r.features).hitPoints.max).toBe(without.hitPoints.max + 3);
   });
 });
 

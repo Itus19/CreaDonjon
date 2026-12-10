@@ -11,54 +11,67 @@ describe("buildHomebrewSubclassEntry", () => {
     features: [{ name: "Incantation", level: 3, description: "Voir la table." }],
   };
 
-  it("porte la classe parente et les aptitudes", () => {
-    const entry = buildHomebrewSubclassEntry(base);
-    expect(entry.name).toBe("Arnaqueur arcanique");
-    expect(entry.entry_type).toBe("subclass");
-    expect(entry.parent_class_key).toBe("rogue");
-    expect(entry.blocks).toEqual([
-      { block_type: "subclass_features", data: { features: [{ name: "Incantation", level: 3, description: "Voir la table." }] } },
+  it("porte la classe parente, et cite ses aptitudes devenues des fiches (V4-57)", () => {
+    const { subclass, features } = buildHomebrewSubclassEntry(base, "arnaqueur-arcanique");
+    expect(subclass.name).toBe("Arnaqueur arcanique");
+    expect(subclass.entry_type).toBe("subclass");
+    expect(subclass.parent_class_key).toBe("rogue");
+    expect(subclass.blocks).toEqual([{ block_type: "subclass_features", data: { features: [{ feature: "arnaqueur-arcanique-incantation", level: 3 }] } }]);
+    expect(features).toEqual([
+      {
+        entry_key: "arnaqueur-arcanique-incantation",
+        name: "Incantation",
+        entry_type: "feature",
+        parent_class_key: "rogue",
+        blocks: [{ block_type: "description", data: { segments: [{ text: "Voir la table." }] } }],
+      },
     ]);
   });
 
-  it("n'ecrit aucun bloc description quand rien n'est rempli", () => {
-    expect(buildHomebrewSubclassEntry(base).blocks.some((b) => b.block_type === "description")).toBe(false);
+  it("n'ecrit aucun bloc description de sous-classe quand rien n'est rempli", () => {
+    expect(buildHomebrewSubclassEntry(base, "x").subclass.blocks.some((b) => b.block_type === "description")).toBe(false);
   });
 
   it("omet page_ref quand il est vide, jamais en null", () => {
-    const entry = buildHomebrewSubclassEntry({ ...base, description: "Un roublard qui manie la magie." });
-    const description = entry.blocks.find((b) => b.block_type === "description");
+    const { subclass } = buildHomebrewSubclassEntry({ ...base, description: "Un roublard qui manie la magie." }, "x");
+    const description = subclass.blocks.find((b) => b.block_type === "description");
     expect(description?.data).toEqual({ segments: [{ text: "Un roublard qui manie la magie." }] });
     expect(description?.data).not.toHaveProperty("page_ref");
   });
 
   it("ecrit une reference de page seule, sans texte", () => {
-    const entry = buildHomebrewSubclassEntry({ ...base, pageRef: " MdJ 2024, p. 131 " });
-    const description = entry.blocks.find((b) => b.block_type === "description");
+    const { subclass } = buildHomebrewSubclassEntry({ ...base, pageRef: " MdJ 2024, p. 131 " }, "x");
+    const description = subclass.blocks.find((b) => b.block_type === "description");
     expect(description?.data).toEqual({ segments: [], page_ref: "MdJ 2024, p. 131" });
   });
 
   it("met la description avant les aptitudes", () => {
-    const entry = buildHomebrewSubclassEntry({ ...base, description: "Texte." });
-    expect(entry.blocks.map((b) => b.block_type)).toEqual(["description", "subclass_features"]);
+    const { subclass } = buildHomebrewSubclassEntry({ ...base, description: "Texte." }, "x");
+    expect(subclass.blocks.map((b) => b.block_type)).toEqual(["description", "subclass_features"]);
   });
 
-  it("ecarte une aptitude sans nom et trie par niveau", () => {
-    const entry = buildHomebrewSubclassEntry({
-      ...base,
+  it("ecarte une aptitude sans nom et trie par niveau ; une aptitude sans texte garde un bloc description vide", () => {
+    const { subclass, features } = buildHomebrewSubclassEntry(
+      {
+        ...base,
+        features: [
+          { name: "Voleur de sorts", level: 17, description: "" },
+          { name: "  ", level: 9, description: "oubliee" },
+          { name: " Incantation ", level: 3, description: " Voir la table. " },
+        ],
+      },
+      "aa"
+    );
+    expect(subclass.blocks.find((b) => b.block_type === "subclass_features")?.data).toEqual({
       features: [
-        { name: "Voleur de sorts", level: 17, description: "" },
-        { name: "  ", level: 9, description: "oubliee" },
-        { name: " Incantation ", level: 3, description: " Voir la table. " },
+        { feature: "aa-incantation", level: 3 },
+        { feature: "aa-voleur-de-sorts", level: 17 },
       ],
     });
-    const features = entry.blocks.find((b) => b.block_type === "subclass_features")?.data;
-    expect(features).toEqual({
-      features: [
-        { name: "Incantation", level: 3, description: "Voir la table." },
-        { name: "Voleur de sorts", level: 17, description: "" },
-      ],
-    });
+    expect(features.map((f) => [f.name, f.blocks])).toEqual([
+      ["Incantation", [{ block_type: "description", data: { segments: [{ text: "Voir la table." }] } }]],
+      ["Voleur de sorts", [{ block_type: "description", data: { segments: [] } }]],
+    ]);
   });
 });
 
@@ -127,21 +140,25 @@ describe("V3.1-203 — les sorts accordés d'une aptitude", () => {
     ],
   };
 
-  it("chaque sort va dans l'aptitude, toujours préparé, avec son lancer sans emplacement", () => {
-    const features = (buildHomebrewSubclassEntry(seduction).blocks.find((b) => b.block_type === "subclass_features")?.data as { features: unknown[] }).features;
-    expect(features[0]).toMatchObject({ spells: [{ key: "charm-person", always_prepared: true }, { key: "mirror-image", always_prepared: true }] });
-    expect(features[1]).toMatchObject({ spells: [{ key: "command", always_prepared: true, free_cast: { uses: 1, refresh: "long_rest" } }] });
+  it("chaque sort va dans la fiche de l'aptitude (bloc granted_spells), toujours préparé, avec son lancer sans emplacement", () => {
+    const { features } = buildHomebrewSubclassEntry(seduction, "college-de-la-seduction");
+    const sorts = (i: number) => features[i].blocks.find((b) => b.block_type === "granted_spells")?.data;
+    expect(sorts(0)).toEqual({ spells: [{ key: "charm-person", always_prepared: true }, { key: "mirror-image", always_prepared: true }] });
+    expect(sorts(1)).toEqual({ spells: [{ key: "command", always_prepared: true, free_cast: { uses: 1, refresh: "long_rest" } }] });
+    expect(sorts(2)).toBeUndefined();
   });
 
-  it("une aptitude sans sort n'en porte pas ; un sort sans clé est écarté", () => {
-    const entry = buildHomebrewSubclassEntry({ ...seduction, features: [{ name: "Majesté souveraine", level: 14, description: "", spells: [{ key: " ", alwaysPrepared: true }] }] });
-    const features = (entry.blocks.find((b) => b.block_type === "subclass_features")?.data as { features: Record<string, unknown>[] }).features;
-    expect(features[0].spells).toBeUndefined();
-  });
-
-  it("un sort ni préparé ni gratuit n'apporte rien : il est écarté", () => {
-    const entry = buildHomebrewSubclassEntry({ ...seduction, features: [{ name: "A", level: 3, description: "", spells: [{ key: "command", alwaysPrepared: false }] }] });
-    const features = (entry.blocks.find((b) => b.block_type === "subclass_features")?.data as { features: Record<string, unknown>[] }).features;
-    expect(features[0].spells).toBeUndefined();
+  it("un sort sans clé, ou ni préparé ni gratuit, est écarté", () => {
+    const { features } = buildHomebrewSubclassEntry(
+      {
+        ...seduction,
+        features: [
+          { name: "Majesté souveraine", level: 14, description: "", spells: [{ key: " ", alwaysPrepared: true }] },
+          { name: "A", level: 3, description: "", spells: [{ key: "command", alwaysPrepared: false }] },
+        ],
+      },
+      "c"
+    );
+    expect(features.every((f) => !f.blocks.some((b) => b.block_type === "granted_spells"))).toBe(true);
   });
 });

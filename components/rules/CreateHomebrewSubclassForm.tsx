@@ -117,7 +117,7 @@ export default function CreateHomebrewSubclassForm({
   const [prefilledFrom, setPrefilledFrom] = useState<typeof editEntry>(null);
   if (editEntry && editEntry !== prefilledFrom) {
     setPrefilledFrom(editEntry);
-    const v = subclassFormValues(editEntry.blocks);
+    const v = subclassFormValues(editEntry.blocks, editEntry.features ?? []);
     setName(editEntry.name);
     setParentClassKey(editEntry.parentClassKey ?? "");
     setDescription(v.description);

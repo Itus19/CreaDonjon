@@ -15,7 +15,6 @@ import { clearWorldRuleEntriesCache } from "@/components/blocks/useWorldRuleEntr
 import HomebrewEditForm, { isEditableHomebrewType } from "@/components/rules/HomebrewEditForm";
 import PlayableBricksEditor from "@/components/rules/PlayableBricksEditor";
 import CurrencySystemEditor from "@/components/rules/CurrencySystemEditor";
-import AptitudesJouables from "@/components/rules/AptitudesJouables";
 import BadgeCouverture from "@/components/rules/BadgeCouverture";
 import PucesIdentite, { BLOCS_EN_PUCES } from "@/components/rules/PucesIdentite";
 import { COVERAGE_ENTRY_TYPES } from "@/src/core/rules/activationEditor";
@@ -265,10 +264,6 @@ export default function RuleEntryView({
         {(entry.summons ?? []).map((c) => (
           <CarteCreatureConvoquee key={c.entryKey} creature={c} worldSlug={worldSlug} />
         ))}
-        {/* V3.1-202 : une sous-classe maison rend chacune de ses aptitudes jouable. */}
-        {!playerRestricted && entry.entryType === "subclass" && entry.isHomebrew && (
-          <AptitudesJouables worldSlug={worldSlug} subclassKey={entry.entryKey} data={entry.blocks.find((b) => b.blockType === "subclass_features")?.data} />
-        )}
         <RuleRefsPanel worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} incomingRefs={entry.incomingRefs} />
         {/* `custom_table` (coquille joueur, retour utilisateur : "le titre
             du bloc Données brutes SRD est toujours visible") — un `<details>`

@@ -106,12 +106,28 @@ describe("transformPersonalFile", () => {
         },
       ],
     });
+    // V4-57 (ADR 0155) : la sous-classe cite ses aptitudes, qui deviennent des fiches `feature` à part.
+    expect(entries.map((e) => [e.entry.entry_type, e.entry.entry_key])).toEqual([
+      ["subclass", "voie-inventee"],
+      ["feature", "voie-inventee-premiere"],
+      ["feature", "voie-inventee-deuxieme"],
+    ]);
     const { entry } = entries[0];
     expect(entry.source_raw.class).toEqual({ index: "fighter", name: "Fighter" });
     expect(entry.blocks.map((b) => b.block_type)).toEqual(["description", "subclass_features", "subclass_spellcasting", "custom_table"]);
-    const features = entry.blocks[1].data as { features: { spells?: unknown[] }[] };
-    expect(features.features[0].spells).toEqual([{ key: "shield", at_level: 3, always_prepared: true }]);
-    expect(referencedRuleKeys([entry])).toEqual(["shield"]);
+    expect(entry.blocks[1].data).toEqual({
+      features: [
+        { feature: "voie-inventee-premiere", level: 3 },
+        { feature: "voie-inventee-deuxieme", level: 7 },
+      ],
+    });
+    const premiere = entries[1].entry;
+    expect(premiere.name).toBe("Première");
+    expect(premiere.source_raw).toMatchObject({ class: { index: "fighter" }, subclass: { index: "voie-inventee" }, level: 3 });
+    expect(premiere.blocks.map((b) => b.block_type)).toEqual(["description", "granted_spells", "custom_table"]);
+    expect(premiere.blocks[1].data).toEqual({ spells: [{ key: "shield", at_level: 3, always_prepared: true }] });
+    expect(entries[2].entry.blocks.map((b) => b.block_type)).toEqual(["description", "custom_table"]);
+    expect(referencedRuleKeys(entries.map((e) => e.entry))).toEqual(["shield"]);
     expect(incomplete[0].reason).toContain("Inconnu");
   });
 

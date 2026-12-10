@@ -9,7 +9,6 @@ import {
   type CoverageResult,
   type RawGap,
 } from "./coverage";
-import { subclassFeatureSlug } from "./subclass";
 
 /**
  * V3.1-214 (ADR 0100) — l'assemblage des faits d'une fiche et la mise en forme du rapport
@@ -100,27 +99,7 @@ export function subclassIndexOf(sourceRaw: unknown): string | undefined {
   return estObjet(sourceRaw) && estObjet(sourceRaw.subclass) ? chaine(sourceRaw.subclass.index) : undefined;
 }
 
-/** Les suffixes de clé des aptitudes dont le bloc `subclass_features` déclare la mécanique (modificateurs, sorts, choix). */
-function suffixesDeclares(subclassFeatures: unknown): Set<string> {
-  const out = new Set<string>();
-  const features = estObjet(subclassFeatures) ? liste(subclassFeatures.features) : [];
-  for (const f of features.filter(estObjet)) {
-    const nom = chaine(f.name);
-    if (nom && (liste(f.modifiers).length > 0 || liste(f.spells).length > 0 || liste(f.grants).length > 0)) out.add(subclassFeatureSlug(nom));
-  }
-  return out;
-}
-
-/**
- * V3.1-139 — une aptitude de sous-classe peut être jouée par le bloc `subclass_features` de sa sous-classe
- * (modificateurs, sorts, choix : V3.1-117, 171) et non par sa propre fiche (Affinité élémentaire).
- * Partagé par le rapport, la vue du MJ et l'état affiché sur la fiche de la règle.
- */
-export function featureDeclaredBySubclass(featureKey: string, subclassFeatures: unknown): boolean {
-  return [...suffixesDeclares(subclassFeatures)].some((s) => featureKey === s || featureKey.endsWith(`-${s}`));
-}
-
-function faitsSimples(e: ReportEntry, category: CoverageCategory, declaree = false): CoverageFacts {
+function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts {
   switch (category) {
     case "monster": {
       const actions = estObjet(blocDe(e, "actions")) ? liste((blocDe(e, "actions") as Record<string, unknown>).actions) : [];
@@ -143,11 +122,10 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory, declaree = fal
     case "weapon":
     case "armor":
     case "class":
-      // Une aptitude jouée par le bloc de sa sous-classe compte comme portant des modificateurs ;
-      // une aptitude jouée par le moteur en code (maîtrise des armes, choix de la sous-classe), comme portant sa progression.
+      // Une aptitude jouée par le moteur en code (maîtrise des armes, choix de la sous-classe) compte comme portant sa progression.
       return {
         category,
-        blockTypes: [...e.blocks.map((b) => b.block_type), ...(declaree ? ["modifiers"] : []), ...((category === "feature" || category === "spell") && playedByEngineCode(e.key) ? ["class_progression"] : [])],
+        blockTypes: [...e.blocks.map((b) => b.block_type), ...((category === "feature" || category === "spell") && playedByEngineCode(e.key) ? ["class_progression"] : [])],
         gaps: lacunesDe(blocDe(e, "coverage")),
       };
     default:
@@ -172,11 +150,6 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
     edition2014: category === "feature" && estObjet(e.sourceRaw) && (chaine(e.sourceRaw.url) ?? "").startsWith("/api/2014/"),
   });
 
-  const blocSousClasse = new Map(tries.filter((e) => coverageCategoryOf(e.type) === "subclass").map((e) => [e.key, blocDe(e, "subclass_features")]));
-  const declaree = (e: ReportEntry): boolean => {
-    const sc = subclassIndexOf(e.sourceRaw);
-    return sc !== undefined && featureDeclaredBySubclass(e.key, blocSousClasse.get(sc));
-  };
   const agregees: { e: ReportEntry; category: CoverageCategory }[] = [];
   for (const e of tries) {
     const category = coverageCategoryOf(e.type);
@@ -184,7 +157,7 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
       agregees.push({ e, category });
       continue;
     }
-    const row = ligne(e, category, coverageOf(faitsSimples(e, category, category === "feature" && declaree(e))));
+    const row = ligne(e, category, coverageOf(faitsSimples(e, category)));
     rows.push(row);
     if (category === "feature") parClé.set(e.key, row);
   }
@@ -200,11 +173,11 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
         .filter((r): r is ReportRow => r !== undefined)
         .map((r) => r.result);
     } else {
-      parts = tries
-        .filter((f) => coverageCategoryOf(f.type) === "feature")
-        .filter((f) => estObjet(f.sourceRaw) && estObjet(f.sourceRaw.subclass) && f.sourceRaw.subclass.index === e.key)
-        .map((f) => parClé.get(f.key)?.result)
-        .filter((r): r is CoverageResult => r !== undefined);
+      // V4-57 (ADR 0155) : les aptitudes que la sous-classe cite ; à défaut (fiche pas encore convertie), celles que l'import rattache à elle.
+      const cites = estObjet(blocDe(e, "subclass_features")) ? liste((blocDe(e, "subclass_features") as Record<string, unknown>).features) : [];
+      const cles = new Set(cites.filter(estObjet).map((f) => chaine(f.feature)).filter((k): k is string => k !== undefined));
+      for (const f of tries) if (estObjet(f.sourceRaw) && estObjet(f.sourceRaw.subclass) && f.sourceRaw.subclass.index === e.key) cles.add(f.key);
+      parts = [...cles].map((k) => parClé.get(k)?.result).filter((r): r is CoverageResult => r !== undefined);
     }
     rows.push(ligne(e, category, coverageOf({ category: category as "species" | "subclass", parts })));
   }

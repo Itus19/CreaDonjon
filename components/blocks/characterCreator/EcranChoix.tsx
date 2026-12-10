@@ -21,7 +21,7 @@ import ChoixGenerique from "./ChoixGenerique";
 import SelecteurSorts, { type CandidatSort } from "./SelecteurSorts";
 import FicheSort from "./FicheSort";
 import { ChoixCaracIncantation, ChoixCompetence, TableauOptions } from "./ChoixExpliques";
-import { aptitudesDeSousClasse, ChoixOptionAvecFiche, ChoixSousClasse } from "./ChoixSousClasse";
+import { ChoixOptionAvecFiche, ChoixSousClasse, useAptitudesDeSousClasse } from "./ChoixSousClasse";
 
 function niveauDuSort(blocs: RuleEntryBlockData[] | undefined): number | null {
   // V4-55 : le niveau vient de `spell_casting`, plus du tableau brut de l'import SRD.
@@ -320,7 +320,8 @@ function ChoixOption({
 }) {
   const sousClasse = sous.sousClasse ?? ctx.sousEtapes.find((s) => s.genre === "subclass" && s.choisis[0] && sous.cle.startsWith(`${s.choisis[0]}.`))?.choisis[0];
   const blocs = useRuleEntryBlocks(ctx.worldSlug, sousClasse ? [sousClasse] : []);
-  const descriptions = sousClasse ? aptitudesDeSousClasse(blocs[sousClasse]).map((a) => a.texte) : [];
+  const aptitudes = useAptitudesDeSousClasse(ctx.worldSlug, sousClasse ? blocs[sousClasse] : undefined);
+  const descriptions = aptitudes.map((a) => a.texte);
   const textes: Record<string, string> = {};
   for (const o of sous.options) textes[o.cle] = o.description || texteOption(descriptions, o.libelle ?? libelleOption(o.cle));
   return (

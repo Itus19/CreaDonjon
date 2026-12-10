@@ -101,26 +101,32 @@ describe("spellFormValues (V3.1-2)", () => {
   });
 });
 
-describe("subclassFormValues (V3.1-2)", () => {
-  it("relit description, page et aptitudes", () => {
-    const entry = buildHomebrewSubclassEntry({
-      name: "Serment de vengeance",
-      parentClassKey: "paladin",
+describe("subclassFormValues (V3.1-2, V4-57)", () => {
+  it("relit description, page et aptitudes, ces dernières sur leurs fiches", () => {
+    const { subclass, features } = buildHomebrewSubclassEntry(
+      {
+        name: "Serment de vengeance",
+        parentClassKey: "paladin",
+        description: "Un serment sombre.",
+        pageRef: "",
+        features: [
+          { name: "Voeu d'inimitie", level: 3, description: "Avantage contre une cible.", spells: [{ key: "bane", alwaysPrepared: true }] },
+          { name: "Vengeur implacable", level: 7, description: "" },
+        ],
+      },
+      "serment-de-vengeance"
+    );
+    const fiches = features.map((f) => ({ entryKey: f.entry_key, name: f.name, blocks: asBlocks(f.blocks) }));
+    expect(subclassFormValues(asBlocks(subclass.blocks), fiches)).toEqual({
       description: "Un serment sombre.",
       pageRef: "",
       features: [
-        { name: "Voeu d'inimitie", level: 3, description: "Avantage contre une cible." },
+        { name: "Voeu d'inimitie", level: 3, description: "Avantage contre une cible.", spells: [{ key: "bane", alwaysPrepared: true }] },
         { name: "Vengeur implacable", level: 7, description: "" },
       ],
     });
-    expect(subclassFormValues(asBlocks(entry.blocks))).toEqual({
-      description: "Un serment sombre.",
-      pageRef: "",
-      features: [
-        { name: "Voeu d'inimitie", level: 3, description: "Avantage contre une cible." },
-        { name: "Vengeur implacable", level: 7, description: "" },
-      ],
-    });
+    // Une aptitude citée dont la fiche manque est omise.
+    expect(subclassFormValues(asBlocks(subclass.blocks), fiches.slice(1)).features.map((f) => f.name)).toEqual(["Vengeur implacable"]);
   });
 });
 
@@ -135,8 +141,9 @@ describe("subclassFormValues — sorts accordés (V3.1-203)", () => {
         { name: "Mante de majesté", level: 6, description: "", spells: [{ key: "command", alwaysPrepared: true, freeCast: { uses: 1, refresh: "long_rest" } }] },
         { name: "Majesté souveraine", level: 14, description: "" },
       ],
-    });
-    expect(subclassFormValues(asBlocks(entry.blocks)).features).toEqual([
+    }, "college-de-la-seduction");
+    const fiches = entry.features.map((f) => ({ entryKey: f.entry_key, name: f.name, blocks: asBlocks(f.blocks) }));
+    expect(subclassFormValues(asBlocks(entry.subclass.blocks), fiches).features).toEqual([
       { name: "Mante de majesté", level: 6, description: "", spells: [{ key: "command", alwaysPrepared: true, freeCast: { uses: 1, refresh: "long_rest" } }] },
       { name: "Majesté souveraine", level: 14, description: "" },
     ]);
@@ -160,7 +167,7 @@ describe("subclassFormValues — incantation d'une sous-classe (V3.1-206)", () =
           { level: 5, counts: [0, 0] },
         ],
       },
-    });
+    }, "x").subclass;
     expect(entry.blocks.find((b) => b.block_type === "subclass_spellcasting")?.data).toEqual({
       ability: "int",
       caster_weight: { fraction: "third", rounding: "down" },
@@ -180,7 +187,7 @@ describe("subclassFormValues — incantation d'une sous-classe (V3.1-206)", () =
   });
 
   it("sans incantation, ni bloc ni valeur", () => {
-    const entry = buildHomebrewSubclassEntry({ name: "Champion maison", parentClassKey: "fighter", description: "", pageRef: "", features: [{ name: "A", level: 3, description: "" }] });
+    const entry = buildHomebrewSubclassEntry({ name: "Champion maison", parentClassKey: "fighter", description: "", pageRef: "", features: [{ name: "A", level: 3, description: "" }] }, "x").subclass;
     expect(entry.blocks.some((b) => b.block_type === "subclass_spellcasting")).toBe(false);
     expect(subclassFormValues(asBlocks(entry.blocks)).spellcasting).toBeUndefined();
   });
@@ -204,7 +211,7 @@ describe("subclassFormValues — liste et budget de sorts (V3.1-211)", () => {
           { level: 10, counts: [], cantrips: 3 },
         ],
       },
-    });
+    }, "x").subclass;
     expect(entry.blocks.find((b) => b.block_type === "subclass_spellcasting")?.data).toEqual({
       ability: "int",
       caster_weight: { fraction: "third", rounding: "down" },

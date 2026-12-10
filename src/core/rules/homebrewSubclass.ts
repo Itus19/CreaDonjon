@@ -1,5 +1,6 @@
 import type { ReferencePrimitive } from "../schemas/rule-blocks/primitives";
 import type { OverrideAction } from "./resolve";
+import { subclassFeatureEntryKey } from "./subclass";
 
 /**
  * V2-N1 — Creer une sous-classe maison.
@@ -25,7 +26,7 @@ export interface HomebrewSubclassFeatureInput {
   spells?: HomebrewGrantedSpellInput[];
 }
 
-/** Les sorts d'une aptitude au format du bloc (`zGrantedSpell`) ; un sort sans clé, ou qui n'apporte rien (ni préparé ni gratuit), est écarté. */
+/** Les sorts d'une aptitude au format du bloc `granted_spells` (`zGrantedSpell`) ; un sort sans clé, ou qui n'apporte rien (ni préparé ni gratuit), est écarté. */
 function sortsDuBloc(spells: readonly HomebrewGrantedSpellInput[] | undefined) {
   return (spells ?? [])
     .map((s) => ({ ...s, key: s.key.trim() }))
@@ -90,25 +91,49 @@ export interface HomebrewSubclassEntry {
   blocks: { block_type: "description" | "subclass_features" | "subclass_spellcasting"; data: unknown }[];
 }
 
+/** V4-57 : une aptitude de la sous-classe, fiche `feature` à part entière. */
+export interface HomebrewSubclassFeatureEntry {
+  entry_key: string;
+  name: string;
+  entry_type: "feature";
+  parent_class_key: string;
+  blocks: { block_type: "description" | "granted_spells"; data: unknown }[];
+}
+
 /**
- * La fiche a importer. Les trois seuls blocs que portent les 12
- * sous-classes du SRD sont `description`, `subclass_features` et
- * `custom_table` — ce dernier est un artefact de l'import, jamais reproduit
- * ici. Un champ vide est OMIS, jamais envoye vide : pas de bloc
+ * Les fiches a importer (V4-57, ADR 0155) : la sous-classe, qui cite ses
+ * aptitudes par niveau, et une fiche `feature` par aptitude
+ * (`<sous-classe>-<identifiant du nom>`), qui porte son texte et ses sorts
+ * accordés (`granted_spells`). La clé de la sous-classe est connue avant
+ * l'écriture : c'est elle qui donne celle des aptitudes.
+ *
+ * Un champ vide de la sous-classe est OMIS, jamais envoye vide : pas de bloc
  * `description` si ni texte ni page, pas de `page_ref: ""`. Une aptitude
- * sans nom est ecartee ; les autres sont triees par niveau, l'ordre ou on
- * les lit dans un livre.
+ * garde toujours son bloc `description` (une fiche sans bloc ne s'importe
+ * pas), vide si rien n'est écrit. Une aptitude sans nom est ecartee ; les
+ * autres sont triees par niveau, l'ordre ou on les lit dans un livre.
  */
-export function buildHomebrewSubclassEntry(input: HomebrewSubclassInput): HomebrewSubclassEntry {
+export function buildHomebrewSubclassEntry(
+  input: HomebrewSubclassInput,
+  subclassKey: string
+): { subclass: HomebrewSubclassEntry; features: HomebrewSubclassFeatureEntry[] } {
   const description = input.description.trim();
   const pageRef = input.pageRef.trim();
-  const features = input.features
-    .map((f) => {
-      const spells = sortsDuBloc(f.spells);
-      return { name: f.name.trim(), level: f.level, description: f.description.trim(), ...(spells.length > 0 ? { spells } : {}) };
-    })
+  const aptitudes = input.features
+    .map((f) => ({ name: f.name.trim(), level: f.level, description: f.description.trim(), spells: sortsDuBloc(f.spells) }))
     .filter((f) => f.name.length > 0)
     .sort((a, b) => a.level - b.level);
+
+  const features: HomebrewSubclassFeatureEntry[] = aptitudes.map((f) => ({
+    entry_key: subclassFeatureEntryKey(subclassKey, f.name),
+    name: f.name,
+    entry_type: "feature",
+    parent_class_key: input.parentClassKey,
+    blocks: [
+      { block_type: "description", data: { segments: f.description ? [{ text: f.description }] : [] } },
+      ...(f.spells.length > 0 ? [{ block_type: "granted_spells" as const, data: { spells: f.spells } }] : []),
+    ],
+  }));
 
   const blocks: HomebrewSubclassEntry["blocks"] = [];
   if (description || pageRef) {
@@ -117,11 +142,11 @@ export function buildHomebrewSubclassEntry(input: HomebrewSubclassInput): Homebr
       data: { segments: description ? [{ text: description }] : [], ...(pageRef ? { page_ref: pageRef } : {}) },
     });
   }
-  blocks.push({ block_type: "subclass_features", data: { features } });
+  blocks.push({ block_type: "subclass_features", data: { features: aptitudes.map((f, i) => ({ feature: features[i].entry_key, level: f.level })) } });
   const incantation = incantationDuBloc(input.spellcasting);
   if (incantation) blocks.push({ block_type: "subclass_spellcasting", data: incantation });
 
-  return { name: input.name.trim(), entry_type: "subclass", parent_class_key: input.parentClassKey, blocks };
+  return { subclass: { name: input.name.trim(), entry_type: "subclass", parent_class_key: input.parentClassKey, blocks }, features };
 }
 
 export interface ExistingSlotOverride {
