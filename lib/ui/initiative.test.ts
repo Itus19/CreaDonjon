@@ -3,6 +3,7 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
   actionsDeMonstre,
   choixDuMagicien,
+  sortsSansEmplacement,
   adversairesSansInitiative,
   appliquerPv,
   classerSort,
@@ -450,5 +451,18 @@ describe("choixDuMagicien (V4-129)", () => {
   it("rien pour un magicien d'une autre sous-classe", () => {
     const autre = [{ class: { kind: "rule", key: "wizard" }, level: 20, subclass: { kind: "rule", key: "abjurer" } }];
     expect(choixDuMagicien({ classes: autre, genre: "spell_save", niveau: 3, ecole: "Evocation" })).toEqual({ surcharge: false, epargne: false });
+  });
+});
+
+describe("sortsSansEmplacement (V4-129)", () => {
+  it("la Maîtrise des sorts à volonté, les Sorts de prédilection une fois par repos", () => {
+    const m = sortsSansEmplacement({ "wizard-spell-mastery.level-1": ["magic-missile"], "wizard-spell-mastery.level-2": ["misty-step"], "wizard-signature-spells.spells": ["counterspell", "fireball"], "wizard.l1.c1": ["arcana"] });
+    expect([...m]).toEqual([
+      ["magic-missile", "a_volonte"],
+      ["misty-step", "a_volonte"],
+      ["counterspell", "par_repos"],
+      ["fireball", "par_repos"],
+    ]);
+    expect(sortsSansEmplacement(undefined).size).toBe(0);
   });
 });

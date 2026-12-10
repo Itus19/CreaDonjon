@@ -264,6 +264,21 @@ export function choixDuMagicien(p: {
   };
 }
 
+/**
+ * V4-129 — les sorts que le magicien lance sans emplacement, d'après les réponses de sa fiche : la
+ * Maîtrise des sorts (à volonté) et les Sorts de prédilection (une fois par repos). Le serveur compte
+ * les usages et refuse quand il n'en reste plus (`freeCast: "only"`).
+ */
+export function sortsSansEmplacement(choix: Readonly<Record<string, unknown>> | undefined): Map<string, "a_volonte" | "par_repos"> {
+  const out = new Map<string, "a_volonte" | "par_repos">();
+  for (const [cle, valeur] of Object.entries(choix ?? {})) {
+    const genre = cle.startsWith("wizard-spell-mastery.") ? "a_volonte" : cle.startsWith("wizard-signature-spells.") ? "par_repos" : null;
+    if (!genre || !Array.isArray(valeur)) continue;
+    for (const v of valeur) if (typeof v === "string" && v !== "") out.set(v, genre);
+  }
+  return out;
+}
+
 /** V4-129 — l'école d'un sort, lue sur son bloc `spell_casting` (nom anglais, « Evocation »). */
 export function ecoleDuSort(blocs: readonly BlocDeRegle[] | undefined): string | undefined {
   const casting = blocs?.find((b) => b.blockType === "spell_casting")?.data;

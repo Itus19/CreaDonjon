@@ -144,12 +144,12 @@ export const readyActionSchema = z.discriminatedUnion("mode", [
 /**
  * V4-129 — ce que le magicien choisit au lancer d'un sort, à la table : la Surcharge (dégâts au maximum),
  * l'épargne du Façonneur de sorts (cette cible réussit d'office, sans dégâts), et le lancer gratuit
- * (`never` : l'emplacement se dépense et l'usage reste). Le service vérifie que l'aptitude s'applique.
+ * (`never` : l'emplacement se dépense et l'usage reste ; `only` : sans emplacement ou rien). Le service vérifie que l'aptitude s'applique.
  */
 const MAGICIEN_AU_LANCER = {
   overchannel: z.boolean().optional(),
   spared: z.boolean().optional(),
-  freeCast: z.enum(["auto", "never"]).optional(),
+  freeCast: z.enum(["auto", "never", "only"]).optional(),
 } as const;
 
 /**

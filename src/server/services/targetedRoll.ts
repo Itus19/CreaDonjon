@@ -540,6 +540,8 @@ export type TargetedRollErrorReason =
   | "no_save_data"
   | "no_formula"
   | "no_slot_available"
+  /** V4-129 : « Sans emplacement » demandé, aucun lancer gratuit ne reste. */
+  | "no_free_cast"
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"

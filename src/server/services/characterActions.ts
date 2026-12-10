@@ -663,13 +663,14 @@ export async function castSpell(
     damageType?: string;
     /**
      * V4-129 : le lancer gratuit d'une aptitude (`grantedSpells[].freeCast`). `auto` (défaut) : pris quand
-     * le sort y a droit à ce niveau ; `never` : l'emplacement se dépense (le joueur garde l'usage).
+     * le sort y a droit à ce niveau ; `never` : l'emplacement se dépense (le joueur garde l'usage) ;
+     * `only` (bouton « Sans emplacement » de la table) : refusé s'il ne reste aucun lancer gratuit.
      */
-    freeCastMode?: "auto" | "never";
+    freeCastMode?: "auto" | "never" | "only";
     /** V4-129 : Surcharge demandée ; refusée en silence si le sort n'y a pas droit (`overchannel` absent du résultat). */
     overchannel?: boolean;
   }
-): Promise<CastSpellOutcome | { error: ActionErrorReason | "no_slot_available" }> {
+): Promise<CastSpellOutcome | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   if (!params.free && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
@@ -699,6 +700,7 @@ export async function castSpell(
         maitrise: ctx.sheet.proficiencyBonus,
       })
     : { gratuit: false, ressource: null };
+  if (params.freeCastMode === "only" && !params.free && !gratuit.gratuit) return { error: "no_free_cast" };
   const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit;
   let used = 0;
   let state: Awaited<ReturnType<typeof getEntityRuntimeState>> | null = null;
