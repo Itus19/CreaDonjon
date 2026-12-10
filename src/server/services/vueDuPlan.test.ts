@@ -43,7 +43,7 @@ vi.mock("@/src/server/repos/entities", () => ({
   listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === "aubergiste" ? "Bertrand" : "Le guetteur" })),
 }));
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ entityName: "Ilse", sheet: { light: null, senses: {}, speed: { value: 30 } } }),
+  resolveCharacterActionContext: async () => ({ entityName: "Ilse", sheet: { light: null, senses: {}, speed: { value: 30 }, size: { value: "medium", sources: [] } } }),
 }));
 type Ligne = { id: string; entity_id: string | null; label: string; pos_x: number | null; pos_y: number | null; initiative: number; display_order: number; turn_usage: unknown };
 let lignes: Ligne[] = [];
