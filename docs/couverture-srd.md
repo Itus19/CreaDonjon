@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 110 | 28 | 246 | 384 | 29 % |
+| Aptitudes et dons | 118 | 28 | 238 | 384 | 31 % |
 | Sorts | 90 | 0 | 249 | 339 | 27 % |
 | Objets magiques | 1 | 0 | 302 | 303 | 0 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 1 | 10 | 1 | 12 | 8 % |
+| Sous-classes | 2 | 9 | 1 | 12 | 17 % |
 | Espèces | 1 | 16 | 16 | 33 | 3 % |
 | Monstres | 53 | 266 | 0 | 319 | 17 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 326 | 326 | 816 | 1468 | 22 % |
+| **Ensemble** | 335 | 325 | 808 | 1468 | 23 % |
 
 ## Lacunes par brique
 
@@ -750,7 +750,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 78
+### Aptitudes non jouables, niveaux 1 à 5 — 75
 
 - niveau 2 : Sens du danger (`barbarian-danger-sense`), non évaluée
 - niveau 5 : Déplacement rapide (`barbarian-fast-movement`), non évaluée
@@ -785,7 +785,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 5 : Maître des ombres (`eldritch-invocation-one-with-shadows`), non évaluée
 - niveau 2 : Décharge répulsive (`eldritch-invocation-repelling-blast`), non évaluée
 - niveau 5 : Lame assoiffée (`eldritch-invocation-thirsting-blade`), non évaluée
-- niveau 3 : Sort mineur appuyé (`evoker-potent-cantrip`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
 - niveau 3 : Aval de la terre (`land-lands-aid`), non évaluée
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
@@ -828,8 +827,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), non évaluée
 - niveau 2 : Rouerie magique (`warlock-magical-cunning`), non évaluée
 - niveau 1 : Magie de pacte (`warlock-pact-magic`), non évaluée
-- niveau 5 : Mémorisation de sort (`wizard-memorize-spell`), non évaluée
-- niveau 2 : Érudition (`wizard-scholar`), non évaluée
 
 ### Sorts non jouables, niveaux 0 à 3 — 136
 
@@ -1288,20 +1285,20 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Magicien
 
-aptitudes : 6 jouable(s) sur 14 ; sorts : 57 jouable(s) sur 214
+aptitudes : 14 jouable(s) sur 14 ; sorts : 57 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 3 | 0 | 0 | – |
-| 2 | 0 | 0 | 1 | Érudition |
-| 3 | 2 | 0 | 1 | Sort mineur appuyé (Évocateur) |
+| 2 | 1 | 0 | 0 | – |
+| 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 0 | 1 | Mémorisation de sort |
-| 6 | 0 | 0 | 1 | Façonneur de sorts (Évocateur) |
-| 10 | 0 | 0 | 1 | Évocation améliorée (Évocateur) |
-| 14 | 0 | 0 | 1 | Surcharge (Évocateur) |
-| 18 | 0 | 0 | 1 | Maîtrise des sorts |
-| 20 | 0 | 0 | 1 | Sorts de prédilection |
+| 5 | 1 | 0 | 0 | – |
+| 6 | 1 | 0 | 0 | – |
+| 10 | 1 | 0 | 0 | – |
+| 14 | 1 | 0 | 0 | – |
+| 18 | 1 | 0 | 0 | – |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
