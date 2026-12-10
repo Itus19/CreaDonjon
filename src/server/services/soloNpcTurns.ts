@@ -618,9 +618,13 @@ export async function jouerTourDesPnj(
         })),
         etatsCible
       );
+      // V4-125 : Insaisissable — aucune attaque contre le personnage n'a l'avantage (sa fiche, lue une fois pour le tour).
+      if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
       const jet = resoudreAttaquePnj(attaque, ca, serverRng, sauvegardes, marques.advantage, {
         attacksAgainst: { advantage: situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
+        ...(insaisissable ? { insaisissable } : {}),
       });
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
       const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
