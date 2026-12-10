@@ -1288,5 +1288,45 @@
         }
       }
     ]
+  },
+  "barbarian-primal-knowledge": {
+    "_regle": "Savoir primal (Barbare 3, V4-130) : la maîtrise d'une autre compétence de la liste du Barbare au niveau 1.",
+    "grants": [
+      {
+        "id": "skill",
+        "label": {
+          "fr": "Compétence de Savoir primal",
+          "en": "Primal Knowledge skill"
+        },
+        "count": 1,
+        "from": {
+          "kind": "skill",
+          "options": [
+            "animal_handling",
+            "athletics",
+            "intimidation",
+            "nature",
+            "perception",
+            "survival"
+          ]
+        }
+      }
+    ]
+  },
+  "barbarian-epic-boon": {
+    "_regle": "Faveur épique (Barbare 19, V4-130) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
   }
 }

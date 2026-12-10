@@ -672,5 +672,230 @@
         "op": "advantage"
       }
     ]
+  },
+  "barbarian-danger-sense": {
+    "_regle": "Sens du danger (Barbare 2, V4-130) : l'avantage aux jets de sauvegarde de Dextérité, sauf sous l'état Neutralisé (`sensDuDangerJoue`, lu là où le moteur lance la sauvegarde : `avantageDeSauvegardeDeLaFiche`).",
+    "modifiers": [
+      {
+        "target": "danger_sense",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "barbarian-fast-movement": {
+    "_regle": "Déplacement rapide (Barbare 5, V4-130) : +3 m (10 pieds) de Vitesse sans armure lourde.",
+    "modifiers": [
+      {
+        "target": "speed",
+        "op": "add",
+        "value": 10,
+        "when": {
+          "armor": [
+            "none",
+            "light",
+            "medium"
+          ]
+        }
+      }
+    ]
+  },
+  "barbarian-feral-instinct": {
+    "_regle": "Instinct sauvage (Barbare 7, V4-130) : l'avantage aux jets d'Initiative.",
+    "modifiers": [
+      {
+        "target": "initiative",
+        "op": "advantage"
+      }
+    ]
+  },
+  "barbarian-instinctive-pounce": {
+    "_regle": "Bond instinctif (Barbare 7, V4-130) : dans l'action Bonus qui fait entrer en Rage, se déplacer de la moitié de la Vitesse. Retouche : l'activation de la Rage accorde aussi ce mouvement.",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "barbarian-rage",
+        "field": "activation.rage.effects",
+        "value": {
+          "append": [
+            {
+              "action": "grant_budget",
+              "who": "self",
+              "kind": "movement",
+              "amount": {
+                "op": "div",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "speed"
+                  },
+                  {
+                    "op": "num",
+                    "value": 2
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "barbarian-primal-knowledge": {
+    "_regle": "Savoir primal (Barbare 3, V4-130) : la compétence en plus est un choix (choices-2024.json) ; pendant la Rage, Acrobaties, Discrétion, Intimidation, Perception et Survie peuvent se tenter avec la Force (cibles `skill_str.<compétence>`, ajoutées à l'effet de la Rage par retouche ; la fiche garde la meilleure façon, l'avantage de la Rage aux tests de Force compris).",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "barbarian-rage",
+        "field": "durable_effect.rage.modifiers",
+        "value": {
+          "append": [
+            {
+              "target": "skill_str.acrobatics",
+              "op": "set",
+              "value": 1,
+              "when": {
+                "armor": [
+                  "none",
+                  "light",
+                  "medium"
+                ]
+              }
+            },
+            {
+              "target": "skill_str.stealth",
+              "op": "set",
+              "value": 1,
+              "when": {
+                "armor": [
+                  "none",
+                  "light",
+                  "medium"
+                ]
+              }
+            },
+            {
+              "target": "skill_str.intimidation",
+              "op": "set",
+              "value": 1,
+              "when": {
+                "armor": [
+                  "none",
+                  "light",
+                  "medium"
+                ]
+              }
+            },
+            {
+              "target": "skill_str.perception",
+              "op": "set",
+              "value": 1,
+              "when": {
+                "armor": [
+                  "none",
+                  "light",
+                  "medium"
+                ]
+              }
+            },
+            {
+              "target": "skill_str.survival",
+              "op": "set",
+              "value": 1,
+              "when": {
+                "armor": [
+                  "none",
+                  "light",
+                  "medium"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "berserker-mindless-rage": {
+    "_regle": "Rage aveugle (Berserker 6, V4-130) : pendant la Rage, l'immunité aux états Charmé et Effrayé (cibles `immune_condition.*`, ajoutées à l'effet de la Rage) ; entrer en Rage les retire.",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "barbarian-rage",
+        "field": "durable_effect.rage.modifiers",
+        "value": {
+          "append": [
+            {
+              "target": "immune_condition.charmed",
+              "op": "set",
+              "value": 1,
+              "when": {
+                "armor": [
+                  "none",
+                  "light",
+                  "medium"
+                ]
+              }
+            },
+            {
+              "target": "immune_condition.frightened",
+              "op": "set",
+              "value": 1,
+              "when": {
+                "armor": [
+                  "none",
+                  "light",
+                  "medium"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "rule": "barbarian-rage",
+        "field": "activation.rage.effects",
+        "value": {
+          "append": [
+            {
+              "action": "remove_condition",
+              "who": "self",
+              "key": "charmed"
+            },
+            {
+              "action": "remove_condition",
+              "who": "self",
+              "key": "frightened"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "barbarian-indomitable-might": {
+    "_regle": "Puissance indomptable (Barbare 18, V4-130) : un total de test ou de sauvegarde de Force inférieur à la valeur de Force devient cette valeur (`totalIndomptable`, lu là où le moteur lance le dé).",
+    "modifiers": [
+      {
+        "target": "indomitable_might",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "barbarian-primal-champion": {
+    "_regle": "Champion primitif (Barbare 20, V4-130) : Force et Constitution +4, jusqu'à 25 au plus.",
+    "modifiers": [
+      {
+        "target": "ability.str",
+        "op": "add",
+        "value": 4,
+        "cap": 25
+      },
+      {
+        "target": "ability.con",
+        "op": "add",
+        "value": 4,
+        "cap": 25
+      }
+    ]
   }
 }

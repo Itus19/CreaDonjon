@@ -107,6 +107,8 @@ export interface DeclaredModifier {
   per_level?: boolean;
   /** V3.1-168 (ADR 0077) : condition d'équipement. */
   when?: EquipmentCondition;
+  /** V4-130 (Champion primitif) : une hausse de caractéristique jusqu'à ce plafond, au-delà de celui du ruleset. */
+  cap?: number;
 }
 
 /**
@@ -154,6 +156,7 @@ export function resolveDeclaredModifiers(
     layer,
     ...(d.per_level ? { perLevel: true } : {}),
     ...(d.when ? { when: d.when } : {}),
+    ...(d.cap !== undefined ? { cap: d.cap } : {}),
   }));
 }
 
@@ -449,6 +452,12 @@ export interface DerivedSheet {
   jump: { ability: "str" | "dex"; long: number; high: number };
   /** V4-125 : le nombre d'objets magiques harmonisés à la fois (3 ; Utilisation d'objets magiques : 4, cible `attunement_slots`). */
   attunementSlots: number;
+  /** V4-130 (Sens du danger, cible `danger_sense`) : l'avantage aux sauvegardes de Dextérité, sauf Neutralisé (`sensDuDangerJoue`). */
+  dangerSense: boolean;
+  /** V4-130 (Puissance indomptable, cible `indomitable_might`) : un total de Force jamais sous la valeur de Force (`totalIndomptable`). */
+  indomitableMight: boolean;
+  /** V4-130 (Rage aveugle, cibles `immune_condition.<état>`) : les états qui ne le prennent pas. */
+  conditionImmunities: string[];
 }
 
 export interface DamageDefenses {
@@ -708,7 +717,12 @@ function collectDice(targets: readonly string[], modifiers: readonly Modifier[])
 }
 
 export type RollQuery =
-  | { roll: "attack"; kind: "weapon" | "spell"; /** V3.1-168 : les propriétés de l'arme du jet (`finesse`…), pour les modificateurs `when.wielding`. */ properties?: readonly string[] }
+  | {
+      roll: "attack";
+      kind: "weapon" | "spell";
+      /** V3.1-168 : les propriétés de l'arme du jet (`finesse`…), pour les modificateurs `when.wielding`. */ properties?: readonly string[];
+      /** V4-130 : la caractéristique de l'attaque (`attack.weapon.str`, Témérité : l'avantage aux attaques basées sur la Force). */ ability?: Ability;
+    }
   | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[] };
 
 export interface RollBonusResult {
@@ -731,7 +745,7 @@ export interface RollBonusResult {
 export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers">, q: RollQuery): RollBonusResult {
   const targets =
     q.roll === "attack"
-      ? ["attack", `attack.${q.kind}`]
+      ? ["attack", `attack.${q.kind}`, ...(q.ability ? [`attack.${q.kind}.${q.ability}`] : [])]
       : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : [])];
   const matched = sheet.rollModifiers
     .filter((m) => targets.includes(m.target))
@@ -939,6 +953,19 @@ export function characterSheet(
       sources,
       dice: collectDice([target, `check.${governing}`, "check"], allModifiers),
     };
+    // V4-130 (Savoir primal, pendant la Rage : cible `skill_str.<compétence>`) : le test peut se faire avec la Force ;
+    // la fiche garde la meilleure façon (l'avantage compté comme +4, son espérance à peu près).
+    if (governing !== "str" && allModifiers.some((m) => m.target === `skill_str.${skill}` && (m.value ?? 0) > 0)) {
+      const halfStr = !proficient && halfProficiencyApplies("str");
+      const baseStr = abilities.str.mod + (proficient ? proficiencyBonus * multiplier : halfStr ? halfProficiency : 0);
+      const sourcesStr: Source[] = [{ label: `${ABILITY_LABELS.str} (Savoir primal)`, value: abilities.str.mod }, ...baseSources.slice(1)];
+      const alt = stackOnto(target, allModifiers, baseStr, sourcesStr);
+      const rollStateStr = resolveRollState([target, "check.str"], allModifiers);
+      const poids = (v: number, r: RollState) => v + (r === "advantage" ? 4 : r === "disadvantage" ? -4 : 0);
+      if (poids(alt.value, rollStateStr) > poids(mod, skills[skill].rollState)) {
+        skills[skill] = { ...skills[skill], mod: alt.value, sources: alt.sources, rollState: rollStateStr, dice: collectDice([target, "check.str", "check"], allModifiers) };
+      }
+    }
   }
 
   // V3.1-178 : chaque valeur passive part du jet actif de sa compétence
@@ -1012,6 +1039,10 @@ export function characterSheet(
   const drapeau = (cible: string) => allModifiers.some((m) => m.target === cible && (m.value ?? 0) > 0);
   const evasion = drapeau("evasion");
   const elusive = drapeau("attacks_against.no_advantage");
+  // V4-130 : Sens du danger, Puissance indomptable ; les immunités aux états (Rage aveugle).
+  const dangerSense = drapeau("danger_sense");
+  const indomitableMight = drapeau("indomitable_might");
+  const conditionImmunities = defensesDe("immune_condition.");
   const sautDex = drapeau("jump.dex");
   const sautCarac = sautDex ? abilities.dex : abilities.str;
   const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score, high: Math.max(0, 3 + sautCarac.mod) };
@@ -1074,7 +1105,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, speeds, grantedProficiencies, rollModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, jump, attunementSlots,
+    evasion, elusive, jump, attunementSlots, dangerSense, indomitableMight, conditionImmunities,
     prerequisiteFacts,
   };
 }

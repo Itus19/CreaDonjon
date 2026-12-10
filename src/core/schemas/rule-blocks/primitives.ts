@@ -141,8 +141,11 @@ export const zModifier = z
     per_level: z.boolean().optional(),
     /** V3.1-168 (ADR 0077) : ne s'applique que si l'équipement le permet (Défense sans armure, fin de la Rage en armure lourde). */
     when: zEquipmentCondition.optional(),
+    /** V4-130 (Champion primitif) : une hausse de caractéristique (`ability.<car>`) jusqu'à ce plafond, au-delà de celui du ruleset. */
+    cap: z.number().int().min(1).max(30).optional(),
   })
   .superRefine((m, ctx) => {
+    if (m.cap !== undefined && !m.target.startsWith("ability.")) ctx.addIssue({ code: "custom", message: "Un plafond ne se dit que d'une caractéristique." });
     if (m.value !== undefined && typeof m.value !== "number" && containsDice(m.value) && !isRollTarget(m.target)) {
       ctx.addIssue({ code: "custom", message: `Un dé ne s'ajoute qu'à un jet (attaque, dégâts, sauvegarde, test) : pas à « ${m.target} ».` });
     }
@@ -169,7 +172,7 @@ export type Aura = z.infer<typeof zAura>;
 /** V3.1-168 (ADR 0077) — une retouche d'une règle par une autre ; `field` est pris dans une liste fermée (V4-70 : `activation.<id>.effects`, des effets ajoutés). */
 export const zPatch = z.object({
   rule: z.string().min(1),
-  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.duration|activation\.[a-z0-9_-]+\.(range|effects|variants))$/),
+  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers)|activation\.[a-z0-9_-]+\.(range|effects|variants))$/),
   value: z.union([z.number(), z.string(), z.record(z.string(), z.unknown())]),
 });
 export type Patch = z.infer<typeof zPatch>;

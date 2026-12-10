@@ -454,6 +454,8 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   defense_trait: "Défense",
   jump: "Saut",
   attunement: "Harmonisation",
+  skill_str: "Compétence tentée avec la Force",
+  condition_immunity: "Immunité à un état",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */
@@ -484,6 +486,8 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "attacks_against.no_advantage": "Aucune attaque contre soi n'a l'avantage",
   "jump.dex": "Saut calculé avec la Dextérité",
   attunement_slots: "Objets harmonisés à la fois",
+  danger_sense: "Sens du danger : avantage aux sauvegardes de Dextérité, sauf Neutralisé",
+  indomitable_might: "Puissance indomptable : un total de Force jamais sous la valeur de Force",
   "speed.fly": "Vitesse de vol",
   "speed.swim": "Vitesse de nage",
   "speed.climb": "Vitesse d'escalade",
@@ -528,6 +532,11 @@ export function modifierTargetLabel(target: string): string {
   const category = MODIFIER_TARGET_CATEGORY_LABELS_FR[option.category];
   // V3.1-155 : dégâts d'une attaque faite avec une caractéristique (la Rage), ou d'un sort d'un type.
   if (option.category === "damage" && option.ability) return `Dégâts — arme de ${ABILITY_LABELS[option.ability]}`;
+  if (option.category === "attack" && option.ability) return `Jets d'attaque — arme de ${ABILITY_LABELS[option.ability]}`;
+  if (option.category === "condition_immunity") {
+    const etat = target.slice("immune_condition.".length);
+    return `${MODIFIER_TARGET_CATEGORY_LABELS_FR.condition_immunity} — ${(CONDITION_LABELS_FR[etat.charAt(0).toUpperCase() + etat.slice(1)] ?? etat).toLowerCase()}`;
+  }
   if (option.category === "defense" && option.damageType) {
     const genre = target.startsWith("resist.") ? "Résistance" : target.startsWith("vulnerable.") ? "Vulnérabilité" : "Immunité";
     return `${genre} — ${(DAMAGE_TYPE_LABELS_FR[option.damageType] ?? option.damageType).toLowerCase()}`;

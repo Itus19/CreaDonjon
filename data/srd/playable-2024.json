@@ -348,7 +348,7 @@
     }
   },
   "barbarian-rage": {
-    "_regle": "Rage (barbare, niveau 1) : action Bonus, usages selon la table (une au repos court, toutes au repos long) ; bonus de degats de la table aux attaques de Force, avantage aux tests et sauvegardes de Force, Resistance aux degats contondants, perforants et tranchants, rien en armure lourde (V3.1-171), 10 minutes au plus.",
+    "_regle": "Rage (barbare, niveau 1) : action Bonus, usages selon la table (une au repos court, toutes au repos long) ; bonus de degats de la table aux attaques de Force, avantage aux tests et sauvegardes de Force, Resistance aux degats contondants, perforants et tranchants, rien en armure lourde (V3.1-171), 10 minutes au plus. V4-130 : ni sort ni Concentration (D8) ; jusqu'à la fin du tour suivant, prolongée par une attaque contre un ennemi, une sauvegarde imposée ou une action Bonus (`rageTientApresLeTour`, clés du compte de tour) ; finie sous Neutralisé ou en armure lourde (`rageInterrompue`).",
     "resources": {
       "resources": [
         {
@@ -496,21 +496,11 @@
             }
           ],
           "token": null,
-          "passage": "Vous avez l’Avantage aux tests de Force et aux jets de sauvegarde de Force."
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "La Rage persiste jusqu’à la fin de votre tour suivant",
-          "missing": "Une durée prolongée de tour en tour par une attaque — l'effet dure 10 minutes au plus et se retire au choix (V3.1-136).",
-          "brick": "duration"
-        },
-        {
-          "text": "Vous ne pouvez pas maintenir votre Concentration ni lancer de sorts.",
-          "missing": "Interdire une action (sorts, concentration) — chantier des actions modifiées (V3.1-136).",
-          "brick": "turn_restriction"
+          "passage": "Vous avez l’Avantage aux tests de Force et aux jets de sauvegarde de Force.",
+          "restrictions": [
+            "no_spellcasting",
+            "no_concentration"
+          ]
         }
       ]
     }
@@ -4111,7 +4101,7 @@
     }
   },
   "barbarian-persistent-rage": {
-    "_regle": "Rage persistante : en jouant l'Initiative, récupérer toutes les utilisations de Rage, une fois par repos long. V4-109 (A13) : se joue d'office au jet d'Initiative, seulement si une Rage manque.",
+    "_regle": "Rage persistante : en jouant l'Initiative, récupérer toutes les utilisations de Rage, une fois par repos long. V4-109 (A13) : se joue d'office au jet d'Initiative, seulement si une Rage manque. V4-130 : la Rage n'a plus besoin d'être prolongée et ne finit plus que sous Inconscient (`rageTientApresLeTour`, `rageInterrompue`).",
     "resources": {
       "resources": [
         {
@@ -4173,15 +4163,6 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "votre Rage est si féroce qu’elle persiste désormais 10 minutes",
-          "missing": "La durée de la Rage n'est pas allongée par cette aptitude : la Rage garde sa propre durée.",
-          "brick": "duration"
-        }
-      ]
     }
   },
   "savage-attacker": {
@@ -4953,6 +4934,263 @@
           "text": "Vous pouvez jouer deux tours lors du premier round de chaque combat.",
           "missing": "Un second tour au premier round, au rang d'Initiative moins 10 : V4-126.",
           "brick": "timing"
+        }
+      ]
+    }
+  },
+  "barbarian-reckless-attack": {
+    "_regle": "Témérité (Barbare 2, V4-130) : au premier jet d'attaque du tour, l'avantage aux attaques basées sur la Force jusqu'au début du tour suivant, et l'avantage aux attaques contre soi. Effet « Téméraire » (1 round : il tombe au début du tour suivant du porteur). Solo : la phrase (« sans retenue ») ; table : à la première attaque.",
+    "activation": {
+      "activations": [
+        {
+          "id": "reckless",
+          "label": {
+            "fr": "Témérité",
+            "en": "Reckless Attack"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "reckless"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Quand vous effectuez le premier jet d’attaque de votre tour, vous pouvez décider d’attaquer avec témérité."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "reckless",
+          "label": {
+            "fr": "Téméraire",
+            "en": "Reckless"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "attack.weapon.str",
+              "op": "advantage"
+            }
+          ],
+          "duration": {
+            "unit": "round",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "rolls": {
+            "attacks_against": [
+              {
+                "roll": "advantage",
+                "range": "any"
+              }
+            ]
+          },
+          "passage": "vous avez l’Avantage aux jets d’attaque basés sur la Force jusqu’au début de votre tour suivant, mais les jets d’attaque contre vous ont l’Avantage dans le même intervalle."
+        }
+      ]
+    }
+  },
+  "berserker-intimidating-presence": {
+    "_regle": "Présence intimidante (Berserker 14, V4-130) : action Bonus, chaque créature choisie dans une Émanation de 9 m fait une sauvegarde de Sagesse (DD 8 + Force + maîtrise) ; ratée, Effrayé 1 minute, sauvegarde refaite à la fin de chacun de ses tours. Une fois par repos long, ou en dépensant une Rage (variante).",
+    "resources": {
+      "resources": [
+        {
+          "key": "intimidating-presence",
+          "label": {
+            "fr": "Présence intimidante",
+            "en": "Intimidating Presence"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer un Repos long"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "intimidating-presence",
+          "label": {
+            "fr": "Présence intimidante",
+            "en": "Intimidating Presence"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "intimidating-presence",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "area",
+            "area": {
+              "shape": "emanation",
+              "size": 9,
+              "origin": "self"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "wis",
+              "dc": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.str"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "ref",
+                    "name": "proficiency"
+                  }
+                ]
+              },
+              "on_fail": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "intimidated"
+                }
+              ]
+            }
+          ],
+          "variants": [
+            {
+              "id": "with-rage",
+              "label": {
+                "fr": "En dépensant une Rage",
+                "en": "Expending a Rage"
+              },
+              "cost": {
+                "action": "bonus",
+                "resources": [
+                  {
+                    "key": "rage",
+                    "amount": {
+                      "op": "num",
+                      "value": 1
+                    }
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "wis",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.str"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "apply_effect",
+                      "who": "target",
+                      "effect": "intimidated"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "Par une action Bonus, vous pouvez inspirer la terreur chez autrui"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "intimidated",
+          "label": {
+            "fr": "Effrayé (Présence intimidante)",
+            "en": "Frightened (Intimidating Presence)"
+          },
+          "conditions": [
+            "frightened"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "repeat_save": {
+            "ability": "wis",
+            "dc": {
+              "op": "add",
+              "args": [
+                {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "num",
+                      "value": 8
+                    },
+                    {
+                      "op": "ref",
+                      "name": "ability.str"
+                    }
+                  ]
+                },
+                {
+                  "op": "ref",
+                  "name": "proficiency"
+                }
+              ]
+            }
+          },
+          "passage": "En cas d’échec, la créature subit l’état Effrayé pendant 1 minute."
         }
       ]
     }
