@@ -1,7 +1,21 @@
 import { z } from "zod";
 import { zAbility, zAbilityScores } from "./abilities";
+import { zCreatureActionPlay, zCreatureEntryId, zCreatureUsage } from "../rule-blocks/creatureBlocks";
 
-const zStatblockEntry = z.object({ name: z.string().min(1), text: z.string() });
+/**
+ * V4-60 (ADR 0160) : la fiche allégée est une VUE de la fiche de créature
+ * standard. Une entrée garde l'`id` et les briques (`play`, `usage`) de la
+ * fiche de règle dont elle vient ; saisie à la main, elle n'a que son nom et
+ * son texte, que le moteur lit comme avant (`jeuDe`).
+ */
+const zStatblockEntry = z.object({
+  name: z.string().min(1),
+  text: z.string(),
+  id: zCreatureEntryId.optional(),
+  play: zCreatureActionPlay.optional(),
+  usage: zCreatureUsage.optional(),
+});
+export type StatblockEntry = z.infer<typeof zStatblockEntry>;
 
 // V3.1-147 : listes de texte libre ("feu", "contondant non magique"). Aucune
 // règle de dégâts ne les lit encore (V3.1-137) : ce sont des libellés.

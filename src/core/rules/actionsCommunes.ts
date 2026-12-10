@@ -27,6 +27,12 @@ export const ACTIONS_COMMUNES: readonly ActionCommune[] = ["dodge", "disengage",
 export const DODGE_MARKER = "dodging";
 
 /**
+ * V4-140 — la marque du sort Bouclier lancé en réaction par une créature (Magie protectrice) : +5 à sa CA
+ * jusqu'au début de son prochain tour (règles 2024), comme l'esquive tombe au début du tour de qui la porte.
+ */
+export const SHIELD_MARKER = "shield_spell";
+
+/**
  * À la table, Aider pose une marque sur la ligne de l'allié aidé, `aide:<aidant>` :
  * sa prochaine attaque a l'avantage (`advantageFromMarkers` la consomme), et la
  * marque tombe au début du prochain tour de l'aidant. Le solo garde `scene.aideRecue`.

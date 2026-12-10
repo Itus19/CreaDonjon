@@ -214,6 +214,23 @@
     "maitrisesAccordees": "Granted by a rule"
   },
   "regles": {
+    "creature": {
+      "ca": "AC",
+      "pv": "HP",
+      "vitesse": "Speed",
+      "maitrise": "Proficiency",
+      "traits": "Traits",
+      "action": "Actions",
+      "bonus": "Bonus actions",
+      "reaction": "Reactions",
+      "legendaires": "Legendary actions",
+      "colAction": "Action",
+      "colCout": "Cost",
+      "colEffet": "Effect",
+      "texteDeLaRegle": "Rule text",
+      "nonJouee": "described",
+      "nonJoueeAide": "The engine does not play it yet: the GM arbitrates, solo play hands the text to the narration."
+    },
     "identite": {
       "categories": {
         "origin": "Origin",
@@ -2351,6 +2368,8 @@
     "ciblesDe": "Targets of {nom}",
     "incantation": "Spellcasting",
     "aVolonte": "at will",
+    "coutBonus": "as a bonus action",
+    "coutReaction": "as a reaction",
     "usagesJour": "{reste}/{max} per day",
     "recharge": "recharge 5-6 · ready",
     "rechargeVide": "recharge 5-6 · spent",

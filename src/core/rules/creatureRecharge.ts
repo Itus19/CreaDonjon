@@ -1,6 +1,32 @@
 import type { Rng } from "../dice/rng";
 import type { RuleResource } from "../schemas/rule-blocks/playable";
 import { slugify } from "../slug/slug";
+import type { CreatureActionPlay, CreatureUsage } from "../schemas/rule-blocks/creatureBlocks";
+
+/** V4-60 : une entrée de fiche de créature (action ou trait), avec son usage en briques quand la fiche le dit. */
+export interface EntreeAUsage {
+  name: string;
+  text: string;
+  play?: Pick<CreatureActionPlay, "usage">;
+  usage?: CreatureUsage;
+}
+
+/** L'usage borné d'une entrée : ses briques d'abord (`play.usage` d'une action, `usage` d'un trait), sinon la mention de son nom. */
+export function usageDe(e: EntreeAUsage): CreatureUsage | null {
+  const brique = e.play?.usage ?? e.usage;
+  if (brique) return brique;
+  return usageDuNom(e.name);
+}
+
+/** « (Recharge 5–6) », « (3/Day, or 4/Day in Lair) », « (2/jour) » : l'usage que dit le nom d'une capacité. */
+export function usageDuNom(name: string): CreatureUsage | null {
+  const recharge = readRecharge(name);
+  if (recharge) return { kind: "recharge", min: recharge.min, max: recharge.max };
+  const parJour = /\(\s*(\d+)\s*\/\s*(?:day|jour)\b([^)]*)\)/i.exec(name);
+  if (!parJour || Number(parJour[1]) < 1) return null;
+  const antre = /(\d+)\s*\/\s*(?:day|jour)\s+(?:in|dans)\b/i.exec(parJour[2] ?? "");
+  return { kind: "per_day", times: Number(parJour[1]), ...(antre ? { lair_times: Number(antre[1]) } : {}) };
+}
 
 /**
  * V3.1-129, reçu de V3.1-79 — la recharge d'une capacité de créature
@@ -47,6 +73,12 @@ export function abilityKey(name: string): string {
   return slugify(abilityName(name));
 }
 
+/** V4-60 : l'identifiant stable d'une action ou d'un trait, la clé de son nom sans mention d'usage, bornée au motif de `zCreatureEntryId`. */
+export function idDeCreature(name: string): string {
+  const cle = abilityKey(name).replace(/^[^a-z0-9]+/, "").slice(0, 80);
+  return cle || "action";
+}
+
 export function isSpent(used: Readonly<Record<string, number>>, key: string): boolean {
   return (used[key] ?? 0) > 0;
 }
@@ -79,10 +111,11 @@ export function rollRechargesAtTurnStart(
 }
 
 /** Les capacités à recharge d'une liste d'actions (nom et texte), dans l'ordre ; une clé déjà vue n'est gardée qu'une fois. */
-export function rechargeAbilitiesFrom(entries: readonly { name: string; text: string }[]): (RechargeableAbility & { name: string })[] {
+export function rechargeAbilitiesFrom(entries: readonly EntreeAUsage[]): (RechargeableAbility & { name: string })[] {
   const out: (RechargeableAbility & { name: string })[] = [];
   for (const e of entries) {
-    const recharge = readRecharge(`${e.name} ${e.text}`);
+    const brique = e.play?.usage ?? e.usage;
+    const recharge = brique ? (brique.kind === "recharge" ? { min: brique.min, max: brique.max } : null) : readRecharge(`${e.name} ${e.text}`);
     if (!recharge) continue;
     const key = abilityKey(e.name);
     if (key && !out.some((a) => a.key === key)) out.push({ key, name: abilityName(e.name), recharge });
@@ -99,21 +132,17 @@ export function rechargeAbilitiesFrom(entries: readonly { name: string; text: st
  * commun (`zRuleResource`, celui des personnages) : « (Recharge 5–6) » → une
  * utilisation, regagnée au repos court et par le d6 du début de tour
  * (`recharge_roll`) ; « (3/Day) » → trois, regagnées au repos long. V4-60 les
- * écrira dans la fiche de créature ; d'ici là, elles se lisent dans le nom.
+ * écrit dans la fiche (`play.usage`, `usage` d'un trait) ; une fiche d'avant se lit dans le nom.
  */
-export function creatureResourcesFrom(entries: readonly { name: string; text: string }[]): RuleResource[] {
+export function creatureResourcesFrom(entries: readonly EntreeAUsage[]): RuleResource[] {
   const out: RuleResource[] = [];
   for (const e of entries) {
     const key = abilityKey(e.name);
     if (!key || out.some((r) => r.key === key)) continue;
     const label = { en: abilityName(e.name) };
-    const recharge = readRecharge(e.name);
-    if (recharge) {
-      out.push({ key, label, max: { op: "num", value: 1 }, recharge: "short_rest", recharge_roll: { min: recharge.min, max: recharge.max } });
-      continue;
-    }
-    const parJour = /\(\s*(\d+)\s*\/\s*(?:day|jour)\b/i.exec(e.name);
-    if (parJour && Number(parJour[1]) >= 1) out.push({ key, label, max: { op: "num", value: Number(parJour[1]) }, recharge: "long_rest" });
+    const usage = usageDe(e);
+    if (usage?.kind === "recharge") out.push({ key, label, max: { op: "num", value: 1 }, recharge: "short_rest", recharge_roll: { min: usage.min, max: usage.max } });
+    else if (usage?.kind === "per_day") out.push({ key, label, max: { op: "num", value: usage.times }, recharge: "long_rest" });
   }
   return out;
 }

@@ -32,6 +32,12 @@ export function chercherLeCache(
   return { trouve: total >= p.stealthTotal, parPassive: false, jet: { naturel, total } };
 }
 
+/** V4-140 — le bonus de Discrétion d'une fiche allégée : la compétence écrite (« Stealth », « Discrétion »), sinon le modificateur de Dextérité. */
+export function bonusDeDiscretion(fiche: { skills?: Readonly<Record<string, number>>; abilities: { dex: number } }): number {
+  const ecrit = Object.entries(fiche.skills ?? {}).find(([nom]) => /^(stealth|discr[ée]tion)$/i.test(nom.trim()));
+  return ecrit ? ecrit[1] : Math.floor((fiche.abilities.dex - 10) / 2);
+}
+
 /** Le bonus de Perception d'une fiche allégée : la compétence écrite (« Perception »), sinon le modificateur de Sagesse. */
 export function bonusDePerception(fiche: { skills?: Readonly<Record<string, number>>; abilities: { wis: number } }): number {
   const ecrit = Object.entries(fiche.skills ?? {}).find(([nom]) => /^perception$/i.test(nom.trim()));

@@ -1,3 +1,4 @@
+import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -58,7 +59,7 @@ async function actionsDe(supabase: TypedClient, p: CombatParticipantRow, campaig
   }
   if (p.source_kind === "statblock" && p.rule_key) {
     const car = await getParticipantCharacteristics(supabase, { participant: p, campaignId, locale });
-    return car.kind === "monster" ? (car.actions?.actions ?? []).map((a) => ({ name: a.name, text: a.description })) : null;
+    return car.kind === "monster" ? (car.actions?.actions ?? []).map(actionDeFiche) : null;
   }
   return null;
 }

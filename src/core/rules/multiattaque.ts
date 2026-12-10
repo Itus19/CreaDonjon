@@ -1,5 +1,7 @@
-import { z } from "zod";
-import { moyenneDegats, npcAttacks, type NpcAttack } from "./npcRolls";
+import type { z } from "zod";
+import { zMultiattackStep, type Multiattack } from "../schemas/rule-blocks/creatureBlocks";
+import { moyenneDegats, npcAttacks, type ActionDeFiche, type NpcAttack } from "./npcRolls";
+import { idDeCreature } from "./creatureRecharge";
 
 /**
  * V4-104 (brique F2) — la multiattaque d'une créature : une action qui
@@ -18,19 +20,8 @@ import { moyenneDegats, npcAttacks, type NpcAttack } from "./npcRolls";
  * fixe du moteur (ADR 0121) : l'IA n'en décide rien (ADR 0148).
  */
 
-const zNomsDAttaque = z.array(z.string().min(1)).min(1).max(6);
-
-/** Un pas : `count` attaques, chacune prise parmi `attacks` (« using A or B in any combination »). */
-export const zMultiattackStep = z.object({ attacks: zNomsDAttaque, count: z.number().int().min(1).max(12) });
-export const zMultiattack = z.object({
-  /** Les variantes entières (« …, or it makes two Hurl Flame attacks ») ; la créature en joue une. */
-  options: z.array(z.object({ steps: z.array(zMultiattackStep).min(1).max(6) })).min(1).max(4),
-  /** « It can replace one attack with a Talons attack » : `count` attaques au plus (`null` : n'importe laquelle). */
-  replace: z.object({ count: z.number().int().min(1).max(12).nullable(), with: zNomsDAttaque }).optional(),
-  /** Les capacités qui ne sont pas des attaques (« and uses Constrict ») : nommées, jouées par leur propre brique. */
-  uses: z.array(z.string().min(1)).max(6).optional(),
-});
-export type Multiattack = z.infer<typeof zMultiattack>;
+// V4-60 : le schéma vit avec les autres briques de la fiche de créature (`creatureBlocks.ts`), sans dépendance du moteur.
+export { zMultiattack, zMultiattackStep, type Multiattack } from "../schemas/rule-blocks/creatureBlocks";
 
 const NOMBRES: Readonly<Record<string, number>> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
 const nombre = (mot: string): number | null => NOMBRES[mot.toLowerCase()] ?? (/^\d+$/.test(mot) ? Number(mot) : null);
@@ -53,6 +44,8 @@ function nomsConnus(liste: string, connus: readonly string[]): string[] | null {
 /** Les noms de capacités d'un « uses X, Y, or Z [twice] [if available] » (sans vérification : ce ne sont pas des attaques). */
 function nomsDUsage(liste: string): string[] {
   return liste
+    // V4-60 : « uses either Consume Memories or Dominate Mind » (Aboleth).
+    .replace(/^either\s+/i, "")
     .replace(/\s+(?:twice|if available|this turn).*$/i, "")
     .replace(/\s+to cast\b.*$/i, "")
     .replace(/\(([A-Z])\)\s*/g, "")
@@ -165,11 +158,70 @@ export function readMultiattack(text: string, actionNames: readonly string[]): M
   return { options, ...(replace ? { replace } : {}), ...(uniques.length > 0 ? { uses: uniques } : {}) };
 }
 
-/** La multiattaque d'une liste d'actions de fiche allégée (`{ name, text }`), ou `null`. */
-export function multiattaqueDesActions(actions: readonly { name: string; text: string }[]): Multiattack | null {
+/**
+ * V4-60 (ADR 0160) — une multiattaque écrite en briques cite les actions par
+ * leur `id` (stable, gardé par la traduction) ; le moteur, lui, les cherche
+ * par le nom affiché. `null` si un `id` ne désigne aucune action de la fiche.
+ */
+export function multiattaqueEnNoms(m: Multiattack, actions: readonly { name: string; id?: string }[]): Multiattack | null {
+  const nom = (id: string): string | null => actions.find((a) => (a.id ?? idDeCreature(a.name)) === id)?.name ?? null;
+  const noms = (ids: readonly string[]): string[] | null => {
+    const out = ids.map(nom);
+    return out.every((n): n is string => n !== null) ? out : null;
+  };
+  const options: Multiattack["options"] = [];
+  for (const o of m.options) {
+    const steps: Multiattack["options"][number]["steps"] = [];
+    for (const p of o.steps) {
+      const attacks = noms(p.attacks);
+      if (!attacks) return null;
+      steps.push({ attacks, count: p.count });
+    }
+    options.push({ steps });
+  }
+  const remplacants = m.replace ? noms(m.replace.with) : null;
+  if (m.replace && !remplacants) return null;
+  const uses = m.uses?.map((u) => nom(u) ?? u);
+  return { options, ...(m.replace && remplacants ? { replace: { count: m.replace.count, with: remplacants } } : {}), ...(uses?.length ? { uses } : {}) };
+}
+
+const NOMBRES_FR: Readonly<Record<string, number>> = { une: 1, un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8 };
+
+/**
+ * V4-60 — la multiattaque d'une fiche saisie en français, dans ses formes
+ * simples : « Le dragon effectue trois attaques de Saignée », « … une attaque
+ * de Morsure et deux attaques de Griffe ». Une forme plus riche (choix,
+ * remplacement, usages) rend `null` : une attaque par tour, jamais devinée.
+ */
+export function readMultiattackFr(text: string, actionNames: readonly string[]): Multiattack | null {
+  const brut = text.trim();
+  // « Le dragon effectue trois attaques de Saignée » (SRD officiel) ou « deux attaques de Poing ou deux de Javeline » (saisie personnelle).
+  const corps = (/\beffectue\s+(.+?)(?:\.|$)/i.exec(brut)?.[1] ?? /^(.+?)(?:\.|$)/.exec(brut)?.[1])?.trim();
+  if (!corps || /\b(?:autant|remplacer|utilise|niveau)\b/i.test(corps)) return null;
+  const options: Multiattack["options"] = [];
+  for (const variante of corps.split(/\s+ou\s+(?=(?:une?|deux|trois|quatre|cinq|six|sept|huit|\d+)\s)/i)) {
+    const steps: z.infer<typeof zMultiattackStep>[] = [];
+    for (const morceau of variante.split(/\s*,\s*|\s+et\s+/i)) {
+      const m = /^(\w+)\s+(?:attaques?\s+)?(?:de\s+|d['’])(.+)$/i.exec(morceau.trim());
+      const count = m ? (NOMBRES_FR[m[1]!.toLowerCase()] ?? (/^\d+$/.test(m[1]!) ? Number(m[1]) : undefined)) : undefined;
+      const attacks = m ? nomsConnus(m[2]!, actionNames) : null;
+      if (!count || !attacks) return null;
+      steps.push({ attacks, count });
+    }
+    if (steps.length === 0) return null;
+    options.push({ steps });
+  }
+  return options.length > 0 ? { options } : null;
+}
+
+/** La multiattaque d'une liste d'actions de fiche : ses briques (`play.multiattack`) d'abord, sinon son texte anglais, puis français. */
+export function multiattaqueDesActions(actions: readonly ActionDeFiche[]): Multiattack | null {
+  const enBriques = actions.find((a) => a.play?.multiattack);
+  if (enBriques?.play?.multiattack) return multiattaqueEnNoms(enBriques.play.multiattack, actions);
   const action = actions.find((a) => /^(multiattack|attaques multiples)\b/i.test(a.name.trim()));
   if (!action) return null;
-  return readMultiattack(action.text, actions.map((a) => a.name));
+  const noms = actions.map((a) => a.name);
+  return readMultiattack(action.text, noms) ?? readMultiattackFr(action.text, noms);
 }
 
 /** Le nombre d'attaques qu'une action Attaque permet : la variante la plus longue (le budget de la table, V3.1-165). */
@@ -178,7 +230,7 @@ export function attaquesParAction(m: Multiattack): number {
 }
 
 /** Le nombre d'attaques d'une action Attaque pour une fiche de créature : sa multiattaque, sinon 1. */
-export function attaquesParActionDesActions(actions: readonly { name: string; text: string }[]): number {
+export function attaquesParActionDesActions(actions: readonly ActionDeFiche[]): number {
   const m = multiattaqueDesActions(actions);
   return m ? attaquesParAction(m) : 1;
 }
@@ -222,6 +274,6 @@ export function sequenceDeMultiattaque(m: Multiattack, attaques: readonly NpcAtt
 }
 
 /** Les attaques et la multiattaque d'une fiche allégée, lues une fois. */
-export function attaquesDeLaFiche(actions: readonly { name: string; text: string }[]): { attaques: NpcAttack[]; multiattaque: Multiattack | null } {
+export function attaquesDeLaFiche(actions: readonly ActionDeFiche[]): { attaques: NpcAttack[]; multiattaque: Multiattack | null } {
   return { attaques: npcAttacks(actions), multiattaque: multiattaqueDesActions(actions) };
 }

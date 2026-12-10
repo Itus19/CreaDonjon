@@ -83,12 +83,13 @@ export default function RangeesLancer({
   return (
     <>
       {lancables.map((l) => {
-        const cle = `${l.kind}:${l.cle}`;
+        const cle = `${l.kind}:${l.cle}${l.cout ? `:${l.cout}` : ""}`;
         const { niveau } = l.kind === "sort" ? classerSort(blocs[l.cle]) : { niveau: null };
         const morceaux = [
           l.kind === "sort" ? (blocs[l.cle] ? (niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau: niveau ?? 0 })) : t("incantation")) : null,
           l.recharge ? (l.reste === 0 ? t("rechargeVide") : t("recharge")) : l.usages === null ? (l.kind === "sort" ? t("aVolonte") : null) : t("usagesJour", { reste: l.reste ?? 0, max: l.usages }),
           l.dd !== null ? t("sauvegardeDd", { dd: l.dd }) : null,
+          l.cout === "bonus" ? t("coutBonus") : l.cout === "reaction" ? t("coutReaction") : null,
         ].filter((m): m is string => m !== null);
         const epuise = l.reste === 0;
         return (

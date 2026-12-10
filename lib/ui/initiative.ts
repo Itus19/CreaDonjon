@@ -524,6 +524,8 @@ export interface Lancable {
   recharge: boolean;
   /** Sa zone lue dans le texte d'une action à sauvegarde ; un sort la prend dans sa fiche de règle (`zoneDuSort`). */
   zone: ZoneDeSort | null;
+  /** V4-139 : un sort lancé par une action bonus ou une réaction de la fiche (Foulée brumeuse, Magie protectrice). */
+  cout?: "bonus" | "reaction";
 }
 
 /**
@@ -545,7 +547,7 @@ export function lancablesDeMonstre(actions: readonly { name: string; text: strin
   const incantation = incantationDuPnj(actions);
   for (const s of incantation?.sorts ?? []) {
     const deja = used[`spell:${s.key}`] ?? 0;
-    out.push({ kind: "sort", cle: s.key, nom: s.nom, usages: s.usages, reste: s.usages === null ? null : Math.max(0, s.usages - deja), dd: incantation?.dd ?? null, recharge: false, zone: null });
+    out.push({ kind: "sort", cle: s.key, nom: s.nom, usages: s.usages, reste: s.usages === null ? null : Math.max(0, s.usages - deja), dd: incantation?.dd ?? null, recharge: false, zone: null, ...(s.cout ? { cout: s.cout } : {}) });
   }
   return out;
 }

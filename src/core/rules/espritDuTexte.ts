@@ -1,3 +1,4 @@
+import { vitessesDuTexte } from "./vitessesCreature";
 import { parseFormula, type FormulaNode } from "@/src/core/formula";
 import type { CreatureVariant } from "@/src/core/schemas/rule-blocks";
 
@@ -130,7 +131,7 @@ export function espritDuTexte(champs: Readonly<Record<string, string>>, blocs: {
     if (tags.length === 0) vitesse[mode] = valeur;
     for (const t of tags) {
       const p = sur(t);
-      p.speed = { ...(p.speed ?? {}), [mode]: valeur };
+      p.speed = { ...(p.speed ?? {}), ...vitessesDuTexte({ [mode]: valeur }) };
     }
   }
 
@@ -215,7 +216,7 @@ export function espritDuTexte(champs: Readonly<Record<string, string>>, blocs: {
     armor_class: caBase + base,
     hit_points: Number(tetes[0]![1]),
     hit_dice: "",
-    speed: vitesse,
+    speed: vitessesDuTexte(vitesse),
     abilities,
     ...(communes.damage_resistances.length > 0 ? { damage_resistances: communes.damage_resistances } : {}),
     ...(communes.damage_immunities.length > 0 ? { damage_immunities: communes.damage_immunities } : {}),
