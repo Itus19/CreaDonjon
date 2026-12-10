@@ -171,6 +171,15 @@ Un effet qui dure s'écrit dans `entity_active_effects` (SCHEMA.md §12.2) : par
 
 L'augmentation de caractéristique d'un don n'est pas un bloc : c'est un choix `ability` du bloc `choices` avec `increase` (`amount` 1 ou 2, `max` jusqu'à 30), qui pose un modificateur portant un plafond (`Modifier.cap`) ; le plafond de la fiche est le plus haut entre celui du ruleset et ceux des modificateurs (les faveurs épiques montent à 30). La création de personnage juge les prérequis d'un don choisi (`unmetPrerequisites`, `prerequisites.ts`) sur la fiche calculée sans ce don, refuse aussi un don déjà pris qui ne se reprend pas, et dit chaque fois pourquoi ; la fiche du serveur, elle, avertit seulement. Un état garde `condition_effects` et y gagne `effect`, l'effet qui dure en briques D8 à D10 (V4-105) : la fiche de l'état l'affiche en phrases (`phrasesDEtat`), et le moteur le lira sur la fiche plutôt que dans `SRD_CONDITION_EFFECTS` avec V4-124. La fiche minimale : `feature` exige `feat` quand le texte d'origine nomme une catégorie de don (`requiredBlocks.ts`), rien d'autre. Une fiche maison ou une surcharge écrite avant V4-56 se relit par la v1 ; `scripts/convertir-fiches-de-don-v4-56.ts` la réécrit en base.
 
+**La fiche de classe et de sous-classe standard (V4-57, ADR 0155).** Une classe garde ses blocs (`class_basics`, `class_progression`, `subclass_slot`, `spellcasting_progression`, `class_equipment`) et cite ses aptitudes par renvoi. Une sous-classe fait désormais de même :
+
+| Bloc | Layout | Contenu |
+|---|---|---|
+| `subclass_features` | `progression_table` | v2 : `features`, des renvois `{ feature, level }` vers des fiches `feature` (niveau de classe) ; facultatifs, `columns` (`key`, `label`, `kind` `value` ou `die`) et `rows` (`level`, `values`), une colonne propre à la sous-classe, fondue dans la progression de la classe quand elle est choisie et lue par une ressource en `column.<clé>` |
+| `granted_spells` | `table` | sur la fiche d'une aptitude (ou d'un don) : les sorts toujours préparés, `spells` (`key`, `at_level`, `always_prepared`). Niveau de classe pour une aptitude de classe ou de sous-classe, niveau du personnage sinon |
+
+Toute mécanique d'une aptitude de sous-classe vit sur sa fiche (`modifiers`, `choices`, `granted_spells`, `resources`, `activation`) ; la clé de ses choix reste `<sous-classe>.<aptitude>.<choix>`. Clés : celles de l'import SRD, sinon `<sous-classe>-<identifiant du nom>`. Une sous-classe écrite avant V4-57 se relit par `subclassFeaturesV1ToV2` si la table brute de l'import est là ; `scripts/convertir-sous-classes-v4-57.ts` réécrit les autres en base. La fiche minimale : `class` exige `class_progression`, `class_basics` et `subclass_slot` ; `subclass` exige `subclass_features`. Au 10 décembre, elle couvre les 12 classes et les 12 sous-classes du SRD 2024, et les 36 sous-classes personnelles.
+
 ### Système monétaire (V3.1-217, ADR 0102)
 
 | Bloc | Layout | Contenu |
@@ -184,7 +193,8 @@ C'est ce qui répond à « n'oublier aucune information ». Chaque `entry_type` 
 ```ts
 const REQUIRED_BLOCKS: Record<EntryType, BlockType[]> = {
   spell: ['spell_casting'],          // `effects` seulement quand le texte décrit une mécanique (requiredBlocks.ts)
-  class: ['class_progression'],
+  class: ['class_progression', 'class_basics', 'subclass_slot'],
+  subclass: ['subclass_features'],   // v2 : des renvois vers des fiches `feature` (V4-57)
   weapon: ['weapon'],
   monster: ['stat_block'],
   feature: ['feat'],                 // seulement quand le texte d'origine nomme une catégorie de don (V4-56)

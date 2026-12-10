@@ -1,5 +1,6 @@
 import { effectsV1ToV2, spellCastingV1ToV2 } from "../../rules/spellForm";
 import { prerequisitesV1ToV2 } from "./featBlocks";
+import { subclassFeaturesV1ToV2 } from "../../rules/subclass";
 
 /**
  * V4-61 (ADR 0152 §7) — relire un bloc écrit dans une ancienne forme.
@@ -32,7 +33,22 @@ export const BLOCK_VERSIONS: BlockVersionRegistry = {
   effects: { current: 2, upgrades: { 1: effectsV1ToV2 } },
   // V4-56 : des textes aux conditions lues par le moteur (`featBlocks.ts`).
   prerequisites: { current: 2, upgrades: { 1: prerequisitesV1ToV2 } },
+  // V4-57 (ADR 0155) : des aptitudes en ligne aux renvois vers des fiches `feature`.
+  subclass_features: { current: 2, upgrades: { 1: subclassFeaturesV1ToV2 } },
 };
+
+/**
+ * V4-57 — les blocs dont la forme courante ne porte aucun texte à traduire :
+ * une traduction écrite contre leur ancienne forme (`subclass_features` en
+ * ligne, avec ses noms en français) est ignorée, la ligne de base fait foi.
+ */
+export const UNTRANSLATED_BLOCK_TYPES: ReadonlySet<string> = new Set(["subclass_features"]);
+
+/** La donnée d'une ligne, ou sa traduction si le bloc en admet une. */
+export function translatedBlockData(blockType: string, translated: Readonly<Record<string, unknown>>, data: unknown): unknown {
+  if (UNTRANSLATED_BLOCK_TYPES.has(blockType)) return data;
+  return translated[blockType] ?? data;
+}
 
 /** La version qu'un écrivain écrit pour ce type de bloc. 1 pour un bloc qui n'a jamais changé de forme. */
 export function currentBlockVersion(blockType: string, registry: BlockVersionRegistry = BLOCK_VERSIONS): number {

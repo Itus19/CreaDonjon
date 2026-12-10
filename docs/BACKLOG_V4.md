@@ -78,7 +78,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-54](backlog-v4/05-toutes-les-regles-jouables/54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☑ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes | — |
 | [V4-55](backlog-v4/05-toutes-les-regles-jouables/55-une-fiche-de-sort-standard-et-son-outil.md) | ☑ | Opus | sans | Une fiche de sort standard, en peu de blocs | — |
 | [V4-56](backlog-v4/05-toutes-les-regles-jouables/56-des-fiches-de-dons-et-d-aptitudes-standard.md) | ☑ | Opus | sans | Des fiches de dons, d'aptitudes et d'états standard | — |
-| [V4-57](backlog-v4/05-toutes-les-regles-jouables/57-des-fiches-de-classes-et-sous-classes-standard.md) | ☐ | Opus | sans | Des fiches de classes et de sous-classes standard | — |
+| [V4-57](backlog-v4/05-toutes-les-regles-jouables/57-des-fiches-de-classes-et-sous-classes-standard.md) | ☑ | Opus | sans | Des fiches de classes et de sous-classes standard | — |
 | [V4-58](backlog-v4/05-toutes-les-regles-jouables/58-des-fiches-d-especes-et-d-historiques-standard.md) | ☐ | Opus | sans | Des fiches d'espèces et d'historiques standard | — |
 | [V4-59](backlog-v4/05-toutes-les-regles-jouables/59-des-fiches-d-objets-standard.md) | ☐ | Opus | sans | Des fiches d'objets magiques et d'équipement standard (dont le parchemin de sort) | — |
 | [V4-60](backlog-v4/05-toutes-les-regles-jouables/60-des-fiches-de-creatures-standard.md) | ☐ | Opus | sans | Des fiches de créatures standard | — |

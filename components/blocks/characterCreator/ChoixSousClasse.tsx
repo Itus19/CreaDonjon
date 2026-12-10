@@ -7,18 +7,34 @@ import { premierePhrase, texteDescription } from "@/lib/ui/texteRegle";
 import { renderBlockData } from "@/components/rules/blockContentRenderer";
 import { toggleChoice } from "@/components/blocks/characterChoiceUtils";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "../useRuleEntryBlocks";
+import { useWorldRuleEntries } from "../useWorldRuleEntries";
 import FicheSelection, { type LigneFiche } from "./FicheSelection";
 
-/** Les aptitudes d'une sous-classe, lues sans confiance dans le bloc `subclass_features` (traduit par la route). */
-export function aptitudesDeSousClasse(blocs: readonly RuleEntryBlockData[] | undefined): { nom: string; niveau: number; texte: string }[] {
+/** V4-57 (ADR 0155) : les renvois d'une sous-classe vers ses aptitudes (bloc `subclass_features`), lus sans confiance. */
+export function renvoisDeSousClasse(blocs: readonly RuleEntryBlockData[] | undefined): { cle: string; niveau: number }[] {
   const features = (blocs?.find((b) => b.blockType === "subclass_features")?.data as { features?: unknown } | undefined)?.features;
   if (!Array.isArray(features)) return [];
   return features.flatMap((f) => {
     if (!f || typeof f !== "object") return [];
-    const { name, level, description } = f as { name?: unknown; level?: unknown; description?: unknown };
-    if (typeof name !== "string" || typeof level !== "number") return [];
-    return [{ nom: name, niveau: level, texte: typeof description === "string" ? description : "" }];
+    const { feature, level } = f as { feature?: unknown; level?: unknown };
+    return typeof feature === "string" && typeof level === "number" ? [{ cle: feature, niveau: level }] : [];
   });
+}
+
+/**
+ * Les aptitudes d'une sous-classe : ses renvois, le nom de chaque fiche
+ * (liste des règles du monde, déjà en cache) et son texte (ses blocs, une
+ * requête pour toutes). V4-57 : elles ne vivent plus dans la sous-classe.
+ */
+export function useAptitudesDeSousClasse(worldSlug: string, blocsSousClasse: readonly RuleEntryBlockData[] | undefined): { nom: string; niveau: number; texte: string }[] {
+  const renvois = renvoisDeSousClasse(blocsSousClasse);
+  const blocs = useRuleEntryBlocks(
+    worldSlug,
+    renvois.map((r) => r.cle)
+  );
+  const regles = useWorldRuleEntries(worldSlug);
+  const noms = new Map(regles.map((r) => [r.key, r.name]));
+  return renvois.map((r) => ({ nom: noms.get(r.cle) ?? r.cle, niveau: r.niveau, texte: texteDescription(blocs[r.cle]) }));
 }
 
 /** Le compteur « Choisissez-en un. 1 / 1 », commun aux sélecteurs de l'assistant. */
@@ -67,6 +83,7 @@ export function ChoixSousClasse({
     sous.options.map((o) => o.cle)
   );
   const [touche, setTouche] = useState<string | null>(null);
+  const aptitudes = useAptitudesDeSousClasse(worldSlug, blocs[touche ?? sous.choisis[0] ?? ""]);
 
   if (sous.options.length === 0) {
     return <p className="rounded-md border border-dashed border-edge px-3 py-2 text-sm text-ink-muted">{t("aucune")}</p>;
@@ -74,7 +91,7 @@ export function ChoixSousClasse({
 
   const vu = sous.options.find((o) => o.cle === (touche ?? sous.choisis[0]));
   const lignes: LigneFiche[] = vu
-    ? aptitudesDeSousClasse(blocs[vu.cle]).map((a) => ({
+    ? aptitudes.map((a) => ({
         nom: `${t("niveau", { n: a.niveau })} · ${a.nom}`,
         ...(a.texte ? { texte: premierePhrase(a.texte), entier: a.texte } : {}),
       }))

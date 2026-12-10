@@ -257,6 +257,8 @@ export const MECHANICAL_BLOCK_TYPES = [
   "weapon",
   "armor",
   "choices",
+  // V4-57 (ADR 0155) : sorts accordés d'office, lus par la fiche calculée.
+  "granted_spells",
   "character_rules",
   "class_progression",
 ] as const;

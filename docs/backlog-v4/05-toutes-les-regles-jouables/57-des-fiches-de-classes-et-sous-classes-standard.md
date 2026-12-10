@@ -1,4 +1,4 @@
-# ☐ V4-57 — Des fiches de classes et de sous-classes standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
+# ☑ V4-57 — Des fiches de classes et de sous-classes standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -31,16 +31,25 @@ En plus pour cette famille :
 - la création d'une sous-classe ou d'une classe entière passe à V4-63 (décision de l'auteur du 9 décembre).
 
 **Critères d'acceptation**
-- [ ] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
-- [ ] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
-- [ ] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
-- [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
-- [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
-- [ ] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
-- [ ] Aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
-- [ ] Une sous-classe du contenu personnel se choisit à la création de personnage, et ses aptitudes apparaissent au bon niveau.
+- [x] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
+- [x] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
+- [x] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
+- [x] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
+- [x] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
+- [x] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
+- [x] Aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Une sous-classe du contenu personnel se choisit à la création de personnage, et ses aptitudes apparaissent au bon niveau.
 
 **Dépend de.** V4-56, puisque les aptitudes sont des fiches `feature`, et V4-55.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (10 décembre 2026, ADR 0155).
+- **Modèle.** `subclass_features` passe en v2 : des renvois `{ feature, level }` vers des fiches `feature`, comme la classe, plus une colonne propre facultative (`columns`, `rows` ; `value`, ou `die` dont la valeur est le nombre de faces), fondue dans la progression de la classe (`mergeProgressions`) et lue par une ressource en `column.<clé>`. Bloc nouveau `granted_spells` (sorts toujours préparés, par niveau de classe), partagé avec les dons. « La colonne alimente une ressource » est déduit, pas stocké. Relecture v1 → v2 dans `blockVersions.ts` ; traductions v1 de `subclass_features` ignorées.
+- **Corpus.** Import SRD : les aptitudes de sous-classe sont les fiches `feature` de l'import, citées d'après les `Levels` du SRD ; la progression de classe ne reprend plus les niveaux de sous-classe. `subclasses-2024.json` disparaît : sa mécanique va dans `modifiers-2024.json` et `choices-2024.json`, les sorts de domaine, de serment et de lignage dans `granted-spells-2024.json` (40 sorts). Import personnel (V4-53) : une fiche par aptitude (`<sous-classe>-<nom>`). Contenu déjà en base : `scripts/convertir-sous-classes-v4-57.ts` (à blanc le 10 décembre : 36 sous-classes, 176 fiches à créer, 8 fiches maison déjà là et reprises, aucun refus).
+- **Lecteurs.** Fiche calculée (`resolvedRuleset`), création de personnage (choix de sous-classe : noms et textes lus sur les fiches citées), renvois, rapport de couverture. La clé des choix d'une aptitude de sous-classe ne change pas : les personnages gardent leurs réponses. La route « rendre jouable » et `AptitudesJouables` (V3.1-202) disparaissent : chaque aptitude a déjà sa fiche.
+- **Ancien formulaire.** `CreateHomebrewSubclassForm` écrit la sous-classe et une fiche par aptitude (texte, sorts toujours préparés) ; en édition, il relit ces fiches.
+- **Affichage (esquisse A, choisie par l'auteur le 10 décembre).** Classe : puces d'identité (dé de vie, sauvegardes, caractéristiques à privilégier, multiclassage, type de lanceur), maîtrises, table soignée (◆ sur une colonne qui remplit une ressource, déduit des blocs `resources`), puis une carte par aptitude. Sous-classe : puce de la classe, sorts toujours préparés en tableau soigné, une ligne par niveau de classe (colonnes propres comprises), puis une carte par aptitude. Écart à l'esquisse : pas de badge « jouable / partielle » sur chaque carte (il demanderait le calcul de couverture à chaque lecture).
+- **Fiche minimale.** `class` : `class_progression`, `class_basics`, `subclass_slot` ; `subclass` : `subclass_features`. Elle couvre les 12 classes et les 12 sous-classes du SRD 2024 et les 36 sous-classes personnelles.
+- **Aucun champ pour une seule fiche.** Aucune exception.
+- **Couverture.** Avant : Classes 12/12 jouables, Sous-classes 1 jouable, 7 partielles, 4 non évaluées. Le rapport se régénère après le réimport (sans réimport, six aptitudes SRD perdent leur mécanique, qui vit désormais sur leur fiche).
+- **Ce que l'éditeur de V4-63 devra saisir.** Sous-classe : nom, classe parente, texte, aptitudes (nom, niveau, texte, sorts toujours préparés avec leur niveau, puis les briques jouables de la fiche `feature`), colonne propre (clé, libellé, valeur ou dé, une valeur par niveau). Classe : `class_basics` (dé de vie, caractéristique principale, sauvegardes, maîtrises, prérequis de multiclasse), `class_progression` (colonnes, aptitudes par niveau), `subclass_slot`, `spellcasting_progression`, `class_equipment`.

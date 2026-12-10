@@ -142,7 +142,7 @@
     ]
   },
   "champion-improved-critical": {
-    "_regle": "Critique ameliore (Champion, niveau 3) : critique sur 19-20 aux attaques d'arme et a mains nues. L'effet vit dans subclasses-2024.json (aptitude de sous-classe) ; ce bloc dit seulement, sur la fiche de regle, que la regle est jouable (`set` : le doublon est sans effet).",
+    "_regle": "Critique ameliore (Champion, niveau 3) : critique sur 19-20 aux attaques d'arme et a mains nues.",
     "modifiers": [
       {
         "target": "crit_range.weapon",
@@ -326,7 +326,7 @@
     ]
   },
   "champion-superior-critical": {
-    "_regle": "Critique superieur (Champion 15) : critique sur 18-20 aux attaques d'arme et a mains nues (V4-70). L'effet vit dans subclasses-2024.json (aptitude de sous-classe) ; ce bloc dit, sur la fiche de regle, que la regle est jouable (`set` : le doublon est sans effet).",
+    "_regle": "Critique superieur (Champion 15) : critique sur 18-20 aux attaques d'arme et a mains nues (V4-70).",
     "modifiers": [
       {
         "target": "crit_range.weapon",
@@ -629,6 +629,47 @@
         "target": "attunement_slots",
         "op": "set",
         "value": 4
+      }
+    ]
+  },
+  "draconic-sorcery-elemental-affinity": {
+    "_regle": "Elemental Affinity (draconic-sorcery) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "modifiers": [
+      {
+        "target": "damage.spell.{choice:draconic-sorcery.elemental-affinity.damage-type}",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "ability.cha"
+        }
+      },
+      {
+        "target": "resist.{choice:draconic-sorcery.elemental-affinity.damage-type}",
+        "op": "add",
+        "value": 1
+      }
+    ]
+  },
+  "fiend-patron-fiendish-resilience": {
+    "_regle": "Fiendish Resilience (fiend-patron) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "modifiers": [
+      {
+        "target": "resist.{choice:fiend-patron.fiendish-resilience.damage-type}",
+        "op": "add",
+        "value": 1
+      }
+    ]
+  },
+  "champion-remarkable-athlete": {
+    "_regle": "Remarkable Athlete (champion) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "modifiers": [
+      {
+        "target": "initiative",
+        "op": "advantage"
+      },
+      {
+        "target": "skill.athletics",
+        "op": "advantage"
       }
     ]
   }

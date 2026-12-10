@@ -65,4 +65,21 @@ describe("extractDerivedRefs", () => {
     };
     expect(extractDerivedRefs([{ block_type: "class_progression", data }])).toEqual([]);
   });
+
+  it("V4-57 : une sous-classe accorde ses aptitudes ; une fiche qui donne des sorts d'office les utilise", () => {
+    expect(
+      extractDerivedRefs([
+        { block_type: "subclass_features", data: { features: [{ feature: "life-disciple-of-life", level: 3 }, { feature: "life-blessed-healer", level: 6 }] } },
+        { block_type: "granted_spells", data: { spells: [{ key: "bless", at_level: 3, always_prepared: true }] } },
+      ])
+    ).toEqual([
+      { target_key: "life-disciple-of-life", ref_kind: "grants", path: "blocks.subclass_features.features[0]" },
+      { target_key: "life-blessed-healer", ref_kind: "grants", path: "blocks.subclass_features.features[1]" },
+      { target_key: "bless", ref_kind: "grants", path: "blocks.granted_spells.spells[0]" },
+    ]);
+  });
+
+  it("V4-57 : une sous-classe encore en forme 1 (aptitudes en ligne) ne produit rien", () => {
+    expect(extractDerivedRefs([{ block_type: "subclass_features", data: { features: [{ name: "Survivor", level: 18, description: "…" }] } }])).toEqual([]);
+  });
 });

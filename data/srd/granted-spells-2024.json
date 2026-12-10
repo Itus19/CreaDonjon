@@ -1,0 +1,226 @@
+{
+  "_lisezmoi": [
+    "V4-57 (ADR 0155) — Sorts toujours préparés des aptitudes du SRD 2024, écrits à la main d'après leur table (le JSON du SRD ne les porte qu'en prose).",
+    "Clé : l'`index` de la fiche d'aptitude. `at_level` : niveau de la CLASSE qui accorde l'aptitude. DONNÉE, jamais code : ingest-srd.ts la pose en bloc `granted_spells` et la valide. Suivi par Git (SRD sous CC-BY-4.0, voir NOTICE.md)."
+  ],
+  "life-domain-spells": {
+    "_regle": "Sorts du Domaine de la Vie : toujours préparés selon le niveau de classe.",
+    "spells": [
+      {
+        "key": "aid",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "bless",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "cure-wounds",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "lesser-restoration",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "mass-healing-word",
+        "at_level": 5,
+        "always_prepared": true
+      },
+      {
+        "key": "revivify",
+        "at_level": 5,
+        "always_prepared": true
+      },
+      {
+        "key": "aura-of-life",
+        "at_level": 7,
+        "always_prepared": true
+      },
+      {
+        "key": "death-ward",
+        "at_level": 7,
+        "always_prepared": true
+      },
+      {
+        "key": "greater-restoration",
+        "at_level": 9,
+        "always_prepared": true
+      },
+      {
+        "key": "mass-cure-wounds",
+        "at_level": 9,
+        "always_prepared": true
+      }
+    ]
+  },
+  "devotion-oath-of-devotion-spells": {
+    "_regle": "Sorts du Serment de dévotion : toujours préparés selon le niveau de classe.",
+    "spells": [
+      {
+        "key": "protection-from-evil-and-good",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "shield-of-faith",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "aid",
+        "at_level": 5,
+        "always_prepared": true
+      },
+      {
+        "key": "zone-of-truth",
+        "at_level": 5,
+        "always_prepared": true
+      },
+      {
+        "key": "beacon-of-hope",
+        "at_level": 9,
+        "always_prepared": true
+      },
+      {
+        "key": "dispel-magic",
+        "at_level": 9,
+        "always_prepared": true
+      },
+      {
+        "key": "freedom-of-movement",
+        "at_level": 13,
+        "always_prepared": true
+      },
+      {
+        "key": "guardian-of-faith",
+        "at_level": 13,
+        "always_prepared": true
+      },
+      {
+        "key": "commune",
+        "at_level": 17,
+        "always_prepared": true
+      },
+      {
+        "key": "flame-strike",
+        "at_level": 17,
+        "always_prepared": true
+      }
+    ]
+  },
+  "fiend-patron-fiend-spells": {
+    "_regle": "Sorts du Fiélon : toujours préparés selon le niveau de classe.",
+    "spells": [
+      {
+        "key": "burning-hands",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "command",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "scorching-ray",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "suggestion",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "fireball",
+        "at_level": 5,
+        "always_prepared": true
+      },
+      {
+        "key": "stinking-cloud",
+        "at_level": 5,
+        "always_prepared": true
+      },
+      {
+        "key": "fire-shield",
+        "at_level": 7,
+        "always_prepared": true
+      },
+      {
+        "key": "wall-of-fire",
+        "at_level": 7,
+        "always_prepared": true
+      },
+      {
+        "key": "geas",
+        "at_level": 9,
+        "always_prepared": true
+      },
+      {
+        "key": "insect-plague",
+        "at_level": 9,
+        "always_prepared": true
+      }
+    ]
+  },
+  "draconic-sorcery-draconic-spells": {
+    "_regle": "Sorts draconiques : toujours préparés selon le niveau de classe.",
+    "spells": [
+      {
+        "key": "alter-self",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "chromatic-orb",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "command",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "dragon-s-breath",
+        "at_level": 3,
+        "always_prepared": true
+      },
+      {
+        "key": "fear",
+        "at_level": 5,
+        "always_prepared": true
+      },
+      {
+        "key": "fly",
+        "at_level": 5,
+        "always_prepared": true
+      },
+      {
+        "key": "arcane-eye",
+        "at_level": 7,
+        "always_prepared": true
+      },
+      {
+        "key": "charm-monster",
+        "at_level": 7,
+        "always_prepared": true
+      },
+      {
+        "key": "legend-lore",
+        "at_level": 9,
+        "always_prepared": true
+      },
+      {
+        "key": "summon-dragon",
+        "at_level": 9,
+        "always_prepared": true
+      }
+    ]
+  }
+}

@@ -9,13 +9,16 @@ import {
   zForcedSaveFailuresBlockData,
   zModifiersBlockData,
   zPrerequisitesBlockData,
+  zGrantedSpellsBlockData,
   zSubclassFeaturesBlockData,
   zSubclassSpellcastingBlockData,
   type ForcedSaveFailuresBlockData,
+  type SubclassFeaturesBlockData,
 } from "@/src/core/schemas/rule-blocks/blocks";
+import { upgradeBlockData } from "@/src/core/schemas/rule-blocks/blockVersions";
 import { classSpellcastingWithSubclass, subclassSpellcasting } from "@/src/core/rules/subclassSpellcasting";
 import type { ClassSpellcasting } from "@/src/core/rules/sheet";
-import { belongsToAnotherSubclass, subclassFeatureEntryKey, subclassFeatures, type SubclassFeatureData } from "@/src/core/rules/subclass";
+import { belongsToAnotherSubclass, grantedFeatureSpells, mergeProgressions, subclassChoiceKey, subclassFeatureRefsUpTo, subclassProgression } from "@/src/core/rules/subclass";
 import { zChoicesBlockData, type ChoiceGrant, type ChoicesBlockData } from "@/src/core/schemas/rule-blocks/choices";
 import { resolveChoices, simpleGrantChoices, type ChoiceSource, type FeatChoiceData, type ResolvedChoices, type SpellMeta } from "@/src/core/rules/choices";
 import { DEFAULT_CURRENCY_SYSTEM } from "@/src/core/rules/currency";
@@ -244,8 +247,8 @@ interface BatchEntry {
   subclassSpellcasting?: ClassSpellcasting;
   /** V3.1-116 : le bloc `choices` de la fiche, s'il en porte un. */
   choices?: ChoicesBlockData;
-  /** V3.1-117 : les aptitudes d'une fiche de sous-classe (bloc `subclass_features`). */
-  subclassFeatures?: SubclassFeatureData[];
+  /** V4-57 (ADR 0155) : les renvois d'une fiche de sous-classe vers ses aptitudes, et ses colonnes propres (bloc `subclass_features` v2). */
+  subclassFeatures?: SubclassFeaturesBlockData;
   /** V3.1-163 : ce qu'un trait d'espèce déclare de jouable (Chance du halfelin), pour en faire une aptitude de la fiche. */
   activation?: ActivationBlockData;
   resources?: RuleResource[];
@@ -295,15 +298,29 @@ function parseSubclassSpellcasting(data: unknown): Pick<BatchEntry, "subclassSpe
   return { subclassSpellcasting: subclassSpellcasting(parsed.data) };
 }
 
-/** Bloc `subclass_features`, validé. Mal formé : ignoré mais journalisé. */
-function parseSubclassFeatures(data: unknown): SubclassFeatureData[] | undefined {
+/**
+ * Bloc `subclass_features`, relu en version 2 (V4-57) puis validé. La forme 1
+ * se relit avec le bloc brut de la fiche (`siblings`, la clé de la
+ * sous-classe). Illisible : ignoré mais journalisé.
+ */
+function parseSubclassFeatures(data: unknown, schemaVersion = 1, siblings: ReadonlyMap<string, unknown> = new Map()): SubclassFeaturesBlockData | undefined {
   if (data === undefined || data === null) return undefined;
-  const parsed = zSubclassFeaturesBlockData.safeParse(data);
+  const relu = upgradeBlockData("subclass_features", schemaVersion, data, undefined, siblings);
+  if (!relu.ok) {
+    console.error("Bloc subclass_features illisible, ignore", relu.reason);
+    return undefined;
+  }
+  const parsed = zSubclassFeaturesBlockData.safeParse(relu.data);
   if (!parsed.success) {
     console.error("Bloc subclass_features mal forme, ignore", parsed.error.issues);
     return undefined;
   }
-  return parsed.data.features;
+  return parsed.data;
+}
+
+/** La classe qui accorde une fiche, d'après sa source (`class:<clé>`) ; aucune pour un don, un trait ou un historique. */
+function featureClassKeyOf(source: string): string | undefined {
+  return source.startsWith("class:") ? source.slice("class:".length) : undefined;
 }
 
 /** Bloc `choices`, validé. Mal formé : ignoré mais journalisé, comme `declaredModifiers`. */
@@ -467,7 +484,11 @@ async function fetchEntriesBatch(
         modifiers: declaredModifiers(overrideBlocks.modifiers ?? modifiersRow?.data),
         ...classBasicsExtras(overrideBlocks.class_basics ?? classBasicsRow?.data),
         choices: parseChoicesBlock(choicesRow?.data),
-        subclassFeatures: parseSubclassFeatures(subclassFeaturesRow?.data),
+        subclassFeatures: parseSubclassFeatures(
+          subclassFeaturesRow?.data,
+          subclassFeaturesRow?.schema_version ?? 1,
+          new Map(rows.map((r) => [r.block_type, r.data] as const))
+        ),
         ...parseSubclassSpellcasting(subclassSpellcastingRow?.data),
         activation: declaredActivation(overrideBlocks.activation ?? activationRow?.data),
         resources: declaredResources(overrideBlocks.resources ?? resourcesRow?.data),
@@ -493,7 +514,7 @@ async function fetchEntriesBatch(
         modifiers: declaredModifiers(resolved.blocksByType.get("modifiers")),
         ...classBasicsExtras(resolved.blocksByType.get("class_basics")),
         choices: parseChoicesBlock(resolved.blocksByType.get("choices")),
-        subclassFeatures: parseSubclassFeatures(resolved.blocksByType.get("subclass_features")),
+        subclassFeatures: parseSubclassFeatures(resolved.blocksByType.get("subclass_features"), 2),
         ...parseSubclassSpellcasting(resolved.blocksByType.get("subclass_spellcasting")),
         activation: declaredActivation(resolved.blocksByType.get("activation")),
         resources: declaredResources(resolved.blocksByType.get("resources")),
@@ -708,8 +729,8 @@ export async function assembleResolvedRuleset(
   const remainingChoices: RemainingChoice[] = [];
   /** Cles de feature a resoudre en lot (aptitudes de classe + dons accordes, V1-C8), avec leur source pour affichage — Map plutot que Set depuis V1-C8 : toutes n'ont plus la meme source "class" litterale. */
   const extraFeatureKeys = new Map<string, string>();
-  /** V3.1-163 : clés lues seulement pour leurs briques jouables (aptitudes de sous-classe). */
-  const playableOnlyKeys = new Set<string>();
+  /** V4-57 : la sous-classe qui cite une aptitude (ses choix gardent la clé stockée `<sous-classe>.<identifiant>`). */
+  const subclassFeatureOwner = new Map<string, string>();
   /** V3.1-199 : la sous-classe choisie, par classe. */
   const subclassByClass = new Map(selection.classes.flatMap((c) => (c.subclass ? [[c.key, c.subclass] as const] : [])));
   const proficiencies: TraitGrant[] = [];
@@ -891,24 +912,16 @@ export async function assembleResolvedRuleset(
     // V3.1-206 : une sous-classe qui lance des sorts les prête à une classe qui n'en lance pas.
     const incantation = classSpellcastingWithSubclass(classes[cl.key].spellcasting, subclassEntry?.subclassSpellcasting);
     if (incantation) classes[cl.key] = { ...classes[cl.key], spellcasting: incantation };
+    // V4-57 (ADR 0155) : la sous-classe cite ses aptitudes, de vraies fiches lues
+    // comme celles de la classe (modificateurs, choix, sorts accordés, briques).
+    // Ses colonnes propres rejoignent la progression de la classe (`column.<clé>`).
     if (cl.subclass && subclassEntry?.subclassFeatures) {
-      const sub = subclassFeatures(
-        { key: cl.subclass, label: subclassEntry.name, classKey: cl.key, classLevel: cl.level },
-        subclassEntry.subclassFeatures
-      );
-      for (const f of sub.features) features[f.key] = f;
-      choiceSources.push(...sub.sources);
-      // V3.1-163 : une aptitude de sous-classe qui a sa propre fiche de règle (`lore-cutting-words`)
-      // y porte ses briques jouables ; on la lit comme une aptitude de classe, et on l'écarte
-      // ensuite si elle n'apporte rien de jouable (pas de doublon dans l'onglet Traits).
-      for (const entry of subclassEntry.subclassFeatures) {
-        if (entry.level > cl.level) continue;
-        const ruleKey = subclassFeatureEntryKey(cl.subclass, entry.name);
-        if (!extraFeatureKeys.has(ruleKey)) {
-          extraFeatureKeys.set(ruleKey, `class:${cl.key}`);
-          playableOnlyKeys.add(ruleKey);
-        }
+      for (const ref of subclassFeatureRefsUpTo(subclassEntry.subclassFeatures, cl.level)) {
+        if (!extraFeatureKeys.has(ref.feature)) extraFeatureKeys.set(ref.feature, `class:${cl.key}`);
+        subclassFeatureOwner.set(ref.feature, cl.subclass);
       }
+      const progression = mergeProgressions(classes[cl.key].progression, subclassProgression(subclassEntry.subclassFeatures));
+      if (progression) classes[cl.key] = { ...classes[cl.key], progression };
     }
 
     for (const choice of extractSkillChoices(found.fields)) {
@@ -1097,25 +1110,28 @@ export async function assembleResolvedRuleset(
       const patches = extras.success ? (extras.data.patches ?? []) : [];
       // V4-56 : les prérequis lus sur le bloc `prerequisites` résolu (v2), plus sur `source_raw`.
       const prerequis = zPrerequisitesBlockData.safeParse(resolvedFeatureBlocks.get(fk)?.blocksByType.get("prerequisites"));
+      // V4-57 (ADR 0155) : les sorts accordés d'office (domaine, serment, cercle ; sort fixe d'un don).
+      const accordes = zGrantedSpellsBlockData.safeParse(resolvedFeatureBlocks.get(fk)?.blocksByType.get("granted_spells"));
+      const spells = accordes.success ? grantedFeatureSpells(accordes.data.spells, featureClassKeyOf(source)) : [];
       const jouable = {
         ...(prerequis.success ? { prerequisites: prerequis.data.all } : {}),
+        ...(spells.length > 0 ? { spells } : {}),
         ...(resources.length > 0 ? { resources } : {}),
         ...(activation ? { activation } : {}),
         ...(echecs.length > 0 ? { forcedSaveFailures: echecs } : {}),
         ...(auras.length > 0 ? { auras } : {}),
         ...(patches.length > 0 ? { patches } : {}),
       };
-      // V3.1-163 : une aptitude de sous-classe lue pour ses briques, et qui n'en a pas : rien à ajouter.
-      // V4-70 : ou des déclencheurs (Héros du champ d'honneur) : la clé doit rester sur la fiche pour qu'ils se chargent.
-      const declencheurs = resolvedFeatureBlocks.get(fk)?.blocksByType.has("triggers") === true;
-      if (playableOnlyKeys.has(fk) && !activation && resources.length === 0 && echecs.length === 0 && auras.length === 0 && patches.length === 0 && !declencheurs) continue;
       // V3.1-199 : la progression du SRD liste les aptitudes de la sous-classe d'exemple (Mots cinglants
       // du Collège du Savoir) : elles ne reviennent qu'à qui a choisi cette sous-classe.
       if (source.startsWith("class:") && chip && belongsToAnotherSubclass(chip.source_raw, subclassByClass.get(source.slice(6)))) continue;
       // V3.1-49 : une aptitude de classe ouvre ses choix au niveau de SA classe (Expertise du roublard au niveau 6 de roublard).
       const featureClassKey = source.startsWith("class:") ? source.slice(6) : undefined;
+      const sousClasse = subclassFeatureOwner.get(fk);
+      // V4-57 : une aptitude de sous-classe garde la clé de choix stockée depuis V3.1-117.
+      const cleDesChoix = sousClasse ? subclassChoiceKey(sousClasse, chip ? entryNameFrom(chip) : (resolvedFeatureBlocks.get(fk)?.name ?? fk)) : fk;
       addChoices(
-        fk,
+        cleDesChoix,
         label,
         layerForFeatureSource(source),
         parseChoicesBlock(resolvedFeatureBlocks.get(fk)?.blocksByType.get("choices")),

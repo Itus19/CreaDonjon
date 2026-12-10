@@ -4280,7 +4280,7 @@
     }
   },
   "champion-remarkable-athlete": {
-    "_regle": "Athlete accompli (Champion 3) : l'avantage a l'initiative et en Athletisme est joue par le bloc de la sous-classe (subclasses-2024.json). Aussitot apres un Coup critique (plage du personnage), une reaction sans cout accorde la moitie de la Vitesse en mouvement pour ce tour. Les attaques d'opportunite ne sont pas jouees par le moteur : rien a empecher.",
+    "_regle": "Athlete accompli (Champion 3) : l'avantage a l'initiative et en Athletisme est joue par le bloc `modifiers` de la fiche (modifiers-2024.json). Aussitot apres un Coup critique (plage du personnage), une reaction sans cout accorde la moitie de la Vitesse en mouvement pour ce tour. Les attaques d'opportunite ne sont pas jouees par le moteur : rien a empecher.",
     "activation": {
       "activations": [
         {

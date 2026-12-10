@@ -20,7 +20,6 @@ const TRIGGERS = lire("triggers-2024.json");
 const MODIFIERS = lire("modifiers-2024.json");
 const PLAYABLE = lire("playable-2024.json");
 const CHOICES = lire("choices-2024.json");
-const SUBCLASSES = lire("subclasses-2024.json");
 
 const des: Rng = { nextInt: () => 0 };
 const champion = (numbers: Record<string, number>): TriggerActorState => ({ conditions: [], features: [], numbers });
@@ -53,14 +52,14 @@ describe("Survivant (Champion 18)", () => {
 });
 
 describe("Critique supérieur (Champion 15) et Style de combat supplémentaire (Champion 7)", () => {
-  const features = (SUBCLASSES.champion!.features ?? {}) as Record<string, { modifiers?: unknown[]; grants?: unknown[] }>;
-  it("critique sur 18-20 à l'arme, sur la fiche de règle comme sur la sous-classe", () => {
-    expect(features["Superior Critical"]?.modifiers).toEqual([{ target: "crit_range.weapon", op: "set", value: 18 }]);
+  // V4-57 (ADR 0155) : la mécanique vit sur la fiche de l'aptitude, que la sous-classe cite.
+  it("critique sur 18-20 à l'arme, sur la fiche de l'aptitude", () => {
+    expect(MODIFIERS["champion-superior-critical"]!.modifiers).toEqual([{ target: "crit_range.weapon", op: "set", value: 18 }]);
     expect(validateBlockData("modifiers", { modifiers: MODIFIERS["champion-superior-critical"]!.modifiers })).toBeTruthy();
   });
 
-  it("un deuxième don de Style de combat, ouvert par la sous-classe ; la fiche de règle le dit jouable", () => {
-    expect(features["Additional Fighting Style"]?.grants).toEqual([expect.objectContaining({ from: { kind: "feat", category: "fighting-style" } })]);
+  it("un deuxième don de Style de combat, sur la fiche de l'aptitude", () => {
+    expect(CHOICES["champion-additional-fighting-style"]!.grants).toEqual([expect.objectContaining({ from: { kind: "feat", category: "fighting-style" } })]);
     expect(validateBlockData("choices", { grants: CHOICES["champion-additional-fighting-style"]!.grants })).toBeTruthy();
   });
 });
