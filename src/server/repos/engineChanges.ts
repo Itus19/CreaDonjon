@@ -42,6 +42,12 @@ export async function readCombatStatblocksSigned(supabase: TypedClient, payload:
   return data ?? [];
 }
 
+/** V4-127 — les usages et la concentration d'un participant, au nom d'une joueuse (demande signée). */
+export async function setParticipantUsageSigned(supabase: TypedClient, payload: string, signature: string): Promise<void> {
+  const { error } = await supabase.rpc("engine_set_participant_usage", { p_payload: payload, p_signature: signature });
+  if (error) throw new Error(`Usages du participant refusés : ${error.message}`);
+}
+
 /** V3.1-160 (ADR 0075) — ouvre une fenêtre de réaction (demande signée). */
 export async function openRollWindowSigned(supabase: TypedClient, payload: string, signature: string): Promise<string> {
   const { data, error } = await supabase.rpc("engine_open_roll_window", { p_payload: payload, p_signature: signature });

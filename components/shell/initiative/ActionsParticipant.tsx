@@ -7,22 +7,27 @@ import { useRuleEntryBlocks } from "@/components/blocks/useRuleEntryBlocks";
 import { refIdentity, useReferenceChips } from "@/components/blocks/useReferenceChips";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { estIncantation } from "@/src/core/rules/npcSpells";
+import RangeesLancer from "./RangeesLancer";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
-import { actionsDeMonstre, classerSort, estUneArme, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
+import { actionsDeMonstre, classerSort, estUneArme, lancablesDeMonstre, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { preReglageCible } from "@/lib/ui/jetCibleOutil";
 
 /** Ce qu'on a lu d'un participant en le dépliant : son bloc de monstre, ou les blocs de sa fiche. */
 export type DetailsParticipant =
-  | { kind: "monstre"; caracteristiques: ParticipantCharacteristics; actions: ActionAffichee[] }
+  | { kind: "monstre"; caracteristiques: ParticipantCharacteristics; actions: ActionAffichee[]; /** V4-127 : les actions écrites, pour ce que le moteur lance. */ ecrites: { name: string; text: string }[] }
   | { kind: "personnage"; blocs: BlocEntiteLu[] }
   | { kind: "aucun" };
 
 export function detailsDepuisCaracteristiques(c: ParticipantCharacteristics): DetailsParticipant {
-  return c.kind === "monster" ? { kind: "monstre", caracteristiques: c, actions: actionsDeMonstre(c) } : { kind: "aucun" };
+  if (c.kind !== "monster") return { kind: "aucun" };
+  const ecrites = [...(c.actions?.actions ?? []), ...(c.legendaryActions?.actions ?? [])].map((a) => ({ name: a.name, text: a.description }));
+  return { kind: "monstre", caracteristiques: c, actions: actionsDeMonstre(c), ecrites };
 }
 
 const BOUTON_JET =
@@ -93,7 +98,7 @@ export default function ActionsParticipant({ details, contexte }: { details: Det
   const t = useTranslations("initiative");
   if (details === undefined || details === "chargement") return <p className="text-xs text-ink-muted">{t("chargement")}</p>;
   if (details === "erreur") return <p className="text-xs text-danger">{t("erreurActions")}</p>;
-  if (details.kind === "monstre") return <ActionsMonstre actions={details.actions} contexte={contexte} />;
+  if (details.kind === "monstre") return <ActionsMonstre actions={details.actions} ecrites={details.ecrites} contexte={contexte} />;
   if (details.kind === "personnage") return <ActionsPersonnage blocs={details.blocs} contexte={contexte} />;
   return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
 }
@@ -110,14 +115,19 @@ function Rangee({ nom, detail, children }: { nom: string; detail?: string; child
   );
 }
 
-function ActionsMonstre({ actions, contexte }: { actions: ActionAffichee[]; contexte: Contexte }) {
+function ActionsMonstre({ actions, ecrites, contexte }: { actions: ActionAffichee[]; ecrites: { name: string; text: string }[]; contexte: Contexte }) {
   const t = useTranslations("initiative");
   const ouvrir = useOuvrirJet(contexte);
   const indice = contexte.enCours ? undefined : t("jetsApresDebut");
-  if (actions.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  // V4-127 (esquisse A) : l'incantation et les actions à sauvegarde deviennent des rangées « Lancer ▸ ».
+  const lancables = useMemo(() => lancablesDeMonstre(ecrites, contexte.acteur.resources_used), [ecrites, contexte.acteur.resources_used]);
+  const remplacees = new Set(lancables.filter((l) => l.kind === "sauvegarde").map((l) => l.cle));
+  const autres = actions.filter((a) => !remplacees.has(a.nom) && !(estIncantation(a.nom) && lancables.some((l) => l.kind === "sort")));
+  if (autres.length === 0 && lancables.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   return (
     <ul className="flex flex-col gap-1.5">
-      {actions.map((a) => (
+      <RangeesLancer lancables={lancables} contexte={contexte} />
+      {autres.map((a) => (
         <Rangee key={a.nom} nom={a.nom} detail={a.dd !== null ? t("sauvegardeDd", { dd: a.dd }) : undefined}>
           {a.touche !== null && (
             <button
@@ -154,6 +164,11 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
 
   const inventaire = useMemo(() => zInventoryBlockData.safeParse(blocs.find((b) => b.blockType === "inventory")?.data), [blocs]);
   const sorts = useMemo(() => zSpellcastingBlockData.safeParse(blocs.find((b) => b.blockType === "spellcasting")?.data), [blocs]);
+  // V4-127 : un PNJ du wiki porte un bloc de stats ; ses sorts et actions à sauvegarde se lancent par le moteur.
+  const lancables = useMemo(() => {
+    const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.blockType === "statblock")?.data);
+    return fiche.success ? lancablesDeMonstre([...fiche.data.actions, ...fiche.data.legendary_actions], contexte.acteur.resources_used) : [];
+  }, [blocs, contexte.acteur.resources_used]);
 
   const objets = useMemo(
     () =>
@@ -182,10 +197,11 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   };
 
   const armes = objets.filter((o) => o.ref.kind === "rule" && estUneArme(blocsDeRegle[o.ref.key]));
-  if (armes.length === 0 && sortsPrepares.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  if (armes.length === 0 && sortsPrepares.length === 0 && lancables.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
 
   return (
     <ul className="flex flex-col gap-1.5">
+      <RangeesLancer lancables={lancables} contexte={contexte} />
       {armes.map((o) => {
         const nom = nomDe(o.ref);
         const action = { kind: "weapon" as const, itemId: o.itemId };

@@ -56,7 +56,13 @@ export default function OffreReaction({
 
   return (
     <div role="group" aria-label={t("aria", { source })} className="flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2" data-testid="offre-reaction">
-      {vue === "mj" ? (
+      {vue === "joueuse" && contresort ? (
+        // V4-127 : le sort d'un monstre attend ; la joueuse contre elle-même (sa réaction et un emplacement).
+        <>
+          <p className="text-sm font-semibold text-accent">{t("questionJoueuseContresort", { source })}</p>
+          <p className="text-xs text-ink-muted">{t("detailJoueuseContresort")}</p>
+        </>
+      ) : vue === "mj" ? (
         <p className="text-sm text-ink">{t(contresort ? "questionContresort" : "questionMj", { source, reacteur })}</p>
       ) : (
         <>

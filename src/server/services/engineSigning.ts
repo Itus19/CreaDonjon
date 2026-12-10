@@ -3,8 +3,8 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { canonicalJson, zEngineChange, zEngineReadRequest, zEngineWindowOpen, zEngineWindowResume, type EngineChange } from "@/src/core/rules/engineChange";
-import { applyEngineChange, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, readCombatStatblocksSigned, resumeRollWindowSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
+import { canonicalJson, zEngineChange, zEngineReadRequest, zEngineUsageChange, zEngineWindowOpen, zEngineWindowResume, type EngineChange } from "@/src/core/rules/engineChange";
+import { applyEngineChange, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
 import type { ActiveEffectRow } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
@@ -106,6 +106,25 @@ export async function readCombatEffectsForEngine(supabase: TypedClient, params: 
 export async function readCombatStatblocksForEngine(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<{ entity_id: string; data: unknown }[]> {
   const { payload, signature } = signEngineRead(params, engineSigningKeyFromEnv());
   return readCombatStatblocksSigned(supabase, payload, signature);
+}
+
+/** V4-127 — écrit les usages et la concentration d'un participant au nom d'une joueuse. */
+export async function setParticipantUsageForEngine(
+  supabase: TypedClient,
+  params: { campaignId: string; participantId: string; resourcesUsed?: Record<string, number>; concentration?: { label: string } | null }
+): Promise<void> {
+  const key = engineSigningKeyFromEnv();
+  const body = zEngineUsageChange.parse({
+    key_id: key.id,
+    nonce: randomUUID(),
+    issued_at: new Date().toISOString(),
+    campaign_id: params.campaignId,
+    participant_id: params.participantId,
+    ...(params.resourcesUsed ? { resources_used: params.resourcesUsed } : {}),
+    ...(params.concentration !== undefined ? { concentration: params.concentration } : {}),
+  });
+  const { payload, signature } = signBody(body, key);
+  await setParticipantUsageSigned(supabase, payload, signature);
 }
 
 export async function readCombatParticipantsSigned(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<CombatParticipantRow[]> {

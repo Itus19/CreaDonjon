@@ -3743,6 +3743,10 @@ export type Database = {
         Args: { p_payload: string; p_signature: string }
         Returns: { entity_id: string; data: Json }[]
       }
+      engine_set_participant_usage: {
+        Args: { p_payload: string; p_signature: string }
+        Returns: undefined
+      }
       engine_resume_roll_window: {
         Args: { p_payload: string; p_signature: string }
         Returns: Json

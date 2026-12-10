@@ -4,24 +4,15 @@ export { reactionsDuPj };
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { annulationParSauvegarde } from "@/src/core/rules/reactionsAuxEvenements";
-import { slotLevelsAvailable } from "@/src/core/rules/spellCast";
-import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { getCombatById, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
-import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
 import { depenserReaction } from "@/src/server/services/opportunite";
-import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
-import { loadSpellActivations } from "@/src/server/services/spellActivations";
 import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
+import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
-import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { serverRng } from "@/src/server/services/rng";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -65,7 +56,7 @@ export async function repondreReaction(
     if (!ctx) return { ok: false, reason: "plus_en_attente" };
     await depenserReaction(supabase, pj, combat, params.callerId);
     if (offre.kind === "contresort") {
-      const r = await contrer(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, regle: offre.regle, label: offre.label, pnj, sortNom: offre.sort?.nom ?? "son sort" });
+      const r = await contrerLeSortDUnPnj(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, regle: offre.regle, label: offre.label, pnj, sortNom: offre.sort?.nom ?? "son sort" });
       faits = r.faits;
       annule = r.annule;
     } else {
@@ -96,44 +87,4 @@ export async function repondreReaction(
     reprise: { pnjParticipantId: pnj.id, touche: false, bonusCaPj: 0, reaction: { reagi: params.reagir, annule, faits } },
   });
   return { ok: true, faits: suite };
-}
-
-/** Contresort du personnage : l'emplacement le plus bas libre, puis la sauvegarde du PNJ contre son DD de sorts. */
-async function contrer(
-  supabase: TypedClient,
-  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; regle: string; label: string; pnj: CombatParticipantRow; sortNom: string }
-): Promise<{ annule: boolean; faits: string[] }> {
-  const etat = await getEntityRuntimeState(supabase, p.ctx.entityId, p.campaignId);
-  const sorts = await loadSpellActivations(supabase, p.ctx);
-  const activation = sorts[p.regle]?.activations.find((a) => a.trigger?.on === "event");
-  const op = activation?.event_operations?.find((o) => o.op === "cancel");
-  const niveau = activation?.cost.slot?.level ?? 3;
-  const [emplacement] = slotLevelsAvailable({ spellLevel: niveau, slots: p.ctx.sheet.spellcasting?.slots ?? {}, used: etat.spell_slots_used, pact: p.ctx.sheet.spellcasting?.pactSlots ?? null, pactUsed: etat.pact_slots_used });
-  if (!activation || !op || op.op !== "cancel" || !emplacement) return { annule: false, faits: [`${p.ctx.entityName} ne peut plus lancer ${p.label} (plus d'emplacement).`] };
-  await applyRuntimeStateChange(supabase, {
-    entityId: p.ctx.entityId,
-    campaignId: p.campaignId,
-    patch:
-      emplacement.pool === "pact"
-        ? { pact_slots_used: etat.pact_slots_used + 1 }
-        : { spell_slots_used: { ...etat.spell_slots_used, [String(emplacement.level)]: (etat.spell_slots_used[String(emplacement.level)] ?? 0) + 1 } },
-    note: `${p.label} : emplacement de niveau ${emplacement.level}`,
-    sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
-    actor: "player",
-    actorUserId: p.callerId,
-  });
-  const dd = p.ctx.sheet.spellcasting?.saveDc ?? 10;
-  let bonus = 0;
-  if (p.pnj.entity_id) {
-    const [bloc] = await listBlocksByTypeForEntities(supabase, [p.pnj.entity_id], "statblock");
-    const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
-    if (fiche?.success) bonus = bonusDeFicheAllegee(fiche.data)(op.save?.ability ?? "con");
-  }
-  const d20 = serverRng.nextInt(20) + 1;
-  const issue = annulationParSauvegarde(op, { dc: dd, d20, bonus });
-  const jet = issue.jet ? ` : sauvegarde de Constitution de ${p.pnj.label} ${issue.jet.total} (dé : ${d20}) contre DD ${dd}, ${issue.annule ? "échec" : "réussite"}` : "";
-  return {
-    annule: issue.annule,
-    faits: [`${p.ctx.entityName} lance ${p.label} (emplacement de niveau ${emplacement.level})${jet}. ${issue.annule ? `${p.sortNom} se dissipe sans effet.` : `${p.sortNom} passe.`}`],
-  };
 }

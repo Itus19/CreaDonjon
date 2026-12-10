@@ -2315,6 +2315,16 @@
     }
   },
   "initiative": {
+    "lancer": "Cast",
+    "lancerSur": "Cast on {n, plural, one {# target} other {# targets}}",
+    "annulerLancer": "Cancel",
+    "ciblesDe": "Targets of {nom}",
+    "incantation": "Spellcasting",
+    "aVolonte": "at will",
+    "usagesJour": "{reste}/{max} per day",
+    "recharge": "recharge 5-6 · ready",
+    "rechargeVide": "recharge 5-6 · spent",
+    "erreurLancer": "The cast could not be sent. Try again.",
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",
     "actionFoncer": "Dash",
@@ -2521,6 +2531,8 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "reactionTable": {
+    "questionJoueuseContresort": "Reaction available: {source} is casting a spell",
+    "detailJoueuseContresort": "Counterspell · your reaction and a spell slot; the spell waits for your answer",
     "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell). The spell waits for your answer.",
     "contrer": "Counter",
     "aria": "Reaction against {source}",
