@@ -2601,7 +2601,18 @@
     "seReferme": "se referme dans {secondes} s…",
     "jetTestReussi": "{what} : {total}, réussi",
     "jetTestRate": "{what} : {total}, raté",
-    "jetTestSansVerdict": "{what} : {total}"
+    "jetTestSansVerdict": "{what} : {total}",
+    "frappeTitre": "Frappe malicieuse ({max} au plus) :",
+    "frappeDes": "Attaque sournoise : {des}d6 → {reste}d6",
+    "frappeCout": "{cout}d6",
+    "frappeGrisee": "{nom} : {raison}",
+    "frappeRefus": {
+      "no_poisoner_kit": "il faut une trousse d'empoisonneur",
+      "target_too_large": "la cible est trop grande",
+      "too_many": "maximum atteint",
+      "not_enough_dice": "pas assez de dés",
+      "table": "à la table, le MJ tranche"
+    }
   },
   "sauvegardes": {
     "pastilleReactions": "{n, plural, one {# réaction à répondre} other {# réactions à répondre}}",

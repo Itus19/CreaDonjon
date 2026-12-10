@@ -941,5 +941,21 @@
         }
       }
     ]
+  },
+  "rogue-epic-boon": {
+    "_regle": "Faveur epique (Roublard 19, V4-125) : un don de Faveur epique au choix (Faveur de l'esprit nocturne recommandee). Un autre don se prend par l'Amelioration de caracteristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
   }
 }

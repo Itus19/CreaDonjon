@@ -6,6 +6,7 @@ import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import type { Activation, RollOperation, RollTrigger } from "../schemas/rule-blocks/playable";
 import { requirementMet } from "./activation";
+import { perceptionConditions } from "./perception";
 import { attackVerdict } from "./targeting";
 import { zTurnBudget } from "./turnBudget";
 import type { TriggerContext, TriggerZone } from "./triggers";
@@ -57,6 +58,11 @@ export interface PendingRoll {
   proficient?: boolean;
   /** V4-70 (Botte tactique) : la botte qui remplace celle de l'arme pour cette attaque ; absent : celle de l'arme. */
   masteryOverride?: "push" | "sap" | "slow";
+  /**
+   * V4-125 (Attaque sournoise) : l'attaque avait l'avantage, ou un allié de son
+   * auteur était au contact de la cible, sans désavantage. Absent : inconnu (on ne refuse pas).
+   */
+  edge?: boolean;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -211,6 +217,18 @@ function momentMatches(trigger: RollTrigger, roll: PendingRoll): boolean {
   }
 }
 
+/**
+ * V4-125 — celui qui réagit voit-il l'auteur du jet ? Non s'il est Aveuglé, ou
+ * si l'auteur est Invisible ou Caché (clés du moteur ou noms français, `perceptionConditions`).
+ * L'auteur absent du contexte : rien ne dit le contraire, oui.
+ */
+function voitLAuteur(ctx: TriggerContext, reacteur: string, auteur: string): boolean {
+  const de = (id: string) => perceptionConditions(ctx.actors[id]?.conditions ?? []);
+  if (de(reacteur).includes("blinded")) return false;
+  const lui = de(auteur);
+  return !lui.includes("invisible") && !lui.includes("hidden");
+}
+
 /** Une formule qui ne s'évalue pas rend son erreur (jamais avalée) : l'appelant décide. */
 function amount(node: FormulaNode, numbers: Readonly<Record<string, number>>, rng: Rng): number | Error {
   try {
@@ -279,6 +297,9 @@ export function eligibleReactions(p: {
     if (seen.has(id)) continue;
     if (!rollMatches(t, p.roll.kind) || !subjectMatches(t, p.roll, c.actorId, p.teams) || !momentMatches(t, p.roll)) continue;
     if (t.proficient && p.roll.proficient !== true) continue;
+    // V4-125 : Attaque sournoise ; Esquive instinctive ne vise qu'un assaillant vu.
+    if (t.edge && p.roll.edge === false) continue;
+    if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
     if (c.activation.when?.wielding !== undefined && !wieldingAllows(c.activation.when.wielding, p.roll.weaponProperties)) continue;
     // Relancer les dés de l'arme n'a de sens que si le jet les connaît : sinon, ni proposée ni comptée (Sauvagerie martiale sur un sort).
     if ((c.activation.roll_operations ?? []).some((o) => o.op === "reroll_weapon_dice") && !p.roll.damage?.weaponDice) continue;

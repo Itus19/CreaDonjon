@@ -91,8 +91,10 @@ export function playedByEngineCode(key: string): boolean {
  * - **Attaques avisées** (`fighter-studied-attacks`, V4-70) : un raté pose la
  *   marque « Étudié », qui donne l'avantage à la prochaine attaque contre la
  *   cible (`studiedAttackMark`, `advantageFromMarkers`), au solo et à la table.
+ * - **Frappe malicieuse améliorée** (`rogue-improved-cunning-strike`, V4-125) :
+ *   deux effets de Frappe malicieuse à la fois (`frappesMax`, `roublard.ts`).
  */
-const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar", "fighter-studied-attacks"];
+const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar", "fighter-studied-attacks", "rogue-improved-cunning-strike"];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
   feature: "feature",

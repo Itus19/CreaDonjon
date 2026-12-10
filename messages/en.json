@@ -2600,7 +2600,18 @@
     "seReferme": "closes in {secondes} s…",
     "jetTestReussi": "{what}: {total}, success",
     "jetTestRate": "{what}: {total}, failure",
-    "jetTestSansVerdict": "{what}: {total}"
+    "jetTestSansVerdict": "{what}: {total}",
+    "frappeTitre": "Cunning Strike (up to {max}):",
+    "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",
+    "frappeCout": "{cout}d6",
+    "frappeGrisee": "{nom}: {raison}",
+    "frappeRefus": {
+      "no_poisoner_kit": "requires a poisoner's kit",
+      "target_too_large": "the target is too large",
+      "too_many": "maximum reached",
+      "not_enough_dice": "not enough dice",
+      "table": "at the table, the GM decides"
+    }
   },
   "sauvegardes": {
     "pastilleReactions": "{n, plural, one {# reaction to answer} other {# reactions to answer}}",

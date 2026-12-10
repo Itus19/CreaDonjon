@@ -500,3 +500,46 @@ describe("Botte tactique (Guerrier 9, V4-70) : remplacer la botte de l'arme", ()
     expect(rollOperationProblems({ on: "roll", roll: "attack", subject: "self", when: "hit" }, ops)).toEqual([]);
   });
 });
+
+describe("V4-125 — Attaque sournoise : l'avantage, ou un allié au contact de la cible", () => {
+  const SOURNOISE_AVANTAGE = activation({ ...SOURNOISE, trigger: { on: "roll", roll: "damage", subject: "self", when: "rolled", edge: true } });
+  const degats = (edge?: boolean): PendingRoll => ({ ...attaque(), kind: "damage", roller: "lia", natural: null, total: 6, ac: null, damage: { base: 6, multiplier: 1 }, ...(edge !== undefined ? { edge } : {}) });
+  const avec = (roll: PendingRoll) => eligibleReactions({ roll, candidates: [candidat("lia", SOURNOISE_AVANTAGE)], ctx, teams: equipes, stamp: "1:0", rng: des() });
+
+  it("avec l'avantage ou un allié au contact : proposée ; sans : écartée ; inconnu : proposée (la table tranche)", () => {
+    expect(avec(degats(true)).choices).toHaveLength(1);
+    expect(avec(degats(false)).choices).toHaveLength(0);
+    expect(avec(degats()).choices).toHaveLength(1);
+  });
+
+  it("le déclencheur ne prend « avantage ou allié » que sur une attaque ou ses dégâts", () => {
+    expect(zActivationBlockData.safeParse({ activations: [SOURNOISE_AVANTAGE], durable_effects: [] }).success).toBe(true);
+    const surUnTest = activation({ id: "x", trigger: { on: "roll", roll: "check", subject: "self", when: "rolled", edge: true } });
+    expect(zActivationBlockData.safeParse({ activations: [surUnTest], durable_effects: [] }).success).toBe(false);
+  });
+});
+
+describe("V4-125 — Esquive instinctive : « un assaillant que vous voyez »", () => {
+  const ESQUIVE_VUE = activation({ ...ESQUIVE, trigger: { on: "roll", roll: "damage", subject: "attack_against_self", when: "rolled", sees_roller: true } });
+  const degats: PendingRoll = { ...attaque(), kind: "damage", natural: null, total: 8, ac: null, damage: { base: 8, multiplier: 1 } };
+  const avec = (lia: string[], gobelin: string[] | null) =>
+    eligibleReactions({
+      roll: degats,
+      candidates: [candidat("lia", ESQUIVE_VUE)],
+      ctx: { actors: { lia: { ...acteur(), conditions: lia }, ...(gobelin ? { gobelin: { ...acteur(), conditions: gobelin } } : {}) } },
+      teams: equipes,
+      stamp: "1:0",
+      rng: des(),
+    });
+
+  it("proposée quand elle voit l'assaillant ; écartée si elle est Aveuglée, ou s'il est Invisible ou Caché", () => {
+    expect(avec([], []).choices).toHaveLength(1);
+    expect(avec(["blinded"], []).choices).toHaveLength(0);
+    expect(avec([], ["invisible"]).choices).toHaveLength(0);
+    expect(avec([], ["hidden"]).choices).toHaveLength(0);
+  });
+
+  it("l'assaillant hors de la scène connue : proposée (rien ne dit qu'elle ne le voit pas)", () => {
+    expect(avec([], null).choices).toHaveLength(1);
+  });
+});

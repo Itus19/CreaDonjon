@@ -14,11 +14,14 @@ export interface CoutDuGeste {
   kind: TurnSpend;
   /** `weapon` : une attaque avec une arme Légère (elle ouvre l'attaque en plus) ; `extra` : cette attaque en plus (action bonus). */
   light?: "weapon" | "extra";
+  /** V4-125 : une action qu'une règle permet en action bonus (Se cacher par Ruse, Escamotage par Mains lestes) : l'action bonus, une fois l'action épuisée. */
+  enBonusSi?: boolean;
 }
 
 /** Dépenser un geste : la dépense de la table, et un geste de plus compté dans le tour. */
 export function depenserGeste(budget: TurnBudget, cout: CoutDuGeste, attacksPerAction: number): { budget: TurnBudget; over: boolean } {
-  const r = cout.light === "extra" ? spendLightExtraAttack(budget) : spendTurnBudget(budget, cout.kind, attacksPerAction, { lightWeapon: cout.light === "weapon" });
+  const kind = cout.enBonusSi && cout.kind === "action" && actionEpuisee(budget) && budget.bonus > 0 ? "bonus" : cout.kind;
+  const r = cout.light === "extra" ? spendLightExtraAttack(budget) : spendTurnBudget(budget, kind, attacksPerAction, { lightWeapon: cout.light === "weapon" });
   return { budget: { ...r.budget, gestures: (budget.gestures ?? 0) + 1 }, over: r.over };
 }
 

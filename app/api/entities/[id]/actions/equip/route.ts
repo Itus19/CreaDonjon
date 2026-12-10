@@ -10,6 +10,8 @@ const ERROR_RESPONSES = {
   insufficient_funds: { message: "Fonds insuffisants, même en cassant des pièces plus grosses.", status: 400 },
   item_not_found: { message: "Cet objet n'est pas dans l'inventaire.", status: 404 },
   unknown_coin: { message: "Cette pièce n'existe pas dans le système monétaire de ce monde.", status: 400 },
+  // V4-125 : la limite d'harmonisation (3, ou 4 avec Utilisation d'objets magiques).
+  attunement_full: { message: "Harmonisation impossible : la limite d'objets harmonisés est atteinte. Retirez-en un d'abord.", status: 400 },
 } as const;
 
 // Aucun interrupteur de table pour l'équipement : le droit d'éditer la fiche suffit, comme avant.

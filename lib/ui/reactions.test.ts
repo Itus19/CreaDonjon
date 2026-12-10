@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appliquerSignalReaction,
+  etatDesFrappes,
   compteReactions,
   fenetresAReprendre,
   fenetresDepuisLignes,
@@ -131,5 +132,30 @@ describe("separerFenetres (une reprise survit au rechargement)", () => {
     ]);
     expect(r.enAttente.map((f) => f.id)).toEqual(["a"]);
     expect(r.fermees.map((f) => f.id)).toEqual(["b"]);
+  });
+});
+
+describe("V4-125 — les pastilles de Frappe malicieuse (esquisse A)", () => {
+  const vue = {
+    max: 2,
+    des: 7,
+    options: [
+      { id: "poison" as const, nom: "Poison", cout: 1, refus: null },
+      { id: "trip" as const, nom: "Croc-en-jambe", cout: 1, refus: "target_too_large" },
+      { id: "daze" as const, nom: "Hébéter", cout: 2, refus: null },
+      { id: "knock-out" as const, nom: "Assommer", cout: 6, refus: null },
+    ],
+  };
+  it("les dés restants et ce qui se grise", () => {
+    const e = etatDesFrappes(vue, ["poison", "daze"]);
+    expect(e.desRestants).toBe(4);
+    expect(e.options.find((o) => o.id === "trip")?.grisee).toBe("target_too_large");
+    expect(e.options.find((o) => o.id === "knock-out")?.grisee).toBe("too_many");
+    expect(e.options.find((o) => o.id === "poison")).toMatchObject({ cochee: true, grisee: null });
+  });
+  it("un effet trop cher pour les dés qui restent se grise", () => {
+    const e = etatDesFrappes(vue, ["daze"]);
+    expect(e.options.find((o) => o.id === "knock-out")?.grisee).toBe("not_enough_dice");
+    expect(e.options.find((o) => o.id === "poison")?.grisee).toBeNull();
   });
 });
