@@ -126,6 +126,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-126](backlog-v4/05-toutes-les-regles-jouables/126-reflexes-de-voleur.md) | ☐ | Opus | sans | Réflexes de voleur : deux tours au premier round | V4-125 |
 | [V4-127](backlog-v4/05-toutes-les-regles-jouables/127-les-monstres-lancent-sorts-et-actions-a-la-table.md) | ☑ | Opus | sans | Les monstres lancent leurs sorts et leurs actions à sauvegarde par le moteur, à la table | — |
 | [V4-128](backlog-v4/05-toutes-les-regles-jouables/128-le-moteur-lit-les-fiches-cachees-des-pnj.md) | ☑ | Opus | sans | Le moteur lit les fiches cachées des PNJ quand une joueuse agit | — |
+| [V4-130](backlog-v4/05-toutes-les-regles-jouables/130-le-barbare-complet.md) | ☐ | Opus | sans | Le barbare complet, niveaux 1 à 20, Voie du Berserker comprise | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
