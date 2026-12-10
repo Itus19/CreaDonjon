@@ -491,7 +491,8 @@ export async function rollWeaponAttack(
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon) });
+  // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability });
   // Decision de perimetre (V1-B5) : aucune maitrise d'arme n'est modelisee
   // par classe aujourd'hui (seulement competences/JS, cf. sheet.ts) — le
   // bonus de maitrise est toujours applique aux attaques d'arme.

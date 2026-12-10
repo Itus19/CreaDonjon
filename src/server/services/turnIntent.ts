@@ -1,3 +1,4 @@
+import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
@@ -1103,7 +1104,7 @@ function buildPendingBasis(
     if (!weapon) return { error: "not_a_weapon" };
     const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
     // V3.1-156 (ADR 0074) : les bonus des règles du personnage, comme `rollWeaponAttack`.
-    const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon) });
+    const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability });
     const modifier = ctx.sheet.abilities[ability].mod + ctx.sheet.proficiencyBonus + extra.value;
     const what = `Attaque — ${itemLabel(item, ctx.ruleNameByKey)}${choice.extra === "light" ? " (attaque en plus)" : ""}`;
     return {
@@ -1116,6 +1117,8 @@ function buildPendingBasis(
       what,
       bonus_dice: desDeBonus(extra.dice),
       ...(choice.extra === "light" ? { light_extra: true } : {}),
+      // V4-130 : l'avantage des règles du personnage (Témérité : attaques de Force), comme `rollWeaponAttack`.
+      ...(extra.rollState !== "normal" ? { advantage: combineAdvantage(choice.advantage, extra.rollState) } : {}),
     };
   }
 
@@ -1130,6 +1133,8 @@ function buildPendingBasis(
       chips: result.sources,
       what: `${SKILL_LABELS_FR[choice.actionId]} — test de ${ABILITY_LABELS[SKILL_ABILITIES[choice.actionId]]}`,
       bonus_dice: desDeBonus(result.dice),
+      // V4-130 : l'avantage de la fiche (la Rage aux tests de Force, Savoir primal) compte.
+      advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: choice.actionId })),
     };
   }
 
@@ -1145,6 +1150,7 @@ function buildPendingBasis(
       chips: result.sources,
       what: `Test de ${ABILITY_LABELS[choice.actionId]}`,
       bonus_dice: desDeBonus(result.dice),
+      advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: choice.actionId })),
     };
   }
 
@@ -1158,6 +1164,7 @@ function buildPendingBasis(
     chips: save.sources,
     what: `Sauvegarde de ${ABILITY_LABELS[choice.actionId]}`,
     bonus_dice: desDeBonus(save.dice),
+    advantage: combineAdvantage(choice.advantage, avantageDeSauvegardeDeLaFiche(ctx.sheet, choice.actionId, [])),
   };
 }
 
@@ -1277,7 +1284,7 @@ export async function proposeIntentRequest(
       : null;
   if (fin) {
     basis.dc_detail = fin.detail;
-    if (fin.advantage) basis.advantage = combineAdvantage(choice.advantage, fin.advantage);
+    if (fin.advantage) basis.advantage = combineAdvantage(basis.advantage ?? choice.advantage, fin.advantage);
   }
 
   const tierDc = cacheEnCombat ? DD_SE_CACHER : oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
@@ -1608,7 +1615,7 @@ async function finishResolution(
   }
   let total = preset ? preset.total : tranche ? tranche.total : natural + pending.modifier + bonusDice;
   // V4-119 : la relance se dit dans le fait du jet, pour le fil et le récit.
-  const relance = tranche?.avant !== undefined ? `${pending.actor_name} dépense son Inspiration héroïque : le ${tranche.avant} est relancé.` : null;
+  let relance: string | null = tranche?.avant !== undefined ? `${pending.actor_name} dépense son Inspiration héroïque : le ${tranche.avant} est relancé.` : null;
 
   // La fiche : lue une seule fois pour tout le reste de la résolution (le
   // point de décision, les dégâts chaînés, les déclencheurs du test).
@@ -1814,6 +1821,18 @@ async function finishResolution(
   // skill_check / ability_check / saving_throw : meme forme de fait et de
   // payload que `executeIntent`, meme declencheurs que le chemin fiche
   // (`fireForRoll`, exportee de checkRolls.ts pour ne pas la reecrire).
+  // V4-130 (Puissance indomptable) : un total de Force sous la valeur de Force devient cette valeur.
+  if (ctx && (pending.kind === "skill_check" || pending.kind === "ability_check" || pending.kind === "saving_throw")) {
+    const test =
+      pending.kind === "skill_check"
+        ? { kind: "skill" as const, key: pending.action_id as Skill, ability: SKILL_ABILITIES[pending.action_id as Skill] }
+        : { kind: pending.kind === "ability_check" ? ("ability" as const) : ("save" as const), key: pending.action_id as Ability };
+    const plancher = totalDeLaFiche(ctx.sheet, test, total);
+    if (plancher > total) {
+      relance = `${relance ? `${relance} ` : ""}Puissance indomptable : ${total} devient ${plancher}, sa valeur de Force.`;
+      total = plancher;
+    }
+  }
   const verdict: "success" | "fail" | null = pending.dc === null ? null : total >= pending.dc ? "success" : "fail";
   await recordDiceRoll(pending.what, pending.dc, verdict, {});
 
