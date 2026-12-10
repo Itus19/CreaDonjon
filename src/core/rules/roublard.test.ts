@@ -33,7 +33,7 @@ const souffle: Extract<EffectNode, { action: "saving_throw" }> = {
   on_pass: [{ action: "deal_damage", who: "target", amount: n(11), damage_type: "fire" }],
 };
 
-describe("Dérobade (Roublard 7)", () => {
+describe("Esquive totale (Roublard 7)", () => {
   const nyx = { evasion: true, conditions: [] as string[] };
 
   it("sauvegarde de Dextérité pour moitié réussie : aucun dégât ; ratée : la moitié", () => {
@@ -81,7 +81,7 @@ describe("Insaisissable (Roublard 18)", () => {
   });
 });
 
-describe("Visée stable (Roublard 3)", () => {
+describe("Visée appliquée (Roublard 3)", () => {
   it("la marque donne l'avantage à sa prochaine attaque et se consomme", () => {
     const r = advantageFromMarkers({ attackerSource: "nyx", attackerConditions: [STEADY_AIM_MARKER], targetConditions: [], chosen: "normal" });
     expect(r.advantage).toBe("advantage");

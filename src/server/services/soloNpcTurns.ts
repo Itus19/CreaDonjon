@@ -1177,7 +1177,7 @@ export async function jouerTourDesPnj(
             ac: ligne.ac,
             bonusSauvegarde,
             selonEtats: (c) => sauvegardeSelonEtats(profilCibleDuSort, c),
-            // V4-125 : Dérobade du personnage.
+            // V4-125 : Esquive totale du personnage.
             ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),
           });
         }
@@ -1289,7 +1289,7 @@ export async function jouerTourDesPnj(
             id: p.id,
             sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) },
             avantage: sauvegardesAvecAvantage(etatsActuels(p)),
-            // V4-125 : Dérobade du personnage (sa fiche est déjà lue par `sauvegardeDe`).
+            // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
             ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),
           })),
         );

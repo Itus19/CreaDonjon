@@ -327,7 +327,7 @@ export interface TriggerActorState {
   attacksAgainst?: { advantage: "normal" | "advantage" | "disadvantage"; critOnHit: boolean; noCrit: boolean };
   /** V4-105 (D9) : ses sauvegardes changées par ses états (`sauvegardeSelonEtats`), par caractéristique. */
   saveOutcomes?: Readonly<Partial<Record<string, "fail" | "advantage" | "disadvantage">>>;
-  /** V4-125 (Dérobade) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). */
+  /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). */
   evasion?: boolean;
 }
 
@@ -529,7 +529,7 @@ function resolveEffect(
       const passed = total >= dc;
       return {
         resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll, total, passed },
-        // V4-125 : Dérobade change la branche d'une sauvegarde de Dextérité pour moitié.
+        // V4-125 : Esquive totale change la branche d'une sauvegarde de Dextérité pour moitié.
         branch: brancheAvecDerobade(effect, passed, porteur),
       };
     }

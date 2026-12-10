@@ -37,10 +37,10 @@ describe("effectsForSaveOutcome", () => {
   });
 });
 
-describe("V4-125 — Dérobade sur une sauvegarde demandée", () => {
+describe("V4-125 — Esquive totale sur une sauvegarde demandée", () => {
   const souffle = { on_fail: { damage: 22, damage_type: "fire", conditions: [] }, on_success: { damage: 11, damage_type: "fire", conditions: [] } };
   const nyx = { ability: "dex", evasion: true, conditions: [] as string[] };
-  it("réussie : aucun dégât ; ratée : la moitié ; sans Dérobade ou sur une autre caractéristique : l'issue figée", () => {
+  it("réussie : aucun dégât ; ratée : la moitié ; sans Esquive totale ou sur une autre caractéristique : l'issue figée", () => {
     expect(effectsForSaveOutcome(souffle, true, "nyx", nyx)).toEqual([]);
     expect(effectsForSaveOutcome(souffle, false, "nyx", nyx)).toEqual([{ action: "deal_damage", who: "nyx", amount: 11, damage_type: "fire" }]);
     expect(effectsForSaveOutcome(souffle, true, "nyx", { ...nyx, evasion: false })).toEqual([{ action: "deal_damage", who: "nyx", amount: 11, damage_type: "fire" }]);

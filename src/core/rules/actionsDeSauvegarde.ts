@@ -112,7 +112,7 @@ export function resoudreSauvegardePnj(
     id: string;
     sauvegardes: Partial<Record<Ability, number>>;
     /** V4-66 : sauvegardes avec l'avantage (Esquiver). */ avantage?: readonly Ability[];
-    /** V4-125 : Dérobade, et les états qui l'empêchent (Neutralisé). */ evasion?: boolean;
+    /** V4-125 : Esquive totale, et les états qui l'empêchent (Neutralisé). */ evasion?: boolean;
     conditions?: readonly string[];
   }[],
   rng: Rng,

@@ -44,7 +44,7 @@ export type ModifierTargetCategory =
   | "light_extra"
   /** V4-70 (Survivant) : l'avantage aux jets contre la mort, et le plus petit d20 qui vaut un 20. */
   | "death_save"
-  /** V4-125 : Dérobade, Insaisissable (des drapeaux lus par le moteur). */
+  /** V4-125 : Esquive totale, Insaisissable (des drapeaux lus par le moteur). */
   | "defense_trait"
   /** V4-125 (Monte-en-l'air) : le saut calculé avec la Dextérité. */
   | "jump"

@@ -158,7 +158,7 @@ export interface CibleDeSort {
   bonusSauvegarde: BonusDeSauvegarde;
   /** V4-105 (D9) : ce que ses états font à sa sauvegarde (`sauvegardeSelonEtats`) ; absent : rien. */
   selonEtats?: (caracteristique: Ability) => "fail" | "advantage" | "disadvantage" | null;
-  /** V4-125 : Dérobade, avec les états de la cible (Neutralisée, elle ne joue pas) ; absent : non. */
+  /** V4-125 : Esquive totale, avec les états de la cible (Neutralisée, elle ne joue pas) ; absent : non. */
   derobade?: { conditions: readonly string[] };
 }
 

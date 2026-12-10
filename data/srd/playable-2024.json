@@ -982,7 +982,7 @@
           "restrictions": [
             "one_thing_per_turn"
           ],
-          "passage": "lors de son prochain tour, elle ne peut faire qu'une des choses suivantes : se déplacer, ou jouer une action ou une action Bonus"
+          "passage": "à son tour suivant, elle ne pourra entreprendre que l’une des actions ci-après : déplacement, action ou action Bonus"
         },
         {
           "id": "cunning-strike-knocked-out",
@@ -1051,7 +1051,7 @@
           "concentration": false,
           "ends_on": [],
           "token": null,
-          "passage": "elle subit l’état Aveuglé jusqu’à la fin de son prochain tour"
+          "passage": "elle subit l’état Aveuglé jusqu’à la fin de son tour suivant"
         }
       ]
     }
@@ -4648,13 +4648,13 @@
     }
   },
   "rogue-steady-aim": {
-    "_regle": "Visee stable (Roublard 3, V4-125) : action Bonus, seulement sans s'etre deplace ce tour ; l'Avantage a votre prochaine attaque de ce tour (marque `visee-stable`, consommee par `advantageFromMarkers`), Vitesse a 0 jusqu'a la fin du tour (`vitesseRalentie`).",
+    "_regle": "Visee appliquee (Roublard 3, V4-125) : action Bonus, seulement sans s'etre deplace ce tour ; l'Avantage a votre prochaine attaque de ce tour (marque `visee-stable`, consommee par `advantageFromMarkers`), Vitesse a 0 jusqu'a la fin du tour (`vitesseRalentie`).",
     "activation": {
       "activations": [
         {
           "id": "steady-aim",
           "label": {
-            "fr": "Visée stable",
+            "fr": "Visée appliquée",
             "en": "Steady Aim"
           },
           "cost": {
@@ -4686,11 +4686,35 @@
           ],
           "variants": null,
           "passages": {
-            "cost": "Par une action Bonus, vous vous conférez un Avantage à votre prochain jet d’attaque du tour en cours"
+            "cost": "Par une action Bonus, vous vous octroyez l’Avantage à votre prochain jet d’attaque du tour"
           }
         }
       ],
       "durable_effects": []
+    }
+  },
+  "thief-use-magic-device": {
+    "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : l'harmonisation a quatre objets est jouee (modifiers-2024.json, limite verifiee a l'harmonisation). Les charges attendent V4-111.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Chaque fois que vous utilisez une propriété d’objet magique qui dépense des charges, lancez 1d6. Sur un résultat de 6, vous utilisez la propriété sans dépenser la moindre charge.",
+          "missing": "Les charges d'objet n'ont pas encore de moteur (V4-111) : le d6 s'y branchera.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "thief-thiefs-reflexes": {
+    "_regle": "Reflexes de voleur (Voleur 17) : deux tours au premier round, le second au rang d'Initiative moins 10. Ticket V4-126 (solo et table, esquisses).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous pouvez jouer deux tours lors du premier round de chaque combat.",
+          "missing": "Un second tour au premier round, au rang d'Initiative moins 10 : V4-126.",
+          "brick": "timing"
+        }
+      ]
     }
   }
 }

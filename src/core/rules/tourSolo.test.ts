@@ -154,7 +154,7 @@ describe("V4-64 — ce qui reste du tour", () => {
   });
 });
 
-describe("V4-125 : un geste permis en action bonus (Ruse, Mains rapides)", () => {
+describe("V4-125 : un geste permis en action bonus (Ruse, Mains lestes)", () => {
   const neuf = { at: "t", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0 };
   it("l'action d'abord, l'action bonus quand l'action est épuisée", () => {
     expect(depenserGeste(neuf, { kind: "action", enBonusSi: true }, 1).budget).toMatchObject({ action: 0, bonus: 1 });

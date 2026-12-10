@@ -27,14 +27,14 @@ describe("les fiches de règle du roublard se lisent", () => {
     for (const cle of ["rogue-sneak-attack", "rogue-uncanny-dodge", "rogue-cunning-strike"]) expect(PLAYABLE[cle]!.coverage).toBeUndefined();
   });
 
-  it("Visée stable : action Bonus, sans s'être déplacé, pose la marque sur soi", () => {
+  it("Visée appliquée : action Bonus, sans s'être déplacé, pose la marque sur soi", () => {
     const a = activation("rogue-steady-aim").activations[0]!;
     expect(a.cost.action).toBe("bonus");
     expect(a.requires).toEqual({ op: "lte", args: [{ op: "ref", name: "turn.moved" }, { op: "num", value: 0 }] });
     expect(a.effects).toEqual([{ action: "apply_condition", who: "self", key: "visee-stable" }]);
   });
 
-  it("Dérobade, Insaisissable, Esprit fuyant, Mains lestes, Monte-en-l'air, Objets magiques : des modificateurs valides", () => {
+  it("Esquive totale, Insaisissable, Esprit fuyant, Mains lestes, Monte-en-l'air, Objets magiques : des modificateurs valides", () => {
     for (const cle of ["rogue-evasion", "rogue-elusive", "rogue-slippery-mind", "thief-fast-hands", "thief-second-story-work", "thief-use-magic-device"]) expect(modificateurs(cle).modifiers.length).toBeGreaterThan(0);
   });
 

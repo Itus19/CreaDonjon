@@ -122,7 +122,7 @@ export async function activationLimitAllows(
 }
 
 /**
- * V4-125 (Visée stable) — les mètres parcourus pendant le tour en cours du
+ * V4-125 (Visée appliquée) — les mètres parcourus pendant le tour en cours du
  * participant, lus sur son compte de tour ; 0 hors combat ou sans compte.
  * Coût : le combat et ses lignes (deux lectures).
  */

@@ -423,7 +423,7 @@ export interface DerivedSheet {
   rollModifiers: Modifier[];
   /** V3.1-164 (ADR 0076) : attaques par action Attaque (cible `attacks_per_action`, Attaque supplémentaire), 1 par défaut. */
   attacksPerAction: number;
-  /** V3.1-164 : les actions que la fiche peut prendre en action bonus (cibles `action_as_bonus.<action>`, Action rusée). */
+  /** V3.1-164 : les actions que la fiche peut prendre en action bonus (cibles `action_as_bonus.<action>`, Ruse). */
   bonusActionOptions: BonusActionOption[];
   /** V3.1-168 (ADR 0077) : types de dégâts résistés, doublés, ignorés — appliqués d'office par le moteur à tout dégât typé. */
   damageDefenses: DamageDefenses;
@@ -433,7 +433,7 @@ export interface DerivedSheet {
   untargetable: string[];
   /** V3.1-180 (M15) : les sorts précis auxquels il est immunisé (`immune.spell.<clé>`). */
   immuneSpells: string[];
-  /** V4-125 (Dérobade, cible `evasion`) : une sauvegarde de Dextérité pour moitié des dégâts n'en laisse aucun, ou la moitié si elle rate. */
+  /** V4-125 (Esquive totale, cible `evasion`) : une sauvegarde de Dextérité pour moitié des dégâts n'en laisse aucun, ou la moitié si elle rate. */
   evasion: boolean;
   /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
   elusive: boolean;

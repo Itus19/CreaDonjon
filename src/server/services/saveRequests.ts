@@ -303,7 +303,7 @@ export async function answerSaveRequest(
   }
 
   // Le MJ : la cible telle que le combat la porte, par le cœur commun.
-  // V4-125 : la Dérobade d'un personnage visé, lue sur sa fiche quand elle est chargée.
+  // V4-125 : la Esquive totale d'un personnage visé, lue sur sa fiche quand elle est chargée.
   const etatsCible = Array.isArray(cibleParticipant?.conditions) ? cibleParticipant.conditions.filter((c): c is string => typeof c === "string") : [];
   const effetsMj = effectsForSaveOutcome(effect.data, passed, `participant:${request.target_id}`, ctx ? { ability: request.ability, evasion: ctx.sheet.evasion, conditions: etatsCible } : undefined);
   const defensesCible =

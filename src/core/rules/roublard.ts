@@ -4,7 +4,7 @@ import { CUNNING_STRIKES } from "../schemas/runtimeState";
 
 /**
  * V4-125 — le roublard complet (SRD 5.2.1), en fonctions PURES : ce que le
- * moteur tranche pour Dérobade, Insaisissable, Visée stable et la Frappe
+ * moteur tranche pour Esquive totale, Insaisissable, Visée appliquée et la Frappe
  * malicieuse (avec Coups vicieux et l'Attaque furtive du Voleur). Les
  * services du solo et de la table les appliquent ; les dés passent par le
  * serveur (règle 8), jamais par un modèle.
@@ -34,7 +34,7 @@ export function estNeutralise(conditions: readonly string[]): boolean {
   return conditions.some((c) => NEUTRALISANTS.has(c.trim().toLowerCase()));
 }
 
-// --- Dérobade (Roublard 7) ------------------------------------------------------
+// --- Esquive totale (Roublard 7) ------------------------------------------------------
 
 type SauvegardeNode = Extract<EffectNode, { action: "saving_throw" }>;
 
@@ -44,7 +44,7 @@ function moitie(amount: FormulaNode): FormulaNode {
 }
 
 /**
- * Dérobade : « soumis à un effet qui permet un jet de sauvegarde de Dextérité
+ * Esquive totale : « soumis à un effet qui permet un jet de sauvegarde de Dextérité
  * pour ne subir que la moitié des dégâts » — une sauvegarde de Dextérité dont
  * la réussite inflige encore des dégâts. Réussie : aucun dégât (le reste de la
  * branche reste) ; ratée : la moitié des dégâts. Neutralisé, la règle ne joue pas.
@@ -63,7 +63,7 @@ export function derobadeSApplique(effect: SauvegardeNode): boolean {
 }
 
 /**
- * Dérobade sur des dégâts déjà lancés (les actions de PNJ à sauvegarde, dont
+ * Esquive totale sur des dégâts déjà lancés (les actions de PNJ à sauvegarde, dont
  * les dégâts sont tirés une fois pour toutes les cibles) : réussite → 0 ;
  * échec → la moitié. `moitieSurReussite` : l'action inflige la moitié sur une réussite.
  */
@@ -80,10 +80,10 @@ export function avantageContreInsaisissable(avantage: Avantage, cible: { elusive
   return "normal";
 }
 
-// --- Visée stable (Roublard 3) --------------------------------------------------
+// --- Visée appliquée (Roublard 3) --------------------------------------------------
 
 /**
- * La marque de Visée stable, posée sur la ligne du roublard par l'activation
+ * La marque de Visée appliquée, posée sur la ligne du roublard par l'activation
  * (`apply_condition` sur soi) : l'avantage à sa prochaine attaque de ce tour
  * (`advantageFromMarkers` la consomme), une Vitesse à 0 (`vitesseRalentie`),
  * et elle tombe à la fin de son tour (`expiredMasteryMarkers`).

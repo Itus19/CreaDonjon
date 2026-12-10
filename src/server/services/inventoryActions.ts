@@ -6,6 +6,7 @@ import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas
 import { settleTrade, type Trade, type TradeMissing } from "@/src/core/rules/trade";
 import { listBlocksByTypeForEntities, listBlocksForEntity } from "@/src/server/repos/blocks";
 import { createBlock, updateBlockContent } from "@/src/server/services/blocks";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -184,10 +185,18 @@ export async function restoreInventory(
 export async function setItemEquipped(
   supabase: TypedClient,
   params: { entityId: string; itemId: string; equipped?: boolean; attuned?: boolean; actorUserId: string }
-): Promise<InventoryActionOutcome | { error: InventoryActionError }> {
+): Promise<InventoryActionOutcome | { error: InventoryActionError | "attunement_full"; limit?: number }> {
   const current = await loadInventory(supabase, params.entityId);
   if (!current) return { error: "item_not_found" };
   if (!current.data.items.some((item) => item.id === params.itemId)) return { error: "item_not_found" };
+  // V4-125 : trois objets harmonisés au plus (règles 2024), quatre avec Utilisation d'objets magiques (Voleur 13).
+  // La fiche n'est lue que pour une harmonisation de plus.
+  const dejaHarmonises = current.data.items.filter((item) => item.attuned && item.id !== params.itemId).length;
+  if (params.attuned === true && dejaHarmonises >= 3) {
+    const ctx = await resolveCharacterActionContext(supabase, params.entityId, null, "fr");
+    const limite = ctx?.sheet.attunementSlots ?? 3;
+    if (dejaHarmonises >= limite) return { error: "attunement_full", limit: limite };
+  }
   // AG-19 : l'harmonisation se coche au même endroit que l'équipement.
   const changement = { ...(params.equipped !== undefined ? { equipped: params.equipped } : {}), ...(params.attuned !== undefined ? { attuned: params.attuned } : {}) };
   const items = current.data.items.map((item) => (item.id === params.itemId ? { ...item, ...changement } : item));

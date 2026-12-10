@@ -14,7 +14,7 @@ export interface CoutDuGeste {
   kind: TurnSpend;
   /** `weapon` : une attaque avec une arme Légère (elle ouvre l'attaque en plus) ; `extra` : cette attaque en plus (action bonus). */
   light?: "weapon" | "extra";
-  /** V4-125 : une action qu'une règle permet en action bonus (Se cacher par Ruse, Escamotage par Mains rapides) : l'action bonus, une fois l'action épuisée. */
+  /** V4-125 : une action qu'une règle permet en action bonus (Se cacher par Ruse, Escamotage par Mains lestes) : l'action bonus, une fois l'action épuisée. */
   enBonusSi?: boolean;
 }
 

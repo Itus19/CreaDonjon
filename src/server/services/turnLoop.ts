@@ -151,7 +151,7 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       return { kind: c === "bonus" ? "bonus" : c === "reaction" ? "reaction" : "magic" };
     }
     case "skill_check": {
-      // V4-125 : Ruse (Se cacher) et Mains rapides (Escamotage) permettent ces tests en action bonus.
+      // V4-125 : Ruse (Se cacher) et Mains lestes (Escamotage) permettent ces tests en action bonus.
       const competence = (detail.intent as { action_id?: unknown } | undefined)?.action_id;
       const option = competence === "stealth" ? "hide" : competence === "sleight_of_hand" ? "sleight_of_hand" : null;
       return option && ctx.sheet.bonusActionOptions.includes(option) ? { kind: "action", enBonusSi: true } : { kind: "action" };

@@ -623,7 +623,7 @@
     ]
   },
   "thief-use-magic-device": {
-    "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : quatre objets harmonises a la fois ; une charge d'objet depensee laisse lancer 1d6, un 6 ne la depense pas (`changeResourceUsage`). Les parchemins : voir la lacune.",
+    "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : quatre objets harmonises a la fois (limite verifiee a l'harmonisation, `setItemEquipped`). Les charges : lacune dans playable-2024.json (V4-111).",
     "modifiers": [
       {
         "target": "attunement_slots",

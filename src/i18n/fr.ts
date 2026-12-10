@@ -480,7 +480,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "action_as_bonus.dodge": "Esquiver en action bonus",
   "action_as_bonus.sleight_of_hand": "Escamotage en action bonus",
   "action_as_bonus.magic_item": "Action Magie d'un objet magique en action bonus",
-  evasion: "Dérobade : aucun dégât sur une sauvegarde de Dextérité réussie, la moitié sur un échec",
+  evasion: "Esquive totale : aucun dégât sur une sauvegarde de Dextérité réussie, la moitié sur un échec",
   "attacks_against.no_advantage": "Aucune attaque contre soi n'a l'avantage",
   "jump.dex": "Saut calculé avec la Dextérité",
   attunement_slots: "Objets harmonisés à la fois",
