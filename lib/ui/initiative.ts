@@ -243,6 +243,34 @@ export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre:
   return { genre: null, niveau };
 }
 
+/**
+ * V4-129 — ce que le magicien Évocateur peut choisir au lancer de ce sort, à la table (esquisse A) :
+ * la Surcharge (Évocateur 14 : sort de niveau 1 à 5 qui inflige des dégâts) et l'épargne du Façonneur de
+ * sorts (Évocateur 6 : un sort d'évocation à sauvegarde). Le serveur revérifie tout (`castSpell`, `targetedRoll`).
+ */
+export function choixDuMagicien(p: {
+  classes: readonly { class: { kind: string; key?: string }; level: number; subclass: { kind: string; key?: string } | null }[];
+  genre: GenreSort | null;
+  niveau: number;
+  ecole: string | undefined;
+}): { surcharge: boolean; epargne: boolean } {
+  const magicien = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "wizard");
+  const evocateur = magicien?.subclass?.kind === "rule" && magicien.subclass.key === "evoker";
+  const niveauMagicien = evocateur ? (magicien?.level ?? 0) : 0;
+  const degats = p.genre === "spell_attack" || p.genre === "spell_save";
+  return {
+    surcharge: niveauMagicien >= 14 && degats && p.niveau >= 1 && p.niveau <= 5,
+    epargne: niveauMagicien >= 6 && p.genre === "spell_save" && (p.ecole ?? "").toLowerCase() === "evocation",
+  };
+}
+
+/** V4-129 — l'école d'un sort, lue sur son bloc `spell_casting` (nom anglais, « Evocation »). */
+export function ecoleDuSort(blocs: readonly BlocDeRegle[] | undefined): string | undefined {
+  const casting = blocs?.find((b) => b.blockType === "spell_casting")?.data;
+  const ecole = casting !== null && typeof casting === "object" ? (casting as { school?: unknown }).school : undefined;
+  return typeof ecole === "string" ? ecole : undefined;
+}
+
 // ---- les jets ciblés -------------------------------------------------------------------
 
 export type GenreJetCible = TargetedRollInput["kind"];

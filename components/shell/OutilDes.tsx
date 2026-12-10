@@ -186,6 +186,9 @@ export default function OutilDes({
   /** V3.1-38 : la cible choisie parmi `actif.cibles`, et la liste des cibles ouverte ou non. */
   const [cibleId, setCibleId] = useState<string | null>(null);
   const [listeCibles, setListeCibles] = useState(false);
+  /** V4-129 : les pastilles cochées, valables pour le préréglage qui les propose (un autre les oublie, sans effet de montage). */
+  const [pastillesCochees, setPastillesCochees] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
+  const cochees = pastillesCochees.pour === actif ? pastillesCochees.ids : [];
 
   const action = actif?.action;
   const lancerFourni = actif?.lancer;
@@ -270,7 +273,7 @@ export default function OutilDes({
         setErreur(null);
         try {
           const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-          const [sortie] = await Promise.all([lancerFourni(cibleId, { avantage: avantageEff }), attente]);
+          const [sortie] = await Promise.all([lancerFourni(cibleId, { avantage: avantageEff, pastilles: cochees }), attente]);
           if (sortie === null) {
             setErreur(t("erreurJet"));
             return;
@@ -552,6 +555,28 @@ export default function OutilDes({
               </button>
             </li>
           ))}
+        </ul>
+      )}
+
+      {/* V4-129 : les choix à cocher avant le lancer (Surcharge, épargne du Façonneur de sorts). */}
+      {actif?.pastilles && actif.pastilles.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {actif.pastilles.map((pa) => {
+            const on = cochees.includes(pa.id);
+            return (
+              <li key={pa.id} className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setPastillesCochees({ pour: actif, ids: on ? cochees.filter((id) => id !== pa.id) : [...cochees, pa.id] })}
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors ${on ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:border-edge-strong"}`}
+                >
+                  {pa.libelle}
+                </button>
+                {pa.detail && <span className="text-xs text-ink-muted">{pa.detail}</span>}
+              </li>
+            );
+          })}
         </ul>
       )}
 

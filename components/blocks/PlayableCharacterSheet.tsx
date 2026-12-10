@@ -42,7 +42,7 @@ import { TAB_LABELS, type Tab } from "./ongletsFiche";
 import ChoixRouverts from "./ChoixRouverts";
 import { relireBloc, repondreChoixRouvert } from "@/lib/ui/choixRouvertsApi";
 import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
-import { PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import { activeEffectsForSheet } from "@/src/core/rules/durableEffects";
 import { bonusAvecDes, complementDes, titreAvecDes } from "@/lib/ui/valeursCalculees";
 
@@ -883,6 +883,7 @@ export default function PlayableCharacterSheet({
                         entityId,
                         campaignId,
                         ouverte: (runtimeState?.choices_to_refresh ?? []).includes(PREPARED_SPELLS_REFRESH_KEY),
+                        memorisation: (runtimeState?.choices_to_refresh ?? []).includes(MEMORIZE_REFRESH_KEY),
                         character,
                         onApres: apresPreparation,
                       }

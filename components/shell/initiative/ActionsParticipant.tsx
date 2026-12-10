@@ -11,9 +11,11 @@ import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
-import { actionsDeMonstre, classerSort, estUneArme, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
+import { actionsDeMonstre, choixDuMagicien, classerSort, ecoleDuSort, estUneArme, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
-import { preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { PASTILLE_EPARGNE, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
+import type { PastilleDeJet } from "@/lib/ui/outilDes";
+import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 
 /** Ce qu'on a lu d'un participant en le dépliant : son bloc de monstre, ou les blocs de sa fiche. */
 export type DetailsParticipant =
@@ -36,6 +38,8 @@ interface OuvrirJet {
   formule: string | null;
   modifier?: number;
   touche: boolean;
+  /** V4-129 : les choix du magicien au lancer (Surcharge, épargne), déjà traduits. */
+  pastilles?: PastilleDeJet[];
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -72,6 +76,7 @@ function useOuvrirJet(params: {
         combatId,
         textes,
         apresJet,
+        ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
       })
     );
   };
@@ -154,6 +159,11 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
 
   const inventaire = useMemo(() => zInventoryBlockData.safeParse(blocs.find((b) => b.blockType === "inventory")?.data), [blocs]);
   const sorts = useMemo(() => zSpellcastingBlockData.safeParse(blocs.find((b) => b.blockType === "spellcasting")?.data), [blocs]);
+  // V4-129 : la sous-classe et le niveau de magicien, pour proposer la Surcharge et l'épargne au lancer.
+  const classes = useMemo(() => {
+    const lu = zCharacterBlockData.safeParse(blocs.find((b) => b.blockType === "character")?.data);
+    return lu.success ? lu.data.classes : [];
+  }, [blocs]);
 
   const objets = useMemo(
     () =>
@@ -204,16 +214,21 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
         const nom = nomDe(s.ref);
         const { genre, niveau } = classerSort(blocsDeRegle[s.cle]);
         const action = { kind: "spell" as const, spellKey: s.cle, slotLevel: niveau };
+        const choix = choixDuMagicien({ classes, genre, niveau, ecole: ecoleDuSort(blocsDeRegle[s.cle]) });
+        const pastilles: PastilleDeJet[] = [
+          ...(choix.surcharge ? [{ id: PASTILLE_SURCHARGE, libelle: t("surcharge"), detail: t("surchargeDetail") }] : []),
+          ...(choix.epargne ? [{ id: PASTILLE_EPARGNE, libelle: t("epargner"), detail: t("epargnerDetail", { n: niveau + 1 }) }] : []),
+        ];
         const detail = niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
         return (
           <Rangee key={s.cle} nom={nom} detail={detail}>
             {genre === "spell_attack" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "spell_attack", action, formule: null, touche: true })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "spell_attack", action, formule: null, touche: true, pastilles })} className={BOUTON_JET}>
                 {t("touche")} ▸
               </button>
             )}
             {genre === "spell_save" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sauvegarde")}`, kind: "spell_save", action, formule: null, touche: false })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sauvegarde")}`, kind: "spell_save", action, formule: null, touche: false, pastilles })} className={BOUTON_JET}>
                 {t("sauvegarde")} ▸
               </button>
             )}

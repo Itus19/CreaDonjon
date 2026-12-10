@@ -22,7 +22,7 @@ import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import ActionsTab, { type PreparedSpellView } from "@/components/blocks/ActionsTab";
 import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
-import { PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import MagicTab, { type KnownSpellView } from "@/components/blocks/MagicTab";
 import TraitsTab from "@/components/blocks/TraitsTab";
 import MasteriesTab from "@/components/blocks/MasteriesTab";
@@ -618,6 +618,7 @@ export default function FicheJouableSolo({
                 entityId,
                 campaignId,
                 ouverte: (remote?.runtimeState.state.choices_to_refresh ?? []).includes(PREPARED_SPELLS_REFRESH_KEY),
+                memorisation: (remote?.runtimeState.state.choices_to_refresh ?? []).includes(MEMORIZE_REFRESH_KEY),
                 character,
                 onApres: apresPreparation,
               }}

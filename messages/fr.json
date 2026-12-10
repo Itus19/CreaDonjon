@@ -2452,6 +2452,10 @@
     "sauvegarde": "Sauvegarde",
     "sauvegardeDd": "Sauvegarde DD {dd}",
     "soin": "Soin",
+    "surcharge": "Surcharge",
+    "surchargeDetail": "dégâts maximaux ; la première fois depuis le repos long sans contrecoup, puis des d12 nécrotiques",
+    "epargner": "Épargner cette cible",
+    "epargnerDetail": "Façonneur de sorts : sauvegarde réussie d'office, aucun dégât ({n} créatures par lancer)",
     "sortMineur": "Sort mineur",
     "sortNiveau": "Niv. {niveau}",
     "statutDraft": "Pas engagé",
@@ -3952,6 +3956,11 @@
       "categorie": "Catégorie : {nom}"
     },
     "magie": {
+      "memorisation": "Repos court terminé : Mémorisation de sort. Tu peux échanger un seul sort préparé du grimoire contre un autre : retire une étoile, puis pose-la ailleurs.",
+      "memorisationValider": "Valider",
+      "memorisationGarder": "Garder tel quel",
+      "memorisationUnSeul": "La Mémorisation ne permet qu'un seul échange.",
+      "memorisationRetirerDabord": "Retire d'abord le sort que tu veux remplacer.",
       "verrouille": "Verrouillé jusqu'au prochain repos long",
       "bandeau": "Repos long terminé : choisis tes {budget} sorts préparés. Les étoiles se figent à ta prochaine action.",
       "compteur": "Préparés {prepares}/{budget}",
