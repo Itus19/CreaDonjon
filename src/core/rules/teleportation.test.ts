@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
 import { distance } from "./geometry";
-import { arriveeDansLaPiece, verifierTeleportation, zonesApresTeleportation } from "./teleportation";
+import { arriveeDansLaPiece, lireTeleportation, verifierTeleportation, zonesApresTeleportation } from "./teleportation";
 
 const glyph = { char: "#", ink: "#888", ground: "#222" };
 const mur = (id: string, x: number, y: number, w: number, d: number): PlanFurniture => ({ id, landmark: id, x, y, w, d, blocksSight: true, cover: "total", glyph });
@@ -57,5 +57,26 @@ describe("V4-113 (brique C12) — sans plan, par les zones", () => {
   });
   it("près d'une créature trop loin pour la portée : elle se rapproche seulement d'un cran", () => {
     expect(zonesApresTeleportation({ mage: "far" }, 9, { pres: "mage" })).toEqual({ mage: "near" });
+  });
+});
+
+describe("V4-113 — la phrase du solo qui fait se téléporter", () => {
+  const presents = [
+    { id: "g1", nom: "Garde du pont" },
+    { id: "a1", nom: "Ysolde" },
+  ];
+  it("ne lit rien sans verbe de téléportation", () => {
+    expect(lireTeleportation("je m'approche du garde", presents)).toBeNull();
+    expect(lireTeleportation("j'attaque Ysolde", presents)).toBeNull();
+  });
+  it("près d'une personne présente nommée", () => {
+    expect(lireTeleportation("Je me téléporte près d'Ysolde", presents)).toEqual({ pres: "a1" });
+    expect(lireTeleportation("je me teleporte derrière le garde", presents)).toEqual({ pres: "g1" });
+  });
+  it("loin, à l'écart, ou sans but nommé : loin des menaces", () => {
+    expect(lireTeleportation("je me téléporte loin d'eux", presents)).toEqual({ loin: true });
+    expect(lireTeleportation("je me téléporte à l'écart du garde", presents)).toEqual({ loin: true });
+    expect(lireTeleportation("téléporte-moi hors de portée", presents)).toEqual({ loin: true });
+    expect(lireTeleportation("j'utilise mes entrechats dimensionnels", presents)).toEqual({ loin: true });
   });
 });

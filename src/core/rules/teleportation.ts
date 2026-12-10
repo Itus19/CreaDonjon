@@ -19,6 +19,8 @@ import type { SpacePlan } from "../worldgen/spacePlan";
 export type RefusDeTeleportation = "too_far" | "occupied" | "unseen";
 
 const EPS = 1e-6;
+/** En solo, l'écart minimal entre la place d'arrivée et chaque créature posée. */
+const ESPACE_EN_SOLO = 1;
 
 /** Le point d'arrivée choisi à la table : à la portée, libre (aucune créature à moins d'un contact), et vu. */
 export function verifierTeleportation(p: { depuis: Point; vers: Point; porteeM: number; autres: readonly Point[]; voit: boolean }): RefusDeTeleportation | null {
@@ -69,8 +71,9 @@ export function arriveeDansLaPiece(p: { plan: SpacePlan; at: Record<string, Poin
   const autres = Object.entries(p.at).filter(([id]) => id !== p.moiId).map(([, q]) => q);
   const places = freePlaces(p.plan, p.at, p.moiId).filter((q) => {
     const d = distance(moi, q);
-    // Un espace inoccupé : à un contact au moins de chaque créature (l'espace personnel du plan est plus petit).
-    if (autres.some((o) => distance(o, q) < CONTACT_METRES - EPS)) return false;
+    // Un espace inoccupé : à un mètre au moins de chaque créature (l'espace personnel du plan, un demi-mètre, est trop
+    // serré ; un contact entier interdirait d'arriver au contact de la personne visée, ce que « près de » demande).
+    if (autres.some((o) => distance(o, q) < ESPACE_EN_SOLO - EPS)) return false;
     const cellule = cellOf(p.plan, q);
     return d > EPS && d <= p.porteeM + EPS && cellule !== null && vues.has(cellule) && !p.plan.furniture.some((f) => f.blocksSight && !f.broken && segmentCoupe(moi, q, f));
   });
@@ -102,4 +105,27 @@ export function zonesApresTeleportation(zones: Readonly<Record<string, ZoneDeCom
   for (const [id, z] of Object.entries(zones)) if (id !== vise.pres && z === "engaged") out[id] = "near";
   out[vise.pres] = cible === "far" && porteeM < 18 ? "near" : "engaged";
   return out;
+}
+
+/** Ce que la phrase du solo vise : une personne présente, ou loin des menaces. */
+export type ButDeTeleportation = { pres: string } | { loin: true };
+
+const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * En solo, la phrase qui fait se téléporter : « je me téléporte près
+ * d'Ysolde », « derrière le garde », « loin d'eux », « mes entrechats ».
+ * Un éloignement dit (loin, à l'écart, hors de portée) l'emporte sur un nom ;
+ * sans but nommé, c'est loin des menaces (le geste courant : se dégager).
+ * Un nom est reconnu par l'un de ses mots de plus de trois lettres.
+ */
+export function lireTeleportation(text: string, presents: readonly { id: string; nom: string }[]): ButDeTeleportation | null {
+  const t = sansAccents(text);
+  if (!/\b(me\s+teleport\w*|teleporte-moi|teleportation|entrechats?)\b/.test(t)) return null;
+  if (/\b(loin|ecart|eloign\w*|hors\s+de\s+portee|degag\w*|a\s+l'abri)\b/.test(t)) return { loin: true };
+  const mots = new Set(t.split(/[^a-z0-9]+/));
+  for (const p of presents) {
+    if (sansAccents(p.nom).split(/[^a-z0-9]+/).some((m) => m.length > 3 && mots.has(m))) return { pres: p.id };
+  }
+  return { loin: true };
 }
