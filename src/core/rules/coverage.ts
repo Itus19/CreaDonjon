@@ -100,6 +100,9 @@ export function playedByEngineCode(key: string): boolean {
  * - **Coup brutal** et ses deux améliorations, **Frénésie** (Berserker), V4-130 :
  *   l'avantage renoncé, le d10 et l'effet choisi, les d6 en Rage téméraire
  *   (`barbare.ts`, `barbareAuJet.ts`), au solo et à la table.
+ * - **Faveur d'attaque irrésistible** et **Faveur de mémoire magique**, V4-133 :
+ *   la Résistance physique ignorée et la Frappe écrasante au critique, le d4
+ *   qui épargne l'emplacement (`faveursEpiques.ts`), au solo et à la table.
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -114,6 +117,8 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "barbarian-improved-brutal-strike-1",
   "barbarian-improved-brutal-strike-2",
   "berserker-frenzy",
+  "boon-of-irresistible-offense",
+  "boon-of-spell-recall",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {

@@ -1,4 +1,5 @@
 import "server-only";
+import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
@@ -625,6 +626,8 @@ export interface CastSpellOutcome {
    * lanceur subit juste après (ignore Résistance et Immunité), absent la première fois depuis le repos long.
    */
   overchannel?: { backlash: DamageRollResult | null };
+  /** V4-133 — Mémoire magique : le d4 lancé pour l'emplacement ; `gratuit`, il n'a pas été dépensé. */
+  spellRecall?: { gratuit: boolean; fait: string };
 }
 
 /** Jet d'attaque de sort (retour utilisateur, boutons d'action des sorts — meme motif que `rollWeaponAttack`) : 1d20 + `sheet.spellcasting.attackBonus`, deja la somme caracteristique+maitrise (V1-B1) — jamais recompose ici. */
@@ -824,7 +827,9 @@ export async function castSpell(
     }
   }
 
-  if (!isCantrip && state) {
+  // V4-133 — Mémoire magique : un emplacement du 1er au 4e niveau, 1d4 du serveur ; égal au niveau, il n'est pas dépensé.
+  const souvenir = !isCantrip && state ? memoireMagique(ctx.characterData.choices, params.slotLevel, serverRng) : null;
+  if (!isCantrip && state && !souvenir?.gratuit) {
     const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
@@ -887,12 +892,21 @@ export async function castSpell(
     if (change.next) concentration = { current: change.next, broken: change.broken };
   }
 
+  const depense = souvenir?.gratuit ? 0 : 1;
   const remainingSlots = isCantrip || !state
     ? 0
     : pool === "pact"
-      ? (ctx.sheet.spellcasting?.pactSlots?.count ?? 0) - state.pact_slots_used - 1
-      : availableSlotsAt(ctx, params.slotLevel) - used - 1;
-  return { slotLevelConsumed: params.slotLevel, remainingSlots, damage, concentration, ...(gratuit.gratuit ? { freeCast: true } : {}), ...(overchannel ? { overchannel } : {}) };
+      ? (ctx.sheet.spellcasting?.pactSlots?.count ?? 0) - state.pact_slots_used - depense
+      : availableSlotsAt(ctx, params.slotLevel) - used - depense;
+  return {
+    slotLevelConsumed: params.slotLevel,
+    remainingSlots,
+    damage,
+    concentration,
+    ...(gratuit.gratuit ? { freeCast: true } : {}),
+    ...(overchannel ? { overchannel } : {}),
+    ...(souvenir ? { spellRecall: souvenir } : {}),
+  };
 }
 
 /**

@@ -403,10 +403,12 @@
           "attacker_save": "Sauvegarde de l'assaillant, sinon l'attaque rate",
           "redirect": "S'interposer (l'attaque vise celui qui réagit)",
           "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
-          "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)"
+          "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)",
+          "force_hit": "L'attaque ratée touche"
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
+        "toucheForceeAide": "L'attaque ratée touche, sans devenir un coup critique. Rien à régler.",
         "botteDeRemplacement": "Botte de remplacement",
         "bottes": {"push": "Poussée", "sap": "Sape", "slow": "Ralentissement"},
         "signe": "Sens",

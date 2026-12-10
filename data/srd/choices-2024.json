@@ -1035,6 +1035,134 @@
       }
     ]
   },
+  "bard-epic-boon": {
+    "_regle": "Faveur épique (Barde 19, V4-133) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "cleric-epic-boon": {
+    "_regle": "Faveur épique (Clerc 19, V4-133) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "druid-epic-boon": {
+    "_regle": "Faveur épique (Druide 19, V4-133) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "monk-epic-boon": {
+    "_regle": "Faveur épique (Moine 19, V4-133) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "paladin-epic-boon": {
+    "_regle": "Faveur épique (Paladin 19, V4-133) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "ranger-epic-boon": {
+    "_regle": "Faveur épique (Rôdeur 19, V4-133) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "sorcerer-epic-boon": {
+    "_regle": "Faveur épique (Ensorceleur 19, V4-133) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "warlock-epic-boon": {
+    "_regle": "Faveur épique (Occultiste 19, V4-133) : un don de Faveur épique au choix ; « un autre don auquel vous avez droit » se prend par l'Amélioration de caractéristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
   "elven-lineage-drow": {
     "_regle": "Lignage elfique : Drow, caracteristique d'incantation des sorts du lignage (V4-58).",
     "grants": [

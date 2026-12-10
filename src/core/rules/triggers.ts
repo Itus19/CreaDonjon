@@ -242,6 +242,8 @@ export type ResolvedEffect =
       damage_type?: string;
       /** V3.1-105 : un coup critique — deux échecs pour un PJ déjà à 0 PV. */
       critical?: boolean;
+      /** V4-133 (Défenses surmontées) : les types de dégâts dont la Résistance de la cible ne joue pas. */
+      ignore_resistance?: readonly string[];
       /** V4-109 (A10) : la chute à 0 PV déjà tranchée par l'appelant (le tour des PNJ) ; le tour la suit sans trancher deux fois. */
       at_zero?: { stays: boolean; text: string | null; depense: string | null; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number };
     }

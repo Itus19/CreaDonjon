@@ -1,4 +1,5 @@
 import "server-only";
+import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { areaTargets, rangeCheck } from "@/src/core/rules/geometry";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -380,7 +381,9 @@ export async function activateFeature(
   // V3.1-165 : l'emplacement du sort (un sort mineur n'en dépense pas) — ordinaire d'abord, puis la réserve de pacte de ce niveau (ADR 0045).
   let slotPatch: { spell_slots_used?: Record<string, number>; pact_slots_used?: number } = {};
   const niveau = params.spell?.slotLevel ?? 0;
-  if (params.spell && !params.spell.free && activation.cost.slot && niveau > 0) {
+  // V4-133 — Mémoire magique : 1d4 du serveur pour un emplacement du 1er au 4e niveau ; égal au niveau, il n'est pas dépensé.
+  const souvenir = params.spell && !params.spell.free && activation.cost.slot && niveau > 0 ? memoireMagique(ctx.characterData.choices, niveau, serverRng) : null;
+  if (params.spell && !params.spell.free && activation.cost.slot && niveau > 0 && !souvenir?.gratuit) {
     const used = state.spell_slots_used[String(niveau)] ?? 0;
     const pact = sheet.spellcasting?.pactSlots;
     if (used < (sheet.spellcasting?.slots[niveau] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(niveau)]: used + 1 } };
@@ -619,7 +622,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...outcome.changes, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...outcome.changes, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

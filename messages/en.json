@@ -402,10 +402,12 @@
           "attacker_save": "Attacker's save, or the attack misses",
           "redirect": "Interpose (the attack targets the reactor)",
           "reroll_weapon_dice": "Reroll the weapon dice, keep the best",
-          "replace_mastery": "Replace the weapon's mastery property (mastered weapon)"
+          "replace_mastery": "Replace the weapon's mastery property (mastered weapon)",
+          "force_hit": "The missed attack hits"
         },
         "interposeAide": "The attack now targets whoever reacts. Nothing to set.",
         "relancerDesArmeAide": "The weapon's damage dice are rolled again; the engine keeps the better of the two rolls. Nothing to set.",
+        "toucheForceeAide": "The missed attack hits, without becoming a critical hit. Nothing to set.",
         "botteDeRemplacement": "Replacement mastery",
         "bottes": {"push": "Push", "sap": "Sap", "slow": "Slow"},
         "signe": "Direction",

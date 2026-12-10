@@ -1,4 +1,5 @@
 import "server-only";
+import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
 import { chronometre } from "@/lib/mesure/chrono";
@@ -595,6 +596,8 @@ async function applyResolvedTurn(
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
+  // V4-133 : la Faveur d'attaque irrésistible : les dégâts physiques du personnage sur sa cible ignorent la Résistance.
+  if (cleCible && donPris(ctx.characterData.choices, FAVEUR_IRRESISTIBLE)) effects.splice(0, effects.length, ...surmonterLesResistances(effects, cleCible));
 
   if (attack && typeof ac === "number" && targetId) {
     // Les trois faces de l'echange partent, pas seulement la premiere :

@@ -692,7 +692,8 @@ export async function castSoloSpell(
   }
 
   if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
-  else if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
+  else if (cast.spellRecall?.gratuit) facts.push(cast.spellRecall.fait);
+  else if (slotLevel > 0 && !rituel) facts.push(...(cast.spellRecall ? [cast.spellRecall.fait] : []), `Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
   // V4-129 — Surcharge : les dégâts au maximum, puis le contrecoup nécrotique (Résistance et Immunité ignorées).
   if (cast.overchannel) {
     facts.push(`Surcharge magique : les dégâts de ${spell.label} sont au maximum.`);

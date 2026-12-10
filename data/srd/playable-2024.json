@@ -4721,23 +4721,6 @@
       ]
     }
   },
-  "boon-of-irresistible-offense": {
-    "_regle": "V4-56 — Faveur d’attaque irrésistible : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "ne sont pas affectés par la Résistance",
-          "missing": "Défenses surmontées : ignorer la Résistance aux dégâts contondants, perforants et tranchants.",
-          "brick": "other"
-        },
-        {
-          "text": "Lorsque vous obtenez un 20 au d20 d’un jet d’attaque",
-          "missing": "Frappe écrasante : dégâts en plus sur un 20 naturel, égaux à la valeur augmentée.",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "boon-of-dimensional-travel": {
     "_regle": "V4-56 — Faveur de déplacement dimensionnel : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
     "coverage": {
@@ -4768,51 +4751,203 @@
     }
   },
   "boon-of-combat-prowess": {
-    "_regle": "V4-56 — Faveur de prouesse martiale : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-133 — Faveur de prouesse martiale : la hausse vit dans choices-2024.json. Visée infaillible : réaction sans coût sur sa propre attaque ratée, l'attaque touche (`force_hit`, sans critique). « Jusqu'au début de votre tour suivant » est compté une fois par round (limite `round`), au plus près du compte existant.",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez décider que cette attaque touche",
-          "missing": "Visée infaillible : changer un échec d’attaque en réussite, une fois par tour.",
-          "brick": "timing"
+          "id": "peerless-aim",
+          "label": {
+            "fr": "Visée infaillible",
+            "en": "Peerless Aim"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "attack",
+            "subject": "self",
+            "when": "failed"
+          },
+          "roll_operations": [
+            {
+              "op": "force_hit"
+            }
+          ],
+          "limit": {
+            "per": "round"
+          },
+          "passages": {
+            "cost": "vous pouvez décider que cette attaque touche"
+          }
         }
-      ]
-    }
-  },
-  "boon-of-spell-recall": {
-    "_regle": "V4-56 — Faveur de mémoire magique : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Si le résultat obtenu est égal au niveau de l’emplacement, celui-ci n’est pas dépensé",
-          "missing": "Incantation gratuite : 1d4 contre le niveau de l’emplacement dépensé.",
-          "brick": "spell_slots"
-        }
-      ]
-    }
-  },
-  "boon-of-truesight": {
-    "_regle": "V4-56 — Faveur de Vision lucide : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous disposez de la Vision lucide sur 18 m",
-          "missing": "Vision lucide : un sens lu par la perception (V4-110).",
-          "brick": "other"
-        }
-      ]
+      ],
+      "durable_effects": []
     }
   },
   "boon-of-fate": {
-    "_regle": "V4-56 — Faveur du destin : la hausse vit dans choices-2024.json ; le reste attend ses briques.",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-133 — Faveur du destin : la hausse vit dans choices-2024.json. Destin aiguillé : deux réactions sans coût d'action (bonus ou malus de 2d4) sur un Test d20 dans un rayon de 18 m, une utilisation partagée qui revient au repos court ou long et, d'office, au jet d'Initiative. Proposé quand le d20 est connu (`rolled`) : la fenêtre ne s'ouvre qu'une fois, avant que l'issue soit appliquée.",
+    "resources": {
+      "resources": [
         {
-          "text": "vous pouvez lancer 2d4 et appliquer le total obtenu comme bonus ou malus",
-          "missing": "Destin aiguillé : réaction sur le Test d20 d’une autre créature, rechargée à l’Initiative.",
-          "brick": "timing"
+          "key": "boon-of-fate",
+          "label": {
+            "fr": "Destin aiguillé",
+            "en": "Improve Fate"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "short_rest",
+          "passage": "vous devez jouer l’Initiative ou terminer un Repos court ou long pour pouvoir y recourir de nouveau"
         }
       ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "improve-fate-bonus",
+          "label": {
+            "fr": "Destin aiguillé (bonus)",
+            "en": "Improve Fate (bonus)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "boon-of-fate",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "d20",
+            "subject": "any",
+            "when": "rolled",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "roll_operations": [
+            {
+              "op": "add_die",
+              "count": {
+                "op": "num",
+                "value": 2
+              },
+              "faces": {
+                "op": "num",
+                "value": 4
+              },
+              "sign": 1
+            }
+          ],
+          "passages": {
+            "cost": "vous pouvez lancer 2d4 et appliquer le total obtenu comme bonus ou malus"
+          }
+        },
+        {
+          "id": "improve-fate-penalty",
+          "label": {
+            "fr": "Destin aiguillé (malus)",
+            "en": "Improve Fate (penalty)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "boon-of-fate",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "d20",
+            "subject": "any",
+            "when": "rolled",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "roll_operations": [
+            {
+              "op": "add_die",
+              "count": {
+                "op": "num",
+                "value": 2
+              },
+              "faces": {
+                "op": "num",
+                "value": 4
+              },
+              "sign": -1
+            }
+          ],
+          "passages": {
+            "cost": "vous pouvez lancer 2d4 et appliquer le total obtenu comme bonus ou malus"
+          }
+        },
+        {
+          "id": "improve-fate-initiative",
+          "label": {
+            "fr": "Destin aiguillé",
+            "en": "Improve Fate"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "boon-of-fate",
+              "all": true
+            }
+          ],
+          "variants": null,
+          "trigger": {
+            "on": "event",
+            "event": "initiative",
+            "subject": "self",
+            "automatic": true
+          },
+          "passages": {
+            "effects.0": "vous devez jouer l’Initiative"
+          }
+        }
+      ],
+      "durable_effects": []
     }
   },
   "find-familiar": {

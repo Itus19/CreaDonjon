@@ -1,6 +1,7 @@
 import "server-only";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
+import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { immunitesDEtat } from "@/src/core/rules/etats";
 import { allieAuContact, jetEnSituation, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
@@ -640,6 +641,8 @@ export interface PresetAttack {
   forcedMiss?: boolean;
   /** V4-70 : la Botte tactique choisie dans la fenêtre. */
   masteryOverride?: TacticalMastery;
+  /** V4-133 (Visée infaillible) : l'attaque ratée touche. */
+  forcedHit?: boolean;
 }
 
 function attackFromPreset(p: PresetAttack): AttackRollResult {
@@ -1006,6 +1009,7 @@ export async function resolveTargetedRoll(
     let critRange = 20;
     let acBonus = 0;
     let attaqueRatee = false;
+    let toucheForcee = false;
     // V4-70 : la Botte tactique jouée en réaction (fenêtre ou d'office).
     let botteTactique: TacticalMastery | null = params.preset?.attack?.masteryOverride ?? null;
     if (params.preset?.attack) {
@@ -1127,9 +1131,11 @@ export async function resolveTargetedRoll(
         fait(attack.total !== totalAvant ? `${noms} : le jet devient ${attack.total}.` : `Réaction : ${noms}.`);
       }
       if (r.roll.forcedMiss) attaqueRatee = true;
+      if (r.roll.forcedHit) toucheForcee = true;
       if (r.roll.masteryOverride) botteTactique = r.roll.masteryOverride;
     }
     if (params.preset?.attack?.forcedMiss) attaqueRatee = true;
+    if (params.preset?.attack?.forcedHit) toucheForcee = true;
     // V4-130 : Coup déchirant — +5 à ce jet si un autre que l'attaquant a déchiré la garde de la cible ; la marque est consommée.
     const dechirant = bonusDechirant(etats(target), attaquant?.id ?? "");
     if (dechirant.marque) {
@@ -1138,7 +1144,8 @@ export async function resolveTargetedRoll(
     }
     const caEffective = target.ac === null ? null : target.ac + acBonus - dechirant.bonus;
     // V3.1-207 : sauvegarde de l'assaillant ratée : l'attaque rate, quoi qu'en dise le dé.
-    verdict = attaqueRatee ? "miss" : attackVerdict(attack, caEffective);
+    // V4-133 (Visée infaillible) : la touche forcée l'emporte sur le dé, jamais sur une sauvegarde de l'assaillant ratée.
+    verdict = attaqueRatee ? "miss" : toucheForcee ? "hit" : attackVerdict(attack, caEffective);
     // V4-105 (D9) : un coup qui touche au contact d'un Paralysé, d'un Inconscient, est un critique ; jamais contre une armure en adamantium.
     if (verdict !== null) {
       const critique = critiqueSelonEtats(verdict === "hit", attack.isCritical, situation);
@@ -1364,9 +1371,21 @@ export async function resolveTargetedRoll(
         for (const f of barbare.faits) fait(f);
       }
     }
+    // V4-133 : Faveur d'attaque irrésistible (Résistance physique ignorée, Frappe écrasante au critique).
+    const irresistible = action.kind === "weapon" && ctx ? irresistiblePourLaFiche(ctx, critique) : null;
+    if (irresistible && irresistible.bonus > 0) {
+      total += irresistible.bonus;
+      fait(`Frappe écrasante : +${irresistible.bonus} dégâts.`);
+    }
     amount = total;
     fait(`Dégâts sur ${target.label} : ${total}${critique ? " (critique)" : ""}.`);
-    effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique });
+    effects.push({
+      action: "deal_damage",
+      who: targetKey,
+      amount: total,
+      ...(damageType ? { damage_type: damageType } : {}),
+      critical: critique,
+    });
     if (actorTriggerKey) events = eventsForDamage({ attacker: actorTriggerKey, target: targetKey, damage: total, critical: critique });
   } else {
     // Les trois genres de sort : un personnage, un sort connu.
@@ -1427,6 +1446,8 @@ export async function resolveTargetedRoll(
     const appuye = mechanics?.level === 0 && ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP);
     // V4-129 — Surcharge : le contrecoup nécrotique frappe le lanceur juste après (Résistance et Immunité ignorées).
     const surcharge = async (cast: CastSpellOutcome) => {
+      // V4-133 : le d4 de la Mémoire magique, dit avec le lancer.
+      if (cast.spellRecall) fait(cast.spellRecall.fait);
       if (!cast.overchannel) return;
       const contrecoup = cast.overchannel.backlash;
       fait(contrecoup ? `Surcharge magique : dégâts au maximum ; contrecoup de ${contrecoup.total} dégâts nécrotiques pour ${actorName}.` : "Surcharge magique : dégâts au maximum, sans contrecoup (la première depuis le repos long).");
@@ -1455,6 +1476,12 @@ export async function resolveTargetedRoll(
       );
       if (verdict === "hit" && cast.damage) {
         amount = cast.damage.total;
+        // V4-133 : la Frappe écrasante vaut pour toute attaque, de sort aussi.
+        const irresistible = irresistiblePourLaFiche(ctx, rolled.attack.isCritical);
+        if (irresistible && irresistible.bonus > 0) {
+          amount += irresistible.bonus;
+          fait(`Frappe écrasante : +${irresistible.bonus} dégâts.`);
+        }
         fait(`Dégâts sur ${target.label} : ${amount}${rolled.attack.isCritical ? " (critique)" : ""}.`);
         effects.push({ action: "deal_damage", who: targetKey, amount, critical: rolled.attack.isCritical });
       }
@@ -1551,6 +1578,7 @@ export async function resolveTargetedRoll(
       const cast = await castSpell(supabase, { ...castBase, critical: false });
       if ("error" in cast) return { ok: false, reason: cast.error };
       if (!cast.damage) return { ok: false, reason: "no_formula" };
+      if (cast.spellRecall) fait(cast.spellRecall.fait);
       amount = cast.damage.total;
       fait(`${actorName} soigne ${target.label} (${action.spellKey}) : ${amount}.`);
       effects.push({ action: "heal", who: targetKey, amount });
@@ -1655,6 +1683,8 @@ export async function resolveTargetedRoll(
     effects.push(...(await fireActorTriggers(supabase, { ctx, actorEntityId: actorTriggerKey, campaignId: params.campaignId, events, scene: null })));
   }
 
+  // V4-133 : la Faveur d'attaque irrésistible : les dégâts contondants, perforants et tranchants du personnage ignorent la Résistance.
+  if (ctx && donPris(ctx.characterData.choices, FAVEUR_IRRESISTIBLE)) effects.splice(0, effects.length, ...surmonterLesResistances(effects, targetKey));
   // V3.1-169 (ADR 0077) : un dégât typé sur la cible ? Ses défenses s'appliquent d'office.
   const degatTypeSurCible = effects.some((e) => e.action === "deal_damage" && e.who === targetKey && e.damage_type);
   const defensesCible = degatTypeSurCible
@@ -1720,4 +1750,13 @@ function abiliteDeSauvegarde(ability: string): (typeof ABILITES)[number] {
   const a = ABILITES.find((x) => x === ability.toLowerCase());
   if (!a) throw new Error(`Caractéristique de sauvegarde inconnue : ${ability}`);
   return a;
+}
+
+/** V4-133 : ce que la Faveur d'attaque irrésistible ajoute à une attaque qui touche, d'après la fiche ; sans la faveur, null. */
+function irresistiblePourLaFiche(ctx: CharacterActionContext, critique: boolean): { bonus: number; ignore_resistance: readonly string[] } | null {
+  return attaqueIrresistible({
+    choix: ctx.characterData.choices,
+    valeurs: { str: ctx.sheet.abilities.str.score, dex: ctx.sheet.abilities.dex.score },
+    critique,
+  });
 }

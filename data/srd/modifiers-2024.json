@@ -974,5 +974,15 @@
         "value": 5
       }
     ]
+  },
+  "boon-of-truesight": {
+    "_regle": "Faveur de Vision lucide (V4-133) : la Vision lucide sur 18 m ; la hausse vit dans choices-2024.json.",
+    "modifiers": [
+      {
+        "target": "sense.truesight",
+        "op": "min",
+        "value": 18
+      }
+    ]
   }
 }

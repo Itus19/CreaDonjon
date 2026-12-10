@@ -71,12 +71,14 @@ export interface TurnActor {
 export function adjustDamage(
   amount: number,
   type: string | undefined,
-  defenses: TurnActor["defenses"] | undefined
+  defenses: TurnActor["defenses"] | undefined,
+  /** V4-133 (Défenses surmontées) : les types dont la Résistance ne joue pas contre ces dégâts. */
+  resistanceIgnoree: readonly string[] = []
 ): { amount: number; reason: "resist" | "vulnerable" | "immune" | null } {
   if (!type || !defenses) return { amount, reason: null };
   const t = type.toLowerCase();
   if (defenses.immune.includes(t)) return { amount: 0, reason: "immune" };
-  const resiste = defenses.resist.includes(t);
+  const resiste = defenses.resist.includes(t) && !resistanceIgnoree.includes(t);
   const vulnerable = defenses.vulnerable.includes(t);
   if (resiste && !vulnerable) return { amount: Math.floor(amount / 2), reason: "resist" };
   if (vulnerable && !resiste) return { amount: amount * 2, reason: "vulnerable" };
@@ -206,7 +208,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         }
         const from = actor.hp;
         // V3.1-168 : les défenses de la cible, d'office, sur un dégât typé.
-        const ajuste = effect.action === "deal_damage" ? adjustDamage(effect.amount, effect.damage_type, actor.defenses) : { amount: effect.amount, reason: null };
+        const ajuste = effect.action === "deal_damage" ? adjustDamage(effect.amount, effect.damage_type, actor.defenses, effect.ignore_resistance) : { amount: effect.amount, reason: null };
         let updated =
           effect.action === "deal_damage" ? damageActor(actor, ajuste.amount, effect.critical === true) : healActor(actor, effect.amount);
         // V4-109 (A10) : tombé à 0 PV sans être tué sur le coup — sa règle tranche, une fois par coup.
