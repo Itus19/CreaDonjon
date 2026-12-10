@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 2 |
 | `monster_action` (Action de monstre) | 287 |
 | `monster_trait` (Trait de monstre) | 330 |
-| `other` (Autre) | 21 |
+| `other` (Autre) | 20 |
 
 ## Règles concernées, par brique
 
@@ -721,7 +721,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 21
+### `other` (Autre) — 20
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
 - Faveur de déplacement dimensionnel (`boon-of-dimensional-travel`) : vous pouvez vous téléporter d’un maximum de 9 m
@@ -733,7 +733,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
-- Marque du chasseur (`hunters-mark`) : Votre Concentration peut persister plus longtemps avec un emplacement du 3e ou 4e niveau (jusqu’à 8 heures), ou du 5e et supérieur (24 heures).
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Aura de protection (`paladin-aura-of-protection`) : Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
