@@ -48,6 +48,9 @@ import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAG
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
 
+/** V4-136 : la clé réservée d'un effet `restore_resource` qui rend des emplacements de pacte. */
+const PACT_SLOTS_KEY = "pact_slots";
+
 type TypedClient = SupabaseClient<Database>;
 
 /**
@@ -558,8 +561,17 @@ export async function activateFeature(
   // V3.1-183 : regagner des utilisations (Rage persistante) — sur le compteur de celui qui active.
   const usesApres: Record<string, number> = { ...plan.plan.used };
   let regain = false;
+  // V4-136 : la clé réservée `pact_slots` rend des emplacements de pacte (Rouerie magique, Maître de l'occulte).
+  let pactePatch: { pact_slots_used?: number } = {};
+  let pacteRendus = 0;
   for (const e of plan.plan.effects) {
-    if (e.action !== "restore_resource" || e.who !== params.entityId) continue;
+    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key !== PACT_SLOTS_KEY) continue;
+    const deja = (slotPatch.pact_slots_used ?? state.pact_slots_used);
+    pacteRendus = e.all ? deja : Math.min(deja, e.amount ?? 0);
+    pactePatch = { pact_slots_used: deja - pacteRendus };
+  }
+  for (const e of plan.plan.effects) {
+    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY) continue;
     const deja = usesApres[e.key] ?? 0;
     // V4-109 : « jusqu'à en avoir N » — au plus `max - N` consommées, jamais plus qu'avant.
     const max = sheet.resources.find((r) => r.key === e.key)?.max ?? 0;
@@ -572,12 +584,12 @@ export async function activateFeature(
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // 1. Les usages (et l'emplacement d'un sort) : l'état de jeu du personnage, le sien (droit vérifié par la route), en une écriture.
-  if (plan.plan.spend.length > 0 || regain || Object.keys(slotPatch).length > 0) {
+  if (plan.plan.spend.length > 0 || regain || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
-      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch },
-      note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : [])].join(", ")}`,
+      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch },
+      note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",
       actorUserId: params.callerId,
@@ -796,7 +808,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

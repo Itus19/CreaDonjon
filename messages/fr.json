@@ -237,7 +237,8 @@
         "origin": "Origine",
         "general": "Général",
         "fighting-style": "Style de combat",
-        "epic-boon": "Faveur épique"
+        "epic-boon": "Faveur épique",
+        "eldritch-invocation": "Manifestation occulte"
       },
       "repetable": "Répétable",
       "inclut": "Inclut",
@@ -4052,7 +4053,8 @@
         "origin": "Origine",
         "general": "Général",
         "fighting-style": "Style de combat",
-        "epic-boon": "Faveur épique"
+        "epic-boon": "Faveur épique",
+        "eldritch-invocation": "Manifestation occulte"
       },
       "repetable": "Répétable",
       "refuse": "Pas pour ce personnage : {raisons}",

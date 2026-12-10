@@ -215,6 +215,15 @@ const SUPERSEDED_2014_INDICES: Record<string, Set<string>> = {
     // le jeu 2024 ; le tableau est dans docs/audit/2026-12-09-fiches-2014-triees.md.
     // Ne figurent PAS ici les 29 options gardees (metamagie, invocations occultes,
     // pactes) : elles existent en 2024, leur texte 2014 est a reecrire en V4-57.
+    // V4-136 : les invocations et pactes 2014 gardés jusqu'ici, remplacés par les Manifestations
+    // occultes 2024 sous les mêmes clés (data/srd/invocations-2024.json, catégorie Feats).
+    "eldritch-invocation-agonizing-blast", "eldritch-invocation-armor-of-shadows", "eldritch-invocation-ascendant-step",
+    "eldritch-invocation-devils-sight", "eldritch-invocation-eldritch-spear", "eldritch-invocation-fiendish-vigor",
+    "eldritch-invocation-gaze-of-two-minds", "eldritch-invocation-lifedrinker", "eldritch-invocation-mask-of-many-faces",
+    "eldritch-invocation-master-of-myriad-forms", "eldritch-invocation-misty-visions", "eldritch-invocation-one-with-shadows",
+    "eldritch-invocation-otherworldly-leap", "eldritch-invocation-repelling-blast", "eldritch-invocation-thirsting-blade",
+    "eldritch-invocation-visions-of-distant-realms", "eldritch-invocation-whispers-of-the-grave", "eldritch-invocation-witch-sight",
+    "pact-of-the-blade", "pact-of-the-chain", "pact-of-the-tome",
     // barbarian
     "barbarian-ability-score-improvement-1", "barbarian-ability-score-improvement-2",
     "barbarian-ability-score-improvement-3", "barbarian-ability-score-improvement-4",
@@ -1469,6 +1478,36 @@ const SRD_SUMMONED_CREATURES: Record<string, SummonedCreatureSource> = Object.fr
   ) as [string, SummonedCreatureSource][]
 );
 
+/**
+ * V4-136 — Les 28 Manifestations occultes du SRD 5.2.1 (`data/srd/invocations-2024.json`) :
+ * `srd-2024.json` n'en porte que l'annonce. Ajoutées aux dons (catégorie `eldritch-invocation`),
+ * leurs prérequis écrits en conditions (`class_level`, `feat`), la traduction française posée
+ * après l'import. Elles remplacent les 21 fiches 2014 gardées sous les mêmes clés
+ * (`SUPERSEDED_2014_INDICES.Features`). Propres au SRD 2024.
+ */
+interface InvocationSource {
+  record: SrdRecord;
+  prerequisites: Prerequisite[];
+  fr: { name: string; description: string };
+}
+const SRD_INVOCATIONS: Record<string, InvocationSource> = Object.fromEntries(
+  Object.entries(JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/invocations-2024.json"), "utf-8")) as Record<string, unknown>).filter(
+    ([key]) => !key.startsWith("_")
+  ) as [string, InvocationSource][]
+);
+
+function invocationRecords(baseSystem: string): SrdRecord[] {
+  return baseSystem === "dnd_srd_52" ? Object.values(SRD_INVOCATIONS).map((c) => c.record) : [];
+}
+
+function invocationPrerequisitesBlock(entry: SrdRecord): EntryBlock | null {
+  const authored = SRD_INVOCATIONS[String(entry.index)];
+  if (!authored || authored.prerequisites.length === 0) return null;
+  const data = { all: authored.prerequisites };
+  validateBlockData("prerequisites", data);
+  return { block_type: "prerequisites", display: { label: "Prérequis", layout: "chips" }, data, display_order: 120 };
+}
+
 function summonedCreatureRecords(baseSystem: string): SrdRecord[] {
   return baseSystem === "dnd_srd_52" ? Object.values(SRD_SUMMONED_CREATURES).map((c) => c.record) : [];
 }
@@ -1560,7 +1599,8 @@ const SRD_GRANTED_SPELLS: Record<string, { spells?: unknown[] }> = JSON.parse(
 
 function grantedSpellsBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
   // V4-58 : une fiche de lignage (Subspecies) accorde aussi ses sorts par niveau.
-  if (baseSystem !== "dnd_srd_52" || (category !== "Features" && category !== "Subspecies") || entryIndex.startsWith("_")) return null;
+  // V4-136 : un don aussi (Manifestations occultes : armure du mage, appel de familier sans emplacement).
+  if (baseSystem !== "dnd_srd_52" || (category !== "Features" && category !== "Subspecies" && category !== "Feats") || entryIndex.startsWith("_")) return null;
   const authored = SRD_GRANTED_SPELLS[entryIndex];
   if (!authored?.spells) return null;
   const data = { spells: authored.spells };
@@ -1938,7 +1978,14 @@ function prerequisitesBlock(entry: SrdRecord): EntryBlock | null {
 }
 
 /** V4-56 : le choix qu'un don repris doit changer (Initié à la magie : une autre liste à chaque fois). */
-const FEAT_DISTINCT_CHOICE: Readonly<Record<string, string>> = { "magic-initiate": "list" };
+const FEAT_DISTINCT_CHOICE: Readonly<Record<string, string>> = {
+  "magic-initiate": "list",
+  // V4-136 : une manifestation répétable porte sur un autre sort mineur, ou un autre don d'origine.
+  "eldritch-invocation-agonizing-blast": "cantrip",
+  "eldritch-invocation-eldritch-spear": "cantrip",
+  "eldritch-invocation-repelling-blast": "cantrip",
+  "eldritch-invocation-lessons-of-the-first-ones": "feat",
+};
 
 /** V4-56 : l'identité d'un don — sa catégorie (`type` du SRD 2024) et s'il se reprend. Le SRD 2014 ne classe pas ses dons : général. */
 function featBlock(entry: SrdRecord): EntryBlock {
@@ -2510,7 +2557,7 @@ function transformEntry(
 
   if (category === "Feats") {
     blocks.push(featBlock(entry));
-    const prerequisites = prerequisitesBlock(entry);
+    const prerequisites = invocationPrerequisitesBlock(entry) ?? prerequisitesBlock(entry);
     if (prerequisites) blocks.push(prerequisites);
   }
 
@@ -2737,6 +2784,8 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
         ? featureDedup.canonicalEntries
         : category === "Monsters"
           ? [...items, ...summonedCreatureRecords(config.baseSystem)]
+          : category === "Feats"
+            ? [...items, ...invocationRecords(config.baseSystem)]
           : items;
 
     const transformed: TransformedEntry[] = [];
@@ -2828,6 +2877,28 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
         throw new Error(`import_srd_entries (${config.file}, ${category}, fiches ${i + 1} à ${Math.min(i + LOT_D_IMPORT, entries.length)}) : ${error.message}`);
       }
     }
+  }
+
+  // V4-136 : la traduction officielle des Manifestations occultes (aussi avec `--only=Feats`).
+  const manifestations = byCategory.flatMap((c) => c.entries).filter((e) => e.entry_type === "feature" && SRD_INVOCATIONS[e.entry_key]);
+  if (manifestations.length > 0) {
+    const { data: ids, error: idsError } = await supabase
+      .from("ruleset_entries")
+      .select("id, entry_key")
+      .eq("ruleset_id", rulesetId)
+      .in("entry_key", manifestations.map((e) => e.entry_key));
+    if (idsError) throw new Error(`manifestations occultes : ${idsError.message}`);
+    for (const e of manifestations) {
+      const id = ids?.find((r) => r.entry_key === e.entry_key)?.id;
+      const fr = SRD_INVOCATIONS[e.entry_key].fr;
+      if (!id) throw new Error(`manifestations occultes : ${e.entry_key} introuvable apres import`);
+      const blocks = { description: descriptionBlock(fr.description).data };
+      const { error } = await supabase
+        .from("ruleset_entry_translations")
+        .upsert({ entry_id: id, locale: "fr", name: fr.name, blocks, source: "official_srd" }, { onConflict: "entry_id,locale" });
+      if (error) throw new Error(`manifestations occultes (${e.entry_key}) : ${error.message}`);
+    }
+    console.log(`  manifestations occultes traduites : ${manifestations.length}`);
   }
 
   // V4-117 : la traduction officielle des créatures convoquées (aussi avec `--only=Monsters`).

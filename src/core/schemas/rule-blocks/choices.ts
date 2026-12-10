@@ -64,6 +64,8 @@ export type ChoiceFrom =
       school?: string;
       spellbook?: boolean;
       casting_action?: boolean;
+      ritual?: boolean;
+      target_only?: boolean;
       always_prepared?: boolean;
       free_cast?: FreeCast;
     }
@@ -129,6 +131,10 @@ export const zChoiceFrom: z.ZodType<ChoiceFrom> = z.lazy(() =>
       spellbook: z.boolean().optional(),
       /** V4-129 : un temps d'incantation d'une action (Maîtrise des sorts). */
       casting_action: z.boolean().optional(),
+      /** V4-136 : un sort qui porte la mention « rituel » (Pacte du grimoire). */
+      ritual: z.boolean().optional(),
+      /** V4-136 : la réponse désigne un sort déjà connu (Décharge déchirante : « l'un de vos sorts mineurs ») ; rien n'est accordé. */
+      target_only: z.boolean().optional(),
       always_prepared: z.boolean().optional(),
       free_cast: zFreeCast.optional(),
     }),

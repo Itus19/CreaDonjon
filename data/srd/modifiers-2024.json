@@ -1127,5 +1127,48 @@
         }
       }
     ]
+  },
+  "eldritch-invocation-eldritch-mind": {
+    "_regle": "V4-136 — Esprit occulte : l'avantage aux sauvegardes de Constitution qui maintiennent la Concentration (`concentrationAdvantage`).",
+    "modifiers": [
+      {
+        "target": "concentration_advantage",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "eldritch-invocation-witch-sight": {
+    "_regle": "V4-136 — Vision sorcière : Vision lucide sur 9 m.",
+    "modifiers": [
+      {
+        "target": "sense.truesight",
+        "op": "min",
+        "value": 9
+      }
+    ]
+  },
+  "eldritch-invocation-devils-sight": {
+    "_regle": "V4-136 — Vision du diable : voir normalement dans la Lumière faible et les Ténèbres, magiques ou non, sur 36 m. Le moteur n'a pas encore la lumière du lieu (V4-110) : compté comme Vision dans le noir de 36 m.",
+    "modifiers": [
+      {
+        "target": "sense.darkvision",
+        "op": "min",
+        "value": 36
+      }
+    ]
+  },
+  "eldritch-invocation-gift-of-the-depths": {
+    "_regle": "V4-136 — Présent des profondeurs : une Vitesse de nage égale à la Vitesse ; respirer sous l'eau reste au récit.",
+    "modifiers": [
+      {
+        "target": "speed.swim",
+        "op": "min",
+        "value": {
+          "op": "ref",
+          "name": "speed"
+        }
+      }
+    ]
   }
 }

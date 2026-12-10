@@ -25,6 +25,8 @@ export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData
     ...(sheet.spellcasting
       ? { spell_save_dc: sheet.spellcasting.saveDc, spell_attack_bonus: sheet.spellcasting.attackBonus, spell_ability_mod: sheet.abilities[sheet.spellcasting.ability].mod }
       : {}),
+    // V4-136 : le nombre d'emplacements de pacte (Rouerie magique : la moitié, arrondie au supérieur).
+    ...(sheet.spellcasting?.pactSlots ? { "pact_slots.max": sheet.spellcasting.pactSlots.count } : {}),
   };
   for (const a of ABILITIES) {
     numbers[`ability.${a}`] = sheet.abilities[a].mod;
