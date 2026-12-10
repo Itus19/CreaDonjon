@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
+import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
 
 /** "Lancer le combat" (V1-E4) depuis la composition de Rencontres (V1-E3) — les PJ ne sont pas inclus ici, ajoutes ensuite depuis l'ecran d'initiative. */
 export const createCombatSchema = z.object({
@@ -143,7 +144,7 @@ export const readyActionSchema = z.discriminatedUnion("mode", [
 ]);
 
 /**
- * V4-129 — ce que le magicien choisit au lancer d'un sort, à la table : la Surcharge (dégâts au maximum),
+ * V4-129 — ce que le magicien (et, V4-134, l'ensorceleur) choisit au lancer d'un sort, à la table : la Surcharge (dégâts au maximum),
  * l'épargne du Façonneur de sorts (cette cible réussit d'office, sans dégâts), et le lancer gratuit
  * (`never` : l'emplacement se dépense et l'usage reste ; `only` : sans emplacement ou rien). Le service vérifie que l'aptitude s'applique.
  */
@@ -151,6 +152,9 @@ const MAGICIEN_AU_LANCER = {
   overchannel: z.boolean().optional(),
   spared: z.boolean().optional(),
   freeCast: z.enum(["auto", "never", "only"]).optional(),
+  // V4-134 : les options de Métamagie de l'ensorceleur (deux au plus, Sorcellerie incarnée), et le type de Sort transmuté.
+  metamagic: z.array(z.enum(METAMAGIES.map((m) => m.id) as [MetamagieId, ...MetamagieId[]])).max(2).optional(),
+  transmuteTo: z.enum(TYPES_TRANSMUTABLES).optional(),
 } as const;
 
 /**
