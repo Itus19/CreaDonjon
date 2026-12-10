@@ -187,7 +187,8 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
 
   // V4-133 : une aptitude qui n'est qu'un choix de don (Faveur épique) vaut ce que valent les dons offerts.
   for (const { e, categorieDeDon } of choixDeDon) {
-    const offerts = tries.filter((f) => f.type === "feat" && estObjet(blocDe(f, "feat")) && (blocDe(f, "feat") as Record<string, unknown>).category === categorieDeDon);
+    // Un don est une fiche qui porte un bloc `feat` (en base, de type `feature`).
+    const offerts = tries.filter((f) => estObjet(blocDe(f, "feat")) && (blocDe(f, "feat") as Record<string, unknown>).category === categorieDeDon);
     const parts = offerts.map((f) => parClé.get(f.key)).filter((r): r is ReportRow => r !== undefined);
     const result: CoverageResult =
       parts.length === 0 || parts.every((r) => r.result.state === "unevaluated")
