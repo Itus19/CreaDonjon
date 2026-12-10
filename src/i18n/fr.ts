@@ -456,6 +456,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   attunement: "Harmonisation",
   skill_str: "Compétence tentée avec la Force",
   condition_immunity: "Immunité à un état",
+  spell_dc: "DD des sorts",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */

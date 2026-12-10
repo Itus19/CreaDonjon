@@ -3595,6 +3595,7 @@ export type Database = {
           mine: boolean | null
           form: Json | null
           opportunities: Json | null
+          spell_object: boolean | null
         }[]
       }
       claim_shared_note_grant: { Args: { p_entity_id: string }; Returns: boolean }

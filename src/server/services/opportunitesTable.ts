@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -91,7 +92,8 @@ export async function proposerOpportunitesALaTable(
   const ordre = orderParticipants(lignes);
   const rang = ordre.findIndex((p) => p.id === params.moverId);
   const partant = ordre[rang];
-  if (!partant) return [];
+  // V4-107 : un objet de sort (l'Arme spirituelle) ne provoque pas d'attaque d'opportunité, et n'en fait pas.
+  if (!partant || estObjetDeSort(partant)) return [];
   // Désengagé (V4-66) pendant son propre tour : personne ne frappe.
   if (budgetForTurn(usageDe(partant).budget, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, rang)).disengaged === true) return [];
 
@@ -100,7 +102,7 @@ export async function proposerOpportunitesALaTable(
   const stamp = turnStamp(combat.round, combat.turn_index);
   const offres: { ligne: CombatParticipantRow; usage: TurnUsage }[] = [];
   for (const p of lignes) {
-    if (p.id === partant.id || allie(p) === allie(partant) || p.pos_x === null || p.pos_y === null) continue;
+    if (p.id === partant.id || estObjetDeSort(p) || allie(p) === allie(partant) || p.pos_x === null || p.pos_y === null) continue;
     // V4-130 : stupéfiée par un Coup brutal, pas d'attaque d'opportunité.
     if ((p.hp_current ?? 1) <= 0 || empecheDAgir(conditionsDe(p)) !== null || opportuniteInterdite(conditionsDe(p))) continue;
     const usage = usageDe(p);

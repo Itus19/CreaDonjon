@@ -29,6 +29,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   invalid_formula: "Une formule de cette règle n'a pas pu se calculer.",
   no_combat: "Aucun combat en cours pour viser ces cibles.",
   target_not_found: "Cette cible n'est pas dans le combat en cours.",
+  untargetable: "L'arme spirituelle est un objet de sort : on ne peut pas la viser.",
   spell_not_known: "Ce personnage ne connaît pas ce sort.",
   no_slot_available: "Plus d'emplacement de ce niveau.",
   unknown_cast_option: "Cette option de lancement n'existe pas pour ce personnage.",
@@ -41,6 +42,9 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   item_not_held: "L'objet à consommer n'est pas dans l'inventaire.",
   limit_reached: "Déjà utilisée ce tour-ci : une seule fois par tour.",
   creature_not_allowed: "Cette forme n'est pas permise par le sort.",
+  innate_uses_left: "Il reste un usage de Sorcellerie innée : les 2 points ne servent qu'une fois les usages épuisés.",
+  target_filtered: "Cette créature ne peut pas être visée par cette règle (type, taille, état…).",
+  effect_not_movable: "L'effet ne peut pas changer de cible : il n'est pas posé, ou sa cible n'est pas tombée.",
 };
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -7,7 +7,7 @@ import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import type { AdvantageState, AttackRollResult, DamageRollResult } from "@/src/core/rules/action";
 import { degatsProposes, genreCiblableDuLancer, sortieAttaque, sortieDegats, sortieSort, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche, type CombatEnCours, type CombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
-import { desDeLaFormule } from "@/lib/ui/initiative";
+import { desDeLaFormule, type GenreJetCible } from "@/lib/ui/initiative";
 import { preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
 import type { PastilleDeJet, PreReglage, SuiteDeJet } from "@/lib/ui/outilDes";
 
@@ -32,8 +32,10 @@ export function useJetsDeLaFiche(params: {
   suiteDuSort?: (sort: SortFiche) => SuiteDeJet | undefined;
   /** V4-130 (esquisses A et B) : les pastilles du barbare au jet d'arme ciblé (Témérité, Coup brutal) et ses effets aux dégâts. */
   barbare?: { attaque: PastilleDeJet[]; coupBrutal: PastilleDeJet[] };
+  /** V4-134 (esquisses 1A et 2A) : la Métamagie au lancer d'un sort ciblé, et la relance de Sort ciblé après un raté. */
+  ensorceleur?: { pour: (genre: GenreJetCible) => PastilleDeJet[] };
 }) {
-  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare } = params;
+  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur } = params;
   const t = useTranslations("outilDes");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
@@ -259,6 +261,8 @@ export function useJetsDeLaFiche(params: {
 
   function lancerSort(sort: SortFiche) {
     const genre = genreCiblableDuLancer(sort.genre);
+    // Le lancer ciblé de la fiche : un sort à sauvegarde ou un soin (l'attaque de sort ciblée se joue depuis l'initiative).
+    const metamagie = genre !== null && ensorceleur ? { pastilles: ensorceleur.pour(genre) } : {};
     void ouvrir(
       () => lancerSortSimple(sort, { critique: false }),
       genre === null
@@ -271,6 +275,7 @@ export function useJetsDeLaFiche(params: {
               action: { kind: "spell", spellKey: sort.spellKey, slotLevel: sort.niveauLance },
               formule: sort.formuleDegats,
               touche: false,
+              ...metamagie,
             }),
       // V3.1-200 (ADR 0099) : la joueuse cible aussi un sort à sauvegarde ; sa demande s'écrit par un changement signé.
       genre !== null
@@ -282,6 +287,7 @@ export function useJetsDeLaFiche(params: {
               action: { kind: "spell", spellKey: sort.spellKey, slotLevel: sort.niveauLance },
               formule: sort.formuleDegats,
               touche: false,
+              ...metamagie,
             })
         : null
     );

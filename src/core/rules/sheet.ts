@@ -86,6 +86,8 @@ export interface Modifier {
   cap?: number;
   /** V4-106 (E6, E7) : ne joue que dans cette situation ; la fiche le met de côté (`situationalModifiers`), le jet le lit (`situation.ts`). */
   if?: ModifierCondition;
+  /** V4-107 : ses dés de dégâts ont leur propre type (Marque du chasseur : force). */
+  damageType?: string;
 }
 
 /** V3.1-155 (ADR 0074) : un dé de bonus (« + 1d4 », Bénédiction), avec sa source. */
@@ -94,6 +96,8 @@ export interface BonusDie {
   faces: number;
   label: string;
   source: string;
+  /** V4-107 : des dégâts d'un autre type que ceux du jet, lancés et appliqués à part (`separerDesTypes`). */
+  damageType?: string;
 }
 
 export interface Source {
@@ -115,6 +119,8 @@ export interface DeclaredModifier {
   cap?: number;
   /** V4-106 (E6, E7) : la situation où il joue. */
   if?: ModifierCondition;
+  /** V4-107 : le type de ses dégâts en plus. */
+  damage_type?: string;
 }
 
 /**
@@ -164,6 +170,7 @@ export function resolveDeclaredModifiers(
     ...(d.when ? { when: d.when } : {}),
     ...(d.cap !== undefined ? { cap: d.cap } : {}),
     ...(d.if ? { if: d.if } : {}),
+    ...(d.damage_type ? { damageType: d.damage_type } : {}),
   }));
 }
 
@@ -696,6 +703,16 @@ function evalSide(side: number | FormulaNode, refs: Refs): number {
  * le nombre dans `value`, les dés de bonus dans `dice` (« 1d4 + 1 » → 1 et
  * 1d4). Une formule incalculable compte 0 et lève un avertissement.
  */
+/**
+ * V4-107 — les modificateurs d'une créature sans fiche de personnage (un PNJ
+ * qui porte la Marque du chasseur), calculés avec ses nombres ; une formule
+ * qui ne se calcule pas vaut 0, comme sur une fiche.
+ */
+export function materialiserModificateurs(mods: readonly Modifier[], refs: Readonly<Record<string, number>>): Modifier[] {
+  const ignores: Warning[] = [];
+  return mods.map((m) => materializeModifier(m, { ...refs }, ignores));
+}
+
 function materializeModifier(m: Modifier, refs: Refs, warnings: Warning[]): Modifier {
   if (!m.formula) return m;
   const { formula, ...rest } = m;
@@ -713,7 +730,7 @@ function materializeModifier(m: Modifier, refs: Refs, warnings: Warning[]): Modi
       const count = evalSide(term.count, refs);
       const faces = evalSide(term.faces, refs);
       if (faces < 1 || count < 0) throw new Error(`dé invalide (${count}d${faces})`);
-      if (count > 0) dice.push({ count, faces, label: m.label, source: m.source });
+      if (count > 0) dice.push({ count, faces, label: m.label, source: m.source, ...(m.damageType ? { damageType: m.damageType } : {}) });
     }
   } catch (err) {
     warnings.push({ kind: "modifier_formula", source: m.source, message: `${m.label} : ${err instanceof Error ? err.message : String(err)}` });
@@ -1112,9 +1129,12 @@ export function characterSheet(
     if (computed.missingMulticlassTable) {
       warnings.push({ kind: "missing_multiclass_table", message: "Plusieurs classes lancent des sorts, mais ce ruleset n'a pas de table du multiclassé : emplacements non calculés." });
     }
+    // V4-134 : un bonus au DD des sorts (Sorcellerie innée) s'ajoute au calcul de base.
+    const nombres = spellNumbers(abilities[ability].mod, proficiencyBonus);
     spellcasting = {
       ability,
-      ...spellNumbers(abilities[ability].mod, proficiencyBonus),
+      ...nombres,
+      saveDc: stackOnto("spell_dc", allModifiers, nombres.saveDc, []).value,
       slots: computed.slots,
       ...(computed.pact ? { pactSlots: computed.pact } : {}),
     };

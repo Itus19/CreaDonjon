@@ -7,9 +7,7 @@ import {
   canPauseCombat,
   resumedCombatStatus,
   rollInitiative,
-  sortByInitiative,
   startCombat as computeStartCombat,
-  type CombatParticipantOrder,
 } from "@/src/core/rules/combat";
 import type { Rng } from "@/src/core/dice/rng";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
@@ -45,7 +43,7 @@ import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
 import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
 import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rules/creatureRecharge";
 import { serverRng } from "@/src/server/services/rng";
-import { advanceTurnSkipping, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
+import { advanceTurnSkipping, estObjetDeSort, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { decideCombatAccess, type CombatAccess } from "@/src/core/permissions/combatAccess";
 import { cancelPendingSaveRequestsForCombat } from "@/src/server/repos/saveRequests";
@@ -61,16 +59,8 @@ import { cleDEtat, combinerTous, profilDEtats, testSelonEtats } from "@/src/core
 
 type TypedClient = SupabaseClient<Database>;
 
-/** Ordonne des participants par initiative (noyau pur `sortByInitiative`) sans perdre la ligne complete — adapte snake_case (base) vers camelCase (coeur) a la frontiere, jamais l'inverse. */
-export function orderParticipants(rows: readonly CombatParticipantRow[]): CombatParticipantRow[] {
-  const orderable = rows.map((row): CombatParticipantOrder & { row: CombatParticipantRow } => ({
-    id: row.id,
-    initiative: row.initiative,
-    displayOrder: row.display_order,
-    row,
-  }));
-  return sortByInitiative(orderable).map((o) => o.row);
-}
+export { orderParticipants } from "@/src/server/services/combatOrder";
+import { orderParticipants } from "@/src/server/services/combatOrder";
 
 /** CA/PV max d'un monstre du ruleset, lus depuis son bloc `stat_block` deja extrait — `null` si l'entree ou son bloc sont introuvables (ruleset custom sans ce monstre). */
 async function getMonsterCombatStats(
@@ -609,8 +599,9 @@ async function moveTurn(
   // V3.1-105 (ADR 0042) : une créature à 0 PV est hors de l'initiative — le
   // tour la saute. Rien n'est stocké : la soigner la remet dans l'ordre.
   const pcEntityIds = new Set(campaignCharacters.filter((c) => c.is_pc).map((c) => c.entity_id));
+  // V4-107 : un objet de sort (l'Arme spirituelle) n'a pas de tour ; sa frappe est une action Bonus du lanceur.
   const out = orderParticipants(participants).map((p) =>
-    isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max })
+    estObjetDeSort(p) || isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max })
   );
   const next = params.direction === "next" ? advanceTurnSkipping(current, out) : retreatTurnSkipping(current, out);
   const updated = await updateCombat(supabase, params.combatId, { round: next.round, turnIndex: next.turnIndex });

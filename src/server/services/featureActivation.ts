@@ -1,11 +1,13 @@
 import "server-only";
+import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
+import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { areaTargets, rangeCheck } from "@/src/core/rules/geometry";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
-import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, withTokenValues, type ActiveDurableEffect, type GrantedActivation } from "@/src/core/rules/durableEffects";
+import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
@@ -27,7 +29,12 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
-import { applyResolvedEffects, resolveTargetedRoll, targetSaveBonus } from "@/src/server/services/targetedRoll";
+import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
+import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
+import { lisLesMarques } from "@/src/core/rules/situation";
+import { rollBonus } from "@/src/core/rules/sheet";
+import { resolveTypedBonusDice } from "@/src/core/rules/action";
+import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { activationLimitAllows, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
@@ -61,6 +68,8 @@ export type ActivateFeatureFailure =
   | "no_activation_block"
   | "no_combat"
   | "target_not_found"
+  /** V4-107 : un objet de sort (l'Arme spirituelle) ne se cible pas. */
+  | "untargetable"
   /** V3.1-165 (ADR 0076) : un sort que le personnage ne connaît pas, un emplacement épuisé, une option de lancement inconnue. */
   | "spell_not_known"
   | "no_slot_available"
@@ -78,7 +87,11 @@ export type ActivateFeatureFailure =
   /** Fougue : une activation « une fois par tour » déjà jouée ce tour-ci (compté en combat seulement). */
   | "limit_reached"
   /** V4-122 : la forme choisie n'est ni listée par le sort, ni admise par sa fiche (type, FP). */
-  | "creature_not_allowed";
+  | "creature_not_allowed"
+  /** V4-134 : la Sorcellerie innée pour 2 points (Sorcellerie incarnée) tant qu'il lui reste un usage. */
+  | "innate_uses_left"
+  /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
+  | "effect_not_movable";
 
 export interface ActivateFeatureSuccess {
   ok: true;
@@ -275,11 +288,16 @@ export async function activateFeature(
   }
   const absente = params.targetParticipantIds.find((id) => !participants.some((p) => p.id === id));
   if (absente) return { ok: false, reason: "target_not_found", detail: absente };
+  const objet = participants.find((p) => params.targetParticipantIds.includes(p.id) && estObjetDeSort(p));
+  if (objet) return { ok: false, reason: "untargetable", detail: objet.label };
 
   // V3.1-169 (ADR 0077) : le plan. Une zone calcule ses cibles ; une portée se vérifie quand les deux sont posés.
   const posDe = (p: CombatParticipantRow | undefined) => (p && p.pos_x !== null && p.pos_y !== null ? { x: Number(p.pos_x), y: Number(p.pos_y) } : null);
   const lanceur = participants.find((p) => p.entity_id === params.entityId);
   const portee = activation.targets.range?.value;
+  // V4-107 : « une créature à 1,50 m de l'arme » — la portée se mesure depuis l'objet que le sort a posé.
+  const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
+  const origine = objetDuSort ?? lanceur;
   const avertissements: string[] = [];
   let cibles: string[] = [...params.targetParticipantIds];
   if (deZone && activation.targets.area) {
@@ -289,7 +307,7 @@ export async function activateFeature(
       ...(params.area?.point ? { point: params.area.point } : {}),
       ...(params.area?.aim ? { aim: params.area.aim } : {}),
       ...(portee !== undefined ? { range: portee } : {}),
-      others: participants.map((p) => ({ id: p.id, pos: posDe(p) })),
+      others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
     });
     if (!zone.ok) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
     if (params.callerIsGm && params.targetParticipantIds.length > 0) {
@@ -298,10 +316,12 @@ export async function activateFeature(
     } else {
       cibles = zone.ids;
     }
+  } else if (activation.targets.range?.from === "spell_object" && !objetDuSort && cibles.length > 0) {
+    avertissements.push("L'objet du sort n'est pas sur le plan : portée non vérifiée, le MJ tranche.");
   } else if (portee !== undefined && cibles.length > 0) {
     for (const id of cibles) {
       const cible = participants.find((p) => p.id === id);
-      const verdict = rangeCheck(posDe(lanceur), posDe(cible), portee);
+      const verdict = rangeCheck(posDe(origine), posDe(cible), portee);
       if (verdict === "out_of_range") return { ok: false, reason: "out_of_range", detail: cible?.label ?? id };
       // Sans plan (moins de deux jetons posés), rien à dire : la table joue comme avant.
       if (verdict === "unverified" && participants.filter((p) => posDe(p)).length >= 2) avertissements.push(`Portée non vérifiée pour ${cible?.label ?? id} : le MJ tranche.`);
@@ -310,6 +330,10 @@ export async function activateFeature(
 
   const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  if (params.ruleKey === SORCERY_INCARNATE) {
+    const maxInnee = ctx.sheet.resources.find((r) => r.key === "innate-sorcery")?.max ?? 0;
+    if (!incarneePermise({ usagesInnee: state.resources["innate-sorcery"] ?? 0, maxInnee })) return { ok: false, reason: "innate_uses_left" };
+  }
 
   // V3.1-181 (ADR 0078) : « une créature que vous voyez » — une cible non vue est refusée (rien n'est lu dans le cas courant).
   if (activation.targets.must_see && combatRow && lanceur && !deZone) {
@@ -351,6 +375,14 @@ export async function activateFeature(
     };
   }
   const sceneCtx: TriggerContext = { actors };
+  // V4-107 (B3) : le filtre de l'activation (type, taille, blessée…) lit le profil de chaque cible ; seulement s'il y en a un.
+  const profiles: Record<string, TargetProfile> = {};
+  if (activation.targets.filter) {
+    for (const id of cibles) {
+      const p = participants.find((x) => x.id === id)!;
+      profiles[`participant:${id}`] = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+    }
+  }
 
   const plan = planActivation({
     block,
@@ -374,8 +406,44 @@ export async function activateFeature(
     locale: params.locale,
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
+    profiles,
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
+
+  // V4-107 (D7) : déplacer un effet posé par ce personnage (la Marque du chasseur quand la cible tombe), vérifié AVANT toute écriture.
+  const transferts: Extract<TransferResult, { ok: true }>[] = [];
+  const demandes = plan.plan.effects.filter((e): e is Extract<ResolvedEffect, { action: "transfer_effect" }> => e.action === "transfer_effect");
+  if (demandes.length > 0) {
+    if (!combatRow) return { ok: false, reason: "no_combat" };
+    let effets = (await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combatRow.id, participants, pcEntityIds, callerIsGm: params.callerIsGm })).filter((e) => e.ruleKey === params.ruleKey);
+    for (const d of demandes) {
+      const ligne = d.who.startsWith("participant:") ? participants.find((x) => `participant:${x.id}` === d.who) : undefined;
+      const vers = ligne ? porteurDeLaLigne(ligne, pcEntityIds) : d.who;
+      const r = transfererEffet(effets, { effectId: d.effect, source: params.entityId, to: vers, whenBearer: d.when_bearer, bearerDown: porteurTombe(participants, pcEntityIds) });
+      if (!r.ok) return { ok: false, reason: "effect_not_movable", detail: r.reason };
+      transferts.push(r);
+      effets = r.kept;
+    }
+  }
+
+  // V4-107 (B5) : une attaque de l'activation qui touche une cible marquée par ce personnage (l'Arme spirituelle sur la proie
+  // de la Marque du chasseur) reçoit les dés en plus de ses modificateurs en situation, de leur type, lancés par le serveur.
+  const touches = plan.plan.effects.filter((e): e is Extract<ResolvedEffect, { action: "attack" }> => e.action === "attack" && e.hit === true && e.by === params.entityId);
+  if (touches.length > 0 && combatRow && lisLesMarques(sheet.situationalModifiers)) {
+    const effetsDuCombatLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combatRow.id, participants, pcEntityIds, callerIsGm: params.callerIsGm });
+    for (const t of touches) {
+      const ligne = participants.find((x) => `participant:${x.id}` === t.who);
+      if (!ligne) continue;
+      const { marques, situations } = marquesSurLaCible(effetsDuCombatLus, ligne, params.entityId, pcEntityIds);
+      if (marques.length === 0) continue;
+      const enPlus = rollBonus({ rollModifiers: [], situationalModifiers: sheet.situationalModifiers }, { roll: "damage", kind: t.source, faits: { situations, marques } });
+      const typeDuCoup = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === t.who)?.damage_type;
+      const des = enPlus.dice.map((d) => (d.damageType ? d : { ...d, damageType: typeDuCoup ?? "untyped" }));
+      for (const part of resolveTypedBonusDice(des, t.critical, serverRng)) {
+        plan.plan.effects.push({ action: "deal_damage", who: t.who, amount: part.roll.total, ...(part.damageType !== "untyped" ? { damage_type: part.damageType } : {}), critical: t.critical });
+      }
+    }
+  }
 
   // V3.1-165 : l'emplacement du sort (un sort mineur n'en dépense pas) — ordinaire d'abord, puis la réserve de pacte de ce niveau (ADR 0045).
   let slotPatch: { spell_slots_used?: Record<string, number>; pact_slots_used?: number } = {};
@@ -439,7 +507,9 @@ export async function activateFeature(
     // V3.1-199 : « lancer un sort » se joue plus bas, par le service du lancer : pas ici (sinon le journal le disait « non lancé »).
     // V3.1-183 : formes, invocations et regain se jouent à part (plus bas, et sur le compteur ci-dessus).
     effects: [
-      ...plan.plan.effects.filter((e) => e.action !== "apply_effect" && e.action !== "cast_spell" && e.action !== "transform" && e.action !== "summon" && e.action !== "restore_resource"),
+      ...plan.plan.effects.filter(
+        (e) => e.action !== "apply_effect" && e.action !== "cast_spell" && e.action !== "transform" && e.action !== "summon" && e.action !== "restore_resource" && e.action !== "transfer_effect"
+      ),
       ...etats,
     ],
     note,
@@ -518,6 +588,14 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+
+  // V4-107 (D7) : les effets déplacés, leur temps restant compris.
+  const phrasesTransferts: string[] = [];
+  for (const t of transferts) {
+    await ecrireLeTransfert(supabase, { campaignId: params.campaignId, transfert: t, ruleKey: params.ruleKey, participants, callerIsGm: params.callerIsGm, ownEntityId: params.entityId });
+    const nom = (cle: string) => participants.find((x) => porteurDeLaLigne(x, pcEntityIds) === cle)?.label ?? cle;
+    phrasesTransferts.push(`${t.moved.label} passe de ${nom(t.from)} à ${nom(t.moved.bearer)}.`);
+  }
 
   // V3.1-183 : le consommable retiré, puis les formes et les invocations (le combat est relu s'il ne l'a pas été).
   if (inventaireApres && ctx.inventoryBlockRow) {
@@ -619,7 +697,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...outcome.changes, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...outcome.changes, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

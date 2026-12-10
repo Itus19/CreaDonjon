@@ -157,3 +157,30 @@ describe("preReglageCible · joueuse (V3.1-107)", () => {
   });
 });
 
+
+describe("preReglageCible — Métamagie (V4-134, esquisses 1A et 2A)", () => {
+  const sort = { kind: "spell" as const, spellKey: "fire-bolt", slotLevel: 0 };
+  const rate = { ...reponseTouche("worg"), verdict: "miss", chained: null };
+  const corpsEnvoye = (f: ReturnType<typeof vi.fn>, n: number) => JSON.parse((f.mock.calls[n] as unknown as [unknown, { body: string }])[1].body);
+
+  it("les pastilles cochées partent en `metamagic` et `transmuteTo`", async () => {
+    const f = reponduPar(rate);
+    await preReglageCible(parametres({ kind: "spell_attack", action: sort })).lancer?.("worg", { avantage: "normal", pastilles: ["mm:heightened", "mm:transmuted:cold"] });
+    expect(corpsEnvoye(f, 0).action).toMatchObject({ metamagic: ["heightened", "transmuted"], transmuteTo: "cold" });
+  });
+
+  it("un raté propose la relance de Sort ciblé, sans les autres options ; la relance ne la repropose pas", async () => {
+    const f = reponduPar(rate);
+    const sortie = await preReglageCible(parametres({ kind: "spell_attack", action: sort, relanceCiblee: "Relancer l'attaque · Sort ciblé · 1 pt" })).lancer?.("worg", { avantage: "normal", pastilles: ["mm:subtle"] });
+    expect(sortie?.suite?.libelle).toBe("Relancer l'attaque · Sort ciblé · 1 pt");
+    const relance = await sortie?.suite?.lancer();
+    expect(corpsEnvoye(f, 1).action).toEqual({ kind: "spell", spellKey: "fire-bolt", slotLevel: 0, seekingReroll: true });
+    expect(relance?.suite).toBeUndefined();
+  });
+
+  it("sans Sort ciblé choisi, un raté ne propose rien", async () => {
+    reponduPar(rate);
+    const sortie = await preReglageCible(parametres({ kind: "spell_attack", action: sort })).lancer?.("worg", { avantage: "normal" });
+    expect(sortie?.suite).toBeUndefined();
+  });
+});

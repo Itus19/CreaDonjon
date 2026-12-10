@@ -9,6 +9,10 @@ import { deleteCombatParticipant, insertSummonedParticipant, listCombatParticipa
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
+import { sortByInitiative } from "@/src/core/rules/combat";
+import { CLE_PLACEMENT_OBJET } from "@/src/core/rules/targeting";
+import { ownTurnStamp } from "@/src/core/rules/turnBudget";
+import type { TurnUsage } from "@/src/core/rules/rollWindow";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -87,13 +91,23 @@ export async function playFormsAndSummons(
       if (params.callerIsGm) await deleteCombatParticipant(supabase, r.id);
       else signes.push({ kind: "unsummon", id: r.id });
     }
+    // V4-107 : un objet de sort (le sort se convoque lui-même, l'Arme spirituelle) garde la date du tour de son lanceur
+    // où il apparaît : ce tour-là, on le pose (18 m) ; ensuite, il parcourt son pas (`vitesseDeLObjetDeSort`).
+    const objet = cle === params.ruleKey;
+    // Le même tri que l'écran du MJ (`orderParticipants`), sans importer le service des combats (cycle).
+    const ordre = objet ? sortByInitiative(params.participants.map((p) => ({ id: p.id, initiative: p.initiative, displayOrder: p.display_order }))) : [];
+    const pose: TurnUsage | null = objet
+      ? { reaction_at: null, once: { [CLE_PLACEMENT_OBJET]: ownTurnStamp({ round: params.combat.round, turnIndex: params.combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id))) } }
+      : null;
     for (let i = 0; i < e.count; i++) {
       const nom = e.count > 1 ? `${nomDeBase} ${i + 1}` : nomDeBase;
       const id = randomUUID();
       if (params.callerIsGm) {
         await insertSummonedParticipant(supabase, { id, summoner: ligne, ruleKey: cle, label: nom, ac: ca, hpMax: pv, controlledBy: pilote, sourceRuleKey: params.ruleKey });
+        if (pose) await updateCombatParticipant(supabase, id, { turnUsage: pose as unknown as Json });
       } else {
         signes.push({ kind: "summon", id, summon: { summoner_id: ligne.id, rule_key: cle, label: nom, ac: ca, hp_max: pv, source_rule_key: params.ruleKey } });
+        if (pose) signes.push({ kind: "turn_usage", id, turn_usage: pose });
       }
     }
     phrases.push(`${ligne.label} invoque ${e.count > 1 ? `${e.count} × ` : ""}${nomDeBase}${renvoyees.length > 0 ? `, qui remplace ${renvoyees.map((r) => r.label).join(", ")}` : ""}.`);

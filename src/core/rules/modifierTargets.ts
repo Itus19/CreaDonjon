@@ -54,7 +54,9 @@ export type ModifierTargetCategory =
   /** V4-130 (Savoir primal) : une compétence tentée avec la Force. */
   | "skill_str"
   /** V4-130 (Rage aveugle) : un état qui ne prend pas. */
-  | "condition_immunity";
+  | "condition_immunity"
+  /** V4-134 : le DD des sauvegardes de sort (Sorcellerie innée : +1). */
+  | "spell_dc";
 
 export interface ModifierTargetOption {
   target: string;
@@ -114,6 +116,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // `immune.spell.<clé>` vise un sort précis : il se saisit en données, pas dans cette liste fermée.
   { target: "untargetable.divination", category: "untargetable" },
   { target: "initiative", category: "initiative" },
+  { target: "spell_dc", category: "spell_dc" },
   { target: "die_min.weapon", category: "die_min", kind: "weapon" },
   { target: "light_extra.ability_damage", category: "light_extra", kind: "weapon" },
   { target: "death_save", category: "death_save" },
@@ -160,6 +163,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   attunement: ["set", "max"],
   skill_str: ["set"],
   condition_immunity: ["set"],
+  spell_dc: ["add"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */

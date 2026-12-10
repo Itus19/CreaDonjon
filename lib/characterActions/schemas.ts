@@ -290,3 +290,10 @@ export const activateFeatureSchema = z.object({
     .strict()
     .optional(),
 });
+
+/** V4-134 — Source de magie, depuis l'onglet Magie : convertir un emplacement en points, ou en créer un (niveau 5 au plus). */
+export const fontOfMagicSchema = z.object({
+  campaignId: campaignIdField,
+  mode: z.enum(["convertir", "creer"]),
+  niveau: z.number().int().min(1).max(9),
+});

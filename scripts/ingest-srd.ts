@@ -725,7 +725,12 @@ function dedupeFeatures(items: SrdRecord[]): FeatureDedup {
     for (const item of groupItems) {
       canonicalKeyByOriginalKey.set(String(item.index), canonicalKey);
     }
-    canonicalEntries.push({ ...representative, index: canonicalKey });
+    // V4-134 : la fiche fusionnée garde toutes ses classes (`classes[]`, lu par le relevé par classe),
+    // pas seulement celle du premier membre : la Faveur épique du moine est celle du barbare.
+    const classes = [...new Map(groupItems.map((it) => [String((it.class as { index?: unknown } | undefined)?.index ?? ""), it.class] as const)).entries()]
+      .filter(([index]) => index !== "")
+      .map(([, c]) => c);
+    canonicalEntries.push({ ...representative, index: canonicalKey, ...(classes.length > 1 ? { classes } : {}) });
   }
 
   return { canonicalKeyByOriginalKey, canonicalEntries };

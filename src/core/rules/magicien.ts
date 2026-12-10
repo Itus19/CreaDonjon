@@ -1,3 +1,4 @@
+import { exclureChoisies } from "./targetRestriction";
 import type { FreeCast } from "../schemas/rule-blocks/choices";
 
 /**
@@ -37,7 +38,8 @@ export function degatsSortMineurAppuye(p: { actif: boolean; niveauDuSort: number
  */
 export function protegesFaconneur(p: { actif: boolean; ecole: string | undefined; niveauDuSort: number; choisies: readonly string[] }): string[] {
   if (!p.actif || (p.ecole ?? "").toLowerCase() !== "evocation") return [];
-  return [...new Set(p.choisies)].slice(0, 1 + Math.max(0, p.niveauDuSort));
+  // V4-107 (B3) : la même exclusion que toute zone ; l'appelant ne propose que des présents pris dans la zone.
+  return exclureChoisies(p.choisies, p.choisies, 1 + Math.max(0, p.niveauDuSort)).epargnees;
 }
 
 const MOTS_EPARGNE = /\b(en epargnant|epargnant|j'epargne|epargne|sauf|excepte|sans toucher|en evitant)\b/;
@@ -51,7 +53,24 @@ export function epargnesDansLaPhrase(texte: string, presents: readonly string[])
   const m = MOTS_EPARGNE.exec(t);
   if (!m) return [];
   const suite = t.slice(m.index + m[0].length);
-  return presents.filter((nom) => suite.includes(sansAccents(nom)));
+  // V4-134 : un nom entier (bordé par autre chose qu'une lettre ou un chiffre), et pas seulement
+  // dans un nom plus long qui est aussi présent (« Gobelin 2 » n'épargne pas « Gobelin »).
+  const occurrences = (nom: string): [number, number][] => {
+    const cle = sansAccents(nom);
+    const res: [number, number][] = [];
+    if (cle.length === 0) return res;
+    for (let i = suite.indexOf(cle); i >= 0; i = suite.indexOf(cle, i + 1)) {
+      const avant = suite[i - 1] ?? " ";
+      const apres = suite[i + cle.length] ?? " ";
+      if (!/[\p{L}\p{N}]/u.test(avant) && !/[\p{L}\p{N}]/u.test(apres)) res.push([i, i + cle.length]);
+    }
+    return res;
+  };
+  const spans = new Map(presents.map((nom) => [nom, occurrences(nom)] as const));
+  return presents.filter((nom) => {
+    const miennes = spans.get(nom) ?? [];
+    return miennes.some(([d, f]) => !presents.some((autre) => autre !== nom && autre.length > nom.length && (spans.get(autre) ?? []).some(([d2, f2]) => d2 <= d && f <= f2)));
+  });
 }
 
 /** La phrase demande-t-elle la Surcharge ? « je surcharge », « en surcharge », « à pleine puissance ». */
