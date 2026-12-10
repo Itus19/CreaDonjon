@@ -2806,14 +2806,18 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
     byCategory.push({ category: "CharacterRules", entries: [characterRules] });
   }
 
+  // Par lots de 60 fiches : un appel pour les 334 monstres dépassait le délai d'une requête (10 décembre 2026).
+  // Chaque fiche s'écrit seule dans `import_srd_entries` : découper ne change rien au résultat.
+  const LOT_D_IMPORT = 60;
   for (const { category, entries } of byCategory) {
-    if (entries.length === 0) continue;
-    const { error } = await supabase.rpc("import_srd_entries", {
-      p_ruleset_id: rulesetId,
-      p_entries: entries,
-    });
-    if (error) {
-      throw new Error(`import_srd_entries (${config.file}, ${category}) : ${error.message}`);
+    for (let i = 0; i < entries.length; i += LOT_D_IMPORT) {
+      const { error } = await supabase.rpc("import_srd_entries", {
+        p_ruleset_id: rulesetId,
+        p_entries: entries.slice(i, i + LOT_D_IMPORT),
+      });
+      if (error) {
+        throw new Error(`import_srd_entries (${config.file}, ${category}, fiches ${i + 1} à ${Math.min(i + LOT_D_IMPORT, entries.length)}) : ${error.message}`);
+      }
     }
   }
 

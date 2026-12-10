@@ -144,7 +144,7 @@ export function jeuDuTexte(
     const effet = effetDAttaque(attaque);
     return {
       ...play,
-      ...(portee.reach !== undefined && attaque.melee ? { reach: { value: portee.reach, unit: "m" as const } } : {}),
+      ...(portee.reach !== undefined && portee.reach > 0 && attaque.melee ? { reach: { value: portee.reach, unit: "m" as const } } : {}),
       ...(portee.range && attaque.ranged
         ? { range: { normal: { value: portee.range.normal, unit: "m" as const }, ...(portee.range.long ? { long: { value: portee.range.long, unit: "m" as const } } : {}) } }
         : {}),
@@ -250,7 +250,7 @@ export function jeuDesChamps(raw: unknown, base: CreatureActionPlay): CreatureAc
     const portee = porteeDuTexte(desc);
     return {
       ...play,
-      ...(portee.reach !== undefined && !distance ? { reach: { value: portee.reach, unit: "m" as const } } : {}),
+      ...(portee.reach !== undefined && portee.reach > 0 && !distance ? { reach: { value: portee.reach, unit: "m" as const } } : {}),
       ...(portee.range ? { range: { normal: { value: portee.range.normal, unit: "m" as const }, ...(portee.range.long ? { long: { value: portee.range.long, unit: "m" as const } } : {}) } } : {}),
       effects: [{ action: "attack", who: "target", reach: distance ? "ranged" : "melee", source: "weapon", bonus: { op: "num", value: bonus }, ...(degats.length > 0 ? { on_hit: degats } : {}) }],
     };

@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 4 | 7 | 1 | 12 | 33 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 53 | 266 | 0 | 319 | 17 % |
+| Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 394 | 327 | 747 | 1468 | 27 % |
+| **Ensemble** | 437 | 299 | 747 | 1483 | 29 % |
 
 ## Lacunes par brique
 
@@ -38,9 +38,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 1 |
 | `ending_event` (Événement de fin) | 2 |
-| `monster_action` (Action de monstre) | 287 |
-| `monster_trait` (Trait de monstre) | 330 |
-| `other` (Autre) | 21 |
+| `monster_action` (Action de monstre) | 104 |
+| `monster_trait` (Trait de monstre) | 339 |
+| `other` (Autre) | 20 |
 
 ## Règles concernées, par brique
 
@@ -98,297 +98,114 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Compagnon sauvage (`druid-wild-companion`) : disparaît lorsque vous terminez un Repos long
 - Forme sauvage (`druid-wild-shape`) : subissez l’état Neutralisé ou mourez
 
-### `monster_action` (Action de monstre) — 287
+### `monster_action` (Action de monstre) — 104
 
-- Aboleth (`aboleth`) : Multiattack
 - Aboleth (`aboleth`) : Dominate Mind
-- Acolyte (`acolyte-monster`) : Spellcasting
-- Dragon noir adulte (`adult-black-dragon`) : Multiattack
-- Dragon noir adulte (`adult-black-dragon`) : Spellcasting
-- Dragon bleu adulte (`adult-blue-dragon`) : Multiattack
-- Dragon bleu adulte (`adult-blue-dragon`) : Spellcasting
-- Dragon d’airain adulte (`adult-brass-dragon`) : Multiattack
+- Acolyte (`acolyte-monster`) : Divine Aid (1/Day)
 - Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
-- Dragon d’airain adulte (`adult-brass-dragon`) : Spellcasting
-- Dragon de bronze adulte (`adult-bronze-dragon`) : Multiattack
 - Dragon de bronze adulte (`adult-bronze-dragon`) : Repulsion Breath
-- Dragon de bronze adulte (`adult-bronze-dragon`) : Spellcasting
-- Dragon de cuivre adulte (`adult-copper-dragon`) : Multiattack
 - Dragon de cuivre adulte (`adult-copper-dragon`) : Slowing Breath
-- Dragon de cuivre adulte (`adult-copper-dragon`) : Spellcasting
-- Dragon d’or adulte (`adult-gold-dragon`) : Multiattack
-- Dragon d’or adulte (`adult-gold-dragon`) : Spellcasting
 - Dragon d’or adulte (`adult-gold-dragon`) : Weakening Breath
-- Dragon vert adulte (`adult-green-dragon`) : Multiattack
-- Dragon vert adulte (`adult-green-dragon`) : Spellcasting
-- Dragon rouge adulte (`adult-red-dragon`) : Multiattack
-- Dragon rouge adulte (`adult-red-dragon`) : Spellcasting
-- Dragon d’argent adulte (`adult-silver-dragon`) : Multiattack
 - Dragon d’argent adulte (`adult-silver-dragon`) : Paralyzing Breath
-- Dragon d’argent adulte (`adult-silver-dragon`) : Spellcasting
-- Dragon blanc adulte (`adult-white-dragon`) : Multiattack
-- Élémentaire de l’air (`air-elemental`) : Multiattack
-- Dragon noir vénérable (`ancient-black-dragon`) : Multiattack
-- Dragon noir vénérable (`ancient-black-dragon`) : Spellcasting
-- Dragon bleu vénérable (`ancient-blue-dragon`) : Multiattack
-- Dragon bleu vénérable (`ancient-blue-dragon`) : Spellcasting
-- Dragon d’airain vénérable (`ancient-brass-dragon`) : Multiattack
 - Dragon d’airain vénérable (`ancient-brass-dragon`) : Sleep Breath
-- Dragon d’airain vénérable (`ancient-brass-dragon`) : Spellcasting
-- Dragon de bronze vénérable (`ancient-bronze-dragon`) : Multiattack
 - Dragon de bronze vénérable (`ancient-bronze-dragon`) : Repulsion Breath
-- Dragon de bronze vénérable (`ancient-bronze-dragon`) : Spellcasting
-- Dragon de cuivre vénérable (`ancient-copper-dragon`) : Multiattack
 - Dragon de cuivre vénérable (`ancient-copper-dragon`) : Slowing Breath
-- Dragon de cuivre vénérable (`ancient-copper-dragon`) : Spellcasting
-- Dragon d’or vénérable (`ancient-gold-dragon`) : Multiattack
-- Dragon d’or vénérable (`ancient-gold-dragon`) : Spellcasting
 - Dragon d’or vénérable (`ancient-gold-dragon`) : Weakening Breath
-- Dragon vert vénérable (`ancient-green-dragon`) : Multiattack
-- Dragon vert vénérable (`ancient-green-dragon`) : Spellcasting
-- Dragon rouge vénérable (`ancient-red-dragon`) : Multiattack
-- Dragon rouge vénérable (`ancient-red-dragon`) : Spellcasting
-- Dragon d’argent vénérable (`ancient-silver-dragon`) : Multiattack
 - Dragon d’argent vénérable (`ancient-silver-dragon`) : Paralyzing Breath
-- Dragon d’argent vénérable (`ancient-silver-dragon`) : Spellcasting
-- Dragon blanc vénérable (`ancient-white-dragon`) : Multiattack
-- Sphinx valeureux (`androsphinx`) : Multiattack
 - Sphinx valeureux (`androsphinx`) : Roar (3/Day)
-- Sphinx valeureux (`androsphinx`) : First Roar
 - Sphinx valeureux (`androsphinx`) : Second Roar
-- Sphinx valeureux (`androsphinx`) : Spellcasting
-- Armure animée (`animated-armor`) : Multiattack
-- Grand singe (`ape`) : Multiattack
-- Archimage (`archmage`) : Multiattack
-- Archimage (`archmage`) : Spellcasting
-- Assassin (`assassin`) : Multiattack
-- Balor (`balor`) : Multiattack
-- Chef de bande (`bandit-captain`) : Multiattack
-- Diable barbelé (`barbed-devil`) : Multiattack
-- Diable barbu (`bearded-devil`) : Multiattack
-- Béhir (`behir`) : Multiattack
-- Ours noir (`black-bear`) : Multiattack
-- Dragonnet noir (`black-dragon-wyrmling`) : Multiattack
-- Dragonnet bleu (`blue-dragon-wyrmling`) : Multiattack
-- Diable osseux (`bone-devil`) : Multiattack
+- Archimage (`archmage`) : Misty Step (3/Day)
+- Archimage (`archmage`) : Protective Magic (3/Day)
+- Basilic (`basilisk`) : Petrifying Gaze (Recharge 4-6)
+- Béhir (`behir`) : Swallow
+- Pouding noir (`black-pudding`) : Split
 - Dragonnet d’airain (`brass-dragon-wyrmling`) : Sleep Breath
-- Dragonnet de bronze (`bronze-dragon-wyrmling`) : Multiattack
 - Dragonnet de bronze (`bronze-dragon-wyrmling`) : Repulsion Breath
-- Ours brun (`brown-bear`) : Multiattack
-- Traqueur gobelours (`bugbear-stalker`) : Multiattack
-- Bulette (`bulette`) : Multiattack
-- Centaure (`centaur`) : Multiattack
-- Diable des chaînes (`chain-devil`) : Multiattack
-- Chimère (`chimera`) : Multiattack
-- Chtuul (`chuul`) : Multiattack
+- Diable des chaînes (`chain-devil`) : Unnerving Gaze
 - Chtuul (`chuul`) : Paralyzing Tentacles
-- Golem d’argile (`clay-golem`) : Multiattack
-- Manteleur (`cloaker`) : Multiattack
-- Géant des nuages (`cloud-giant`) : Multiattack
-- Géant des nuages (`cloud-giant`) : Spellcasting
+- Manteleur (`cloaker`) : Moan
+- Géant des nuages (`cloud-giant`) : Misty Step
 - Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
-- Couatl (`couatl`) : Spellcasting
-- Fanatique de secte (`cult-fanatic`) : Spellcasting
+- Couatl (`couatl`) : Divine Aid (2/Day)
+- Fanatique de secte (`cult-fanatic`) : Spiritual Weapon (2/Day)
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
-- Chien du trépas (`death-dog`) : Multiattack
-- Déva (`deva`) : Multiattack
-- Déva (`deva`) : Spellcasting
-- Djinn (`djinni`) : Multiattack
-- Djinn (`djinni`) : Spellcasting
-- Doppelganger (`doppelganger`) : Multiattack
-- Doppelganger (`doppelganger`) : Read Thoughts
+- Déva (`deva`) : Divine Aid (2/Day)
 - Doppelganger (`doppelganger`) : Unsettling Visage (Recharge 6)
 - Esprit draconique (`draconic-spirit`) : Multiattack
-- Dragon-tortue (`dragon-turtle`) : Multiattack
 - Dretch (`dretch`) : Fetid Cloud (1/Day)
-- Drider (`drider`) : Multiattack
-- Druide (`druid-monster`) : Multiattack
-- Druide (`druid-monster`) : Spellcasting
-- Dryade (`dryad`) : Multiattack
-- Dryade (`dryad`) : Spellcasting
+- Dryade (`dryad`) : Tree Stride
 - Méphite poussiéreux (`dust-mephit`) : Blinding Breath (Recharge 6)
-- Méphite poussiéreux (`dust-mephit`) : Sleep (1/Day)
-- Élémentaire de la terre (`earth-elemental`) : Multiattack
-- Éfrit (`efreeti`) : Multiattack
-- Éfrit (`efreeti`) : Spellcasting
-- Éléphant (`elephant-monster`) : Multiattack
-- Érinye (`erinyes`) : Multiattack
-- Ettercap (`ettercap`) : Multiattack
-- Ettercap (`ettercap`) : Web Strand (Recharge 5-6)
-- Ettin (`ettin`) : Multiattack
-- Élémentaire du feu (`fire-elemental`) : Multiattack
-- Géant du feu (`fire-giant`) : Multiattack
-- Golem de chair (`flesh-golem`) : Multiattack
-- Géant du givre (`frost-giant`) : Multiattack
-- Gargouille (`gargoyle`) : Multiattack
-- Fantôme (`ghost`) : Multiattack
-- Fantôme (`ghost`) : Etherealness
-- Fantôme (`ghost`) : Possession (Recharge 6)
-- Goule (`ghoul`) : Multiattack
-- Singe géant (`giant-ape`) : Multiattack
-- Serpent constricteur géant (`giant-constrictor-snake`) : Multiattack
-- Crocodile géant (`giant-crocodile`) : Multiattack
-- Aigle géant (`giant-eagle`) : Multiattack
-- Chouette géante (`giant-owl`) : Spellcasting
-- Scorpion géant (`giant-scorpion`) : Multiattack
-- Requin géant (`giant-shark`) : Multiattack
-- Araignée géante (`giant-spider`) : Web (Recharge 5-6)
-- Glabrezu (`glabrezu`) : Multiattack
-- Glabrezu (`glabrezu`) : Spellcasting
-- Gladiateur (`gladiator`) : Multiattack
-- Chef gobelin (`goblin-boss`) : Multiattack
-- Dragonnet d’or (`gold-dragon-wyrmling`) : Multiattack
+- Ettercap (`ettercap`) : Reel
+- Géant du givre (`frost-giant`) : War Cry (Recharge 5-6)
+- Hyène géante (`giant-hyena`) : Rampage (1/Day)
+- Pieuvre géante (`giant-octopus`) : Ink Cloud (1/Day)
+- Hippocampe géant (`giant-sea-horse`) : Bubble Dash
+- Gnoll (`gnoll`) : Rampage (1/Day)
+- Chef gobelin (`goblin-boss`) : Redirect Attack
 - Dragonnet d’or (`gold-dragon-wyrmling`) : Weakening Breath
 - Gorgone (`gorgon`) : Petrifying Breath (Recharge 5-6)
-- Dragonnet vert (`green-dragon-wyrmling`) : Multiattack
-- Guenaude verte (`green-hag`) : Multiattack
-- Guenaude verte (`green-hag`) : Spellcasting
-- Grick (`grick`) : Multiattack
-- Griffon (`griffon`) : Multiattack
-- Naga gardien (`guardian-naga`) : Multiattack
-- Naga gardien (`guardian-naga`) : Spellcasting
-- Sphinx érudit (`gynosphinx`) : Multiattack
-- Sphinx érudit (`gynosphinx`) : Spellcasting
-- Demi-dragon (`half-dragon`) : Multiattack
 - Demi-dragon (`half-dragon`) : Dragon's Breath (Recharge 5-6)
-- half-red-dragon-veteran (`half-red-dragon-veteran`) : Multiattack
 - Harpie (`harpy`) : Luring Song
-- Molosse infernal (`hell-hound`) : Multiattack
-- Hezrou (`hezrou`) : Multiattack
-- Géant des collines (`hill-giant`) : Multiattack
-- Hippogriffe (`hippogriff`) : Multiattack
-- Capitaine hobgobelin (`hobgoblin-captain`) : Multiattack
-- Diable cornu (`horned-devil`) : Multiattack
 - Hydre (`hydra`) : Multiattack
-- Diable gelé (`ice-devil`) : Multiattack
-- Diable gelé (`ice-devil`) : Ice Wall (Recharge 6)
-- Méphite gelé (`ice-mephit`) : Fog Cloud (1/Day)
-- Diablotin (`imp`) : Invisibility
 - Diablotin (`imp`) : Shape-Shift
-- Incube (`incubus`) : Multiattack
-- Incube (`incubus`) : Spellcasting
-- Traqueur invisible (`invisible-stalker`) : Multiattack
-- Golem de fer (`iron-golem`) : Multiattack
-- Chevalier (`knight`) : Multiattack
-- Kraken (`kraken`) : Multiattack
-- Lamie (`lamia`) : Multiattack
-- Lamie (`lamia`) : Spellcasting
-- Liche (`lich`) : Multiattack
-- Liche (`lich`) : Spellcasting
-- Lion (`lion`) : Multiattack
-- Lion (`lion`) : Roar
-- Mage (`mage`) : Multiattack
-- Mage (`mage`) : Spellcasting
-- Mammouth (`mammoth`) : Multiattack
-- Manticore (`manticore`) : Multiattack
-- Marilith (`marilith`) : Multiattack
-- Méduse (`medusa`) : Multiattack
-- Merrow (`merrow`) : Multiattack
-- Momie (`mummy`) : Multiattack
+- Incube (`incubus`) : Nightmare (Recharge 6)
+- Liche (`lich`) : Protective Magic
+- Mage (`mage`) : Misty Step (3/Day)
+- Mage (`mage`) : Protective Magic (3/Day)
+- Méduse (`medusa`) : Petrifying Gaze (Recharge 5-6)
+- Mimique (`mimic`) : Shape-Shift
 - Momie (`mummy`) : Dreadful Glare
-- Momie auguste (`mummy-lord`) : Multiattack
-- Momie auguste (`mummy-lord`) : Spellcasting
-- Nalfeshnie (`nalfeshnee`) : Multiattack
-- Nalfeshnie (`nalfeshnee`) : Teleport
-- Guenaude nocturne (tormante) (`night-hag`) : Multiattack
+- Nalfeshnie (`nalfeshnee`) : Pursuit
 - Guenaude nocturne (tormante) (`night-hag`) : Nightmare Haunting (1/Day; Requires Soul Bag)
-- Guenaude nocturne (tormante) (`night-hag`) : Spellcasting
+- Guenaude nocturne (tormante) (`night-hag`) : Shape-Shift
 - Horriflamme (destrier noir) (`nightmare`) : Ethereal Stride
-- Oni (`oni`) : Multiattack
+- Gelée ocre (`ochre-jelly`) : Split
+- Pieuvre (`octopus`) : Ink Cloud (1/Day)
 - Oni (`oni`) : Shape-Shift
-- Oni (`oni`) : Spellcasting
+- Oni (`oni`) : Invisibility
 - Monture d’outre-monde (`otherworldly-steed`) : Fell Glare (Bonus Action; Fiend Only; Recharges after a Long Rest)
-- Monture d’outre-monde (`otherworldly-steed`) : Fey Step (Bonus Action; Fey Only; Recharges after a Long Rest)
 - Monture d’outre-monde (`otherworldly-steed`) : Healing Touch (Bonus Action; Celestial Only; Recharges after a Long Rest)
-- Otyugh (`otyugh`) : Multiattack
-- Hibours (ours-hibou) (`owlbear`) : Multiattack
-- Araignée de phase (`phase-spider`) : Multiattack
-- Diantrefosse (`pit-fiend`) : Multiattack
-- Diantrefosse (`pit-fiend`) : Hellfire Spellcasting (Recharge 4-6)
-- Planétar (`planetar`) : Multiattack
-- Planétar (`planetar`) : Spellcasting
-- Ours polaire (`polar-bear`) : Multiattack
-- Prêtre (`priest`) : Multiattack
-- Prêtre (`priest`) : Spellcasting
-- Pseudodragon (`pseudodragon`) : Multiattack
-- Ver pourpre (`purple-worm`) : Multiattack
-- Quasit (`quasit`) : Invisibility
+- Araignée de phase (`phase-spider`) : Ethereal Jaunt
+- Planétar (`planetar`) : Divine Aid (2/Day)
+- Prêtre (`priest`) : Divine Aid (3/Day)
+- Ver pourpre (`purple-worm`) : Swallow
 - Quasit (`quasit`) : Scare (1/Day)
 - Quasit (`quasit`) : Shape-Shift
-- Rakshasa (`rakshasa`) : Multiattack
-- Rakshasa (`rakshasa`) : Spellcasting
-- Dragonnet rouge (`red-dragon-wyrmling`) : Multiattack
-- Rukh (`roc`) : Multiattack
-- Enlaceur (`roper`) : Multiattack
+- Remorhaz (`remorhaz`) : Swallow
+- Rukh (`roc`) : Swoop (Recharge 5-6)
 - Enlaceur (`roper`) : Reel
-- Oxydeur (`rust-monster`) : Multiattack
 - Oxydeur (`rust-monster`) : Antennae
 - Oxydeur (`rust-monster`) : Destroy Metal
-- Tigre à dents de sabre (`saber-toothed-tiger`) : Multiattack
-- Sahuagin (`sahuagin`) : Multiattack
-- Salamandre (`salamander`) : Multiattack
-- Éclaireur (`scout`) : Multiattack
-- Guenaude marine (`sea-hag`) : Illusory Appearance
+- Oxydeur (`rust-monster`) : Reflexive Antennae
 - Hippocampe (`sea-horse`) : Bubble Dash
-- Tertre errant (`shambling-mound`) : Multiattack
-- Garde animé (`shield-guardian`) : Multiattack
-- Dragonnet d’argent (`silver-dragon-wyrmling`) : Multiattack
+- Garde animé (`shield-guardian`) : Protection
+- Criard (`shrieker`) : Shriek
 - Dragonnet d’argent (`silver-dragon-wyrmling`) : Paralyzing Breath
-- Solar (`solar`) : Multiattack
-- Solar (`solar`) : Spellcasting
-- Naga corrupteur (`spirit-naga`) : Multiattack
-- Naga corrupteur (`spirit-naga`) : Spellcasting
+- Solar (`solar`) : Divine Aid (3/Day)
+- Sphinx merveilleux (`sphinx-of-wonder`) : Burst of Ingenuity (2/Day)
 - Esprit follet (`sprite`) : Heart Sight
-- Esprit follet (`sprite`) : Invisibility
-- Géant des pierres (`stone-giant`) : Multiattack
-- Golem de pierre (`stone-golem`) : Multiattack
-- Géant des tempêtes (`storm-giant`) : Multiattack
-- Géant des tempêtes (`storm-giant`) : Spellcasting
-- Succube (`succubus`) : Multiattack
-- Succube (`succubus`) : Charm
-- Nuée de corbeaux (`swarm-of-ravens`) : Cacophony (Recharge 6)
-- Tarasque (`tarrasque`) : Multiattack
-- Sylvanien (`treant`) : Multiattack
+- Géant des pierres (`stone-giant`) : Deflect Missile (Recharge 5-6)
+- Succube (`succubus`) : Shape-Shift
+- Tarasque (`tarrasque`) : Swallow
 - Sylvanien (`treant`) : Animate Trees (1/Day)
-- Tricératops (`triceratops`) : Multiattack
-- Troll (`troll`) : Multiattack
-- Tyrannosaure (`tyrannosaurus-rex`) : Multiattack
-- Licorne (`unicorn`) : Multiattack
-- Licorne (`unicorn`) : Spellcasting
+- Licorne (`unicorn`) : Unicorn's Blessing (3/Day)
 - Vampire (`vampire`) : Multiattack (Vampire Form Only)
-- Familier de vampire (`vampire-familiar`) : Multiattack
-- Vampirien (`vampire-spawn`) : Multiattack
-- Vétéran (`veteran`) : Multiattack
-- Thallophyte violette (`violet-fungus`) : Multiattack
-- Vrock (`vrock`) : Multiattack
-- Élémentaire de l’eau (`water-elemental`) : Multiattack
+- Vampire (`vampire`) : Shape-Shift
 - Ours-garou (`werebear`) : Multiattack
 - Sanglier-garou (`wereboar`) : Multiattack
 - Rat-garou (`wererat`) : Multiattack
 - Tigre-garou (`weretiger`) : Multiattack
 - Loup-garou (`werewolf`) : Multiattack
-- Dragonnet blanc (`white-dragon-wyrmling`) : Multiattack
-- Nécronte (`wight`) : Multiattack
+- Feu follet (`will-o-wisp`) : Consume Life
+- Feu follet (`will-o-wisp`) : Vanish
 - Âme-en-peine (`wraith`) : Create Specter
-- Vouivre (`wyvern`) : Multiattack
-- Xorn (`xorn`) : Multiattack
-- Jeune dragon noir (`young-black-dragon`) : Multiattack
-- Jeune dragon bleu (`young-blue-dragon`) : Multiattack
-- Jeune dragon d’airain (`young-brass-dragon`) : Multiattack
 - Jeune dragon d’airain (`young-brass-dragon`) : Sleep Breath
-- Jeune dragon de bronze (`young-bronze-dragon`) : Multiattack
 - Jeune dragon de bronze (`young-bronze-dragon`) : Repulsion Breath
-- Jeune dragon de cuivre (`young-copper-dragon`) : Multiattack
 - Jeune dragon de cuivre (`young-copper-dragon`) : Slowing Breath
-- Jeune dragon d’or (`young-gold-dragon`) : Multiattack
 - Jeune dragon d’or (`young-gold-dragon`) : Weakening Breath
-- Jeune dragon vert (`young-green-dragon`) : Multiattack
-- Jeune dragon rouge (`young-red-dragon`) : Multiattack
-- Jeune dragon d’argent (`young-silver-dragon`) : Multiattack
 - Jeune dragon d’argent (`young-silver-dragon`) : Paralyzing Breath
-- Jeune dragon blanc (`young-white-dragon`) : Multiattack
 
-### `monster_trait` (Trait de monstre) — 330
+### `monster_trait` (Trait de monstre) — 339
 
 - Aboleth (`aboleth`) : Amphibious
 - Aboleth (`aboleth`) : Eldritch Restoration
@@ -429,6 +246,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Sphinx valeureux (`androsphinx`) : Inscrutable
 - Sphinx valeureux (`androsphinx`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Ankheg (`ankheg`) : Tunneler
+- Archélon (`archelon`) : Amphibious
 - Archimage (`archmage`) : Magic Resistance
 - Assassin (`assassin`) : Evasion
 - Azer (`azer`) : Fire Aura
@@ -550,6 +368,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Hezrou (`hezrou`) : Magic Resistance
 - Hezrou (`hezrou`) : Stench
 - Hippogriffe (`hippogriff`) : Flyby
+- Hippopotame (`hippopotamus`) : Hold Breath
 - Capitaine hobgobelin (`hobgoblin-captain`) : Aura of Authority
 - Combattant hobgobelin (`hobgoblin-warrior`) : Pack Tactics
 - Homoncule (`homunculus`) : Telepathic Bond
@@ -622,6 +441,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Planétar (`planetar`) : Magic Resistance
 - Plésiosaure (`plesiosaurus`) : Hold Breath
 - Pseudodragon (`pseudodragon`) : Magic Resistance
+- Ptéranodon (`pteranodon`) : Flyby
 - Ver pourpre (`purple-worm`) : Tunneler
 - Quasit (`quasit`) : Magic Resistance
 - Rakshasa (`rakshasa`) : Greater Magic Resistance
@@ -655,6 +475,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Solar (`solar`) : Magic Resistance
 - Spectre (`specter`) : Incorporeal Movement
 - Spectre (`specter`) : Sunlight Sensitivity
+- Sphinx merveilleux (`sphinx-of-wonder`) : Magic Resistance
 - Araignée (`spider`) : Spider Climb
 - Araignée (`spider`) : Web Walker
 - Naga corrupteur (`spirit-naga`) : Fiendish Restoration
@@ -665,6 +486,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Géant des tempêtes (`storm-giant`) : Amphibious
 - Succube (`succubus`) : Incubus Form
 - Nuée de chauves-souris (`swarm-of-bats`) : Swarm
+- Nuée de sénestres (`swarm-of-crawling-claws`) : Swarm
 - Nuée d’insectes (`swarm-of-insects`) : Spider Climb
 - Nuée d’insectes (`swarm-of-insects`) : Swarm
 - Nuée de piranhas (`swarm-of-piranhas`) : Swarm
@@ -677,9 +499,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Tarasque (`tarrasque`) : Reflective Carapace
 - Tarasque (`tarrasque`) : Siege Monster
 - Gros-bras (`tough`) : Pack Tactics
+- Chef gros-bras (`tough-boss`) : Pack Tactics
 - Sylvanien (`treant`) : Siege Monster
 - Troll (`troll`) : Loathsome Limbs (4/Day)
 - Troll (`troll`) : Regeneration
+- Abattis de troll (`troll-limb`) : Regeneration
+- Abattis de troll (`troll-limb`) : Troll Spawn
 - Licorne (`unicorn`) : Legendary Resistance (3/Day)
 - Licorne (`unicorn`) : Magic Resistance
 - Vampire (`vampire`) : Legendary Resistance (3/Day, or 4/Day in Lair)
@@ -700,6 +525,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Vrock (`vrock`) : Demonic Restoration
 - Vrock (`vrock`) : Magic Resistance
 - Vautour (`vulture`) : Pack Tactics
+- Fantassin (`warrior-infantry`) : Pack Tactics
 - Élémentaire de l’eau (`water-elemental`) : Freeze
 - Élémentaire de l’eau (`water-elemental`) : Water Form
 - Loup-garou (`werewolf`) : Pack Tactics
@@ -721,7 +547,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 21
+### `other` (Autre) — 20
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
 - Faveur de déplacement dimensionnel (`boon-of-dimensional-travel`) : vous pouvez vous téléporter d’un maximum de 9 m
@@ -733,7 +559,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
-- Marque du chasseur (`hunters-mark`) : Votre Concentration peut persister plus longtemps avec un emplacement du 3e ou 4e niveau (jusqu’à 8 heures), ou du 5e et supérieur (24 heures).
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Aura de protection (`paladin-aura-of-protection`) : Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
