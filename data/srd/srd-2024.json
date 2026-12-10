@@ -60477,6 +60477,1014 @@
         }
       ],
       "url": "/api/2024/monsters/swarm-of-venomous-snakes"
+    },
+    {
+      "index": "giant-fly",
+      "name": "Giant Fly",
+      "size": "Large",
+      "type": "Beast",
+      "alignment": "Unaligned",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 11
+        }
+      ],
+      "hit_points": 19,
+      "hit_dice": "3d10",
+      "speed": {
+        "walk": "30 ft.",
+        "fly": "60 ft."
+      },
+      "strength": 14,
+      "dexterity": 13,
+      "constitution": 13,
+      "intelligence": 2,
+      "wisdom": 10,
+      "charisma": 3,
+      "proficiencies": [],
+      "senses": {
+        "darkvision": "60 ft.",
+        "passive_perception": "10"
+      },
+      "languages": "None",
+      "challenge_rating": 0,
+      "xp": 0,
+      "proficiency_bonus": 2,
+      "special_abilities": [],
+      "actions": [],
+      "url": "/api/2024/monsters/giant-fly"
+    },
+    {
+      "index": "swarm-of-crawling-claws",
+      "name": "Swarm of Crawling Claws",
+      "size": "Medium",
+      "type": "Swarm of Tiny Undead",
+      "alignment": "Neutral Evil",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 12
+        }
+      ],
+      "hit_points": 49,
+      "hit_dice": "11d8",
+      "speed": {
+        "walk": "30 ft.",
+        "climb": "30 ft."
+      },
+      "strength": 14,
+      "dexterity": 14,
+      "constitution": 11,
+      "intelligence": 5,
+      "wisdom": 10,
+      "charisma": 4,
+      "proficiencies": [],
+      "senses": {
+        "blindsight": "30 ft.",
+        "passive_perception": "10"
+      },
+      "languages": "Understands Common but can't speak",
+      "challenge_rating": 3,
+      "xp": 700,
+      "proficiency_bonus": 2,
+      "special_abilities": [
+        {
+          "name": "Swarm",
+          "desc": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Swarm of Grasping Hands",
+          "desc": "Melee Attack Roll: +4, reach 5 ft. Hit: 20 (4d8 + 2) Necrotic damage, or 11 (2d8 + 2) Necrotic damage if the swarm is Bloodied. If the target is a Medium or smaller creature, it has the Prone condition.",
+          "attack_bonus": 4,
+          "damage": [
+            {
+              "damage_dice": "4d8+2",
+              "damage_type": {
+                "name": "Necrotic"
+              }
+            },
+            {
+              "damage_dice": "2d8+2",
+              "damage_type": {
+                "name": "Necrotic"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/swarm-of-crawling-claws"
+    },
+    {
+      "index": "guard-captain",
+      "name": "Guard Captain",
+      "size": "Medium or Small",
+      "type": "Humanoid",
+      "alignment": "Neutral",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 18
+        }
+      ],
+      "hit_points": 75,
+      "hit_dice": "10d8",
+      "speed": {
+        "walk": "30 ft."
+      },
+      "strength": 18,
+      "dexterity": 14,
+      "constitution": 16,
+      "intelligence": 12,
+      "wisdom": 14,
+      "charisma": 13,
+      "proficiencies": [
+        {
+          "value": 6,
+          "proficiency": {
+            "index": "skill-athletics",
+            "name": "Skill: Athletics"
+          }
+        }
+      ],
+      "senses": {
+        "passive_perception": "14"
+      },
+      "languages": "Common",
+      "challenge_rating": 4,
+      "xp": 1100,
+      "proficiency_bonus": 2,
+      "special_abilities": [],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The guard makes two attacks, using Javelin or Longsword in any combination.",
+          "damage": []
+        },
+        {
+          "name": "Javelin",
+          "desc": "Melee or Ranged Attack Roll: +6, reach 5 ft. or range 30/120 ft. Hit: 14 (3d6 + 4) Piercing damage.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "3d6+4",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Longsword",
+          "desc": "Melee Attack Roll: +6, reach 5 ft. Hit: 15 (2d10 + 4) Slashing damage.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "2d10+4",
+              "damage_type": {
+                "name": "Slashing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/guard-captain"
+    },
+    {
+      "index": "minotaur-of-baphomet",
+      "name": "Minotaur of Baphomet",
+      "size": "Large",
+      "type": "Monstrosity",
+      "alignment": "Chaotic Evil",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 14
+        }
+      ],
+      "hit_points": 85,
+      "hit_dice": "10d10",
+      "speed": {
+        "walk": "40 ft."
+      },
+      "strength": 18,
+      "dexterity": 11,
+      "constitution": 16,
+      "intelligence": 6,
+      "wisdom": 16,
+      "charisma": 9,
+      "proficiencies": [
+        {
+          "value": 7,
+          "proficiency": {
+            "index": "skill-perception",
+            "name": "Skill: Perception"
+          }
+        },
+        {
+          "value": 7,
+          "proficiency": {
+            "index": "skill-survival",
+            "name": "Skill: Survival"
+          }
+        }
+      ],
+      "senses": {
+        "darkvision": "60 ft.",
+        "passive_perception": "17"
+      },
+      "languages": "Abyssal",
+      "challenge_rating": 3,
+      "xp": 700,
+      "proficiency_bonus": 2,
+      "special_abilities": [],
+      "actions": [
+        {
+          "name": "Abyssal Glaive",
+          "desc": "Melee Attack Roll: +6, reach 10 ft. Hit: 10 (1d12 + 4) Slashing damage plus 10 (3d6) Necrotic damage.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "1d12+4",
+              "damage_type": {
+                "name": "Slashing"
+              }
+            },
+            {
+              "damage_dice": "3d6",
+              "damage_type": {
+                "name": "Necrotic"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gore (Recharge 5-6)",
+          "desc": "Melee Attack Roll: +6, reach 5 ft. Hit: 18 (4d6 + 4) Piercing damage. If the target is a Large or smaller creature and the minotaur moved 10+ feet straight toward it immediately before the hit, the target takes an extra 10 (3d6) Piercing damage and has the Prone condition.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "4d6+4",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            },
+            {
+              "damage_dice": "3d6",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/minotaur-of-baphomet"
+    },
+    {
+      "index": "pirate",
+      "name": "Pirate",
+      "size": "Medium or Small",
+      "type": "Humanoid",
+      "alignment": "Neutral",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 14
+        }
+      ],
+      "hit_points": 33,
+      "hit_dice": "6d8",
+      "speed": {
+        "walk": "30 ft."
+      },
+      "strength": 10,
+      "dexterity": 16,
+      "constitution": 12,
+      "intelligence": 8,
+      "wisdom": 12,
+      "charisma": 14,
+      "proficiencies": [],
+      "senses": {
+        "passive_perception": "11"
+      },
+      "languages": "Common plus one other language",
+      "challenge_rating": 1,
+      "xp": 200,
+      "proficiency_bonus": 2,
+      "special_abilities": [],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The pirate makes two Dagger attacks. It can replace one attack with a use of Enthralling Panache.",
+          "damage": []
+        },
+        {
+          "name": "Dagger",
+          "desc": "Melee or Ranged Attack Roll: +5, reach 5 ft. or range 20/60 ft. Hit: 5 (1d4 + 3) Piercing damage.",
+          "attack_bonus": 5,
+          "damage": [
+            {
+              "damage_dice": "1d4+3",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enthralling Panache",
+          "desc": "Wisdom Saving Throw: DC 12, one creature the pirate can see within 30 feet. Failure: The target has the Charmed condition until the start of the pirate's next turn.",
+          "damage": []
+        }
+      ],
+      "url": "/api/2024/monsters/pirate"
+    },
+    {
+      "index": "pirate-captain",
+      "name": "Pirate Captain",
+      "size": "Medium or Small",
+      "type": "Humanoid",
+      "alignment": "Neutral",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 17
+        }
+      ],
+      "hit_points": 84,
+      "hit_dice": "13d8",
+      "speed": {
+        "walk": "30 ft."
+      },
+      "strength": 10,
+      "dexterity": 18,
+      "constitution": 14,
+      "intelligence": 10,
+      "wisdom": 14,
+      "charisma": 17,
+      "proficiencies": [
+        {
+          "value": 7,
+          "proficiency": {
+            "index": "skill-acrobatics",
+            "name": "Skill: Acrobatics"
+          }
+        }
+      ],
+      "senses": {
+        "passive_perception": "15"
+      },
+      "languages": "Common plus one other language",
+      "challenge_rating": 6,
+      "xp": 2300,
+      "proficiency_bonus": 3,
+      "special_abilities": [],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The pirate makes three attacks, using Rapier or Pistol in any combination.",
+          "damage": []
+        },
+        {
+          "name": "Rapier",
+          "desc": "Melee Attack Roll: +7, reach 5 ft. Hit: 13 (2d8 + 4) Piercing damage, and the pirate has Advantage on the next attack roll it makes before the end of this turn.",
+          "attack_bonus": 7,
+          "damage": [
+            {
+              "damage_dice": "2d8+4",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pistol",
+          "desc": "Ranged Attack Roll: +7, range 30/90 ft. Hit: 15 (2d10 + 4) Piercing damage.",
+          "attack_bonus": 7,
+          "damage": [
+            {
+              "damage_dice": "2d10+4",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/pirate-captain",
+      "bonus_actions": [
+        {
+          "name": "Captain's Charm",
+          "desc": "Wisdom Saving Throw: DC 14, one creature the pirate can see within 30 feet. Failure: The target has the Charmed condition until the start of the pirate's next turn."
+        }
+      ],
+      "reactions": [
+        {
+          "name": "Riposte",
+          "desc": "Trigger: The pirate is hit by a melee attack roll while holding a weapon. Response: The pirate adds 3 to its AC against that attack, possibly causing it to miss. On a miss, the pirate makes one Rapier attack against the triggering creature if within range."
+        }
+      ]
+    },
+    {
+      "index": "sphinx-of-wonder",
+      "name": "Sphinx of Wonder",
+      "size": "Tiny",
+      "type": "Celestial",
+      "alignment": "Lawful Good",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 13
+        }
+      ],
+      "hit_points": 24,
+      "hit_dice": "7d4",
+      "speed": {
+        "walk": "20 ft.",
+        "fly": "40 ft."
+      },
+      "strength": 6,
+      "dexterity": 17,
+      "constitution": 13,
+      "intelligence": 15,
+      "wisdom": 12,
+      "charisma": 11,
+      "proficiencies": [
+        {
+          "value": 4,
+          "proficiency": {
+            "index": "skill-arcana",
+            "name": "Skill: Arcana"
+          }
+        },
+        {
+          "value": 4,
+          "proficiency": {
+            "index": "skill-religion",
+            "name": "Skill: Religion"
+          }
+        },
+        {
+          "value": 5,
+          "proficiency": {
+            "index": "skill-stealth",
+            "name": "Skill: Stealth"
+          }
+        }
+      ],
+      "senses": {
+        "darkvision": "60 ft.",
+        "passive_perception": "11"
+      },
+      "languages": "Celestial, Common",
+      "challenge_rating": 1,
+      "xp": 200,
+      "proficiency_bonus": 2,
+      "special_abilities": [
+        {
+          "name": "Magic Resistance",
+          "desc": "The sphinx has Advantage on saving throws against spells and other magical effects."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Rend",
+          "desc": "Melee Attack Roll: +5, reach 5 ft. Hit: 5 (1d4 + 3) Slashing damage plus 7 (2d6) Radiant damage.",
+          "attack_bonus": 5,
+          "damage": [
+            {
+              "damage_dice": "1d4+3",
+              "damage_type": {
+                "name": "Slashing"
+              }
+            },
+            {
+              "damage_dice": "2d6",
+              "damage_type": {
+                "name": "Radiant"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/sphinx-of-wonder",
+      "reactions": [
+        {
+          "name": "Burst of Ingenuity (2/Day)",
+          "desc": "Trigger: The sphinx or another creature within 30 feet makes an ability check or a saving throw. Response: The sphinx adds 2 to the roll."
+        }
+      ]
+    },
+    {
+      "index": "tough-boss",
+      "name": "Tough Boss",
+      "size": "Medium or Small",
+      "type": "Humanoid",
+      "alignment": "Neutral",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 16
+        }
+      ],
+      "hit_points": 82,
+      "hit_dice": "11d8",
+      "speed": {
+        "walk": "30 ft."
+      },
+      "strength": 17,
+      "dexterity": 14,
+      "constitution": 16,
+      "intelligence": 11,
+      "wisdom": 10,
+      "charisma": 11,
+      "proficiencies": [],
+      "senses": {
+        "passive_perception": "10"
+      },
+      "languages": "Common plus one other language",
+      "challenge_rating": 4,
+      "xp": 1100,
+      "proficiency_bonus": 2,
+      "special_abilities": [
+        {
+          "name": "Pack Tactics",
+          "desc": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The tough makes two attacks, using Warhammer or Heavy Crossbow in any combination.",
+          "damage": []
+        },
+        {
+          "name": "Warhammer",
+          "desc": "Melee Attack Roll: +5, reach 5 ft. Hit: 12 (2d8 + 3) Bludgeoning damage. If the target is a Large or smaller creature, the tough pushes the target up to 10 feet straight away from itself.",
+          "attack_bonus": 5,
+          "damage": [
+            {
+              "damage_dice": "2d8+3",
+              "damage_type": {
+                "name": "Bludgeoning"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Heavy Crossbow",
+          "desc": "Ranged Attack Roll: +4, range 100/400 ft. Hit: 13 (2d10 + 2) Piercing damage.",
+          "attack_bonus": 4,
+          "damage": [
+            {
+              "damage_dice": "2d10+2",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/tough-boss"
+    },
+    {
+      "index": "troll-limb",
+      "name": "Troll Limb",
+      "size": "Small",
+      "type": "Giant",
+      "alignment": "Chaotic Evil",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 13
+        }
+      ],
+      "hit_points": 14,
+      "hit_dice": "4d6",
+      "speed": {
+        "walk": "20 ft."
+      },
+      "strength": 18,
+      "dexterity": 12,
+      "constitution": 10,
+      "intelligence": 1,
+      "wisdom": 9,
+      "charisma": 1,
+      "proficiencies": [],
+      "senses": {
+        "darkvision": "60 ft.",
+        "passive_perception": "9"
+      },
+      "languages": "None",
+      "challenge_rating": 0.5,
+      "xp": 100,
+      "proficiency_bonus": 2,
+      "special_abilities": [
+        {
+          "name": "Regeneration",
+          "desc": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+        },
+        {
+          "name": "Troll Spawn",
+          "desc": "The limb uncannily has the same senses as a whole troll. If the limb isn't destroyed within 24 hours, roll 1d12. On a 12, the limb turns into a Troll. Otherwise, the limb withers away."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Rend",
+          "desc": "Melee Attack Roll: +6, reach 5 ft. Hit: 9 (2d4 + 4) Slashing damage.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "2d4+4",
+              "damage_type": {
+                "name": "Slashing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/troll-limb"
+    },
+    {
+      "index": "warrior-infantry",
+      "name": "Warrior Infantry",
+      "size": "Medium or Small",
+      "type": "Humanoid",
+      "alignment": "Neutral",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 13
+        }
+      ],
+      "hit_points": 9,
+      "hit_dice": "2d8",
+      "speed": {
+        "walk": "30 ft."
+      },
+      "strength": 13,
+      "dexterity": 11,
+      "constitution": 11,
+      "intelligence": 8,
+      "wisdom": 11,
+      "charisma": 8,
+      "proficiencies": [],
+      "senses": {
+        "passive_perception": "10"
+      },
+      "languages": "Common",
+      "challenge_rating": 0.125,
+      "xp": 25,
+      "proficiency_bonus": 2,
+      "special_abilities": [
+        {
+          "name": "Pack Tactics",
+          "desc": "The warrior has Advantage on an attack roll against a creature if at least one of the warrior's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Spear",
+          "desc": "Melee or Ranged Attack Roll: +3, reach 5 ft. or range 20/60 ft. Hit: 4 (1d6 + 1) Piercing damage.",
+          "attack_bonus": 3,
+          "damage": [
+            {
+              "damage_dice": "1d6+1",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/warrior-infantry"
+    },
+    {
+      "index": "allosaurus",
+      "name": "Allosaurus",
+      "size": "Large",
+      "type": "Beast (Dinosaur)",
+      "alignment": "Unaligned",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 13
+        }
+      ],
+      "hit_points": 51,
+      "hit_dice": "6d10",
+      "speed": {
+        "walk": "60 ft."
+      },
+      "strength": 19,
+      "dexterity": 13,
+      "constitution": 17,
+      "intelligence": 2,
+      "wisdom": 12,
+      "charisma": 5,
+      "proficiencies": [
+        {
+          "value": 5,
+          "proficiency": {
+            "index": "skill-perception",
+            "name": "Skill: Perception"
+          }
+        }
+      ],
+      "senses": {
+        "passive_perception": "15"
+      },
+      "languages": "None",
+      "challenge_rating": 2,
+      "xp": 450,
+      "proficiency_bonus": 2,
+      "special_abilities": [],
+      "actions": [
+        {
+          "name": "Bite",
+          "desc": "Melee Attack Roll: +6, reach 5 ft. Hit: 15 (2d10 + 4) Piercing damage.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "2d10+4",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claws",
+          "desc": "Melee Attack Roll: +6, reach 5 ft. Hit: 8 (1d8 + 4) Slashing damage. If the target is a Large or smaller creature and the allosaurus moved 30+ feet straight toward it immediately before the hit, the target has the Prone condition, and the allosaurus can make one Bite attack against it.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "1d8+4",
+              "damage_type": {
+                "name": "Slashing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/allosaurus"
+    },
+    {
+      "index": "ankylosaurus",
+      "name": "Ankylosaurus",
+      "size": "Huge",
+      "type": "Beast (Dinosaur)",
+      "alignment": "Unaligned",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 15
+        }
+      ],
+      "hit_points": 68,
+      "hit_dice": "8d12",
+      "speed": {
+        "walk": "30 ft."
+      },
+      "strength": 19,
+      "dexterity": 11,
+      "constitution": 15,
+      "intelligence": 2,
+      "wisdom": 12,
+      "charisma": 5,
+      "proficiencies": [],
+      "senses": {
+        "passive_perception": "11"
+      },
+      "languages": "None",
+      "challenge_rating": 3,
+      "xp": 700,
+      "proficiency_bonus": 2,
+      "special_abilities": [],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The ankylosaurus makes two Tail attacks.",
+          "damage": []
+        },
+        {
+          "name": "Tail",
+          "desc": "Melee Attack Roll: +6, reach 10 ft. Hit: 9 (1d10 + 4) Bludgeoning damage. If the target is a Huge or smaller creature, it has the Prone condition.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "1d10+4",
+              "damage_type": {
+                "name": "Bludgeoning"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/ankylosaurus"
+    },
+    {
+      "index": "archelon",
+      "name": "Archelon",
+      "size": "Huge",
+      "type": "Beast (Dinosaur)",
+      "alignment": "Unaligned",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 17
+        }
+      ],
+      "hit_points": 90,
+      "hit_dice": "12d12",
+      "speed": {
+        "walk": "20 ft.",
+        "swim": "80 ft."
+      },
+      "strength": 18,
+      "dexterity": 16,
+      "constitution": 13,
+      "intelligence": 4,
+      "wisdom": 14,
+      "charisma": 6,
+      "proficiencies": [
+        {
+          "value": 5,
+          "proficiency": {
+            "index": "skill-stealth",
+            "name": "Skill: Stealth"
+          }
+        }
+      ],
+      "senses": {
+        "passive_perception": "12"
+      },
+      "languages": "None",
+      "challenge_rating": 4,
+      "xp": 1100,
+      "proficiency_bonus": 2,
+      "special_abilities": [
+        {
+          "name": "Amphibious",
+          "desc": "The archelon can breathe air and water."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The archelon makes two Bite attacks.",
+          "damage": []
+        },
+        {
+          "name": "Bite",
+          "desc": "Melee Attack Roll: +6, reach 5 ft. Hit: 14 (3d6 + 4) Piercing damage.",
+          "attack_bonus": 6,
+          "damage": [
+            {
+              "damage_dice": "3d6+4",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/archelon"
+    },
+    {
+      "index": "hippopotamus",
+      "name": "Hippopotamus",
+      "size": "Large",
+      "type": "Beast",
+      "alignment": "Unaligned",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 14
+        }
+      ],
+      "hit_points": 82,
+      "hit_dice": "11d10",
+      "speed": {
+        "walk": "30 ft.",
+        "swim": "30 ft."
+      },
+      "strength": 21,
+      "dexterity": 7,
+      "constitution": 15,
+      "intelligence": 2,
+      "wisdom": 12,
+      "charisma": 4,
+      "proficiencies": [
+        {
+          "value": 3,
+          "proficiency": {
+            "index": "skill-perception",
+            "name": "Skill: Perception"
+          }
+        }
+      ],
+      "senses": {
+        "passive_perception": "13"
+      },
+      "languages": "None",
+      "challenge_rating": 4,
+      "xp": 1100,
+      "proficiency_bonus": 2,
+      "special_abilities": [
+        {
+          "name": "Hold Breath",
+          "desc": "The hippopotamus can hold its breath for 10 minutes."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The hippopotamus makes two Bite attacks.",
+          "damage": []
+        },
+        {
+          "name": "Bite",
+          "desc": "Melee Attack Roll: +7, reach 5 ft. Hit: 16 (2d10 + 5) Piercing damage.",
+          "attack_bonus": 7,
+          "damage": [
+            {
+              "damage_dice": "2d10+5",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/hippopotamus"
+    },
+    {
+      "index": "pteranodon",
+      "name": "Pteranodon",
+      "size": "Medium",
+      "type": "Beast (Dinosaur)",
+      "alignment": "Unaligned",
+      "armor_class": [
+        {
+          "type": "natural",
+          "value": 13
+        }
+      ],
+      "hit_points": 13,
+      "hit_dice": "3d8",
+      "speed": {
+        "walk": "10 ft.",
+        "fly": "60 ft."
+      },
+      "strength": 12,
+      "dexterity": 15,
+      "constitution": 10,
+      "intelligence": 2,
+      "wisdom": 9,
+      "charisma": 5,
+      "proficiencies": [
+        {
+          "value": 1,
+          "proficiency": {
+            "index": "skill-perception",
+            "name": "Skill: Perception"
+          }
+        }
+      ],
+      "senses": {
+        "passive_perception": "11"
+      },
+      "languages": "None",
+      "challenge_rating": 0.25,
+      "xp": 50,
+      "proficiency_bonus": 2,
+      "special_abilities": [
+        {
+          "name": "Flyby",
+          "desc": "The pteranodon doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Bite",
+          "desc": "Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Piercing damage.",
+          "attack_bonus": 4,
+          "damage": [
+            {
+              "damage_dice": "1d8+2",
+              "damage_type": {
+                "name": "Piercing"
+              }
+            }
+          ]
+        }
+      ],
+      "url": "/api/2024/monsters/pteranodon"
     }
   ],
   "Poisons": [

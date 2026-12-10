@@ -1232,8 +1232,8 @@
     "bonus_actions": [
       {
         "id": "spiritual-weapon",
-        "name": "Arme spirituelle 2/jour)",
-        "desc": "Le sectateur lance le sort arme spirituelle avec la même caractéristique d’incantation que pour Incantation. Sénestre Nuée de sénestres Nuée de taille M de Morts-vivants de taille TP, Neutre Mauvaise CA 12 Initiative +2 (12) Pv 49 (11d8) Vitesse 9 m, escalade 9 m MOD JS MOD JS MOD JS For 14 +2 +2 Dex 14 +2 +2 Con 11 +0 +0 Int 5 −3 −3 Sag 10 +0 +0 Cha 4 −3 −3 Résistances contondants, perforants, tranchants Immunités nécrotiques, poison ; À terre, Agrippé, Charmé, Effrayé, Empoisonné, Entravé, Épuisement, Neutralisé, Étourdi, Paralysé, Pétrifié Sens Vision aveugle 9 m ; Perception passive 10 Langues comprend le commun, mais ne parle pas FP 3 (700 PX ; BM +2)"
+        "name": "Arme spirituelle (2/jour)",
+        "desc": "Le sectateur lance le sort arme spirituelle avec la même caractéristique d’incantation que pour Incantation."
       }
     ]
   },
@@ -1473,6 +1473,319 @@
         "id": "shape-shift",
         "name": "Changement d’aspect",
         "desc": "Le loup-garou se transforme en hybride loup-humanoïde de taille G ou en loup de taille M, ou bien retrouve sa forme véritable d’humanoïde. En dehors de sa catégorie de taille, son profil reste le même, quelle que soit la forme. Rien de ce qu’il porte n’est transformé."
+      }
+    ]
+  },
+  "giant-fly": {
+    "name_en": "Giant Fly",
+    "name": "Mouche géante",
+    "traits": [],
+    "actions": []
+  },
+  "swarm-of-crawling-claws": {
+    "name_en": "Swarm of Crawling Claws",
+    "name": "Nuée de sénestres",
+    "traits": [
+      {
+        "id": "swarm",
+        "name": "Nuée",
+        "desc": "La nuée peut occuper l’espace d’une autre créature et réciproquement, et elle peut se déplacer par toute ouverture assez large pour une créature de taille TP. La nuée ne peut ni récupérer de points de vie ni recevoir de points de vie temporaires."
+      }
+    ],
+    "actions": [
+      {
+        "id": "swarm-of-grasping-hands",
+        "name": "Nuée de sénestres",
+        "desc": "Corps à corps : +4, allonge 1,50 m. Touché : 20 (4d8 + 2) dégâts nécrotiques, ou 11 (2d8 + 2) dégâts nécrotiques si la nuée est En péril. Si la cible est une créature de taille M ou inférieure, elle subit l’état À terre."
+      }
+    ]
+  },
+  "guard-captain": {
+    "name_en": "Guard Captain",
+    "name": "Capitaine de la garde",
+    "traits": [],
+    "actions": [
+      {
+        "id": "multiattack",
+        "name": "Attaques multiples",
+        "desc": "Le garde effectue deux attaques, réparties à sa guise entre Épée longue et Javeline."
+      },
+      {
+        "id": "javelin",
+        "name": "Javeline",
+        "desc": "Corps à corps ou à distance : +6, allonge 1,50 m ou portée 9/36 m. Touché : 14 (3d6 + 4) dégâts perforants."
+      },
+      {
+        "id": "longsword",
+        "name": "Épée longue",
+        "desc": "Corps à corps : +6, allonge 1,50 m. Touché : 15 (2d10 + 4) dégâts tranchants."
+      }
+    ]
+  },
+  "minotaur-of-baphomet": {
+    "name_en": "Minotaur of Baphomet",
+    "name": "Minotaure de Baphomet",
+    "traits": [],
+    "actions": [
+      {
+        "id": "abyssal-glaive",
+        "name": "Coutille abyssale",
+        "desc": "Corps à corps : +6, allonge 3 m. Touché : 10 (1d12 + 4) dégâts tranchants plus 10 (3d6) dégâts nécrotiques."
+      },
+      {
+        "id": "gore",
+        "name": "Coup de corne (recharge 5–6)",
+        "desc": "Corps à corps : +6, allonge 1,50 m. Touché : 18 (4d6 + 4) dégâts perforants. Si la cible est une créature de taille G ou inférieure et si le minotaure s’est déplacé en ligne droite d’un minimum de 3 m juste avant de la toucher, la cible subit 10 (3d6) dégâts perforants supplémentaires, ainsi que l’état À terre."
+      }
+    ]
+  },
+  "pirate": {
+    "name_en": "Pirate",
+    "name": "Pirate",
+    "traits": [],
+    "actions": [
+      {
+        "id": "multiattack",
+        "name": "Attaques multiples",
+        "desc": "Le pirate effectue deux attaques de Dague. Il peut remplacer l’une de ces attaques par une utilisation de Panache envoûtant."
+      },
+      {
+        "id": "dagger",
+        "name": "Dague",
+        "desc": "Corps à corps ou à distance : +5, allonge 1,50 m ou portée 6/18 m. Touché : 5 (1d4 + 3) dégâts perforants."
+      },
+      {
+        "id": "enthralling-panache",
+        "name": "Panache envoûtant",
+        "desc": "JS Sagesse : DD 12, une créature que le pirate voit dans un rayon de 9 m. Échec : la cible subit l’état Charmé jusqu’au début du tour suivant du pirate."
+      }
+    ]
+  },
+  "pirate-captain": {
+    "name_en": "Pirate Captain",
+    "name": "Capitaine pirate",
+    "traits": [],
+    "actions": [
+      {
+        "id": "multiattack",
+        "name": "Attaques multiples",
+        "desc": "Le pirate effectue trois attaques, réparties à sa guise entre Rapière et Pistolet."
+      },
+      {
+        "id": "rapier",
+        "name": "Rapière",
+        "desc": "Corps à corps : +7, allonge 1,50 m. Touché : 13 (2d8 + 4) dégâts perforants, et le pirate a l’Avantage au prochain jet d’attaque qu’il effectue avant la fin de ce tour."
+      },
+      {
+        "id": "pistol",
+        "name": "Pistolet",
+        "desc": "À distance : +7, portée 9/27 m. Touché : 15 (2d10 + 4) dégâts perforants."
+      }
+    ],
+    "bonus_actions": [
+      {
+        "id": "captain-s-charm",
+        "name": "Charme du capitaine",
+        "desc": "JS Sagesse : DD 14, une créature que le pirate voit dans un rayon de 9 m. Échec : la cible subit l’état Charmé jusqu’au début du tour suivant du pirate."
+      }
+    ],
+    "reactions": [
+      {
+        "id": "riposte",
+        "name": "Parade-riposte",
+        "desc": "Déclencheur : le pirate est touché par un jet d’attaque de corps à corps alors qu’il tient une arme. Conséquences : le pirate ajoute 3 à sa CA contre cette attaque, ce qui peut la faire rater. En cas d’échec de l’attaque, le pirate effectue une attaque de Rapière contre la créature qui a déclenché sa Réaction si celle-ci est à portée."
+      }
+    ]
+  },
+  "sphinx-of-wonder": {
+    "name_en": "Sphinx of Wonder",
+    "name": "Sphinx merveilleux",
+    "traits": [
+      {
+        "id": "magic-resistance",
+        "name": "Résistance à la magie",
+        "desc": "Le sphinx a l’Avantage aux jets de sauvegarde contre les sorts et autres effets magiques."
+      }
+    ],
+    "actions": [
+      {
+        "id": "rend",
+        "name": "Saignée",
+        "desc": "Corps à corps : +5, allonge 1,50 m. Touché : 5 (1d4 + 3) dégâts tranchants plus 7 (2d6) dégâts radiants."
+      }
+    ],
+    "reactions": [
+      {
+        "id": "burst-of-ingenuity",
+        "name": "Accès d’ingéniosité (2/jour)",
+        "desc": "Déclencheur : le sphinx ou une autre créature dans un rayon de 9 m effectue un jet de sauvegarde ou un test de caractéristique. Conséquences : le sphinx ajoute 2 au jet."
+      }
+    ]
+  },
+  "tough-boss": {
+    "name_en": "Tough Boss",
+    "name": "Chef gros-bras",
+    "traits": [
+      {
+        "id": "pack-tactics",
+        "name": "Tactique de meute",
+        "desc": "Quand au moins un de ses alliés non Neutralisés se situe dans un rayon de 1,50 m de la créature qu’il cible, le gros-bras a l’Avantage au jet d’attaque correspondant."
+      }
+    ],
+    "actions": [
+      {
+        "id": "multiattack",
+        "name": "Attaques multiples",
+        "desc": "Le gros-bras effectue deux attaques, réparties à sa guise entre Marteau de guerre et Arbalète lourde."
+      },
+      {
+        "id": "warhammer",
+        "name": "Marteau de guerre",
+        "desc": "Corps à corps : +5, allonge 1,50 m. Touché : 12 (2d8 + 3) dégâts contondants. Si la cible est une créature de taille G ou inférieure, le gros-bras la repousse en ligne droite d’un maximum de 3 m."
+      },
+      {
+        "id": "heavy-crossbow",
+        "name": "Arbalète lourde",
+        "desc": "À distance : +4, portée 30/120 m. Touché : 13 (2d10 + 2) dégâts perforants."
+      }
+    ]
+  },
+  "troll-limb": {
+    "name_en": "Troll Limb",
+    "name": "Abattis de troll",
+    "traits": [
+      {
+        "id": "regeneration",
+        "name": "Régénération",
+        "desc": "L’abattis récupère 5 points de vie au début de chacun de ses tours. S’il subit des dégâts d’acide ou de feu, ce trait ne fonctionne pas à son tour suivant. L’abattis ne meurt que s’il commence son tour à 0 point de vie et ne se régénère pas."
+      },
+      {
+        "id": "troll-spawn",
+        "name": "Trollesquerie",
+        "desc": "L’abattis dispose des mêmes sens que le troll dont il est issu. Si l’abattis n’est pas détruit dans les 24 heures, lancez 1d12. Sur un résultat de 12, l’abattis devient un troll à part entière. Sinon, le membre dépérit."
+      }
+    ],
+    "actions": [
+      {
+        "id": "rend",
+        "name": "Saignée",
+        "desc": "Corps à corps : +6, allonge 1,50 m. Touché : 9 (2d4 + 4) dégâts tranchants."
+      }
+    ]
+  },
+  "warrior-infantry": {
+    "name_en": "Warrior Infantry",
+    "name": "Fantassin",
+    "traits": [
+      {
+        "id": "pack-tactics",
+        "name": "Tactique de meute",
+        "desc": "Quand au moins un de ses alliés non Neutralisés se situe dans un rayon de 1,50 m de la créature qu’il cible, le soldat a l’Avantage au jet d’attaque correspondant."
+      }
+    ],
+    "actions": [
+      {
+        "id": "spear",
+        "name": "Lance",
+        "desc": "Corps à corps ou à distance : +3, allonge 1,50 m ou portée 6/18 m. Touché : 4 (1d6 + 1) dégâts perforants."
+      }
+    ]
+  },
+  "allosaurus": {
+    "name_en": "Allosaurus",
+    "name": "Allosaure",
+    "traits": [],
+    "actions": [
+      {
+        "id": "bite",
+        "name": "Morsure",
+        "desc": "Corps à corps : +6, allonge 1,50 m. Touché : 15 (2d10 + 4) dégâts perforants."
+      },
+      {
+        "id": "claws",
+        "name": "Griffes",
+        "desc": "Corps à corps : +6, allonge 1,50 m. Touché : 8 (1d8 + 4) dégâts tranchants. Si la cible est une créature de taille G ou inférieure et si l’allosaure s’est déplacé en ligne droite d’un minimum de 9 m juste avant de la toucher, la cible subit l’état À terre et l’allosaure peut effectuer contre elle une attaque de Morsure."
+      }
+    ]
+  },
+  "ankylosaurus": {
+    "name_en": "Ankylosaurus",
+    "name": "Ankylosaure",
+    "traits": [],
+    "actions": [
+      {
+        "id": "multiattack",
+        "name": "Attaques multiples",
+        "desc": "L’ankylosaure effectue deux attaques de Queue."
+      },
+      {
+        "id": "tail",
+        "name": "Queue",
+        "desc": "Corps à corps : +6, allonge 3 m. Touché : 9 (1d10 + 4) dégâts contondants. Si la cible est une créature de taille TG ou inférieure, elle subit l’état À terre."
+      }
+    ]
+  },
+  "archelon": {
+    "name_en": "Archelon",
+    "name": "Archélon",
+    "traits": [
+      {
+        "id": "amphibious",
+        "name": "Amphibie",
+        "desc": "L’archélon peut respirer sous l’eau comme à l’air libre."
+      }
+    ],
+    "actions": [
+      {
+        "id": "multiattack",
+        "name": "Attaques multiples",
+        "desc": "L’archélon effectue deux attaques de Morsure."
+      },
+      {
+        "id": "bite",
+        "name": "Morsure",
+        "desc": "Corps à corps : +6, allonge 1,50 m. Touché : 14 (3d6 + 4) dégâts perforants."
+      }
+    ]
+  },
+  "hippopotamus": {
+    "name_en": "Hippopotamus",
+    "name": "Hippopotame",
+    "traits": [
+      {
+        "id": "hold-breath",
+        "name": "Apnée",
+        "desc": "L’hippopotame peut retenir son souffle pendant 10 minutes."
+      }
+    ],
+    "actions": [
+      {
+        "id": "multiattack",
+        "name": "Attaques multiples",
+        "desc": "L’hippopotame effectue deux attaques de Morsure."
+      },
+      {
+        "id": "bite",
+        "name": "Morsure",
+        "desc": "Corps à corps : +7, allonge 1,50 m. Touché : 16 (2d10 + 5) dégâts perforants."
+      }
+    ]
+  },
+  "pteranodon": {
+    "name_en": "Pteranodon",
+    "name": "Ptéranodon",
+    "traits": [
+      {
+        "id": "flyby",
+        "name": "Repli aérien",
+        "desc": "Le ptéranodon ne provoque pas d’attaque d’Opportunité lorsqu’il quitte la zone d’allonge d’un ennemi en volant."
+      }
+    ],
+    "actions": [
+      {
+        "id": "bite",
+        "name": "Morsure",
+        "desc": "Corps à corps : +4, allonge 1,50 m. Touché : 6 (1d8 + 2) dégâts perforants."
       }
     ]
   }

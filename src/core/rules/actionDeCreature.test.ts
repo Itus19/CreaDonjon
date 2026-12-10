@@ -149,6 +149,18 @@ describe("la traduction ne porte que les mots (V4-60)", () => {
     expect((une.actions as { actions: unknown[] }).actions).toHaveLength(5);
     expect(une.legendary_actions).toEqual({ actions: [{ id: "pounce", name: "Assaut incisif", description: "…" }] });
   });
+
+  it("bâtit la traduction d'une créature ajoutée : traits, actions, puis réactions à la suite (V4-139)", () => {
+    const ajout = {
+      traits: [{ id: "flyby", name: "Repli aérien", desc: "…" }],
+      actions: [{ id: "bite", name: "Morsure", desc: "…" }],
+      reactions: [{ id: "riposte", name: "Parade-riposte", desc: "…" }],
+    };
+    const blocs = ajouterActionsTraduites({}, ajout);
+    expect(blocs.traits).toEqual({ traits: [{ id: "flyby", name: "Repli aérien", description: "…" }] });
+    expect((blocs.actions as { actions: { id: string }[] }).actions.map((a) => a.id)).toEqual(["bite", "riposte"]);
+    expect(ajouterActionsTraduites(blocs, ajout)).toEqual(blocs);
+  });
 });
 
 describe("remettre une fiche personnelle dans la forme standard (V4-60)", () => {

@@ -133,7 +133,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-133](backlog-v4/05-toutes-les-regles-jouables/133-la-faveur-epique-au-releve.md) | ☐ | Opus | sans | La Faveur épique jouée et comptée au relevé, pour toutes les classes | V4-130 |
 | [V4-134](backlog-v4/05-toutes-les-regles-jouables/134-l-ensorceleur-complet.md) | ☑ | Opus | sans | L'ensorceleur complet, niveaux 1 à 20, Sorcellerie draconique comprise | — |
 | [V4-135](backlog-v4/05-toutes-les-regles-jouables/135-les-actions-manquantes-des-monstres-srd.md) | ☑ | Opus | sans | Les actions bonus, réactions et actions légendaires manquantes des monstres du SRD 2024 | V4-60 |
-| [V4-139](backlog-v4/05-toutes-les-regles-jouables/139-les-actions-bonus-et-reactions-des-monstres.md) | ☐ | Opus | sans | Les actions bonus et réactions des monstres jouées par le moteur | V4-135 |
+| [V4-139](backlog-v4/05-toutes-les-regles-jouables/139-les-actions-bonus-et-reactions-des-monstres.md) | ☑ | Opus | sans | Les actions bonus et réactions des monstres jouées par le moteur | V4-135 |
+| [V4-140](backlog-v4/05-toutes-les-regles-jouables/140-les-autres-actions-de-monstres.md) | ☐ | Opus | sans | Les autres actions de monstres : se cacher, changer de forme, avaler, réagir | V4-139 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

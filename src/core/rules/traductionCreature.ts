@@ -112,17 +112,26 @@ export interface EntreeTraduite {
  * bonus, réactions et actions légendaires traduites. Les actions bonus et les
  * réactions rejoignent `actions` (ADR 0160 §3), après les entrées déjà
  * traduites ; une entrée de même `id` est remplacée, si bien qu'un second
- * passage ne change rien.
+ * passage ne change rien. V4-139 : une créature ajoutée au bestiaire apporte
+ * aussi ses traits et ses actions, qui remplacent les listes en place.
  */
 export function ajouterActionsTraduites(
   blocks: Readonly<Record<string, unknown>>,
-  ajout: { bonus_actions?: readonly EntreeTraduite[]; reactions?: readonly EntreeTraduite[]; legendary_actions?: readonly EntreeTraduite[] },
+  ajout: {
+    traits?: readonly EntreeTraduite[];
+    actions?: readonly EntreeTraduite[];
+    bonus_actions?: readonly EntreeTraduite[];
+    reactions?: readonly EntreeTraduite[];
+    legendary_actions?: readonly EntreeTraduite[];
+  },
 ): Record<string, unknown> {
   const enEntree = (e: EntreeTraduite) => ({ id: e.id, name: e.name, description: e.desc });
   const out: Record<string, unknown> = { ...blocks };
+  if (ajout.traits?.length) out.traits = { traits: ajout.traits.map(enEntree) };
+  if (ajout.actions?.length) out.actions = { actions: ajout.actions.map(enEntree) };
   const nouvelles = [...(ajout.bonus_actions ?? []), ...(ajout.reactions ?? [])];
   if (nouvelles.length > 0) {
-    const actions = blocks.actions && typeof blocks.actions === "object" ? (blocks.actions as Record<string, unknown>) : {};
+    const actions = out.actions && typeof out.actions === "object" ? (out.actions as Record<string, unknown>) : {};
     const avant = Array.isArray(actions.actions) ? (actions.actions as Entree[]) : [];
     const ids = new Set(nouvelles.map((e) => e.id));
     out.actions = { ...actions, actions: [...avant.filter((a) => !(typeof a.id === "string" && ids.has(a.id))), ...nouvelles.map(enEntree)] };

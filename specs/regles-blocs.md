@@ -163,6 +163,8 @@ Fiche minimale inchangée : `stat_block` et `actions` pour `monster` (`REQUIRED_
 | `actions[].play.effects`, `targets`, `reach`, `range` | la charge d'effets commune (attaque, dégâts avec sauvegarde, état) ; allonge et portée en mètres |
 | `actions[].play.multiattack` | la multiattaque, en `id` d'actions |
 | `actions[].play.spellcasting` | l'incantation (V4-135) : `ability`, `dc`, `attack_bonus`, `no_material`, `spells` (`key`, `uses` : `null` à volonté, `level`) |
+| `actions[].play.takes` | une action commune prise par l'action (V4-139) : `dash`, `disengage`, `hide`, `dodge` |
+| `actions[].play.moves` | un déplacement (V4-139) : `metres` ou `speed_fraction` (1 ou 0,5), `teleport`, `toward_enemy` |
 | `traits[].id`, `usage` | un trait à usages (« 3/jour ») |
 | `legendary_actions.uses` | `count` (3), `lair_count` (4 dans le repaire) ; chaque action garde `play.legendary_cost` |
 

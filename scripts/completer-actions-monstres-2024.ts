@@ -27,6 +27,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { idDeCreature } from "../src/core/rules/actionDeCreature";
+import { parseMonster, toRawMonster } from "./lib/statblock-en";
 
 const WRITE = process.argv.includes("--write");
 const SRD_FILE = "data/srd/srd-2024.json";
@@ -40,7 +41,8 @@ const SORTS_FR = JSON.parse(readFileSync("scripts/data/spell-fr.json", "utf-8"))
 const SIZE = "(?:Tiny|Small|Medium|Large|Huge|Gargantuan)";
 const TYPE = "(?:Aberration|Beast|Celestial|Construct|Dragon|Elemental|Fey|Fiend|Giant|Humanoid|Monstrosity|Ooze|Plant|Undead)";
 const TYPE_EN = new RegExp(`^(${SIZE}(?: or ${SIZE})?) (?:Swarm of ${SIZE} )?${TYPE}s?(?:\\s*\\([^)]*\\))?,\\s*.+$`);
-const TYPE_FR = /^[A-ZÀ-Ö].* de taille (?:TP|P|M|G|TG|Gig)(?: ou (?:TP|P|M|G|TG|Gig))?,\s*(?:Loyale?|Neutre|Chaotique|Sans alignement|Tout alignement|N’importe|non align)/;
+const TYPE_FR =
+  /^(?:[A-ZÀ-Ö].* de taille (?:TP|P|M|G|TG|Gig)(?: ou (?:TP|P|M|G|TG|Gig))?,\s*(?:Loyale?|Neutre|Chaotique|Sans alignement|Tout alignement|N’importe|non align)|Nuée de taille (?:P|M|G|TG) de .* de taille (?:TP|P),$)/;
 
 /** Les noms de la donnée anglaise qui diffèrent de leur titre dans le SRD 2024. */
 const ALIAS: Record<string, string> = {
@@ -103,6 +105,7 @@ interface Sections {
   legendary: Entree[];
   legendaryDesc?: string;
   actions: Entree[];
+  traits: Entree[];
 }
 
 const ENTETE = /^([A-ZÀ-ÖØ-Þ][^.!?:]{1,89}?)\.(?:\s+(.*))?$/;
@@ -163,17 +166,20 @@ function entrees(brutes: string[], fragment: RegExp): { avant: string; liste: En
   }
   // Coupure du PDF français : « attaque- » + « s » ; mots coupés en fin de ligne.
   for (const e of liste) e.desc = e.desc.replace(/(\p{L})- (\p{Ll})/gu, "$1$2");
+  // Parenthèse ouvrante perdue dans le PDF français : « Arme spirituelle 2/jour) ».
+  for (const e of liste) if (!e.name.includes("(")) e.name = e.name.replace(/ (\d+\/jour)\)$/, " ($1)");
   return { avant: avant.join(" ").replace(/\s+/g, " ").trim(), liste };
 }
 
 function sections(z: Zone, entetes: Record<string, Section | "autre">, fragment: RegExp): Sections {
-  const out: Sections = { bonus: [], reaction: [], legendary: [], actions: [] };
-  let courante: Section | "autre" | "actions" | null = null;
+  const out: Sections = { bonus: [], reaction: [], legendary: [], actions: [], traits: [] };
+  let courante: Section | "autre" | "actions" | "traits" | null = null;
   let tampon: string[] = [];
   const vider = () => {
     if (courante === null || courante === "autre") return;
     const { avant, liste } = entrees(tampon, fragment);
     if (courante === "actions") out.actions = liste;
+    else if (courante === "traits") out.traits = liste;
     else {
       out[courante] = liste;
       if (courante === "legendary" && avant) out.legendaryDesc = avant;
@@ -182,7 +188,7 @@ function sections(z: Zone, entetes: Record<string, Section | "autre">, fragment:
   for (const l of z.lignes) {
     if (l in entetes) {
       vider();
-      courante = l === "Actions" || l === "Action" ? "actions" : entetes[l]!;
+      courante = l === "Actions" || l === "Action" ? "actions" : l === "Traits" ? "traits" : entetes[l]!;
       tampon = [];
       continue;
     }
@@ -312,6 +318,38 @@ function apparier(en: Entree[], fr: Entree[], nomsActions: Map<string, string>):
   return meilleure.p;
 }
 
+/**
+ * V4-139 — les blocs du texte anglais qui ne sont pas des créatures à
+ * ajouter au bestiaire : chacun avec sa raison. Les autres blocs absents de
+ * `srd-2024.json` y entrent, avec leur traduction.
+ */
+const ECARTEES: Record<string, string> = {
+  "Otherworldly Steed": "créature convoquée, déjà dans summoned-creatures-2024.json",
+  "Draconic Spirit": "créature convoquée, déjà dans summoned-creatures-2024.json",
+  "Giant Insect": "créature du sort Insecte géant : CA et PV dépendent du niveau du sort",
+  "Avatar of Death": "créature de la carte Crâne du Paquet merveilleux : ses PV valent la moitié de ceux de qui la tire",
+};
+
+/**
+ * Le texte anglais met parfois deux entrées sur une ligne (« Multiattack. The
+ * archelon makes two Bite attacks. Bite. Melee Attack Roll: +6… ») : on coupe
+ * avant un nom suivi d'un jet d'attaque ou de sauvegarde, seul début d'entrée
+ * qu'on ne confond pas avec une phrase.
+ */
+const scinder = (z: Zone): Zone => ({
+  nom: z.nom,
+  lignes: z.lignes.flatMap((l) =>
+    l
+      .replace(
+        /([.)])\s+([A-Z][A-Za-z' ()/,-]{1,40}?)\.\s+(?=(?:Melee or Ranged|Melee|Ranged) Attack Roll|(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw)/g,
+        "$1\n$2. ",
+      )
+      .split("\n"),
+  ),
+});
+
+const slugDe = (nom: string) => nom.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 interface MonstreSrd {
   index: string;
   name: string;
@@ -332,7 +370,34 @@ function main() {
     if (e) frParEmpreinte.set(e, [...(frParEmpreinte.get(e) ?? []), z]);
   }
 
-  const traductions: Record<string, { name_en: string; bonus_actions?: (Entree & { id: string })[]; reactions?: (Entree & { id: string })[]; legendary_actions?: (Entree & { id: string })[] }> = {};
+  type Traduites = (Entree & { id: string })[];
+  const traductions: Record<
+    string,
+    { name_en: string; name?: string; traits?: Traduites; actions?: Traduites; bonus_actions?: Traduites; reactions?: Traduites; legendary_actions?: Traduites }
+  > = {};
+
+  // V4-139 : les créatures du texte anglais absentes du bestiaire.
+  const connus = new Set(srd.Monsters.map((m) => ALIAS[m.name] ?? m.name));
+  const nouveaux = new Set<string>();
+  const ecartees: string[] = [];
+  for (const [nom, z] of zonesEn) {
+    if (connus.has(nom)) continue;
+    if (ECARTEES[nom]) {
+      ecartees.push(`${nom} : ${ECARTEES[nom]}`);
+      continue;
+    }
+    const index = slugDe(nom);
+    const lu = parseMonster(index, nom, sansTitresDeFin(scinder(z).lignes));
+    if (!lu.monster) {
+      ecartees.push(`${nom} : ${lu.error}`);
+      continue;
+    }
+    const brut = toRawMonster(lu.monster, index) as unknown as MonstreSrd;
+    const deja = srd.Monsters.findIndex((m) => m.index === index);
+    if (deja >= 0) srd.Monsters[deja] = brut;
+    else srd.Monsters.push(brut);
+    nouveaux.add(index);
+  }
   const compte = { bonus: 0, reaction: 0, legendary: 0, frBonus: 0, frReaction: 0, frLegendary: 0 };
   const ecarts: string[] = [];
 
@@ -342,8 +407,9 @@ function main() {
       ecarts.push(`${m.name} : zone anglaise introuvable`);
       continue;
     }
-    const sEn = sections(zEn, ENTETES_EN, FRAGMENT_EN);
-    if (sEn.bonus.length + sEn.reaction.length + sEn.legendary.length === 0) continue;
+    const nouveau = nouveaux.has(m.index);
+    const sEn = sections(nouveau ? scinder(zEn) : zEn, ENTETES_EN, FRAGMENT_EN);
+    if (!nouveau && sEn.bonus.length + sEn.reaction.length + sEn.legendary.length === 0) continue;
     if (sEn.bonus.length) m.bonus_actions = sEn.bonus;
     if (sEn.reaction.length) m.reactions = sEn.reaction;
     if (sEn.legendary.length) {
@@ -371,6 +437,21 @@ function main() {
     );
     if (pa) sEn.actions.forEach((a, i) => nomsActions.set(a.name.replace(/\s*\(.*$/, ""), sFr.actions[pa[i]!]!.name.replace(/\s*\(.*$/, "")));
     const t: (typeof traductions)[string] = { name_en: m.name };
+    if (nouveau) {
+      // Une créature ajoutée n'a encore aucune traduction : son nom, ses traits et ses actions aussi.
+      t.name = candidats[0]!.nom;
+      for (const [en, fr, champ] of [
+        [sEn.traits, sFr.traits, "traits"],
+        [sEn.actions, sFr.actions, "actions"],
+      ] as const) {
+        const p = champ === "actions" ? pa : apparier(en, fr, nomsActions);
+        if (!p) {
+          ecarts.push(`${m.name} / ${champ} : ${en.length} en anglais, ${fr.length} en français${en.length === fr.length ? ", appariement incertain" : ""}`);
+          continue;
+        }
+        t[champ] = en.map((a, i) => ({ id: idDeCreature(a.name), name: fr[p[i]!]!.name, desc: fr[p[i]!]!.desc }));
+      }
+    }
     for (const [cle, champ] of [
       ["bonus", "bonus_actions"],
       ["reaction", "reactions"],
@@ -390,13 +471,15 @@ function main() {
       if (cle === "reaction") compte.frReaction += en.length;
       if (cle === "legendary") compte.frLegendary += 1;
     }
-    if (t.bonus_actions || t.reactions || t.legendary_actions) traductions[m.index] = t;
+    if (t.name || t.bonus_actions || t.reactions || t.legendary_actions) traductions[m.index] = t;
   }
 
   console.log(
     `Anglais : ${compte.bonus} actions bonus, ${compte.reaction} réactions, ${compte.legendary} blocs légendaires.\n` +
       `Français appariés : ${compte.frBonus} actions bonus, ${compte.frReaction} réactions, ${compte.frLegendary} blocs légendaires.`,
   );
+  console.log(`Créatures ajoutées au bestiaire : ${nouveaux.size} (${[...nouveaux].join(", ")}).`);
+  if (ecartees.length) console.log(`Blocs écartés (${ecartees.length}) :\n- ${ecartees.join("\n- ")}`);
   if (ecarts.length) console.log(`\nÀ relire (${ecarts.length}) :\n- ${ecarts.join("\n- ")}`);
   if (process.env.DETAIL) {
     const cle = process.env.DETAIL;

@@ -2582,7 +2582,7 @@ function transformEntry(
 async function verserActionsTraduites(rulesetId: string, cles: ReadonlySet<string>): Promise<void> {
   const fichier = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/monstres-actions-fr-2024.json"), "utf-8")) as Record<
     string,
-    { bonus_actions?: EntreeTraduite[]; reactions?: EntreeTraduite[]; legendary_actions?: EntreeTraduite[] }
+    { name?: string; traits?: EntreeTraduite[]; actions?: EntreeTraduite[]; bonus_actions?: EntreeTraduite[]; reactions?: EntreeTraduite[]; legendary_actions?: EntreeTraduite[] }
   >;
   const voulues = Object.keys(fichier).filter((k) => cles.has(k));
   if (voulues.length === 0) return;
@@ -2593,20 +2593,30 @@ async function verserActionsTraduites(rulesetId: string, cles: ReadonlySet<strin
   if (trError) throw new Error(`actions traduites : ${trError.message}`);
   const parEntree = new Map((traductions ?? []).map((t) => [t.entry_id as string, (t.blocks ?? {}) as Record<string, unknown>]));
   const sansTraduction: string[] = [];
+  let creees = 0;
   for (const l of lignes ?? []) {
     const blocks = parEntree.get(l.id as string);
+    const ajout = fichier[l.entry_key as string]!;
     if (!blocks) {
-      sansTraduction.push(l.entry_key as string);
+      // V4-139 : une créature ajoutée au bestiaire n'a pas encore de traduction ; le fichier apporte son nom.
+      if (ajout.name) {
+        const { error: insError } = await supabase
+          .from("ruleset_entry_translations")
+          .upsert({ entry_id: l.id, locale: "fr", name: ajout.name, blocks: ajouterActionsTraduites({}, ajout), source: "official_srd" }, { onConflict: "entry_id,locale" });
+        if (insError) throw new Error(`actions traduites (${l.entry_key}) : ${insError.message}`);
+        creees++;
+      } else sansTraduction.push(l.entry_key as string);
       continue;
     }
     const { error: upError } = await supabase
       .from("ruleset_entry_translations")
-      .update({ blocks: ajouterActionsTraduites(blocks, fichier[l.entry_key as string]!) })
+      .update({ blocks: ajouterActionsTraduites(blocks, ajout) })
       .eq("entry_id", l.id)
       .eq("locale", "fr");
     if (upError) throw new Error(`actions traduites (${l.entry_key}) : ${upError.message}`);
   }
-  console.log(`  actions bonus, réactions et légendaires traduites : ${(lignes ?? []).length - sansTraduction.length} fiches`);
+  console.log(`  actions bonus, réactions et légendaires traduites : ${(lignes ?? []).length - sansTraduction.length - creees} fiches`);
+  if (creees > 0) console.log(`  créatures ajoutées, traduction créée : ${creees}`);
   if (sansTraduction.length > 0) console.log(`  sans traduction française, laissées en anglais : ${sansTraduction.join(", ")}`);
 }
 

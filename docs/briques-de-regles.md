@@ -125,10 +125,10 @@
 
 | Code | Brique | Forme | État | Phase | Règles (échantillon) | Exemples du SRD | Ticket |
 |---|---|---|---|---|---:|---|---|
-| F1 | Attaque de créature chiffrée | `actions[].play` : l'effet `attack` (C2) ou `damage` avec sauvegarde, coût, allonge, portée, usage (V4-60, ADR 0160) ; sans `play`, lu dans le texte anglais ou français | existe | action | 22 | Gobelin guerrier, Loup, Ogre | — |
+| F1 | Attaque de créature chiffrée | `actions[].play` : l'effet `attack` (C2) ou `damage` avec sauvegarde, coût, allonge, portée, usage (V4-60, ADR 0160), action commune `takes` et déplacement `moves` (V4-139) ; sans `play`, lu dans le texte anglais ou français | existe | action | 22 | Gobelin guerrier, Loup, Ogre | — |
 | F2 | Multiattaque | une action qui enchaîne des attaques nommées, avec variantes et remplacement (`zMultiattack`, `multiattaque.ts`, V4-104) ; lue dans 170 des 171 multiattaques du SRD (l'Hydre reste à une attaque) | existe | action | 11 | Troll, Goule, Dragon rouge adulte | — |
 | F3 | Actions et résistance légendaires | budget hors tour rendu à son tour ; un échec devient une réussite, 3 par jour | manque | hors tour | 3 | Dragon rouge adulte, Liche, Vampire | V4-115 |
-| F4 | Incantation de PNJ | sorts à volonté et par jour (V3.2-161) ; depuis V4-135, `actions[].play.spellcasting` : caractéristique, DD, bonus, sorts par clé, lue à l'import et gardée par une fiche traduite | existe | action | 3 | Dragon rouge adulte, Liche, Mage | — |
+| F4 | Incantation de PNJ | sorts à volonté et par jour (V3.2-161) ; depuis V4-135, `actions[].play.spellcasting` : caractéristique, DD, bonus, sorts par clé, lue à l'import et gardée par une fiche traduite ; V4-139 : aussi en action bonus et en réaction (Foulée brumeuse, Bouclier, Contresort) | existe | action | 3 | Dragon rouge adulte, Liche, Mage | — |
 | F5 | Exception sur les dégâts subis | « sauf s'il a subi des dégâts de feu ou radiants » : mémoire des types subis depuis son dernier tour | manque | aucune | 3 | Zombi, Troll, Vampire | V4-115 |
 
 ### G — Hors combat et monde
