@@ -21,7 +21,10 @@ export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData
     // La Vitesse en mètres, celle du plan (Athlète accompli : la moitié après un critique).
     speed: feetToPlanMetres(sheet.speed.value),
     // V4-117 : le bonus d'attaque des sorts aussi (celui de l'effet `attack` d'un sort, et d'une créature convoquée).
-    ...(sheet.spellcasting ? { spell_save_dc: sheet.spellcasting.saveDc, spell_attack_bonus: sheet.spellcasting.attackBonus } : {}),
+    // V4-107 : et le modificateur de sa caractéristique d'incantation (Arme spirituelle : 1d8 + ce modificateur).
+    ...(sheet.spellcasting
+      ? { spell_save_dc: sheet.spellcasting.saveDc, spell_attack_bonus: sheet.spellcasting.attackBonus, spell_ability_mod: sheet.abilities[sheet.spellcasting.ability].mod }
+      : {}),
   };
   for (const a of ABILITIES) {
     numbers[`ability.${a}`] = sheet.abilities[a].mod;

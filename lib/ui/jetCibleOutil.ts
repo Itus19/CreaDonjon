@@ -1,4 +1,5 @@
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/combatPlayerView";
 import {
@@ -138,7 +139,8 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
 
 /** Les participants qu'un jet peut viser, avec leur camp et leurs PV. */
 export function ciblesDuCombat(participants: readonly CombatParticipantRow[], textes: Pick<TextesJetCible, "allie" | "adversaire">): CibleDeJet[] {
-  return participants.map((p) => ({
+  // V4-107 : un objet de sort (l'Arme spirituelle) ne se vise pas ; le serveur refuse aussi.
+  return participants.filter((p) => !estObjetDeSort(p)).map((p) => ({
     id: p.id,
     label: p.label,
     info: [p.is_ally ? textes.allie : textes.adversaire, libellePv(p)].filter((x): x is string => x !== null).join(" · "),
@@ -147,7 +149,8 @@ export function ciblesDuCombat(participants: readonly CombatParticipantRow[], te
 
 /** V3.1-107 : les cibles de la vue filtrée : PV d'un allié, état de blessure d'un adversaire. */
 export function ciblesDuCombatJoueur(participants: readonly PlayerCombatParticipant[], textes: Pick<TextesJetCible, "allie" | "adversaire" | "blessure">): CibleDeJet[] {
-  return participants.map((p) => {
+  // V4-107 : un objet de sort (l'Arme spirituelle) ne se vise pas.
+  return participants.filter((p) => p.spellObject !== true).map((p) => {
     const pv = p.side === "ally" && p.hp !== null && p.hp.max !== null && p.hp.max > 0 ? `${(p.hp.current ?? 0) + p.hp.temp}/${p.hp.max}` : null;
     const etat = p.side === "enemy" && p.wound !== null ? textes.blessure(p.wound) : null;
     return { id: p.id, label: p.label, info: [p.side === "ally" ? textes.allie : textes.adversaire, pv ?? etat].filter((x): x is string => x !== null).join(" · ") };

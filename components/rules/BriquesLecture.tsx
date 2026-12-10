@@ -99,6 +99,8 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       return { titre: t("lecture.indication"), detail: e.text };
     case "reveal":
       return { titre: t("lecture.revele", { m: e.range_m }) };
+    case "transfer_effect":
+      return { titre: t(e.when_bearer === "down" ? "lecture.transfereSiTombe" : "lecture.transfere", { effet: durables.get(e.effect) ? libelleFr(durables.get(e.effect)!.label) : e.effect }) };
     case "spend_resource":
       return { titre: t("lecture.depense", { montant: formatFormulaNode(e.amount), cle: e.key }) };
     case "grant_inspiration":

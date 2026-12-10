@@ -160,6 +160,8 @@ export default function TriggerSandbox() {
         return `Souffler au narrateur : « ${effect.text} »`;
       case "reveal":
         return `${effect.who} révèle la magie à ${effect.range_m} m`;
+      case "transfer_effect":
+        return `« ${effect.effect} » passe sur ${effect.who}`;
       case "cast_spell":
         return `${effect.who} lance « ${effect.spell} »${effect.free ? " sans emplacement" : ""}`;
       case "transform":

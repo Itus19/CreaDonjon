@@ -1,4 +1,5 @@
 import "server-only";
+import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
@@ -17,6 +18,7 @@ import {
   resolveDeclaredModifiers,
   type Ability,
   type ActiveEffect,
+  type BonusDie,
   type CharacterBuild,
   type DerivedSheet,
   type EquippedItem,
@@ -32,6 +34,8 @@ import {
   resolveAttackRoll,
   resolveCheckRoll,
   resolveDamageRoll,
+  resolveTypedBonusDice,
+  separerDesTypes,
   combineAdvantage,
   lightExtraDamageMod,
   weaponAttackAbility,
@@ -508,7 +512,29 @@ export interface WeaponRollOutcome {
   weaponLabel: string;
   attack?: AttackRollResult;
   damage?: DamageRollResult;
+  /** V4-107 : les dégâts en plus d'un autre type (Marque du chasseur : force), lancés à part, un par type. */
+  extraDamage?: { damageType: string; roll: DamageRollResult }[];
   recorded: boolean;
+}
+
+/** V4-107 : lance et journalise les dégâts à part d'un autre type que le jet (un jet par type). */
+async function lancerLesDegatsAPart(
+  supabase: TypedClient,
+  p: { campaignId: string | null; entityId: string; who: string; what: string; dice: readonly BonusDie[]; critical: boolean },
+): Promise<{ damageType: string; roll: DamageRollResult }[]> {
+  if (p.dice.length === 0) return [];
+  const parts = resolveTypedBonusDice(p.dice, p.critical, serverRng);
+  for (const part of parts) {
+    await recordRoll(supabase, p.campaignId, {
+      expression: part.roll.expression,
+      ast: part.roll.ast,
+      context: {},
+      result: part.roll.total,
+      attribution: { entityId: p.entityId, kind: "damage" },
+      detail: { who: p.who, what: `${p.what} (${p.dice.find((d) => d.damageType === part.damageType)?.label ?? part.damageType})`, trace: part.roll.trace, damageType: part.damageType, critical: p.critical },
+    });
+  }
+  return parts;
 }
 
 /** Jet d'attaque d'une arme equipee (V1-B5). Le serveur relance la fiche derivee, jamais confiance en un modificateur envoye par le client. */
@@ -593,6 +619,8 @@ export async function rollWeaponDamage(
     locale: Locale;
     /** L'attaque en plus d'une arme Légère : le modificateur ne s'ajoute que s'il est négatif, ou avec Combat à deux armes. */
     lightExtra?: boolean;
+    /** V4-107 (B5) : les faits du jet ciblé (les marques posées sur la cible), pour ses modificateurs en situation (Marque du chasseur). */
+    faits?: FaitsDuJet;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -611,9 +639,11 @@ export async function rollWeaponDamage(
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
   // ADR 0119 : une arme Polyvalente lancée à deux mains est « tenue à deux mains » (Armes à deux mains).
   const properties = weaponRollProperties(weapon, { twoHanded: params.versatile && weapon.versatileDamageDice !== null });
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${item.id}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${item.id}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+  // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
+  const des = separerDesTypes(extra.dice, weapon.damageType ?? undefined);
 
-  const damage = resolveDamageRoll({ formula, abilityMod, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, dieMin: extra.dieMin }, serverRng);
+  const damage = resolveDamageRoll({ formula, abilityMod, bonus: extra.value, bonusDice: des.avecLeJet, critical: params.critical, dieMin: extra.dieMin }, serverRng);
 
   await recordRoll(supabase, params.campaignId, {
     expression: damage.expression,
@@ -630,13 +660,17 @@ export async function rollWeaponDamage(
     },
   });
 
-  return { weaponLabel: itemLabel(item, ctx.ruleNameByKey), damage, recorded: params.campaignId !== null };
+  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Degats — ${itemLabel(item, ctx.ruleNameByKey)}`, dice: des.aPart, critical: params.critical });
+
+  return { weaponLabel: itemLabel(item, ctx.ruleNameByKey), damage, ...(extraDamage.length > 0 ? { extraDamage } : {}), recorded: params.campaignId !== null };
 }
 
 export interface CastSpellOutcome {
   slotLevelConsumed: number;
   remainingSlots: number;
   damage?: DamageRollResult;
+  /** V4-107 : les dégâts en plus d'un autre type (la force de la Marque du chasseur), lancés à part. */
+  extraDamage?: { damageType: string; roll: DamageRollResult }[];
   /** V3.1-24 : présent seulement pour un sort de concentration — la concentration posée, et celle qu'elle a remplacée (rompue) s'il y en avait une. */
   concentration?: { current: Concentration; broken: Concentration | null };
   /** V4-129 : lancé sans emplacement par une aptitude (Maîtrise des sorts, Sorts de prédilection, Initié à la magie). */
@@ -756,6 +790,8 @@ export async function castSpell(
     metamagie?: { ids: readonly MetamagieId[]; transmuteEn?: string; souple?: boolean };
     /** V4-134 (Compagnon draconique) : Convocation de dragon sans Concentration (1 minute) ; ignoré sans l'aptitude. */
     sansConcentration?: boolean;
+    /** V4-107 (B5) : les faits d'une attaque de sort qui a touché (les marques posées sur la cible : Marque du chasseur). */
+    faits?: FaitsDuJet;
   }
 ): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -807,6 +843,7 @@ export async function castSpell(
   }
 
   let damage: DamageRollResult | undefined;
+  let extraDamage: { damageType: string; roll: DamageRollResult }[] = [];
   // V3.1-24 : un sort de concentration la pose. `spell_casting.concentration`
   // est lu avec les blocs deja charges pour les degats — aucune lecture de plus.
   let concentrationToStart: Concentration | null = null;
@@ -832,7 +869,9 @@ export async function castSpell(
       const damageType = metamagie?.damageType ?? params.damageType ?? summary.damageType;
       // V4-129 (Évocation améliorée) : l'école du sort, pour `damage.spell.school.<école>`.
       const school = casting?.success ? casting.data.school : undefined;
-      const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}) });
+      const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+      // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
+      const desDuSort = separerDesTypes(extra.dice, damageType);
       // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
       const spellMod = ctx.sheet.spellcasting ? ctx.sheet.abilities[ctx.sheet.spellcasting.ability].mod : 0;
       const sortDeMagicien = (ctx.spellcastingData?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === params.spellKey) || ctx.sheet.grantedSpells.some((g) => g.key === params.spellKey);
@@ -843,7 +882,7 @@ export async function castSpell(
         const etat = runtimeAvant ?? (await getEntityRuntimeState(supabase, params.entityId, params.campaignId));
         surcharge = { usagesAvant: etat.resources[OVERCHANNEL_RESOURCE] ?? 0 };
       }
-      const entreeDegats = { formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(surcharge ? { maximize: true } : {}) };
+      const entreeDegats = { formula: formulaText, bonus: extra.value, bonusDice: desDuSort.avecLeJet, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(surcharge ? { maximize: true } : {}) };
       // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
       if (metamagie?.ids.includes("empowered") && !surcharge) {
         const enregistre = rngEnregistreur(serverRng);
@@ -870,6 +909,7 @@ export async function castSpell(
           slotLevel: params.slotLevel,
         },
       });
+      extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Sort — ${resolved.name ?? params.spellKey}`, dice: desDuSort.aPart, critical: params.critical });
     }
   }
 
@@ -956,6 +996,7 @@ export async function castSpell(
     slotLevelConsumed: params.slotLevel,
     remainingSlots,
     damage,
+    ...(extraDamage.length > 0 ? { extraDamage } : {}),
     concentration,
     ...(gratuit.gratuit ? { freeCast: true } : {}),
     ...(overchannel ? { overchannel } : {}),
@@ -1043,8 +1084,8 @@ function spellLevelAndSchool(raw: unknown): { level?: number; school?: string } 
   return lu.success ? { level: lu.data.level, school: lu.data.school } : {};
 }
 
-/** V3.1-110 (ADR 0044) : qui le sort peut viser, et les états qu'il impose (une immunité protège). */
-type EffectTarget = { creature_types?: string[]; exclude_creature_types?: string[]; immune_conditions_block?: string[] };
+/** V3.1-110 (ADR 0044) : qui le sort peut viser, et les états qu'il impose (une immunité protège) ; V4-107 : le filtre commun entier. */
+type EffectTarget = TargetRestriction;
 
 /** `sheet.spellcasting.slots` est deja le resultat combine (characterSheet(), V1-B1) : rien a recombiner ici. */
 function availableSlotsAt(ctx: CharacterActionContext, slotLevel: number): number {

@@ -3,7 +3,8 @@ import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects"
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { immunitesDEtat } from "@/src/core/rules/etats";
-import { allieAuContact, jetEnSituation, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
@@ -15,14 +16,15 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
-import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
+import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
+import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
-import { attackVerdict, damageAfterSave, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
+import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
@@ -574,6 +576,8 @@ export type TargetedRollErrorReason =
   | "not_a_spellcaster"
   | "not_found"
   | "invalid_target"
+  /** V4-107 : un objet de sort (l'Arme spirituelle) ne se cible pas. */
+  | "untargetable"
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
   | "save_gm_only"
   /** V4-59 (ADR 0157) : les refus d'un sort lancé depuis un objet. */
@@ -713,16 +717,24 @@ async function recordMonsterRoll(
  * V3.1-110 — le profil d'une cible pour `isValidTarget` : un PJ est humanoïde
  * (toutes les espèces jouables le sont), un monstre a le type et les
  * immunités de son bloc de stats, une saisie libre n'a pas de type connu.
+ * V4-107 (B3) : sa taille, ses PV et ses états de la ligne de combat, pour le
+ * filtre commun (`filtreDeCible`). La tête reste inconnue : aucune fiche ne la dit.
  */
-async function targetProfileFor(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; worldId: string; locale: Locale }): Promise<TargetProfile> {
-  if (params.isPc) return { creatureType: "humanoid", conditionImmunities: [] };
-  if (params.target.rule_key) {
-    const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
+export async function targetProfileFor(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale }): Promise<TargetProfile> {
+  const t = params.target;
+  const ligne = {
+    ...(t.hp_current !== null && t.hp_max !== null ? { hp: { current: t.hp_current, max: t.hp_max } } : {}),
+    conditions: Array.isArray(t.conditions) ? t.conditions.filter((c): c is string => typeof c === "string") : [],
+  };
+  // V4-58 : la taille d'un PJ vient de sa fiche ; lue seulement quand le filtre la demande.
+  if (params.isPc) return { creatureType: "humanoid", conditionImmunities: [], ...ligne };
+  if (t.rule_key) {
+    const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: t.rule_key, locale: params.locale });
     if (monster?.statBlock) {
-      return { creatureType: creatureTypeOf(monster.statBlock.creature_type), conditionImmunities: monster.statBlock.condition_immunities ?? [] };
+      return { creatureType: creatureTypeOf(monster.statBlock.creature_type), conditionImmunities: monster.statBlock.condition_immunities ?? [], size: tailleDe(monster.statBlock.size ?? null), ...ligne };
     }
   }
-  return { creatureType: null, conditionImmunities: [] };
+  return { creatureType: null, conditionImmunities: [], size: await tailleDeLaCible(supabase, params), ...ligne };
 }
 
 /**
@@ -804,7 +816,7 @@ export async function resolveTargetedRoll(
      * chemin avec le jet déjà lancé, modifié par les réactions — aucun dé
      * n'est relancé, aucune fenêtre ne se rouvre.
      */
-    preset?: { attack?: PresetAttack; damage?: { total: number; type?: string } };
+    preset?: { attack?: PresetAttack; damage?: { total: number; type?: string; /** V4-107 */ extras?: { damageType: string; total: number }[] } };
     /** V3.1-196 (ADR 0098) : un sort lancé par l'effet gratuit d'une aptitude — passé par le service des activations seul, jamais par une route. */
     freeCast?: boolean;
     /** V4-109 : la reprise d'un sort suspendu pour Contresort, le MJ ayant répondu — il ne se suspend pas deux fois. Jamais par une route. */
@@ -822,6 +834,7 @@ export async function resolveTargetedRoll(
   const participantsSignes = joueur ? await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id }) : null;
   const target = participantsSignes ? (participantsSignes.find((p) => p.id === input.targetId) ?? null) : await getCombatParticipantById(supabase, input.targetId);
   if (!target || target.combat_id !== combat.id) return { ok: false, reason: "target_not_found" };
+  if (estObjetDeSort(target)) return { ok: false, reason: "untargetable" };
   // V3.1-183 (ADR 0078) : un joueur agit avec son PJ, ou avec une créature qu'il pilote (invoquée par son PJ).
   if (joueur && input.actor.kind !== "character") {
     const acteurId = input.actor.participantId;
@@ -916,6 +929,24 @@ export async function resolveTargetedRoll(
     const donnees = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
     return ref?.kind === "rule" && donnees ? { key: ref.key, properties: weaponRollProperties(donnees) } : null;
   })();
+
+  // V4-107 (B5) : les marques que le personnage a posées sur la cible (Marque du chasseur), pour les dégâts d'un coup qui touche.
+  // Les effets du combat ne sont lus que si une règle de sa fiche en demande une.
+  const faitsDesMarques = async (): Promise<FaitsDuJet | undefined> => {
+    if (!ctx || !lisLesMarques(ctx.sheet.situationalModifiers)) return undefined;
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const effets = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+    const { marques, situations } = marquesSurLaCible(effets, target, ctx.entityId, pcEntityIds);
+    return { situations, marques, cible: Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : [] };
+  };
+  // V4-107 : les dégâts en plus d'un autre type (la force de la Marque), appliqués à part pour que la Résistance les lise selon leur type.
+  const degatsAPart = (extras: readonly { damageType: string; total: number }[], critical: boolean) => {
+    for (const x of extras) {
+      if (x.total <= 0) continue;
+      fait(`Dégâts en plus sur ${target.label} : ${x.total} (${x.damageType}).`);
+      effects.push({ action: "deal_damage", who: targetKey, amount: x.total, damage_type: x.damageType, critical });
+    }
+  };
 
   if (input.kind === "attack") {
     let attack: AttackRollResult;
@@ -1275,16 +1306,25 @@ export async function resolveTargetedRoll(
     let damageType: string | undefined;
     // Sauvagerie martiale : les dés de l'arme seuls, quand le serveur vient de les lancer.
     let weaponDice: { count: number; faces: number; sum: number; min?: number } | undefined;
+    // V4-107 : les dégâts en plus d'un autre type, lancés avec le jet et appliqués à part (gardés à travers une fenêtre de réactions).
+    let extras: { damageType: string; total: number }[] = [];
     if (params.preset?.damage) {
       total = params.preset.damage.total;
       damageType = params.preset.damage.type;
+      extras = params.preset.damage.extras ?? [];
     } else if (action.kind === "weapon" && ctx) {
-      const rolled = await rollWeaponDamage(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, critical: critique, versatile: false, lightExtra: action.extra === "light", locale: params.locale });
+      const faitsDegats = await faitsDesMarques();
+      const rolled = await rollWeaponDamage(supabase, {
+        entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, critical: critique, versatile: false, lightExtra: action.extra === "light", locale: params.locale,
+        ...(faitsDegats ? { faits: faitsDegats } : {}),
+      });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.damage) return { ok: false, reason: "not_a_weapon" };
       total = rolled.damage.total;
       weaponDice = rolled.damage.weaponDice;
       shown.push(rolled.damage);
+      extras = (rolled.extraDamage ?? []).map((x) => ({ damageType: x.damageType, total: x.roll.total }));
+      for (const x of rolled.extraDamage ?? []) shown.push(x.roll);
     } else if (action.kind === "monster_action" && monsterAction?.damage && monsterAction.damage.length > 0) {
       total = 0;
       for (const part of monsterAction.damage) {
@@ -1293,6 +1333,21 @@ export async function resolveTargetedRoll(
         total += roll.total;
         shown.push(roll);
         damageType ??= part.type;
+      }
+      // V4-107 (B5) : un PNJ qui porte la Marque du chasseur frappe sa proie : le d6 en plus, de son type (force), à part.
+      if (actorParticipant) {
+        const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+        const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+        const porteur = porteurDeLaLigne(actorParticipant, pcEntityIds);
+        const { marques, situations } = marquesSurLaCible(effetsLus, target, porteur, pcEntityIds);
+        const des = marques.length > 0 ? desEnSituationDuPorteur(effetsLus, porteur, { situations, marques }, "weapon") : [];
+        const typeDuCoup = damageType ?? "untyped";
+        for (const part of resolveTypedBonusDice(des.map((d) => (d.damageType ? d : { ...d, damageType: typeDuCoup })), critique, serverRng)) {
+          await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, kind: "damage", secret: input.secret, roll: part.roll, who: actorName, what: `Dégâts en plus — ${monsterAction.name}` });
+          shown.push(part.roll);
+          if (part.damageType === typeDuCoup) total += part.roll.total;
+          else extras.push({ damageType: part.damageType, total: part.roll.total });
+        }
       }
     } else {
       return { ok: false, reason: "no_formula" };
@@ -1337,7 +1392,7 @@ export async function resolveTargetedRoll(
         pool,
         ...(frappes ? { frappes } : {}),
         label: `Dégâts sur ${target.label} : ${total}`,
-        resume: { input: params.input, callerIsGm: params.callerIsGm ?? true, damageType: damageType ?? null },
+        resume: { input: params.input, callerIsGm: params.callerIsGm ?? true, damageType: damageType ?? null, ...(extras.length > 0 ? { extras } : {}) },
         locale: params.locale,
       });
       if (r.kind === "window") return pendingResult(r.windowId, [`Dégâts sur ${target.label} : ${total} — en attente des réactions.`], shown);
@@ -1370,6 +1425,7 @@ export async function resolveTargetedRoll(
     amount = total;
     fait(`Dégâts sur ${target.label} : ${total}${critique ? " (critique)" : ""}.`);
     effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique });
+    degatsAPart(extras, critique);
     if (actorTriggerKey) events = eventsForDamage({ attacker: actorTriggerKey, target: targetKey, damage: total, critical: critique });
   } else {
     // Les trois genres de sort : un personnage, un sort connu.
@@ -1377,7 +1433,8 @@ export async function resolveTargetedRoll(
     // V3.1-110 : la cible est vérifiée AVANT de lancer — un refus ne dépense pas d'emplacement.
     const mechanics = await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: action.spellKey });
     if (mechanics?.target) {
-      const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, worldId: campaign.worldId, locale: params.locale });
+      const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+      if (mechanics.target.max_size && targetIsPc) profile.size = await tailleDeLaCible(supabase, { target, isPc: true, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
       const check = isValidTarget({ target: mechanics.target }, profile);
       if (!check.ok) return { ok: false, reason: "invalid_target", detail: { refusal: check.reason, value: check.detail } };
     }
@@ -1470,7 +1527,9 @@ export async function resolveTargetedRoll(
         await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleeOuverte], callerIsGm: !joueur });
       }
       // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
-      const cast = await castSpell(supabase, { ...castBase, critical: rolled.attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss") });
+      // V4-107 (B5) : la Marque du chasseur compte aussi sur une attaque de sort qui touche.
+      const faitsDuSort = verdict === "hit" ? await faitsDesMarques() : undefined;
+      const cast = await castSpell(supabase, { ...castBase, critical: rolled.attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss"), ...(faitsDuSort ? { faits: faitsDuSort } : {}) });
       if ("error" in cast) return { ok: false, reason: cast.error };
       await surcharge(cast);
       metamagieJouee(cast);
@@ -1484,6 +1543,7 @@ export async function resolveTargetedRoll(
         amount = cast.damage.total;
         fait(`Dégâts sur ${target.label} : ${amount}${rolled.attack.isCritical ? " (critique)" : ""}.`);
         effects.push({ action: "deal_damage", who: targetKey, amount, critical: rolled.attack.isCritical });
+        degatsAPart((cast.extraDamage ?? []).map((x) => ({ damageType: x.damageType, total: x.roll.total })), rolled.attack.isCritical);
       }
       const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: cast.damage.total }) : null;
       if (moitie !== null) {

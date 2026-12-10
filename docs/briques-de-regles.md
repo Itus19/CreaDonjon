@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -50,9 +50,9 @@
 |---|---|---|---|---|---:|---|---|
 | B1 | Cibles | `targets` : soi, créature, allié, ennemi, point ; nombre en formule ; portée en mètres ; doit voir | existe | — | 21 | Projectile magique, Soins, Bénédiction | — |
 | B2 | Zone géométrique | `targets.area` : cône, ligne, sphère, cube ; posée sur un plan, lue en zones abstraites sans plan (à trancher par V4-61) | partielle | — | 19 | Boule de feu, Mains brûlantes, Toile d'araignée | V4-61 |
-| B3 | Filtre de cible | type de créature, taille, « blessée », « a une tête », exclure des créatures choisies d'une zone ; depuis V4-55, `targets.filter` (types visés ou exclus) dans la charge d'effets | partielle | — | 11 | Immobilisation de personne, Esprits gardiens, Métamorphose | V4-107 |
+| B3 | Filtre de cible | `targets.filter` (`zTargetFilter`), fermé : type de créature visé ou exclu, taille maximale, « blessée », « a une tête », un état porté ; une seule fonction, `filtreDeCible` (`targetRestriction.ts`), pour l'activation, le sort et la créature ; dans une zone le filtre trie qui est touché ; `exclureChoisies` épargne des créatures choisies d'une zone (Façonneur de sorts) ; un fait inconnu ne refuse pas (V4-107) | existe | — | 11 | Immobilisation de personne, Esprits gardiens, Métamorphose | — |
 | B4 | Restriction par étiquette | `untargetable.*`, `immune.spell.*` (M15) | existe | — | 1 | Amulette d'antidétection | — |
-| B5 | Marque sur une cible | condition « porte l'effet X que j'ai posé » ; la règle de la source la lit | manque | — | 3 | Marque du chasseur | V4-107 |
+| B5 | Marque sur une cible | condition « porte l'effet X que j'ai posé » : `target_bears_effect` pour un modificateur (lu au jet par `marquesDe`), `bears_effect` (`who`, `key`, `from`) pour un déclencheur ou un prérequis (V4-107) | existe | — | 3 | Marque du chasseur | — |
 
 ### C — Effets immédiats
 
@@ -89,7 +89,7 @@
 | D4 | Aura de modificateurs | `aura` : rayon, camp, tant que la source n'est pas neutralisée | existe | — | 1 | Aura de dévotion | — |
 | D5 | Zone qui agit | zone qui dure : à l'entrée ou au début du tour d'une créature, dégâts, sauvegarde, état ; fixe, qui suit sa source, ou qu'on déplace | manque | — | 5 | Toile d'araignée, Esprits gardiens, Mur de feu | V4-108 |
 | D6 | Zone qui change la scène | obscurité (magique ou non), lumière, silence, brouillard, terrain difficile, mur qui bloque ; aujourd'hui la lumière émise seule | partielle | — | 5 | Toile d'araignée, Esprits gardiens, Ténèbres | V4-108 |
-| D7 | Activation répétable tant que l'effet dure | frapper de nouveau, déplacer la marque ou la zone, sans limite d'usages ; le jeton a un nombre d'usages fixe | partielle | bonus ou Magie | 6 | Arme spirituelle, Marque du chasseur, Image silencieuse | V4-107 |
+| D7 | Activation répétable tant que l'effet dure | le jeton sans limite d'usages tant que l'effet dure (`token.unlimited`) et l'effet `transfer_effect` (déplacer un effet posé vers une autre cible, `when_bearer: down` si son porteur doit être tombé : `transfererEffet`) (V4-107). Déplacer une zone attend V4-108 | existe | bonus ou Magie | 6 | Arme spirituelle, Marque du chasseur, Image silencieuse | — |
 | D8 | Restrictions d'actions | `restrictions` de l'effet qui dure : ne peut pas agir, réagir, se déplacer, parler, lancer de sort, garder sa concentration ; « une seule chose par tour » | existe | — | 10 | Rage, Technique de la paume, Neutralisé | — |
 | D9 | Jets subis | `rolls` de l'effet qui dure : les jets contre le porteur ont l'avantage ou le désavantage (selon la distance), critique d'office au contact, critique annulé ; ses sauvegardes ratées d'office, de la même forme que `forced_save_failures` | existe | — | 15 | Témérité, Frappe étourdissante, Tactiques défensives | — |
 | D10 | Lien à la source | `source_link` de l'effet qui dure : ne peut s'approcher de la source, ne peut nuire au charmeur, désavantage tant que la source est en vue, désavantage contre une autre cible que la source | existe | — | 6 | Charme-personne, Vampire, Charmé | — |
@@ -161,9 +161,9 @@
 | A13 | Recharge à l'Initiative | existe | 3 | 0 | 3 | aucune |
 | B1 | Cibles | existe | 17 | 4 | 21 | — |
 | B2 | Zone géométrique | partielle | 14 | 5 | 19 | — |
-| B3 | Filtre de cible | partielle | 10 | 1 | 11 | — |
+| B3 | Filtre de cible | existe | 10 | 1 | 11 | — |
 | B4 | Restriction par étiquette | existe | 1 | 0 | 1 | — |
-| B5 | Marque sur une cible | manque | 1 | 2 | 3 | — |
+| B5 | Marque sur une cible | existe | 1 | 2 | 3 | — |
 | C1 | Jet de sauvegarde à branches | existe | 25 | 10 | 35 | — |
 | C2 | Jet d'attaque comme effet | existe | 12 | 4 | 16 | — |
 | C3 | Dégâts typés | existe | 20 | 7 | 27 | — |
@@ -190,7 +190,7 @@
 | D4 | Aura de modificateurs | existe | 1 | 0 | 1 | — |
 | D5 | Zone qui agit | manque | 4 | 1 | 5 | — |
 | D6 | Zone qui change la scène | partielle | 5 | 0 | 5 | — |
-| D7 | Activation répétable tant que l'effet dure | partielle | 3 | 3 | 6 | bonus ou Magie |
+| D7 | Activation répétable tant que l'effet dure | existe | 3 | 3 | 6 | bonus ou Magie |
 | D8 | Restrictions d'actions | existe | 8 | 2 | 10 | — |
 | D9 | Jets subis | existe | 14 | 1 | 15 | — |
 | D10 | Lien à la source | existe | 5 | 1 | 6 | — |
@@ -298,7 +298,7 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 | 1 | ☑ [V4-104](backlog-v4/05-toutes-les-regles-jouables/104-l-attaque-comme-effet-et-la-multiattaque.md) L'attaque comme effet, la multiattaque et les usages des créatures | C2, F2, A6 | ≈ 260 | ≈ 85 | 171 monstres sur 316 ont une multiattaque, 79 un état à la touche, 69 une recharge, 59 un « x par jour » ; 19 sorts d'attaque |
 | 2 | [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) Les états en briques : restrictions d'actions, jets subis, lien à la source | D8, D9, D10 | ≈ 110 | ≈ 60 | 13 états sur 15 ; et chaque sort ou monstre qui pose un état (72 sorts, 79 monstres) n'est jouable qu'avec lui |
 | 3 | ☑ [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) L'avantage selon la situation, la sauvegarde contre une source | E6, E7 | ≈ 160 | ≈ 45 | Résistance à la magie (34 monstres), Tactique de meute (16), Sensibilité au soleil (8) ; Ascendance féerique, Brave, Résistance naine |
-| 4 | [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) Filtrer les cibles, marquer une cible, frapper de nouveau | B3, B5, D7 | ≈ 140 | ≈ 45 | 22 sorts se rejouent à un tour suivant ; filtres de type dans 5 aptitudes déjà relevées par `couverture-srd.md` |
+| 4 | ☑ [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) Filtrer les cibles, marquer une cible, frapper de nouveau | B3, B5, D7 | ≈ 140 | ≈ 45 | 22 sorts se rejouent à un tour suivant ; filtres de type dans 5 aptitudes déjà relevées par `couverture-srd.md` |
 | 5 | [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) Les zones qui durent et les effets de chaque tour | D5, D6, D11 | ≈ 105 | ≈ 10 | 26 sorts agissent à l'entrée ou au début du tour, 24 changent la vue ou le terrain ; 24 monstres ont une aura qui agit |
 | 6 | [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | A8, A10, A13 | ≈ 95 | ≈ 60 | 23 monstres parlent de 0 PV ; Contresort, Représailles, Acharnement, Rage persistante |
 | 7 | [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) Les capacités de monde | E12 | ≈ 85 | ≈ 35 | respiration aquatique, chute ralentie, transe, ouïe, se cacher : espèces, objets, états |

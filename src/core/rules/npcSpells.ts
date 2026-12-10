@@ -1,3 +1,4 @@
+import { exclureChoisies } from "./targetRestriction";
 import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
@@ -224,7 +225,8 @@ export function ciblesDeZone(p: {
 export function epargnerAllies(p: { cibles: readonly string[]; allies: ReadonlySet<string>; sculpte: boolean; ecole: string | null; niveau: number }): string[] {
   const evocation = p.ecole !== null && /^[ée]vocation$/i.test(p.ecole.trim());
   if (!p.sculpte || !evocation) return [];
-  return p.cibles.filter((id) => p.allies.has(id)).slice(0, 1 + p.niveau);
+  // V4-107 (B3) : la même exclusion que toute zone ; le PNJ choisit ses alliés pris dedans.
+  return exclureChoisies(p.cibles, p.cibles.filter((id) => p.allies.has(id)), 1 + p.niveau).epargnees;
 }
 
 /** V3.2-164 — la fiche porte le trait « Sculpter les sorts » (nom anglais du SRD ou français). */
