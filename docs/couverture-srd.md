@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 138 | 26 | 220 | 384 | 36 % |
-| Sorts | 90 | 0 | 249 | 339 | 27 % |
+| Sorts | 91 | 1 | 247 | 339 | 27 % |
 | Objets magiques | 24 | 0 | 279 | 303 | 8 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 53 | 266 | 0 | 319 | 17 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 382 | 329 | 757 | 1468 | 26 % |
+| **Ensemble** | 383 | 330 | 755 | 1468 | 26 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 2 |
 | `monster_action` (Action de monstre) | 287 |
 | `monster_trait` (Trait de monstre) | 330 |
-| `other` (Autre) | 19 |
+| `other` (Autre) | 21 |
 
 ## Règles concernées, par brique
 
@@ -723,7 +723,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 19
+### `other` (Autre) — 21
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
 - Faveur de déplacement dimensionnel (`boon-of-dimensional-travel`) : vous pouvez vous téléporter d’un maximum de 9 m
@@ -734,6 +734,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Faveur de Vision lucide (`boon-of-truesight`) : Vous disposez de la Vision lucide sur 18 m
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
+- Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
+- Marque du chasseur (`hunters-mark`) : Votre Concentration peut persister plus longtemps avec un emplacement du 3e ou 4e niveau (jusqu’à 8 heures), ou du 5e et supérieur (24 heures).
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Aura de protection (`paladin-aura-of-protection`) : Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
@@ -819,7 +821,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Rouerie magique (`warlock-magical-cunning`), non évaluée
 - niveau 1 : Magie de pacte (`warlock-pact-magic`), non évaluée
 
-### Sorts non jouables, niveaux 0 à 3 — 136
+### Sorts non jouables, niveaux 0 à 3 — 135
 
 - niveau 2 : Aide (`aid`), non évaluée
 - niveau 1 : Alarme (`alarm`), non évaluée
@@ -844,7 +846,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Compréhension des langues (`comprehend-languages`), non évaluée
 - niveau 3 : Invocation d’animaux (`conjure-animals`), non évaluée
 - niveau 2 : Flamme éternelle (`continual-flame`), non évaluée
-- niveau 3 : Contresort (`counterspell`), non évaluée
 - niveau 3 : Création de nourriture et d’eau (`create-food-and-water`), non évaluée
 - niveau 1 : Création ou destruction d’eau (`create-or-destroy-water`), non évaluée
 - niveau 0 : Lumières dansantes (`dancing-lights`), non évaluée
@@ -884,7 +885,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Héroïsme (`heroism`), non évaluée
 - niveau 1 : Maléfice (`hex`), non évaluée
 - niveau 1 : Fou rire (`hideous-laughter`), non évaluée
-- niveau 1 : Marque du chasseur (`hunters-mark`), non évaluée
+- niveau 1 : Marque du chasseur (`hunters-mark`), partielle
 - niveau 3 : Motif hypnotique (`hypnotic-pattern`), non évaluée
 - niveau 1 : Couteau de glace (`ice-knife`), non évaluée
 - niveau 1 : Identification (`identify`), non évaluée
@@ -1211,7 +1212,7 @@ aptitudes : 21 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 4 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 130
+aptitudes : 4 jouable(s) sur 14 ; sorts : 45 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1233,7 +1234,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | 0 | 8 | 16 | 50 % |
 | 1 | 9 | 20 | 45 % |
 | 2 | 3 | 24 | 13 % |
-| 3 | 2 | 20 | 10 % |
+| 3 | 3 | 20 | 15 % |
 | 4 | 5 | 12 | 42 % |
 | 5 | 5 | 11 | 45 % |
 | 6 | 4 | 9 | 44 % |
@@ -1243,7 +1244,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 5 jouable(s) sur 14 ; sorts : 17 jouable(s) sur 67
+aptitudes : 5 jouable(s) sur 14 ; sorts : 18 jouable(s) sur 67
 
 Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1266,7 +1267,7 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 | 0 | 3 | 7 | 43 % |
 | 1 | 2 | 8 | 25 % |
 | 2 | 2 | 11 | 18 % |
-| 3 | 1 | 11 | 9 % |
+| 3 | 2 | 11 | 18 % |
 | 4 | 3 | 5 | 60 % |
 | 5 | 2 | 4 | 50 % |
 | 6 | 1 | 7 | 14 % |
@@ -1276,7 +1277,7 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Magicien
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 57 jouable(s) sur 214
+aptitudes : 14 jouable(s) sur 14 ; sorts : 58 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1296,7 +1297,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 57 jouable(s) sur 214
 | 0 | 8 | 15 | 53 % |
 | 1 | 10 | 30 | 33 % |
 | 2 | 5 | 34 | 15 % |
-| 3 | 3 | 28 | 11 % |
+| 3 | 4 | 28 | 14 % |
 | 4 | 10 | 25 | 40 % |
 | 5 | 6 | 24 | 25 % |
 | 6 | 6 | 19 | 32 % |
