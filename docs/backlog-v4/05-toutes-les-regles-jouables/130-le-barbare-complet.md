@@ -29,4 +29,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Coup appuyé à la table : le MJ déplace la cible sur le plan (le moteur le lui dit) ; en solo, la poussée est jouée.
 - Effet « Chancelant » : le désavantage s'applique à toutes les sauvegardes de la cible jusqu'au début du prochain tour du barbare (le texte dit « la prochaine »).
 - Rage implacable : chaque tentative fait monter le DD, réussie ou non.
+- Relevé régénéré après fusion : 23 / 24 ; la Faveur épique (bloc de choix seul, non comptée, comme pour les autres classes) part en V4-133.
 - L'immunité à un état donnée par une règle (`conditionImmunities` de la fiche, Rage aveugle) est faite ici pour le personnage ; V4-131 en garde l'aura (Aura de dévotion) et le plein soleil à la table.

@@ -130,6 +130,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-130](backlog-v4/05-toutes-les-regles-jouables/130-le-barbare-complet.md) | ☑ | Opus | sans | Le barbare complet, niveaux 1 à 20, Voie du Berserker comprise | — |
 | [V4-131](backlog-v4/05-toutes-les-regles-jouables/131-l-immunite-a-un-etat-et-le-plein-soleil-a-la-table.md) | ☐ | Opus | sans | L'immunité à un état donnée par une règle, le plein soleil à la table | V4-106 |
 | [V4-132](backlog-v4/05-toutes-les-regles-jouables/132-lancer-ou-poser-un-objet.md) | ☐ | Opus | sans | Lancer ou poser un objet d'équipement : flasque d'acide, feu grégeois, eau bénite, chausse-trappes | V4-59 |
+| [V4-133](backlog-v4/05-toutes-les-regles-jouables/133-la-faveur-epique-au-releve.md) | ☐ | Opus | sans | La Faveur épique jouée et comptée au relevé, pour toutes les classes | V4-130 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
