@@ -189,6 +189,11 @@ export default function OutilDes({
   /** V4-129 : les pastilles cochées, valables pour le préréglage qui les propose (un autre les oublie, sans effet de montage). */
   const [pastillesCochees, setPastillesCochees] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
   const cochees = pastillesCochees.pour === actif ? pastillesCochees.ids : [];
+  /** V4-144 (esquisse A) : un sort de zone se lance sur plusieurs cibles cochées, dans l'ordre (la première est la cible principale). */
+  const [ciblesZone, setCiblesZone] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
+  const multiple = actif?.ciblesMultiples;
+  const cocheesZone = ciblesZone.pour === actif ? ciblesZone.ids : [];
+  const cibleEff = multiple ? (cocheesZone[0] ?? null) : cibleId;
 
   const action = actif?.action;
   const lancerFourni = actif?.lancer;
@@ -211,6 +216,7 @@ export default function OutilDes({
     setResultat(null);
     setErreur(null);
     setCibleId(null);
+    setCiblesZone({ pour: null, ids: [] });
     setListeCibles(false);
   }
 
@@ -273,7 +279,7 @@ export default function OutilDes({
         setErreur(null);
         try {
           const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-          const [sortie] = await Promise.all([lancerFourni(cibleId, { avantage: avantageEff, pastilles: cochees }), attente]);
+          const [sortie] = await Promise.all([lancerFourni(cibleEff, { avantage: avantageEff, pastilles: cochees, ...(multiple && cocheesZone.length > 1 ? { autresCibles: cocheesZone.slice(1) } : {}) }), attente]);
           if (sortie === null) {
             setErreur(t("erreurJet"));
             return;
@@ -363,7 +369,8 @@ export default function OutilDes({
 
   const titre = titreOutil(actif?.label, t("titreLibre"));
   const cibles = actif?.cibles;
-  const cibleChoisie = cibles?.find((c) => c.id === cibleId) ?? null;
+  const cibleChoisie = cibles?.find((c) => c.id === cibleEff) ?? null;
+  const nbCibles = multiple ? cocheesZone.length : cibleChoisie ? 1 : 0;
   const lancerDesactive = enCours || (!verrouille && !peutLancer(reserve)) || (cibles !== undefined && cibleChoisie === null);
 
   return (
@@ -537,7 +544,27 @@ export default function OutilDes({
       {cibles !== undefined && listeCibles && (
         <ul aria-label={t("ciblerChoisir")} className="flex max-h-40 flex-col gap-1 overflow-y-auto rounded-xl border border-edge bg-panel-sunken p-1">
           {cibles.length === 0 && <li className="px-2 py-1 text-xs text-ink-muted">{t("ciblerAucune")}</li>}
-          {cibles.map((c) => (
+          {multiple && cibles.length > 0 && <li className="px-2 py-1 text-xs text-ink-muted">{t("ciblerZone")}</li>}
+          {multiple &&
+            cibles.map((c) => (
+              <li key={c.id}>
+                <label className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink transition-colors hover:bg-panel-raised">
+                  <input
+                    type="checkbox"
+                    checked={cocheesZone.includes(c.id)}
+                    onChange={(e) => {
+                      // La première cochée entraîne celles que la zone couvre sur le plan (V4-127) ; ensuite, à la main.
+                      const avant = cocheesZone;
+                      const ids = e.target.checked ? (avant.length === 0 ? multiple(c.id) : [...avant, c.id]) : avant.filter((id) => id !== c.id);
+                      setCiblesZone({ pour: actif, ids });
+                    }}
+                  />
+                  <span className="min-w-0 flex-1 truncate font-semibold">{c.label}</span>
+                  {c.info && <span className="shrink-0 text-ink-muted">{c.info}</span>}
+                </label>
+              </li>
+            ))}
+          {!multiple && cibles.map((c) => (
             <li key={c.id}>
               <button
                 type="button"
@@ -593,7 +620,7 @@ export default function OutilDes({
           }`}
         >
           <span>{t("cibler")}</span>
-          {cibleChoisie && <span className="max-w-full truncate text-xs font-medium">{cibleChoisie.label}</span>}
+          {cibleChoisie && <span className="max-w-full truncate text-xs font-medium">{nbCibles > 1 ? t("ciblesN", { n: nbCibles }) : cibleChoisie.label}</span>}
         </button>
         <button
           type="button"
@@ -604,7 +631,7 @@ export default function OutilDes({
           aria-disabled={lancerDesactive}
           className="flex-1 rounded-lg border border-accent bg-accent py-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover aria-disabled:opacity-50"
         >
-          {t("lancer")}
+          {nbCibles > 1 ? t("lancerSur", { n: nbCibles }) : t("lancer")}
         </button>
         <button
           type="button"

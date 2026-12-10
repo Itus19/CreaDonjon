@@ -184,3 +184,45 @@ describe("preReglageCible — Métamagie (V4-134, esquisses 1A et 2A)", () => {
     expect(sortie?.suite).toBeUndefined();
   });
 });
+
+describe("preReglageCible — sort de zone d'un PJ (V4-144, esquisse A)", () => {
+  const sphere = { shape: "sphere" as const, size: 6, origin: "point" as const };
+  const sort = { kind: "spell" as const, spellKey: "fireball", slotLevel: 3 };
+  const pos = (id: string, label: string, x: number, allie: boolean, extra: Record<string, unknown> = {}) =>
+    ({ id, label, is_ally: allie, hp_max: 20, hp_current: 20, temp_hp: 0, pos_x: x, pos_y: 0, entity_id: null, ...extra }) as unknown as CombatParticipantRow;
+  const lignes = [pos("kaelis", "Kaëlis", 0, true, { entity_id: "e-kaelis" }), pos("worg", "Worg", 20, false), pos("gobelin", "Gobelin", 23, false), pos("loin", "Loin", 50, false)];
+  const zone = (extra: Partial<ParametresJetCible> = {}) =>
+    parametres({ kind: "spell_save", action: sort, acteur: { kind: "character", entityId: "e-kaelis" }, nomActeur: "Kaëlis", participants: lignes, touche: false, formule: "8d6", zone: sphere, ...extra });
+
+  it("la première cochée entraîne celles que la zone couvre sur le plan", () => {
+    expect(preReglageCible(zone()).ciblesMultiples?.("worg")).toEqual(["worg", "gobelin"]);
+  });
+
+  it("sans zone, ou pour une attaque, une seule cible comme avant", () => {
+    expect(preReglageCible(zone({ zone: null })).ciblesMultiples).toBeUndefined();
+    expect(preReglageCible(zone({ kind: "spell_attack" })).ciblesMultiples).toBeUndefined();
+  });
+
+  it("les autres cibles cochées partent en `extraTargetIds`", async () => {
+    const f = reponduPar({ ...reponseTouche("worg"), verdict: null, chained: null, dice: null });
+    await preReglageCible(zone()).lancer?.("worg", { avantage: "normal", autresCibles: ["gobelin", "worg"] });
+    const corps = JSON.parse((f.mock.calls[0] as unknown as [unknown, { body: string }])[1].body);
+    expect(corps).toMatchObject({ kind: "spell_save", targetId: "worg", extraTargetIds: ["gobelin"] });
+  });
+
+  it("depuis la vue de la joueuse : positions et camps, le lanceur trouvé par sa fiche", async () => {
+    const vue = [
+      { id: "kaelis", label: "Kaëlis", side: "ally", entityId: "e-kaelis", position: { x: 0, y: 0 }, wound: null, hp: { current: 20, max: 20, temp: 0 } },
+      { id: "worg", label: "Worg", side: "enemy", entityId: null, position: { x: 20, y: 0 }, wound: "hurt", hp: null },
+      { id: "gobelin", label: "Gobelin", side: "enemy", entityId: null, position: { x: 23, y: 0 }, wound: "down", hp: null },
+      { id: "ours", label: "Ours", side: "enemy", entityId: null, position: { x: 21, y: 0 }, wound: "unhurt", hp: null },
+    ] as unknown as PlayerCombatParticipant[];
+    const pre = preReglageCible(zone({ participants: [], joueur: vue }));
+    expect(pre.ciblesMultiples?.("worg")).toEqual(["worg", "ours"]);
+    const f = reponduPar({ ...reponseTouche("worg"), verdict: null, chained: null, dice: null });
+    await pre.lancer?.("worg", { avantage: "normal", autresCibles: ["ours"] });
+    const [url, init] = f.mock.calls[0] as unknown as [string, { body: string }];
+    expect(url).toBe("/api/campaigns/c/combats/k/player-targeted-roll");
+    expect(JSON.parse(init.body)).toMatchObject({ targetId: "worg", extraTargetIds: ["ours"] });
+  });
+});

@@ -82,6 +82,7 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
+import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
 import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/rules/bottesDesPnj";
@@ -939,6 +940,10 @@ export async function resolveTargetedRoll(
   let chained: ChainedDamage | null = null;
   let events: FiredEvent[] = [];
   let pendingSave: { ability: string; dc: number; effect: SaveRequestEffect; label: string } | null = null;
+  /** V4-144 : les cibles cochées d'un sort de zone ; chacune a ses défenses et peut tomber hors de combat. */
+  let ciblesDeZone: CombatParticipantRow[] | null = null;
+  /** V4-144 : les PJ cochés, à qui la sauvegarde est demandée une fois le jet journalisé. */
+  let demandesDeZone: DemandeDeZone[] = [];
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
   const shown: { total: number; trace: TraceStep[] }[] = [];
 
@@ -1602,6 +1607,41 @@ export async function resolveTargetedRoll(
         effects.push({ action: "deal_damage", who: targetKey, amount: moitie });
       }
       if (target.ac !== null) events = eventsForAttack({ attacker: ctx.entityId, target: targetKey, result: rolled.attack, ac: target.ac, damage: amount ?? undefined });
+    } else if (input.kind === "spell_save" && (input.extraTargetIds ?? []).some((id) => id !== target.id)) {
+      // V4-144 (esquisse A) : plusieurs cibles cochées — les dégâts une fois, chaque sauvegarde lancée par le serveur (exécuteur unique).
+      const dc = objet?.dc ?? ctx.sheet.spellcasting?.saveDc;
+      if (!mechanics?.save || dc === undefined) return { ok: false, reason: "no_save_data" };
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const autres = [...new Set(input.extraTargetIds)].filter((id) => id !== target.id).flatMap((id) => lignes.filter((l) => l.id === id && l.combat_id === combat.id && !estObjetDeSort(l)));
+      ciblesDeZone = [target, ...autres];
+      const ability = abiliteDeSauvegarde(mechanics.save.ability);
+      const spellName = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
+      const joue = await jouerSortDeZoneALaTable(supabase, {
+        castBase,
+        campaignId: params.campaignId,
+        worldId: campaign.worldId,
+        locale: params.locale,
+        casterEntityId: ctx.entityId,
+        dc,
+        ability,
+        imposes: mechanics.target?.immune_conditions_block ?? [],
+        cibles: ciblesDeZone,
+        pcEntityIds,
+        appuye,
+        niveauDuSort: mechanics.level ?? action.slotLevel,
+        ...(mechanics.save.effectOnSuccess ? { effectOnSuccess: mechanics.save.effectOnSuccess } : {}),
+        spellName,
+      });
+      if (!joue.ok) return { ok: false, reason: joue.error };
+      await surcharge(joue.cast);
+      metamagieJouee(joue.cast);
+      fait(
+        `${actorName} lance ${spellName} sur ${ciblesDeZone.map((c) => c.label).join(", ")} : sauvegarde ${ABILITY_LABELS[ability]} DD ${dc}` + (joue.cast.damage ? ` (dégâts lancés : ${joue.cast.damage.total})` : "") + "."
+      );
+      for (const f of joue.faits) fait(f);
+      effects.push(...joue.effects);
+      demandesDeZone = joue.demandes;
+      amount = joue.cast.damage?.total ?? null;
     } else if (input.kind === "spell_save") {
       // V3.1-111 (ADR 0044) : la cible RÉSISTE — on lance le sort et ses
       // dégâts, on fige les deux issues, et on DEMANDE la sauvegarde au
@@ -1807,13 +1847,21 @@ export async function resolveTargetedRoll(
     ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)) })
     : undefined;
 
+  // V4-144 : un sort de zone touche plusieurs cibles ; chacune avec ses défenses aux dégâts typés.
+  const defenses: Record<string, TurnActor["defenses"]> = defensesCible ? { [targetKey]: defensesCible } : {};
+  for (const c of ciblesDeZone ?? []) {
+    const cle = `participant:${c.id}`;
+    if (cle === targetKey || !effects.some((e) => e.action === "deal_damage" && e.who === cle && e.damage_type)) continue;
+    defenses[cle] = await targetDamageDefenses(supabase, { target: c, isPc: c.entity_id !== null && pcEntityIds.has(c.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)) });
+  }
+
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,
     actor: ctx ? { entityId: ctx.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value } : null,
     scene: null,
     spend: null,
-    ...(defensesCible ? { defenses: { [targetKey]: defensesCible } } : {}),
+    ...(Object.keys(defenses).length > 0 ? { defenses } : {}),
     effects,
     note: `Cibler — ${facts[0] ?? input.kind}`,
     fromEventId: rollEvent.id,
@@ -1840,6 +1888,44 @@ export async function resolveTargetedRoll(
   const targetOutOfFight = targetAfter
     ? isOutOfFight({ isPc: targetIsPc, hpCurrent: targetAfter.hp.current, hpMax: target.hp_max })
     : false;
+  // V4-144 : les PJ pris dans la zone reçoivent leur demande de sauvegarde (dégâts figés), comme à une cible seule.
+  let saveRequestIdDeZone: string | null = null;
+  if (demandesDeZone.length > 0) {
+    if (joueur) {
+      const lignes = demandesDeZone.map((d) => ({ id: randomUUID(), d }));
+      await applySignedEngineChange(supabase, {
+        campaignId: params.campaignId,
+        changes: lignes.map(({ id, d }) => ({
+          kind: "save_request" as const,
+          id,
+          request: { combat_id: combat.id, target_id: d.cible.id, label: d.label, ability: d.ability, dc: d.dc, effect: d.effect as unknown as Record<string, unknown>, origin_roll_id: rollEvent.id },
+        })),
+      });
+      saveRequestIdDeZone = lignes[0]?.id ?? null;
+    } else {
+      for (const d of demandesDeZone) {
+        const request = await insertSaveRequest(supabase, {
+          campaignId: params.campaignId,
+          combatId: combat.id,
+          originRollId: rollEvent.id,
+          targetKind: "participant",
+          targetId: d.cible.id,
+          targetEntityId: d.cible.entity_id,
+          targetUserId: d.cible.entity_id ? (campaignCharacters.find((c) => c.entity_id === d.cible.entity_id)?.user_id ?? null) : null,
+          label: d.label,
+          ability: d.ability,
+          dc: d.dc,
+          effect: d.effect as unknown as Json,
+        });
+        saveRequestIdDeZone ??= request.id;
+      }
+    }
+  }
+  // V4-144 : les autres cibles d'un sort de zone qui tombent.
+  for (const c of ciblesDeZone ?? []) {
+    const apres = c.id === target.id ? undefined : outcome.applied.state.actors[`participant:${c.id}`];
+    if (apres && isOutOfFight({ isPc: c.entity_id !== null && pcEntityIds.has(c.entity_id), hpCurrent: apres.hp.current, hpMax: c.hp_max })) facts.push(`${c.label} est hors de combat.`);
+  }
 
   // V4-109 (esquisse A) : un monstre vient de toucher un personnage au contact ; Représailles s'offre sous sa ligne.
   if (
@@ -1867,7 +1953,7 @@ export async function resolveTargetedRoll(
     chained,
     rollEventId: rollEvent.id,
     rollWindowId: null,
-    saveRequestId: null,
+    saveRequestId: saveRequestIdDeZone,
     dice: rollsForDisplay(shown),
   };
 }

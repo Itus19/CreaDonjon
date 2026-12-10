@@ -13,9 +13,10 @@ import { estIncantation } from "@/src/core/rules/npcSpells";
 import RangeesLancer from "./RangeesLancer";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
-import { actionsDeMonstre, choixDuMagicien, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
+import { actionsDeMonstre, choixDuMagicien, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { PASTILLE_EPARGNE, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
@@ -58,6 +59,8 @@ interface OuvrirJet {
   pastillesCoupBrutal?: PastilleDeJet[];
   /** V4-134 : le bouton « Relancer l'attaque · Sort ciblé » d'une attaque de sort ratée. */
   relanceCiblee?: string;
+  /** V4-144 : la zone d'un sort à sauvegarde ; « Cibler » coche alors plusieurs créatures. */
+  zone?: ZoneDeSort | null;
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -97,6 +100,7 @@ function useOuvrirJet(params: {
         ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
         ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
         ...(jet.relanceCiblee ? { relanceCiblee: jet.relanceCiblee } : {}),
+        ...(jet.zone ? { zone: jet.zone } : {}),
       })
     );
   };
@@ -251,7 +255,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
     const nom = nomDe({ kind: "rule", key: c.spellKey });
     const action = { kind: "spell" as const, spellKey: c.spellKey, slotLevel: c.niveau, itemSpell: c.itemSpell };
     const libelle = c.genre === "spell_attack" ? t("touche") : c.genre === "spell_save" ? t("sauvegarde") : t("soin");
-    ouvrir({ nom, titre: `${nom} · ${libelle}`, kind: c.genre, action, formule: null, touche: c.genre === "spell_attack" });
+    ouvrir({ nom, titre: `${nom} · ${libelle}`, kind: c.genre, action, formule: null, touche: c.genre === "spell_attack", zone: zoneDuSort(blocsDeRegle[c.spellKey]) });
   }
 
   return (
@@ -288,6 +292,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
         ];
         const relanceCiblee = genre === "spell_attack" ? ensorceleur.relanceCiblee : undefined;
         const detail = niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
+        const zone = zoneDuSort(blocsDeRegle[s.cle]);
         return (
           <Rangee key={s.cle} nom={nom} detail={detail}>
             {genre === "spell_attack" && (
@@ -296,7 +301,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
               </button>
             )}
             {genre === "spell_save" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sauvegarde")}`, kind: "spell_save", action, formule: null, touche: false, pastilles })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sauvegarde")}`, kind: "spell_save", action, formule: null, touche: false, pastilles, zone })} className={BOUTON_JET}>
                 {t("sauvegarde")} ▸
               </button>
             )}
@@ -306,7 +311,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
                   type="button"
                   disabled={!contexte.enCours}
                   title={indice}
-                  onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sansEmplacement")}`, kind: genre, action: actionGratuite, formule: null, touche: genre === "spell_attack", pastilles, relanceCiblee })}
+                  onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sansEmplacement")}`, kind: genre, action: actionGratuite, formule: null, touche: genre === "spell_attack", pastilles, relanceCiblee, zone })}
                   className={BOUTON_JET_OR}
                 >
                   {t("sansEmplacement")} ▸

@@ -193,6 +193,8 @@ export const targetedRollSchema = z.object({
     z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }),
   ]),
   targetId: z.string().uuid(),
+  /** V4-144 (esquisse A), sort à sauvegarde seulement : les autres cibles cochées ; le serveur lance alors toutes les sauvegardes. */
+  extraTargetIds: z.array(z.string().uuid()).max(29).optional(),
   advantage: z.enum(["normal", "advantage", "disadvantage"]).default("normal"),
   /** Dégâts seulement : la demande chaînée d'une attaque critique double les dés. */
   critical: z.boolean().default(false),
@@ -226,6 +228,8 @@ export const playerTargetedRollSchema = z
       z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }).strict(),
     ]),
     targetId: z.string().uuid(),
+    /** V4-144 : les autres cibles cochées d'un sort à sauvegarde. */
+    extraTargetIds: z.array(z.string().uuid()).max(29).optional(),
     advantage: z.enum(["normal", "advantage", "disadvantage"]).default("normal"),
     damageToken: z.string().min(1).max(2000).optional(),
   })
