@@ -4,6 +4,7 @@ import { zModifier } from "../schemas/rule-blocks/primitives";
 import { materialiserModificateurs, resolveDeclaredModifiers, rollBonus, type ActiveEffect, type BonusDie } from "./sheet";
 import type { FaitsDuJet } from "./situation";
 import type { TriggerEvent } from "./triggers";
+import { zPeriodiqueFige, zZoneFigee, type PeriodiqueFige, type ZoneFigee } from "./zones";
 
 /**
  * V3.1-129 (ADR 0060 §3) — les effets qui DURENT, en fonctions pures.
@@ -55,6 +56,10 @@ export interface ActiveDurableEffect {
   restrictions?: ActionRestriction[];
   rolls?: RollsBrick;
   sourceLink?: SourceLinkBrick;
+  /** V4-108 (D5, D6) : la zone qui dure, figée à la pose avec les nombres de la source. */
+  zone?: ZoneFigee;
+  /** V4-108 (D11) : l'effet de chaque tour, figé à la pose. */
+  periodic?: PeriodiqueFige[];
 }
 
 export interface RepeatSave {
@@ -87,6 +92,9 @@ export function instantiateDurableEffect(
     tokenValues?: Record<string, number>;
     /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
     slotLevel?: number;
+    /** V4-108 : la zone et l'effet de chaque tour, déjà figés avec les nombres de la source (`figerZone`, `figerPeriodiques`). */
+    zone?: ZoneFigee;
+    periodic?: PeriodiqueFige[];
   },
 ): ActiveDurableEffect {
   const d = def.duration;
@@ -123,6 +131,8 @@ export function instantiateDurableEffect(
     ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
     ...(def.rolls ? { rolls: def.rolls } : {}),
     ...(def.source_link ? { sourceLink: def.source_link } : {}),
+    ...(def.zone && at.zone ? { zone: at.zone } : {}),
+    ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
   };
 }
 
@@ -382,6 +392,9 @@ export const zStoredEffectPayload = z.object({
   restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
   rolls: zRollsBrick.optional(),
   sourceLink: zSourceLinkBrick.optional(),
+  /** V4-108 : absents des lignes antérieures. */
+  zone: zZoneFigee.optional(),
+  periodic: z.array(zPeriodiqueFige).optional(),
 });
 
 export interface StoredEffectRow {
@@ -416,6 +429,8 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.restrictions ? { restrictions: e.restrictions } : {}),
       ...(e.rolls ? { rolls: e.rolls } : {}),
       ...(e.sourceLink ? { sourceLink: e.sourceLink } : {}),
+      ...(e.zone ? { zone: e.zone } : {}),
+      ...(e.periodic ? { periodic: e.periodic } : {}),
     },
   };
 }

@@ -3,6 +3,7 @@ import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { instantiateDurableEffect, type ActiveDurableEffect } from "./durableEffects";
+import { figerPeriodiques, figerZone } from "./zones";
 import { resolveEffectList, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
 
 /**
@@ -99,6 +100,15 @@ export function runEffectList(p: {
       const repeatSaveDc = def.repeat_save ? nombre(def.repeat_save.dc, refs, p.rng) : undefined;
       // V3.1-163 (ADR 0101) : les valeurs du jeton aussi (le dé du barde, selon le niveau du barde).
       const tokenValues = def.token?.values ? Object.fromEntries(Object.entries(def.token.values).map(([k, f]) => [k, nombre(f, refs, p.rng)])) : undefined;
+      // V4-108 : la zone et l'effet de chaque tour se figent aussi (DD du lanceur, niveau d'emplacement) ; les dés restent des dés.
+      let zone: ReturnType<typeof figerZone> | undefined;
+      let periodic: ReturnType<typeof figerPeriodiques> | undefined;
+      try {
+        zone = def.zone ? figerZone(def.zone, refs) : undefined;
+        periodic = def.periodic ? figerPeriodiques(def.periodic, refs) : undefined;
+      } catch (err) {
+        throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
+      }
       applied.push(
         instantiateDurableEffect(def, {
           bearer: e.who,
@@ -110,6 +120,8 @@ export function runEffectList(p: {
           ...(repeatSaveDc !== undefined ? { repeatSaveDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
           ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
+          ...(zone ? { zone } : {}),
+          ...(periodic ? { periodic } : {}),
         }),
       );
     }
