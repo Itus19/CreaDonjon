@@ -1,6 +1,7 @@
 import "server-only";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
+import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { immunitesDEtat } from "@/src/core/rules/etats";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
@@ -571,6 +572,14 @@ export type TargetedRollErrorReason =
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
   | "save_gm_only";
 
+/** V4-130 : l'action d'une attaque sans ce qui se choisit aux dégâts (l'effet du Coup brutal). */
+function sansChoixDesDegats(action: TargetedRollInput["action"]): TargetedRollInput["action"] {
+  if (action.kind !== "weapon" || action.brutalEffects === undefined) return action;
+  const reste = { ...action };
+  delete reste.brutalEffects;
+  return reste;
+}
+
 /** La demande de dégâts posée par une attaque qui touche : même acteur, même action, même cible ; dés doublés au critique. */
 export interface ChainedDamage {
   kind: "damage";
@@ -789,6 +798,8 @@ export async function resolveTargetedRoll(
     freeCast?: boolean;
     /** V4-109 : la reprise d'un sort suspendu pour Contresort, le MJ ayant répondu — il ne se suspend pas deux fois. Jamais par une route. */
     contresortTranche?: boolean;
+    /** V4-130 : l'activation de la Témérité demandée dans l'outil de dés (`temeriteParLaFiche`), fournie par la route : ce service ne peut importer les activations (cycle). */
+    activerTemerite?: ActiverTemerite;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -814,7 +825,8 @@ export async function resolveTargetedRoll(
       jetonDegats !== null &&
       jetonDegats.actor === (input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId) &&
       jetonDegats.target === target.id &&
-      jetonDegats.action === canonicalJson(input.action);
+      // V4-130 : l'effet du Coup brutal se choisit aux dégâts, après la touche : il n'est pas dans l'action signée.
+      jetonDegats.action === canonicalJson(sansChoixDesDegats(input.action));
     if (!memeAttaque) return { ok: false, reason: "invalid_action" };
   }
   const critique = joueur ? (jetonDegats?.critical ?? false) : input.critical;
@@ -974,7 +986,29 @@ export async function resolveTargetedRoll(
       acBonus = params.preset.attack.acBonus;
       shown.push(attack);
     } else if (action.kind === "weapon" && ctx) {
-      const rolled = await rollWeaponAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, advantage: avantage, locale: params.locale });
+      // V4-130 (esquisses A et B) : la Témérité et le Coup brutal demandés dans l'outil de dés, vérifiés avant le d20.
+      const barbare =
+        action.reckless || action.brutal
+          ? await barbareAvantLeJet(supabase, {
+              ctx,
+              campaignId: params.campaignId,
+              callerIsGm: !joueur,
+              itemId: action.itemId,
+              avantageActuel: avantage,
+              temerite: action.reckless === true,
+              coupBrutal: action.brutal ? [] : null,
+              ...(params.activerTemerite ? { activerTemerite: params.activerTemerite } : {}),
+            })
+          : null;
+      if (barbare) hintsBefore.push(...barbare.notes.map((n) => `${n}.`));
+      const rolled = await rollWeaponAttack(supabase, {
+        entityId: ctx.entityId,
+        campaignId: params.campaignId,
+        itemId: action.itemId,
+        advantage: barbare?.forcerNormal && avantage === "advantage" ? "normal" : avantage,
+        ...(barbare?.forcerNormal ? { renonceALAvantage: true } : {}),
+        locale: params.locale,
+      });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
       attack = rolled.attack;
@@ -1275,6 +1309,30 @@ export async function resolveTargetedRoll(
       });
       if (r.kind === "window") return pendingResult(r.windowId, [`Dégâts sur ${target.label} : ${total} — en attente des réactions.`], shown);
       total = r.roll.total;
+    }
+    // V4-130 (esquisse B) : le Coup brutal pris au jet et la Frénésie, aux dégâts qui suivent la touche (dés du serveur).
+    if (action.kind === "weapon" && ctx) {
+      const barbare = await barbareAuxDegatsDeLaTable(supabase, {
+        ctx,
+        campaignId: params.campaignId,
+        callerIsGm: !joueur,
+        itemId: action.itemId,
+        effetsChoisis: action.brutalEffects ?? [],
+        critique,
+        cible: {
+          key: targetKey,
+          participantId: target.id,
+          label: target.label,
+          etats: Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : [],
+        },
+        round: combat.round,
+      });
+      if (barbare) {
+        total += barbare.bonus;
+        shown.push(...barbare.jets);
+        effects.push(...barbare.effects);
+        for (const f of barbare.faits) fait(f);
+      }
     }
     amount = total;
     fait(`Dégâts sur ${target.label} : ${total}${critique ? " (critique)" : ""}.`);

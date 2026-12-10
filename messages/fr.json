@@ -2466,6 +2466,17 @@
     "surchargeDetail": "dégâts maximaux ; la première fois depuis le repos long sans contrecoup, puis des d12 nécrotiques",
     "epargner": "Épargner cette cible",
     "epargnerDetail": "Façonneur de sorts : sauvegarde réussie d'office, aucun dégât ({n} créatures par lancer)",
+    "temerite": "Témérité",
+    "temeriteDetail": "avantage aux attaques de Force ce tour ; les attaques contre toi aussi, jusqu'à ton prochain tour",
+    "coupBrutal": "Coup brutal",
+    "coupBrutalDetail": "sans l'avantage ; si le coup porte, +1d10 et un effet au choix aux dégâts",
+    "coupBrutalEffet": {
+      "forceful": "Repousser 4,5 m",
+      "hamstring": "Entraver : −4,5 m de Vitesse",
+      "staggering": "Déstabiliser : désavantage à sa prochaine sauvegarde",
+      "sundering": "Fendre : +5 au prochain allié"
+    },
+    "coupBrutalEffetDetail": "Coup brutal : {n, plural, one {un effet} other {# effets différents}} au choix",
     "sansEmplacement": "Sans emplacement",
     "aVolonte": "à volonté",
     "parRepos": "une fois par repos",
@@ -2838,6 +2849,8 @@
         "permanent": "permanent"
       },
       "utiliser": "Utiliser",
+      "prolonger": "Prolonger",
+      "rageActive": "Rage active : l'action Bonus la prolonge, sans usage",
       "variante": "Variante de {nom}",
       "ressourceInsuffisante": "Plus assez de {ressource}.",
       "sansCampagne": "Cette fiche n'est liée à aucune campagne : rien ne peut s'y jouer.",

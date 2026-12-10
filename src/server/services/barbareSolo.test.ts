@@ -21,14 +21,13 @@ let activation: { applied: { bearer: string; label: string }[]; changes: string[
 
 vi.mock("@/src/server/services/turnBudgetWrite", () => ({
   lireTourDuPj: async () => ({ ligne: { id: "p-pj", label: "Brunhild" }, usage: { reaction_at: null, once }, budget: { at: "2:0", action: 1, bonus: 0, attacks: 0, extraNotMagic: 0, gestures: 1 }, stamp: "2:0" }),
-  daterDuTour: (o: Record<string, string>, cles: string[], stamp: string) => ({ ...o, ...Object.fromEntries(cles.map((c) => [c, stamp])) }),
+  daterPourLeTour: async (_s: unknown, p: { cles: string[] }) => {
+    ecritures.push(p.cles);
+    return true;
+  },
 }));
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatParticipantById: async () => ({ id: "p-garde", conditions: etatsCible }),
-  updateCombatParticipant: async (_s: unknown, id: string, patch: unknown) => {
-    ecritures.push({ id, patch });
-    return {};
-  },
 }));
 vi.mock("@/src/server/services/featureActivation", () => ({
   activateFeature: async (_s: unknown, p: unknown) => {
@@ -45,7 +44,10 @@ vi.mock("@/src/server/services/soloBottes", () => ({
   },
 }));
 
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (max: number) => max - 1 } }));
+
 const { barbareALaPose, barbareALaTouche, rageSolo } = await import("./barbareSolo");
+const { barbareAvantLeJet, barbareAuxDegatsDeLaTable } = await import("./barbareAuJet");
 const supabase = {} as SupabaseClient<Database>;
 
 const ctx = (aptitudes: string[], effets: { ruleKey: string; effectId: string }[] = [], arme: { properties: string[]; isRanged: boolean } = { properties: [], isRanged: false }) =>
@@ -108,7 +110,7 @@ describe("V4-130 — Coup brutal à la pose", () => {
     const r = await poser(ctx(BARBARE_9, [TEMERAIRE]), "un coup brutal au jarret");
     expect(r?.coups).toEqual(["hamstring"]);
     expect(r?.forcerNormal).toBe(true);
-    expect(ecritures).toEqual([{ id: "p-pj", patch: { turnUsage: { reaction_at: null, once: { "coup-brutal": "2:0" } } } }]);
+    expect(ecritures).toEqual([["coup-brutal"]]);
   });
 
   it("Témérité et Coup brutal dans la même phrase", async () => {
@@ -187,5 +189,39 @@ describe("V4-130 — entrer en Rage ou la prolonger par la phrase", () => {
     expect(await rager("j'entre en rage", ["fighter-second-wind"])).toBeNull();
     expect(await rager("je frappe le garde")).toBeNull();
     expect(activations).toHaveLength(0);
+  });
+});
+
+describe("V4-130 — à la table (esquisses A et B)", () => {
+  const cible = { key: "participant:p-garde", participantId: "p-garde", label: "le garde", etats: [] };
+  const degats = (c: CharacterActionContext, effetsChoisis: ("forceful" | "hamstring" | "staggering" | "sundering")[], critique = false) =>
+    barbareAuxDegatsDeLaTable(supabase, { ctx: c, campaignId: "camp", callerIsGm: true, itemId: "hache", effetsChoisis, critique, cible, round: 2 });
+
+  it("pastille Témérité sans activation fournie : rien n'est joué, la raison est dite", async () => {
+    const r = await barbareAvantLeJet(supabase, { ctx: ctx(BARBARE_9), campaignId: "camp", callerIsGm: true, itemId: "hache", avantageActuel: "normal", temerite: true, coupBrutal: null });
+    expect(r?.avantage).toBe("normal");
+    expect(r?.notes[0]).toContain("Témérité non jouée");
+  });
+
+  it("pastille Coup brutal : l'avantage est renoncé avant le d20, l'effet se choisira aux dégâts", async () => {
+    const r = await barbareAvantLeJet(supabase, { ctx: ctx(BARBARE_9, [TEMERAIRE]), campaignId: "camp", callerIsGm: true, itemId: "hache", avantageActuel: "advantage", temerite: false, coupBrutal: [] });
+    expect(r?.forcerNormal).toBe(true);
+    expect(ecritures).toEqual([["coup-brutal"]]);
+  });
+
+  it("aux dégâts : le Coup brutal pris ce tour lance son d10 (doublé au critique) et pose la marque choisie, une seule fois", async () => {
+    once = { "coup-brutal": "2:0" };
+    const r = await degats(ctx(BARBARE_9, [TEMERAIRE]), ["hamstring"], true);
+    expect(r?.jets[0]?.expression).toContain("2d10");
+    expect(r?.jets[0]?.total).toBe(20);
+    expect(r?.bonus).toBe(r?.jets[0]?.total);
+    expect(r?.effects.length).toBeGreaterThan(0);
+    expect(ecritures).toEqual([["coup-brutal:joue"]]);
+    once = { "coup-brutal": "2:0", "coup-brutal:joue": "2:0" };
+    expect(await degats(ctx(BARBARE_9, [TEMERAIRE]), ["hamstring"])).toBeNull();
+  });
+
+  it("aux dégâts sans Coup brutal pris ce tour : rien", async () => {
+    expect(await degats(ctx(BARBARE_9, [TEMERAIRE]), ["hamstring"])).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import { playerTargetedRollSchema } from "@/lib/combats/schemas";
 import { TARGETED_ROLL_MESSAGES } from "@/lib/combats/targetedRollMessages";
 import { checkSheetActionAccess } from "@/src/server/services/sheetActionAccess";
 import { resolveTargetedRoll } from "@/src/server/services/targetedRoll";
+import { temeriteParLaFiche } from "@/src/server/services/barbareSolo";
 import type { Locale } from "@/src/i18n/request";
 
 const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().uuid() });
@@ -37,13 +38,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   try {
+    const locale = (await getLocale()) as Locale;
+    const acteur = parsed.data.actor;
     const result = await resolveTargetedRoll(supabase, {
       campaignId: adresse.data.campaignId,
       combatId: adresse.data.combatId,
       callerId: user.id,
-      locale: (await getLocale()) as Locale,
+      locale,
       input: { ...parsed.data, critical: false, secret: false },
       callerIsGm: false,
+      // V4-130 : la Témérité demandée dans l'outil de dés s'active par la fiche du PJ.
+      ...(acteur.kind === "character"
+        ? { activerTemerite: temeriteParLaFiche(supabase, { entityId: acteur.entityId, campaignId: adresse.data.campaignId, callerId: user.id, callerIsGm: false, locale }) }
+        : {}),
     });
     if (!result.ok) {
       const { status, error } = TARGETED_ROLL_MESSAGES[result.reason];

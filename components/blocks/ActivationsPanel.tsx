@@ -15,6 +15,7 @@ import {
   ciblesActivationJoueur,
   ciblesActivationMj,
   ligneResultat,
+  rageAProlonger,
   resumeActivation,
   ressourceManquante,
   ressourceRestante,
@@ -253,6 +254,8 @@ function CarteCapacite(
     return r ? localized(r.label, locale) : cle;
   };
 
+  // V4-130 : la Rage déjà active se prolonge d'une action Bonus, sans dépenser d'utilisation (choix A de l'auteur).
+  const prolonger = rageAProlonger(p.ruleKey, p.effets);
   const morceaux: string[] = [t(`action.${resume.action}`)];
   if (p.sort) morceaux.push(niveauDeBase > 0 ? t("emplacementDeNiveau", { niveau: niveauDeBase }) : t("sortMineur"));
   for (const c of resume.couts) morceaux.push(`${c.montant} ${nomRessource(c.cle)}`);
@@ -357,14 +360,14 @@ function CarteCapacite(
   const ouvert = cibles !== null;
   const zoneOuverte = zone !== null;
   const occupe = p.busy || envoi || cibles === "lecture" || zone === "lecture";
-  const bloque = campaignId === null || manquante !== null || sansEmplacement;
+  const bloque = campaignId === null || (manquante !== null && !prolonger) || sansEmplacement;
 
   return (
     <div className={CARTE}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="break-words text-sm font-semibold text-ink">{nomCapacite}</span>
-          <span className="break-words text-xs text-ink-muted">{morceaux.join(" · ")}</span>
+          <span className="break-words text-xs text-ink-muted">{prolonger ? t("rageActive") : morceaux.join(" · ")}</span>
         </div>
         {!ouvert && !zoneOuverte && !reaction && (
           <button
@@ -373,7 +376,7 @@ function CarteCapacite(
             disabled={occupe || bloque}
             onClick={() => (zoneActivation ? void ouvrirZone() : visePersonne ? void ouvrirChoix() : void jouer([]))}
           >
-            {zoneActivation ? t("poserZone") : t("utiliser")}
+            {zoneActivation ? t("poserZone") : prolonger ? t("prolonger") : t("utiliser")}
           </button>
         )}
       </div>
@@ -492,7 +495,7 @@ function CarteCapacite(
       )}
 
       {campaignId === null && <p className="text-xs text-ink-muted">{t("sansCampagne")}</p>}
-      {manquante !== null && <p className="text-xs text-ink-muted">{t("ressourceInsuffisante", { ressource: nomRessource(manquante) })}</p>}
+      {manquante !== null && !prolonger && <p className="text-xs text-ink-muted">{t("ressourceInsuffisante", { ressource: nomRessource(manquante) })}</p>}
 
       {zone === "lecture" && <p className="text-xs text-ink-muted">{t("lectureCombat")}</p>}
       {zone === "aucunCombat" && <p className="text-xs text-ink-muted">{t("aucunCombat")}</p>}

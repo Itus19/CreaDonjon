@@ -1,17 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, Json } from "@/src/types/database";
+import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { Advantage } from "@/src/core/rules/weaponMastery";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
-import { weaponAttackAbility } from "@/src/core/rules/action";
 import {
   COUP_BRUTAL,
-  FICHES_DE_COUP_BRUTAL,
-  ONCE_COUP_BRUTAL,
   ONCE_FRENESIE,
-  ONCE_PREMIERE_ATTAQUE,
   RAGE,
   RAGE_EFFECT,
   TEMERITE,
@@ -19,22 +15,19 @@ import {
   coupBrutalALaTouche,
   coupBrutalAuMax,
   coupBrutalDansLaPhrase,
-  coupBrutalPermis,
   coupsBrutauxConnus,
   desDeFrenesie,
   entreEnRage,
   frenesieSApplique,
   prolongeLaRage,
   temeriteDansLaPhrase,
-  temeritePermise,
-  type CoupBrutal,
-  type RefusDeCoupBrutal,
 } from "@/src/core/rules/barbare";
-import { getCombatParticipantById, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatParticipantById } from "@/src/server/repos/combats";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { activateFeature } from "@/src/server/services/featureActivation";
-import { daterDuTour, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { aptitudesDe, barbareAvantLeJet, caracteristiqueDeLArme, enRage, temeraire, type ActiverTemerite, type BarbareALaPose } from "@/src/server/services/barbareAuJet";
+import { daterPourLeTour, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -61,32 +54,30 @@ type TypedClient = SupabaseClient<Database>;
  * combat et ses lignes ; une ligne de plus pour les marques ou la poussée.
  */
 
-const RAISON_FR: Record<RefusDeCoupBrutal, string> = {
-  sans_aptitude: "sa fiche ne le permet pas",
-  sans_temerite: "il faut la Témérité ce tour-ci",
-  pas_la_force: "l'attaque doit être de Force",
-  desavantage: "le jet a déjà un désavantage",
-  deja_fait: "un seul par tour",
-};
-
-const aptitudesDe = (ctx: CharacterActionContext) => ctx.sheet.features.map((f) => f.key);
-const temeraire = (ctx: CharacterActionContext) => ctx.activeEffects.some((e) => e.ruleKey === TEMERITE && e.effectId === TEMERITE_EFFECT);
-const enRage = (ctx: CharacterActionContext) => ctx.activeEffects.some((e) => e.ruleKey === RAGE && e.effectId === RAGE_EFFECT);
-
-/** La caractéristique de l'attaque avec cet objet du sac (Force, ou Dextérité pour une arme à distance ou de finesse qui y gagne). */
-function caracteristiqueDeLArme(ctx: CharacterActionContext, itemId: string): "str" | "dex" | null {
-  const item = ctx.inventoryData?.items.find((i) => i.id === itemId);
-  const ref = item && "ref" in item ? item.ref : null;
-  const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  return arme ? weaponAttackAbility(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod) : null;
-}
-
-export interface BarbareALaPose {
-  /** L'avantage à combiner (la Témérité prise maintenant), ou `forcer` : le Coup brutal renonce à tout avantage. */
-  avantage: Advantage;
-  forcerNormal: boolean;
-  coups: CoupBrutal[];
-  notes: string[];
+/**
+ * La Témérité activée par la fiche (effet de la Témérité, sans compter de geste :
+ * elle accompagne l'attaque). Une fermeture : rien n'est lu tant qu'elle n'est pas appelée.
+ * Passée à `barbareAvantLeJet` par le solo et par les routes du jet ciblé.
+ */
+export function temeriteParLaFiche(
+  supabase: TypedClient,
+  p: { entityId: string; campaignId: string; callerId: string; callerIsGm: boolean; locale: Locale }
+): ActiverTemerite {
+  return async () => {
+    const r = await activateFeature(supabase, {
+      entityId: p.entityId,
+      campaignId: p.campaignId,
+      ruleKey: TEMERITE,
+      activationId: TEMERITE_EFFECT,
+      variantId: null,
+      targetParticipantIds: [],
+      callerId: p.callerId,
+      callerIsGm: p.callerIsGm,
+      locale: p.locale,
+      skipBudget: true,
+    });
+    return r.ok ? { ok: true } : { ok: false, reason: r.reason };
+  };
 }
 
 export async function barbareALaPose(
@@ -95,59 +86,16 @@ export async function barbareALaPose(
 ): Promise<BarbareALaPose | null> {
   const aptitudes = aptitudesDe(p.ctx);
   if (!aptitudes.includes(TEMERITE)) return null;
-  const tour = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
-  if (!tour) return null;
-  const caracteristique = caracteristiqueDeLArme(p.ctx, p.itemId);
-  const notes: string[] = [];
-  let avantage: Advantage = "normal";
-  let estTemeraire = temeraire(p.ctx);
-
-  if (!estTemeraire && temeriteDansLaPhrase(p.text)) {
-    const premiere = tour.usage.once[ONCE_PREMIERE_ATTAQUE] !== tour.stamp;
-    if (!temeritePermise({ premiereAttaqueDuTour: premiere })) notes.push("Témérité écartée : seulement à la première attaque du tour");
-    else if (caracteristique !== "str") notes.push("Témérité écartée : l'attaque doit être de Force");
-    else {
-      const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
-      const r = await activateFeature(supabase, {
-        entityId: p.ctx.entityId,
-        campaignId: p.campaignId,
-        ruleKey: TEMERITE,
-        activationId: TEMERITE_EFFECT,
-        variantId: null,
-        targetParticipantIds: [],
-        callerId: p.callerId,
-        callerIsGm,
-        locale: p.locale,
-        skipBudget: true,
-      });
-      if (r.ok) {
-        estTemeraire = true;
-        avantage = "advantage";
-        notes.push("Témérité : avantage aux attaques de Force ce tour, et les attaques contre lui l'ont aussi jusqu'à son prochain tour");
-      } else notes.push(`Témérité non jouée (${r.reason})`);
-    }
-  }
-
-  let coups: CoupBrutal[] = [];
   const connus = coupsBrutauxConnus(aptitudes);
-  const choisis = connus.length > 0 ? coupBrutalDansLaPhrase(p.text, connus, coupBrutalAuMax(aptitudes).effets) : null;
-  if (choisis && choisis.length > 0) {
-    const refus = coupBrutalPermis({
-      aptitudes,
-      temeraire: estTemeraire,
-      caracteristique,
-      desavantageAilleurs: p.avantageActuel === "disadvantage",
-      dejaCeTour: tour.usage.once[ONCE_COUP_BRUTAL] === tour.stamp,
-    });
-    if (refus) notes.push(`Coup brutal écarté : ${RAISON_FR[refus]}`);
-    else {
-      coups = choisis;
-      notes.push(`Coup brutal (${choisis.map((c) => FICHES_DE_COUP_BRUTAL[c].nom).join(", ")}) : l'avantage est renoncé, s'il touche`);
-      await updateCombatParticipant(supabase, tour.ligne.id, { turnUsage: { ...tour.usage, once: daterDuTour(tour.usage.once, [ONCE_COUP_BRUTAL], tour.stamp) } as unknown as Json });
-    }
-  }
-  if (notes.length === 0 && coups.length === 0 && avantage === "normal") return null;
-  return { avantage, forcerNormal: coups.length > 0, coups, notes };
+  const coups = connus.length > 0 ? coupBrutalDansLaPhrase(p.text, connus, coupBrutalAuMax(aptitudes).effets) : null;
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+  return barbareAvantLeJet(supabase, {
+    ...p,
+    callerIsGm,
+    temerite: temeriteDansLaPhrase(p.text),
+    coupBrutal: coups,
+    activerTemerite: temeriteParLaFiche(supabase, { entityId: p.ctx.entityId, campaignId: p.campaignId, callerId: p.callerId, callerIsGm, locale: p.locale }),
+  });
 }
 
 /**
@@ -193,7 +141,7 @@ export async function barbareALaTouche(
     if (frenesie.count > 0) {
       des.push({ ...frenesie, label: "Frénésie" });
       facts.push(`Frénésie : ${frenesie.count}d6 de dégâts en plus.`);
-      await updateCombatParticipant(supabase, tour.ligne.id, { turnUsage: { ...tour.usage, once: daterDuTour(tour.usage.once, [ONCE_FRENESIE], tour.stamp) } as unknown as Json });
+      await daterPourLeTour(supabase, { campaignId: p.campaignId, actor: { entityId: p.ctx.entityId }, cles: [ONCE_FRENESIE], callerIsGm: true });
     }
   }
   return { effects, facts, des, ...(zone ? { zone } : {}) };
@@ -235,3 +183,6 @@ export async function rageSolo(
       : `La Rage n'a pas pu être jouée (${r.reason}).`;
   return { geste: { budget: lu.budget, over: r.ok ? r.overBudget : false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu }, fait, aide: null };
 }
+
+
+export type { BarbareALaPose };

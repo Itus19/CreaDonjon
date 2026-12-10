@@ -28,6 +28,8 @@ export const ONCE_RAGE_ENTREE = "rage:entree";
 export const ONCE_PREMIERE_ATTAQUE = "attaque:premiere";
 export const ONCE_FRENESIE = "frenesie";
 export const ONCE_COUP_BRUTAL = "coup-brutal";
+/** À la table, le Coup brutal pris ce tour a déjà joué ses dés et son effet (les dégâts suivent la touche). */
+export const ONCE_COUP_BRUTAL_JOUE = "coup-brutal:joue";
 
 // --- la Rage ----------------------------------------------------------------------
 

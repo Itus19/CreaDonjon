@@ -271,6 +271,16 @@ export async function depenserGesteSolo(
 }
 
 /**
+ * V4-130 — dater des usages du tour (Coup brutal, Frénésie) sur la ligne du
+ * participant, de la date de SON tour ; une joueuse par changement signé.
+ * Hors combat : rien. Coût : le combat, ses lignes, une écriture.
+ */
+export async function daterPourLeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; cles: readonly string[]; callerIsGm: boolean }): Promise<boolean> {
+  const r = await updateTurnBudgetFor(supabase, params, (initial) => ({ budget: initial, over: false }), undefined, (once, stamp) => daterDuTour(once, params.cles, stamp));
+  return r !== null;
+}
+
+/**
  * V4-125 (Frappe malicieuse, Repli) — s'éloigner ne provoque plus d'attaque
  * d'opportunité ce tour-ci (`disengaged`, comme Se désengager), sans dépenser
  * d'action. Hors combat : rien. Coût : le combat, ses lignes, une écriture.
