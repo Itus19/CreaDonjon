@@ -3,6 +3,7 @@ import type { EffectNode } from "./triggers";
 import type { EffectsBlockData, SpellCastingTime, SpellDuration } from "../schemas/rule-blocks/spellBlocks";
 import { imposedConditions } from "../schemas/rule-blocks/spellBlocks";
 import type { BudgetKind } from "./actionBudget";
+import type { TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
 
 /**
  * V3.2-96 — Lancer un sort en solo : ce que le moteur sait en jouer, et où
@@ -45,7 +46,7 @@ export interface SpellSummary {
   formula: FormulaNode | null;
   damageType: string | undefined;
   conditions: string[];
-  filter: { creature_types?: string[]; exclude_creature_types?: string[] } | null;
+  filter: TargetFilter | null;
   repeatSave: boolean;
   /** Le texte d'un effet seulement décrit (`narrate_hint`). */
   described: string | null;

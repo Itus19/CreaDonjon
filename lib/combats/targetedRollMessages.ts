@@ -16,6 +16,7 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   not_a_spellcaster: { status: 400, error: "Ce personnage ne lance pas de sorts." },
   not_found: { status: 404, error: "Fiche introuvable." },
   invalid_target: { status: 422, error: "Cet effet ne peut pas viser cette cible." },
+  untargetable: { status: 422, error: "L'arme spirituelle est un objet de sort : on ne peut pas la viser." },
   save_gm_only: { status: 409, error: "Un sort à jet de sauvegarde se résout par le MJ." },
   // V4-59 : un sort lancé depuis un objet du sac.
   item_attunement_required: { status: 400, error: "Cet objet demande un lien : harmonise-toi avec lui avant de t'en servir." },

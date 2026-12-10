@@ -21,6 +21,8 @@ export async function consumeGrantedToken(
 ): Promise<void> {
   const r = consumeToken(effects, { instanceId: params.instanceId, by: params.bearer });
   if (!r.ok) throw new Error(`Jeton introuvable ou d'un autre porteur (${r.reason}).`);
+  // V4-107 (D7) : un jeton sans limite ne change pas ; rien à écrire.
+  if (effects.find((e) => e.instanceId === params.instanceId)?.tokenUnlimited) return;
   if (r.expired.length > 0) {
     await deleteFeatureEffect(supabase, params.instanceId);
     return;

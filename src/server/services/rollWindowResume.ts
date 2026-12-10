@@ -65,6 +65,8 @@ const zResumeTargeted = z.object({
   callerIsGm: z.boolean(),
   preset: z.object({ label: z.string(), expression: z.string(), critRange: z.number().int() }).optional(),
   damageType: z.string().nullable().optional(),
+  /** V4-107 : les dégâts en plus d'un autre type, lancés avant la fenêtre. */
+  extras: z.array(z.object({ damageType: z.string().min(1).max(30), total: z.number().int().min(0) })).max(8).optional(),
 });
 const zResumeSave = z.object({ requestId: z.string().uuid(), input: answerSaveRequestSchema });
 const zResumeSoloPnj = z.object({ pcEntityId: z.string().uuid(), campaignId: z.string().uuid(), pnjParticipantId: z.string().uuid() });
@@ -282,7 +284,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
     callerIsGm: resume.callerIsGm,
     preset:
       roll.kind === "damage"
-        ? { damage: { total: roll.total, ...(resume.damageType ? { type: resume.damageType } : {}) } }
+        ? { damage: { total: roll.total, ...(resume.damageType ? { type: resume.damageType } : {}), ...(resume.extras ? { extras: resume.extras } : {}) } }
         : {
             attack: {
               total: roll.total,

@@ -40,6 +40,8 @@ export interface PlayerCombatRow {
   opportunites: string[];
   /** V4-109 (esquisse A) : les réactions offertes ce tour (Représailles), allié seulement ; absent : aucune. */
   reactions?: { regle: string; sourceId: string }[];
+  /** V4-107 : un objet de sort (l'Arme spirituelle) : sur le plan, mais jamais une cible. */
+  spellObject?: boolean;
 }
 
 export interface PlayerCombatParticipant extends PlayerCombatRow {

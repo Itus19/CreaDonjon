@@ -67,6 +67,7 @@ function toRow(row: PlayerCombatViewRow, stamp: string): PlayerCombatRow {
     mine: row.mine === true,
     opportunites: ally ? opportunitesOf(row.opportunities, stamp) : [],
     reactions: ally ? reactionsOf(row.opportunities, stamp) : [],
+    spellObject: row.spell_object === true,
     formLabel: ally && row.form && typeof row.form === "object" && !Array.isArray(row.form) && typeof (row.form as { label?: unknown }).label === "string" ? (row.form as { label: string }).label : null,
   };
 }

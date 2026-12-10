@@ -1,15 +1,23 @@
+import type { TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
+import { cleDEtat } from "./etats";
+import { TAILLES, type Taille } from "./lutte";
+
 /**
  * V3.1-110 (ADR 0044) — la restriction de cible d'un effet : Charme-personne
  * ne vise qu'un humanoïde, et pas un humanoïde immunisé à Charmé. Vérifiée
  * AVANT toute demande de sauvegarde (V3.1-111) : un refus ne lance aucun dé.
  *
+ * V4-107 (brique B3) — UNE fonction, `filtreDeCible`, lit le filtre fermé du
+ * vocabulaire commun (`zTargetFilter`) pour toute fiche : l'activation d'une
+ * aptitude (`planActivation`), le sort (`isValidTarget`, qui la rejoint), la
+ * créature. S'y ajoute `exclureChoisies`, les créatures qu'on épargne d'une
+ * zone (Façonneur de sorts, Sculpter les sorts).
+ *
  * Fonction pure. Le profil de la cible est lu par l'appelant : type de
  * créature du bloc de stats (ou « humanoid » pour un PJ, toutes les espèces
- * jouables l'étant), immunités d'état du bloc de stats.
+ * jouables l'étant), immunités d'état du bloc de stats, taille, PV, états.
  */
-export interface TargetRestriction {
-  creature_types?: string[];
-  exclude_creature_types?: string[];
+export interface TargetRestriction extends TargetFilter {
   immune_conditions_block?: string[];
 }
 
@@ -17,9 +25,25 @@ export interface TargetProfile {
   /** `null` : type inconnu (saisie libre du MJ). */
   creatureType: string | null;
   conditionImmunities: string[];
+  /** V4-107 : absent ou `null` : inconnue. */
+  size?: string | null;
+  /** V4-107 : ses PV ; absent : inconnus. */
+  hp?: { current: number; max: number } | null;
+  /** V4-107 : a-t-elle une tête ? Absent ou `null` : on ne sait pas. */
+  hasHead?: boolean | null;
+  /** V4-107 : les états qu'elle porte ; absent : inconnus. */
+  conditions?: readonly string[];
 }
 
-export type TargetRefusal = "creature_type_not_allowed" | "creature_type_excluded" | "condition_immunity";
+export type TargetRefusal =
+  | "creature_type_not_allowed"
+  | "creature_type_excluded"
+  | "condition_immunity"
+  /** V4-107 (B3) */
+  | "size_too_large"
+  | "not_wounded"
+  | "no_head"
+  | "condition_missing";
 
 export type TargetCheck = { ok: true } | { ok: false; reason: TargetRefusal; detail: string };
 
@@ -31,24 +55,50 @@ export function creatureTypeOf(raw: string): string | null {
 
 const norm = (value: string) => value.trim().toLowerCase();
 
+const estTaille = (t: string): t is Taille => (TAILLES as readonly string[]).includes(t);
+
 /**
- * Un type inconnu n'est jamais refusé par une liste de types : on ne refuse
- * pas sans savoir, la table tranche. Une immunité connue, elle, refuse
- * toujours.
+ * V4-107 (B3) — la cible passe-t-elle le filtre ? Un fait inconnu (type, taille,
+ * PV, tête, états) ne refuse jamais : on ne refuse pas sans savoir, la table
+ * tranche. Une immunité connue à un état que l'effet impose refuse toujours.
  */
-export function isValidTarget(effect: { target?: TargetRestriction }, target: TargetProfile): TargetCheck {
-  const restriction = effect.target;
-  if (!restriction) return { ok: true };
+export function filtreDeCible(filtre: TargetRestriction, target: TargetProfile): TargetCheck {
   const type = target.creatureType === null ? null : norm(target.creatureType);
 
-  if (type !== null && restriction.creature_types && restriction.creature_types.length > 0) {
-    if (!restriction.creature_types.map(norm).includes(type)) return { ok: false, reason: "creature_type_not_allowed", detail: type };
+  if (type !== null && filtre.creature_types && filtre.creature_types.length > 0) {
+    if (!filtre.creature_types.map(norm).includes(type)) return { ok: false, reason: "creature_type_not_allowed", detail: type };
   }
-  if (type !== null && restriction.exclude_creature_types?.map(norm).includes(type)) {
+  if (type !== null && filtre.exclude_creature_types?.map(norm).includes(type)) {
     return { ok: false, reason: "creature_type_excluded", detail: type };
   }
   const immunities = target.conditionImmunities.map(norm);
-  const blocked = restriction.immune_conditions_block?.map(norm).find((condition) => immunities.includes(condition));
+  const blocked = filtre.immune_conditions_block?.map(norm).find((condition) => immunities.includes(condition));
   if (blocked) return { ok: false, reason: "condition_immunity", detail: blocked };
+
+  const taille = target.size ? norm(target.size) : null;
+  if (filtre.max_size && taille !== null && estTaille(taille) && TAILLES.indexOf(taille) > TAILLES.indexOf(filtre.max_size)) {
+    return { ok: false, reason: "size_too_large", detail: taille };
+  }
+  if (filtre.wounded && target.hp && target.hp.current >= target.hp.max) return { ok: false, reason: "not_wounded", detail: `${target.hp.current}/${target.hp.max}` };
+  if (filtre.has_head && target.hasHead === false) return { ok: false, reason: "no_head", detail: "" };
+  if (filtre.conditions && target.conditions) {
+    const portes = target.conditions.map(cleDEtat);
+    if (!filtre.conditions.some((c) => portes.includes(cleDEtat(c)))) return { ok: false, reason: "condition_missing", detail: filtre.conditions.join(", ") };
+  }
   return { ok: true };
+}
+
+/** V3.1-110 : la restriction d'un sort (`mechanics.target`) ; depuis V4-107, le filtre commun. */
+export function isValidTarget(effect: { target?: TargetRestriction }, target: TargetProfile): TargetCheck {
+  return effect.target ? filtreDeCible(effect.target, target) : { ok: true };
+}
+
+/**
+ * V4-107 (B3) — les créatures qu'on épargne d'une zone : au plus `max` parmi
+ * celles choisies, et seulement celles qui sont dans la zone, dans l'ordre du
+ * choix, sans doublon (Façonneur de sorts : 1 + le niveau du sort).
+ */
+export function exclureChoisies(dansLaZone: readonly string[], choisies: readonly string[], max: number): { gardees: string[]; epargnees: string[] } {
+  const epargnees = [...new Set(choisies)].filter((id) => dansLaZone.includes(id)).slice(0, Math.max(0, max));
+  return { gardees: dansLaZone.filter((id) => !epargnees.includes(id)), epargnees };
 }
