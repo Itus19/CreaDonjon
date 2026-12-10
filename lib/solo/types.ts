@@ -386,6 +386,26 @@ export type FilItem =
    */
   | { id: string; seq: number; createdAt: string; kind: "opportunity_offer"; pnjParticipantId: string; pnjLabel: string; etat: "en_attente" | "frappe" | "laisse" }
   /**
+   * V4-109 (esquisse A, choix de l'auteur) — le personnage peut réagir à ce que
+   * fait un PNJ : contrer le sort qu'il lance (Contresort), lui rendre un coup
+   * reçu (Représailles). Le tour des PNJ attend ; deux boutons, « réagir » ou
+   * « laisser ». Une autre phrase vaut « laisser ». Une fois répondue, la ligne garde sa réponse.
+   */
+  | {
+      id: string;
+      seq: number;
+      createdAt: string;
+      kind: "event_reaction_offer";
+      pnjParticipantId: string;
+      pnjLabel: string;
+      reaction: "contresort" | "represailles";
+      /** Le nom de la réaction de la fiche (« Contresort », « Représailles »). */
+      label: string;
+      /** Le sort qu'il lance, tel que le personnage le connaît (« un sort » s'il ne le reconnaît pas). */
+      sort: string | null;
+      etat: "en_attente" | "reagi" | "laisse";
+    }
+  /**
    * V4-67 (esquisse B, choix de l'auteur) — l'action que le personnage tenait
    * prête vient de se déclencher : le tour des PNJ attend. La ligne propose
    * chaque cible que l'action atteint à cet instant (aucune pour un recul :

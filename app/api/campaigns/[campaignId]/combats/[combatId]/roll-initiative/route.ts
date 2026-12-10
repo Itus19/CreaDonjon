@@ -4,6 +4,7 @@ import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { rollInitiativeSchema } from "@/lib/combats/schemas";
 import { checkCombatAccess, rollAllInitiatives, rollParticipantInitiative } from "@/src/server/services/combats";
 import { serverRng } from "@/src/server/services/rng";
+import { jouerALInitiativePourLesPj } from "@/src/server/services/aLInitiative";
 import type { Locale } from "@/src/i18n/request";
 
 /** "Lancer toutes les initiatives" (sans `participantId`) ou une seule relance (specs/outils-mj.md §5.4) — un seul appel serveur, `serverRng` (jamais Math.random()). MJ seulement (V3.1-101). */
@@ -41,5 +42,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const participants = await rollAllInitiatives(supabase, { combatId, campaignId, locale, rng: serverRng });
-  return NextResponse.json({ participants }, { status: 200 });
+  // V4-109 (A13) : ce qui revient au jet d'Initiative (Rage persistante), d'office ; une relance seule n'y touche pas.
+  const faits = await jouerALInitiativePourLesPj(supabase, { campaignId, entityIds: participants.map((p) => p.entity_id), callerId: userId, callerIsGm: true, locale });
+  return NextResponse.json({ participants, faits }, { status: 200 });
 }

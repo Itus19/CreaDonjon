@@ -23,6 +23,7 @@ import { useCombatJoueur } from "./useCombatJoueur";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import PlanCombat from "./PlanCombat";
 import OffreOpportunite from "./OffreOpportunite";
+import OffreReaction from "./OffreReaction";
 import SeTenirPret from "./SeTenirPret";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
@@ -151,6 +152,16 @@ function ModeCombat({
             partant === undefined
               ? []
               : [<OffreOpportunite key={`${p.id}:${moverId}`} campaignId={campaignId} combatId={combat.id} reactorId={p.id} moverId={moverId} attaquant={p.label} partant={partant} vue="joueuse" />]
+          )}
+      {/* V4-109 (esquisse A) : la réaction offerte à son personnage (Représailles, après un coup reçu au contact). */}
+      {combat.status === "running" &&
+        participants
+          .filter((p) => p.id === moiId)
+          .flatMap((p) => (p.reactions ?? []).map((r) => ({ p, r, source: participants.find((q) => q.id === r.sourceId)?.label })))
+          .flatMap(({ p, r, source }) =>
+            source === undefined
+              ? []
+              : [<OffreReaction key={`${p.id}:${r.regle}:${r.sourceId}`} campaignId={campaignId} combatId={combat.id} reactorId={p.id} sourceId={r.sourceId} regle={r.regle} reacteur={p.label} source={source} vue="joueuse" />]
           )}
       {moi && combat.status === "running" && (
         <div className={`${CARTE} flex flex-wrap items-center gap-3 p-3`}>

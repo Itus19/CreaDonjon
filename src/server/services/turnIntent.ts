@@ -89,6 +89,7 @@ import { COVER_LABEL_FR } from "@/src/i18n/fr";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
+import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { castSoloSpell, loadSpellBook, spellIntentActions, type SpellErrorReason, type SpellRefusal } from "@/src/server/services/soloSpells";
 import type { TargetId, IntentTargetDetail, IntentBarData, TurnRecord } from "@/lib/solo/types";
 
@@ -1834,9 +1835,12 @@ async function resoudreInitiative(
         params.entityId
       )
     : [];
+  // V4-109 (A13) : ce qui revient au jet d'Initiative (Rage persistante), d'office.
+  const auJet = enCours ? await jouerALInitiative(supabase, { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: "fr" }) : [];
   const facts = [
     ...(enCours && pending.combat_opened ? [pending.combat_opened] : []),
     `${pending.actor_name} — Initiative : ${j.total} (dé : ${j.natural}).`,
+    ...auJet,
     ...(enCours ? [`Ordre d'initiative : ${rangs.map((r) => `${r.label} (${r.initiative ?? "?"})`).join(", ")}.`] : ["Le combat n'a plus lieu."]),
   ];
   const payload = {

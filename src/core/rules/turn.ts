@@ -4,6 +4,7 @@ import { moveToZone, sceneZoneOf, type SceneState } from "./scene";
 import type { ResolvedEffect, TriggerZone } from "./triggers";
 import { applyDamageToHp, grantTempHp } from "./tempHp";
 import { applyDamageWithDeath, applyHealing, type DeathSaves } from "./deathSaves";
+import { decisionDeChute, type OpResterA1 } from "./reactionsAuxEvenements";
 
 /**
  * V3-B2 — Appliquer ce que le moteur PROPOSE.
@@ -51,6 +52,12 @@ export interface TurnActor {
   deathSaves?: DeathSaves;
   /** V3.1-168 (ADR 0077) : résistances, vulnérabilités, immunités aux types de dégâts ; appliquées d'office à un dégât typé. */
   defenses?: { resist: readonly string[]; vulnerable: readonly string[]; immune: readonly string[] };
+  /**
+   * V4-109 (brique A10) : ce qui le fait rester à 1 PV quand il tombe à 0 sans être tué sur le coup
+   * (Acharnement, Robustesse de mort-vivant), avec les dés déjà lancés par le serveur, un par sauvegarde
+   * possible. Une ressource ne paie qu'une fois dans le même lot d'effets.
+   */
+  chuteAZero?: { label: string; /** Son nom, pour le fait. */ nom: string; op: OpResterA1; ressource?: { key: string; disponible: boolean }; sauvegarde?: { bonus: number; d20s: number[] } };
 }
 
 /**
@@ -137,6 +144,8 @@ export type TurnChange =
   | { kind: "resource"; who: string; key: string; from: number; to: number }
   | { kind: "roll"; label: string; value: number; note?: string }
   | { kind: "hint"; text: string }
+  /** V4-109 (A10) : la chute à 0 PV tranchée par sa règle ; `depense` : la ressource à écrire. */
+  | { kind: "drop_to_zero"; who: string; stayed: boolean; text: string | null; depense: string | null }
   | { kind: "ignored"; action: ResolvedEffect["action"]; who?: string; reason: string };
 
 export interface ApplyResult {
@@ -196,8 +205,36 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         const from = actor.hp;
         // V3.1-168 : les défenses de la cible, d'office, sur un dégât typé.
         const ajuste = effect.action === "deal_damage" ? adjustDamage(effect.amount, effect.damage_type, actor.defenses) : { amount: effect.amount, reason: null };
-        const updated =
+        let updated =
           effect.action === "deal_damage" ? damageActor(actor, ajuste.amount, effect.critical === true) : healActor(actor, effect.amount);
+        // V4-109 (A10) : tombé à 0 PV sans être tué sur le coup — sa règle tranche, une fois par coup.
+        const tueSurLeCoup = updated.deathSaves !== undefined && updated.deathSaves.fail >= 3;
+        if (effect.action === "deal_damage" && effect.at_zero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
+          const tranche = effect.at_zero;
+          if (tranche.stays) updated = { ...actor, hp: { ...updated.hp, current: 1 } };
+          changes.push({ kind: "drop_to_zero", who: effect.who, stayed: tranche.stays, text: tranche.text, depense: tranche.depense });
+        } else if (effect.action === "deal_damage" && actor.chuteAZero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
+          const chute = actor.chuteAZero;
+          const d20 = chute.sauvegarde?.d20s[0];
+          const decision = decisionDeChute(chute.op, {
+            label: chute.label,
+            qui: chute.nom,
+            degats: ajuste.amount,
+            critique: effect.critical === true,
+            types: effect.damage_type ? [effect.damage_type] : [],
+            ...(chute.ressource ? { ressource: chute.ressource } : {}),
+            ...(chute.sauvegarde && d20 !== undefined ? { sauvegarde: { d20, bonus: chute.sauvegarde.bonus } } : {}),
+          });
+          const suite: TurnActor["chuteAZero"] = {
+            ...chute,
+            ...(chute.ressource && decision.depense ? { ressource: { ...chute.ressource, disponible: false } } : {}),
+            ...(chute.sauvegarde && decision.jet ? { sauvegarde: { ...chute.sauvegarde, d20s: chute.sauvegarde.d20s.slice(1) } } : {}),
+          };
+          updated = decision.reste
+            ? { ...actor, hp: { ...updated.hp, current: 1 }, chuteAZero: suite }
+            : { ...updated, chuteAZero: suite };
+          changes.push({ kind: "drop_to_zero", who: effect.who, stayed: decision.reste, text: decision.fait, depense: decision.depense });
+        }
         const to = updated.hp;
         const note =
           effect.action === "deal_damage"
@@ -368,9 +405,9 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
           missing(effect, effect.who);
           break;
         }
-        if (effect.all) {
-          // Le maximum n'est pas connu du tour : c'est le service qui remet le compteur à zéro.
-          changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: `« Tout regagner » (${effect.key}) se joue par le service, qui connaît le maximum.` });
+        if (effect.all || effect.up_to !== undefined) {
+          // Le maximum n'est pas connu du tour : c'est le service qui remet le compteur (V4-109 : « jusqu'à en avoir N » aussi).
+          changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: `« ${effect.all ? "Tout regagner" : `Regagner jusqu'à ${effect.up_to}`} » (${effect.key}) se joue par le service, qui connaît le maximum.` });
           break;
         }
         const from = actor.resources[effect.key] ?? 0;

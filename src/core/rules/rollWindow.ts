@@ -88,6 +88,12 @@ export type TurnUsage = z.infer<typeof zTurnUsage>;
 
 export const EMPTY_TURN_USAGE: TurnUsage = { reaction_at: null, once: {} };
 
+/** Le compte de tour lu d'une ligne de combat (`turn_usage`, JSON) ; illisible ou absent : le compte vide. */
+export function turnUsageOf(value: unknown): TurnUsage {
+  const lu = zTurnUsage.safeParse(value);
+  return lu.success ? lu.data : EMPTY_TURN_USAGE;
+}
+
 export function turnStamp(round: number, turnIndex: number): string {
   return `${round}:${turnIndex}`;
 }

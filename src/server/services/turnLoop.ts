@@ -20,7 +20,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
-import { eventsForAttack } from "@/src/core/rules/gameEvents";
+import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -607,7 +607,7 @@ async function applyResolvedTurn(
     scene?.activeCombatId ??
     (await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running")?.id ??
     null;
-  const { applied, changes, hints, ignored, applicationEventId } = await applyResolvedEffects(supabase, {
+  const { applied, changes: changesDuCoup, hints, ignored, applicationEventId, tombes } = await applyResolvedEffects(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,
     actor: { entityId: params.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
@@ -620,6 +620,36 @@ async function applyResolvedTurn(
     combatId,
   });
   marque("déclencheurs et effets appliqués");
+
+  // V4-109 (A10) : le personnage vient de faire tomber un ennemi à 0 PV : ses règles « reduces_to_zero »
+  // (Bénédiction du ténébreux) partent, et ce qu'elles rendent s'applique par le même cœur. Lu seulement si quelqu'un tombe.
+  const changes = [...changesDuCoup];
+  const ennemisTombes = combatId && tombes.some((k) => k.startsWith("participant:"))
+    ? (await listCombatParticipants(supabase, combatId)).filter((p) => !p.is_ally && p.entity_id !== params.entityId && tombes.includes(`participant:${p.id}`))
+    : [];
+  if (ennemisTombes.length > 0) {
+    const auTombe = await fireActorTriggers(supabase, {
+      ctx,
+      actorEntityId: params.entityId,
+      campaignId: params.campaignId,
+      events: ennemisTombes.flatMap((p) => eventsForDropToZero({ by: params.entityId, who: `participant:${p.id}` }).filter((e) => e.event === "reduces_to_zero")),
+      scene,
+    });
+    if (auTombe.length > 0) {
+      const suite = await applyResolvedEffects(supabase, {
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        actor: { entityId: params.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
+        scene,
+        spend: null,
+        effects: auTombe,
+        note: `Tour solo — ${params.text} (ennemi à 0 PV)`,
+        fromEventId: record.eventId,
+        combatId,
+      });
+      changes.push(...suite.changes);
+    }
+  }
 
   // V3.2-166 (ADR 0136) — un coup du personnage qui met quelqu'un à terre devient un haut fait, que les présents ont vu.
   // Best-effort : le tour est déjà joué ; une ligne de plus lue seulement quand quelqu'un tombe.
