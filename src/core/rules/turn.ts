@@ -52,12 +52,14 @@ export interface TurnActor {
   deathSaves?: DeathSaves;
   /** V3.1-168 (ADR 0077) : résistances, vulnérabilités, immunités aux types de dégâts ; appliquées d'office à un dégât typé. */
   defenses?: { resist: readonly string[]; vulnerable: readonly string[]; immune: readonly string[] };
+  /** V4-130 (Rage aveugle, cibles `immune_condition.<état>`) : les états qui ne le prennent pas. */
+  conditionImmunities?: readonly string[];
   /**
    * V4-109 (brique A10) : ce qui le fait rester à 1 PV quand il tombe à 0 sans être tué sur le coup
    * (Acharnement, Robustesse de mort-vivant), avec les dés déjà lancés par le serveur, un par sauvegarde
    * possible. Une ressource ne paie qu'une fois dans le même lot d'effets.
    */
-  chuteAZero?: { label: string; /** Son nom, pour le fait. */ nom: string; op: OpResterA1; ressource?: { key: string; disponible: boolean }; sauvegarde?: { bonus: number; d20s: number[] } };
+  chuteAZero?: { label: string; /** Son nom, pour le fait. */ nom: string; op: OpResterA1; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number; ressource?: { key: string; disponible: boolean }; sauvegarde?: { bonus: number; d20s: number[] } };
 }
 
 /**
@@ -211,7 +213,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         const tueSurLeCoup = updated.deathSaves !== undefined && updated.deathSaves.fail >= 3;
         if (effect.action === "deal_damage" && effect.at_zero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           const tranche = effect.at_zero;
-          if (tranche.stays) updated = { ...actor, hp: { ...updated.hp, current: 1 } };
+          if (tranche.stays) updated = { ...actor, hp: { ...updated.hp, current: Math.min(tranche.pv ?? 1, updated.hp.max) } };
           changes.push({ kind: "drop_to_zero", who: effect.who, stayed: tranche.stays, text: tranche.text, depense: tranche.depense });
         } else if (effect.action === "deal_damage" && actor.chuteAZero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           const chute = actor.chuteAZero;
@@ -224,6 +226,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
             types: effect.damage_type ? [effect.damage_type] : [],
             ...(chute.ressource ? { ressource: chute.ressource } : {}),
             ...(chute.sauvegarde && d20 !== undefined ? { sauvegarde: { d20, bonus: chute.sauvegarde.bonus } } : {}),
+            ...(chute.pv !== undefined ? { pv: chute.pv } : {}),
           });
           const suite: TurnActor["chuteAZero"] = {
             ...chute,
@@ -231,7 +234,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
             ...(chute.sauvegarde && decision.jet ? { sauvegarde: { ...chute.sauvegarde, d20s: chute.sauvegarde.d20s.slice(1) } } : {}),
           };
           updated = decision.reste
-            ? { ...actor, hp: { ...updated.hp, current: 1 }, chuteAZero: suite }
+            ? { ...actor, hp: { ...updated.hp, current: Math.min(chute.pv ?? 1, updated.hp.max) }, chuteAZero: suite }
             : { ...updated, chuteAZero: suite };
           changes.push({ kind: "drop_to_zero", who: effect.who, stayed: decision.reste, text: decision.fait, depense: decision.depense });
         }
@@ -274,6 +277,10 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         }
         const has = actor.conditions.includes(effect.key);
         const adding = effect.action === "apply_condition";
+        if (adding && actor.conditionImmunities?.includes(effect.key)) {
+          changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: `Immunisé contre l'état "${effect.key}".` });
+          break;
+        }
         if (adding === has) {
           changes.push({
             kind: "ignored",

@@ -9,7 +9,7 @@ import { degatsProposes, genreCiblableDuLancer, sortieAttaque, sortieDegats, sor
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche, type CombatEnCours, type CombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
 import { desDeLaFormule } from "@/lib/ui/initiative";
 import { preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
-import type { PreReglage, SuiteDeJet } from "@/lib/ui/outilDes";
+import type { PastilleDeJet, PreReglage, SuiteDeJet } from "@/lib/ui/outilDes";
 
 /**
  * V3.1-106 : les boutons Attaquer, Dégâts, attaque de sort et lancer de sort de
@@ -30,8 +30,10 @@ export function useJetsDeLaFiche(params: {
   apresSort: () => void;
   /** V3.1-205 : ce qu'un sort lancé propose aussitôt après (Magie envoûtante), en suite du résultat. */
   suiteDuSort?: (sort: SortFiche) => SuiteDeJet | undefined;
+  /** V4-130 (esquisses A et B) : les pastilles du barbare au jet d'arme ciblé (Témérité, Coup brutal) et ses effets aux dégâts. */
+  barbare?: { attaque: PastilleDeJet[]; coupBrutal: PastilleDeJet[] };
 }) {
-  const { entityId, campaignId, estMj, apresSort, suiteDuSort } = params;
+  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare } = params;
   const t = useTranslations("outilDes");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
@@ -66,7 +68,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -81,7 +83,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -148,6 +150,8 @@ export function useJetsDeLaFiche(params: {
     const enPlus = options.enPlus === true;
     const titre = t("titreAttaque", { nom: arme.nom });
     const action = { kind: "weapon" as const, itemId: arme.itemId, ...(enPlus ? { extra: "light" as const } : {}) };
+    // V4-130 : la Témérité et le Coup brutal au jet ciblé ; pas sur l'attaque en plus d'une arme Légère.
+    const pastillesDArme = barbare && !enPlus && barbare.attaque.length > 0 ? { pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal } : {};
     void ouvrir(
       () => attaqueArmeSimple(arme, advantage, enPlus),
       (combat, campagne) =>
@@ -160,6 +164,7 @@ export function useJetsDeLaFiche(params: {
           touche: true,
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
+          ...pastillesDArme,
         }),
       (combat, campagne) =>
         cibleeJoueur(combat, campagne, arme.nom, {
@@ -171,6 +176,7 @@ export function useJetsDeLaFiche(params: {
           touche: true,
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
+          ...pastillesDArme,
         })
     );
   }

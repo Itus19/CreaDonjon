@@ -151,7 +151,7 @@ export async function bottesALaResolution(
  * recule de 3 m en ligne droite, par le déplacement forcé (brique C11) : sur
  * le plan, sa place ; sinon sa zone. Pas d'attaque d'opportunité.
  */
-async function pousser(supabase: TypedClient, p: { campaignId: string; attaquantId: string; cibleId: string; metres: number }): Promise<{ facts: string[]; zone?: DeplacementForceEcrit["zone"] }> {
+export async function pousser(supabase: TypedClient, p: { campaignId: string; attaquantId: string; cibleId: string; metres: number }): Promise<{ facts: string[]; zone?: DeplacementForceEcrit["zone"] }> {
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene?.activeCombatId) return { facts: [] };
   const lignes = await listCombatParticipants(supabase, scene.activeCombatId);

@@ -2507,6 +2507,17 @@
     "surchargeDetail": "maximum damage; no backlash the first time since a long rest, then necrotic d12s",
     "epargner": "Spare this target",
     "epargnerDetail": "Sculpt Spells: automatic success, no damage ({n} creatures per cast)",
+    "temerite": "Reckless Attack",
+    "temeriteDetail": "advantage on Strength attacks this turn; attacks against you too, until your next turn",
+    "coupBrutal": "Brutal Strike",
+    "coupBrutalDetail": "without advantage; on a hit, +1d10 and an effect of your choice with the damage",
+    "coupBrutalEffet": {
+      "forceful": "Push 15 ft",
+      "hamstring": "Hamstring: −15 ft Speed",
+      "staggering": "Stagger: disadvantage on its next save",
+      "sundering": "Sunder: +5 to the next ally"
+    },
+    "coupBrutalEffetDetail": "Brutal Strike: {n, plural, one {one effect} other {# different effects}} of your choice",
     "sansEmplacement": "Without a slot",
     "aVolonte": "at will",
     "parRepos": "once per rest",
@@ -2879,6 +2890,8 @@
         "permanent": "permanent"
       },
       "utiliser": "Use",
+      "prolonger": "Extend",
+      "rageActive": "Rage active: a Bonus Action extends it, no use spent",
       "variante": "Variant of {nom}",
       "ressourceInsuffisante": "Not enough {ressource} left.",
       "sansCampagne": "This sheet is not linked to a campaign: nothing can be played from it.",

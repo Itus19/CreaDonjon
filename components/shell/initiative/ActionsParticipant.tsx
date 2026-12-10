@@ -18,6 +18,7 @@ import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import { actionsDeMonstre, choixDuMagicien, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { PASTILLE_EPARGNE, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { cleMagiqueDe, objetsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
@@ -52,6 +53,8 @@ interface OuvrirJet {
   touche: boolean;
   /** V4-129 : les choix du magicien au lancer (Surcharge, épargne), déjà traduits. */
   pastilles?: PastilleDeJet[];
+  /** V4-130 : les effets du Coup brutal, proposés aux dégâts qui suivent une touche. */
+  pastillesCoupBrutal?: PastilleDeJet[];
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -89,6 +92,7 @@ function useOuvrirJet(params: {
         textes,
         apresJet,
         ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
+        ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
       })
     );
   };
@@ -183,7 +187,9 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   const sorts = useMemo(() => zSpellcastingBlockData.safeParse(blocs.find((b) => b.blockType === "spellcasting")?.data), [blocs]);
   // V4-129 : la sous-classe et le niveau de magicien, pour proposer la Surcharge et l'épargne au lancer.
   const personnage = useMemo(() => zCharacterBlockData.safeParse(blocs.find((b) => b.blockType === "character")?.data), [blocs]);
-  const classes = personnage.success ? personnage.data.classes : [];
+  const classes = useMemo(() => (personnage.success ? personnage.data.classes : []), [personnage]);
+  // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
+  const barbare = usePastillesDuBarbare(classes);
   // V4-129 (esquisse A) : les sorts lancés sans emplacement (Maîtrise des sorts, Sorts de prédilection), toujours préparés.
   const gratuits = useMemo(() => sortsSansEmplacement(personnage.success ? personnage.data.choices : undefined), [personnage]);
   // V4-127 : un PNJ du wiki porte un bloc de stats ; ses sorts et actions à sauvegarde se lancent par le moteur.
@@ -251,7 +257,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
         const action = { kind: "weapon" as const, itemId: o.itemId };
         return (
           <Rangee key={o.itemId} nom={nom}>
-            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true })} className={BOUTON_JET}>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal })} className={BOUTON_JET}>
               {t("touche")} ▸
             </button>
             <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>

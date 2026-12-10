@@ -3,6 +3,7 @@ import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import {
   activationsVisibles,
+  rageAProlonger,
   basculerCible,
   evaluerNombre,
   ligneResultat,
@@ -222,5 +223,14 @@ describe("tempsRestant", () => {
     expect(tempsRestant({ remainingRounds: null, untilTurnEnd: { actor: "a", left: 1 }, untilRest: false })).toEqual({ genre: "finDeTour" });
     expect(tempsRestant({ remainingRounds: null, untilTurnEnd: null, untilRest: true })).toEqual({ genre: "repos" });
     expect(tempsRestant({ remainingRounds: null, untilTurnEnd: null, untilRest: false })).toEqual({ genre: "permanent" });
+  });
+});
+
+describe("rageAProlonger (V4-130, esquisse A)", () => {
+  const effet = (ruleKey: string, effectId: string) => ({ ruleKey, effectId }) as unknown as ActiveDurableEffect;
+  it("la carte de la Rage propose de la prolonger tant qu'elle dure", () => {
+    expect(rageAProlonger("barbarian-rage", [effet("barbarian-rage", "rage")])).toBe(true);
+    expect(rageAProlonger("barbarian-rage", [])).toBe(false);
+    expect(rageAProlonger("fighter-second-wind", [effet("barbarian-rage", "rage")])).toBe(false);
   });
 });

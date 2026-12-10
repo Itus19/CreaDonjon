@@ -97,6 +97,9 @@ export function playedByEngineCode(key: string): boolean {
  *   de sort** (Magicien 5), V4-129 : la moitié des dégâts d'un sort mineur raté
  *   ou sauvegardé, les épargnés d'une évocation, un échange de sort préparé au
  *   repos court (`magicien.ts`, `checkMemorisation`), au solo et à la table.
+ * - **Coup brutal** et ses deux améliorations, **Frénésie** (Berserker), V4-130 :
+ *   l'avantage renoncé, le d10 et l'effet choisi, les d6 en Rage téméraire
+ *   (`barbare.ts`, `barbareAuJet.ts`), au solo et à la table.
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -107,6 +110,10 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "evoker-potent-cantrip",
   "evoker-sculpt-spells",
   "wizard-memorize-spell",
+  "barbarian-brutal-strike",
+  "barbarian-improved-brutal-strike-1",
+  "barbarian-improved-brutal-strike-2",
+  "berserker-frenzy",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {

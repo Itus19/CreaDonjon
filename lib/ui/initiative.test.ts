@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
   actionsDeMonstre,
+  choixDuBarbare,
   choixDuMagicien,
   sortsSansEmplacement,
   lancablesDeMonstre,
@@ -517,5 +518,19 @@ describe("ciblesCocheesDOffice (V4-127)", () => {
   it("lit la zone d'un sort dans sa fiche de règle", () => {
     expect(zoneDuSort([{ blockType: "spell_casting", data: { level: 3, area: sphere } }])).toEqual(sphere);
     expect(zoneDuSort([{ blockType: "spell_casting", data: { level: 1 } }])).toBeNull();
+  });
+});
+
+describe("choixDuBarbare (V4-130)", () => {
+  const barbare = (level: number) => [{ class: { kind: "rule", key: "barbarian" }, level }];
+  it("Témérité au niveau 2, Coup brutal au 9 (deux effets), quatre effets au 13, deux à la fois au 17", () => {
+    expect(choixDuBarbare({ classes: barbare(1) })).toEqual({ temerite: false, coupBrutal: false, effets: [], maxEffets: 0 });
+    expect(choixDuBarbare({ classes: barbare(2) })).toMatchObject({ temerite: true, coupBrutal: false });
+    expect(choixDuBarbare({ classes: barbare(9) })).toEqual({ temerite: true, coupBrutal: true, effets: ["forceful", "hamstring"], maxEffets: 1 });
+    expect(choixDuBarbare({ classes: barbare(13) }).effets).toEqual(["forceful", "hamstring", "staggering", "sundering"]);
+    expect(choixDuBarbare({ classes: barbare(17) }).maxEffets).toBe(2);
+  });
+  it("sans niveau de barbare : rien", () => {
+    expect(choixDuBarbare({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 20 }] }).temerite).toBe(false);
   });
 });

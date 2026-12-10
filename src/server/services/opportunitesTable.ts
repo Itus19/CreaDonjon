@@ -5,6 +5,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
 import { allongeDuPnj, offresOuvertes, poserOffre, reactionLibreCeRound, retirerOffre, sortDeLAllongeEnChemin } from "@/src/core/rules/opportunite";
+import { opportuniteInterdite } from "@/src/core/rules/barbare";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, type NpcAttack } from "@/src/core/rules/npcRolls";
 import { EMPTY_TURN_USAGE, outcomeOf, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn, ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -100,7 +101,8 @@ export async function proposerOpportunitesALaTable(
   const offres: { ligne: CombatParticipantRow; usage: TurnUsage }[] = [];
   for (const p of lignes) {
     if (p.id === partant.id || allie(p) === allie(partant) || p.pos_x === null || p.pos_y === null) continue;
-    if ((p.hp_current ?? 1) <= 0 || empecheDAgir(conditionsDe(p)) !== null) continue;
+    // V4-130 : stupéfiée par un Coup brutal, pas d'attaque d'opportunité.
+    if ((p.hp_current ?? 1) <= 0 || empecheDAgir(conditionsDe(p)) !== null || opportuniteInterdite(conditionsDe(p))) continue;
     const usage = usageDe(p);
     if (!reactionLibreCeRound(usage, combat.round)) continue;
     const ou = { x: Number(p.pos_x), y: Number(p.pos_y) };
