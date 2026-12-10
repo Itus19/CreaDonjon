@@ -14,7 +14,7 @@ import { protegesFaconneur } from "./magicien";
 import { epargnerAllies } from "./npcSpells";
 import { characterSheet, resolveDeclaredModifiers, rollBonus, type CharacterBuild, type ResolvedRuleset } from "./sheet";
 import { zCondition, type TriggerContext } from "./triggers";
-import { advanceTurnSkipping, estObjetDeSort, objetDeSortDe } from "./targeting";
+import { advanceTurnSkipping, CLE_PLACEMENT_OBJET, estObjetDeSort, objetDeSortDe, vitesseDeLObjetDeSort } from "./targeting";
 import { zEffectRange } from "../schemas/rule-blocks/effectVocabulary";
 
 /**
@@ -310,5 +310,13 @@ describe("l'Arme spirituelle sur le plan : un objet de sort, pas une créature",
     const frappe = sort.activations.find((a) => a.id === "spiritual-weapon-strike")!;
     expect(frappe.targets.range).toEqual({ value: 1.5, unit: "m", from: "spell_object" });
     expect(zEffectRange.safeParse({ value: 1.5, unit: "m", from: "ailleurs" }).success).toBe(false);
+  });
+
+  it("se pose à 18 m au plus au tour du lancer, puis parcourt 6 m par tour du lanceur", () => {
+    const once = { [CLE_PLACEMENT_OBJET]: "2:0" };
+    expect(vitesseDeLObjetDeSort("spiritual-weapon", once, "2:0")).toBe(18);
+    expect(vitesseDeLObjetDeSort("spiritual-weapon", once, "3:0")).toBe(6);
+    expect(vitesseDeLObjetDeSort("spiritual-weapon", {}, "3:0")).toBe(6);
+    expect(vitesseDeLObjetDeSort("autre-sort", once, "2:0")).toBeNull();
   });
 });

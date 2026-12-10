@@ -106,3 +106,22 @@ export function objetDeSortDe<T extends { id: string; summoned_by: string | null
   const siens = lignes.filter((l) => estObjetDeSort(l) && l.summoned_by === lanceurId && l.rule_key === ruleKey);
   return siens.length > 0 ? siens[siens.length - 1] : null;
 }
+
+/**
+ * V4-107 — ce qu'un objet de sort peut parcourir (Arme spirituelle : posée à
+ * 18 m au plus du lanceur au tour où il la lance, puis 6 m par tour du
+ * lanceur). Un objet absent de la liste n'est pas compté (le MJ tranche).
+ */
+export const DEPLACEMENT_DES_OBJETS_DE_SORT: Readonly<Record<string, { placement: number; parTour: number }>> = {
+  "spiritual-weapon": { placement: 18, parTour: 6 },
+};
+
+/** La clé de `turn_usage.once` posée sur l'objet au lancer : la date du tour du lanceur où il apparaît. */
+export const CLE_PLACEMENT_OBJET = "spell_object:placement";
+
+/** Les mètres permis ce tour-ci à l'objet : la pose au tour du lancer, le pas ensuite ; `null` : non compté. */
+export function vitesseDeLObjetDeSort(ruleKey: string | null, once: Readonly<Record<string, string>>, tourDuLanceur: string): number | null {
+  const d = ruleKey ? DEPLACEMENT_DES_OBJETS_DE_SORT[ruleKey] : undefined;
+  if (!d) return null;
+  return once[CLE_PLACEMENT_OBJET] === tourDuLanceur ? d.placement : d.parTour;
+}

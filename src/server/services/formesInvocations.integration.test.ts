@@ -155,6 +155,11 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
       input: { kind: "attack", actor: { kind: "character", entityId: pc.Brunhild }, action: { kind: "weapon", itemId: "baton" }, targetId: arme!.id, advantage: "normal", critical: false, secret: false },
     });
     expect(visee).toEqual({ ok: false, reason: "untargetable" });
+    // Au tour de Mira (celui du lancer), l'arme se pose à 18 m au plus ; au-delà, le dépassement est signalé.
+    const pose = await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: arme!.id, position: { x: 12, y: 0 }, locale: "fr" });
+    expect(pose).toMatchObject({ ok: true, movement: { moved: 12, speed: 18, over: false } });
+    const loin = await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: arme!.id, position: { x: 12, y: 9 }, locale: "fr" });
+    expect(loin).toMatchObject({ ok: true, movement: { moved: 21, speed: 18, over: true } });
     expect(await endFormsAndSummons(client(a), { campaignId, combatId, bearerParticipantId: ligne.Mira, sourceRuleKey: "spiritual-weapon", callerIsGm: false })).toBe(1);
   }, 120000);
 });

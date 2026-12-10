@@ -8,6 +8,7 @@ import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/t
 import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/core/rules/actionsCommunes";
 import { poserPret, type ActionPrepareeKind, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { orderParticipants } from "@/src/server/services/combats";
+import { estObjetDeSort, vitesseDeLObjetDeSort } from "@/src/core/rules/targeting";
 import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 
@@ -180,11 +181,39 @@ export async function spendMovementFor(
   return r ? { ...r, moved } : null;
 }
 
+/**
+ * V4-107 — un objet de sort qu'on déplace sur le plan (l'Arme spirituelle) :
+ * compté comme le pas d'un PJ, au tour de son lanceur (la pose à 18 m au tour
+ * du lancer, 6 m ensuite) ; un dépassement est signalé, jamais bloqué (le MJ
+ * arbitre, comme pour un PJ). `null` hors du tour du lanceur ou pour un objet
+ * dont le déplacement n'est pas connu. Coût : le combat, ses lignes, une écriture.
+ */
+export async function spendSpellObjectMovement(
+  supabase: TypedClient,
+  params: { campaignId: string; participantId: string; metres: number; callerIsGm: boolean },
+): Promise<{ over: boolean; moved: number; speed: number } | null> {
+  let moved = 0;
+  let speed = 0;
+  const r = await updateTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, callerIsGm: params.callerIsGm }, (budget, ctx) => {
+    if (!ctx.ownTurn || !estObjetDeSort(ctx.row)) return null;
+    const permis = vitesseDeLObjetDeSort(ctx.row.rule_key, ctx.once, ctx.ownStamp);
+    if (permis === null) return null;
+    speed = permis;
+    const spent = spendMovement(budget, params.metres, permis);
+    moved = spent.moved;
+    return spent;
+  });
+  return r ? { over: r.over, moved, speed } : null;
+}
+
 /** Lire le compte de tour d'un participant, le transformer (`null` : ne rien écrire), le réécrire. */
 async function updateTurnBudgetFor(
   supabase: TypedClient,
   params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },
-  transform: (budget: TurnBudget, ctx: { ownTurn: boolean; profil: ReturnType<typeof profilDEtats> }) => ({ budget: TurnBudget; over: boolean } & Interdit) | null,
+  transform: (
+    budget: TurnBudget,
+    ctx: { ownTurn: boolean; profil: ReturnType<typeof profilDEtats>; /** V4-107 */ row: CombatParticipantRow; once: TurnUsage["once"]; ownStamp: string },
+  ) => ({ budget: TurnBudget; over: boolean } & Interdit) | null,
   limitKey?: string,
   /** V4-67 : réécrire les usages « une fois » avec ce geste (Se tenir prêt y pose sa préparation). */
   onceTransform?: (once: TurnUsage["once"], stamp: string) => TurnUsage["once"],
@@ -197,11 +226,14 @@ async function updateTurnBudgetFor(
   const ordre = orderParticipants(participants);
   const row = participants.find((p) => ("entityId" in params.actor ? p.entity_id === params.actor.entityId : p.id === params.actor.participantId));
   if (!row) return null;
-  const ownIndex = Math.max(0, ordre.findIndex((o) => o.id === row.id));
+  // V4-107 : un objet de sort n'a pas de tour ; il se compte au tour de celui qui l'a posé.
+  const tourDe = estObjetDeSort(row) ? (row.summoned_by ?? row.id) : row.id;
+  const ownIndex = Math.max(0, ordre.findIndex((o) => o.id === tourDe));
   const lu = zTurnUsage.safeParse(row.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
-  const budget = budgetForTurn(usage.budget, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex));
-  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row) });
+  const ownStamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex);
+  const budget = budgetForTurn(usage.budget, ownStamp);
+  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row), row, once: usage.once, ownStamp });
   if (!spent) return null;
   const stamp = turnStamp(combat.round, combat.turn_index);
   const avecLimite = limitKey ? { ...usage.once, [limitKey]: stamp } : usage.once;
