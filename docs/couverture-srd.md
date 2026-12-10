@@ -10,7 +10,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 89 | 21 | 274 | 384 | 23 % |
+| Aptitudes et dons | 89 | 29 | 266 | 384 | 23 % |
 | Sorts | 90 | 0 | 249 | 339 | 27 % |
 | Objets magiques | 1 | 0 | 302 | 303 | 0 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
@@ -19,8 +19,8 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Sous-classes | 1 | 7 | 4 | 12 | 8 % |
 | Espèces | 1 | 16 | 16 | 33 | 3 % |
 | Monstres | 53 | 266 | 0 | 319 | 17 % |
-| États | 5 | 8 | 2 | 15 | 33 % |
-| **Ensemble** | 303 | 318 | 847 | 1468 | 21 % |
+| États | 7 | 6 | 2 | 15 | 47 % |
+| **Ensemble** | 305 | 324 | 839 | 1468 | 21 % |
 
 ## Lacunes par brique
 
@@ -28,25 +28,27 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 | Brique | Lacunes |
 |---|---:|
-| `timing` (Moment ou limite) | 3 |
+| `timing` (Moment ou limite) | 5 |
 | `duration` (Durée) | 3 |
 | `choice` (Choix) | 4 |
-| `spell_slots` (Emplacements de sort) | 1 |
-| `turn_restriction` (Restriction de tour) | 2 |
-| `target_filter` (Cibles filtrées) | 5 |
+| `spell_slots` (Emplacements de sort) | 2 |
+| `turn_restriction` (Restriction de tour) | 3 |
+| `target_filter` (Cibles filtrées) | 6 |
 | `scaling` (Progression par niveau) | 1 |
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 1 |
 | `ending_event` (Événement de fin) | 2 |
 | `monster_action` (Action de monstre) | 287 |
 | `monster_trait` (Trait de monstre) | 330 |
-| `other` (Autre) | 14 |
+| `other` (Autre) | 19 |
 
 ## Règles concernées, par brique
 
-### `timing` (Moment ou limite) — 3
+### `timing` (Moment ou limite) — 5
 
 - Rage persistante (`barbarian-persistent-rage`) : Lorsque vous jouez l’Initiative
+- Faveur de prouesse martiale (`boon-of-combat-prowess`) : vous pouvez décider que cette attaque touche
+- Faveur du destin (`boon-of-fate`) : vous pouvez lancer 2d4 et appliquer le total obtenu comme bonus ou malus
 - Arme sacrée (`devotion-sacred-weapon`) : Lorsque vous entreprenez l’action Attaque
 - Mots cinglants (`lore-cutting-words`) : ou bien réussit un test de caractéristique
 
@@ -63,18 +65,21 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Attaque sournoise (`rogue-sneak-attack`) : Une fois par tour et à condition que l’attaque soit portée avec une arme dotée de la propriété Finesse ou À distance
 - Métamagie (`sorcerer-metamagic`) : vous recevez deux options de Métamagie au choix
 
-### `spell_slots` (Emplacements de sort) — 1
+### `spell_slots` (Emplacements de sort) — 2
 
+- Faveur de mémoire magique (`boon-of-spell-recall`) : Si le résultat obtenu est égal au niveau de l’emplacement, celui-ci n’est pas dépensé
 - Réserve arcanique (`sorcerer-font-of-magic`) : Vous pouvez utiliser vos points de Sorcellerie pour alimenter les options ci-dessous
 
-### `turn_restriction` (Restriction de tour) — 2
+### `turn_restriction` (Restriction de tour) — 3
 
 - Rage (`barbarian-rage`) : Vous ne pouvez pas maintenir votre Concentration ni lancer de sorts.
+- Empoigneur (`grappler`) : vous pouvez recourir simultanément aux options Dégâts et Lutte
 - Abjuration d’ennemis (`paladin-abjure-foes`) : la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus
 
-### `target_filter` (Cibles filtrées) — 5
+### `target_filter` (Cibles filtrées) — 6
 
 - Conduit divin (`cleric-channel-divinity`) : Chaque Mort-vivant de votre choix dans un rayon de 9 m effectue un jet de sauvegarde de Sagesse.
+- Empoigneur (`grappler`) : Vous avez l’Avantage aux jets d’attaque contre une créature à laquelle vous imposez l’état Agrippé
 - Mots cinglants (`lore-cutting-words`) : Lorsqu’une créature que vous voyez dans un rayon de 18 m
 - Conduit divin (`paladin-channel-divinity`) : vous savez où se trouve toute créature des types précités dans un rayon de 18 m
 - Frappe malicieuse (`rogue-cunning-strike`) : Si la cible est une de taille G ou inférieure
@@ -724,18 +729,23 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 14
+### `other` (Autre) — 19
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
+- Faveur de déplacement dimensionnel (`boon-of-dimensional-travel`) : vous pouvez vous téléporter d’un maximum de 9 m
+- Faveur d’attaque irrésistible (`boon-of-irresistible-offense`) : ne sont pas affectés par la Résistance
+- Faveur d’attaque irrésistible (`boon-of-irresistible-offense`) : Lorsque vous obtenez un 20 au d20 d’un jet d’attaque
+- Faveur de l’esprit nocturne (`boon-of-the-night-spirit`) : vous pouvez vous octroyer l’état Invisible par une action Bonus
+- Faveur de l’esprit nocturne (`boon-of-the-night-spirit`) : vous avez la Résistance à tous les dégâts hormis les dégâts psychiques et radiants
+- Faveur de Vision lucide (`boon-of-truesight`) : Vous disposez de la Vision lucide sur 18 m
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
-- Agrippé (`grappled`) : Être traîné par qui l'empoigne (V4-68)
+- Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Aura de protection (`paladin-aura-of-protection`) : Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne vieillit plus (V4-110)
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
-- À terre (`prone`) : Ramper, se relever pour la moitié de la Vitesse (V4-68)
 - Frappe malicieuse (`rogue-cunning-strike`) : au nombre de dés d’Attaque sournoise auquel vous renoncez pour ajouter cet effet
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé

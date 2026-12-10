@@ -34,7 +34,7 @@ Trancher si `condition_effects` rejoint les briques communes.
 
 **Critères d'acceptation**
 - [x] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
-- [ ] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
+- [x] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
 - [x] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
 - [x] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
 - [x] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
@@ -56,6 +56,6 @@ Trancher si `condition_effects` rejoint les briques communes.
 - **Fiche minimale** : `feature` exige `feat` quand le texte d'origine nomme une catégorie de don (`requiredBlocks.ts`). Elle couvre entièrement les 17 dons du SRD et les 58 dons personnels après réimport et conversion.
 - **Corpus** : import SRD (`ingest-srd`), import personnel (`personalRulesImport`), formulaire maison (écrit la v2), et `scripts/convertir-fiches-de-don-v4-56.ts` pour les fiches maison et les surcharges en base (`patch_block` sur `prerequisites` seulement listé).
 - **Exception à « aucun champ pour une seule fiche »** : aucune ; `distinct_choice` sert l'Initié à la magie et les dons personnels du même modèle.
-- **Couverture** : avant, « Aptitudes et dons » 89/384 (23 %), « États » 5/15 (33 %). L'après se mesure après réimport en base (pas de clé de service dans le nuage) : rien ne retire de bloc mécanique, la part ne peut pas baisser.
+- **Couverture** : avant, « Aptitudes et dons » 89/384 (23 %), « États » 5/15 (33 %). Après réimport et conversion (`docs/couverture-srd.md` régénéré le 9 décembre) : « Aptitudes et dons » 89 jouables et 29 partielles (au lieu de 21 : Lutteur et les faveurs épiques passent de non évaluées à partielles), « États » 7/15 (47 %).
 - **Reporté** : la table d'usages qui suit une colonne de classe va avec V4-57.
 - **Ce que l'éditeur de V4-63 devra savoir saisir** : la catégorie du don ; répétable, et le choix qui doit changer ; chaque prérequis (niveau minimum, caractéristiques au choix avec leur minimum, capacité, formation aux armures, texte libre) ; la hausse de caractéristique (caractéristiques proposées, montant, maximum) ; l'effet qui dure d'un état (restrictions, jets, lien à la source).
