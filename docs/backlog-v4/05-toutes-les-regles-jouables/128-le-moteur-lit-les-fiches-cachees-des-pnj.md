@@ -1,4 +1,4 @@
-# ☐ V4-126 — Le moteur lit les fiches cachées des PNJ quand une joueuse agit · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-128 — Le moteur lit les fiches cachées des PNJ quand une joueuse agit · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
