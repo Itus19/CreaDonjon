@@ -4,7 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { resolveCheckRoll } from "@/src/core/rules/action";
-import { effectsForSaveOutcome, saveTotal, zSaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { effectsForSaveOutcome, saveTotal, sourceDeLaDemande, zSaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { combinerTous, type Avantage } from "@/src/core/rules/etats";
+import { faitsDeSauvegarde, sauvegardeEnSituation } from "@/src/core/rules/situation";
+import type { Ability } from "@/src/core/rules/abilities";
 import { parseFormula } from "@/src/core/formula";
 import {
   answerSaveRequestRow,
@@ -129,6 +132,9 @@ export async function answerSaveRequest(
   let bonus: number;
   // V3.1-156 (ADR 0074) : les dés de bonus de la cible (Bénédiction), lancés par le serveur avec le d20.
   let dice: readonly BonusDie[] = [];
+  // V4-106 (E6) : la source figée de la demande (un sort, les états qu'il impose), lue avec la fiche de la cible.
+  const source = sourceDeLaDemande(effect.data);
+  let situation: { avantage: Avantage; bonus: number; raisons: string[] } = { avantage: "normal", bonus: 0, raisons: [] };
   const hints: string[] = [];
   // V3.1-169 : la cible telle que le combat la porte (MJ), pour ses défenses aux dégâts.
   let cibleParticipant: CombatParticipantRow | null = null;
@@ -137,6 +143,7 @@ export async function answerSaveRequest(
     const save = ctx.sheet.savingThrows[request.ability as keyof typeof ctx.sheet.savingThrows];
     bonus = save?.mod ?? 0;
     dice = save?.dice ?? [];
+    if (source && request.ability in ctx.sheet.savingThrows) situation = sauvegardeEnSituation(ctx.sheet, request.ability as Ability, faitsDeSauvegarde(source));
   } else {
     const participant = request.target_kind === "participant" ? await getCombatParticipantById(supabase, request.target_id) : null;
     if (!participant) return { ok: false, reason: "no_target" };
@@ -148,10 +155,18 @@ export async function answerSaveRequest(
       campaignId: request.campaign_id,
       worldId: campaign.worldId,
       locale: params.locale,
+      ...(source ? { source } : {}),
     });
     bonus = found.bonus;
     dice = found.dice;
+    situation = found.situation;
     if (found.hint) hints.push(found.hint);
+  }
+
+  if (situation.bonus !== 0) bonus += situation.bonus;
+  if (situation.raisons.length > 0) {
+    const quoi = situation.avantage === "advantage" ? "avantage" : situation.avantage === "disadvantage" ? "désavantage" : "bonus";
+    hints.push(`${situation.raisons.join(", ")} : ${quoi} à cette sauvegarde${params.input.mode === "roll" ? "" : " (à lancer ainsi avec le vrai dé)"}.`);
   }
 
   // Lancer par le serveur (règle 8), ou le vrai dé de la table.
@@ -168,7 +183,8 @@ export async function answerSaveRequest(
     trace = [{ text: "après réaction", value: natural ?? total }] as unknown as Json;
   } else if (params.input.mode === "roll") {
     // V3.1-191 : une règle de la lanceuse impose le désavantage (Embuscade magique), figé dans la demande.
-    const roll = resolveCheckRoll({ modifier: bonus, advantage: effect.data.roll_mode === "disadvantage" ? "disadvantage" : "normal", bonusDice: dice }, serverRng);
+    // V4-106 (E6) : et l'avantage de ses règles contre cette source (Résistance à la magie) ; les deux s'annulent.
+    const roll = resolveCheckRoll({ modifier: bonus, advantage: combinerTous(effect.data.roll_mode === "disadvantage" ? "disadvantage" : "normal", situation.avantage), bonusDice: dice }, serverRng);
     natural = roll.trace[0]?.value ?? null;
     total = roll.total;
     expression = roll.expression;

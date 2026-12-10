@@ -1,4 +1,5 @@
 import "server-only";
+import { allieAuContact, jetEnSituation, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
@@ -913,7 +914,28 @@ export async function resolveTargetedRoll(
       // Ni un PJ ni un monstre ne porte encore les modificateurs de ses états sur sa fiche : ils sont lus ici.
       jetsPropres: true,
     });
-    const avantageBrut = combineAdvantage(vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage, situation.avantage);
+    // V4-106 (E7) : les faits du jet, pour les modificateurs en situation de l'assaillant (Tactique de meute) : un de ses
+    // alliés debout, non Neutralisé, au contact de la cible sur le plan ; la cible qui ne le voit pas ; les états de chacun.
+    const posDe = (row: CombatParticipantRow | undefined) => (row && row.pos_x !== null && row.pos_y !== null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null);
+    const alliesDeLAssaillant = attaquant ? tousParticipants.filter((p) => p.id !== attaquant.id && p.id !== target.id && p.is_ally === attaquant.is_ally && (p.hp_current ?? 1) > 0) : [];
+    const faitsDuJet: FaitsDuJet = {
+      situations: [
+        ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) }))) ? (["ally_adjacent_to_target"] as const) : []),
+        ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
+      ],
+      porteur: etats(attaquant),
+      cible: etats(target),
+    };
+    // Un monstre : ses traits ; un personnage : sa fiche, lue par `rollWeaponAttack` avec ces faits.
+    const traitsEnSituation = action.kind === "monster_action" && monster ? jetEnSituation(modificateursDesTraits(monster.traits), ["attack", "attack.weapon"], faitsDuJet) : null;
+    const ficheEnSituation = action.kind === "weapon" && ctx ? jetEnSituation(ctx.sheet.situationalModifiers, ["attack", "attack.weapon"], faitsDuJet) : null;
+    for (const s of [traitsEnSituation, ficheEnSituation]) {
+      if (s && s.avantage !== "normal") hintsBefore.push(`${s.raisons.join(", ")} : ${s.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
+    }
+    const avantageBrut = combineAdvantage(
+      combineAdvantage(vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage, situation.avantage),
+      traitsEnSituation?.avantage ?? "normal"
+    );
     // V4-125 : Insaisissable (roublard 18) — aucun jet d'attaque n'a l'avantage contre ce PJ tant qu'il n'est pas Neutralisé.
     // Sa fiche n'est lue que dans ce cas (avantage contre un PJ).
     const ficheCible =
@@ -943,7 +965,7 @@ export async function resolveTargetedRoll(
       acBonus = params.preset.attack.acBonus;
       shown.push(attack);
     } else if (action.kind === "weapon" && ctx) {
-      const rolled = await rollWeaponAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, advantage: avantage, locale: params.locale });
+      const rolled = await rollWeaponAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, advantage: avantage, locale: params.locale, faits: faitsDuJet });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
       attack = rolled.attack;
@@ -1350,6 +1372,8 @@ export async function resolveTargetedRoll(
           on_fail: { damage: rolledDamage, conditions: imposed },
           // V4-129 (Sort mineur appuyé) : la moitié des dégâts d'un sort mineur, même sur une réussite.
           on_success: { damage: damageAfterSave(rolledDamage, true, mechanics.save.effectOnSuccess) || (degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: rolledDamage }) ?? 0), conditions: [] },
+          // V4-106 (E6) : un sort, et les états qu'il impose ; la réponse les lit avec la fiche de la cible.
+          source: { spell: true, ...(imposed.length > 0 ? { conditions: imposed } : {}) },
         }),
       };
       amount = cast.damage ? rolledDamage : null;

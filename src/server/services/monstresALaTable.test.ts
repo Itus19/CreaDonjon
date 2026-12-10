@@ -89,7 +89,7 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
     return { changes: [] };
   },
   targetDamageDefenses: async () => undefined,
-  targetSaveBonus: async () => ({ bonus: 0, hint: null, dice: des }),
+  targetSaveBonus: async () => ({ bonus: 0, hint: null, dice: des, situation: { avantage: "normal", bonus: 0, raisons: [] } }),
 }));
 vi.mock("@/src/server/services/npcSpellCasting", () => ({
   chargerSortsDesPnj: async () =>

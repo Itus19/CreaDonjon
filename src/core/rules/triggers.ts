@@ -3,7 +3,7 @@ import type { Rng } from "../dice/rng";
 import type { FormulaNode } from "../formula/ast";
 import { evaluate } from "../formula/evaluate";
 import { doubleDiceCounts } from "../formula/doubleDice";
-import { zFormulaNode } from "../schemas/rule-blocks/primitives";
+import { SITUATIONS, zFormulaNode, type Situation } from "../schemas/rule-blocks/primitives";
 import { BUDGET_KINDS, type BudgetKind } from "./actionBudget";
 import type { Modifier } from "./sheet";
 import { brancheAvecDerobade } from "./roublard";
@@ -99,6 +99,14 @@ export type ConditionNode =
    * que des nombres, et aucun operateur ne lisait de chaine.
    */
   | { op: "event_has"; key: string }
+  /**
+   * V4-106 (E6, E7) — une situation du jet ou une sauvegarde contre un état,
+   * le vocabulaire des modificateurs en situation (`ModifierCondition`,
+   * primitives.ts). Un déclencheur les lit dans les étiquettes de l'événement
+   * (`situation:<clé>`, `save_vs_condition:<état>`), comme `event_has`.
+   */
+  | { op: "situation"; key: Situation }
+  | { op: "save_vs_condition"; key: string }
   | { op: "in_range"; who: string; of: string; zone: TriggerZone };
 
 // ---------------------------------------------------------------------------
@@ -274,6 +282,8 @@ export const zCondition: z.ZodType<ConditionNode> = z.lazy(() =>
     z.object({ op: z.literal("has_condition"), who: z.string().min(1), key: z.string().min(1) }),
     z.object({ op: z.literal("has_feature"), who: z.string().min(1), key: z.string().min(1) }),
     z.object({ op: z.literal("event_has"), key: z.string().min(1) }),
+    z.object({ op: z.literal("situation"), key: z.enum(SITUATIONS) }),
+    z.object({ op: z.literal("save_vs_condition"), key: z.string().min(1) }),
     z.object({ op: z.literal("in_range"), who: z.string().min(1), of: z.string().min(1), zone: zZone }),
   ]),
 );
@@ -512,6 +522,10 @@ function evalCondition(node: ConditionNode, ctx: TriggerContext, fired: FiredEve
       return actor(ctx, node.who).features.includes(node.key);
     case "event_has":
       return (fired.tags ?? []).includes(node.key);
+    case "situation":
+      return (fired.tags ?? []).includes(`situation:${node.key}`);
+    case "save_vs_condition":
+      return (fired.tags ?? []).includes(`save_vs_condition:${node.key}`);
     case "in_range": {
       // Sans grille tactique : deux acteurs sont "a portee" d'une bande quand
       // tous deux s'y trouvent. `near` couvre donc engaged ET near — c'est ce
