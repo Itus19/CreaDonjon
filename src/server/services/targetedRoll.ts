@@ -37,6 +37,7 @@ import { formatFormulaNode } from "@/src/core/formula/format";
 import type { TraceStep } from "@/src/core/formula/evaluate";
 import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
 import { degatsSortMineurAppuye, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
+import { metamagie, metamagiesConnues } from "@/src/core/rules/ensorceleur";
 import {
   castSpell,
   type CastSpellOutcome,
@@ -90,7 +91,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { parseFormula } from "@/src/core/formula/parser";
 import type { PendingRoll } from "@/src/core/rules/rollWindow";
 import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
-import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -568,6 +569,8 @@ export type TargetedRollErrorReason =
   | "no_slot_available"
   /** V4-129 : « Sans emplacement » demandé, aucun lancer gratuit ne reste. */
   | "no_free_cast"
+  /** V4-134 : une option de Métamagie refusée (non choisie, inapplicable, une de trop, faute de points). */
+  | "metamagic_refused"
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"
@@ -1435,8 +1438,17 @@ export async function resolveTargetedRoll(
       const check = isValidTarget({ target: mechanics.target }, profile);
       if (!check.ok) return { ok: false, reason: "invalid_target", detail: { refusal: check.reason, value: check.detail } };
     }
+    // V4-134 (Sort ciblé, esquisse 2A) : la relance n'existe qu'après un raté de ce sort, ce tour-ci, une fois ; ni emplacement ni Contresort de plus.
+    const cleCibleeOuverte = `ciblee-ouverte:${action.spellKey}`;
+    const cleCibleePrise = `ciblee-prise:${action.spellKey}`;
+    if (action.seekingReroll) {
+      const acteurCible = { entityId: ctx.entityId };
+      const ouverte = input.kind === "spell_attack" && !(await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: acteurCible, key: cleCibleeOuverte, per: "turn", callerIsGm: !joueur }));
+      const libre = ouverte && (await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: acteurCible, key: cleCibleePrise, per: "turn", callerIsGm: !joueur }));
+      if (!libre) return { ok: false, reason: "metamagic_refused" };
+    }
     // V4-109 (esquisse A) : un monstre qui peut contrer ce sort ? Il attend la réponse du MJ, rien n'est encore dépensé.
-    if (!params.contresortTranche && !params.freeCast && (action.slotLevel >= 1 || action.itemSpell !== undefined)) {
+    if (!params.contresortTranche && !params.freeCast && !action.seekingReroll && (action.slotLevel >= 1 || action.itemSpell !== undefined)) {
       const attente = await suspendrePourContresort(supabase, {
         campaignId: params.campaignId,
         combatId: combat.id,
@@ -1480,6 +1492,15 @@ export async function resolveTargetedRoll(
       ...(params.freeCast || objet ? { free: true } : {}),
       ...(action.freeCast ? { freeCastMode: action.freeCast } : {}),
       ...(action.overchannel ? { overchannel: true } : {}),
+      // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
+      ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
+      ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
+    };
+    const metamagieJouee = (cast: CastSpellOutcome) => {
+      const mm = cast.metamagie;
+      if (!mm || mm.ids.length === 0) return;
+      const noms = mm.ids.map((id) => metamagie(id).nom).join(", ");
+      fait(`Métamagie : ${noms} (${mm.points} point${mm.points > 1 ? "s" : ""} de sorcellerie${mm.gratuite ? `, ${metamagie(mm.gratuite).nom} offert par l'Apothéose arcanique` : ""}).`);
     };
     const appuye = mechanics?.level === 0 && ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP);
     // V4-129 — Surcharge : le contrecoup nécrotique frappe le lanceur juste après (Résistance et Immunité ignorées).
@@ -1500,12 +1521,18 @@ export async function resolveTargetedRoll(
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       shown.push(rolled.attack);
       verdict = attackVerdict(rolled.attack, target.ac);
+      // V4-134 : un raté ouvre la relance de Sort ciblé (si l'ensorceleur l'a choisi) ; la relance la referme.
+      if (action.seekingReroll) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleePrise], callerIsGm: !joueur });
+      else if (verdict === "miss" && metamagiesConnues(ctx.characterData.choices).includes("seeking")) {
+        await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleeOuverte], callerIsGm: !joueur });
+      }
       // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
       // V4-107 (B5) : la Marque du chasseur compte aussi sur une attaque de sort qui touche.
       const faitsDuSort = verdict === "hit" ? await faitsDesMarques() : undefined;
       const cast = await castSpell(supabase, { ...castBase, critical: rolled.attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss"), ...(faitsDuSort ? { faits: faitsDuSort } : {}) });
       if ("error" in cast) return { ok: false, reason: cast.error };
       await surcharge(cast);
+      metamagieJouee(cast);
       fait(
         `${actorName} lance ${spellNameAtt} sur ${target.label} : ${rolled.attack.total}` +
           (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
@@ -1534,6 +1561,7 @@ export async function resolveTargetedRoll(
       const cast = await castSpell(supabase, { ...castBase, critical: false });
       if ("error" in cast) return { ok: false, reason: cast.error };
       await surcharge(cast);
+      metamagieJouee(cast);
       const rolledDamage = cast.damage?.total ?? 0;
       const ability = mechanics.save.ability.toLowerCase();
       const imposed = mechanics.target?.immune_conditions_block ?? [];
@@ -1556,8 +1584,10 @@ export async function resolveTargetedRoll(
       amount = cast.damage ? rolledDamage : null;
       // V4-129 (Façonneur de sorts) : une cible épargnée d'une évocation réussit d'office, sans aucun dégât ; rien à demander.
       const epargnee = action.spared === true && protegesFaconneur({ actif: ctx.sheet.features.some((f) => f.key === SCULPT_SPELLS), ecole: mechanics.school, niveauDuSort: action.slotLevel, choisies: [target.id] }).length > 0;
-      if (epargnee) {
-        fait(`${actorName} lance ${spellName} : ${target.label} est épargné·e par le Façonneur de sorts (sauvegarde réussie d'office, aucun dégât).`);
+      // V4-134 — Sort prudent : la cible protégée réussit d'office, sans dégâts (une cible à la fois à la table).
+      const prudent = cast.metamagie?.ids.includes("careful") === true;
+      if (epargnee || prudent) {
+        fait(`${actorName} lance ${spellName} : ${target.label} est épargné·e par ${prudent && !epargnee ? "le Sort prudent" : "le Façonneur de sorts"} (sauvegarde réussie d'office, aucun dégât).`);
         pendingSave = null;
         amount = 0;
       }
@@ -1591,6 +1621,8 @@ export async function resolveTargetedRoll(
         const parSesEtats = ability in ABILITY_LABELS ? sauvegardeSelonEtats(profilDEtats({ conditions: (Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : []).map((key) => ({ key, sourceId: null })) }), ability as Ability) : null;
         if (parSesEtats === "fail") issueImposee = "fail";
         else if (issueImposee !== "fail" && parSesEtats === "disadvantage") issueImposee = "disadvantage";
+        // V4-134 — Sort intensifié : la cible a le désavantage à sa sauvegarde.
+        if (issueImposee !== "fail" && cast.metamagie?.ids.includes("heightened")) issueImposee = "disadvantage";
         if (issueImposee === "disadvantage") {
           pendingSave = { ...pendingSave, label: `${pendingSave.label} · désavantage`, effect: { ...pendingSave.effect, roll_mode: "disadvantage" } };
         }
@@ -1610,6 +1642,7 @@ export async function resolveTargetedRoll(
       if (!mechanics?.hasFormula) return { ok: false, reason: "no_formula" };
       const cast = await castSpell(supabase, { ...castBase, critical: false });
       if ("error" in cast) return { ok: false, reason: cast.error };
+      metamagieJouee(cast);
       if (!cast.damage) return { ok: false, reason: "no_formula" };
       amount = cast.damage.total;
       fait(`${actorName} soigne ${target.label} (${action.spellKey}) : ${amount}.`);

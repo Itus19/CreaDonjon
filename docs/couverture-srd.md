@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 138 | 26 | 220 | 384 | 36 % |
+| Aptitudes et dons | 148 | 24 | 212 | 384 | 39 % |
 | Sorts | 91 | 1 | 247 | 339 | 27 % |
 | Objets magiques | 24 | 0 | 279 | 303 | 8 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 3 | 8 | 1 | 12 | 25 % |
+| Sous-classes | 4 | 7 | 1 | 12 | 33 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 53 | 266 | 0 | 319 | 17 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 383 | 330 | 755 | 1468 | 26 % |
+| **Ensemble** | 394 | 327 | 747 | 1468 | 27 % |
 
 ## Lacunes par brique
 
@@ -30,8 +30,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 |---|---:|
 | `timing` (Moment ou limite) | 5 |
 | `duration` (Durée) | 1 |
-| `choice` (Choix) | 3 |
-| `spell_slots` (Emplacements de sort) | 2 |
+| `choice` (Choix) | 2 |
+| `spell_slots` (Emplacements de sort) | 1 |
 | `turn_restriction` (Restriction de tour) | 2 |
 | `target_filter` (Cibles filtrées) | 4 |
 | `scaling` (Progression par niveau) | 1 |
@@ -56,16 +56,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 - Forme sauvage (`druid-wild-shape`) : autant d’heures que la moitié de votre niveau de Druide
 
-### `choice` (Choix) — 3
+### `choice` (Choix) — 2
 
 - Compagnon sauvage (`druid-wild-companion`) : qui adopte une forme animale
 - Forme sauvage (`druid-wild-shape`) : Vous connaissez quatre formes de Bête pour cette aptitude
-- Métamagie (`sorcerer-metamagic`) : vous recevez deux options de Métamagie au choix
 
-### `spell_slots` (Emplacements de sort) — 2
+### `spell_slots` (Emplacements de sort) — 1
 
 - Faveur de mémoire magique (`boon-of-spell-recall`) : Si le résultat obtenu est égal au niveau de l’emplacement, celui-ci n’est pas dépensé
-- Réserve arcanique (`sorcerer-font-of-magic`) : Vous pouvez utiliser vos points de Sorcellerie pour alimenter les options ci-dessous
 
 ### `turn_restriction` (Restriction de tour) — 2
 
@@ -749,7 +747,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 69
+### Aptitudes non jouables, niveaux 1 à 5 — 63
 
 - niveau 1 : Inspiration bardique (`bard-bardic-inspiration`), partielle
 - niveau 2 : Expertise (`bard-expertise`), non évaluée
@@ -760,7 +758,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 5 : Calcination de Mort-vivant (`cleric-sear-undead`), non évaluée
 - niveau 1 : Incantation (`cleric-spellcasting`), non évaluée
 - niveau 3 : Arme sacrée (`devotion-sacred-weapon`), partielle
-- niveau 3 : Résistance draconique (`draconic-sorcery-draconic-resilience`), non évaluée
 - niveau 1 : Druidique (`druid-druidic`), non évaluée
 - niveau 1 : Ordre primitif (`druid-primal-order`), non évaluée
 - niveau 1 : Incantation (`druid-spellcasting`), non évaluée
@@ -812,11 +809,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Ennemi juré (`ranger-favored-enemy`), non évaluée
 - niveau 2 : Style de combat (`ranger-fighting-style`), non évaluée
 - niveau 1 : Incantation (`ranger-spellcasting`), non évaluée
-- niveau 2 : Réserve arcanique (`sorcerer-font-of-magic`), partielle
-- niveau 1 : Sorcellerie innée (`sorcerer-innate-sorcery`), non évaluée
-- niveau 2 : Métamagie (`sorcerer-metamagic`), partielle
-- niveau 5 : Restauration ensorcelée (`sorcerer-sorcerous-restoration`), non évaluée
-- niveau 1 : Incantation (`sorcerer-spellcasting`), non évaluée
 - niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), non évaluée
 - niveau 2 : Rouerie magique (`warlock-magical-cunning`), non évaluée
 - niveau 1 : Magie de pacte (`warlock-pact-magic`), non évaluée
@@ -1086,7 +1078,7 @@ aptitudes : 3 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
 
 ### Guerrier
 
-aptitudes : 20 jouable(s) sur 20
+aptitudes : 21 jouable(s) sur 21
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1094,7 +1086,7 @@ aptitudes : 20 jouable(s) sur 20
 | 2 | 2 | 0 | 0 | – |
 | 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 1 | 0 | 0 | – |
+| 5 | 2 | 0 | 0 | – |
 | 7 | 1 | 0 | 0 | – |
 | 9 | 2 | 0 | 0 | – |
 | 10 | 1 | 0 | 0 | – |
@@ -1107,7 +1099,7 @@ aptitudes : 20 jouable(s) sur 20
 
 ### Moine
 
-aptitudes : 3 jouable(s) sur 24
+aptitudes : 4 jouable(s) sur 26
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1115,7 +1107,7 @@ aptitudes : 3 jouable(s) sur 24
 | 2 | 0 | 0 | 3 | Credo du Moine, Déplacement sans armure, Métabolisme surnaturel |
 | 3 | 1 | 0 | 2 | Déviation d’assaut, Technique de la Paume (Credo de la Paume) |
 | 4 | 1 | 0 | 1 | Chute ralentie |
-| 5 | 0 | 0 | 1 | Frappe étourdissante |
+| 5 | 1 | 0 | 1 | Frappe étourdissante |
 | 6 | 0 | 0 | 2 | Frappes renforcées, Plénitude physique (Credo de la Paume) |
 | 7 | 0 | 0 | 1 | Esquive |
 | 9 | 0 | 0 | 1 | Mouvement acrobatique |
@@ -1126,11 +1118,12 @@ aptitudes : 3 jouable(s) sur 24
 | 15 | 0 | 0 | 1 | Credo parachevé |
 | 17 | 0 | 0 | 1 | Paume vibratoire (Credo de la Paume) |
 | 18 | 0 | 0 | 1 | Défense supérieure |
+| 19 | 0 | 0 | 1 | Faveur épique |
 | 20 | 0 | 0 | 1 | Esprit et corps |
 
 ### Paladin
 
-aptitudes : 6 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
+aptitudes : 7 jouable(s) sur 22 ; sorts : 5 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1138,7 +1131,7 @@ aptitudes : 6 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
 | 2 | 0 | 0 | 2 | Style de combat, Châtiment de paladin |
 | 3 | 2 | 2 | 0 | Arme sacrée (Serment de Dévotion), Conduit divin |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 0 | 1 | Fidèle destrier |
+| 5 | 1 | 0 | 1 | Fidèle destrier |
 | 6 | 0 | 1 | 0 | Aura de protection |
 | 7 | 0 | 0 | 1 | Aura de dévotion (Serment de Dévotion) |
 | 9 | 0 | 1 | 0 | Abjuration d’ennemis |
@@ -1160,7 +1153,7 @@ aptitudes : 6 jouable(s) sur 21 ; sorts : 5 jouable(s) sur 34
 
 ### Rôdeur
 
-aptitudes : 5 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
+aptitudes : 6 jouable(s) sur 22 ; sorts : 4 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1168,6 +1161,7 @@ aptitudes : 5 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
 | 2 | 0 | 0 | 2 | Fin explorateur, Style de combat |
 | 3 | 2 | 0 | 1 | Savoir du Chasseur (Chasseur) |
 | 4 | 1 | 0 | 0 | – |
+| 5 | 1 | 0 | 0 | – |
 | 6 | 0 | 0 | 1 | Arpenteur |
 | 7 | 1 | 0 | 0 | – |
 | 9 | 0 | 0 | 1 | Expertise |
@@ -1178,6 +1172,7 @@ aptitudes : 5 jouable(s) sur 20 ; sorts : 4 jouable(s) sur 38
 | 15 | 0 | 0 | 1 | Défense de chasseur supérieure (Chasseur) |
 | 17 | 0 | 0 | 1 | Chasseur précis |
 | 18 | 0 | 0 | 1 | Sens sauvages |
+| 19 | 0 | 0 | 1 | Faveur épique |
 | 20 | 0 | 0 | 1 | Tueur implacable |
 
 | Niveau de sort | Jouables | Total | % jouable |
@@ -1212,22 +1207,23 @@ aptitudes : 21 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 4 jouable(s) sur 14 ; sorts : 45 jouable(s) sur 130
+aptitudes : 14 jouable(s) sur 15 ; sorts : 45 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 0 | 0 | 2 | Sorcellerie innée, Incantation |
-| 2 | 0 | 2 | 0 | Réserve arcanique, Métamagie |
-| 3 | 2 | 0 | 1 | Résistance draconique (Sorcellerie draconique) |
+| 1 | 2 | 0 | 0 | – |
+| 2 | 2 | 0 | 0 | – |
+| 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 0 | 1 | Restauration ensorcelée |
+| 5 | 1 | 0 | 0 | – |
 | 6 | 1 | 0 | 0 | – |
-| 7 | 0 | 0 | 1 | Sorcellerie incarnée |
-| 14 | 0 | 0 | 1 | Ailes draconiques (Sorcellerie draconique) |
-| 18 | 0 | 0 | 1 | Compagnon draconique (Sorcellerie draconique) |
-| 20 | 0 | 0 | 1 | Apothéose arcanique |
+| 7 | 1 | 0 | 0 | – |
+| 14 | 1 | 0 | 0 | – |
+| 18 | 1 | 0 | 0 | – |
+| 19 | 0 | 0 | 1 | Faveur épique |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
@@ -1277,7 +1273,7 @@ Hors du compte : 21 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Magicien
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 58 jouable(s) sur 214
+aptitudes : 14 jouable(s) sur 15 ; sorts : 58 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1290,6 +1286,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 58 jouable(s) sur 214
 | 10 | 1 | 0 | 0 | – |
 | 14 | 1 | 0 | 0 | – |
 | 18 | 1 | 0 | 0 | – |
+| 19 | 0 | 0 | 1 | Faveur épique |
 | 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |

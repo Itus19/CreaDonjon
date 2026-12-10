@@ -1529,7 +1529,7 @@
     }
   },
   "sorcerer-font-of-magic": {
-    "_regle": "Source de magie : points de sorcellerie selon la table, recuperes au repos long. V3.1-167 (pour la Metamagie).",
+    "_regle": "Source de magie (Ensorceleur 2) : points de sorcellerie selon la table, récupérés au repos long (V3.1-167). V4-134 : convertir un emplacement en points (sans action) et créer un emplacement (action Bonus, table du SRD) se jouent en code (`ensorceleur.ts`) ; un emplacement créé disparaît au repos long.",
     "resources": {
       "resources": [
         {
@@ -1546,19 +1546,10 @@
           "passage": "Vous récupérez tous les points de Sorcellerie dépensés en terminant un Repos long."
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous pouvez utiliser vos points de Sorcellerie pour alimenter les options ci-dessous",
-          "missing": "Convertir des emplacements en points de Sorcellerie (et l'inverse) se fait à la main pour l'instant.",
-          "brick": "spell_slots"
-        }
-      ]
     }
   },
   "sorcerer-metamagic": {
-    "_regle": "Metamagie : Sort accelere (2 points : le temps d'incantation passe a l'action Bonus). Les autres options : texte. V3.1-167.",
+    "_regle": "Métamagie (Ensorceleur 2, 10, 17) : options choisies (`choices-2024.json`), une par sort (deux sous la Sorcellerie incarnée), payées en points de sorcellerie. Sort accéléré passe par `cast_options` (l'action Bonus) ; les dix options se jouent dans `castSpell` (`ensorceleur.ts`, V4-134), seulement celles que l'ensorceleur a choisies.",
     "activation": {
       "activations": [
         {
@@ -1602,13 +1593,24 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
+    }
+  },
+  "sorcerer-sorcerous-restoration": {
+    "_regle": "Restauration ensorcelée (Ensorceleur 5, V4-134) : au repos court, des points de sorcellerie dépensés reviennent, au plus la moitié du niveau d'Ensorceleur (arrondie à l'inférieur) ; une fois par repos long. Le solo l'applique d'office au repos court, comme la Restauration magique (characterActions.ts, takeShortRest).",
+    "resources": {
+      "resources": [
         {
-          "text": "vous recevez deux options de Métamagie au choix",
-          "missing": "Sort accéléré est proposé sans vérifier qu'il fait partie des options choisies ; les autres options restent en texte.",
-          "brick": "choice"
+          "key": "restauration-ensorcelee",
+          "label": {
+            "fr": "Restauration ensorcelée",
+            "en": "Sorcerous Restoration"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer"
         }
       ]
     }
@@ -5231,6 +5233,289 @@
           },
           "recharge": "short_rest",
           "passage": "Lorsque vous terminez un Repos court ou long, le DD retombe à 10"
+        }
+      ]
+    }
+  },
+  "sorcerer-innate-sorcery": {
+    "_regle": "Sorcellerie innée (Ensorceleur 1, V4-134) : action Bonus, 1 minute, deux fois par repos long ; DD des sorts +1 (`spell_dc`), avantage aux attaques de sort. Les sorts d'une autre classe d'un multiclassé en profitent aussi (limite connue).",
+    "resources": {
+      "resources": [
+        {
+          "key": "innate-sorcery",
+          "label": {
+            "fr": "Sorcellerie innée",
+            "en": "Innate Sorcery"
+          },
+          "max": {
+            "op": "num",
+            "value": 2
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez recourir à cette aptitude deux fois, et récupérez ce quota en terminant un Repos long."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "innate-sorcery",
+          "label": {
+            "fr": "Sorcellerie innée",
+            "en": "Innate Sorcery"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "innate-sorcery",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "innate-sorcery"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous pouvez libérer cette magie pendant 1 minute"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "innate-sorcery",
+          "label": {
+            "fr": "Sorcellerie innée",
+            "en": "Innate Sorcery"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "attack.spell",
+              "op": "advantage"
+            },
+            {
+              "target": "spell_dc",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Vous avez l’Avantage aux jets d’attaque des sorts d’Ensorceleur que vous lancez."
+        }
+      ]
+    }
+  },
+  "sorcerer-sorcery-incarnate": {
+    "_regle": "Sorcellerie incarnée (Ensorceleur 7, V4-134) : la Sorcellerie innée pour 2 points de sorcellerie quand ses usages sont épuisés (l'activation est refusée tant qu'il en reste, `ensorceleur.ts`) ; deux options de Métamagie par sort sous la Sorcellerie innée (`metamagiesMax`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "innate-sorcery-incarnate",
+          "label": {
+            "fr": "Sorcellerie innée (2 points)",
+            "en": "Innate Sorcery (2 points)"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "sorcery-points",
+                "amount": {
+                  "op": "num",
+                  "value": 2
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "innate-sorcery"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "vous pouvez y recourir en dépensant 2 points de Sorcellerie"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "innate-sorcery",
+          "label": {
+            "fr": "Sorcellerie innée",
+            "en": "Innate Sorcery"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "attack.spell",
+              "op": "advantage"
+            },
+            {
+              "target": "spell_dc",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Vous avez l’Avantage aux jets d’attaque des sorts d’Ensorceleur que vous lancez."
+        }
+      ]
+    }
+  },
+  "draconic-sorcery-dragon-wings": {
+    "_regle": "Ailes draconiques (Sorcellerie draconique 14, V4-134) : action Bonus, Vitesse de vol de 18 m (60 pieds) pendant 1 heure ; une fois par repos long, ou 3 points de sorcellerie (sans action) pour la récupérer.",
+    "resources": {
+      "resources": [
+        {
+          "key": "dragon-wings",
+          "label": {
+            "fr": "Ailes draconiques",
+            "en": "Dragon Wings"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer un Repos long"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "dragon-wings",
+          "label": {
+            "fr": "Ailes draconiques",
+            "en": "Dragon Wings"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "dragon-wings",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "dragon-wings"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous faites apparaître des ailes draconiques dans votre dos"
+          }
+        },
+        {
+          "id": "dragon-wings-restore",
+          "label": {
+            "fr": "Ailes draconiques : récupérer (3 points)",
+            "en": "Dragon Wings: restore (3 points)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "sorcery-points",
+                "amount": {
+                  "op": "num",
+                  "value": 3
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "dragon-wings",
+              "all": true
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "dépenser 3 points de Sorcellerie (pas d’action requise)"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "dragon-wings",
+          "label": {
+            "fr": "Ailes draconiques",
+            "en": "Dragon Wings"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "speed.fly",
+              "op": "max",
+              "value": 60
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Pour toute la durée, vous bénéficiez d’une Vitesse de vol de 18 m."
         }
       ]
     }

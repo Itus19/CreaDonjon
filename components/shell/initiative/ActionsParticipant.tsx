@@ -17,6 +17,7 @@ import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import { actionsDeMonstre, choixDuMagicien, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { PASTILLE_EPARGNE, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
@@ -54,6 +55,8 @@ interface OuvrirJet {
   pastilles?: PastilleDeJet[];
   /** V4-130 : les effets du Coup brutal, proposés aux dégâts qui suivent une touche. */
   pastillesCoupBrutal?: PastilleDeJet[];
+  /** V4-134 : le bouton « Relancer l'attaque · Sort ciblé » d'une attaque de sort ratée. */
+  relanceCiblee?: string;
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -92,6 +95,7 @@ function useOuvrirJet(params: {
         apresJet,
         ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
         ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
+        ...(jet.relanceCiblee ? { relanceCiblee: jet.relanceCiblee } : {}),
       })
     );
   };
@@ -189,6 +193,8 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   const classes = useMemo(() => (personnage.success ? personnage.data.classes : []), [personnage]);
   // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
   const barbare = usePastillesDuBarbare(classes);
+  // V4-134 (esquisses 1A et 2A) : la Métamagie choisie, en pastilles du lancer ; Sort ciblé dans le résultat d'un raté.
+  const ensorceleur = usePastillesDeLEnsorceleur(personnage.success ? personnage.data.choices : undefined);
   // V4-129 (esquisse A) : les sorts lancés sans emplacement (Maîtrise des sorts, Sorts de prédilection), toujours préparés.
   const gratuits = useMemo(() => sortsSansEmplacement(personnage.success ? personnage.data.choices : undefined), [personnage]);
   // V4-127 : un PNJ du wiki porte un bloc de stats ; ses sorts et actions à sauvegarde se lancent par le moteur.
@@ -277,12 +283,14 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
         const pastilles: PastilleDeJet[] = [
           ...(choix.surcharge ? [{ id: PASTILLE_SURCHARGE, libelle: t("surcharge"), detail: t("surchargeDetail") }] : []),
           ...(choix.epargne ? [{ id: PASTILLE_EPARGNE, libelle: t("epargner"), detail: t("epargnerDetail", { n: niveau + 1 }) }] : []),
+          ...(genre !== null ? ensorceleur.pour(genre) : []),
         ];
+        const relanceCiblee = genre === "spell_attack" ? ensorceleur.relanceCiblee : undefined;
         const detail = niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
         return (
           <Rangee key={s.cle} nom={nom} detail={detail}>
             {genre === "spell_attack" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "spell_attack", action, formule: null, touche: true, pastilles })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "spell_attack", action, formule: null, touche: true, pastilles, relanceCiblee })} className={BOUTON_JET}>
                 {t("touche")} ▸
               </button>
             )}
@@ -297,7 +305,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
                   type="button"
                   disabled={!contexte.enCours}
                   title={indice}
-                  onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sansEmplacement")}`, kind: genre, action: actionGratuite, formule: null, touche: genre === "spell_attack", pastilles })}
+                  onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sansEmplacement")}`, kind: genre, action: actionGratuite, formule: null, touche: genre === "spell_attack", pastilles, relanceCiblee })}
                   className={BOUTON_JET_OR}
                 >
                   {t("sansEmplacement")} ▸

@@ -51,6 +51,12 @@ describe("Façonneur de sorts (Évocateur 6)", () => {
     expect(epargnesDansLaPhrase("boule de feu sur Mira et le chevalier", presents)).toEqual([]);
     expect(epargnesDansLaPhrase("j'épargne Mira de ma boule de feu", presents)).toEqual(["Mira"]);
   });
+  it("un nom entier, jamais le début d'un autre présent (V4-134)", () => {
+    const groupe = ["Gobelin", "Gobelin 2", "Gobelin chef", "Mira"];
+    expect(epargnesDansLaPhrase("boule de feu en épargnant Gobelin 2", groupe)).toEqual(["Gobelin 2"]);
+    expect(epargnesDansLaPhrase("boule de feu en épargnant le gobelin chef et Gobelin", groupe)).toEqual(["Gobelin", "Gobelin chef"]);
+    expect(epargnesDansLaPhrase("boule de feu en épargnant Miranda", groupe)).toEqual([]);
+  });
 });
 
 describe("Surcharge (Évocateur 14)", () => {
