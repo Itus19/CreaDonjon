@@ -74,7 +74,8 @@ import type { Trade, TradeMissing } from "@/src/core/rules/trade";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { zonePoint } from "@/src/core/rules/rollWindow";
-import { conditionSournoise } from "@/src/core/rules/roublard";
+import { conditionSournoise, SNEAK_ATTACK } from "@/src/core/rules/roublard";
+import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
 import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
 import { carteDInitiative } from "@/src/core/rules/combatSoloVue";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -1314,6 +1315,9 @@ export async function proposeIntentRequest(
       ? await bottesALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, targetId: target.id, text: params.text })
       : null;
   if (bottes && bottes.notes.length > 0) basis.what = `${basis.what} (${bottes.notes.join(" ")})`;
+  // V4-125 : la phrase choisit les Frappes malicieuses, vérifiées dès la pose ; elles suivent jusqu'aux dégâts.
+  const frappes = basis.kind === "weapon_attack" && target ? await frappesALaPose(supabase, { ctx, text: params.text, targetId: target.id }) : null;
+  if (frappes && frappes.notes.length > 0) basis.what = `${basis.what} (${frappes.notes.join(" ; ")})`;
 
   // V4-105 (D9, D10) : à la pose aussi, les états du personnage et de la cible du combat changent l'attaque (même lecture que le clic de fiche).
   const etats = basis.kind === "weapon_attack" && target && !ouverture ? await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId }) : null;
@@ -1330,6 +1334,7 @@ export async function proposeIntentRequest(
     target_label: target?.label ?? null,
     advantage: combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal"),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
+    ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1388,7 +1393,13 @@ export type ResolveIntentErrorReason = "no_pending_request" | "out_of_range" | E
  * (rien ne l'a changée entre-temps) ; jamais envoyée au client.
  */
 export type ResolveIntentOutcome =
-  | { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext }
+  | {
+      record: ResolvedTurnRecord;
+      chained: PendingRequest | null;
+      ctx?: CharacterActionContext;
+      /** V4-125 : les Frappes malicieuses à jouer une fois les dégâts écrits (l'Attaque sournoise a été jouée). */
+      frappes?: PendingRequest;
+    }
   | { window: string }
   | { error: ResolveIntentErrorReason };
 
@@ -1546,7 +1557,7 @@ export async function decideHeroicInspiration(
  */
 export async function resumeIntentRequest(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; origin: RollOrigin; preset: { natural: number | null; total: number } }
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; origin: RollOrigin; preset: { natural: number | null; total: number; rules?: readonly string[] } }
 ): Promise<ResolveIntentOutcome> {
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
   const pending = state.pending_request;
@@ -1562,7 +1573,7 @@ async function finishResolution(
   naturalLance: number,
   origin: RollOrigin,
   /** V3.1-216 : le jet DÉJÀ arrêté et modifié par les réactions, à la reprise d'une fenêtre — aucun dé n'est relancé ici. */
-  preset?: { natural: number | null; total: number },
+  preset?: { natural: number | null; total: number; /** V4-125 : les règles jouées par la fenêtre (Attaque sournoise). */ rules?: readonly string[] },
   /** V3.2-274 : la fiche déjà lue par l'appelant (dé de dégâts tiré au clic). */
   ctxLu?: CharacterActionContext,
   /**
@@ -1597,9 +1608,11 @@ async function finishResolution(
   // V3.1-216 — le point de décision du tour solo : tant qu'une réaction peut
   // intervenir, RIEN n'est écrit (la demande reste posée, le dé n'est pas
   // relancé) ; la reprise repassera ici avec `preset`.
+  let reglesJouees: readonly string[] = preset?.rules ?? [];
   if (!preset && ctx) {
     const fenetre = await soloRollWindow(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, pending, natural, total, origin });
     if (fenetre.kind === "window") return { window: fenetre.windowId };
+    reglesJouees = fenetre.rules ?? [];
     if (fenetre.names !== null) {
       natural = fenetre.natural ?? natural;
       total = fenetre.total;
@@ -1722,6 +1735,7 @@ async function finishResolution(
           player_action_text: pending.player_action_text,
           critical: isCritical,
           ...(edge !== undefined ? { sneak_edge: edge } : {}),
+          ...(pending.cunning_strikes ? { cunning_strikes: pending.cunning_strikes } : {}),
         };
       }
     }
@@ -1764,7 +1778,9 @@ async function finishResolution(
     };
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
     await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained: null, ...(ctx ? { ctx } : {}) };
+    // V4-125 : les Frappes malicieuses ne se jouent qu'avec l'Attaque sournoise (leurs dés en sont sortis).
+    const frappes = (pending.cunning_strikes ?? []).length > 0 && reglesJouees.includes(SNEAK_ATTACK) ? { frappes: pending } : {};
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained: null, ...(ctx ? { ctx } : {}), ...frappes };
   }
 
   // skill_check / ability_check / saving_throw : meme forme de fait et de

@@ -1,5 +1,6 @@
 import type { FormulaNode } from "../formula/ast";
 import type { EffectNode } from "./triggers";
+import { CUNNING_STRIKES } from "../schemas/runtimeState";
 
 /**
  * V4-125 — le roublard complet (SRD 5.2.1), en fonctions PURES : ce que le
@@ -92,7 +93,9 @@ export const STEADY_AIM_MARKER = "visee-stable";
 // --- Frappe malicieuse (Roublard 5, 11, 14 ; Voleur 9) -------------------------
 
 /** Les effets de Frappe malicieuse, par l'identifiant de leur variante sur la fiche. */
-export const FRAPPES_MALICIEUSES = ["poison", "trip", "withdraw", "daze", "knock-out", "obscure", "stealth-attack"] as const;
+/** La clé de l'Attaque sournoise (SRD). */
+export const SNEAK_ATTACK = "rogue-sneak-attack";
+export const FRAPPES_MALICIEUSES = CUNNING_STRIKES;
 export type FrappeMalicieuse = (typeof FRAPPES_MALICIEUSES)[number];
 
 interface FicheDeFrappe {
@@ -108,7 +111,7 @@ interface FicheDeFrappe {
 }
 
 export const FICHES_DE_FRAPPE: Readonly<Record<FrappeMalicieuse, FicheDeFrappe>> = {
-  poison: { cout: 1, regle: "rogue-cunning-strike", lexique: ["empoisonn", "poison"], sauvegarde: "con", nom: "Poison" },
+  poison: { cout: 1, regle: "rogue-cunning-strike", lexique: ["l'empoisonn", "pour empoisonner", "empoisonner le", "empoisonner la"], sauvegarde: "con", nom: "Poison" },
   trip: { cout: 1, regle: "rogue-cunning-strike", lexique: ["croc-en-jambe", "croc en jambe", "faire trebucher", "le faire tomber", "la faire tomber", "renverser"], sauvegarde: "dex", nom: "Croc-en-jambe" },
   withdraw: { cout: 1, regle: "rogue-cunning-strike", lexique: ["me replie", "me replier", "repli", "je recule ensuite", "puis je recule"], sauvegarde: null, nom: "Repli" },
   daze: { cout: 2, regle: "rogue-devious-strikes", lexique: ["hebet", "sonner", "le sonne", "la sonne", "etourdir"], sauvegarde: "con", nom: "Hébéter" },

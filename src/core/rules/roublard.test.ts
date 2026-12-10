@@ -109,6 +109,8 @@ describe("Frappe malicieuse (Roublard 5, 11, 14 ; Voleur 9)", () => {
 
   it("la phrase choisit, dans l'ordre où elle les dit, au plus le maximum", () => {
     expect(frappesDeLaPhrase("Je le frappe en traître pour l'empoisonner", frappesPermises(base), 1)).toEqual(["poison"]);
+    // L'arme empoisonnée n'est pas un choix de frappe.
+    expect(frappesDeLaPhrase("je le frappe avec ma dague empoisonnée", frappesPermises(base), 1)).toEqual([]);
     expect(frappesDeLaPhrase("je lui fais un croc-en-jambe puis je l'empoisonne", frappesPermises(base), 1)).toEqual(["trip"]);
     expect(frappesDeLaPhrase("je vise les yeux pour l'aveugler et je l'empoisonne", frappesPermises(tout), 2)).toEqual(["obscure", "poison"]);
     expect(frappesDeLaPhrase("je l'assomme", frappesPermises(base), 1)).toEqual([]);

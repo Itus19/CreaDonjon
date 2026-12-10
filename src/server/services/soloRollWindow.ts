@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
-import { outcomeOf, type PendingRoll, type PendingRollKind } from "@/src/core/rules/rollWindow";
+import { outcomeOf, type PendingRoll, type PendingRollKind, type ReactionCandidate } from "@/src/core/rules/rollWindow";
+import { coutDesFrappes, FICHES_DE_FRAPPE, sournoiseSansLesDes, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { weaponDiceForRoll } from "@/src/core/rules/action";
 import { rollBonus, usesProficiency, type SkillResult } from "@/src/core/rules/sheet";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
@@ -46,7 +47,7 @@ export type SoloRollWindowResult =
   /** Une fenêtre est ouverte : le tour n'est pas joué, la demande reste posée, l'écran attend la réponse. */
   | { kind: "window"; windowId: string }
   /** Personne n'a de choix à faire : le jet continue, éventuellement modifié par les réactions automatiques (Chance). */
-  | { kind: "continue"; natural: number | null; total: number; names: string | null };
+  | { kind: "continue"; natural: number | null; total: number; names: string | null; /** V4-125 : les règles jouées d'office (Attaque sournoise), pour la suite du tour. */ rules?: string[] };
 
 const ROLL_KIND: Record<PendingRequest["kind"], PendingRollKind> = {
   weapon_attack: "attack",
@@ -113,6 +114,27 @@ function soloUsesProficiency(ctx: CharacterActionContext, pending: PendingReques
   return skill !== undefined && usesProficiency(skill);
 }
 
+/**
+ * V4-125 — Frappe malicieuse : les dés retirés de l'Attaque sournoise AVANT
+ * son jet, d'après les frappes choisies par la phrase et vérifiées à la pose
+ * (`cunning_strikes`). La fenêtre propose donc l'Attaque sournoise déjà
+ * réduite, et son libellé dit pourquoi ; les effets se jouent à la résolution.
+ */
+function avecFrappesMalicieuses(c: ReactionCandidate, pending: PendingRequest): ReactionCandidate {
+  const frappes = pending.kind === "weapon_damage" ? (pending.cunning_strikes ?? []) : [];
+  if (c.ruleKey !== SNEAK_ATTACK || frappes.length === 0) return c;
+  const cout = coutDesFrappes(frappes);
+  const noms = frappes.map((f) => FICHES_DE_FRAPPE[f].nom).join(", ");
+  return {
+    ...c,
+    activation: {
+      ...c.activation,
+      label: { ...c.activation.label, fr: `${c.activation.label.fr ?? "Attaque sournoise"} (${noms}, ${cout}d6 de moins)` },
+      roll_operations: (c.activation.roll_operations ?? []).map((o) => (o.op === "add_damage" ? { ...o, formula: sournoiseSansLesDes(o.formula, cout) } : o)),
+    },
+  };
+}
+
 export async function soloRollWindow(
   supabase: TypedClient,
   params: {
@@ -147,7 +169,7 @@ export async function soloRollWindow(
     locale: params.locale,
   });
   const combat = lu.combat;
-  const pool = { ...lu.pool, candidates: lu.pool.candidates.filter((c) => reagitEnSolo(c.activation)) };
+  const pool = { ...lu.pool, candidates: lu.pool.candidates.filter((c) => reagitEnSolo(c.activation)).map((c) => avecFrappesMalicieuses(c, params.pending)) };
 
   const kind = ROLL_KIND[params.pending.kind];
   const roll: PendingRoll = {
@@ -179,7 +201,7 @@ export async function soloRollWindow(
   });
   if (result.kind === "window") return { kind: "window", windowId: result.windowId };
   if (result.automatic.length === 0) return sansReaction;
-  return { kind: "continue", natural: result.roll.natural, total: result.roll.total, names: nomsDesReactions(pool, result.automatic) };
+  return { kind: "continue", natural: result.roll.natural, total: result.roll.total, names: nomsDesReactions(pool, result.automatic), rules: result.automatic.map((e) => e.ruleKey) };
 }
 
 /**

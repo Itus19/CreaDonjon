@@ -253,3 +253,13 @@ export async function depenserGesteSolo(
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget } as unknown as Json });
   return { ...spent, neuf, lu: { ...lu, budget: spent.budget } };
 }
+
+/**
+ * V4-125 (Frappe malicieuse, Repli) — s'éloigner ne provoque plus d'attaque
+ * d'opportunité ce tour-ci (`disengaged`, comme Se désengager), sans dépenser
+ * d'action. Hors combat : rien. Coût : le combat, ses lignes, une écriture.
+ */
+export async function poserRepli(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<boolean> {
+  const r = await updateTurnBudgetFor(supabase, params, (initial) => ({ budget: { ...initial, disengaged: true }, over: false }));
+  return r !== null;
+}

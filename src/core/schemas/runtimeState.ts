@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** V4-125 : les Frappes malicieuses (SRD 5.2.1), leur ordre est celui du noyau (`roublard.ts`, `FRAPPES_MALICIEUSES`). */
+export const CUNNING_STRIKES = ["poison", "trip", "withdraw", "daze", "knock-out", "obscure", "stealth-attack"] as const;
+
 /**
  * V3-B5 — « Le moteur demande un jet, il ne le lance pas. » Ce que la barre
  * d'intention pose AVANT tout dé : le personnage sait ce qu'on lui demande,
@@ -92,6 +95,8 @@ const zPendingRequestBase = z.object({
    */
   /** V4-125 : la condition de l'Attaque sournoise, constatée à la touche et portée par les dégâts chaînés ; absente, la fenêtre propose. */
   sneak_edge: z.boolean().optional(),
+  /** V4-125 : les Frappes malicieuses choisies par la phrase et vérifiées à la pose ; leurs dés sortent de l'Attaque sournoise. */
+  cunning_strikes: z.array(z.enum(CUNNING_STRIKES)).max(2).optional(),
   inspiration_offer: z.object({ natural: z.number().int().min(1).max(20), total: z.number().int() }).optional(),
 });
 
