@@ -942,6 +942,22 @@
       }
     ]
   },
+  "rogue-epic-boon": {
+    "_regle": "Faveur epique (Roublard 19, V4-125) : un don de Faveur epique au choix (Faveur de l'esprit nocturne recommandee). Un autre don se prend par l'Amelioration de caracteristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
   "land-circle-of-the-land-spells": {
     "_regle": "Circle of the Land Spells (circle-of-the-land) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
     "grants": [

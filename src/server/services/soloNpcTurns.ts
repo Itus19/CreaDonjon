@@ -45,6 +45,8 @@ import { reactionsDuPj, type ReactionOfferte } from "@/src/server/services/react
 import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
+import { perceptionConditions } from "@/src/core/rules/perception";
+import { bonusDePerception, chercherLeCache, DD_SE_CACHER } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
 import { aUneArmeADistance } from "@/src/server/services/jetDuPjEnReaction";
 import { opportunitesContreLePj } from "@/src/server/services/opportunite";
@@ -641,9 +643,13 @@ export async function jouerTourDesPnj(
         })),
         etatsCible
       );
+      // V4-125 : Insaisissable — aucune attaque contre le personnage n'a l'avantage (sa fiche, lue une fois pour le tour).
+      if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
       const jet = resoudreAttaquePnj(attaque, ca, serverRng, sauvegardes, marques.advantage, {
         attacksAgainst: { advantage: situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
+        ...(insaisissable ? { insaisissable } : {}),
       });
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
       const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
@@ -1120,10 +1126,33 @@ export async function jouerTourDesPnj(
     const menace = pnj.is_ally === campAgresseur ? minds?.cibleId : minds?.agresseurId;
     // V4-105 (D10) : un Charmé ne vise pas celle qui le charme ; un Effrayé ne s'approche pas de sa source ; Vitesse 0, il ne bouge pas.
     const profilPnj = profilDe(pnj);
-    const ennemis = adversaires
+    const ennemisTous = adversaires
       .filter(auCombat)
       .filter((p) => peutNuireA(profilPnj, idsDe(p)))
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
+    // V4-125 : le personnage est Caché. Sa Perception passive le trouve sans rien dépenser ; sinon il vise un autre
+    // ennemi, ou, faute d'autre, il prend l'action Chercher (test de Perception contre le total de Discrétion).
+    let ennemis = ennemisTous;
+    const cacheDuPj = etatsActuels(pj).filter((c) => perceptionConditions([c])[0] === "hidden");
+    if (cacheDuPj.length > 0 && ennemisTous.some((e) => e.joueur)) {
+      const fichePnj = statblocks.get(pnj.entity_id);
+      const bonus = fichePnj ? bonusDePerception(fichePnj) : 0;
+      const seuil = pj.stealth_total ?? DD_SE_CACHER;
+      const passive = 10 + bonus >= seuil;
+      const autres = ennemisTous.filter((e) => !e.joueur);
+      if (passive) {
+        for (const key of cacheDuPj) retirerMarque(pj, key);
+        faits.push(`${pnj.label} repère ${pj.label}, qui n'est plus caché.`);
+      } else if (autres.length > 0) {
+        ennemis = autres;
+      } else {
+        const r = chercherLeCache({ bonusPerception: bonus, stealthTotal: seuil }, serverRng);
+        const lu = r.parPassive ? "" : ` (Perception : ${r.jet.total}, dé : ${r.jet.naturel})`;
+        if (r.trouve) for (const key of cacheDuPj) retirerMarque(pj, key);
+        faits.push(r.trouve ? `${pnj.label} cherche et trouve ${pj.label}${lu} : il n'est plus caché.` : `${pnj.label} cherche ${pj.label} sans le trouver${lu}.`);
+        continue;
+      }
+    }
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
     const ficheDuPnj = statblocks.get(pnj.entity_id);
     // V4-68 : empoigné, il se dégage (son action) quand la prise le gêne : il vise un autre que son agrippeur, ou ne peut l'atteindre.
@@ -1270,7 +1299,15 @@ export async function jouerTourDesPnj(
             bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
           }
           const profilCibleDuSort = profilDe(ligne);
-          cibles.push({ id: ligne.id, label: ligne.label, ac: ligne.ac, bonusSauvegarde, selonEtats: (c) => sauvegardeSelonEtats(profilCibleDuSort, c) });
+          cibles.push({
+            id: ligne.id,
+            label: ligne.label,
+            ac: ligne.ac,
+            bonusSauvegarde,
+            selonEtats: (c) => sauvegardeSelonEtats(profilCibleDuSort, c),
+            // V4-125 : Esquive totale du personnage.
+            ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),
+          });
         }
         const fiche = statblocks.get(pnj.entity_id)!;
         const connu = connuDuPj.get(pnj.entity_id) ?? new Set<string>();
@@ -1406,7 +1443,15 @@ export async function jouerTourDesPnj(
       if (choix) {
         const { cap } = choix;
         const prises = choix.cibles.map((id) => lignes.find((p) => p.id === id)!);
-        const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) }, avantage: sauvegardesAvecAvantage(etatsActuels(p)) })));
+        const avecBonus = await Promise.all(
+          prises.map(async (p) => ({
+            id: p.id,
+            sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) },
+            avantage: sauvegardesAvecAvantage(etatsActuels(p)),
+            // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
+            ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),
+          })),
+        );
         const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
         const carac = ABILITY_LABELS[cap.ability];
         const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";

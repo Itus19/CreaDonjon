@@ -121,6 +121,24 @@ export async function activationLimitAllows(
   return limitAllows(lu.usage, params.key, params.per, lu.stamp);
 }
 
+/**
+ * V4-125 (Visée appliquée) — les mètres parcourus pendant le tour en cours du
+ * participant, lus sur son compte de tour ; 0 hors combat ou sans compte.
+ * Coût : le combat et ses lignes (deux lectures).
+ */
+export async function metresParcourusCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<number> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return 0;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return 0;
+  const ownIndex = Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  return budgetForTurn(lu.success ? lu.data.budget : undefined, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)).moved ?? 0;
+}
+
 async function readTurnUsage(
   supabase: TypedClient,
   params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },
@@ -234,4 +252,14 @@ export async function depenserGesteSolo(
   const spent = depenserGeste(lu.budget, params.cout, params.attacksPerAction);
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget } as unknown as Json });
   return { ...spent, neuf, lu: { ...lu, budget: spent.budget } };
+}
+
+/**
+ * V4-125 (Frappe malicieuse, Repli) — s'éloigner ne provoque plus d'attaque
+ * d'opportunité ce tour-ci (`disengaged`, comme Se désengager), sans dépenser
+ * d'action. Hors combat : rien. Coût : le combat, ses lignes, une écriture.
+ */
+export async function poserRepli(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<boolean> {
+  const r = await updateTurnBudgetFor(supabase, params, (initial) => ({ budget: { ...initial, disengaged: true }, over: false }));
+  return r !== null;
 }

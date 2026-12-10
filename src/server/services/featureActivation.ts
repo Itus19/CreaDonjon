@@ -29,7 +29,7 @@ import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChang
 import { applyResolvedEffects, resolveTargetedRoll, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { activationLimitAllows, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { activationLimitAllows, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { limitKey } from "@/src/core/rules/rollWindow";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
 
@@ -302,6 +302,10 @@ export async function activateFeature(
   // Les nombres de celui qui active : ce que ses formules lisent.
   const sheet = ctx.sheet;
   const actorNumbers = jeton ? withTokenValues(actorNumbersFor(ctx, params.ruleKey), jeton.values) : actorNumbersFor(ctx, params.ruleKey);
+  // V4-125 (Visée appliquée) : « seulement si vous ne vous êtes pas déplacé ce tour » — lu seulement quand la condition le demande.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.moved"')) {
+    actorNumbers["turn.moved"] = await metresParcourusCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+  }
   const actors: Record<string, TriggerActorState> = {
     [params.entityId]: { conditions: [...state.conditions], features: sheet.features.map((f) => f.key), numbers: actorNumbers },
   };

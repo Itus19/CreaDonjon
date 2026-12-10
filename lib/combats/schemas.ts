@@ -163,6 +163,8 @@ export const targetedRollSchema = z.object({
   advantage: z.enum(["normal", "advantage", "disadvantage"]).default("normal"),
   /** Dégâts seulement : la demande chaînée d'une attaque critique double les dés. */
   critical: z.boolean().default(false),
+  /** V4-125, dégâts seulement : la condition de l'Attaque sournoise constatée à l'attaque (demande chaînée) ; absente, la table tranche. */
+  edge: z.boolean().optional(),
   /** Les jets d'un monstre (MJ) restent cachés ; les jets d'une fiche restent publics (ADR 0038 pas encore fait). */
   secret: z.boolean().default(false),
 });

@@ -24,6 +24,8 @@ import { ABILITIES } from "@/src/core/rules/abilities";
 import { SKILLS } from "@/src/core/rules/sheet";
 import { zRollWindowState } from "@/src/server/services/rollWindows";
 import { serverRng } from "@/src/server/services/rng";
+import { coutDesFrappes, sournoiseSansLesDes, type FrappeMalicieuse } from "@/src/core/rules/roublard";
+import { jouerFrappesTable, lireFrappesChoisies, poserFrappesChoisies } from "@/src/server/services/frappeMalicieuseTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -54,7 +56,7 @@ export type ResumedRoll =
 
 export type RollWindowAnswerResult =
   | { ok: true; closed: boolean; resumed: ResumedRoll | null }
-  | { ok: false; reason: "refused" | "not_found" };
+  | { ok: false; reason: "refused" | "not_found" | "invalid_strikes" };
 
 const zAnswers = z.record(z.string(), z.object({ use: z.boolean() }).passthrough());
 
@@ -107,8 +109,14 @@ async function resumeIfAuthor(supabase: TypedClient, closed: RollWindowRow | nul
 /** Répondre « utiliser » ou « passer » ; ferme la fenêtre si c'était la dernière réponse, et la reprend si l'appelant en est l'auteur. */
 export async function answerRollWindow(
   supabase: TypedClient,
-  params: { windowId: string; index: number; use: boolean; callerId: string; locale: Locale },
+  params: { windowId: string; index: number; use: boolean; callerId: string; locale: Locale; strikes?: readonly string[] },
 ): Promise<RollWindowAnswerResult> {
+  // V4-125 (esquisse A) : les Frappes malicieuses cochées, revérifiées et écrites AVANT la réponse (la reprise les relit).
+  if (params.use && params.strikes && params.strikes.length > 0) {
+    const row = await getRollWindow(supabase, params.windowId);
+    if (!row) return { ok: false, reason: "not_found" };
+    if (!(await poserFrappesChoisies(supabase, { row, index: params.index, frappes: params.strikes, campaignId: row.campaign_id }))) return { ok: false, reason: "invalid_strikes" };
+  }
   const answered = await answerRollWindowRow(supabase, { windowId: params.windowId, index: params.index, use: params.use });
   if (!answered) return { ok: false, reason: "refused" };
   const closed = await closeRollWindowRow(supabase, params.windowId);
@@ -136,6 +144,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 
   // Les réactions utilisées, dans l'ordre de la fenêtre (auteur, cible, autres).
   const used = [];
+  /** V4-125 : les Frappes malicieuses à jouer après les dégâts. */
+  const frappes: { actorId: string; choisies: FrappeMalicieuse[] }[] = [];
   // Sens tactique : les usages d'avant la réaction, pour les rendre si le jet rate encore.
   const avantRemboursable = new Map<string, Record<string, number>>();
   for (const [i, c] of state.choices.entries()) {
@@ -157,7 +167,17 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       ...(c.spellSlot ? { spell: { slotLevel: c.spellSlot } } : {}),
     });
     if (!played.ok) continue;
-    used.push(c);
+    // V4-125 : les Frappes malicieuses cochées avec l'Attaque sournoise : leurs dés sortent avant le jet, leurs effets après.
+    const choisies = c.cunning
+      ? await lireFrappesChoisies(supabase, { campaignId: params.campaignId, combatId: state.combatId, participantId: c.participantId, windowId: params.windowId, vue: c.cunning, callerIsGm: authorIsGm })
+      : [];
+    if (choisies.length > 0) {
+      const cout = coutDesFrappes(choisies);
+      frappes.push({ actorId: c.actorId, choisies });
+      used.push({ ...c, operations: c.operations.map((o) => (o.op === "add_damage" ? { ...o, formula: sournoiseSansLesDes(o.formula, cout) } : o)) });
+    } else {
+      used.push(c);
+    }
     // Le compte : réaction datée, usage « une fois par tour ».
     if (c.participantId && state.stamp && (c.reaction || c.limitKey)) {
       const usage = recordUse(c.usage, { key: c.limitKey, reaction: c.reaction, stamp: state.stamp });
@@ -276,6 +296,21 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
             },
           },
   });
+  // V4-125 : les Frappes malicieuses, une fois les dégâts écrits.
+  if (result.ok) {
+    for (const f of frappes) {
+      const faits = await jouerFrappesTable(supabase, {
+        actorEntityId: f.actorId,
+        targetKey: state.roll.target,
+        frappes: f.choisies,
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        callerIsGm: resume.callerIsGm,
+        locale: params.locale,
+      });
+      result.changes.push(...faits);
+    }
+  }
   return { origin: "targeted", result };
 }
 

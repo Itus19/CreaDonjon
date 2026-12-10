@@ -451,6 +451,9 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   die_min: "Plancher des dés de dégâts",
   light_extra: "Attaque en plus d'une arme Légère",
   death_save: "Jet contre la mort",
+  defense_trait: "Défense",
+  jump: "Saut",
+  attunement: "Harmonisation",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */
@@ -475,6 +478,12 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "action_as_bonus.search": "Chercher en action bonus",
   "action_as_bonus.use_object": "Utiliser un objet en action bonus",
   "action_as_bonus.dodge": "Esquiver en action bonus",
+  "action_as_bonus.sleight_of_hand": "Escamotage en action bonus",
+  "action_as_bonus.magic_item": "Action Magie d'un objet magique en action bonus",
+  evasion: "Esquive totale : aucun dégât sur une sauvegarde de Dextérité réussie, la moitié sur un échec",
+  "attacks_against.no_advantage": "Aucune attaque contre soi n'a l'avantage",
+  "jump.dex": "Saut calculé avec la Dextérité",
+  attunement_slots: "Objets harmonisés à la fois",
   "speed.fly": "Vitesse de vol",
   "speed.swim": "Vitesse de nage",
   "speed.climb": "Vitesse d'escalade",

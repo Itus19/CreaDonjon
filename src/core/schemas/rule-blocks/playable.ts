@@ -111,6 +111,14 @@ export const zRollTrigger = z
     range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
     /** Sans fenêtre : s'applique d'office (Chance). */
     automatic: z.boolean().optional(),
+    /**
+     * V4-125 (Attaque sournoise) : l'attaque avait l'avantage, ou un allié de
+     * celui qui réagit était au contact de la cible, et elle n'avait pas le
+     * désavantage. Le jet le sait (`PendingRoll.edge`) ; ne le sachant pas, on ne refuse pas.
+     */
+    edge: z.literal(true).optional(),
+    /** V4-125 (Esquive instinctive) : « un assaillant que vous voyez » — ni Aveuglé, ni face à un Invisible ou un Caché. */
+    sees_roller: z.literal(true).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
@@ -120,6 +128,7 @@ export const zRollTrigger = z
     if (t.when === "hit" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« touché » ne se dit que d'une attaque." });
     if (t.when === "critical" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« coup critique » ne se dit que d'une attaque." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
+    if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
   });
 export type RollTrigger = z.infer<typeof zRollTrigger>;
 

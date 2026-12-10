@@ -80,6 +80,7 @@ import { setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { releverLesCoups } from "@/src/server/services/hautsFaits";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+import { jouerFrappes } from "@/src/server/services/frappeMalicieuseSolo";
 
 /** V3.2-229 — l'heure de jeu en minutes, pour comparer deux instants. */
 const enMinutesDeJeu = (t: { day: number; hour: number; minute: number }) => t.day * 1440 + t.hour * 60 + t.minute;
@@ -149,7 +150,12 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       const c = spellCost(detail);
       return { kind: c === "bonus" ? "bonus" : c === "reaction" ? "reaction" : "magic" };
     }
-    case "skill_check":
+    case "skill_check": {
+      // V4-125 : Ruse (Se cacher) et Mains lestes (Escamotage) permettent ces tests en action bonus.
+      const competence = (detail.intent as { action_id?: unknown } | undefined)?.action_id;
+      const option = competence === "stealth" ? "hide" : competence === "sleight_of_hand" ? "sleight_of_hand" : null;
+      return option && ctx.sheet.bonusActionOptions.includes(option) ? { kind: "action", enBonusSi: true } : { kind: "action" };
+    }
     case "ability_check":
       return { kind: "action" };
     case "free":
@@ -389,7 +395,7 @@ export async function playResumedSoloTurn(
 async function finishEncashedTurn(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale },
-  outcome: { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext },
+  outcome: { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext; frappes?: PendingRequest },
   reactors: readonly string[]
 ): Promise<TurnOutcome & { chained: PendingRequest | null }> {
   const intent = outcome.record.detail.intent as { text: string; kind: PendingRequestKind };
@@ -407,7 +413,10 @@ async function finishEncashedTurn(
     // V3.2-274 : la fiche lue par la résolution ; elle n'a rien écrit dans ce qu'elle dérive.
     outcome.ctx
   );
-  const { tourDuPj, ...joue } = turn;
+  const { tourDuPj, ...lu } = turn;
+  // V4-125 : les Frappes malicieuses, une fois les dégâts écrits (Assommer prend fin aux dégâts : ceux du coup n'y comptent pas).
+  const faitsDesFrappes = outcome.frappes && outcome.ctx ? await jouerFrappes(supabase, { ctx: outcome.ctx, pending: outcome.frappes, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
+  const joue = faitsDesFrappes.length > 0 ? { ...lu, changes: [...lu.changes, ...faitsDesFrappes] } : lu;
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V3.2-68 (règles 2024) : l'ordre connu, ceux qui sont plus rapides que le personnage jouent avant son attaque.

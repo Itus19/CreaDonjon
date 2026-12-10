@@ -1,5 +1,6 @@
 import { DODGE_MARKER, esquiveActive, parseAideMarker } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
+import { STEADY_AIM_MARKER } from "./roublard";
 
 /**
  * V3.1-148 — Les bottes des armes maîtrisées (SRD 5.2.1, « Weapon Mastery
@@ -65,6 +66,8 @@ export function pousseePossible(taille: string | null): boolean {
  * une marque, « sans cumul » au-delà de 3 m même si plusieurs attaquants l'ont posée.
  */
 export function vitesseRalentie(vitesseMetres: number, conditions: readonly string[]): number {
+  // V4-125 : Visée appliquée met la Vitesse à 0 jusqu'à la fin du tour.
+  if (conditions.includes(STEADY_AIM_MARKER)) return 0;
   const ralenti = conditions.some((c) => parseMasteryMarker(c)?.kind === "slow");
   return ralenti ? Math.max(0, vitesseMetres - RALENTISSEMENT_METRES) : vitesseMetres;
 }
@@ -141,14 +144,16 @@ export function advantageFromMarkers(p: {
   const etudie = deCetAttaquant("study");
   // V4-66 : l'attaquant aidé (Aider, à la table) : l'avantage à cette attaque, la marque est consommée.
   const aide = p.attackerConditions.find((c) => parseAideMarker(c) !== null);
-  const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0) + (etudie ? 1 : 0) + (aide ? 1 : 0);
+  // V4-125 : Visée appliquée, l'avantage à sa prochaine attaque de ce tour ; consommée.
+  const visee = p.attackerConditions.find((c) => c === STEADY_AIM_MARKER);
+  const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0) + (etudie ? 1 : 0) + (aide ? 1 : 0) + (visee ? 1 : 0);
   // V4-66 : la cible esquive (et voit l'attaquant) ; la marque dure jusqu'au début de son tour, rien n'est consommé.
   const esquive = p.targetSeesAttacker !== false && esquiveActive(p.targetConditions);
   const desavantages = (p.chosen === "disadvantage" ? 1 : 0) + (sape ? 1 : 0) + (esquive ? 1 : 0);
   const advantage: Advantage = avantages > 0 && desavantages > 0 ? "normal" : avantages > 0 ? "advantage" : desavantages > 0 ? "disadvantage" : "normal";
   return {
     advantage,
-    removeFromAttacker: [...(sape ? [sape] : []), ...(aide ? [aide] : [])],
+    removeFromAttacker: [...(sape ? [sape] : []), ...(aide ? [aide] : []), ...(visee ? [visee] : [])],
     removeFromTarget: [...(vexe ? [vexe] : []), ...(etudie ? [etudie] : [])],
     notes: [
       ...(sape ? ["Sapé : désavantage à ce jet."] : []),
@@ -156,6 +161,7 @@ export function advantageFromMarkers(p: {
       ...(etudie ? ["Attaques avisées : avantage à ce jet."] : []),
       ...(esquive ? ["La cible esquive : désavantage à ce jet."] : []),
       ...(aide ? ["Aidé : avantage à ce jet."] : []),
+      ...(visee ? ["Visée appliquée : avantage à ce jet."] : []),
     ],
   };
 }
@@ -167,6 +173,8 @@ export function advantageFromMarkers(p: {
 export function expiredMasteryMarkers(conditions: readonly string[], p: { startingSource: string | null; endingSource: string | null; round: number; bearer?: string }): string[] {
   return conditions.filter((c) => {
     if (c === DODGE_MARKER) return p.bearer !== undefined && p.bearer === p.startingSource;
+    // V4-125 : Visée appliquée tombe à la fin du tour de son porteur.
+    if (c === STEADY_AIM_MARKER) return p.bearer !== undefined && p.bearer === p.endingSource;
     const aide = parseAideMarker(c);
     if (aide) return aide.aidant === p.startingSource;
     const m = parseMasteryMarker(c);
@@ -179,6 +187,7 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
 /** Le nom d'un état à l'écran : une marque de botte se lit « Sapé », « Vexé » ou « Étudié », un autre état reste tel quel. */
 export function conditionLabel(condition: string): string {
   if (condition === DODGE_MARKER) return "Esquive";
+  if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
   if (parseAideMarker(condition)) return "Aidé";
   const m = parseMasteryMarker(condition);
   if (!m) return condition;
