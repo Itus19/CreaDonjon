@@ -36,7 +36,7 @@ export function bindActors<T>(value: T, roles: Readonly<Record<string, string>>)
     if (v === null || typeof v !== "object") return v;
     const out: Record<string, unknown> = {};
     for (const [key, x] of Object.entries(v)) {
-      out[key] = (key === "who" || key === "of") && typeof x === "string" && x in roles ? roles[x] : swap(x);
+      out[key] = (key === "who" || key === "of" || key === "from") && typeof x === "string" && x in roles ? roles[x] : swap(x);
     }
     return out;
   };
@@ -109,6 +109,7 @@ export function runEffectList(p: {
           locale: p.locale,
           ...(repeatSaveDc !== undefined ? { repeatSaveDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
+          ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
         }),
       );
     }

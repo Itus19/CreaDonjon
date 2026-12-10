@@ -1078,6 +1078,7 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "reveal":
     // V4-113 (C12) : la téléportation ne se saisit pas encore dans le formulaire (V4-63) ; conservée telle quelle.
     case "teleport":
+    case "transfer_effect":
       return { ...base, who: e.who, type: "opaque", effet: e };
   }
 }

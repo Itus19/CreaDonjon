@@ -24,6 +24,8 @@ let abri: { level: string; bonus: number | null } | null = null;
 let contre: { annule: boolean; faits: string[] } = { annule: false, faits: [] };
 /** V4-129 : `castSpell` rend le lancer gratuit d'un sort accordé. */
 let gratuitAccorde = false;
+/** V4-134 : les options de Métamagie passées à `castSpell`, lancer par lancer. */
+const metamagiesDemandees: string[][] = [];
 const effetsPoses: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -86,7 +88,8 @@ vi.mock("@/src/server/services/characterActions", () => ({
     appels.push("rollSpellAttack");
     return { attack: { ...attaque, expression: "1d20 + {mod}", trace: [{ text: "d20", value: attaque.total - 5 }] }, recorded: true };
   },
-  castSpell: async (_s: unknown, p: { slotLevel: number; rollDamage?: boolean; free?: boolean; damageType?: string; overchannel?: boolean; freeCastMode?: string }) => {
+  castSpell: async (_s: unknown, p: { slotLevel: number; rollDamage?: boolean; free?: boolean; damageType?: string; overchannel?: boolean; freeCastMode?: string; metamagie?: { ids: string[] } }) => {
+    if (p.metamagie) metamagiesDemandees.push(p.metamagie.ids);
     appels.push(`castSpell:${p.slotLevel}:${p.rollDamage === false ? "sans-degats" : "degats"}${p.free ? ":gratuit" : ""}${p.overchannel ? ":surcharge" : ""}${p.freeCastMode ? `:${p.freeCastMode}` : ""}`);
     typesDegats.push(p.damageType);
     return {
@@ -97,6 +100,8 @@ vi.mock("@/src/server/services/characterActions", () => ({
       // V4-129 : le mock rend la Surcharge demandée avec un contrecoup de 13, et le lancer gratuit d'un sort accordé.
       ...(p.overchannel ? { overchannel: { backlash: { total: 13, trace: [] } } } : {}),
       ...(gratuitAccorde && p.freeCastMode !== "never" ? { freeCast: true } : {}),
+      // V4-134 : le mock paie chaque option demandée un point.
+      ...(p.metamagie ? { metamagie: { ids: p.metamagie.ids, points: p.metamagie.ids.length, gratuite: null } } : {}),
     };
   },
   itemLabel: (item: { label?: string; ref?: { key: string } }) => item.label ?? item.ref?.key ?? "?",
@@ -157,6 +162,7 @@ beforeEach(() => {
   premiersEffets.set("chromatic-orb", { attack: { range: "ranged" }, damage_type_choice: ["acid", "fire", "lightning", "cold", "poison", "thunder"], leap: { on: "matching_dice", range_m: 9 } });
   composantesCouteuses = false;
   gratuitAccorde = false;
+  metamagiesDemandees.length = 0;
   inventairesEcrits.length = 0;
   premiersEffets.set("elementalism", { described: { fr: "Appel d’air : une brise." } });
 });
@@ -536,5 +542,54 @@ describe("le magicien complet (V4-129)", () => {
     // Sans emplacement libre (`slots: []`), demander l'emplacement est refusé avant tout dé.
     const refus = await lancerEvocateur("magic-missile", gobelin, 1, undefined, "projectile magique avec un emplacement", predilection);
     expect(refus).toEqual({ error: "no_slot_available" });
+  });
+});
+
+describe("l'ensorceleur complet : la Métamagie par la phrase (V4-134)", () => {
+  const ensorceleur = {
+    ...ctx,
+    characterData: { choices: { "sorcerer-metamagic.options": ["quickened", "seeking"], "sorcerer-metamagic.options-10": ["careful", "subtle"] } },
+    sheet: { ...ctx.sheet, features: [{ key: "sorcerer-metamagic" }], abilities: { cha: { mod: 1 } } },
+  } as unknown as CharacterActionContext;
+  const lancerEnsorceleur = (actionId: string, target: IntentTargetDetail | null, slotLevel: number, text: string, targets?: IntentTargetDetail[]) =>
+    castSoloSpell(supabase, { ctx: ensorceleur, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId, slotLevel, advantage: "normal" }, target, ...(targets ? { targets } : {}), text });
+
+  it("« trait de feu accéléré » : l'option part avec le lancer, et le sort ne prend que l'action Bonus", async () => {
+    const r = await lancerEnsorceleur("fire-bolt", gobelin, 0, "je lance un trait de feu accéléré");
+    if ("error" in r) throw new Error(r.error);
+    expect(metamagiesDemandees).toEqual([["quickened"]]);
+    expect((r.detail.spell as { cost: string }).cost).toBe("bonus");
+    expect(r.facts.some((f) => f.startsWith("Métamagie sur Trait de feu : Sort accéléré"))).toBe(true);
+  });
+
+  it("une option que l'ensorceleur n'a pas choisie reste un mot du récit", async () => {
+    const r = await lancerEnsorceleur("fire-bolt", gobelin, 0, "un trait de feu transmuté en froid");
+    if ("error" in r) throw new Error(r.error);
+    expect(metamagiesDemandees).toEqual([]);
+  });
+
+  it("Sort ciblé : rien sur une touche ; après un raté, l'attaque se relance et se paie", async () => {
+    await lancerEnsorceleur("fire-bolt", gobelin, 0, "trait de feu ciblé");
+    expect(appels.filter((a) => a === "rollSpellAttack")).toHaveLength(1);
+    expect(metamagiesDemandees).toEqual([]);
+    appels.length = 0;
+    attaque = { total: 8, isCritical: false, isCriticalFail: false };
+    const r = await lancerEnsorceleur("fire-bolt", gobelin, 0, "trait de feu ciblé");
+    if ("error" in r) throw new Error(r.error);
+    expect(appels.filter((a) => a === "rollSpellAttack")).toHaveLength(2);
+    expect(metamagiesDemandees).toEqual([["seeking"]]);
+  });
+
+  it("Sort prudent : la créature nommée réussit d'office ; les autres sauvent normalement", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    naturels = [2];
+    const tobias: IntentTargetDetail = { id: "participant:g2", label: "Tobias", ac: 13, hpCurrent: 7, source: "combat" };
+    const r = await lancerEnsorceleur("burning-hands", gobelin, 1, "mains brûlantes prudentes en épargnant Tobias", [gobelin, tobias]);
+    if ("error" in r) throw new Error(r.error);
+    expect(metamagiesDemandees).toEqual([["careful"]]);
+    expect(r.detail.targets).toEqual([
+      { id: "participant:g1", label: "Gobelin", passed: false, damage: 7 },
+      { id: "participant:g2", label: "Tobias", passed: true, damage: 0 },
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-# ☐ V4-107 — Filtrer les cibles, marquer une cible, frapper de nouveau · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-107 — Filtrer les cibles, marquer une cible, frapper de nouveau · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -15,13 +15,21 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : lister les fiches du SRD dont `coverage` porte `target_filter`.
 
 **Critères d'acceptation**
-- [ ] La Marque du chasseur se pose, ajoute ses dégâts à la cible marquée seulement, et se déplace quand la cible tombe.
-- [ ] Arme spirituelle se rejoue à chaque tour en action bonus tant qu'elle dure.
-- [ ] Immobilisation de personne refuse une cible qui n'est pas humanoïde, par le même filtre qu'une activation.
-- [ ] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
-- [ ] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] La Marque du chasseur se pose, ajoute ses dégâts à la cible marquée seulement, et se déplace quand la cible tombe.
+- [x] Arme spirituelle se rejoue à chaque tour en action bonus tant qu'elle dure.
+- [x] Immobilisation de personne refuse une cible qui n'est pas humanoïde, par le même filtre qu'une activation.
+- [x] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
+- [x] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-61. Prépare V4-55 (sorts) et V4-57 (sous-classes).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (10 décembre 2026, ADR 0159).
+- **B3** : `zTargetFilter` (`effectVocabulary.ts`) : type visé ou exclu, taille maximale, « blessée », « a une tête », un état porté. Une seule fonction, `filtreDeCible` (`targetRestriction.ts`), que `isValidTarget` (sorts) rejoint ; `planActivation` la lit sur le profil des cibles (`profiles`) : une cible choisie refusée arrête tout avant le moindre dé (`target_filtered`), une zone ne touche que qui passe le filtre. `exclureChoisies` épargne des créatures choisies d'une zone : les deux Façonneurs de sorts (PJ et PNJ) passent par elle. La situation `target_wounded` (Tueur de colosses) rejoint `SITUATIONS`. Le profil d'une cible à la table (`targetProfileFor`) porte sa taille, ses PV et ses états.
+- **B5** : `target_bears_effect` dans `ModifierCondition`, lu au jet avec les marques que le serveur établit (`marquesDe`, `marquesEtTransferts.ts`, seulement si une règle de l'assaillant en lit une : `lisLesMarques`) ; `bears_effect` (`who`, `key`, `from`) dans `zCondition`, lu dans `TriggerActorState.marks`, prérequis d'activation compris.
+- **D7** : `token.unlimited` (jeton qui ne se décompte pas tant que l'effet dure ; forme stockée `tokenUnlimited`) ; effet `transfer_effect` (`when_bearer: any | down`) joué par `transfererEffet` : la même instance, son temps restant et sa concentration, passe au nouveau porteur ; `featureActivation` le vérifie avant toute écriture (`effect_not_movable`) puis déplace la ligne (directe pour le MJ, signée pour un joueur).
+- **Données** (`playable-2024.json`) : Marque du chasseur (pose, 1d6 contre la proie seulement, « déplacer la marque » accordée par un jeton sans limite, seulement si la cible est tombée) et Arme spirituelle (attaque au lancer, puis « frapper » à chaque tour en action Bonus, dés figés au niveau de l'emplacement). Le nombre `spell_ability_mod` rejoint les nombres d'un personnage.
+- Tests : `src/core/rules/ciblerMarquerRejouer.test.ts` (17, sur des règles du SRD).
+- **Après fusion** : réingérer les sorts (`npx tsx scripts/ingest-srd.ts --only=Spells`) pour poser les activations des deux sorts.
+- **Complété avant la fusion** (à la demande de l'auteur, 10 décembre) : le d6 de la Marque s'ajoute à toute attaque qui touche la proie à la table (arme, sort lancé par la fiche, attaque d'une activation), en dégâts de **force** (`damage_type` d'un modificateur, dés à part : `separerDesTypes`, `resolveTypedBonusDice`) ; l'**Arme spirituelle a un jeton sur le plan** (esquisse A, fidèle à la règle) : le sort se convoque lui-même (`summon` de `spiritual-weapon`, une seule à la fois), et une ligne dont `rule_key` vaut `source_rule_key` est un **objet de sort** (`estObjetDeSort`, sans migration) : personne ne peut la viser (`untargetable`, et l'outil de jet du MJ ne la propose pas), elle n'a pas de tour (le passage de tour la saute : la frappe est une action Bonus du lanceur), ni PV, ne provoque ni ne fait d'attaque d'opportunité, n'entre pas dans une zone, et tombe avec l'effet du sort ; la frappe se mesure à 1,50 m **depuis l'arme** (`range.from: "spell_object"`). Second complément : son pas est compté au tour du lanceur (posée à 18 m au plus au tour du lancer, puis 6 m par tour : `vitesseDeLObjetDeSort`, `spendSpellObjectMovement`), et la vue joueuse rend `spell_object` (migration `20261210160000_objet_de_sort_vue_joueuse`) : la liste de cibles d'une joueuse ne la propose plus. Troisième complément : un pas trop long de l'arme est refusé à la joueuse (`too_far`, rien n'est écrit) ; la marque compte aussi quand un PNJ qui la porte frappe sa proie (`desEnSituationDuPorteur`, `materialiserModificateurs`, à la table : le d6 de force en plus des dégâts de l'action). Après la fusion : la durée suit l'emplacement (`amount_by_slot` d'une durée : 1 h, 8 h au 3e ou 4e niveau, 24 h à partir du 5e) et l'avantage à trouver la proie se lit sur la Perception passive contre elle (+5, `passiveEnSituation`, dans `recomputeMasking` et `attackSightFor`).
+- **Limites** : le solo ne lance pas encore un sort par son activation (V4-120) : il ne pose donc pas la Marque ; un PNJ ne lance pas encore la Marque (son lancer passera par l'exécuteur unique, V4-120) : sa lecture est prête mais rien ne la pose ; un test actif de Perception ou de Survie n'a pas de cible à la table et ne lit pas l'avantage à trouver la proie (lacune déclarée) ; le MJ peut mener l'Arme spirituelle au-delà de son pas (signalé au journal, pour corriger le plan) ; « a une tête » reste inconnu (aucune fiche ne le dit) ; `exclude_chosen` n'est pas une option de l'écran d'activation (les deux Façonneurs choisissent par la phrase ou par le camp) ; le catalogue est à jour, et `docs/couverture-srd.md` régénéré après la réingestion des sorts (10 décembre) : sorts jouables 90 → 91, partiels 0 → 1.

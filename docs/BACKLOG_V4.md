@@ -104,7 +104,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-104](backlog-v4/05-toutes-les-regles-jouables/104-l-attaque-comme-effet-et-la-multiattaque.md) | ☑ | Opus | sans | L'attaque comme effet, la multiattaque et les usages des créatures | — |
 | [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) | ☑ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source | — |
 | [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) | ☑ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source | — |
-| [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) | ☐ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau | — |
+| [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) | ☑ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau | — |
 | [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) | ☐ | Opus | sans | Les zones qui durent et les effets de chaque tour | — |
 | [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) | ☑ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | — |
 | [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) | ☐ | Opus | sans | Les capacités de monde | — |
@@ -131,6 +131,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-131](backlog-v4/05-toutes-les-regles-jouables/131-l-immunite-a-un-etat-et-le-plein-soleil-a-la-table.md) | ☐ | Opus | sans | L'immunité à un état donnée par une règle, le plein soleil à la table | V4-106 |
 | [V4-132](backlog-v4/05-toutes-les-regles-jouables/132-lancer-ou-poser-un-objet.md) | ☐ | Opus | sans | Lancer ou poser un objet d'équipement : flasque d'acide, feu grégeois, eau bénite, chausse-trappes | V4-59 |
 | [V4-133](backlog-v4/05-toutes-les-regles-jouables/133-la-faveur-epique-au-releve.md) | ☑ | Opus | sans | La Faveur épique jouée et comptée au relevé, pour toutes les classes | V4-130 |
+| [V4-134](backlog-v4/05-toutes-les-regles-jouables/134-l-ensorceleur-complet.md) | ☑ | Opus | sans | L'ensorceleur complet, niveaux 1 à 20, Sorcellerie draconique comprise | — |
+| [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☐ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) | V4-107 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

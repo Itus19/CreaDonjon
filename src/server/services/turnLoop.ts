@@ -3,6 +3,7 @@ import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/cor
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
+import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
@@ -516,10 +517,16 @@ async function applyResolvedTurn(
   const lutte = ordre ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerLutteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
   // V4-130 : entrer en Rage ou la prolonger, par la phrase ; l'action Bonus se paie par l'activation de la fiche.
   const rage = ordre || lutte ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await rageSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text }) : null;
+  // V4-134 : Source de magie par la phrase (convertir un emplacement, sans action ; en créer un, action Bonus en combat). Hors combat, le fait seul.
+  const source =
+    ordre || lutte || rage || params.choiceKind !== "free"
+      ? null
+      : await sourceDeMagieSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+  const sourceEnCombat = source?.geste ? { geste: source.geste, fait: source.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -705,6 +712,7 @@ async function applyResolvedTurn(
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
   let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
+  if (source && !source.geste) faitsDuPlan.push(source.fait);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
@@ -1165,7 +1173,7 @@ async function applyResolvedTurn(
         reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
       } else {
         const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
-        reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` Restauration magique : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}`;
+        reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` Restauration magique : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}${repos.sorceryPointsRecovered ? ` Restauration ensorcelée : ${repos.sorceryPointsRecovered} point${repos.sorceryPointsRecovered > 1 ? "s" : ""} de sorcellerie récupéré${repos.sorceryPointsRecovered > 1 ? "s" : ""}.` : ""}`;
         // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé, jusqu'à la prochaine action.
         if (ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL) && hasSpellbook(ctx.spellcastingData)) {
           reposChange = `${reposChange} Mémorisation de sort : tu peux échanger un sort préparé contre un autre du grimoire dans l'onglet Magie, jusqu'à ta prochaine action.`;

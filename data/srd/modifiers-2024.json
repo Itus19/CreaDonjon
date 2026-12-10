@@ -975,6 +975,45 @@
       }
     ]
   },
+  "draconic-sorcery-draconic-resilience": {
+    "_regle": "Résistance draconique (Sorcellerie draconique 3, V4-134) : PV maximum +3, puis +1 par niveau d'ensorceleur (soit le niveau d'ensorceleur) ; sans armure, CA de base = 10 + DEX + CHA (le bouclier reste permis).",
+    "modifiers": [
+      {
+        "target": "hp.max",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "class.level"
+        }
+      },
+      {
+        "target": "ac.unarmored",
+        "op": "set",
+        "value": {
+          "op": "add",
+          "args": [
+            {
+              "op": "add",
+              "args": [
+                {
+                  "op": "num",
+                  "value": 10
+                },
+                {
+                  "op": "ref",
+                  "name": "ability.dex"
+                }
+              ]
+            },
+            {
+              "op": "ref",
+              "name": "ability.cha"
+            }
+          ]
+        }
+      }
+    ]
+  },
   "boon-of-truesight": {
     "_regle": "Faveur de Vision lucide (V4-133) : la Vision lucide sur 18 m ; la hausse vit dans choices-2024.json.",
     "modifiers": [

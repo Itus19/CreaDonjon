@@ -26,6 +26,8 @@ export interface FaitsDuJet {
   cible?: readonly string[];
   /** Les états que la sauvegarde évite ou termine (`save_vs_condition`). */
   etatsEnJeu?: readonly string[];
+  /** V4-107 (B5) : les effets qui durent que le porteur a posés sur la cible (leur `id` de fiche) ; absent : aucun connu. */
+  marques?: readonly string[];
 }
 
 /** La condition d'un modificateur est-elle vraie pour ce jet ? Les états se comparent par leur clé (« Empoisonné » = `poisoned`). */
@@ -46,7 +48,26 @@ export function conditionVaut(c: ModifierCondition, f: FaitsDuJet): boolean {
       return f.situations.includes(c.key);
     case "save_vs_condition":
       return (f.etatsEnJeu ?? []).some((e) => cleDEtat(e) === cleDEtat(c.key));
+    case "target_bears_effect":
+      return (f.marques ?? []).includes(c.key);
   }
+}
+
+/**
+ * V4-107 (B5) — les marques que `source` a posées sur un porteur : les `id` de
+ * fiche de ses effets actifs dont il est la source. Rend aussi la situation
+ * `target_marked_by_self` quand il y en a une.
+ */
+export function marquesDe(effets: readonly { effectId: string; source: string }[], source: string): { marques: string[]; situations: Situation[] } {
+  const marques = [...new Set(effets.filter((e) => e.source === source).map((e) => e.effectId))];
+  return { marques, situations: marques.length > 0 ? ["target_marked_by_self"] : [] };
+}
+
+/** V4-107 (B5) : une liste de modificateurs demande-t-elle une marque ? Le serveur ne lit les effets de la cible que dans ce cas. */
+export function lisLesMarques(mods: readonly { if?: ModifierCondition }[]): boolean {
+  const lit = (c: ModifierCondition): boolean =>
+    c.op === "target_bears_effect" || (c.op === "situation" && c.key === "target_marked_by_self") || ((c.op === "and" || c.op === "or" || c.op === "not") && c.args.some(lit));
+  return mods.some((m) => m.if !== undefined && lit(m.if));
 }
 
 /** Les clés des états portés, ceux qu'ils incluent compris (Paralysé → Neutralisé). */
@@ -204,4 +225,23 @@ export function defensesEnSituation(sheet: Pick<DerivedSheet, "damageDefenses" |
     vulnerable: avec(sheet.damageDefenses.vulnerable, "vulnerable."),
     immune: avec(sheet.damageDefenses.immune, "immune.").filter((t) => !t.startsWith("spell.")),
   };
+}
+
+/**
+ * V4-107 — une valeur passive contre une cible précise (la Perception passive
+ * d'une rôdeuse contre la proie de sa Marque, cachée) : l'avantage en
+ * situation vaut +5, le désavantage −5 (règle 2024), sauf si le jet de la
+ * compétence l'a déjà (`etatDuJet`, compté dans la valeur passive).
+ */
+export function passiveEnSituation(
+  passive: { value: number; rollState: "advantage" | "disadvantage" | "normal" },
+  mods: readonly ModificateurEnSituation[],
+  skill: string,
+  ability: string,
+  faits: FaitsDuJet,
+): number {
+  const { avantage } = jetEnSituation(mods, [`passive.${skill}`, `skill.${skill}`, `check.${ability}`], faits);
+  const total = combinerTous(passive.rollState, avantage);
+  const decalage = (etat: Avantage) => (etat === "advantage" ? 5 : etat === "disadvantage" ? -5 : 0);
+  return passive.value - decalage(passive.rollState) + decalage(total);
 }

@@ -292,3 +292,10 @@ export const activateFeatureSchema = z.object({
   /** V4-113 (brique C12) : le point d'arrivée d'une téléportation sur le plan (mètres) ; le serveur vérifie portée, place libre et vue. */
   destination: z.object({ x: z.number().finite().min(-1000).max(1000), y: z.number().finite().min(-1000).max(1000) }).strict().optional(),
 });
+
+/** V4-134 — Source de magie, depuis l'onglet Magie : convertir un emplacement en points, ou en créer un (niveau 5 au plus). */
+export const fontOfMagicSchema = z.object({
+  campaignId: campaignIdField,
+  mode: z.enum(["convertir", "creer"]),
+  niveau: z.number().int().min(1).max(9),
+});

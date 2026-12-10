@@ -82,3 +82,46 @@ export function advanceTurnSkipping(state: CombatTurnState, out: readonly boolea
 export function retreatTurnSkipping(state: CombatTurnState, out: readonly boolean[]): CombatTurnState {
   return stepSkipping(state, out, retreatTurn);
 }
+
+/**
+ * V4-107 — un objet de sort sur le plan (l'Arme spirituelle) : la ligne qu'un
+ * sort pose en se convoquant lui-même (`rule_key` = `source_rule_key`), pas
+ * une créature. Rien de plus n'est stocké : la règle se lit sur la ligne.
+ * Fidèle au texte : on ne peut pas la cibler, elle n'a ni tour ni PV, elle ne
+ * provoque ni ne fait d'attaque d'opportunité ; elle tombe avec l'effet du sort.
+ */
+export function estObjetDeSort(ligne: { summoned_by: string | null; rule_key: string | null; source_rule_key: string | null }): boolean {
+  return Boolean(ligne.summoned_by) && Boolean(ligne.rule_key) && ligne.rule_key === ligne.source_rule_key;
+}
+
+/**
+ * V4-107 — l'objet de sort qu'un lanceur a posé par cette règle (la frappe de
+ * l'Arme spirituelle se mesure depuis lui) ; le plus récent s'il y en a deux.
+ */
+export function objetDeSortDe<T extends { id: string; summoned_by: string | null; rule_key: string | null; source_rule_key: string | null }>(
+  lignes: readonly T[],
+  lanceurId: string,
+  ruleKey: string,
+): T | null {
+  const siens = lignes.filter((l) => estObjetDeSort(l) && l.summoned_by === lanceurId && l.rule_key === ruleKey);
+  return siens.length > 0 ? siens[siens.length - 1] : null;
+}
+
+/**
+ * V4-107 — ce qu'un objet de sort peut parcourir (Arme spirituelle : posée à
+ * 18 m au plus du lanceur au tour où il la lance, puis 6 m par tour du
+ * lanceur). Un objet absent de la liste n'est pas compté (le MJ tranche).
+ */
+export const DEPLACEMENT_DES_OBJETS_DE_SORT: Readonly<Record<string, { placement: number; parTour: number }>> = {
+  "spiritual-weapon": { placement: 18, parTour: 6 },
+};
+
+/** La clé de `turn_usage.once` posée sur l'objet au lancer : la date du tour du lanceur où il apparaît. */
+export const CLE_PLACEMENT_OBJET = "spell_object:placement";
+
+/** Les mètres permis ce tour-ci à l'objet : la pose au tour du lancer, le pas ensuite ; `null` : non compté. */
+export function vitesseDeLObjetDeSort(ruleKey: string | null, once: Readonly<Record<string, string>>, tourDuLanceur: string): number | null {
+  const d = ruleKey ? DEPLACEMENT_DES_OBJETS_DE_SORT[ruleKey] : undefined;
+  if (!d) return null;
+  return once[CLE_PLACEMENT_OBJET] === tourDuLanceur ? d.placement : d.parTour;
+}

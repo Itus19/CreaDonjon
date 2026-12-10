@@ -14,6 +14,7 @@ const MESSAGES = {
   no_character: { status: 403, error: "Aucun personnage à toi dans cette campagne." },
   not_yours: { status: 403, error: "Tu ne déplaces que ton personnage." },
   refused: { status: 403, error: "Déplacement refusé." },
+  too_far: { status: 409, error: "L'arme spirituelle ne va pas si loin ce tour-ci (18 m au lancer, puis 6 m par tour)." },
 } as const;
 
 /**

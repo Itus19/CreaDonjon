@@ -110,11 +110,21 @@ export type ConditionNode =
    */
   | { op: "situation"; key: Situation }
   | { op: "save_vs_condition"; key: string }
+  /**
+   * V4-107 (B5) — `who` porte l'effet qui dure `key` (son `id` de fiche) que
+   * `from` lui a posé (absent : n'importe qui). Lu dans les marques de l'acteur
+   * (`TriggerActorState.marks`), que l'appelant remplit.
+   */
+  | { op: "bears_effect"; who: string; key: string; from?: string }
   | { op: "in_range"; who: string; of: string; zone: TriggerZone };
 
 // ---------------------------------------------------------------------------
 // Effets
 // ---------------------------------------------------------------------------
+
+/** V4-107 (D7) : quand un effet peut changer de porteur : toujours, ou seulement si le porteur actuel est tombé. */
+export const TRANSFER_WHEN = ["any", "down"] as const;
+export type TransferWhen = (typeof TRANSFER_WHEN)[number];
 
 /** V4-104 (brique C2) : corps à corps ou à distance ; d'arme ou de sort. */
 export const ATTACK_REACHES = ["melee", "ranged"] as const;
@@ -217,6 +227,13 @@ export type EffectNode =
   | { action: "roll"; label: string; formula: FormulaNode }
   /** V4-55 (brique C16, forme minimale) — révéler ce qui est caché autour de `who` : la magie à `range_m` mètres (Détection de la magie). Le service fait la liste. */
   | { action: "reveal"; who: string; what: RevealKind; range_m: number }
+  /**
+   * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
+   * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
+   * seulement si son porteur actuel est tombé à 0 PV. Le service déplace la
+   * ligne (`transfererEffet`), le temps restant compris.
+   */
+  | { action: "transfer_effect"; who: string; effect: string; when_bearer: TransferWhen }
   | { action: "narrate_hint"; text: string };
 
 /** Ce que l'evaluateur RESTITUE : le meme effet, formules deja resolues en nombres. L'appelant applique, il ne calcule plus. */
@@ -272,6 +289,13 @@ export type ResolvedEffect =
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
   | { action: "roll"; label: string; value: number }
   | { action: "reveal"; who: string; what: RevealKind; range_m: number }
+  /**
+   * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
+   * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
+   * seulement si son porteur actuel est tombé à 0 PV. Le service déplace la
+   * ligne (`transfererEffet`), le temps restant compris.
+   */
+  | { action: "transfer_effect"; who: string; effect: string; when_bearer: TransferWhen }
   | { action: "narrate_hint"; text: string };
 
 export interface Trigger {
@@ -308,6 +332,7 @@ export const zCondition: z.ZodType<ConditionNode> = z.lazy(() =>
     z.object({ op: z.literal("event_has"), key: z.string().min(1) }),
     z.object({ op: z.literal("situation"), key: z.enum(SITUATIONS) }),
     z.object({ op: z.literal("save_vs_condition"), key: z.string().min(1) }),
+    z.object({ op: z.literal("bears_effect"), who: z.string().min(1), key: z.string().min(1), from: z.string().min(1).optional() }),
     z.object({ op: z.literal("in_range"), who: z.string().min(1), of: z.string().min(1), zone: zZone }),
   ]),
 );
@@ -395,6 +420,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       .refine((e) => [e.all === true, e.amount !== undefined, e.up_to !== undefined].filter(Boolean).length === 1, { message: "Regagner : un nombre, « tout » ou « jusqu'à en avoir », et seulement l'un des trois." }),
     z.object({ action: z.literal("roll"), label: z.string().min(1), formula: zFormulaNode }),
     z.object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_KINDS), range_m: z.number().positive().max(1500) }),
+    z.object({ action: z.literal("transfer_effect"), who: z.string().min(1), effect: z.string().min(1), when_bearer: z.enum(TRANSFER_WHEN) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
   ]),
 );
@@ -429,6 +455,8 @@ export interface TriggerActorState {
   saveOutcomes?: Readonly<Partial<Record<string, "fail" | "advantage" | "disadvantage">>>;
   /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). */
   evasion?: boolean;
+  /** V4-107 (B5) : les effets qui durent qu'il porte, avec leur source (`bears_effect`). Absent : aucun connu. */
+  marks?: readonly { effect: string; source: string }[];
 }
 
 export interface TriggerContext {
@@ -514,7 +542,7 @@ export function bindSelf(trigger: Trigger, bearer: string): Trigger {
     if (value === null || typeof value !== "object") return value;
     const out: Record<string, unknown> = {};
     for (const [key, v] of Object.entries(value)) {
-      out[key] = (key === "who" || key === "of" || key === "subject") && v === SELF ? bearer : swap(v);
+      out[key] = (key === "who" || key === "of" || key === "subject" || key === "from") && v === SELF ? bearer : swap(v);
     }
     return out;
   };
@@ -561,6 +589,8 @@ function evalCondition(node: ConditionNode, ctx: TriggerContext, fired: FiredEve
       return (fired.tags ?? []).includes(`situation:${node.key}`);
     case "save_vs_condition":
       return (fired.tags ?? []).includes(`save_vs_condition:${node.key}`);
+    case "bears_effect":
+      return portEffet(actor(ctx, node.who), node.key, node.from === undefined ? undefined : node.from);
     case "in_range": {
       // Sans grille tactique : deux acteurs sont "a portee" d'une bande quand
       // tous deux s'y trouvent. `near` couvre donc engaged ET near — c'est ce
@@ -573,6 +603,11 @@ function evalCondition(node: ConditionNode, ctx: TriggerContext, fired: FiredEve
       return ZONE_RANK[a] <= limit && ZONE_RANK[b] <= limit;
     }
   }
+}
+
+/** V4-107 (B5) : l'acteur porte-t-il l'effet `key`, posé par `from` (absent : par n'importe qui) ? */
+export function portEffet(acteur: Pick<TriggerActorState, "marks">, key: string, from?: string): boolean {
+  return (acteur.marks ?? []).some((m) => m.effect === key && (from === undefined || m.source === from));
 }
 
 /** Les branches d'un effet (sauvegarde : échec, réussite ; attaque, V4-104 : touché, raté), pour qui parcourt une liste. */

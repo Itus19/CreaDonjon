@@ -405,5 +405,19 @@
         }
       }
     ]
+  },
+  "draconic-sorcery-dragon-companion": {
+    "_regle": "Compagnon draconique (Sorcellerie draconique 18, V4-134) : Convocation de dragon une fois sans emplacement, rendu au repos long ; sans composante matérielle et, au choix, sans Concentration pour 1 minute (`ensorceleur.ts`).",
+    "spells": [
+      {
+        "key": "summon-dragon",
+        "at_level": 18,
+        "always_prepared": true,
+        "free_cast": {
+          "uses": 1,
+          "refresh": "long_rest"
+        }
+      }
+    ]
   }
 }

@@ -1529,7 +1529,7 @@
     }
   },
   "sorcerer-font-of-magic": {
-    "_regle": "Source de magie : points de sorcellerie selon la table, recuperes au repos long. V3.1-167 (pour la Metamagie).",
+    "_regle": "Source de magie (Ensorceleur 2) : points de sorcellerie selon la table, récupérés au repos long (V3.1-167). V4-134 : convertir un emplacement en points (sans action) et créer un emplacement (action Bonus, table du SRD) se jouent en code (`ensorceleur.ts`) ; un emplacement créé disparaît au repos long.",
     "resources": {
       "resources": [
         {
@@ -1546,19 +1546,10 @@
           "passage": "Vous récupérez tous les points de Sorcellerie dépensés en terminant un Repos long."
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous pouvez utiliser vos points de Sorcellerie pour alimenter les options ci-dessous",
-          "missing": "Convertir des emplacements en points de Sorcellerie (et l'inverse) se fait à la main pour l'instant.",
-          "brick": "spell_slots"
-        }
-      ]
     }
   },
   "sorcerer-metamagic": {
-    "_regle": "Metamagie : Sort accelere (2 points : le temps d'incantation passe a l'action Bonus). Les autres options : texte. V3.1-167.",
+    "_regle": "Métamagie (Ensorceleur 2, 10, 17) : options choisies (`choices-2024.json`), une par sort (deux sous la Sorcellerie incarnée), payées en points de sorcellerie. Sort accéléré passe par `cast_options` (l'action Bonus) ; les dix options se jouent dans `castSpell` (`ensorceleur.ts`, V4-134), seulement celles que l'ensorceleur a choisies.",
     "activation": {
       "activations": [
         {
@@ -1602,13 +1593,24 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
+    }
+  },
+  "sorcerer-sorcerous-restoration": {
+    "_regle": "Restauration ensorcelée (Ensorceleur 5, V4-134) : au repos court, des points de sorcellerie dépensés reviennent, au plus la moitié du niveau d'Ensorceleur (arrondie à l'inférieur) ; une fois par repos long. Le solo l'applique d'office au repos court, comme la Restauration magique (characterActions.ts, takeShortRest).",
+    "resources": {
+      "resources": [
         {
-          "text": "vous recevez deux options de Métamagie au choix",
-          "missing": "Sort accéléré est proposé sans vérifier qu'il fait partie des options choisies ; les autres options restent en texte.",
-          "brick": "choice"
+          "key": "restauration-ensorcelee",
+          "label": {
+            "fr": "Restauration ensorcelée",
+            "en": "Sorcerous Restoration"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer"
         }
       ]
     }
@@ -5471,6 +5473,649 @@
           },
           "recharge": "short_rest",
           "passage": "Lorsque vous terminez un Repos court ou long, le DD retombe à 10"
+        }
+      ]
+    }
+  },
+  "sorcerer-innate-sorcery": {
+    "_regle": "Sorcellerie innée (Ensorceleur 1, V4-134) : action Bonus, 1 minute, deux fois par repos long ; DD des sorts +1 (`spell_dc`), avantage aux attaques de sort. Les sorts d'une autre classe d'un multiclassé en profitent aussi (limite connue).",
+    "resources": {
+      "resources": [
+        {
+          "key": "innate-sorcery",
+          "label": {
+            "fr": "Sorcellerie innée",
+            "en": "Innate Sorcery"
+          },
+          "max": {
+            "op": "num",
+            "value": 2
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez recourir à cette aptitude deux fois, et récupérez ce quota en terminant un Repos long."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "innate-sorcery",
+          "label": {
+            "fr": "Sorcellerie innée",
+            "en": "Innate Sorcery"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "innate-sorcery",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "innate-sorcery"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous pouvez libérer cette magie pendant 1 minute"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "innate-sorcery",
+          "label": {
+            "fr": "Sorcellerie innée",
+            "en": "Innate Sorcery"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "attack.spell",
+              "op": "advantage"
+            },
+            {
+              "target": "spell_dc",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Vous avez l’Avantage aux jets d’attaque des sorts d’Ensorceleur que vous lancez."
+        }
+      ]
+    }
+  },
+  "sorcerer-sorcery-incarnate": {
+    "_regle": "Sorcellerie incarnée (Ensorceleur 7, V4-134) : la Sorcellerie innée pour 2 points de sorcellerie quand ses usages sont épuisés (l'activation est refusée tant qu'il en reste, `ensorceleur.ts`) ; deux options de Métamagie par sort sous la Sorcellerie innée (`metamagiesMax`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "innate-sorcery-incarnate",
+          "label": {
+            "fr": "Sorcellerie innée (2 points)",
+            "en": "Innate Sorcery (2 points)"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "sorcery-points",
+                "amount": {
+                  "op": "num",
+                  "value": 2
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "innate-sorcery"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "vous pouvez y recourir en dépensant 2 points de Sorcellerie"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "innate-sorcery",
+          "label": {
+            "fr": "Sorcellerie innée",
+            "en": "Innate Sorcery"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "attack.spell",
+              "op": "advantage"
+            },
+            {
+              "target": "spell_dc",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Vous avez l’Avantage aux jets d’attaque des sorts d’Ensorceleur que vous lancez."
+        }
+      ]
+    }
+  },
+  "draconic-sorcery-dragon-wings": {
+    "_regle": "Ailes draconiques (Sorcellerie draconique 14, V4-134) : action Bonus, Vitesse de vol de 18 m (60 pieds) pendant 1 heure ; une fois par repos long, ou 3 points de sorcellerie (sans action) pour la récupérer.",
+    "resources": {
+      "resources": [
+        {
+          "key": "dragon-wings",
+          "label": {
+            "fr": "Ailes draconiques",
+            "en": "Dragon Wings"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer un Repos long"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "dragon-wings",
+          "label": {
+            "fr": "Ailes draconiques",
+            "en": "Dragon Wings"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "dragon-wings",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "dragon-wings"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous faites apparaître des ailes draconiques dans votre dos"
+          }
+        },
+        {
+          "id": "dragon-wings-restore",
+          "label": {
+            "fr": "Ailes draconiques : récupérer (3 points)",
+            "en": "Dragon Wings: restore (3 points)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "sorcery-points",
+                "amount": {
+                  "op": "num",
+                  "value": 3
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "dragon-wings",
+              "all": true
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "dépenser 3 points de Sorcellerie (pas d’action requise)"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "dragon-wings",
+          "label": {
+            "fr": "Ailes draconiques",
+            "en": "Dragon Wings"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "speed.fly",
+              "op": "max",
+              "value": 60
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Pour toute la durée, vous bénéficiez d’une Vitesse de vol de 18 m."
+        }
+      ]
+    }
+  },
+  "hunters-mark": {
+    "_regle": "Marque du chasseur (sort, niveau 1, concentration 1 heure) : action Bonus, une créature vue à 27 m devient la proie ; 1d6 dégâts en plus quand le lanceur la touche d'un jet d'attaque ; si elle tombe à 0 PV, une action Bonus déplace la marque vers une autre créature vue à portée (V4-107 : B5, D7).",
+    "activation": {
+      "activations": [
+        {
+          "id": "hunters-mark",
+          "label": {
+            "fr": "Marque du chasseur",
+            "en": "Hunter's Mark"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 27,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "hunters-mark"
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "hunters-mark-hunter"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Vous désignez magiquement une créature que vous voyez à portée comme votre proie."
+          }
+        },
+        {
+          "id": "hunters-mark-move",
+          "label": {
+            "fr": "Déplacer la marque",
+            "en": "Move the mark"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 27,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [
+            {
+              "action": "transfer_effect",
+              "who": "target",
+              "effect": "hunters-mark",
+              "when_bearer": "down"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Si la cible tombe à 0 point de vie avant la fin du sort, vous pouvez par une action Bonus déplacer la marque vers une autre créature que vous voyez à portée."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "hunters-mark",
+          "label": {
+            "fr": "Marque du chasseur",
+            "en": "Hunter's Mark"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "hunters-mark-hunter",
+          "label": {
+            "fr": "Marque du chasseur (sur sa proie)",
+            "en": "Hunter's Mark (on the quarry)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "damage",
+              "op": "add",
+              "value": {
+                "op": "dice",
+                "count": 1,
+                "faces": 6
+              },
+              "if": {
+                "op": "target_bears_effect",
+                "key": "hunters-mark"
+              },
+              "damage_type": "force"
+            },
+            {
+              "target": "skill.perception",
+              "op": "advantage",
+              "if": {
+                "op": "target_bears_effect",
+                "key": "hunters-mark"
+              }
+            },
+            {
+              "target": "skill.survival",
+              "op": "advantage",
+              "if": {
+                "op": "target_bears_effect",
+                "key": "hunters-mark"
+              }
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "hunters-mark-move"
+          },
+          "passage": "Jusqu’à la fin du sort, vous infligez 1d6 dégâts de force à la cible chaque fois que vous la touchez avec un jet d’attaque."
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.",
+          "missing": "L'avantage se lit sur la Perception passive contre la proie cachée (+5) ; un test actif de Perception ou de Survie n'a pas de cible à la table, il ne le lit pas encore.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "spiritual-weapon": {
+    "_regle": "Arme spirituelle (sort, niveau 2, concentration 1 minute) : action Bonus, une arme spectrale à 18 m ; attaque de sort au corps à corps, 1d8 + mod. d'incantation de force ; à chaque tour, par une action Bonus, elle attaque de nouveau tant que le sort dure ; +1d8 par niveau au-delà du 2e (V4-107 : jeton sans limite, D7 ; l'arme est un objet de sort sur le plan : on ne la cible pas, elle n'a ni tour ni PV, la frappe se mesure depuis elle, pose à 18 m puis 6 m par tour, comptés au tour du lanceur).",
+    "activation": {
+      "activations": [
+        {
+          "id": "spiritual-weapon",
+          "label": {
+            "fr": "Arme spirituelle",
+            "en": "Spiritual Weapon"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "attack",
+              "who": "target",
+              "reach": "melee",
+              "source": "spell",
+              "bonus": {
+                "op": "ref",
+                "name": "spell_attack_bonus"
+              },
+              "on_hit": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": {
+                          "op": "sub",
+                          "args": [
+                            {
+                              "op": "ref",
+                              "name": "slot.level"
+                            },
+                            {
+                              "op": "num",
+                              "value": 1
+                            }
+                          ]
+                        },
+                        "faces": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "spell_ability_mod"
+                      }
+                    ]
+                  },
+                  "damage_type": "force"
+                }
+              ]
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "spiritual-weapon"
+            },
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "spiritual-weapon",
+              "replaces": true
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "vous pouvez aussitôt effectuer une attaque de sort au corps à corps contre une créature située dans un rayon de 1,50 m de l’arme. Si l’attaque touche, la cible subit des dégâts de force égaux à 1d8 + votre modificateur de caractéristique d’incantation."
+          }
+        },
+        {
+          "id": "spiritual-weapon-strike",
+          "label": {
+            "fr": "Frapper avec l’arme spirituelle",
+            "en": "Spiritual Weapon strike"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m",
+              "from": "spell_object"
+            }
+          },
+          "effects": [
+            {
+              "action": "attack",
+              "who": "target",
+              "reach": "melee",
+              "source": "spell",
+              "bonus": {
+                "op": "ref",
+                "name": "spell_attack_bonus"
+              },
+              "on_hit": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": {
+                          "op": "ref",
+                          "name": "token.dice"
+                        },
+                        "faces": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "spell_ability_mod"
+                      }
+                    ]
+                  },
+                  "damage_type": "force"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Par une action Bonus à chaque tour consécutif, vous pouvez déplacer l’arme d’un maximum de 6 m et répéter l’attaque contre une créature située dans un rayon de 1,50 m de l’arme."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "spiritual-weapon",
+          "label": {
+            "fr": "Arme spirituelle",
+            "en": "Spiritual Weapon"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "spiritual-weapon-strike",
+            "values": {
+              "dice": {
+                "op": "sub",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "slot.level"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          },
+          "passage": "Vous créez une arme spectrale et flottante à l’image de l’arme de votre choix, qui persiste pour toute la durée."
         }
       ]
     }

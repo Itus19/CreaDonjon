@@ -7,7 +7,8 @@ import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
-import { spendMovementFor } from "@/src/server/services/turnBudgetWrite";
+import { spendMovementFor, spendSpellObjectMovement } from "@/src/server/services/turnBudgetWrite";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { recomputeMasking } from "@/src/server/services/combatPerception";
 import { proposerOpportunitesALaTable } from "@/src/server/services/opportunitesTable";
 import type { Locale } from "@/src/i18n/request";
@@ -23,7 +24,7 @@ export type MoveResult =
       /** Le mouvement du tour, quand le déplacement a eu lieu pendant le tour d'un PJ ; jamais bloquant. */
       movement: { moved: number; speed: number; over: boolean } | null;
     }
-  | { ok: false; reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" };
+  | { ok: false; reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" };
 
 const arrondi = (n: number) => Math.round(n * 2) / 2;
 const libellePosition = (p: Point | null) => (p ? `(${arrondi(p.x)} ; ${arrondi(p.y)})` : "retiré du plan");
@@ -56,6 +57,10 @@ export async function moveParticipant(
   let label: string;
   /** V4-119 : ses états, pour Ralenti. */
   let etats: unknown;
+  /** V4-107 : un objet de sort (l'Arme spirituelle), compté au tour de son lanceur. */
+  let objetDeSort = false;
+  /** Le pas de l'objet déjà compté (joueuse), pour ne pas le compter deux fois. */
+  let objetCompte: { moved: number; speed: number; over: boolean } | null | undefined;
   let written: { before: unknown; after: unknown };
 
   if (callerIsGm) {
@@ -65,6 +70,7 @@ export async function moveParticipant(
     entityId = row.entity_id;
     label = row.label;
     etats = row.conditions;
+    objetDeSort = estObjetDeSort(row);
     const after = await updateCombatParticipant(supabase, row.id, { position: params.position });
     written = { before: row, after };
   } else {
@@ -81,6 +87,13 @@ export async function moveParticipant(
     entityId = row.entity_id;
     label = row.label;
     etats = row.conditions;
+    objetDeSort = row.spell_object === true;
+    // V4-107 : la joueuse ne mène pas son Arme spirituelle plus loin que son pas ; compté AVANT d'écrire la position.
+    if (objetDeSort && before && combat.status === "running") {
+      const pas = await spendSpellObjectMovement(supabase, { campaignId: params.campaignId, participantId: row.id, metres: distance(before, params.position), callerIsGm: false, bloquer: true });
+      if (pas?.over) return { ok: false, reason: "too_far" };
+      objetCompte = pas;
+    }
     const r = await setOwnPosition(supabase, { participantId: row.id, x: params.position.x, y: params.position.y });
     if (!r) return { ok: false, reason: "refused" };
     written = r;
@@ -97,6 +110,11 @@ export async function moveParticipant(
       const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: speed, callerIsGm });
       if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : speed, over: spent.over };
     }
+  } else if (objetCompte !== undefined) {
+    movement = objetCompte;
+  } else if (before && params.position && objetDeSort && combat.status === "running") {
+    const metres = distance(before, params.position);
+    if (metres > 0) movement = await spendSpellObjectMovement(supabase, { campaignId: params.campaignId, participantId: params.participantId, metres, callerIsGm });
   }
 
   // V4-65 (esquisse A) : le pas sort de l'allonge d'ennemis : chacun qui peut réagir reçoit une offre sur sa ligne.

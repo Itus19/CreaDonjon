@@ -43,7 +43,34 @@ export const zEffectArea = z.object({
 export type EffectArea = z.infer<typeof zEffectArea>;
 
 /** La portée, en mètres : la primitive `Range` (ADR 0152 §4). Se mesure aux distances réelles de l'ADR 0059, et d'ici là à leur lecture en zones. */
-export const zEffectRange = z.object({ value: z.number().positive(), unit: z.literal("m") });
+/**
+ * `from: "spell_object"` (V4-107) : la portée se mesure depuis l'objet que le
+ * sort a posé sur le plan (« une créature à 1,50 m de l'arme »), pas depuis
+ * celui qui agit.
+ */
+export const zEffectRange = z.object({ value: z.number().positive(), unit: z.literal("m"), from: z.literal("spell_object").optional() });
+
+/** Les tailles de créature, de la plus petite à la plus grande (`TAILLES`, lutte.ts). */
+export const CREATURE_SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"] as const;
+
+/**
+ * V4-107 (brique B3) — le filtre de cible, fermé, le même pour une activation,
+ * un sort ou une créature : type de créature visé ou exclu (en minuscules :
+ * `humanoid`, `undead`), taille maximale (« de taille G ou moins »), « blessée »
+ * (PV sous le maximum), « qui a une tête », un état porté (l'un d'eux). Lu par
+ * une seule fonction, `filtreDeCible` (targetRestriction.ts). Un fait inconnu
+ * de la cible ne la refuse jamais : la table tranche.
+ */
+export const zTargetFilter = z
+  .object({
+    creature_types: z.array(z.string().min(1)).min(1).optional(),
+    exclude_creature_types: z.array(z.string().min(1)).min(1).optional(),
+    max_size: z.enum(CREATURE_SIZES).optional(),
+    wounded: z.literal(true).optional(),
+    has_head: z.literal(true).optional(),
+    conditions: z.array(z.string().min(1)).min(1).optional(),
+  });
+export type TargetFilter = z.infer<typeof zTargetFilter>;
 
 export const zEffectTargets = z
   .object({
@@ -55,17 +82,11 @@ export const zEffectTargets = z
     /** V3.1-168 (ADR 0077) : avec `kind: "area"`, la zone que pose le joueur sur le plan ; le moteur calcule qui est dedans. */
     area: zEffectArea.optional(),
     /**
-     * V4-55 (brique B3, partielle : V4-107 la complète) — qui peut être visé,
-     * par type de créature, en minuscules (`humanoid`, `undead`). Une cible
+     * V4-55, V4-107 (brique B3) — qui peut être visé : `zTargetFilter`. Une cible
      * immunisée à un état que la liste impose est refusée sans champ de plus :
      * l'état se lit dans les effets (`imposedConditions`).
      */
-    filter: z
-      .object({
-        creature_types: z.array(z.string().min(1)).min(1).optional(),
-        exclude_creature_types: z.array(z.string().min(1)).min(1).optional(),
-      })
-      .optional(),
+    filter: zTargetFilter.optional(),
   })
   .refine((t) => (t.kind === "area") === (t.area !== undefined), { message: "Une cible « zone » décrit sa zone, et seulement elle." });
 export type EffectTargets = z.infer<typeof zEffectTargets>;
@@ -81,7 +102,16 @@ export const zEffectList = z.array(zEffect);
  * `whose` (porteur ou source), `which` (le tour en cours ou le prochain).
  */
 export const zEffectDuration = z.union([
-  z.object({ unit: z.enum(["round", "minute", "hour", "day"]), amount: z.number().positive() }),
+  z.object({
+    unit: z.enum(["round", "minute", "hour", "day"]),
+    amount: z.number().positive(),
+    /**
+     * V4-107 — la durée selon l'emplacement du sort (Marque du chasseur : 8 h
+     * au 3e ou 4e niveau, 24 h à partir du 5e) : le palier le plus haut atteint
+     * par `slot.level` remplace `amount`, dans la même unité.
+     */
+    amount_by_slot: z.array(z.object({ from_level: z.number().int().min(1).max(9), amount: z.number().positive() })).min(1).max(9).optional(),
+  }),
   z.object({ unit: z.literal("until_turn_end"), whose: z.enum(["bearer", "source"]), which: z.enum(["current", "next"]) }),
   z.object({ unit: z.literal("until_rest") }),
   z.object({ unit: z.literal("permanent") }),
@@ -170,6 +200,11 @@ export const zDurableEffect = z.object({
   token: z
     .object({
       uses: z.number().int().positive(),
+      /**
+       * V4-107 (D7) : sans limite d'usages tant que l'effet dure (Arme spirituelle,
+       * déplacer la Marque du chasseur) ; `uses` n'est alors pas décompté.
+       */
+      unlimited: z.boolean().optional(),
       grants: z.string().min(1),
       /** V3.1-163 (ADR 0101) : des valeurs figées à la pose avec les nombres de la source (le dé du barde), lues `token.<nom>`. */
       values: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), zFormulaNode).optional(),

@@ -1,4 +1,7 @@
 import "server-only";
+import { lisLesMarques, passiveEnSituation } from "@/src/core/rules/situation";
+import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
@@ -42,7 +45,7 @@ export function perceptionIsTrivial(combat: Pick<CombatRow, "lighting">, rows: r
 }
 
 /** Un PJ vu par le moteur : ses sens et sa lumière viennent de sa fiche ; sa Perception passive aussi. */
-function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionContext): { who: Perceiver; passive: number; light: LightSource | null } {
+function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionContext): { who: Perceiver; passive: number; light: LightSource | null; ctx: CharacterActionContext } {
   const senses: Perceiver["senses"] = {};
   for (const [k, v] of Object.entries(ctx.sheet.senses)) if (v && v.value > 0) senses[k as keyof Perceiver["senses"]] = v.value;
   const pos = posOf(row);
@@ -50,7 +53,20 @@ function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionConte
     who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total },
     passive: ctx.sheet.passives.perception.value,
     light: pos && ctx.sheet.light ? { pos, bright: ctx.sheet.light.bright, dim: ctx.sheet.light.dim } : null,
+    ctx,
   };
+}
+
+/**
+ * V4-107 — la Perception passive d'un PJ contre une cible précise : la proie de
+ * sa Marque du chasseur, qu'il a l'Avantage à trouver (+5). Les effets du combat
+ * ne sont lus que si une règle de sa fiche le demande (`lisLesMarques`).
+ */
+function passiveContre(v: { passive: number; ctx: CharacterActionContext }, cible: CombatParticipantRow, effets: readonly ActiveDurableEffect[] | null, pcIds: ReadonlySet<string>): number {
+  if (!effets) return v.passive;
+  const { marques, situations } = marquesSurLaCible(effets, cible, v.ctx.entityId, pcIds);
+  if (marques.length === 0) return v.passive;
+  return passiveEnSituation(v.ctx.sheet.passives.perception, v.ctx.sheet.situationalModifiers, "perception", "wis", { marques, situations });
 }
 
 /** Une créature vue par le moteur : ses sens lus dans son bloc de stats (règle ou wiki) ; sans bloc, aucun sens. */
@@ -90,6 +106,9 @@ export async function recomputeMasking(
   } else {
     const fiches = await Promise.all(pjs.map((r) => resolveCharacterActionContext(supabase, r.entity_id!, params.campaignId, params.locale)));
     const vus = pjs.flatMap((r, i) => (fiches[i] ? [perceiverFromSheet(r, fiches[i]!)] : []));
+    const effets = vus.some((v) => lisLesMarques(v.ctx.sheet.situationalModifiers))
+      ? await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: params.combat.id, participants: rows, pcEntityIds: pcIds, callerIsGm: params.callerIsGm })
+      : null;
     const monde: PerceptionWorld = {
       ambient: lightingOf(params.combat),
       sources: vus.flatMap((v) => (v.light ? [v.light] : [])),
@@ -98,7 +117,7 @@ export async function recomputeMasking(
     voulu = new Map(
       adversaires.map((r) => {
         const cible: Perceiver = { id: r.id, pos: posOf(r), conditions: conditionsOf(r), senses: {}, hiddenTotal: r.stealth_total };
-        return [r.id, !vus.some((v) => canSee(v.who, cible, monde, { perception: v.passive }) !== "unseen")];
+        return [r.id, !vus.some((v) => canSee(v.who, cible, monde, { perception: passiveContre(v, r, effets, pcIds) }) !== "unseen")];
       }),
     );
   }
@@ -177,6 +196,8 @@ export async function attackSightFor(
     locale: Locale;
     pcEntityIds: ReadonlySet<string>;
     loaded?: readonly CharacterActionContext[];
+    /** V4-107 : pour lire les effets du combat (une joueuse passe par la lecture signée). Absent : le MJ. */
+    callerIsGm?: boolean;
   },
 ): Promise<{ sight: "advantage" | "disadvantage" | "normal"; attackerSees: Sight; targetSees: Sight }> {
   if (perceptionIsTrivial(params.combat, [params.attacker, params.target])) return { sight: "normal", attackerSees: "clear", targetSees: "clear" };
@@ -186,7 +207,7 @@ export async function attackSightFor(
       if (ctx) return perceiverFromSheet(r, ctx);
     }
     const s = await perceiverFromStatBlock(supabase, r, params.worldId, params.locale);
-    return { who: s.who, passive: s.passive ?? 10, light: null };
+    return { who: s.who, passive: s.passive ?? 10, light: null, ctx: null };
   };
   const [a, t] = await Promise.all([vu(params.attacker), vu(params.target)]);
   const monde: PerceptionWorld = {
@@ -194,7 +215,12 @@ export async function attackSightFor(
     sources: [a.light, t.light].flatMap((l) => (l ? [l] : [])),
     planned: params.rows.filter((r) => posOf(r) !== null).length >= 2,
   };
-  const attackerSees = canSee(a.who, t.who, monde, { perception: a.passive });
+  // V4-107 : la rôdeuse a l'Avantage à trouver la proie de sa Marque (+5 à sa Perception passive contre elle).
+  const effets = a.ctx && lisLesMarques(a.ctx.sheet.situationalModifiers)
+    ? await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: params.combat.id, participants: params.rows, pcEntityIds: params.pcEntityIds, callerIsGm: params.callerIsGm ?? true })
+    : null;
+  const passiveDeLAttaquant = a.ctx ? passiveContre({ passive: a.passive, ctx: a.ctx }, params.target, effets, params.pcEntityIds) : a.passive;
+  const attackerSees = canSee(a.who, t.who, monde, { perception: passiveDeLAttaquant });
   const targetSees = canSee(t.who, a.who, monde, { perception: t.passive });
   return { sight: attackSight({ attackerSeesTarget: attackerSees, targetSeesAttacker: targetSees }), attackerSees, targetSees };
 }

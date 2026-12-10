@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
-import { resolveDeclaredModifiers, type ActiveEffect } from "./sheet";
+import { materialiserModificateurs, resolveDeclaredModifiers, rollBonus, type ActiveEffect, type BonusDie } from "./sheet";
+import type { FaitsDuJet } from "./situation";
 import type { TriggerEvent } from "./triggers";
 
 /**
@@ -40,6 +41,8 @@ export interface ActiveDurableEffect {
   /** Jeton : l'activation accordée et les usages restants. */
   tokenGrants: string | null;
   tokenUsesLeft: number;
+  /** V4-107 (D7) : un jeton sans limite d'usages tant que l'effet dure ; jouer ne le décompte pas. */
+  tokenUnlimited?: boolean;
   /** Round de pose (journal) ; `null` hors combat. */
   startedRound: number | null;
   /** V3.1-195 : le JS que le porteur refait à la fin de chacun de ses tours (DD figé à la pose). */
@@ -82,13 +85,17 @@ export function instantiateDurableEffect(
     repeatSaveDc?: number;
     /** V3.1-163 : les valeurs du jeton, déjà calculées avec les nombres de la source (`token.values`). */
     tokenValues?: Record<string, number>;
+    /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
+    slotLevel?: number;
   },
 ): ActiveDurableEffect {
   const d = def.duration;
   let remainingRounds: number | null = null;
   let untilTurnEnd: ActiveDurableEffect["untilTurnEnd"] = null;
   if (d.unit === "round" || d.unit === "minute" || d.unit === "hour" || d.unit === "day") {
-    remainingRounds = Math.round(d.amount * ROUNDS[d.unit]);
+    // V4-107 : le palier d'emplacement le plus haut atteint remplace la durée de base.
+    const palier = d.amount_by_slot && at.slotLevel !== undefined ? [...d.amount_by_slot].filter((p) => p.from_level <= at.slotLevel!).sort((a, b) => b.from_level - a.from_level)[0] : undefined;
+    remainingRounds = Math.round((palier?.amount ?? d.amount) * ROUNDS[d.unit]);
   } else if (d.unit === "until_turn_end") {
     const actor = d.whose === "bearer" ? at.bearer : at.source;
     untilTurnEnd = { actor, left: d.which === "next" && at.currentTurn === actor ? 2 : 1 };
@@ -109,6 +116,7 @@ export function instantiateDurableEffect(
     untilRest: d.unit === "until_rest",
     tokenGrants: def.token?.grants ?? null,
     tokenUsesLeft: def.token?.uses ?? 0,
+    ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     startedRound: at.round,
     ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
@@ -287,10 +295,35 @@ export function consumeToken(effects: readonly ActiveDurableEffect[], p: { insta
   if (!cible || cible.tokenGrants === null) return { ok: false, reason: "no_token" };
   if (cible.bearer !== p.by) return { ok: false, reason: "not_bearer" };
   const autres = effects.filter((e) => e !== cible);
+  // V4-107 (D7) : un jeton sans limite se rejoue tant que l'effet dure ; rien ne change.
+  if (cible.tokenUnlimited) return { ok: true, grants: cible.tokenGrants, kept: [...effects], expired: [] };
   if (cible.tokenUsesLeft > 1) {
     return { ok: true, grants: cible.tokenGrants, kept: effects.map((e) => (e === cible ? { ...e, tokenUsesLeft: e.tokenUsesLeft - 1 } : e)), expired: [] };
   }
   return { ok: true, grants: cible.tokenGrants, kept: autres, expired: [{ effect: cible, reason: "token_used" }] };
+}
+
+export type TransferResult =
+  | { ok: true; moved: ActiveDurableEffect; from: string; fromInstanceId: string; kept: ActiveDurableEffect[] }
+  | { ok: false; reason: "no_effect" | "bearer_standing" | "same_bearer" };
+
+/**
+ * V4-107 (D7) — déplace l'effet `effectId` que `source` a posé vers `to` (la
+ * Marque du chasseur, le Maléfice) : la même instance, son temps restant et sa
+ * concentration compris, change de porteur. `whenBearer: "down"` : seulement si
+ * son porteur actuel est tombé (`bearerDown`, que l'appelant lit sur ses PV).
+ * Plusieurs instances (relancé deux fois) : la plus récente, la dernière de la liste.
+ */
+export function transfererEffet(
+  effects: readonly ActiveDurableEffect[],
+  p: { effectId: string; source: string; to: string; whenBearer: "any" | "down"; bearerDown: (bearer: string) => boolean },
+): TransferResult {
+  const cible = [...effects].reverse().find((e) => e.effectId === p.effectId && e.source === p.source);
+  if (!cible) return { ok: false, reason: "no_effect" };
+  if (cible.bearer === p.to) return { ok: false, reason: "same_bearer" };
+  if (p.whenBearer === "down" && !p.bearerDown(cible.bearer)) return { ok: false, reason: "bearer_standing" };
+  const moved: ActiveDurableEffect = { ...cible, bearer: p.to, instanceId: `${cible.activationId}:${cible.effectId}:${p.to}` };
+  return { ok: true, moved, from: cible.bearer, fromInstanceId: cible.instanceId, kept: effects.map((e) => (e === cible ? moved : e)) };
 }
 
 /** Les effets portés par `bearer`, en effets actifs de la fiche : leurs modificateurs déclarés passent en couche 7. */
@@ -303,6 +336,24 @@ export function activeEffectsForSheet(effects: readonly ActiveDurableEffect[], b
       modifiers: resolveDeclaredModifiers(e.modifiers, `effect:${e.instanceId}`, e.label, 7),
       ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}),
     }));
+}
+
+/**
+ * V4-107 (B5) — les dés en plus d'une créature sans fiche de personnage (un
+ * PNJ qui porte la Marque du chasseur) : les modificateurs en situation des
+ * effets qu'elle porte, contre les faits du jet (les marques qu'elle a posées
+ * sur la cible). Même calcul que la fiche d'un PJ (`rollBonus`).
+ */
+export function desEnSituationDuPorteur(
+  effects: readonly ActiveDurableEffect[],
+  bearer: string,
+  faits: FaitsDuJet,
+  kind: "weapon" | "spell",
+  nombres: Readonly<Record<string, number>> = {},
+): BonusDie[] {
+  const enSituation = materialiserModificateurs(activeEffectsForSheet(effects, bearer).flatMap((e) => e.modifiers.filter((m) => m.if !== undefined)), nombres);
+  if (enSituation.length === 0) return [];
+  return rollBonus({ rollModifiers: [], situationalModifiers: enSituation }, { roll: "damage", kind, faits }).dice;
 }
 
 // ---------------------------------------------------------------------------
@@ -329,6 +380,8 @@ export const zStoredEffectPayload = z.object({
   concentration: z.boolean(),
   tokenGrants: z.string().min(1).nullable(),
   tokenUsesLeft: z.number().int().nonnegative(),
+  /** V4-107 : absent des lignes antérieures. */
+  tokenUnlimited: z.boolean().optional(),
   startedRound: z.number().int().nullable(),
   /** V3.1-195 : absent des lignes antérieures. */
   repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
@@ -365,6 +418,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       concentration: e.concentration,
       tokenGrants: e.tokenGrants,
       tokenUsesLeft: e.tokenUsesLeft,
+      ...(e.tokenUnlimited ? { tokenUnlimited: true } : {}),
       startedRound: e.startedRound,
       ...(e.repeatSave ? { repeatSave: e.repeatSave } : {}),
       ...(e.tokenValues ? { tokenValues: e.tokenValues } : {}),

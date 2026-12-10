@@ -225,3 +225,27 @@ export function combineAdvantage(choisi: AdvantageState, fiche: AdvantageState):
   if (choisi === "normal") return fiche;
   return choisi === fiche ? choisi : "normal";
 }
+
+/**
+ * V4-107 — les dés de bonus d'un autre type que celui du jet (Marque du
+ * chasseur : 1d6 de force sur un coup d'épée tranchant) se lancent à part,
+ * pour que la Résistance ou l'Immunité de la cible les traite selon leur type.
+ * Un dé sans type, ou du type du jet, reste avec le jet.
+ */
+export function separerDesTypes(dice: readonly BonusDie[], typeDuJet: string | undefined): { avecLeJet: BonusDie[]; aPart: BonusDie[] } {
+  const memeType = (d: BonusDie) => d.damageType === undefined || (typeDuJet !== undefined && d.damageType.toLowerCase() === typeDuJet.toLowerCase());
+  return { avecLeJet: dice.filter(memeType), aPart: dice.filter((d) => !memeType(d)) };
+}
+
+/** Les dégâts à part, un total par type, lancés par le `Rng` du serveur (doublés au critique). */
+export function resolveTypedBonusDice(dice: readonly BonusDie[], critical: boolean, rng: Rng): { damageType: string; roll: DamageRollResult }[] {
+  const parType = new Map<string, BonusDie[]>();
+  for (const d of dice) if (d.damageType) parType.set(d.damageType, [...(parType.get(d.damageType) ?? []), d]);
+  return [...parType].map(([damageType, des]) => {
+    const [premier, ...reste] = des;
+    let ast: FormulaNode = withBonusDice({ op: "dice", count: premier!.count, faces: premier!.faces }, reste);
+    if (critical) ast = doubleDiceCounts(ast);
+    const r = evaluate(ast, {}, rng, "roll");
+    return { damageType, roll: { total: r.value, trace: r.trace, ast, expression: formatFormulaNode(ast) } };
+  });
+}
