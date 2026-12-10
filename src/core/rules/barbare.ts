@@ -65,6 +65,12 @@ export function prolongeLaRage(text: string): boolean {
   return /\b(prolong\w*|entreten\w*|gard\w*|maint\w*|nourri\w*|reste\w*|attis\w*)\b[^.]{0,30}\brage\b/.test(t) || /\brage\b[^.]{0,20}\bprolong\w*/.test(t);
 }
 
+/** En solo, la phrase fait entrer en Rage : « j'entre en rage », « je laisse éclater ma rage », « je m'enrage ». */
+export function entreEnRage(text: string): boolean {
+  const t = text.toLowerCase();
+  return /\b(entr\w*|pass\w*|bascul\w*|plong\w*)\s+(en|dans (ma|la|sa))\s+rage\b/.test(t) || /\bm'enrag\w*/.test(t) || /\b(laisse\w*|fai\w*)\s+(\w+\s+){0,2}(éclater|exploser|monter)\s+(ma|la|sa)\s+rage\b/.test(t);
+}
+
 // --- Témérité --------------------------------------------------------------------
 
 /**

@@ -17,9 +17,10 @@ const ecritures: unknown[] = [];
 const activations: unknown[] = [];
 const poussees: unknown[] = [];
 let etatsCible: string[] = [];
+let activation: { applied: { bearer: string; label: string }[]; changes: string[] } = { applied: [], changes: [] };
 
 vi.mock("@/src/server/services/turnBudgetWrite", () => ({
-  lireTourDuPj: async () => ({ ligne: { id: "p-pj" }, usage: { reaction_at: null, once }, stamp: "2:0" }),
+  lireTourDuPj: async () => ({ ligne: { id: "p-pj", label: "Brunhild" }, usage: { reaction_at: null, once }, budget: { at: "2:0", action: 1, bonus: 0, attacks: 0, extraNotMagic: 0, gestures: 1 }, stamp: "2:0" }),
   daterDuTour: (o: Record<string, string>, cles: string[], stamp: string) => ({ ...o, ...Object.fromEntries(cles.map((c) => [c, stamp])) }),
 }));
 vi.mock("@/src/server/repos/combats", () => ({
@@ -32,7 +33,7 @@ vi.mock("@/src/server/repos/combats", () => ({
 vi.mock("@/src/server/services/featureActivation", () => ({
   activateFeature: async (_s: unknown, p: unknown) => {
     activations.push(p);
-    return { ok: true, changes: [], applied: [], used: {}, overBudget: false, targets: [] };
+    return { ok: true, ...activation, used: {}, overBudget: false, targets: [] };
   },
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
@@ -44,7 +45,7 @@ vi.mock("@/src/server/services/soloBottes", () => ({
   },
 }));
 
-const { barbareALaPose, barbareALaTouche } = await import("./barbareSolo");
+const { barbareALaPose, barbareALaTouche, rageSolo } = await import("./barbareSolo");
 const supabase = {} as SupabaseClient<Database>;
 
 const ctx = (aptitudes: string[], effets: { ruleKey: string; effectId: string }[] = [], arme: { properties: string[]; isRanged: boolean } = { properties: [], isRanged: false }) =>
@@ -70,6 +71,7 @@ beforeEach(() => {
   activations.length = 0;
   poussees.length = 0;
   etatsCible = [];
+  activation = { applied: [], changes: [] };
 });
 
 describe("V4-130 — Témérité à la pose", () => {
@@ -160,5 +162,30 @@ describe("V4-130 — à la touche", () => {
   it("Frénésie sans Rage : rien", async () => {
     const r = await barbareALaTouche(supabase, { ctx: ctx([...BARBARE_9, "berserker-frenzy"], [TEMERAIRE]), campaignId: "camp", pending: pending() });
     expect(r.des).toEqual([]);
+  });
+});
+
+describe("V4-130 — entrer en Rage ou la prolonger par la phrase", () => {
+  const rager = (text: string, aptitudes = BARBARE_9) => rageSolo(supabase, { ctx: ctx(aptitudes), campaignId: "camp", callerId: "u", locale: "fr", text });
+
+  it("« j'entre en rage » : l'activation de la fiche, payée sur le compte du tour", async () => {
+    activation = { applied: [{ bearer: "pj", label: "Rage" }], changes: [] };
+    const r = await rager("j'entre en rage");
+    expect(activations[0]).toMatchObject({ ruleKey: "barbarian-rage", activationId: "rage" });
+    expect(activations[0]).not.toHaveProperty("skipBudget");
+    expect(r?.fait).toBe("Brunhild entre en Rage (action Bonus).");
+    expect(r?.geste.neuf).toBe(false);
+  });
+
+  it("« je garde ma rage » : la Rage active est prolongée", async () => {
+    activation = { applied: [], changes: ["La Rage est prolongée jusqu'à la fin du prochain tour."] };
+    const r = await rager("je garde ma rage");
+    expect(r?.fait).toBe("Brunhild : La Rage est prolongée jusqu'à la fin du prochain tour.");
+  });
+
+  it("sans Rage sur la fiche, ou sans phrase qui la nomme : rien", async () => {
+    expect(await rager("j'entre en rage", ["fighter-second-wind"])).toBeNull();
+    expect(await rager("je frappe le garde")).toBeNull();
+    expect(activations).toHaveLength(0);
   });
 });

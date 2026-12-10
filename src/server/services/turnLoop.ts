@@ -1,5 +1,6 @@
 import "server-only";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
+import { rageSolo } from "@/src/server/services/barbareSolo";
 import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
@@ -510,8 +511,10 @@ async function applyResolvedTurn(
   // V4-123 : un ordre à une créature convoquée ne coûte rien ; le tour continue.
   const ordre = sceneBefore?.activeCombatId && params.choiceKind === "free" ? await donnerOrdreSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, text: params.text, scene: sceneBefore }) : null;
   const lutte = ordre ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerLutteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
+  // V4-130 : entrer en Rage ou la prolonger, par la phrase ; l'action Bonus se paie par l'activation de la fiche.
+  const rage = ordre || lutte ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await rageSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text }) : null;
   const commune =
-    ordre ?? lutte ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,

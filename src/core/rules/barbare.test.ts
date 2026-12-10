@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bonusDechirant,
+  entreEnRage,
   COUP_BRUTAL,
   COUP_BRUTAL_AMELIORE_13,
   COUP_BRUTAL_AMELIORE_17,
@@ -147,5 +148,18 @@ describe("Rage implacable, Puissance indomptable, Sens du danger", () => {
     expect(sensDuDangerJoue({ sensDuDanger: true, caracteristique: "dex", conditions: [] })).toBe(true);
     expect(sensDuDangerJoue({ sensDuDanger: true, caracteristique: "str", conditions: [] })).toBe(false);
     expect(sensDuDangerJoue({ sensDuDanger: true, caracteristique: "dex", conditions: ["incapacitated"] })).toBe(false);
+  });
+});
+
+describe("V4-130 — entrer en Rage par la phrase (solo)", () => {
+  it("lit les tournures courantes", () => {
+    expect(entreEnRage("J'entre en rage et je fonce")).toBe(true);
+    expect(entreEnRage("je m'enrage")).toBe(true);
+    expect(entreEnRage("je laisse éclater ma rage")).toBe(true);
+    expect(entreEnRage("je bascule dans la rage")).toBe(true);
+  });
+  it("ne prend pas une phrase qui parle d'autre chose", () => {
+    expect(entreEnRage("je regarde sa rage avec calme")).toBe(false);
+    expect(entreEnRage("je prolonge ma rage")).toBe(false);
   });
 });

@@ -22,7 +22,9 @@ import {
   coupBrutalPermis,
   coupsBrutauxConnus,
   desDeFrenesie,
+  entreEnRage,
   frenesieSApplique,
+  prolongeLaRage,
   temeriteDansLaPhrase,
   temeritePermise,
   type CoupBrutal,
@@ -33,6 +35,8 @@ import type { CharacterActionContext } from "@/src/server/services/characterActi
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { daterDuTour, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { suiteDuTour } from "@/src/core/rules/tourSolo";
+import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { pousser } from "@/src/server/services/soloBottes";
 import type { DeplacementForceEcrit } from "@/src/server/services/deplacementForceSolo";
@@ -193,4 +197,41 @@ export async function barbareALaTouche(
     }
   }
   return { effects, facts, des, ...(zone ? { zone } : {}) };
+}
+
+/**
+ * En combat, une phrase libre fait entrer en Rage (« j'entre en rage ») ou la
+ * prolonge (« je garde ma rage ») : l'activation de la fiche, qui paie l'action
+ * Bonus sur le compte du tour et, Rage déjà active, la prolonge sans usage.
+ * Coût : rien sans Rage sur la fiche ni phrase qui la nomme ; sinon une
+ * activation, puis le compte du tour relu (deux lectures).
+ */
+export async function rageSolo(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string }
+): Promise<ActionCommuneJouee | null> {
+  if (!p.ctx.sheet.features.some((f) => f.key === RAGE)) return null;
+  if (!entreEnRage(p.text) && !prolongeLaRage(p.text)) return null;
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+  const r = await activateFeature(supabase, {
+    entityId: p.ctx.entityId,
+    campaignId: p.campaignId,
+    ruleKey: RAGE,
+    activationId: RAGE_EFFECT,
+    variantId: null,
+    targetParticipantIds: [],
+    callerId: p.callerId,
+    callerIsGm,
+    locale: p.locale,
+  });
+  const lu = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+  if (!lu) return null;
+  const fait = r.ok
+    ? r.applied.length > 0
+      ? `${lu.ligne.label} entre en Rage (action Bonus).${r.changes.length > 0 ? ` ${r.changes.join(" ")}` : ""}`
+      : `${lu.ligne.label} : ${r.changes.join(" ")}`
+    : r.reason === "not_enough_resource"
+      ? `${lu.ligne.label} n'a plus d'usage de Rage avant un repos.`
+      : `La Rage n'a pas pu être jouée (${r.reason}).`;
+  return { geste: { budget: lu.budget, over: r.ok ? r.overBudget : false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu }, fait, aide: null };
 }
