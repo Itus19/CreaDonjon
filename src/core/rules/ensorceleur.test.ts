@@ -20,6 +20,8 @@ import {
   faitsDuSort,
   avecDesavantage,
   protegesPrudent,
+  convertirEmplacement,
+  creerEmplacement,
   creationDemandee,
 } from "./ensorceleur";
 
@@ -106,6 +108,8 @@ describe("Source de magie", () => {
     expect(conversionDemandee("je lance un sort")).toBeNull();
     expect(creationDemandee("je crée un emplacement du niveau 3")).toBe(3);
     expect(creationDemandee("je transforme mes points en un emplacement de niveau 1")).toBe(1);
+    expect(conversionDemandee("je convertis un emplacement en points")).toBe(0);
+    expect(creationDemandee("je crée un emplacement de sort")).toBe(0);
   });
 });
 
@@ -211,5 +215,18 @@ describe("Sort intensifié et Sort prudent", () => {
   it("protège au plus le modificateur de Charisme, 1 au moins", () => {
     expect(protegesPrudent(["a", "b", "c", "a"], 2)).toEqual(["a", "b"]);
     expect(protegesPrudent(["a", "b"], 0)).toEqual(["a"]);
+  });
+});
+
+describe("Source de magie : l'état de jeu après la conversion et la création", () => {
+  it("convertir : l'emplacement est dépensé, les points reviennent sans dépasser le maximum", () => {
+    expect(convertirEmplacement({ niveau: 2, emplacementsUtilises: 0, emplacementsMax: 3, pointsUtilises: 3, pointsMax: 5 })).toEqual({ ok: true, emplacementsUtilises: 1, pointsUtilises: 1, gagnes: 2 });
+    expect(convertirEmplacement({ niveau: 3, emplacementsUtilises: 0, emplacementsMax: 2, pointsUtilises: 1, pointsMax: 5 })).toEqual({ ok: true, emplacementsUtilises: 1, pointsUtilises: 0, gagnes: 1 });
+    expect(convertirEmplacement({ niveau: 1, emplacementsUtilises: 4, emplacementsMax: 4, pointsUtilises: 2, pointsMax: 5 })).toEqual({ ok: false, raison: "aucun_emplacement" });
+    expect(convertirEmplacement({ niveau: 1, emplacementsUtilises: 0, emplacementsMax: 4, pointsUtilises: 0, pointsMax: 5 })).toEqual({ ok: false, raison: "points_au_maximum" });
+  });
+  it("créer : un emplacement de plus (le compte des dépensés baisse, sous zéro s'il le faut), les points dépensés", () => {
+    expect(creerEmplacement({ niveau: 1, niveauEnsorceleur: 3, emplacementsUtilises: 0, pointsUtilises: 0, pointsMax: 3 })).toEqual({ ok: true, emplacementsUtilises: -1, pointsUtilises: 2, cout: 2 });
+    expect(creerEmplacement({ niveau: 2, niveauEnsorceleur: 3, emplacementsUtilises: 2, pointsUtilises: 1, pointsMax: 3 })).toEqual({ ok: false, raison: "points_insuffisants" });
   });
 });

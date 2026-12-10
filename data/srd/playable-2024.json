@@ -1595,6 +1595,26 @@
       "durable_effects": []
     }
   },
+  "sorcerer-sorcerous-restoration": {
+    "_regle": "Restauration ensorcelée (Ensorceleur 5, V4-134) : au repos court, des points de sorcellerie dépensés reviennent, au plus la moitié du niveau d'Ensorceleur (arrondie à l'inférieur) ; une fois par repos long. Le solo l'applique d'office au repos court, comme la Restauration magique (characterActions.ts, takeShortRest).",
+    "resources": {
+      "resources": [
+        {
+          "key": "restauration-ensorcelee",
+          "label": {
+            "fr": "Restauration ensorcelée",
+            "en": "Sorcerous Restoration"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette aptitude utilisée, vous devez terminer"
+        }
+      ]
+    }
+  },
   "devotion-sacred-weapon": {
     "_regle": "Arme sacree (Devotion 3) : en prenant l'action Attaque, Conduit divin, 10 minutes : + mod. CHA (min. 1) aux attaques avec l'arme. V3.1-167.",
     "activation": {

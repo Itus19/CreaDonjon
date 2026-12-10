@@ -68,6 +68,7 @@ import { canCastSpell } from "@/src/core/rules/castableSpells";
 import {
   ARCANE_APOTHEOSIS,
   INNATE_SORCERY_EFFECT,
+  RESTORATION_RESOURCE,
   SORCERY_INCARNATE,
   SORCERY_POINTS,
   TYPES_TRANSMUTABLES,
@@ -77,6 +78,7 @@ import {
   relancesRenforcees,
   rngEnregistreur,
   rngRejoue,
+  restaurationEnsorcelee,
   validerMetamagie,
   type MetamagieId,
   type RefusMetamagie,
@@ -1154,7 +1156,7 @@ export async function takeShortRest(
     /** V3.2-274 : la fiche déjà calculée par le tour solo (`turnLoop.ts`), qui n'a rien écrit depuis dans ce qu'elle dérive. */
     ctx?: CharacterActionContext;
   }
-): Promise<(RestOutcome & { slotsRecovered?: Record<string, number> }) | { error: ActionErrorReason }> {
+): Promise<(RestOutcome & { slotsRecovered?: Record<string, number>; sorceryPointsRecovered?: number }) | { error: ActionErrorReason }> {
   const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
   if (!ctx) return { error: "not_found" };
 
@@ -1220,12 +1222,23 @@ export async function takeShortRest(
       basePatch.resources = { ...basePatch.resources, [ARCANE_RECOVERY_RESOURCE]: (basePatch.resources?.[ARCANE_RECOVERY_RESOURCE] ?? 0) + 1 };
     }
   }
+  // V4-134 — Restauration ensorcelée : des points de sorcellerie dépensés, une fois par repos long (même drapeau d'office que le solo).
+  let pointsRestaures = 0;
+  const restaurationEns = params.arcaneRecovery ? ctx.sheet.resources.find((r) => r.key === RESTORATION_RESOURCE) : undefined;
+  const niveauEnsorceleur = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === "sorcerer")?.level ?? 0;
+  if (restaurationEns && niveauEnsorceleur > 0 && (basePatch.resources?.[RESTORATION_RESOURCE] ?? 0) < restaurationEns.max) {
+    const depenses = basePatch.resources?.[SORCERY_POINTS] ?? 0;
+    pointsRestaures = restaurationEnsorcelee({ niveau: niveauEnsorceleur, depenses });
+    if (pointsRestaures > 0) {
+      basePatch.resources = { ...basePatch.resources, [SORCERY_POINTS]: depenses - pointsRestaures, [RESTORATION_RESOURCE]: (basePatch.resources?.[RESTORATION_RESOURCE] ?? 0) + 1 };
+    }
+  }
   const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "short_rest");
   await applyRuntimeStateChange(supabase, {
     entityId: params.entityId,
     campaignId: params.campaignId,
     patch: { ...basePatch, ...triggered.patch },
-    note: restNote(`Repos court : ${hpHealed} PV soignes${slotsRecovered ? `, Restauration magique (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
+    note: restNote(`Repos court : ${hpHealed} PV soignes${slotsRecovered ? `, Restauration magique (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,
@@ -1238,7 +1251,7 @@ export async function takeShortRest(
   // V3.1-130 : un repos fait tomber les effets « jusqu'au repos » du personnage et décompte les autres.
   if (params.campaignId) await expireOwnEffectsAtRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, rest: "short", actorUserId: params.actorUserId });
 
-  return { hpHealed, hitDiceSpent: params.hitDiceSpent, ...(slotsRecovered ? { slotsRecovered } : {}) };
+  return { hpHealed, hitDiceSpent: params.hitDiceSpent, ...(slotsRecovered ? { slotsRecovered } : {}), ...(pointsRestaures > 0 ? { sorceryPointsRecovered: pointsRestaures } : {}) };
 }
 
 /** Repos long : PV au maximum, moitie des des de vie recuperee, ressources et emplacements restaures, epuisement -1. */

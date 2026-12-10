@@ -186,18 +186,18 @@ function niveauNomme(t: string): number | null {
   return /\d/.test(m[1]) ? Number(m[1]) : (NOMBRES[m[1]] ?? null);
 }
 
-/** « je convertis un emplacement du niveau 2 en points » : le niveau de l'emplacement converti, sinon null. */
+/** « je convertis un emplacement du niveau 2 en points » : le niveau de l'emplacement converti, 0 quand la phrase n'en nomme aucun, null quand elle ne demande rien. */
 export function conversionDemandee(texte: string): number | null {
   const t = sansAccents(texte);
   if (!/\b(convertis|convertir|je change|transforme|transformer)\b[^.]*\bemplacement\b[^.]*\bpoints?\b/.test(t) && !/\bemplacement\b[^.]*\ben points?\b/.test(t)) return null;
-  return niveauNomme(t);
+  return niveauNomme(t) ?? 0;
 }
 
-/** « je crée un emplacement du niveau 3 », « je transforme mes points en un emplacement » : le niveau voulu, sinon null. */
+/** « je crée un emplacement du niveau 3 », « je transforme mes points en un emplacement » : le niveau voulu, 0 sans niveau nommé, null quand la phrase ne demande rien. */
 export function creationDemandee(texte: string): number | null {
   const t = sansAccents(texte);
   if (!/\b(cree|creer|forge|forger)\b[^.]*\bemplacement\b/.test(t) && !/\bpoints?\b[^.]*\ben (un )?emplacement\b/.test(t)) return null;
-  return niveauNomme(t);
+  return niveauNomme(t) ?? 0;
 }
 
 /** La phrase demande-t-elle la Restauration ensorcelée ? */
@@ -356,4 +356,40 @@ export function avecDesavantage(selon: "fail" | "advantage" | "disadvantage" | "
 /** Sort prudent : au plus le modificateur de Charisme (1 au moins) créatures choisies, les premières nommées. */
 export function protegesPrudent(choisies: readonly string[], modCharisme: number): string[] {
   return [...new Set(choisies)].slice(0, Math.max(1, modCharisme));
+}
+
+/**
+ * Source de magie — convertir un emplacement en points (sans action). Les
+ * points dépensés baissent d'autant (le maximum de la table ne se dépasse
+ * pas) ; refusé sans emplacement libre ou quand rien n'a été dépensé.
+ */
+export function convertirEmplacement(p: {
+  niveau: number;
+  emplacementsUtilises: number;
+  emplacementsMax: number;
+  pointsUtilises: number;
+  pointsMax: number;
+}): { ok: true; emplacementsUtilises: number; pointsUtilises: number; gagnes: number } | { ok: false; raison: "aucun_emplacement" | "points_au_maximum" } {
+  if (p.niveau < 1 || p.emplacementsUtilises >= p.emplacementsMax) return { ok: false, raison: "aucun_emplacement" };
+  const gagnes = Math.min(pointsDUnEmplacement(p.niveau), Math.max(0, p.pointsUtilises));
+  if (gagnes <= 0 || p.pointsMax <= 0) return { ok: false, raison: "points_au_maximum" };
+  return { ok: true, emplacementsUtilises: p.emplacementsUtilises + 1, pointsUtilises: p.pointsUtilises - gagnes, gagnes };
+}
+
+/**
+ * Source de magie — créer un emplacement (action Bonus). Un emplacement créé
+ * se note en baissant le compte des emplacements dépensés de ce niveau, sous
+ * zéro au besoin : le repos long remet ce compte à zéro, et l'emplacement
+ * créé disparaît avec lui, comme le dit la règle.
+ */
+export function creerEmplacement(p: {
+  niveau: number;
+  niveauEnsorceleur: number;
+  emplacementsUtilises: number;
+  pointsUtilises: number;
+  pointsMax: number;
+}): { ok: true; emplacementsUtilises: number; pointsUtilises: number; cout: number } | { ok: false; raison: "niveau_trop_haut" | "niveau_insuffisant" | "points_insuffisants" } {
+  const c = creationEmplacement({ niveau: p.niveau, niveauEnsorceleur: p.niveauEnsorceleur, points: Math.max(0, p.pointsMax - p.pointsUtilises) });
+  if (!c.ok) return c;
+  return { ok: true, emplacementsUtilises: p.emplacementsUtilises - 1, pointsUtilises: p.pointsUtilises + c.cout, cout: c.cout };
 }
