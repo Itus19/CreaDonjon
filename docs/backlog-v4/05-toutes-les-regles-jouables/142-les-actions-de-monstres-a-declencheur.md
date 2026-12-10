@@ -1,4 +1,4 @@
-# ☐ V4-141 — Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-142 — Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
