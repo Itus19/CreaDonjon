@@ -152,10 +152,12 @@ describe("V4-108 — Toile d'araignée : zone posée qui entrave", () => {
     expect(resoudreCoup(coup!.coup, 15, des())).toEqual({ sauvegarde: 15, reussie: true, degats: null, conditions: [] });
   });
 
-  it("la toile posée sur des créatures les prend tout de suite", () => {
+  it("la toile posée sur des créatures ne les prend qu'au début de leur tour (la pose n'est pas une entrée)", () => {
     const [zone] = posees(effets, {}, { x: 0, y: 0 });
-    const coups = coupsDeLaZoneQuiArrive({ zone: zone!, centreAvant: null, creatures: [{ id: "gobelin", team: "pnj", pos: { x: 2, y: -2 } }, { id: "ogre", team: "pnj", pos: { x: 4, y: 0 } }], campDe, dejaFrappe: jamais });
-    expect(coups.map((c) => c.cle)).toEqual([cleDeZone(toile.instanceId, "gobelin")]);
+    expect(coupsDeLaZoneQuiArrive({ zone: zone!, centreAvant: null, creatures: [{ id: "gobelin", team: "pnj", pos: { x: 2, y: -2 } }], campDe, dejaFrappe: jamais })).toEqual([]);
+    const debut = coupsDuMoment({ zones: [zone!], creature: { id: "gobelin", team: "pnj", pos: { x: 2, y: -2 } }, moment: "turn_start", campDe, dejaFrappe: jamais });
+    expect(debut.map((c) => c.cle)).toEqual([cleDeZone(toile.instanceId, "gobelin")]);
+    expect(coupsDuMoment({ zones: [zone!], creature: { id: "ogre", team: "pnj", pos: { x: 4, y: 0 } }, moment: "turn_start", campDe, dejaFrappe: jamais })).toEqual([]);
   });
 
   it("terrain difficile et visibilité réduite ; un cube a des coins", () => {

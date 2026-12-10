@@ -110,6 +110,8 @@ export interface EffetAZone {
   source: string;
   bearer: string;
   zone?: ZoneFigee;
+  /** La clé de la règle qui l'a posé : celle de son objet de sort. */
+  ruleKey?: string;
 }
 
 export interface ZonePosee {
@@ -121,6 +123,7 @@ export interface ZonePosee {
   bearer: string;
   centre: Point;
   zone: ZoneFigee;
+  ruleKey?: string;
 }
 
 /**
@@ -135,7 +138,7 @@ export function zonesPosees(effects: readonly EffetAZone[], centreDe: (e: EffetA
     const avecZone = { ...e, zone: e.zone };
     const centre = centreDe(avecZone);
     if (!centre) continue;
-    out.push({ instanceId: e.instanceId, label: e.label, source: e.source, bearer: e.bearer, centre, zone: e.zone });
+    out.push({ instanceId: e.instanceId, label: e.label, source: e.source, bearer: e.bearer, centre, zone: e.zone, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}) });
   }
   return out;
 }
@@ -212,25 +215,27 @@ export function coupsALEntree(p: {
 }
 
 /**
- * Une zone qui se pose ou se déplace sur une créature (la Toile posée sur
- * elle, les Esprits gardiens qui avancent avec leur lanceur) : elle entre
- * dans la zone sans bouger. Mêmes règles que `coupsALEntree`.
+ * Une zone qui se DÉPLACE sur une créature (les Esprits gardiens qui avancent
+ * avec leur lanceur : « l'Émanation pénètre dans l'espace » de la créature) :
+ * elle entre dans la zone sans bouger. Mêmes règles que `coupsALEntree`. La
+ * pose d'une zone n'est pas une entrée (la Toile prend au début du tour) :
+ * sans centre d'avant, rien.
  */
 export function coupsDeLaZoneQuiArrive(p: {
   zone: ZonePosee;
-  /** Le centre d'avant ; `null` : la zone vient d'être posée. */
+  /** Le centre d'avant ; `null` : la zone vient d'être posée, ce qui ne frappe pas. */
   centreAvant: Point | null;
   creatures: readonly (CreatureEnZone & { pos: Point | null })[];
   campDe: (id: string) => string | null;
   dejaFrappe: (cle: string) => boolean;
 }): CoupDue[] {
   const coups = (p.zone.zone.hits ?? []).filter((h) => h.when.includes("enter"));
-  if (coups.length === 0) return [];
-  const avant: ZonePosee | null = p.centreAvant ? { ...p.zone, centre: p.centreAvant } : null;
+  if (coups.length === 0 || !p.centreAvant) return [];
+  const avant: ZonePosee = { ...p.zone, centre: p.centreAvant };
   const out: CoupDue[] = [];
   for (const c of p.creatures) {
     if (!c.pos || !toucheParLaZone(p.zone, c, p.campDe)) continue;
-    if (!dansLaZone(p.zone, c.pos) || (avant && dansLaZone(avant, c.pos))) continue;
+    if (!dansLaZone(p.zone, c.pos) || dansLaZone(avant, c.pos)) continue;
     const cle = cleDeZone(p.zone.instanceId, c.id);
     if (p.dejaFrappe(cle)) continue;
     for (const coup of coups) out.push({ zone: p.zone, coup, cle });
