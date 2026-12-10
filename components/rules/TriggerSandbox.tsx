@@ -148,6 +148,8 @@ export default function TriggerSandbox() {
         return `${effect.who} — ${effect.modifier.label} (${effect.modifier.target})`;
       case "move":
         return `${effect.who} passe en zone « ${effect.zone} »`;
+      case "teleport":
+        return `${effect.who} se téléporte (${effect.range_m} m au plus)`;
       case "spend_resource":
         return `${effect.who} dépense ${effect.amount} de « ${effect.key} »`;
       case "grant_inspiration":

@@ -57,6 +57,10 @@ export interface ZonePosee {
   /** Ce qu'un toucher sur le plan pose maintenant ; `null` : tout est posé. */
   etape: EtapeZone | null;
   onPoser: (etape: EtapeZone, p: Point) => void;
+  /** V4-113 : la portée (`zone.portee`) dessinée en cercle pointillé autour du lanceur (la téléportation). */
+  cercleDePortee?: boolean;
+  /** V4-113 : la consigne affichée sous le plan, à la place de celle de l'étape. */
+  consigne?: string;
 }
 
 export interface PlanCombatProps {
@@ -362,6 +366,12 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               strokeLinejoin="round"
             />
           )}
+          {zone?.cercleDePortee && zone.zone.portee !== undefined && (() => {
+            const centre = affiches.find((j) => j.id === zone.zone.lanceurId)?.pos;
+            return centre ? (
+              <circle cx={ecran(centre).x} cy={ecran(centre).y} r={zone.zone.portee * k} className="fill-none stroke-accent" strokeWidth={2} strokeDasharray="6 5" data-testid="plan-portee" />
+            ) : null;
+          })()}
           {zone?.point && <circle cx={ecran(zone.point).x} cy={ecran(zone.point).y} r={5} className="fill-accent" />}
           {zone?.aim && (
             <circle cx={ecran(zone.aim).x} cy={ecran(zone.aim).y} r={5} className="fill-none stroke-accent" strokeWidth={2} />
@@ -461,8 +471,8 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
         )}
         {zone && (
           <p className="text-ink-soft">
-            {zone.etape ? t(`etape.${zone.etape}`) : t("zonePosee")}
-            {etapesZoneListe.length === 0 && ` ${t("zoneDepuisSoi")}`}
+            {zone.consigne ?? (zone.etape ? t(`etape.${zone.etape}`) : t("zonePosee"))}
+            {!zone.consigne && etapesZoneListe.length === 0 && ` ${t("zoneDepuisSoi")}`}
           </p>
         )}
       </div>

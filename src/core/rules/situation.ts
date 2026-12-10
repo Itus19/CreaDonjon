@@ -4,7 +4,7 @@ import { cleDEtat, combinerTous, profilDEtats, type Avantage } from "./etats";
 import { CONTACT_METRES, distance, type Point } from "./geometry";
 import { effectBranches, type EffectNode } from "./triggers";
 import type { Ability } from "./abilities";
-import type { DerivedSheet } from "./sheet";
+import type { DamageDefenses, DerivedSheet } from "./sheet";
 
 /**
  * V4-106 — briques E6 (la sauvegarde contre une source) et E7 (l'avantage
@@ -209,6 +209,22 @@ export function issueAvecSituation(issue: "fail" | "advantage" | "disadvantage" 
   if (issue === "fail") return "fail";
   const r = combinerTous(issue ?? "normal", avantage);
   return r === "normal" ? null : r;
+}
+
+/**
+ * V4-133 — les défenses aux dégâts d'une fiche dans une situation : celles de
+ * la fiche, et les Résistances, Vulnérabilités, Immunités en situation dont la
+ * condition est vraie (Forme ombreuse : Résistance dans la pénombre ou les
+ * ténèbres). Lues au moment d'appliquer les dégâts, comme un jet.
+ */
+export function defensesEnSituation(sheet: Pick<DerivedSheet, "damageDefenses" | "situationalModifiers">, f: FaitsDuJet): DamageDefenses {
+  const actifs = sheet.situationalModifiers.filter((m) => m.if && (m.value ?? 1) > 0 && conditionVaut(m.if, f));
+  const avec = (base: readonly string[], prefixe: string) => [...new Set([...base, ...actifs.filter((m) => m.target.startsWith(prefixe)).map((m) => m.target.slice(prefixe.length))])].sort();
+  return {
+    resist: avec(sheet.damageDefenses.resist, "resist."),
+    vulnerable: avec(sheet.damageDefenses.vulnerable, "vulnerable."),
+    immune: avec(sheet.damageDefenses.immune, "immune.").filter((t) => !t.startsWith("spell.")),
+  };
 }
 
 /**

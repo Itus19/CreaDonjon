@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { EMPTY_TURN_USAGE, limitAllows, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
-import { budgetForTurn, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
+import { actionPrise, budgetForTurn, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/core/rules/actionsCommunes";
@@ -12,6 +12,7 @@ import { estObjetDeSort, vitesseDeLObjetDeSort } from "@/src/core/rules/targetin
 import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS, type BriquesDEffet } from "@/src/core/rules/etats";
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -59,9 +60,13 @@ export async function spendTurnBudgetFor(
     /** V4-130 : les briques des effets qui durent du personnage (la Rage interdit la Magie), en plus des états de sa ligne. */
     effets?: readonly BriquesDEffet[];
     callerIsGm: boolean;
+    /** V4-133 (ADR 0161) : l'appelant, pour faire tomber les effets qui finissent quand on entreprend une action. */
+    callerId?: string;
+    /** Les effets que ce geste vient de poser, gardés (`clé/effet`). */
+    epargner?: readonly string[];
   },
 ): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
-  const aDater = [...(params.once ?? []), ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : [])];
+  const aDater = [...(params.once ?? []), ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.kind === "magic" ? [ONCE_MAGIE] : [])];
   return updateTurnBudgetFor(
     supabase,
     params,
@@ -87,7 +92,7 @@ export async function spendTurnBudgetFor(
  */
 export async function jouerActionCommunePour(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { participantId: string }; action: ActionCommune; vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; callerIsGm: boolean },
+  params: { campaignId: string; actor: { participantId: string }; action: ActionCommune; vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; callerIsGm: boolean; callerId?: string },
 ): Promise<({ over: boolean; budget: TurnBudget; enBonus: boolean } & Interdit) | null> {
   let enBonus = false;
   const r = await updateTurnBudgetFor(supabase, params, (initial, ctx) => {
@@ -107,7 +112,7 @@ export async function jouerActionCommunePour(
  */
 export async function preparerPour(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { participantId: string }; declencheur: Declencheur; action: ActionPrepareeKind; attacksPerAction: number; callerIsGm: boolean },
+  params: { campaignId: string; actor: { participantId: string }; declencheur: Declencheur; action: ActionPrepareeKind; attacksPerAction: number; callerIsGm: boolean; callerId?: string },
 ): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
   return updateTurnBudgetFor(
     supabase,
@@ -152,6 +157,25 @@ export async function metresParcourusCeTour(supabase: TypedClient, params: { cam
   const ownIndex = Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id));
   const lu = zTurnUsage.safeParse(row.turn_usage);
   return budgetForTurn(lu.success ? lu.data.budget : undefined, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)).moved ?? 0;
+}
+
+/**
+ * V4-133 (Entrechats dimensionnels) — l'un de ces usages « une fois » est-il
+ * daté du tour en cours du personnage (`attaque:premiere`, `action:magie`) ?
+ * `null` hors combat ou hors du combat. Coût : le combat, ses lignes.
+ */
+export async function faitCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; cles: readonly string[]; callerIsGm: boolean }): Promise<boolean | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return null;
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id)));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  const once = (lu.success ? lu.data : EMPTY_TURN_USAGE).once;
+  return params.cles.some((cle) => once[cle] === stamp);
 }
 
 async function readTurnUsage(
@@ -229,7 +253,16 @@ export async function spendSpellObjectMovement(
 /** Lire le compte de tour d'un participant, le transformer (`null` : ne rien écrire), le réécrire. */
 async function updateTurnBudgetFor(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean; effets?: readonly BriquesDEffet[] },
+  params: {
+    campaignId: string;
+    actor: { entityId: string } | { participantId: string };
+    callerIsGm: boolean;
+    effets?: readonly BriquesDEffet[];
+    /** V4-133 (ADR 0161) : avec l'appelant, une action ou une action Bonus payée fait tomber les effets qui finissent sur `action_taken`. */
+    callerId?: string;
+    /** Les effets que ce geste vient de poser, gardés (`clé/effet`, ou `clé` pour toute la règle). */
+    epargner?: readonly string[];
+  },
   transform: (
     budget: TurnBudget,
     ctx: { ownTurn: boolean; profil: ReturnType<typeof profilDEtats>; /** V4-107 */ row: CombatParticipantRow; once: TurnUsage["once"]; ownStamp: string },
@@ -260,6 +293,9 @@ async function updateTurnBudgetFor(
   const next = { ...usage, budget: spent.budget, once: onceTransform && !spent.interdit ? onceTransform(avecLimite, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)) : avecLimite };
   if (params.callerIsGm) await updateCombatParticipant(supabase, row.id, { turnUsage: next as unknown as Json });
   else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: row.id, turn_usage: next }] });
+  if (params.callerId && !spent.interdit && actionPrise(budget, spent.budget)) {
+    await finirApresUneAction(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: params.callerIsGm, ligne: row, participants, ...(params.epargner ? { epargner: params.epargner } : {}) });
+  }
   return spent;
 }
 
@@ -293,7 +329,7 @@ export async function lireTourDuPj(
  */
 export async function depenserGesteSolo(
   supabase: TypedClient,
-  params: { campaignId: string; entityId: string; cout: CoutDuGeste; attacksPerAction: number; once?: readonly string[]; effets?: readonly BriquesDEffet[] },
+  params: { campaignId: string; entityId: string; cout: CoutDuGeste; attacksPerAction: number; once?: readonly string[]; effets?: readonly BriquesDEffet[]; /** V4-133 (ADR 0161) : l'appelant, pour `action_taken`. */ callerId?: string },
 ): Promise<({ budget: TurnBudget; over: boolean; neuf: boolean; lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>> } & Interdit) | null> {
   const lu = await lireTourDuPj(supabase, params);
   if (!lu) return null;
@@ -302,9 +338,12 @@ export async function depenserGesteSolo(
   const interdit = interditParEtats(etatsDeLaLigne(lu.ligne, params.effets), params.cout.light === "extra" ? "bonus" : params.cout.kind, lu.budget);
   if (interdit) return { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit) };
   const spent = depenserGeste(lu.budget, params.cout, params.attacksPerAction);
-  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : [])];
+  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : [])];
   const once = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget, once } as unknown as Json });
+  if (params.callerId && actionPrise(lu.budget, spent.budget)) {
+    await finirApresUneAction(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, ligne: lu.ligne, participants: lu.lignes });
+  }
   return { ...spent, neuf, lu: { ...lu, budget: spent.budget } };
 }
 

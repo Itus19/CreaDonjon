@@ -6,6 +6,7 @@ import { empecheDAgir } from "@/src/core/rules/npcRolls";
 import { recordUse, turnStamp, turnUsageOf, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { journalCombatEvent } from "@/src/server/services/combats";
+import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -30,6 +31,8 @@ export async function depenserReaction(supabase: TypedClient, p: CombatParticipa
     actor: "player",
     restoreTurnUsage: true,
   });
+  // V4-133 (ADR 0161) : jouer sa Réaction fait tomber ce qui finit quand on entreprend une action (écriture directe : MJ ou solo).
+  await finirApresUneAction(supabase, { campaignId: combat.campaign_id, callerId, callerIsGm: true, ligne: p });
 }
 
 /** Peut-il réagir ? Debout, ni Neutralisé, ni en fuite, ni rendu (ADR 0122). */

@@ -243,6 +243,15 @@ export function rollRepeatSave(
 }
 
 /** Applique un événement à tous les effets actifs : ce qui reste (décompté), ce qui part et pourquoi. */
+/**
+ * V4-133 — le porteur porte-t-il un effet qui finit sur l'un de ces gestes
+ * (« jusqu'à ce qu'il attaque ou lance un sort ») ? Le service ne fait tomber
+ * les effets (lectures, écritures) que dans ce cas : le cas courant ne coûte rien.
+ */
+export function effetsQuiFinissentAuGeste(effects: readonly ActiveDurableEffect[], porteur: string, gestes: readonly TriggerEvent[]): boolean {
+  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.subject === "bearer" && gestes.includes(f.event)));
+}
+
 export function expireEffects(effects: readonly ActiveDurableEffect[], ev: ExpiryEvent): ExpiryResult {
   const kept: ActiveDurableEffect[] = [];
   const expired: ExpiryResult["expired"] = [];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { zModifier, type ModifierCondition } from "../schemas/rule-blocks/primitives";
 import { characterSheet, resolveDeclaredModifiers, rollBonus, type CharacterBuild, type DeclaredModifier, type ResolvedRuleset } from "./sheet";
-import { allieAuContact, conditionVaut, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type ModificateurEnSituation } from "./situation";
+import { allieAuContact, conditionVaut, defensesEnSituation, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type ModificateurEnSituation } from "./situation";
 
 // V4-106 — briques E6 (la sauvegarde contre une source) et E7 (l'avantage selon la situation),
 // sur des règles du SRD 5.2.1.
@@ -160,5 +160,20 @@ describe("l'issue d'une sauvegarde, ses états puis sa situation", () => {
     expect(issueAvecSituation(null, "advantage")).toBe("advantage");
     expect(issueAvecSituation("disadvantage", "advantage")).toBeNull();
     expect(issueAvecSituation("disadvantage", "normal")).toBe("disadvantage");
+  });
+});
+
+describe("V4-133 — les défenses selon la situation (Faveur de l'esprit nocturne)", () => {
+  const forme = (t: string) => ({ target: `resist.${t}`, op: "add" as const, value: 1, source: "feat:boon-of-the-night-spirit", label: "Forme ombreuse", layer: 4 as const, if: { op: "situation" as const, key: "in_shadow" as const } });
+  const fiche = { damageDefenses: { resist: ["poison"], vulnerable: [], immune: [] }, situationalModifiers: [forme("fire"), forme("slashing")] };
+  it("dans la pénombre ou les ténèbres, les Résistances en situation s'ajoutent à celles de la fiche", () => {
+    expect(defensesEnSituation(fiche, { situations: ["in_shadow"] }).resist).toEqual(["fire", "poison", "slashing"]);
+  });
+  it("en pleine lumière, seules celles de la fiche", () => {
+    expect(defensesEnSituation(fiche, { situations: [] })).toEqual(fiche.damageDefenses);
+  });
+  it("un modificateur en situation qui n'est pas une défense ne s'y mêle pas", () => {
+    const autre = { ...fiche, situationalModifiers: [{ ...forme("fire"), target: "attack" }] };
+    expect(defensesEnSituation(autre, { situations: ["in_shadow"] }).resist).toEqual(["poison"]);
   });
 });

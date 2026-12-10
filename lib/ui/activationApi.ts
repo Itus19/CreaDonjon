@@ -19,6 +19,8 @@ export interface DemandeActivation {
   targetParticipantIds: string[];
   /** V3.1-170 (ADR 0077) : la zone posée sur le plan (mètres) ; le serveur en calcule les cibles. */
   area?: { point?: { x: number; y: number }; aim?: { x: number; y: number } };
+  /** V4-113 (C12) : le point d'arrivée d'une téléportation (mètres) ; le serveur vérifie portée, espace libre et vue. */
+  destination?: { x: number; y: number };
   /** V3.1-166 : `ruleKey` est un sort ; l'emplacement dépensé et l'option de lancement d'une aptitude. */
   spell?: { slotLevel: number; castOption?: { ruleKey: string; optionId: string } };
   /** V4-122 : la forme choisie (Appel de familier) ; le serveur la revérifie. */

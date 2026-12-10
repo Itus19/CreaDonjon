@@ -1281,6 +1281,11 @@ const SRD_CHOICES: Record<string, { grants?: unknown[]; presets?: Record<string,
 // V4-58 : une fiche de lignage (Subspecies) porte la caractéristique d'incantation de ses sorts.
 const CHOICE_CATEGORIES = new Set(["Traits", "Feats", "Backgrounds", "Features", "Subspecies"]);
 
+/** Les clés d'origine (une par classe) qu'une aptitude fusionnée regroupe sous sa clé canonique, triées. */
+function clesOriginales(remap: ReadonlyMap<string, string>, canonique: string): string[] {
+  return [...remap.entries()].filter(([origine, cle]) => cle === canonique && origine !== canonique).map(([origine]) => origine).sort();
+}
+
 function choicesBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
   if (baseSystem !== "dnd_srd_52" || !CHOICE_CATEGORIES.has(category)) return null;
   const authored = SRD_CHOICES[entryIndex];
@@ -2748,7 +2753,11 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
           speciesAndSubspeciesKeys,
           categoryMembersByName
         );
-        const choices = choicesBlock(category, String(item.index), config.baseSystem);
+        // V4-133 : une aptitude fusionnée (Faveur épique, même texte dans plusieurs classes) porte sa clé canonique
+        // (`epic-boon-2`) ; ses choix sont écrits sous la clé d'une de ses classes (`bard-epic-boon`).
+        const choices =
+          choicesBlock(category, String(item.index), config.baseSystem) ??
+          (category === "Features" ? clesOriginales(remapFeatureKey, String(item.index)).map((k) => choicesBlock(category, k, config.baseSystem)).find((b) => b !== null) ?? null : null);
         if (choices) t.blocks.push(choices);
         t.blocks.push(...playableBlocks(category, String(item.index), config.baseSystem));
         const granted = grantedSpellsBlock(category, String(item.index), config.baseSystem);

@@ -26,6 +26,7 @@ import { zRollWindowState } from "@/src/server/services/rollWindows";
 import { serverRng } from "@/src/server/services/rng";
 import { coutDesFrappes, sournoiseSansLesDes, type FrappeMalicieuse } from "@/src/core/rules/roublard";
 import { jouerFrappesTable, lireFrappesChoisies, poserFrappesChoisies } from "@/src/server/services/frappeMalicieuseTable";
+import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -185,6 +186,11 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       const usage = recordUse(c.usage, { key: c.limitKey, reaction: c.reaction, stamp: state.stamp });
       if (authorIsGm) await updateCombatParticipant(supabase, c.participantId, { turnUsage: usage as unknown as Json });
       else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: c.participantId, turn_usage: usage }] });
+      // V4-133 (ADR 0161) : jouer sa Réaction fait tomber ce qui finit quand on entreprend une action (sauf l'effet de cette règle).
+      if (c.reaction && state.combatId) {
+        const ligne = { id: c.participantId, entity_id: c.actorId.startsWith("participant:") ? null : c.actorId, combat_id: state.combatId };
+        await finirApresUneAction(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: authorIsGm, ligne, epargner: [c.ruleKey] });
+      }
     }
   }
 
@@ -294,6 +300,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
               label: resume.preset?.label ?? "",
               expression: resume.preset?.expression ?? "1d20",
               ...(roll.forcedMiss ? { forcedMiss: true } : {}),
+              ...(roll.forcedHit ? { forcedHit: true } : {}),
               ...(roll.masteryOverride ? { masteryOverride: roll.masteryOverride } : {}),
             },
           },

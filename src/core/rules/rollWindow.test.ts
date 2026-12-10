@@ -543,3 +543,38 @@ describe("V4-125 — Esquive instinctive : « un assaillant que vous voyez »", 
     expect(avec([], null).choices).toHaveLength(1);
   });
 });
+
+describe("V4-133 — Visée infaillible (Faveur de prouesse martiale) : un raté devient une touche", () => {
+  const PROUESSE = activation({
+    id: "peerless-aim",
+    trigger: { on: "roll", roll: "attack", subject: "self", when: "failed" },
+    roll_operations: [{ op: "force_hit" }],
+    limit: { per: "round" },
+  });
+  const ratee = (p: Partial<PendingRoll> = {}) => attaque({ roller: "lia", target: "gobelin", natural: 6, total: 11, ac: 15, ...p });
+
+  it("proposée sur sa propre attaque ratée, et le moteur sait qu'elle change l'issue", () => {
+    const r = eligibles(ratee(), [candidat("lia", PROUESSE)]);
+    expect(r.choices).toHaveLength(1);
+    expect(r.choices[0]?.changesOutcome).toBe(true);
+    expect(eligibles(ratee({ natural: 15, total: 20 }), [candidat("lia", PROUESSE)]).choices).toHaveLength(0);
+  });
+
+  it("le total monte à la CA (bonus de CA compris) : l'attaque touche, sans devenir un critique", () => {
+    const { roll } = applyRollOperations(ratee({ acBonus: 5 }), [{ actorId: "lia", operations: [{ op: "force_hit" }], numbers: {} }], des());
+    expect(roll.total).toBe(20);
+    expect(roll.natural).toBe(6);
+    expect(outcomeOf(roll)).toBe("hit");
+  });
+
+  it("un 1 naturel touche aussi : le dé gardé passe à 2, seul véhicule commun du solo et de la table", () => {
+    const { roll } = applyRollOperations(ratee({ natural: 1, total: 6 }), [{ actorId: "lia", operations: [{ op: "force_hit" }], numbers: {} }], des());
+    expect(roll.natural).toBe(2);
+    expect(outcomeOf(roll)).toBe("hit");
+  });
+
+  it("CA inconnue : la touche est forcée", () => {
+    const { roll } = applyRollOperations(ratee({ ac: null }), [{ actorId: "lia", operations: [{ op: "force_hit" }], numbers: {} }], des());
+    expect(roll.forcedHit).toBe(true);
+  });
+});

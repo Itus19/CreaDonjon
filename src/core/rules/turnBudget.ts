@@ -124,3 +124,19 @@ export function spendMovement(budget: TurnBudget, metres: number, speedMetres: n
   const moved = Math.round(((budget.moved ?? 0) + Math.max(0, metres)) * 100) / 100;
   return { budget: { ...budget, moved }, over: moved > speedMetres + (budget.extraMovement ?? 0) + 1e-9, moved };
 }
+
+/**
+ * V4-133 (Fusion avec l'ombre, ADR 0161) — le geste qui a fait passer le
+ * compte de `avant` à `apres` a-t-il payé une action (Magie, Attaque ouverte,
+ * action accordée comprises) ou une action Bonus ? C'est ce qui émet
+ * l'événement `action_taken`. Le mouvement n'en est pas une.
+ */
+export function actionPrise(avant: TurnBudget, apres: TurnBudget): boolean {
+  return apres.action < avant.action || apres.bonus < avant.bonus || apres.extraNotMagic < avant.extraNotMagic;
+}
+
+/**
+ * V4-133 (Entrechats dimensionnels) : l'usage « une fois » daté du tour quand
+ * l'action Magie a été payée (l'action Attaque se lit par `attaque:premiere`).
+ */
+export const ONCE_MAGIE = "action:magie";

@@ -130,7 +130,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-130](backlog-v4/05-toutes-les-regles-jouables/130-le-barbare-complet.md) | ☑ | Opus | sans | Le barbare complet, niveaux 1 à 20, Voie du Berserker comprise | — |
 | [V4-131](backlog-v4/05-toutes-les-regles-jouables/131-l-immunite-a-un-etat-et-le-plein-soleil-a-la-table.md) | ☐ | Opus | sans | L'immunité à un état donnée par une règle, le plein soleil à la table | V4-106 |
 | [V4-132](backlog-v4/05-toutes-les-regles-jouables/132-lancer-ou-poser-un-objet.md) | ☐ | Opus | sans | Lancer ou poser un objet d'équipement : flasque d'acide, feu grégeois, eau bénite, chausse-trappes | V4-59 |
-| [V4-133](backlog-v4/05-toutes-les-regles-jouables/133-la-faveur-epique-au-releve.md) | ☐ | Opus | sans | La Faveur épique jouée et comptée au relevé, pour toutes les classes | V4-130 |
+| [V4-133](backlog-v4/05-toutes-les-regles-jouables/133-la-faveur-epique-au-releve.md) | ☑ | Opus | sans | La Faveur épique jouée et comptée au relevé, pour toutes les classes | V4-130 |
 | [V4-134](backlog-v4/05-toutes-les-regles-jouables/134-l-ensorceleur-complet.md) | ☑ | Opus | sans | L'ensorceleur complet, niveaux 1 à 20, Sorcellerie draconique comprise | — |
 | [V4-135](backlog-v4/05-toutes-les-regles-jouables/135-les-actions-manquantes-des-monstres-srd.md) | ☑ | Opus | sans | Les actions bonus, réactions et actions légendaires manquantes des monstres du SRD 2024 | V4-60 |
 | [V4-139](backlog-v4/05-toutes-les-regles-jouables/139-les-actions-bonus-et-reactions-des-monstres.md) | ☑ | Opus | sans | Les actions bonus et réactions des monstres jouées par le moteur | V4-135 |

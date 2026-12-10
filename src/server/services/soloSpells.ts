@@ -46,6 +46,7 @@ import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type Kn
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
+import { expirerApresGeste } from "@/src/server/services/effectExpiry";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -749,7 +750,8 @@ export async function castSoloSpell(
   // V4-134 (Sort accéléré) : le sort ne prend plus que l'action Bonus du tour.
   if (cast.metamagie?.ids.includes("quickened")) (detail.spell as Record<string, unknown>).cost = "bonus";
   if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
-  else if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
+  else if (cast.spellRecall?.gratuit) facts.push(cast.spellRecall.fait);
+  else if (slotLevel > 0 && !rituel) facts.push(...(cast.spellRecall ? [cast.spellRecall.fait] : []), `Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
   // V4-129 — Surcharge : les dégâts au maximum, puis le contrecoup nécrotique (Résistance et Immunité ignorées).
   if (cast.overchannel) {
     facts.push(`Surcharge magique : les dégâts de ${spell.label} sont au maximum.`);
@@ -768,6 +770,12 @@ export async function castSoloSpell(
     facts.push(`${who} se concentre sur ${spell.label}.`);
   }
   if (aConsumer) facts.push(await consumerComposante(supabase, ctx, aConsumer.itemId, spell.label));
+  // V4-133 (Fusion avec l'ombre) : lancer un sort (ou attaquer par un sort) fait tomber les effets du personnage qui finissent ainsi.
+  if (params.campaignId) {
+    const verdictDuSort = detail.verdict === "hit" ? ("attack_hit" as const) : detail.verdict === "miss" ? ("attack_miss" as const) : null;
+    const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : [])] });
+    for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+  }
   return { facts, detail, effects, runtimeBefore, ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
 }
 
