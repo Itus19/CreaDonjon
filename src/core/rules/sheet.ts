@@ -480,6 +480,8 @@ export interface DerivedSheet {
   attunementSlots: number;
   /** V4-130 (Sens du danger, cible `danger_sense`) : l'avantage aux sauvegardes de Dextérité, sauf Neutralisé (`sensDuDangerJoue`). */
   dangerSense: boolean;
+  /** V4-136 (Esprit occulte, cible `concentration_advantage`) : l'avantage aux sauvegardes de Constitution qui maintiennent la Concentration. */
+  concentrationAdvantage: boolean;
   /** V4-130 (Puissance indomptable, cible `indomitable_might`) : un total de Force jamais sous la valeur de Force (`totalIndomptable`). */
   indomitableMight: boolean;
   /** V4-130 (Rage aveugle, cibles `immune_condition.<état>`) : les états qui ne le prennent pas. */
@@ -1098,6 +1100,7 @@ export function characterSheet(
   const elusive = drapeau("attacks_against.no_advantage");
   // V4-130 : Sens du danger, Puissance indomptable ; les immunités aux états (Rage aveugle).
   const dangerSense = drapeau("danger_sense");
+  const concentrationAdvantage = drapeau("concentration_advantage");
   const indomitableMight = drapeau("indomitable_might");
   const conditionImmunities = defensesDe("immune_condition.");
   const sautDex = drapeau("jump.dex");
@@ -1167,7 +1170,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, jump, attunementSlots, dangerSense, indomitableMight, conditionImmunities, armorWorn: categorie,
+    evasion, elusive, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie,
     prerequisiteFacts,
   };
 }

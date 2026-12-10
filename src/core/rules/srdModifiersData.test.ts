@@ -49,6 +49,8 @@ describe("les effets passifs SRD écrits à la main", () => {
       if (!Array.isArray(liste)) continue;
       for (const e of liste) if (e?.index) connues.add(e.index);
     }
+    // V4-136 : les Manifestations occultes, que l'import ajoute aux dons (data/srd/invocations-2024.json).
+    for (const k of Object.keys(JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/invocations-2024.json"), "utf-8")) as Record<string, unknown>)) if (!k.startsWith("_")) connues.add(k);
     // V3.1-167 : une aptitude fusionnée entre classes par l'import (« Extra Attack ») se vise par sa clé fusionnée.
     const noms = new Map<string, number>();
     for (const f of (SRD.Features ?? []) as { name?: string }[]) if (f?.name) noms.set(f.name, (noms.get(f.name) ?? 0) + 1);

@@ -43,6 +43,8 @@ describe("les choix SRD écrits à la main", () => {
       if (!Array.isArray(liste)) continue;
       for (const e of liste) if (e?.index) connues.add(e.index);
     }
+    // V4-136 : les Manifestations occultes, que l'import ajoute aux dons (data/srd/invocations-2024.json).
+    for (const k of Object.keys(JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/invocations-2024.json"), "utf-8")) as Record<string, unknown>)) if (!k.startsWith("_")) connues.add(k);
     for (const [key] of entrees) expect(connues.has(key), `clé inconnue du SRD : ${key}`).toBe(true);
   });
 

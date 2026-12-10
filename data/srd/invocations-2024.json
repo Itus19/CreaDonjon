@@ -1,0 +1,198 @@
+{
+  "_regle": "V4-136 — Les 28 Manifestations occultes du SRD 5.2.1 (texte CC-BY-4.0), absentes de srd-2024.json : ajoutées aux dons (catégorie eldritch-invocation) par l'import, traduction française posée après l'import.",
+  "eldritch-invocation-agonizing-blast": {
+    "record": { "index": "eldritch-invocation-agonizing-blast", "name": "Agonizing Blast", "type": "eldritch-invocation", "description": "Choose one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that spell's damage rolls.\nRepeatable. You can gain this invocation more than once. Each time you do so, choose a different eligible cantrip.", "repeatable": true },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 },
+      { "kind": "text", "text": "Un sort mineur d’Occultiste infligeant des dégâts" }
+    ],
+    "fr": { "name": "Décharge déchirante", "description": "Choisissez l’un de vos sorts mineurs d’Occultiste connus qui inflige des dégâts. Vous pouvez ajouter votre modificateur de Charisme aux jets de dégâts de ce sort.\nRépétable. Vous pouvez recevoir cette manifestation plus d’une fois. Chaque fois, choisissez un sort mineur conforme différent." }
+  },
+  "eldritch-invocation-armor-of-shadows": {
+    "record": { "index": "eldritch-invocation-armor-of-shadows", "name": "Armor of Shadows", "type": "eldritch-invocation", "description": "You can cast Mage Armor on yourself without expending a spell slot." },
+    "prerequisites": [],
+    "fr": { "name": "Armure d’ombres", "description": "Vous pouvez lancer armure du mage sur vous-même sans dépenser d’emplacement de sort." }
+  },
+  "eldritch-invocation-ascendant-step": {
+    "record": { "index": "eldritch-invocation-ascendant-step", "name": "Ascendant Step", "type": "eldritch-invocation", "description": "You can cast Levitate on yourself without expending a spell slot." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 5 }
+    ],
+    "fr": { "name": "Pas aérien", "description": "Vous pouvez lancer lévitation sur vous-même sans dépenser d’emplacement de sort." }
+  },
+  "eldritch-invocation-devils-sight": {
+    "record": { "index": "eldritch-invocation-devils-sight", "name": "Devil's Sight", "type": "eldritch-invocation", "description": "You can see normally in Dim Light and Darkness—both magical and nonmagical—within 120 feet of yourself." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 }
+    ],
+    "fr": { "name": "Vision du diable", "description": "Vous voyez normalement en conditions de Lumière faible et de Ténèbres, que celles-ci soient magiques ou non, dans un rayon de 36 m." }
+  },
+  "eldritch-invocation-devouring-blade": {
+    "record": { "index": "eldritch-invocation-devouring-blade", "name": "Devouring Blade", "type": "eldritch-invocation", "description": "The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than one." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 12 },
+      { "kind": "feat", "key": "eldritch-invocation-thirsting-blade", "label": "Lame assoiffée" }
+    ],
+    "fr": { "name": "Lame dévorante", "description": "L’attaque supplémentaire de votre manifestation Lame assoiffée octroie deux attaques supplémentaires au lieu d’une." }
+  },
+  "eldritch-invocation-eldritch-mind": {
+    "record": { "index": "eldritch-invocation-eldritch-mind", "name": "Eldritch Mind", "type": "eldritch-invocation", "description": "You have Advantage on Constitution saving throws that you make to maintain Concentration." },
+    "prerequisites": [],
+    "fr": { "name": "Esprit occulte", "description": "Vous avez l’Avantage aux jets de sauvegarde de Constitution visant à maintenir la Concentration." }
+  },
+  "eldritch-invocation-eldritch-smite": {
+    "record": { "index": "eldritch-invocation-eldritch-smite", "name": "Eldritch Smite", "type": "eldritch-invocation", "description": "Once per turn when you hit a creature with your pact weapon, you can expend a Pact Magic spell slot to deal an extra 1d8 Force damage to the target, plus another 1d8 per level of the spell slot, and you can give the target the Prone condition if it is Huge or smaller." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 5 },
+      { "kind": "feat", "key": "pact-of-the-blade", "label": "Pacte de la lame" }
+    ],
+    "fr": { "name": "Frappe occulte", "description": "Une fois par tour lorsque vous touchez une créature avec votre arme de pacte, vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires à la cible + 1d8 dégâts de force supplémentaires par niveau de l’emplacement de sort, et faire subir l’état À terre à la cible si celle-ci est de taille TG ou inférieure." }
+  },
+  "eldritch-invocation-eldritch-spear": {
+    "record": { "index": "eldritch-invocation-eldritch-spear", "name": "Eldritch Spear", "type": "eldritch-invocation", "description": "Choose one of your known Warlock cantrips that deals damage and has a range of 10+ feet. When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level.\nRepeatable. You can gain this invocation more than once. Each time you do so, choose a different eligible cantrip.", "repeatable": true },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 },
+      { "kind": "text", "text": "Un sort mineur d’Occultiste infligeant des dégâts" }
+    ],
+    "fr": { "name": "Lance occulte", "description": "Choisissez l’un de vos sorts mineurs d’Occultiste connus qui inflige des dégâts et présente une portée de 3 m ou plus. Lorsque vous lancez ce sort, sa portée augmente de 9 m par niveau d’Occultiste.\nRépétable. Vous pouvez recevoir cette manifestation plus d’une fois. Chaque fois, choisissez un sort mineur conforme différent." }
+  },
+  "eldritch-invocation-fiendish-vigor": {
+    "record": { "index": "eldritch-invocation-fiendish-vigor", "name": "Fiendish Vigor", "type": "eldritch-invocation", "description": "You can cast False Life on yourself without expending a spell slot. When you cast the spell with this feature, you don't roll the die for the Temporary Hit Points; you automatically get the highest number on the die." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 }
+    ],
+    "fr": { "name": "Vigueur fiélonne", "description": "Vous pouvez lancer simulacre de vie sur vous-même sans dépenser d’emplacement de sort. À l’incantation du sort avec cette aptitude, vous ne lancez pas le dé pour les points de vie temporaires ; vous obtenez automatiquement le résultat le plus élevé du dé." }
+  },
+  "eldritch-invocation-gaze-of-two-minds": {
+    "record": { "index": "eldritch-invocation-gaze-of-two-minds", "name": "Gaze of Two Minds", "type": "eldritch-invocation", "description": "You can use a Bonus Action to touch a willing creature and perceive through its senses until the end of your next turn. As long as the creature is on the same plane of existence as you, you can take a Bonus Action on subsequent turns to maintain this connection, extending the duration until the end of your next turn. The connection ends if you don't maintain it in this way.\nWhile perceiving through the other creature's senses, you benefit from any special senses possessed by that creature, and you can cast spells as if you were in your space or the other creature's space if the two of you are within 60 feet of each other." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 5 }
+    ],
+    "fr": { "name": "Perception transférée", "description": "Par une action Bonus, vous pouvez toucher une créature consentante afin de percevoir à travers ses sens jusqu’à la fin de votre tour suivant. Lors des tours suivants et tant que cette créature se trouve sur le même plan d’existence que vous, vous pouvez maintenir cette connexion sensorielle par une action Bonus, ce qui prolonge la durée de l’effet jusqu’à la fin de votre tour suivant. La connexion prend fin si vous cessez de la maintenir par ce biais.\nTant que vous percevez le monde par les sens de l’autre créature, vous bénéficiez de tous les sens spéciaux dont elle dispose, et vous pouvez lancer des sorts comme si vous étiez dans votre espace ou dans l’espace de l’autre créature à condition que 18 m ou moins vous séparent." }
+  },
+  "eldritch-invocation-gift-of-the-depths": {
+    "record": { "index": "eldritch-invocation-gift-of-the-depths", "name": "Gift of the Depths", "type": "eldritch-invocation", "description": "You can breathe underwater, and you gain a Swim Speed equal to your Speed.\nYou can also cast Water Breathing once without expending a spell slot. You regain the ability to cast it in this way again when you finish a Long Rest." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 5 }
+    ],
+    "fr": { "name": "Présent des profondeurs", "description": "Vous recevez une Vitesse de nage égale à votre Vitesse et pouvez respirer sous l’eau.\nVous pouvez en outre lancer respiration aquatique une fois sans dépenser d’emplacement de sort. Vous devez terminer un Repos long avant de pouvoir le relancer ainsi." }
+  },
+  "eldritch-invocation-gift-of-the-protectors": {
+    "record": { "index": "eldritch-invocation-gift-of-the-protectors", "name": "Gift of the Protectors", "type": "eldritch-invocation", "description": "A new page appears in your Book of Shadows when you conjure it. With your permission, a creature can take an action to write its name on that page, which can contain a number of names equal to your Charisma modifier (minimum of one name).\nWhen any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.\nAs a Magic action, you can erase a name on the page by touching it." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 9 },
+      { "kind": "feat", "key": "pact-of-the-tome", "label": "Pacte du grimoire" }
+    ],
+    "fr": { "name": "Présent des sauveurs", "description": "Une nouvelle page apparaît dans votre Codex des Ombres quand vous l’invoquez. Avec votre permission, une créature peut entreprendre une action afin d’écrire son nom sur cette page, qui peut contenir autant de noms que votre modificateur de Charisme (un nom au minimum).\nQuand une créature dont le nom figure sur la page tombe à 0 point de vie sans être tuée sur le coup, elle tombe en fait magiquement à 1 point de vie. Une fois cette magie activée, aucune créature ne peut plus en profiter jusqu’à ce que vous terminiez un Repos long.\nAu prix de l’action Magie, vous pouvez effacer un nom figurant sur la page, d’un simple contact." }
+  },
+  "eldritch-invocation-investment-of-the-chain-master": {
+    "record": { "index": "eldritch-invocation-investment-of-the-chain-master", "name": "Investment of the Chain Master", "type": "eldritch-invocation", "description": "When you cast Find Familiar, you infuse the summoned familiar with a measure of your eldritch power, granting the creature the following benefits.\nAerial or Aquatic. The familiar gains either a Fly Speed or a Swim Speed (your choice) of 40 feet.\nQuick Attack. As a Bonus Action, you can command the familiar to take the Attack action.\nNecrotic or Radiant Damage. Whenever the familiar deals Bludgeoning, Piercing, or Slashing damage, you can make it deal Necrotic or Radiant damage instead.\nYour Save DC. If the familiar forces a creature to make a saving throw, it uses your spell save DC.\nResistance. When the familiar takes damage, you can take a Reaction to grant it Resistance against that damage." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 5 },
+      { "kind": "feat", "key": "pact-of-the-chain", "label": "Pacte de la chaîne" }
+    ],
+    "fr": { "name": "Engagement du maître des chaînes", "description": "Lorsque vous lancez appel de familier, vous insufflez une dose de puissance occulte au familier convoqué, ce qui lui octroie les bénéfices suivants.\nAérien ou aquatique. Le familier reçoit une Vitesse de vol ou une Vitesse de nage (à votre convenance) de 12 m.\nAttaque rapide. Par une action Bonus, vous pouvez ordonner au familier d’entreprendre l’action Attaque.\nDégâts radiants ou nécrotiques. Chaque fois que le familier inflige des dégâts contondants, perforants ou tranchants, vous pouvez décider qu’il inflige des dégâts radiants ou nécrotiques à la place.\nVotre DD de sauvegarde. Si le familier impose un jet de sauvegarde à une créature, il le fait avec votre DD de sauvegarde des sorts.\nRésistance. Lorsque le familier subit des dégâts, vous pouvez jouer votre Réaction pour lui octroyer la Résistance contre ces dégâts." }
+  },
+  "eldritch-invocation-lessons-of-the-first-ones": {
+    "record": { "index": "eldritch-invocation-lessons-of-the-first-ones", "name": "Lessons of the First Ones", "type": "eldritch-invocation", "description": "You have received knowledge from an elder entity of the multiverse, allowing you to gain one Origin feat of your choice (see \"Feats\").\nRepeatable. You can gain this invocation more than once. Each time you do so, choose a different Origin feat.", "repeatable": true },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 }
+    ],
+    "fr": { "name": "Enseignement des Premiers-Nés", "description": "Fort de la sapience d’une entité très ancienne du multivers, vous recevez le don d’origines de votre choix (cf. « Dons »).\nRépétable. Vous pouvez recevoir cette manifestation plus d’une fois. Chaque fois, choisissez un don d’origines différent." }
+  },
+  "eldritch-invocation-lifedrinker": {
+    "record": { "index": "eldritch-invocation-lifedrinker", "name": "Lifedrinker", "type": "eldritch-invocation", "description": "Once per turn when you hit a creature with your pact weapon, you can deal an extra 1d6 Necrotic, Psychic, or Radiant damage (your choice) to the creature, and you can expend one of your Hit Point Dice to roll it and regain a number of Hit Points equal to the roll plus your Constitution modifier (minimum of 1 Hit Point)." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 9 },
+      { "kind": "feat", "key": "pact-of-the-blade", "label": "Pacte de la lame" }
+    ],
+    "fr": { "name": "Buveuse de vie", "description": "Une fois par tour, lorsque vous touchez une créature avec votre arme de pacte, vous pouvez lui infliger 1d6 points de dégâts supplémentaires nécrotiques, psychiques ou radiants (au choix), et vous pouvez dépenser l’un de vos dés de vie pour le lancer et regagner un nombre de points de vie égal au résultat obtenu + votre modificateur de Constitution (minimum de 1 point de vie)." }
+  },
+  "eldritch-invocation-mask-of-many-faces": {
+    "record": { "index": "eldritch-invocation-mask-of-many-faces", "name": "Mask of Many Faces", "type": "eldritch-invocation", "description": "You can cast Disguise Self without expending a spell slot." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 }
+    ],
+    "fr": { "name": "Mille visages", "description": "Vous pouvez lancer déguisement sans dépenser d’emplacement de sort." }
+  },
+  "eldritch-invocation-master-of-myriad-forms": {
+    "record": { "index": "eldritch-invocation-master-of-myriad-forms", "name": "Master of Myriad Forms", "type": "eldritch-invocation", "description": "You can cast Alter Self without expending a spell slot." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 5 }
+    ],
+    "fr": { "name": "Maître des formes", "description": "Vous pouvez lancer modification d’apparence sans dépenser d’emplacement de sort." }
+  },
+  "eldritch-invocation-misty-visions": {
+    "record": { "index": "eldritch-invocation-misty-visions", "name": "Misty Visions", "type": "eldritch-invocation", "description": "You can cast Silent Image without expending a spell slot." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 }
+    ],
+    "fr": { "name": "Visions embrumées", "description": "Vous pouvez lancer image silencieuse sans dépenser d’emplacement de sort." }
+  },
+  "eldritch-invocation-one-with-shadows": {
+    "record": { "index": "eldritch-invocation-one-with-shadows", "name": "One with Shadows", "type": "eldritch-invocation", "description": "While you're in an area of Dim Light or Darkness, you can cast Invisibility on yourself without expending a spell slot." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 5 }
+    ],
+    "fr": { "name": "Maître des ombres", "description": "Tant que vous vous trouvez dans une zone de Lumière faible ou de Ténèbres, vous pouvez lancer invisibilité sur vous-même sans dépenser d’emplacement de sort." }
+  },
+  "eldritch-invocation-otherworldly-leap": {
+    "record": { "index": "eldritch-invocation-otherworldly-leap", "name": "Otherworldly Leap", "type": "eldritch-invocation", "description": "You can cast Jump on yourself without expending a spell slot." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 }
+    ],
+    "fr": { "name": "Saut d’outre-monde", "description": "Vous pouvez lancer saut sur vous-même sans dépenser d’emplacement de sort." }
+  },
+  "pact-of-the-blade": {
+    "record": { "index": "pact-of-the-blade", "name": "Pact of the Blade", "type": "eldritch-invocation", "description": "As a Bonus Action, you can conjure a pact weapon in your hand—a Simple or Martial Melee weapon of your choice with which you bond—or create a bond with a magic weapon you touch; you can't bond with a magic weapon if someone else is attuned to it or another Warlock is bonded with it. Until the bond ends, you have proficiency with the weapon, and you can use it as a Spellcasting Focus.\nWhenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of using Strength or Dexterity; and you can cause the weapon to deal Necrotic, Psychic, or Radiant damage or its normal damage type.\nYour bond with the weapon ends if you use this feature's Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die. A conjured weapon disappears when the bond ends." },
+    "prerequisites": [],
+    "fr": { "name": "Pacte de la lame", "description": "Par une action Bonus, vous pouvez invoquer une arme de pacte dans votre main (arme de corps à corps courante ou de guerre de votre choix) avec laquelle vous créez un lien, ou créer un lien avec une arme magique que vous touchez ; créer un tel lien est impossible avec une arme magique si une autre créature est harmonisée avec celle-ci, ou si un autre Occultiste a déjà créé un lien avec cette arme. Jusqu’à ce que le lien prenne fin, vous avez la maîtrise de l’arme et pouvez l’utiliser comme focaliseur d’incantation.\nChaque fois que vous attaquez avec l’arme à laquelle vous êtes lié, vous pouvez utiliser votre modificateur de Charisme pour les jets d’attaque et de dégâts à la place du modificateur de Force ou de Dextérité ; vous pouvez en outre utiliser l’arme pour infliger des dégâts nécrotiques, psychiques ou radiants au lieu de son type de dégâts normal.\nVotre lien avec l’arme prend fin si vous recourez de nouveau à l’action Bonus de cette aptitude, si l’arme se retrouve à plus de 1,50 m de vous pendant 1 minute ou plus, ou si vous mourez. Une arme invoquée disparaît lorsque le lien prend fin." }
+  },
+  "pact-of-the-chain": {
+    "record": { "index": "pact-of-the-chain", "name": "Pact of the Chain", "type": "eldritch-invocation", "description": "You learn the Find Familiar spell and can cast it as a Magic action without expending a spell slot.\nWhen you cast the spell, you choose one of the normal forms for your familiar or one of the following special forms: Imp, Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite, or Venomous Snake (see \"Monsters\" for the familiar's stat block).\nAdditionally, when you take the Attack action, you can forgo one of your own attacks to allow your familiar to make one attack of its own with its Reaction." },
+    "prerequisites": [],
+    "fr": { "name": "Pacte de la chaîne", "description": "Vous apprenez le sort appel de familier que vous pouvez lancer au prix de l’action Magie sans dépenser d’emplacement de sort.\nÀ l’incantation du sort, vous pouvez choisir l’une des formes normales pour votre familier ou l’une des formes spéciales suivantes : Diablotin, esprit follet, pseudodragon, quasit, sphinx merveilleux, serpent venimeux ou squelette (cf. « Monstres » pour le profil du familier).\nEn outre, lorsque vous entreprenez l’action Attaque, vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction." }
+  },
+  "pact-of-the-tome": {
+    "record": { "index": "pact-of-the-tome", "name": "Pact of the Tome", "type": "eldritch-invocation", "description": "Stitching together strands of shadow, you conjure forth a book in your hand at the end of a Short or Long Rest. This Book of Shadows (you determine its appearance) contains eldritch magic that only you can access, granting you the benefits below. The book disappears if you conjure another book with this feature or if you die.\nCantrips and Rituals. When the book appears, choose three cantrips, and choose two level 1 spells that have the Ritual tag. The spells can be from any class's spell list, and they must be spells you don't already have prepared. While the book is on your person, you have the chosen spells prepared, and they function as Warlock spells for you.\nSpellcasting Focus. You can use the book as a Spellcasting Focus." },
+    "prerequisites": [],
+    "fr": { "name": "Pacte du grimoire", "description": "En cousant ensemble des filaments d’ombre, vous invoquez un grimoire qui apparaît dans votre main à la fin d’un Repos court ou long. Ce Codex des Ombres (il vous appartient d’en déterminer l’apparence) renferme une magie occulte à laquelle vous seul avez accès, et qui vous octroie les bénéfices suivants. Le grimoire disparaît si vous en invoquez un autre par le biais de cette aptitude ou si vous mourez.\nSorts mineurs et rituels. Lorsque le grimoire apparaît, choisissez trois sorts mineurs, puis deux sorts du 1er niveau portant la mention « rituel ». Ces sorts peuvent appartenir à la liste de sorts de n’importe quelle classe, et doivent être des sorts que vous n’avez pas déjà préparés. Tant que le grimoire est sur vous, les sorts choisis sont préparés et fonctionnent pour vous comme des sorts d’Occultiste.\nFocaliseur d’incantation. Vous pouvez vous servir du grimoire comme focaliseur d’incantation." }
+  },
+  "eldritch-invocation-repelling-blast": {
+    "record": { "index": "eldritch-invocation-repelling-blast", "name": "Repelling Blast", "type": "eldritch-invocation", "description": "Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you.\nRepeatable. You can gain this invocation more than once. Each time you do so, choose a different eligible cantrip.", "repeatable": true },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 2 },
+      { "kind": "text", "text": "Un sort mineur d’Occultiste infligeant des dégâts via un jet d’attaque" }
+    ],
+    "fr": { "name": "Décharge répulsive", "description": "Choisissez l’un de vos sorts mineurs d’Occultiste connus qui nécessite un jet d’attaque. Lorsque vous touchez une créature de taille G ou inférieure avec ce sort mineur, vous pouvez repousser cette créature de vous d’un maximum de 3 m, en ligne droite.\nRépétable. Vous pouvez recevoir cette manifestation plus d’une fois. Chaque fois, choisissez un sort mineur conforme différent." }
+  },
+  "eldritch-invocation-thirsting-blade": {
+    "record": { "index": "eldritch-invocation-thirsting-blade", "name": "Thirsting Blade", "type": "eldritch-invocation", "description": "You gain the Extra Attack feature for your pact weapon only. With that feature, you can attack twice with the weapon instead of once when you take the Attack action on your turn." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 5 },
+      { "kind": "feat", "key": "pact-of-the-blade", "label": "Pacte de la lame" }
+    ],
+    "fr": { "name": "Lame assoiffée", "description": "Vous recevez l’aptitude Attaque supplémentaire avec votre arme de pacte uniquement. Cette aptitude vous permet d’attaquer deux fois au lieu d’une seule lorsque vous entreprenez l’action Attaque à votre tour." }
+  },
+  "eldritch-invocation-visions-of-distant-realms": {
+    "record": { "index": "eldritch-invocation-visions-of-distant-realms", "name": "Visions of Distant Realms", "type": "eldritch-invocation", "description": "You can cast Arcane Eye without expending a spell slot." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 9 }
+    ],
+    "fr": { "name": "Royaumes lointains", "description": "Vous pouvez lancer œil du mage sans dépenser d’emplacement de sort." }
+  },
+  "eldritch-invocation-whispers-of-the-grave": {
+    "record": { "index": "eldritch-invocation-whispers-of-the-grave", "name": "Whispers of the Grave", "type": "eldritch-invocation", "description": "You can cast Speak with Dead without expending a spell slot." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 7 }
+    ],
+    "fr": { "name": "Murmures de la tombe", "description": "Vous pouvez lancer communication avec les morts sans dépenser d’emplacement de sort." }
+  },
+  "eldritch-invocation-witch-sight": {
+    "record": { "index": "eldritch-invocation-witch-sight", "name": "Witch Sight", "type": "eldritch-invocation", "description": "You have Truesight with a range of 30 feet." },
+    "prerequisites": [
+      { "kind": "class_level", "class": "warlock", "label": "Occultiste", "min": 15 }
+    ],
+    "fr": { "name": "Vision sorcière", "description": "Vous disposez de la Vision lucide sur 9 m." }
+  }
+}
