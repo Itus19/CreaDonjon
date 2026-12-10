@@ -66,7 +66,7 @@ Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du réc
 | [V4-104](104-l-attaque-comme-effet-et-la-multiattaque.md) | ☐ | Opus | sans | L'attaque comme effet, la multiattaque et les usages des créatures |
 | [V4-105](105-les-etats-en-briques.md) | ☐ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source |
 | [V4-106](106-l-avantage-selon-la-situation.md) | ☑ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source |
-| [V4-107](107-filtrer-marquer-frapper-de-nouveau.md) | ☐ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau |
+| [V4-107](107-filtrer-marquer-frapper-de-nouveau.md) | ☑ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau |
 | [V4-108](108-les-zones-qui-durent.md) | ☐ | Opus | sans | Les zones qui durent et les effets de chaque tour |
 | [V4-109](109-reagir-a-un-evenement.md) | ☐ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative |
 | [V4-110](110-les-capacites-de-monde.md) | ☐ | Opus | sans | Les capacités de monde |

@@ -151,3 +151,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0155](0155-la-sous-classe-cite-ses-aptitudes.md) | La sous-classe cite ses aptitudes (fiches `feature`) ; sorts toujours préparés (`granted_spells`) et colonne propre en blocs | proposée |
 | [0156](0156-le-lignage-est-une-fiche.md) | Le lignage est une fiche sous son espèce (`lineage_of`) ; taille (`size`) et vision dans le noir lues par le moteur | proposée |
 | [0158](0158-le-modificateur-porte-sa-situation.md) | Le modificateur porte sa situation : une condition `if` du vocabulaire de `zCondition` (sauvegarde contre une source, avantage selon la situation), lue au jet, un fait inconnu est faux | proposée |
+| [0159](0159-la-marque-et-le-jeton-sans-limite.md) | La marque est un effet qui dure posé avec sa source (`target_bears_effect`, `bears_effect`) ; filtre de cible commun (`zTargetFilter`) ; jeton sans limite et effet qui change de porteur (`transfer_effect`) | proposée |
