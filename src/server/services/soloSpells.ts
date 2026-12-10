@@ -5,6 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
+import { METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -25,7 +26,7 @@ import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableE
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
-import { castSpell, itemLabel, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { castSpell, itemLabel, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CastSpellOutcome, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { composanteCouteuse, estFocalisation, mainsOccupees, refusComposantes, tenuEnMain, trouverComposante, type ObjetTenu } from "@/src/core/rules/composantes";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, sortsDesObjets, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
@@ -176,6 +177,8 @@ export type SpellRefusal =
   | "hands_not_free"
   | "mouth_not_free"
   | "costly_component_missing"
+  /** V4-134 : une option de Métamagie nommée par la phrase et refusée (inconnue, inapplicable, une de trop, faute de points). */
+  | "metamagic_refused"
   | ItemCastRefusal;
 
 
@@ -293,7 +296,7 @@ async function holdByConcentration(
 }
 
 /** Les refus de la fiche jouable, dits dans les mots d'un sort. */
-function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast"): SpellErrorReason {
+function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused"): SpellErrorReason {
   // V4-129 : le solo ne demande jamais `only` ; s'il le faisait, faute de lancer gratuit, c'est faute d'emplacement.
   if (e === "no_free_cast") return "no_slot_available";
   return e === "item_not_found" || e === "not_a_weapon" ? "spell_not_known" : e;
@@ -396,8 +399,13 @@ export async function castSoloSpell(
   // V3.2-222 : les composantes, avant tout dé. Mains et bouche libres toujours ; l'objet coûteux seulement si la partie l'exige.
   // V4-59 : un sort lancé depuis un objet n'en demande aucune (règles 2024).
   const composantes = objet ? [] : (spell.components ?? []);
+  // V4-134 (Métamagie) : les options que la phrase nomme et que l'ensorceleur a choisies ; les autres mots sont du récit.
+  const connuesMM = ctx.sheet.features.some((f) => f.key === METAMAGIC) ? metamagiesConnues(ctx.characterData.choices) : [];
+  const nommeesMM = metamagiesDansLaPhrase(params.text ?? "").filter((id) => connuesMM.includes(id));
+  // Sort subtil : ni composante verbale ni somatique (la matérielle reste) ; personne ne voit le sort se lancer.
+  const subtil = nommeesMM.includes("subtle") && (composantes.includes("V") || composantes.includes("S"));
   const refus = refusComposantes({
-    composantes,
+    composantes: subtil ? composantes.filter((c) => c === "M") : composantes,
     mainsOccupees: mainsOccupees(objetsTenus(ctx), composantes.includes("M")),
     etats: [...etatsDe(runtimeBefore), ...ctx.activeEffects.flatMap((e) => e.conditions)],
     mageDeGuerre: ctx.sheet.features.some((f) => f.key === WAR_CASTER),
@@ -410,7 +418,15 @@ export async function castSoloSpell(
   const effects: ResolvedEffect[] = [];
   const target = params.target;
   // V3.2-97 : une zone touche tous les présents nommés ; un sort à une cible ne garde que le premier.
-  const cibles = target ? (spell.area ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)] : [target]) : [];
+  // V4-134 (Sort jumelé) : un sort qui gagne une cible par niveau en prend une de plus, la deuxième nommée.
+  const jumele = nommeesMM.includes("twinned") && SORTS_JUMELABLES.includes(spell.key) && !spell.area;
+  const cibles = target
+    ? spell.area
+      ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)]
+      : jumele
+        ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id).slice(0, 1)]
+        : [target]
+    : [];
   const sur = cibles.length > 0 ? ` sur ${listeFr(cibles.map((c) => c.label))}` : "";
 
   // ADR 0121 : un sort de dégâts sur un présent de la scène ouvre le combat, comme une arme ; la CA vient alors de sa fiche.
@@ -465,7 +481,7 @@ export async function castSoloSpell(
   // V4-109 (A8) : en combat, un ennemi qui a Contresort peut le contrer (règle des PNJ) ; dissipé, le sort n'a
   // aucun effet, l'action est perdue et l'emplacement n'est pas dépensé (règles 2024).
   const combatDuSort = ouverture?.combatId ?? running?.id ?? null;
-  if (params.campaignId && combatDuSort && !rituel && params.dejaPaye !== true) {
+  if (params.campaignId && combatDuSort && !rituel && params.dejaPaye !== true && !subtil) {
     const contre = await contresortDesPnj(supabase, {
       campaignId: params.campaignId,
       combatId: combatDuSort,
@@ -494,7 +510,7 @@ export async function castSoloSpell(
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
   // V4-129 : la Surcharge et le lancer gratuit se demandent par la phrase (« je surcharge », « avec un emplacement »).
-  const castBase = {
+  const castBase: Omit<Parameters<typeof castSpell>[1], "critical"> = {
     entityId: ctx.entityId,
     campaignId: params.campaignId,
     spellKey: spell.key,
@@ -504,6 +520,8 @@ export async function castSoloSpell(
     ...(rituel || params.dejaPaye || objet ? { free: true } : {}),
     ...(veutEmplacement ? { freeCastMode: "never" as const } : {}),
     ...(surchargeDemandee(params.text ?? "") ? { overchannel: true } : {}),
+    // V4-134 : Sort ciblé se décide après un raté (plus bas) ; les autres options partent avec le lancer.
+    ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
   };
   const appuye = ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP) && spell.level === 0;
   const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
@@ -532,10 +550,20 @@ export async function castSoloSpell(
     const energie = choix && target ? chooseDamageType(choix, params.text ?? "", await knownDefensesOf(supabase, target)) : null;
     const typeDegats = energie?.type ?? premierEffet?.summary.damageType;
     if (energie) facts.push(`${spell.label} : énergie ${DAMAGE_TYPE_FR[energie.type] ?? energie.type}${energie.by === "engine" ? " (choisie par le moteur, faute d'énergie nommée)" : ""}.`);
-    const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
+    const lancerLAttaque = () => rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
+    const rolled = await lancerLAttaque();
     if ("error" in rolled) return { error: spellError(rolled.error) };
-    const attack = rolled.attack;
-    const verdict = attackVerdict(attack, ac);
+    let attack = rolled.attack;
+    let verdict = attackVerdict(attack, ac);
+    // V4-134 (Sort ciblé) : nommé par la phrase, il ne se paie qu'après un raté ; le nouveau jet s'impose.
+    if (verdict === "miss" && nommeesMM.includes("seeking")) {
+      facts.push(`${who} rate (${attack.total}) et relance l'attaque par Sort ciblé.`);
+      const relance = await lancerLAttaque();
+      if ("error" in relance) return { error: spellError(relance.error) };
+      attack = relance.attack;
+      verdict = attackVerdict(attack, ac);
+      castBase.metamagie = { ids: [...(castBase.metamagie?.ids ?? []), "seeking"], transmuteEn: castBase.metamagie?.transmuteEn, souple: true };
+    }
     // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
     cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss"), ...(energie ? { damageType: energie.type } : {}) });
     if ("error" in cast) return { error: spellError(cast.error) };
@@ -595,6 +623,14 @@ export async function castSoloSpell(
       })
     );
     if (epargnes.size > 0) facts.push(`Façonneur de sorts : ${listeFr(cibles.filter((c) => epargnes.has(c.id)).map((c) => c.label))} ${epargnes.size > 1 ? "sont épargnés" : "est épargné"} (sauvegarde réussie d'office, aucun dégât).`);
+    // V4-134 (Sort prudent) : jusqu'au modificateur de Charisme de créatures nommées réussissent d'office, sans dégâts sur une réussite.
+    if (cast.metamagie?.ids.includes("careful")) {
+      const prudents = protegesPrudent(epargnesDansLaPhrase(params.text ?? "", cibles.map((c) => c.label)).flatMap((nom) => cibles.filter((c) => c.label === nom).map((c) => c.id)).filter((id) => !epargnes.has(id)), ctx.sheet.abilities.cha.mod);
+      for (const id of prudents) epargnes.add(id);
+      if (prudents.length > 0) facts.push(`Sort prudent : ${listeFr(cibles.filter((c) => prudents.includes(c.id)).map((c) => c.label))} réussi${prudents.length > 1 ? "ssent" : "t"} d'office sa sauvegarde.`);
+    }
+    // V4-134 (Sort intensifié) : la première cible fait son jet avec le désavantage.
+    const intensifiee = cast.metamagie?.ids.includes("heightened") ? (cibles.find((c) => !epargnes.has(c.id))?.id ?? null) : null;
     for (const cible of cibles) {
       if (epargnes.has(cible.id)) {
         issues.push({ id: cible.id, label: cible.label, passed: true, damage: 0 });
@@ -602,7 +638,8 @@ export async function castSoloSpell(
       }
       const { bonus, hint, selonEtats } = await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: conditions } });
       const abriDex = abris.get(cible.id) ?? 0;
-      const jet = resoudreJetPnj(bonus + abriDex, saveDc, serverRng, selonEtats);
+      const jet = resoudreJetPnj(bonus + abriDex, saveDc, serverRng, cible.id === intensifiee ? avecDesavantage(selonEtats) : selonEtats);
+      if (cible.id === intensifiee) facts.push(`Sort intensifié : ${cible.label} fait sa sauvegarde avec le désavantage.`);
       const plein = cast.damage ? damageAfterSave(cast.damage.total, jet.reussi, mechanics?.save?.effectOnSuccess) : 0;
       // V4-129 (Sort mineur appuyé) : une sauvegarde réussie contre un sort mineur coûte quand même la moitié.
       const appuyee = jet.reussi && cast.damage && plein === 0 ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: spell.level, degats: cast.damage.total }) : null;
@@ -691,6 +728,9 @@ export async function castSoloSpell(
     }
   }
 
+  facts.push(...faitsDeMetamagie(cast.metamagie, spell.label, subtil));
+  // V4-134 (Sort accéléré) : le sort ne prend plus que l'action Bonus du tour.
+  if (cast.metamagie?.ids.includes("quickened")) (detail.spell as Record<string, unknown>).cost = "bonus";
   if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
   else if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
   // V4-129 — Surcharge : les dégâts au maximum, puis le contrecoup nécrotique (Résistance et Immunité ignorées).
@@ -712,6 +752,23 @@ export async function castSoloSpell(
   }
   if (aConsumer) facts.push(await consumerComposante(supabase, ctx, aConsumer.itemId, spell.label));
   return { facts, detail, effects, runtimeBefore, ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
+}
+
+/** V4-134 — ce que la Métamagie a fait, en phrases pour le récit et l'écran. */
+function faitsDeMetamagie(m: CastSpellOutcome["metamagie"], sort: string, subtil: boolean): string[] {
+  if (!m) return [];
+  const out: string[] = [];
+  if (m.ids.length > 0) {
+    const noms = m.ids.map((id) => metamagie(id).nom);
+    out.push(`Métamagie sur ${sort} : ${listeFr(noms)}${m.points > 0 ? ` (${m.points} point${m.points > 1 ? "s" : ""} de sorcellerie)` : ""}${m.gratuite ? ` ; Apothéose arcanique : ${metamagie(m.gratuite).nom} ne coûte rien` : ""}.`);
+  }
+  if (m.relances !== undefined) out.push(m.relances > 0 ? `Sort renforcé : ${m.relances} dé${m.relances > 1 ? "s" : ""} de dégâts relancé${m.relances > 1 ? "s" : ""}.` : "Sort renforcé : aucun dé assez faible pour être relancé.");
+  if (m.damageType) out.push(`Sort transmuté : les dégâts deviennent ${DAMAGE_TYPE_FR[m.damageType] ?? m.damageType}.`);
+  if (m.ids.includes("distant")) out.push(`Sort distant : la portée de ${sort} est doublée (contact : 9 m).`);
+  if (m.ids.includes("extended")) out.push(`Sort étendu : la durée de ${sort} est doublée (24 heures au plus).`);
+  if (subtil && m.ids.includes("subtle")) out.push(`Sort subtil : ni parole ni geste ; personne ne voit ${sort} se lancer.`);
+  for (const id of m.ignorees ?? []) out.push(`${metamagie(id).nom} ne s'applique pas à ${sort} : écarté, aucun point dépensé.`);
+  return out;
 }
 
 /** V3.2-222 — le don Mage de guerre : les gestes d'un sort se font armes ou bouclier en main. */

@@ -169,6 +169,8 @@ const REASON_STATUS = {
   hands_not_free: 400,
   mouth_not_free: 400,
   costly_component_missing: 400,
+  // V4-134 : une Métamagie nommée par la phrase et refusée.
+  metamagic_refused: 400,
   // V4-59 : un sort lancé depuis un objet.
   item_attunement_required: 400,
   item_attunement_not_allowed: 400,
@@ -202,6 +204,7 @@ const REASON_MESSAGE = {
   hands_not_free: "Il te faut une main libre pour les gestes du sort : tes deux mains sont prises.",
   mouth_not_free: "Il te faut parler pour lancer ce sort, et ta bouche n'est pas libre.",
   costly_component_missing: "Ce sort demande une composante coûteuse que tu n'as pas dans ton sac (réglage « Composantes coûteuses » allumé).",
+  metamagic_refused: "Cette Métamagie ne joue pas ici : option que tu n'as pas choisie, sort qui ne s'y prête pas, une option de trop, ou plus assez de points de sorcellerie.",
   item_attunement_required: "Cet objet demande un lien : harmonise-toi avec lui (un repos court) avant de t'en servir.",
   item_attunement_not_allowed: "Cet objet ne se lie qu'à certaines classes, et la tienne n'en est pas.",
   item_spell_missing: "Cet objet ne porte pas ce sort, ou la fiche du sort est introuvable.",

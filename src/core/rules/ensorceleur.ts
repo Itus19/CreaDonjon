@@ -242,3 +242,118 @@ export function typeTransmuteDansLaPhrase(texte: string): (typeof TYPES_TRANSMUT
   if (!m) return null;
   return TYPES_TRANSMUTABLES.find((type) => TYPES_FR[type].test(m[3])) ?? null;
 }
+
+/** Sorcellerie incarnée : la Sorcellerie innée pour 2 points, seulement quand ses usages sont épuisés. */
+export function incarneePermise(p: { usagesInnee: number; maxInnee: number }): boolean {
+  return p.usagesInnee >= p.maxInnee;
+}
+
+/** Les clés de choix de la Métamagie (`choices-2024.json`, `sorcerer-metamagic`). */
+export const METAMAGIC_CHOICE_KEYS = ["sorcerer-metamagic.options", "sorcerer-metamagic.options-10", "sorcerer-metamagic.options-17"] as const;
+
+/** Les options que l'ensorceleur a choisies, triées, sans valeur inconnue. */
+export function metamagiesConnues(choix: Readonly<Record<string, unknown>>): MetamagieId[] {
+  const ids = new Set(METAMAGIES.map((m) => m.id) as string[]);
+  const lues = METAMAGIC_CHOICE_KEYS.flatMap((k) => (Array.isArray(choix[k]) ? (choix[k] as unknown[]) : [])).filter((v): v is MetamagieId => typeof v === "string" && ids.has(v));
+  return [...new Set(lues)].sort();
+}
+
+export type RefusMetamagie = { ok: false; raison: "inconnue" | "inapplicable"; id: MetamagieId } | { ok: false; raison: "trop" | "points" };
+
+/** Les options demandées pour un sort : connues, applicables, pas plus que permis, et payables. */
+export function validerMetamagie(p: {
+  demandees: readonly MetamagieId[];
+  connues: readonly MetamagieId[];
+  faits: FaitsDuSort;
+  innee: boolean;
+  incarnee: boolean;
+  points: number;
+  apotheoseDisponible: boolean;
+}): { ok: true; ids: MetamagieId[]; points: number; gratuite: MetamagieId | null } | RefusMetamagie {
+  const ids = [...new Set(p.demandees)].sort();
+  if (ids.length === 0) return { ok: true, ids: [], points: 0, gratuite: null };
+  for (const id of ids) {
+    if (!p.connues.includes(id)) return { ok: false, raison: "inconnue", id };
+    if (!metamagieApplicable(id, p.faits)) return { ok: false, raison: "inapplicable", id };
+  }
+  if (ids.length > metamagiesMax({ innee: p.innee, incarnee: p.incarnee })) return { ok: false, raison: "trop" };
+  const cout = coutDesMetamagies(ids, { apotheoseDisponible: p.apotheoseDisponible && p.innee });
+  if (cout.points > p.points) return { ok: false, raison: "points" };
+  return { ok: true, ids, points: cout.points, gratuite: cout.gratuite };
+}
+
+/** Un Rng qui garde chaque dé tiré (valeur de 1 à faces), pour le rejouer (Sort renforcé). */
+export function rngEnregistreur(source: { nextInt(max: number): number }): { nextInt(max: number): number; des: { value: number; faces: number }[] } {
+  const des: { value: number; faces: number }[] = [];
+  return {
+    des,
+    nextInt(max: number) {
+      const v = source.nextInt(max);
+      des.push({ value: v + 1, faces: max });
+      return v;
+    },
+  };
+}
+
+/** Rejoue les dés gardés dans le même ordre ; ceux des positions `relancer` sont tirés de nouveau par `source`. */
+export function rngRejoue(des: readonly { value: number; faces: number }[], relancer: ReadonlySet<number>, source: { nextInt(max: number): number }): { nextInt(max: number): number } {
+  let i = 0;
+  return {
+    nextInt(max: number) {
+      const k = i++;
+      const garde = des[k];
+      if (!garde || relancer.has(k) || garde.faces !== max) return source.nextInt(max);
+      return garde.value - 1;
+    },
+  };
+}
+
+/**
+ * Sort jumelé : les sorts du SRD dont la montée en puissance ajoute une cible
+ * par niveau d'emplacement (« une créature supplémentaire »), relevés dans le
+ * texte des sorts le 10 décembre 2026.
+ */
+export const SORTS_JUMELABLES: readonly string[] = [
+  "bane", "banishment", "bless", "blindness-deafness", "charm-monster", "charm-person", "command", "enhance-ability", "fly", "heroism", "hold-monster", "hold-person", "invisibility", "longstrider",
+];
+
+/** Les faits que la Métamagie lit, d'après la fiche du sort (`spell_casting`) et le résumé de ses effets (`spellSummary`). */
+export function faitsDuSort(p: {
+  spellKey: string;
+  casting: {
+    casting_time: { unit: string; amount: number };
+    range: { kind: string; value?: number };
+    duration: { unit: string; amount?: number };
+    components: readonly string[];
+  };
+  summary: { genre: string; formula: unknown; damageType: string | undefined; damageTypeChoices: readonly string[] | null };
+}): FaitsDuSort {
+  const d = p.casting.duration;
+  const parUnite: Record<string, number> = { round: 1, minute: 10, hour: 600, day: 14400 };
+  const durationRounds = parUnite[d.unit] !== undefined && d.amount !== undefined ? d.amount * parUnite[d.unit]! : null;
+  const damage = p.summary.formula !== null && (p.summary.genre === "attack" || p.summary.genre === "save" || p.summary.genre === "damage");
+  const types = [...new Set([...(p.summary.damageType ? [p.summary.damageType] : []), ...(p.summary.damageTypeChoices ?? [])])];
+  const unite = p.casting.casting_time.unit;
+  return {
+    genre: p.summary.genre,
+    rangeM: p.casting.range.kind === "distance" ? (p.casting.range.value ?? 0) : 0,
+    touch: p.casting.range.kind === "touch",
+    damage,
+    damageTypes: damage ? types : [],
+    durationRounds,
+    castingAction: unite === "bonus_action" ? "bonus" : unite,
+    components: [...p.casting.components],
+    upcastAddsTarget: SORTS_JUMELABLES.includes(p.spellKey),
+  };
+}
+
+/** Sort intensifié : le désavantage au premier jet de sauvegarde de la cible, combiné à ce que ses états imposent déjà. */
+export function avecDesavantage(selon: "fail" | "advantage" | "disadvantage" | "normal" | null): "fail" | "disadvantage" | "normal" {
+  if (selon === "fail") return "fail";
+  return selon === "advantage" ? "normal" : "disadvantage";
+}
+
+/** Sort prudent : au plus le modificateur de Charisme (1 au moins) créatures choisies, les premières nommées. */
+export function protegesPrudent(choisies: readonly string[], modCharisme: number): string[] {
+  return [...new Set(choisies)].slice(0, Math.max(1, modCharisme));
+}

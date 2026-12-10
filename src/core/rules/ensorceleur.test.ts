@@ -12,6 +12,14 @@ import {
   restaurationEnsorcelee,
   typeTransmuteDansLaPhrase,
   conversionDemandee,
+  incarneePermise,
+  metamagiesConnues,
+  validerMetamagie,
+  rngEnregistreur,
+  rngRejoue,
+  faitsDuSort,
+  avecDesavantage,
+  protegesPrudent,
   creationDemandee,
 } from "./ensorceleur";
 
@@ -128,5 +136,80 @@ describe("Sort ciblé dans la phrase", () => {
   it("lit l'adjectif « ciblé », jamais le nom « cible »", () => {
     expect(metamagiesDansLaPhrase("boule de feu sur la cible")).toEqual([]);
     expect(metamagiesDansLaPhrase("un trait de feu ciblé sur l'ogre")).toEqual(["seeking"]);
+  });
+});
+
+describe("incarneePermise", () => {
+  it("seulement quand les deux usages de la Sorcellerie innée sont dépensés", () => {
+    expect(incarneePermise({ usagesInnee: 1, maxInnee: 2 })).toBe(false);
+    expect(incarneePermise({ usagesInnee: 2, maxInnee: 2 })).toBe(true);
+  });
+});
+
+describe("metamagiesConnues et validerMetamagie", () => {
+  const choix = { "sorcerer-metamagic.options": ["quickened", "careful"], "sorcerer-metamagic.options-10": ["empowered", "nimp"], autre: ["subtle"] };
+  it("lit les options choisies aux niveaux 2, 10 et 17, sans valeur inconnue", () => {
+    expect(metamagiesConnues(choix)).toEqual(["careful", "empowered", "quickened"]);
+  });
+  const base = { connues: ["careful", "empowered", "quickened"] as const, faits: boule, innee: false, incarnee: false, points: 5, apotheoseDisponible: false };
+  it("accepte une option connue et applicable, et dit son coût", () => {
+    expect(validerMetamagie({ ...base, demandees: ["careful"] })).toEqual({ ok: true, ids: ["careful"], points: 1, gratuite: null });
+  });
+  it("refuse une option inconnue, inapplicable, une de trop, ou faute de points", () => {
+    expect(validerMetamagie({ ...base, demandees: ["subtle"] })).toEqual({ ok: false, raison: "inconnue", id: "subtle" });
+    expect(validerMetamagie({ ...base, connues: ["seeking"], demandees: ["seeking"] })).toEqual({ ok: false, raison: "inapplicable", id: "seeking" });
+    expect(validerMetamagie({ ...base, demandees: ["careful", "quickened"] })).toEqual({ ok: false, raison: "trop" });
+    expect(validerMetamagie({ ...base, points: 1, demandees: ["quickened"] })).toEqual({ ok: false, raison: "points" });
+  });
+  it("deux options sous la Sorcellerie incarnée ; l'Apothéose offre la plus chère", () => {
+    expect(validerMetamagie({ ...base, innee: true, incarnee: true, apotheoseDisponible: true, points: 1, demandees: ["careful", "quickened"] })).toEqual({ ok: true, ids: ["careful", "quickened"], points: 1, gratuite: "quickened" });
+  });
+  it("sans option demandée : rien à payer", () => {
+    expect(validerMetamagie({ ...base, demandees: [] })).toEqual({ ok: true, ids: [], points: 0, gratuite: null });
+  });
+});
+
+describe("le rejeu des dés (Sort renforcé)", () => {
+  it("rejoue les mêmes dés, sauf ceux à relancer", () => {
+    const suite = [0, 5, 1];
+    let i = 0;
+    const source = { nextInt: () => suite[i++]! };
+    const enr = rngEnregistreur(source);
+    expect([enr.nextInt(6), enr.nextInt(6), enr.nextInt(6)]).toEqual([0, 5, 1]);
+    expect(enr.des).toEqual([{ value: 1, faces: 6 }, { value: 6, faces: 6 }, { value: 2, faces: 6 }]);
+    const neuf = { nextInt: () => 3 };
+    const rejoue = rngRejoue(enr.des, new Set([0, 2]), neuf);
+    expect([rejoue.nextInt(6), rejoue.nextInt(6), rejoue.nextInt(6)]).toEqual([3, 5, 3]);
+  });
+});
+
+describe("faitsDuSort", () => {
+  it("lit la fiche du sort et son résumé d'effets", () => {
+    const f = faitsDuSort({
+      spellKey: "hold-person",
+      casting: { casting_time: { unit: "action", amount: 1 }, range: { kind: "distance", value: 18 }, duration: { unit: "minute", amount: 1 }, components: ["V", "S", "M"] },
+      summary: { genre: "save", formula: null, damageType: undefined, damageTypeChoices: null },
+    });
+    expect(f).toEqual({ genre: "save", rangeM: 18, touch: false, damage: false, damageTypes: [], durationRounds: 10, castingAction: "action", components: ["V", "S", "M"], upcastAddsTarget: true });
+  });
+  it("une action Bonus, le contact, des dégâts au choix", () => {
+    const f = faitsDuSort({
+      spellKey: "x",
+      casting: { casting_time: { unit: "bonus_action", amount: 1 }, range: { kind: "touch" }, duration: { unit: "instantaneous" }, components: ["S"] },
+      summary: { genre: "attack", formula: { op: "num", value: 1 }, damageType: "fire", damageTypeChoices: ["cold", "fire"] },
+    });
+    expect(f).toMatchObject({ castingAction: "bonus", touch: true, rangeM: 0, damage: true, damageTypes: ["fire", "cold"], durationRounds: null });
+  });
+});
+
+describe("Sort intensifié et Sort prudent", () => {
+  it("le désavantage annule l'avantage, s'ajoute sinon, et ne sauve pas d'un échec d'office", () => {
+    expect(avecDesavantage(null)).toBe("disadvantage");
+    expect(avecDesavantage("advantage")).toBe("normal");
+    expect(avecDesavantage("fail")).toBe("fail");
+  });
+  it("protège au plus le modificateur de Charisme, 1 au moins", () => {
+    expect(protegesPrudent(["a", "b", "c", "a"], 2)).toEqual(["a", "b"]);
+    expect(protegesPrudent(["a", "b"], 0)).toEqual(["a"]);
   });
 });

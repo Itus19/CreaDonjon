@@ -566,6 +566,8 @@ export type TargetedRollErrorReason =
   | "no_slot_available"
   /** V4-129 : « Sans emplacement » demandé, aucun lancer gratuit ne reste. */
   | "no_free_cast"
+  /** V4-134 : une option de Métamagie refusée (non choisie, inapplicable, une de trop, faute de points). */
+  | "metamagic_refused"
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"

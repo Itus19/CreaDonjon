@@ -65,6 +65,22 @@ import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { rechargeTrackers, trackersForRest } from "@/src/core/rules/resourceRecharge";
 import { arcaneRecoverySlots } from "@/src/core/rules/shortRest";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
+import {
+  ARCANE_APOTHEOSIS,
+  INNATE_SORCERY_EFFECT,
+  SORCERY_INCARNATE,
+  SORCERY_POINTS,
+  TYPES_TRANSMUTABLES,
+  faitsDuSort,
+  metamagieApplicable,
+  metamagiesConnues,
+  relancesRenforcees,
+  rngEnregistreur,
+  rngRejoue,
+  validerMetamagie,
+  type MetamagieId,
+  type RefusMetamagie,
+} from "@/src/core/rules/ensorceleur";
 import { contrecoupSurcharge, freeCastKey, freeCastTrackers, lancerSansEmplacement, MEMORIZE_SPELL, OVERCHANNEL, OVERCHANNEL_RESOURCE, surchargePermise } from "@/src/core/rules/magicien";
 import { checkMemorisation, checkPreparation, hasSpellbook, MEMORIZE_REFRESH_KEY, spellbookKeys, PREPARED_SPELLS_REFRESH_KEY, SPELLBOOK_CLASSES, type PreparationRefusal } from "@/src/core/rules/spellbook";
 import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
@@ -81,6 +97,8 @@ import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffect
 import { applyDamageWithDeath, applyHealing, deathSaveRules, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
 import { grantTempHp, type TempHpChoice } from "@/src/core/rules/tempHp";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
+import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
@@ -625,7 +643,16 @@ export interface CastSpellOutcome {
    * lanceur subit juste après (ignore Résistance et Immunité), absent la première fois depuis le repos long.
    */
   overchannel?: { backlash: DamageRollResult | null };
+  /**
+   * V4-134 — la Métamagie payée : les options, les points dépensés, l'option offerte par l'Apothéose
+   * arcanique, les dés relancés par Sort renforcé, le type d'énergie de Sort transmuté. Ce qui joue hors
+   * du lancer (Prudent, Intensifié, Ciblé, Subtil, Distant, Jumelé, Accéléré) revient à l'appelant.
+   */
+  metamagie?: { ids: MetamagieId[]; points: number; gratuite: MetamagieId | null; ignorees?: MetamagieId[]; relances?: number; damageType?: string };
 }
+
+/** V4-134 — le refus d'une Métamagie demandée (option inconnue, inapplicable, une de trop, faute de points). */
+export type MetamagicRefusal = { error: "metamagic_refused"; refus: RefusMetamagie };
 
 /** Jet d'attaque de sort (retour utilisateur, boutons d'action des sorts — meme motif que `rollWeaponAttack`) : 1d20 + `sheet.spellcasting.attackBonus`, deja la somme caracteristique+maitrise (V1-B1) — jamais recompose ici. */
 export async function rollSpellAttack(
@@ -722,8 +749,10 @@ export async function castSpell(
     freeCastMode?: "auto" | "never" | "only";
     /** V4-129 : Surcharge demandée ; refusée en silence si le sort n'y a pas droit (`overchannel` absent du résultat). */
     overchannel?: boolean;
+    /** V4-134 : les options de Métamagie demandées, et l'énergie visée par Sort transmuté ; refusées avant tout dé. */
+    metamagie?: { ids: readonly MetamagieId[]; transmuteEn?: string; souple?: boolean };
   }
-): Promise<CastSpellOutcome | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   if (!params.free && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
@@ -754,6 +783,9 @@ export async function castSpell(
       })
     : { gratuit: false, ressource: null };
   if (params.freeCastMode === "only" && !params.free && !gratuit.gratuit) return { error: "no_free_cast" };
+  // V4-134 — la Métamagie : connue, applicable, permise et payable, avant tout dé et tout emplacement.
+  const metamagie = await lireMetamagie(supabase, { ctx, params, resolved, casting: casting?.success ? casting.data : null });
+  if (metamagie && "error" in metamagie) return metamagie;
   const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit;
   let used = 0;
   let state: Awaited<ReturnType<typeof getEntityRuntimeState>> | null = null;
@@ -790,7 +822,8 @@ export async function castSpell(
         ? resolveScaledFormulaText(scalingBlock.data as unknown as ScalingBlockData, params.slotLevel, effectsData, baseFormula)
         : formatFormulaNode(baseFormula);
       // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
-      const damageType = params.damageType ?? summary.damageType;
+      // V4-134 (Sort transmuté) : l'énergie visée remplace celle du sort, si elle est de la liste.
+      const damageType = metamagie?.damageType ?? params.damageType ?? summary.damageType;
       // V4-129 (Évocation améliorée) : l'école du sort, pour `damage.spell.school.<école>`.
       const school = casting?.success ? casting.data.school : undefined;
       const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}) });
@@ -804,7 +837,17 @@ export async function castSpell(
         const etat = runtimeAvant ?? (await getEntityRuntimeState(supabase, params.entityId, params.campaignId));
         surcharge = { usagesAvant: etat.resources[OVERCHANNEL_RESOURCE] ?? 0 };
       }
-      damage = resolveDamageRoll({ formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(surcharge ? { maximize: true } : {}) }, serverRng);
+      const entreeDegats = { formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(surcharge ? { maximize: true } : {}) };
+      // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
+      if (metamagie?.ids.includes("empowered") && !surcharge) {
+        const enregistre = rngEnregistreur(serverRng);
+        const premier = resolveDamageRoll(entreeDegats, enregistre);
+        const relancer = relancesRenforcees(enregistre.des, ctx.sheet.abilities.cha.mod);
+        damage = relancer.length > 0 ? resolveDamageRoll(entreeDegats, rngRejoue(enregistre.des, new Set(relancer), serverRng)) : premier;
+        metamagie.relances = relancer.length;
+      } else {
+        damage = resolveDamageRoll(entreeDegats, serverRng);
+      }
       await recordRoll(supabase, params.campaignId, {
         expression: damage.expression,
         ast: damage.ast,
@@ -841,17 +884,26 @@ export async function castSpell(
   }
 
   // V4-129 : l'usage gratuit compté (Sorts de prédilection), et le compteur de la Surcharge, avec son contrecoup.
+  // V4-134 : les points de sorcellerie de la Métamagie.
   let overchannel: CastSpellOutcome["overchannel"];
-  if (gratuit.ressource || surcharge) {
+  const pointsMetamagie = metamagie?.points ?? 0;
+  if (gratuit.ressource || surcharge || pointsMetamagie > 0) {
     const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
     const resources = { ...etat.resources };
     if (gratuit.ressource) resources[gratuit.ressource] = (resources[gratuit.ressource] ?? 0) + 1;
     if (surcharge) resources[OVERCHANNEL_RESOURCE] = surcharge.usagesAvant + 1;
+    if (pointsMetamagie > 0) resources[SORCERY_POINTS] = (resources[SORCERY_POINTS] ?? 0) + pointsMetamagie;
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
       patch: { resources },
-      note: [gratuit.ressource ? `Sort ${params.spellKey} lancé sans emplacement` : null, surcharge ? `Surcharge magique (${surcharge.usagesAvant + 1}e depuis le repos long)` : null].filter((n) => n !== null).join(" ; "),
+      note: [
+        gratuit.ressource ? `Sort ${params.spellKey} lancé sans emplacement` : null,
+        surcharge ? `Surcharge magique (${surcharge.usagesAvant + 1}e depuis le repos long)` : null,
+        pointsMetamagie > 0 ? `Métamagie (${metamagie?.ids.join(", ")}) : ${pointsMetamagie} point(s) de sorcellerie` : null,
+      ]
+        .filter((n) => n !== null)
+        .join(" ; "),
       sessionId: params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null,
       actor: "player",
       actorUserId: params.actorUserId,
@@ -892,7 +944,65 @@ export async function castSpell(
     : pool === "pact"
       ? (ctx.sheet.spellcasting?.pactSlots?.count ?? 0) - state.pact_slots_used - 1
       : availableSlotsAt(ctx, params.slotLevel) - used - 1;
-  return { slotLevelConsumed: params.slotLevel, remainingSlots, damage, concentration, ...(gratuit.gratuit ? { freeCast: true } : {}), ...(overchannel ? { overchannel } : {}) };
+  // V4-134 (Apothéose arcanique) : l'option offerte est datée du tour, une seule par tour.
+  if (metamagie?.gratuite && params.campaignId) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [APOTHEOSE_ONCE], callerIsGm: false });
+  return {
+    slotLevelConsumed: params.slotLevel,
+    remainingSlots,
+    damage,
+    concentration,
+    ...(gratuit.gratuit ? { freeCast: true } : {}),
+    ...(overchannel ? { overchannel } : {}),
+    ...(metamagie && (metamagie.ids.length > 0 || (metamagie.ignorees?.length ?? 0) > 0) ? { metamagie } : {}),
+  };
+}
+
+/** V4-134 — la clé du compte de tour de l'Apothéose arcanique (une option offerte par tour). */
+const APOTHEOSE_ONCE = "apotheose-arcanique";
+
+/**
+ * V4-134 — valide la Métamagie demandée pour un lancer : options choisies par
+ * l'ensorceleur, applicables au sort, pas plus d'une (deux sous la Sorcellerie
+ * incarnée), et assez de points. Rien demandé : null, aucune lecture.
+ * Coût : l'état de jeu (une lecture), le compte de tour avec l'Apothéose.
+ */
+async function lireMetamagie(
+  supabase: TypedClient,
+  p: {
+    ctx: CharacterActionContext;
+    params: { entityId: string; campaignId: string | null; spellKey: string; metamagie?: { ids: readonly MetamagieId[]; transmuteEn?: string; souple?: boolean } };
+    resolved: Awaited<ReturnType<typeof resolveEntryBlocksInRuleset>>;
+    casting: SpellCastingBlockData | null;
+  }
+): Promise<{ ids: MetamagieId[]; points: number; gratuite: MetamagieId | null; ignorees?: MetamagieId[]; relances?: number; damageType?: string } | MetamagicRefusal | null> {
+  const nommees = p.params.metamagie?.ids ?? [];
+  if (nommees.length === 0) return null;
+  if (!p.casting) return { error: "metamagic_refused", refus: { ok: false, raison: "inapplicable", id: nommees[0]! } };
+  const summary = spellSummary(p.resolved?.blocksByType.get("effects") as EffectsBlockData | undefined);
+  const faits = faitsDuSort({ spellKey: p.params.spellKey, casting: p.casting, summary });
+  // Le solo (`souple`) lit des mots de la phrase : une option qui ne s'applique pas à ce sort est écartée et dite, pas refusée.
+  const demandees = p.params.metamagie?.souple ? nommees.filter((id) => metamagieApplicable(id, faits)) : [...nommees];
+  const ignorees = nommees.filter((id) => !demandees.includes(id));
+  if (demandees.length === 0) return { ids: [], points: 0, gratuite: null, ignorees };
+  const etat = await getEntityRuntimeState(supabase, p.params.entityId, p.params.campaignId);
+  const max = p.ctx.sheet.resources.find((r) => r.key === SORCERY_POINTS)?.max ?? 0;
+  const innee = p.ctx.activeEffects.some((e) => e.effectId === INNATE_SORCERY_EFFECT);
+  const aApotheose = innee && p.ctx.sheet.features.some((f) => f.key === ARCANE_APOTHEOSIS);
+  const apotheoseDisponible =
+    aApotheose && (p.params.campaignId === null || (await activationLimitAllows(supabase, { campaignId: p.params.campaignId, actor: { entityId: p.params.entityId }, key: APOTHEOSE_ONCE, per: "turn", callerIsGm: false })));
+  const v = validerMetamagie({
+    demandees,
+    connues: metamagiesConnues(p.ctx.characterData.choices),
+    faits,
+    innee,
+    incarnee: p.ctx.sheet.features.some((f) => f.key === SORCERY_INCARNATE),
+    points: Math.max(0, max - (etat.resources[SORCERY_POINTS] ?? 0)),
+    apotheoseDisponible,
+  });
+  if (!v.ok) return { error: "metamagic_refused", refus: v };
+  const vers = p.params.metamagie?.transmuteEn;
+  const transmute = v.ids.includes("transmuted") && vers && (TYPES_TRANSMUTABLES as readonly string[]).includes(vers) ? vers : undefined;
+  return { ids: v.ids, points: v.points, gratuite: v.gratuite, ...(ignorees.length > 0 ? { ignorees } : {}), ...(transmute ? { damageType: transmute } : {}) };
 }
 
 /**

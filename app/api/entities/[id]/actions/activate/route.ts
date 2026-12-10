@@ -41,6 +41,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   item_not_held: "L'objet à consommer n'est pas dans l'inventaire.",
   limit_reached: "Déjà utilisée ce tour-ci : une seule fois par tour.",
   creature_not_allowed: "Cette forme n'est pas permise par le sort.",
+  innate_uses_left: "Il reste un usage de Sorcellerie innée : les 2 points ne servent qu'une fois les usages épuisés.",
 };
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
