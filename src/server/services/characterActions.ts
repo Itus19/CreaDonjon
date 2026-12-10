@@ -63,7 +63,8 @@ import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { rechargeTrackers, trackersForRest } from "@/src/core/rules/resourceRecharge";
 import { arcaneRecoverySlots } from "@/src/core/rules/shortRest";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
-import { checkPreparation, hasSpellbook, PREPARED_SPELLS_REFRESH_KEY, SPELLBOOK_CLASSES, type PreparationRefusal } from "@/src/core/rules/spellbook";
+import { contrecoupSurcharge, freeCastKey, freeCastTrackers, lancerSansEmplacement, MEMORIZE_SPELL, OVERCHANNEL, OVERCHANNEL_RESOURCE, surchargePermise } from "@/src/core/rules/magicien";
+import { checkMemorisation, checkPreparation, hasSpellbook, MEMORIZE_REFRESH_KEY, spellbookKeys, PREPARED_SPELLS_REFRESH_KEY, SPELLBOOK_CLASSES, type PreparationRefusal } from "@/src/core/rules/spellbook";
 import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { parseFormula } from "@/src/core/formula";
@@ -280,7 +281,7 @@ export async function resolveCharacterActionContext(
       modifiers: mapChosenSkillModifiers((characterData.choices[choice.id] as string[] | undefined) ?? [], choice.id, choice.label),
     })),
   ];
-  const grantedChoices = await resolveCharacterChoices(supabase, rulesetId, assembled, characterData.choices, characterLevel, classLevels, autresAptitudes);
+  const grantedChoices = await resolveCharacterChoices(supabase, rulesetId, assembled, characterData.choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData));
   const grantedChoiceKeys = new Set(grantedChoices.open.map((c) => c.key));
 
   const choiceFeatures: Record<string, ResolvedFeature> = {};
@@ -367,7 +368,7 @@ export async function resolveCharacterActionContext(
     costByKey,
     hitDiceTotals,
     openChoices: grantedChoices.open,
-    resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes),
+    resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
     activeEffects,
   };
@@ -576,6 +577,13 @@ export interface CastSpellOutcome {
   damage?: DamageRollResult;
   /** V3.1-24 : présent seulement pour un sort de concentration — la concentration posée, et celle qu'elle a remplacée (rompue) s'il y en avait une. */
   concentration?: { current: Concentration; broken: Concentration | null };
+  /** V4-129 : lancé sans emplacement par une aptitude (Maîtrise des sorts, Sorts de prédilection, Initié à la magie). */
+  freeCast?: boolean;
+  /**
+   * V4-129 — Surcharge : les dégâts étaient au maximum ; `backlash`, le contrecoup nécrotique que le
+   * lanceur subit juste après (ignore Résistance et Immunité), absent la première fois depuis le repos long.
+   */
+  overchannel?: { backlash: DamageRollResult | null };
 }
 
 /** Jet d'attaque de sort (retour utilisateur, boutons d'action des sorts — meme motif que `rollWeaponAttack`) : 1d20 + `sheet.spellcasting.attackBonus`, deja la somme caracteristique+maitrise (V1-B1) — jamais recompose ici. */
@@ -653,6 +661,13 @@ export async function castSpell(
     free?: boolean;
     /** V3.2-213 : le type de dégâts choisi au lancer (Orbe chromatique), quand la fiche en laisse le choix. */
     damageType?: string;
+    /**
+     * V4-129 : le lancer gratuit d'une aptitude (`grantedSpells[].freeCast`). `auto` (défaut) : pris quand
+     * le sort y a droit à ce niveau ; `never` : l'emplacement se dépense (le joueur garde l'usage).
+     */
+    freeCastMode?: "auto" | "never";
+    /** V4-129 : Surcharge demandée ; refusée en silence si le sort n'y a pas droit (`overchannel` absent du résultat). */
+    overchannel?: boolean;
   }
 ): Promise<CastSpellOutcome | { error: ActionErrorReason | "no_slot_available" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -666,7 +681,25 @@ export async function castSpell(
   // verification de disponibilite, ni decompte d'etat d'execution, seul le
   // jet de degats eventuel (identique a un sort normal) s'applique plus bas.
   // Un sort gratuit (V3.1-196) se traite comme un sort mineur pour l'emplacement : rien n'est dépensé.
-  const isCantrip = params.slotLevel === 0 || params.free === true;
+  // V3.1-199 : la fiche résolue, version maison comprise (concentration, dégâts, montée en puissance).
+  const resolved = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
+  const casting = resolved ? zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting")) : null;
+  const niveauDuSort = casting?.success ? casting.data.level : params.slotLevel;
+  // V4-129 : un sort accordé avec un lancer gratuit (Maîtrise des sorts, Sorts de prédilection), à son niveau.
+  // Une lecture de l'état de jeu de plus, seulement pour un sort qui a un lancer gratuit.
+  const accorde = ctx.sheet.grantedSpells.find((g) => g.key === params.spellKey && g.freeCast);
+  const runtimeAvant = params.free || !accorde ? null : await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  const gratuit = runtimeAvant
+    ? lancerSansEmplacement({
+        accorde,
+        utilises: runtimeAvant.resources[freeCastKey(params.spellKey)] ?? 0,
+        niveauDuSort,
+        niveauEmplacement: params.slotLevel,
+        emplacementDemande: params.freeCastMode === "never",
+        maitrise: ctx.sheet.proficiencyBonus,
+      })
+    : { gratuit: false, ressource: null };
+  const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit;
   let used = 0;
   let state: Awaited<ReturnType<typeof getEntityRuntimeState>> | null = null;
   // V3.1-113 (ADR 0045) : un emplacement ordinaire d'abord ; sinon, la réserve
@@ -685,11 +718,10 @@ export async function castSpell(
   // V3.1-24 : un sort de concentration la pose. `spell_casting.concentration`
   // est lu avec les blocs deja charges pour les degats — aucune lecture de plus.
   let concentrationToStart: Concentration | null = null;
-  // V3.1-199 : la fiche résolue, version maison comprise (concentration, dégâts, montée en puissance).
-  const resolved = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
+  // V4-129 — Surcharge : un sort de magicien à dégâts, emplacement 1 à 5 ; le compteur depuis le repos long.
+  let surcharge: { usagesAvant: number } | null = null;
   if (resolved) {
-    const casting = zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting"));
-    if (casting.success && casting.data.concentration) {
+    if (casting?.success && casting.data.concentration) {
       concentrationToStart = { spell_key: params.spellKey, label: resolved.name ?? params.spellKey };
     }
     const scalingData = resolved.blocksByType.get("scaling");
@@ -704,10 +736,20 @@ export async function castSpell(
         : formatFormulaNode(baseFormula);
       // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
       const damageType = params.damageType ?? summary.damageType;
-      const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}) });
+      // V4-129 (Évocation améliorée) : l'école du sort, pour `damage.spell.school.<école>`.
+      const school = casting?.success ? casting.data.school : undefined;
+      const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}) });
       // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
       const spellMod = ctx.sheet.spellcasting ? ctx.sheet.abilities[ctx.sheet.spellcasting.ability].mod : 0;
-      damage = resolveDamageRoll({ formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod } }, serverRng);
+      const sortDeMagicien = (ctx.spellcastingData?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === params.spellKey) || ctx.sheet.grantedSpells.some((g) => g.key === params.spellKey);
+      if (
+        params.overchannel &&
+        surchargePermise({ actif: ctx.sheet.features.some((f) => f.key === OVERCHANNEL), sortDeMagicien, aDesDegats: summary.genre === "attack" || summary.genre === "save" || summary.genre === "damage", niveauEmplacement: params.slotLevel })
+      ) {
+        const etat = runtimeAvant ?? (await getEntityRuntimeState(supabase, params.entityId, params.campaignId));
+        surcharge = { usagesAvant: etat.resources[OVERCHANNEL_RESOURCE] ?? 0 };
+      }
+      damage = resolveDamageRoll({ formula: formulaText, bonus: extra.value, bonusDice: extra.dice, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(surcharge ? { maximize: true } : {}) }, serverRng);
       await recordRoll(supabase, params.campaignId, {
         expression: damage.expression,
         ast: damage.ast,
@@ -743,6 +785,40 @@ export async function castSpell(
     });
   }
 
+  // V4-129 : l'usage gratuit compté (Sorts de prédilection), et le compteur de la Surcharge, avec son contrecoup.
+  let overchannel: CastSpellOutcome["overchannel"];
+  if (gratuit.ressource || surcharge) {
+    const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    const resources = { ...etat.resources };
+    if (gratuit.ressource) resources[gratuit.ressource] = (resources[gratuit.ressource] ?? 0) + 1;
+    if (surcharge) resources[OVERCHANNEL_RESOURCE] = surcharge.usagesAvant + 1;
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { resources },
+      note: [gratuit.ressource ? `Sort ${params.spellKey} lancé sans emplacement` : null, surcharge ? `Surcharge magique (${surcharge.usagesAvant + 1}e depuis le repos long)` : null].filter((n) => n !== null).join(" ; "),
+      sessionId: params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null,
+      actor: "player",
+      actorUserId: params.actorUserId,
+    });
+  }
+  if (surcharge) {
+    const des = contrecoupSurcharge(surcharge.usagesAvant, params.slotLevel);
+    let backlash: DamageRollResult | null = null;
+    if (des) {
+      backlash = resolveDamageRoll({ formula: `${des.count}d${des.faces}`, critical: false }, serverRng);
+      await recordRoll(supabase, params.campaignId, {
+        expression: backlash.expression,
+        ast: backlash.ast,
+        context: {},
+        result: backlash.total,
+        attribution: { entityId: ctx.entityId, kind: "damage" },
+        detail: { who: ctx.entityName, what: "Surcharge magique — contrecoup nécrotique", trace: backlash.trace, spellKey: params.spellKey, slotLevel: params.slotLevel },
+      });
+    }
+    overchannel = { backlash };
+  }
+
   let concentration: CastSpellOutcome["concentration"];
   if (concentrationToStart) {
     // Le seul chemin qui change une concentration (`setConcentration`) : la
@@ -761,7 +837,7 @@ export async function castSpell(
     : pool === "pact"
       ? (ctx.sheet.spellcasting?.pactSlots?.count ?? 0) - state.pact_slots_used - 1
       : availableSlotsAt(ctx, params.slotLevel) - used - 1;
-  return { slotLevelConsumed: params.slotLevel, remainingSlots, damage, concentration };
+  return { slotLevelConsumed: params.slotLevel, remainingSlots, damage, concentration, ...(gratuit.gratuit ? { freeCast: true } : {}), ...(overchannel ? { overchannel } : {}) };
 }
 
 /**
@@ -773,7 +849,7 @@ export async function castSpell(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
@@ -786,7 +862,14 @@ export async function readSpellMechanics(
     target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,
     // V3.2-118 : la cible refait sa sauvegarde à la fin de chacun de ses tours.
     repeatSave: summary.repeatSave,
+    // V4-129 : le niveau et l'école (Sort mineur appuyé, Façonneur de sorts).
+    ...spellLevelAndSchool(resolved.blocksByType.get("spell_casting")),
   };
+}
+
+function spellLevelAndSchool(raw: unknown): { level?: number; school?: string } {
+  const lu = zSpellCastingBlockData.safeParse(raw);
+  return lu.success ? { level: lu.data.level, school: lu.data.school } : {};
 }
 
 /** V3.1-110 (ADR 0044) : qui le sort peut viser, et les états qu'il impose (une immunité protège). */
@@ -946,10 +1029,17 @@ export async function takeShortRest(
     hit_dice: nextHitDice,
     ...healedByRest(state, maxHp, Math.min(maxHp, state.hp.current + hpHealed)),
     // V3.1-113 : une utilisation des `short_rest_one`, et la réserve de pacte entière.
-    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], ctx.sheet.resources), state.resources, "short"),
+    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "short"),
     pact_slots_used: 0,
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
-    choices_to_refresh: [...new Set([...state.choices_to_refresh, ...choicesToRefresh(ctx.openChoices, "short_rest")])],
+    // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé (un seul).
+    choices_to_refresh: [
+      ...new Set([
+        ...state.choices_to_refresh,
+        ...choicesToRefresh(ctx.openChoices, "short_rest"),
+        ...(ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL) && hasSpellbook(ctx.spellcastingData) ? [MEMORIZE_REFRESH_KEY] : []),
+      ]),
+    ],
   };
   // V3.2-218 — Restauration magique : la ressource de la règle (une par repos long) et des emplacements dépensés.
   let slotsRecovered: Record<string, number> | undefined;
@@ -1034,7 +1124,7 @@ export async function takeLongRest(
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
-    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], ctx.sheet.resources), state.resources, "long"),
+    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long"),
     pact_slots_used: 0,
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     // V3.2-219 : un magicien peut changer ses sorts préparés au réveil.
@@ -1784,7 +1874,7 @@ export async function refreshCharacterChoice(
   return { ok: true };
 }
 
-export type PrepareSpellsError = "not_found" | "not_refreshable" | "no_spellbook" | PreparationRefusal | "version_conflict";
+export type PrepareSpellsError = "not_found" | "not_refreshable" | "no_spellbook" | PreparationRefusal | "one_swap_only" | "version_conflict";
 
 /**
  * V3.2-219 — changer les sorts préparés d'un magicien après un repos long
@@ -1809,7 +1899,11 @@ export async function prepareSpells(
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
-  if (!state.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY)) return { error: "not_refreshable" };
+  // V4-129 : après un repos court, la Mémorisation de sort n'ouvre qu'un échange (sans sort mineur).
+  const libre = state.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY);
+  const memorisation = !libre && state.choices_to_refresh.includes(MEMORIZE_REFRESH_KEY);
+  if (!libre && !memorisation) return { error: "not_refreshable" };
+  if (memorisation && params.cantripSwap) return { error: "one_swap_only" };
   const spellcastingRow = ctx.spellcastingBlockRow;
   const classe = ctx.characterData.classes.find((c) => c.class.kind === "rule" && SPELLBOOK_CLASSES.has(c.class.key));
   if (!spellcastingRow || !ctx.spellcastingData || !classe || classe.class.kind !== "rule" || !hasSpellbook(ctx.spellcastingData)) return { error: "no_spellbook" };
@@ -1832,6 +1926,7 @@ export async function prepareSpells(
     spellList: budget.spellList,
   });
   if (!verdict.ok) return { error: verdict.reason };
+  if (memorisation && !checkMemorisation({ spellcasting: ctx.spellcastingData, prepared: params.prepared })) return { error: "one_swap_only" };
 
   const written = await updateBlockWithVersionCheck(supabase, {
     id: spellcastingRow.id,
@@ -1842,6 +1937,19 @@ export async function prepareSpells(
     visibilityScopeId: spellcastingRow.visibility_scope_id,
   });
   if (written === null) return { error: "version_conflict" };
+  // V4-129 : l'échange de la Mémorisation fait, la clé tombe (un seul échange par repos court).
+  const change = verdict.prepared.join("|") !== ctx.spellcastingData.prepared.join("|");
+  if (memorisation && change) {
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { choices_to_refresh: withoutRefresh(state.choices_to_refresh, MEMORIZE_REFRESH_KEY) },
+      note: "Mémorisation de sort : un sort préparé échangé",
+      sessionId: params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null,
+      actor: "player",
+      actorUserId: params.actorUserId,
+    });
+  }
   return { ok: true };
 }
 

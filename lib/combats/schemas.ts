@@ -142,6 +142,17 @@ export const readyActionSchema = z.discriminatedUnion("mode", [
 ]);
 
 /**
+ * V4-129 — ce que le magicien choisit au lancer d'un sort, à la table : la Surcharge (dégâts au maximum),
+ * l'épargne du Façonneur de sorts (cette cible réussit d'office, sans dégâts), et le lancer gratuit
+ * (`never` : l'emplacement se dépense et l'usage reste). Le service vérifie que l'aptitude s'applique.
+ */
+const MAGICIEN_AU_LANCER = {
+  overchannel: z.boolean().optional(),
+  spared: z.boolean().optional(),
+  freeCast: z.enum(["auto", "never"]).optional(),
+} as const;
+
+/**
  * V3.1-105 (ADR 0042) — un jet ciblé contre un participant du combat en cours.
  * L'acteur : un personnage (sa fiche) ou un participant (un monstre et son
  * bloc de stats). L'action : une arme de l'inventaire, un sort connu, ou une
@@ -156,7 +167,7 @@ export const targetedRollSchema = z.object({
   action: z.discriminatedUnion("kind", [
     // Combat à deux armes : `extra: "light"`, l'attaque en plus d'une arme Légère (action Bonus).
     z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional() }),
-    z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9) }),
+    z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER }),
     z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }),
   ]),
   targetId: z.string().uuid(),
@@ -187,7 +198,7 @@ export const playerTargetedRollSchema = z
     ]),
     action: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional() }).strict(),
-      z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9) }).strict(),
+      z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER }).strict(),
       z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }).strict(),
     ]),
     targetId: z.string().uuid(),

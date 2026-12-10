@@ -705,7 +705,7 @@ function collectDice(targets: readonly string[], modifiers: readonly Modifier[])
 
 export type RollQuery =
   | { roll: "attack"; kind: "weapon" | "spell"; /** V3.1-168 : les propriétés de l'arme du jet (`finesse`…), pour les modificateurs `when.wielding`. */ properties?: readonly string[] }
-  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[] };
+  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string };
 
 export interface RollBonusResult {
   value: number;
@@ -728,7 +728,7 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers">, q: RollQue
   const targets =
     q.roll === "attack"
       ? ["attack", `attack.${q.kind}`]
-      : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : [])];
+      : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : []), ...(q.school ? [`damage.${q.kind}.school.${q.school.toLowerCase()}`] : [])];
   const matched = sheet.rollModifiers
     .filter((m) => targets.includes(m.target))
     // V3.1-168 : « avec une arme de finesse » ne compte que si l'arme du jet l'est.

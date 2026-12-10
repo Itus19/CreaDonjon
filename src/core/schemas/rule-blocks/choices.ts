@@ -18,9 +18,12 @@ const zAbility = z.enum(ABILITIES as unknown as [Ability, ...Ability[]]);
 /** Identifiant d'un choix ou d'une option : il entre dans la clé stockée sur le personnage, il ne change donc jamais. */
 const zChoiceId = z.string().regex(/^[a-z0-9_-]+$/, "Identifiant en minuscules, chiffres, tirets ou soulignés.");
 
-/** Lancer un sort sans emplacement : un nombre d'usages, ou autant que le bonus de maîtrise. */
+/**
+ * Lancer un sort sans emplacement : un nombre d'usages, autant que le bonus de maîtrise,
+ * ou à volonté (V4-129, Maîtrise des sorts : toujours au niveau le plus bas du sort).
+ */
 export const zFreeCast = z.object({
-  uses: z.union([z.number().int().positive(), z.literal("proficiency")]),
+  uses: z.union([z.number().int().positive(), z.literal("proficiency"), z.literal("at_will")]),
   refresh: z.enum(["short_rest", "long_rest"]),
 });
 export type FreeCast = z.infer<typeof zFreeCast>;
@@ -59,6 +62,8 @@ export type ChoiceFrom =
       level?: number;
       max_level?: number;
       school?: string;
+      spellbook?: boolean;
+      casting_action?: boolean;
       always_prepared?: boolean;
       free_cast?: FreeCast;
     }
@@ -120,6 +125,10 @@ export const zChoiceFrom: z.ZodType<ChoiceFrom> = z.lazy(() =>
       level: z.number().int().min(0).max(9).optional(),
       max_level: z.number().int().min(0).max(9).optional(),
       school: z.string().min(1).optional(),
+      /** V4-129 : un sort du grimoire du personnage (Maîtrise des sorts, Sorts de prédilection). */
+      spellbook: z.boolean().optional(),
+      /** V4-129 : un temps d'incantation d'une action (Maîtrise des sorts). */
+      casting_action: z.boolean().optional(),
       always_prepared: z.boolean().optional(),
       free_cast: zFreeCast.optional(),
     }),

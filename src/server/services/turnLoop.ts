@@ -55,7 +55,8 @@ import { loadSpellActivations } from "@/src/server/services/spellActivations";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { hasSpellbook, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { hasSpellbook, MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { MEMORIZE_SPELL } from "@/src/core/rules/magicien";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
@@ -990,7 +991,7 @@ async function applyResolvedTurn(
     // V3.2-219 — la préparation des sorts : ouverte par le repos long de ce tour, refermée par l'action suivante.
     if (params.choiceKind !== null) {
       try {
-        const prep = await preparationDuTour(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, dort: sommeil?.repos === "applique", grimoire: hasSpellbook(ctx.spellcastingData) });
+        const prep = await preparationDuTour(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, dort: sommeil?.repos === "applique" || (pause?.repos === "applique" && ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL)), grimoire: hasSpellbook(ctx.spellcastingData) });
         scene = prep;
       } catch (e) {
         // Le tour passe d'abord : la préparation se refermera au prochain.
@@ -1150,6 +1151,10 @@ async function applyResolvedTurn(
       } else {
         const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
         reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` Restauration magique : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}`;
+        // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé, jusqu'à la prochaine action.
+        if (ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL) && hasSpellbook(ctx.spellcastingData)) {
+          reposChange = `${reposChange} Mémorisation de sort : tu peux échanger un sort préparé contre un autre du grimoire dans l'onglet Magie, jusqu'à ta prochaine action.`;
+        }
       }
     } catch (e) {
       console.error("Repos court du récit interrompu", e);
@@ -1203,11 +1208,12 @@ async function preparationDuTour(
   if (p.dort && p.grimoire) return { ...p.scene, preparationOuverte: [...autres, p.entityId] };
   if (!ouverts.includes(p.entityId)) return p.scene;
   const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
-  if (etat.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY)) {
+  // V4-129 : la Mémorisation de sort (repos court) se referme de la même façon.
+  if (etat.choices_to_refresh.includes(PREPARED_SPELLS_REFRESH_KEY) || etat.choices_to_refresh.includes(MEMORIZE_REFRESH_KEY)) {
     await applyRuntimeStateChange(supabase, {
       entityId: p.entityId,
       campaignId: p.campaignId,
-      patch: { choices_to_refresh: withoutRefresh(etat.choices_to_refresh, PREPARED_SPELLS_REFRESH_KEY) },
+      patch: { choices_to_refresh: withoutRefresh(withoutRefresh(etat.choices_to_refresh, PREPARED_SPELLS_REFRESH_KEY), MEMORIZE_REFRESH_KEY) },
       note: "Sorts préparés : la liste est arrêtée",
       sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
       actor: "system",

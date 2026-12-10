@@ -229,7 +229,7 @@ interface BatchEntry {
   name: string;
   fields: Record<string, unknown>;
   /** V4-55 : niveau, listes et école d'un sort, lus dans `spell_casting` (fiche officielle, personnelle ou maison). */
-  spell?: { level: number; classes: string[]; school: string } | null;
+  spell?: { level: number; classes: string[]; school: string; castingAction?: boolean } | null;
   progressionRows: ProgressionRow[];
   /** Present uniquement pour une fiche maison resolue via le repli ci-dessous (bloc dedie `background`, jamais de `custom_table`). */
   backgroundBlock?: BackgroundBlockData;
@@ -664,7 +664,9 @@ export async function resolveCharacterChoices(
   characterLevel: number,
   classLevels: Record<string, number> = {},
   /** V3.1-49 : les autres aptitudes du personnage, pour valider une expertise (voir `ResolveChoicesInput`). */
-  otherFeatures?: readonly ResolvedFeature[]
+  otherFeatures?: readonly ResolvedFeature[],
+  /** V4-129 : le grimoire du personnage, pour un choix de sort `spellbook` (Maîtrise des sorts). */
+  spellbook?: readonly string[]
 ): Promise<ResolvedChoices> {
   const input = {
     sources: assembled.choiceSources,
@@ -675,6 +677,7 @@ export async function resolveCharacterChoices(
     classLevels,
     feats: assembled.featCatalog,
     ...(otherFeatures ? { otherFeatures } : {}),
+    ...(spellbook && spellbook.length > 0 ? { spellbook } : {}),
   };
   const firstPass = resolveChoices(input);
   // Toutes les réponses brutes, pas seulement celles retenues : sans le
@@ -704,7 +707,7 @@ export async function readSpellMeta(supabase: TypedClient, rulesetId: string, sp
   const batch = await fetchEntriesBatch(supabase, rulesetId, spellKeys, "en");
   const spells: Record<string, SpellMeta> = {};
   for (const [key, entry] of batch) {
-    if (entry.spell) spells[key] = { level: entry.spell.level, lists: entry.spell.classes, school: entry.spell.school };
+    if (entry.spell) spells[key] = { level: entry.spell.level, lists: entry.spell.classes, school: entry.spell.school, ...(entry.spell.castingAction !== undefined ? { castingAction: entry.spell.castingAction } : {}) };
   }
   return spells;
 }

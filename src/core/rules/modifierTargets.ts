@@ -1,5 +1,5 @@
 import { ABILITIES, BONUS_ACTION_OPTIONS, PASSIVE_SKILLS, SENSES, SKILLS, SPECIAL_SPEEDS, type Ability, type ModifierOp, type Sense, type Skill, type SpecialSpeed } from "./sheet";
-import { SPELL_DAMAGE_TYPES } from "./homebrewSpell";
+import { SPELL_DAMAGE_TYPES, SPELL_SCHOOLS } from "./homebrewSpell";
 
 /**
  * Catalogue FERME des cibles qu'un modificateur declare (bloc `modifiers`,
@@ -60,6 +60,8 @@ export interface ModifierTargetOption {
   kind?: "weapon" | "spell";
   /** V3.1-155 : type de dégâts (`damage.spell.fire`). */
   damageType?: string;
+  /** V4-129 : école de magie du sort (`damage.spell.school.evocation`, Évocation améliorée). */
+  school?: string;
   speed?: SpecialSpeed;
   sense?: Sense;
 }
@@ -81,6 +83,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "damage.spell", category: "damage", kind: "spell" },
   ...ABILITIES.map((a): ModifierTargetOption => ({ target: `damage.weapon.${a}`, category: "damage", kind: "weapon", ability: a })),
   ...SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `damage.spell.${t}`, category: "damage", kind: "spell", damageType: t })),
+  ...SPELL_SCHOOLS.map((sc): ModifierTargetOption => ({ target: `damage.spell.school.${sc.toLowerCase()}`, category: "damage", kind: "spell", school: sc })),
   { target: "crit_range", category: "crit" },
   { target: "crit_range.weapon", category: "crit", kind: "weapon" },
   ...SPECIAL_SPEEDS.map((sp): ModifierTargetOption => ({ target: `speed.${sp}`, category: "speed_special", speed: sp })),
