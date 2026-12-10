@@ -32,8 +32,13 @@ describe("les effets passifs SRD écrits à la main", () => {
     }
   });
 
-  it("V3.1-171 : Résistance naine, Aura de protection à 3 m, Aura étendue à 9 m", () => {
-    expect(RAW["dwarven-resilience"].modifiers).toEqual([{ target: "resist.poison", op: "add", value: 1 }]);
+  it("V3.1-171 : Résistance naine (V4-106 : et l'Avantage contre Empoisonné), Aura de protection à 3 m, Aura étendue à 9 m", () => {
+    expect(RAW["dwarven-resilience"].modifiers).toEqual([
+      { target: "resist.poison", op: "add", value: 1 },
+      { target: "save", op: "advantage", if: { op: "save_vs_condition", key: "poisoned" } },
+    ]);
+    expect(RAW["fey-ancestry"].modifiers).toEqual([{ target: "save", op: "advantage", if: { op: "save_vs_condition", key: "charmed" } }]);
+    expect(RAW["brave"].modifiers).toEqual([{ target: "save", op: "advantage", if: { op: "save_vs_condition", key: "frightened" } }]);
     expect(RAW["paladin-aura-of-protection"].auras).toMatchObject([{ radius: 3, affects: "allies", self: false }]);
     expect(RAW["paladin-aura-expansion"].patches).toEqual([{ rule: "paladin-aura-of-protection", field: "aura.radius", value: 9 }]);
   });

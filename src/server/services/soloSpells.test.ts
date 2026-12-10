@@ -68,7 +68,7 @@ vi.mock("@/src/server/services/spellDetection", () => ({
   aurasMagiquesAPortee: async () => [{ bearer: "Le marchand", kind: "item" }],
 }));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveRuleNames: async () => new Map() }));
-vi.mock("@/src/server/services/participantSave", () => ({ targetSaveBonus: async () => ({ bonus: 0, hint: null, dice: [] }) }));
+vi.mock("@/src/server/services/participantSave", () => ({ targetSaveBonus: async () => ({ bonus: 0, hint: null, dice: [], situation: { avantage: "normal", bonus: 0, raisons: [] } }) }));
 vi.mock("@/src/server/services/soloCombatOpening", () => ({
   ouvrirCombatSolo: async () => {
     appels.push("ouvrirCombatSolo");

@@ -10,7 +10,8 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { npcSaveActionFromAction, resoudreSauvegardePnj } from "@/src/core/rules/actionsDeSauvegarde";
 import { sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
-import { cleDEtat, profilDEtats, sauvegardeSelonEtats } from "@/src/core/rules/etats";
+import { cleDEtat, combinerTous, profilDEtats, sauvegardeSelonEtats, type Avantage } from "@/src/core/rules/etats";
+import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import { distance } from "@/src/core/rules/geometry";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
 import { incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -183,10 +184,16 @@ async function jouer(
   }
   // Les dés ajoutés à une sauvegarde (le 1d4 de Bénédiction, ADR 0074), lancés par le serveur avec elle.
   const desAjoutes: string[] = [];
-  const bonusDe = async (c: CombatParticipantRow, a: Ability): Promise<number> => {
+  /** V4-106 (E6) : la sauvegarde d'une cible, et ce qu'y font ses règles contre cette source (Résistance à la magie, Résistance naine). */
+  const situations = new Map<string, Avantage>();
+  const bonusDe = async (c: CombatParticipantRow, a: Ability, source?: SourceDeSauvegarde): Promise<number> => {
     const duWiki = c.entity_id ? fichesDuWiki.get(c.entity_id) : undefined;
-    if (duWiki) return duWiki.saving_throws?.[a] ?? abilityModifier(duWiki.abilities[a]);
-    const lu = await targetSaveBonus(supabase, { target: c, isPc: estPj(c), ability: a, campaignId: p.campaignId, worldId: campagne.world_id, locale: p.locale });
+    if (duWiki) {
+      if (source) situations.set(`${c.id}|${a}`, jetEnSituation(modificateursDesTraits(duWiki.traits), ["save", `save.${a}`], faitsDeSauvegarde(source, etatsDe(c))).avantage);
+      return duWiki.saving_throws?.[a] ?? abilityModifier(duWiki.abilities[a]);
+    }
+    const lu = await targetSaveBonus(supabase, { target: c, isPc: estPj(c), ability: a, campaignId: p.campaignId, worldId: campagne.world_id, locale: p.locale, ...(source ? { source } : {}) });
+    if (source) situations.set(`${c.id}|${a}`, lu.situation.avantage);
     let ajout = 0;
     for (const d of lu.dice) {
       let somme = 0;
@@ -194,8 +201,9 @@ async function jouer(
       ajout += somme;
       desAjoutes.push(`${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
     }
-    return lu.bonus + ajout;
+    return lu.bonus + lu.situation.bonus + ajout;
   };
+  const situationDe = (c: CombatParticipantRow, a: Ability): Avantage => situations.get(`${c.id}|${a}`) ?? "normal";
   const defensesDe = async (ids: Iterable<string>, type: string | undefined): Promise<Record<string, TurnActor["defenses"]>> => {
     if (!type) return {};
     const out: Record<string, TurnActor["defenses"]> = {};
@@ -259,8 +267,9 @@ async function jouer(
     const avecBonus = await Promise.all(
       cibles.map(async (c) => ({
         id: c.id,
-        sauvegardes: { [cap.ability]: await bonusDe(c, cap.ability) },
-        avantage: sauvegardesAvecAvantage(etatsDe(c)),
+        sauvegardes: { [cap.ability]: await bonusDe(c, cap.ability, { etats: cap.failCondition ? [cap.failCondition] : [] }) },
+        // V4-106 (E6) : l'avantage de l'Esquive et celui de ses règles contre l'état imposé ; un désavantage les annule.
+        avantage: combinerTous(sauvegardesAvecAvantage(etatsDe(c)).includes(cap.ability) ? "advantage" : "normal", situationDe(c, cap.ability)) === "advantage" ? [cap.ability] : [],
       })),
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -393,7 +402,8 @@ async function jouer(
   const ciblesDuSort: CibleDeSort[] = [];
   for (const c of cibles) {
     const caracteristique = mecanique.sauvegarde?.caracteristique;
-    const bonus = caracteristique ? await bonusDe(c, caracteristique) : 0;
+    // V4-106 (E6) : un sort, et les états qu'il impose.
+    const bonus = caracteristique ? await bonusDe(c, caracteristique, { sort: true, etats: spellSummary(mecanique.effets).conditions }) : 0;
     const profil = profilDEtats({
       conditions: etatsDe(c).map((key) => ({
         key: cleDEtat(key),
@@ -406,7 +416,7 @@ async function jouer(
       label: c.label,
       ac: c.ac,
       bonusSauvegarde: () => bonus,
-      selonEtats: (a) => sauvegardeSelonEtats(profil, a) ?? (esquive.includes(a) ? "advantage" : null),
+      selonEtats: (a) => issueAvecSituation(sauvegardeSelonEtats(profil, a) ?? (esquive.includes(a) ? "advantage" : null), situationDe(c, a)),
     });
   }
   const lance = resoudreSortDePnj({

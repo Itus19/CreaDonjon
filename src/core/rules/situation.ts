@@ -1,0 +1,191 @@
+import type { ModifierCondition, Situation } from "../schemas/rule-blocks/primitives";
+import type { FormulaNode } from "../formula/ast";
+import { cleDEtat, combinerTous, profilDEtats, type Avantage } from "./etats";
+import { CONTACT_METRES, distance, type Point } from "./geometry";
+import { effectBranches, type EffectNode } from "./triggers";
+import type { Ability } from "./abilities";
+import type { DerivedSheet } from "./sheet";
+
+/**
+ * V4-106 — briques E6 (la sauvegarde contre une source) et E7 (l'avantage
+ * selon la situation). Un modificateur peut porter une condition (`if`,
+ * `ModifierCondition`) : il ne joue qu'au jet où elle est vraie. La fiche
+ * (`characterSheet`) les met de côté (`situationalModifiers`) ; ce module les
+ * lit au moment du jet, avec les faits que le serveur établit (le plan ou les
+ * zones, la lumière, la source de la sauvegarde). Module PUR.
+ *
+ * Un fait que le serveur ne sait pas établir est faux : le modificateur ne
+ * joue pas (on ne donne pas un avantage qu'on ne peut pas justifier).
+ */
+
+export interface FaitsDuJet {
+  situations: readonly Situation[];
+  /** Les états du porteur ; absent : inconnus. */
+  porteur?: readonly string[];
+  /** Les états de la cible de son attaque ; absent : inconnus. */
+  cible?: readonly string[];
+  /** Les états que la sauvegarde évite ou termine (`save_vs_condition`). */
+  etatsEnJeu?: readonly string[];
+}
+
+/** La condition d'un modificateur est-elle vraie pour ce jet ? Les états se comparent par leur clé (« Empoisonné » = `poisoned`). */
+export function conditionVaut(c: ModifierCondition, f: FaitsDuJet): boolean {
+  switch (c.op) {
+    case "and":
+      return c.args.every((a) => conditionVaut(a, f));
+    case "or":
+      return c.args.some((a) => conditionVaut(a, f));
+    case "not":
+      return !conditionVaut(c.args[0], f);
+    case "has_condition": {
+      // Les états inclus comptent : Étourdi est aussi Neutralisé.
+      const etats = c.who === "self" ? f.porteur : f.cible;
+      return etats !== undefined && avecInclus(etats).includes(cleDEtat(c.key));
+    }
+    case "situation":
+      return f.situations.includes(c.key);
+    case "save_vs_condition":
+      return (f.etatsEnJeu ?? []).some((e) => cleDEtat(e) === cleDEtat(c.key));
+  }
+}
+
+/** Les clés des états portés, ceux qu'ils incluent compris (Paralysé → Neutralisé). */
+function avecInclus(etats: readonly string[]): string[] {
+  return profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })) }).etats;
+}
+
+/** D'où vient une sauvegarde : un sort (donc un effet magique), un autre effet magique, les états qu'elle évite ou finit, une source que le porteur voit. */
+export interface SourceDeSauvegarde {
+  sort?: boolean;
+  magique?: boolean;
+  etats?: readonly string[];
+  sourceVue?: boolean;
+}
+
+/** Les faits d'une sauvegarde, d'après sa source et les états du porteur. */
+export function faitsDeSauvegarde(src: SourceDeSauvegarde, porteur?: readonly string[]): FaitsDuJet {
+  const situations: Situation[] = [];
+  if (src.sort) situations.push("save_vs_spell");
+  if (src.sort || src.magique) situations.push("save_vs_magic");
+  if (src.sourceVue) situations.push("save_vs_seen_source");
+  return { situations, ...(porteur ? { porteur } : {}), etatsEnJeu: src.etats ?? [] };
+}
+
+/** Les états que pose l'échec d'une sauvegarde (`apply_condition`), branches imbriquées comprises : ceux qu'elle évite. */
+export function etatsEnJeuDeLaSauvegarde(effet: { on_fail?: readonly EffectNode[] }): string[] {
+  const out: string[] = [];
+  const parcourir = (liste: readonly EffectNode[]) => {
+    for (const e of liste) {
+      if (e.action === "apply_condition" && !out.includes(e.key)) out.push(e.key);
+      for (const b of effectBranches(e)) parcourir(b);
+    }
+  };
+  parcourir(effet.on_fail ?? []);
+  return out;
+}
+
+/** Un modificateur tel que le jet le lit : déclaré (fiche de règle, trait de créature) ou résolu (fiche d'un personnage). */
+export interface ModificateurEnSituation {
+  target: string;
+  op: string;
+  value?: number | FormulaNode;
+  if?: ModifierCondition;
+  label?: string;
+}
+
+/**
+ * Ce que les modificateurs EN SITUATION font à un jet : l'avantage ou le
+ * désavantage (un de chaque, quel qu'en soit le nombre, s'annulent), le
+ * bonus chiffré, et les règles qui ont joué, pour le journal. `cibles` : les
+ * cibles du jet (`["save", "save.dex"]`, `["attack", "attack.weapon"]`). Un
+ * modificateur sans condition n'est pas lu ici : la fiche l'applique déjà.
+ */
+export function jetEnSituation(mods: readonly ModificateurEnSituation[], cibles: readonly string[], faits: FaitsDuJet): { avantage: Avantage; bonus: number; raisons: string[] } {
+  const avantages: Avantage[] = [];
+  let bonus = 0;
+  const raisons: string[] = [];
+  for (const m of mods) {
+    if (!m.if || !cibles.includes(m.target) || !conditionVaut(m.if, faits)) continue;
+    if (m.op === "advantage" || m.op === "disadvantage") avantages.push(m.op);
+    else if (m.op === "add" && typeof m.value === "number") bonus += m.value;
+    else continue;
+    if (m.label && !raisons.includes(m.label)) raisons.push(m.label);
+  }
+  return { avantage: combinerTous(...avantages), bonus, raisons };
+}
+
+/**
+ * Les traits de créature du SRD qui sont des modificateurs en situation, lus
+ * par leur nom (anglais du SRD ou français), comme `robustesseDesTraits` et
+ * `maitriseLesArmes` : les fiches de monstre n'ont que le texte de leurs
+ * traits tant que V4-60 ne les écrit pas en briques. Donnée fermée.
+ */
+const TRAITS_EN_SITUATION: readonly { noms: readonly string[]; modifiers: readonly ModificateurEnSituation[] }[] = [
+  {
+    // « Advantage on saving throws against spells and other magical effects » (34 monstres du SRD).
+    noms: ["magic resistance", "resistance a la magie"],
+    modifiers: [{ target: "save", op: "advantage", if: { op: "situation", key: "save_vs_magic" } }],
+  },
+  {
+    // « Advantage on an attack roll against a creature if at least one of its allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition » (16).
+    noms: ["pack tactics", "tactique de meute"],
+    modifiers: [{ target: "attack", op: "advantage", if: { op: "situation", key: "ally_adjacent_to_target" } }],
+  },
+  {
+    // « While in sunlight, Disadvantage on ability checks and attack rolls » (5).
+    noms: ["sunlight sensitivity", "sensibilite au soleil"],
+    modifiers: [
+      { target: "attack", op: "disadvantage", if: { op: "situation", key: "in_sunlight" } },
+      { target: "check", op: "disadvantage", if: { op: "situation", key: "in_sunlight" } },
+    ],
+  },
+];
+
+const nomNet = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Les modificateurs en situation que portent les traits d'une créature, chacun étiqueté du nom du trait. */
+export function modificateursDesTraits(traits: readonly { name: string }[] | undefined): ModificateurEnSituation[] {
+  const out: ModificateurEnSituation[] = [];
+  for (const t of traits ?? []) {
+    const net = nomNet(t.name);
+    const connu = TRAITS_EN_SITUATION.find((x) => x.noms.includes(net));
+    if (connu) out.push(...connu.modifiers.map((m) => ({ ...m, label: t.name })));
+  }
+  return out;
+}
+
+/**
+ * Un allié du porteur, non Neutralisé, est-il au contact de la cible (1,5 m
+ * sur le plan) ? `null` : la position de la cible est inconnue. Un allié sans
+ * position ne compte pas.
+ */
+export function allieAuContact(cible: Point | null, allies: readonly { pos: Point | null; conditions: readonly string[] }[]): boolean | null {
+  if (!cible) return null;
+  return allies.some((a) => a.pos !== null && distance(a.pos, cible) <= CONTACT_METRES + 1e-9 && !avecInclus(a.conditions).includes("incapacitated"));
+}
+
+/**
+ * E6 — ce que les modificateurs en situation de la fiche d'un personnage font
+ * à une de ses sauvegardes (`save`, `save.<car>`) : l'avantage ou le
+ * désavantage, le bonus chiffré, les règles qui ont joué.
+ */
+export function sauvegardeEnSituation(sheet: Pick<DerivedSheet, "situationalModifiers">, ability: Ability, faits: FaitsDuJet): { avantage: Avantage; bonus: number; raisons: string[] } {
+  return jetEnSituation(sheet.situationalModifiers, ["save", `save.${ability}`], faits);
+}
+
+/**
+ * L'issue d'une sauvegarde selon ses états (`sauvegardeSelonEtats` : ratée
+ * d'office, avantage, désavantage, `null`), complétée de l'avantage en
+ * situation. L'échec d'office l'emporte ; un avantage et un désavantage s'annulent.
+ */
+export function issueAvecSituation(issue: "fail" | "advantage" | "disadvantage" | null, avantage: Avantage): "fail" | "advantage" | "disadvantage" | null {
+  if (issue === "fail") return "fail";
+  const r = combinerTous(issue ?? "normal", avantage);
+  return r === "normal" ? null : r;
+}

@@ -1,4 +1,5 @@
 import "server-only";
+import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
 import { planResourceRegain } from "@/src/core/rules/resourceRegain";
@@ -477,6 +478,8 @@ export async function rollWeaponAttack(
      * (Chance), appliquées avant l'enregistrement. Fournie par la route de la fiche seulement : le jet ciblé a sa fenêtre.
      */
     adjust?: (ctx: CharacterActionContext, attack: AttackRollResult, critRange: number) => Promise<AttackRollResult>;
+    /** V4-106 (E7) : les faits du jet ciblé (allié au contact de la cible, états de la cible), pour ses modificateurs en situation. */
+    faits?: FaitsDuJet;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -491,7 +494,7 @@ export async function rollWeaponAttack(
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon) });
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ...(params.faits ? { faits: params.faits } : {}) });
   // Decision de perimetre (V1-B5) : aucune maitrise d'arme n'est modelisee
   // par classe aujourd'hui (seulement competences/JS, cf. sheet.ts) — le
   // bonus de maitrise est toujours applique aux attaques d'arme.

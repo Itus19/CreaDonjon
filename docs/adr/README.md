@@ -149,3 +149,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0153](0153-la-fiche-de-don-et-ses-prerequis.md) | La fiche de don : un bloc d'identité `feat`, des prérequis en conditions (`prerequisites` v2), la hausse de caractéristique en brique de `choices` | proposée |
 | [0154](0154-reagir-a-un-evenement.md) | Réagir à un événement hors jet, tomber à 0 PV, recharger à l'Initiative : un déclencheur `event`, des opérations fermées, la chute décidée une seule fois | proposée |
 | [0155](0155-la-sous-classe-cite-ses-aptitudes.md) | La sous-classe cite ses aptitudes (fiches `feature`) ; sorts toujours préparés (`granted_spells`) et colonne propre en blocs | proposée |
+| [0157](0157-le-modificateur-porte-sa-situation.md) | Le modificateur porte sa situation : une condition `if` du vocabulaire de `zCondition` (sauvegarde contre une source, avantage selon la situation), lue au jet, un fait inconnu est faux | proposée |
