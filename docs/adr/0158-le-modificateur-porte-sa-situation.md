@@ -1,4 +1,4 @@
-# ADR 0157 — Le modificateur porte sa situation
+# ADR 0158 — Le modificateur porte sa situation
 
 **Statut :** proposée (10 décembre 2026, V4-106).
 
