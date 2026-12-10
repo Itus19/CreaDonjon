@@ -24,6 +24,32 @@ export function BandeauPreparation({ prepares, budget, erreur }: { prepares: num
 }
 
 /**
+ * V4-129 (esquisse A) — le bandeau de la Mémorisation de sort, après un repos court : un seul échange,
+ * gardé en brouillon jusqu'à « Valider » ; « Garder tel quel » abandonne le brouillon.
+ */
+export function BandeauMemorisation({ change, occupe, erreur, onValider, onGarder }: { change: boolean; occupe: boolean; erreur: string | null; onValider: () => void; onGarder: () => void }) {
+  const t = useTranslations("creation.magie");
+  return (
+    <div role="status" className="flex flex-col gap-2 rounded-md border border-accent/50 bg-accent/10 px-3 py-2">
+      <p className="text-sm text-ink">{t("memorisation")}</p>
+      {erreur && (
+        <p role="alert" className="text-sm text-danger">
+          {erreur}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={!change || occupe} onClick={onValider} className="rounded-full border border-accent bg-accent px-3 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50">
+          {t("memorisationValider")}
+        </button>
+        <button type="button" disabled={!change || occupe} onClick={onGarder} className="rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:border-edge-strong disabled:opacity-50">
+          {t("memorisationGarder")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Le sort mineur remplacé à la fin d'un repos long : on choisit un sort mineur
  * connu, puis un sort mineur de la liste du magicien qu'on ne connaît pas
  * (même liste de pastilles qu'à la création). Le catalogue des sorts ne se

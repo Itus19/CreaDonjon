@@ -887,6 +887,16 @@ export async function patchCombatParticipant(
     }
   }
 
+  // V4-127 : la concentration d'une créature rompue ou remplacée emporte les effets qui en dépendaient (l'état
+  // que tient son sort chez ses cibles), comme celle d'un personnage (`setConcentration`).
+  if (!estPersonnage && params.patch.concentration !== undefined && participant.concentration !== null && JSON.stringify(participant.concentration) !== JSON.stringify(params.patch.concentration ?? null)) {
+    try {
+      await expireFeatureEffects(supabase, { campaignId: combat.campaign_id, events: [{ kind: "concentration_broken", source: `participant:${participant.id}` }], callerId: params.actorUserId, callerIsGm: true, combatId: combat.id });
+    } catch (err) {
+      console.error("Effets de concentration de la créature non retirés", participant.id, err);
+    }
+  }
+
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: participant.id,

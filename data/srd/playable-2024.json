@@ -4938,6 +4938,26 @@
       ]
     }
   },
+  "evoker-overchannel": {
+    "_regle": "Surcharge (Evocateur 14, V4-129) : degats maximaux d'un sort de magicien lance avec un emplacement de niveau 1 a 5. Le compteur dit combien de fois depuis le dernier repos long : la premiere sans contrecoup, puis 2d12 necrotiques par niveau d'emplacement, +1d12 par niveau a chaque fois (magicien.ts, contrecoupSurcharge).",
+    "resources": {
+      "resources": [
+        {
+          "key": "surcharge",
+          "label": {
+            "fr": "Surcharge magique",
+            "en": "Overchannel"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "La première fois que vous procédez ainsi"
+        }
+      ]
+    }
+  },
   "barbarian-reckless-attack": {
     "_regle": "Témérité (Barbare 2, V4-130) : au premier jet d'attaque du tour, l'avantage aux attaques basées sur la Force jusqu'au début du tour suivant, et l'avantage aux attaques contre soi. Effet « Téméraire » (1 round : il tombe au début du tour suivant du porteur). Solo : la phrase (« sans retenue ») ; table : à la première attaque.",
     "activation": {

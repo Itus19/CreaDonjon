@@ -93,8 +93,21 @@ export function playedByEngineCode(key: string): boolean {
  *   cible (`studiedAttackMark`, `advantageFromMarkers`), au solo et à la table.
  * - **Frappe malicieuse améliorée** (`rogue-improved-cunning-strike`, V4-125) :
  *   deux effets de Frappe malicieuse à la fois (`frappesMax`, `roublard.ts`).
+ * - **Sort mineur appuyé**, **Façonneur de sorts** (Évocateur) et **Mémorisation
+ *   de sort** (Magicien 5), V4-129 : la moitié des dégâts d'un sort mineur raté
+ *   ou sauvegardé, les épargnés d'une évocation, un échange de sort préparé au
+ *   repos court (`magicien.ts`, `checkMemorisation`), au solo et à la table.
  */
-const APTITUDES_JOUEES_EN_CODE: readonly string[] = ["wizard-ritual-adept", "wizard-spellcasting", "find-familiar", "fighter-studied-attacks", "rogue-improved-cunning-strike"];
+const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
+  "wizard-ritual-adept",
+  "wizard-spellcasting",
+  "find-familiar",
+  "fighter-studied-attacks",
+  "rogue-improved-cunning-strike",
+  "evoker-potent-cantrip",
+  "evoker-sculpt-spells",
+  "wizard-memorize-spell",
+];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
   feature: "feature",

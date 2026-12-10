@@ -10,6 +10,7 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   no_save_data: { status: 400, error: "Ce sort ne déclare pas de sauvegarde." },
   no_formula: { status: 400, error: "Cette action n'a pas de formule de dés." },
   no_slot_available: { status: 409, error: "Plus d'emplacement de ce niveau." },
+  no_free_cast: { status: 409, error: "Plus de lancer sans emplacement pour ce sort : un repos le rend." },
   not_a_weapon: { status: 400, error: "Cet objet n'est pas une arme." },
   item_not_found: { status: 404, error: "Objet ou sort introuvable sur la fiche." },
   not_a_spellcaster: { status: 400, error: "Ce personnage ne lance pas de sorts." },

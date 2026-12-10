@@ -13,7 +13,7 @@ import {
   type GenreJetCible,
 } from "@/lib/ui/initiative";
 import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui/initiativeApi";
-import { ErreurLancer, sortieSansDes, type CibleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
+import { ErreurLancer, sortieSansDes, type CibleDeJet, type PastilleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
 
 /**
  * Le préréglage d'un jet CIBLÉ de l'outil de dés (V3.1-38, V3.1-106) : « Cibler »
@@ -70,6 +70,24 @@ export interface ParametresJetCible {
   textes: TextesJetCible;
   /** Appelé après chaque jet appliqué (l'écran relit le combat, la fiche se recharge). */
   apresJet: () => void;
+  /**
+   * V4-129 (esquisse A) : les choix du magicien au lancer d'un sort, proposés seulement quand l'aptitude
+   * et le sort s'y prêtent : la Surcharge (`overchannel`), l'épargne du Façonneur de sorts (`spared`).
+   */
+  pastilles?: PastilleDeJet[];
+}
+
+/** V4-129 — les identifiants des pastilles que le serveur comprend, posés sur l'action du sort. */
+export const PASTILLE_SURCHARGE = "overchannel";
+export const PASTILLE_EPARGNE = "spared";
+
+function avecPastilles(action: DemandeJetCible["action"], cochees: readonly string[] | undefined): DemandeJetCible["action"] {
+  if (action.kind !== "spell" || !cochees || cochees.length === 0) return action;
+  return {
+    ...action,
+    ...(cochees.includes(PASTILLE_SURCHARGE) ? { overchannel: true } : {}),
+    ...(cochees.includes(PASTILLE_EPARGNE) ? { spared: true } : {}),
+  };
 }
 
 /** Les participants qu'un jet peut viser, avec leur camp et leurs PV. */
@@ -102,6 +120,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     cibles: p.joueur ? ciblesDuCombatJoueur(p.joueur, textes) : ciblesDuCombat(participants, textes),
     // Un jet d'attaque garde l'avantage au choix dans l'outil.
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
+    ...(p.pastilles && p.pastilles.length > 0 ? { pastilles: p.pastilles } : {}),
     lancer: async (cibleId, options) => {
       if (!cibleId) return null;
       const cible = participants.find((x) => x.id === cibleId);
@@ -129,6 +148,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             touche: false,
             critique: degats.critique,
             avantageInitial: undefined,
+            pastilles: undefined,
           });
           const suite: SuiteDeJet = { libelle: textes.lancerDegats(p.formule), lancer: lancerDegats, preReglage };
           if (validationMjRequise(p.acteur, cible)) {
@@ -145,7 +165,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
         }
       };
 
-      return executer({ kind: p.kind, acteur: p.acteur, action: p.action, cibleId }, { avantage: options.avantage, critique: p.critique });
+      return executer({ kind: p.kind, acteur: p.acteur, action: avecPastilles(p.action, options.pastilles), cibleId }, { avantage: options.avantage, critique: p.critique });
     },
   };
 }

@@ -673,6 +673,19 @@
       }
     ]
   },
+  "evoker-empowered-evocation": {
+    "_regle": "Evocation amelioree (Evocateur 10, V4-129) : le modificateur d'Intelligence s'ajoute aux degats d'un sort d'evocation (un seul jet de degats par sort dans le moteur).",
+    "modifiers": [
+      {
+        "target": "damage.spell.school.evocation",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "ability.int"
+        }
+      }
+    ]
+  },
   "barbarian-danger-sense": {
     "_regle": "Sens du danger (Barbare 2, V4-130) : l'avantage aux jets de sauvegarde de Dextérité, sauf sous l'état Neutralisé (`sensDuDangerJoue`, lu là où le moteur lance la sauvegarde : `avantageDeSauvegardeDeLaFiche`).",
     "modifiers": [

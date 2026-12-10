@@ -33,6 +33,23 @@ export function hasSpellbook(sc: Pick<SpellcastingBlockData, "known"> | undefine
   return spellbookKeys(sc).length > 0;
 }
 
+/** V4-129 — la clé que le repos court met dans `choices_to_refresh` pour la Mémorisation de sort : un seul échange. */
+export const MEMORIZE_REFRESH_KEY = "spellcasting:memorize";
+
+/**
+ * V4-129 — Mémorisation de sort : après un repos court, un seul sort préparé
+ * du grimoire est remplacé par un autre du grimoire (ou rien ne change). Le
+ * reste (grimoire, doublons, budget) se vérifie par `checkPreparation`.
+ */
+export function checkMemorisation(p: { spellcasting: Pick<SpellcastingBlockData, "known" | "prepared">; prepared: readonly string[] }): boolean {
+  const grimoire = new Set(spellbookKeys(p.spellcasting));
+  const avant = new Set(p.spellcasting.prepared.filter((k) => grimoire.has(k)));
+  const apres = new Set(p.prepared);
+  const retires = [...avant].filter((k) => !apres.has(k)).length;
+  const ajoutes = [...apres].filter((k) => !avant.has(k)).length;
+  return retires <= 1 && ajoutes <= 1 && apres.size <= avant.size;
+}
+
 export type PreparationRefusal = "not_in_spellbook" | "too_many" | "duplicate" | "bad_cantrip";
 
 /**

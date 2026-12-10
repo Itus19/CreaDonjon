@@ -200,7 +200,12 @@ export interface PreReglage {
    * rend de quoi afficher le jet. Grille, modificateur, avantage et DD sont alors
    * figés (ils le sont dans la demande). Échec : `null`, ou une `ErreurLancer`.
    */
-  lancer?: (cibleId: string | null, options: { avantage: AdvantageState }) => Promise<SortieJet | null>;
+  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[] }) => Promise<SortieJet | null>;
+  /**
+   * V4-129 (esquisse A, choix de l'auteur) : des choix à cocher avant « Lancer » (Surcharge, épargne du
+   * Façonneur de sorts). `lancer` reçoit les identifiants cochés ; le serveur vérifie qu'ils s'appliquent.
+   */
+  pastilles?: PastilleDeJet[];
   /** Avec `lancer` : l'avantage reste au choix dans l'outil (un jet ciblé d'attaque, V3.1-38) et `lancer` le reçoit. */
   avantageLibre?: boolean;
   /** Avec `lancer` : le DD posé par la demande, affiché figé avant le lancer (`null` : aucun, ou une CA que le serveur lit). */
@@ -210,6 +215,13 @@ export interface PreReglage {
    * liste et « Lancer » attend une cible : `lancer` reçoit son identifiant.
    */
   cibles?: CibleDeJet[];
+}
+
+/** V4-129 — un choix à cocher dans l'outil, avant le lancer : son libellé et ce qu'il fait, déjà traduits. */
+export interface PastilleDeJet {
+  id: string;
+  libelle: string;
+  detail?: string;
 }
 
 /** Un participant du combat qu'un jet peut viser (V3.1-38). */

@@ -541,6 +541,7 @@ export function modifierTargetLabel(target: string): string {
     const genre = target.startsWith("resist.") ? "Résistance" : target.startsWith("vulnerable.") ? "Vulnérabilité" : "Immunité";
     return `${genre} — ${(DAMAGE_TYPE_LABELS_FR[option.damageType] ?? option.damageType).toLowerCase()}`;
   }
+  if (option.category === "damage" && option.school) return `Dégâts — sort (école : ${(MAGIC_SCHOOL_LABELS_FR[option.school] ?? option.school).toLowerCase()})`;
   if (option.category === "damage" && option.damageType) return `Dégâts — sort (${(DAMAGE_TYPE_LABELS_FR[option.damageType] ?? option.damageType).toLowerCase()})`;
   if (option.ability) return `${category} — ${ABILITY_LABELS[option.ability]}`;
   if (option.skill) return `${category} — ${SKILL_LABELS_FR[option.skill]}`;

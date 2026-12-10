@@ -5,6 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
+import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { attackVerdict, damageAfterSave } from "@/src/core/rules/targeting";
@@ -72,7 +73,7 @@ function castableKeys(ctx: CharacterActionContext): string[] {
 
 export async function loadSpellBook(
   supabase: TypedClient,
-  params: { ctx: CharacterActionContext; locale: Locale; state: Pick<RuntimeState, "spell_slots_used" | "pact_slots_used"> | null }
+  params: { ctx: CharacterActionContext; locale: Locale; state: (Pick<RuntimeState, "spell_slots_used" | "pact_slots_used"> & Partial<Pick<RuntimeState, "resources">>) | null }
 ): Promise<SpellOption[]> {
   const keys = castableKeys(params.ctx);
   if (keys.length === 0) return [];
@@ -109,10 +110,21 @@ export async function loadSpellBook(
       castingTime: casting.data.casting_time,
       components: casting.data.components,
       ...(casting.data.material ? { material: casting.data.material } : {}),
+      school: casting.data.school,
+      ...freeCastOf(params.ctx, key, level, params.state?.resources ?? {}),
     });
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
   return out.sort((a, b) => a.level - b.level || a.label.localeCompare(b.label, params.locale));
+}
+
+/** V4-129 — le lancer gratuit d'un sort accordé (Maîtrise des sorts, Sorts de prédilection), s'il en reste un. */
+function freeCastOf(ctx: CharacterActionContext, key: string, level: number, resources: Readonly<Record<string, number>>): Pick<SpellOption, "freeCast"> {
+  const fc = ctx.sheet.grantedSpells.find((g) => g.key === key && g.freeCast)?.freeCast;
+  if (!fc || level < 1) return {};
+  if (fc.uses === "at_will") return { freeCast: "at_will" };
+  const reste = (fc.uses === "proficiency" ? ctx.sheet.proficiencyBonus : fc.uses) - (resources[freeCastKey(key)] ?? 0);
+  return reste > 0 ? { freeCast: reste } : {};
 }
 
 /** Ce que la barre d'intention reçoit : un sort se lit par son nom, ou par une forme explicite (« avec Soins »). */
@@ -242,7 +254,9 @@ async function holdByConcentration(
 }
 
 /** Les refus de la fiche jouable, dits dans les mots d'un sort. */
-function spellError(e: ActionErrorReason | "no_slot_available"): SpellErrorReason {
+function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast"): SpellErrorReason {
+  // V4-129 : le solo ne demande jamais `only` ; s'il le faisait, faute de lancer gratuit, c'est faute d'emplacement.
+  if (e === "no_free_cast") return "no_slot_available";
   return e === "item_not_found" || e === "not_a_weapon" ? "spell_not_known" : e;
 }
 
@@ -306,7 +320,11 @@ export async function castSoloSpell(
   if (!mode.ok) return { error: mode.reason };
   const rituel = mode.ritual;
   const slotLevel = spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
-  if (!rituel && params.dejaPaye !== true) {
+  // V4-129 : un lancer gratuit à son niveau (Maîtrise des sorts, Sorts de prédilection) ne demande aucun emplacement ;
+  // `castSpell` tranche (usage restant, « avec un emplacement » dans la phrase).
+  const veutEmplacement = emplacementDemande(params.text ?? "");
+  const gratuitPossible = spell.freeCast !== undefined && slotLevel === spell.level && (spell.freeCast === "at_will" || !veutEmplacement);
+  if (!rituel && params.dejaPaye !== true && !gratuitPossible) {
     const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
     if (!check.ok) return { error: check.reason };
   }
@@ -411,7 +429,19 @@ export async function castSoloSpell(
   const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
-  const castBase = { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, slotLevel, actorUserId: params.callerId, locale: params.locale, ...(rituel || params.dejaPaye ? { free: true } : {}) };
+  // V4-129 : la Surcharge et le lancer gratuit se demandent par la phrase (« je surcharge », « avec un emplacement »).
+  const castBase = {
+    entityId: ctx.entityId,
+    campaignId: params.campaignId,
+    spellKey: spell.key,
+    slotLevel,
+    actorUserId: params.callerId,
+    locale: params.locale,
+    ...(rituel || params.dejaPaye ? { free: true } : {}),
+    ...(veutEmplacement ? { freeCastMode: "never" as const } : {}),
+    ...(surchargeDemandee(params.text ?? "") ? { overchannel: true } : {}),
+  };
+  const appuye = ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP) && spell.level === 0;
   const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
   if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {
@@ -441,7 +471,8 @@ export async function castSoloSpell(
     if ("error" in rolled) return { error: spellError(rolled.error) };
     const attack = rolled.attack;
     const verdict = attackVerdict(attack, ac);
-    cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit", ...(energie ? { damageType: energie.type } : {}) });
+    // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
+    cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss"), ...(energie ? { damageType: energie.type } : {}) });
     if ("error" in cast) return { error: spellError(cast.error) };
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
@@ -452,6 +483,11 @@ export async function castSoloSpell(
     detail.attack = { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace };
     detail.ac = ac;
     detail.verdict = verdict;
+    const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: spell.level, degats: cast.damage.total }) : null;
+    if (moitie !== null && cast.damage) {
+      facts.push(`Sort mineur appuyé : ${target?.label ?? "la cible"} subit quand même ${moitie} dégâts (la moitié), sans autre effet.`);
+      detail.damage = { expression: cast.damage.expression, total: moitie, trace: cast.damage.trace, ...(typeDegats ? { damage_type: typeDegats } : {}) };
+    }
     if (verdict === "hit" && cast.damage) {
       facts.push(`Dégâts sur ${target?.label ?? "la cible"} : ${cast.damage.total}.`);
       // V3.2-213 : le type part avec les dégâts — résistances et immunités de la cible s'appliquent (`adjustDamage`).
@@ -484,11 +520,29 @@ export async function castSoloSpell(
     // Les dégâts se lancent une fois ; chaque cible fait sa propre sauvegarde (règles 2024).
     facts.push(`${who} lance ${spell.label}${sur} : sauvegarde de ${ABILITY_LABELS[saveAbility]} DD ${saveDc}.`);
     const issues: { id: string; label: string; passed: boolean; damage: number }[] = [];
+    // V4-129 (Façonneur de sorts) : les présents que la phrase épargne réussissent d'office, sans dégâts.
+    const epargnes = new Set(
+      protegesFaconneur({
+        actif: ctx.sheet.features.some((f) => f.key === SCULPT_SPELLS),
+        ecole: spell.school,
+        niveauDuSort: slotLevel,
+        choisies: epargnesDansLaPhrase(params.text ?? "", cibles.map((c) => c.label)).flatMap((nom) => cibles.filter((c) => c.label === nom).map((c) => c.id)),
+      })
+    );
+    if (epargnes.size > 0) facts.push(`Façonneur de sorts : ${listeFr(cibles.filter((c) => epargnes.has(c.id)).map((c) => c.label))} ${epargnes.size > 1 ? "sont épargnés" : "est épargné"} (sauvegarde réussie d'office, aucun dégât).`);
     for (const cible of cibles) {
+      if (epargnes.has(cible.id)) {
+        issues.push({ id: cible.id, label: cible.label, passed: true, damage: 0 });
+        continue;
+      }
       const { bonus, hint, selonEtats } = await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale });
       const abriDex = abris.get(cible.id) ?? 0;
       const jet = resoudreJetPnj(bonus + abriDex, saveDc, serverRng, selonEtats);
-      const amount = cast.damage ? damageAfterSave(cast.damage.total, jet.reussi, mechanics?.save?.effectOnSuccess) : 0;
+      const plein = cast.damage ? damageAfterSave(cast.damage.total, jet.reussi, mechanics?.save?.effectOnSuccess) : 0;
+      // V4-129 (Sort mineur appuyé) : une sauvegarde réussie contre un sort mineur coûte quand même la moitié.
+      const appuyee = jet.reussi && cast.damage && plein === 0 ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: spell.level, degats: cast.damage.total }) : null;
+      const amount = appuyee ?? plein;
+      if (appuyee !== null) facts.push(`Sort mineur appuyé : ${cible.label} subit quand même la moitié des dégâts.`);
       // ADR 0118 §5 : ni le dé ni le total de la cible — ils trahiraient sa fiche. Le DD et l'issue suffisent au récit.
       facts.push(
         `${cible.label} : sauvegarde ${jet.automatique ? "ratée d'office (ses états)" : jet.reussi ? "réussie" : "ratée"}${abriDex > 0 && !jet.automatique ? ` (abri : +${abriDex})` : ""}` +
@@ -572,7 +626,21 @@ export async function castSoloSpell(
     }
   }
 
-  if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
+  if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
+  else if (slotLevel > 0 && !rituel) facts.push(`Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
+  // V4-129 — Surcharge : les dégâts au maximum, puis le contrecoup nécrotique (Résistance et Immunité ignorées).
+  if (cast.overchannel) {
+    facts.push(`Surcharge magique : les dégâts de ${spell.label} sont au maximum.`);
+    const contrecoup = cast.overchannel.backlash;
+    if (contrecoup) {
+      facts.push(`Contrecoup de la Surcharge : ${who} subit ${contrecoup.total} dégâts nécrotiques (ni Résistance ni Immunité).`);
+      effects.push({ action: "deal_damage", who: ctx.entityId, amount: contrecoup.total });
+      detail.overchannel = { backlash: contrecoup.total, trace: contrecoup.trace };
+    } else {
+      facts.push(`C'est la première Surcharge depuis le dernier repos long : aucun contrecoup.`);
+      detail.overchannel = { backlash: 0 };
+    }
+  }
   if (cast.concentration) {
     if (cast.concentration.broken) facts.push(`La concentration de ${who} sur ${cast.concentration.broken.label} est rompue.`);
     facts.push(`${who} se concentre sur ${spell.label}.`);
