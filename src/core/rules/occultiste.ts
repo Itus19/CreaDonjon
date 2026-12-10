@@ -8,7 +8,6 @@ import { donPris } from "./faveursEpiques";
  */
 
 export const DECHARGE_DECHIRANTE = "eldritch-invocation-agonizing-blast";
-export const LANCE_OCCULTE = "eldritch-invocation-eldritch-spear";
 export const DECHARGE_REPULSIVE = "eldritch-invocation-repelling-blast";
 export const VIGUEUR_FIELONNE = "eldritch-invocation-fiendish-vigor";
 
@@ -23,11 +22,6 @@ export function sortsDesignes(choix: Readonly<Record<string, unknown>>, manifest
 /** Décharge déchirante : le modificateur de Charisme s'ajoute aux dégâts du sort mineur désigné. */
 export function bonusDeDechargeDechirante(choix: Readonly<Record<string, unknown>>, sort: string, modCharisme: number): number {
   return sortsDesignes(choix, DECHARGE_DECHIRANTE).includes(sort) ? modCharisme : 0;
-}
-
-/** Lance occulte : la portée du sort mineur désigné augmente de 9 m par niveau d'occultiste. */
-export function porteeDeLanceOcculte(choix: Readonly<Record<string, unknown>>, sort: string, niveauOccultiste: number): number {
-  return sortsDesignes(choix, LANCE_OCCULTE).includes(sort) ? 9 * niveauOccultiste : 0;
 }
 
 const TAILLES_REPOUSSABLES = new Set(["tiny", "small", "medium", "large"]);

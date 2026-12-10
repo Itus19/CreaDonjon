@@ -134,6 +134,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-134](backlog-v4/05-toutes-les-regles-jouables/134-l-ensorceleur-complet.md) | ☑ | Opus | sans | L'ensorceleur complet, niveaux 1 à 20, Sorcellerie draconique comprise | — |
 | [V4-135](backlog-v4/05-toutes-les-regles-jouables/135-les-actions-manquantes-des-monstres-srd.md) | ☑ | Opus | sans | Les actions bonus, réactions et actions légendaires manquantes des monstres du SRD 2024 | V4-60 |
 | [V4-136](backlog-v4/05-toutes-les-regles-jouables/136-l-occultiste-complet.md) | ☐ | Opus | sans | L'occultiste complet, niveaux 1 à 20, Protecteur Fiélon compris | V4-129, V4-133 |
+| [V4-137](backlog-v4/05-toutes-les-regles-jouables/137-le-pacte-de-la-lame.md) | ☐ | Opus | sans | Le Pacte de la lame et ses manifestations : arme de pacte, Lame assoiffée, Frappe occulte, Buveuse de vie | V4-136 |
+| [V4-138](backlog-v4/05-toutes-les-regles-jouables/138-le-familier-qui-attaque-et-la-page-des-noms.md) | ☐ | Opus | sans | Le Pacte de la chaîne et du grimoire au combat : le familier qui attaque, Présent des sauveurs, Perception transférée | V4-136, V4-122 |
 | [V4-139](backlog-v4/05-toutes-les-regles-jouables/139-les-actions-bonus-et-reactions-des-monstres.md) | ☑ | Opus | sans | Les actions bonus et réactions des monstres jouées par le moteur | V4-135 |
 | [V4-140](backlog-v4/05-toutes-les-regles-jouables/140-les-autres-actions-de-monstres.md) | ☑ | Opus | sans | Les autres actions de monstres : se cacher, changer de forme, avaler, réagir | V4-139 |
 | [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☐ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) | V4-107 |

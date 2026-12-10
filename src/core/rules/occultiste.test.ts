@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bonusDeDechargeDechirante, porteeDeLanceOcculte, repousseParDecharge, vigueurFielonne, sortsDesignes } from "./occultiste";
+import { bonusDeDechargeDechirante, repousseParDecharge, vigueurFielonne, sortsDesignes } from "./occultiste";
 
 const choix = {
   "warlock-eldritch-invocations.i2": ["eldritch-invocation-agonizing-blast"],
@@ -19,11 +19,6 @@ describe("V4-136 — Manifestations occultes sur un sort mineur désigné", () =
     expect(bonusDeDechargeDechirante(choix, "eldritch-blast", 4)).toBe(4);
     expect(bonusDeDechargeDechirante(choix, "chill-touch", 4)).toBe(4);
     expect(bonusDeDechargeDechirante(choix, "poison-spray", 4)).toBe(0);
-  });
-  it("Lance occulte : 9 m par niveau d'occultiste sur le sort désigné", () => {
-    const lance = { "x.i1": ["eldritch-invocation-eldritch-spear"], "x.i1.eldritch-invocation-eldritch-spear.cantrip": ["eldritch-blast"] };
-    expect(porteeDeLanceOcculte(lance, "eldritch-blast", 5)).toBe(45);
-    expect(porteeDeLanceOcculte(lance, "chill-touch", 5)).toBe(0);
   });
   it("Décharge répulsive : 3 m sur une cible de taille G ou moins touchée par le sort désigné", () => {
     expect(repousseParDecharge(choix, "eldritch-blast", "large")).toBe(3);

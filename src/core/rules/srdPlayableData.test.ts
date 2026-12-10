@@ -85,6 +85,8 @@ describe("les règles jouables du SRD écrites à la main", () => {
     // V3.1-167 : une aptitude que l'import fusionne entre classes (même nom, même texte : « Extra Attack ») se vise par sa clé fusionnée.
     for (const k of clesFusionnees()) connues.add(k);
     for (const e of SORTS_2014) if (e.index) connues.add(e.index);
+    // V4-136 : les Manifestations occultes, que l'import ajoute aux dons (data/srd/invocations-2024.json).
+    for (const k of Object.keys(JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/invocations-2024.json"), "utf-8")) as Record<string, unknown>)) if (!k.startsWith("_")) connues.add(k);
     for (const [key] of entrees) expect(connues.has(key), `clé inconnue du SRD : ${key}`).toBe(true);
   });
 

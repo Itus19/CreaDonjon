@@ -6507,5 +6507,137 @@
         }
       ]
     }
+  },
+  "pact-of-the-blade": {
+    "_regle": "V4-136 — Pacte de la lame : l'arme de pacte attend sa désignation (V4-137).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez utiliser votre modificateur de Charisme pour les jets d’attaque et de dégâts",
+          "missing": "Arme de pacte : invoquer ou lier une arme, le Charisme à l'attaque et aux dégâts, le type de dégâts au choix — V4-137.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-thirsting-blade": {
+    "_regle": "V4-136 — Lame assoiffée : attend l'arme de pacte (V4-137).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous recevez l’aptitude Attaque supplémentaire avec votre arme de pacte uniquement.",
+          "missing": "Attaque supplémentaire avec l'arme de pacte seulement — V4-137.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-devouring-blade": {
+    "_regle": "V4-136 — Lame dévorante : attend l'arme de pacte (V4-137).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "octroie deux attaques supplémentaires au lieu d’une",
+          "missing": "Deux attaques supplémentaires avec l'arme de pacte — V4-137.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-eldritch-smite": {
+    "_regle": "V4-136 — Frappe occulte : attend l'arme de pacte (V4-137).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires",
+          "missing": "Emplacement de pacte dépensé à la touche de l'arme de pacte, dégâts de force et À terre — V4-137.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-lifedrinker": {
+    "_regle": "V4-136 — Buveuse de vie : attend l'arme de pacte (V4-137).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez lui infliger 1d6 points de dégâts supplémentaires nécrotiques, psychiques ou radiants (au choix)",
+          "missing": "1d6 à la touche de l'arme de pacte et un dé de vie dépensé pour se soigner — V4-137.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "pact-of-the-chain": {
+    "_regle": "V4-136 — Pacte de la chaîne : le familier sans emplacement est accordé (granted-spells) ; l'attaque du familier attend V4-138.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction",
+          "missing": "Renoncer à une attaque pour que le familier attaque avec sa Réaction — V4-138. Le familier et ses formes spéciales se convoquent déjà (V4-122).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-investment-of-the-chain-master": {
+    "_regle": "V4-136 — Engagement du maître des chaînes : attend le familier qui attaque (V4-138).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Par une action Bonus, vous pouvez ordonner au familier d’entreprendre l’action Attaque.",
+          "missing": "Familier renforcé : vol ou nage, attaque par action Bonus, dégâts radiants ou nécrotiques, DD du lanceur, Résistance par Réaction — V4-138.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-gift-of-the-protectors": {
+    "_regle": "V4-136 — Présent des sauveurs : attend la page des noms (V4-138).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "elle tombe en fait magiquement à 1 point de vie",
+          "missing": "Une page de noms, et la première chute à 0 qui reste à 1 point de vie jusqu'au repos long — V4-138 (la brique stay_at_1 existe, V4-109).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-gaze-of-two-minds": {
+    "_regle": "V4-136 — Perception transférée : attend le lien sensoriel (V4-138).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez toucher une créature consentante afin de percevoir à travers ses sens",
+          "missing": "Percevoir par les sens d'une créature consentante et lancer depuis son espace — V4-138.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-one-with-shadows": {
+    "_regle": "V4-136 — Maître des ombres : le sort sans emplacement est accordé ; la condition de lumière attend V4-110.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Tant que vous vous trouvez dans une zone de Lumière faible ou de Ténèbres",
+          "missing": "La lumière de la scène n'est pas lue : le sort est permis partout — chantier de l'éclairage (V4-110).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "eldritch-invocation-devils-sight": {
+    "_regle": "V4-136 — Vision du diable : approchée par une vision dans le noir de 36 m.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vision du diable",
+          "missing": "Approchée par une vision dans le noir de 36 m ; voir dans les ténèbres magiques attend l'éclairage (V4-110).",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }
