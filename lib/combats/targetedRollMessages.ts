@@ -11,6 +11,7 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   no_formula: { status: 400, error: "Cette action n'a pas de formule de dés." },
   no_slot_available: { status: 409, error: "Plus d'emplacement de ce niveau." },
   no_free_cast: { status: 409, error: "Plus de lancer sans emplacement pour ce sort : un repos le rend." },
+  metamagic_refused: { status: 409, error: "Cette Métamagie ne joue pas : option non choisie, sort qui ne s’y prête pas, une option de trop, ou plus assez de points de sorcellerie." },
   not_a_weapon: { status: 400, error: "Cet objet n'est pas une arme." },
   item_not_found: { status: 404, error: "Objet ou sort introuvable sur la fiche." },
   not_a_spellcaster: { status: 400, error: "Ce personnage ne lance pas de sorts." },

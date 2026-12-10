@@ -1,4 +1,5 @@
 import "server-only";
+import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { areaTargets, rangeCheck } from "@/src/core/rules/geometry";
 import type { BonusDie } from "@/src/core/rules/sheet";
@@ -87,6 +88,8 @@ export type ActivateFeatureFailure =
   | "limit_reached"
   /** V4-122 : la forme choisie n'est ni listée par le sort, ni admise par sa fiche (type, FP). */
   | "creature_not_allowed"
+  /** V4-134 : la Sorcellerie innée pour 2 points (Sorcellerie incarnée) tant qu'il lui reste un usage. */
+  | "innate_uses_left"
   /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
   | "effect_not_movable";
 
@@ -327,6 +330,10 @@ export async function activateFeature(
 
   const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  if (params.ruleKey === SORCERY_INCARNATE) {
+    const maxInnee = ctx.sheet.resources.find((r) => r.key === "innate-sorcery")?.max ?? 0;
+    if (!incarneePermise({ usagesInnee: state.resources["innate-sorcery"] ?? 0, maxInnee })) return { ok: false, reason: "innate_uses_left" };
+  }
 
   // V3.1-181 (ADR 0078) : « une créature que vous voyez » — une cible non vue est refusée (rien n'est lu dans le cas courant).
   if (activation.targets.must_see && combatRow && lanceur && !deZone) {

@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
+import { FONT_OF_MAGIC, SORCERY_POINTS } from "@/src/core/rules/ensorceleur";
 import { choixOuverts } from "@/lib/ui/cheminCreation";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -279,12 +281,14 @@ export default function PlayableCharacterSheet({
   // V3.1-106 : attaque, dégâts et sorts ouvrent l'outil de dés pré-rempli ; le MJ peut y cibler un participant du combat en cours.
   const tApres = useTranslations("fiche.activation.apresSort");
   const pastillesDuBarbare = usePastillesDuBarbare(character.classes);
+  const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character.choices);
   const jets = useJetsDeLaFiche({
     entityId,
     campaignId,
     estMj: isWorldAdmin,
     apresSort: reloadRemote,
     barbare: pastillesDuBarbare,
+    ensorceleur: pastillesDeLEnsorceleur,
     suiteDuSort: (sort) =>
       suiteApresSort({
         features: sheet.features,
@@ -891,6 +895,20 @@ export default function PlayableCharacterSheet({
                         character,
                         onApres: apresPreparation,
                       }
+                }
+                sourceDeMagie={
+                  !apercu && sheet.features.some((f) => f.key === FONT_OF_MAGIC)
+                    ? {
+                        entityId,
+                        campaignId,
+                        slots: sheet.spellcasting?.slots ?? {},
+                        depenses: runtimeState?.spell_slots_used ?? {},
+                        pointsMax: sheet.resources.find((r) => r.key === SORCERY_POINTS)?.max ?? 0,
+                        pointsUtilises: runtimeState?.resources[SORCERY_POINTS] ?? 0,
+                        niveauEnsorceleur: character.classes.find((c) => c.class.kind === "rule" && c.class.key === "sorcerer")?.level ?? 0,
+                        onApres: reloadRemote,
+                      }
+                    : undefined
                 }
               />
             )}

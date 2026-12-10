@@ -1129,9 +1129,12 @@ export function characterSheet(
     if (computed.missingMulticlassTable) {
       warnings.push({ kind: "missing_multiclass_table", message: "Plusieurs classes lancent des sorts, mais ce ruleset n'a pas de table du multiclassé : emplacements non calculés." });
     }
+    // V4-134 : un bonus au DD des sorts (Sorcellerie innée) s'ajoute au calcul de base.
+    const nombres = spellNumbers(abilities[ability].mod, proficiencyBonus);
     spellcasting = {
       ability,
-      ...spellNumbers(abilities[ability].mod, proficiencyBonus),
+      ...nombres,
+      saveDc: stackOnto("spell_dc", allModifiers, nombres.saveDc, []).value,
       slots: computed.slots,
       ...(computed.pact ? { pactSlots: computed.pact } : {}),
     };

@@ -10,6 +10,7 @@ import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks";
 import { MAGIC_SCHOOL_LABELS_FR, MAGIC_SCHOOL_COLOR_VAR } from "@/src/i18n/fr";
 import { renderBlockData } from "@/components/rules/blockContentRenderer";
 import NomDeRegle from "./NomDeRegle";
+import SourceDeMagie from "./SourceDeMagie";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
 import { SPELLBOOK_CLASSES, checkMemorisation, hasSpellbook, spellbookKeys } from "@/src/core/rules/spellbook";
@@ -175,6 +176,7 @@ export default function MagicTab({
   grantedSpells = [],
   onTogglePrepared,
   preparation,
+  sourceDeMagie,
 }: {
   worldSlug: string;
   sortedKnownSpells: KnownSpellView[];
@@ -198,6 +200,8 @@ export default function MagicTab({
     /** Relit la fiche et le bloc `spellcasting` après un enregistrement. */
     onApres: () => Promise<void>;
   };
+  /** V4-134 (esquisse 3A) : la Source de magie de l'ensorceleur, sous les emplacements ; absente sans l'aptitude. */
+  sourceDeMagie?: React.ComponentProps<typeof SourceDeMagie>;
 }) {
   const t = useTranslations("creation.magie");
   const [erreurPrep, setErreurPrep] = useState<string | null>(null);
@@ -279,6 +283,7 @@ export default function MagicTab({
 
   return (
     <div className="flex flex-col gap-2 pt-3">
+      {sourceDeMagie && <SourceDeMagie {...sourceDeMagie} />}
       <p className="text-[10px] italic text-ink-muted">
         Sorts connus, triés par niveau. Préparez-les pour les retrouver dans l&apos;onglet Actions.
       </p>

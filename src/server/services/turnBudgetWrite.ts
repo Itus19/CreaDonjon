@@ -7,7 +7,7 @@ import { getActiveCombatForCampaign, listCombatParticipants, updateCombatPartici
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/core/rules/actionsCommunes";
 import { poserPret, type ActionPrepareeKind, type Declencheur } from "@/src/core/rules/actionPreparee";
-import { orderParticipants } from "@/src/server/services/combats";
+import { orderParticipants } from "@/src/server/services/combatOrder";
 import { estObjetDeSort, vitesseDeLObjetDeSort } from "@/src/core/rules/targeting";
 import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS, type BriquesDEffet } from "@/src/core/rules/etats";
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";

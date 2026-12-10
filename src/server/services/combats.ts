@@ -6,9 +6,7 @@ import {
   canPauseCombat,
   resumedCombatStatus,
   rollInitiative,
-  sortByInitiative,
   startCombat as computeStartCombat,
-  type CombatParticipantOrder,
 } from "@/src/core/rules/combat";
 import type { Rng } from "@/src/core/dice/rng";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
@@ -60,16 +58,8 @@ import { cleDEtat, combinerTous, profilDEtats, testSelonEtats } from "@/src/core
 
 type TypedClient = SupabaseClient<Database>;
 
-/** Ordonne des participants par initiative (noyau pur `sortByInitiative`) sans perdre la ligne complete — adapte snake_case (base) vers camelCase (coeur) a la frontiere, jamais l'inverse. */
-export function orderParticipants(rows: readonly CombatParticipantRow[]): CombatParticipantRow[] {
-  const orderable = rows.map((row): CombatParticipantOrder & { row: CombatParticipantRow } => ({
-    id: row.id,
-    initiative: row.initiative,
-    displayOrder: row.display_order,
-    row,
-  }));
-  return sortByInitiative(orderable).map((o) => o.row);
-}
+export { orderParticipants } from "@/src/server/services/combatOrder";
+import { orderParticipants } from "@/src/server/services/combatOrder";
 
 /** CA/PV max d'un monstre du ruleset, lus depuis son bloc `stat_block` deja extrait — `null` si l'entree ou son bloc sont introuvables (ruleset custom sans ce monstre). */
 async function getMonsterCombatStats(
