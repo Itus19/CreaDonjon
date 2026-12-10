@@ -141,6 +141,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☐ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) | V4-107 |
 | [V4-142](backlog-v4/05-toutes-les-regles-jouables/142-les-actions-de-monstres-a-declencheur.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts | V4-140 |
 | [V4-146](backlog-v4/05-toutes-les-regles-jouables/146-le-paladin-complet.md) | ☐ | Opus | sans | Le paladin complet, niveaux 1 à 20, Serment de dévotion compris | V4-131, V4-133 |
+| [V4-149](backlog-v4/05-toutes-les-regles-jouables/149-le-nimbe-sacre.md) | ☐ | Opus | sans | Le Nimbe sacré en entier : les dégâts radiants de l'aura, son soleil, le Périmètre sacré | V4-146, V4-108 |
+| [V4-152](backlog-v4/05-toutes-les-regles-jouables/152-l-abri.md) | ☐ | Opus | sans | L'abri : Abri partiel et Abri important lus à l'attaque et aux sauvegardes de Dextérité | V4-146 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
