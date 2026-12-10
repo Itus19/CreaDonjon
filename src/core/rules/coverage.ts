@@ -47,7 +47,7 @@ export interface RawGap {
 export type CoverageFacts =
   | { category: "feature" | "spell" | "magic_item" | "weapon" | "armor" | "class"; blockTypes: readonly string[]; gaps: readonly RawGap[] }
   | { category: "species" | "subclass"; parts: readonly CoverageResult[] }
-  | { category: "monster"; actions: readonly { name: string; attack: boolean; damage: boolean }[]; traits: readonly { name: string }[] }
+  | { category: "monster"; actions: readonly { name: string; attack: boolean; damage: boolean; /** V4-60 : le moteur la joue (briques, texte lu, incantation). */ played?: boolean }[]; traits: readonly { name: string }[] }
   | { category: "condition"; key: string }
   | { category: "out_of_scope" };
 
@@ -156,7 +156,7 @@ export function coverageOf(f: CoverageFacts): CoverageResult {
     }
     case "monster": {
       const gaps: CoverageGapOf[] = [
-        ...f.actions.filter((a) => !a.attack && !a.damage).map((a) => ({ brick: "monster_action" as const, text: a.name })),
+        ...f.actions.filter((a) => !a.played && !a.attack && !a.damage).map((a) => ({ brick: "monster_action" as const, text: a.name })),
         ...f.traits.map((t) => ({ brick: "monster_trait" as const, text: t.name })),
       ];
       return { state: gaps.length > 0 ? "partial" : "playable", gaps };

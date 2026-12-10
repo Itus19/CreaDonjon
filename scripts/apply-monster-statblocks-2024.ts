@@ -14,33 +14,8 @@
 // Lancement : npx tsx scripts/apply-monster-statblocks-2024.ts
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { toRawMonster, type ParsedMonster } from "./lib/statblock-en";
 
-interface ParsedMonster {
-  entry_key: string;
-  name: string;
-  index: string;
-  size: string;
-  type: string;
-  alignment: string;
-  armor_class: number;
-  hit_points: number;
-  hit_dice: string;
-  speed: Record<string, string>;
-  abilities: { str: number; dex: number; con: number; int: number; wis: number; cha: number };
-  skills: { name: string; bonus: number }[];
-  saving_throws: { ability: string; bonus: number }[];
-  senses: Record<string, string>;
-  languages: string;
-  challenge_rating: number;
-  xp: number;
-  proficiency_bonus: number;
-  traits: { name: string; description: string }[];
-  actions: { name: string; description: string; attack_bonus?: number; damage?: { dice: string; type?: string }[] }[];
-}
-
-function slug(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, "-");
-}
 
 /**
  * L'`entry_key` en base est parfois deja desambigue par ingest-srd.ts
@@ -62,61 +37,6 @@ function rawIndexFor(entryKey: string, baseIndices: Set<string>): string {
   return entryKey;
 }
 
-function toRawMonster(m: ParsedMonster, index: string): Record<string, unknown> {
-  const proficiencies: Record<string, unknown>[] = [];
-  for (const st of m.saving_throws) {
-    proficiencies.push({ value: st.bonus, proficiency: { index: `saving-throw-${st.ability.toLowerCase()}`, name: `Saving Throw: ${st.ability.toUpperCase()}` } });
-  }
-  for (const sk of m.skills) {
-    proficiencies.push({ value: sk.bonus, proficiency: { index: `skill-${slug(sk.name)}`, name: `Skill: ${sk.name}` } });
-  }
-
-  return {
-    index,
-    name: m.name,
-    size: m.size,
-    type: m.type,
-    alignment: m.alignment,
-    armor_class: [{ type: "natural", value: m.armor_class }],
-    hit_points: m.hit_points,
-    hit_dice: m.hit_dice,
-    speed: m.speed,
-    strength: m.abilities.str,
-    dexterity: m.abilities.dex,
-    constitution: m.abilities.con,
-    intelligence: m.abilities.int,
-    wisdom: m.abilities.wis,
-    charisma: m.abilities.cha,
-    proficiencies,
-    senses: m.senses,
-    languages: m.languages,
-    challenge_rating: m.challenge_rating,
-    xp: m.xp,
-    proficiency_bonus: m.proficiency_bonus,
-    special_abilities: m.traits.map((t) => ({ name: t.name, desc: t.description })),
-    actions: m.actions.map((a) => ({
-      name: a.name,
-      desc: a.description,
-      attack_bonus: a.attack_bonus,
-      damage: (a.damage ?? []).map((d) => ({ damage_dice: d.dice, damage_type: d.type ? { name: d.type } : undefined })),
-    })),
-    // Marque explicitement une reconstruction manuelle depuis le PDF
-    // officiel anglais (V1-D6), pas une source /2014/ ni une extraction
-    // automatique 5e-bits — future execution de ce script ou de
-    // extract-monster-statblocks-en.ts doit pouvoir distinguer "deja
-    // corrige" de "encore en 2014".
-    url: `/api/2024/monsters/${index}`,
-  };
-}
-
-// Deja authentiquement sourcees 2024 (url /api/2024/... des l'origine,
-// avant meme V1-D6 — Aboleth, Dragon noir/bleu adultes) : leur JSON
-// d'origine porte une structure plus riche que ce que reconstruit
-// extract-monster-statblocks-en.ts (sous-options de Multiattack, objets DC
-// avec type/valeur, recharge...). Les reecrire avec la forme simplifiee de
-// ce script serait une regression, pas une correction — jamais touchees
-// ici, y compris quand --force-all les fait apparaitre dans la sortie du
-// parseur pour verification.
 const ALREADY_AUTHENTIC_2024 = new Set(["aboleth", "adult-black-dragon", "adult-blue-dragon"]);
 
 function main() {

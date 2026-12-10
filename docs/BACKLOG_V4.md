@@ -81,7 +81,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-57](backlog-v4/05-toutes-les-regles-jouables/57-des-fiches-de-classes-et-sous-classes-standard.md) | ☑ | Opus | sans | Des fiches de classes et de sous-classes standard | — |
 | [V4-58](backlog-v4/05-toutes-les-regles-jouables/58-des-fiches-d-especes-et-d-historiques-standard.md) | ☑ | Opus | sans | Des fiches d'espèces et d'historiques standard | — |
 | [V4-59](backlog-v4/05-toutes-les-regles-jouables/59-des-fiches-d-objets-standard.md) | ☑ | Opus | sans | Des fiches d'objets magiques et d'équipement standard (dont le parchemin de sort) | — |
-| [V4-60](backlog-v4/05-toutes-les-regles-jouables/60-des-fiches-de-creatures-standard.md) | ☐ | Opus | sans | Des fiches de créatures standard | — |
+| [V4-60](backlog-v4/05-toutes-les-regles-jouables/60-des-fiches-de-creatures-standard.md) | ☑ | Opus | sans | Des fiches de créatures standard | — |
 | [V4-61](backlog-v4/05-toutes-les-regles-jouables/61-un-seul-vocabulaire-d-effets.md) | ☑ | Opus | sans | Un seul vocabulaire d'effets dans le noyau : l'ADR, les schémas, la lecture des anciennes fiches (lignes directrices : Fable) | — |
 | [V4-62](backlog-v4/05-toutes-les-regles-jouables/62-le-reste-du-manuel.md) | ☑ | Opus | sans | Le reste du Manuel 2024 dans la variante de la table : 22 sous-classes, 12 historiques, l'aasimar | — |
 | [V4-63](backlog-v4/05-toutes-les-regles-jouables/63-l-editeur-de-fiche-unique.md) | ☐ | Opus | sans | L'éditeur de fiche unique : créer et modifier ses règles, toutes familles (lignes directrices : Fable) | — |
@@ -132,7 +132,11 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-132](backlog-v4/05-toutes-les-regles-jouables/132-lancer-ou-poser-un-objet.md) | ☐ | Opus | sans | Lancer ou poser un objet d'équipement : flasque d'acide, feu grégeois, eau bénite, chausse-trappes | V4-59 |
 | [V4-133](backlog-v4/05-toutes-les-regles-jouables/133-la-faveur-epique-au-releve.md) | ☐ | Opus | sans | La Faveur épique jouée et comptée au relevé, pour toutes les classes | V4-130 |
 | [V4-134](backlog-v4/05-toutes-les-regles-jouables/134-l-ensorceleur-complet.md) | ☑ | Opus | sans | L'ensorceleur complet, niveaux 1 à 20, Sorcellerie draconique comprise | — |
+| [V4-135](backlog-v4/05-toutes-les-regles-jouables/135-les-actions-manquantes-des-monstres-srd.md) | ☑ | Opus | sans | Les actions bonus, réactions et actions légendaires manquantes des monstres du SRD 2024 | V4-60 |
+| [V4-139](backlog-v4/05-toutes-les-regles-jouables/139-les-actions-bonus-et-reactions-des-monstres.md) | ☑ | Opus | sans | Les actions bonus et réactions des monstres jouées par le moteur | V4-135 |
+| [V4-140](backlog-v4/05-toutes-les-regles-jouables/140-les-autres-actions-de-monstres.md) | ☑ | Opus | sans | Les autres actions de monstres : se cacher, changer de forme, avaler, réagir | V4-139 |
 | [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☐ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) | V4-107 |
+| [V4-142](backlog-v4/05-toutes-les-regles-jouables/142-les-actions-de-monstres-a-declencheur.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts | V4-140 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

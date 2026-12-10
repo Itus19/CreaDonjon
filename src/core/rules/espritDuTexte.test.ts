@@ -52,9 +52,9 @@ describe("V4-121 : la fiche texte d'un esprit convoqué, en profil en formules",
   it("les variantes sont trouvées dans les parenthèses, sans les mentions qui n'en sont pas", () => {
     expect(stat.profile_formulas?.variants?.map((v) => v.id)).toEqual(["air", "terre"]);
     const [air, terre] = stat.profile_formulas!.variants!;
-    expect(air).toMatchObject({ label: "Air", speed: { fly: "12 m (stationnaire)" }, damage_resistances: ["lightning", "thunder"], traits: ["Souffle léger (air)"], actions: ["Rafale (air)"], damage_type: "cold" });
-    expect(terre).toMatchObject({ label: "Terre", speed: { burrow: "6 m" }, damage_resistances: ["piercing"], condition_immunities: ["Pétrifié"], damage_type: "bludgeoning" });
-    expect(stat.speed).toEqual({ walk: "9 m" });
+    expect(air).toMatchObject({ label: "Air", speed: { fly: { value: 12, unit: "m" }, hover: true }, damage_resistances: ["lightning", "thunder"], traits: ["Souffle léger (air)"], actions: ["Rafale (air)"], damage_type: "cold" });
+    expect(terre).toMatchObject({ label: "Terre", speed: { burrow: { value: 6, unit: "m" } }, damage_resistances: ["piercing"], condition_immunities: ["Pétrifié"], damage_type: "bludgeoning" });
+    expect(stat.speed).toEqual({ walk: { value: 9, unit: "m" } });
     expect(stat.damage_resistances).toEqual(["poison"]);
     expect(stat.damage_immunities).toEqual(["poison"]);
     expect(stat.condition_immunities).toEqual(["Épuisement"]);

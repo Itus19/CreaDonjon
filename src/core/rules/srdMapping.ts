@@ -11,6 +11,8 @@ import type {
   WeaponBlockData,
 } from "../schemas/rule-blocks";
 import type { StatblockBlockData } from "../schemas/blocks/statblock";
+import type { ActionEntry } from "../schemas/rule-blocks/blocks";
+import { vitessesDe, vitessesEnPhrase } from "./vitessesCreature";
 
 /**
  * Traduction des donnees SRD deja importees (ruleset_entries, V1-A1/A2)
@@ -628,11 +630,13 @@ export function extractLanguages(fields: ParsedFields): LanguageEntry[] {
  * src/server/services/combats.ts) vers le bloc de FICHE `statblock`
  * (src/core/schemas/blocks/statblock.ts) — reutilise une creature deja
  * balancee du bestiaire pour un PNJ genere plutot que d'en inventer une
- * (retour utilisateur, generateur de PNJ). `attack_bonus`/`damage` d'une
- * action ne sont jamais reportes : `zStatblockEntry` n'a que `{name, text}`
- * par conception ("les valeurs sont plates, saisies directement", voir son
- * propre commentaire) — cette fiche n'est pas destinee a porter des jets
- * automatises comme une fiche de regle SRD.
+ * (retour utilisateur, generateur de PNJ).
+ *
+ * V4-60 (ADR 0160) : la fiche allégée est une vue de la fiche de créature
+ * standard. Chaque entrée garde son `id` et ses briques (`play`, l'`usage`
+ * d'un trait) : le tour de PNJ les joue sans relire le texte, dans la langue
+ * de la fiche. Une réaction (`play.cost`) va dans la liste des réactions ;
+ * les vitesses typées deviennent la phrase de la vue.
  */
 export function statblockFromMonsterBlocks(params: {
   statBlock: StatBlockBlockData;
@@ -641,6 +645,8 @@ export function statblockFromMonsterBlocks(params: {
   legendaryActions?: LegendaryActionsBlockData;
 }): StatblockBlockData {
   const { statBlock, traits, actions, legendaryActions } = params;
+  const entree = (a: ActionEntry) => ({ name: a.name, text: a.description, ...(a.id ? { id: a.id } : {}), ...(a.play ? { play: a.play } : {}) });
+  const toutes = actions?.actions ?? [];
   return {
     __v: 1,
     size: statBlock.size,
@@ -648,9 +654,7 @@ export function statblockFromMonsterBlocks(params: {
     alignment: statBlock.alignment,
     ac: { value: statBlock.armor_class },
     hp: { value: statBlock.hit_points, hit_dice: statBlock.hit_dice },
-    speed: Object.entries(statBlock.speed)
-      .map(([kind, value]) => (kind === "walk" ? value : `${kind} ${value}`))
-      .join(", "),
+    speed: vitessesEnPhrase(vitessesDe(statBlock.speed)),
     abilities: statBlock.abilities,
     saving_throws: statBlock.saving_throws
       ? (Object.fromEntries(statBlock.saving_throws.map((s) => [s.ability, s.bonus])) as Partial<Record<Ability, number>>)
@@ -659,10 +663,10 @@ export function statblockFromMonsterBlocks(params: {
     senses: statBlock.senses ? Object.entries(statBlock.senses).map(([k, v]) => `${k} ${v}`).join(", ") : undefined,
     languages: statBlock.languages,
     challenge_rating: statBlock.challenge_rating !== undefined ? String(statBlock.challenge_rating) : undefined,
-    traits: (traits?.traits ?? []).map((t) => ({ name: t.name, text: t.description })),
-    actions: (actions?.actions ?? []).map((a) => ({ name: a.name, text: a.description })),
-    reactions: [],
-    legendary_actions: (legendaryActions?.actions ?? []).map((a) => ({ name: a.name, text: a.description })),
+    traits: (traits?.traits ?? []).map((t) => ({ name: t.name, text: t.description, ...(t.id ? { id: t.id } : {}), ...(t.usage ? { usage: t.usage } : {}) })),
+    actions: toutes.filter((a) => a.play?.cost !== "reaction").map(entree),
+    reactions: toutes.filter((a) => a.play?.cost === "reaction").map(entree),
+    legendary_actions: (legendaryActions?.actions ?? []).map(entree),
   };
 }
 

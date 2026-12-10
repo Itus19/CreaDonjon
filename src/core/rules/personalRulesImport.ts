@@ -10,6 +10,7 @@
 // règles, catalogue des dons par catégorie, sorts d'une classe) fonctionne
 // alors sans un chemin de plus pour le contenu personnel.
 
+import { vitessesDeLaPhrase } from "./vitessesCreature";
 import { spellCastingV1ToV2 } from "./spellForm";
 import { FEAT_CATEGORIES, prerequisitesV1ToV2 } from "../schemas/rule-blocks/featBlocks";
 import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
@@ -312,7 +313,8 @@ function fixedStatBlock(raw: RawRecord): unknown | null {
     armor_class: Number(ac[1]),
     hit_points: Number(hp[1]),
     hit_dice: hp[2].trim(),
-    speed: { walk: str(raw.speed) ?? "" },
+    // V4-60 : vitesses typées ; « 9 m, vol 18 m » se lit mode par mode.
+    speed: vitessesDeLaPhrase(str(raw.speed) ?? ""),
     abilities: scores,
     damage_vulnerabilities: strList(raw.vulnerabilities),
     damage_resistances: strList(raw.resistances),

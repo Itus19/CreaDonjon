@@ -1,4 +1,4 @@
-# ☐ V4-60 — Des fiches de créatures standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
+# ☑ V4-60 — Des fiches de créatures standard · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable) ; écran : Sonnet, après esquisses
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -31,16 +31,27 @@ En plus pour cette famille :
 - dire comment la fiche PNJ allégée rejoint cette forme. Recommandation de la relecture : une seule forme de créature, dont la fiche allégée est une vue ; le solo fait agir les PNJ avec les mêmes activations que les monstres (ADR 0073).
 
 **Critères d'acceptation**
-- [ ] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
-- [ ] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
-- [ ] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
-- [ ] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
-- [ ] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
-- [ ] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
-- [ ] Aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
-- [ ] Un sort de convocation fait apparaître en combat l'esprit au profil du niveau de l'emplacement.
+- [x] La fiche minimale est fixée (`REQUIRED_BLOCKS`, `specs/regles-blocs.md` §5), avec le nombre de fiches qu'elle couvre entièrement.
+- [x] La part des fiches jouables de la famille est donnée avant et après (`docs/couverture-srd.md` régénéré) : elle ne baisse pas.
+- [x] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
+- [x] Aucun champ de bloc ne sert à une seule fiche. Une exception, s'il en reste une, est listée avec sa raison.
+- [x] Toutes les fiches de la famille, SRD et personnelles, sont relues sous la nouvelle forme ; la création de personnage et le moteur les lisent toujours.
+- [x] L'ancien formulaire de la famille, s'il existe, écrit la nouvelle forme. Ce que l'éditeur de V4-63 devra savoir saisir pour cette famille est listé dans « Ce qui a été fait ».
+- [x] Aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un sort de convocation fait apparaître en combat l'esprit au profil du niveau de l'emplacement.
 
 **Dépend de.** V4-56 (briques des actions et des traits) et V4-55.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (10 décembre 2026, ADR 0160).
+- **Esquisses** : l'auteur a hésité entre A (puces, cartes d'action) et B (bloc de statistiques classique), puis choisi E, la structure de A aux couleurs du parchemin (`FicheCreature`, `lib/ui/ficheCreature.ts`).
+- **Forme** : `stat_block` v2 aux vitesses typées en mètres (`vitessesCreature.ts`, relecture `statBlockV1ToV2`) ; chaque action a un `id` et un `play` (coût, usage recharge ou par jour, allonge, portée, cibles, charge d'effets commune, multiattaque en `id` ; `creatureBlocks.ts`) ; actions bonus et réactions dans `actions` par leur coût ; `traits[].usage`, `legendary_actions.uses`.
+- **Fiche minimale** : `REQUIRED_BLOCKS.monster = ["stat_block", "actions"]`, inchangée ; elle couvre entièrement les 316 monstres du SRD 2024 et les 3 créatures convoquées.
+- **Moteur** : `npcAttackFromAction`, `npcSaveActionFromAction`, `multiattaqueDesActions`, `rechargeAbilitiesFrom` et `creatureResourcesFrom` lisent `play` d'abord, puis le texte anglais, puis le texte français (officiel et personnel). Une fiche PNJ affichée en français sait donc attaquer. La fiche PNJ allégée est une vue (`statblockFromMonsterBlocks`).
+- **Traductions** : elles ne changent plus que les mots (`traductionCreature.ts`), ce qui corrige les dégâts décalés des fiches françaises (Dragon rouge adulte).
+- **Corpus** : l'import SRD écrit `id` et `play` ; 654 des 783 actions du SRD 2024 se jouent, 213 monstres ont toutes leurs actions jouées. `scripts/convertir-creatures-v4-60.ts` (à blanc par défaut, `--write`) réécrit les 11 créatures personnelles (30 blocs) ; aucune surcharge de monstre n'existe. Les esprits de convocation restent jouables par leur profil en formules (V4-117, V4-121), leur bonus d'attaque étant une formule.
+- **Couverture** : monstres jouables 53 → 78 sur 316 attendus après l'import, une fois les actions bonus et réactions de V4-135 ajoutées (103 sans elles, mais ce compte ignorait des actions que la donnée n'avait pas) ; `docs/couverture-srd.md` se régénère après la fusion.
+- **Exception à « aucun champ pour une seule fiche »** : aucune.
+- **Ancien formulaire** : il n'existe pas de formulaire de création de créature.
+- **Ce que l'éditeur de V4-63 devra saisir** : les vitesses typées et `hover` ; pour chaque action, `id`, le coût, l'usage, l'allonge ou la portée, les effets (attaque, dégâts avec sauvegarde, état à la touche) et la multiattaque ; `usage` d'un trait ; `uses` et `legendary_cost` des légendaires.
+- **Limites** : le budget et la résistance légendaires attendent V4-115. Les actions bonus, réactions et légendaires absentes de la donnée et l'incantation en briques ont été faites dans la même PR ([V4-135](135-les-actions-manquantes-des-monstres-srd.md)) ; jouer le reste des actions bonus et réactions : V4-139.

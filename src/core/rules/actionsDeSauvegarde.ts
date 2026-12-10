@@ -2,10 +2,12 @@ import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
 import type { Ability } from "./abilities";
 import { runEffectList } from "./effectList";
-import { formuleDeDegats, type NpcDamage } from "./npcRolls";
+import { degatsDeFormule, formuleDeDegats, typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import type { ZoneDeSort } from "./npcSpells";
 import { feetToMeters } from "./spellForm";
 import type { EffectNode } from "./triggers";
+import type { FormulaNode } from "../formula/ast";
+import type { CreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 
 /**
  * V4-104 — les actions de créature à sauvegarde (souffles, toiles, crachats),
@@ -42,9 +44,75 @@ const ZONE = /(\d+)-foot(?:-long|-radius)?(?:,\s*\d+-foot-?\s*wide)?\s+(Cone|Lin
 const DEGATS = /^\d+\s+\((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)\s+([A-Za-z]+) damage/i;
 const ETAT = /the target has the (\w+) condition/i;
 
-export function npcSaveActionFromAction(action: { name: string; text: string }): NpcSaveAction | null {
-  const m = TETE.exec(action.text.trim());
+/** V4-60 (ADR 0160) — l'action à sauvegarde que décrit la fiche en briques (`play`), sinon son texte (anglais, puis français). */
+export function npcSaveActionFromAction(action: ActionDeFiche): NpcSaveAction | null {
+  const jouee = action.play ? npcSaveActionFromPlay(action.name, action.play) : null;
+  return jouee ?? npcSaveActionFromText(action);
+}
+
+/** La moitié d'une formule, arrondie à l'inférieur, telle que l'écrit une branche « Réussite : demi-dégâts ». */
+export function moitie(f: FormulaNode): FormulaNode {
+  return { op: "floor", args: [{ op: "div", args: [f, { op: "num", value: 2 }] }] };
+}
+
+/** V4-60 — la sauvegarde de `play` : l'effet `saving_throw` et ses deux branches, la zone de `targets`. `null` sans sauvegarde jouable. */
+export function npcSaveActionFromPlay(name: string, play: CreatureActionPlay): NpcSaveAction | null {
+  const effet = play.effects?.find((e) => e.action === "saving_throw");
+  if (!effet || effet.action !== "saving_throw" || effet.dc.op !== "num") return null;
+  const coup = (effet.on_fail ?? []).find((e) => e.action === "deal_damage");
+  const failDamage = coup?.action === "deal_damage" ? degatsDeFormule(coup.amount, coup.damage_type ?? "") : null;
+  const etat = (effet.on_fail ?? []).find((e) => e.action === "apply_condition");
+  const failCondition = etat?.action === "apply_condition" ? etat.key : null;
+  if (!failDamage && !failCondition) return null;
+  const demi = (effet.on_pass ?? []).find((e) => e.action === "deal_damage");
+  return {
+    name,
+    ability: effet.ability as Ability,
+    dc: effet.dc.value,
+    zone: play.targets?.kind === "area" && play.targets.area ? play.targets.area : null,
+    failDamage,
+    failCondition,
+    halfOnSuccess: demi?.action === "deal_damage" && demi.amount.op === "floor",
+  };
+}
+
+const CARAC_FR: Readonly<Record<string, Ability>> = { force: "str", dextérité: "dex", constitution: "con", intelligence: "int", sagesse: "wis", charisme: "cha" };
+const TETE_FR = /^JS (Force|Dextérité|Constitution|Intelligence|Sagesse|Charisme)\s*:\s*DD (\d+),\s*([\s\S]+?)\.\s+Échec\s*:\s*([\s\S]+?)(?:\s+Réussite\s*:\s*([\s\S]+?))?(?:\s+Échec ou réussite\s*:[\s\S]*)?$/i;
+const ZONE_FR = /\b(Cône|Ligne|Sphère|Cube|Émanation|Cylindre)\s+de\s+(\d+(?:,\d+)?)\s*m\b/i;
+const FORME_FR: Readonly<Record<string, ZoneDeSort["shape"]>> = { cône: "cone", ligne: "line", sphère: "sphere", cube: "cube", émanation: "emanation", cylindre: "cylinder" };
+const DEGATS_FR = /^\d+\s+\((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)\s+dégâts\s+((?:de |d['’])?[a-zà-ÿ]+)/i;
+
+/** V4-60 — « JS Dextérité : DD 21, chaque créature dans un Cône de 18 m. Échec : 59 (17d6) dégâts de feu. Réussite : demi-dégâts. » */
+function npcSaveActionFromFrench(action: { name: string; text: string }): NpcSaveAction | null {
+  const m = TETE_FR.exec(action.text.trim());
   if (!m) return null;
+  if (/répète (?:le|son) jet|jusqu['’]à la fin|premier échec/i.test(action.text)) return null;
+  const z = ZONE_FR.exec(m[3]!);
+  const shape = z ? FORME_FR[z[1]!.toLowerCase()] : undefined;
+  const zone: ZoneDeSort | null =
+    z && shape
+      ? { shape, size: Number(z[2]!.replace(",", ".")), origin: shape === "cone" || shape === "line" || shape === "emanation" ? "self" : "point", ...(shape === "line" ? { width: 1.5 } : {}) }
+      : null;
+  const d = DEGATS_FR.exec(m[4]!.trim());
+  const type = d ? typeDeDegatsFr(d[5]!) : null;
+  const signe = d && (d[3] === "-" || d[3] === "−") ? -1 : 1;
+  const failDamage: NpcDamage | null = d && type ? { count: Number(d[1]), faces: Number(d[2]), bonus: d[4] ? signe * Number(d[4]) : 0, type } : null;
+  if (!failDamage) return null;
+  return {
+    name: action.name,
+    ability: CARAC_FR[m[1]!.toLowerCase()]!,
+    dc: Number(m[2]),
+    zone,
+    failDamage,
+    failCondition: null,
+    halfOnSuccess: /^demi-dégâts/i.test((m[5] ?? "").trim()),
+  };
+}
+
+/** L'action à sauvegarde lue dans son texte : la forme anglaise du SRD 2024, sinon sa traduction officielle. */
+export function npcSaveActionFromText(action: { name: string; text: string }): NpcSaveAction | null {
+  const m = TETE.exec(action.text.trim());
+  if (!m) return npcSaveActionFromFrench(action);
   const echec = m[4]!;
   // Échec en deux temps, sauvegarde répétée, durée en tours : l'effet qui dure le dira (V4-105), pas une lecture à moitié.
   if (/repeats the save|until the end of|first failure/i.test(action.text)) return null;

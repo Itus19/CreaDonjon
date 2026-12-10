@@ -1,3 +1,4 @@
+import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
@@ -1098,7 +1099,7 @@ export async function resolveTargetedRoll(
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
         kind: "attack",
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
-        attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map((a) => ({ name: a.name, text: a.description ?? "" }))) : 1),
+        attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
         ...(enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         callerIsGm: !joueur,
       });

@@ -7,7 +7,7 @@ import { resolveDamageRoll } from "@/src/core/rules/action";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { formatFormulaNode } from "@/src/core/formula";
 import { DAMAGE_TYPE_LABELS_FR, resoudreAttaquePnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
-import { incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
+import { cleDUsage, incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import { spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -60,6 +60,17 @@ export function formuleAuNiveau(m: MecaniqueSort, niveau: number): string | null
   const base = spellSummary(m.effets).formula;
   if (!base || !m.typeDegats) return null;
   return m.scaling ? resolveScaledFormulaText(m.scaling, niveau, m.effets, base) : formatFormulaNode(base);
+}
+
+/**
+ * V4-140 — les soins d'un sort de soin (Soins, Mot de guérison) lancé par un PNJ au niveau dit : sa formule
+ * (« 2d8 + MOD »), le modificateur de sa caractéristique d'incantation, dé du serveur (règle 8). `null` : pas un soin.
+ */
+export function lancerUnSoin(m: MecaniqueSort, niveau: number, modIncantation: number): number | null {
+  const base = m.genre === "heal" ? spellSummary(m.effets).formula : undefined;
+  if (!base) return null;
+  const texte = m.scaling ? resolveScaledFormulaText(m.scaling, niveau, m.effets, base) : formatFormulaNode(base);
+  return Math.max(0, resolveDamageRoll({ formula: texte, critical: false, refs: { [SPELL_MOD_REF]: modIncantation } }, serverRng).total);
 }
 
 /**
@@ -126,7 +137,7 @@ export function sortsJouables(
       {
         key: s.key,
         usages: s.usages,
-        utilises: utilises[`spell:${s.key}`] ?? 0,
+        utilises: utilises[cleDUsage(s)] ?? 0,
         moyenne: formule ? moyenneFormule(formule) : 0,
         impose: m.impose,
         ...(touches !== 1 ? { touches } : {}),

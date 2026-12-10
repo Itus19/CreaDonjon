@@ -18,6 +18,7 @@ import { SKILL_ABILITIES, type Ability, type Skill } from "./abilities";
 import type { FormulaNode } from "../formula/ast";
 import { runEffectList } from "./effectList";
 import type { EffectNode, ResolvedEffect, TriggerActorState } from "./triggers";
+import type { CreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 
 export interface NpcDamage {
   /** 0 avec `faces` 0 : des dégâts fixes (« Hit: 1 Bludgeoning damage »). */
@@ -116,8 +117,134 @@ export function effetDAttaque(attack: NpcAttack): EffectNode {
   };
 }
 
-export function npcAttackFromAction(action: { name: string; text: string }): NpcAttack | null {
+/**
+ * V4-60 (ADR 0160) — une action de créature telle que la lisent les tours de
+ * PNJ : son nom, son texte, et ce qu'elle fait en briques (`play`) quand la
+ * fiche le dit. `play` d'abord ; à défaut, le texte (lecture tolérante d'une
+ * fiche d'avant, ou saisie à la main).
+ */
+export interface ActionDeFiche {
+  name: string;
+  text: string;
+  id?: string;
+  play?: CreatureActionPlay;
+}
+
+/** Une formule de dégâts simple (`2d6`, `2d6 + 3`, `2d6 - 1`, `4`) en dés ; `null` si elle ne se ramène pas à ça. */
+export function degatsDeFormule(f: FormulaNode, type: string): NpcDamage | null {
+  const desFixes = (d: FormulaNode): { count: number; faces: number } | null =>
+    d.op === "dice" && typeof d.count === "number" && typeof d.faces === "number" && !d.keep ? { count: d.count, faces: d.faces } : null;
+  if (f.op === "num") return { count: 0, faces: 0, bonus: f.value, type };
+  const seuls = desFixes(f);
+  if (seuls) return { ...seuls, bonus: 0, type };
+  if (f.op === "add" || f.op === "sub") {
+    const [a, b] = f.args;
+    const des = desFixes(a);
+    if (des && b.op === "num") return { ...des, bonus: f.op === "add" ? b.value : -b.value, type };
+  }
+  return null;
+}
+
+/** V4-60 — l'attaque que décrit `play` (l'effet `attack` et ses dégâts à la touche), ou `null`. */
+export function npcAttackFromPlay(name: string, play: CreatureActionPlay): NpcAttack | null {
+  const effet = play.effects?.find((e) => e.action === "attack");
+  if (!effet || effet.action !== "attack" || effet.bonus.op !== "num") return null;
+  const damage: NpcDamage[] = [];
+  const onHit: EffectNode[] = [];
+  for (const e of effet.on_hit ?? []) {
+    const d = e.action === "deal_damage" ? degatsDeFormule(e.amount, e.damage_type ?? "") : null;
+    if (d) damage.push(d);
+    else onHit.push(e);
+  }
+  const melee = effet.reach === "melee" || play.reach !== undefined;
+  const ranged = effet.reach === "ranged" || play.range !== undefined;
+  return { name, melee, ranged, attackBonus: effet.bonus.value, damage, ...(onHit.length > 0 ? { onHit } : {}) };
+}
+
+export function npcAttackFromAction(action: ActionDeFiche): NpcAttack | null {
+  const jouee = action.play ? npcAttackFromPlay(action.name, action.play) : null;
+  if (jouee) return jouee;
+  return npcAttackFromText(action);
+}
+
+const TYPE_FR: Readonly<Record<string, string>> = {
+  tranchants: "slashing",
+  tranchant: "slashing",
+  perforants: "piercing",
+  perforant: "piercing",
+  contondants: "bludgeoning",
+  contondant: "bludgeoning",
+  poison: "poison",
+  feu: "fire",
+  froid: "cold",
+  foudre: "lightning",
+  acide: "acid",
+  nécrotiques: "necrotic",
+  nécrotique: "necrotic",
+  radiants: "radiant",
+  radiant: "radiant",
+  psychiques: "psychic",
+  psychique: "psychic",
+  tonnerre: "thunder",
+  force: "force",
+};
+/** « dégâts tranchants », « dégâts de feu », « dégâts d’acide » → la clé anglaise du SRD ; `null` si le mot est inconnu. */
+export function typeDeDegatsFr(mots: string): string | null {
+  const m = /^(?:de |d['’])?([a-zà-ÿ]+)/i.exec(mots.trim());
+  return m ? (TYPE_FR[m[1]!.toLowerCase()] ?? null) : null;
+}
+
+// « Corps à corps : +14 » (SRD officiel) ou « corps à corps +4 » / « corps à corps ou à distance +3 » (saisie personnelle).
+const JET_FR = /^(Corps à corps ou (?:à )?distance|Corps à corps|(?:À )?distance)\s*:?\s*([+\-−]\s*\d+)/i;
+const DES_FR = /\((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)\s*(?:dégâts\s+)?((?:de |d['’])?[a-zà-ÿ]+)/gi;
+const FIXES_FR = /Touché\s*:\s*(\d+)\s+dégâts?\s+((?:de |d['’])?[a-zà-ÿ]+)/i;
+
+/** V4-60 — « Corps à corps : +14, allonge 3 m. Touché : 13 (1d10 + 8) dégâts tranchants plus 5 (2d4) dégâts de feu. » (SRD 5.2.1 en français). */
+function npcAttackFromFrench(action: { name: string; text: string }): NpcAttack | null {
+  const jet = JET_FR.exec(action.text.trim());
+  if (!jet) return null;
+  const portee = jet[1]!.toLowerCase();
+  const damage: NpcDamage[] = [];
+  for (const m of action.text.matchAll(DES_FR)) {
+    const type = typeDeDegatsFr(m[5]!);
+    if (!type) continue;
+    const signe = m[3] === "-" || m[3] === "−" ? -1 : 1;
+    damage.push({ count: Number(m[1]), faces: Number(m[2]), bonus: m[4] ? signe * Number(m[4]) : 0, type });
+  }
+  if (damage.length === 0) {
+    const fixes = FIXES_FR.exec(action.text);
+    const type = fixes ? typeDeDegatsFr(fixes[2]!) : null;
+    if (fixes && type) damage.push({ count: 0, faces: 0, bonus: Number(fixes[1]), type });
+  }
+  return {
+    name: action.name,
+    melee: !/^(?:à )?distance$/.test(portee),
+    ranged: portee !== "corps à corps",
+    attackBonus: entier(jet[2]!),
+    damage,
+  };
+}
+
+/** L'allonge et la portée d'une attaque, en mètres, lues dans son texte anglais ou français. */
+export function porteeDuTexte(text: string): { reach?: number; range?: { normal: number; long?: number } } {
+  const pieds = (n: string) => Math.round(Number(n) * 0.3 * 100) / 100;
+  const metres = (n: string) => Number(n.replace(",", "."));
+  const out: { reach?: number; range?: { normal: number; long?: number } } = {};
+  const reachEn = /\breach (\d+) ft/i.exec(text);
+  const reachFr = /\ballonge (\d+(?:,\d+)?) m\b/i.exec(text);
+  if (reachEn) out.reach = pieds(reachEn[1]!);
+  else if (reachFr) out.reach = metres(reachFr[1]!);
+  const rangeEn = /\brange (\d+)(?:\/(\d+))? ft/i.exec(text);
+  const rangeFr = /\bportée (\d+(?:,\d+)?)(?:\s*\/\s*(\d+(?:,\d+)?))? m\b/i.exec(text);
+  if (rangeEn) out.range = { normal: pieds(rangeEn[1]!), ...(rangeEn[2] ? { long: pieds(rangeEn[2]) } : {}) };
+  else if (rangeFr) out.range = { normal: metres(rangeFr[1]!), ...(rangeFr[2] ? { long: metres(rangeFr[2]) } : {}) };
+  return out;
+}
+
+/** L'attaque lue dans le texte anglais du SRD 2024, sinon dans sa traduction française officielle. */
+export function npcAttackFromText(action: { name: string; text: string }): NpcAttack | null {
   const jet = JET.exec(action.text);
+  if (!jet) return npcAttackFromFrench(action);
   if (!jet) return null;
   const portee = jet[1]!.toLowerCase();
   const damage: NpcDamage[] = [];
@@ -140,7 +267,7 @@ export function npcAttackFromAction(action: { name: string; text: string }): Npc
   };
 }
 
-export function npcAttacks(actions: readonly { name: string; text: string }[]): NpcAttack[] {
+export function npcAttacks(actions: readonly ActionDeFiche[]): NpcAttack[] {
   return actions.map(npcAttackFromAction).filter((a): a is NpcAttack => a !== null);
 }
 

@@ -8,7 +8,7 @@ const GOBELIN = {
   armor_class: 15,
   hit_points: 7,
   hit_dice: "2d6",
-  speed: { walk: "30 ft." },
+  speed: { walk: { value: 9, unit: "m" } },
   abilities: { str: 8, dex: 15, con: 10, int: 10, wis: 8, cha: 8 },
   saving_throws: [{ ability: "dex", bonus: 4 }],
   challenge_rating: 0.25,

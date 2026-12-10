@@ -215,6 +215,23 @@
     "maitrisesAccordees": "Accordées par une règle"
   },
   "regles": {
+    "creature": {
+      "ca": "CA",
+      "pv": "PV",
+      "vitesse": "Vitesse",
+      "maitrise": "Maîtrise",
+      "traits": "Traits",
+      "action": "Actions",
+      "bonus": "Actions bonus",
+      "reaction": "Réactions",
+      "legendaires": "Actions légendaires",
+      "colAction": "Action",
+      "colCout": "Coût",
+      "colEffet": "Effet",
+      "texteDeLaRegle": "Texte de la règle",
+      "nonJouee": "décrite",
+      "nonJoueeAide": "Le moteur ne la joue pas encore : la MJ arbitre, le solo donne le texte au récit."
+    },
     "identite": {
       "categories": {
         "origin": "Origine",
@@ -2349,6 +2366,8 @@
     "ciblesDe": "Cibles de {nom}",
     "incantation": "Incantation",
     "aVolonte": "à volonté",
+    "coutBonus": "en action bonus",
+    "coutReaction": "en réaction",
     "usagesJour": "{reste}/{max} par jour",
     "recharge": "recharge 5-6 · prête",
     "rechargeVide": "recharge 5-6 · à recharger",

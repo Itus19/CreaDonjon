@@ -6,9 +6,9 @@ import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-
 import { creatureProfile, entreesDeLaVariante, slotLevelsOfProfile, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { SummonedCreatureView } from "@/src/server/services/rules";
 import { formuleAuNiveau, texteFormuleProfil, type MotsDuProfil } from "@/lib/ui/convocation";
-import { metricizeFeet } from "@/components/rules/blockContentRenderer";
 import LienRegle from "@/components/rules/LienRegle";
-import { CREATURE_TYPE_LABELS_FR, SIZE_LABELS_FR, SPEED_LABELS_FR } from "@/src/i18n/fr";
+import { CREATURE_TYPE_LABELS_FR, SIZE_LABELS_FR } from "@/src/i18n/fr";
+import { vitessesAvecVariante, vitessesDe, vitessesEnPhrase } from "@/src/core/rules/vitessesCreature";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
 
 /**
@@ -44,9 +44,7 @@ export default function CarteCreatureConvoquee({ creature, worldSlug }: { creatu
   const resistances = [...(s.damage_resistances ?? []), ...(variante?.damage_resistances ?? [])];
   const immunites = [...(s.damage_immunities ?? []), ...(s.condition_immunities ?? []), ...(variante?.damage_immunities ?? []), ...(variante?.condition_immunities ?? [])];
   const enMots = (liste: string[]) => liste.map((x) => DAMAGE_TYPE_LABELS_FR[x.toLowerCase()] ?? x).join(", ");
-  const vitesse = Object.entries({ ...s.speed, ...(variante?.speed ?? {}) })
-    .map(([k, v]) => `${k === "walk" ? "" : `${SPEED_LABELS_FR[k] ?? k} `}${metricizeFeet(v)}`)
-    .join(", ");
+  const vitesse = vitessesEnPhrase(vitessesAvecVariante(vitessesDe(s.speed), variante?.speed ? vitessesDe(variante.speed) : undefined));
   const nature = [SIZE_LABELS_FR[s.size] ?? s.size, CREATURE_TYPE_LABELS_FR[s.creature_type] ?? s.creature_type].join(" · ");
 
   const lignes: { cle: string; libelle: string; valeur: string; formule?: string }[] = [

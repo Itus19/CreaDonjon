@@ -1,6 +1,8 @@
 import { effectsV1ToV2, spellCastingV1ToV2 } from "../../rules/spellForm";
 import { prerequisitesV1ToV2 } from "./featBlocks";
 import { subclassFeaturesV1ToV2 } from "../../rules/subclass";
+import { statBlockV1ToV2 } from "../../rules/vitessesCreature";
+import { fusionnerTraduction } from "../../rules/traductionCreature";
 
 /**
  * V4-61 (ADR 0152 §7) — relire un bloc écrit dans une ancienne forme.
@@ -35,6 +37,8 @@ export const BLOCK_VERSIONS: BlockVersionRegistry = {
   prerequisites: { current: 2, upgrades: { 1: prerequisitesV1ToV2 } },
   // V4-57 (ADR 0155) : des aptitudes en ligne aux renvois vers des fiches `feature`.
   subclass_features: { current: 2, upgrades: { 1: subclassFeaturesV1ToV2 } },
+  // V4-60 (ADR 0160) : des vitesses en texte aux vitesses typées (`vitessesCreature.ts`).
+  stat_block: { current: 2, upgrades: { 1: statBlockV1ToV2 } },
 };
 
 /**
@@ -44,10 +48,19 @@ export const BLOCK_VERSIONS: BlockVersionRegistry = {
  */
 export const UNTRANSLATED_BLOCK_TYPES: ReadonlySet<string> = new Set(["subclass_features"]);
 
+/**
+ * V4-60 — les blocs d'une créature dont la traduction ne porte que les mots :
+ * chaque entrée traduite reprend le nom et la description, et garde de la
+ * ligne de base ce que le moteur joue (`id`, `play`, bonus, dégâts, usage).
+ */
+export const WORDS_ONLY_TRANSLATED_BLOCK_TYPES: ReadonlySet<string> = new Set(["actions", "legendary_actions", "traits"]);
+
 /** La donnée d'une ligne, ou sa traduction si le bloc en admet une. */
 export function translatedBlockData(blockType: string, translated: Readonly<Record<string, unknown>>, data: unknown): unknown {
   if (UNTRANSLATED_BLOCK_TYPES.has(blockType)) return data;
-  return translated[blockType] ?? data;
+  const traduit = translated[blockType];
+  if (traduit !== undefined && WORDS_ONLY_TRANSLATED_BLOCK_TYPES.has(blockType)) return fusionnerTraduction(blockType, data, traduit);
+  return traduit ?? data;
 }
 
 /** La version qu'un écrivain écrit pour ce type de bloc. 1 pour un bloc qui n'a jamais changé de forme. */
