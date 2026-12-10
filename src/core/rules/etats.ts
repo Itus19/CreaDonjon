@@ -4,6 +4,7 @@ import { ABILITIES, type Ability } from "./abilities";
 import { SPELL_DAMAGE_TYPES } from "./homebrewSpell";
 import type { TurnBudget, TurnSpend } from "./turnBudget";
 import { distance, type Point } from "./geometry";
+import { lireMarqueDeCoupBrutal } from "./barbare";
 
 /**
  * V4-105 — les ÉTATS en briques, en fonctions pures.
@@ -416,6 +417,8 @@ export function sauvegardeSelonEtats(profil: ProfilDEtats, ability: Ability): "f
   const brique = profil.sauvegardes[ability];
   if (brique === "fail") return "fail";
   const sources: Avantage[] = brique === "disadvantage" ? ["disadvantage"] : [];
+  // V4-130 : stupéfiée par un Coup brutal, le désavantage à ses sauvegardes (jusqu'au début du prochain tour de la source).
+  if (profil.etats.some((e) => lireMarqueDeCoupBrutal(e)?.kind === "staggersave")) sources.push("disadvantage");
   for (const m of profil.modificateurs) {
     if (m.target !== "save" && m.target !== `save.${ability}`) continue;
     if (m.op === "advantage" || m.op === "disadvantage") sources.push(m.op);
@@ -516,3 +519,12 @@ export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   petrified: [...NEUTRALISE, "Ne vieillit plus (V4-110)", "L'immunité à l'état Empoisonné"],
   unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
 };
+
+/**
+ * V4-130 (Rage aveugle) — les états dont des modificateurs immunisent leur
+ * porteur (`immune_condition.<état>`), lus sur les effets qui durent qu'il porte.
+ */
+export function immunitesDEtat(modifiers: readonly { target: string }[]): string[] {
+  const prefixe = "immune_condition.";
+  return [...new Set(modifiers.filter((m) => m.target.startsWith(prefixe)).map((m) => m.target.slice(prefixe.length)))];
+}

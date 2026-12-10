@@ -30,6 +30,7 @@ const { compteur, fiche, executeIntent, takeLongRest, takeShortRest, resolveInte
       ],
     },
     weaponByKey: { dagger: { properties: ["light", "finesse"] }, longsword: { properties: ["versatile"] } } as Record<string, { properties: string[] }>,
+    activeEffects: [],
     sheet: {
       speed: { value: 30 },
       attacksPerAction: 1,

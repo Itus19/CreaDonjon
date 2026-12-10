@@ -258,11 +258,11 @@ export function bonusDechirant(conditions: readonly string[], attaquant: string)
   return marque ? { bonus: 5, marque } : { bonus: 0, marque: null };
 }
 
-/** Au changement de tour : les marques du Coup brutal finissent au début du prochain tour de leur source (sauf la sauvegarde stupéfiée, consommée). */
+/** Au changement de tour : les marques du Coup brutal finissent au début du prochain tour de leur source (la sauvegarde stupéfiée aussi : simplification, elle vaut pour toutes ses sauvegardes jusque-là). */
 export function marquesDeCoupBrutalEteintes(conditions: readonly string[], p: { startingSource: string | null }): string[] {
   return conditions.filter((c) => {
     const m = lireMarqueDeCoupBrutal(c);
-    return m !== null && m.kind !== "staggersave" && m.source === p.startingSource;
+    return m !== null && m.source === p.startingSource;
   });
 }
 

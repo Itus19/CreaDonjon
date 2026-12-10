@@ -5194,5 +5194,25 @@
         }
       ]
     }
+  },
+  "barbarian-relentless-rage": {
+    "_regle": "Rage implacable (barbare, niveau 11) : tombé à 0 PV en Rage sans mourir sur le coup, sauvegarde de Constitution DD 10 (+5 à chaque usage depuis le dernier repos court ou long) ; réussie, les PV passent au double du niveau de barbare. V4-130 : le compteur des usages est cette ressource (rendue au repos court) ; la sauvegarde est jouée par le moteur à la chute (`chuteAZero.ts`, `ddRageImplacable`).",
+    "resources": {
+      "resources": [
+        {
+          "key": "relentless-rage",
+          "label": {
+            "fr": "Rage implacable (usages depuis le repos)",
+            "en": "Relentless Rage (uses since rest)"
+          },
+          "max": {
+            "op": "num",
+            "value": 30
+          },
+          "recharge": "short_rest",
+          "passage": "Lorsque vous terminez un Repos court ou long, le DD retombe à 10"
+        }
+      ]
+    }
   }
 }

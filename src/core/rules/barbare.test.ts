@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
+import { immunitesDEtat, profilDEtats, sauvegardeSelonEtats } from "./etats";
+import { applyEffects, type TurnState } from "./turn";
 import {
   bonusDechirant,
   entreEnRage,
@@ -109,7 +112,7 @@ describe("Coup brutal", () => {
     expect(sauvegardeStupefiee(etats)).toBe(etats[2]);
     expect(bonusDechirant(etats, "p-1")).toEqual({ bonus: 0, marque: null });
     expect(bonusDechirant(etats, "allie")).toEqual({ bonus: 5, marque: etats[3] });
-    expect(marquesDeCoupBrutalEteintes(etats, { startingSource: "p-1" })).toEqual([etats[0], etats[1], etats[3]]);
+    expect(marquesDeCoupBrutalEteintes(etats, { startingSource: "p-1" })).toEqual([etats[0], etats[1], etats[2], etats[3]]);
     expect(marquesDeCoupBrutalEteintes(etats, { startingSource: "x" })).toEqual([]);
   });
 });
@@ -161,5 +164,43 @@ describe("V4-130 — entrer en Rage par la phrase (solo)", () => {
   it("ne prend pas une phrase qui parle d'autre chose", () => {
     expect(entreEnRage("je regarde sa rage avec calme")).toBe(false);
     expect(entreEnRage("je prolonge ma rage")).toBe(false);
+  });
+});
+
+describe("V4-130 — les marques du Coup brutal suivent les tours comme les bottes", () => {
+  it("elles tombent au début du prochain tour de leur source ; la sauvegarde stupéfiée aussi", () => {
+    const etats = ["botte:hamstring:p-b:2", "botte:stagger:p-b:2", "botte:staggersave:p-b:2", "botte:sunder:p-b:2", "botte:hamstring:p-x:2"];
+    expect(expiredMasteryMarkers(etats, { startingSource: "p-b", endingSource: "p-z", round: 3 })).toEqual(["botte:hamstring:p-b:2", "botte:stagger:p-b:2", "botte:staggersave:p-b:2", "botte:sunder:p-b:2"]);
+  });
+  it("leur nom à l'écran", () => {
+    expect(conditionLabel("botte:hamstring:p-b:2")).toBe("Au jarret");
+    expect(conditionLabel("botte:sunder:p-b:2")).toBe("Garde déchirée");
+    expect(conditionLabel("botte:staggersave:p-b:2")).toBe("Stupéfié");
+  });
+});
+
+describe("V4-130 — Coup stupéfiant et Coup au jarret lus par les règles communes", () => {
+  it("le désavantage à ses sauvegardes", () => {
+    const profil = profilDEtats({ conditions: [{ key: "botte:staggersave:p-b:2", sourceId: null }] });
+    expect(sauvegardeSelonEtats(profil, "wis")).toBe("disadvantage");
+    expect(sauvegardeSelonEtats(profilDEtats({ conditions: [] }), "wis")).toBeNull();
+  });
+  it("la Vitesse baisse de 4,5 m, en plus du Ralentissement", () => {
+    expect(vitesseRalentie(9, ["botte:hamstring:p-b:2"])).toBe(4.5);
+    expect(vitesseRalentie(9, ["botte:hamstring:p-b:2", "botte:slow:p-c:2"])).toBe(1.5);
+  });
+});
+
+describe("V4-130 — Rage aveugle : immunisé contre Charmé et Effrayé", () => {
+  it("les immunités se lisent sur les modificateurs des effets portés", () => {
+    expect(immunitesDEtat([{ target: "immune_condition.charmed" }, { target: "damage.weapon.str" }, { target: "immune_condition.frightened" }])).toEqual(["charmed", "frightened"]);
+  });
+  it("l'état n'est pas posé à un porteur immunisé", () => {
+    const etat = {
+      scene: { __v: 4, locationId: "x", present: [], time: { day: 1, hour: 8, minute: 0 }, lighting: "bright", zones: {}, budgets: {} },
+      actors: { b: { hp: { current: 30, max: 30, temp: 0 }, conditions: [], resources: {}, budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 }, conditionImmunities: ["frightened"] } },
+    } as unknown as TurnState;
+    const r = applyEffects(etat, [{ action: "apply_condition", who: "b", key: "frightened" }, { action: "apply_condition", who: "b", key: "prone" }]);
+    expect(r.state.actors.b!.conditions).toEqual(["prone"]);
   });
 });

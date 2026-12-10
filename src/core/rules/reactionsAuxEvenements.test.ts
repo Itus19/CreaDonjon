@@ -229,6 +229,32 @@ describe("A10 — dans l'application des effets du tour", () => {
     const mort = applyEffects(orc(), [{ action: "deal_damage", who: "o", amount: 30 }]);
     expect(mort.changes.some((c) => c.kind === "drop_to_zero")).toBe(false);
   });
+
+  it("V4-130 — Rage implacable : sauvegarde de Constitution réussie, deux fois le niveau en PV ; le compteur avance", () => {
+    const etat: TurnState = {
+      scene,
+      actors: {
+        b: {
+          hp: { current: 4, max: 120, temp: 0 },
+          conditions: [],
+          resources: {},
+          budget,
+          deathSaves: { success: 0, fail: 0 },
+          chuteAZero: {
+            label: "Rage implacable",
+            nom: "Brunhild",
+            op: { op: "stay_at_1", save: { ability: "con", dc: { op: "num", value: 15 } } },
+            pv: 24,
+            ressource: { key: "relentless-rage", disponible: true },
+            sauvegarde: { bonus: 6, d20s: [10] },
+          },
+        },
+      },
+    };
+    const r = applyEffects(etat, [{ action: "deal_damage", who: "b", amount: 9 }]);
+    expect(r.state.actors.b!.hp.current).toBe(24);
+    expect(r.changes.find((c) => c.kind === "drop_to_zero")).toMatchObject({ stayed: true, depense: "relentless-rage", text: "Brunhild tombe à 0 PV : Rage implacable, sauvegarde de Constitution 16 contre DD 15, réussite. Reste à 24 PV." });
+  });
 });
 
 describe("A10 — une chute déjà tranchée par le tour des PNJ", () => {

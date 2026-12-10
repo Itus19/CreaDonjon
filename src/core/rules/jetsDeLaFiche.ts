@@ -41,3 +41,14 @@ export function totalDeLaFiche(
   const carac = caracteristiqueDuTest(fiche, test, test.kind === "skill" ? test.ability : null);
   return carac === "str" ? totalIndomptable(total, fiche.abilities.str.score, fiche.indomitableMight) : total;
 }
+
+/**
+ * L'issue d'une sauvegarde selon les états (ratée d'office, avantage,
+ * désavantage, ou rien), complétée par ce que la fiche donne : une sauvegarde
+ * ratée d'office le reste ; sinon les deux se combinent (et s'annulent).
+ */
+export function issueAvecLaFiche(issue: "fail" | "advantage" | "disadvantage" | null, fiche: Avantage): "fail" | "advantage" | "disadvantage" | null {
+  if (issue === "fail") return "fail";
+  const etat = combinerTous(issue ?? "normal", fiche);
+  return etat === "normal" ? null : etat;
+}

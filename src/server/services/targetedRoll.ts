@@ -1,4 +1,7 @@
 import "server-only";
+import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
+import { bonusDechirant } from "@/src/core/rules/barbare";
+import { immunitesDEtat } from "@/src/core/rules/etats";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
@@ -285,6 +288,24 @@ export async function applyResolvedEffects(
   }
   for (const [who, d] of Object.entries(params.defenses ?? {})) {
     if (actors[who] && d) actors[who] = { ...actors[who], defenses: d };
+  }
+  // V4-130 (Rage aveugle) : un état posé à un PJ qui en est immunisé par un effet qu'il porte ne prend pas.
+  // Lu seulement quand un état vise un PJ (une lecture de ses effets).
+  const entiteDuPj = (who: string): string | null => {
+    if (params.actor && who === params.actor.entityId) return who;
+    const p = who.startsWith("participant:") ? participants.find((x) => `participant:${x.id}` === who) : undefined;
+    return p?.entity_id && pcEntityIds.has(p.entity_id) ? p.entity_id : null;
+  };
+  const visesParUnEtat = [...new Set(params.effects.flatMap((e) => (e.action === "apply_condition" ? [e.who] : [])))].filter((who) => entiteDuPj(who) !== null);
+  if (visesParUnEtat.length > 0) {
+    const entites = [...new Set(visesParUnEtat.map((who) => entiteDuPj(who)!))];
+    const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: entites, participantIds: [] });
+    for (const who of visesParUnEtat) {
+      const entite = entiteDuPj(who)!;
+      const modificateurs = lignes.filter((r) => r.entity_id === entite).flatMap((r) => (Array.isArray(r.modifiers) ? (r.modifiers as { target?: unknown }[]) : []));
+      const immunites = immunitesDEtat(modificateurs.flatMap((m) => (typeof m.target === "string" ? [{ target: m.target }] : [])));
+      if (immunites.length > 0 && actors[who]) actors[who] = { ...actors[who], conditionImmunities: immunites };
+    }
   }
 
   if (params.actor && params.spend !== null) {
@@ -893,10 +914,20 @@ export async function resolveTargetedRoll(
       attaquant && !joueur && lies.length > 0
         ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: attaquant.entity_id ? [attaquant.entity_id] : [], participantIds: [attaquant.id] })
         : [];
+    const cibleEntite = targetIsPc ? target.entity_id : null;
+    const briquesCible = cibleEntite
+      ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [cibleEntite], participantIds: [] }))
+          .filter((r) => r.entity_id === cibleEntite)
+          .flatMap((r) => {
+            const e = effectFromRow(r, cibleEntite);
+            return e ? [briquesDeLEffet(e)] : [];
+          })
+      : [];
     // V4-105 (D9, D10) : ce que les états font à l'attaque. Aveuglé et Invisible restent à la perception quand elle est calculée.
     const situation = situationDAttaque({
       assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null }),
-      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null }),
+      // V4-130 (D9) : les briques des effets que porte un PJ visé (Témérité : les attaques contre lui ont l'avantage).
+      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
       cibleIds: cles,
       auContact: estAuContact({
         assaillant: attaquant && attaquant.pos_x !== null && attaquant.pos_y !== null ? { x: attaquant.pos_x, y: attaquant.pos_y } : null,
@@ -1031,7 +1062,13 @@ export async function resolveTargetedRoll(
       if (r.roll.masteryOverride) botteTactique = r.roll.masteryOverride;
     }
     if (params.preset?.attack?.forcedMiss) attaqueRatee = true;
-    const caEffective = target.ac === null ? null : target.ac + acBonus;
+    // V4-130 : Coup déchirant — +5 à ce jet si un autre que l'attaquant a déchiré la garde de la cible ; la marque est consommée.
+    const dechirant = bonusDechirant(etats(target), attaquant?.id ?? "");
+    if (dechirant.marque) {
+      effects.push({ action: "remove_condition", who: targetKey, key: dechirant.marque });
+      fait(`Garde déchirée : +5 au jet de ${actorName}.`);
+    }
+    const caEffective = target.ac === null ? null : target.ac + acBonus - dechirant.bonus;
     // V3.1-207 : sauvegarde de l'assaillant ratée : l'attaque rate, quoi qu'en dise le dé.
     verdict = attaqueRatee ? "miss" : attackVerdict(attack, caEffective);
     // V4-105 (D9) : un coup qui touche au contact d'un Paralysé, d'un Inconscient, est un critique ; jamais contre une armure en adamantium.
