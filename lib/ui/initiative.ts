@@ -12,7 +12,7 @@ import type { RollDisplay } from "@/src/core/dice/diceTool";
 import type { AdvantageState } from "@/src/core/rules/action";
 import { npcSaveActionFromAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { abilityKey, abilityName, creatureResourcesFrom, usagesRestants } from "@/src/core/rules/creatureRecharge";
-import { ciblesDeZone, incantationDuPnj, type ZoneDeSort } from "@/src/core/rules/npcSpells";
+import { areaTargetsInScene, incantationDuPnj, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { zEffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 
 /**
@@ -572,5 +572,5 @@ export function ciblesCocheesDOffice(p: { zone: ZoneDeSort | null; acteur: Comba
   const autres = p.participants
     .filter((x) => x.id !== p.acteur.id && (x.id === p.premiere || (x.hp_current ?? 1) > 0))
     .map((x) => ({ id: x.id, pos: pos(x), ennemi: x.is_ally !== p.acteur.is_ally, zone: "near" as const }));
-  return ciblesDeZone({ zone: p.zone, lanceur: { id: p.acteur.id, pos: pos(p.acteur) }, cible: { id: premiere.id, pos: pos(premiere) }, autres });
+  return areaTargetsInScene({ zone: p.zone, lanceur: { id: p.acteur.id, pos: pos(p.acteur) }, cible: { id: premiere.id, pos: pos(premiere) }, autres });
 }

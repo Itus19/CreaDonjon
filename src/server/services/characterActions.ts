@@ -46,7 +46,6 @@ import {
 } from "@/src/core/rules/action";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
-import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
 import { defaultRuntimeState, zRuntimeState, type RuntimeState } from "@/src/core/schemas/runtimeState";
@@ -108,6 +107,10 @@ import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary } from "@/src/core/rules/spellCast";
+import { chargeDuSort } from "@/src/core/rules/chargeDuSort";
+import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
+import { runEffectList, type SharedDiceInfo } from "@/src/core/rules/effectList";
+import type { FormulaNode } from "@/src/core/formula/ast";
 import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -689,6 +692,19 @@ export interface CastSpellOutcome {
    * du lancer (Prudent, Intensifié, Ciblé, Subtil, Distant, Jumelé, Accéléré) revient à l'appelant.
    */
   metamagie?: { ids: MetamagieId[]; points: number; gratuite: MetamagieId | null; ignorees?: MetamagieId[]; relances?: number; damageType?: string };
+  /** V4-120 : les effets résolus par l'exécuteur pour les cibles de `jeu` (sauvegardes, dégâts figés, effets qui durent). */
+  jeu?: { effects: ResolvedEffect[]; applied: ActiveDurableEffect[] };
+}
+
+/** V4-120 — les cibles que l'exécuteur résout pour `castSpell` (le solo), avec leurs nombres. */
+export type CiblesDuJeu = readonly { id: string; etat: TriggerActorState }[];
+
+/** V4-120 — les acteurs de l'exécuteur : les cibles, et le lanceur, qui peut être l'une d'elles (pris dans sa propre zone). */
+export function avecLeLanceur(cibles: CiblesDuJeu, casterId: string, numbers: Readonly<Record<string, number>>): Record<string, TriggerActorState> {
+  const actors: Record<string, TriggerActorState> = Object.fromEntries(cibles.map((c) => [c.id, c.etat]));
+  const soi = actors[casterId];
+  actors[casterId] = soi ? { ...soi, numbers: { ...soi.numbers, ...numbers } } : { conditions: [], features: [], numbers };
+  return actors;
 }
 
 /** V4-134 — le refus d'une Métamagie demandée (option inconnue, inapplicable, une de trop, faute de points). */
@@ -795,6 +811,12 @@ export async function castSpell(
     sansConcentration?: boolean;
     /** V4-107 (B5) : les faits d'une attaque de sort qui a touché (les marques posées sur la cible : Marque du chasseur). */
     faits?: FaitsDuJet;
+    /**
+     * V4-120 : les cibles que l'exécuteur résout (le solo) — leurs nombres (`save.*`, `ac`) et ce que leurs états
+     * font à leur sauvegarde ; `casterId`, l'identifiant du lanceur dans les effets (`self`) ; `saveDc`, le DD d'une
+     * aptitude ou d'un objet qui l'emporte sur celui du personnage. Absent : les dés seuls (la table).
+     */
+    jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu) };
   }
 ): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -852,67 +874,113 @@ export async function castSpell(
   let concentrationToStart: Concentration | null = null;
   // V4-129 — Surcharge : un sort de magicien à dégâts, emplacement 1 à 5 ; le compteur depuis le repos long.
   let surcharge: { usagesAvant: number } | null = null;
+  // V4-120 : ce que l'exécuteur a résolu pour les cibles que l'appelant a passées (le solo).
+  let jeu: CastSpellOutcome["jeu"];
   if (resolved) {
     const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key) });
     if (casting?.success && casting.data.concentration && !libre) {
       concentrationToStart = { spell_key: params.spellKey, label: resolved.name ?? params.spellKey };
     }
     const scalingData = resolved.blocksByType.get("scaling");
-    const scalingBlock = scalingData === undefined ? undefined : { data: scalingData };
     const effectsData = resolved.blocksByType.get("effects") as EffectsBlockData | undefined;
     // V4-55 : la formule principale de la charge d'effets v2 (celle d'un échec, de la touche, du soin).
     const summary = spellSummary(effectsData);
     const baseFormula = summary.formula ?? undefined;
-    if (baseFormula && params.rollDamage !== false) {
-      const formulaText = scalingBlock
-        ? resolveScaledFormulaText(scalingBlock.data as unknown as ScalingBlockData, params.slotLevel, effectsData, baseFormula)
-        : formatFormulaNode(baseFormula);
-      // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
-      // V4-134 (Sort transmuté) : l'énergie visée remplace celle du sort, si elle est de la liste.
-      const damageType = metamagie?.damageType ?? params.damageType ?? summary.damageType;
+    // V4-120 : la charge montée au niveau du lancer, l'énergie choisie ou transmutée (V4-134), puis l'exécuteur unique.
+    const transmute = metamagie?.damageType ?? params.damageType;
+    const charge = effectsData ? chargeDuSort({ effects: effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
+    const estAttaque = charge?.effects[0]?.action === "attack";
+    if (charge && baseFormula && (params.rollDamage !== false || params.jeu)) {
       // V4-129 (Évocation améliorée) : l'école du sort, pour `damage.spell.school.<école>`.
       const school = casting?.success ? casting.data.school : undefined;
-      const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(params.faits ? { faits: params.faits } : {}) });
-      // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
-      const desDuSort = separerDesTypes(extra.dice, damageType);
       // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
       const spellMod = ctx.sheet.spellcasting ? ctx.sheet.abilities[ctx.sheet.spellcasting.ability].mod : 0;
       const sortDeMagicien = (ctx.spellcastingData?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === params.spellKey) || ctx.sheet.grantedSpells.some((g) => g.key === params.spellKey);
       if (
         params.overchannel &&
+        params.rollDamage !== false &&
         surchargePermise({ actif: ctx.sheet.features.some((f) => f.key === OVERCHANNEL), sortDeMagicien, aDesDegats: summary.genre === "attack" || summary.genre === "save" || summary.genre === "damage", niveauEmplacement: params.slotLevel })
       ) {
         const etat = runtimeAvant ?? (await getEntityRuntimeState(supabase, params.entityId, params.campaignId));
         surcharge = { usagesAvant: etat.resources[OVERCHANNEL_RESOURCE] ?? 0 };
       }
-      const entreeDegats = { formula: formulaText, bonus: extra.value, bonusDice: desDuSort.avecLeJet, critical: params.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(surcharge ? { maximize: true } : {}) };
-      // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
-      if (metamagie?.ids.includes("empowered") && !surcharge) {
-        const enregistre = rngEnregistreur(serverRng);
-        const premier = resolveDamageRoll(entreeDegats, enregistre);
-        const relancer = relancesRenforcees(enregistre.des, ctx.sheet.abilities.cha.mod);
-        damage = relancer.length > 0 ? resolveDamageRoll(entreeDegats, rngRejoue(enregistre.des, new Set(relancer), serverRng)) : premier;
-        metamagie.relances = relancer.length;
-      } else {
-        damage = resolveDamageRoll(entreeDegats, serverRng);
-      }
-      await recordRoll(supabase, params.campaignId, {
-        expression: damage.expression,
-        ast: damage.ast,
-        context: extra.value !== 0 ? { mod: extra.value } : {},
-        result: damage.total,
-        // Les dégâts d'un sort comptent comme des dégâts (record), l'attaque de sort comme un sort (ADR 0079).
-        attribution: { entityId: ctx.entityId, kind: "damage" },
-        detail: {
-          who: ctx.entityName,
-          // V3.1-144 : le nom traduit, jamais la clé (« Sort — Flamme sacrée », pas « Sort — sacred-flame »). `resolved` l'a déjà.
-          what: `Sort — ${resolved.name ?? params.spellKey}`,
-          trace: damage.trace,
-          spellKey: params.spellKey,
-          slotLevel: params.slotLevel,
-        },
+      const nomDuSort = `Sort — ${resolved.name ?? params.spellKey}`;
+      const aEnregistrer: { roll: DamageRollResult; bonus: number }[] = [];
+      let desAPart: readonly BonusDie[] = [];
+      // Le lanceur de dés de l'exécuteur : la formule principale (rang 0) prend les bonus de la fiche, la Surcharge
+      // et le Sort renforcé, comme avant ; un autre montant du sort (une autre énergie) se lance tel quel.
+      const lancer = (formule: FormulaNode, info: SharedDiceInfo): number => {
+        const texte = formatFormulaNode(formule);
+        if (info.index > 0) {
+          const autre = resolveDamageRoll({ formula: texte, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod } }, serverRng);
+          aEnregistrer.push({ roll: autre, bonus: 0 });
+          return autre.total;
+        }
+        // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
+        const damageType = info.damageType ?? transmute ?? summary.damageType;
+        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+        // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
+        const desDuSort = separerDesTypes(extra.dice, damageType);
+        desAPart = desDuSort.aPart;
+        const entreeDegats = { formula: texte, bonus: extra.value, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(surcharge ? { maximize: true } : {}) };
+        let principal: DamageRollResult;
+        // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
+        if (metamagie?.ids.includes("empowered") && !surcharge) {
+          const enregistre = rngEnregistreur(serverRng);
+          const premier = resolveDamageRoll(entreeDegats, enregistre);
+          const relancer = relancesRenforcees(enregistre.des, ctx.sheet.abilities.cha.mod);
+          principal = relancer.length > 0 ? resolveDamageRoll(entreeDegats, rngRejoue(enregistre.des, new Set(relancer), serverRng)) : premier;
+          metamagie.relances = relancer.length;
+        } else {
+          principal = resolveDamageRoll(entreeDegats, serverRng);
+        }
+        damage = principal;
+        aEnregistrer.push({ roll: principal, bonus: extra.value });
+        return principal.total;
+      };
+      const casterId = params.jeu?.casterId ?? ctx.entityId;
+      // V4-134 : Sort prudent et Sort intensifié changent les cibles ; l'appelant les règle d'après la Métamagie payée.
+      const ciblesDuJeu: CiblesDuJeu = typeof params.jeu?.cibles === "function" ? params.jeu.cibles(metamagie?.ids ?? []) : (params.jeu?.cibles ?? []);
+      const numbers: Record<string, number> = { "slot.level": params.slotLevel, [SPELL_MOD_REF]: spellMod };
+      const dd = params.jeu?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
+      if (dd !== undefined) numbers.spell_save_dc = dd;
+      if (ctx.sheet.spellcasting) numbers.spell_attack_bonus = ctx.sheet.spellcasting.attackBonus;
+      const joue = runEffectList({
+        effects: charge.effects,
+        durableEffects: charge.durable_effects,
+        actorId: casterId,
+        targetIds: ciblesDuJeu.map((c) => c.id),
+        ctx: { actors: avecLeLanceur(ciblesDuJeu, casterId, numbers) },
+        originId: `spell:${params.spellKey}`,
+        currentTurn: null,
+        round: null,
+        rng: serverRng,
+        locale: params.locale,
+        sharedDice: lancer,
+        // L'attaque de sort est le jet du personnage (`rollSpellAttack`) ; `rollDamage` dit si ses dégâts se lancent.
+        ...(estAttaque ? { attackVerdict: { hit: params.rollDamage === false ? null : true, critical: params.critical } } : {}),
       });
-      extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Sort — ${resolved.name ?? params.spellKey}`, dice: desDuSort.aPart, critical: params.critical });
+      if (!joue.ok) console.error("Sort injouable par l'exécuteur", params.spellKey, joue.reason, joue.detail);
+      else if (params.jeu) jeu = { effects: joue.effects, applied: joue.applied };
+      for (const { roll, bonus } of aEnregistrer) {
+        await recordRoll(supabase, params.campaignId, {
+          expression: roll.expression,
+          ast: roll.ast,
+          context: bonus !== 0 ? { mod: bonus } : {},
+          result: roll.total,
+          // Les dégâts d'un sort comptent comme des dégâts (record), l'attaque de sort comme un sort (ADR 0079).
+          attribution: { entityId: ctx.entityId, kind: "damage" },
+          detail: {
+            who: ctx.entityName,
+            // V3.1-144 : le nom traduit, jamais la clé (« Sort — Flamme sacrée », pas « Sort — sacred-flame »). `resolved` l'a déjà.
+            what: nomDuSort,
+            trace: roll.trace,
+            spellKey: params.spellKey,
+            slotLevel: params.slotLevel,
+          },
+        });
+      }
+      if (damage) extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: nomDuSort, dice: desAPart, critical: params.critical });
     }
   }
 
@@ -1008,6 +1076,7 @@ export async function castSpell(
     ...(overchannel ? { overchannel } : {}),
     ...(souvenir ? { spellRecall: souvenir } : {}),
     ...(metamagie && (metamagie.ids.length > 0 || (metamagie.ignorees?.length ?? 0) > 0) ? { metamagie } : {}),
+    ...(jeu ? { jeu } : {}),
   };
 }
 

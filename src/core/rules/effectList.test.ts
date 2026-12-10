@@ -116,3 +116,110 @@ describe("runEffectList", () => {
     if (!r.ok) expect(r.reason).toBe("invalid_formula");
   });
 });
+
+/** V4-120 — Boule de feu : Dextérité DD 13, 8d6 de feu, la moitié sur une réussite. */
+const HUIT_D6 = { op: "dice" as const, count: 8, faces: 6 };
+const BOULE_DE_FEU = zEffectPayload.parse({
+  targets: { kind: "creature" },
+  effects: [
+    {
+      action: "saving_throw",
+      who: "target",
+      ability: "dex",
+      dc: { op: "ref", name: "spell_save_dc" },
+      on_fail: [{ action: "deal_damage", who: "target", amount: HUIT_D6, damage_type: "fire" }],
+      on_pass: [{ action: "deal_damage", who: "target", amount: { op: "floor", args: [{ op: "div", args: [HUIT_D6, { op: "num", value: 2 }] }] }, damage_type: "fire" }],
+    },
+  ],
+  durable_effects: [],
+  variants: null,
+});
+
+const TROIS: TriggerContext = {
+  actors: {
+    mage: { conditions: [], features: [], numbers: { spell_save_dc: 13 } },
+    b1: { conditions: [], features: [], numbers: { "save.dex": 0 } },
+    b2: { conditions: [], features: [], numbers: { "save.dex": 0 } },
+    b3: { conditions: [], features: [], numbers: { "save.dex": 0 } },
+  },
+};
+
+describe("runEffectList — les dés d'un sort lancés une fois (V4-120)", () => {
+  it("Boule de feu sur trois cibles : 8d6 lancés une fois, une sauvegarde chacune, la moitié pour qui la réussit", () => {
+    // Huit d6 (total 28), puis trois d20 : 5 (raté), 15 (réussi), 2 (raté). Un dé de plus ferait échouer `faces`.
+    const r = runEffectList({ ...base, ctx: TROIS, effects: BOULE_DE_FEU.effects, durableEffects: [], targetIds: ["b1", "b2", "b3"], rng: faces(1, 2, 3, 4, 5, 6, 4, 3, 5, 15, 2), sharedDice: true });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const degats = r.effects.flatMap((e) => (e.action === "deal_damage" ? [[e.who, e.amount, e.damage_type]] : []));
+    expect(degats).toEqual([
+      ["b1", 28, "fire"],
+      ["b2", 14, "fire"],
+      ["b3", 28, "fire"],
+    ]);
+  });
+
+  it("le lanceur de dés de l'appelant reçoit la formule principale une fois, avec son rang", () => {
+    const vus: unknown[] = [];
+    const r = runEffectList({
+      ...base,
+      ctx: TROIS,
+      effects: BOULE_DE_FEU.effects,
+      durableEffects: [],
+      targetIds: ["b1", "b2"],
+      rng: faces(20, 1),
+      sharedDice: (f, info) => {
+        vus.push([f, info]);
+        return 30;
+      },
+    });
+    expect(vus).toEqual([[HUIT_D6, { action: "deal_damage", damageType: "fire", critical: false, index: 0 }]]);
+    expect(r.ok && r.effects.flatMap((e) => (e.action === "deal_damage" ? [e.amount] : []))).toEqual([15, 30]);
+  });
+
+  it("sans cible, seuls les dés se lancent (le sort à la table, avant la sauvegarde demandée)", () => {
+    let appels = 0;
+    const r = runEffectList({ ...base, ctx: TROIS, effects: BOULE_DE_FEU.effects, durableEffects: [], targetIds: [], rng: faces(), sharedDice: () => ++appels * 10 });
+    expect(r).toEqual({ ok: true, effects: [], applied: [] });
+    expect(appels).toBe(1);
+  });
+
+  it("deux types de dégâts aux dés identiques se lancent à part (Colonne de flamme : feu et radiant)", () => {
+    const cinq = { op: "dice" as const, count: 5, faces: 6 };
+    const totaux: number[] = [];
+    runEffectList({
+      ...base,
+      ctx: TROIS,
+      effects: [
+        { action: "deal_damage", who: "target", amount: cinq, damage_type: "fire" },
+        { action: "deal_damage", who: "target", amount: cinq, damage_type: "radiant" },
+      ],
+      durableEffects: [],
+      targetIds: ["b1"],
+      rng: faces(),
+      sharedDice: (_f, info) => {
+        totaux.push(info.index);
+        return 10;
+      },
+    });
+    expect(totaux).toEqual([0, 1]);
+  });
+});
+
+describe("runEffectList — l'attaque déjà lancée par l'appelant (V4-120)", () => {
+  const TRAIT_DE_FEU = [{ action: "attack" as const, who: "target", reach: "ranged" as const, source: "spell" as const, bonus: { op: "ref" as const, name: "spell_attack_bonus" }, on_hit: [{ action: "deal_damage" as const, who: "target", amount: { op: "dice" as const, count: 1, faces: 10 }, damage_type: "fire" }] }];
+
+  it("touché : la branche de la touche se joue, sans nouveau d20", () => {
+    const r = runEffectList({ ...base, ctx: TROIS, effects: TRAIT_DE_FEU, durableEffects: [], targetIds: ["b1"], rng: faces(7), attackVerdict: { hit: true, critical: false } });
+    expect(r).toEqual({ ok: true, effects: [{ action: "deal_damage", who: "b1", amount: 7, damage_type: "fire" }], applied: [] });
+  });
+
+  it("critique : les dés de la branche se doublent", () => {
+    const r = runEffectList({ ...base, ctx: TROIS, effects: TRAIT_DE_FEU, durableEffects: [], targetIds: ["b1"], rng: faces(7, 3), attackVerdict: { hit: true, critical: true }, sharedDice: true });
+    expect(r.ok && r.effects).toEqual([{ action: "deal_damage", who: "b1", amount: 10, damage_type: "fire" }]);
+  });
+
+  it("raté : rien ne se joue", () => {
+    const r = runEffectList({ ...base, ctx: TROIS, effects: TRAIT_DE_FEU, durableEffects: [], targetIds: ["b1"], rng: faces(), attackVerdict: { hit: false, critical: false } });
+    expect(r).toEqual({ ok: true, effects: [], applied: [] });
+  });
+});

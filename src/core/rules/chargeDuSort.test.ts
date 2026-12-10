@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { zEffectsBlockData } from "../schemas/rule-blocks/blocks";
+import { chargeDuSort } from "./chargeDuSort";
+
+/** V4-120 — la charge d'un sort au lancer : variante, énergie transmutée, montée en puissance. Exemples du SRD 5.2.1. */
+
+const HUIT_D6 = { op: "dice" as const, count: 8, faces: 6 };
+const BOULE_DE_FEU = zEffectsBlockData.parse({
+  targets: { kind: "creature" },
+  effects: [
+    {
+      action: "saving_throw",
+      who: "target",
+      ability: "dex",
+      dc: { op: "ref", name: "spell_save_dc" },
+      on_fail: [{ action: "deal_damage", who: "target", amount: HUIT_D6, damage_type: "fire" }],
+      on_pass: [{ action: "deal_damage", who: "target", amount: { op: "floor", args: [{ op: "div", args: [HUIT_D6, { op: "num", value: 2 }] }] }, damage_type: "fire" }],
+    },
+  ],
+  durable_effects: [],
+  variants: null,
+});
+const SCALING = { axis: "slot_level" as const, base: 3, rule: null, table: { "3": "8d6", "4": "9d6", "5": "10d6" } };
+
+describe("chargeDuSort", () => {
+  it("monte la formule principale au niveau de l'emplacement, moitié de la réussite comprise", () => {
+    const c = chargeDuSort({ effects: BOULE_DE_FEU, scaling: SCALING, level: 4 });
+    const save = c.effects[0]!;
+    if (save.action !== "saving_throw") throw new Error("sauvegarde attendue");
+    const neuf = { op: "dice", count: 9, faces: 6 };
+    expect(save.on_fail?.[0]).toMatchObject({ amount: neuf });
+    expect(save.on_pass?.[0]).toMatchObject({ amount: { op: "floor", args: [{ op: "div", args: [neuf, { op: "num", value: 2 }] }] } });
+  });
+
+  it("Sort transmuté : le type de dégâts du sort change partout", () => {
+    const c = chargeDuSort({ effects: BOULE_DE_FEU, scaling: undefined, level: 3, damageType: "cold" });
+    const save = c.effects[0]!;
+    if (save.action !== "saving_throw") throw new Error("sauvegarde attendue");
+    expect([save.on_fail?.[0], save.on_pass?.[0]].map((e) => (e?.action === "deal_damage" ? e.damage_type : null))).toEqual(["cold", "cold"]);
+  });
+
+  it("Orbe chromatique : l'énergie choisie prend sa variante", () => {
+    const touche = (type: string) => [{ action: "attack", who: "target", reach: "ranged", source: "spell", bonus: { op: "ref", name: "spell_attack_bonus" }, on_hit: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 3, faces: 8 }, damage_type: type }] }];
+    const orbe = zEffectsBlockData.parse({
+      targets: { kind: "creature" },
+      effects: touche("acid"),
+      durable_effects: [],
+      variants: [
+        { id: "acid", label: { fr: "Acide" }, effects: touche("acid") },
+        { id: "fire", label: { fr: "Feu" }, effects: touche("fire") },
+      ],
+    });
+    const c = chargeDuSort({ effects: orbe, scaling: { axis: "slot_level", base: 1, rule: null, table: { "1": "3d8", "2": "4d8" } }, level: 2, damageType: "fire" });
+    expect(c.effects[0]).toMatchObject({ on_hit: [{ damage_type: "fire", amount: { op: "dice", count: 4, faces: 8 } }] });
+    expect(c.variants).toBeNull();
+  });
+});

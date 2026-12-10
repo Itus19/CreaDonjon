@@ -874,6 +874,8 @@ export async function executeIntent(
       target,
       // V3.2-97 : seuls les présents que le serveur connaît ; une liste inventée ne vise personne.
       targets: (choice.targetIds ?? []).flatMap((id) => data.targetDetails.filter((t) => t.id === id)),
+      // V4-120 : sur le plan, la zone prend tous les présents qu'elle couvre, nommés ou non.
+      presents: data.targetDetails,
       text: params.text,
     });
     if ("error" in cast) return cast;
