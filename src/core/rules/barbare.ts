@@ -1,5 +1,6 @@
 import type { ResolvedEffect } from "./triggers";
 import { estNeutralise } from "./roublard";
+import { COUPS_BRUTAUX } from "../schemas/brutalStrikes";
 
 /**
  * V4-130 — le barbare complet (SRD 5.2.1), en fonctions PURES : ce que le
@@ -84,7 +85,7 @@ export function temeriteDansLaPhrase(text: string): boolean {
 
 // --- Coup brutal -----------------------------------------------------------------
 
-export const COUPS_BRUTAUX = ["forceful", "hamstring", "staggering", "sundering"] as const;
+export { COUPS_BRUTAUX };
 export type CoupBrutal = (typeof COUPS_BRUTAUX)[number];
 
 export const FICHES_DE_COUP_BRUTAL: Record<CoupBrutal, { nom: string; aptitude: string; aide: string }> = {

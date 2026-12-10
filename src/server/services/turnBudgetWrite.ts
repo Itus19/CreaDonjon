@@ -8,17 +8,25 @@ import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/t
 import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/core/rules/actionsCommunes";
 import { poserPret, type ActionPrepareeKind, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { orderParticipants } from "@/src/server/services/combats";
-import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
+import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS, type BriquesDEffet } from "@/src/core/rules/etats";
+import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 
 type TypedClient = SupabaseClient<Database>;
 
+/** V4-130 : dater des usages du tour de la date de SON tour (`ownTurnStamp`) : la fin du tour les relit à cette date. */
+export function daterDuTour(once: TurnUsage["once"], cles: readonly string[], stampDeSonTour: string): TurnUsage["once"] {
+  const suite = { ...once };
+  for (const cle of cles) suite[cle] = stampDeSonTour;
+  return suite;
+}
+
 /** Ce que les états d'une ligne interdisent (V4-105, D8) : le nom de l'état, en clair ; « un effet » pour un effet qui dure. */
 export type Interdit = { interdit?: string };
 
-export function etatsDeLaLigne(row: CombatParticipantRow) {
+export function etatsDeLaLigne(row: CombatParticipantRow, effets?: readonly BriquesDEffet[]) {
   const cles = Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : [];
-  return profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })) });
+  return profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })), ...(effets ? { effets } : {}) });
 }
 
 /** Le nom d'une origine d'interdit, pour le journal. */
@@ -45,9 +53,14 @@ export async function spendTurnBudgetFor(
     limitKey?: string;
     /** Propriété Légère : `weapon`, une attaque faite avec une arme Légère (elle ouvre l'attaque en plus) ; `extra`, cette attaque en plus (une action Bonus, `kind` ignoré). */
     light?: "weapon" | "extra";
+    /** V4-130 : des usages du tour à dater de SON tour (la Rage prolongée, entrée). Une attaque y date d'elle-même `attaque:premiere`. */
+    once?: readonly string[];
+    /** V4-130 : les briques des effets qui durent du personnage (la Rage interdit la Magie), en plus des états de sa ligne. */
+    effets?: readonly BriquesDEffet[];
     callerIsGm: boolean;
   },
 ): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
+  const aDater = [...(params.once ?? []), ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : [])];
   return updateTurnBudgetFor(
     supabase,
     params,
@@ -61,6 +74,7 @@ export async function spendTurnBudgetFor(
       return spendTurnBudget(budget, params.kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
     },
     params.limitKey,
+    aDater.length > 0 ? (once, stampDeSonTour) => daterDuTour(once, aDater, stampDeSonTour) : undefined,
   );
 }
 
@@ -183,7 +197,7 @@ export async function spendMovementFor(
 /** Lire le compte de tour d'un participant, le transformer (`null` : ne rien écrire), le réécrire. */
 async function updateTurnBudgetFor(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },
+  params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean; effets?: readonly BriquesDEffet[] },
   transform: (budget: TurnBudget, ctx: { ownTurn: boolean; profil: ReturnType<typeof profilDEtats> }) => ({ budget: TurnBudget; over: boolean } & Interdit) | null,
   limitKey?: string,
   /** V4-67 : réécrire les usages « une fois » avec ce geste (Se tenir prêt y pose sa préparation). */
@@ -201,7 +215,7 @@ async function updateTurnBudgetFor(
   const lu = zTurnUsage.safeParse(row.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
   const budget = budgetForTurn(usage.budget, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex));
-  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row) });
+  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row, params.effets) });
   if (!spent) return null;
   const stamp = turnStamp(combat.round, combat.turn_index);
   const avecLimite = limitKey ? { ...usage.once, [limitKey]: stamp } : usage.once;
@@ -241,16 +255,18 @@ export async function lireTourDuPj(
  */
 export async function depenserGesteSolo(
   supabase: TypedClient,
-  params: { campaignId: string; entityId: string; cout: CoutDuGeste; attacksPerAction: number },
+  params: { campaignId: string; entityId: string; cout: CoutDuGeste; attacksPerAction: number; once?: readonly string[]; effets?: readonly BriquesDEffet[] },
 ): Promise<({ budget: TurnBudget; over: boolean; neuf: boolean; lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>> } & Interdit) | null> {
   const lu = await lireTourDuPj(supabase, params);
   if (!lu) return null;
   const neuf = !suiteDuTour(lu.budget, lu.stamp);
   // V4-105 (D8) : un geste que ses états interdisent ne se paie pas ; l'appelant le dit au journal.
-  const interdit = interditParEtats(etatsDeLaLigne(lu.ligne), params.cout.light === "extra" ? "bonus" : params.cout.kind, lu.budget);
+  const interdit = interditParEtats(etatsDeLaLigne(lu.ligne, params.effets), params.cout.light === "extra" ? "bonus" : params.cout.kind, lu.budget);
   if (interdit) return { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit) };
   const spent = depenserGeste(lu.budget, params.cout, params.attacksPerAction);
-  await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget } as unknown as Json });
+  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : [])];
+  const once = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
+  await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget, once } as unknown as Json });
   return { ...spent, neuf, lu: { ...lu, budget: spent.budget } };
 }
 

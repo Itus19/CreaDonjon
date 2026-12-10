@@ -1,4 +1,6 @@
 import "server-only";
+import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
+import { ownTurnStamp } from "@/src/core/rules/turnBudget";
 import { fenetreSurAttaqueDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
 import { DODGE_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
@@ -243,6 +245,19 @@ export async function jouerTourDesPnj(
   const zones = new Map(scene.present.map((p) => [p.entityId, p.zone as ZoneCombat]));
   const faits: string[] = [];
   const effets: ResolvedEffect[] = [];
+  // V4-130 : le tour du personnage s'achève ; sa Rage, que rien n'a prolongée pendant ce tour, retombe.
+  // Pas à la reprise (son tour est déjà fini), ni quand les PNJ jouent avant lui.
+  if (!avantLePjSeulement && !params.reprise) {
+    const finDeRage = await rageEnFinDeTour(supabase, {
+      campaignId: params.campaignId,
+      ligne: pj,
+      stampDeSonTour: ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, rangPj),
+      callerId: params.callerId,
+      callerIsGm: true,
+      locale: params.locale ?? "fr",
+    });
+    if (finDeRage) faits.push(finDeRage);
+  }
   // V4-70 : les marques des bottes (V3.1-148) en solo, comme à la bascule de la table (`combats.ts`).
   // Le tour du personnage s'achève : ses Vexations et marques « Étudié » d'un round passé tombent.
   const etatsDe = (p: CombatParticipantRow): string[] => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -1813,7 +1828,8 @@ export async function finDuRoundSolo(
   supabase: TypedClient,
   params: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; pnjs: readonly CombatParticipantRow[] }
 ): Promise<string[]> {
-  const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: params.pnjs.map((p) => p.id) });
+  // V4-130 : les effets que le personnage porte lui-même (Rage, Témérité) comptent aussi leurs rounds.
+  const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pjEntityId], participantIds: params.pnjs.map((p) => p.id) });
   const payload = (r: (typeof lignes)[number]) => (r.payload ?? {}) as { repeatSave?: unknown; source?: unknown };
   const faits: string[] = [];
   for (const pnj of params.pnjs) {

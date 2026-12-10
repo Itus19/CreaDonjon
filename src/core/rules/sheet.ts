@@ -458,6 +458,8 @@ export interface DerivedSheet {
   indomitableMight: boolean;
   /** V4-130 (Rage aveugle, cibles `immune_condition.<état>`) : les états qui ne le prennent pas. */
   conditionImmunities: string[];
+  /** V4-130 : la catégorie d'armure portée (la Rage finit en armure lourde). */
+  armorWorn: "none" | "light" | "medium" | "heavy";
 }
 
 export interface DamageDefenses {
@@ -1105,7 +1107,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, speeds, grantedProficiencies, rollModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, jump, attunementSlots, dangerSense, indomitableMight, conditionImmunities,
+    evasion, elusive, jump, attunementSlots, dangerSense, indomitableMight, conditionImmunities, armorWorn: categorie,
     prerequisiteFacts,
   };
 }

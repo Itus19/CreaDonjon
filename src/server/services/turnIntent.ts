@@ -77,6 +77,7 @@ import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCo
 import { zonePoint } from "@/src/core/rules/rollWindow";
 import { conditionSournoise, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
+import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
 import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
 import { perceptionConditions } from "@/src/core/rules/perception";
@@ -1334,6 +1335,12 @@ export async function proposeIntentRequest(
   // V4-125 : la phrase choisit les Frappes malicieuses, vérifiées dès la pose ; elles suivent jusqu'aux dégâts.
   const frappes = basis.kind === "weapon_attack" && target ? await frappesALaPose(supabase, { ctx, text: params.text, targetId: target.id }) : null;
   if (frappes && frappes.notes.length > 0) basis.what = `${basis.what} (${frappes.notes.join(" ; ")})`;
+  // V4-130 : la phrase choisit la Témérité et le Coup brutal, vérifiés dès la pose (le Coup brutal renonce à l'avantage).
+  const barbare =
+    basis.kind === "weapon_attack" && target && !ouverture
+      ? await barbareALaPose(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, itemId: choice.actionId, avantageActuel: combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal") })
+      : null;
+  if (barbare && barbare.notes.length > 0) basis.what = `${basis.what} (${barbare.notes.join(" ; ")})`;
 
   // V4-105 (D9, D10) : à la pose aussi, les états du personnage et de la cible du combat changent l'attaque (même lecture que le clic de fiche).
   const etats = basis.kind === "weapon_attack" && target && !ouverture ? await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId }) : null;
@@ -1348,7 +1355,8 @@ export async function proposeIntentRequest(
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal"),
+    advantage: barbare?.forcerNormal ? "normal" : combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal", barbare?.avantage ?? "normal"),
+    ...(barbare && barbare.coups.length > 0 ? { brutal_strikes: barbare.coups } : {}),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     actor_name: data.actor.name,
@@ -1735,6 +1743,13 @@ async function finishResolution(
     // V4-70 : les bottes de l'arme et Attaques avisées, joués par le moteur ; leurs effets partent avec le tour.
     const bottes = ctx ? await bottesALaResolution(supabase, { ctx, campaignId: params.campaignId, pending, verdict: hit === null ? null : hit ? "hit" : "miss" }) : { effects: [], facts: [] };
     facts.push(...bottes.facts);
+    // V4-130 : le Coup brutal et la Frénésie à la touche ; leurs dés partent avec les dégâts chaînés.
+    const barbare = ctx && hit === true ? await barbareALaTouche(supabase, { ctx, campaignId: params.campaignId, pending }) : null;
+    if (barbare) {
+      facts.push(...barbare.facts);
+      bottes.effects.push(...barbare.effects);
+      if (barbare.zone && !bottes.zone) bottes.zone = barbare.zone;
+    }
     // V4-125 : attaquer révèle un Caché ; l'Attaque furtive (Voleur 9) le garde caché si le coup porte (et l'Attaque sournoise avec).
     const furtive = hit === true && (pending.cunning_strikes ?? []).includes("stealth-attack");
     if (pending.combat_ref && !furtive) {
@@ -1750,8 +1765,11 @@ async function finishResolution(
       const basis = ctx ? buildDamageBasis(ctx, pending.action_id, isCritical, pending.light_extra === true) : { error: "not_found" as const };
       if (!("error" in basis)) {
         const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
+        // V4-130 : les d10 du Coup brutal et les d6 de la Frénésie (doublés au critique, comme les dés de l'arme).
+        const desDuBarbare = (barbare?.des ?? []).map((d) => ({ ...d, count: d.count * (isCritical ? 2 : 1) }));
         chained = {
           ...basis,
+          ...(desDuBarbare.length > 0 ? { bonus_dice: [...(basis.bonus_dice ?? []), ...desDuBarbare] } : {}),
           target_id: pending.target_id,
           target_label: pending.target_label,
           advantage: "normal",
