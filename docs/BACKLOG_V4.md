@@ -132,6 +132,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-132](backlog-v4/05-toutes-les-regles-jouables/132-lancer-ou-poser-un-objet.md) | ☐ | Opus | sans | Lancer ou poser un objet d'équipement : flasque d'acide, feu grégeois, eau bénite, chausse-trappes | V4-59 |
 | [V4-133](backlog-v4/05-toutes-les-regles-jouables/133-la-faveur-epique-au-releve.md) | ☑ | Opus | sans | La Faveur épique jouée et comptée au relevé, pour toutes les classes | V4-130 |
 | [V4-134](backlog-v4/05-toutes-les-regles-jouables/134-les-sept-faveurs-epiques.md) | ☐ | Opus | sans | Les sept dons de Faveur épique du SRD jouables | V4-133, V4-113 |
+| [V4-135](backlog-v4/05-toutes-les-regles-jouables/135-l-ensorceleur-complet.md) | ☐ | Opus | sans | L'ensorceleur complet, niveaux 1 à 20, Sorcellerie draconique comprise | — |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
