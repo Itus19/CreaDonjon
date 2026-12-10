@@ -1088,6 +1088,7 @@ export async function resolveTargetedRoll(
         attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map((a) => ({ name: a.name, text: a.description ?? "" }))) : 1),
         ...(enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         callerIsGm: !joueur,
+        callerId: params.callerId,
       });
       if (budget?.interdit) hintsBefore.push(`${actorName} ne peut pas attaquer (${budget.interdit}) : le MJ tranche.`);
       else if (budget?.over) {

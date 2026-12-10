@@ -4767,7 +4767,7 @@
     }
   },
   "boon-of-the-night-spirit": {
-    "_regle": "V4-133 — Faveur de l'esprit nocturne : la hausse vit dans choices-2024.json, la Forme ombreuse dans modifiers-2024.json ; Fusion avec l'ombre : action Bonus, seulement dans la Lumière faible ou les Ténèbres (nombre `scene.shadow`, la lumière à sa place sur le plan du combat, sinon celle de la scène), pose un effet Invisible qui tombe quand le personnage attaque ou lance un sort (`expirerApresGeste`), ou à son gré.",
+    "_regle": "V4-133 — Faveur de l'esprit nocturne : la hausse vit dans choices-2024.json, la Forme ombreuse dans modifiers-2024.json ; Fusion avec l'ombre : action Bonus, seulement dans la Lumière faible ou les Ténèbres (nombre `scene.shadow`, la lumière à sa place sur le plan du combat, sinon celle de la scène), pose un effet Invisible qui tombe quand le personnage attaque ou lance un sort (`expirerApresGeste`), entreprend une action, une action Bonus ou joue sa Réaction (`action_taken`, ADR 0161, `finirApresUneAction`), ou à son gré.",
     "activation": {
       "activations": [
         {
@@ -4838,20 +4838,15 @@
               "subject": "bearer"
             },
             {
+              "event": "action_taken",
+              "subject": "bearer"
+            },
+            {
               "event": "dismissed"
             }
           ],
           "token": null,
           "passage": "Cet état prend fin aussitôt après que vous avez entrepris une action, une action Bonus ou joué votre Réaction."
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Cet état prend fin aussitôt après que vous avez entrepris une action, une action Bonus ou joué votre Réaction.",
-          "missing": "L'Invisible tombe seul quand le personnage attaque ou lance un sort ; après une autre action, une action Bonus ou une Réaction, il le retire lui-même (« mettre fin »).",
-          "brick": "ending_event"
         }
       ]
     }

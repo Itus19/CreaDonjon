@@ -95,7 +95,7 @@ export async function preparerSolo(
     }
   }
 
-  const geste = await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: { kind: "action" }, attacksPerAction: params.ctx.sheet.attacksPerAction });
+  const geste = await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: { kind: "action" }, attacksPerAction: params.ctx.sheet.attacksPerAction, callerId: params.callerId });
   if (!geste) return null;
   if (geste.interdit) return { geste, fait: `${qui} ne peut pas prendre l'action Se tenir prêt (${geste.interdit}).`, scene: params.scene };
 

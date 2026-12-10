@@ -201,7 +201,7 @@ export async function activateFeature(
   if (params.ruleKey === RAGE && possede && !params.skipBudget && !params.spell) {
     if (jetons === null) await lireJetons();
     if (effetsDuPorteur.some((e) => e.ruleKey === RAGE && e.effectId === RAGE_EFFECT)) {
-      const prolonge = await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "bonus", attacksPerAction: ctx.sheet.attacksPerAction, once: [ONCE_RAGE_PROLONGEE], callerIsGm: params.callerIsGm });
+      const prolonge = await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "bonus", attacksPerAction: ctx.sheet.attacksPerAction, once: [ONCE_RAGE_PROLONGEE], callerIsGm: params.callerIsGm, callerId: params.callerId });
       return {
         ok: true,
         targets: [],
@@ -654,6 +654,8 @@ export async function activateFeature(
 
   // V3.1-165 (ADR 0076) : le budget du tour, en combat — le coût de l'activation, et ce qu'elle accorde (Sursaut d'action).
   // Athlète accompli : du mouvement accordé (mètres), même par une réaction dont le coût se compte ailleurs.
+  // V4-133 (ADR 0161) : les effets que cette activation vient de poser ne tombent pas sur l'action qu'elle paie.
+  const posesIci = plan.plan.applied.map((a) => `${params.ruleKey}/${a.effectId}`);
   const accorde = plan.plan.effects.flatMap((e) =>
     e.action === "grant_budget" && e.who === params.entityId && (e.kind === "action" || e.kind === "bonus" || e.kind === "movement")
       ? [{ kind: e.kind, amount: e.amount, ...(e.not_magic ? { notMagic: true } : {}) }]
@@ -661,7 +663,7 @@ export async function activateFeature(
   );
   const budget = params.skipBudget
     ? accorde.length > 0
-      ? await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "none", attacksPerAction: sheet.attacksPerAction, grants: accorde, callerIsGm: params.callerIsGm })
+      ? await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "none", attacksPerAction: sheet.attacksPerAction, grants: accorde, callerIsGm: params.callerIsGm, callerId: params.callerId, epargner: posesIci })
       : null
     : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
@@ -674,6 +676,9 @@ export async function activateFeature(
         effets: ctx.activeEffects.map(briquesDeLEffet),
         once: [...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : [])],
         callerIsGm: params.callerIsGm,
+        // V4-133 (ADR 0161) : payer l'action fait tomber ce qui finit quand on entreprend une action, sauf l'effet que pose cette règle.
+        callerId: params.callerId,
+        epargner: posesIci,
       });
 
   // V3.1-163 (ADR 0101) : l'activation accordée a été jouée ; son jeton perd un usage, le dernier retire l'effet.

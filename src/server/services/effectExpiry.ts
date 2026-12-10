@@ -41,6 +41,13 @@ export interface ExpiredEffect {
   reason: ExpiryReason;
 }
 
+/** V4-133 (ADR 0161) : l'effet est-il épargné ? `clé` épargne toute la règle, `clé/effet` un seul de ses effets. */
+function epargne(row: ActiveEffectRow, epargner: readonly string[] | undefined): boolean {
+  if (!epargner || epargner.length === 0) return false;
+  const effectId = (row.payload as { effectId?: unknown } | null)?.effectId;
+  return epargner.some((x) => x === row.source_key || x === `${row.source_key}/${String(effectId)}`);
+}
+
 function bearerKey(row: ActiveEffectRow): string {
   return row.combat_participant_id ? `participant:${row.combat_participant_id}` : (row.entity_id ?? "");
 }
@@ -78,6 +85,8 @@ export async function expireFeatureEffects(
     onlyBearer?: string;
     /** Le personnage de l'appelant : ce qui le porte s'écrit directement, même pour un joueur. */
     ownEntityId?: string;
+    /** V4-133 (ADR 0161) : ces effets restent, `clé` (toute la règle) ou `clé/effet` (l'action Bonus qui pose l'Invisible ne le fait pas tomber). */
+    epargner?: readonly string[];
   }
 ): Promise<ExpiredEffect[]> {
   if (params.events.length === 0) return [];
@@ -105,6 +114,7 @@ export async function expireFeatureEffects(
   for (const row of rows) {
     const key = bearerKey(row);
     if (params.onlyBearer && key !== params.onlyBearer) continue;
+    if (epargne(row, params.epargner)) continue;
     const e = effectFromRow(row, key);
     if (!e) {
       console.error("Effet actif mal formé, ignoré", row.id);
@@ -253,5 +263,42 @@ export async function expirerApresGeste(
     ...(params.combatId !== undefined ? { combatId: params.combatId } : {}),
     ...(params.participants ? { participants: params.participants } : {}),
     ownEntityId: params.entityId,
+  });
+}
+
+/**
+ * V4-133 (Fusion avec l'ombre, ADR 0161) — la créature de cette ligne vient
+ * de payer une action, une action Bonus ou une Réaction : ses effets qui
+ * finissent sur `action_taken` tombent. Une lecture des effets du porteur
+ * (son entité pour un PJ, sa ligne pour le MJ) ; rien de plus s'il n'en porte
+ * aucun, ce qui est le cas courant. `epargner` garde les effets que le geste
+ * vient de poser (l'action qui pose l'effet ne le fait pas tomber).
+ */
+export async function finirApresUneAction(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; callerIsGm: boolean; ligne: Pick<CombatParticipantRow, "id" | "entity_id" | "combat_id">; epargner?: readonly string[]; participants?: readonly CombatParticipantRow[] }
+): Promise<ExpiredEffect[]> {
+  const entityId = params.ligne.entity_id;
+  if (!entityId && !params.callerIsGm) return [];
+  const rows = await listFeatureEffectsForBearers(supabase, {
+    campaignId: params.campaignId,
+    entityIds: entityId ? [entityId] : [],
+    participantIds: params.callerIsGm ? [params.ligne.id] : [],
+  });
+  const concernes = rows.filter((row) => !epargne(row, params.epargner)).flatMap((row) => {
+    const e = effectFromRow(row, bearerKey(row));
+    return e ? [e] : [];
+  });
+  const sujet = concernes.find((e) => e.endsOn.some((f) => f.event === "action_taken" && f.subject === "bearer"))?.bearer;
+  if (!sujet) return [];
+  return expireFeatureEffects(supabase, {
+    campaignId: params.campaignId,
+    events: [{ kind: "game_event", event: "action_taken", subject: sujet }],
+    callerId: params.callerId,
+    callerIsGm: params.callerIsGm,
+    combatId: params.ligne.combat_id,
+    ...(params.participants ? { participants: params.participants } : {}),
+    ...(entityId ? { ownEntityId: entityId } : {}),
+    ...(params.epargner ? { epargner: params.epargner } : {}),
   });
 }

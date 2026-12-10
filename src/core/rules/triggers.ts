@@ -51,6 +51,9 @@ export const TRIGGER_EVENTS = [
   // Les deux faces, comme `damage_taken`/`damage_dealt` : celui qui tombe, celui qui l'y fait tomber.
   "drops_to_zero",
   "reduces_to_zero",
+  // V4-133 (ADR 0161) : le sujet vient de payer une action, une action Bonus ou une Réaction
+  // (« aussitôt après que vous avez entrepris une action » : Fusion avec l'ombre).
+  "action_taken",
 ] as const;
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 
