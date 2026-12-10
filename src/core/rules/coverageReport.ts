@@ -166,12 +166,19 @@ export function assembleCoverage(entries: readonly ReportEntry[]): ReportRow[] {
     let parts: CoverageResult[];
     if (category === "species") {
       const traits = estObjet(blocDe(e, "species_traits")) ? liste((blocDe(e, "species_traits") as Record<string, unknown>).traits) : [];
+      // V4-58 (ADR 0156) : un trait joué par les fiches de lignage compte comme joué — sur l'espèce, celui qui
+      // annonce ses lignages (sa clé préfixe la leur : `elven-lineage` → `elven-lineage-drow`) ; sur un lignage,
+      // celui qui ne fait que nommer un de ses sorts accordés (`lineage-spell-darkness`).
+      const lignages = tries.filter((f) => estObjet(f.sourceRaw) && estObjet(f.sourceRaw.species) && f.sourceRaw.species.index === e.key).map((f) => f.key);
+      const sorts = estObjet(blocDe(e, "granted_spells")) ? liste((blocDe(e, "granted_spells") as Record<string, unknown>).spells) : [];
+      const clesDeSorts = sorts.filter(estObjet).map((x) => chaine(x.key)).filter((k): k is string => k !== undefined);
+      const joueParLeLignage = (cle: string) => lignages.some((l) => l.startsWith(`${cle}-`)) || clesDeSorts.some((k) => cle.endsWith(`-${k}`));
       parts = traits
         .filter(estObjet)
         .filter((t) => t.kind === "rule")
-        .map((t) => parClé.get(chaine(t.key) ?? ""))
-        .filter((r): r is ReportRow => r !== undefined)
-        .map((r) => r.result);
+        .map((t) => chaine(t.key) ?? "")
+        .map((cle) => (joueParLeLignage(cle) ? ({ state: "playable", gaps: [] } satisfies CoverageResult) : parClé.get(cle)?.result))
+        .filter((r): r is CoverageResult => r !== undefined);
     } else {
       // V4-57 (ADR 0155) : les aptitudes que la sous-classe cite ; à défaut (fiche pas encore convertie), celles que l'import rattache à elle.
       const cites = estObjet(blocDe(e, "subclass_features")) ? liste((blocDe(e, "subclass_features") as Record<string, unknown>).features) : [];

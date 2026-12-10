@@ -3,6 +3,7 @@ import { zPronouns } from "../../rules/pronouns";
 import { zBlockReference } from "./reference";
 import { zAbilityScores } from "./abilities";
 import { zGameDate } from "../calendar";
+import { convertirLignage } from "../../rules/lignages";
 
 const zClassLevel = z.object({
   class: zBlockReference,
@@ -43,34 +44,42 @@ const zGender = z.union([
  * l'unite reste celle du monde, et une table qui veut ecrire « d'age mur »
  * le fait dans son infobox, comme avant.
  */
-export const zCharacterBlockData = z
-  .object({
-    __v: z.literal(1),
-    species: zBlockReference.nullable(),
-    background: zBlockReference.nullable(),
-    classes: z.array(zClassLevel),
-    abilities: z.object({
-      method: z.enum(["standard_array", "point_buy", "roll"]),
-      base: zAbilityScores,
-    }),
-    // Les valeurs varient par cle : tableau de choix multiples, ou objet
-    // structure pour une augmentation de caracteristique (§B2). Cle
-    // qualifiee par origine (ex. "fighter.l1.c1") pour eviter toute
-    // collision entre classes en cas de multiclassage.
-    choices: z.record(z.string(), z.unknown()),
-    hp_method: z.enum(["fixed", "rolled"]),
-    portrait_asset_id: z.string().nullable(),
-    gender: zGender.optional(),
-    /** V3.1-193 : des jeux connus et une saisie libre ; un ancien texte se relit comme saisie libre (`zPronouns`). */
-    pronouns: zPronouns.optional(),
-    /** Ancien champ (V3-Z1), garde en LECTURE pour les fiches anterieures a V3.1-48 : l'age affiche vient de `birth` quand il existe (regle 16, ADR 0063). */
-    age: z.number().int().nonnegative().optional(),
-    given_name: z.string().optional(),
-    family_name: z.string().optional(),
-    /** Naissance au calendrier du monde (V3.1-48) : l'age est DERIVE de cette date et de la date du jour en jeu (`ageAt`). */
-    birth: zGameDate.optional(),
-    /** Mort au calendrier du monde (V3.1-74, ADR 0063) : « défunt » = `death` renseigné, jamais un booléen à part (règle 16). */
-    death: zGameDate.optional(),
-  })
-  .strict();
+// V4-58 (lecture tolérante, specs/editeur-de-fiche.md §3) : un personnage d'avant les fiches de lignage
+// (choix `elven-lineage.lineage`…) se relit dans la nouvelle forme, base comme sauvegarde en fichier.
+export const zCharacterBlockData = z.preprocess(
+  (v) => {
+    const r = convertirLignage(v);
+    return r.kind === "converti" ? r.data : v;
+  },
+  z
+    .object({
+      __v: z.literal(1),
+      species: zBlockReference.nullable(),
+      background: zBlockReference.nullable(),
+      classes: z.array(zClassLevel),
+      abilities: z.object({
+        method: z.enum(["standard_array", "point_buy", "roll"]),
+        base: zAbilityScores,
+      }),
+      // Les valeurs varient par cle : tableau de choix multiples, ou objet
+      // structure pour une augmentation de caracteristique (§B2). Cle
+      // qualifiee par origine (ex. "fighter.l1.c1") pour eviter toute
+      // collision entre classes en cas de multiclassage.
+      choices: z.record(z.string(), z.unknown()),
+      hp_method: z.enum(["fixed", "rolled"]),
+      portrait_asset_id: z.string().nullable(),
+      gender: zGender.optional(),
+      /** V3.1-193 : des jeux connus et une saisie libre ; un ancien texte se relit comme saisie libre (`zPronouns`). */
+      pronouns: zPronouns.optional(),
+      /** Ancien champ (V3-Z1), garde en LECTURE pour les fiches anterieures a V3.1-48 : l'age affiche vient de `birth` quand il existe (regle 16, ADR 0063). */
+      age: z.number().int().nonnegative().optional(),
+      given_name: z.string().optional(),
+      family_name: z.string().optional(),
+      /** Naissance au calendrier du monde (V3.1-48) : l'age est DERIVE de cette date et de la date du jour en jeu (`ageAt`). */
+      birth: zGameDate.optional(),
+      /** Mort au calendrier du monde (V3.1-74, ADR 0063) : « défunt » = `death` renseigné, jamais un booléen à part (règle 16). */
+      death: zGameDate.optional(),
+    })
+    .strict(),
+);
 export type CharacterBlockData = z.infer<typeof zCharacterBlockData>;
