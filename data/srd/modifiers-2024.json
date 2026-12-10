@@ -142,7 +142,7 @@
     ]
   },
   "champion-improved-critical": {
-    "_regle": "Critique ameliore (Champion, niveau 3) : critique sur 19-20 aux attaques d'arme et a mains nues. L'effet vit dans subclasses-2024.json (aptitude de sous-classe) ; ce bloc dit seulement, sur la fiche de regle, que la regle est jouable (`set` : le doublon est sans effet).",
+    "_regle": "Critique ameliore (Champion, niveau 3) : critique sur 19-20 aux attaques d'arme et a mains nues.",
     "modifiers": [
       {
         "target": "crit_range.weapon",
@@ -326,7 +326,7 @@
     ]
   },
   "champion-superior-critical": {
-    "_regle": "Critique superieur (Champion 15) : critique sur 18-20 aux attaques d'arme et a mains nues (V4-70). L'effet vit dans subclasses-2024.json (aptitude de sous-classe) ; ce bloc dit, sur la fiche de regle, que la regle est jouable (`set` : le doublon est sans effet).",
+    "_regle": "Critique superieur (Champion 15) : critique sur 18-20 aux attaques d'arme et a mains nues (V4-70).",
     "modifiers": [
       {
         "target": "crit_range.weapon",
@@ -378,6 +378,298 @@
             }
           ]
         }
+      }
+    ]
+  },
+  "rogue-evasion": {
+    "_regle": "Derobade (Roublard 7, V4-125) : une sauvegarde de Dexterite pour moitie des degats n'en laisse aucun, la moitie sur un echec ; pas si Neutralise (`brancheAvecDerobade`, `degatsAvecDerobade`).",
+    "modifiers": [
+      {
+        "target": "evasion",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "rogue-elusive": {
+    "_regle": "Insaisissable (Roublard 18, V4-125) : aucune attaque contre vous n'a l'Avantage, sauf si vous etes Neutralise (`avantageContreInsaisissable`).",
+    "modifiers": [
+      {
+        "target": "attacks_against.no_advantage",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "rogue-slippery-mind": {
+    "_regle": "Esprit fuyant (Roublard 15, V4-125) : maitrise des sauvegardes de Sagesse et de Charisme.",
+    "modifiers": [
+      {
+        "target": "save.wis",
+        "op": "proficiency"
+      },
+      {
+        "target": "save.cha",
+        "op": "proficiency"
+      }
+    ]
+  },
+  "rogue-devious-strikes": {
+    "_regle": "Coups vicieux (Roublard 14, V4-125) : trois effets de plus pour la Frappe malicieuse, Hebeter (2d6), Assommer (6d6), Aveugler (3d6). Retouche de la Frappe malicieuse ; leurs effets qui durent vivent sur sa fiche.",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "rogue-cunning-strike",
+        "field": "activation.cunning-strike.variants",
+        "value": {
+          "append": [
+            {
+              "id": "daze",
+              "label": {
+                "fr": "Hébéter",
+                "en": "Daze"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "con",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "apply_effect",
+                      "who": "target",
+                      "effect": "cunning-strike-dazed"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "knock-out",
+              "label": {
+                "fr": "Assommer",
+                "en": "Knock Out"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "con",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "apply_effect",
+                      "who": "target",
+                      "effect": "cunning-strike-knocked-out"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "obscure",
+              "label": {
+                "fr": "Aveugler",
+                "en": "Obscure"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "apply_effect",
+                      "who": "target",
+                      "effect": "cunning-strike-blinded"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "thief-supreme-sneak": {
+    "_regle": "Furtivite supreme (Voleur 9, V4-125) : l'effet Attaque furtive (1d6) de la Frappe malicieuse : Cache, l'attaque ne vous revele pas si vous finissez le tour derriere un abri aux trois quarts ou total (solo : le plan, ou faute de plan hors du contact d'un ennemi).",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "rogue-cunning-strike",
+        "field": "activation.cunning-strike.variants",
+        "value": {
+          "append": [
+            {
+              "id": "stealth-attack",
+              "label": {
+                "fr": "Attaque furtive",
+                "en": "Stealth Attack"
+              },
+              "effects": [
+                {
+                  "action": "narrate_hint",
+                  "text": "Caché, cette attaque ne vous révèle pas si vous finissez le tour derrière un abri aux trois quarts ou total."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "thief-fast-hands": {
+    "_regle": "Mains lestes (Voleur 3, V4-125) : en action Bonus, un test de Dexterite (Escamotage) pour crocheter, desamorcer ou faire les poches, l'action Utiliser, ou l'action Magie d'un objet magique.",
+    "modifiers": [
+      {
+        "target": "action_as_bonus.sleight_of_hand",
+        "op": "set",
+        "value": 1
+      },
+      {
+        "target": "action_as_bonus.use_object",
+        "op": "set",
+        "value": 1
+      },
+      {
+        "target": "action_as_bonus.magic_item",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "thief-second-story-work": {
+    "_regle": "Monte-en-l'air (Voleur 3, V4-125) : Vitesse d'escalade egale a votre Vitesse ; le saut se calcule avec la Dexterite (`jump` de la fiche).",
+    "modifiers": [
+      {
+        "target": "speed.climb",
+        "op": "set",
+        "value": {
+          "op": "ref",
+          "name": "speed"
+        }
+      },
+      {
+        "target": "jump.dex",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "thief-use-magic-device": {
+    "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : quatre objets harmonises a la fois (limite verifiee a l'harmonisation, `setItemEquipped`). Les charges : lacune dans playable-2024.json (V4-111).",
+    "modifiers": [
+      {
+        "target": "attunement_slots",
+        "op": "set",
+        "value": 4
+      }
+    ]
+  },
+  "draconic-sorcery-elemental-affinity": {
+    "_regle": "Elemental Affinity (draconic-sorcery) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "modifiers": [
+      {
+        "target": "damage.spell.{choice:draconic-sorcery.elemental-affinity.damage-type}",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "ability.cha"
+        }
+      },
+      {
+        "target": "resist.{choice:draconic-sorcery.elemental-affinity.damage-type}",
+        "op": "add",
+        "value": 1
+      }
+    ]
+  },
+  "fiend-patron-fiendish-resilience": {
+    "_regle": "Fiendish Resilience (fiend-patron) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "modifiers": [
+      {
+        "target": "resist.{choice:fiend-patron.fiendish-resilience.damage-type}",
+        "op": "add",
+        "value": 1
+      }
+    ]
+  },
+  "champion-remarkable-athlete": {
+    "_regle": "Remarkable Athlete (champion) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "modifiers": [
+      {
+        "target": "initiative",
+        "op": "advantage"
+      },
+      {
+        "target": "skill.athletics",
+        "op": "advantage"
       }
     ]
   }

@@ -16,6 +16,7 @@ import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
 import { ABILITIES, type Ability } from "./abilities";
 import { z } from "zod";
 import { validateBlockData, type BlockType, type EntryType } from "../schemas/rule-blocks";
+import { subclassFeatureEntryKey } from "./subclass";
 
 export interface PersonalBlock {
   block_type: BlockType;
@@ -156,6 +157,8 @@ const ABILITY_KEYS: Record<string, string> = { for: "str", dex: "dex", con: "con
 interface Built {
   entry: PersonalEntry;
   incomplete: string | null;
+  /** V4-57 : les fiches qui naissent avec elle (les aptitudes d'une sous-classe). */
+  extra?: PersonalEntry[];
 }
 
 function base(
@@ -364,6 +367,12 @@ function buildMonster(raw: RawRecord): Built {
 
 const zSubclassSpell = z.object({ key: z.string().min(1).nullable(), name: z.string().optional(), at_level: z.number().int().min(1).max(20), always_prepared: z.boolean().optional() });
 
+/**
+ * Une sous-classe et ses aptitudes (V4-57, ADR 0155) : chaque aptitude devient
+ * une fiche `feature` (`<sous-classe>-<identifiant du nom>`), avec son texte et
+ * ses sorts toujours préparés (`granted_spells`) ; la sous-classe la cite à
+ * son niveau de classe.
+ */
 function buildSubclass(raw: RawRecord): Built {
   const cls = raw.class as { index?: unknown } | undefined;
   const classKey = str(cls?.index);
@@ -371,25 +380,42 @@ function buildSubclass(raw: RawRecord): Built {
   const intro = [str(raw.summary), str(raw.description)].filter(Boolean).join("\n");
   const rawFeatures = Array.isArray(raw.features) ? (raw.features as Record<string, unknown>[]) : [];
   const missingSpells: string[] = [];
+  const classRef = { index: classKey, name: CLASS_NAMES[classKey] ?? classKey };
   const features = rawFeatures.map((f) => {
     const spells = (Array.isArray(f.spells) ? f.spells : []).map((s) => zSubclassSpell.parse(s));
     for (const s of spells) if (!s.key) missingSpells.push(s.name ?? "?");
     const granted = spells.filter((s) => s.key).map((s) => ({ key: s.key as string, at_level: s.at_level, always_prepared: s.always_prepared ?? true }));
-    return {
-      name: str(f.name) ?? "",
-      level: Number(f.level),
-      description: str(f.description) ?? "",
-      ...(granted.length > 0 ? { spells: granted } : {}),
-    };
+    const name = str(f.name) ?? "";
+    const level = Number(f.level);
+    const description = str(f.description) ?? "";
+    const featureRaw: RawRecord = { index: subclassFeatureEntryKey(raw.index, name), name, source: raw.source };
+    const blocks: PersonalBlock[] = [descriptionBlock(description || name)];
+    if (granted.length > 0) blocks.push(block("granted_spells", "Sorts toujours préparés", "table", { spells: granted }, 140));
+    const entry = base(featureRaw, "feature", { index: featureRaw.index, name, level, class: classRef, subclass: { index: raw.index, name: raw.name } }, description, blocks);
+    return { level, entry };
   });
   const blocks: PersonalBlock[] = [];
   if (intro) blocks.push(descriptionBlock(intro));
-  blocks.push(block("subclass_features", "Sous-classe", "progression_table", { features }, 150));
+  blocks.push(block("subclass_features", "Aptitudes", "progression_table", { features: features.map((f) => ({ feature: f.entry.entry_key, level: f.level })) }, 150));
   if (raw.spellcasting) blocks.push(block("subclass_spellcasting", "Incantation", "key_values", raw.spellcasting, 160));
-  const text = [intro, ...features.map((f) => `${f.name} (niveau ${f.level}) : ${f.description}`)].join("\n");
+  const text = [intro, ...features.map((f) => `${f.entry.name} (niveau ${f.level})`)].join("\n");
   const incomplete =
     features.length === 0 ? "aucune aptitude" : missingSpells.length > 0 ? `sorts sans clé : ${missingSpells.join(", ")}` : null;
-  return { entry: base(raw, "subclass", { ...raw, class: { index: classKey, name: CLASS_NAMES[classKey] ?? classKey } }, text, blocks), incomplete };
+  return {
+    entry: base(raw, "subclass", { ...raw, class: classRef }, text, blocks),
+    incomplete,
+    extra: features.map((f) => f.entry),
+  };
+}
+
+/**
+ * V4-57 : la conversion des sous-classes déjà en base
+ * (`scripts/convertir-sous-classes-v4-57.ts`) repasse par la même fabrique que
+ * l'import, d'après la fiche brute rangée dans `source_raw`.
+ */
+export function buildPersonalSubclass(raw: unknown): { entry: PersonalEntry; features: PersonalEntry[]; incomplete: string | null } {
+  const built = buildSubclass(zRecord.parse(raw));
+  return { entry: built.entry, features: built.extra ?? [], incomplete: built.incomplete };
 }
 
 // --------------------------------------------------------------------
@@ -552,6 +578,7 @@ export function transformPersonalFile(content: unknown): PersonalFileResult {
         const raw = zRecord.parse(item);
         const built = BUILDERS[family](raw);
         result.entries.push({ family, entry: built.entry });
+        for (const extra of built.extra ?? []) result.entries.push({ family, entry: extra });
         const reason = toComplete ? (str(raw.a_completer) ?? "à compléter") : built.incomplete;
         if (reason) result.incomplete.push({ family, entryKey: raw.index, name: raw.name, reason });
       } catch (error) {
@@ -678,9 +705,9 @@ export function referencedRuleKeys(entries: readonly PersonalEntry[]): string[] 
   const keys = new Set<string>();
   for (const e of entries) {
     for (const b of e.blocks) {
-      if (b.block_type === "subclass_features") {
-        const data = b.data as { features: { spells?: { key: string }[] }[] };
-        for (const f of data.features) for (const s of f.spells ?? []) keys.add(s.key);
+      if (b.block_type === "granted_spells") {
+        const data = b.data as { spells: { key: string }[] };
+        for (const s of data.spells) keys.add(s.key);
       } else if (b.block_type === "background") {
         const data = b.data as { feat: { key: string }; equipment_options: { items: { ref?: { key: string } }[] }[] };
         keys.add(data.feat.key);

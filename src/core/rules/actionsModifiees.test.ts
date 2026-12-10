@@ -34,7 +34,7 @@ describe("la fiche : attaques par action, actions en action bonus", () => {
     expect(characterSheet(build(["extra", "extra11"]), rs, [], []).attacksPerAction).toBe(3);
   });
 
-  it("Action rusée : Foncer, Se désengager, Se cacher deviennent des actions bonus", () => {
+  it("Ruse : Foncer, Se désengager, Se cacher deviennent des actions bonus", () => {
     const rs = ruleset({ ruse: ["dash", "disengage", "hide"].map((a) => ({ target: `action_as_bonus.${a}`, op: "set" as const, value: 1 })) });
     expect(characterSheet(build(["ruse"]), rs, [], []).bonusActionOptions).toEqual(["dash", "disengage", "hide"]);
     expect(characterSheet(build([]), rs, [], []).bonusActionOptions).toEqual([]);

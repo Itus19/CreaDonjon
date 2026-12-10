@@ -32,6 +32,8 @@ import { activationUnlocked, effectFromRow, grantedActivations, localized, withT
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { SNEAK_ATTACK, type VueDeFrappe } from "@/src/core/rules/roublard";
+import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -77,6 +79,14 @@ const zPendingRoll = z.object({
   proficient: z.boolean().optional(),
   /** V4-70 : la Botte tactique choisie. */
   masteryOverride: z.enum(["push", "sap", "slow"]).optional(),
+  /** V4-125 : l'avantage ou un allié au contact de la cible (Attaque sournoise). */
+  edge: z.boolean().optional(),
+});
+
+const zVueDeFrappe = z.object({
+  max: z.number().int().min(1).max(2),
+  des: z.number().int().min(0).max(20),
+  options: z.array(z.object({ id: z.enum(CUNNING_STRIKES), nom: z.string(), cout: z.number().int().min(1), refus: z.string().nullable() })).max(10),
 });
 
 const zWindowChoice = z.object({
@@ -94,6 +104,8 @@ const zWindowChoice = z.object({
   spellSlot: z.number().int().min(1).max(9).optional(),
   /** Sens tactique : si le jet rate malgré la réaction, ses ressources sont rendues. */
   refundIfFailed: z.boolean().optional(),
+  /** V4-125 (esquisse A) : les options de Frappe malicieuse offertes avec cette Attaque sournoise ; le choix est revérifié contre elles. */
+  cunning: zVueDeFrappe.optional(),
 });
 export type WindowChoice = z.infer<typeof zWindowChoice>;
 
@@ -235,6 +247,14 @@ export async function gatherReactors(
     const actor: TriggerActorState = { conditions: [...state.conditions], features: ctx.sheet.features.map((f) => f.key), numbers: numbersByRule[premiere] ?? {} };
     pool.ctx = { actors: { ...pool.ctx.actors, [pc.entity_id]: actor } };
   }
+  // V4-125 : les états des autres participants (un monstre Invisible ou Caché), pour qu'une réaction qui exige de voir
+  // l'auteur du jet (Esquive instinctive) le sache. Aucune lecture de plus : ils sont sur les lignes du combat.
+  for (const p of params.participants) {
+    const key = p.entity_id && params.pcs.some((c) => c.entity_id === p.entity_id) ? p.entity_id : `participant:${p.id}`;
+    if (pool.ctx.actors[key]) continue;
+    const conditions = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
+    pool.ctx = { actors: { ...pool.ctx.actors, [key]: { conditions, features: [], numbers: {} } } };
+  }
   return pool;
 }
 
@@ -309,6 +329,8 @@ export async function interveneOnRoll(
     locale: Locale;
     /** Qui écrit le compte d'une réaction automatique limitée (Sauvagerie martiale) : le MJ directement, une joueuse par changement signé. */
     callerIsGm: boolean;
+    /** V4-125 (esquisse A) : les options de Frappe malicieuse de ce roublard, montrées avec son Attaque sournoise. */
+    frappes?: { actorId: string; vue: VueDeFrappe };
   },
 ): Promise<InterveneResult> {
   const stamp = params.combat ? turnStamp(params.combat.round, params.combat.turn_index) : null;
@@ -327,6 +349,8 @@ export async function interveneOnRoll(
   if (again.length === 0) return { kind: "continue", roll, automatic };
   const ordered = [...again].sort((a, b) => rank(a, roll) - rank(b, roll));
 
+  const frappesDe = (e: EligibleReaction): VueDeFrappe | null =>
+    params.frappes && e.ruleKey === SNEAK_ATTACK && e.actorId === params.frappes.actorId && params.frappes.vue.options.length > 0 ? params.frappes.vue : null;
   const usageOf = (e: EligibleReaction) => params.pool.candidates.find((c) => c.actorId === e.actorId)?.usage ?? EMPTY_TURN_USAGE;
   const stateChoices: WindowChoice[] = ordered.map((e) => ({
     actorId: e.actorId,
@@ -341,6 +365,7 @@ export async function interveneOnRoll(
     usage: usageOf(e),
     ...(params.pool.spellSlots[`${e.actorId}|${e.ruleKey}`] ? { spellSlot: params.pool.spellSlots[`${e.actorId}|${e.ruleKey}`] } : {}),
     ...(activationOf(e)?.refund_if_failed ? { refundIfFailed: true } : {}),
+    ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
   }));
   const activationLabel = (e: EligibleReaction) => {
     const a = params.pool.candidates.find((c) => c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId)?.activation;
@@ -372,6 +397,8 @@ export async function interveneOnRoll(
         activation_id: e.activationId,
         label: activationLabel(e),
         changes_outcome: e.changesOutcome,
+        // V4-125 : la ligne du roublard (où son choix s'écrit) et ses options de Frappe malicieuse ; ni CA ni DD.
+        ...(frappesDe(e) ? { cunning: frappesDe(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
       })),
       state: zRollWindowState.parse(state) as unknown as Record<string, unknown>,
     },

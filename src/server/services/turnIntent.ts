@@ -73,6 +73,12 @@ import { tradeForGift, tradeForOffer, tradeForSale, tradeForTab, tradeOffersFrom
 import type { Trade, TradeMissing } from "@/src/core/rules/trade";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { zonePoint } from "@/src/core/rules/rollWindow";
+import { conditionSournoise, SNEAK_ATTACK } from "@/src/core/rules/roublard";
+import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
+import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
+import { DD_SE_CACHER } from "@/src/core/rules/cache";
+import { perceptionConditions } from "@/src/core/rules/perception";
 import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
 import { carteDInitiative } from "@/src/core/rules/combatSoloVue";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -210,12 +216,45 @@ async function etatsPourLAttaque(
   const objet = params.ctx.inventoryData?.items.find((i) => i.id === params.itemId) as { ref?: { kind: string; key?: string } } | undefined;
   const arme = objet?.ref?.kind === "rule" && objet.ref.key ? params.ctx.weaponByKey[objet.ref.key] : null;
   return situationDAttaque({
-    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj), effets) }),
+    // V4-125 : Caché (Se cacher, règles 2024) donne l'état Invisible : l'avantage à l'attaque.
+    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets) }),
     cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })) }),
     cibleIds: [`participant:${ligneCible.id}`, ligneCible.id, ...(ligneCible.entity_id ? [ligneCible.entity_id] : [])],
     auContact: estAuContact({ corpsACorps: !arme?.isRanged }),
     // La fiche du personnage ne porte pas encore les modificateurs de ses états : ils sont lus ici.
     jetsPropres: true,
+  });
+}
+
+/**
+ * V4-125 — la condition de l'Attaque sournoise d'une attaque solo qui touche :
+ * l'avantage du jet, ou un allié du personnage (ligne alliée du combat, pas
+ * Neutralisée) dans la même zone que la cible. Rien n'est lu sans aptitude
+ * qui en dépende, ni quand l'avantage tranche ; sinon les lignes du combat et
+ * la scène. `undefined` : on ne sait pas (pas de zone), la fenêtre propose.
+ */
+async function sournoiseEnSolo(supabase: TypedClient, params: { ctx: CharacterActionContext; pending: PendingRequest; campaignId: string }): Promise<boolean | undefined> {
+  const enDepend = params.ctx.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && a.trigger.edge === true));
+  if (!enDepend) return undefined;
+  const avantage = params.pending.advantage ?? "normal";
+  if (avantage !== "normal" || !params.pending.target_id?.startsWith("participant:")) return conditionSournoise({ avantage, allies: [] });
+  const ligneCible = await getCombatParticipantById(supabase, params.pending.target_id.slice("participant:".length));
+  if (!ligneCible) return false;
+  const [lignes, scene] = await Promise.all([listCombatParticipants(supabase, ligneCible.combat_id), getSceneState(supabase, params.campaignId)]);
+  const zoneDe = (entityId: string | null) => (entityId ? scene?.present.find((p) => p.entityId === entityId)?.zone : undefined);
+  const zoneCible = zoneDe(ligneCible.entity_id);
+  const etatsDe = (row: { conditions: unknown }) => (Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
+  return conditionSournoise({
+    avantage,
+    allies: lignes
+      .filter((l) => l.is_ally && l.id !== ligneCible.id && l.entity_id !== params.ctx.entityId)
+      .map((l) => {
+        const zone = zoneDe(l.entity_id);
+        return {
+          conditions: [...etatsDe(l), ...(l.hp_current === 0 ? ["unconscious"] : [])],
+          distanceM: zone && zoneCible ? Math.hypot(zonePoint(zone).x - zonePoint(zoneCible).x, zonePoint(zone).y - zonePoint(zoneCible).y) : null,
+        };
+      }),
   });
 }
 
@@ -1198,10 +1237,14 @@ export async function proposeIntentRequest(
   // moteur ; et si le pire jet l'atteint, aucun dé ne se pose.
   const tier = choice.kind === "weapon_attack" ? undefined : choice.tier;
 
+  // V4-125 : en combat, la Discrétion est l'action Se cacher : DD 15 (règles 2024), jamais de réussite automatique.
+  const cacheEnCombat = choice.kind === "skill_check" && choice.actionId === "stealth" && choice.dc === null && (await getSceneState(supabase, params.campaignId))?.activeCombatId != null;
+  if (cacheEnCombat) basis.what = `${basis.what}, pour se cacher (DD ${DD_SE_CACHER})`;
+
   // V3.2-82 : mentir à un présent, se cacher de lui, lui faire les poches — son jet devient le DD, à la place
   // du palier. Un DD saisi à la main l'emporte. Réussite automatique seulement si le pire jet atteint son total.
   const oppose =
-    choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
+    !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
       ? await ddOpposeDuPnj(supabase, { npcId: target.id.slice("entity:".length), skill: choice.actionId, campaignId: params.campaignId })
       : null;
   if (oppose) {
@@ -1221,7 +1264,7 @@ export async function proposeIntentRequest(
   // V3.2-277 (ADR 0147) : sans DD saisi, opposé ni sort à reconnaître, le moteur fixe un DD fin : la chose visée
   // (chose cachée d'une fouille, serrure, mur, porte), sinon le palier, puis les conditions de la scène.
   const fin =
-    !oppose && !aReconnaitre && (choice.kind === "skill_check" || choice.kind === "ability_check") && choice.dc === null
+    !cacheEnCombat && !oppose && !aReconnaitre && (choice.kind === "skill_check" || choice.kind === "ability_check") && choice.dc === null
       ? await ddFinDuTest(supabase, {
           ctx,
           worldId: params.world.id,
@@ -1237,10 +1280,10 @@ export async function proposeIntentRequest(
     if (fin.advantage) basis.advantage = combineAdvantage(choice.advantage, fin.advantage);
   }
 
-  const tierDc = oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
+  const tierDc = cacheEnCombat ? DD_SE_CACHER : oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
   // La réussite automatique (ADR 0113 §3) : le pire jet atteint le DD fixé ; jamais sous un désavantage de la scène.
   if (fin && basis.advantage !== "disadvantage" && 1 + basis.modifier >= fin.dc) return { kind: "auto", what: basis.what, dc: fin.dc };
-  if (!fin && !oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
+  if (!cacheEnCombat && !fin && !oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
 
   // V3.2-127 (ADR 0132) : le mobilier entre l'attaquant et la cible l'abrite ; un abri total interdit de la viser.
   let abri: Awaited<ReturnType<typeof abriDeLaCible>> = null;
@@ -1281,6 +1324,9 @@ export async function proposeIntentRequest(
       ? await bottesALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, targetId: target.id, text: params.text })
       : null;
   if (bottes && bottes.notes.length > 0) basis.what = `${basis.what} (${bottes.notes.join(" ")})`;
+  // V4-125 : la phrase choisit les Frappes malicieuses, vérifiées dès la pose ; elles suivent jusqu'aux dégâts.
+  const frappes = basis.kind === "weapon_attack" && target ? await frappesALaPose(supabase, { ctx, text: params.text, targetId: target.id }) : null;
+  if (frappes && frappes.notes.length > 0) basis.what = `${basis.what} (${frappes.notes.join(" ; ")})`;
 
   // V4-105 (D9, D10) : à la pose aussi, les états du personnage et de la cible du combat changent l'attaque (même lecture que le clic de fiche).
   const etats = basis.kind === "weapon_attack" && target && !ouverture ? await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId }) : null;
@@ -1297,6 +1343,7 @@ export async function proposeIntentRequest(
     target_label: target?.label ?? null,
     advantage: combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal"),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
+    ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1355,7 +1402,13 @@ export type ResolveIntentErrorReason = "no_pending_request" | "out_of_range" | E
  * (rien ne l'a changée entre-temps) ; jamais envoyée au client.
  */
 export type ResolveIntentOutcome =
-  | { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext }
+  | {
+      record: ResolvedTurnRecord;
+      chained: PendingRequest | null;
+      ctx?: CharacterActionContext;
+      /** V4-125 : les Frappes malicieuses à jouer une fois les dégâts écrits (l'Attaque sournoise a été jouée). */
+      frappes?: PendingRequest;
+    }
   | { window: string }
   | { error: ResolveIntentErrorReason };
 
@@ -1513,7 +1566,7 @@ export async function decideHeroicInspiration(
  */
 export async function resumeIntentRequest(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; origin: RollOrigin; preset: { natural: number | null; total: number } }
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; origin: RollOrigin; preset: { natural: number | null; total: number; rules?: readonly string[] } }
 ): Promise<ResolveIntentOutcome> {
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
   const pending = state.pending_request;
@@ -1529,7 +1582,7 @@ async function finishResolution(
   naturalLance: number,
   origin: RollOrigin,
   /** V3.1-216 : le jet DÉJÀ arrêté et modifié par les réactions, à la reprise d'une fenêtre — aucun dé n'est relancé ici. */
-  preset?: { natural: number | null; total: number },
+  preset?: { natural: number | null; total: number; /** V4-125 : les règles jouées par la fenêtre (Attaque sournoise). */ rules?: readonly string[] },
   /** V3.2-274 : la fiche déjà lue par l'appelant (dé de dégâts tiré au clic). */
   ctxLu?: CharacterActionContext,
   /**
@@ -1564,9 +1617,11 @@ async function finishResolution(
   // V3.1-216 — le point de décision du tour solo : tant qu'une réaction peut
   // intervenir, RIEN n'est écrit (la demande reste posée, le dé n'est pas
   // relancé) ; la reprise repassera ici avec `preset`.
+  let reglesJouees: readonly string[] = preset?.rules ?? [];
   if (!preset && ctx) {
     const fenetre = await soloRollWindow(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, pending, natural, total, origin });
     if (fenetre.kind === "window") return { window: fenetre.windowId };
+    reglesJouees = fenetre.rules ?? [];
     if (fenetre.names !== null) {
       natural = fenetre.natural ?? natural;
       total = fenetre.total;
@@ -1673,12 +1728,21 @@ async function finishResolution(
     // V4-70 : les bottes de l'arme et Attaques avisées, joués par le moteur ; leurs effets partent avec le tour.
     const bottes = ctx ? await bottesALaResolution(supabase, { ctx, campaignId: params.campaignId, pending, verdict: hit === null ? null : hit ? "hit" : "miss" }) : { effects: [], facts: [] };
     facts.push(...bottes.facts);
+    // V4-125 : attaquer révèle un Caché ; l'Attaque furtive (Voleur 9) le garde caché si le coup porte (et l'Attaque sournoise avec).
+    const furtive = hit === true && (pending.cunning_strikes ?? []).includes("stealth-attack");
+    if (pending.combat_ref && !furtive) {
+      const ligne = await getCombatParticipantById(supabase, pending.combat_ref.attacker);
+      const caches = (Array.isArray(ligne?.conditions) ? ligne.conditions : []).filter((c): c is string => typeof c === "string" && perceptionConditions([c])[0] === "hidden");
+      for (const key of caches) bottes.effects.push({ action: "remove_condition", who: `participant:${pending.combat_ref.attacker}`, key });
+      if (caches.length > 0) facts.push(`${pending.actor_name} attaque et se révèle.`);
+    }
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
 
     let chained: PendingRequest | null = null;
     if (hit === true && pending.action_id !== UNARMED_ACTION_ID) {
       const basis = ctx ? buildDamageBasis(ctx, pending.action_id, isCritical, pending.light_extra === true) : { error: "not_found" as const };
       if (!("error" in basis)) {
+        const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
         chained = {
           ...basis,
           target_id: pending.target_id,
@@ -1687,6 +1751,9 @@ async function finishResolution(
           actor_name: pending.actor_name,
           player_action_text: pending.player_action_text,
           critical: isCritical,
+          ...(edge !== undefined ? { sneak_edge: edge } : {}),
+          ...(pending.cunning_strikes ? { cunning_strikes: pending.cunning_strikes } : {}),
+          ...(pending.combat_ref ? { combat_ref: pending.combat_ref } : {}),
         };
       }
     }
@@ -1729,7 +1796,19 @@ async function finishResolution(
     };
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
     await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained: null, ...(ctx ? { ctx } : {}) };
+    // V4-125 : les Frappes malicieuses ne se jouent qu'avec l'Attaque sournoise (leurs dés en sont sortis).
+    const sournoise = reglesJouees.includes(SNEAK_ATTACK);
+    const frappes = (pending.cunning_strikes ?? []).length > 0 && sournoise ? { frappes: pending } : {};
+    // Sans Attaque sournoise, pas d'Attaque furtive : l'attaque a révélé le Caché.
+    const effets: ResolvedEffect[] = [];
+    if (!sournoise && (pending.cunning_strikes ?? []).includes("stealth-attack") && pending.combat_ref) {
+      const ligne = await getCombatParticipantById(supabase, pending.combat_ref.attacker);
+      for (const key of (Array.isArray(ligne?.conditions) ? ligne.conditions : []).filter((c): c is string => typeof c === "string" && perceptionConditions([c])[0] === "hidden")) {
+        effets.push({ action: "remove_condition", who: `participant:${pending.combat_ref.attacker}`, key });
+      }
+      if (effets.length > 0) facts.push(`${pending.actor_name} se révèle : sans Attaque sournoise, pas d'Attaque furtive.`);
+    }
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: effets }, chained: null, ...(ctx ? { ctx } : {}), ...frappes };
   }
 
   // skill_check / ability_check / saving_throw : meme forme de fait et de
@@ -1754,6 +1833,8 @@ async function finishResolution(
     }
   }
 
+  // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
+  const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total }) : null;
   const facts = [
     ...(relance ? [relance] : []),
     `${pending.actor_name} — ${pending.what}${pending.target_label ? ` sur ${pending.target_label}` : ""} : ${total} (dé : ${natural})` +
@@ -1762,6 +1843,7 @@ async function finishResolution(
       (pending.dc !== null && pending.dc_detail ? ` (${dcDetailFr(pending.dc_detail)})` : "") +
       (verdict === null ? "" : verdict === "success" ? " — réussite" : " — échec") +
       ".",
+    ...(cache ? [cache] : []),
   ];
   const intent = {
     text: pending.player_action_text,

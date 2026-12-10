@@ -713,7 +713,7 @@
     }
   },
   "rogue-sneak-attack": {
-    "_regle": "Attaque sournoise : ceil(niveau / 2)d6 de plus, une fois par tour, au choix sur une touche, avec une arme de Finesse ou a distance (V3.1-171). L'avantage ou l'allie au contact restent a la joueuse. V3.1-162.",
+    "_regle": "Attaque sournoise : ceil(niveau / 2)d6 de plus, une fois par tour, au choix sur une touche, avec une arme de Finesse ou a distance (V3.1-171). V4-125 : l'Avantage au jet d'attaque, ou un allie au contact de la cible sans Desavantage, verifie par le moteur (`edge`). V3.1-162.",
     "activation": {
       "activations": [
         {
@@ -735,7 +735,8 @@
             "on": "roll",
             "roll": "damage",
             "subject": "self",
-            "when": "rolled"
+            "when": "rolled",
+            "edge": true
           },
           "roll_operations": [
             {
@@ -776,19 +777,10 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Une fois par tour et à condition que l’attaque soit portée avec une arme dotée de la propriété Finesse ou À distance",
-          "missing": "Joué : l'arme (Finesse ou À distance), le dé, la touche et « une fois par tour ». L'Avantage ou l'allié au contact de la cible restent au choix de la joueuse.",
-          "brick": "choice"
-        }
-      ]
     }
   },
   "rogue-cunning-strike": {
-    "_regle": "Frappe malicieuse : sur des dégâts d'Attaque sournoise, un effet au choix contre 1d6 de ses dés ; JS contre 8 + mod. Dex + maîtrise. Croc-en-jambe (Dex, sinon À terre), Poison (Con, sinon Empoisonné 1 minute), Repli (moitié de la Vitesse sans attaque d'opportunité). V3.1-192. Poison : Empoisonné 1 minute, JS de Constitution réitéré à la fin de chaque tour (ADR 0098, V3.1-139).",
+    "_regle": "Frappe malicieuse : sur des dégâts d'Attaque sournoise, un effet au choix contre 1d6 de ses dés ; JS contre 8 + mod. Dex + maîtrise. Croc-en-jambe (Dex, sinon À terre), Poison (Con, sinon Empoisonné 1 minute), Repli (moitié de la Vitesse sans attaque d'opportunité). V3.1-192. Poison : Empoisonné 1 minute, JS de Constitution réitéré à la fin de chaque tour (ADR 0098, V3.1-139). V4-125 : les des retires AVANT le jet d'Attaque sournoise (solo : la phrase ; table : la fenetre), la taille de la cible et la trousse d'empoisonneur verifiees, Repli sans attaque d'opportunite ; Coups vicieux (14) et Attaque furtive (Voleur 9) ajoutent leurs variantes par retouche.",
     "activation": {
       "activations": [
         {
@@ -900,8 +892,22 @@
               },
               "effects": [
                 {
-                  "action": "narrate_hint",
-                  "text": "Aussitôt après l'attaque, vous vous déplacez de la moitié de votre Vitesse sans provoquer d'attaques d'Opportunité."
+                  "action": "grant_budget",
+                  "who": "self",
+                  "kind": "movement",
+                  "amount": {
+                    "op": "div",
+                    "args": [
+                      {
+                        "op": "ref",
+                        "name": "speed"
+                      },
+                      {
+                        "op": "num",
+                        "value": 2
+                      }
+                    ]
+                  }
                 }
               ]
             }
@@ -956,26 +962,102 @@
             }
           },
           "passage": "La cible réitère le JS à la fin de chacun de ses tours"
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "au nombre de dés d’Attaque sournoise auquel vous renoncez pour ajouter cet effet",
-          "missing": "Le dé auquel on renonce n'est pas retiré du jet d'Attaque sournoise : la joueuse le retire en lançant (la Frappe malicieuse se joue au clic, après la touche).",
-          "brick": "other"
         },
         {
-          "text": "Si la cible est une de taille G ou inférieure",
-          "missing": "La taille de la cible n'est pas vérifiée : la table tranche.",
-          "brick": "target_filter"
+          "id": "cunning-strike-dazed",
+          "label": {
+            "fr": "Hébété (Frappe malicieuse)",
+            "en": "Dazed (Cunning Strike)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "next"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "restrictions": [
+            "one_thing_per_turn"
+          ],
+          "passage": "à son tour suivant, elle ne pourra entreprendre que l’une des actions ci-après : déplacement, action ou action Bonus"
+        },
+        {
+          "id": "cunning-strike-knocked-out",
+          "label": {
+            "fr": "Assommé (Frappe malicieuse)",
+            "en": "Knocked Out (Cunning Strike)"
+          },
+          "conditions": [
+            "unconscious"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "damage_taken",
+              "subject": "bearer"
+            }
+          ],
+          "token": null,
+          "repeat_save": {
+            "ability": "con",
+            "dc": {
+              "op": "add",
+              "args": [
+                {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "num",
+                      "value": 8
+                    },
+                    {
+                      "op": "ref",
+                      "name": "ability.dex"
+                    }
+                  ]
+                },
+                {
+                  "op": "ref",
+                  "name": "proficiency"
+                }
+              ]
+            }
+          },
+          "passage": "elle subit l’état Inconscient pendant 1 minute ou jusqu’à ce qu’elle subisse des dégâts"
+        },
+        {
+          "id": "cunning-strike-blinded",
+          "label": {
+            "fr": "Aveuglé (Frappe malicieuse)",
+            "en": "Blinded (Cunning Strike)"
+          },
+          "conditions": [
+            "blinded"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "next"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "passage": "elle subit l’état Aveuglé jusqu’à la fin de son tour suivant"
         }
       ]
     }
   },
   "rogue-uncanny-dodge": {
-    "_regle": "Esquive instinctive : Reaction quand un assaillant vous touche, moitie des degats de cette attaque (arrondi a l'inferieur). V3.1-162.",
+    "_regle": "Esquive instinctive : Reaction quand un assaillant que vous voyez vous touche, moitie des degats de cette attaque (arrondi a l'inferieur). V3.1-162. V4-125 : « que vous voyez » verifie (`sees_roller`).",
     "activation": {
       "activations": [
         {
@@ -997,7 +1079,8 @@
             "on": "roll",
             "roll": "damage",
             "subject": "attack_against_self",
-            "when": "rolled"
+            "when": "rolled",
+            "sees_roller": true
           },
           "roll_operations": [
             {
@@ -1011,15 +1094,6 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Lorsqu’un assaillant que vous voyez vous touche",
-          "missing": "« que vous voyez » : la perception attend le modèle du monde (V3.1-138) ; la réaction est proposée sans le vérifier.",
-          "brick": "target_filter"
-        }
-      ]
     }
   },
   "fighter-indomitable": {
@@ -4206,7 +4280,7 @@
     }
   },
   "champion-remarkable-athlete": {
-    "_regle": "Athlete accompli (Champion 3) : l'avantage a l'initiative et en Athletisme est joue par le bloc de la sous-classe (subclasses-2024.json). Aussitot apres un Coup critique (plage du personnage), une reaction sans cout accorde la moitie de la Vitesse en mouvement pour ce tour. Les attaques d'opportunite ne sont pas jouees par le moteur : rien a empecher.",
+    "_regle": "Athlete accompli (Champion 3) : l'avantage a l'initiative et en Athletisme est joue par le bloc `modifiers` de la fiche (modifiers-2024.json). Aussitot apres un Coup critique (plage du personnage), une reaction sans cout accorde la moitie de la Vitesse en mouvement pour ce tour. Les attaques d'opportunite ne sont pas jouees par le moteur : rien a empecher.",
     "activation": {
       "activations": [
         {
@@ -4811,6 +4885,76 @@
         }
       ],
       "durable_effects": []
+    }
+  },
+  "rogue-steady-aim": {
+    "_regle": "Visee appliquee (Roublard 3, V4-125) : action Bonus, seulement sans s'etre deplace ce tour ; l'Avantage a votre prochaine attaque de ce tour (marque `visee-stable`, consommee par `advantageFromMarkers`), Vitesse a 0 jusqu'a la fin du tour (`vitesseRalentie`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "steady-aim",
+          "label": {
+            "fr": "Visée appliquée",
+            "en": "Steady Aim"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "requires": {
+            "op": "lte",
+            "args": [
+              {
+                "op": "ref",
+                "name": "turn.moved"
+              },
+              {
+                "op": "num",
+                "value": 0
+              }
+            ]
+          },
+          "effects": [
+            {
+              "action": "apply_condition",
+              "who": "self",
+              "key": "visee-stable"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous vous octroyez l’Avantage à votre prochain jet d’attaque du tour"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "thief-use-magic-device": {
+    "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : l'harmonisation a quatre objets est jouee (modifiers-2024.json, limite verifiee a l'harmonisation). Les charges attendent V4-111.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Chaque fois que vous utilisez une propriété d’objet magique qui dépense des charges, lancez 1d6. Sur un résultat de 6, vous utilisez la propriété sans dépenser la moindre charge.",
+          "missing": "Les charges d'objet n'ont pas encore de moteur (V4-111) : le d6 s'y branchera.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "thief-thiefs-reflexes": {
+    "_regle": "Reflexes de voleur (Voleur 17) : deux tours au premier round, le second au rang d'Initiative moins 10. Ticket V4-126 (solo et table, esquisses).",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous pouvez jouer deux tours lors du premier round de chaque combat.",
+          "missing": "Un second tour au premier round, au rang d'Initiative moins 10 : V4-126.",
+          "brick": "timing"
+        }
+      ]
     }
   }
 }

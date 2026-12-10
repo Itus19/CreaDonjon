@@ -338,14 +338,28 @@ describe("zConditionEffectsBlockData", () => {
 });
 
 describe("zSubclassFeaturesBlockData", () => {
-  it("accepte les aptitudes du Domaine de la Vie, non triees par niveau (V1-D7)", () => {
+  it("accepte des renvois vers les aptitudes, non triés par niveau (V4-57)", () => {
     const data = {
       features: [
-        { name: "Guérison suprême", level: 17, description: "..." },
-        { name: "Disciple de la Vie", level: 3, description: "..." },
+        { feature: "life-supreme-healing", level: 17 },
+        { feature: "life-disciple-of-life", level: 3 },
       ],
     };
     expect(zSubclassFeaturesBlockData.parse(data)).toEqual(data);
+  });
+
+  it("refuse l'ancienne forme recopiée (nom et texte dans la sous-classe)", () => {
+    expect(zSubclassFeaturesBlockData.safeParse({ features: [{ name: "Disciple de la Vie", level: 3, description: "..." }] }).success).toBe(false);
+  });
+
+  it("accepte une colonne propre et refuse une valeur hors colonne", () => {
+    const data = {
+      features: [{ feature: "x-des", level: 3 }],
+      columns: [{ key: "des_propres", label: { fr: "Dés" }, kind: "die" as const }],
+      rows: [{ level: 3, values: { des_propres: 6 } }],
+    };
+    expect(zSubclassFeaturesBlockData.safeParse(data).success).toBe(true);
+    expect(zSubclassFeaturesBlockData.safeParse({ ...data, rows: [{ level: 3, values: { autre: 1 } }] }).success).toBe(false);
   });
 });
 

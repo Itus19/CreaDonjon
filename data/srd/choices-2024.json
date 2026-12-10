@@ -747,7 +747,7 @@
     ]
   },
   "champion-additional-fighting-style": {
-    "_regle": "Style de combat supplementaire (Champion 7) : un autre don de Style de combat. Le choix vit dans subclasses-2024.json (aptitude de sous-classe, ouverte au niveau 7) ; ce bloc dit, sur la fiche de regle, que la regle est jouable (une fiche de sous-classe lue pour ses briques n'ouvre pas ses choix : pas de doublon).",
+    "_regle": "Style de combat supplementaire (Champion 7) : un autre don de Style de combat, ouvert au niveau 7 de guerrier par la sous-classe qui cite cette fiche (V4-57).",
     "grants": [
       {
         "id": "feat",
@@ -938,6 +938,353 @@
             "amount": 1,
             "max": 30
           }
+        }
+      }
+    ]
+  },
+  "rogue-epic-boon": {
+    "_regle": "Faveur epique (Roublard 19, V4-125) : un don de Faveur epique au choix (Faveur de l'esprit nocturne recommandee). Un autre don se prend par l'Amelioration de caracteristique.",
+    "grants": [
+      {
+        "id": "feat",
+        "label": {
+          "fr": "Don de Faveur épique",
+          "en": "Epic Boon feat"
+        },
+        "from": {
+          "kind": "feat",
+          "category": "epic-boon"
+        }
+      }
+    ]
+  },
+  "land-circle-of-the-land-spells": {
+    "_regle": "Circle of the Land Spells (circle-of-the-land) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "grants": [
+      {
+        "id": "land",
+        "label": {
+          "fr": "Terrain",
+          "en": "Land"
+        },
+        "refresh": "long_rest",
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "arid",
+              "label": {
+                "fr": "Terres arides",
+                "en": "Arid Land"
+              },
+              "spells": [
+                {
+                  "key": "blur",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "burning-hands",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "fire-bolt",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "fireball",
+                  "at_level": 5,
+                  "always_prepared": true
+                },
+                {
+                  "key": "blight",
+                  "at_level": 7,
+                  "always_prepared": true
+                },
+                {
+                  "key": "wall-of-stone",
+                  "at_level": 9,
+                  "always_prepared": true
+                }
+              ]
+            },
+            {
+              "id": "polar",
+              "label": {
+                "fr": "Terres polaires",
+                "en": "Polar Land"
+              },
+              "spells": [
+                {
+                  "key": "fog-cloud",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "hold-person",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "ray-of-frost",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "sleet-storm",
+                  "at_level": 5,
+                  "always_prepared": true
+                },
+                {
+                  "key": "ice-storm",
+                  "at_level": 7,
+                  "always_prepared": true
+                },
+                {
+                  "key": "cone-of-cold",
+                  "at_level": 9,
+                  "always_prepared": true
+                }
+              ]
+            },
+            {
+              "id": "temperate",
+              "label": {
+                "fr": "Terres tempérées",
+                "en": "Temperate Land"
+              },
+              "spells": [
+                {
+                  "key": "misty-step",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "shocking-grasp",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "sleep",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "lightning-bolt",
+                  "at_level": 5,
+                  "always_prepared": true
+                },
+                {
+                  "key": "freedom-of-movement",
+                  "at_level": 7,
+                  "always_prepared": true
+                },
+                {
+                  "key": "tree-stride",
+                  "at_level": 9,
+                  "always_prepared": true
+                }
+              ]
+            },
+            {
+              "id": "tropical",
+              "label": {
+                "fr": "Terres tropicales",
+                "en": "Tropical Land"
+              },
+              "spells": [
+                {
+                  "key": "acid-splash",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "ray-of-sickness",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "web",
+                  "at_level": 3,
+                  "always_prepared": true
+                },
+                {
+                  "key": "stinking-cloud",
+                  "at_level": 5,
+                  "always_prepared": true
+                },
+                {
+                  "key": "polymorph",
+                  "at_level": 7,
+                  "always_prepared": true
+                },
+                {
+                  "key": "insect-plague",
+                  "at_level": 9,
+                  "always_prepared": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "draconic-sorcery-elemental-affinity": {
+    "_regle": "Elemental Affinity (draconic-sorcery) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "grants": [
+      {
+        "id": "damage-type",
+        "label": {
+          "fr": "Type de dégâts",
+          "en": "Damage type"
+        },
+        "from": {
+          "kind": "damage_type",
+          "options": [
+            "acid",
+            "cold",
+            "fire",
+            "lightning",
+            "poison"
+          ]
+        }
+      }
+    ]
+  },
+  "fiend-patron-fiendish-resilience": {
+    "_regle": "Fiendish Resilience (fiend-patron) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "grants": [
+      {
+        "id": "damage-type",
+        "label": {
+          "fr": "Type de dégâts",
+          "en": "Damage type"
+        },
+        "refresh": "short_rest",
+        "from": {
+          "kind": "damage_type",
+          "options": [
+            "acid",
+            "bludgeoning",
+            "cold",
+            "fire",
+            "lightning",
+            "necrotic",
+            "piercing",
+            "poison",
+            "psychic",
+            "radiant",
+            "slashing",
+            "thunder"
+          ]
+        }
+      }
+    ]
+  },
+  "hunter-hunters-prey": {
+    "_regle": "Hunter's Prey (hunter) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "grants": [
+      {
+        "id": "option",
+        "label": {
+          "fr": "Proie du chasseur",
+          "en": "Hunter's Prey"
+        },
+        "refresh": "short_rest",
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "colossus-slayer",
+              "label": {
+                "fr": "Goût du sang",
+                "en": "Colossus Slayer"
+              }
+            },
+            {
+              "id": "horde-breaker",
+              "label": {
+                "fr": "Briseur de hordes",
+                "en": "Horde Breaker"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hunter-defensive-tactics": {
+    "_regle": "Defensive Tactics (hunter) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "grants": [
+      {
+        "id": "option",
+        "label": {
+          "fr": "Tactiques défensives",
+          "en": "Defensive Tactics"
+        },
+        "refresh": "short_rest",
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "escape-the-horde",
+              "label": {
+                "fr": "Cauchemar de la horde",
+                "en": "Escape the Horde"
+              }
+            },
+            {
+              "id": "multiattack-defense",
+              "label": {
+                "fr": "Défense contre les attaques multiples",
+                "en": "Multiattack Defense"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "lore-magical-discoveries": {
+    "_regle": "Magical Discoveries (college-of-lore) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "grants": [
+      {
+        "id": "spells",
+        "label": {
+          "fr": "Découvertes magiques",
+          "en": "Magical Discoveries"
+        },
+        "count": 2,
+        "from": {
+          "kind": "spell",
+          "lists": [
+            "cleric",
+            "druid",
+            "wizard"
+          ],
+          "always_prepared": true
+        }
+      }
+    ]
+  },
+  "evoker-evocation-savant": {
+    "_regle": "Evocation Savant (evoker) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "grants": [
+      {
+        "id": "spells",
+        "label": {
+          "fr": "Savant en évocation",
+          "en": "Evocation Savant"
+        },
+        "count": 2,
+        "from": {
+          "kind": "spell",
+          "list": "wizard",
+          "max_level": 2,
+          "school": "evocation"
         }
       }
     ]

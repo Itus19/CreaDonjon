@@ -128,6 +128,8 @@ const zJetonDegats = z
     action: z.string().min(1).max(500),
     target: z.string().uuid(),
     critical: z.boolean(),
+    /** V4-125 : la condition de l'Attaque sournoise, constatée à l'attaque. */
+    edge: z.boolean().optional(),
     iat: z.string().datetime(),
     nonce: z.string().uuid(),
   })
@@ -137,7 +139,7 @@ export type JetonDegats = z.infer<typeof zJetonDegats>;
 const DUREE_JETON_MS = 10 * 60 * 1000;
 
 export function signDamageToken(
-  params: { actorEntityId: string; action: unknown; targetId: string; critical: boolean; now?: Date },
+  params: { actorEntityId: string; action: unknown; targetId: string; critical: boolean; edge?: boolean; now?: Date },
   key: EngineSigningKey
 ): string {
   const jeton: JetonDegats = zJetonDegats.parse({
@@ -146,6 +148,7 @@ export function signDamageToken(
     action: canonicalJson(params.action),
     target: params.targetId,
     critical: params.critical,
+    ...(params.edge !== undefined ? { edge: params.edge } : {}),
     iat: (params.now ?? new Date()).toISOString(),
     nonce: randomUUID(),
   });

@@ -12,6 +12,9 @@ import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { perceptionConditions } from "@/src/core/rules/perception";
+import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
+import { tailleDe } from "@/src/core/rules/lutte";
+import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
@@ -550,6 +553,8 @@ export interface ChainedDamage {
   action: TargetedRollInput["action"];
   targetId: string;
   critical: boolean;
+  /** V4-125 : la condition de l'Attaque sournoise remplie (ou non) ; absente quand le moteur ne peut pas le savoir. */
+  edge?: boolean;
   /** V3.1-107 : au nom d'un joueur, le jeton signé à présenter avec la demande de dégâts. */
   token?: string;
 }
@@ -705,6 +710,21 @@ export async function targetDamageDefenses(
   return undefined;
 }
 
+/** V4-125 : la taille d'une cible (Croc-en-jambe) — un PJ moyen, un monstre par son bloc de stats, un PNJ du wiki par sa fiche allégée. */
+async function tailleDeLaCible(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; worldId: string; locale: Locale }): Promise<string | null> {
+  if (params.isPc) return "medium";
+  if (params.target.rule_key) {
+    const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
+    return tailleDe(monster?.statBlock?.size ?? null);
+  }
+  if (params.target.entity_id) {
+    const [bloc] = await listBlocksByTypeForEntities(supabase, [params.target.entity_id], "statblock");
+    const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+    return tailleDe(lu?.success ? lu.data.size : null);
+  }
+  return null;
+}
+
 /**
  * Résout un jet ciblé contre un participant du combat EN COURS, et l'applique.
  *
@@ -773,6 +793,7 @@ export async function resolveTargetedRoll(
     if (!memeAttaque) return { ok: false, reason: "invalid_action" };
   }
   const critique = joueur ? (jetonDegats?.critical ?? false) : input.critical;
+  const avantageSournois = joueur ? jetonDegats?.edge : input.kind === "damage" ? input.edge : undefined;
 
   const campaign = await getCampaign(supabase, params.campaignId);
   if (!campaign) return { ok: false, reason: "not_running" };
@@ -888,7 +909,13 @@ export async function resolveTargetedRoll(
       // Ni un PJ ni un monstre ne porte encore les modificateurs de ses états sur sa fiche : ils sont lus ici.
       jetsPropres: true,
     });
-    const avantage = combineAdvantage(vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage, situation.avantage);
+    const avantageBrut = combineAdvantage(vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage, situation.avantage);
+    // V4-125 : Insaisissable (roublard 18) — aucun jet d'attaque n'a l'avantage contre ce PJ tant qu'il n'est pas Neutralisé.
+    // Sa fiche n'est lue que dans ce cas (avantage contre un PJ).
+    const ficheCible =
+      avantageBrut === "advantage" && targetIsPc && target.entity_id ? await resolveCharacterActionContext(supabase, target.entity_id, params.campaignId, params.locale) : null;
+    const avantage = avantageContreInsaisissable(avantageBrut, { elusive: ficheCible?.sheet.elusive === true, conditions: etats(target) });
+    if (avantage !== avantageBrut) hintsBefore.push(`${target.label} est insaisissable : pas d'avantage à ce jet.`);
     if (situation.avantage !== "normal") hintsBefore.push(`États : ${situation.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
     if (vue?.attackerSees === "unseen") hintsBefore.push(`${target.label} n'est pas vu : désavantage.`);
     if (vue?.targetSees === "unseen") hintsBefore.push(`${target.label} ne voit pas l'attaquant : avantage.`);
@@ -1104,14 +1131,34 @@ export async function resolveTargetedRoll(
       effects.push(...studiedAttackMark({ studied: ctx.sheet.features.some((f) => f.key === "fighter-studied-attacks"), verdict, targetKey, sourceId: attaquant?.id ?? ctx.entityId, round: combat.round }));
     }
     if (verdict === "hit") {
+      // V4-125 : la condition de l'Attaque sournoise (avantage, ou un allié au contact de la cible), lue sur les lignes
+      // du combat déjà chargées ; elle suit la demande de dégâts (signée pour un joueur).
+      const camp = (p: CombatParticipantRow) => p.is_ally || (p.entity_id !== null && pcEntityIds.has(p.entity_id));
+      const edge = attaquant
+        ? conditionSournoise({
+            avantage,
+            allies: tousParticipants
+              .filter((p) => p.id !== attaquant.id && p.id !== target.id && camp(p) === camp(attaquant))
+              .map((p) => ({
+                conditions: [...etats(p), ...(p.hp_current === 0 ? ["unconscious"] : [])],
+                distanceM: p.pos_x !== null && p.pos_y !== null && target.pos_x !== null && target.pos_y !== null ? Math.hypot(p.pos_x - target.pos_x, p.pos_y - target.pos_y) : null,
+              })),
+          })
+        : undefined;
       chained = {
         kind: "damage",
         actor: input.actor,
         action,
         targetId: target.id,
         critical: attack.isCritical,
+        ...(edge !== undefined ? { edge } : {}),
         ...(joueur
-          ? { token: signDamageToken({ actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical }, engineSigningKeyFromEnv()) }
+          ? {
+              token: signDamageToken(
+                { actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical, ...(edge !== undefined ? { edge } : {}) },
+                engineSigningKeyFromEnv()
+              ),
+            }
           : {}),
       };
     }
@@ -1156,14 +1203,31 @@ export async function resolveTargetedRoll(
         acBonus: 0,
         damage: { base: total, multiplier: 1, ...(weaponDice ? { weaponDice } : {}) },
         ...(armeDuJet ? { weaponProperties: armeDuJet.properties } : {}),
+        ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
       };
       const pool = await reactorPool();
+      // V4-125 (esquisse A) : un roublard qui frappe à l'arme voit ses options de Frappe malicieuse avec son Attaque sournoise.
+      const regles = ctx?.sheet.features.map((f) => f.key) ?? [];
+      const frappes =
+        ctx && action.kind === "weapon" && regles.includes("rogue-cunning-strike") && pool.candidates.some((c) => c.ruleKey === SNEAK_ATTACK && c.actorId === ctx.entityId)
+          ? {
+              actorId: ctx.entityId,
+              vue: optionsDeFrappe({
+                regles,
+                niveau: actorNumbersFor(ctx, SNEAK_ATTACK)["class.level"] ?? 1,
+                trousseDEmpoisonneur: porteUneTrousseDEmpoisonneur((ctx.inventoryData?.items ?? []) as { ref?: { kind?: string; key?: string }; name?: string; label?: string }[]),
+                tailleCible: await tailleDeLaCible(supabase, { target, isPc: targetIsPc, worldId: campaign.worldId, locale: params.locale }),
+                table: true,
+              }),
+            }
+          : undefined;
       const r = await interveneOnRoll(supabase, {
         callerIsGm: params.callerIsGm ?? true,
         campaignId: params.campaignId,
         combat,
         roll,
         pool,
+        ...(frappes ? { frappes } : {}),
         label: `Dégâts sur ${target.label} : ${total}`,
         resume: { input: params.input, callerIsGm: params.callerIsGm ?? true, damageType: damageType ?? null },
         locale: params.locale,

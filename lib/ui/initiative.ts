@@ -259,7 +259,7 @@ export interface DemandeJetCible {
  * Le jet d'un monstre reste caché aux joueuses (le serveur le consigne en
  * secret) ; celui d'une fiche reste public.
  */
-export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean } = {}): TargetedRollInput {
+export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean; sournoise?: boolean } = {}): TargetedRollInput {
   return {
     kind: demande.kind,
     actor: demande.acteur,
@@ -267,6 +267,7 @@ export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: Ad
     targetId: demande.cibleId,
     advantage: options.avantage ?? "normal",
     critical: options.critique ?? false,
+    ...(options.sournoise !== undefined ? { edge: options.sournoise } : {}),
     secret: demande.acteur.kind === "participant",
   };
 }
@@ -282,7 +283,7 @@ export interface ReponseJetCible {
   ignored: string[];
   targetOutOfFight: boolean;
   /** Après une touche : les dégâts à lancer sur la même cible (`ChainedDamage`, côté serveur). */
-  chained: { kind: "damage"; actor: TargetedRollInput["actor"]; action: TargetedRollInput["action"]; targetId: string; critical: boolean; token?: string } | null;
+  chained: { kind: "damage"; actor: TargetedRollInput["actor"]; action: TargetedRollInput["action"]; targetId: string; critical: boolean; edge?: boolean; token?: string } | null;
   /** `null` : le jet attend des réactions (`rollWindowId`), rien n'est encore journalisé ni appliqué. */
   rollEventId: string | null;
   /** V3.1-161 (ADR 0075) : la fenêtre de réaction ouverte sur ce jet ; absente des anciennes réponses. */
@@ -293,10 +294,16 @@ export interface ReponseJetCible {
 }
 
 /** Après une touche, les dégâts à lancer sur la même cible, critique compris ; `null` sinon. */
-export function demandeDegatsApres(reponse: ReponseJetCible): { demande: DemandeJetCible; critique: boolean; jeton: string | null } | null {
+export function demandeDegatsApres(reponse: ReponseJetCible): { demande: DemandeJetCible; critique: boolean; jeton: string | null; sournoise?: boolean } | null {
   const suite = reponse.chained;
   if (!suite || suite.kind !== "damage") return null;
-  return { demande: { kind: "damage", acteur: suite.actor, action: suite.action, cibleId: suite.targetId }, critique: suite.critical, jeton: suite.token ?? null };
+  return {
+    demande: { kind: "damage", acteur: suite.actor, action: suite.action, cibleId: suite.targetId },
+    critique: suite.critical,
+    jeton: suite.token ?? null,
+    // V4-125 : la condition de l'Attaque sournoise, rendue telle quelle au serveur (le jeton signé la porte pour une joueuse).
+    ...(suite.edge !== undefined ? { sournoise: suite.edge } : {}),
+  };
 }
 
 /**

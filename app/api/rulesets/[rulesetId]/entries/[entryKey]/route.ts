@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { replaceHomebrewEntrySchema } from "@/lib/ruleset/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { getHomebrewEntryForEdit, replaceHomebrewEntry } from "@/src/server/services/rules";
+import { getHomebrewEntryForEdit, replaceHomebrewEntry, withSubclassFeaturesForEdit } from "@/src/server/services/rules";
 
 /**
  * Une fiche maison, pour la modifier (V3.1-2). `GET` rend ce qu'il faut
@@ -34,7 +34,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (!entry) {
     return NextResponse.json({ error: "Cette fiche n'est pas une fiche maison de la variante active." }, { status: 404 });
   }
-  return NextResponse.json(entry, { status: 200 });
+  // V4-57 : une sous-classe se rouvre avec les fiches de ses aptitudes.
+  return NextResponse.json(await withSubclassFeaturesForEdit(supabase, parsed.data.rulesetId, entry), { status: 200 });
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ rulesetId: string; entryKey: string }> }) {

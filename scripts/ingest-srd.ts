@@ -919,8 +919,9 @@ function classProgressionBlock(
   remapFeatureKey: Map<string, string>,
   sourceAttribution: string
 ): EntryBlock {
+  // V4-57 : les niveaux d'une sous-classe (`lore-3`) appartiennent à sa fiche (`subclass_features`), pas à la table de la classe.
   const rawLevels = levels
-    .filter((l) => (l.class as SrdRecord | undefined)?.index === classIndex)
+    .filter((l) => (l.class as SrdRecord | undefined)?.index === classIndex && !l.subclass)
     .sort((a, b) => Number(a.level) - Number(b.level));
 
   // Complements SRD 2024 UNIQUEMENT (retour utilisateur, V2-G1) pour la
@@ -1529,30 +1530,23 @@ function assertSpellTargetsMerged(baseSystem: string): void {
 }
 
 /**
- * V3.1-117 — Mecanique des aptitudes de sous-classe ecrite a la main
- * (`data/srd/subclasses-2024.json`, ADR 0046) : modificateurs, sorts
- * toujours prepares, choix. Fusionnee dans le bloc `subclass_features` deja
- * construit depuis le SRD, aptitude par aptitude (debut du nom). Propre au
- * SRD 2024. Une aptitude saisie mais introuvable arrete l'import : elle
- * serait sinon ignoree en silence.
+ * V4-57 (ADR 0155) — Sorts accordés d'office par une aptitude (sorts du
+ * domaine, du serment, du patron), écrits à la main d'après leur table
+ * (`data/srd/granted-spells-2024.json`) : le SRD ne les porte qu'en prose.
+ * Même raison que les modificateurs : un bloc posé hors import serait
+ * effacé au prochain passage. Propres au SRD 2024.
  */
-const SRD_SUBCLASSES: Record<string, { features?: Record<string, { name?: string; modifiers?: unknown[]; spells?: unknown[]; grants?: unknown[] }> }> =
-  JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/subclasses-2024.json"), "utf-8"));
+const SRD_GRANTED_SPELLS: Record<string, { spells?: unknown[] }> = JSON.parse(
+  readFileSync(resolve(process.cwd(), "data/srd/granted-spells-2024.json"), "utf-8")
+);
 
-function mergeSubclassMechanics(category: string, entryIndex: string, baseSystem: string, blocks: EntryBlock[]): void {
-  if (baseSystem !== "dnd_srd_52" || category !== "Subclasses") return;
-  const authored = SRD_SUBCLASSES[entryIndex]?.features;
-  if (!authored) return;
-  const block = blocks.find((b) => b.block_type === "subclass_features");
-  const features = (block?.data as { features?: SrdRecord[] } | undefined)?.features;
-  if (!block || !features) throw new Error(`subclasses-2024.json : ${entryIndex} n'a pas de bloc subclass_features`);
-  for (const [prefix, mechanics] of Object.entries(authored)) {
-    const feature = features.find((f) => String(f.name).startsWith(prefix));
-    if (!feature) throw new Error(`subclasses-2024.json : aptitude « ${prefix} » introuvable dans ${entryIndex}`);
-    const { name, ...rest } = mechanics;
-    Object.assign(feature, rest, name ? { name } : {});
-  }
-  validateBlockData("subclass_features", block.data);
+function grantedSpellsBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
+  if (baseSystem !== "dnd_srd_52" || category !== "Features" || entryIndex.startsWith("_")) return null;
+  const authored = SRD_GRANTED_SPELLS[entryIndex];
+  if (!authored?.spells) return null;
+  const data = { spells: authored.spells };
+  validateBlockData("granted_spells", data);
+  return { block_type: "granted_spells", display: { label: "Sorts toujours préparés", layout: "table" }, data, display_order: 185 };
 }
 
 /**
@@ -2007,22 +2001,30 @@ function subclassSlotBlock(classIndex: string, subclasses: SrdRecord[], levels: 
 }
 
 /**
- * `entry.features` (Sous-classe, deja `[{name, level, description}]` dans
- * le SRD — contrairement aux monstres/conditions, aucun decoupage de prose
- * libre n'est necessaire ici). `null` si absent (fiche source inattendue,
- * jamais silencieusement vide — toutes les sous-classes du SRD en ont).
+ * V4-57 (ADR 0155) — les aptitudes d'une sous-classe, en renvois vers leurs
+ * fiches : les niveaux du SRD rattachés à la sous-classe (`Levels`,
+ * `subclass.index`) disent quelles aptitudes elle accorde, et à quel niveau
+ * de classe. Le texte vit sur la fiche de l'aptitude (catégorie Features).
+ * `null` si aucun niveau ne la cite (fiche source inattendue, signalée par
+ * le bloc requis manquant, jamais silencieusement vide).
  */
-function subclassFeaturesBlock(entry: SrdRecord): EntryBlock | null {
-  const raw = entry.features;
-  if (!Array.isArray(raw)) return null;
-  const features = (raw as SrdRecord[])
-    .map((f) => ({ name: String(f.name ?? ""), level: Number(f.level), description: extractProse(f) ?? "" }))
-    .filter((f) => f.name && f.description && Number.isInteger(f.level) && f.level > 0);
+function subclassFeaturesBlock(entry: SrdRecord, levels: SrdRecord[] | undefined, remapFeatureKey: Map<string, string>): EntryBlock | null {
+  const index = String(entry.index);
+  const features = (levels ?? [])
+    .filter((l) => (l.subclass as SrdRecord | undefined)?.index === index)
+    .sort((a, b) => Number(a.level) - Number(b.level))
+    .flatMap((l) =>
+      (Array.isArray(l.features) ? (l.features as SrdRecord[]) : []).map((f) => ({
+        feature: remapFeatureKey.get(String(f.index)) ?? String(f.index),
+        level: Number(l.level),
+      }))
+    )
+    .filter((f) => f.feature && Number.isInteger(f.level) && f.level > 0);
   if (features.length === 0) return null;
 
   const data = { features };
   validateBlockData("subclass_features", data);
-  return { block_type: "subclass_features", display: { label: "Sous-classe", layout: "progression_table" }, data, display_order: 150 };
+  return { block_type: "subclass_features", display: { label: "Aptitudes", layout: "progression_table" }, data, display_order: 150 };
 }
 
 /**
@@ -2456,7 +2458,7 @@ function transformEntry(
   if (modifiers) blocks.push(modifiers);
 
   if (entryType === "subclass") {
-    const features = subclassFeaturesBlock(entry);
+    const features = subclassFeaturesBlock(entry, levelsByCategory, remapFeatureKey);
     if (features) blocks.push(features);
   }
 
@@ -2637,7 +2639,8 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
         const choices = choicesBlock(category, String(item.index), config.baseSystem);
         if (choices) t.blocks.push(choices);
         t.blocks.push(...playableBlocks(category, String(item.index), config.baseSystem));
-        mergeSubclassMechanics(category, String(item.index), config.baseSystem, t.blocks);
+        const granted = grantedSpellsBlock(category, String(item.index), config.baseSystem);
+        if (granted) t.blocks.push(granted);
         mergeClassSpellcasting(category, String(item.index), config.baseSystem, t.blocks);
         mergeStandardArray(category, String(item.index), config.baseSystem, t.blocks);
         mergeSpellEffects(category, String(item.index), config.baseSystem, t.blocks);

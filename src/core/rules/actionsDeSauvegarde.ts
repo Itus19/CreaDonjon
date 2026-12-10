@@ -108,14 +108,26 @@ export interface IssueDeSauvegarde {
  */
 export function resoudreSauvegardePnj(
   a: NpcSaveAction,
-  cibles: readonly { id: string; sauvegardes: Partial<Record<Ability, number>>; /** V4-66 : sauvegardes avec l'avantage (Esquiver). */ avantage?: readonly Ability[] }[],
+  cibles: readonly {
+    id: string;
+    sauvegardes: Partial<Record<Ability, number>>;
+    /** V4-66 : sauvegardes avec l'avantage (Esquiver). */ avantage?: readonly Ability[];
+    /** V4-125 : Esquive totale, et les états qui l'empêchent (Neutralisé). */ evasion?: boolean;
+    conditions?: readonly string[];
+  }[],
   rng: Rng,
 ): { degatsLances: number; issues: IssueDeSauvegarde[] } {
   const degatsLances = a.failDamage ? Math.max(0, evaluate(formuleDeDegats(a.failDamage), {}, rng, "roll").value) : 0;
   const actors = Object.fromEntries(
     cibles.map((c) => [
       c.id,
-      { conditions: [], features: [], numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])), ...(c.avantage?.length ? { saveOutcomes: Object.fromEntries(c.avantage.map((a) => [a, "advantage" as const])) } : {}) },
+      {
+        conditions: [...(c.conditions ?? [])],
+        features: [],
+        numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])),
+        ...(c.avantage?.length ? { saveOutcomes: Object.fromEntries(c.avantage.map((a) => [a, "advantage" as const])) } : {}),
+        ...(c.evasion ? { evasion: true } : {}),
+      },
     ]),
   );
   const r = runEffectList({

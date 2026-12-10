@@ -2,7 +2,7 @@ import { z } from "zod";
 import { upgradeBlockData } from "./blockVersions";
 import { zFormulaNode, zLocalized, zModifier, zQuantity, zReference, zAura, zPatch } from "./primitives";
 import { zCharacterRulesBlockData, zMulticlassPrerequisites } from "./characterRules";
-import { zChoiceGrant, zChoicesBlockData, zGrantedSpell } from "./choices";
+import { zChoicesBlockData, zGrantedSpell } from "./choices";
 import { zTrigger } from "../../rules/triggers";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
 import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
@@ -45,6 +45,8 @@ export const BLOCK_TYPES = [
   "background",
   "condition_effects",
   "subclass_features",
+  // V4-57 (ADR 0155) : sorts accordés d'office, par niveau.
+  "granted_spells",
   // V3.1-206 : une sous-classe qui lance des sorts (tiers de lanceur).
   "subclass_spellcasting",
   // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté).
@@ -494,29 +496,58 @@ export const zConditionEffectsBlockData = z.object({
 });
 export type ConditionEffectsBlockData = z.infer<typeof zConditionEffectsBlockData>;
 
-// --- subclass_features (layout: key_values, V1-D7) -----------------------
-// Aptitudes qu'une sous-classe accorde, par niveau (ex. Domaine de la Vie :
-// Disciple de la vie au niveau 3) — le SRD les porte directement sur
-// l'entree sous-classe elle-meme (`features: [{name, level, description}]`),
-// contrairement aux traits de monstre qui n'ont pas de niveau. Type
-// distinct de `traits`/`condition_effects` (meme raison qu'eux : un futur
-// formulaire MJ "creer une sous-classe" reste nomme comme tel). Toujours
-// requis : une sous-classe sans aptitude n'a pas de sens.
-/**
- * Une aptitude de sous-classe. V3.1-117 (ADR 0046) : elle peut porter des
- * modificateurs, des sorts toujours préparés (niveau de CLASSE) et des
- * choix accordés ; sans eux, elle reste descriptive.
- */
-export const zSubclassFeatureEntry = z.object({
-  name: z.string(),
-  level: z.number().int().positive(),
-  description: z.string(),
-  modifiers: z.array(zModifier).optional(),
-  spells: z.array(zGrantedSpell).optional(),
-  grants: z.array(zChoiceGrant).optional(),
+// --- subclass_features (version 2 : V4-57, ADR 0155) ---------------------
+// Les aptitudes d'une sous-classe, par niveau de CLASSE : des renvois vers
+// des fiches `feature`, exactement comme la colonne `features` de
+// `class_progression`. Le nom, le texte et la mécanique (modificateurs,
+// choix, sorts accordés, ressources, activations, déclencheurs) vivent sur
+// la fiche de l'aptitude, jamais ici : une seule fiche par aptitude, que la
+// sous-classe vienne du SRD, du contenu personnel ou d'une création maison.
+// Version 1 (V1-D7 à V4-56) : les aptitudes en ligne, `{name, level,
+// description, modifiers?, spells?, grants?}` ; relue par
+// `subclassFeaturesV1ToV2` (`src/core/rules/subclass.ts`).
+export const zSubclassFeatureRef = z.object({
+  /** Clé de la fiche `feature`. */
+  feature: z.string().min(1),
+  /** Niveau de classe où la sous-classe l'accorde. */
+  level: z.number().int().min(1).max(20),
 });
-export const zSubclassFeaturesBlockData = z.object({ features: z.array(zSubclassFeatureEntry) });
+/**
+ * V4-57 — une colonne propre (dés de supériorité, dés psioniques) : même
+ * forme que les colonnes chiffrées de `class_progression`. Une ressource la
+ * lit par `column.<clé>` comme une colonne de sa classe ; `kind: "die"` dit
+ * que la valeur est le nombre de faces d'un dé (8 : « d8 »).
+ */
+export const zSubclassColumn = z.object({
+  key: z.string().regex(/^[a-z][a-z0-9_]*$/, "clé en snake_case"),
+  label: zLocalized,
+  kind: z.enum(["value", "die"]),
+});
+export const zSubclassFeaturesBlockData = z
+  .object({
+    features: z.array(zSubclassFeatureRef).min(1),
+    columns: z.array(zSubclassColumn).optional(),
+    /** Une ligne par niveau de classe où une colonne change ; la dernière atteinte vaut. */
+    rows: z.array(z.object({ level: z.number().int().min(1).max(20), values: z.record(z.string(), z.number()) })).optional(),
+  })
+  .superRefine((d, ctx) => {
+    const cles = new Set((d.columns ?? []).map((c) => c.key));
+    (d.rows ?? []).forEach((r, i) => {
+      for (const k of Object.keys(r.values)) if (!cles.has(k)) ctx.addIssue({ code: "custom", path: ["rows", i, "values", k], message: "colonne inconnue" });
+    });
+  });
+export type SubclassFeatureRef = z.infer<typeof zSubclassFeatureRef>;
+export type SubclassColumn = z.infer<typeof zSubclassColumn>;
 export type SubclassFeaturesBlockData = z.infer<typeof zSubclassFeaturesBlockData>;
+
+// --- granted_spells (V4-57, ADR 0155) -------------------------------------
+// Les sorts qu'une fiche accorde d'office, par niveau : les sorts toujours
+// préparés d'un domaine, d'un serment ou d'un cercle, ou les sorts fixes
+// d'un don. `at_level` est le niveau de la CLASSE qui accorde la fiche
+// (aptitude de classe ou de sous-classe), le niveau du personnage sinon
+// (don, trait). Un sort choisi n'est pas ici : c'est un choix (`choices`).
+export const zGrantedSpellsBlockData = z.object({ spells: z.array(zGrantedSpell).min(1) });
+export type GrantedSpellsBlockData = z.infer<typeof zGrantedSpellsBlockData>;
 
 // --- subclass_spellcasting (V3.1-206) -----------------------------------
 // Une sous-classe qui donne l'incantation à une classe qui ne l'a pas
@@ -692,6 +723,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   background: zBackgroundBlockData,
   condition_effects: zConditionEffectsBlockData,
   subclass_features: zSubclassFeaturesBlockData,
+  granted_spells: zGrantedSpellsBlockData,
   subclass_spellcasting: zSubclassSpellcastingBlockData,
   forced_save_failures: zForcedSaveFailuresBlockData,
   species_traits: zSpeciesTraitsBlockData,

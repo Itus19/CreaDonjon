@@ -7,6 +7,7 @@ import {
   zPrerequisitesBlockData,
   zScalingBlockData,
   zSpellCastingBlockData,
+  zGrantedSpellsBlockData,
   zSubclassFeaturesBlockData,
   zSubclassSpellcastingBlockData,
   zTriggersBlockData,
@@ -146,7 +147,20 @@ export interface SubclassFormValues {
   spellcasting?: HomebrewSubclassSpellcastingInput;
 }
 
-export function subclassFormValues(blocks: readonly EditableBlock[]): SubclassFormValues {
+/** V4-57 : une aptitude citée par la sous-classe, telle que la rouvre l'écran (sa fiche `feature`). */
+export interface EditableFeatureEntry {
+  entryKey: string;
+  name: string;
+  blocks: readonly EditableBlock[];
+}
+
+/**
+ * Rouvre une sous-classe dans son formulaire. V4-57 (ADR 0155) : ses
+ * aptitudes sont des fiches à part, citées par le bloc `subclass_features` ;
+ * leur nom, leur texte et leurs sorts se lisent sur ces fiches (`features`).
+ * Une aptitude citée mais introuvable est omise.
+ */
+export function subclassFormValues(blocks: readonly EditableBlock[], featureEntries: readonly EditableFeatureEntry[] = []): SubclassFormValues {
   const features = zSubclassFeaturesBlockData.safeParse(dataOf(blocks, "subclass_features"));
   const incantation = zSubclassSpellcastingBlockData.safeParse(dataOf(blocks, "subclass_spellcasting"));
   return {
@@ -166,24 +180,31 @@ export function subclassFormValues(blocks: readonly EditableBlock[]): SubclassFo
           },
         }
       : {}),
-    features: features.success
-      ? features.data.features.map((f) => ({
-          name: f.name,
-          level: f.level,
-          description: f.description,
-          // V3.1-203 : les sorts accordés, au format du formulaire ; absents si l'aptitude n'en a pas.
-          ...(f.spells && f.spells.length > 0
-            ? {
-                spells: f.spells.map((sp) => ({
-                  key: sp.key,
-                  alwaysPrepared: sp.always_prepared === true,
-                  ...(sp.free_cast && typeof sp.free_cast.uses === "number" ? { freeCast: { uses: sp.free_cast.uses, refresh: sp.free_cast.refresh } } : {}),
-                })),
-              }
-            : {}),
-        }))
-      : [],
+    features: features.success ? features.data.features.flatMap((ref) => aptitudeDuFormulaire(ref, featureEntries)) : [],
   };
+}
+
+function aptitudeDuFormulaire(ref: { feature: string; level: number }, featureEntries: readonly EditableFeatureEntry[]): HomebrewSubclassFeatureInput[] {
+  const fiche = featureEntries.find((f) => f.entryKey === ref.feature);
+  if (!fiche) return [];
+  const sorts = zGrantedSpellsBlockData.safeParse(dataOf(fiche.blocks, "granted_spells"));
+  return [
+    {
+      name: fiche.name,
+      level: ref.level,
+      description: descriptionOf(fiche.blocks).description,
+      // V3.1-203 : les sorts accordés, au format du formulaire ; absents si l'aptitude n'en a pas.
+      ...(sorts.success
+        ? {
+            spells: sorts.data.spells.map((sp) => ({
+              key: sp.key,
+              alwaysPrepared: sp.always_prepared === true,
+              ...(sp.free_cast && typeof sp.free_cast.uses === "number" ? { freeCast: { uses: sp.free_cast.uses, refresh: sp.free_cast.refresh } } : {}),
+            })),
+          }
+        : {}),
+    },
+  ];
 }
 
 export interface FeatureFormValues {

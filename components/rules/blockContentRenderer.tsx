@@ -58,6 +58,9 @@ import type {
   ResolvedClassEquipmentBlockData,
   ResolvedItemPropertiesBlockData,
   ResolvedSpeciesTraitsBlockData,
+  ResolvedClassProgressionBlockData,
+  ResolvedFeatureCard,
+  ResolvedSubclassFeaturesBlockData,
   ResolvedSubclassSlotBlockData,
   ResolvedWeaponBlockData,
   RuleRefView,
@@ -388,7 +391,46 @@ function ClassProgression({
       value: progressionCell(col.kind, row[col.key], col.key, row.level, worldSlug, refsByKey),
     }))
   );
-  return <ProgressionTable columns={columns} rows={rows} />;
+  // V4-57, esquisse A : ◆ sur une colonne qui remplit une ressource (déduit
+  // par le service), palier de base en or, puis une carte par aptitude.
+  const resolved = data as Partial<ResolvedClassProgressionBlockData>;
+  const ressources = new Set(resolved.resource_columns ?? []);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <ProgressionTable
+          columns={columns.map((c) => (ressources.has(c.key) ? { ...c, label: `${c.label} ◆` } : c))}
+          rows={rows}
+          highlightRow={0}
+        />
+        {ressources.size > 0 ? <p className="text-xs text-ink-muted">◆ remplit une ressource de la classe.</p> : null}
+      </div>
+      <CartesDAptitudes cartes={resolved.resolved_features ?? []} worldSlug={worldSlug} chemin="class_progression" />
+    </div>
+  );
+}
+
+/** V4-57, esquisse A : une carte courte par aptitude, dans l'ordre des niveaux, avec un lien vers sa fiche. */
+function CartesDAptitudes({ cartes, worldSlug, chemin }: { cartes: ResolvedFeatureCard[]; worldSlug: string; chemin: string }) {
+  if (cartes.length === 0) return null;
+  const triees = [...cartes].sort((a, b) => a.level - b.level);
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">Aptitudes en détail</span>
+      {triees.map((c) => (
+        <div key={c.key} className="rounded-md border border-edge/60 bg-panel-raised p-2.5 text-sm text-ink">
+          <div className="mb-1 flex items-baseline gap-1.5">
+            <span className="mech text-xs text-ink-muted">Niveau {c.level}</span>
+            <span className="text-ink-muted">·</span>
+            <LienRegle worldSlug={worldSlug} ruleKey={c.key} className="font-semibold hover:underline">
+              {c.name}
+            </LienRegle>
+          </div>
+          {c.description ? <div className="text-ink-muted">{renderMarkdownBoldText(c.description, `${chemin}-${c.key}`)}</div> : null}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function CustomTable({ data }: { data: CustomTableBlockData }) {
@@ -1057,25 +1099,112 @@ function ConditionEffects({ data }: { data: ConditionEffectsBlockData }) {
  * les autres blocs conservee (nom en gras, memes classes que l'etiquette
  * `KeyValues`) — seul le conteneur change.
  */
-function SubclassFeatures({ data }: { data: SubclassFeaturesBlockData }) {
-  const sorted = [...data.features].sort((a, b) => a.level - b.level);
-  const columns: { key: string; label: string; align?: "left" | "center" }[] = [
-    { key: "level", label: "Niveau", align: "center" },
-    { key: "feature", label: "Aptitude" },
-  ];
-  const rows = sorted.map((f, i) => [
-    { key: "level", value: <span className="mech">{f.level}</span> },
-    {
-      key: "feature",
-      value: (
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-bold uppercase tracking-wide text-ink">{f.name}</span>
-          <div className="text-ink-muted">{renderMarkdownBoldText(f.description, `feature-${i}`)}</div>
+/**
+ * V4-57, esquisse A de l'auteur : la classe en puce, les sorts toujours
+ * préparés en tableau soigné, puis une ligne par niveau de classe (liens vers
+ * les fiches d'aptitude, colonnes propres, ◆ si une ressource la lit), puis
+ * une carte par aptitude. Le service joint noms, textes et sorts
+ * (`ResolvedSubclassFeaturesBlockData`) ; sans eux (aperçu brut), la clé.
+ */
+function SubclassFeatures({ data, worldSlug }: { data: SubclassFeaturesBlockData; worldSlug: string }) {
+  const resolved = data as Partial<ResolvedSubclassFeaturesBlockData>;
+  const sorts = resolved.granted_spells ?? [];
+  const cartes = resolved.resolved ?? data.features.map((f) => ({ key: f.feature, level: f.level, name: f.feature, description: "" }));
+  const parent = resolved.parent_class ?? null;
+  const ressources = new Set(resolved.resource_columns ?? []);
+  const enTeteNiveau = parent ? `Niveau de ${parent.name.toLocaleLowerCase("fr")}` : "Niveau";
+  const colonnes = data.columns ?? [];
+  const lignesPropres = [...(data.rows ?? [])].sort((a, b) => a.level - b.level);
+  const valeurAuNiveau = (cle: string, niveau: number) => {
+    let v: number | undefined;
+    for (const r of lignesPropres) if (r.level <= niveau && r.values[cle] !== undefined) v = r.values[cle];
+    return v;
+  };
+  const niveaux = [...new Set([...data.features.map((f) => f.level), ...lignesPropres.map((r) => r.level)])].sort((a, b) => a - b);
+  const rows = niveaux.map((niveau) => {
+    const ici = data.features.map((f, i) => ({ ...f, i })).filter((f) => f.level === niveau);
+    return [
+      { key: "level", value: <span className="mech">{niveau}</span> },
+      {
+        key: "features",
+        value: (
+          <span>
+            {ici.map((f, j) => (
+              <span key={f.feature}>
+                {j > 0 ? ", " : ""}
+                <LienRegle worldSlug={worldSlug} ruleKey={f.feature} dataRefPath={`blocks.subclass_features.features[${f.i}]`} className="hover:underline">
+                  {cartes.find((c) => c.key === f.feature)?.name ?? f.feature}
+                </LienRegle>
+              </span>
+            ))}
+          </span>
+        ),
+      },
+      ...colonnes.map((c) => {
+        const v = valeurAuNiveau(c.key, niveau);
+        return { key: c.key, value: <span className="mech">{v === undefined ? "—" : c.kind === "die" ? `d${v}` : String(v)}</span> };
+      }),
+    ];
+  });
+  return (
+    <div className="flex flex-col gap-4">
+      {parent ? (
+        <div className="flex flex-wrap gap-1.5">
+          <LienRegle worldSlug={worldSlug} ruleKey={parent.key} className="rounded-full border border-edge px-2 py-0.5 text-xs hover:underline">
+            {parent.name}
+          </LienRegle>
         </div>
-      ),
-    },
-  ]);
-  return <ProgressionTable columns={columns} rows={rows} />;
+      ) : null}
+      {sorts.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">Sorts toujours préparés</span>
+          <ProgressionTable
+            columns={[
+              { key: "level", label: enTeteNiveau, align: "center" },
+              { key: "spells", label: "Sorts" },
+            ]}
+            rows={sorts.map((g) => [
+              { key: "level", value: <span className="mech">{g.level}</span> },
+              {
+                key: "spells",
+                value: (
+                  <span>
+                    {g.spells.map((sp, j) => (
+                      <span key={sp.key}>
+                        {j > 0 ? ", " : ""}
+                        <LienRegle worldSlug={worldSlug} ruleKey={sp.key} className="hover:underline">
+                          {sp.name}
+                        </LienRegle>
+                      </span>
+                    ))}
+                  </span>
+                ),
+              },
+            ])}
+            highlightRow={0}
+          />
+          <p className="text-xs text-ink-muted">Ces sorts ne comptent pas dans le nombre de sorts préparés.</p>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-1">
+        <ProgressionTable
+          columns={[
+            { key: "level", label: enTeteNiveau, align: "center" },
+            { key: "features", label: "Aptitudes" },
+            ...colonnes.map((c) => ({
+              key: c.key,
+              label: `${localizedLabel(c.label, c.key)}${ressources.has(c.key) ? " ◆" : ""}`,
+              align: "center" as const,
+            })),
+          ]}
+          rows={rows}
+          highlightRow={0}
+        />
+        {ressources.size > 0 ? <p className="text-xs text-ink-muted">◆ remplit une ressource de la sous-classe.</p> : null}
+      </div>
+      <CartesDAptitudes cartes={cartes} worldSlug={worldSlug} chemin="subclass_features" />
+    </div>
+  );
 }
 
 /** Fallback quand `actions` apparaît sans `stat_block` dans la même fiche — voir `Traits` ci-dessus. */
@@ -1161,15 +1290,43 @@ function proficiencyLabel(value: string): string {
   return CLASS_PROFICIENCY_LABELS_FR[value] ?? value;
 }
 
+/**
+ * V4-57, esquisse A de l'auteur : l'identité de la classe en puces (dé de vie,
+ * sauvegardes, caractéristiques à privilégier, multiclassage, type de
+ * lanceur), puis les maîtrises en valeurs clés.
+ */
 function ClassBasics({ data }: { data: ClassBasicsBlockData }) {
-  const items = [
-    { label: "Dé de vie", value: `1d${data.hit_die}` },
-    { label: "Sauvegardes", value: data.saving_throw_proficiencies.map(abilityLabel).join(", ") },
-    ...(data.armor_proficiencies?.length ? [{ label: "Maîtrises d'armure", value: data.armor_proficiencies.map(proficiencyLabel).join(", ") }] : []),
-    ...(data.weapon_proficiencies?.length ? [{ label: "Maîtrises d'arme", value: data.weapon_proficiencies.map(proficiencyLabel).join(", ") }] : []),
-    ...(data.tool_proficiencies?.length ? [{ label: "Maîtrises d'outil", value: data.tool_proficiencies.map(proficiencyLabel).join(", ") }] : []),
+  const prerequis = data.multiclass_prerequisites;
+  const multiclasse = prerequis
+    ? [
+        ...(prerequis.all ?? []).map((p) => `${abilityLabel(p.ability)} ${p.min}`),
+        ...(prerequis.any?.length ? [prerequis.any.map((p) => `${abilityLabel(p.ability)} ${p.min}`).join(" ou ")] : []),
+      ].join(", ")
+    : null;
+  const lanceur = data.caster_weight
+    ? { full: "Lanceur complet", half: "Demi-lanceur", third: "Tiers de lanceur" }[data.caster_weight.fraction]
+    : data.spellcasting_kind === "pact"
+      ? "Magie de pacte"
+      : null;
+  const puces = [
+    `Dé de vie d${data.hit_die}`,
+    `Sauvegardes : ${data.saving_throw_proficiencies.map(abilityLabel).join(", ")}`,
+    // L'ordre complet sert à « Répartir » à la création ; la puce n'en montre que la tête.
+    ...(data.suggested_abilities?.length ? [`À privilégier : ${data.suggested_abilities.slice(0, 2).map(abilityLabel).join(", ")}`] : []),
+    ...(multiclasse ? [`Multiclasse : ${multiclasse}`] : []),
+    ...(lanceur ? [lanceur] : []),
   ];
-  return <KeyValues items={items} />;
+  const items = [
+    ...(data.armor_proficiencies?.length ? [{ label: "Armures", value: data.armor_proficiencies.map(proficiencyLabel).join(", ") }] : []),
+    ...(data.weapon_proficiencies?.length ? [{ label: "Armes", value: data.weapon_proficiencies.map(proficiencyLabel).join(", ") }] : []),
+    ...(data.tool_proficiencies?.length ? [{ label: "Outils", value: data.tool_proficiencies.map(proficiencyLabel).join(", ") }] : []),
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      <Chips items={puces} />
+      {items.length > 0 ? <KeyValues items={items} /> : null}
+    </div>
+  );
 }
 
 /**
@@ -1529,7 +1686,7 @@ export function renderBlockData(
     );
   if (blockType === "condition_effects") return <ConditionEffects data={data as ConditionEffectsBlockData} />;
   if (blockType === "choices") return <Choices data={data as ChoicesBlockData} />;
-  if (blockType === "subclass_features") return <SubclassFeatures data={data as SubclassFeaturesBlockData} />;
+  if (blockType === "subclass_features") return <SubclassFeatures data={data as SubclassFeaturesBlockData} worldSlug={worldSlug} />;
   if (blockType === "subclass_spellcasting") return <SubclassSpellcasting data={data as SubclassSpellcastingBlockData} />;
   if (blockType === "forced_save_failures") return <ForcedSaveFailures data={data as ForcedSaveFailuresBlockData} />;
   if (blockType === "modifiers") return <Modifiers data={data as ModifiersBlockData} />;

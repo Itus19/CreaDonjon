@@ -51,9 +51,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const result =
     action.action === "answer"
-      ? await answerRollWindow(supabase, { windowId, index: action.index, use: action.use, callerId: user.id, locale })
+      ? await answerRollWindow(supabase, { windowId, index: action.index, use: action.use, callerId: user.id, locale, ...(action.strikes ? { strikes: action.strikes } : {}) })
       : await continueRollWindow(supabase, { windowId, callerId: user.id, locale });
   if (result.ok && result.resumed) await narrerSiTourSolo(supabase, { campaignId, userId: user.id, resumed: result.resumed });
+  if (!result.ok && result.reason === "invalid_strikes") return NextResponse.json({ error: "Ces Frappes malicieuses ne tiennent pas (trop de dés, ou un effet impossible)." }, { status: 400 });
   if (!result.ok) return NextResponse.json({ error: result.reason === "not_found" ? "Fenêtre introuvable." : "Cette réponse ne t'appartient pas, ou la fenêtre est fermée." }, { status: result.reason === "not_found" ? 404 : 403 });
   return NextResponse.json(result, { status: 200 });
 }
